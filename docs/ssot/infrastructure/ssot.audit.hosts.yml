@@ -919,6 +919,24 @@ hosts:
         expected_state: active
         critical: false
         note: Hourly — renders /local/chaba-report.json (focus SSOT + ada-review) and scp's to tony-dell HA www; units chaba/systemd/chaba-report-feed.{service,timer}
+      - name: gh-radar.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: "oneshot — daily GitHub repo news digest
+          (~/CascadeProjects/gh-radar/bin/gh-radar.py --summarize
+          --notify): gh api releases -> reports/<date>.md + ollama
+          qwen3:8b TL;DR + HA iPhone push + MDDB bank doc + rolling
+          ada-cms-pages wiki page via board-api /report. Declared
+          2026-11-12 (card gh-radar); fired by gh-radar.timer"
+      - name: gh-radar.timer
+        type: timer
+        scope: user
+        expected_state: active
+        critical: false
+        note: "Daily 07:20 Persistent=true — declared in ssot.jobs.yml
+          as job gh-radar (card gh-radar / SYS-0067)"
       - {name: cast-browser.service, type: service, scope: user}
       - {name: cast-shots-http.service, type: service, scope: user}
       - {name: cast-stream-http.service, type: service, scope: user}
