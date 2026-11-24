@@ -1,0 +1,17 @@
+#!/bin/bash
+# mcp-health-ssh.sh — managed by converge-fleet-services.yml (do not edit by hand).
+# Runs the mcp-health stdio server on {{ mcp_health_target_host }}.
+# The DB endpoint comes from Ansible inventory (chaba_db_host/port), so retiring
+# or moving Postgres updates this wrapper instead of leaving a localhost stub.
+set -euo pipefail
+
+exec /usr/bin/ssh -o BatchMode=yes {{ mcp_health_target_host }} \
+  'export HEALTH_PROFILE=home; \
+   cd {{ mcp_health_server_dir }} && \
+   POSTGRES_HOST={{ chaba_db_host }} \
+   POSTGRES_PORT={{ chaba_db_port }} \
+   XDG_RUNTIME_DIR=/run/user/1000 \
+   DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus \
+   HEALTH_CONFIG={{ mcp_health_config }} \
+   HEALTH_SKILL={{ mcp_health_skill }} \
+   /usr/bin/node server.js'

@@ -26,3 +26,18 @@ unattended_upgrades_reboot: false
 # Docker: hosts that run containers opt in via host/group vars.
 # (docker is NOT installed fleet-wide — enable per host.)
 docker_enabled: false
+
+# chaba Postgres endpoint (migrated off tony-dell to idc03 in OPS-0725).
+# Consumed by the mcp-health wrapper template and its validation task.
+chaba_db_host: 100.102.134.91
+chaba_db_port: 5432
+
+# mcp-health wrapper: run from a stable path outside the churny chaba checkout.
+mcp_health_enabled: false
+mcp_health_target_host: tony-dell
+mcp_health_server_dir: /home/tony/CascadeProjects/chaba-tony-dell/mcp-servers/mcp-health
+mcp_health_config: /home/tony/CascadeProjects/chaba-tony-dell/docs/ssot/infrastructure/ssot.health.yml
+mcp_health_skill: /home/tony/CascadeProjects/chaba-tony-dell/.agents/skills/health-check/SKILL.md
+mcp_health_wrapper_path: "{{ ansible_user_dir }}/.local/bin/mcp-health-ssh.sh"
+mcp_health_opencode_config: "{{ ansible_user_dir }}/.config/opencode/opencode.json"
+mcp_health_legacy_wrapper: /home/tony/CascadeProjects/chaba/scripts/mcp-scripts/mcp-health-ssh.sh
