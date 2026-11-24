@@ -108,6 +108,7 @@ def snapshot(
         "lane": "kk_mac_local",
         "reasons": [],
         "heartbeat_age_s": None,
+        "heartbeat_ts": None,
         "ollama_ok": None,
         "disk_free_gb": None,
         "load_1m": None,
@@ -129,6 +130,8 @@ def snapshot(
                 str(raw_ts).replace("Z", "+00:00")
             ).timestamp()
         result["heartbeat_age_s"] = max(0, round(now - ts, 1))
+        result["heartbeat_ts"] = datetime.fromtimestamp(
+            ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     except (KeyError, TypeError, ValueError):
         result["reasons"].append("heartbeat_invalid")
         return result

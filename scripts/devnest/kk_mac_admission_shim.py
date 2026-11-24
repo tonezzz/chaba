@@ -118,12 +118,21 @@ class Handler(BaseHTTPRequestHandler):
         if length:
             self.rfile.read(min(length, 1 << 24))
         self.close_connection = True
+        reasons = snap.get("reasons") or ["unknown"]
+        age = snap.get("heartbeat_age_s")
+        beat = snap.get("heartbeat_ts")
+        detail = ""
+        if age is not None:
+            detail = f" (last heartbeat {round(age)}s ago"
+            detail += f" at {beat}" if beat else ""
+            detail += ")"
         self._reply(503, {"error": {
-            "message": "kk-mac admission denied: "
-                       + "+".join(snap.get("reasons") or ["unknown"]),
+            "message": "kk-mac admission denied: " + "+".join(reasons) + detail,
             "type": "admission_denied",
             "code": "kk_mac_unavailable",
-            "reasons": snap.get("reasons", []),
+            "reasons": reasons,
+            "heartbeat_age_s": age,
+            "heartbeat_ts": beat,
         }})
         return None
 
