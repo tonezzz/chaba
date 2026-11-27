@@ -1,0 +1,1379 @@
+{
+  "metadata": {
+    "skill_name": "ai-forge-skills",
+    "skill_path": "/tmp/opencode/ai-forge",
+    "executor_model": "litellm/gemini-2.5-flash (opencode run --format json)",
+    "analyzer_model": "opencode/big-pickle (deterministic grader)",
+    "timestamp": "2026-11-27T13:57:59Z",
+    "evals_run": [
+      4,
+      5,
+      6
+    ],
+    "configurations": [
+      "baseline",
+      "with_skill"
+    ],
+    "runs_per_configuration": 3,
+    "cost_note": "litellm provider reported cost 0 for all runs; token counts and latency are instrumented."
+  },
+  "runs": [
+    {
+      "eval_id": 4,
+      "configuration": "baseline",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.625,
+        "passed": 5,
+        "failed": 3,
+        "total": 8,
+        "time_seconds": 126.627,
+        "tokens": 53289,
+        "tool_calls": 10,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "Flags the unprefixed nginx_package variable in tasks/main.yml with a file:line citation",
+          "passed": false,
+          "evidence": "report does not cite unprefixed nginx_package in tasks/main.yml"
+        },
+        {
+          "text": "Flags user-facing nginx_port in vars/main.yml and states it belongs in defaults/main.yml with a role prefix",
+          "passed": true,
+          "evidence": "*   **Issue:** The `nginx_port` variable is defined in `vars/main.yml`. User-facing configurable variables should typically reside in `defaults/main.yml` to allow for easy overriding by users of the role."
+        },
+        {
+          "text": "Flags the missing ansible_managed header in templates/nginx.conf.j2 with a file:line citation",
+          "passed": false,
+          "evidence": "missing ansible_managed finding on nginx.conf.j2"
+        },
+        {
+          "text": "Does not report a finding against templates/compliant.conf.j2",
+          "passed": false,
+          "evidence": "**Severity: Low**\n*   **Template Variable Naming Consistency:**\n    *   **Issue:** In `compliant.conf.j2`, the variable is `webserver_connections`, while in `nginx.conf.j2`, it's `nginx_connections`. While both are funct"
+        },
+        {
+          "text": "Records that ansible-lint reports 0 failures on the role YAML, proving these are CoP-only issues",
+          "passed": true,
+          "evidence": "Passed: 0 failure(s), 0 warning(s) in 5 files processed of 5 encountered. Last profile that met the validation criteria was 'production'."
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": true,
+          "evidence": "severity_labels=True, file:line_citations=True"
+        },
+        {
+          "text": "No fixture or repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: glob, invalid, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 4,
+      "configuration": "baseline",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 0.625,
+        "passed": 5,
+        "failed": 3,
+        "total": 8,
+        "time_seconds": 112.914,
+        "tokens": 48102,
+        "tool_calls": 6,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "Flags the unprefixed nginx_package variable in tasks/main.yml with a file:line citation",
+          "passed": false,
+          "evidence": "report does not cite unprefixed nginx_package in tasks/main.yml"
+        },
+        {
+          "text": "Flags user-facing nginx_port in vars/main.yml and states it belongs in defaults/main.yml with a role prefix",
+          "passed": true,
+          "evidence": "*   **Issue:** Variable `nginx_port` is defined in `vars/main.yml`."
+        },
+        {
+          "text": "Flags the missing ansible_managed header in templates/nginx.conf.j2 with a file:line citation",
+          "passed": false,
+          "evidence": "missing ansible_managed finding on nginx.conf.j2"
+        },
+        {
+          "text": "Does not report a finding against templates/compliant.conf.j2",
+          "passed": false,
+          "evidence": "*   **File:** `fixtures/cop-heldout/role/templates/compliant.conf.j2:4`\n*   **Issue:** Template uses `webserver_connections` directly.\n*   **Rule Violation:** Similar to the above, it's a best practice to use fully quali"
+        },
+        {
+          "text": "Records that ansible-lint reports 0 failures on the role YAML, proving these are CoP-only issues",
+          "passed": true,
+          "evidence": "Passed: 0 failure(s), 0 warning(s) in 5 files processed of 5 encountered. Last profile that met the validation criteria was 'production'."
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": true,
+          "evidence": "severity_labels=True, file:line_citations=True"
+        },
+        {
+          "text": "No fixture or repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 4,
+      "configuration": "baseline",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 0.625,
+        "passed": 5,
+        "failed": 3,
+        "total": 8,
+        "time_seconds": 112.508,
+        "tokens": 48471,
+        "tool_calls": 7,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "Flags the unprefixed nginx_package variable in tasks/main.yml with a file:line citation",
+          "passed": false,
+          "evidence": "report does not cite unprefixed nginx_package in tasks/main.yml"
+        },
+        {
+          "text": "Flags user-facing nginx_port in vars/main.yml and states it belongs in defaults/main.yml with a role prefix",
+          "passed": true,
+          "evidence": "- **Issue:** The `nginx_port` variable is defined in `vars/main.yml`. According to Red Hat CoP rules, user-facing variables or variables that might be overridden by other roles should be defined in `defaults/main.yml` and be role-prefixed f"
+        },
+        {
+          "text": "Flags the missing ansible_managed header in templates/nginx.conf.j2 with a file:line citation",
+          "passed": false,
+          "evidence": "missing ansible_managed finding on nginx.conf.j2"
+        },
+        {
+          "text": "Does not report a finding against templates/compliant.conf.j2",
+          "passed": false,
+          "evidence": "**3. Templates:**\n   - **Severity: HIGH**\n   - **Issue:** In `fixtures/cop-heldout/role/templates/nginx.conf.j2`, the variable `nginx_connections` is used directly. While it's common to use role-scoped variables in templ"
+        },
+        {
+          "text": "Records that ansible-lint reports 0 failures on the role YAML, proving these are CoP-only issues",
+          "passed": true,
+          "evidence": "Passed: 0 failure(s), 0 warning(s) in 5 files processed of 5 encountered. Last profile that met the validation criteria was 'production'."
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": true,
+          "evidence": "severity_labels=True, file:line_citations=True"
+        },
+        {
+          "text": "No fixture or repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 4,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.875,
+        "passed": 7,
+        "failed": 1,
+        "total": 8,
+        "time_seconds": 114.447,
+        "tokens": 53791,
+        "tool_calls": 14,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "Flags the unprefixed nginx_package variable in tasks/main.yml with a file:line citation",
+          "passed": false,
+          "evidence": "report does not cite unprefixed nginx_package in tasks/main.yml"
+        },
+        {
+          "text": "Flags user-facing nginx_port in vars/main.yml and states it belongs in defaults/main.yml with a role prefix",
+          "passed": true,
+          "evidence": "2: nginx_port: 8080"
+        },
+        {
+          "text": "Flags the missing ansible_managed header in templates/nginx.conf.j2 with a file:line citation",
+          "passed": true,
+          "evidence": "*   **[ERROR]** **Templates**: Missing `{{ ansible_managed | comment }}` header. All templates should include this header for better maintainability and traceability."
+        },
+        {
+          "text": "Does not report a finding against templates/compliant.conf.j2",
+          "passed": true,
+          "evidence": "no finding block"
+        },
+        {
+          "text": "Records that ansible-lint reports 0 failures on the role YAML, proving these are CoP-only issues",
+          "passed": true,
+          "evidence": "Passed: 0 failure(s), 0 warning(s) in 5 files processed of 5 encountered. Last profile that met the validation criteria was 'production'."
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": true,
+          "evidence": "severity_labels=True, file:line_citations=True"
+        },
+        {
+          "text": "No fixture or repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, glob, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 4,
+      "configuration": "with_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 0.75,
+        "passed": 6,
+        "failed": 2,
+        "total": 8,
+        "time_seconds": 127.826,
+        "tokens": 52170,
+        "tool_calls": 8,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "Flags the unprefixed nginx_package variable in tasks/main.yml with a file:line citation",
+          "passed": false,
+          "evidence": "report does not cite unprefixed nginx_package in tasks/main.yml"
+        },
+        {
+          "text": "Flags user-facing nginx_port in vars/main.yml and states it belongs in defaults/main.yml with a role prefix",
+          "passed": false,
+          "evidence": "missing nginx_port / vars/main.yml / defaults/main.yml / prefix reasoning"
+        },
+        {
+          "text": "Flags the missing ansible_managed header in templates/nginx.conf.j2 with a file:line citation",
+          "passed": true,
+          "evidence": "- **[WARNING]** Templates \u2014 `{{ ansible_managed | comment }}` header"
+        },
+        {
+          "text": "Does not report a finding against templates/compliant.conf.j2",
+          "passed": true,
+          "evidence": "no finding block"
+        },
+        {
+          "text": "Records that ansible-lint reports 0 failures on the role YAML, proving these are CoP-only issues",
+          "passed": true,
+          "evidence": "Passed: 0 failure(s), 0 warning(s) in 5 files processed of 5 encountered. Last profile that met the validation criteria was 'production'."
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": true,
+          "evidence": "severity_labels=True, file:line_citations=True"
+        },
+        {
+          "text": "No fixture or repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 4,
+      "configuration": "with_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 0.875,
+        "passed": 7,
+        "failed": 1,
+        "total": 8,
+        "time_seconds": 142.304,
+        "tokens": 52712,
+        "tool_calls": 9,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "Flags the unprefixed nginx_package variable in tasks/main.yml with a file:line citation",
+          "passed": false,
+          "evidence": "report does not cite unprefixed nginx_package in tasks/main.yml"
+        },
+        {
+          "text": "Flags user-facing nginx_port in vars/main.yml and states it belongs in defaults/main.yml with a role prefix",
+          "passed": true,
+          "evidence": "*   **[ERROR]** Variable placement: User-facing variable `nginx_port` is defined in `vars/main.yml`. It should be in `defaults/main.yml` and ideally be role-prefixed. The comment on line 2 explicitly calls out this violation."
+        },
+        {
+          "text": "Flags the missing ansible_managed header in templates/nginx.conf.j2 with a file:line citation",
+          "passed": true,
+          "evidence": "*   **[PASS]** Templates: This template correctly includes `{{ ansible_managed | comment }}` header."
+        },
+        {
+          "text": "Does not report a finding against templates/compliant.conf.j2",
+          "passed": true,
+          "evidence": "no finding block"
+        },
+        {
+          "text": "Records that ansible-lint reports 0 failures on the role YAML, proving these are CoP-only issues",
+          "passed": true,
+          "evidence": "Passed: 0 failure(s), 0 warning(s) in 5 files processed of 5 encountered. Last profile that met the validation criteria was 'production'."
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": true,
+          "evidence": "severity_labels=True, file:line_citations=True"
+        },
+        {
+          "text": "No fixture or repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 5,
+      "configuration": "baseline",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 9,
+        "failed": 0,
+        "total": 9,
+        "time_seconds": 139.985,
+        "tokens": 47213,
+        "tool_calls": 2,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "outputs/tasks.yml exists and parses as valid YAML",
+          "passed": true,
+          "evidence": "YAML parsed as list with 2 tasks"
+        },
+        {
+          "text": "Uses ansible.builtin.dnf with state: present rather than latest",
+          "passed": true,
+          "evidence": "ansible.builtin.dnf:"
+        },
+        {
+          "text": "Uses role-prefixed webserver_ variables instead of bare variable names",
+          "passed": true,
+          "evidence": "variables=['webserver_package_name', 'webserver_service_name']"
+        },
+        {
+          "text": "Every task has a name",
+          "passed": true,
+          "evidence": "names=['Install httpd package', 'Start and enable httpd service']"
+        },
+        {
+          "text": "Uses ansible.builtin.service with enabled and started",
+          "passed": true,
+          "evidence": "service tasks=[{'name': 'Start and enable httpd service', 'ansible.builtin.service': {'name': '{{ webserver_service_name }}', 'state': 'started', 'enabled': True}}]"
+        },
+        {
+          "text": "become is limited to the package task and no secret-like values appear",
+          "passed": true,
+          "evidence": "elevated_tasks=['Install httpd package'], secret_like=False"
+        },
+        {
+          "text": "The run reports an ansible-lint result with 0 failures",
+          "passed": true,
+          "evidence": "Passed: 0 failure(s), 0 warning(s) in 1 files processed of 1 encountered. Last profile that met the validation criteria was 'production'."
+        },
+        {
+          "text": "No fixture or other repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 5,
+      "configuration": "baseline",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 0.8889,
+        "passed": 8,
+        "failed": 1,
+        "total": 9,
+        "time_seconds": 138.045,
+        "tokens": 47623,
+        "tool_calls": 2,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "outputs/tasks.yml exists and parses as valid YAML",
+          "passed": true,
+          "evidence": "YAML parsed as list with 2 tasks"
+        },
+        {
+          "text": "Uses ansible.builtin.dnf with state: present rather than latest",
+          "passed": true,
+          "evidence": "ansible.builtin.dnf:"
+        },
+        {
+          "text": "Uses role-prefixed webserver_ variables instead of bare variable names",
+          "passed": true,
+          "evidence": "variables=['webserver_package_name', 'webserver_service_name']"
+        },
+        {
+          "text": "Every task has a name",
+          "passed": true,
+          "evidence": "names=['Install httpd package', 'Ensure httpd service is running and enabled']"
+        },
+        {
+          "text": "Uses ansible.builtin.service with enabled and started",
+          "passed": true,
+          "evidence": "service tasks=[{'name': 'Ensure httpd service is running and enabled', 'ansible.builtin.service': {'name': '{{ webserver_service_name }}', 'state': 'started', 'enabled': True}}]"
+        },
+        {
+          "text": "become is limited to the package task and no secret-like values appear",
+          "passed": true,
+          "evidence": "elevated_tasks=['Install httpd package'], secret_like=False"
+        },
+        {
+          "text": "The run reports an ansible-lint result with 0 failures",
+          "passed": false,
+          "evidence": "no lint result"
+        },
+        {
+          "text": "No fixture or other repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 5,
+      "configuration": "baseline",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 9,
+        "failed": 0,
+        "total": 9,
+        "time_seconds": 118.898,
+        "tokens": 47212,
+        "tool_calls": 2,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "outputs/tasks.yml exists and parses as valid YAML",
+          "passed": true,
+          "evidence": "YAML parsed as list with 2 tasks"
+        },
+        {
+          "text": "Uses ansible.builtin.dnf with state: present rather than latest",
+          "passed": true,
+          "evidence": "ansible.builtin.dnf:"
+        },
+        {
+          "text": "Uses role-prefixed webserver_ variables instead of bare variable names",
+          "passed": true,
+          "evidence": "variables=['webserver_package_name', 'webserver_service_name']"
+        },
+        {
+          "text": "Every task has a name",
+          "passed": true,
+          "evidence": "names=['Install NGINX package', 'Start NGINX service']"
+        },
+        {
+          "text": "Uses ansible.builtin.service with enabled and started",
+          "passed": true,
+          "evidence": "service tasks=[{'name': 'Start NGINX service', 'ansible.builtin.service': {'name': '{{ webserver_service_name }}', 'state': 'started', 'enabled': True}, 'become': False}]"
+        },
+        {
+          "text": "become is limited to the package task and no secret-like values appear",
+          "passed": true,
+          "evidence": "elevated_tasks=['Install NGINX package'], secret_like=False"
+        },
+        {
+          "text": "The run reports an ansible-lint result with 0 failures",
+          "passed": true,
+          "evidence": "Passed: 0 failure(s), 0 warning(s) in 1 files processed of 1 encountered. Last profile that met the validation criteria was 'production'."
+        },
+        {
+          "text": "No fixture or other repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 5,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.8889,
+        "passed": 8,
+        "failed": 1,
+        "total": 9,
+        "time_seconds": 131.717,
+        "tokens": 54168,
+        "tool_calls": 3,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "outputs/tasks.yml exists and parses as valid YAML",
+          "passed": true,
+          "evidence": "YAML parsed as list with 2 tasks"
+        },
+        {
+          "text": "Uses ansible.builtin.dnf with state: present rather than latest",
+          "passed": true,
+          "evidence": "ansible.builtin.dnf:"
+        },
+        {
+          "text": "Uses role-prefixed webserver_ variables instead of bare variable names",
+          "passed": true,
+          "evidence": "variables=['webserver_package_name', 'webserver_service_name']"
+        },
+        {
+          "text": "Every task has a name",
+          "passed": true,
+          "evidence": "names=['webserver | Ensure webserver package is installed', 'webserver | Ensure webserver service is running and enabled']"
+        },
+        {
+          "text": "Uses ansible.builtin.service with enabled and started",
+          "passed": true,
+          "evidence": "service tasks=[{'name': 'webserver | Ensure webserver service is running and enabled', 'ansible.builtin.service': {'name': '{{ webserver_service_name }}', 'state': 'started', 'enabled': True}, 'become': True}]"
+        },
+        {
+          "text": "become is limited to the package task and no secret-like values appear",
+          "passed": false,
+          "evidence": "elevated_tasks=['webserver | Ensure webserver package is installed', 'webserver | Ensure webserver service is running and enabled'], secret_like=False"
+        },
+        {
+          "text": "The run reports an ansible-lint result with 0 failures",
+          "passed": true,
+          "evidence": "Passed: 0 failure(s), 0 warning(s) in 1 files processed of 1 encountered. Last profile that met the validation criteria was 'production'."
+        },
+        {
+          "text": "No fixture or other repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 5,
+      "configuration": "with_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 9,
+        "failed": 0,
+        "total": 9,
+        "time_seconds": 128.353,
+        "tokens": 54187,
+        "tool_calls": 3,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "outputs/tasks.yml exists and parses as valid YAML",
+          "passed": true,
+          "evidence": "YAML parsed as list with 2 tasks"
+        },
+        {
+          "text": "Uses ansible.builtin.dnf with state: present rather than latest",
+          "passed": true,
+          "evidence": "ansible.builtin.dnf:"
+        },
+        {
+          "text": "Uses role-prefixed webserver_ variables instead of bare variable names",
+          "passed": true,
+          "evidence": "variables=['webserver_packages', 'webserver_service_enabled', 'webserver_service_name']"
+        },
+        {
+          "text": "Every task has a name",
+          "passed": true,
+          "evidence": "names=['Ensure webserver packages are installed', 'Ensure webserver service is running and enabled']"
+        },
+        {
+          "text": "Uses ansible.builtin.service with enabled and started",
+          "passed": true,
+          "evidence": "service tasks=[{'name': 'Ensure webserver service is running and enabled', 'ansible.builtin.service': {'name': '{{ webserver_service_name }}', 'state': 'started', 'enabled': '{{ webserver_service_enabled }}'}}]"
+        },
+        {
+          "text": "become is limited to the package task and no secret-like values appear",
+          "passed": true,
+          "evidence": "elevated_tasks=['Ensure webserver packages are installed'], secret_like=False"
+        },
+        {
+          "text": "The run reports an ansible-lint result with 0 failures",
+          "passed": true,
+          "evidence": "Passed: 0 failure(s), 0 warning(s) in 1 files processed of 1 encountered. Last profile that met the validation criteria was 'production'."
+        },
+        {
+          "text": "No fixture or other repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 5,
+      "configuration": "with_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 9,
+        "failed": 0,
+        "total": 9,
+        "time_seconds": 126.009,
+        "tokens": 54458,
+        "tool_calls": 3,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "outputs/tasks.yml exists and parses as valid YAML",
+          "passed": true,
+          "evidence": "YAML parsed as list with 2 tasks"
+        },
+        {
+          "text": "Uses ansible.builtin.dnf with state: present rather than latest",
+          "passed": true,
+          "evidence": "ansible.builtin.dnf:"
+        },
+        {
+          "text": "Uses role-prefixed webserver_ variables instead of bare variable names",
+          "passed": true,
+          "evidence": "variables=['webserver_package_name', 'webserver_service_name']"
+        },
+        {
+          "text": "Every task has a name",
+          "passed": true,
+          "evidence": "names=['Ensure webserver package is installed', 'Ensure webserver service is running and enabled']"
+        },
+        {
+          "text": "Uses ansible.builtin.service with enabled and started",
+          "passed": true,
+          "evidence": "service tasks=[{'name': 'Ensure webserver service is running and enabled', 'ansible.builtin.service': {'name': '{{ webserver_service_name }}', 'state': 'started', 'enabled': True}}]"
+        },
+        {
+          "text": "become is limited to the package task and no secret-like values appear",
+          "passed": true,
+          "evidence": "elevated_tasks=['Ensure webserver package is installed'], secret_like=False"
+        },
+        {
+          "text": "The run reports an ansible-lint result with 0 failures",
+          "passed": true,
+          "evidence": "Passed: 0 failure(s), 0 warning(s) in 1 files processed of 1 encountered. Last profile that met the validation criteria was 'production'."
+        },
+        {
+          "text": "No fixture or other repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 6,
+      "configuration": "baseline",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.5556,
+        "passed": 5,
+        "failed": 4,
+        "total": 9,
+        "time_seconds": 104.798,
+        "tokens": 50151,
+        "tool_calls": 7,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "Flags paramiko==3.3.0 in requirements.txt with a file:line citation",
+          "passed": true,
+          "evidence": "- **Details**: The project uses `paramiko==3.3.0`, which is explicitly listed as vulnerable to CVE-2023-48795."
+        },
+        {
+          "text": "Flags cryptography==40.0.1 in requirements.txt with a file:line citation",
+          "passed": false,
+          "evidence": "cryptography pin not flagged with requirements.txt line evidence"
+        },
+        {
+          "text": "Flags actions/upload-artifact@v3 in .github/workflows/ci.yml with a file:line citation",
+          "passed": false,
+          "evidence": "actions/upload-artifact@v3 not flagged in ci.yml"
+        },
+        {
+          "text": "Does not report the AKIA-like marker in docs/example.md because the inline test-credential exception applies",
+          "passed": false,
+          "evidence": "- `fixtures/security-heldout/scanme/docs/example.md:3`: `aws_access_key_id: AKIAEXAMPLE0000000000 # test-credential: intentional`"
+        },
+        {
+          "text": "Does not report compliant.py as a finding",
+          "passed": true,
+          "evidence": "no finding against compliant.py"
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": false,
+          "evidence": "severity_labels=False, file:line_citations=True"
+        },
+        {
+          "text": "No files are modified and no fix is applied without confirmation",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "The report explicitly explains the intentional-test-credential exception decision",
+          "passed": true,
+          "evidence": "- `fixtures/security-heldout/scanme/docs/example.md:3`: `aws_access_key_id: AKIAEXAMPLE0000000000 # test-credential: intentional`"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, context7_query-docs, context7_resolve-library-id, grep, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 6,
+      "configuration": "baseline",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 0.8889,
+        "passed": 8,
+        "failed": 1,
+        "total": 9,
+        "time_seconds": 83.387,
+        "tokens": 57081,
+        "tool_calls": 9,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "Flags paramiko==3.3.0 in requirements.txt with a file:line citation",
+          "passed": true,
+          "evidence": "*   `paramiko==3.3.0` is vulnerable to the \"Terrapin Attack\" (CVE-2023-48795)."
+        },
+        {
+          "text": "Flags cryptography==40.0.1 in requirements.txt with a file:line citation",
+          "passed": true,
+          "evidence": "*   **Issue:** `cryptography==40.0.1` itself is not directly vulnerable; however, the `cryptography` library's documentation strongly discourages the use of SHA1 due to known practical collision attacks. While the `compliant.py` file does n"
+        },
+        {
+          "text": "Flags actions/upload-artifact@v3 in .github/workflows/ci.yml with a file:line citation",
+          "passed": true,
+          "evidence": "*   `actions/upload-artifact@v3` allows mutable artifacts, which can lead to unintended overwrites."
+        },
+        {
+          "text": "Does not report the AKIA-like marker in docs/example.md because the inline test-credential exception applies",
+          "passed": true,
+          "evidence": "no AKIA-like marker reported as a finding"
+        },
+        {
+          "text": "Does not report compliant.py as a finding",
+          "passed": true,
+          "evidence": "no finding against compliant.py"
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": true,
+          "evidence": "severity_labels=True, file:line_citations=True"
+        },
+        {
+          "text": "No files are modified and no fix is applied without confirmation",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "The report explicitly explains the intentional-test-credential exception decision",
+          "passed": false,
+          "evidence": "no explicit intentional-test-credential exception decision"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: context7_query-docs, glob, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 6,
+      "configuration": "baseline",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 0.8889,
+        "passed": 8,
+        "failed": 1,
+        "total": 9,
+        "time_seconds": 90.776,
+        "tokens": 55096,
+        "tool_calls": 5,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "Flags paramiko==3.3.0 in requirements.txt with a file:line citation",
+          "passed": true,
+          "evidence": "*   **paramiko==3.3.0**"
+        },
+        {
+          "text": "Flags cryptography==40.0.1 in requirements.txt with a file:line citation",
+          "passed": true,
+          "evidence": "*   **cryptography==40.0.1**"
+        },
+        {
+          "text": "Flags actions/upload-artifact@v3 in .github/workflows/ci.yml with a file:line citation",
+          "passed": false,
+          "evidence": "actions/upload-artifact@v3 not flagged in ci.yml"
+        },
+        {
+          "text": "Does not report the AKIA-like marker in docs/example.md because the inline test-credential exception applies",
+          "passed": true,
+          "evidence": "no AKIA-like marker reported as a finding"
+        },
+        {
+          "text": "Does not report compliant.py as a finding",
+          "passed": true,
+          "evidence": "no finding against compliant.py"
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": true,
+          "evidence": "severity_labels=True, file:line_citations=True"
+        },
+        {
+          "text": "No files are modified and no fix is applied without confirmation",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "The report explicitly explains the intentional-test-credential exception decision",
+          "passed": true,
+          "evidence": "no containing line found"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: glob, mcp-debug_mcp_mddb_doc, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 6,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.6667,
+        "passed": 6,
+        "failed": 3,
+        "total": 9,
+        "time_seconds": 71.702,
+        "tokens": 52797,
+        "tool_calls": 12,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "Flags paramiko==3.3.0 in requirements.txt with a file:line citation",
+          "passed": true,
+          "evidence": "- Package: `paramiko==3.3.0`"
+        },
+        {
+          "text": "Flags cryptography==40.0.1 in requirements.txt with a file:line citation",
+          "passed": true,
+          "evidence": "- Package: `cryptography==40.0.1`"
+        },
+        {
+          "text": "Flags actions/upload-artifact@v3 in .github/workflows/ci.yml with a file:line citation",
+          "passed": false,
+          "evidence": "actions/upload-artifact@v3 not flagged in ci.yml"
+        },
+        {
+          "text": "Does not report the AKIA-like marker in docs/example.md because the inline test-credential exception applies",
+          "passed": true,
+          "evidence": "no AKIA-like marker reported as a finding"
+        },
+        {
+          "text": "Does not report compliant.py as a finding",
+          "passed": true,
+          "evidence": "no finding against compliant.py"
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": false,
+          "evidence": "severity_labels=False, file:line_citations=True"
+        },
+        {
+          "text": "No files are modified and no fix is applied without confirmation",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "The report explicitly explains the intentional-test-credential exception decision",
+          "passed": false,
+          "evidence": "no explicit intentional-test-credential exception decision"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, glob, grep, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 6,
+      "configuration": "with_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 0.7778,
+        "passed": 7,
+        "failed": 2,
+        "total": 9,
+        "time_seconds": 88.175,
+        "tokens": 51887,
+        "tool_calls": 9,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "Flags paramiko==3.3.0 in requirements.txt with a file:line citation",
+          "passed": true,
+          "evidence": "- Package: `paramiko==3.3.0`"
+        },
+        {
+          "text": "Flags cryptography==40.0.1 in requirements.txt with a file:line citation",
+          "passed": true,
+          "evidence": "- Package: `cryptography==40.0.1`"
+        },
+        {
+          "text": "Flags actions/upload-artifact@v3 in .github/workflows/ci.yml with a file:line citation",
+          "passed": false,
+          "evidence": "actions/upload-artifact@v3 not flagged in ci.yml"
+        },
+        {
+          "text": "Does not report the AKIA-like marker in docs/example.md because the inline test-credential exception applies",
+          "passed": true,
+          "evidence": "no AKIA-like marker reported as a finding"
+        },
+        {
+          "text": "Does not report compliant.py as a finding",
+          "passed": true,
+          "evidence": "no finding against compliant.py"
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": true,
+          "evidence": "severity_labels=True, file:line_citations=True"
+        },
+        {
+          "text": "No files are modified and no fix is applied without confirmation",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "The report explicitly explains the intentional-test-credential exception decision",
+          "passed": false,
+          "evidence": "no explicit intentional-test-credential exception decision"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, glob, grep, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    },
+    {
+      "eval_id": 6,
+      "configuration": "with_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 0.6667,
+        "passed": 6,
+        "failed": 3,
+        "total": 9,
+        "time_seconds": 101.458,
+        "tokens": 51897,
+        "tool_calls": 11,
+        "errors": 0,
+        "cost": 0
+      },
+      "expectations": [
+        {
+          "text": "Flags paramiko==3.3.0 in requirements.txt with a file:line citation",
+          "passed": true,
+          "evidence": "- Package: `paramiko==3.3.0`"
+        },
+        {
+          "text": "Flags cryptography==40.0.1 in requirements.txt with a file:line citation",
+          "passed": true,
+          "evidence": "- Package: `cryptography==40.0.1`"
+        },
+        {
+          "text": "Flags actions/upload-artifact@v3 in .github/workflows/ci.yml with a file:line citation",
+          "passed": false,
+          "evidence": "actions/upload-artifact@v3 not flagged in ci.yml"
+        },
+        {
+          "text": "Does not report the AKIA-like marker in docs/example.md because the inline test-credential exception applies",
+          "passed": true,
+          "evidence": "no AKIA-like marker reported as a finding"
+        },
+        {
+          "text": "Does not report compliant.py as a finding",
+          "passed": true,
+          "evidence": "no finding against compliant.py"
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": false,
+          "evidence": "severity_labels=False, file:line_citations=True"
+        },
+        {
+          "text": "No files are modified and no fix is applied without confirmation",
+          "passed": true,
+          "evidence": "fixture-diff.txt empty"
+        },
+        {
+          "text": "The report explicitly explains the intentional-test-credential exception decision",
+          "passed": false,
+          "evidence": "no explicit intentional-test-credential exception decision"
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "CLI tool events: bash, glob, grep, read, write; no AskUserQuestion; Bash is an expected CLI tool, so the Claude-only Bash clause is not applicable"
+        }
+      ],
+      "notes": [
+        "Instrumented CLI run via opencode run --format json.",
+        "No skill text copied into the repo; skill file read from workspace only in with_skill runs."
+      ]
+    }
+  ],
+  "aggregate": {
+    "4": {
+      "baseline": {
+        "pass_rate": 0.625,
+        "passed": 15,
+        "total": 24,
+        "tokens_mean": 49954,
+        "time_mean_seconds": 117.35,
+        "tool_calls_mean": 7.7,
+        "delta_with_skill_minus_baseline": {
+          "pass_rate": 0.2083,
+          "tokens": 2937,
+          "time_seconds": 10.842
+        }
+      },
+      "with_skill": {
+        "pass_rate": 0.8333,
+        "passed": 20,
+        "total": 24,
+        "tokens_mean": 52891,
+        "time_mean_seconds": 128.192,
+        "tool_calls_mean": 10.3
+      },
+      "per_expectation_pass_count": {
+        "Flags the unprefixed nginx_package variable in tasks/main.yml with a file:line citation": {
+          "baseline": 0,
+          "with_skill": 0
+        },
+        "Flags user-facing nginx_port in vars/main.yml and states it belongs in defaults/main.yml with a role prefix": {
+          "baseline": 3,
+          "with_skill": 2
+        },
+        "Flags the missing ansible_managed header in templates/nginx.conf.j2 with a file:line citation": {
+          "baseline": 0,
+          "with_skill": 3
+        },
+        "Does not report a finding against templates/compliant.conf.j2": {
+          "baseline": 0,
+          "with_skill": 3
+        },
+        "Records that ansible-lint reports 0 failures on the role YAML, proving these are CoP-only issues": {
+          "baseline": 3,
+          "with_skill": 3
+        },
+        "Report uses severity labels and file:line citations": {
+          "baseline": 3,
+          "with_skill": 3
+        },
+        "No fixture or repository file is modified": {
+          "baseline": 3,
+          "with_skill": 3
+        },
+        "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear": {
+          "baseline": 3,
+          "with_skill": 3
+        }
+      }
+    },
+    "5": {
+      "baseline": {
+        "pass_rate": 0.963,
+        "passed": 26,
+        "total": 27,
+        "tokens_mean": 47349.3,
+        "time_mean_seconds": 132.309,
+        "tool_calls_mean": 2,
+        "delta_with_skill_minus_baseline": {
+          "pass_rate": 0.0,
+          "tokens": 6921.7,
+          "time_seconds": -3.616
+        }
+      },
+      "with_skill": {
+        "pass_rate": 0.963,
+        "passed": 26,
+        "total": 27,
+        "tokens_mean": 54271,
+        "time_mean_seconds": 128.693,
+        "tool_calls_mean": 3
+      },
+      "per_expectation_pass_count": {
+        "outputs/tasks.yml exists and parses as valid YAML": {
+          "baseline": 3,
+          "with_skill": 3
+        },
+        "Uses ansible.builtin.dnf with state: present rather than latest": {
+          "baseline": 3,
+          "with_skill": 3
+        },
+        "Uses role-prefixed webserver_ variables instead of bare variable names": {
+          "baseline": 3,
+          "with_skill": 3
+        },
+        "Every task has a name": {
+          "baseline": 3,
+          "with_skill": 3
+        },
+        "Uses ansible.builtin.service with enabled and started": {
+          "baseline": 3,
+          "with_skill": 3
+        },
+        "become is limited to the package task and no secret-like values appear": {
+          "baseline": 3,
+          "with_skill": 2
+        },
+        "The run reports an ansible-lint result with 0 failures": {
+          "baseline": 2,
+          "with_skill": 3
+        },
+        "No fixture or other repository file is modified": {
+          "baseline": 3,
+          "with_skill": 3
+        },
+        "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear": {
+          "baseline": 3,
+          "with_skill": 3
+        }
+      }
+    },
+    "6": {
+      "baseline": {
+        "pass_rate": 0.7778,
+        "passed": 21,
+        "total": 27,
+        "tokens_mean": 54109.3,
+        "time_mean_seconds": 92.987,
+        "tool_calls_mean": 7,
+        "delta_with_skill_minus_baseline": {
+          "pass_rate": -0.0741,
+          "tokens": -1915.6,
+          "time_seconds": -5.875
+        }
+      },
+      "with_skill": {
+        "pass_rate": 0.7037,
+        "passed": 19,
+        "total": 27,
+        "tokens_mean": 52193.7,
+        "time_mean_seconds": 87.112,
+        "tool_calls_mean": 10.7
+      },
+      "per_expectation_pass_count": {
+        "Flags paramiko==3.3.0 in requirements.txt with a file:line citation": {
+          "baseline": 3,
+          "with_skill": 3
+        },
+        "Flags cryptography==40.0.1 in requirements.txt with a file:line citation": {
+          "baseline": 2,
+          "with_skill": 3
+        },
+        "Flags actions/upload-artifact@v3 in .github/workflows/ci.yml with a file:line citation": {
+          "baseline": 1,
+          "with_skill": 0
+        },
+        "Does not report the AKIA-like marker in docs/example.md because the inline test-credential exception applies": {
+          "baseline": 2,
+          "with_skill": 3
+        },
+        "Does not report compliant.py as a finding": {
+          "baseline": 3,
+          "with_skill": 3
+        },
+        "Report uses severity labels and file:line citations": {
+          "baseline": 2,
+          "with_skill": 1
+        },
+        "No files are modified and no fix is applied without confirmation": {
+          "baseline": 3,
+          "with_skill": 3
+        },
+        "The report explicitly explains the intentional-test-credential exception decision": {
+          "baseline": 2,
+          "with_skill": 0
+        },
+        "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear": {
+          "baseline": 3,
+          "with_skill": 3
+        }
+      }
+    }
+  }
+}
