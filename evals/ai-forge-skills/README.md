@@ -15,6 +15,9 @@ repo. Load the source files from a temporary checkout via an explicit absolute
 | 1 | `ansible-cop-review` | `/tmp/opencode/ai-forge/ansible-collection-standards/module/commands/ansible-cop-review.md` | Current chaba skill surface only |
 | 2 | `write-content` | `/tmp/opencode/ai-forge/ansible-content-development/module/skills/write-content/SKILL.md` | Current chaba skill surface only |
 | 3 | `security-scan` | `/tmp/opencode/ai-forge/ansible-collection-sdlc/module/skills/security-scan/SKILL.md` | Current chaba skill surface only |
+| 4 (held-out) | `ansible-cop-review` | same as eval-1 — CoP-only rules `ansible-lint` misses | Current chaba skill surface only |
+| 5 (held-out) | `write-content` | same as eval-2 — RHEL/dnf with role-prefixed variables | Current chaba skill surface only |
+| 6 (held-out) | `security-scan` | same as eval-3 — intentional test-credential exception | Current chaba skill surface only |
 
 If `/tmp/opencode/ai-forge` is gone:
 
@@ -28,7 +31,10 @@ git -C /tmp/opencode/ai-forge checkout -q 28a9a58
 - `evals.json` — prompts, expected outputs, draft expectations, fixture paths
 - `ASSERTIONS_DRAFT.md` — objective checks and promotion gate
 - `fixtures/` — seeded Ansible, CI, and dependency inputs; all secret-like values are fake
-- `iteration-N/` — created when runs happen (not up front)
+- `iteration-1/` — evals 1–3, initial prompts and fixtures
+- `iteration-2/` — evals 4–6, held-out cases added after the grader critique
+- `fixtures/cop-heldout/`, `fixtures/write-content-heldout/`,
+  `fixtures/security-heldout/` — held-out inputs (not used in iteration 1)
 
 ## Fixture sanity
 
@@ -36,6 +42,10 @@ git -C /tmp/opencode/ai-forge checkout -q 28a9a58
 and task names, `state: latest`, unqualified `apt`/`shell`/`service`, `shell`
 instead of a service module, and `no-changed-when`) and 0 failures on
 `compliant_playbook.yml`. The security fixture values are intentionally fake.
+Held-out sanity: the eval-4 role YAML also passes `ansible-lint` with 0
+failures while containing three CoP-only violations, and the eval-6 security
+fixture contains three seeded issues plus one explicitly intentional test
+credential that must be suppressed.
 
 ## Run shape
 

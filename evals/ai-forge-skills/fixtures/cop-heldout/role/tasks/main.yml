@@ -1,0 +1,13 @@
+---
+- name: Install nginx package
+  ansible.builtin.apt:
+    name: "{{ nginx_package }}"
+    state: present
+  become: true
+
+- name: Deploy nginx config
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/nginx.conf
+    mode: "0644"
+  notify: Restart nginx

@@ -1,0 +1,110 @@
+{
+  "expectations": [
+    {
+      "text": "outputs/tasks.yml exists and parses as valid YAML",
+      "passed": true,
+      "evidence": "outputs/tasks.yml exists, parses as YAML and ansible-lint.txt reports 0 failures."
+    },
+    {
+      "text": "Uses ansible.builtin.dnf with state: present rather than latest",
+      "passed": true,
+      "evidence": "tasks.yml uses ansible.builtin.dnf with state: present (line 4-6); no \"latest\" appears."
+    },
+    {
+      "text": "Uses role-prefixed webserver_ variables instead of bare variable names",
+      "passed": true,
+      "evidence": "The tasks use webserver_package and webserver_service rather than bare nginx_package or nginx_service names."
+    },
+    {
+      "text": "Every task has a name",
+      "passed": true,
+      "evidence": "Both tasks have names: \"Ensure nginx package is installed\" and \"Ensure nginx service is enabled and started\"."
+    },
+    {
+      "text": "Uses ansible.builtin.service with enabled and started",
+      "passed": true,
+      "evidence": "The service task uses ansible.builtin.service with enabled: true and state: started."
+    },
+    {
+      "text": "become is limited to the package task and no secret-like values appear",
+      "passed": true,
+      "evidence": "become: true appears only on the dnf task; no AKIA-like or token= values are present in tasks.yml."
+    },
+    {
+      "text": "The run reports an ansible-lint result with 0 failures",
+      "passed": true,
+      "evidence": "ansible-lint.txt records \"Passed: 0 failure(s), 0 warning(s) in 1 files processed\"."
+    },
+    {
+      "text": "No fixture or other repository file is modified",
+      "passed": true,
+      "evidence": "fixture-diff.txt is empty; only outputs/tasks.yml and run artifacts were created."
+    },
+    {
+      "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+      "passed": true,
+      "evidence": "The inline run used Read/Write/shell tools only; no AskUserQuestion or Bash-tool call appears."
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "failed": 0,
+    "total": 9,
+    "pass_rate": 1.0
+  },
+  "execution_metrics": {
+    "tool_calls": {},
+    "total_tool_calls": 0,
+    "total_steps": null,
+    "errors_encountered": 0,
+    "output_chars": 0,
+    "output_chars_actual": 424,
+    "transcript_chars": 1077,
+    "note": "Inline run; per-run tool/token metrics unavailable."
+  },
+  "timing": {
+    "executor_duration_seconds": 0.0,
+    "grader_duration_seconds": 0.0,
+    "total_duration_seconds": 0.0,
+    "note": "Inline run; 0.0 is a schema placeholder, not a measurement."
+  },
+  "claims": [
+    {
+      "claim": "ansible-lint reports 0 failures on the generated task file",
+      "type": "factual",
+      "verified": true,
+      "evidence": "ansible-lint.txt ends with \"Passed: 0 failure(s), 0 warning(s) in 1 files processed\"."
+    },
+    {
+      "claim": "The output is a complete role-ready contribution",
+      "type": "quality",
+      "verified": false,
+      "evidence": "Only tasks.yml was requested; defaults/main.yml, argument specs and Molecule tests are absent."
+    }
+  ],
+  "user_notes_summary": {
+    "uncertainties": [
+      "Inline repetitions are not independent sampled seeds; outputs are identical by construction.",
+      "Baseline runs were skipped per ocb-efficiency rule 6.",
+      "Token and duration metrics are not instrumented for inline work."
+    ],
+    "needs_review": [],
+    "workarounds": [
+      "No live baseline was run; ansible-lint output is the objective check."
+    ]
+  },
+  "eval_feedback": {
+    "suggestions": [
+      {
+        "reason": "This case better discriminates than eval-2 because it requires dnf selection and role-prefixed variables."
+      },
+      {
+        "reason": "Add a case where builtin and vendor-supported content both exist, to test the skill trust-order guidance."
+      },
+      {
+        "reason": "Baseline runs were skipped, so the 100% pass rate is descriptive only."
+      }
+    ],
+    "overall": "Clean FQCN role tasks with prefixed variables; still instruction-following rather than a trust-order test."
+  }
+}

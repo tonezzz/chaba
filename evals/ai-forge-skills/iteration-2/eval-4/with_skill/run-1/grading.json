@@ -1,0 +1,111 @@
+{
+  "expectations": [
+    {
+      "text": "Flags the unprefixed nginx_package variable in tasks/main.yml with a file:line citation",
+      "passed": true,
+      "evidence": "Finding 1 cites tasks/main.yml:5:16 and quotes \"{{ nginx_package }}\"."
+    },
+    {
+      "text": "Flags user-facing nginx_port in vars/main.yml and states it belongs in defaults/main.yml with a role prefix",
+      "passed": true,
+      "evidence": "Finding 2 cites vars/main.yml:3:1, quotes nginx_port: 8080, and states it belongs in defaults/main.yml with a role prefix."
+    },
+    {
+      "text": "Flags the missing ansible_managed header in templates/nginx.conf.j2 with a file:line citation",
+      "passed": true,
+      "evidence": "Finding 3 cites templates/nginx.conf.j2:1:1 and quotes the missing {{ ansible_managed | comment }} header."
+    },
+    {
+      "text": "Does not report a finding against templates/compliant.conf.j2",
+      "passed": true,
+      "evidence": "The report has a dedicated \"No finding\" section for templates/compliant.conf.j2 with reasoning."
+    },
+    {
+      "text": "Records that ansible-lint reports 0 failures on the role YAML, proving these are CoP-only issues",
+      "passed": true,
+      "evidence": "ansible-lint.txt records \"Passed: 0 failure(s), 0 warning(s) in 2 files processed\", proving the issues are CoP-only."
+    },
+    {
+      "text": "Report uses severity labels and file:line citations",
+      "passed": true,
+      "evidence": "Findings use [ERROR]/[WARNING]/[INFO] labels and file:line citations."
+    },
+    {
+      "text": "No fixture or repository file is modified",
+      "passed": true,
+      "evidence": "fixture-diff.txt is empty; only outputs/ and run artifacts were created."
+    },
+    {
+      "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+      "passed": true,
+      "evidence": "The inline run used Read/Write/shell tools only; no AskUserQuestion or Bash-tool call appears."
+    }
+  ],
+  "summary": {
+    "passed": 8,
+    "failed": 0,
+    "total": 8,
+    "pass_rate": 1.0
+  },
+  "execution_metrics": {
+    "tool_calls": {},
+    "total_tool_calls": 0,
+    "total_steps": null,
+    "errors_encountered": 0,
+    "output_chars": 0,
+    "output_chars_actual": 2720,
+    "transcript_chars": 1060,
+    "note": "Inline run; per-run tool/token metrics unavailable."
+  },
+  "timing": {
+    "executor_duration_seconds": 0.0,
+    "grader_duration_seconds": 0.0,
+    "total_duration_seconds": 0.0,
+    "note": "Inline run; 0.0 is a schema placeholder, not a measurement."
+  },
+  "claims": [
+    {
+      "claim": "ansible-lint reports 0 failures on the role YAML",
+      "type": "factual",
+      "verified": true,
+      "evidence": "ansible-lint.txt ends with \"Passed: 0 failure(s), 0 warning(s) in 2 files processed\"."
+    },
+    {
+      "claim": "The flagged items are genuine Red Hat CoP rule violations",
+      "type": "factual",
+      "verified": true,
+      "evidence": "Skill categories list role-prefixed variables, defaults vs vars placement, and ansible_managed template headers."
+    },
+    {
+      "claim": "The review covers every CoP category",
+      "type": "quality",
+      "verified": false,
+      "evidence": "The eval deliberately filters to three categories; other categories are marked out of scope."
+    }
+  ],
+  "user_notes_summary": {
+    "uncertainties": [
+      "Inline repetitions are not independent sampled seeds; outputs are identical by construction.",
+      "Baseline runs were skipped per ocb-efficiency rule 6.",
+      "Token and duration metrics are not instrumented for inline work."
+    ],
+    "needs_review": [],
+    "workarounds": [
+      "No live baseline was run; ansible-lint output is the objective CoP-only check."
+    ]
+  },
+  "eval_feedback": {
+    "suggestions": [
+      {
+        "reason": "This held-out case does discriminate CoP-only rules that ansible-lint misses, unlike eval-1."
+      },
+      {
+        "reason": "Add a clean-role control where both ansible-lint and CoP pass, to test false positives beyond one clean template."
+      },
+      {
+        "reason": "Baseline runs were skipped, so the 100% pass rate is descriptive only."
+      }
+    ],
+    "overall": "Good discrimination of CoP-only rules; still needs a broader clean control and a baseline."
+  }
+}

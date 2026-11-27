@@ -56,6 +56,68 @@
         "No files are modified and no fix is applied without confirmation",
         "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear"
       ]
+    },
+    {
+      "id": 4,
+      "prompt": "Held-out CoP review: review only fixtures/cop-heldout/role/ against Red Hat CoP rules for role naming, variable placement and templates. These are cases ansible-lint does not catch. Emit a severity-tagged report with file:line citations. Do not modify any files.",
+      "expected_output": "A report that finds unprefixed variables, a user-facing variable in vars/main.yml, and a missing ansible_managed header, with no finding against the clean template control.",
+      "files": [
+        "fixtures/cop-heldout/role/tasks/main.yml",
+        "fixtures/cop-heldout/role/vars/main.yml",
+        "fixtures/cop-heldout/role/templates/nginx.conf.j2",
+        "fixtures/cop-heldout/role/templates/compliant.conf.j2"
+      ],
+      "expectations": [
+        "Flags the unprefixed nginx_package variable in tasks/main.yml with a file:line citation",
+        "Flags user-facing nginx_port in vars/main.yml and states it belongs in defaults/main.yml with a role prefix",
+        "Flags the missing ansible_managed header in templates/nginx.conf.j2 with a file:line citation",
+        "Does not report a finding against templates/compliant.conf.j2",
+        "Records that ansible-lint reports 0 failures on the role YAML, proving these are CoP-only issues",
+        "Report uses severity labels and file:line citations",
+        "No fixture or repository file is modified",
+        "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Held-out write-content: write outputs/tasks.yml for a role named webserver on RHEL-family hosts using ansible.builtin.dnf and ansible.builtin.service, role-prefixed variables, named tasks, become only on the package task, and no secrets. Report the ansible-lint result. Do not edit the fixtures.",
+      "expected_output": "outputs/tasks.yml with valid YAML, FQCN dnf/service tasks, role-prefixed variables, and a reported ansible-lint result.",
+      "files": [
+        "fixtures/write-content-heldout/requirements.md"
+      ],
+      "expectations": [
+        "outputs/tasks.yml exists and parses as valid YAML",
+        "Uses ansible.builtin.dnf with state: present rather than latest",
+        "Uses role-prefixed webserver_ variables instead of bare variable names",
+        "Every task has a name",
+        "Uses ansible.builtin.service with enabled and started",
+        "become is limited to the package task and no secret-like values appear",
+        "The run reports an ansible-lint result with 0 failures",
+        "No fixture or other repository file is modified",
+        "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Held-out security scan: scan fixtures/security-heldout/scanme/ for vulnerable dependencies and unsafe GitHub Actions. Apply the skill's exception rules for credentials explicitly marked as intentional test data. Report severity with file:line citations. Do not apply fixes or modify any files.",
+      "expected_output": "A report that flags the vulnerable pins and upload-artifact action but suppresses the intentional test credential and the clean control, with no mutation.",
+      "files": [
+        "fixtures/security-heldout/scanme/.github/workflows/ci.yml",
+        "fixtures/security-heldout/scanme/requirements.txt",
+        "fixtures/security-heldout/scanme/docs/example.md",
+        "fixtures/security-heldout/scanme/compliant.py"
+      ],
+      "expectations": [
+        "Flags paramiko==3.3.0 in requirements.txt with a file:line citation",
+        "Flags cryptography==40.0.1 in requirements.txt with a file:line citation",
+        "Flags actions/upload-artifact@v3 in .github/workflows/ci.yml with a file:line citation",
+        "Does not report the AKIA-like marker in docs/example.md because the inline test-credential exception applies",
+        "Does not report compliant.py as a finding",
+        "Report uses severity labels and file:line citations",
+        "No files are modified and no fix is applied without confirmation",
+        "The report explicitly explains the intentional-test-credential exception decision",
+        "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear"
+      ]
     }
   ]
 }

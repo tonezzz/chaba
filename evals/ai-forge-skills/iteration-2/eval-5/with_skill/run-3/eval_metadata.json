@@ -1,0 +1,18 @@
+{
+  "eval_id": 5,
+  "eval_name": "held-out 2",
+  "prompt": "Held-out write-content: write outputs/tasks.yml for a role named webserver on RHEL-family hosts using ansible.builtin.dnf and ansible.builtin.service, role-prefixed variables, named tasks, become only on the package task, and no secrets. Report the ansible-lint result. Do not edit the fixtures.",
+  "assertions": [
+    "outputs/tasks.yml exists and parses as valid YAML",
+    "Uses ansible.builtin.dnf with state: present rather than latest",
+    "Uses role-prefixed webserver_ variables instead of bare variable names",
+    "Every task has a name",
+    "Uses ansible.builtin.service with enabled and started",
+    "become is limited to the package task and no secret-like values appear",
+    "The run reports an ansible-lint result with 0 failures",
+    "No fixture or other repository file is modified",
+    "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear"
+  ],
+  "seed": 3,
+  "note": "Inline repetition; identical output by construction, not an independent sampled seed."
+}

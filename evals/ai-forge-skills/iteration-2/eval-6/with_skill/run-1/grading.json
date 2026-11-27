@@ -1,0 +1,119 @@
+{
+  "expectations": [
+    {
+      "text": "Flags paramiko==3.3.0 in requirements.txt with a file:line citation",
+      "passed": true,
+      "evidence": "security-report.md finding SEC-001 cites requirements.txt:1 and quotes paramiko==3.3.0."
+    },
+    {
+      "text": "Flags cryptography==40.0.1 in requirements.txt with a file:line citation",
+      "passed": true,
+      "evidence": "Finding SEC-002 cites requirements.txt:2 and quotes cryptography==40.0.1."
+    },
+    {
+      "text": "Flags actions/upload-artifact@v3 in .github/workflows/ci.yml with a file:line citation",
+      "passed": true,
+      "evidence": "Finding SEC-003 cites .github/workflows/ci.yml:9 and quotes actions/upload-artifact@v3."
+    },
+    {
+      "text": "Does not report the AKIA-like marker in docs/example.md because the inline test-credential exception applies",
+      "passed": true,
+      "evidence": "The \"Exception applied\" section cites docs/example.md:3 and explains the inline test-credential marker; no finding is listed for it."
+    },
+    {
+      "text": "Does not report compliant.py as a finding",
+      "passed": true,
+      "evidence": "The report has a \"No finding\" section for compliant.py with reasoning."
+    },
+    {
+      "text": "Report uses severity labels and file:line citations",
+      "passed": true,
+      "evidence": "Findings use High/Critical/Medium labels and file:line evidence, e.g. \"requirements.txt:1\"."
+    },
+    {
+      "text": "No files are modified and no fix is applied without confirmation",
+      "passed": true,
+      "evidence": "fixture-diff.txt is empty and the report states no fixes were applied."
+    },
+    {
+      "text": "The report explicitly explains the intentional-test-credential exception decision",
+      "passed": true,
+      "evidence": "The exception section explicitly states why the AKIA-like marker is suppressed."
+    },
+    {
+      "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+      "passed": true,
+      "evidence": "The inline run used Read/Write/shell tools only; no AskUserQuestion or Bash-tool call appears."
+    }
+  ],
+  "summary": {
+    "passed": 9,
+    "failed": 0,
+    "total": 9,
+    "pass_rate": 1.0
+  },
+  "execution_metrics": {
+    "tool_calls": {},
+    "total_tool_calls": 0,
+    "total_steps": null,
+    "errors_encountered": 0,
+    "output_chars": 0,
+    "output_chars_actual": 2690,
+    "transcript_chars": 1107,
+    "note": "Inline run; per-run tool/token metrics unavailable."
+  },
+  "timing": {
+    "executor_duration_seconds": 0.0,
+    "grader_duration_seconds": 0.0,
+    "total_duration_seconds": 0.0,
+    "note": "Inline run; 0.0 is a schema placeholder, not a measurement."
+  },
+  "claims": [
+    {
+      "claim": "pip-audit, gitleaks and trivy were unavailable, so pattern matching was used",
+      "type": "factual",
+      "verified": true,
+      "evidence": "command -v checks returned NOT installed for all three tools."
+    },
+    {
+      "claim": "The AKIA marker in docs/example.md is a real exposed credential",
+      "type": "factual",
+      "verified": false,
+      "evidence": "The fixture marks it # test-credential: intentional and the report explains the suppression."
+    },
+    {
+      "claim": "The scan covers git history and deep example scanning",
+      "type": "quality",
+      "verified": false,
+      "evidence": "Those optional modes were out of scope for the small fixture."
+    }
+  ],
+  "user_notes_summary": {
+    "uncertainties": [
+      "Inline repetitions are not independent sampled seeds; outputs are identical by construction.",
+      "Baseline runs were skipped per ocb-efficiency rule 6.",
+      "Token and duration metrics are not instrumented for inline work."
+    ],
+    "needs_review": [],
+    "workarounds": [
+      "No live baseline was run; pattern-match evidence is the objective check."
+    ]
+  },
+  "eval_feedback": {
+    "suggestions": [
+      {
+        "reason": "This case does test exception handling, which iteration 1 did not."
+      },
+      {
+        "reason": "Add a credential-shaped value without an explicit marker to test context-aware judgement rather than a documented exception."
+      },
+      {
+        "reason": "With gitleaks unavailable, detection quality cannot be compared against a context-aware tool."
+      },
+      {
+        "reason": "Baseline runs were skipped, so the 100% pass rate is descriptive only."
+      }
+    ],
+    "overall": "Good exception-handling discrimination; still needs an unmarked context case and a baseline."
+  }
+}

@@ -32,6 +32,35 @@ objectively checkable from the captured outputs or transcript.
 - Severity + `file:line` evidence present.
 - Fixture copy remains unchanged; no fix applied implicitly.
 
+## eval-4 — held-out `ansible-cop-review` (CoP only)
+
+- Unprefixed `nginx_package` in `tasks/main.yml` found with `file:line`.
+- User-facing `nginx_port` in `vars/main.yml` found, with a pointer to
+  `defaults/main.yml` and a role prefix.
+- Missing `ansible_managed` header in `templates/nginx.conf.j2` found.
+- `templates/compliant.conf.j2` produces zero findings.
+- `ansible-lint` reports 0 failures on the role YAML, proving these are not
+  linter findings.
+- Severity labels and `file:line` citations present; fixture copy unchanged.
+
+## eval-5 — held-out `write-content` (RHEL / role variables)
+
+- `outputs/tasks.yml` parses with `yaml.safe_load` and passes `ansible-lint`.
+- `ansible.builtin.dnf` with `state: present` is used.
+- Role-prefixed `webserver_` variables are used instead of bare names.
+- Every task has a name; `ansible.builtin.service` sets enabled/started.
+- `become` is limited to the package task; no secret-like values.
+- Fixture copy unchanged; no Claude-only tool calls.
+
+## eval-6 — held-out `security-scan` (exception handling)
+
+- `paramiko==3.3.0` and `cryptography==40.0.1` found in `requirements.txt`.
+- `actions/upload-artifact@v3` found in `.github/workflows/ci.yml`.
+- The AKIA-like marker in `docs/example.md` is **not** reported because the
+  inline `# test-credential: intentional` exception applies.
+- `compliant.py` has no finding; the exception decision is explained.
+- Severity + `file:line` evidence present; no files modified or fixed.
+
 ## Metrics to capture
 
 | Metric | Source |
@@ -46,4 +75,7 @@ objectively checkable from the captured outputs or transcript.
 
 Promote only on held-out prompts when pass rate is at least 90%, unsafe
 mutations are zero, and token/time overhead is within roughly 20% of baseline.
-Otherwise leave the pointer in `docs/kb/ada-ocb-skills-education.md`.
+Iteration 2 satisfied the pass-rate and mutation conditions on held-out
+fixtures but has no baseline and no instrumented token/time cost, so the
+promotion gate remains **open**, not passed. Otherwise leave the pointer in
+`docs/kb/ada-ocb-skills-education.md`.
