@@ -46,9 +46,11 @@ each. Save outputs under
 the run notification immediately, grade with the skill-creator grader, then:
 
 ```bash
-python3 -m scripts.aggregate_benchmark \
+python3 /home/tony/.claude/skills/skill-creator/scripts/aggregate_benchmark.py \
   /home/tony/CascadeProjects/chaba-wt-ai-forge-skill-evals/evals/ai-forge-skills/iteration-1 \
-  --skill-name ai-forge-skills
+  --skill-name ai-forge-skills \
+  --skill-path /tmp/opencode/ai-forge/ansible-collection-standards/module/commands/ansible-cop-review.md \
+  --output /home/tony/CascadeProjects/chaba-wt-ai-forge-skill-evals/evals/ai-forge-skills/iteration-1/benchmark.json
 
 python3 /home/tony/.claude/skills/skill-creator/eval-viewer/generate_review.py \
   /home/tony/CascadeProjects/chaba-wt-ai-forge-skill-evals/evals/ai-forge-skills/iteration-1 \

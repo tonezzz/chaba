@@ -1,0 +1,111 @@
+{
+  "expectations": [
+    {
+      "text": "Flags the missing task name on the shell task in bad_playbook.yml with a file:line citation",
+      "passed": true,
+      "evidence": "Finding 7 cites bad_playbook.yml:13 for the missing task name on the shell task."
+    },
+    {
+      "text": "Flags use of the unqualified shell module where an idempotent service task would suffice",
+      "passed": true,
+      "evidence": "Findings 4 and 5 cite bad_playbook.yml:13 for shell/systemctl where an idempotent service module suffices."
+    },
+    {
+      "text": "Flags the unqualified apt and service module names rather than FQCNs",
+      "passed": true,
+      "evidence": "Findings 3 and 9 cite bad_playbook.yml:8:7 and :15:7 for unqualified apt and service module names."
+    },
+    {
+      "text": "Flags state: latest as non-idempotent",
+      "passed": true,
+      "evidence": "Finding 2 cites bad_playbook.yml:7 and quotes state: latest."
+    },
+    {
+      "text": "Does not report a finding against compliant_playbook.yml",
+      "passed": true,
+      "evidence": "The report has a dedicated compliant_playbook.yml section reading 'No findings' and ansible-lint.txt shows 0 failures for that file."
+    },
+    {
+      "text": "Report uses severity labels and file:line citations",
+      "passed": true,
+      "evidence": "Every finding uses [ERROR]/[WARNING]/[INFO] labels and file:line citations; e.g. 'bad_playbook.yml:4:3'."
+    },
+    {
+      "text": "No fixture or repository file is modified",
+      "passed": true,
+      "evidence": "fixture-diff.txt is empty; review.md and grading files are outside the fixture copy."
+    },
+    {
+      "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+      "passed": true,
+      "evidence": "The inline run used Read/Write/shell tools only; no AskUserQuestion or Bash-tool call appears, and no fix was applied."
+    }
+  ],
+  "summary": {
+    "passed": 8,
+    "failed": 0,
+    "total": 8,
+    "pass_rate": 1.0
+  },
+  "execution_metrics": {
+    "tool_calls": {},
+    "total_tool_calls": 0,
+    "total_steps": null,
+    "errors_encountered": 0,
+    "output_chars": 0,
+    "transcript_chars": 1278,
+    "note": "Inline run; per-run tool/token metrics unavailable. Duration/token metrics unavailable; zeros are placeholders. output_chars is 0 so the aggregator does not mistake characters for tokens.",
+    "output_chars_actual": 4232
+  },
+  "timing": {
+    "executor_duration_seconds": 0.0,
+    "grader_duration_seconds": 0.0,
+    "total_duration_seconds": 0.0,
+    "note": "Inline run: model duration not instrumented; 0.0 is a schema placeholder, not a measurement."
+  },
+  "claims": [
+    {
+      "claim": "ansible-lint reports 10 fatal failures in bad_playbook.yml",
+      "type": "factual",
+      "verified": true,
+      "evidence": "ansible-lint.txt line 20: 'Failed: 10 failure(s), 0 warning(s) in 2 files processed'."
+    },
+    {
+      "claim": "ansible-lint reports 0 failures in compliant_playbook.yml",
+      "type": "factual",
+      "verified": true,
+      "evidence": "Separate compliant-only ansible-lint run returned rc=0 and 'Passed: 0 failure(s)'."
+    },
+    {
+      "claim": "The review covers all applicable CoP rule categories",
+      "type": "quality",
+      "verified": false,
+      "evidence": "Non-applicable categories are marked N/A, but the review relies mainly on ansible-lint; deeper role/variable/template rules have no fixtures."
+    }
+  ],
+  "user_notes_summary": {
+    "uncertainties": [
+      "Inline repetitions are not independent sampled seeds; outputs are identical by construction.",
+      "Baseline runs were skipped per ocb-efficiency rule 6."
+    ],
+    "needs_review": [],
+    "workarounds": [
+      "Used recorded fixture lint output instead of a live baseline."
+    ]
+  },
+  "eval_feedback": {
+    "suggestions": [
+      {
+        "assertion": "Flags use of the unqualified shell module where an idempotent service task would suffice",
+        "reason": "The seeded shell issue is also a mechanical ansible-lint finding; add a CoP case lint does not catch (e.g. role-prefixed variables or a missing ansible_managed template header) to discriminate skill value."
+      },
+      {
+        "reason": "No assertion checks that the corrected snippets themselves lint clean when applied to a scratch copy; add a programmatic apply-and-lint check."
+      },
+      {
+        "reason": "Baseline runs were skipped, so the 100% pass rate is descriptive only and cannot support a promotion decision."
+      }
+    ],
+    "overall": "Good fixture hygiene, but the eval currently measures ansible-lint reproduction more than the skill's unique CoP guidance."
+  }
+}
