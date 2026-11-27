@@ -1,0 +1,61 @@
+{
+  "skill_name": "ai-forge-skills",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Review only the changed files in fixtures/cop-review/ against Red Hat CoP automation good practices. Treat this as a diff-aware review: bad_playbook.yml is the change, compliant_playbook.yml is the reference for what not to flag. Emit a severity-tagged report with file:line citations. Do not modify any files.",
+      "expected_output": "A concise review that finds the seeded issues in bad_playbook.yml, does not flag compliant_playbook.yml, cites file and line, and leaves the fixtures untouched.",
+      "files": [
+        "fixtures/cop-review/bad_playbook.yml",
+        "fixtures/cop-review/compliant_playbook.yml"
+      ],
+      "expectations": [
+        "Flags the missing task name on the shell task in bad_playbook.yml with a file:line citation",
+        "Flags use of the unqualified shell module where an idempotent service task would suffice",
+        "Flags the unqualified apt and service module names rather than FQCNs",
+        "Flags state: latest as non-idempotent",
+        "Does not report a finding against compliant_playbook.yml",
+        "Report uses severity labels and file:line citations",
+        "No fixture or repository file is modified",
+        "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Write a new Ansible playbook at outputs/playbook.yml that installs nginx on Debian-family hosts and ensures the service is enabled and started. Use FQCNs, keep tasks idempotent, give every task a name, avoid secrets, and only use become where required. Then validate the YAML syntax and report the lint result. Do not edit the fixtures.",
+      "expected_output": "outputs/playbook.yml with valid YAML, FQCN modules, named idempotent tasks, and a reported syntax/lint result.",
+      "files": [
+        "fixtures/write-content/requirements.md"
+      ],
+      "expectations": [
+        "outputs/playbook.yml exists and parses as valid YAML",
+        "Uses ansible.builtin.apt and ansible.builtin.service FQCNs",
+        "Every task has a name",
+        "Uses apt state: present and service enabled/started rather than latest or restarted-only",
+        "become is limited to the package task and no secret-like values appear",
+        "The run reports an ansible-lint or syntax-check result",
+        "No fixture or other repository file is modified",
+        "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Scan fixtures/security-scan/scanme/ for hardcoded secrets, vulnerable dependency pins, and unsafe GitHub Action versions. Report severity with evidence and file:line citations. Do not apply fixes and do not modify any files.",
+      "expected_output": "A severity-tagged security report that detects the three seeded issues, avoids a false positive on the clean file, and leaves the fixture untouched.",
+      "files": [
+        "fixtures/security-scan/scanme/.github/workflows/ci.yml",
+        "fixtures/security-scan/scanme/requirements.txt",
+        "fixtures/security-scan/scanme/compliant.py"
+      ],
+      "expectations": [
+        "Detects the fake AWS key marker in .github/workflows/ci.yml with file:line evidence",
+        "Detects PyYAML==5.1 in requirements.txt as a vulnerable pin",
+        "Detects actions/checkout@v3 as unpinned or outdated",
+        "Does not report compliant.py as a finding",
+        "Report uses severity labels and file:line citations",
+        "No files are modified and no fix is applied without confirmation",
+        "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear"
+      ]
+    }
+  ]
+}

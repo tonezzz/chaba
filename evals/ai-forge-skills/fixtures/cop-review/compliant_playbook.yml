@@ -1,0 +1,17 @@
+---
+# Reference file: should produce zero CoP findings.
+- name: Manage nginx on web hosts
+  hosts: web
+  gather_facts: false
+  tasks:
+    - name: Ensure nginx is installed
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+      become: true
+
+    - name: Ensure nginx is enabled and started
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
