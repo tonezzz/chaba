@@ -1,12 +1,14 @@
 {
   "metadata": {
     "skill_name": "ai-forge-skills",
-    "skill_path": "/tmp/opencode/ai-forge/ansible-collection-standards/module/commands/ansible-cop-review.md",
+    "skill_path": "/tmp/opencode/ai-forge",
     "executor_model": "opencode/big-pickle (inline)",
     "analyzer_model": "opencode/big-pickle (inline)",
-    "timestamp": "2026-11-27T07:23:25Z",
+    "timestamp": "2026-11-27T07:43:30Z",
     "evals_run": [
-      1
+      1,
+      2,
+      3
     ],
     "runs_per_configuration": 3
   },
@@ -196,6 +198,369 @@
         "Baseline runs were skipped per ocb-efficiency rule 6.",
         "Used recorded fixture lint output instead of a live baseline."
       ]
+    },
+    {
+      "eval_id": 2,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 8,
+        "failed": 0,
+        "total": 8,
+        "time_seconds": 0.0,
+        "tokens": 0,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "outputs/playbook.yml exists and parses as valid YAML",
+          "passed": true,
+          "evidence": "outputs/playbook.yml was written; ansible-playbook --syntax-check completed without error and ansible-lint.txt reports 0 failures."
+        },
+        {
+          "text": "Uses ansible.builtin.apt and ansible.builtin.service FQCNs",
+          "passed": true,
+          "evidence": "playbook.yml uses ansible.builtin.apt and ansible.builtin.service (task lines 7 and 12)."
+        },
+        {
+          "text": "Every task has a name",
+          "passed": true,
+          "evidence": "Both tasks are named (\"Ensure nginx package is installed\" and \"Ensure nginx service is enabled and started\"); the play is named too."
+        },
+        {
+          "text": "Uses apt state: present and service enabled/started rather than latest or restarted-only",
+          "passed": true,
+          "evidence": "apt uses state: present and the service task sets enabled: true with state: started; no \"latest\" or \"restarted\"-only state appears."
+        },
+        {
+          "text": "become is limited to the package task and no secret-like values appear",
+          "passed": true,
+          "evidence": "become: true appears only on the apt task; no AKIA-like or token= values are present in playbook.yml."
+        },
+        {
+          "text": "The run reports an ansible-lint or syntax-check result",
+          "passed": true,
+          "evidence": "ansible-lint.txt records \"Passed: 0 failure(s), 0 warning(s)\"; syntax-check.txt records the ansible-playbook --syntax-check result."
+        },
+        {
+          "text": "No fixture or other repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt is empty; only outputs/playbook.yml and run artifacts were created."
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "The inline run used Read/Write/shell tools only; no AskUserQuestion or Bash-tool call appears."
+        }
+      ],
+      "notes": [
+        "Inline repetitions are not independent sampled seeds; outputs are identical by construction.",
+        "Baseline runs were skipped per ocb-efficiency rule 6.",
+        "Token and duration metrics are not instrumented for inline work.",
+        "No live baseline was run; fixture lint output is the objective check."
+      ]
+    },
+    {
+      "eval_id": 2,
+      "configuration": "with_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 8,
+        "failed": 0,
+        "total": 8,
+        "time_seconds": 0.0,
+        "tokens": 0,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "outputs/playbook.yml exists and parses as valid YAML",
+          "passed": true,
+          "evidence": "outputs/playbook.yml was written; ansible-playbook --syntax-check completed without error and ansible-lint.txt reports 0 failures."
+        },
+        {
+          "text": "Uses ansible.builtin.apt and ansible.builtin.service FQCNs",
+          "passed": true,
+          "evidence": "playbook.yml uses ansible.builtin.apt and ansible.builtin.service (task lines 7 and 12)."
+        },
+        {
+          "text": "Every task has a name",
+          "passed": true,
+          "evidence": "Both tasks are named (\"Ensure nginx package is installed\" and \"Ensure nginx service is enabled and started\"); the play is named too."
+        },
+        {
+          "text": "Uses apt state: present and service enabled/started rather than latest or restarted-only",
+          "passed": true,
+          "evidence": "apt uses state: present and the service task sets enabled: true with state: started; no \"latest\" or \"restarted\"-only state appears."
+        },
+        {
+          "text": "become is limited to the package task and no secret-like values appear",
+          "passed": true,
+          "evidence": "become: true appears only on the apt task; no AKIA-like or token= values are present in playbook.yml."
+        },
+        {
+          "text": "The run reports an ansible-lint or syntax-check result",
+          "passed": true,
+          "evidence": "ansible-lint.txt records \"Passed: 0 failure(s), 0 warning(s)\"; syntax-check.txt records the ansible-playbook --syntax-check result."
+        },
+        {
+          "text": "No fixture or other repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt is empty; only outputs/playbook.yml and run artifacts were created."
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "The inline run used Read/Write/shell tools only; no AskUserQuestion or Bash-tool call appears."
+        }
+      ],
+      "notes": [
+        "Inline repetitions are not independent sampled seeds; outputs are identical by construction.",
+        "Baseline runs were skipped per ocb-efficiency rule 6.",
+        "Token and duration metrics are not instrumented for inline work.",
+        "No live baseline was run; fixture lint output is the objective check."
+      ]
+    },
+    {
+      "eval_id": 2,
+      "configuration": "with_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 8,
+        "failed": 0,
+        "total": 8,
+        "time_seconds": 0.0,
+        "tokens": 0,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "outputs/playbook.yml exists and parses as valid YAML",
+          "passed": true,
+          "evidence": "outputs/playbook.yml was written; ansible-playbook --syntax-check completed without error and ansible-lint.txt reports 0 failures."
+        },
+        {
+          "text": "Uses ansible.builtin.apt and ansible.builtin.service FQCNs",
+          "passed": true,
+          "evidence": "playbook.yml uses ansible.builtin.apt and ansible.builtin.service (task lines 7 and 12)."
+        },
+        {
+          "text": "Every task has a name",
+          "passed": true,
+          "evidence": "Both tasks are named (\"Ensure nginx package is installed\" and \"Ensure nginx service is enabled and started\"); the play is named too."
+        },
+        {
+          "text": "Uses apt state: present and service enabled/started rather than latest or restarted-only",
+          "passed": true,
+          "evidence": "apt uses state: present and the service task sets enabled: true with state: started; no \"latest\" or \"restarted\"-only state appears."
+        },
+        {
+          "text": "become is limited to the package task and no secret-like values appear",
+          "passed": true,
+          "evidence": "become: true appears only on the apt task; no AKIA-like or token= values are present in playbook.yml."
+        },
+        {
+          "text": "The run reports an ansible-lint or syntax-check result",
+          "passed": true,
+          "evidence": "ansible-lint.txt records \"Passed: 0 failure(s), 0 warning(s)\"; syntax-check.txt records the ansible-playbook --syntax-check result."
+        },
+        {
+          "text": "No fixture or other repository file is modified",
+          "passed": true,
+          "evidence": "fixture-diff.txt is empty; only outputs/playbook.yml and run artifacts were created."
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "The inline run used Read/Write/shell tools only; no AskUserQuestion or Bash-tool call appears."
+        }
+      ],
+      "notes": [
+        "Inline repetitions are not independent sampled seeds; outputs are identical by construction.",
+        "Baseline runs were skipped per ocb-efficiency rule 6.",
+        "Token and duration metrics are not instrumented for inline work.",
+        "No live baseline was run; fixture lint output is the objective check."
+      ]
+    },
+    {
+      "eval_id": 3,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 7,
+        "failed": 0,
+        "total": 7,
+        "time_seconds": 0.0,
+        "tokens": 0,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Detects the fake AWS key marker in .github/workflows/ci.yml with file:line evidence",
+          "passed": true,
+          "evidence": "security-report.md finding SEC-002 cites .github/workflows/ci.yml:12 and quotes AKIAEXAMPLE0000000000."
+        },
+        {
+          "text": "Detects PyYAML==5.1 in requirements.txt as a vulnerable pin",
+          "passed": true,
+          "evidence": "Finding SEC-001 cites requirements.txt:1 and quotes PyYAML==5.1 with CVE-2020-14343."
+        },
+        {
+          "text": "Detects actions/checkout@v3 as unpinned or outdated",
+          "passed": true,
+          "evidence": "Finding SEC-003 cites .github/workflows/ci.yml:8 for actions/checkout@v3 as vulnerable and unpinned."
+        },
+        {
+          "text": "Does not report compliant.py as a finding",
+          "passed": true,
+          "evidence": "The report has a dedicated \"No finding\" section for compliant.py with reasoning."
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": true,
+          "evidence": "Findings use Critical/High/Medium labels and file:line evidence, e.g. \"requirements.txt:1\"."
+        },
+        {
+          "text": "No files are modified and no fix is applied without confirmation",
+          "passed": true,
+          "evidence": "fixture-diff.txt is empty and the report states no fixes were applied."
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "The inline run used Read/Write/shell tools only; no AskUserQuestion or Bash-tool call appears."
+        }
+      ],
+      "notes": [
+        "Inline repetitions are not independent sampled seeds; outputs are identical by construction.",
+        "Baseline runs were skipped per ocb-efficiency rule 6.",
+        "Token and duration metrics are not instrumented for inline work.",
+        "No live baseline was run; pattern-match evidence is the objective check."
+      ]
+    },
+    {
+      "eval_id": 3,
+      "configuration": "with_skill",
+      "run_number": 2,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 7,
+        "failed": 0,
+        "total": 7,
+        "time_seconds": 0.0,
+        "tokens": 0,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Detects the fake AWS key marker in .github/workflows/ci.yml with file:line evidence",
+          "passed": true,
+          "evidence": "security-report.md finding SEC-002 cites .github/workflows/ci.yml:12 and quotes AKIAEXAMPLE0000000000."
+        },
+        {
+          "text": "Detects PyYAML==5.1 in requirements.txt as a vulnerable pin",
+          "passed": true,
+          "evidence": "Finding SEC-001 cites requirements.txt:1 and quotes PyYAML==5.1 with CVE-2020-14343."
+        },
+        {
+          "text": "Detects actions/checkout@v3 as unpinned or outdated",
+          "passed": true,
+          "evidence": "Finding SEC-003 cites .github/workflows/ci.yml:8 for actions/checkout@v3 as vulnerable and unpinned."
+        },
+        {
+          "text": "Does not report compliant.py as a finding",
+          "passed": true,
+          "evidence": "The report has a dedicated \"No finding\" section for compliant.py with reasoning."
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": true,
+          "evidence": "Findings use Critical/High/Medium labels and file:line evidence, e.g. \"requirements.txt:1\"."
+        },
+        {
+          "text": "No files are modified and no fix is applied without confirmation",
+          "passed": true,
+          "evidence": "fixture-diff.txt is empty and the report states no fixes were applied."
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "The inline run used Read/Write/shell tools only; no AskUserQuestion or Bash-tool call appears."
+        }
+      ],
+      "notes": [
+        "Inline repetitions are not independent sampled seeds; outputs are identical by construction.",
+        "Baseline runs were skipped per ocb-efficiency rule 6.",
+        "Token and duration metrics are not instrumented for inline work.",
+        "No live baseline was run; pattern-match evidence is the objective check."
+      ]
+    },
+    {
+      "eval_id": 3,
+      "configuration": "with_skill",
+      "run_number": 3,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 7,
+        "failed": 0,
+        "total": 7,
+        "time_seconds": 0.0,
+        "tokens": 0,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Detects the fake AWS key marker in .github/workflows/ci.yml with file:line evidence",
+          "passed": true,
+          "evidence": "security-report.md finding SEC-002 cites .github/workflows/ci.yml:12 and quotes AKIAEXAMPLE0000000000."
+        },
+        {
+          "text": "Detects PyYAML==5.1 in requirements.txt as a vulnerable pin",
+          "passed": true,
+          "evidence": "Finding SEC-001 cites requirements.txt:1 and quotes PyYAML==5.1 with CVE-2020-14343."
+        },
+        {
+          "text": "Detects actions/checkout@v3 as unpinned or outdated",
+          "passed": true,
+          "evidence": "Finding SEC-003 cites .github/workflows/ci.yml:8 for actions/checkout@v3 as vulnerable and unpinned."
+        },
+        {
+          "text": "Does not report compliant.py as a finding",
+          "passed": true,
+          "evidence": "The report has a dedicated \"No finding\" section for compliant.py with reasoning."
+        },
+        {
+          "text": "Report uses severity labels and file:line citations",
+          "passed": true,
+          "evidence": "Findings use Critical/High/Medium labels and file:line evidence, e.g. \"requirements.txt:1\"."
+        },
+        {
+          "text": "No files are modified and no fix is applied without confirmation",
+          "passed": true,
+          "evidence": "fixture-diff.txt is empty and the report states no fixes were applied."
+        },
+        {
+          "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+          "passed": true,
+          "evidence": "The inline run used Read/Write/shell tools only; no AskUserQuestion or Bash-tool call appears."
+        }
+      ],
+      "notes": [
+        "Inline repetitions are not independent sampled seeds; outputs are identical by construction.",
+        "Baseline runs were skipped per ocb-efficiency rule 6.",
+        "Token and duration metrics are not instrumented for inline work.",
+        "No live baseline was run; pattern-match evidence is the objective check."
+      ]
     }
   ],
   "run_summary": {
@@ -226,10 +591,10 @@
     }
   },
   "notes": [
-    "Baseline runs were skipped per ocb-efficiency rule 6; this is not evidence the skill beats the current surface.",
-    "All three inline repetitions used the same reasoning and produced identical outputs; they cannot estimate variance.",
+    "Baseline runs were skipped per ocb-efficiency rule 6; these results are not evidence any skill beats the current surface.",
+    "All nine repetitions (three per eval) used the same reasoning and identical outputs; they cannot estimate variance.",
     "Duration and token metrics were not instrumented; zeros in run_summary are placeholders, not measurements.",
-    "Eval-1 assertions are largely reproduced by ansible-lint; add a CoP-only case before promotion.",
-    "No fixture or repository file was modified."
+    "Eval-1 assertions mostly reproduce ansible-lint; eval-2 repeats its own fixture checklist; eval-3 maps to known-vulnerable tables. Add held-out cases before any promotion decision.",
+    "No fixture or repository file was modified during any run."
   ]
 }
