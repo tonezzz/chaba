@@ -9,7 +9,8 @@ status: active
 Source of truth for choosing an image/edit/upscale backend in `scripts/adobe-stock/`.
 Findings were captured from public Hugging Face model pages with the AI Hub browser
 capture bot; raw dumps live in the infra session folder. Wiki companion:
-`Education:HF-Image-Model-Research-2026-11-27`.
+`Education:Hf-Image-Models` (formerly `Education:HF-Image-Model-Research-2026-11-27`,
+redirects).
 
 ## Current lanes (do not replace without a comparison)
 
