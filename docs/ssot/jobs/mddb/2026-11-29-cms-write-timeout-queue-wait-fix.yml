@@ -67,6 +67,13 @@ reindex:
     embed-pool-shim upstream flakiness is a separate issue (kk-mac
     admission 503s / slow con01, see 2026-11-24 followups). Re-run once
     the embed lane recovers rather than widening this job.
+  cancelled: >-
+    Stopped via a brief mddb-cms restart at ~16:00 +07 after the job
+    reached 315/1669 docs with 0 embedded, 293 skipped and 22 failed —
+    every doc that needed a new vector failed with ollama 504. Health
+    returned 200 within 8s; /v1/vector-reindex/jobs is empty again and
+    the queue remains 0/4000 with wait=2s. Re-run only after the embed
+    pool upstreams are healthy.
 
 remaining_timer_cards: |
   10 cards still open from the overnight sweep; none are CMS write-path
