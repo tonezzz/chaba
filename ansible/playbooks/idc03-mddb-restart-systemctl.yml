@@ -1,0 +1,138 @@
+---
+# idc03-mddb-restart-systemctl.yml — make the weekly mddb restart return a
+# truthful exit code.
+#
+# 2026-11-29 OPS-1522: mddb-restart.service used raw `podman restart`, which
+# returns 125 on stale overlay lstat errors even though all four containers
+# restart and go healthy (11023/11026/11027 all 200). Restart the quadlet
+# units instead, then assert HTTP health before returning success.
+#
+# Usage (controller, ALWAYS --limit):
+#   ansible-playbook playbooks/idc03-mddb-restart-systemctl.yml --check --diff --limit idc03
+#   ansible-playbook playbooks/idc03-mddb-restart-systemctl.yml --limit idc03 \
+#     -e mddb_restart_approved=true -e card_id=timer-alert-idc03-mddb-restart
+#
+# Rollback: delete ~/.config/systemd/user/mddb-restart.service.d/10-systemctl-restart.conf
+# and ~/.local/bin/mddb-restart-with-health.sh, daemon-reload; the original
+# unit's raw `podman restart` line then applies again.
+
+- name: Make idc03 weekly mddb restart use quadlet units and health checks
+  hosts: idc03
+  gather_facts: false
+  become: false
+
+  vars:
+    mddb_restart_approved: false
+    mddb_restart_dropin_dir: /home/tony/.config/systemd/user/mddb-restart.service.d
+    mddb_restart_dropin: /home/tony/.config/systemd/user/mddb-restart.service.d/10-systemctl-restart.conf
+    mddb_restart_script: /home/tony/.local/bin/mddb-restart-with-health.sh
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - mddb_restart_approved | bool
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          This is a PREP preview. Re-run with
+          -e mddb_restart_approved=true and -e card_id=<card>.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Ensure the drop-in directory exists
+      ansible.builtin.file:
+        path: "{{ mddb_restart_dropin_dir }}"
+        state: directory
+        owner: tony
+        group: tony
+        mode: "0755"
+      tags: [restart]
+
+    - name: Install the restart-with-health script
+      ansible.builtin.copy:
+        dest: "{{ mddb_restart_script }}"
+        owner: tony
+        group: tony
+        mode: "0755"
+        content: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          if systemctl --user is-active mddb-backup.service >/dev/null 2>&1; then
+            echo backup-running
+            exit 0
+          fi
+          systemctl --user restart mddb.service mddb-ops.service mddb-cms.service mddb-panel.service
+          for p in 11023 11026 11027; do
+            ok=0
+            for i in $(seq 1 15); do
+              if curl -fsS --max-time 5 "http://100.102.134.91:${p}/health" >/dev/null 2>&1; then
+                ok=1
+                break
+              fi
+              sleep 3
+            done
+            [ "$ok" = 1 ] || { echo "health failed on port $p" >&2; exit 1; }
+          done
+          echo mddb-restart-ok
+      tags: [restart]
+
+    - name: Install the ExecStart override drop-in
+      ansible.builtin.copy:
+        dest: "{{ mddb_restart_dropin }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+        content: |
+          # Managed by chaba/ansible (idc03-mddb-restart-systemctl.yml). Do not edit on host.
+          # Raw `podman restart` returned 125 on stale overlay lstat errors while
+          # all four containers restarted cleanly. Use quadlet units + health assert.
+          [Service]
+          ExecStart=
+          ExecStart=/home/tony/.local/bin/mddb-restart-with-health.sh
+      tags: [restart]
+
+    - name: Reload the user systemd manager
+      ansible.builtin.command:
+        argv: [systemctl, --machine=tony@.host, --user, daemon-reload]
+      become: true
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [restart]
+
+    - name: Prove the effective ExecStart uses the new script
+      ansible.builtin.command:
+        argv: [systemctl, --user, cat, mddb-restart.service]
+      changed_when: false
+      register: restart_unit
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert the override is effective
+      ansible.builtin.assert:
+        that:
+          - "'mddb-restart-with-health.sh' in restart_unit.stdout"
+          - "'podman restart mddb' not in restart_unit.stdout"
+        fail_msg: "Unexpected effective unit: {{ restart_unit.stdout }}"
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Run the weekly restart once with the new ExecStart
+      ansible.builtin.command:
+        argv: [systemctl, --user, start, mddb-restart.service]
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Read the service result
+      ansible.builtin.command:
+        argv: [systemctl, --user, show, mddb-restart.service, -p, Result, -p, ExecMainStatus, --value]
+      changed_when: false
+      register: restart_result
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Report verification
+      ansible.builtin.debug:
+        msg: "mddb-restart result={{ restart_result.stdout_lines | join(' ') }}"
+      when: not ansible_check_mode
+      tags: [verify]
