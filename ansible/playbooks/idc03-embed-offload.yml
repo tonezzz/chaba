@@ -15,6 +15,8 @@
 # play also explicitly stops bge-m3 (reversible: the next local call reloads
 # it) to free the ~1.8 GiB immediately. No service data is touched; only the
 # stateless shim is restarted.
+# 2026-11-29: EMBED_POOL_TIMEOUT_S raised 8s -> 16s (OPS-1521) after
+# evidence that an 8s race timeout aborted a ~14s cold bge-m3 load.
 #
 # Usage (controller, ALWAYS --limit):
 #   ansible-playbook playbooks/idc03-embed-offload.yml --check --diff --limit idc03
@@ -41,6 +43,11 @@
     shim_dropin: /home/tony/.config/systemd/user/embed-pool-shim.service.d/zzzzz-idc03-remote-only.conf
     legacy_shim_dropin: /home/tony/.config/systemd/user/embed-pool-shim.service.d/60-idc03-remote-upstreams.conf
     shim_health_url: http://100.102.134.91:11436/health
+    # 2026-11-29 OPS-1521: a cold bge-m3 load on tony-omen takes ~14s. At 8s
+    # the shim's client disconnect aborted the load, so every eviction became
+    # a 504 loop. 16s lets the cold load finish; mddb-cms write timeout is
+    # already 120s. Warm embeds still return in ~0.1s.
+    shim_timeout_s: 16
 
   tasks:
     - name: Require explicit approval and traceability for a real run
@@ -81,7 +88,7 @@
           [Service]
           Environment=EMBED_POOL_UPSTREAMS=http://100.75.102.88:11434
           Environment=EMBED_POOL_DEFER_UPSTREAMS=http://100.72.146.39:11434,http://127.0.0.1:11447
-          Environment=EMBED_POOL_TIMEOUT_S=8
+          Environment=EMBED_POOL_TIMEOUT_S={{ shim_timeout_s }}
       tags: [offload]
 
     - name: Reload the user systemd manager
