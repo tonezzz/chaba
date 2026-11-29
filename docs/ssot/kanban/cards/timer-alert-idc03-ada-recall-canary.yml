@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (11-29 04:32) of `ada-recall-canary.service` on `idc03` result=exit-code — investigate journal:
-  `journalctl --user -u ada-recall-canary.service` on the host. See CMS `timer-timeline-idc03`.'
+note: 'Last run (11-29 04:32) of `ada-recall-canary.service` on `idc03` result=exit-code — investigate
+  journal: `journalctl --user -u ada-recall-canary.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: ADA-1523
 comms:
 - at: 2026-11-29 04:45
@@ -16,5 +16,14 @@ comms:
   text: card captured via board-api
 - at: 2026-11-29 04:55
   from: devin
-  text: '[still suspicious] Last run (11-29 04:32) of `ada-recall-canary.service` on `idc03` result=exit-code —
-    investigate journal: `journalctl --user -u ada-recall-canary.service` on the host. See CMS `timer-timeline-idc03`.'
+  text: '[still suspicious] Last run (11-29 04:32) of `ada-recall-canary.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u ada-recall-canary.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-29 07:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: Investigate the failure of the user-level systemd timer service `ada-recall-canary.service` on host
+  `idc03`, which exited with a non-zero exit code during its 2026-11-29 04:32 run. The runner must log
+  into host `idc03` and inspect the journal using the command `journalctl --user -u ada-recall-canary.service`,
+  cross-referencing the CMS timeline `timer-timeline-idc03` if needed. The done-condition is verified
+  when the root cause of the exit-code failure is identified, documented in the card comments, and the
+  service is either successfully resolved or a clear remediation plan is established.
