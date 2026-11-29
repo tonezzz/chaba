@@ -1,0 +1,20 @@
+id: repeat-asks-register-stale
+title: repeat-asks register stale 38d — capture gap or zero repeats?
+column: backlog
+updated: 2026-11-29 15:50
+priority: medium
+tags:
+- ops
+- process
+- repeat-asks
+spec: 'OPS-1368 freshness check (added 2026-11-25): newest at: in docs/ssot/ssot.repeat-asks.yml topics[].history
+  is 2026-10-22 = 38 days stale (>14d threshold). misses: block empty. capture-ledger.yml absent on idc03 AND tony-macbook
+  (per-host runtime spool, Phase D job 2026-11-25 noted absent everywhere checked). Decide: genuinely zero tracked-topic
+  repeats vs agents not incrementing. If gap: wire capture-metrics.py/capture-ledger onto a host that persists it,
+  or document that increments are manual-only and add a sweep check. Verify by re-running capture-metrics.py on
+  the host holding the ledger.'
+ref: OPS-1528
+comms:
+- at: 2026-11-29 15:50
+  from: tony
+  text: card captured via board-api
