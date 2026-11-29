@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-embed-bench
 title: Timer ada-embed-bench on idc03 failing
 column: backlog
-updated: 2026-11-28 06:25
+updated: 2026-11-29 16:42
 priority: high
 tags:
 - timer-alert
@@ -277,6 +277,11 @@ comms:
   from: devin
   text: '[still suspicious] Last run (11-28 06:00) of `ada-embed-bench.service` on `idc03` result=exit-code — investigate
     journal: `journalctl --user -u ada-embed-bench.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-11-29 16:42
+  from: devin
+  text: '[triaged] Embed lane is healthy (shim timeout 16s, probes 200 in ~2s, bge-m3 resident). Manual run of scripts/ada/embed-bench.py
+    --publish at 16:44 +07 exits 1 with: need GEMINI_API_KEY + OPENROUTER_API_KEY (mddb-gemini.env). Blocked on
+    the monthly key rekey, not on ollama/embedding. Leaving open pending keys; see OPS-1521 SSOT job.'
 spec: Investigate the failure of `ada-embed-bench.service` on host `idc03` following the mddb-embed runaway window.
   The runner must check the journal logs via `journalctl --user -u ada-embed-bench.service` on idc03 and verify
   the status of the next scheduled run. The done-condition is confirmed recovery of the timer service on idc03 based
