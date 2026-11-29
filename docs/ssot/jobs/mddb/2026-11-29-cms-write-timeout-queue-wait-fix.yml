@@ -1,0 +1,98 @@
+---
+title: "OPS-1520 — CMS write plane: 120s write timeout + 2s embed queue wait on idc03"
+subtitle: >-
+  Unblocked ~18 publisher timers whose /v1/add replies were lost to the
+  30s HTTP write timeout while the 4000-deep embed queue was saturated.
+icon: wrench
+date: 2026-11-29
+card: timer-alert-idc03-chaba-kanban-brief
+ref: OPS-1520
+status: done
+owner: devin
+
+summary: |
+  Option A (both env knobs) chosen by Tony on 2026-11-29. Retuned the
+  mddb-cms quadlet on idc03, restarted the unit, verified zero write
+  timeouts and a successful publisher run, then started a bounded async
+  reindex of ada-cms-pages on the CMS plane.
+
+context:
+  symptom: >-
+    18 timer-alert cards across idc03, tony-omen, tony-dell and mn01
+    since 2026-11-28 01:15; idc03 publishers died with
+    http.client.RemoteDisconnected.
+  root_cause: >-
+    mddb-cms (:11027) ran MDDB_EMBEDDING_QUEUE_WAIT=30s against the
+    default MDDB_HTTP_WRITE_TIMEOUT=30s. Queue pinned at 4000/4000 with
+    3928 dropped vectors; each /v1/add handler spent ~30s on enqueue and
+    the reply missed the write deadline. 1966 "response not delivered"
+    events in 24h. The same coupling is documented in
+    2026-11-24-embed-quota-write-timeout-verify.yml option (b), which
+    required Tony's call.
+  decision: >-
+    Tony chose A — both knobs. B (write timeout only) would stop the
+    disconnects but leave 30s stalls; C (hold) would keep regenerating
+    cards. True async-ack is an unmerged mddb-fork change.
+
+changes:
+  - "ansible/playbooks/idc03-mddb-cms-write-timeout.yml (new; 3692474d9ca, 54697dbde78)"
+  - "idc03 ~/.config/containers/systemd/mddb-cms.container: QUEUE_WAIT 30s -> 2s, added MDDB_HTTP_WRITE_TIMEOUT=120s"
+  - "docs/ssot/jobs/infrastructure/2026-11-27-idc02-openjev-earlyoom-decision.yml: two YAML quote fixes (f4f63bf8ee9, e96e7cb8d04) synced to tony-omen + idc02"
+  - "tony-omen ~/CascadeProjects/ada-voice/scripts/ops-health-report.py synced to pin b04d81ec (backup .bak-20261129); 5 pytest failures resolved"
+
+preflight: |
+  ansible-playbook playbooks/idc03-mddb-cms-write-timeout.yml --check --diff --limit idc03
+  => ok=6 changed=2 unreachable=0 failed=0; diff showed exactly the two env edits.
+
+converge: |
+  ansible-playbook playbooks/idc03-mddb-cms-write-timeout.yml --limit idc03 \
+    -e mddb_cms_timeout_approved=true -e card_id=timer-alert-idc03-chaba-kanban-brief
+  => ok=16 changed=4 unreachable=0 failed=0
+  backup: /home/tony/.local/share/chaba-backups/idc03-mddb-cms-write-timeout/20261129T154329
+
+verification:
+  - "podman inspect mddb-cms: MDDB_HTTP_WRITE_TIMEOUT=120s and MDDB_EMBEDDING_QUEUE_WAIT=2s present"
+  - "journalctl -u mddb-cms --since 15:43:29: 0 response-not-delivered events (was 1966/24h)"
+  - "/v1/vector-stats queue: depth 0/4000, dropped 0, wait 2s"
+  - "systemctl --user start chaba-starboard-tracker.service => Result=success, published starboard-catalogs en+th"
+  - "idempotency re-check => changed=0 everywhere"
+  - "tony-omen pytest tests/test_publisher_mddb_retry.py => 5 passed"
+
+reindex:
+  endpoint: "POST http://100.102.134.91:11027/v1/vector-reindex {collection: ada-cms-pages, async: true}"
+  job_id: reindex_1cc3703f191fb65d
+  note: >-
+    Started 15:45 +07; server-side async job, skips already-embedded docs.
+    Some docs fail with ollama 504 "no upstream answered in time" — the
+    embed-pool-shim upstream flakiness is a separate issue (kk-mac
+    admission 503s / slow con01, see 2026-11-24 followups). Re-run once
+    the embed lane recovers rather than widening this job.
+
+remaining_timer_cards: |
+  10 cards still open from the overnight sweep; none are CMS write-path
+  failures: mn01 fleet-restic-backup (exit 1), idc03 ada-embed-bench,
+  chaba-lessons-due (wiki 502), ada-recall-canary (15 search errors),
+  mddb-restart (podman overlay transport endpoint is not connected),
+  chaba-archive-digest (lesson-add failed), chaba-host-ready-check,
+  yomi-update-all (timeout + fetch failed), idc02 jev-retrain (exit 255),
+  tony-omen chaba-pytest-suite (32 other failures after the 5 fixed here).
+
+rollback: >-
+  Restore ~/.local/share/chaba-backups/idc03-mddb-cms-write-timeout/20261129T154329/mddb-cms.container
+  over the quadlet, systemctl --user daemon-reload, restart mddb-cms.service.
+
+lessons:
+  - >-
+    A systemd Environment= drop-in cannot override quadlet --env flags;
+    edit the .container source (podman-user-generator) instead.
+  - >-
+    Restarting mddb-cms clears the in-memory embed queue (4000 -> 0) but
+    persisted vectors survive — post-restart queue depth is not proof that
+    dropped docs were re-embedded; check vector-stats embedded_documents.
+  - >-
+    The 30s QUEUE_WAIT / 30s write-timeout coupling turns embed saturation
+    into client-visible RemoteDisconnected, not just slow writes.
+  - >-
+    An unquoted SSOT title containing a colon-space aborts the whole nightly
+    focus review; fixing it can unmask a second quote error in the same
+    file — always yaml.safe_load the full file after a quote fix.
