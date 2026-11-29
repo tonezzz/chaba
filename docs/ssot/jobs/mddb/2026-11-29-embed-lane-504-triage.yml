@@ -55,16 +55,44 @@ verification:
   - "mddb-cms /health 200 and /v1/vector-reindex/jobs empty after cancellation"
   - "canary journal: no 'no canary could be verified' line on the re-run"
 
-durable_fix_pending: |
-  No config was changed in this job. Options for a follow-up decision:
-  (a) raise EMBED_POOL_TIMEOUT_S from 8s to 16s so a cold load completes
-      instead of aborting — smallest change, needs shim restart;
-  (b) dedicated CPU-only bge-m3 ollama on tony-omen so summary generation
-      cannot evict the embedding model — strongest fix, larger footprint;
-  (c) keep-warm timer every 5-10 min — cheap but leaves brief 504 windows.
+durable_fix:
+  decision: "Tony chose (a) raise the shim race timeout 8s -> 16s on 2026-11-29."
+  playbook: "ansible/playbooks/idc03-embed-offload.yml (e687bc41290) — shim_timeout_s var, drop-in now templates it"
+  preflight: >-
+    ansible-playbook playbooks/idc03-embed-offload.yml --check --diff --limit idc03
+    => ok=3 changed=1 unreachable=0 failed=0; the only diff was
+    EMBED_POOL_TIMEOUT_S=8 -> 16.
+  backup: >-
+    /home/tony/.config/systemd/user/embed-pool-shim.service.d/zzzzz-idc03-remote-only.conf.bak-20261129T164058
+    (contains the previous 8s line).
+  converge: >-
+    ansible-playbook playbooks/idc03-embed-offload.yml --limit idc03
+    -e idc03_embed_offload_approved=true -e card_id=timer-alert-idc03-ada-recall-canary
+    => ok=10 changed=2 unreachable=0 failed=0 (drop-in installed, stateless shim restarted,
+    local bge-m3 stop reported changed).
+  verification:
+    - "GET /health: timeout_s=16.0, defer_after_ms=1500, tony-omen consec=0 dead=false"
+    - "Three shim /api/embed probes: 200 in 1.76s, 2.15s and 1.68s"
+    - "systemctl --user cat shows both the earlier 8s line and managed 16s line; last drop-in wins (health proves 16)"
+    - "Idempotency re-check => changed=0 everywhere"
+    - "chaba-starboard-tracker.service manual run => Result=success"
+  not_done: >-
+    Dedicated CPU-only embed ollama (option b) and a keep-warm timer (option c)
+    were not implemented. Summary generation can still evict bge-m3, but a
+    cold load now has 16s to complete instead of being aborted at 8s.
+  reindex: >-
+    Not re-kicked after the retune: with summaries still sharing the GPU slot,
+    a full sweep would be slow. Remaining gap is 32 of 1669 CMS docs; retry in
+    a quiet window.
 
 lessons:
   - "A hedged-request timeout shorter than model cold-load time turns a recoverable load into a permanent failure loop: the client disconnect aborts the load, and the resulting failure counter extends the cooldown."
   - "Embeddings and LLM summaries sharing one ollama GPU slot is a contention hazard; keep_alive only helps while the model is resident."
   - "A reindex that generates summaries can evict the very embedding model it needs — check /api/ps during long reindexes, not only the reindex job counters."
   - "Shim health is in-memory: after an upstream recovers, wait for dead_until to expire or restart the stateless shim before trusting a probe."
+
+other_embed_cards:
+  ada_embed_bench: >-
+    Manual run at 16:44 +07 exits 1 with 'need GEMINI_API_KEY +
+    OPENROUTER_API_KEY (mddb-gemini.env)'. Blocked on the monthly key rekey,
+    not on the embed lane; card left open with an evidence comment.
