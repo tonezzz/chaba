@@ -1,7 +1,7 @@
 id: mddb-fleet-storage-review
 title: mddb fleet storage review — revision compaction + read-replica necessity
 column: doing
-updated: 2026-11-29 15:49
+updated: 2026-11-29 15:52
 priority: high
 tags:
 - mddb
@@ -52,6 +52,13 @@ comms:
   from: devin
   text: started — measuring mddb.db sizes on idc02/idc03, tracing :11023 replica consumers, looking for compaction/maxRevisions
     path
+- at: 2026-11-29 15:52
+  from: devin
+  text: '2026-11-29 assessment (per-collection rev/doc churn = the growth engine): LEADER :11023 hotspots — ada-ha-bank-home
+    34 docs/21750 rev (640x), projects-tony 116x, purchase 91x, github 85x, people 75x, general 57x, devin-tony
+    12.9x, device-telemetry 5.7x. CMS :11027 — ada-cms-automation 35.5x, ada-cms-pages 9.4x, infrastructure-ssot
+    2x. EMBED :11028 clean (1.04). FINDINGS: (1) No compaction endpoint exists (404 on /v1/compact|vacuum|prune|admin/compact|revisions/prune)
+    — reduction must come from p'
 action:
   type: dispatch
   status: running
