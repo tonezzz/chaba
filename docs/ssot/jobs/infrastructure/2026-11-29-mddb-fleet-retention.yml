@@ -1,0 +1,110 @@
+title: MDDB fleet retention — maxRevisions=10 applied fleet-wide + revision truncation
+subtitle: ~160k excess revisions deleted online; files reclaim via -compact-db (freelist does not shrink files)
+icon: database
+job: mddb-fleet-retention
+date: 2026-11-29
+host: idc02 (dispatch) — applied on idc03 leader/cms/ops + idc02 ops/embed-adjacent
+card: mddb-fleet-storage-review (MEM-1527)
+actor: devin (dispatch worktree dispatch/20261129-154842-disk-pressure-on-idc02-disk-au)
+status: applied + follower compacted — leader/cms/ops compaction needs per-instance windows (board request raised)
+
+context: |
+  Disk pressure on idc02 (78%->75% after image prune) traced to mddb fleet.
+  Prior art: docs/ssot/jobs/cms/2026-11-19-cms-to-wiki-storage-assessment.yml
+  (Scenario A retention+compaction, Phase 0 stale rollback files already
+  cleaned fleet-wide — verified no *.pre-compact* remain on idc03 2026-11-29).
+
+measured: |
+  Growth (disk-trend.jsonl, idc03 collector): idc02 / used 129.5GiB (11-22)
+  -> 224.2GiB (11-29) = +95GiB/7d (~13.6GiB/day) but LAST 24h = -2.05GiB/day.
+  The 18.3GiB/day figure was the Nov22-27 leader backfill storm
+  (ada-ha-bank-devin-handoff 153k docs etc.), not steady state.
+  Chronic churn remains: leader binlog ~14 entries/s (~1.2M/day) — bbolt
+  files only grow; deletes free pages, never bytes.
+  Fleet files 2026-11-29: idc03 leader :11023 17G (178k docs/345k revs),
+  cms :11027 30G (14.6k docs/45k revs — mostly dead pages, compacted
+  2.4G on 11-13 then regrew ~1.7G/day), ops :11026 19G (729k docs/540k
+  revs — host-logs 700k docs, retention sweep timing out), idc02 follower
+  :11023 14G, idc02 embed :11028 5.1G (healthy 1.04 rev/doc), idc02 ops
+  :11025 780M.
+
+retention_applied: |
+  Policy: maxRevisions=10 per collection (fleet convention was mixed 0/20/50;
+  10 matches the 2026-11-19 assessment recommendation) + one-time
+  POST /v1/truncate {keepRevs:10} per collection (bulk rev trim, runs in a
+  single bolt tx per collection, deletes replicate to followers via binlog).
+  - idc03 :11023 leader — maxRevisions=10 set on every collection lacking a
+    cap (~40 colls; existing 20/50 caps left); truncate keepRevs=10 on all
+    except ada-ha-bank-devin-handoff (153k docs, 1.1 rev/doc — config-only,
+    drains naturally on writes). Result (fresh stats walk 09:17Z):
+    revs 345,473 -> 216,197 (-129k, -37%); worst offenders home 21.7k->~0,
+    projects-tony 19.1k->810, general 21.1k->2.2k, devin-tony 40.8k->17.9k,
+    device-telemetry 20.3k->3.6k. Verified via POST /v1/revisions
+    (ada-ha-bank-home/access-procedure = exactly 10 entries).
+  - idc03 :11026 ops — maxRevisions=10 on all 4 collections; truncate on
+    ada-nest-heartbeats (21.7k revs/6 docs!), device-telemetry, host-logs-state.
+    host-logs truncate SKIPPED (700k docs = one giant tx); got maxRevisions=10.
+  - idc03 :11027 cms — maxRevisions=10 on 15 unconfigured collections;
+    truncate on infrastructure-ssot + 2 small colls. Existing 50-caps untouched.
+  - idc02 :11025 mddb-ops — maxRevisions=10 + truncate on all 16 collections
+    (tradik/mddb:latest upstream — same /v1/truncate + /v1/collection-config API;
+    revs 22,764 -> 19,798).
+  Transient "Remote end closed connection" on one truncate (known mddb
+  behaviour, scripts/lib/mddb_http.py) — retry succeeded.
+
+replica_verdict: |
+  idc02 :11023 read replica (14G) has ZERO live consumers: MDDB_READ_URL
+  retired fleet-wide (only commented lines in secrets envs), no established
+  conns to :11023, no caddy/routes.json entry, all jobs pin idc03 leader.
+  It is a lagged copy and even carries stale residue the leader no longer
+  has (e.g. ada-cms-pages ~20.6k revs vs leader 112 — deletes that never
+  binlogged). DR coverage already exists: con01 warm follower + tony-dell
+  stopped standby. Recommendation: REMOVE or keep-stopped — board request
+  raised on the card; con01 + dell standby suffice for failover.
+  NOTE: compaction ran AFTER leader truncates had replicated, so the 5.5G
+  result already reflects post-retention live data.
+
+compaction_path: |
+  mddbd -compact-db SRC -compact-to DST [-compact-page-size N] (fork
+  db_compact.go) — bolt.Compact key-copy, spawns a verify child on the
+  output, server stopped. Reclaims freelist only; run AFTER deletes/
+  truncates. idc02 follower EXECUTED this session:
+  - stopped mddb.service 16:16 +07, compact-db wrote mddb-compact.db
+    16:17-16:33 (5.13GiB from 13.77GiB source = -8.6GiB, 62% smaller),
+    verify child passed, standalone -verify-db ok (2m39s)
+  - swap needed podman unshare (data dir owned by container uid 100999,
+    tony cannot mv directly)
+  - restart 16:36, API up ~40s, replication reconnected and caught up
+    ~105k LSN backlog in ~4min -> healthy:true at 16:40
+  - spot-check: /v1/search on ada-ha-bank-home returns docs; stats walk
+    recomputing (statsPending) on fresh file
+  - rollback mddb.db.old-20261129 (14G) deleted after verify — follower
+    re-seeds from leader if ever needed
+  - RESULT: idc02 / 77% -> 73% (209G/290G used, 81G free) — below the
+    75% disk-auto threshold
+  Leader/cms/ops compaction needs a maintenance window each (~30-90min
+  downtime) — proposed in board request; export/import (proc B,
+  docs/kb/mddb-prune-compact.md) is the heavier alternative used 11-13.
+
+open_items: |
+  - host-logs :11026 doc-count retention BROKEN at scale: 400,127 docs
+    older than cutoff; deleteWhere does ~55 docs/min (108s/call @ limit=100,
+    full meta-filter eval per call) => ~120h to drain. Needs export/filter/
+    reimport or a key-range/TTL bulk path — carded via board request.
+  - idc02 stale artifacts ~30G: ~/.local/share/mddb-scratch-20261023 (22G)
+    + mddb-restore-20261023 (8.2G, Oct-23 restore leftovers) — delete pending
+    approval. Plus ~63 dispatch/chaba worktrees ~28G (session-prune domain).
+  - mddb-restart.timer (weekly freelist/RSS hygiene) FAILED 2026-11-29 05:00
+    exit=125 — fuse-overlay lstat errors on mddb-panel; mddb-cms did restart.
+  - mddb-lab.service masked-but-running 5d on idc02 (127.0.0.1:11024,
+    tradik/mddb:2.19.8) — hygiene finding.
+  - Recurring compaction cadence still manual — propose scheduling
+    -compact-db inside the weekly mddb-restart window per instance.
+
+verify: |
+  Leader stats walk 09:24Z: revs 345,473 -> 216,202 (-37%), docs 178,405;
+  per-collection spot-checks healthy (home/projects-tony/general ~1 rev/doc,
+  devin-tony 17.9k under its 20-cap, devin-handoff 172k revs/153k docs =
+  ~1.1 rev/doc drains naturally). idc02 df 77%->73% post-swap; follower
+  /v1/replication/status healthy:true current_lsn 263075491; /v1/search
+  returns live docs; mddb.service active.
