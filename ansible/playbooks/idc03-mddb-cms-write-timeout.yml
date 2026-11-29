@@ -179,6 +179,7 @@
     - name: Report convergence
       ansible.builtin.debug:
         msg: >-
-          CHECK MODE - no change ({{ 'would change' if wait_change.changed or timeout_change.changed else 'in sync' }})
+          {{ 'CHECK MODE' if ansible_check_mode else 'CONVERGED' }} -
+          {{ 'would change' if wait_change.changed or timeout_change.changed else 'in sync' }}
           {{ ' | ' ~ (cms_queue_before.stdout | default('n/a'))[:120] ~ ' -> ' ~ (cms_stats_after.stdout | default('n/a')) if not ansible_check_mode else '' }}
           {{ ' | backup ' ~ backup_root ~ '/' ~ backup_tag if not ansible_check_mode else '' }}
