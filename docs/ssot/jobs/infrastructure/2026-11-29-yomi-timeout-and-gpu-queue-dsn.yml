@@ -1,0 +1,128 @@
+---
+title: yomi-update-all second-layer timeout investigation — 90s request timeout and GPU queue DSN
+subtitle: OPS-1524 / OPS-1525; tunnel restored but hourly job still hits TimeoutStartSec=600
+icon: search
+date: 2026-11-29
+card: idc03-yomi-llama-timeout-90s
+ref: OPS-1524
+status: partially-applied-blocked-external-worker
+
+context:
+  trigger: >-
+    After OPS-1523 restored the idc03 -> tony-dell ollama SSH tunnel, a fresh
+    yomi-update-all run still failed: 26 `Llama API timeout after 30000ms`
+    retries and 0 summaries before the 600s TimeoutStartSec killed it.
+  owner_decisions:
+    - "First choice: raise LLAMA_REQUEST_TIMEOUT to 90s (recommended option)."
+    - "Second choice: fix the GPU-queue DB rather than cap prompt length."
+    - "Final choice, after the GPU worker was found offline: DB fix only; accept
+       that the hourly job keeps timing out until tony-omen returns."
+
+diagnosis:
+  clean_baseline: >-
+    With ollama's queue drained, the same summary request through the same
+    tunnel completes in 1.8-7.6s (GET /v1/models 200 in 56ms). A direct probe
+    of qwen2.5:7b-instruct with ~700 tokens took 7.6s.
+  retry_storm: >-
+    ollama's GIN log showed a request that arrived at 17:43:47 was still
+    processing 89s later. Aborting the client at 30s does not cancel the
+    server-side task, so each retry queued another long request and pushed
+    later requests past their own deadline. The circuit breaker (threshold 2)
+    then opened, producing the observed 26 retries / 0 summaries.
+  cold_start: >-
+    The first request of a run can hit a cold model. At 17:43:42-17:43:47
+    ollama loaded the runner (`llama-server started in 28.13 seconds`, warmup
+    included); the first request then 500'd after 89s while the retry with a
+    warm model succeeded in 13s.
+  hard_limit: >-
+    Long Thai conversation prompts reach ~1852 tokens. The runner is
+    CPU-Vulkan (`Vulkan_Host` compute buffer, 43%/57% CPU/GPU split); ollama's
+    timing log shows prefill at roughly 8 tok/s, so 1852 tokens needs ~230s.
+    Two attempts at that size both returned 500 after 90s. tony-dell has only
+    an Intel HD 530 and an AMD Oland XT; idc03 has no GPU at all. Raising the
+    timeout alone cannot fit these prompts inside the job's 600s budget.
+
+changes:
+  - id: OPS-1524
+    files:
+      - scripts/yomi/summary-utils.mjs
+      - ansible/playbooks/idc03-yomi-llama-timeout.yml
+    change: "LLAMA_REQUEST_TIMEOUT 30000 -> 90000; pinned deploy to idc03."
+    preflight: "--check --diff --limit idc03: ok=4 changed=0 unreachable=0 failed=0"
+    apply: "ok=11 changed=3 failed=0; backup
+      /home/tony/.local/share/chaba-backups/idc03-yomi-llama-timeout/20261129T174301/summary-utils.mjs;
+      source and installed sha256 f21b903d... verified."
+    effect: >-
+      Reduced the retry storm (6 timeouts vs 26 previously; several summaries
+      succeeded). NOT sufficient: the verification run still ended
+      Result=timeout at 17:54:43 with 10 timeouts and 0 completed summaries.
+  - id: OPS-1525
+    files:
+      - ansible/playbooks/idc03-yomi-gpu-queue-dsn.yml
+    change: >-
+      Added `DATABASE_URL=postgres://chaba:chabapass@100.68.142.13:5432/chaba`
+      to /home/tony/.config/yomi/yomi-update-all.env on idc03.
+    root_cause: >-
+      gpu-queue/db.mjs defaults to `...@localhost:5432`. On idc03 with
+      --network host, localhost:5432 is a different listener with no `chaba`
+      role; chaba-postgres-16 is mapped to 100.102.134.91:5432 and
+      127.0.0.1:5433. The real queue DB is on tony-dell (100.68.142.13:5432),
+      already holding the `chaba` role and `gpu_queue_jobs` table.
+    preflight: "--check --diff --limit idc03: ok=4 changed=0 unreachable=0 failed=0"
+    apply: "ok=12 changed=3 failed=0; backup
+      /home/tony/.local/share/chaba-backups/idc03-yomi-gpu-queue-dsn/20261129T184255/yomi-update-all.env;
+      file mode stayed 0600; DSN line count asserted as exactly 1; idempotent
+      re-check changed=0."
+    consumer_proof: >-
+      Fresh yomi run at 18:43:23 logged `Submitted yomi_summary job for
+      unknown: job #626` with no `role "chaba" does not exist` error. The
+      verification run was then stopped cleanly and the unit reset to inactive.
+
+blocked_on:
+  id: tony_omen_gpu_worker_offline
+  detail: >-
+    The GPU queue's llama worker is http://100.75.102.88:8008 on tony-omen,
+    which is off-net (`curl /v1/models` returned 000). gpu-queue and
+    gpu-queue-processor on tony-dell are active and their DB is healthy (41
+    pre-existing jobs), but with no worker `waitForJob(jobId, 60000)` will
+    time out and fall back to the slow tunnel anyway. No local GPU exists to
+    use instead. The owner explicitly chose to accept this and apply only the
+    DSN fix.
+
+residual_risks:
+  - id: hourly_timeout_unresolved
+    symptom: "yomi-update-all still ends Result=timeout at TimeoutStartSec=600"
+    note: >-
+      Needs either a shorter prompt (MAX_CONTEXT_LENGTH 6000 -> ~2000 chars)
+      so direct-API summaries fit, or tony-omen back online so the queue path
+      can use the real GPU. The owner declined the prompt cap for now.
+  - id: queue_wait_penalty
+    symptom: "waitForJob() waits 60s per job when the worker is offline"
+    note: >-
+      Now that the DSN is correct, each summary waits 60s before falling
+      back. Add a fast worker health check to smartLlamaCall before submitting
+      if the worker is expected to be offline for long.
+
+rollback:
+  OPS-1524: >-
+    cp /home/tony/.local/share/chaba-backups/idc03-yomi-llama-timeout/20261129T174301/summary-utils.mjs
+    /home/tony/CascadeProjects/chaba-tony-dell/scripts/yomi/summary-utils.mjs
+  OPS-1525: >-
+    cp /home/tony/.local/share/chaba-backups/idc03-yomi-gpu-queue-dsn/20261129T184255/yomi-update-all.env
+    /home/tony/.config/yomi/yomi-update-all.env
+
+lessons:
+  - "Measure with the queue drained before blaming inference speed: an
+    abandoned client request keeps running on ollama and contaminates every
+    later latency probe."
+  - "A 30s client timeout can cause a server-side backlog because aborting the
+    fetch does not cancel ollama's task; the retry then makes the backlog
+    worse. Widen the timeout only after checking server timing logs."
+  - "Check the actual listen address, not just `ss` showing port 5432:
+    chaba-postgres-16 was on 100.102.134.91:5432 / 127.0.0.1:5433 while a
+    different listener held 127.0.0.1:5432."
+  - "A correct DB DSN does not imply a working queue path — verify the worker
+    endpoint before claiming a queue fix restores the job."
+  - "SSOT services inventory was the source of truth for the queue DB host
+    and worker URL; it also recorded that the worker pauses when tony-omen is
+    off-net."

@@ -80,20 +80,17 @@ residual_risks:
   - id: gpu_queue_db_role
     symptom: 'GPU queue failed for unknown: role "chaba" does not exist'
     note: >-
-      Non-blocking: the direct-API fallback is what the summary path actually
-      uses, and it works once the tunnel is restored. The GPU queue's default
-      DSN (postgres://chaba:chabapass@localhost:5432/chaba) is wrong inside
-      the container; this needs its own fix and was deliberately left out of
-      this change.
+      Acted on separately as OPS-1525 — see
+      docs/ssot/jobs/infrastructure/2026-11-29-yomi-timeout-and-gpu-queue-dsn.yml.
+      The default DSN points at localhost:5432, which on idc03 is not
+      chaba-postgres-16; the real queue DB is on tony-dell:5432.
   - id: llama_request_timeout
     symptom: "Summary retry 1/3 ... error: Llama API timeout after 30000ms"
     note: >-
-      Second-layer issue exposed once the tunnel worked. A direct probe of
-      qwen2.5:7b-instruct on tony-dell:11434 returned 200 in 4.88s for a tiny
-      prompt, but the job's conversation prompts + 60-token generation can
-      exceed LLAMA_REQUEST_TIMEOUT=30000ms on the CPU-only lane. Raise the
-      timeout or shorten prompts in a separate change; do not widen this sshd
-      fix.
+      Acted on separately as OPS-1524 — see the same follow-up doc. Raised to
+      90000ms, which reduced the retry storm but did not stop the hourly
+      timeout; long ~1852-token prompts need ~230s on tony-dell's CPU-Vulkan
+      runner. The sshd fix itself remains correct and verified.
 
 rollback: >-
   `cp /etc/ssh/sshd_config.pre-idc03-ollama-forward.20261129T164210

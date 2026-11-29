@@ -1,0 +1,137 @@
+---
+# idc03-yomi-llama-timeout.yml — raise the shared Llama request timeout so
+# yomi-update-all stops failing at TimeoutStartSec=600 (OPS-1524).
+#
+# Diagnosis (2026-11-29, after OPS-1523 restored the ollama SSH tunnel):
+# yomi-update-all made 26 `Llama API timeout after 30000ms` attempts and wrote
+# 0 summaries. With ollama's queue drained, the same request through the very
+# same tunnel takes 1.8-7.6s (measured). The abort at 30s does NOT cancel the
+# request server-side: ollama keeps processing it, so every client retry piles
+# onto the queue and pushes later requests past their own 30s deadline. That
+# positive feedback is why the job never recovered. A cold ~6k-char prompt can
+# also legitimately take longer than 30s on this CPU/GPU-split runner.
+#
+# This play installs ONE pinned file from the chaba checkout into idc03's
+# chaba-tony-dell/scripts/yomi/ with a timestamped backup. No service restart:
+# yomi-update-all is a oneshot container that re-reads the scripts on every
+# timer tick, so the next tick picks the new constant up automatically.
+#
+# Usage (controller = tony-dell; ALWAYS --limit):
+#   ansible-playbook playbooks/idc03-yomi-llama-timeout.yml --check --diff --limit idc03
+#   ansible-playbook playbooks/idc03-yomi-llama-timeout.yml --limit idc03 \
+#     -e idc03_yomi_timeout_approved=true -e card_id=<card>
+#
+# Rollback: restore the backup printed by the play, or change the constant
+# back to 30000. No in-flight process is affected.
+
+- name: Raise idc03 Yomi Llama request timeout to 90s
+  hosts: idc03
+  gather_facts: false
+  become: false
+
+  vars:
+    idc03_yomi_timeout_approved: false
+    backup_root: /home/tony/.local/share/chaba-backups/idc03-yomi-llama-timeout
+    checkout: /home/tony/CascadeProjects/chaba-tony-dell
+    script:
+      name: summary-utils.mjs
+      src: "{{ playbook_dir }}/../../scripts/yomi/summary-utils.mjs"
+      dest: "{{ checkout }}/scripts/yomi/summary-utils.mjs"
+      sha256: f21b903d61f14359ede8191bf944b27a4f439bd2c8aab47e547406af003de7be
+    expected_timeout: "export const LLAMA_REQUEST_TIMEOUT = 90000;"
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - idc03_yomi_timeout_approved | bool
+          - card_id is defined and card_id | length > 0
+        fail_msg: >-
+          Pass -e idc03_yomi_timeout_approved=true and -e card_id=<card> to
+          deploy the Yomi Llama timeout to idc03.
+      when: not ansible_check_mode
+
+    - name: Compute one backup tag for this run
+      ansible.builtin.set_fact:
+        backup_tag: "{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Verify the controller source matches its pin
+      ansible.builtin.stat:
+        path: "{{ script.src }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: source_stat
+      run_once: true
+      delegate_to: localhost
+
+    - name: Fail on a source/pin mismatch
+      ansible.builtin.assert:
+        that: source_stat.stat.checksum == script.sha256
+        fail_msg: >-
+          {{ script.src }} is {{ source_stat.stat.checksum }}, expected
+          {{ script.sha256 }} — update the pin in the same commit.
+
+    - name: Report check-mode preview
+      ansible.builtin.debug:
+        msg: >-
+          idc03: check mode — would back up and install {{ script.name }}
+          (LLAMA_REQUEST_TIMEOUT 30000 -> 90000) into {{ script.dest }};
+          no service restart is needed.
+      when: ansible_check_mode
+
+    - name: Create the timestamped backup directory
+      ansible.builtin.file:
+        path: "{{ backup_root }}/{{ backup_tag }}"
+        state: directory
+        mode: "0755"
+      when: not ansible_check_mode
+
+    - name: Back up the installed script before replacing it
+      ansible.builtin.copy:
+        src: "{{ script.dest }}"
+        dest: "{{ backup_root }}/{{ backup_tag }}/{{ script.name }}"
+        remote_src: true
+        mode: preserve
+        force: true
+      when: not ansible_check_mode
+
+    - name: Record the rollback path
+      ansible.builtin.debug:
+        msg: >-
+          Rollback: cp {{ backup_root }}/{{ backup_tag }}/{{ script.name }}
+          {{ script.dest }}
+      when: not ansible_check_mode
+
+    - name: Install the pinned script
+      ansible.builtin.copy:
+        src: "{{ script.src }}"
+        dest: "{{ script.dest }}"
+        mode: preserve
+      when: not ansible_check_mode
+
+    - name: Verify the installed hash matches the pin
+      ansible.builtin.stat:
+        path: "{{ script.dest }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: installed_stat
+      when: not ansible_check_mode
+
+    - name: Fail on an installed hash mismatch
+      ansible.builtin.assert:
+        that: installed_stat.stat.checksum == script.sha256
+        fail_msg: "{{ script.dest }} failed checksum verification"
+      when: not ansible_check_mode
+
+    - name: Confirm the installed constant is 90000
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/grep
+          - "-F"
+          - "{{ expected_timeout }}"
+          - "{{ script.dest }}"
+      register: installed_constant
+      changed_when: false
+      when: not ansible_check_mode

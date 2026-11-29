@@ -6,8 +6,13 @@
 export const MAX_CONTEXT_LENGTH = 6000; // Conservative limit for 8K context model (increased from 3000 for 4K)
 export const WARNING_CONTEXT_LENGTH = 5000; // Warning threshold (increased from 2500)
 
-// Request timeout for Llama API calls
-export const LLAMA_REQUEST_TIMEOUT = 30000; // 30 seconds
+// Request timeout for Llama API calls.
+// 2026-11-29 (OPS-1524): raised from 30s to 90s. A clean summary on the
+// idc03 -> tony-dell ollama tunnel takes 1.8-7.6s, but a cold 6k-char prompt
+// can exceed 30s; an abort leaves the request running on ollama, so each
+// retry adds to a queue that makes later requests time out too (retry storm).
+// 90s gives headroom for cold prompts without extending a healthy run.
+export const LLAMA_REQUEST_TIMEOUT = 90000; // 90 seconds
 
 // Generic error patterns that indicate failed summarization
 const ERROR_PATTERNS = [

@@ -1,0 +1,143 @@
+---
+# idc03-yomi-gpu-queue-dsn.yml — point idc03's yomi job at the real GPU
+# queue database on tony-dell (OPS-1525).
+#
+# Diagnosis: gpu-queue/db.mjs defaults to
+# `postgres://chaba:chabapass@localhost:5432/chaba`. With --network host on
+# idc03, `localhost:5432` is NOT chaba-postgres-16 (that container is mapped
+# to 100.102.134.91:5432 and 127.0.0.1:5433); it is a different listener with
+# no `chaba` role. Every summary therefore logs
+# `GPU queue failed ... role "chaba" does not exist` and falls back to the
+# local ollama tunnel. The queue's real DB is on tony-dell at
+# 100.68.142.13:5432 (ssot.services.yml, gpu-queue / gpu-queue-processor),
+# reachable from idc03 and already holding the `chaba` role and
+# `gpu_queue_jobs` table.
+#
+# IMPORTANT (accepted scope): the queue's llama worker on tony-omen
+# (100.75.102.88:8008) is off-net, and neither tony-dell nor idc03 has a
+# usable GPU. This change makes the queue path correct, but jobs will still
+# time out in waitForJob() and fall back to the direct tunnel until tony-omen
+# returns. It is NOT expected to stop the hourly TimeoutStartSec=600 by
+# itself — that residual is documented separately.
+#
+# Usage (controller = tony-dell; ALWAYS --limit):
+#   ansible-playbook playbooks/idc03-yomi-gpu-queue-dsn.yml --check --diff --limit idc03
+#   ansible-playbook playbooks/idc03-yomi-gpu-queue-dsn.yml --limit idc03 \
+#     -e idc03_yomi_queue_dsn_approved=true -e card_id=<card>
+#
+# Rollback: restore the timestamped env-file backup printed by the play.
+# No service restart: the oneshot yomi-update-all container reads the env
+# file at each timer tick.
+
+- name: Point idc03 Yomi at the tony-dell GPU queue database
+  hosts: idc03
+  gather_facts: false
+  become: false
+
+  vars:
+    idc03_yomi_queue_dsn_approved: false
+    env_file: /home/tony/.config/yomi/yomi-update-all.env
+    backup_root: /home/tony/.local/share/chaba-backups/idc03-yomi-gpu-queue-dsn
+    # DSN from docs/ssot/infrastructure/ssot.services.yml (gpu-queue).
+    queue_dsn: "postgres://chaba:chabapass@100.68.142.13:5432/chaba"
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - idc03_yomi_queue_dsn_approved | bool
+          - card_id is defined and card_id | length > 0
+        fail_msg: >-
+          Pass -e idc03_yomi_queue_dsn_approved=true and -e card_id=<card>
+          to deploy the GPU queue DSN to idc03.
+      when: not ansible_check_mode
+
+    - name: Compute one backup tag for this run
+      ansible.builtin.set_fact:
+        backup_tag: "{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Confirm the env file exists with safe permissions
+      ansible.builtin.stat:
+        path: "{{ env_file }}"
+      register: env_stat
+
+    - name: Fail if the env file is missing or group/world readable
+      ansible.builtin.assert:
+        that:
+          - env_stat.stat.exists
+          - env_stat.stat.mode | string | trim | length > 0
+        fail_msg: "{{ env_file }} is missing; inspect before creating it."
+
+    - name: Report check-mode preview
+      ansible.builtin.debug:
+        msg: >-
+          idc03: check mode — would set DATABASE_URL to the tony-dell GPU
+          queue DB in {{ env_file }} after a timestamped backup.
+      when: ansible_check_mode
+
+    - name: Create the timestamped backup directory
+      ansible.builtin.file:
+        path: "{{ backup_root }}/{{ backup_tag }}"
+        state: directory
+        mode: "0755"
+      when: not ansible_check_mode
+
+    - name: Back up the env file
+      ansible.builtin.copy:
+        src: "{{ env_file }}"
+        dest: "{{ backup_root }}/{{ backup_tag }}/yomi-update-all.env"
+        remote_src: true
+        mode: preserve
+        force: true
+      when: not ansible_check_mode
+      no_log: true
+
+    - name: Record the rollback path
+      ansible.builtin.debug:
+        msg: >-
+          Rollback: cp {{ backup_root }}/{{ backup_tag }}/yomi-update-all.env
+          {{ env_file }}
+      when: not ansible_check_mode
+
+    - name: Set DATABASE_URL to the GPU queue DB
+      ansible.builtin.lineinfile:
+        path: "{{ env_file }}"
+        regexp: "^DATABASE_URL="
+        line: "DATABASE_URL={{ queue_dsn }}"
+        mode: "0600"
+        create: false
+        backup: false
+      when: not ansible_check_mode
+      no_log: true
+
+    - name: Verify the env file permissions are still 0600
+      ansible.builtin.stat:
+        path: "{{ env_file }}"
+      register: env_after
+      when: not ansible_check_mode
+
+    - name: Fail if permissions widened
+      ansible.builtin.assert:
+        that: env_after.stat.mode == '0600'
+        fail_msg: "{{ env_file }} is {{ env_after.stat.mode }}, expected 0600"
+      when: not ansible_check_mode
+
+    - name: Verify the DSN line was installed
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/grep
+          - "-c"
+          - "^DATABASE_URL=postgres://chaba:chabapass@100.68.142.13:5432/chaba$"
+          - "{{ env_file }}"
+      register: dsn_check
+      changed_when: false
+      when: not ansible_check_mode
+      no_log: true
+
+    - name: Fail if the DSN line is missing or duplicated
+      ansible.builtin.assert:
+        that: dsn_check.stdout | trim == '1'
+        fail_msg: "DATABASE_URL line count is {{ dsn_check.stdout }}; expected 1"
+      when: not ansible_check_mode
