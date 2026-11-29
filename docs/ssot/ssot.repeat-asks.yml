@@ -14,6 +14,20 @@
 # Append via `python3 scripts/chaba/miss-add.py` (deduped by topic+at+location+
 # should-have-been); see AGENTS.md lesson-capture duty. capture-metrics.py
 # reads this block as the measured miss-rate signal.
+#
+# Freshness model (decided 2026-11-29, card repeat-asks-register-stale):
+# increments are MANUAL-ONLY — there is no automated detector; an agent must
+# notice Tony re-asked a tracked topic and edit this file (or miss-add.py for
+# misses). A stale newest-history `at:` therefore means EITHER zero tracked-
+# topic repeats OR an un-incremented repeat; it is not self-resolving. The
+# audit layer is the AGENTS.md sweep-duty freshness check (>14d stale ->
+# decide which it is) plus the daily chaba-capture-harvest job on idc02
+# (05:30) which runs capture-metrics.py --out metrics-latest.md against the
+# canonical ledger ~/.local/share/chaba/capture/capture-ledger.yml.
+# Last freshness verdict: 2026-11-29 — 38d stale judged genuine zero-repeats
+# (6/9 topics fixed or answered, 3 open topics had no Tony re-ask in card
+# comms since 2026-10-22; ledger events/proposals show no repeat signal).
+# See docs/ssot/jobs/ops/2026-11-29-repeat-asks-register-freshness.yml.
 version: 1
 title: Repeat-ask register — counted recurrences of Tony's requests
 description: "Durable count of times Tony had to re-ask the same thing.
