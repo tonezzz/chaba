@@ -100,8 +100,10 @@
       tags: [restart]
 
     - name: Prove the effective ExecStart uses the new script
+      # systemctl cat always shows the base unit line too; show the effective
+      # ExecStart instead so the assertion checks what systemd will actually run.
       ansible.builtin.command:
-        argv: [systemctl, --user, cat, mddb-restart.service]
+        argv: [systemctl, --user, show, mddb-restart.service, -p, ExecStart, --value]
       changed_when: false
       register: restart_unit
       when: not ansible_check_mode
@@ -111,8 +113,8 @@
       ansible.builtin.assert:
         that:
           - "'mddb-restart-with-health.sh' in restart_unit.stdout"
-          - "'podman restart mddb' not in restart_unit.stdout"
-        fail_msg: "Unexpected effective unit: {{ restart_unit.stdout }}"
+          - "'podman restart' not in restart_unit.stdout"
+        fail_msg: "Unexpected effective ExecStart: {{ restart_unit.stdout }}"
       when: not ansible_check_mode
       tags: [verify]
 
