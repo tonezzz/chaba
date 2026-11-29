@@ -1,7 +1,7 @@
 id: repeat-asks-register-stale
 title: repeat-asks register stale 38d — capture gap or zero repeats?
 column: doing
-updated: 2026-11-29 16:07
+updated: 2026-11-29 16:08
 priority: medium
 tags:
 - ops
@@ -51,6 +51,13 @@ comms:
     exactly (stale_days=38, total_asks=15, misses=0). Audited all tony card comms since 10-22: no re-asks of the
     9 tracked topics; 6 topics fixed/answered, 3 open topics untouched. Verdict shaping as zero-repeats + manual-only
     increments; writing register note + jobs doc.'
+- at: 2026-11-29 16:08
+  from: devin
+  text: 'DONE. Verdict: 38d staleness = genuine zero tracked-topic repeats, not a capture gap. Evidence: ledger
+    durable on idc02 (chaba-capture-harvest.timer ran today 05:30 SUCCESS; re-ran capture-metrics.py there — reproduces
+    metrics-latest.md exactly); audited all tony card comms >=10-22, no re-asks of the 9 topics (6 fixed/answered,
+    3 open untouched); ledger shows no repeat signal. Caveat documented: increments are MANUAL-ONLY — register header
+    now records the freshness model + audit layer (sweep che'
 action:
   type: dispatch
   status: running
