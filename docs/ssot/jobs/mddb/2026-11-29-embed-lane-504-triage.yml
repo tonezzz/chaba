@@ -1,0 +1,70 @@
+---
+title: "OPS-1521 — Embed lane 504 triage: cold bge-m3 load meets 8s shim timeout"
+subtitle: >-
+  Root-caused the ollama 504s that left CMS vectors unembedded and caused the
+  ada-recall-canary timer-alert card.
+icon: wrench
+date: 2026-11-29
+card: timer-alert-idc03-ada-recall-canary
+ref: OPS-1521
+status: done
+owner: devin
+
+summary: |
+  Read-only triage plus two bounded recovery actions. The embed pool shim
+  races upstreams with an 8s timeout, but a cold bge-m3 load on tony-omen
+  takes ~14s; the client disconnect aborts the load and the shim counts it
+  as a failure. mddb's own summary generation then loads llama3.2:1b on
+  the single GPU slot, evicting bge-m3 and restarting the loop. The canary
+  card was closed after a verified successful re-run.
+
+root_cause:
+  evidence:
+    - "tony-omen ollama journal 16:19:57: 'client connection closed before llama-server finished loading, aborting load' / 'timed out waiting for llama-server to start: context canceled'"
+    - "tony-omen ollama journal 16:25:54: 'llama-server model predicted to exceed available memory, evicting'; /api/ps then showed only llama3.2:1b (bge-m3 evicted)"
+    - "mddb summary generation uses the same ollama at 100.75.102.88:11434, so it competes with embeddings for the one GPU slot"
+    - "embed-pool-shim EMBED_POOL_TIMEOUT_S=8 (managed drop-in zzzzz-idc03-remote-only.conf); cold load ~14s"
+  consequence: >-
+    Every embedding that needs a cold model load 504s; the shim cooldown then
+    keeps the primary out of the race even after it recovers, until dead_until
+    expires. mddb vector-search returns 400 and the canary reports search errors.
+
+upstreams:
+  primary:
+    url: http://100.75.102.88:11434
+    role: "tony-omen GPU lane, bge-m3 pinned by OLLAMA_KEEP_ALIVE=-1 (10-keepalive.conf, 2026-11-24) and ExecStartPost warm script (20-warm.conf)"
+    healthy_when_warm: "direct /api/embed 200 in 0.07-0.20s; shim 200 in 0.09-0.25s"
+    weak_point: "evicted by llama3.2:1b summary generation; cold load ~14s exceeds the 8s race timeout"
+  deferred_con01:
+    url: http://100.72.146.39:11434
+    role: "correctly deferred — 0 fails but 14.5s direct embed, CPU-capped to 2 cores for runner-dispatch headroom"
+  deferred_kkmac:
+    url: http://127.0.0.1:11447
+    role: "admission shim 503 kk_mac_unavailable / heartbeat_stale; opportunistic tier, separate blocked item"
+
+actions:
+  - "Manual re-run of ada-recall-canary.service on idc03 at 16:24 +07 => Result=success, 7/12 known-answer hits, zero vector-search 400s (was 15 errors)."
+  - "Closed timer-alert-idc03-ada-recall-canary via board-api /comment + /action do=close with recovery evidence."
+  - "Kicked bounded async CMS reindex reindex_1ac22eeef92df188 at 16:22 +07: 448/1669 docs, 36 embedded, 0-3 failed before self-eviction; cancelled via brief mddb-cms restart (~12s blip), jobs empty again."
+  - "Re-warmed bge-m3 with ~/.local/bin/ollama-warm-bge.sh on tony-omen; /api/ps shows bge-m3:latest resident."
+  - "Waited out shim cooldown; three consecutive shim /api/embed probes returned 200 in 0.11s, 0.09s and 0.09s."
+
+verification:
+  - "shim /health after recovery: tony-omen consec=0, dead=false, last_ms=659; kk-mac still dead (heartbeat_stale)"
+  - "CMS vector-stats ada-cms-pages: 1633 -> 1637 embedded_documents (1669 total)"
+  - "mddb-cms /health 200 and /v1/vector-reindex/jobs empty after cancellation"
+  - "canary journal: no 'no canary could be verified' line on the re-run"
+
+durable_fix_pending: |
+  No config was changed in this job. Options for a follow-up decision:
+  (a) raise EMBED_POOL_TIMEOUT_S from 8s to 16s so a cold load completes
+      instead of aborting — smallest change, needs shim restart;
+  (b) dedicated CPU-only bge-m3 ollama on tony-omen so summary generation
+      cannot evict the embedding model — strongest fix, larger footprint;
+  (c) keep-warm timer every 5-10 min — cheap but leaves brief 504 windows.
+
+lessons:
+  - "A hedged-request timeout shorter than model cold-load time turns a recoverable load into a permanent failure loop: the client disconnect aborts the load, and the resulting failure counter extends the cooldown."
+  - "Embeddings and LLM summaries sharing one ollama GPU slot is a contention hazard; keep_alive only helps while the model is resident."
+  - "A reindex that generates summaries can evict the very embedding model it needs — check /api/ps during long reindexes, not only the reindex job counters."
+  - "Shim health is in-memory: after an upstream recovers, wait for dead_until to expire or restart the stateless shim before trusting a probe."
