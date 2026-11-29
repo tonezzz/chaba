@@ -1,0 +1,91 @@
+job: repeat-asks-register-freshness-20261129
+title: Repeat-ask register freshness check — 38d stale verdict + manual-increment model
+date: 2026-11-29
+domain: ops
+card: repeat-asks-register-stale
+summary: >-
+  The OPS-1368 sweep-duty freshness check fired: newest `at:` in
+  docs/ssot/ssot.repeat-asks.yml topics[].history was 2026-10-22 (38d,
+  >14d threshold) and misses: was empty. This run decided the staleness is
+  genuine zero tracked-topic repeats, not a capture gap, and documented
+  that register increments are manual-only with the sweep check + daily
+  idc02 metrics job as the audit layer.
+
+premise_corrections:
+  - >-
+    Card said "capture-ledger.yml absent on idc03 AND tony-macbook" —
+    true but beside the point. The canonical ledger home was decided on
+    2026-11-25 (OPS-1368 follow-up) as idc02
+    ~/.local/share/chaba/capture/, which holds the 2026-11-23 baseline
+    (2220 entries + applied: audit) plus daily regenerations. Per-host
+    copies elsewhere are per-run spools by design.
+  - >-
+    "Wire capture-metrics.py/capture-ledger onto a persistent host" was
+    already done: chaba-capture-harvest.timer on idc02 (05:30 daily,
+    declared in ssot.jobs.yml, rendered units installed) chains
+    harvester.py -> capture-metrics.py --out metrics-latest.md. Verified
+    live: last run 2026-11-29 05:30 both ExecStarts status=0/SUCCESS;
+    capture-ledger.yml mtime 05:30, 4041 entries.
+
+verification:
+  - >-
+    Re-ran `python3 scripts/chaba/capture-metrics.py --out
+    /tmp/metrics-verify-20261129.md` on idc02 job-exec checkout
+    (f86085ad97) — output reproduces metrics-latest.md exactly:
+    stale_days=38, total_asks=15, topics=9, misses count=0,
+    time-to-find run_count=40 median 2591ms, matrix precision 100%.
+  - >-
+    Audited every `from: tony` card comm dated >= 2026-10-23 across
+    docs/ssot/kanban/cards/ (incl. archive): no re-ask of any of the 9
+    tracked topics. 6 topics are fixed/answered (cannot recur absent
+    regression); the 3 open topics (recall-aid-suggestions,
+    stale-card-actions, render-job-missing-images) had zero Tony comms.
+  - >-
+    Grepped the fresh ledger proposal (capture-proposal-20261129T053001.md)
+    and events.jsonl for repeat-ask signals — none.
+
+decision:
+  verdict: >-
+    Genuinely zero tracked-topic repeats in the window, WITH the caveat
+    that increments are manual-only so absence of increments is weak
+    evidence by itself. The combination — active period (hundreds of card
+    comms, ~40 dispatches since 10-22) plus no topic-relevant Tony comms
+    plus no ledger signal — supports zero-repeats over capture-gap.
+  increments: >-
+    MANUAL-ONLY, documented in the ssot.repeat-asks.yml header: an agent
+    must notice a repeat and edit the file (miss-add.py for misses). No
+    automated detector exists or is proposed — repeat-asks are rare,
+    high-signal events judged in conversation context.
+  audit_layer: >-
+    Two layers now bound the gap: (1) AGENTS.md sweep-duty freshness
+    check (>14d stale -> decide zero-repeats vs gap) — this dispatch IS
+    that check working; (2) chaba-capture-harvest on idc02 measures
+    stale_days daily into metrics-latest.md so drift is visible on the
+    metrics surface, not just when a sweep remembers to look.
+
+observations_not_in_scope:
+  - >-
+    Adjacent repeat patterns exist outside this register's scope
+    (register counts TONY re-asking; these are agent->Tony repeats):
+    trade-lesson-ui-integration.yml shows Tony answering the same
+    merge-conflict request 17x (2026-11-17..20) — already carded as
+    merge-conflict-requests-re-raise-every-s-f981d2; and timer-alert
+    cards (e.g. device-telemetry-prune) were closed by Tony ~6x after
+    auto-respawn. If Tony wants agent-side re-ask noise counted, that is
+    a new register/topic decision, not this card.
+
+changes:
+  - >-
+    docs/ssot/ssot.repeat-asks.yml — header comment: freshness model
+    (manual-only increments), audit layer (sweep check + idc02 daily
+    job), and the 2026-11-29 zero-repeats verdict. Comment-only; no
+    schema/consumer impact (capture-metrics.py, qc-scoreboard.py,
+    sync-repeat-asks.py read only topics[]/misses[]).
+  - >-
+    docs/ssot/jobs/ops/2026-11-29-repeat-asks-register-freshness.yml —
+    this record.
+
+verify: >-
+  python3 -c "import yaml; yaml.safe_load(open('docs/ssot/ssot.repeat-asks.yml'))"
+  ssh idc02 'cd ~/CascadeProjects/chaba && python3 scripts/chaba/capture-metrics.py --out /tmp/m.md && grep stale_days /tmp/m.md'
+  systemctl --user list-timers chaba-capture-harvest.timer  # on idc02
