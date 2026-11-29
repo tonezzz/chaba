@@ -1,0 +1,21 @@
+id: idc03-yomi-ollama-tunnel-ssh-forwarding
+title: idc03 yomi-update-all hourly timeout — tony-dell sshd blocks the ollama tunnel
+column: doing
+updated: 2026-11-29 16:41
+brief: 'yomi-update-all has failed 8+ times on 2026-11-29, each hitting TimeoutStartSec=600. Root cause: tony-dell
+  sshd global ''AllowTcpForwarding no'' (hardened 2026-11-26 12:49) refuses every channel of idc03''s 11446 -> tony-dell:11434
+  SSH tunnel (''administratively prohibited: open failed''); GPU-queue DB fallback also fails with ''role chaba
+  does not exist'', so the direct-API fallback fails and the circuit breaker opens.'
+priority: high
+tags:
+- infrastructure
+spec: 'Owner said ''continue'' on 2026-11-29, approving the recommended narrow fix. Add a Match Address 100.102.134.91
+  -> AllowTcpForwarding local block before the sftponly Match in tony-dell /etc/ssh/sshd_config (keeps global ''no''
+  for all other clients); validate with sshd -t, reload ssh, verify effective config via sshd -T -C addr=100.102.134.91,
+  verify curl to idc03:11446/v1/models, then trigger a fresh yomi-update-all run and confirm it completes. governed
+  by ansible-first: preflight --check --diff, timestamped backup, rollback block, SSOT evidence.'
+ref: OPS-1523
+comms:
+- at: 2026-11-29 16:41
+  from: tony
+  text: card captured via board-api
