@@ -1,0 +1,24 @@
+id: mddb-fleet-storage-review
+title: mddb fleet storage review — revision compaction + read-replica necessity
+column: backlog
+updated: 2026-11-29 15:43
+priority: high
+tags:
+- mddb
+- storage
+- disk
+- ops
+spec: 'Disk pressure on idc02 (disk-auto-idc02-root, 78%->75% after image prune) traced to mddb fleet size. Measured
+  2026-11-29: idc03 leader :11023 = 17G DB / 178k docs / 345k revs (~1.94 rev/doc); idc03 mddb-cms=29G, mddb-ops=18G;
+  idc02 read-replica :11023=14G (MDDB_MODE=ro follower of idc03, NO established consumers at check time); idc02
+  mddb-embed :11028=5.1G healthy (rev/doc 1.04). TASKS: (1) determine chronic growth rate — re-measure df/mddb.db
+  sizes over 24h; todays 18.3GiB/day may be a backfill-storm burst not steady state. (2) Find mddb compaction/vacuum/revision-retention
+  path and estimate reclaim fleet-wide (leader alone has ~167k excess revisions). (3) Decide whether idc02 :11023
+  read replica earns its 14G — trace consumers (log-shipper, mddb-ops, gev-gemini reference 11023 but may mean idc03);
+  if idle, propose removal or shrink. (4) Apply retention policy once chosen; verify by surface (df + stats) not
+  just unit health.'
+ref: MEM-1527
+comms:
+- at: 2026-11-29 15:43
+  from: tony
+  text: card captured via board-api
