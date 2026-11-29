@@ -1,7 +1,7 @@
 id: mddb-fleet-storage-review
 title: mddb fleet storage review — revision compaction + read-replica necessity
 column: doing
-updated: 2026-11-29 16:33
+updated: 2026-11-29 16:42
 priority: high
 tags:
 - mddb
@@ -79,6 +79,13 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.5009335268617461 choice=replan backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-11-29 16:42
+  from: devin
+  text: 'DONE (pending 3 decisions on board request): idc02 disk 77%->73% (81G free). Follower :11023 compacted
+    14.79G->5.51G via mddbd -compact-db + verify + swap; replication healthy:true caught up in ~4min; search verified.
+    Retention applied fleet-wide: maxRevisions=10 + /v1/truncate — leader revs 345k->216k (-37%), cms/ops/idc02-ops
+    done, existing 20/50 caps preserved. Replica verdict: ZERO consumers (all units pin idc03) + stale non-binlogged
+    residue — recommend remove/keep-stopped. Open: leader/cms'
 action:
   type: dispatch
   status: running
