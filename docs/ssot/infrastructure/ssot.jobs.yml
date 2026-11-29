@@ -59,7 +59,7 @@ jobs:
   name: Ada Jobs — verify lane (micro-entity ADA-1091)
   host: idc03
   dispatch: systemd
-  on_calendar: '*-*-* *:0/30:00'
+  on_calendar: '*-*-* *:17/30:00'
   persistent: true
   timeout: 15m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada-jobs/verify_worker.py --once --max 5
@@ -301,7 +301,7 @@ jobs:
   name: yt-live media cache -> CMS cached-videos-report
   host: idc03   # moved 2026-10-17 OPS-0725 (served-path writer)
   dispatch: systemd
-  on_calendar: '*:0/30'
+  on_calendar: '*-*-* *:02/30:00'
   persistent: true
   timeout: 15m  # 2m was timing out under board-api/CMS congestion (2026-11-12 sweep)
   exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/cached-videos-update.py
@@ -311,7 +311,7 @@ jobs:
   name: Starboard catalogs tracker -> CMS page
   host: idc03   # moved 2026-10-16/17 OPS-0725
   dispatch: systemd
-  on_calendar: '*:0/30'
+  on_calendar: '*-*-* *:05/30:00'
   persistent: true
   timeout: 15m  # 2m was timing out under board-api/CMS congestion (2026-11-12 sweep)
   exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/starboard-tracker-update.py
@@ -321,7 +321,7 @@ jobs:
   name: Kanban Eisenhower brief + T2 auto-close -> CMS kanban-brief
   host: idc03   # moved 2026-10-16/17 OPS-0725
   dispatch: systemd
-  on_calendar: '*:0/30'
+  on_calendar: '*-*-* *:09/30:00'
   persistent: true
   timeout: 5m
   cwd: '%h/CascadeProjects/chaba-tony-dell'
@@ -364,7 +364,7 @@ jobs:
   name: Tony ideas/decisions harvest -> CMS tony-ideas
   host: idc03   # moved 2026-10-17 OPS-0725 (served-path writer)
   dispatch: systemd
-  on_calendar: '*:0/30'
+  on_calendar: '*-*-* *:13/30:00'
   persistent: true
   timeout: 5m
   cwd: '%h/CascadeProjects/chaba-tony-dell'
@@ -381,7 +381,7 @@ jobs:
   name: CMS registry command-generator sweeper (the missing regen lane)
   host: idc03   # moved 2026-10-17 OPS-0725 (served-path writer)
   dispatch: systemd
-  on_calendar: hourly
+  on_calendar: '*-*-* *:03:00'
   persistent: true
   timeout: 10m
   cwd: '%h/CascadeProjects/chaba-tony-dell'
@@ -396,7 +396,7 @@ jobs:
   name: Standard-drift digest -> CMS standard-drift
   host: idc03   # moved 2026-10-17 OPS-0725 (served-path writer)
   dispatch: systemd
-  on_calendar: hourly
+  on_calendar: '*-*-* *:07:00'
   persistent: true
   timeout: 5m
   cwd: '%h/CascadeProjects/chaba-tony-dell'
@@ -741,7 +741,7 @@ jobs:
   name: Served-checkout divergence watchdog (idc03 writer health)
   host: idc03
   dispatch: systemd
-  on_calendar: 'hourly'
+  on_calendar: '*-*-* *:11:00'
   persistent: true
   timeout: 2m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/served-checkout-watchdog.py
@@ -756,7 +756,7 @@ jobs:
   name: Ada scenario-runner deployed drift check (idc03)
   host: idc03
   dispatch: systemd
-  on_calendar: 'hourly'
+  on_calendar: '*-*-* *:19:00'
   persistent: true
   timeout: 2m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/scenario-runner-drift-check.py
@@ -866,7 +866,7 @@ jobs:
   name: Declared-job health sweep (journal consecutive-failures + dead timers -> board card)
   host: con01
   dispatch: systemd
-  on_calendar: 'hourly'
+  on_calendar: '*-*-* *:23:00'
   persistent: true
   timeout: 10m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-health-sweep.py
@@ -889,7 +889,7 @@ jobs:
   name: Declared-job health sweep (journal consecutive-failures + dead timers -> board card)
   host: idc02
   dispatch: systemd
-  on_calendar: 'hourly'
+  on_calendar: '*-*-* *:23:00'
   persistent: true
   timeout: 10m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-health-sweep.py
@@ -900,7 +900,7 @@ jobs:
   name: Declared-job health sweep (journal consecutive-failures + dead timers -> board card)
   host: idc03
   dispatch: systemd
-  on_calendar: 'hourly'
+  on_calendar: '*-*-* *:23:00'
   persistent: true
   timeout: 10m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-health-sweep.py
@@ -913,7 +913,7 @@ jobs:
   name: Declared-job health sweep (journal consecutive-failures + dead timers -> board card)
   host: mn01
   dispatch: systemd
-  on_calendar: 'hourly'
+  on_calendar: '*-*-* *:23:00'
   persistent: true
   timeout: 10m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-health-sweep.py
@@ -924,7 +924,7 @@ jobs:
   name: Declared-job health sweep (journal consecutive-failures + dead timers -> board card)
   host: tony_dell
   dispatch: systemd
-  on_calendar: 'hourly'
+  on_calendar: '*-*-* *:23:00'
   persistent: true
   timeout: 10m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-health-sweep.py
@@ -1098,7 +1098,7 @@ jobs:
   name: Yomi Update All
   host: idc03
   dispatch: systemd
-  on_calendar: hourly
+  on_calendar: '*-*-* *:27:00'
   persistent: true
   timeout: 10m
   exec: /usr/bin/podman run --rm --name yomi-update-all --network host -e HOME=/home/tony -e LLAMA_URL=http://127.0.0.1:11446/v1/chat/completions -v %h/CascadeProjects/chaba-tony-dell:%h/CascadeProjects/chaba-tony-dell:Z
