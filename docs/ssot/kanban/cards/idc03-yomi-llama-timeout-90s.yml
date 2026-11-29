@@ -1,7 +1,7 @@
 id: idc03-yomi-llama-timeout-90s
 title: 'yomi-update-all LLM timeout: raise LLAMA_REQUEST_TIMEOUT to 90s'
 column: doing
-updated: 2026-11-29 17:42
+updated: 2026-11-29 18:46
 brief: After OPS-1523 restored the ollama tunnel, yomi-update-all still made 26 'Llama API timeout after 30000ms'
   attempts and wrote 0 summaries. Aborted requests keep running on ollama, so retries pile up and push later requests
   past 30s — a retry storm. A clean request through the same tunnel takes 1.8-7.6s.
@@ -18,3 +18,10 @@ comms:
 - at: 2026-11-29 17:42
   from: tony
   text: card captured via board-api
+- at: 2026-11-29 18:46
+  from: devin
+  text: 'Applied as pinned playbook idc03-yomi-llama-timeout.yml (backup + hash verify), but INSUFFICIENT: retry
+    storm dropped 26->6 timeouts and some summaries succeeded, yet the verification run still ended Result=timeout
+    at 17:54:43 with 10 timeouts / 0 summaries. Ollama timing shows ~1852-token Thai prompts prefill at ~8 tok/s
+    on CPU-Vulkan, needing ~230s. Owner declined the prompt-cap option. Blocked on tony-omen GPU worker returning,
+    or a future prompt-length change. Evidence: docs/ssot/jobs/infras'
