@@ -1,0 +1,99 @@
+---
+title: "OPS-1522 — Quick infra batch: mn01 tmpfs quota, restic, host-ready, mddb restart"
+subtitle: >-
+  Closed three timer-alert cards from the 2026-11-29 sweep with evidence and
+  one Ansible-managed override for the idc03 weekly mddb restart.
+icon: wrench
+date: 2026-11-29
+card: timer-alert-idc03-mddb-restart
+ref: OPS-1522
+status: done
+owner: devin
+
+summary: |
+  mn01's /tmp tmpfs usrquota was exhausted; that single cause broke both the
+  nightly restic prune and the R7 venv readiness probe. A bounded cleanup of
+  regenerable /tmp data fixed both jobs. Separately, idc03's weekly mddb
+  restart used raw `podman restart`, which returns 125 on stale overlay lstat
+  errors even though the containers restart cleanly; an Ansible-managed
+  drop-in now restarts the quadlet units and asserts HTTP health.
+
+items:
+  mn01_tmpfs_quota:
+    symptom: >-
+      fleet-restic-backup died with Fatal: Write: write
+      /tmp/restic-temp-pack-*: disk quota exceeded; host-ready-check failed
+      on mn01 venv because ensurepip could not copy its wheel into /tmp.
+    evidence: >-
+      /tmp is tmpfs with usrquota (mount options size=3722040k, usrquota);
+      2.9G used of 3.6G. No process held files in the candidate directories
+      (only vms.log, .wine-0 and x11vnc.log were open).
+    cleanup: >-
+      Approved bounded deletion of /tmp/pytest-of-tony (465M),
+      /tmp/opencode_install_2763668 (181M), /tmp/.r7-venv-check* (broken venv)
+      and stale /tmp/tmp* files. Usage dropped 2.9G -> 2.3G (729M -> 1.4G free).
+      /tmp/yoloenv, /tmp/adobe-vqa, /tmp/package and /tmp/devin-overflows-1000
+      were deliberately left alone.
+    verification: >-
+      fleet-restic-backup.service re-run Result=success; log ends with
+      'done' at 18:39:16 +07 after repacking 2/2 packs. chaba-host-ready-check
+      re-run Result=success at 18:40 +07 with mn01 venv=pass (Python 3.14.4).
+      kk-mac remains down on SSH timeout — a separate known issue.
+    cards_closed:
+      - timer-alert-mn01-fleet-restic-backup
+      - timer-alert-idc03-chaba-host-ready-check
+
+  idc03_mddb_restart:
+    symptom: >-
+      mddb-restart.service exited 125 with lstat .../overlay/*/merged/etc/passwd:
+      transport endpoint is not connected, despite all four containers
+      restarting and /health returning 200.
+    diagnosis: >-
+      Six occurrences since 2026-11-01. The stale overlay paths no longer
+      exist and /proc/mounts has zero overlay entries; the raw `podman restart`
+      in the unit returns a misleading exit code. After a manual re-run the
+      endpoints were briefly 000/503 during startup and all 200 by 18:39:45.
+    changes:
+      - "ansible/playbooks/idc03-mddb-restart-systemctl.yml (new; e57d1e1907c, 4e76a27fa46)"
+      - "idc03 ~/.config/systemd/user/mddb-restart.service.d/10-systemctl-restart.conf (managed drop-in)"
+      - "idc03 ~/.local/bin/mddb-restart-with-health.sh (restarts four quadlet units, polls 11023/11026/11027)"
+    backup: /home/tony/.config/systemd/user/mddb-restart.service.bak-20261129T184359
+    preflight: >-
+      ansible-playbook playbooks/idc03-mddb-restart-systemctl.yml --check --diff --limit idc03
+      => ok=3 changed=3 unreachable=0 failed=0.
+      First real run failed only on an assertion that compared raw `systemctl cat`
+      text; it was corrected to assert on the effective ExecStart via
+      `systemctl show -p ExecStart --value` and re-run.
+    converge: >-
+      ansible-playbook playbooks/idc03-mddb-restart-systemctl.yml --limit idc03
+      -e mddb_restart_approved=true -e card_id=timer-alert-idc03-mddb-restart
+      => ok=10 changed=0 unreachable=0 failed=0.
+    verification: >-
+      Result=success, ExecMainStatus=0; script logged mddb-restart-ok at
+      18:45:44 +07; 0 transport-endpoint errors in the last run; health
+      11023=200, 11026=200, 11027=200; idempotency re-check changed=0.
+    card_closed: timer-alert-idc03-mddb-restart
+
+lessons:
+  - >-
+    A tmpfs usrquota can be exhausted well before `df` reports 100% full —
+    check the mount options and the exact error text before blaming the job.
+  - >-
+    Multiple unrelated timer failures on one host often share a single local
+    resource cause; sweep the host's error strings before fixing jobs
+    individually.
+  - >-
+    `systemctl cat` includes the base unit text even when a drop-in resets
+    ExecStart; assert on `systemctl show -p ExecStart --value` instead.
+  - >-
+    Podman's raw `podman restart` can return 125 on stale overlay lstat errors
+    while the actual restart succeeds; restarting the quadlet units and
+    asserting health yields a truthful result code.
+
+rollback:
+  - >-
+    mn01 cleanup was of regenerable /tmp data only; nothing was restored.
+  - >-
+    Delete /home/tony/.config/systemd/user/mddb-restart.service.d/10-systemctl-restart.conf
+    and ~/.local/bin/mddb-restart-with-health.sh, daemon-reload, and restore
+    mddb-restart.service.bak-20261129T184359 to return to raw `podman restart`.
