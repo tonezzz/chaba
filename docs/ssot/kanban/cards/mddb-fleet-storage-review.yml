@@ -1,7 +1,7 @@
 id: mddb-fleet-storage-review
 title: mddb fleet storage review — revision compaction + read-replica necessity
 column: doing
-updated: 2026-11-29 16:42
+updated: 2026-11-29 16:45
 priority: high
 tags:
 - mddb
@@ -86,6 +86,10 @@ comms:
     Retention applied fleet-wide: maxRevisions=10 + /v1/truncate — leader revs 345k->216k (-37%), cms/ops/idc02-ops
     done, existing 20/50 caps preserved. Replica verdict: ZERO consumers (all units pin idc03) + stale non-binlogged
     residue — recommend remove/keep-stopped. Open: leader/cms'
+- at: 2026-11-29 16:45
+  from: chaba
+  text: 'merge-sweep: devin-task-20261129-154842-disk-pressure-on-idc02-disk-au no longer active on idc02 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -93,6 +97,8 @@ action:
   lane_source: kw
   runner: idc02
   attempts: 1
+  sweep:
+    stale_running: 2026-11-29 16:45
 claim:
   since: 2026-11-29 15:47
 requests:
