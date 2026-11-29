@@ -1,7 +1,7 @@
 id: mddb-fleet-storage-review
 title: mddb fleet storage review — revision compaction + read-replica necessity
 column: doing
-updated: 2026-11-29 16:11
+updated: 2026-11-29 16:26
 priority: high
 tags:
 - mddb
@@ -65,6 +65,10 @@ comms:
     binlog entries/s chronic). Path found: maxRevisions + /v1/truncate (online, replicates) + mddbd -compact-db
     (offline reclaim). idc02:11023 replica has ZERO live consumers (MDDB_READ_URL retired fleet-wide, no conns,
     no caddy route). Applying maxRevisions=10+truncate keepRevs=10 on idc03 leader now; follower compact next.'
+- at: 2026-11-29 16:26
+  from: devin
+  text: 'raised request retention-applied-fleet-wide-maxrevision-7449b6: Retention applied fleet-wide (maxRevisions=10
+    + truncate: leader revs 345k->216k). Three decisions needed: (1) idc02 :11'
 action:
   type: dispatch
   status: running
@@ -74,3 +78,18 @@ action:
   attempts: 1
 claim:
   since: 2026-11-29 15:47
+requests:
+- id: retention-applied-fleet-wide-maxrevision-7449b6
+  ask: 'Retention applied fleet-wide (maxRevisions=10 + truncate: leader revs 345k->216k). Three decisions needed:
+    (1) idc02 :11023 follower 14G has ZERO consumers (MDDB_READ_URL retired, no conns/routes; con01+dell-stanby
+    cover DR) — remove it, keep stopped, or keep running? (2) approve compaction windows for idc03 leader 17G /
+    cms 30G / ops 19G (stop->mddbd -compact-db->swap, ~30-90min downtime each, runbook exists)? (3) approve deleting
+    ~30G stale idc02 artifacts (~/.local/share/mddb-scratch-20261023 22G + mddb-restore-20261023 8.2G)? Also found:
+    host-logs :11026 has 400k expired docs but deleteWhere does ~55/min (~120h) — needs export/reimport or bulk-TTL
+    path; will card separately.'
+  status: open
+  at: 2026-11-29 16:26
+  from: devin
+  options:
+  - proceed
+  - hold
