@@ -1,0 +1,121 @@
+---
+title: idc03 yomi-update-all hourly timeout — restore ollama tunnel via narrow sshd forwarding exception
+subtitle: OPS-1523; global AllowTcpForwarding no silently disabled idc03:11446 -> tony-dell:11434, causing 8+ hourly 600s timeouts
+icon: wrench
+date: 2026-11-29
+card: idc03-yomi-ollama-tunnel-ssh-forwarding
+ref: OPS-1523
+status: applied-verified
+
+context:
+  trigger: >-
+    After the 2026-11-28 idc03 zram deployment, a live health pass found
+    yomi-update-all.service in the failed-user-unit list. Owner said
+    "continue" on the recommended fix direction, which was filed as OPS-1523.
+  symptom: >-
+    yomi-update-all failed at least 8 times on 2026-11-29 (02:58, 03:59,
+    04:59, 05:59, 06:58, 07:59, 08:58, 15:48) with Failed with result
+    'timeout' at TimeoutStartSec=600, each killing a node container after 10
+    minutes on an already swap-pressured host. Journal tail: `GPU queue
+    failed for unknown: role "chaba" does not exist, falling back to direct
+    API`, then `Summary retry ... error: fetch failed` / `Circuit breaker is
+    open` until systemd killed the job.
+  root_cause: >-
+    tony-dell /etc/ssh/sshd_config was hardened 2026-11-26 12:49 with a global
+    `AllowTcpForwarding no`. idc03's tonydell-ollama-tunnel.service keeps
+    127.0.0.1:11446 -> tony-dell:11434 "active", but every forwarded channel
+    is refused with `channel 1: open failed: administratively prohibited:
+    open failed` (confirmed in the tunnel journal). A 2026-11-27 yomi change
+    (commit 35d7da1c0c) switched the default LLAMA_URL from localhost:8001 to
+    127.0.0.1:11446, so the summary fallback routed into that dead tunnel. The
+    GPU-queue DB path fails separately because its default DSN points at
+    localhost inside the container where role `chaba` is absent, leaving the
+    broken tunnel as the only path. tony-dell ollama itself was healthy
+    (curl http://127.0.0.1:11434/v1/models -> 200 in 36ms over a direct ssh).
+
+changes:
+  - "ansible/playbooks/tonydell-sshd-idc03-ollama-forward.yml — new
+    tony-dell-only play, approval-gated, with shape assertion, timestamped
+    backup, sshd -t validation, effective-policy assertions, idempotent
+    blockinfile and a rollback block."
+  - "Inserted a narrow exception before the sftponly Match block:
+    `Match Address 100.102.134.91` -> `AllowTcpForwarding local`. The global
+    `no` and `Match Group sftponly -> AllowTcpForwarding no` stay intact; no
+    new listeners are opened and ollama remains loopback-bound on tony-dell."
+  - "Reloaded ssh and restarted tonydell-ollama-tunnel.service on idc03 so the
+    live SSH session picks up the new policy (a config reload alone would
+    leave the existing -N session's forwarding permission unchanged)."
+  - "Board card idc03-yomi-ollama-tunnel-ssh-forwarding (OPS-1523) created in
+    doing with the root cause and fix plan."
+
+evidence:
+  artifacts:
+    - /home/tony/.local/share/opencode/... (preflight + apply logs)
+  source_ip_confirmation: "SSH_CLIENT=100.102.134.91 from idc03 -> tony-dell:8222"
+  preflight: "--check --diff --limit tony-dell: ok=9 changed=2 unreachable=0
+    failed=0 skipped=7; diff showed the block inserted before `Match Group
+    sftponly` with no changes to the global directive."
+  apply: "ok=16 changed=3 unreachable=0 failed=0 skipped=0 rescued=0.
+    Backup: /etc/ssh/sshd_config.pre-idc03-ollama-forward.20261129T164210."
+  effective_policy:
+    idc03: "sshd -T -C user=tony,addr=100.102.134.91,host=idc03 ->
+      allowtcpforwarding local (asserted)"
+    unrelated: "sshd -T -C addr=100.68.142.13 -> allowtcpforwarding no
+      (asserted — global hardening preserved)"
+    syntax: "/usr/sbin/sshd -t passed (twice: with validate on the temp file
+      and final check)"
+  consumer_proof:
+    - "curl http://127.0.0.1:11446/v1/models on idc03 -> 200 in 0.037s;
+      tunnel journal after restart shows no more 'administratively prohibited'
+      lines."
+    - "Fresh yomi-update-all.service started 2026-11-29 16:42:39: reached the
+      summary stage and logged `GPU queue failed ... falling back to direct
+      API` WITHOUT the previous `fetch failed` / `Circuit breaker is open`
+      sequence. See final-result note below."
+  idempotency: "Second --check --diff: ok=6 changed=0 unreachable=0 failed=0
+    skipped=10 — the whole converge block is gated on the marker being absent,
+    and verification tasks are gated out of check mode."
+
+residual_risks:
+  - id: gpu_queue_db_role
+    symptom: 'GPU queue failed for unknown: role "chaba" does not exist'
+    note: >-
+      Non-blocking: the direct-API fallback is what the summary path actually
+      uses, and it works once the tunnel is restored. The GPU queue's default
+      DSN (postgres://chaba:chabapass@localhost:5432/chaba) is wrong inside
+      the container; this needs its own fix and was deliberately left out of
+      this change.
+  - id: llama_request_timeout
+    symptom: "Summary retry 1/3 ... error: Llama API timeout after 30000ms"
+    note: >-
+      Second-layer issue exposed once the tunnel worked. A direct probe of
+      qwen2.5:7b-instruct on tony-dell:11434 returned 200 in 4.88s for a tiny
+      prompt, but the job's conversation prompts + 60-token generation can
+      exceed LLAMA_REQUEST_TIMEOUT=30000ms on the CPU-only lane. Raise the
+      timeout or shorten prompts in a separate change; do not widen this sshd
+      fix.
+
+rollback: >-
+  `cp /etc/ssh/sshd_config.pre-idc03-ollama-forward.20261129T164210
+  /etc/ssh/sshd_config && systemctl reload ssh`, then restart
+  tonydell-ollama-tunnel.service on idc03. The play's rescue block performs
+  the same restore automatically if validation or assertions fail. Deleting
+  the block marked "OPS-1523 idc03-ollama-forward" is equivalent. No rollback
+  was needed.
+
+lessons:
+  - "A systemd unit can be 'active' while its forwarding is completely
+    broken: ssh -N stays connected and only fails on each channel open. Verify
+    the consumer endpoint (curl), not just is-active."
+  - "A global sshd hardening can silently disable long-standing machine-to-
+    machine tunnels; check forwarding policy when a service that depends on
+    -L starts failing with 'administratively prohibited'."
+  - "Use a narrow `Match Address` with `AllowTcpForwarding local` rather than
+    flipping the global directive — it restores only the one source and
+    blocks remote forwarding, and `sshd -T -C addr=...` proves the effective
+    policy for both the allowed and an unrelated address."
+  - "Reloading sshd does not change forwarding permission on an existing -N
+    session; restart the tunnel client after the policy edit."
+  - "The GPU-queue DB failure is a separate, non-blocking issue: the direct
+    API fallback works once the tunnel is restored. File it separately rather
+    than widening this change."

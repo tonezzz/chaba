@@ -1,0 +1,188 @@
+---
+# tonydell-sshd-idc03-ollama-forward.yml — restore the idc03 -> tony-dell
+# ollama SSH tunnel that the 2026-11-26 sshd hardening silently disabled.
+#
+# Root cause (OPS-1523): tony-dell /etc/ssh/sshd_config carries a global
+# `AllowTcpForwarding no`. idc03's tonydell-ollama-tunnel.service holds
+# 127.0.0.1:11446 -> tony-dell:11434 open, but every forwarded channel is
+# refused with "administratively prohibited: open failed". yomi-update-all
+# points LLAMA_URL at :11446, so since the 2026-11-27 llama-backend switch it
+# has failed every hour at TimeoutStartSec=600 (GPU queue DB also fails with
+# "role chaba does not exist", so the fallback has nowhere to go).
+#
+# This play adds ONE narrow exception: local forwarding only, only when the
+# client source address is idc03's tailnet IP. The global `no` and the
+# sftponly Match block stay intact for everyone else. No new listeners are
+# opened and ollama remains loopback-bound on tony-dell.
+#
+# Usage (controller, ALWAYS --limit):
+#   ansible-playbook playbooks/tonydell-sshd-idc03-ollama-forward.yml \
+#     --check --diff --limit tony-dell
+#   ansible-playbook playbooks/tonydell-sshd-idc03-ollama-forward.yml \
+#     --limit tony-dell -e idc03_yomi_forward_approved=true \
+#     -e card_id=idc03-yomi-ollama-tunnel-ssh-forwarding
+#
+# Rollback: restore the timestamped backup printed by the play and reload
+# ssh, or delete the block marked "OPS-1523 idc03-ollama-forward".
+
+- name: Allow idc03's ollama tunnel through tony-dell sshd
+  hosts: tony-dell
+  gather_facts: true
+  become: true
+  serial: 1
+  any_errors_fatal: true
+
+  vars:
+    sshd_conf: /etc/ssh/sshd_config
+    idc03_tailnet_ip: 100.102.134.91
+    idc03_yomi_forward_approved: false
+    sshd_backup: >-
+      /etc/ssh/sshd_config.pre-idc03-ollama-forward.{{
+      ansible_facts.date_time.iso8601_basic_short }}
+    forward_marker: "OPS-1523 idc03-ollama-forward"
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - idc03_yomi_forward_approved | bool
+          - card_id is defined
+        fail_msg: >-
+          This is a PREP preview. Re-run with
+          -e idc03_yomi_forward_approved=true and -e card_id=<card>.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Read current sshd_config
+      ansible.builtin.slurp:
+        src: "{{ sshd_conf }}"
+      register: sshd_before
+
+    - name: Decode current sshd_config
+      ansible.builtin.set_fact:
+        sshd_text: "{{ sshd_before.content | b64decode }}"
+
+    - name: Refuse to edit a config whose shape we do not recognise
+      ansible.builtin.assert:
+        that:
+          - "'AllowTcpForwarding no' in sshd_text"
+          - "'Match Group sftponly' in sshd_text"
+        fail_msg: >-
+          Unexpected sshd_config shape. Inspect by hand rather than letting
+          this play guess.
+
+    - name: Decide whether the exception is already present
+      ansible.builtin.set_fact:
+        forward_converged: "{{ forward_marker in sshd_text }}"
+
+    - name: Report current state
+      ansible.builtin.debug:
+        msg: >-
+          {{ 'OPS-1523 exception already present - no edit; verification only'
+             if forward_converged else
+             ('tony-dell: check mode — would insert a Match Address '
+              ~ idc03_tailnet_ip ~ ' / AllowTcpForwarding local block before
+              the sftponly Match, validate, reload ssh, and restart idc03s
+              tunnel') if ansible_check_mode else
+              'tony-dell: inserting the idc03-only forwarding exception' }}
+
+    - name: Converge the narrow forwarding exception with backup and rollback
+      when: not forward_converged | bool
+      block:
+        - name: Back up sshd_config before editing
+          ansible.builtin.copy:
+            src: "{{ sshd_conf }}"
+            dest: "{{ sshd_backup }}"
+            remote_src: true
+            mode: "0644"
+
+        - name: Record the rollback path
+          ansible.builtin.debug:
+            msg: "Rollback: cp {{ sshd_backup }} {{ sshd_conf }} && systemctl reload ssh"
+
+        - name: Insert the idc03-only local-forwarding Match block
+          ansible.builtin.blockinfile:
+            path: "{{ sshd_conf }}"
+            block: |
+              # OPS-1523: idc03 -> tony-dell ollama tunnel (idc03:11446 -> 127.0.0.1:11434).
+              # Local forwarding only, only from idc03's tailnet address.
+              Match Address {{ idc03_tailnet_ip }}
+                  AllowTcpForwarding local
+            marker: "# {mark} {{ forward_marker }}"
+            insertbefore: '^Match Group sftponly\s*$'
+            validate: "/usr/sbin/sshd -t -f %s"
+          register: sshd_edit
+
+        - name: Reload sshd to pick up the new policy
+          ansible.builtin.service:
+            name: ssh
+            state: reloaded
+          when: not ansible_check_mode
+
+        - name: Restart idc03's tunnel so the live session picks up the policy
+          ansible.builtin.command:
+            argv:
+              - systemctl
+              - --machine
+              - tony@.host
+              - --user
+              - restart
+              - tonydell-ollama-tunnel.service
+          delegate_to: idc03
+          changed_when: false
+          when: not ansible_check_mode
+
+      rescue:
+        - name: Restore the original sshd_config
+          ansible.builtin.copy:
+            src: "{{ sshd_backup }}"
+            dest: "{{ sshd_conf }}"
+            remote_src: true
+            mode: "0644"
+
+        - name: Reload ssh with the restored config
+          ansible.builtin.service:
+            name: ssh
+            state: reloaded
+
+        - name: Fail with the rollback evidence
+          ansible.builtin.fail:
+            msg: >-
+              Converge failed; original sshd_config restored from
+              {{ sshd_backup }}. Inspect sshd -t and journalctl -u ssh.
+
+    - name: Verify effective forwarding for idc03's address
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/sshd
+          - -T
+          - -C
+          - "user=tony,addr={{ idc03_tailnet_ip }},host=idc03"
+      register: sshd_idc03_effective
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Verify effective forwarding for an unrelated address
+      ansible.builtin.command:
+        argv:
+          - /usr/sbin/sshd
+          - -T
+          - -C
+          - "user=tony,addr=100.68.142.13,host=unrelated"
+      register: sshd_other_effective
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Assert idc03 gets local forwarding and others stay denied
+      ansible.builtin.assert:
+        that:
+          - "'allowtcpforwarding local' in sshd_idc03_effective.stdout"
+          - "'allowtcpforwarding no' in sshd_other_effective.stdout"
+        fail_msg: >-
+          Unexpected effective policy: idc03={{ sshd_idc03_effective.stdout | default('') }},
+          other={{ sshd_other_effective.stdout | default('') }}
+      when: not ansible_check_mode
+
+    - name: Final sshd syntax check
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
