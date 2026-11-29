@@ -1,7 +1,7 @@
 id: mddb-fleet-storage-review
 title: mddb fleet storage review — revision compaction + read-replica necessity
 column: doing
-updated: 2026-11-29 15:52
+updated: 2026-11-29 16:11
 priority: high
 tags:
 - mddb
@@ -59,6 +59,12 @@ comms:
     12.9x, device-telemetry 5.7x. CMS :11027 — ada-cms-automation 35.5x, ada-cms-pages 9.4x, infrastructure-ssot
     2x. EMBED :11028 clean (1.04). FINDINGS: (1) No compaction endpoint exists (404 on /v1/compact|vacuum|prune|admin/compact|revisions/prune)
     — reduction must come from p'
+- at: 2026-11-29 16:11
+  from: devin
+  text: 'progress: growth = bursty (idc02 / +95GiB/7d driven by Nov22-27 leader backfill, -2GiB last24h; LSN ~14
+    binlog entries/s chronic). Path found: maxRevisions + /v1/truncate (online, replicates) + mddbd -compact-db
+    (offline reclaim). idc02:11023 replica has ZERO live consumers (MDDB_READ_URL retired fleet-wide, no conns,
+    no caddy route). Applying maxRevisions=10+truncate keepRevs=10 on idc03 leader now; follower compact next.'
 action:
   type: dispatch
   status: running
