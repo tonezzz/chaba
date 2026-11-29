@@ -1,0 +1,184 @@
+---
+# idc03-mddb-cms-write-timeout.yml — stop CMS /v1/add responses being lost.
+#
+# 2026-11-28 triage: mddb-cms (:11027) had MDDB_EMBEDDING_QUEUE_WAIT=30s
+# against the default MDDB_HTTP_WRITE_TIMEOUT=30s. With the embed queue pinned
+# at 4000/4000, every /v1/add handler waited ~30s on enqueue and the reply
+# missed the write deadline -> RemoteDisconnected on ~18 publisher timers
+# (1966 "response not delivered" events in 24h, 3928 dropped vectors).
+#
+# This play sets MDDB_HTTP_WRITE_TIMEOUT=120s (mddb-ops precedent) and cuts
+# MDDB_EMBEDDING_QUEUE_WAIT to 2s so a saturated queue fast-drops a
+# reindexable vector instead of stalling the write. It edits the quadlet —
+# a systemd Environment= drop-in cannot win over the quadlet's --env flags.
+#
+# Usage (controller = tony-dell; ALWAYS --limit):
+#   ansible-playbook playbooks/idc03-mddb-cms-write-timeout.yml \
+#     --check --diff --limit idc03
+#   ansible-playbook playbooks/idc03-mddb-cms-write-timeout.yml --limit idc03 \
+#     -e mddb_cms_timeout_approved=true \
+#     -e card_id=timer-alert-idc03-chaba-kanban-brief
+#
+# Disruption: mddb-cms.service restart (~10-30s CMS write pause). Rollback:
+# restore the timestamped backup, daemon-reload, restart mddb-cms.service.
+
+- name: Retune idc03 mddb-cms write timeout and embed queue wait
+  hosts: idc03
+  gather_facts: false
+  become: false
+
+  vars:
+    mddb_cms_timeout_approved: false
+    cms_quadlet: /home/tony/.config/containers/systemd/mddb-cms.container
+    write_timeout: 120s
+    queue_wait: 2s
+    backup_root: /home/tony/.local/share/chaba-backups/idc03-mddb-cms-write-timeout
+    cms_url: http://100.102.134.91:11027
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - mddb_cms_timeout_approved | bool
+          - card_id is defined and card_id | length > 0
+        fail_msg: >-
+          Pass -e mddb_cms_timeout_approved=true and -e card_id=<card>.
+          Disruption: mddb-cms.service is restarted.
+      when: not ansible_check_mode
+
+    - name: Compute one backup tag for this run
+      ansible.builtin.set_fact:
+        backup_tag: "{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Collect the installed CMS quadlet
+      ansible.builtin.slurp:
+        src: "{{ cms_quadlet }}"
+      register: cms_quadlet_before
+
+    - name: Assert the quadlet matches the expected baseline
+      ansible.builtin.assert:
+        that:
+          - "'Environment=MDDB_EMBEDDING_QUEUE_WAIT=30s' in cms_text or 'Environment=MDDB_EMBEDDING_QUEUE_WAIT=2s' in cms_text"
+          - "'MDDB_HTTP_WRITE_TIMEOUT=' not in cms_text or 'Environment=MDDB_HTTP_WRITE_TIMEOUT=120s' in cms_text"
+        fail_msg: "Unexpected CMS quadlet env in {{ cms_quadlet }}; inspect before retuning."
+      vars:
+        cms_text: "{{ cms_quadlet_before.content | b64decode }}"
+
+    - name: Collect live CMS queue baseline
+      ansible.builtin.command:
+        argv:
+          - curl
+          - -s
+          - --max-time
+          - "20"
+          - "{{ cms_url }}/v1/vector-stats"
+      register: cms_queue_before
+      changed_when: false
+      failed_when: false
+
+    - name: Create the timestamped backup directory
+      ansible.builtin.file:
+        path: "{{ backup_root }}/{{ backup_tag }}"
+        state: directory
+        mode: "0755"
+      when: not ansible_check_mode
+
+    - name: Back up the CMS quadlet before editing
+      ansible.builtin.copy:
+        src: "{{ cms_quadlet }}"
+        dest: "{{ backup_root }}/{{ backup_tag }}/mddb-cms.container"
+        remote_src: true
+        mode: preserve
+        force: true
+      when: not ansible_check_mode
+
+    - name: Cut the embed queue wait to {{ queue_wait }}
+      ansible.builtin.replace:
+        path: "{{ cms_quadlet }}"
+        regexp: "^Environment=MDDB_EMBEDDING_QUEUE_WAIT=.*$"
+        replace: "Environment=MDDB_EMBEDDING_QUEUE_WAIT={{ queue_wait }}"
+        backup: true
+      register: wait_change
+
+    - name: Add MDDB_HTTP_WRITE_TIMEOUT={{ write_timeout }}
+      ansible.builtin.lineinfile:
+        path: "{{ cms_quadlet }}"
+        regexp: "^Environment=MDDB_HTTP_WRITE_TIMEOUT=.*$"
+        line: "Environment=MDDB_HTTP_WRITE_TIMEOUT={{ write_timeout }}"
+        insertafter: "^Environment=MDDB_MODE=.*$"
+        backup: true
+      register: timeout_change
+
+    - name: Reload user systemd manager
+      ansible.builtin.command:
+        argv: [systemctl, --machine=tony@.host, --user, daemon-reload]
+      become: true
+      changed_when: false
+      when:
+        - not ansible_check_mode
+        - wait_change.changed or timeout_change.changed
+
+    - name: Restart mddb-cms.service to recreate the container
+      ansible.builtin.command:
+        argv: [systemctl, --machine=tony@.host, --user, restart, mddb-cms.service]
+      become: true
+      changed_when: false
+      when:
+        - not ansible_check_mode
+        - wait_change.changed or timeout_change.changed
+
+    - name: Wait for the CMS health endpoint
+      ansible.builtin.uri:
+        url: "{{ cms_url }}/health"
+        method: GET
+        status_code: 200
+        timeout: 10
+      register: cms_health_after
+      until: cms_health_after.status is defined and cms_health_after.status == 200
+      retries: 12
+      delay: 10
+      when:
+        - not ansible_check_mode
+        - wait_change.changed or timeout_change.changed
+
+    - name: Confirm effective container env after restart
+      ansible.builtin.command:
+        argv: [podman, inspect, mddb-cms]
+      register: cms_inspect_after
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Assert both knobs took effect inside the container
+      ansible.builtin.assert:
+        that:
+          - "'MDDB_HTTP_WRITE_TIMEOUT=120s' in cms_env"
+          - "'MDDB_EMBEDDING_QUEUE_WAIT=2s' in cms_env"
+        fail_msg: "Container env missing the new knobs: {{ cms_env | default([]) }}"
+      vars:
+        cms_env: "{{ (cms_inspect_after.stdout | from_json)[0].Config.Env }}"
+      when: not ansible_check_mode
+
+    - name: Probe a real /v1/stats write-plane endpoint
+      ansible.builtin.command:
+        argv:
+          - curl
+          - -s
+          - -o
+          - /dev/null
+          - -w
+          - "%{http_code} %{time_total}"
+          - --max-time
+          - "30"
+          - "{{ cms_url }}/v1/stats"
+      register: cms_stats_after
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Report convergence
+      ansible.builtin.debug:
+        msg: >-
+          CHECK MODE - no change ({{ 'would change' if wait_change.changed or timeout_change.changed else 'in sync' }})
+          {{ ' | ' ~ (cms_queue_before.stdout | default('n/a'))[:120] ~ ' -> ' ~ (cms_stats_after.stdout | default('n/a')) if not ansible_check_mode else '' }}
+          {{ ' | backup ' ~ backup_root ~ '/' ~ backup_tag if not ansible_check_mode else '' }}
