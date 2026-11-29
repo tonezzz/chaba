@@ -11,7 +11,7 @@ note: '78% used, growing 17.9 GiB/day -> full in ~3.7d top grower 24h: /home/ton
   +0.5 GiB'
 help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. tony-dell playbook
   (2026-10-05): mddb backups, pip/go caches, journalctl --vacuum-size, ~/.cache/yt-live-media LRU is 8GiB.'
-updated: '2026-11-27'
+updated: 2026-11-29 15:44
 comms:
 - at: 2026-11-27 08:34
   from: tony
@@ -44,6 +44,12 @@ comms:
 - at: 2026-11-27 20:29
   from: tony
   text: closed by tony
+- at: 2026-11-29 15:44
+  from: devin
+  text: '2026-11-29 investigation (tony-macbook session): podman image prune -a reclaimed ~7G -> / now 218G/290G
+    (75%, was 78%). mddb is the steady consumer: idc02 :11023 is a READ-ONLY follower of idc03 leader (14G, no live
+    consumers seen); :11028 embed DB 5.1G healthy. Leader idc03:11023=17G @ ~1.94 rev/doc. Full review + compaction
+    + replica-necessity carded as MEM-1527. HF cache (~2.8G) still cleanable if more headroom needed.'
 action:
   status: done
 claim: {}
