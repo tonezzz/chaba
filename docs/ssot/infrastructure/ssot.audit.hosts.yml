@@ -1145,9 +1145,6 @@ hosts:
       - name: ada-pi-orch-bench.service
         reason: "2026-11-30 06:30 run killed by systemd timeout (status=15/TERM) — Nest topology bench + trend refresh exceeded its runtime budget; likely real, not a finding-reporter. Rollout cover only — recheck the next nightly run."
         action: review-bench-runtime-budget
-      - name: chaba-pytest-suite.service
-        reason: "2026-11-30 03:55 nightly suite: 32 failed / 2880 passed / 48 skipped (25 min). Real test failures — includes tests/ops/test_render_jobs.py::test_generated_tree_matches_manifest and tests/test_agents_skills_explored.py::test_each_skill_has_name_and_description. Finding-reporter behavior (a failing suite is the signal); needs the owning agents to fix the 32 tests."
-        action: fix-failing-tests-then-clear
     expected_resources:
       min_free_ram_mb: 1000
       max_swap_used_percent: 50
