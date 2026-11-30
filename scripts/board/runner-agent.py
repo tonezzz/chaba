@@ -3326,6 +3326,53 @@ def oc_profiles_module():
 
 _KK_MAC = None
 _KK_MAC_TRIED = False
+_KK_ADM = None
+_KK_ADM_TRIED = False
+
+
+def kk_mac_admission_module():
+    """Load kk_mac_admission.py directly — the runner's claim path must
+    gate on the SAME thermal thresholds/state as the shim and the on-host
+    worker, without duplicating them here. Same lazy pattern as
+    kk_mac_module(); None when unavailable."""
+    global _KK_ADM, _KK_ADM_TRIED
+    if _KK_ADM_TRIED:
+        return _KK_ADM
+    _KK_ADM_TRIED = True
+    p = _devnest_script("kk_mac_admission.py")
+    if p is None:
+        return None
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "kk_mac_admission", p)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        _KK_ADM = m
+    except Exception:
+        _KK_ADM = None
+    return _KK_ADM
+
+
+def kk_mac_thermal_gate(snap: dict | None = None) -> dict:
+    """Claim-time thermal projection of kk_mac_admission.thermal_gate().
+    Pass the snapshot already taken by kk_mac_probe() so the claim path
+    does ONE MDDB search and cannot race the sticky-state transition.
+    A missing module or a failed probe fails CLOSED (lane treated as
+    ineligible) so a hot/unknown node is never claimed. Only thermal
+    reasons are reported — every other claim gate stays untouched."""
+    adm = kk_mac_admission_module()
+    if adm is None:
+        return {"eligible": False, "reasons": ["thermal_probe_failed"],
+                "thermal_source": "admission_missing"}
+    try:
+        res = (adm.thermal_gate(snap=snap) if snap is not None
+               else adm.thermal_gate())
+        res["thermal_source"] = "kk_mac_admission"
+        return res
+    except Exception as exc:
+        return {"eligible": False,
+                "reasons": [f"thermal_probe_failed:{type(exc).__name__}"],
+                "thermal_source": "probe_error"}
 
 
 def kk_mac_module():
@@ -3368,11 +3415,49 @@ def kk_mac_probe() -> dict:
     if now - _KK_PROBE[0] < 60 and _KK_PROBE[1] is not None:
         return _KK_PROBE[1]
     kme = kk_mac_module()
-    try:
-        res = (kme.probe() if kme is not None
-               else {"eligible": False, "reasons": ["executor_missing"]})
-    except Exception:
-        res = {"eligible": False, "reasons": ["probe_failed"]}
+    adm = kk_mac_admission_module()
+    snap = None
+    probe_error = ""
+    if adm is not None:
+        # ONE admission probe feeds both the liveness result and the
+        # thermal gate. kme.probe() is a thin wrapper over this same
+        # snapshot(); calling it as well would double the MDDB search and
+        # let the sticky thermal state change between the two reads.
+        try:
+            snap = adm.snapshot()
+        except Exception as exc:
+            probe_error = f"probe_failed:{type(exc).__name__}"
+            snap = {"eligible": False, "reasons": [probe_error]}
+    if snap is not None:
+        res = dict(snap)
+        res.setdefault("lane", "kk_mac_local")
+        if kme is None:
+            res["eligible"] = False
+            res["reasons"] = list(dict.fromkeys(
+                list(res.get("reasons") or []) + ["executor_missing"]))
+    else:
+        try:
+            res = (kme.probe() if kme is not None
+                   else {"eligible": False, "reasons": ["executor_missing"]})
+        except Exception:
+            res = {"eligible": False, "reasons": ["probe_failed"]}
+    # Thermal claim gate (kk-mac thermal control): reuse the SAME snapshot
+    # so thresholds and sticky state live only in kk_mac_admission. A hot,
+    # cooling, or unmeasurable node makes the lane ineligible here — the
+    # existing try-first fallback still carries the card to the next lane.
+    if probe_error:
+        thermal = {"eligible": False, "reasons": [probe_error],
+                   "thermal_source": "probe_error"}
+    else:
+        thermal = kk_mac_thermal_gate(snap=snap)
+    res = dict(res)
+    if not thermal.get("eligible"):
+        reasons = list(dict.fromkeys(
+            list(res.get("reasons") or [])
+            + list(thermal.get("reasons") or [])))
+        res["eligible"] = False
+        res["reasons"] = reasons
+    res["thermal"] = thermal
     _KK_PROBE[0], _KK_PROBE[1] = now, res
     return res
 

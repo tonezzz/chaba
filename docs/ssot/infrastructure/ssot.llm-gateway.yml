@@ -102,11 +102,30 @@ providers:
     kkmac-admission-shim.service, an Ada Nest admission gate in front of
     kkmac-ollama-tunnel.service (:11445 -> kk-mac:11434). Reuses
     scripts/devnest/kk_mac_admission.snapshot(): 503s instantly when the
-    heartbeat is stale (>900s), ollama unhealthy, disk <20G, load_1m >4,
-    cpu_temp_c >55, or the node is busy (tmux_jobs/load_ok/load1-per-core
-    >1.0) — member device is owner-first, LiteLLM falls back to the paid
-    leg instead of queueing slow calls. GET /health exposes the snapshot;
-    drain switch: touch the file at KK_ADMISSION_FORCE_DENY.
+    heartbeat is stale (>900s), ollama unhealthy, disk <20G, load above
+    the per-core ceiling, max(cpu_temp_c,gpu_temp_c) >55C (the HOLD), or
+    the node is busy (tmux_jobs/load_ok/load1-per-core >1.0) — member
+    device is owner-first, LiteLLM falls back to the paid leg instead of
+    queueing slow calls. GET /health exposes the snapshot; drain switch:
+    touch the file at KK_ADMISSION_FORCE_DENY.
+    thermal_hysteresis_2026_11_30:
+      hold_c: 55; resume_c: 48; min_cooldown_s: 300
+      After a thermal deny the lane stays closed until BOTH sensors are
+      <=48C AND 300s have elapsed; reason temp_cooldown (sticky state in
+      KK_ADMISSION_TEMP_STATE, default ~/.cache/kk-mac-admission/
+      temp-state.json). An unwritable cache holds in-process (fail closed).
+      The live root-owned heartbeat currently emits cpu_temp_c=null: the
+      off-host path fails closed with temp_unknown after the read-only
+      smctemp -c/-g SSH probes (up to ~24s; two 12s-bounded probes).
+      Explicit opt-outs, never implicit: KK_ADMISSION_ALLOW_UNKNOWN_TEMP=1
+      relaxes ONLY the unknown-temp deny (when the node is known cool),
+      KK_ADMISSION_THERMAL_OPT_OUT=1 disables ALL thermal gating. Prefer
+      fixing the heartbeat (KK consent required — root-owned) over opting
+      out. Validation: resume must be <= max_temp_c and cooldown >=0;
+      bad values deny with thermal_config_invalid instead of admitting a
+      still-hot node. LIMITATION: cool-down state is per-host (shim,
+      runner, on-host worker each enforce their own hold), not a shared
+      cross-host ledger — fail-safe but not globally uniform.
   ollama-idc02: >-
     REMOVED from LiteLLM routing 2026-11-07 (SYS-1082): idc02 was
     overcommitted (edge + OpenCode runner + two inference stacks).

@@ -9,8 +9,21 @@ or busy member device. Eligible requests are proxied through unchanged —
 incl. streamed ollama responses.
 
 Gates (snapshot reasons): heartbeat stale >900s / missing, ollama_ok false,
-disk_free_gb < 20, load_1m > 4.0, cpu_temp_c > 55, node_busy (tmux_jobs,
-load_ok false, or load1/cores > 1.0).
+disk_free_gb < 20, load above the per-core ceiling, max(cpu_temp_c,
+gpu_temp_c) > 55 (smctemp -c/-g), node_busy (tmux_jobs,
+load_ok false, or load1/cores > 1.0). A thermal deny is sticky
+(temp_cooldown) until both sensors are <=48C AND 300s have elapsed.
+An unknown temperature fails closed (temp_unknown) — including when the
+read-only smctemp -c/-g SSH probes fail (~24s worst case on the current
+heartbeat, which emits cpu_temp_c=null).
+KK_ADMISSION_RESUME_C / KK_ADMISSION_COOLDOWN_S /
+KK_ADMISSION_TEMP_STATE control the resume point, cool-down and state
+file; KK_ADMISSION_THERMAL_OPT_OUT=1 disables all thermal gating and
+KK_ADMISSION_ALLOW_UNKNOWN_TEMP=1 relaxes only the unknown-temperature
+deny — both are explicit operator opt-outs, never implicit. Bad values
+(resume > hold, negative cool-down) deny with thermal_config_invalid.
+Cool-down state is per-host, not a shared cross-host ledger: see
+docs/ssot/infrastructure/ssot.llm-gateway.yml.
 
 Config (env):
   KK_SHIM_ADDR                listen addr            (default 127.0.0.1:11447)

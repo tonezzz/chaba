@@ -188,6 +188,15 @@ def verify(task_class: str, response: str, expect: dict | None) -> dict:
             "verified_at": now_iso()}
 
 
+def _worst_temp(monitor) -> float | None:
+    """Evidence helper: an instrumented monitor's summary method is
+    best-effort — a bug in it must never break result persistence."""
+    try:
+        return getattr(monitor, "worst_temp_c", lambda: None)()
+    except Exception:
+        return None
+
+
 def run_contract(task: dict, *, run_task=None,
                  snap: dict | None = None,
                  worktree: Path | None = None,
@@ -263,6 +272,9 @@ def run_contract(task: dict, *, run_task=None,
         result["verdict"] = "fallback"
         result["reasons"].append(
             f"executor_error:{type(exc).__name__}:{exc}"[:300])
+        mem["during_temp"] = list(
+            getattr(monitor, "temp_samples", []) or [])[-20:]
+        mem["worst_temp_c"] = _worst_temp(monitor)
         _persist(result, worktree, taskdir)
         return result
     try:
@@ -270,6 +282,13 @@ def run_contract(task: dict, *, run_task=None,
     except Exception:
         pass
     mem["during"] = list(getattr(monitor, "samples", []) or [])[-20:]
+    # During-run thermal evidence (detection only): the MemoryMonitor
+    # samples smctemp alongside memory but never kills a run mid-flight.
+    # Persist it in the SAME result["memory"] record the contract already
+    # writes to kk_mac_result.json / the artifact.
+    temps = list(getattr(monitor, "temp_samples", []) or [])[-20:]
+    mem["during_temp"] = temps
+    mem["worst_temp_c"] = _worst_temp(monitor)
     post = sampler(host)
     mem["post"] = post
     if res.get("memory_guard"):

@@ -13,6 +13,13 @@ Sampling runs on the dispatch host over the same ssh path the executor
 already uses (`memory_pressure -Q`, vm_stat fallback). A sample that
 cannot be taken fails closed at pre-load; during-run samples are
 best-effort evidence — a breach still fails the verdict.
+
+The same monitor also samples temperature during the run (the hotter of
+smctemp -c/-g, matching the admission gate).
+That stream is DETECTION/evidence only: it is persisted into the executor
+result's `memory.during_temp` record and never kills a run mid-flight or
+changes the verdict. Reuse of kk_mac_admission keeps sensor coercion and
+thermal thresholds in one place.
 """
 from __future__ import annotations
 
@@ -20,10 +27,20 @@ import json
 import os
 import re
 import subprocess
+import sys
 import threading
 import urllib.request
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Callable
+
+try:
+    from . import kk_mac_admission
+except ImportError:  # direct script / spec-file loading
+    _d = str(Path(__file__).resolve().parent)
+    if _d not in sys.path:
+        sys.path.insert(0, _d)
+    import kk_mac_admission
 
 PRELOAD_MIN_FREE_PCT = 60.0
 ABORT_FREE_PCT = 50.0
@@ -143,6 +160,55 @@ def sample(host: str = DEFAULT_HOST, *,
     return out
 
 
+def sample_temp(host: str = DEFAULT_HOST, *,
+                ssh_run: Callable = _default_ssh) -> dict:
+    """One during-run temperature sample -> {ok, temp_c, at, error}.
+    `temp_c` is the HOTTER of CPU and GPU (`smctemp -c` / `-g`), matching
+    kk_mac_admission's gate so `worst_temp_c` cannot under-report a hot GPU.
+    Detection only: callers persist it as evidence and never act on it
+    mid-run. Uses the admission module's coercion so the thermal
+    vocabulary/thresholds stay in one place."""
+    out = {"ok": False, "temp_c": None, "cpu_temp_c": None,
+           "gpu_temp_c": None, "at": now_iso(), "error": None}
+    readings: list[float] = []
+    if is_local_host(host) and os.uname().sysname == "Darwin":
+        probes = [("cpu", kk_mac_admission._local_temp_c),
+                  ("gpu", kk_mac_admission._local_gpu_temp_c)]
+        for slot, probe in probes:
+            try:
+                value = kk_mac_admission._as_temp(probe())
+            except Exception:
+                value = None
+            out[f"{slot}_temp_c"] = value
+            if value is not None:
+                readings.append(value)
+    else:
+        for flag, slot in (("-c", "cpu"), ("-g", "gpu")):
+            cmd = _host_cmd(host, "~/.local/bin/smctemp " + flag
+                            + " 2>/dev/null")
+            try:
+                r = ssh_run(cmd, timeout=25)
+            except Exception as exc:
+                out["error"] = f"{type(exc).__name__}:{exc}"[:200]
+                continue
+            text = (getattr(r, "stdout", b"") or b"").decode(
+                errors="replace")
+            if getattr(r, "returncode", 1) != 0 and not text.strip():
+                if not out["error"]:
+                    out["error"] = "ssh_failed"
+                continue
+            value = kk_mac_admission._as_temp(
+                text.strip().splitlines()[0] if text.strip() else None)
+            out[f"{slot}_temp_c"] = value
+            if value is not None:
+                readings.append(value)
+    if not readings:
+        out["error"] = out["error"] or "temp_unreadable"
+        return out
+    out.update(ok=True, temp_c=max(readings))
+    return out
+
+
 def evaluate(snap: dict, *, phase: str) -> list[str]:
     """-> reasons this sample blocks the run. phase: 'pre'|'during'|'post'."""
     reasons = []
@@ -187,6 +253,8 @@ class MemoryMonitor(threading.Thread):
         self.ssh_run = ssh_run
         self.interval = interval
         self.samples: list[dict] = []
+        # during-run thermal EVIDENCE only — never used to kill the run
+        self.temp_samples: list[dict] = []
         # must not shadow Thread._stop() — join() calls it internally
         self._stop_event = threading.Event()
 
@@ -194,6 +262,11 @@ class MemoryMonitor(threading.Thread):
         while not self._stop_event.is_set():
             try:
                 self.samples.append(sample(self.host, ssh_run=self.ssh_run))
+            except Exception:
+                pass
+            try:
+                self.temp_samples.append(
+                    sample_temp(self.host, ssh_run=self.ssh_run))
             except Exception:
                 pass
             self._stop_event.wait(self.interval)
@@ -209,6 +282,13 @@ class MemoryMonitor(threading.Thread):
                 if r not in out:
                     out.append(r)
         return out
+
+    def worst_temp_c(self) -> float | None:
+        """Hottest during-run reading for evidence (never a kill signal)."""
+        vals = [s["temp_c"] for s in self.temp_samples
+                if isinstance(s, dict) and s.get("ok")
+                and s.get("temp_c") is not None]
+        return max(vals) if vals else None
 
 
 def _default_run(cmd: list[str], data: bytes | None = None,

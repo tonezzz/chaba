@@ -57,6 +57,59 @@ class SampleTests(unittest.TestCase):
         self.assertIsNone(s["memstatus_pct"])
 
 
+class TempSampleTests(unittest.TestCase):
+    """During-run temperature is EVIDENCE — no verdict/kill semantics."""
+
+    def test_sample_temp_parses_smctemp(self):
+        s = km.sample_temp(ssh_run=lambda *a, **k: _R("57.4\n"))
+        self.assertTrue(s["ok"])
+        self.assertEqual(s["temp_c"], 57.4)
+
+    def test_sample_temp_unreadable_is_not_a_kill(self):
+        s = km.sample_temp(ssh_run=lambda *a, **k: _R("garbage"))
+        self.assertFalse(s["ok"])
+        self.assertIsNone(s["temp_c"])
+        self.assertEqual(s["error"], "temp_unreadable")
+
+    def test_ssh_probes_both_sensors_and_uses_hottest(self):
+        def run(cmd, timeout=None, **kw):
+            text = "40.0\n" if "smctemp -c" in " ".join(cmd) else "70.1\n"
+            return _R(text)
+
+        s = km.sample_temp("kk-mac", ssh_run=run)
+        self.assertTrue(s["ok"])
+        self.assertEqual(s["cpu_temp_c"], 40.0)
+        self.assertEqual(s["gpu_temp_c"], 70.1)
+        self.assertEqual(s["temp_c"], 70.1)
+
+    def test_local_mac_uses_hottest_cpu_gpu(self):
+        uname = type("U", (), {"sysname": "Darwin"})()
+        with patch.object(km.os, "uname", return_value=uname), \
+             patch.object(km.kk_mac_admission, "_local_temp_c",
+                          return_value=40.0), \
+             patch.object(km.kk_mac_admission, "_local_gpu_temp_c",
+                          return_value=72.3):
+            s = km.sample_temp("local")
+        self.assertTrue(s["ok"])
+        self.assertEqual(s["cpu_temp_c"], 40.0)
+        self.assertEqual(s["gpu_temp_c"], 72.3)
+        self.assertEqual(s["temp_c"], 72.3)  # cannot under-report a hot GPU
+
+    def test_monitor_records_temp_and_worst(self):
+        def run(cmd, timeout=None, **kw):
+            text = "free percentage: 70%" if "memory_pressure" in " ".join(
+                cmd) else "61.2\n"
+            return _R(text)
+
+        mon = km.MemoryMonitor("kk-mac", interval=0.01, ssh_run=run)
+        mon.start()
+        time.sleep(0.06)
+        mon.stop()
+        self.assertTrue(mon.temp_samples)
+        self.assertTrue(all(s.get("ok") for s in mon.temp_samples))
+        self.assertEqual(mon.worst_temp_c(), 61.2)
+
+
 class EvaluateTests(unittest.TestCase):
     def _snap(self, pct, ok=True):
         return {"ok": ok, "free_pct": pct, "level": None}

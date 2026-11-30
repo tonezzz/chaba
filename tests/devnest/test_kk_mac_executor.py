@@ -232,6 +232,41 @@ class RunContractTests(unittest.TestCase):
                             for x in r["reasons"]))
         self.assertEqual(len(r["memory"]["during"]), 1)
 
+    def test_during_temp_is_evidence_only(self):
+        class TempMonitor(_NullMonitor):
+            temp_samples = [{"ok": True, "temp_c": 58.1,
+                             "at": "t", "error": None}]
+
+            def worst_temp_c(self):
+                return 58.1
+
+        r = self.run_c(run_task=_ok_run("still fine"),
+                       make_monitor=lambda host: TempMonitor())
+        self.assertEqual(r["verdict"], "pass")
+        self.assertEqual(r["reasons"], [])
+        self.assertEqual(r["memory"]["during_temp"],
+                         TempMonitor.temp_samples)
+        self.assertEqual(r["memory"]["worst_temp_c"], 58.1)
+        saved = json.loads(
+            (self.taskdir / "kk_mac_result.json").read_text())
+        self.assertEqual(saved["memory"]["worst_temp_c"], 58.1)
+
+    def test_worst_temp_helper_error_does_not_break_persistence(self):
+        class BadMonitor(_NullMonitor):
+            temp_samples = [{"ok": True, "temp_c": 58.1}]
+
+            def worst_temp_c(self):
+                raise RuntimeError("telemetry bug")
+
+        r = self.run_c(run_task=_ok_run("still fine"),
+                       make_monitor=lambda host: BadMonitor())
+        self.assertEqual(r["verdict"], "pass")
+        self.assertEqual(r["reasons"], [])
+        self.assertIsNone(r["memory"]["worst_temp_c"])
+        saved = json.loads(
+            (self.taskdir / "kk_mac_result.json").read_text())
+        self.assertIsNone(saved["memory"]["worst_temp_c"])
+
     def test_memory_snapshots_persisted_on_pass(self):
         r = self.run_c(run_task=_ok_run("ok"))
         self.assertEqual(r["verdict"], "pass")

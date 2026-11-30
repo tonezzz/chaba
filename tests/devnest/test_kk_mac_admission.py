@@ -3,9 +3,12 @@ import os
 import tempfile
 import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from scripts.devnest.kk_mac_admission import local_snapshot, snapshot
+import scripts.devnest.kk_mac_admission as admission_mod
+from scripts.devnest.kk_mac_admission import (
+    local_snapshot, snapshot, thermal_gate)
 
 
 def doc(body):
@@ -347,7 +350,7 @@ class LocalAdmissionLoadTests(TempStateIsolated):
 class ThermalGateTests(TempStateIsolated):
     """The 55C gate must see the hotter of CPU and GPU sensors."""
 
-    def _local(self, cpu, gpu):
+    def _local(self, cpu, gpu, *, at=None):
         class _Resp:
             status = 200
 
@@ -379,7 +382,7 @@ class ThermalGateTests(TempStateIsolated):
             "scripts.devnest.kk_mac_admission._local_tmux_jobs",
             return_value="",
         ):
-            return local_snapshot()
+            return local_snapshot(now=at)
 
     def test_local_gpu_hot_denies_when_cpu_cool(self):
         result = self._local(40.0, 72.3)
@@ -442,12 +445,12 @@ class ThermalGateTests(TempStateIsolated):
     def test_snapshot_hysteresis_holds_until_resume_temp(self):
         now = time.time()
 
-        def snap(temp):
+        def snap(temp, at):
             with patch(
                 "scripts.devnest.kk_mac_admission._search",
                 return_value=[doc({
                     "host": "KKs-Mac-Studio",
-                    "ts": now - 30,
+                    "ts": at - 30,
                     "ollama_ok": True,
                     "disk_free_gb": 78,
                     "load_1m": 1.2,
@@ -455,26 +458,196 @@ class ThermalGateTests(TempStateIsolated):
                     "gpu_temp_c": temp,
                 })],
             ):
-                return snapshot(now=now)
+                return snapshot(now=at)
 
-        hot = snap(60.0)
+        hot = snap(60.0, now)
         self.assertIn("temp_high", hot["reasons"])
-        warm = snap(52.0)
+        warm = snap(52.0, now + 60)
         self.assertFalse(warm["eligible"])
         self.assertIn("temp_cooldown", warm["reasons"])
         self.assertTrue(warm["temp_cooling"])
-        cool = snap(48.0)
+        # Cool enough, but inside the minimum cool-down window: still held.
+        early = snap(48.0, now + 120)
+        self.assertFalse(early["eligible"])
+        self.assertIn("temp_cooldown", early["reasons"])
+        cool = snap(48.0, now + 360)
         self.assertTrue(cool["eligible"], cool["reasons"])
         self.assertFalse(cool["temp_cooling"])
 
     def test_local_hysteresis_holds_until_resume_temp(self):
-        hot = self._local(60.0, None)
+        now = time.time()
+        hot = self._local(60.0, None, at=now)
         self.assertIn("temp_high", hot["reasons"])
-        warm = self._local(52.0, None)
+        warm = self._local(52.0, None, at=now + 60)
         self.assertFalse(warm["eligible"])
         self.assertIn("temp_cooldown", warm["reasons"])
-        cool = self._local(48.0, None)
+        early = self._local(48.0, None, at=now + 120)
+        self.assertIn("temp_cooldown", early["reasons"])
+        cool = self._local(48.0, None, at=now + 360)
         self.assertTrue(cool["eligible"], cool["reasons"])
+
+
+class ThermalFailClosedTests(TempStateIsolated):
+    """Off-host heartbeat has no temperature (root-owned script): the gate
+    must deny rather than admit a hot node it cannot measure, unless the
+    operator explicitly opted out."""
+
+    def _docs(self, **extra):
+        now = time.time()
+        body = {"host": "KKs-Mac-Studio", "ts": now - 30,
+                "ollama_ok": True, "disk_free_gb": 78, "load_1m": 1.2}
+        body.update(extra)
+        return [doc(body)]
+
+    def test_unknown_temperature_denies_off_host(self):
+        with patch("scripts.devnest.kk_mac_admission._search",
+                   return_value=self._docs()):
+            result = snapshot(ssh_fallback=False)
+        self.assertFalse(result["eligible"])
+        self.assertEqual(result["reasons"], ["temp_unknown"])
+        self.assertIsNone(result["cpu_temp_c"])
+
+    def test_allow_unknown_temp_opt_in_restores_admission(self):
+        with patch("scripts.devnest.kk_mac_admission._search",
+                   return_value=self._docs()):
+            result = snapshot(ssh_fallback=False, allow_unknown_temp=True)
+        self.assertTrue(result["eligible"], result["reasons"])
+
+    def test_thermal_opt_out_disables_high_and_unknown(self):
+        with patch("scripts.devnest.kk_mac_admission._search",
+                   return_value=self._docs(cpu_temp_c=60.0, gpu_temp_c=60.0)):
+            hot = snapshot(thermal_opt_out=True)
+        self.assertTrue(hot["eligible"], hot["reasons"])
+        self.assertTrue(hot["thermal_opt_out"])
+        self.assertEqual(hot["cpu_temp_c"], 60.0)
+        with patch("scripts.devnest.kk_mac_admission._search",
+                   return_value=self._docs()):
+            unknown = snapshot(ssh_fallback=False, thermal_opt_out=True)
+        self.assertTrue(unknown["eligible"], unknown["reasons"])
+
+    def test_cooling_state_survives_unknown_temperature(self):
+        with patch("scripts.devnest.kk_mac_admission._search",
+                   return_value=self._docs(cpu_temp_c=60.0,
+                                           gpu_temp_c=60.0)):
+            hot = snapshot()
+        self.assertIn("temp_high", hot["reasons"])
+        with patch("scripts.devnest.kk_mac_admission._search",
+                   return_value=self._docs()):
+            # ssh_fallback=False -> no sensor; the sticky hold still denies.
+            held = snapshot(ssh_fallback=False, allow_unknown_temp=True)
+        self.assertFalse(held["eligible"])
+        self.assertEqual(held["reasons"], ["temp_cooldown"])
+
+    def test_thermal_gate_projection_filters_other_gates(self):
+        with patch("scripts.devnest.kk_mac_admission._search",
+                   return_value=self._docs(cpu_temp_c=60.0,
+                                           gpu_temp_c=60.0,
+                                           load_1m=99.0)):
+            gate = thermal_gate()
+        self.assertFalse(gate["eligible"])
+        self.assertEqual(gate["reasons"], ["temp_high"])
+        self.assertEqual(gate["cpu_temp_c"], 60.0)
+
+    def test_default_ssh_fallback_failed_probes_deny(self):
+        """The live heartbeat emits cpu_temp_c=null. With the DEFAULT
+        ssh_fallback=True, two failed read-only smctemp probes must still
+        fail closed with temp_unknown (the narrow opt-out remains available)."""
+        probes = []
+
+        def run(cmd, timeout=None):
+            probes.append(" ".join(cmd))
+            return None
+
+        with patch("scripts.devnest.kk_mac_admission._search",
+                   return_value=self._docs()), patch(
+            "scripts.devnest.kk_mac_admission._run_text",
+            side_effect=run):
+            result = snapshot()
+        self.assertFalse(result["eligible"])
+        self.assertEqual(result["reasons"], ["temp_unknown"])
+        self.assertEqual(sum("smctemp -c" in p for p in probes), 1)
+        self.assertEqual(sum("smctemp -g" in p for p in probes), 1)
+
+
+class ThermalStateFailureTests(TempStateIsolated):
+    """An unwritable cache must not quietly open the gate, and the
+    per-host (not shared) hold limitation is asserted explicitly."""
+
+    def _docs(self, temp, at):
+        return [doc({"host": "KKs-Mac-Studio", "ts": at - 30,
+                     "ollama_ok": True, "disk_free_gb": 78,
+                     "load_1m": 1.2, "cpu_temp_c": temp,
+                     "gpu_temp_c": temp})]
+
+    def _snap(self, temp, at, path):
+        with patch("scripts.devnest.kk_mac_admission._search",
+                   return_value=self._docs(temp, at)), patch.object(
+            admission_mod, "TEMP_STATE_PATH", path):
+            return snapshot(now=at)
+
+    def test_unwritable_cache_preserves_cooldown_in_process(self):
+        with tempfile.TemporaryDirectory() as td:
+            blocker = Path(td) / "not-a-dir"
+            blocker.write_text("block")
+            unwritable = str(blocker / "state.json")
+            now = time.time()
+            hot = self._snap(60.0, now, unwritable)
+            self.assertIn("temp_high", hot["reasons"])
+            warm = self._snap(52.0, now + 60, unwritable)
+            self.assertIn("temp_cooldown", warm["reasons"])
+            self.assertFalse(warm["eligible"])
+            self.assertTrue(warm["temp_cooling"])
+            # Even after the clock-based cool-down, a FAILED clear keeps
+            # the hold (fail closed instead of silently re-admitting).
+            late = self._snap(47.0, now + 400, unwritable)
+            self.assertIn("temp_cooldown", late["reasons"])
+            self.assertFalse(late["eligible"])
+
+    def test_each_host_enforces_its_own_hold(self):
+        """Documented limitation: state is per-host/path, not a shared
+        cross-host ledger. A on host A must not open host B's gate."""
+        with tempfile.TemporaryDirectory() as td:
+            a, b = str(Path(td) / "a.json"), str(Path(td) / "b.json")
+            now = time.time()
+            hot_a = self._snap(60.0, now, a)
+            self.assertIn("temp_high", hot_a["reasons"])
+            at = now + 120
+            held_a = self._snap(47.0, at, a)
+            self.assertIn("temp_cooldown", held_a["reasons"])
+            self.assertFalse(held_a["eligible"])
+            free_b = self._snap(47.0, at, b)
+            self.assertEqual(free_b["reasons"], [])
+            self.assertTrue(free_b["eligible"])
+
+
+class ThermalConfigValidationTests(TempStateIsolated):
+    def _snap(self, **kw):
+        now = time.time()
+        with patch("scripts.devnest.kk_mac_admission._search",
+                   return_value=[doc({
+                       "host": "KKs-Mac-Studio", "ts": now - 30,
+                       "ollama_ok": True, "disk_free_gb": 78,
+                       "load_1m": 1.2,
+                       "cpu_temp_c": kw.pop("_temp", 40.0),
+                       "gpu_temp_c": 40.0})]):
+            return snapshot(**kw)
+
+    def test_resume_above_hold_denies_hot_node(self):
+        result = self._snap(_temp=56.0, resume_temp_c=70.0)
+        self.assertIn("thermal_config_invalid", result["reasons"])
+        self.assertIn("temp_high", result["reasons"])
+        self.assertFalse(result["eligible"])
+
+    def test_negative_cooldown_denies(self):
+        result = self._snap(min_cooldown_s=-1.0)
+        self.assertIn("thermal_config_invalid", result["reasons"])
+        self.assertFalse(result["eligible"])
+
+    def test_invalid_env_default_denies(self):
+        with patch.object(admission_mod, "THERMAL_ENV_INVALID", True):
+            result = self._snap()
+        self.assertIn("thermal_config_invalid", result["reasons"])
+        self.assertFalse(result["eligible"])
 
 
 class QuietHoursTests(unittest.TestCase):

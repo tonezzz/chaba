@@ -5,17 +5,85 @@ The heartbeat is the availability signal; this helper deliberately does not
 submit work or keep KK-Mac alive. Callers can use the JSON result to choose
 KK-Mac for bounded, read-only tasks and fall back immediately when the node
 is absent or unhealthy.
+
+Cool-down state limitation (documented, not a silent divergence): the
+sticky hold lives in a per-host cache file (plus an in-process fallback
+when that file is unwritable). Every caller on a given host shares that
+file, but there is NO cross-host ledger — a gateway shim, a runner and
+the on-host worker each enforce their own hold with their own clock. This
+is fail-safe (each can only delay re-admission) but not globally uniform;
+a shared ledger would need a new write surface and is out of scope here.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import subprocess
 import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
+
+# After a thermal deny, hold the lane closed until the node has visibly
+# cooled past this point. Without hysteresis a 54.9C reading admits a burst
+# of embed/chat work that immediately reheats the GPU past 55C again.
+# The approved recovery point is 48C (7C below the 55C hold) plus a minimum
+# cool-down, so a brief dip cannot open the gate before the SoC has settled.
+TEMP_STATE_PATH = os.environ.get(
+    "KK_ADMISSION_TEMP_STATE",
+    os.path.expanduser("~/.cache/kk-mac-admission/temp-state.json"))
+
+
+def _env_float(name: str, default: float) -> tuple[float, bool]:
+    """Parse an operator override without crashing import. A bad value
+    returns the safe default AND an invalid flag — callers must fail
+    closed, never fall back to a value that could admit a hot node."""
+    try:
+        value = float(os.environ.get(name, str(default)))
+        return value, math.isfinite(value)
+    except (TypeError, ValueError):
+        return float(default), False
+
+
+TEMP_RESUME_C, _RESUME_ENV_OK = _env_float("KK_ADMISSION_RESUME_C", 48.0)
+THERMAL_COOLDOWN_S, _COOLDOWN_ENV_OK = _env_float(
+    "KK_ADMISSION_COOLDOWN_S", 300.0)
+THERMAL_ENV_INVALID = not (_RESUME_ENV_OK and _COOLDOWN_ENV_OK)
+# Explicit, operator-controlled escape hatches. Never enabled implicitly:
+# an unknown temperature on the off-host heartbeat path denies by default.
+THERMAL_OPT_OUT = os.environ.get(
+    "KK_ADMISSION_THERMAL_OPT_OUT", "0").strip().lower() in (
+        "1", "true", "yes", "on")
+ALLOW_UNKNOWN_TEMP = os.environ.get(
+    "KK_ADMISSION_ALLOW_UNKNOWN_TEMP", "0").strip().lower() in (
+        "1", "true", "yes", "on")
+THERMAL_REASONS = frozenset({"temp_high", "temp_cooldown", "temp_unknown",
+                             "thermal_config_invalid"})
+
+
+def _flag(explicit: bool | None, env_default: bool) -> bool:
+    return env_default if explicit is None else bool(explicit)
+
+
+def _thermal_config(max_temp_c: float, resume_temp_c: float,
+                    min_cooldown_s: float) -> tuple[float, float, bool]:
+    """(safe resume, safe cooldown, invalid) — a resume point above the
+    hold or a negative cooldown is clamped and flagged so the caller can
+    deny with `thermal_config_invalid` while still applying the 55C gate."""
+    try:
+        hi = float(max_temp_c)
+        resume = float(resume_temp_c)
+        cooldown = float(min_cooldown_s)
+        valid = (math.isfinite(hi) and math.isfinite(resume)
+                 and math.isfinite(cooldown)
+                 and resume <= hi and cooldown >= 0)
+    except (TypeError, ValueError):
+        hi, resume, cooldown = 55.0, 48.0, 300.0
+        valid = False
+    return min(resume, hi), max(cooldown, 0.0), (not valid
+                                                 or THERMAL_ENV_INVALID)
 
 
 def _search(url: str) -> list[dict]:
@@ -60,6 +128,25 @@ def _ssh_load(host: str) -> float | None:
         return None
 
 
+def load_gate_limit(*, max_load_1m: float, max_load_per_core: float,
+                    cpu_cores: float | None = None) -> tuple[float, float]:
+    """Effective load ceiling and the core count it was derived from.
+
+    The old gate used an absolute load of 4.0. On KK-Mac's 14-core box
+    that is 0.29/core, so the lane denied nearly every minute while the
+    box was merely busy with its own llama-server. When the node reports
+    a core count, scale the ceiling per core; without one keep the
+    absolute ceiling so an unknown host still fails closed.
+    """
+    try:
+        cores = float(cpu_cores or 0)
+    except (TypeError, ValueError):
+        cores = 0.0
+    if cores > 0:
+        return float(max_load_per_core) * cores, cores
+    return float(max_load_1m), 0.0
+
+
 def snapshot(
     *,
     host: str = "KKs-Mac-Studio",
@@ -67,9 +154,19 @@ def snapshot(
     url: str = "http://100.102.134.91:11026/v1",
     max_age_s: int = 900,
     min_disk_gb: int = 20,
+    # Fallback only: used when the heartbeat has no cpu_cores field.
     max_load_1m: float = 4.0,
-    # Tony 2026-11-09: KK runs hot under load — hold new work at 55C.
+    max_load_per_core: float = 1.0,
+    # Tony 2026-11-09: KK runs hot under load — hold new work at 55C,
+    # and do not re-admit until it has cooled to 48C for a bounded
+    # cool-down period (hysteresis). thermal_opt_out disables ALL thermal
+    # gating; allow_unknown_temp only relaxes the unknown-temperature deny.
     max_temp_c: float = 55.0,
+    resume_temp_c: float = TEMP_RESUME_C,
+    min_cooldown_s: float = THERMAL_COOLDOWN_S,
+    state_path: str | None = None,
+    thermal_opt_out: bool | None = None,
+    allow_unknown_temp: bool | None = None,
     require_idle: bool = True,
     max_load_pc: float = 1.0,
     now: float | None = None,
@@ -111,8 +208,13 @@ def snapshot(
         "ollama_ok": None,
         "disk_free_gb": None,
         "load_1m": None,
+        "cpu_cores": None,
+        "load_limit": None,
         "identity_alias": identity_alias,
         "node_busy": None,
+        "temp_cooling": False,
+        "thermal_opt_out": _flag(thermal_opt_out, THERMAL_OPT_OUT),
+        "thermal_config_valid": True,
     }
     if not body:
         result["reasons"].append("heartbeat_missing")
@@ -154,27 +256,61 @@ def snapshot(
     try:
         if load is None:
             raise ValueError("missing load")
-        if float(load) > max_load_1m:
+        limit, cores = load_gate_limit(
+            max_load_1m=max_load_1m,
+            max_load_per_core=max_load_per_core,
+            cpu_cores=body.get("cpu_cores"),
+        )
+        result["cpu_cores"] = cores or None
+        result["load_limit"] = round(limit, 2)
+        if float(load) > limit:
             result["reasons"].append("load_high")
     except (KeyError, TypeError, ValueError):
         result["reasons"].append("load_unknown")
-    try:
-        temp = body.get("cpu_temp_c")
-        if temp is None and ssh_fallback and not result["reasons"]:
-            # heartbeat body lacks temp (root-owned adanest script) —
-            # same read-only fallback pattern as the load probe.
-            t = subprocess.run(
+    # Gate on the hotter of CPU and GPU: under ollama/Metal inference the
+    # GPU runs hotter than the CPU, so a cool CPU sensor can otherwise admit
+    # a pack that reheats the whole SoC (55C limit).
+    cpu_temp = _as_temp(body.get("cpu_temp_c"))
+    gpu_temp = _as_temp(body.get("gpu_temp_c"))
+    if (cpu_temp is None or gpu_temp is None) and ssh_fallback \
+            and not result["reasons"]:
+        # heartbeat may lack either field (root-owned adanest script) —
+        # same read-only fallback pattern as the load probe.
+        host = os.environ.get("KK_MAC_SSH_HOST", "kk-mac")
+        for flag, slot in (("-c", "cpu"), ("-g", "gpu")):
+            out = _run_text(
                 ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
-                 os.environ.get("KK_MAC_SSH_HOST", "kk-mac"),
-                 "~/.local/bin/smctemp -c"],
-                capture_output=True, text=True, timeout=12)
-            if t.returncode == 0 and t.stdout.strip():
-                temp = float(t.stdout.strip())
-        result["cpu_temp_c"] = temp
-        if temp is not None and float(temp) > max_temp_c:
-            result["reasons"].append("temp_high")
-    except (TypeError, ValueError):
-        pass
+                 host, "~/.local/bin/smctemp " + flag],
+                timeout=12)
+            if not out:
+                continue
+            parsed = _as_temp(out.strip().splitlines()[0])
+            if slot == "cpu" and cpu_temp is None:
+                cpu_temp = parsed
+            elif slot == "gpu" and gpu_temp is None:
+                gpu_temp = parsed
+    temps = [t for t in (cpu_temp, gpu_temp) if t is not None]
+    result["cpu_temp_c"] = max(temps) if temps else None
+    result["gpu_temp_c"] = gpu_temp
+    path = state_path or TEMP_STATE_PATH
+    result["temp_cooling"] = _cooling_active(path)
+    resume, cooldown, bad_config = _thermal_config(
+        max_temp_c, resume_temp_c, min_cooldown_s)
+    result["thermal_config_valid"] = not bad_config
+    if not result["thermal_opt_out"]:
+        if bad_config:
+            result["reasons"].append("thermal_config_invalid")
+        reason = _thermal_reason(
+            result["cpu_temp_c"], max_temp_c, resume, path,
+            now=now, min_cooldown_s=cooldown,
+            allow_unknown_temp=_flag(allow_unknown_temp,
+                                     ALLOW_UNKNOWN_TEMP))
+        # A temp_unknown is only the deciding reason: when another gate
+        # already denies, don't add noise (and don't let a skipped probe
+        # rewrite the reason vocabulary callers assert on).
+        if reason and (reason != "temp_unknown" or not result["reasons"]):
+            result["reasons"].append(reason)
+        result["temp_cooling"] = _cooling_active(path)
     # Overload gate: KK-Mac is an owner-first box — a busy node defers
     # the opportunistic lane. Signals, best available first: tmux_jobs
     # non-empty (work is running on the node), an explicit load_ok flag,
@@ -252,6 +388,121 @@ def _run_text(cmd: list[str], timeout: int = 10) -> str | None:
         return None
 
 
+def _as_temp(value) -> float | None:
+    """Coerce a sensor reading to a plausible celsius value."""
+    try:
+        t = float(value)
+    except (TypeError, ValueError):
+        return None
+    return t if 0 < t < 150 else None
+
+
+# In-process fallback for an unwritable cache: a thermal deny MUST survive
+# to the next call in this process. Cross-process/host holds still share the
+# file (see the per-host limitation note in the module docstring).
+_MEM_THERMAL_STATE: dict[str, dict] = {}
+
+
+def _thermal_state(state_path: str) -> dict:
+    disk: dict = {}
+    try:
+        with open(state_path) as f:
+            value = json.load(f)
+        if isinstance(value, dict):
+            disk = value
+    except (OSError, ValueError, TypeError):
+        pass
+    # An in-process hold wins over an on-disk "clear" — fail closed when
+    # the cache path cannot be written.
+    mem = _MEM_THERMAL_STATE.get(state_path) or {}
+    return dict(mem) if mem.get("cooling") is True else disk
+
+
+def _cooling_active(state_path: str) -> bool:
+    return _thermal_state(state_path).get("cooling") is True
+
+
+def _set_cooling(state_path: str, cooling: bool, *, now: float | None = None,
+                 denied_at: float | None = None) -> bool:
+    """Atomically persist the sticky thermal hold; `denied_at` anchors the
+    minimum cool-down. The in-process copy is updated FIRST so a failed
+    disk write can never quietly open the gate. Returns True only when the
+    state was durably written — a failed CLEAR keeps the hold in force."""
+    state = _thermal_state(state_path)
+    ts = time.time() if now is None else now
+    state["cooling"] = bool(cooling)
+    state["ts"] = ts
+    if cooling:
+        state["denied_at"] = ts if denied_at is None else denied_at
+    else:
+        state.pop("denied_at", None)
+    _MEM_THERMAL_STATE[state_path] = dict(state)
+    try:
+        parent = os.path.dirname(state_path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        tmp = state_path + ".tmp"
+        with open(tmp, "w") as f:
+            json.dump(state, f)
+        os.replace(tmp, state_path)
+        return True
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def _thermal_reason(temp: float | None, max_temp_c: float,
+                    resume_temp_c: float, state_path: str, *,
+                    now: float | None = None,
+                    min_cooldown_s: float = 0.0,
+                    allow_unknown_temp: bool = False) -> str | None:
+    """Deny while hot, keep denying until visibly cool AND the minimum
+    cool-down has elapsed, and deny unknown temperature off-host unless the
+    operator explicitly opted out. Reasons stay in the existing vocabulary
+    (`temp_high`, `temp_cooldown`, plus `temp_unknown`)."""
+    current = time.time() if now is None else now
+    state = _thermal_state(state_path)
+    cooling = state.get("cooling") is True
+    if temp is not None and temp > max_temp_c:
+        _set_cooling(state_path, True, now=current, denied_at=current)
+        return "temp_high"
+    if cooling:
+        denied = state.get("denied_at")
+        try:
+            elapsed = (current - float(denied)
+                       if denied is not None else float(min_cooldown_s))
+        except (TypeError, ValueError):
+            elapsed = float(min_cooldown_s)
+        if temp is not None and temp <= resume_temp_c \
+                and elapsed >= min_cooldown_s \
+                and _set_cooling(state_path, False, now=current):
+            return None
+        # Still hot, still inside the cool-down, OR the cache cannot be
+        # updated: hold the lane closed either way.
+        return "temp_cooldown"
+    if temp is None and not allow_unknown_temp:
+        return "temp_unknown"
+    return None
+
+
+def thermal_gate(*, snap: dict | None = None, **kwargs) -> dict:
+    """Thermal-only projection of snapshot() — the runner's claim path uses
+    this so temperature thresholds and hysteresis state live in ONE place.
+    Pass `snap` to reuse an ALREADY-TAKEN admission snapshot (one MDDB
+    search, no state-transition race); with no snap this takes one itself.
+    Non-thermal reasons (load/disk/owner) are deliberately filtered out: the
+    caller keeps its own claim gates and fallback semantics."""
+    snap = snapshot(**kwargs) if snap is None else snap
+    reasons = [r for r in (snap.get("reasons") or [])
+               if r in THERMAL_REASONS]
+    return {"eligible": not reasons, "reasons": reasons,
+            "cpu_temp_c": snap.get("cpu_temp_c"),
+            "gpu_temp_c": snap.get("gpu_temp_c"),
+            "temp_cooling": bool(snap.get("temp_cooling")),
+            "thermal_opt_out": bool(snap.get("thermal_opt_out")),
+            "thermal_config_valid": bool(
+                snap.get("thermal_config_valid", True))}
+
+
 def _local_load_1m() -> float | None:
     if os.uname().sysname == "Darwin":
         sysctl = _which("sysctl") or "/usr/sbin/sysctl"
@@ -282,28 +533,42 @@ def _local_temp_c() -> float | None:
     if not smctemp:
         return None
     out = _run_text([smctemp, "-c"])
-    try:
-        return float((out or "").strip())
-    except ValueError:
+    return _as_temp(out.strip().splitlines()[0]) if out else None
+
+
+def _local_gpu_temp_c() -> float | None:
+    """GPU temperature — hotter than CPU under ollama/Metal inference."""
+    smctemp = _which("smctemp")
+    if not smctemp:
         return None
+    out = _run_text([smctemp, "-g"])
+    return _as_temp(out.strip().splitlines()[0]) if out else None
 
 
 def local_snapshot(
     *,
     host: str = "local",
     min_disk_gb: int = 20,
+    # Fallback only: used when os.cpu_count() is unavailable.
     max_load_1m: float = 4.0,
+    max_load_per_core: float = 1.0,
     max_temp_c: float = 55.0,
+    resume_temp_c: float = TEMP_RESUME_C,
+    min_cooldown_s: float = THERMAL_COOLDOWN_S,
+    state_path: str | None = None,
+    thermal_opt_out: bool | None = None,
+    allow_unknown_temp: bool | None = None,
     require_idle: bool = True,
     max_load_pc: float = 1.0,
     ollama_url: str = "http://127.0.0.1:11434",
+    now: float | None = None,
 ) -> dict:
     """On-host self-gate for the dedicated lane worker — the same
     thresholds as snapshot() but sourced from local ground truth instead
     of the MDDB heartbeat, so a worker sitting on the node itself gates
     on what is true right now, not on a heartbeat up to 15 min old.
     Read-only probes only: ollama /api/version, loadavg, statvfs,
-    smctemp, tmux ls."""
+    smctemp -c/-g, tmux ls."""
     result = {
         "host": host,
         "eligible": False,
@@ -314,8 +579,14 @@ def local_snapshot(
         "ollama_ok": None,
         "disk_free_gb": None,
         "load_1m": None,
+        "cpu_cores": None,
+        "load_limit": None,
         "cpu_temp_c": None,
+        "gpu_temp_c": None,
         "node_busy": None,
+        "temp_cooling": False,
+        "thermal_opt_out": _flag(thermal_opt_out, THERMAL_OPT_OUT),
+        "thermal_config_valid": True,
     }
     try:
         req = urllib.request.Request(
@@ -335,21 +606,48 @@ def local_snapshot(
         result["reasons"].append("disk_unknown")
     load = _local_load_1m()
     result["load_1m"] = load
+    cores = os.cpu_count() or 0
+    limit, cores = load_gate_limit(
+        max_load_1m=max_load_1m,
+        max_load_per_core=max_load_per_core,
+        cpu_cores=cores,
+    )
+    result["cpu_cores"] = cores or None
+    result["load_limit"] = round(limit, 2)
     if load is None:
         result["reasons"].append("load_unknown")
-    elif load > max_load_1m:
+    elif load > limit:
         result["reasons"].append("load_high")
-    temp = _local_temp_c()
-    result["cpu_temp_c"] = temp
-    if temp is not None and temp > max_temp_c:
-        result["reasons"].append("temp_high")
+    cpu_temp = _local_temp_c()
+    gpu_temp = _local_gpu_temp_c()
+    temps = [t for t in (cpu_temp, gpu_temp) if t is not None]
+    # cpu_temp_c stays the gate field for existing consumers but carries
+    # the hotter sensor — the GPU is what heats under local inference.
+    result["cpu_temp_c"] = max(temps) if temps else None
+    result["gpu_temp_c"] = gpu_temp
+    path = state_path or TEMP_STATE_PATH
+    result["temp_cooling"] = _cooling_active(path)
+    resume, cooldown, bad_config = _thermal_config(
+        max_temp_c, resume_temp_c, min_cooldown_s)
+    result["thermal_config_valid"] = not bad_config
+    if not result["thermal_opt_out"]:
+        if bad_config:
+            result["reasons"].append("thermal_config_invalid")
+        reason = _thermal_reason(
+            result["cpu_temp_c"], max_temp_c, resume, path,
+            now=now if now is not None else time.time(),
+            min_cooldown_s=cooldown,
+            allow_unknown_temp=_flag(allow_unknown_temp,
+                                     ALLOW_UNKNOWN_TEMP))
+        if reason:
+            result["reasons"].append(reason)
+        result["temp_cooling"] = _cooling_active(path)
     busy = []
     if require_idle:
         tmux = _local_tmux_jobs()
         result["tmux_jobs"] = tmux
         if tmux:
             busy.append("tmux_jobs")
-    cores = os.cpu_count() or 0
     if cores > 0 and load is not None and load / cores > max_load_pc:
         busy.append("load1")
     result["node_busy"] = bool(busy)
@@ -371,11 +669,35 @@ def main() -> int:
     parser.add_argument("--allow-busy", action="store_true",
                         help="admit even when the node reports work")
     parser.add_argument("--max-load-pc", type=float, default=1.0)
+    parser.add_argument("--max-load-per-core", type=float, default=1.0,
+                        help="load ceiling per reported CPU core "
+                             "(default 1.0; absolute 4.0 only when core "
+                             "count is unknown)")
+    parser.add_argument("--resume-temp-c", type=float,
+                        default=TEMP_RESUME_C,
+                        help="re-admit temperature after a thermal deny")
+    parser.add_argument("--cooldown-s", type=float,
+                        default=THERMAL_COOLDOWN_S,
+                        help="minimum seconds after a thermal deny")
+    parser.add_argument("--allow-unknown-temp", action="store_true",
+                        help="do not fail closed on an unknown temperature")
+    parser.add_argument("--thermal-opt-out", action="store_true",
+                        help="disable ALL thermal gating (operator escape)")
     args = parser.parse_args()
+    thermal_kw = {
+        "resume_temp_c": args.resume_temp_c,
+        "min_cooldown_s": args.cooldown_s,
+        # None = keep the env opt-out (never silently override it with a
+        # CLI default of False); True = explicit flag on this invocation.
+        "allow_unknown_temp": True if args.allow_unknown_temp else None,
+        "thermal_opt_out": True if args.thermal_opt_out else None,
+    }
     if args.local:
         result = local_snapshot(min_disk_gb=args.min_disk_gb,
                                 require_idle=not args.allow_busy,
-                                max_load_pc=args.max_load_pc)
+                                max_load_pc=args.max_load_pc,
+                                max_load_per_core=args.max_load_per_core,
+                                **thermal_kw)
         print(json.dumps(result, sort_keys=True))
         return 0 if result["eligible"] else 2
     try:
@@ -386,6 +708,8 @@ def main() -> int:
             min_disk_gb=args.min_disk_gb,
             require_idle=not args.allow_busy,
             max_load_pc=args.max_load_pc,
+            max_load_per_core=args.max_load_per_core,
+            **thermal_kw,
         )
     except Exception as exc:
         result = {
