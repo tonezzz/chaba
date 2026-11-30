@@ -2164,6 +2164,8 @@ hosts:
       - {name: retry-storm-watch.timer, type: timer, scope: user, note: "Retry-storm watcher — active at the 2026-11-30 census; rendered from ssot.jobs.yml"}
       - {name: wiki-talk-watch.timer, type: timer, scope: user, note: "Wiki talk-page watcher — active at the 2026-11-30 census; rendered from ssot.jobs.yml"}
       - {name: wp-news-morning-brief.timer, type: timer, scope: user, note: "WP news morning brief — active at the 2026-11-30 census; rendered from ssot.jobs.yml"}
+      - {name: chaba-pub-outbox-drain.timer, type: timer, scope: user, note: "Board-api publication outbox drain, every 5m via /publish op=drain — active at the 2026-11-30 census (installed by ansible/playbooks/idc03-publish-outbox-drain.yml, card board-api-outbox-drain-timer-2026-11-30)"}
+      - {name: chaba-pub-outbox-drain.service, type: oneshot, scope: user, note: "Oneshot drain tick for chaba-pub-outbox-drain.timer; exits 0 with failures recorded by board-api, nonzero only when board-api is unreachable"}
       - {name: ada-tg-relay-kk.service, type: service, scope: user}
       - {name: kk-ha.service, type: service, scope: user}
       - {name: litellm.service, type: service, scope: user}
@@ -2382,6 +2384,9 @@ hosts:
       - name: or-key-watch.service
         reason: "Weekly OpenRouter key watch exited 1 on 2026-11-30 13:34 because two deployed keys return HTTP 401 (mddb-gemini.env, or-tony-mddb.txt). This is its finding signal, not a crash — the keys need rotating/replacing by the owner; rollout cover only"
         action: rotate-invalid-openrouter-keys
+      - name: yomi-update-all.service
+        reason: "2026-11-30 14:58 run killed by systemd timeout (status=9/KILL) after repeated GPU-queue job failures ('Llama API timeout after 90s, falling back to direct API', jobs 826-828). Upstream GPU/LLM latency, not host drift; owner should address the GPU queue timeouts before clearing."
+        action: investigate-gpu-queue-llama-timeouts
   idc02:
     tailscale_ip: 100.123.163.11
     description: Public VPS — onboarded 2026-09-30; lab/offload node —
