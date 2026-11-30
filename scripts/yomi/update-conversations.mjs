@@ -1,6 +1,6 @@
 import { Client } from "/home/tony/.yomi/mcpb/node_modules/@modelcontextprotocol/sdk/dist/esm/client/index.js";
 import { StdioClientTransport } from "/home/tony/.yomi/mcpb/node_modules/@modelcontextprotocol/sdk/dist/esm/client/stdio.js";
-import { writeFileSync, readFileSync, mkdirSync, existsSync, readdirSync } from "node:fs";
+import { writeFileSync, readFileSync, mkdirSync, existsSync, readdirSync, renameSync } from "node:fs";
 import { dirname } from "node:path";
 import { categorize } from "./categorize-conversations.mjs";
 import { limitFromEnv, capMediaMessages } from "./refresh-limits.mjs";
@@ -67,6 +67,24 @@ const YOMI_MAX_PAGES = limitFromEnv("YOMI_MAX_PAGES", 5, { min: 1, max: 50 });
 const YOMI_MAX_MESSAGES = limitFromEnv("YOMI_MAX_MESSAGES", 500, { min: 1, max: 5000 });
 const YOMI_MEDIA_MAX = limitFromEnv("YOMI_MEDIA_MAX", 10, { min: 0, max: 100 });
 const YOMI_MEDIA_CONCURRENCY = limitFromEnv("YOMI_MEDIA_CONCURRENCY", 2, { min: 1, max: 4 });
+
+// 2026-11-30: exportAll() used to summarise every conversation on every hourly
+// run and wrote summaries.json only after the full sweep. The systemd timeout
+// killed the run first, so the cache never grew past ~22 entries and ~78 chats
+// were re-summarised every hour. Persist each result, back off failed chats,
+// and bound the LLM work per sweep so each tick finishes and makes progress.
+const SUMMARY_FAILURE_COOLDOWN_MS = limitFromEnv(
+  "SUMMARY_FAILURE_COOLDOWN_MS",
+  6 * 60 * 60 * 1000,
+  { min: 0, max: 24 * 60 * 60 * 1000 }
+);
+const YOMI_MAX_SUMMARIES_PER_RUN = limitFromEnv("YOMI_MAX_SUMMARIES_PER_RUN", 12, {
+  min: 1,
+  max: 200,
+});
+let summariesThisRun = 0;
+let enforceSummaryBudget = false;
+
 // Filter out messages that only contain encrypted keyMaterial/fileName data
 function shouldFilterMessage(text) {
   if (!text) return true;
@@ -508,7 +526,11 @@ const summaryCache = loadSummaryCache();
 
 function saveSummaryCache() {
   mkdirSync(dirname(SUMMARY_CACHE), { recursive: true });
-  writeFileSync(SUMMARY_CACHE, JSON.stringify(summaryCache, null, 2));
+  // Atomic replace: a systemd kill during a plain write used to truncate the
+  // cache, which made the next run start from {} and re-summarise everything.
+  const tmp = `${SUMMARY_CACHE}.tmp`;
+  writeFileSync(tmp, JSON.stringify(summaryCache, null, 2));
+  renameSync(tmp, SUMMARY_CACHE);
 }
 
 function mediaLabel(m) {
@@ -647,23 +669,51 @@ async function getSummary(chatId, messages, name, forceRefresh = false) {
   const cached = summaryCache[cacheKey];
 
   // Return cached summary if valid and not forcing refresh
-  if (!forceRefresh && cached && cached.lastMessageTime === lastTime && cached.summary) {
-    // Check if cached summary is still meaningful
-    if (isMeaningfulSummary(cached.summary)) {
+  if (!forceRefresh && cached && cached.lastMessageTime === lastTime) {
+    if (cached.summary && isMeaningfulSummary(cached.summary)) {
       return cached.summary;
     }
-    // Cache has low-quality summary, re-summarize
-    console.log(`Low-quality cached summary for ${chatId}, re-summarizing...`);
+    // A failed attempt with identical content is expensive: the queue retries
+    // it three times. Back off so a few permanently broken chats cannot eat
+    // every hourly budget before uncached chats are reached.
+    if (cached.error && cached.attemptedAt) {
+      const age = Date.now() - Date.parse(cached.attemptedAt);
+      if (Number.isFinite(age) && age >= 0 && age < SUMMARY_FAILURE_COOLDOWN_MS) {
+        console.log(
+          `Skipping summary for ${chatId}: failed ${Math.round(age / 1000)}s ago ` +
+            `(retry after ${Math.round(SUMMARY_FAILURE_COOLDOWN_MS / 1000)}s)`
+        );
+        return cached.summary || null;
+      }
+    }
+    if (cached.summary) {
+      // Cache has low-quality summary, re-summarize
+      console.log(`Low-quality cached summary for ${chatId}, re-summarizing...`);
+    }
   }
 
   const prompt = buildPrompt(name, messages);
   if (!prompt) {
-    summaryCache[cacheKey] = { lastMessageTime: lastTime, summary: null, quality: 0 };
+    summaryCache[cacheKey] = {
+      lastMessageTime: lastTime,
+      summary: null,
+      quality: 0,
+      attemptedAt: new Date().toISOString(),
+    };
+    saveSummaryCache();
     return null;
   }
 
+  if (enforceSummaryBudget && summariesThisRun >= YOMI_MAX_SUMMARIES_PER_RUN) {
+    console.log(
+      `Deferring summary for ${chatId}: run budget ${YOMI_MAX_SUMMARIES_PER_RUN} reached`
+    );
+    return cached?.summary || null;
+  }
+
+  summariesThisRun++;
   try {
-    const summary = await retryWithBackoff(() => summarizeWithLlama(prompt), {
+    const summary = await retryWithBackoff(() => summarizeWithLlama(prompt, chatId), {
       maxRetries: 3,
       baseDelay: 1000,
       maxDelay: 10000,
@@ -690,22 +740,27 @@ async function getSummary(chatId, messages, name, forceRefresh = false) {
       summary,
       quality,
       generatedAt: new Date().toISOString(),
+      attemptedAt: new Date().toISOString(),
       error: null,
     };
+    // Persist immediately: a timeout mid-sweep must not lose finished work.
+    saveSummaryCache();
 
     return summary;
   } catch (err) {
     const errorMessage = `Summary failed for ${chatId} after retries: ${err.message}`;
     console.error(errorMessage);
 
-    // Cache the error
+    // Cache the error with its timestamp so the next hourly run can back off.
     summaryCache[cacheKey] = {
       lastMessageTime: lastTime,
       summary: cached?.summary || null,
       quality: cached?.quality || 0,
       generatedAt: cached?.generatedAt || null,
+      attemptedAt: new Date().toISOString(),
       error: err.message,
     };
+    saveSummaryCache();
 
     // Return cached summary if available, even if low quality
     return cached?.summary || null;
@@ -1491,6 +1546,16 @@ async function refreshSingle(chatId, forceRefresh = false, targetDate = null) {
 }
 
 async function exportAll() {
+  // Incremental sweep: skip chats whose cached summary is current, back off
+  // recent failures, and do at most YOMI_MAX_SUMMARIES_PER_RUN LLM calls so the
+  // hourly run always finishes (single --chat refreshes stay unbounded).
+  summariesThisRun = 0;
+  enforceSummaryBudget = true;
+  console.log(
+    `Starting incremental summary sweep: cache=${Object.keys(summaryCache).length} entries, ` +
+      `budget=${YOMI_MAX_SUMMARIES_PER_RUN}`
+  );
+
   const result = await client.callTool({ name: "list_conversations", arguments: { limit: 200 } });
   const text = result.content?.[0]?.text ?? "";
 
@@ -1570,6 +1635,11 @@ async function exportAll() {
   console.log(`Wrote ${messagesWritten} message chats to Postgres`);
 
   saveSummaryCache();
+  enforceSummaryBudget = false;
+  console.log(
+    `Incremental summary sweep done: ${summariesThisRun} generated, ` +
+      `${Object.keys(summaryCache).length} cached`
+  );
 }
 
 async function main() {

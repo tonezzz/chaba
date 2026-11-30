@@ -81,13 +81,46 @@ timeout_change:
     systemctl --user daemon-reload'
   backup: /home/tony/.local/share/chaba-backups/idc03-yomi-update-all-timeout/20261130T112033
 
+incremental_summaries:
+  playbook: ansible/playbooks/idc03-yomi-incremental-summaries.yml
+  source: scripts/yomi/update-conversations.mjs
+  diagnosis: >-
+    exportAll() submitted ~78 LLM summaries on every hourly run and called
+    saveSummaryCache() only after the whole sweep. systemd killed the run at
+    600s (then 1800s) first, so summaries.json never grew past ~22 entries
+    and the same ~78 chats were re-summarised hour after hour. The 11:13 run
+    ended at the 30-minute cap with 78 submitted, 76 completed, 0 queue
+    failures — throughput-bound, not error-bound.
+  change:
+    - 'saveSummaryCache() now writes to a .tmp file and renameSync()s it into
+      place, so a kill mid-write cannot truncate the cache.'
+    - 'getSummary() persists the cache after every success, failure and
+      no-prompt decision; progress survives a timeout.'
+    - 'Failed entries for identical content back off for
+      SUMMARY_FAILURE_COOLDOWN_MS (default 6h) instead of retrying 3x per
+      hour; new messages still trigger an immediate retry.'
+    - 'exportAll() enforces YOMI_MAX_SUMMARIES_PER_RUN (default 12); extra
+      chats log "Deferring summary" and keep their previous summary.'
+    - 'summarizeWithLlama(prompt, chatId) now receives the real chat id, so
+      queue logs no longer say "unknown".'
+    - 'Single-chat --chat/--force refreshes remain unbounded.'
+  rollback: >-
+    cp /home/tony/.local/share/chaba-backups/idc03-yomi-incremental-summaries/
+    20261130T115221/update-conversations.mjs
+    /home/tony/CascadeProjects/chaba-tony-dell/scripts/yomi/update-conversations.mjs
+  verification:
+    - 'Playbook --check --diff: changed=0 failed=0; real run changed=3
+      failed=0; installed checksum matched source; container node --check OK.'
+    - '11:52 run: Result=success, SERVICE_EXIT=0 in ~14m35s, exactly 12
+      summaries submitted, 0 queue failures, 70 deferrals; cache 22 -> 44
+      entries (15 with summaries, 35 attemptedAt, 4 errors).'
+    - '12:07 run: Result=success, SERVICE_EXIT=0 in ~17m40s, 12 summaries,
+      0 queue failures, 50 deferrals; cache 44 -> 51 entries (24 with
+      summaries, 44 attemptedAt, errors down 11 -> 2).'
+    - 'Two consecutive hourly-capable runs completed instead of timing out;
+      cache convergence confirmed across runs.'
+
 remaining:
-  - 'The 11:13 run still hit the new 30-minute cap at 11:42:59, but with
-    78 summaries submitted and 76 GPU-queue completions and ZERO queue
-    failures. The work is now throughput-bound (~23s per summary), not
-    error-bound: ~78 summaries exceed any reasonable finite budget. A
-    bounded timeout cannot fix this; either remove the cap (0 = unlimited,
-    timer ticks skip while active) or make summary generation incremental.'
   - 'First real run of tony-omen-gpu-rebalance.yml failed on an unguarded
     until: expression when the health probe ran before the CPU model load;
     fixed with an `is defined` guard and re-ran clean. First-run backup dir
@@ -107,3 +140,7 @@ lessons:
   - 'A timeout that keeps failing after all errors are gone is a workload
     signal, not a reliability signal — count completions before raising the
     cap again.'
+  - 'A cache written only at the end of a bounded job is not a cache: if the
+    job always hits the cap, the next run starts from the same stale state.'
+  - 'Bound work per tick and persist per item — convergence beats a larger
+    timeout when the backlog is unbounded.'

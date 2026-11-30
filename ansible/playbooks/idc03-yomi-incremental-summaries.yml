@@ -1,0 +1,163 @@
+---
+# idc03-yomi-incremental-summaries.yml — deploy the incremental summary sweep
+# to idc03's runtime checkout (2026-11-30, card timer-alert-idc03-yomi-update-all).
+#
+# Diagnosis: exportAll() submitted ~78 LLM summaries every hourly run and
+# wrote summaries.json only after the entire sweep. systemd killed the run at
+# 600s (then 1800s) before that write, so the cache stayed at ~22 entries and
+# the next hour repeated the same 78 jobs. Work was throughput-bound, not
+# error-bound: 76 completions and zero queue failures in the 11:13 run.
+#
+# Change: persist the cache after each summary via atomic rename, back off
+# chats whose identical content failed recently, and cap LLM summaries per
+# sweep (YOMI_MAX_SUMMARIES_PER_RUN=12). Each timer tick now finishes and
+# grows the cache; later ticks pick up the remaining chats.
+#
+# The container bind-mounts this checkout, so no service restart is needed —
+# the next oneshot invocation loads the new module.
+#
+# Usage (controller = any host with this repo and Ansible; ALWAYS --limit):
+#   ansible-playbook playbooks/idc03-yomi-incremental-summaries.yml --check --diff --limit idc03
+#   ansible-playbook playbooks/idc03-yomi-incremental-summaries.yml --limit idc03 \
+#     -e yomi_incremental_approved=true -e card_id=timer-alert-idc03-yomi-update-all
+#
+# Rollback: restore the timestamped copy printed by the play. The summaries
+# cache itself is additive (new attemptedAt field) and needs no rollback.
+
+- name: Deploy incremental Yomi summaries to idc03
+  hosts: idc03
+  gather_facts: false
+  become: false
+
+  vars:
+    yomi_incremental_approved: false
+    src_file: "{{ playbook_dir }}/../../scripts/yomi/update-conversations.mjs"
+    dest_file: >-
+      /home/tony/CascadeProjects/chaba-tony-dell/scripts/yomi/update-conversations.mjs
+    backup_root: /home/tony/.local/share/chaba-backups/idc03-yomi-incremental-summaries
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - yomi_incremental_approved | bool
+          - card_id is defined and card_id | length > 0
+        fail_msg: >-
+          PREVIEW only. Re-run with -e yomi_incremental_approved=true and
+          -e card_id=<card> to install the incremental summary sweep.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Report check-mode preview
+      ansible.builtin.debug:
+        msg: >-
+          idc03: check mode — would replace {{ dest_file }} from the repo
+          source. No restart needed; the next timer tick loads the module.
+      when: ansible_check_mode
+
+    - name: Compute one backup tag
+      ansible.builtin.set_fact:
+        backup_tag: "{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Confirm the repo source file exists on the controller
+      ansible.builtin.stat:
+        path: "{{ src_file }}"
+        get_checksum: true
+      register: src_stat
+      delegate_to: localhost
+      tags: [install]
+
+    - name: Fail if the repo source is missing
+      ansible.builtin.assert:
+        that: src_stat.stat.exists
+        fail_msg: "Source file not found on controller: {{ src_file }}"
+      tags: [install]
+
+    - name: Ensure the backup directory exists
+      ansible.builtin.file:
+        path: "{{ backup_root }}/{{ backup_tag }}"
+        state: directory
+        mode: "0755"
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Back up the installed script
+      ansible.builtin.copy:
+        src: "{{ dest_file }}"
+        dest: "{{ backup_root }}/{{ backup_tag }}/update-conversations.mjs"
+        remote_src: true
+        mode: preserve
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Record the rollback path
+      ansible.builtin.debug:
+        msg: >-
+          Rollback: cp {{ backup_root }}/{{ backup_tag }}/update-conversations.mjs
+          {{ dest_file }}
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Install the incremental summary sweep
+      ansible.builtin.copy:
+        src: "{{ src_file }}"
+        dest: "{{ dest_file }}"
+        owner: tony
+        group: tony
+        mode: "0664"
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Hash the installed copy
+      ansible.builtin.stat:
+        path: "{{ dest_file }}"
+        get_checksum: true
+      register: dest_stat
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert the installed copy matches the repo source
+      ansible.builtin.assert:
+        that: dest_stat.stat.checksum == src_stat.stat.checksum
+        fail_msg: >-
+          Installed script checksum {{ dest_stat.stat.checksum }} does not
+          match source {{ src_stat.stat.checksum }}
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Syntax-check the installed script with the container's node
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/podman
+          - run
+          - --rm
+          - -v
+          - "{{ dest_file }}:/app/update-conversations.mjs:ro,Z"
+          - docker.io/library/node:22-slim
+          - node
+          - --check
+          - /app/update-conversations.mjs
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Confirm the incremental markers are installed
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/grep
+          - -n
+          - -F
+          - "Starting incremental summary sweep"
+          - "{{ dest_file }}"
+      changed_when: false
+      register: marker_line
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Report the deployed change
+      ansible.builtin.debug:
+        msg: "Incremental sweep installed: {{ marker_line.stdout }}"
+      when: not ansible_check_mode
+      tags: [verify]
