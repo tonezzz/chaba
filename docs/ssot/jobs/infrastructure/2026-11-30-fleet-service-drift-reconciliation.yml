@@ -62,9 +62,16 @@ not_changed_owner_decision:
     reason: "See above — owner approval required before declaring active."
 
 verification:
-  - "YAML parse OK (10 hosts) and no new duplicate expected-service names."
-  - "Fleet audit re-run after publication; results recorded in the closeout note below."
+  - "YAML parse OK (10 hosts) and no new duplicate expected-service names; full SSOT validation passed on every commit."
+  - "Baseline 23 deltas -> 0 on con01/idc02/mn01/tony-macbook/tony-omen; 1 on idc03; 2 on tony-dell (3 total, all owner-decision flags)."
+  - "Commits 513619fbf7, 351d0691c8, 86a6b3aa0b published to origin/master; final audit 2026-11-30 ~15:0x+07."
 
 closeout:
-  status: pending-reaudit
-  note: "Re-audit result to be appended after the SSOT change is published and the exec checkout pulls it."
+  status: done
+  note: >
+    Reconciliation complete. Remaining 3 deltas are deliberate owner-decision
+    flags, not unresolved drift: idc03 kanban-dispatch.timer (active vs
+    'revival needs owner approval'), tony-dell mn-ha-dev.service (active vs
+    OPS-0725 expected_absent) and tony-dell trade-api.service (start loop vs
+    OPS-0725 expected_absent). Do not clear or bless them without an explicit
+    owner decision.
