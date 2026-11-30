@@ -1,14 +1,14 @@
 id: timer-alert-idc02-jev-retrain
 title: Timer jev-retrain on idc02 failing
-column: backlog
-updated: 2026-11-29 05:45
+column: done
+updated: 2026-11-30 13:36
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (11-29 05:20) of `jev-retrain.service` on `idc02` result=exit-code — investigate journal:
-  `journalctl --user -u jev-retrain.service` on the host. See CMS `timer-timeline-idc02`.'
+note: 'Last run (11-29 05:20) of `jev-retrain.service` on `idc02` result=exit-code — investigate journal: `journalctl
+  --user -u jev-retrain.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: OPS-1526
 comms:
 - at: 2026-11-29 05:35
@@ -16,13 +16,24 @@ comms:
   text: card captured via board-api
 - at: 2026-11-29 05:45
   from: devin
-  text: '[still suspicious] Last run (11-29 05:20) of `jev-retrain.service` on `idc02` result=exit-code
-    — investigate journal: `journalctl --user -u jev-retrain.service` on the host. See CMS `timer-timeline-idc02`.'
+  text: '[still suspicious] Last run (11-29 05:20) of `jev-retrain.service` on `idc02` result=exit-code — investigate
+    journal: `journalctl --user -u jev-retrain.service` on the host. See CMS `timer-timeline-idc02`.'
 - at: 2026-11-29 07:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: Investigate the failure of `jev-retrain.service` on host `idc02` which exited with an error code
-  on 2026-11-29 at 05:20. Access the host `idc02` and run `journalctl --user -u jev-retrain.service` to
-  diagnose the root cause of the failure. Cross-reference the timeline using CMS `timer-timeline-idc02`
-  as noted in the card. The done-condition is verified when the failure cause is identified and documented
-  in the card comments, or the service is successfully fixed and verified running.
+- at: 2026-11-30 13:36
+  from: devin
+  text: '[verified 2026-11-30 13:35 +07] Root cause: jev-retrain.service on idc02 failed at [4/5] deploy to idc01.
+    Remote deploy SSH to idc01 (100.74.146.0) times out from both idc02 and tony-dell; step ran 05:18:38->05:20:52
+    then exited 255/EXCEPTION, consistent with SSH/connect failure during deploy. Not a retrain/model issue; blocked
+    on idc01 reachability. Verify idc01 host/network state before re-running.'
+- at: 2026-11-30 13:36
+  from: devin
+  text: closed by devin
+spec: Investigate the failure of `jev-retrain.service` on host `idc02` which exited with an error code on 2026-11-29
+  at 05:20. Access the host `idc02` and run `journalctl --user -u jev-retrain.service` to diagnose the root cause
+  of the failure. Cross-reference the timeline using CMS `timer-timeline-idc02` as noted in the card. The done-condition
+  is verified when the failure cause is identified and documented in the card comments, or the service is successfully
+  fixed and verified running.
+action:
+  status: done
