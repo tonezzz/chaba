@@ -1,7 +1,7 @@
 id: timer-alert-idc03-yomi-update-all
 title: Timer yomi-update-all on idc03 failing
-column: done
-updated: 2026-11-30 12:43
+column: backlog
+updated: 2026-11-30 15:16
 priority: high
 tags:
 - timer-alert
@@ -1074,6 +1074,13 @@ comms:
     double-parsed jsonb result -> every success threw Unexpected token and fell back to a 90s direct API that timed
     out; (4) summary cache flushed only at end of exportAll, so timeouts discarded work; (5) no per-run budget.
     Fixes: restored :8008 shim via ansib'
+- at: 2026-11-30 15:16
+  from: tony
+  text: moved done -> backlog
+- at: 2026-11-30 15:16
+  from: devin
+  text: '[reopened — condition recurred] Last run (11-30 14:58) of `yomi-update-all.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u yomi-update-all.service` on the host. See CMS `timer-timeline-idc03`.'
 spec: Investigate the failure of yomi-update-all.service on host idc03, which exited with an error code during its
   last run on 11-11 at 20:00. Inspect the systemd user journal using journalctl --user -u yomi-update-all.service
   on idc03 and cross-reference the CMS timer-timeline-idc03 for additional context. The done-condition is verified
