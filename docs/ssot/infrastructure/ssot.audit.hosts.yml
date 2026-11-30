@@ -915,7 +915,11 @@ hosts:
       - {name: ms-playwright-ram-cache.service, type: service, scope: user}
       - {name: nest-mgr.service, type: service, scope: user}
       - {name: ollama.service, type: service, scope: user, critical: true,
-         note: "nest-gpu-lane model host — kanban-brief calls :11434 phi3-gguf"}
+         note: "nest-gpu-lane model host — kanban-brief calls :11434 phi3-gguf.
+          OpenAI-compatible API verified on tailnet 100.75.102.88:11434/v1/models
+          (200, 2026-11-30). Old omen-llamacpp provider targeted 127.0.0.1:8780,
+          now open-jev/YOLO — llama.cpp/qwen3-coder lane retired; local LLM
+          management is via ollama.service and the omen-ollama health check."}
       - {name: open-jev.service, type: service, scope: user}
       - {name: open-jev-student.service, type: service, scope: user}
       - {name: playlived.service, type: service, scope: user}
@@ -2901,7 +2905,7 @@ hosts:
           - "/opt/homebrew/bin/ollama serve*"
           - "*ollama/llama-server*"
         note: "LaunchDaemon /Library/LaunchDaemons/net.adanest.ollama.plist
-          running as adanest, loopback :11434 — THE OPS-1018 blind spot:
+          running as adanest, :11434 — tailnet 100.108.217.17:11434/api/tags verified 200 on 2026-11-30 (earlier noted loopback-only; kkmac-ollama-tunnel :11445 stays disabled) — THE OPS-1018 blind spot:
           invisible to `launchctl list` as kkkakk. audit-hosts.py now
           enumerates /Library/LaunchDaemons + prints system/<label>
           unprivileged, plus a fleet-process ps scan. (Drift: onboard

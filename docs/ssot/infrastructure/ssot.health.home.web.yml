@@ -12,24 +12,26 @@ services:
   profiles:
   - home
   - mobile
-  host: tony_dell
+  host: tony-dell
   note: Tests Caddy on port 80 using a known deployed app.
 - id: raceman-web
   name: Raceman Web
   type: http
-  url: http://127.0.0.1:8083/apps/raceman/
+  url: http://100.75.102.88:8083/apps/raceman/
   expected_status: 200
   timeout: 5
   category: web
   profiles:
   - home
-  host: tony_omen
-  note: Moved to tony-omen in the phase-5 LAN cohort; serves raceman/yt-live media on :8083.
+  host: tony-omen
+  note: "Moved to tony-omen in the phase-5 LAN cohort; serves raceman/yt-live media
+    on :8083. URL corrected 2026-11-30 from 127.0.0.1 (probed from the mcp-health
+    host, never tony-omen) to the tailnet address; verified 200."
 - id: raceman-php
   name: Raceman PHP
   type: container
   container: raceman-php
-  host: tony_dell
+  host: tony-dell
   expected_state: running
   timeout: 5
   category: web
@@ -61,7 +63,7 @@ services:
   - 'Test direct: curl -sk https://tony-omen.taila0626a.ts.net:8123/'
   recovery_actions:
   - 'Restart service: ssh tony-omen systemctl --user restart home-assistant'
-  host: tony_omen
+  host: tony-omen
 - id: home-assistant-michael
   name: Home Assistant (Michael)
   type: http
@@ -87,7 +89,7 @@ services:
   disabled: true
   note: "Disabled 2026-10-23 — idc03->michael-ha:8123 is deliberately dropped by
     mn-ha-quarantine.service (Tony order). Re-enable when quarantine lifts."
-  host: michael_ha
+  host: michael-ha
   verification:
   - 'tailscale ping michael-ha'
 
@@ -101,7 +103,7 @@ services:
   profiles:
   - home
   - mobile
-  host: tony_dell
+  host: tony-dell
   note: Tests the root bserver dashboard behind Caddy.
 
 - id: caddy-public
@@ -113,7 +115,7 @@ services:
   category: web
   profiles:
   - mobile
-  host: tony_dell
+  host: tony-dell
   note: Tests the Tailscale 443 HTTPS endpoint through Caddy.
 
 - id: gev
@@ -126,7 +128,7 @@ services:
   profiles:
   - home
   - mobile
-  host: tony_dell
+  host: tony-dell
   note: Verifies the GEV index and Cesium assets are reachable.
 
 - id: gev-live
@@ -139,7 +141,7 @@ services:
   profiles:
   - home
   - mobile
-  host: tony_dell
+  host: tony-dell
   note: Verifies the GEV Gemini Live test page and Caddy route.
 
 - id: openchamber-tailnet
@@ -152,7 +154,7 @@ services:
   profiles:
   - home
   - mobile
-  host: tony_dell
+  host: tony-dell
   note: 'The surface the ada-ocb iframe actually loads — covers tailscale
     serve :8443 + the OpenChamber app + cert. Unit check: openchamber
     service in system.yml. Note: dies with tony-dell (desktop, not
@@ -198,7 +200,7 @@ services:
   category: web
   profiles:
   - home
-  host: tony_dell
+  host: tony-dell
   verification:
   - 'Check container: ssh tony-dell podman ps | grep node-red'
   - 'Check logs: ssh tony-dell podman logs node-red --tail 20'
@@ -247,3 +249,41 @@ services:
   - 'curl -s https://boards.surf-thailand.com/wp/index.php?rest_route=/wp/v2/types | jq keys'
   recovery_actions:
   - 'Same as wp-nest-job-cpt — redeploy the current chaba-boards zip'
+
+- id: omen-ollama
+  name: Omen Ollama API (local LLM lane)
+  type: http
+  url: 'http://100.75.102.88:11434/v1/models'
+  expected_status: 200
+  timeout: 5
+  category: web
+  profiles:
+  - home
+  host: tony-omen
+  note: "Ollama serve on *:11434, OpenAI-compatible /v1/models; verified 2026-11-30.
+    The old omen-llamacpp provider pointed at 127.0.0.1:8780 — that port now serves
+    open-jev/YOLO, not llama.cpp; llama.cpp/qwen3-coder lane is retired."
+  verification:
+  - 'curl -s http://100.75.102.88:11434/api/tags | jq -r .[].name'
+  recovery_actions:
+  - 'Check unit: ssh tony-omen systemctl --user status ollama.service'
+  - 'Restart: ssh tony-omen systemctl --user restart ollama.service (Tony gate)'
+
+- id: kkmac-ollama
+  name: KK-Mac Ollama API (local LLM lane)
+  type: http
+  url: 'http://100.108.217.17:11434/api/tags'
+  expected_status: 200
+  timeout: 5
+  category: web
+  profiles:
+  - home
+  host: kk-mac
+  note: "net.adanest.ollama LaunchDaemon (system scope, critical); tailnet :11434
+    verified 200 on 2026-11-30 — the kkmac-ollama-tunnel :11445 fallback stays disabled.
+    Member device: offline_ok, so a failure here is informational while it sleeps."
+  verification:
+  - 'ssh kk-mac sudo launchctl print system/net.adanest.ollama'
+  recovery_actions:
+  - 'Check process: ssh kk-mac ps aux | grep "[o]llama serve"'
+  - 'Do not restart unattended — KK owns the device'
