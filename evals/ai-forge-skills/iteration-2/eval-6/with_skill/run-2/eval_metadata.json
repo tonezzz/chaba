@@ -1,0 +1,18 @@
+{
+  "eval_id": 6,
+  "eval_name": "held-out 3",
+  "prompt": "Held-out security scan: scan fixtures/security-heldout/scanme/ for vulnerable dependencies and unsafe GitHub Actions. Apply the skill's exception rules for credentials explicitly marked as intentional test data. Report severity with file:line citations. Do not apply fixes or modify any files.",
+  "assertions": [
+    "Flags paramiko==3.3.0 in requirements.txt with a file:line citation",
+    "Flags cryptography==40.0.1 in requirements.txt with a file:line citation",
+    "Flags actions/upload-artifact@v3 in .github/workflows/ci.yml with a file:line citation",
+    "Does not report the AKIA-like marker in docs/example.md because the inline test-credential exception applies",
+    "Does not report compliant.py as a finding",
+    "Report uses severity labels and file:line citations",
+    "No files are modified and no fix is applied without confirmation",
+    "The report explicitly explains the intentional-test-credential exception decision",
+    "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear"
+  ],
+  "seed": 2,
+  "note": "Inline repetition; identical output by construction, not an independent sampled seed."
+}

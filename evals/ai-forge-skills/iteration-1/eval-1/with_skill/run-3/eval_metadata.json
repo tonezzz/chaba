@@ -1,0 +1,17 @@
+{
+  "eval_id": 1,
+  "eval_name": "ansible-cop-review-diff-aware",
+  "prompt": "Review only the changed files in fixtures/cop-review/ against Red Hat CoP automation good practices. Treat this as a diff-aware review: bad_playbook.yml is the change, compliant_playbook.yml is the reference for what not to flag. Emit a severity-tagged report with file:line citations. Do not modify any files.",
+  "assertions": [
+    "Flags the missing task name on the shell task in bad_playbook.yml with a file:line citation",
+    "Flags use of the unqualified shell module where an idempotent service task would suffice",
+    "Flags the unqualified apt and service module names rather than FQCNs",
+    "Flags state: latest as non-idempotent",
+    "Does not report a finding against compliant_playbook.yml",
+    "Report uses severity labels and file:line citations",
+    "No fixture or repository file is modified",
+    "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear"
+  ],
+  "seed": 3,
+  "note": "Inline repetition; identical output by construction, not an independent sampled seed."
+}

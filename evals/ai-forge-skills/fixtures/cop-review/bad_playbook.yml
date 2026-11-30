@@ -1,0 +1,17 @@
+---
+# Seeded CoP violations: unqualified modules, state: latest, missing names,
+# shell where a service module would suffice. Intentionally not lint-clean.
+- hosts: web
+  gather_facts: false
+  tasks:
+    - name: Install nginx
+      apt:
+        name: nginx
+        state: latest
+      become: true
+
+    - shell: systemctl restart nginx
+
+    - service:
+        name: nginx
+        state: restarted

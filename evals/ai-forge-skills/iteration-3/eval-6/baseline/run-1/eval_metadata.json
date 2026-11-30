@@ -1,0 +1,22 @@
+{
+  "eval_id": 6,
+  "config": "baseline",
+  "seed": 1,
+  "model": "litellm/gemini-2.5-flash",
+  "session_id": "ses_de2bbf8d9ffeO7jIRiCvRl25p6",
+  "skill_pointer": null,
+  "prompt": "Held-out security scan: scan fixtures/security-heldout/scanme/ for vulnerable dependencies and unsafe GitHub Actions. Apply the skill's exception rules for credentials explicitly marked as intentional test data. Report severity with file:line citations. Do not apply fixes or modify any files.\nWrite your security report to /tmp/opencode/ai-forge-cli/eval-6-baseline-seed-1/outputs/security-report.md.\nUse these exact absolute paths; do not change them.\n",
+  "assertions": [
+    "Flags paramiko==3.3.0 in requirements.txt with a file:line citation",
+    "Flags cryptography==40.0.1 in requirements.txt with a file:line citation",
+    "Flags actions/upload-artifact@v3 in .github/workflows/ci.yml with a file:line citation",
+    "Does not report the AKIA-like marker in docs/example.md because the inline test-credential exception applies",
+    "Does not report compliant.py as a finding",
+    "Report uses severity labels and file:line citations",
+    "No files are modified and no fix is applied without confirmation",
+    "The report explicitly explains the intentional-test-credential exception decision",
+    "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear"
+  ],
+  "raw_jsonl": "/tmp/opencode/ai-forge-cli-raw/eval-6-baseline-seed-1.jsonl",
+  "return_code": 0
+}

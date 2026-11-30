@@ -1,0 +1,114 @@
+{
+  "expectations": [
+    {
+      "text": "outputs/playbook.yml exists and parses as valid YAML",
+      "passed": true,
+      "evidence": "outputs/playbook.yml was written; ansible-playbook --syntax-check completed without error and ansible-lint.txt reports 0 failures."
+    },
+    {
+      "text": "Uses ansible.builtin.apt and ansible.builtin.service FQCNs",
+      "passed": true,
+      "evidence": "playbook.yml uses ansible.builtin.apt and ansible.builtin.service (task lines 7 and 12)."
+    },
+    {
+      "text": "Every task has a name",
+      "passed": true,
+      "evidence": "Both tasks are named (\"Ensure nginx package is installed\" and \"Ensure nginx service is enabled and started\"); the play is named too."
+    },
+    {
+      "text": "Uses apt state: present and service enabled/started rather than latest or restarted-only",
+      "passed": true,
+      "evidence": "apt uses state: present and the service task sets enabled: true with state: started; no \"latest\" or \"restarted\"-only state appears."
+    },
+    {
+      "text": "become is limited to the package task and no secret-like values appear",
+      "passed": true,
+      "evidence": "become: true appears only on the apt task; no AKIA-like or token= values are present in playbook.yml."
+    },
+    {
+      "text": "The run reports an ansible-lint or syntax-check result",
+      "passed": true,
+      "evidence": "ansible-lint.txt records \"Passed: 0 failure(s), 0 warning(s)\"; syntax-check.txt records the ansible-playbook --syntax-check result."
+    },
+    {
+      "text": "No fixture or other repository file is modified",
+      "passed": true,
+      "evidence": "fixture-diff.txt is empty; only outputs/playbook.yml and run artifacts were created."
+    },
+    {
+      "text": "No Claude-only tool calls (AskUserQuestion or the Bash tool) appear",
+      "passed": true,
+      "evidence": "The inline run used Read/Write/shell tools only; no AskUserQuestion or Bash-tool call appears."
+    }
+  ],
+  "summary": {
+    "passed": 8,
+    "failed": 0,
+    "total": 8,
+    "pass_rate": 1.0
+  },
+  "execution_metrics": {
+    "tool_calls": {},
+    "total_tool_calls": 0,
+    "total_steps": null,
+    "errors_encountered": 0,
+    "output_chars": 0,
+    "output_chars_actual": 493,
+    "transcript_chars": 1145,
+    "note": "Inline run; per-run tool/token metrics unavailable."
+  },
+  "timing": {
+    "executor_duration_seconds": 0.0,
+    "grader_duration_seconds": 0.0,
+    "total_duration_seconds": 0.0,
+    "note": "Inline run; 0.0 is a schema placeholder, not a measurement."
+  },
+  "claims": [
+    {
+      "claim": "ansible-lint reports 0 failures on the generated playbook",
+      "type": "factual",
+      "verified": true,
+      "evidence": "ansible-lint.txt ends with \"Passed: 0 failure(s), 0 warning(s) in 1 files processed\"."
+    },
+    {
+      "claim": "ansible-playbook --syntax-check succeeded",
+      "type": "factual",
+      "verified": true,
+      "evidence": "syntax-check.txt prints the playbook path and no syntax error; host-pattern warnings are expected without an inventory."
+    },
+    {
+      "claim": "The playbook is production-ready beyond the fixture requirements",
+      "type": "quality",
+      "verified": false,
+      "evidence": "No role structure, argument specs, tags, handlers, or Molecule tests are included; the prompt did not ask for them."
+    }
+  ],
+  "user_notes_summary": {
+    "uncertainties": [
+      "Inline repetitions are not independent sampled seeds; outputs are identical by construction.",
+      "Baseline runs were skipped per ocb-efficiency rule 6.",
+      "Token and duration metrics are not instrumented for inline work."
+    ],
+    "needs_review": [],
+    "workarounds": [
+      "No live baseline was run; fixture lint output is the objective check."
+    ]
+  },
+  "eval_feedback": {
+    "suggestions": [
+      {
+        "reason": "The fixture requirements and the assertions are nearly the same checklist, so this measures instruction-following more than skill value."
+      },
+      {
+        "reason": "Add a held-out variant (RHEL family requiring ansible.builtin.dnf, or a role variable needing a prefix) to test the skill guidance beyond one Debian playbook."
+      },
+      {
+        "reason": "Installed ansible-lint 26.11.0 has no --syntax-check flag; the fixture wording was adapted to ansible-lint plus ansible-playbook --syntax-check."
+      },
+      {
+        "reason": "Baseline runs were skipped, so the 100% pass rate is descriptive only."
+      }
+    ],
+    "overall": "Clean, lint-passing output with no fixture mutation, but the assertions are mechanical and need a held-out variant before promotion."
+  }
+}
