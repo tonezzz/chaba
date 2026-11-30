@@ -1,7 +1,7 @@
 id: ada-opencode-control-plane-tab-ff2488
 title: ada-opencode-control-plane-tab
 column: backlog
-updated: 2026-11-30 20:28
+updated: 2026-11-30 20:51
 priority: high
 note: Queue ada-opencode-control-plane-tab for processing, priority high
 ref: ADA-1541
@@ -60,6 +60,16 @@ comms:
 - at: 2026-11-30 20:25
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 11-30 21:25'
+- at: 2026-11-30 20:42
+  from: chaba
+  text: 'answer-sweep: raised spec-compose-2026-11-30 — all asks answered, dispatch card has no spec; spec composition
+    stays human (phase 1, no auto-queue)'
+- at: 2026-11-30 20:51
+  from: tony
+  text: 'answered spec-compose-2026-11-30: spec-written — spec composed into the card spec — resolve this ask ★'
+- at: 2026-11-30 20:51
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 requests:
 - id: the-card-requests-queueing-ada-e971ee
   ask: The card requests queueing 'ada-opencode-control-plane-tab' for processing with high priority, but does not
@@ -73,6 +83,28 @@ requests:
   at: 2026-11-30 19:23
   from: backlog-spec-enrich
   answer: Use chaba repo on tony-dell for the opencode control plane tab implementation
+- id: spec-compose-2026-11-30
+  ask: "Every ask on this card is answered/closed but it is still dispatch-typed with no `spec:` — the gap is composition,
+    not answers (answer-sweep, KNB-0180 option 2 phase 1). Write the dispatch spec from these answers into the card's
+    `spec:` field, then pick an option:\n\n- the-card-requests-queueing-ada-e971ee: The card requests queueing 'ada-opencode-control-plane-tab'
+    for processing with high priority, but does not specify which host or repository should handle the control plane
+    tab implementation, nor what the exact functional requirements of t\n  answer: Use chaba repo on tony-dell for
+    the opencode control plane tab implementation"
+  status: answered
+  options:
+  - id: spec-written
+    label: spec composed into the card spec — resolve this ask ★
+    action: none
+  - id: hold
+    label: hold — keep the card flagged for later
+    action: hold
+  - id: close
+    label: close — abandon the work
+    action: close
+  suggested: spec-written — spec composed into the card spec — resolve this ask ★
+  at: 2026-11-30 20:42
+  from: chaba
+  answer: spec-written — spec composed into the card spec — resolve this ask ★
 action:
   type: dispatch
   status: failed
