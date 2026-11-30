@@ -1,7 +1,7 @@
 id: mddb-ops-host-logs-400k-expired-docs-del-e01433
 title: 'mddb-ops host-logs: ~400k expired docs, deleteWhere drains ~55/min (~120h) — needs bulk-expiry path'
-column: doing
-updated: 2026-11-30 12:04
+column: done
+updated: 2026-11-30 12:14
 priority: high
 tags:
 - mddb
@@ -73,12 +73,28 @@ comms:
     is unsafe; deleteWhere is ~55/min forever; delete-collection OOM-risk + loses in-window docs. Deliverables on
     branch dispatch/20261130-112016-found-during-mddb-fleet-storag: sweep_bulk in scripts/ada/prune-old-docs.py
     (daily 09:30 sweep now uses this path for host-'
+- at: 2026-11-30 12:13
+  from: chaba
+  text: 'merge-sweep: devin-task-20261130-112016-found-during-mddb-fleet-storag no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-11-30 12:14
+  from: chaba
+  text: 'merge-sweep: merged 47f7486e (dispatch/20261130-112016-found-during-mddb-fleet-storag from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261130-112016-found-during-mddb-fleet-storag.md)
+    — auto-closed'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   runner: con01
   attempts: 1
+  sweep:
+    stale_running: 2026-11-30 12:13
+  verified: true
 claim:
   since: 2026-11-30 11:18
+auto_close:
+  by: merge-sweep
+  at: 2026-11-30 12:14
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261130-112016-found-during-mddb-fleet-storag.md
