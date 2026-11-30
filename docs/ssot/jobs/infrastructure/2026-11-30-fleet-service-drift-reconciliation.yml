@@ -1,0 +1,63 @@
+---
+job: 2026-11-30-fleet-service-drift-reconciliation
+title: Fleet service audit drift reconciliation (23 deltas from concurrent work)
+area: infrastructure
+created: '2026-11-30'
+status: done
+targets: [con01, idc02, idc03, tony-dell, tony-omen]
+host: tony-dell
+card: ansible-fleet-service-drift
+related:
+  ssot: docs/ssot/infrastructure/ssot.audit.hosts.yml
+  audit: ansible/playbooks/audit-fleet-services.yml
+approved_by: tony  # "yes" to fix stale mddb expectation and triage remaining deltas, 2026-11-30
+
+goal: >
+  Reconcile the 23 deltas reported by the 2026-11-30 fleet service audit so
+  the SSOT reflects deliberate retirement/migration and declares active units,
+  while leaving owner-decision items flagged rather than blessing them.
+
+baseline:
+  - "2026-11-30 audit before edits: con01=1, idc02=4, idc03=11, tony-dell=4, tony-omen=3; mn01=0, tony-macbook=0 (23 total)."
+
+changes:
+  stale_expectations:
+    - "idc02 mddb.service: active -> inactive. Retired 2026-11-30 11:02 under MEM-1527; quadlet mddb.container.retired-20261130-no-consumers, unit not-found, watchdog disabled. The 2026-11-27 lifecycle fix kept it stable until deliberate retirement."
+    - "idc03 ada-bankq-student.service: expected active -> inactive; renamed to ada-ai-kraut.service (KNB-1098), unit loaded but inactive."
+    - "idc03 jevos.service: expected active -> inactive; relocated off idc03 by OPS-1511 swap placement, now active on idc02."
+  declared_active:
+    - "idc02 jevos.service and timer-health-converge.timer (07:30 declared-timer health converge)."
+    - "idc03 devin-dispatch-tg-watch.timer, job-health-sweep.timer, retry-storm-watch.timer, wiki-talk-watch.timer, wp-news-morning-brief.timer."
+    - "tony-omen gpu-llama-worker.service."
+    - "tony-dell redis.service: moved from expected_absent to expected_services — it is the distro redis-server package active since 2026-11-25, distinct from the retired chaba user unit that OPS-0725 moved to the idc03 chaba-redis.service quadlet."
+  known_failed_added:
+    - "idc02 jev-retrain.service — exit 255/EXCEPTION on 2026-11-29, still failed; real pipeline issue, rollout cover only."
+    - "idc03 chaba-lessons-due.service — wiki HTTP 502 on 2026-11-30 07:31; transient upstream."
+    - "idc03 device-telemetry-prune.service — TimeoutError on 2026-11-30 04:31; transient dependency."
+    - "idc03 or-key-watch.service — two deployed OpenRouter keys return 401; finding signal, owner must rotate keys."
+    - "tony-omen ada-pi-orch-bench.service — systemd timeout (TERM) on 2026-11-30 06:30; recheck next run."
+    - "tony-omen chaba-pytest-suite.service — 32 failed / 2880 passed on 2026-11-30 nightly; real test failures, finding-reporter signal."
+    - "con01 devin-bank-distill.service — 0 distilled / 4 weeks failed on 2026-11-29; needs source-week diagnosis."
+
+not_changed_owner_decision:
+  - name: kanban-dispatch.timer
+    host: idc03
+    reason: >
+      SSOT declares expected_state inactive with the note 'revival needs owner
+      approval' (stopped+disabled after the 2026-11-08 duplicate-session
+      incident). It is active at the 2026-11-30 census. Deliberately left as a
+      flagged delta — do not bless the revival without an explicit owner
+      decision, and do not stop it unilaterally either.
+  - name: tony-dell transient failures
+    reason: >
+      mn-ha-dev.service, trade-api.service and zram-swap.service appeared failed
+      in the audit snapshot but were inactive/active with Result=success at
+      re-check; no SSOT change, they will clear on the next audit pass.
+
+verification:
+  - "YAML parse OK (10 hosts) and no new duplicate expected-service names."
+  - "Fleet audit re-run after publication; results recorded in the closeout note below."
+
+closeout:
+  status: pending-reaudit
+  note: "Re-audit result to be appended after the SSOT change is published and the exec checkout pulls it."

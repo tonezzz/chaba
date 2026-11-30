@@ -294,6 +294,7 @@ hosts:
       - {name: gemini-ollama-proxy.service, type: service, scope: user, note: "podman quadlet embedding proxy 127.0.0.1:11435 -> Gemini free-key ring + paid leg, LiteLLM gateway backup; restored 2026-11-27 (conmon --log-tag cleared via containers.conf log_tag removal + ~/.config/secrets/mddb-gemini.env provisioned from idc03; card gemini-ollama-proxy-conmon-logtag-failure)"}
       - {name: openchamber-update.service, type: oneshot, scope: user, note: "Monthly OpenChamber + @opencode/cli update — oneshot fired by its timer (unit file present, inactive between fires)"}
       - {name: picker-server.service, scope: user, note: "Adobe Stock mask-picker HTTP server (chaba/scripts/adobe-stock/picker-server.py) on :8777; unitized 2026-11-27"}
+      - {name: redis.service, type: service, scope: system, note: "Distro redis-server package (/usr/lib/systemd/system/redis-server.service), active on tony-dell since 2026-11-25 — distinct from the retired chaba user redis.service that OPS-0725 moved to the chaba-redis.service quadlet on idc03; declared here 2026-11-30 to clear the false 'declared-absent but running' delta"}
 
     expected_absent:   # migrated/retired in OPS-0725 drain — must NOT run on dell
       # 2026-11-08 move to tony-omen (ssot.jobs.yml): collector + sentinel
@@ -331,7 +332,6 @@ hosts:
       - {name: notebooklm-mcp.service, scope: user}
       - {name: notebooklm-rest.service, scope: user}
       - {name: overnight-assessment.timer, scope: user}
-      - {name: redis.service, scope: user}
       - {name: secrets-console.service, scope: user}
       - {name: ssot-optimization-snapshot.timer, scope: user}
       - {name: status-data-api.service, scope: user}
@@ -1079,6 +1079,7 @@ hosts:
       - {name: chaba-watch.service, scope: user, note: "no unit file on omen (not-found); retired, never re-deployed after census"}
       - {name: clip-sync-dell.service, scope: user, note: "no unit file on omen (not-found) — barrier clipboard sync retired after 2026-10-04 migration"}
       - {name: devin-bank-distill.timer, scope: user, note: "removed 2026-11-25 from omen as a stale duplicate (job 2026-11-25-devin-bank-distill-omen-stale-dup-cleanup.yml); canonical host con01"}
+      - {name: gpu-llama-worker.service, type: service, scope: user, note: "GPU llama worker — active at the 2026-11-30 census; declared to clear the false 'unexpected running' delta"}
     known_failed:
       - name: arp-inventory-scan.service
         reason: "Pre-OPS-0581 finding-reporter (exited 1/2 on findings); since 2026-10-13 exits 0 on completed scans — findings via report + focus-inbox (docs/kb/timer-expectations.md). Retained as rollout cover; a fresh failure is a real crash"
@@ -1132,6 +1133,12 @@ hosts:
         reason: "Masked 2026-11-26 by owner decision (no valid passToken cookie; refresh script could not re-login). A masked unit can still surface in list-units --failed, so this is not host drift. Cameras keep streaming on the stored token until expiry. Do NOT unmask without verifying a fresh token in account.xiaomi.com in the browser (see the .timer declaration above)."
         action: ignore
       - {name: yomi-process.service, note: "system service fails with start-limit-hit at 2026-11-27 census; card tracks whether to revive or retire (triage group C)"}
+      - name: ada-pi-orch-bench.service
+        reason: "2026-11-30 06:30 run killed by systemd timeout (status=15/TERM) — Nest topology bench + trend refresh exceeded its runtime budget; likely real, not a finding-reporter. Rollout cover only — recheck the next nightly run."
+        action: review-bench-runtime-budget
+      - name: chaba-pytest-suite.service
+        reason: "2026-11-30 03:55 nightly suite: 32 failed / 2880 passed / 48 skipped (25 min). Real test failures — includes tests/ops/test_render_jobs.py::test_generated_tree_matches_manifest and tests/test_agents_skills_explored.py::test_each_skill_has_name_and_description. Finding-reporter behavior (a failing suite is the signal); needs the owning agents to fix the 32 tests."
+        action: fix-failing-tests-then-clear
     expected_resources:
       min_free_ram_mb: 1000
       max_swap_used_percent: 50
@@ -2141,12 +2148,19 @@ hosts:
           Deliberate end-state: do NOT re-enable. Alert that surfaced it:
           timer-alert-idc03-chaba-jobs (OPS-1148)."
       # --- census 2026-10-12 (drift-reconcile OPS-0521) ---
-      - {name: ada-bankq-student.service, type: service, scope: user}
+      - {name: ada-bankq-student.service, type: service, scope: user, expected_state: inactive,
+         note: "Renamed to ada-ai-kraut.service on idc03 (grand-rename KNB-1098); unit loaded but inactive at the 2026-11-30 census, not deleted"}
       - {name: ada-kk.service, type: service, scope: user}
       - {name: ada-kk-dev.service, type: service, scope: user, expected_state: inactive,
          note: "Kaewta dev twin ADA-0480 :8009 — migrated to tony-omen 2026-11-18; stopped+disabled on idc03 2026-11-27"}
       - {name: jevos-swap-reclaim.timer, type: timer, scope: user,
          note: "Daily 04:30 swap reclaim check; Ansible-managed by idc03-swap-placement.yml (host file says 'Managed by chaba/ansible — do not edit on host'). Surfaced by 2026-11-27 full timer census."}
+      # --- surfaced by the 2026-11-30 fleet census (active, previously undeclared) ---
+      - {name: devin-dispatch-tg-watch.timer, type: timer, scope: user, note: "Devin dispatch Telegram watch — active at the 2026-11-30 census; rendered from ssot.jobs.yml"}
+      - {name: job-health-sweep.timer, type: timer, scope: user, note: "Job-health sweep — active at the 2026-11-30 census; recent fix 97e5365cda raised the journal probe timeout (OPS-1529)"}
+      - {name: retry-storm-watch.timer, type: timer, scope: user, note: "Retry-storm watcher — active at the 2026-11-30 census; rendered from ssot.jobs.yml"}
+      - {name: wiki-talk-watch.timer, type: timer, scope: user, note: "Wiki talk-page watcher — active at the 2026-11-30 census; rendered from ssot.jobs.yml"}
+      - {name: wp-news-morning-brief.timer, type: timer, scope: user, note: "WP news morning brief — active at the 2026-11-30 census; rendered from ssot.jobs.yml"}
       - {name: ada-tg-relay-kk.service, type: service, scope: user}
       - {name: kk-ha.service, type: service, scope: user}
       - {name: litellm.service, type: service, scope: user}
@@ -2268,7 +2282,8 @@ hosts:
       - {name: opencode-serve.service, type: service, scope: user, note: "OpenCode API server on idc03"}
       - {name: michael-ha-via-omen-tunnel.service, type: service, scope: user, note: "SSH relay to michael-ha through tony-omen (:18123)"}
       - {name: litellm-spend-hook.service, type: service, scope: user, note: "LiteLLM spend webhook receiver + OR panel JSON API"}
-      - {name: jevos.service, type: service, scope: user, note: "JevOS v5 /v1/systemone decision lane — supervised by ansible/playbooks/jevos-service.yml"}
+      - {name: jevos.service, type: service, scope: user, expected_state: inactive,
+         note: "Relocated off idc03 by the 2026-11-27 swap-placement work (OPS-1511); loaded but inactive here, now active on idc02. Do not restart on idc03 — it would undo the swap reclamation."}
       - {name: devnest-tg-relay.service, type: service, scope: user, note: "DevNest Telegram relay (capture + card commands)"}
       - {name: chaba-redis.service, type: service, scope: user, note: "podman quadlet chaba-redis active on idc03 (supersedes redis.service)"}
       - {name: chaba-postgres.service, type: service, scope: user, note: "podman quadlet chaba-postgres-16 active on idc03 (supersedes chaba-postgres-16.service)"}
@@ -2355,6 +2370,15 @@ hosts:
       - name: chaba-render-memory.service
         reason: "Finding-reporter: scripts/chaba/render-memory.py --if-stale returns 1 whenever any configured source is missing (2026-11-27 19:16 run: 9 missing ~/.local/share/{chaba,devin,ada-review} recent-events/session-memory/digest files). The report is still rendered; exit 1 is the signal, not a service crash (docs/kb/timer-expectations.md)."
         action: restore the missing memory source files or prune the stale source config
+      - name: chaba-lessons-due.service
+        reason: "2026-11-30 07:31 run failed on upstream wiki HTTP 502 (dest + index writes) — external dependency outage, not host drift; recheck the next daily fire before treating as real"
+        action: monitor-next-fire
+      - name: device-telemetry-prune.service
+        reason: "2026-11-30 04:31 run hit TimeoutError against the MDDB retention prune — transient dependency stall; recheck the next daily fire before treating as real"
+        action: monitor-next-fire
+      - name: or-key-watch.service
+        reason: "Weekly OpenRouter key watch exited 1 on 2026-11-30 13:34 because two deployed keys return HTTP 401 (mddb-gemini.env, or-tony-mddb.txt). This is its finding signal, not a crash — the keys need rotating/replacing by the owner; rollout cover only"
+        action: rotate-invalid-openrouter-keys
   idc02:
     tailscale_ip: 100.123.163.11
     description: Public VPS — onboarded 2026-09-30; lab/offload node —
@@ -2440,14 +2464,11 @@ hosts:
       - name: mddb.service
         type: service
         scope: user
-        expected_state: active
+        expected_state: inactive
         critical: false
-        note: Read-only replication follower of idc03 leader (quadlet,
-          100.123.163.11:11023, localhost/mddb:2.18.10-merge) — migrated
-          from tony-dell 2026-10-05; self-seeds via leader snapshot, SSD
-          verify ~4 min vs dell HDD >6h timeout loop. Since 2026-11-27,
-          Restart=always + PodmanArgs=--rm=false stop clean-exit removal; watchdog has a 180s
-          startup grace (job 2026-11-27-idc02-mddb-follower-lifecycle-fix).
+        note: "RETIRED 2026-11-30 11:02 under card MEM-1527 (Tony approved 'proceed'): read-only follower stopped, quadlet renamed mddb.container.retired-20261130-no-consumers, unit LoadState=not-found, watchdog timer disabled. 5.5G data kept as rollback; con01 is the sole healthy follower. The 2026-11-27 lifecycle fix kept it stable until retirement (job 2026-11-27-idc02-mddb-follower-lifecycle-fix); see job 2026-11-30-idc02-watchdog-retired.yml. Re-enable only if the follower is restored."
+      - {name: jevos.service, type: service, scope: user, note: "JevOS v5 decision lane — relocated to idc02 by the 2026-11-27 swap-placement work (OPS-1511); active on idc02 per 2026-11-30 census"}
+      - {name: timer-health-converge.timer, type: timer, scope: user, note: "Declared-timer health converge (failed fleet timers -> restart), daily 07:30; job:timer-health-converge rendered from ssot.jobs.yml — do not edit"}
       - name: chaba-repo-sync.timer
         type: timer
         scope: user
@@ -2691,6 +2712,9 @@ hosts:
         reason: "nightly backup failed 11-25 04:10 because container mddb-embed did not exist (service down since 09:20 reboot — missing quadlet [Install]); mddb-embed restored 11-25, expect clean next run; tracked by timer-alert-idc02-mddb-backup"
       - name: wp-backup-pull.service
         reason: "WP plugin-dump pull gets HTTP 404 from Plesk host — endpoint drift, not host drift; tracked by timer-alert-idc02-wp-backup-pull (OPS-1344)"
+      - name: jev-retrain.service
+        reason: "Jev student retrain (corpus->train->deploy->bench) exited 255/EXCEPTION on 2026-11-29 05:20; still failed at the 2026-11-30 census. Not a finding-reporter — needs the retrain pipeline diagnosed (likely corpus/train stage), so this is rollout cover only, not a fix."
+        action: review-jev-retrain-journal-and-pipeline
   con01:
     tailscale_ip: 100.72.146.39
     description: "Public VPS — Contabo Cloud VPS 8, EU region (8 vCPU/23G/290G,
@@ -2844,6 +2868,9 @@ hosts:
       - name: doc-mirror.service
         reason: "Hourly doc-archive to HA www mirror fails with curl exit 28 (operation timeout, ~2-3 min CPU) on every 2026-11-27 run from con01. Timer is live on con01 (idc03 copy retired). Card fix-flagged-ops-health-services tracks it."
         action: raise mirror-to-ha-www.sh curl timeout / check HA www reachability from con01
+      - name: devin-bank-distill.service
+        reason: "Weekly Devin bank distill (canonical host con01) 2026-11-29 run: 0 weeks distilled, 4 weeks failed — weekly job's own report, not a host crash. Need to diagnose why all 4 source weeks fail before clearing; rollout cover only."
+        action: review-distill-source-week-failures
     oom_kills_tolerance: 0
   kk-mac:
     tailscale_ip: 100.108.217.17
