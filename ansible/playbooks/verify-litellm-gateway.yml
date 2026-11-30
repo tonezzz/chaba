@@ -1,0 +1,187 @@
+---
+# verify-litellm-gateway.yml — READ-ONLY gate for the LiteLLM gateway on idc03.
+#
+# Codifies the OPS-1363 invariants that were previously verified by hand:
+#   - repo config.yaml == installed config.yaml (drift guard)
+#   - agent-local alias: 15s fast-fail primary, $0 leg first, paid leg last
+#   - proxy-wide max_budget: 120 / 30d
+#   - health endpoint 200
+#   - the `chaba` virtual key allowlists `agent-local`
+#     (the exact omission that produced the 403_MODEL_ACCESS_DENIED row)
+#
+# Runs in --check with genuine evidence: every probe is check_mode: no and
+# changed_when: false. No service is restarted and no secret value is printed.
+#
+# Usage:
+#   ansible-playbook -i ansible/inventory/hosts.yml \
+#     ansible/playbooks/verify-litellm-gateway.yml --limit idc03
+#   ansible-playbook -i ansible/inventory/hosts.yml \
+#     ansible/playbooks/verify-litellm-gateway.yml --check --diff --limit idc03
+
+- name: Verify LiteLLM gateway invariants (read-only)
+  hosts: idc03
+  gather_facts: true
+  become: false
+
+  vars:
+    litellm_conf: "{{ ansible_facts['user_dir'] }}/.config/litellm/config.yaml"
+    litellm_repo_conf: "{{ playbook_dir }}/../../stacks/idc03/litellm/config.yaml"
+    litellm_health_url: "http://100.102.134.91:4000/health/liveliness"
+    # gateway binds the tailnet address, not 127.0.0.1 (loopback refuses)
+    litellm_api_base: "http://100.102.134.91:4000"
+    litellm_env: "{{ ansible_facts['user_dir'] }}/.config/secrets/litellm.env"
+    # Set only to inspect the other checks while a live-only edit is being
+    # reconciled repo-side. The drift is still reported, never hidden.
+    litellm_drift_ack: false
+    checks: []
+
+  tasks:
+    - name: Refuse to run outside idc03
+      ansible.builtin.assert:
+        that: inventory_hostname == 'idc03'
+        fail_msg: "verify-litellm-gateway is idc03-only; use --limit idc03"
+
+    # ---------------------------------------------------------------- config
+    - name: Read installed config
+      ansible.builtin.slurp:
+        src: "{{ litellm_conf }}"
+      register: installed_conf
+      check_mode: false
+      changed_when: false
+
+    - name: Read repo config on the controller (raw bytes)
+      # slurp, not lookup('file'): the file lookup rstrips trailing newlines
+      # by default, which silently changes the hash of a YAML file.
+      ansible.builtin.slurp:
+        src: "{{ litellm_repo_conf }}"
+      register: repo_conf
+      delegate_to: localhost
+      run_once: true
+      check_mode: false
+      changed_when: false
+
+    - name: Compare repo and installed config content
+      ansible.builtin.assert:
+        that: installed_conf.content == repo_conf.content or litellm_drift_ack | bool
+        fail_msg: >-
+          LiteLLM config drift: {{ ansible_facts['user_dir'] }}/.config/litellm/config.yaml
+          differs from stacks/idc03/litellm/config.yaml. Converge with
+          deploy-litellm-gateway.yml (needs approval for the restart).
+        success_msg: >-
+          {{ 'config in sync' if installed_conf.content == repo_conf.content
+             else 'DRIFT ACKNOWLEDGED — live config differs from repo; reconcile it repo-side' }}
+
+    - name: Assert OPS-1363 config invariants
+      ansible.builtin.assert:
+        that:
+          - "'model_name: agent-local' in installed_conf.content | b64decode"
+          - "'timeout: 15' in installed_conf.content | b64decode"
+          - "'max_budget: 120' in installed_conf.content | b64decode"
+          - "'budget_duration: 30d' in installed_conf.content | b64decode"
+        fail_msg: >-
+          agent-local fast-fail timeout or proxy budget cap is missing from
+          the installed LiteLLM config — OPS-1363 regression
+        success_msg: "agent-local timeout + budget cap present"
+
+    - name: Assert agent-local fallback order (free first, paid last)
+      ansible.builtin.assert:
+        that:
+          - (installed_conf.content | b64decode | regex_search('agent-local:\s*\[gemini-3\.5-flash-lite-free,.*gemini-3\.5-flash-lite,', multiline=true)) is not none
+        fail_msg: >-
+          agent-local fallback chain no longer leads with the $0 free leg and
+          ends on paid Gemini — check stacks/idc03/litellm/config.yaml
+        success_msg: "fallback chain: free first, paid last"
+
+    # ----------------------------------------------------------------- health
+    - name: Probe LiteLLM health endpoint
+      ansible.builtin.uri:
+        url: "{{ litellm_health_url }}"
+        method: GET
+        status_code: 200
+        timeout: 8
+      register: litellm_health
+      check_mode: false
+      changed_when: false
+      retries: 3
+      delay: 2
+      until: litellm_health.status == 200
+
+    - name: Assert gateway is live
+      ansible.builtin.assert:
+        that: litellm_health.status == 200
+        success_msg: "LiteLLM health 200"
+
+    # ---------------------------------------------------------- key allowlist
+    - name: Read master key for admin API (never printed)
+      ansible.builtin.shell:
+        cmd: "sed -n 's/^LITELLM_MASTER_KEY=//p' {{ litellm_env }} | head -1"
+        executable: /bin/bash
+      register: master_key
+      check_mode: false
+      changed_when: false
+      no_log: true
+
+    - name: List virtual keys via admin API (page 1)
+      ansible.builtin.uri:
+        url: "{{ litellm_api_base }}/key/list?page=1"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ master_key.stdout }}"
+        status_code: 200
+        timeout: 15
+      register: key_page1
+      check_mode: false
+      changed_when: false
+      no_log: true
+
+    - name: List remaining key pages
+      ansible.builtin.uri:
+        url: "{{ litellm_api_base }}/key/list?page={{ item }}"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ master_key.stdout }}"
+        status_code: 200
+        timeout: 15
+      loop: "{{ range(2, key_page1.json['total_pages'] | default(1) + 1) | list }}"
+      register: key_extra_pages
+      check_mode: false
+      changed_when: false
+      no_log: true
+
+    - name: Collect all key hashes across pages
+      ansible.builtin.set_fact:
+        all_key_hashes: "{{ all_key_hashes | default([]) + item.json['keys'] }}"
+      loop: "{{ [key_page1] + key_extra_pages.results }}"
+      loop_control:
+        label: "key page"
+      no_log: true
+
+    - name: Inspect key metadata for alias chaba
+      ansible.builtin.uri:
+        url: "{{ litellm_api_base }}/key/info?key={{ item }}"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ master_key.stdout }}"
+        status_code: 200
+        timeout: 15
+      loop: "{{ all_key_hashes }}"
+      loop_control:
+        label: "key {{ item[:8] }}..."
+      register: key_info
+      check_mode: false
+      changed_when: false
+      no_log: true
+
+    - name: Assert chaba key allowlists agent-local
+      ansible.builtin.assert:
+        that:
+          - key_info.results | selectattr('json.info.key_alias', 'equalto', 'chaba') | list | length == 1
+          - "'agent-local' in (key_info.results | selectattr('json.info.key_alias', 'equalto', 'chaba') | first).json.info.models"
+        fail_msg: >-
+          chaba key does not allowlist agent-local — calls will 403 with
+          ModelAccessDeniedProxyException (OPS-1363 regression)
+        success_msg: "chaba key allowlists agent-local"
+
+    - name: Report gate result
+      ansible.builtin.debug:
+        msg: "PASS — LiteLLM gateway invariants satisfied on idc03"

@@ -22,6 +22,25 @@ playbooks/ada-ocb-upgrade.yml # approval-gated write path (starts the host's upd
 playbooks/vars/ada-ocb-upgrade.yml  # safety defaults: ocb_change_approved=false
 playbooks/tasks/ada-ocb-{probe,edge-probe,assert}.yml  # shared probes + shared gate
 playbooks/templates/ada-ocb-audit.j2       # audit report renderer
+playbooks/deploy-litellm-gateway.yml  # idempotent idc03 gateway config/unit convergence
+playbooks/verify-litellm-gateway.yml  # read-only OPS-1363 invariant gate
+```
+
+## LiteLLM gateway (idc03 only)
+
+Replaces the scp loop in `stacks/idc03/litellm/deploy.sh`. Both playbooks
+refuse to run outside `idc03`; the deploy defaults to no restart and the
+drift guard refuses to overwrite a live-only edit until it is reconciled
+repo-side.
+
+Paths below are from the repo root (not `cd ansible`).
+
+```bash
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/verify-litellm-gateway.yml --limit idc03
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/deploy-litellm-gateway.yml --check --diff --limit idc03
+# explicit approval for restart, and explicit acknowledgement of live-only drift:
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/deploy-litellm-gateway.yml --limit idc03 \
+  -e litellm_restart_ok=true -e litellm_drift_ack=true
 ```
 
 ## ada-ocb pane audit + verify (read-only)
