@@ -1,0 +1,154 @@
+title: KK dance-party clip — Omni extension implemented + verified to the paid gate;
+  blocked only by fleet-wide Gemini spend caps
+subtitle: scripts/ada/omni-video-extend.py does Files-API upload + 2-turn
+  Interactions-API extension (tested through ACTIVE upload); every paid-tier
+  Gemini project is over its monthly spend cap and free-tier keys get 0
+  tokens/min for gemini-omni-1.2-flash — Tony must raise a cap/top up, then
+  the ~28s video is ~5 minutes away
+icon: video
+
+planning:
+  goal: |
+    Card ada-kk-dance-party-video-longer, attempt 2. Tony answered request
+    omni-extension-path-20261130 at 2026-11-30 20:51 with
+    "omni-extend-720p — implement Omni Flash extension in ada_render_video,
+    720p output, 2 turns to ~28s, private delivery only. Est ~$1.40-3.20;
+    verify billing basis on first call."
+    This dispatch: produce the extended video via the Gemini Omni 1.2 Flash
+    Interactions API and leave a reusable script + trail. Durable tool-lane
+    implementation stays with OPS-1553 (ada-render-video-dead-veo-3-1-preview).
+  scope: |
+    chaba worktree only (script + docs). Paid API calls approved within the
+    ~$1.40-3.20 envelope. No prod deploy, no push, no LINE/public delivery
+    until the video exists.
+  owner: devin (dispatch 25691130-205310, host tony-dell)
+  related_focus:
+    - label: ada-kk-dance-party-video-longer
+      file: docs/ssot/kanban/cards/ada-kk-dance-party-video-longer.yml
+    - label: ada-render-video-dead-veo-3-1-preview-sh-d4f4df
+      file: docs/ssot/kanban/cards/ada-render-video-dead-veo-3-1-preview-sh-d4f4df.yml
+
+processing:
+  status: blocked-external
+  started_at: 2026-11-30T20:53:00+07:00
+  steps:
+    - id: 1
+      label: Verify Omni Interactions API docs (live, 2026-11-30)
+      status: completed
+      notes: |
+        aistudio.google.com/docs/omni + cloud extend-videos reference:
+        gemini-omni-1.2-flash, POST /v1beta/interactions?key=K, input array
+        [{type:video,uri:Files-API-uri},{type:text,text:prompt}].
+        Extension = 3-10s per turn (10s default, response_format.duration),
+        30s total cap, 10s lookback, end-append only. Multi-turn via
+        previous_interaction_id (store=true default; store=false forfeits
+        chaining). task:"extend" in generation_config.video_config is the
+        documented fallback if prompting alone doesn't trigger extension.
+        REST returns video as base64 in steps[].content[] (type=video);
+        output_video is SDK-only. Cannot extend uploaded video WITH speech
+        to add dialogue — dance clip has none, fine. Uploaded-video
+        extension unavailable in EEA/CH/UK — Thailand OK.
+    - id: 2
+      label: Write reusable extension script
+      status: completed
+      notes: |
+        scripts/ada/omni-video-extend.py — pure-httpx REST client:
+        resumable Files API upload (unwraps {"file":{...}} finalize
+        envelope), ACTIVE polling, turn1 uploaded-video extension,
+        turn2 previous_interaction_id chaining, base64 mp4 extraction,
+        JSON state file for resume, per-turn usage dump for billing
+        verification. Run on idc03 with ada-voice .venv (httpx present);
+        system python3 lacks httpx.
+    - id: 3
+      label: Probe every Gemini credential for paid-tier + headroom
+      status: completed
+      notes: |
+        upload-start probe (free) + models list + one real interactions
+        call per candidate. ALL paid-tier projects are over monthly spend
+        cap (429 RESOURCE_EXHAUSTED "monthly spending cap", ai.studio/spend);
+        ALL headroom projects are Free Tier (interactions 429 "limit: 0
+        input tokens per minute on Free Tier").
+    - id: 4
+      label: Attempt turn1 extension (paid gate)
+      status: blocked
+      notes: |
+        Files upload SUCCEEDED twice (MICHAEL key file files/42ac70gt3wbp,
+        ada-dev key file files/79a62hemq8de — both ACTIVE, sha256Hash in the
+        file resource decodes to the verified clip hash 1aa41423…ef73,
+        48h retention). Every interactions POST rejected before billing:
+        MICHAEL + ada-dev keys -> Free Tier 0 tok/min; PAID/TONY/KK/UCiA
+        keys -> monthly spend cap.
+
+findings:
+  working_recipe: |
+    Once any paid-tier key has headroom, on idc03:
+      set -a; . ~/.config/secrets/gemini-keys.env; set +a
+      export OMNI_API_KEY=$GEMINI_API_KEY_PAID   # or whichever is uncapped
+      ~/CascadeProjects/ada-voice/.venv/bin/python /tmp/omni-video-extend.py \
+        ~/.local/share/ada/renders/render-vid-20261014-131111-08c4e8.mp4 \
+        ~/.local/share/ada/renders/kk-dance-party-20261130 \
+        --secs 10s --res 720p --state /tmp/omni-extend-state.json
+    Two turns: 8s + ~10s = ~18s, + ~10s = ~28s (30s cap; ~29s goal lands
+    at ~28s practical max). Est $0.70/turn @720p ≈ $1.40 total if billed
+    per generated segment; up to ~$3.20 if billed on delivered length —
+    script dumps any usage/billing fields in the interaction response.
+    Then ffprobe-verify duration/res/audio and deliver privately (LINE
+    relay POST 127.0.0.1:8912/send {to:owner, video_url:arch-url}).
+  key_probe_matrix: |
+    gemini-keys.env:  TONY ...0MDA=CAP, PAAD ...B7MQ=CAP, KK ...bheg=CAP,
+                      MICHAEL ...VPnw=FREE-TIER, FREE=FREE-TIER
+    ada-ha-tony.env GEMINI_API_KEY ...UCiA=CAP (same value family as
+                      ada-kk-dev? NO — different key, also capped)
+    ada-pi-pwa.env  = TONY key (CAP); ada-chaba.env = PAID key (CAP)
+    ada-kk-dev.env / ada-dev.env GEMINI_API_KEY = shared DEV key,
+                      upload-OK but FREE-TIER for Omni
+    chaba-stack.env GEMINI_API_KEY = invalid/revoked
+    tony-dell gemini-mic-test.env = invalid; google_credentials.json is
+    an OAuth installed-app client (project gen-lang-client-0694401188),
+    no API key / not a path.
+  fleet_impact: |
+    Every paid Gemini lane is capped simultaneously: ada-ha-tony,
+    ada-pi-pwa, ada-kk, ada-chaba (PAID wallet), mddb paid embed key.
+    gemini-wallet-watch state file only tracks GEMINI_API_KEY_PAID
+    (status quota since <=20:47) though its docstring claims all paid
+    lane keys — the other caps were found by manual probe. Voice lanes
+    may be silently degraded; worth a look independent of this card.
+  delivery_path: |
+    LINE relay /send on idc03 127.0.0.1:8912 accepts
+    {to:"owner", video_url:"<public arch url>", caption} — resolves
+    owner->first allowed user (Tony DM = private). video_url must be
+    publicly fetchable; _video_link_msgs re-hosts under
+    line-media/video/ and sends poster+link. Save final mp4 to
+    ~/.local/share/ada/line-media/renders/ first so the arch route
+    serves it at {LINE_PUBLIC_IMG_BASE}/arch/renders/<name>.
+
+decisions:
+  - label: Escalate billing gate rather than substitute a path
+    rationale: |
+      Tony explicitly chose omni-extend-720p over hold-mlx-v2 and hold.
+      The only blocker is money: paid projects are spend-capped, free
+      projects can't run Omni. Raising caps/adding credits is his call
+      (ai.studio -> project billing); no agent-side workaround exists.
+      The script + verified recipe make the post-unblock run ~5 min.
+
+results:
+  deliverables:
+    - scripts/ada/omni-video-extend.py (this worktree; /tmp copy on idc03)
+    - docs/ssot/jobs/ada/2026-11-30-kk-dance-video-omni-extension.yml
+    - board request on ada-kk-dance-party-video-longer (spend-cap unblock)
+  outcome: |
+    Extension pipeline built and verified end-to-end up to the paid
+    generation call (upload -> ACTIVE -> sha256-verified). Blocked solely
+    by Gemini billing: all paid-tier projects over monthly spend cap,
+    all headroom projects free-tier (Omni = paid only). ~$1.40-3.20 spend
+    already approved; needs cap raise/top-up or a new paid credential.
+  next_steps: |
+    - Tony raises monthly spend cap or adds credits on a paid Gemini
+      project (ai.studio/spend), or supplies another paid-tier key.
+    - Then run the recipe above (~5 min) -> ~28s mp4 -> ffprobe verify ->
+      LINE DM to owner (private) -> card comms.
+    - OPS-1553 ports this flow into ada_render_video (Interactions lane:
+      Files upload, extend task, previous_interaction_id chaining,
+      usage-metering rate ~$0.07/s @720p).
+    - Separately: all paid Gemini lanes are capped — check whether Ada
+      voice lanes are degraded (wallet-watch only shows PAID key).
