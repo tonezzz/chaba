@@ -388,6 +388,14 @@ router_settings:
     # (kkmac tunnel) then gemini-3.5-flash-lite free/paid legs — so
     # text-relay turns degrade instead of failing hard.
     - or-free-nemotron-35: [summary]
+    # The OpenRouter :free daily cap (`free-models-per-day-high-balance`)
+    # is account-wide, so every or-free-* alias hard-fails together until
+    # 00:00Z. Give the other deployed free aliases the same `summary`
+    # escape hatch: local qwen2.5:32b (:11447) first, then its own chain
+    # through colab-gemma3 / ollama-llama3.2 — no paid-first assumption.
+    - or-free-gemma31b: [summary]
+    - or-free-nemotron-nano: [summary]
+    - or-free-nemotron-ultra: [summary]
     - tool-call: [gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, ollama-llama32-3b-kkmac, colab-gemma3, ollama-llama3.2]
     # eval-judge: paid-first, local last, FAIL CLOSED — deliberately NO
     # :free / or-free-* / gemini-*-free legs (the OPS-1255 429 path this

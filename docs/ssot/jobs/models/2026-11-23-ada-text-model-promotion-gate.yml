@@ -192,3 +192,45 @@ promotion_2026_11_27:
       or-free-nemotron-35 probe 200; forced-error /v1 probe
       (temperature=5) returned HTTP 200 from model
       ollama_chat/qwen2.5:32b — proving the fallback engaged.
+
+fallback_expansion_2026_11_30:
+  at: 2026-11-30 10:50 ICT
+  trigger: |
+    Concurrent upstream caps on 2026-11-30: Gemini paid project monthly
+    spending cap (HTTP 429 on all paid Gemini legs, incl. the `chat`
+    primary) plus the account-wide OpenRouter :free daily cap
+    (free-models-per-day-high-balance). The three or-free-* aliases had
+    no fallback entry, so each failure was terminal:
+    "no fallback model group was found" (129 hits in the hour to 10:46).
+  change: |
+    router_settings.fallbacks gained three entries, each -> [summary]:
+    or-free-gemma31b, or-free-nemotron-nano, or-free-nemotron-ultra.
+    `summary` resolves to local qwen2.5:32b (kkmac tunnel :11447) first,
+    then colab-gemma3 / ollama-llama3.2 — no paid-first assumption.
+  chat_group: |
+    No edit needed: `chat` already carried a working local terminal leg
+    (ollama-llama3.2 last in its chain). Verified before and after the
+    restart — forced-error /v1 probe returns HTTP 200 from
+    ollama_chat/llama3.2:3b. Residual `chat` failures are on the Gemini
+    REST passthrough, which LiteLLM resolves with a single key and does
+    not route through router fallbacks (docs confirmed 2026-11-30).
+  repo_commit: d3bd743730
+  installed_sha256: ad0a015ead2a029c35bf2ca67a6cf9dd25ba616db76d30983883ebfe05b6a626
+  backup: /home/tony/.config/litellm/config.yaml.bak-or-free-fallbacks-20261130-105000
+  restart: 'systemctl --user restart litellm.service (ActiveEnterTimestamp 10:50:11 ICT)'
+  verify: |
+    Container /app/config.yaml lines 396-398 carry all three entries;
+    /health/liveliness HTTP 200 after restart; forced-error /v1 probes
+    (temperature=5, breaks the OR primary) for all three aliases returned
+    HTTP 200 served_by=ollama_chat/qwen2.5:32b with content "OK"; `chat`
+    probe served_by=ollama_chat/llama3.2:3b. Zero "no fallback model group
+    was found" lines since 10:50:11 (old PID 1276927 gone).
+  rollback: |
+    cp -p /home/tony/.config/litellm/config.yaml.bak-or-free-fallbacks-20261130-105000
+    ~/.config/litellm/config.yaml && systemctl --user restart litellm.service
+  lesson: |
+    Any new or-free-* alias must be registered in router_settings.fallbacks
+    at the same time it is added to model_list; otherwise the shared
+    account-wide :free cap makes its failures terminal. A `chat` chain can
+    be healthy on /v1/chat/completions while still 429-ing on the Gemini
+    v1beta passthrough — those are separate resolution paths.
