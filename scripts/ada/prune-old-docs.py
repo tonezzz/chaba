@@ -79,6 +79,16 @@ MAX_PASSES = 5
 WHERE_LIMIT = 1000
 WHERE_CALL_TIMEOUT = 110  # just under the server's 120s write timeout
 
+# Collections whose expired set is a large fraction of the collection
+# take the export->delete-batch path (sweep_bulk) instead of deleteWhere:
+# deleteWhere re-evaluates the meta filter over the whole collection per
+# call (~110s fixed on host-logs) — ~55 docs/min, ~120h to drain
+# (mddb-ops-host-logs-400k-expired-docs-del-e01433). host-logs expires
+# ~84k docs/day, which deleteWhere cannot keep up with even at steady
+# state. One streaming /v1/export (~45s for 750k docs) + /v1/delete-batch
+# chunks of exact keys drains in ~1-3h and stays ahead of the inflow.
+BULK = {"host-logs"}
+
 # collection -> (timestamp meta key, retention days)
 POLICY = {"host-logs": ("ts", 3)}
 ADA_INSTANCES = ("tony", "michael", "kk", "chaba", "dev",
@@ -179,6 +189,92 @@ def sweep_where(collection: str, ts_key: str, days: int, dry: bool,
     return (f"{collection}: expired {matched}, {verb} {deleted} "
             f"(>{days}d on {ts_key} @{host}, deleteWhere, "
             f"{calls} calls{tail}) in {time.monotonic() - t0:.0f}s")
+
+
+def sweep_bulk(collection: str, ts_key: str, days: int, dry: bool,
+               base: str, deadline: float | None) -> str | None:
+    """Export->filter->delete-batch path for BULK collections. Returns
+    the summary line, or None when /v1/export does not exist (404) so
+    the caller can fall back. Deletes are per-chunk commits, so a budget
+    or failure mid-drain loses nothing — the next run re-exports and
+    re-matches whatever expired docs remain (notFound is counted, not
+    failed)."""
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    t0 = time.monotonic()
+    host = base.split("//", 1)[-1].split("/", 1)[0]
+    expired: list[dict] = []
+    n_in = 0
+    try:
+        req = urllib.request.Request(
+            f"{base}/export",
+            data=json.dumps({"collection": collection,
+                             "format": "ndjson"}).encode(),
+            headers={"content-type": "application/json"}, method="POST")
+        resp = urllib.request.urlopen(req, timeout=600)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None
+        return (f"{collection}: export http {e.code} — "
+                f"bulk sweep failed")
+    except Exception as e:
+        return f"{collection}: export failed — {e}"
+    with resp:
+        for raw in resp:
+            if deadline is not None and time.monotonic() > deadline:
+                return (f"{collection}: budget reached during export — "
+                        f"{n_in} docs scanned, {len(expired)} expired "
+                        f"(>{days}d on {ts_key} @{host}); resumes next run")
+            line = raw.strip()
+            if not line:
+                continue
+            n_in += 1
+            try:
+                d = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            ts = ((d.get("meta") or {}).get(ts_key) or [""])[0]
+            if ts and ts < cutoff:
+                expired.append({"key": d["key"],
+                                "lang": d.get("lang", "en")})
+    export_s = time.monotonic() - t0
+    verb = "would delete" if dry else "deleted"
+    if dry:
+        return (f"{collection}: expired {len(expired)}/{n_in}, "
+                f"would delete {len(expired)} "
+                f"(>{days}d on {ts_key} @{host}, export+delete-batch, "
+                f"export {export_s:.0f}s)")
+    deleted = notfound = failed = calls = 0
+    i = 0
+    while i < len(expired):
+        if deadline is not None and time.monotonic() > deadline:
+            return (f"{collection}: budget reached — deleted {deleted} "
+                    f"(>{days}d on {ts_key} @{host}, export+delete-batch, "
+                    f"{i}/{len(expired)} sent) in "
+                    f"{time.monotonic() - t0:.0f}s; resumes next run")
+        chunk = expired[i:i + DELETE_CHUNK]
+        r = None
+        for attempt in range(4):
+            try:
+                r = post("/delete-batch",
+                         {"collection": collection, "documents": chunk},
+                         base, timeout=300)
+                break
+            except Exception as e:
+                if attempt == 3:
+                    return (f"{collection}: delete-batch failed at "
+                            f"{i} — {e} (deleted {deleted} before "
+                            f"failure)")
+                time.sleep(min(30 * (attempt + 1), 120))
+        calls += 1
+        deleted += r.get("deleted", 0)
+        notfound += r.get("notFound", r.get("not_found", 0))
+        failed += r.get("failed", 0) + len(r.get("errors") or [])
+        i += DELETE_CHUNK
+    return (f"{collection}: expired {len(expired)}/{n_in}, {verb} "
+            f"{deleted} (notFound {notfound}, failed {failed}, "
+            f">{days}d on {ts_key} @{host}, export+delete-batch, "
+            f"{calls} calls, export {export_s:.0f}s) in "
+            f"{time.monotonic() - t0:.0f}s")
 
 
 def sweep(collection: str, ts_key: str, days: int, dry: bool,
@@ -285,6 +381,11 @@ def main() -> int:
             continue
         for base in collection_bases(coll):
             host = base.split("//", 1)[-1].split("/", 1)[0]
+            if coll in BULK:
+                res = sweep_bulk(coll, ts_key, days, dry, base, deadline)
+                if res is not None:
+                    print(res)
+                    continue
             if host not in no_where:
                 res = sweep_where(coll, ts_key, days, dry, base, deadline)
                 if res is not None:
