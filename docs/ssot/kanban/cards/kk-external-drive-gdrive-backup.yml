@@ -1,0 +1,42 @@
+id: kk-external-drive-gdrive-backup
+title: KK external drive (DATA_KK KAK) → gdrive backup — initial copy in flight
+column: doing
+updated: 2026-11-30 20:53
+brief: KK's 1TB exFAT drive on tony-macbook is being backed up to gdrive:KK-External-Backup by an opencode session
+  on idc02. Dry-run phase, nothing uploaded yet.
+priority: high
+tags:
+- backup,gdrive,tony-macbook,kk,external-d
+spec: 'Drive: /dev/sda1 ''DATA_KK KAK'', 1TB exFAT, 331G used, on tony-macbook. Mounted READ-ONLY at /mnt/kk-exfat-ro
+  (manual mount 2026-11-30 19:24 +07, not in fstab/udev/systemd; kernel warned ''volume was not properly unmounted'',
+  fsck.exfat -n run first). Drive health: Buffer I/O errors + UAS abort storm 19:24-19:26, USB reset recovered,
+  clean reads since; exFAT has no journal so unclean state may warrant real fsck later.
+
+
+  Driver: OpenChamber/opencode session on idc02 (~/tony-projects/infra, session curious-knight / ses_dd5271c11ffewmDkUUHAozLXpr),
+  SSH to tony-macbook. rclone remote ''gdrive:'' on macbook.
+
+
+  Status @2026-11-30 ~20:50: corrected manifest /tmp/kk-irreplaceable-manifest.txt = 20,726 files / 262.2 GB (first
+  dry-run was broken — find %P stripped top-level dirs, only 1,233 paths resolved; fixed + 20-file test passed).
+  Full dry-run running, log /tmp/kk-dryrun2.log on macbook, 0 errors so far, ~1h elapsed. Destination gdrive:KK-External-Backup
+  does NOT exist yet — NO upload has happened.
+
+
+  Scope: only tier 01_Irreplaceable staged. hf-cache (82G) deliberately excluded from priority set. Rest of drive
+  (~69G+) has no manifest yet.
+
+
+  Deferred by Tony in-session: recurring backup — agreed design is ''rclone copy --update'' + dated --backup-dir,
+  fresh find-manifest each run, mount guard, weekly timer via Ansible playbook (--check --limit tony-macbook); NEVER
+  ''sync'' (damaged dir entries could make files look missing). Recurring stays deferred until initial copy is verified.
+
+
+  Open: (1) dry-run must finish clean before real copy starts; (2) decide coverage for non-irreplaceable tiers;
+  (3) after verification, card/playbook the recurring backup; (4) all working files (manifest/meta/logs) live in
+  /tmp on tony-macbook — ephemeral, lost on reboot.'
+ref: OPS-1554
+comms:
+- at: 2026-11-30 20:53
+  from: tony
+  text: card captured via board-api
