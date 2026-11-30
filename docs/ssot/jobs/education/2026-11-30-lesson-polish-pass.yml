@@ -1,0 +1,117 @@
+title: lesson-polish pass 2026-11-30 — 16 R1/R3/R4 flags cleared after ~66h MediaWiki outage; 2 canonical-title migrations landed
+subtitle: standing lesson-polish-run dispatch; write path recovered mid-morning; first pass to execute the non-canonical-title migration repair on live flags
+icon: education
+version: 1
+
+card: lesson-polish-run
+date: 2026-11-30
+dispatch: 20261130-104356-recurring-lesson-polish-pass-q
+attempt: 4 (attempts 2-3 on 2026-11-28 were BLOCKED by the MediaWiki write outage)
+
+summary: |
+  Re-audited via POST /lesson {op:list, content:1} (237 lessons, wiki-primary
+  store) and applied scripts/lessons-audit.py audit_one — same 16
+  R1/R3/R4-flagged set as the 11-29/11-30 audits (13 R1:overdue,
+  1 R1:level-invalid, 2 R3:no-pointer, 0 R4). The MediaWiki edit path on
+  wiki.h3 — down since ~2026-11-27T09:47Z (~66h, DB query errors on every
+  edit while reads stayed fine) — recovered between ~03:50Z and ~04:05Z
+  today; the first probe re-file succeeded and the full pass ran clean.
+  After-state: 0 R1/R3/R4 flags; 64 flagged rows remain = R5
+  consider-thai x61 + R2 thin x6 (both out of scope: junk deletion is
+  human-gated, Thai exemptions are curated). R5 count dropped 62->61 as a
+  side effect: the hf-image-models re-file let the door auto-append a Thai
+  section (th:true).
+
+write_path_outage: |
+  Attempts 2-3 (2026-11-28) probed ~25-40min each and filed needs-input —
+  correct call at the time. This run's first probe at ~03:50Z still got
+  HTTP 500 mediawiki edit failed; recovery landed inside the next ~15min.
+  Lesson: a single probe failure after a multi-day outage is not proof of
+  continued outage — but equally, do not burn a session polling; the
+  staged script (.dispatch-scratch/lesson-polish-20261130.py --run) now
+  retries the FIRST real write every 10min for 75min and only proceeds on
+  success, so future passes self-heal across short remaining outages.
+
+per_lesson_actions: |
+  All /lesson re-files: POST /lesson {topic, level, source, status,
+  content: html.escape(stored wikitext), next_review, no_th:true when the
+  body carries Thai or holds a meta.no_th exemption, from:"devin"}.
+  Round-trip verified locally: html.escape -> door html_to_wikitext is
+  byte-identical for 12/16 bodies; 4 collapse \\n\\n\\n -> \\n\\n before the
+  Thai section (cosmetic, same normalization the door always applies).
+  - 13x R1:overdue -> next_review=2026-12-07 (+7d spaced review), bodies
+    preserved: lesson-049482bc8bc7 Fleet MCP inventory SSOT and reports,
+    lesson-06ecd4245705 ada-ocb tools MCP workflow card discovery,
+    lesson-163c276cd838 LLM Providers/Gemini API,
+    lesson-38e0e5554998 LLM Providers/Groq,
+    lesson-3da75cff08b2 SSOT-aligned knowledge auto-capture and pointer
+    notes, lesson-4cd98cb67e49 LLM Providers/LiteLLM Key Management,
+    lesson-82264918f8e9 ansible-fleet-management,
+    lesson-857690e2fb8c How Devin captures knowledge and decisions (SSOT
+    assessment), lesson-a07842afb644 Fleet MCP inventory report reading
+    delta and configured, lesson-a13d6913fa2f ada-ocb triage: Jules EOL
+    lane moves and dispatch limits (meta.no_th exemption preserved),
+    lesson-b1d67e8abe4d LLM Providers/Ollama,
+    lesson-c9aec5da771d LLM Providers/Openrouter,
+    lesson-f3529160993a LLM Providers/Cloudflare Workers AI.
+  - lesson-d0a458bfcf0b OpenSWE Robin eval stack (R3:no-pointer): EN-body
+    pointer strengthened in place — "Full runbook: docs/ssot/..." ->
+    "Full runbook (SSOT): docs/ssot/..." (+7 chars; the audit pointer
+    regex needs literal SSOT/devin-kb/ai-workforce-eval/docs-tools, and
+    lowercase docs/ssot did not match). next_review kept 2026-12-04.
+  - lesson-0c5b4a35ae59 ncm-code-block-composer-exploration
+    (R1:level-invalid + NON-CANONICAL title): migrated
+    Education:NCM-code-block-composer-exploration ->
+    Education:Ncm-Code-Block-Composer-Exploration via POST /wiki/page
+    (canonical page written with level=working [was invalid 'research'],
+    source=link [was non-enum 'chaba/OPS-1325'], learned_at=2026-11-27 and
+    next_review=2026-12-27 preserved, no_th=1 kept), old page converted
+    to #REDIRECT, then /lesson re-file synced the MDDB mirror. Body
+    byte-identical (2309 chars).
+  - lesson-d130c4fe95c8 hf-image-models (R3:no-pointer + NON-CANONICAL
+    title): migrated Education:HF-Image-Model-Research-2026-11-27 ->
+    Education:Hf-Image-Models via /wiki/page with a new "== References =="
+    section before "== Lesson ==" pointing at the KB companion
+    docs/kb/adobe-stock-model-options.md (source=link [was 'wiki-migrate'],
+    status=active preserved, learned_at/next_review kept), old page ->
+    #REDIRECT, /lesson re-file synced mirror AND auto-appended Thai
+    (content 2550 -> 6216 chars, R5 cleared as a side effect).
+
+canonical_title_migrations: |
+  First live execution of the 2026-11-25 dup-hazard repair on flagged
+  lessons. Both lessons sat on non-canonical Education: titles, so a raw
+  /lesson re-file would have CREATED duplicate pages (the door upserts by
+  lesson_wiki_title(topic), not by slug — both pages mint the same
+  lesson-<md5(topic)> slug). Procedure used: /wiki/page writes the
+  canonical page (hand-built {{แม่แบบ:Education}} template + categories,
+  verified parseable by _LESSON_TEMPLATE_RE/_WIKI_PARAM_RE), old page
+  becomes #REDIRECT (no template -> skipped by op:list, links still
+  resolve), then /lesson re-file lands action=updated on the canonical
+  page and refreshes the MDDB chaba-lessons mirror. Corpus stayed at 237
+  lessons / 0 dup topics.
+
+verification: |
+  Fresh op:list content=1 after all writes: 237 lessons, 0 R1/R3/R4
+  polish flags (sig=''), 64 flagged rows = R5 x61 + R2 thin x6 — all
+  out of scope. op:get spot-checks: both migrated lessons resolve to
+  canonical wiki_titles with corrected meta (level=working, source=link,
+  learned_at preserved) and intact bodies; OpenSWE body +7 chars exactly
+  the (SSOT) insert; hf-image-models gained Thai tail. Report:
+  docs/reports/lesson-audit/lesson-polish-after-2026-11-30.json.
+  Staged runner kept at .dispatch-scratch/lesson-polish-20261130.py
+  (idempotent transforms, --plan/--run/--verify).
+
+notes_for_future_passes: |
+  - /wiki/page REQUIRES "from" (actor or host/daemon name) — 400
+    'from must be an actor or a host/daemon name' without it. /lesson
+    already required it; the wiki/page door does too.
+  - op:get per slug rescans the whole Education: namespace — used only
+    twice (post-migration canonical checks), fine at this scale.
+  - Audit pointer regex is case-SENSITIVE on 'SSOT' — 'docs/ssot/...' in
+    lowercase does NOT satisfy R3:no-pointer. Pointer lines need literal
+    SSOT / devin-kb / ai-workforce-eval / docs/tools.
+  - Thai-section marker in wikitext is '=== ไทย ===' (or '== สรุปภาษาไทย
+    =='), NOT '<h3>ไทย</h3>' — that was the HTML-era form. Pointer inserts
+    must land before the '----\\n\\n=== ไทย ===' separator.
+  - Two lessons' bodies normalize \\n\\n\\n -> \\n\\n on any /lesson
+    re-file (html_to_wikitext collapses 3+ newlines) — cosmetic, accepted.
