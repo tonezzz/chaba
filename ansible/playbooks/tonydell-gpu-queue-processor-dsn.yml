@@ -1,0 +1,170 @@
+---
+# tonydell-gpu-queue-processor-dsn.yml — refresh the stale Postgres password
+# in tony-dell's gpu-queue-processor secrets env from the canonical SSOT DSN
+# (job OPS-1527).
+#
+# Diagnosis 2026-11-30: gpu-queue-processor.service sits in a 28P01
+# (password authentication failed) loop at db.mjs:65 getNextPendingJob —
+# 8,988 consecutive errors, 30s backoff — so the queue never drains
+# (13 pending, 7 failed). Its ~/.config/secrets/gpu-queue.env DATABASE_URL
+# password is stale; the canonical SSOT password was verified OK against
+# chaba-postgres-16 on 127.0.0.1:5432. No secret is stored in this playbook:
+# the password is read at runtime from docs/ssot/infrastructure/ssot.services.yml
+# on the controller and all tasks that touch it use no_log.
+#
+# Usage (controller = tony-dell; ALWAYS --limit):
+#   ansible-playbook playbooks/tonydell-gpu-queue-processor-dsn.yml --check --diff --limit tony-dell
+#   ansible-playbook playbooks/tonydell-gpu-queue-processor-dsn.yml --limit tony-dell \
+#     -e gpu_queue_dsn_approved=true -e card_id=timer-alert-idc03-yomi-update-all
+#
+# Rollback: restore the timestamped env-file backup printed by the play and
+# restart gpu-queue-processor.service.
+
+- name: Refresh tony-dell GPU queue processor DB credentials from SSOT
+  hosts: tony-dell
+  gather_facts: false
+  become: false
+
+  vars:
+    gpu_queue_dsn_approved: false
+    env_file: /home/tony/.config/secrets/gpu-queue.env
+    ssot_services: /home/tony/CascadeProjects/chaba/docs/ssot/infrastructure/ssot.services.yml
+    backup_root: /home/tony/.local/share/chaba-backups/tonydell-gpu-queue-processor-dsn
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - gpu_queue_dsn_approved | bool
+          - card_id is defined and card_id | length > 0
+        fail_msg: >-
+          PREVIEW only. Re-run with -e gpu_queue_dsn_approved=true and
+          -e card_id=<card> to refresh the credential and restart the worker.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Compute one backup tag
+      ansible.builtin.set_fact:
+        backup_tag: "{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Read the canonical SSOT services file on the controller
+      ansible.builtin.slurp:
+        src: "{{ ssot_services }}"
+      register: ssot_raw
+      run_once: true
+      delegate_to: localhost
+      no_log: true
+      tags: [credentials]
+
+    - name: Extract the canonical chaba DB password
+      ansible.builtin.set_fact:
+        queue_pw: "{{ ((ssot_raw.content | b64decode) | regex_findall(\"postgres://chaba:([^@]+)@\")) | first }}"
+      run_once: true
+      no_log: true
+      tags: [credentials]
+
+    - name: Fail if the canonical password could not be extracted
+      ansible.builtin.assert:
+        that:
+          - queue_pw is string
+          - queue_pw | length > 0
+        fail_msg: "No chaba DB password found in {{ ssot_services }}"
+      run_once: true
+      no_log: true
+      tags: [credentials]
+
+    - name: Build the canonical DSN for the local queue DB
+      ansible.builtin.set_fact:
+        queue_dsn: "postgres://chaba:{{ queue_pw }}@127.0.0.1:5432/chaba"
+      run_once: true
+      no_log: true
+      tags: [credentials]
+
+    - name: Ensure the backup directory exists
+      ansible.builtin.file:
+        path: "{{ backup_root }}/{{ backup_tag }}"
+        state: directory
+        mode: "0700"
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Back up the processor env file
+      ansible.builtin.copy:
+        src: "{{ env_file }}"
+        dest: "{{ backup_root }}/{{ backup_tag }}/gpu-queue.env"
+        remote_src: true
+        mode: preserve
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Report rollback path
+      ansible.builtin.debug:
+        msg: >-
+          Rollback: cp {{ backup_root }}/{{ backup_tag }}/gpu-queue.env {{ env_file }}
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Refresh DATABASE_URL in the processor env file
+      ansible.builtin.lineinfile:
+        path: "{{ env_file }}"
+        regexp: "^DATABASE_URL="
+        line: "DATABASE_URL={{ queue_dsn }}"
+        mode: "0600"
+        create: false
+        backup: false
+      when: not ansible_check_mode
+      no_log: true
+      tags: [install]
+
+    - name: Verify env file permissions stayed 0600
+      ansible.builtin.stat:
+        path: "{{ env_file }}"
+      register: env_after
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert env file is still 0600
+      ansible.builtin.assert:
+        that: env_after.stat.mode == '0600'
+        fail_msg: "{{ env_file }} is {{ env_after.stat.mode }}, expected 0600"
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Restart the GPU queue processor
+      ansible.builtin.command:
+        argv: [systemctl, --user, restart, gpu-queue-processor.service]
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Allow the processor a few polling cycles
+      ansible.builtin.command:
+        argv: [sleep, "12"]
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Read recent processor journal
+      ansible.builtin.command:
+        argv: [journalctl, --user, -u, gpu-queue-processor.service, --since, "-15s", --no-pager]
+      changed_when: false
+      register: proc_log
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert the auth loop stopped
+      ansible.builtin.assert:
+        that:
+          - "'28P01' not in proc_log.stdout"
+          - "'No pending jobs' in proc_log.stdout or 'Processing job' in proc_log.stdout or 'processing completed' in proc_log.stdout"
+        fail_msg: "Processor still unhealthy after credential refresh: {{ proc_log.stdout[-1200:] }}"
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Report processor recovery
+      ansible.builtin.debug:
+        msg: "gpu-queue-processor restarted with canonical SSOT DSN; no 28P01 in last 15s"
+      when: not ansible_check_mode
+      tags: [verify]

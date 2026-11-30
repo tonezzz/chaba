@@ -1,0 +1,191 @@
+---
+# tony-omen-gpu-llama-worker.yml — restore the tony-dell GPU queue's llama
+# worker contract at 100.75.102.88:8008 (job OPS-1526).
+#
+# Background: gpu-queue-processor on tony-dell dispatches summary jobs to
+# GPU_LLAMA_URL=http://100.75.102.88:8008. The prior dedicated worker is gone
+# (no listener, no unit, no container). tony-omen still has a GPU-backed ollama
+# on 127.0.0.1:11434 with phi3/qwen2.5 models, so this play installs a small
+# stdlib-only OpenAI-compatible shim that forwards to it and aliases the two
+# model names the queue code hardcodes.
+#
+# NOTE: this reverses the 2026-11-29 "accepted offline" decision recorded in
+# docs/ssot/jobs/infrastructure/2026-11-29-yomi-timeout-and-gpu-queue-dsn.yml.
+# The card decision on 2026-11-30 explicitly asked to restore the worker.
+#
+# Usage (controller = tony-dell; ALWAYS --limit):
+#   ansible-playbook playbooks/tony-omen-gpu-llama-worker.yml --check --diff --limit tony-omen
+#   ansible-playbook playbooks/tony-omen-gpu-llama-worker.yml --limit tony-omen \
+#     -e gpu_llama_worker_approved=true -e card_id=timer-alert-idc03-yomi-update-all
+#
+# Rollback: systemctl --user disable --now gpu-llama-worker.service; restore
+# the timestamped copies printed by the play.
+
+- name: Restore tony-omen GPU llama worker at port 8008
+  hosts: tony-omen
+  gather_facts: false
+  become: false
+
+  vars:
+    gpu_llama_worker_approved: false
+    worker_src: "{{ playbook_dir }}/../files/gpu-llama-worker.py"
+    worker_dest: /home/tony/.local/bin/gpu-llama-worker.py
+    unit_dest: /home/tony/.config/systemd/user/gpu-llama-worker.service
+    worker_bind: 100.75.102.88
+    worker_port: 8008
+    backup_root: /home/tony/.local/share/chaba-backups/tony-omen-gpu-llama-worker
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - gpu_llama_worker_approved | bool
+          - card_id is defined and card_id | length > 0
+        fail_msg: >-
+          PREVIEW only. Re-run with -e gpu_llama_worker_approved=true and
+          -e card_id=<card> to install and start the worker.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Compute one backup tag
+      ansible.builtin.set_fact:
+        backup_tag: "{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Ensure bin, systemd and backup directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - /home/tony/.local/bin
+        - /home/tony/.config/systemd/user
+        - "{{ backup_root }}/{{ backup_tag }}"
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Check for pre-existing worker artifacts
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ worker_dest }}"
+        - "{{ unit_dest }}"
+      register: worker_existing
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Back up pre-existing worker artifacts
+      ansible.builtin.copy:
+        src: "{{ item.item }}"
+        dest: "{{ backup_root }}/{{ backup_tag }}/{{ item.item | basename }}"
+        remote_src: true
+        mode: preserve
+      loop: "{{ worker_existing.results }}"
+      when: not ansible_check_mode and item.stat.exists
+      tags: [install]
+
+    - name: Install the OpenAI-compatible shim
+      ansible.builtin.copy:
+        src: "{{ worker_src }}"
+        dest: "{{ worker_dest }}"
+        owner: tony
+        group: tony
+        mode: "0755"
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Install the systemd user unit
+      ansible.builtin.copy:
+        dest: "{{ unit_dest }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+        content: |
+          # Managed by chaba/ansible (tony-omen-gpu-llama-worker.yml). Do not edit on host.
+          [Unit]
+          Description=GPU llama worker for tony-dell gpu-queue (OpenAI-compatible :8008 shim)
+          After=network-online.target ollama.service
+          Wants=network-online.target
+
+          [Service]
+          Type=simple
+          Environment=GPU_WORKER_HOST=100.75.102.88
+          Environment=GPU_WORKER_PORT=8008
+          Environment=GPU_WORKER_UPSTREAM=http://127.0.0.1:11434
+          Environment=GPU_WORKER_TIMEOUT=120
+          ExecStart=/usr/bin/python3 /home/tony/.local/bin/gpu-llama-worker.py
+          Restart=on-failure
+          RestartSec=3
+
+          [Install]
+          WantedBy=default.target
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Reload the user systemd manager
+      ansible.builtin.command:
+        argv: [systemctl, --user, daemon-reload]
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Enable and start the worker
+      ansible.builtin.command:
+        argv: [systemctl, --user, enable, --now, gpu-llama-worker.service]
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Wait for the worker to listen
+      ansible.builtin.wait_for:
+        host: "{{ worker_bind }}"
+        port: "{{ worker_port }}"
+        delay: 1
+        timeout: 30
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert the health endpoint
+      ansible.builtin.uri:
+        url: "http://{{ worker_bind }}:{{ worker_port }}/health"
+        method: GET
+        status_code: 200
+        timeout: 15
+      register: worker_health
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Probe a real chat completion through the restored worker
+      ansible.builtin.uri:
+        url: "http://{{ worker_bind }}:{{ worker_port }}/v1/chat/completions"
+        method: POST
+        body_format: json
+        body:
+          model: Phi-3-mini-4k-instruct-q4
+          messages:
+            - role: user
+              content: "Reply with exactly: ok"
+          max_tokens: 8
+          temperature: 0
+        status_code: 200
+        timeout: 90
+      register: chat_probe
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert the completion is non-empty
+      ansible.builtin.assert:
+        that:
+          - chat_probe.json.choices[0].message.content | length > 0
+        fail_msg: "Empty completion from restored worker: {{ chat_probe.json }}"
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Report restoration
+      ansible.builtin.debug:
+        msg: >-
+          gpu-llama-worker active on {{ worker_bind }}:{{ worker_port }};
+          completion={{ chat_probe.json.choices[0].message.content }}
+      when: not ansible_check_mode
+      tags: [verify]
