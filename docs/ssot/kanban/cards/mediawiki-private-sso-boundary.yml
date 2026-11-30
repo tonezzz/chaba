@@ -1,7 +1,7 @@
 id: mediawiki-private-sso-boundary
 title: MediaWiki private Wiki SSO and in-house access boundary
 column: backlog
-updated: 2026-11-26 21:06
+updated: 2026-11-30 14:54
 brief: Give the shared MediaWiki instance a private in-house hostname and identity-based login so Ada HA can open
   Infrastructure pages without a second manual login, while public News remains anonymous-safe.
 priority: high
@@ -327,6 +327,13 @@ comms:
     wiki-cargo-check.py exit 0 (233 rows) - do not re-apply declare/store. BLOCKERS: direct-origin bypass confirmed
     (private Host -> 103.99.11.249 answers MW 200 without CF Access; needs Plesk :8443 admin, SSH blocked); Home/Ops/Draft
     namespaces not registered; Google OIDC client choice conflicts with earlier answer; OIDC login end-to-end unverified.'
+- at: 2026-11-30 14:54
+  from: chaba
+  text: 'SEC-1035 PREP DONE - in-repo/SSOT drafts only, NO live writes. Tony gave G0 authorization 2026-11-30 and
+    chose G1 canonical private hostname wiki-internal.surf-thailand.com, reusing Cloudflare Access app 189b0d42-1b10-4ef8-a336-c23e0ad0306c
+    (chaba-team Google policy, Tony emails tonezzz@hotmail.com + tonezzzz@gmail.com, 720h, auto_redirect=true).
+    Prepared: ansible/mediawiki/files/LocalSettings.h3-oidc-private.php (host-guarded PluggableAuth/OpenIDConnect,
+    mapped email -> inhouse, addOnlyGroups ['
 requests:
 - id: oidc-provider-choice
   ask: 'Which identity provider should wiki-internal trust for automatic Tony/Ada login? Recommended: reuse the
