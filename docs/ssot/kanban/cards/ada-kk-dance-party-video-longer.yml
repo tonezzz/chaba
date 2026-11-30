@@ -1,7 +1,7 @@
 id: ada-kk-dance-party-video-longer
 title: Extend KK dance-party Veo video beyond 8 seconds
 column: doing
-updated: 2026-11-30 21:06
+updated: 2026-11-30 21:24
 brief: Decision needed before paid extension; recommended ~29s continuation of existing clip.
 priority: medium
 tags:
@@ -368,6 +368,10 @@ comms:
     API docs live (extension 3-10s/turn, 30s cap, previous_interaction_id multi-turn, task:extend fallback). Script
     scripts/ada/omni-video-extend.py written; running turn1 (8s->~18s @720p) on idc03 first to verify billing basis
     before turn2 (~28s).'
+- at: 2026-11-30 21:24
+  from: devin
+  text: 'raised request omni-extension-is-built-and-verified-to-534f94: Omni extension is built and verified to
+    the paid gate (scripts/ada/omni-video-extend.py; upload->ACTIVE->sha256-verified'
 requests:
 - id: dance-video-method-and-spend-20261103
   ask: 'For the longer private dance-party version, choose the paid render plan. Recommended: extend the existing
@@ -415,6 +419,24 @@ requests:
   suggested: omni-extend-720p
   answer: omni-extend-720p — Recommended — implement Omni Flash extension in ada_render_video, 720p output, 2 turns
     to ~28s, private delivery only. Est ~$1.40-3.20; verify billing basis on first call.
+- id: omni-extension-is-built-and-verified-to-534f94
+  ask: Omni extension is built and verified to the paid gate (scripts/ada/omni-video-extend.py; upload->ACTIVE->sha256-verified
+    on idc03), but EVERY paid-tier Gemini project is over its monthly spend cap and every headroom project is Free
+    Tier (Omni = 0 tok/min). ~$1.40-3.20 already approved. Which unblock?
+  status: open
+  at: 2026-11-30 21:24
+  from: devin
+  options:
+  - id: raise-cap
+    label: Recommended — you raise the monthly spend cap / add credits on a paid Gemini project at ai.studio/spend
+      (PAID wallet or TONY project), then tell me and the ~28s video is ~5 min away via the ready script.
+  - id: other-key
+    label: You provide/approve a different paid-tier Gemini API key or GCP project with billing headroom.
+  - id: hold-mlx
+    label: Hold paid path; fall back to the local MLX LTX-Video v2 dance proof (free, 640x384/3s, no audio) instead.
+  - id: hold
+    label: Hold; no spend, no video.
+  suggested: raise-cap
 action:
   type: dispatch
   status: running
