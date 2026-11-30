@@ -1,0 +1,52 @@
+---
+job: 2026-11-30-tony-dell-trade-api-crash-loop-stop
+title: Stop and mask the crash-looping trade-api quadlet on tony-dell
+area: infrastructure
+created: '2026-11-30'
+status: done
+targets: [tony-dell]
+host: tony-dell
+card: ansible-fleet-service-drift
+approved_by: tony  # "yes, 1." 2026-11-30 — stop + disable the trade-api crash loop
+related:
+  ssot: docs/ssot/infrastructure/ssot.audit.hosts.yml
+  migration: docs/ssot/infrastructure/ssot.migrated-units.yml
+  prior_job: docs/ssot/jobs/infrastructure/2026-11-30-fleet-service-drift-reconciliation.yml
+  canonical: "trade-api on idc03 :9002 (ssot.routes.yml, OPS-0725)"
+
+goal: >
+  Halt an accelerating systemd restart loop for an obsolete, already-migrated
+  user service on tony-dell, clearing the last fleet audit delta attributable
+  to it without touching the canonical service on idc03.
+
+ansible_first: >
+  Searched ansible/playbooks, ansible/inventory, ~/ansible and SSOT: no playbook
+  stops/disables individual quadlets; only audit regexes and migration records
+  mention trade-api. One-off systemctl change with recorded rollback, per
+  ssot.ansible-change-procedure.yml step 4. Read-only SSH diagnosis first.
+
+diagnosis:
+  - "tony-dell trade-api.service was LoadState=loaded, ActiveState=activating/start, UnitFileState=generated, Restart=always; NRestarts climbed 6249 -> 7058 -> 7064 within ~45 min (~20/min), all starts failing."
+  - "Canonical trade-api is on idc03 :9002 (migrated 2026-10-16/19, OPS-0725 ph2/ph4b); tony-dell is declared expected_absent for this unit."
+  - "Source quadlet had been parked to ~/.config/containers/systemd/migrated-off/trade-api.container, but podman-user-generator scans that directory, so /run/user/1000/systemd/generator/trade-api.service was regenerated on every daemon-reload and still wanted by default.target."
+  - "systemctl --user disable cannot remove a generated unit, so masking was used as the disable-equivalent."
+
+change:
+  - "systemctl --user stop trade-api.service on tony-dell"
+  - "systemctl --user daemon-reload"
+  - "systemctl --user mask trade-api.service (creates ~/.config/systemd/user/trade-api.service -> /dev/null)"
+  - "systemctl --user reset-failed trade-api.service"
+
+verification:
+  - "After: LoadState=masked, ActiveState=inactive, SubState=dead, NRestarts=0."
+  - "State re-checked after a 20s settle: still masked/inactive, counter not moving."
+  - "Scoped audit (ansible-playbook audit-fleet-services.yml --limit tony-dell): 'Declared-absent service is running: trade-api.service' delta cleared; only mn-ha-dev.service remains (separate owner decision)."
+
+rollback:
+  - "systemctl --user unmask trade-api.service; systemctl --user daemon-reload; systemctl --user start trade-api.service — restores the pre-change loop (not recommended; the unit is obsolete)."
+  - "To remove it permanently instead, relocate ~/.config/containers/systemd/migrated-off/trade-api.container outside the generator search path."
+
+lesson: >
+  A quadlet parked inside a generator-scanned subdirectory (migrated-off/) is
+  still generated. Masking the generated unit is the reliable stop/disable
+  equivalent; renaming the source out of the search path is the durable fix.
