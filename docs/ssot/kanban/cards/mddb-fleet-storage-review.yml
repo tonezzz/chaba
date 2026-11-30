@@ -1,6 +1,6 @@
 id: mddb-fleet-storage-review
 title: mddb fleet storage review — revision compaction + read-replica necessity
-column: backlog
+column: doing
 updated: 2026-11-30 10:46
 priority: high
 tags:
@@ -151,12 +151,15 @@ comms:
   from: chaba
   text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-30 10:46
+  from: mn01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: kw
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-11-29 16:45
     dirty: 2
@@ -164,8 +167,9 @@ action:
   result: 'exit=0 61129-154842-disk-pressure-on-idc02-disk-au.md` with a `lessons:` list; three card comms posted.
     | devin-task-20261129-154842-disk-pressure-on-idc02-disk-au.service: Consumed 3min 25.657s CPU time, 3.2G memory
     peak, 193.0M memory swap peak.'
+  runner: mn01
 claim:
-  since: 2026-11-29 15:47
+  since: 2026-11-30 10:46
 requests:
 - id: retention-applied-fleet-wide-maxrevision-7449b6
   ask: 'Retention applied fleet-wide (maxRevisions=10 + truncate: leader revs 345k->216k). Three decisions needed:
