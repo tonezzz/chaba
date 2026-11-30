@@ -1,0 +1,29 @@
+---
+job: 2026-11-30-yomi-update-all-recovery
+title: yomi-update-all.service recovery after GPU-queue Llama timeouts
+area: yomi
+created: '2026-11-30'
+status: done
+host: idc03
+targets: [idc03]
+related:
+  ssot: docs/ssot/infrastructure/ssot.audit.hosts.yml
+  issue: OPS-1398
+
+goal: >
+  Verify that yomi-update-all recovered after the 14:58 systemd-timeout run and
+  clear its known_failed whitelist entry, without changing GPU queue config.
+
+evidence:
+  - "Journal 2026-11-30 14:58: run killed by systemd timeout after GPU-queue jobs 826-828 failed with 'Llama API timeout after 90s, falling back to direct API'."
+  - "Journal 2026-11-30 17:53: run finished successfully — 'Wrote 75 conversations to Postgres', 'Wrote 71 message chats to Postgres', 'Incremental summary sweep done: 8 generated, 77 cached', systemd 'Finished yomi-update-all.service'."
+  - "An 18:27 run was still in progress at check time and is not used as evidence."
+
+decision:
+  - "GPU/LLM latency is documented under OPS-1398. No GPU queue configuration was changed — that needs explicit owner approval."
+
+verification:
+  - "Latest completed run Result success (17:53), confirming the 14:58 failure was transient upstream latency."
+
+ssot_change:
+  - "Removed yomi-update-all.service from known_failed in ssot.audit.hosts.yml (idc03)."

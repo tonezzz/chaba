@@ -2381,18 +2381,9 @@ hosts:
       - name: chaba-render-memory.service
         reason: "Finding-reporter: scripts/chaba/render-memory.py --if-stale returns 1 whenever any configured source is missing (2026-11-27 19:16 run: 9 missing ~/.local/share/{chaba,devin,ada-review} recent-events/session-memory/digest files). The report is still rendered; exit 1 is the signal, not a service crash (docs/kb/timer-expectations.md)."
         action: restore the missing memory source files or prune the stale source config
-      - name: chaba-lessons-due.service
-        reason: "2026-11-30 07:31 run failed on upstream wiki HTTP 502 (dest + index writes) — external dependency outage, not host drift; recheck the next daily fire before treating as real"
-        action: monitor-next-fire
-      - name: device-telemetry-prune.service
-        reason: "2026-11-30 04:31 run hit TimeoutError against the MDDB retention prune — transient dependency stall; recheck the next daily fire before treating as real"
-        action: monitor-next-fire
       - name: or-key-watch.service
         reason: "Weekly OpenRouter key watch exited 1 on 2026-11-30 13:34 because two deployed keys return HTTP 401 (mddb-gemini.env, or-tony-mddb.txt). This is its finding signal, not a crash — the keys need rotating/replacing by the owner; rollout cover only"
         action: rotate-invalid-openrouter-keys
-      - name: yomi-update-all.service
-        reason: "2026-11-30 14:58 run killed by systemd timeout (status=9/KILL) after repeated GPU-queue job failures ('Llama API timeout after 90s, falling back to direct API', jobs 826-828). Upstream GPU/LLM latency, not host drift; owner should address the GPU queue timeouts before clearing."
-        action: investigate-gpu-queue-llama-timeouts
   idc02:
     tailscale_ip: 100.123.163.11
     description: Public VPS — onboarded 2026-09-30; lab/offload node —
