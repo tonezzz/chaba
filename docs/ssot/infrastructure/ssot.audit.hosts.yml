@@ -294,7 +294,7 @@ hosts:
       - {name: gemini-ollama-proxy.service, type: service, scope: user, note: "podman quadlet embedding proxy 127.0.0.1:11435 -> Gemini free-key ring + paid leg, LiteLLM gateway backup; restored 2026-11-27 (conmon --log-tag cleared via containers.conf log_tag removal + ~/.config/secrets/mddb-gemini.env provisioned from idc03; card gemini-ollama-proxy-conmon-logtag-failure)"}
       - {name: openchamber-update.service, type: oneshot, scope: user, note: "Monthly OpenChamber + @opencode/cli update — oneshot fired by its timer (unit file present, inactive between fires)"}
       - {name: picker-server.service, scope: user, note: "Adobe Stock mask-picker HTTP server (chaba/scripts/adobe-stock/picker-server.py) on :8777; unitized 2026-11-27"}
-      - {name: redis.service, type: service, scope: system, note: "Distro redis-server package (/usr/lib/systemd/system/redis-server.service), active on tony-dell since 2026-11-25 — distinct from the retired chaba user redis.service that OPS-0725 moved to the chaba-redis.service quadlet on idc03; declared here 2026-11-30 to clear the false 'declared-absent but running' delta"}
+      - {name: redis.service, type: service, scope: user, note: "User redis.service active/running on tony-dell at the 2026-11-30 census (the system redis-server.service alias is a separate unit). Moved from expected_absent 2026-11-30 because the unit is genuinely running; the chaba Redis presence on idc03 is the separate chaba-redis.service quadlet"}
 
     expected_absent:   # migrated/retired in OPS-0725 drain — must NOT run on dell
       # 2026-11-08 move to tony-omen (ssot.jobs.yml): collector + sentinel
@@ -485,6 +485,9 @@ hosts:
         reason: Devin desktop runs as a background nohup job, not via the
           autostart unit — same rationale as the app-devin-desktop entry.
         action: restart-devin-desktop
+      - name: zram-swap.service
+        reason: "2026-11-30 08:58 run failed: zramctl /dev/zram0 reset returned 'Device or resource busy' (exit 1) on re-provision; the device is still plugged/active so swap is present, but the unit stays failed. Needs a zram reset/reprovision fix by the owner, not host drift."
+        action: fix-zram-reset-then-clear
     expected_resources:
       min_free_ram_mb: 500
       max_swap_used_percent: 80
@@ -1043,6 +1046,7 @@ hosts:
       - {name: runner-agent.service, type: service, scope: user, expected_state: inactive, note: "static unit fired by runner-agent.timer; parked with the disabled timer"}
       - {name: runner-agent.timer, type: timer, scope: user, expected_state: inactive, note: "disabled on omen; card timer-alert-tony-omen-runner-agent tracks the revival decision"}
       - {name: ghostroute-watcher.service, type: service, scope: user, expected_state: inactive, note: "stopped + disabled 2026-11-26 (job 2026-11-26-openclaw-tg-error-loop.yml); re-enable only with owner approval"}
+      - {name: gpu-llama-worker.service, type: service, scope: user, note: "GPU llama worker — active at the 2026-11-30 census; declared here to clear the false 'unexpected running' delta"}
 
     expected_absent:
       - name: raceman-php.service
@@ -1079,7 +1083,6 @@ hosts:
       - {name: chaba-watch.service, scope: user, note: "no unit file on omen (not-found); retired, never re-deployed after census"}
       - {name: clip-sync-dell.service, scope: user, note: "no unit file on omen (not-found) — barrier clipboard sync retired after 2026-10-04 migration"}
       - {name: devin-bank-distill.timer, scope: user, note: "removed 2026-11-25 from omen as a stale duplicate (job 2026-11-25-devin-bank-distill-omen-stale-dup-cleanup.yml); canonical host con01"}
-      - {name: gpu-llama-worker.service, type: service, scope: user, note: "GPU llama worker — active at the 2026-11-30 census; declared to clear the false 'unexpected running' delta"}
     known_failed:
       - name: arp-inventory-scan.service
         reason: "Pre-OPS-0581 finding-reporter (exited 1/2 on findings); since 2026-10-13 exits 0 on completed scans — findings via report + focus-inbox (docs/kb/timer-expectations.md). Retained as rollout cover; a fresh failure is a real crash"
