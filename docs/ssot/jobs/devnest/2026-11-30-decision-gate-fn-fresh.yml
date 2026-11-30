@@ -1,0 +1,63 @@
+---
+icon: flask-conical
+title: Decisions pre-filter out-of-sample false-negative check (fresh 40)
+date: 2026-11-30
+card: local-research-decision-gate-fn-fresh-2026-11-30
+status: done
+context: >-
+  Research-only confirmation of the false-negative side of gemini-decision-1
+  binary noul at fixed threshold 0.5 with the brief+spec prompt. The 60-card
+  spec60 arm was used for exploratory threshold sweeps, so its 0.5 numbers
+  needed an out-of-sample check. No threshold tuning, no gate adoption, no
+  automation, no wiki publish. Human dispatch approval and ada_preflight
+  preconditions stay authoritative.
+
+source:
+  cards: /tmp/opencode/cards-baseline/docs/ssot/kanban/cards (same snapshot as the spec60 builder)
+  disjoint_from:
+    - g4-decision-gate-expanded-dataset.json
+    - /tmp/opencode/decision-gate-heldout-dataset.json (when present)
+    - g4-decision-gate-heldout110-dataset.json
+    - g4-decision-gate-validation130-dataset.json
+    - g4-decision-gate-diverse60-dataset.json
+    - g4-decision-gate-spec60-dataset.json
+  selection: "sorted by card id, fixed stride 4 over 218 eligible cards, first 50 sampled; 40 hand-selected from that fixed pool"
+  labels: hand-audited from brief+spec alone against the spec60 READY/NOT_READY rule
+  key_source: free-tier env (no paid key, no key value stored)
+
+counts:
+  cards: 40
+  ready: 29
+  not_ready: 11
+  negative_families: {approval_gated: 7, umbrella_or_audit: 2, blocked_by: 2}
+
+exact_numbers:
+  threshold: 0.5
+  tp: 20
+  fn: 9
+  tn: 9
+  fp: 2
+  accuracy: 0.725
+  approve_precision: 0.9091
+  approve_recall: 0.6897
+  false_negative_rate: 0.3103
+  false_negative_rate_wilson95: {low: 0.1728, high: 0.4923}
+  false_approval_rate: 0.1818
+  usage: {total_tokens: 19533, total_input_tokens: 19533, total_output_tokens: 0}
+
+changes:
+  - "New harnesses scripts/voice-bench/g4-decision-gate-fnfresh-{build,call,grade}.py: deterministic 50-card pool, hand-audited 40-card dataset with one batched Decisions call, fixed-threshold-only grading with Wilson CI."
+  - "New artifacts scripts/voice-bench/results/g4-decision-gate-fnfresh-*: pool, hand-audit labels, review, dataset, payload, response, graded JSON."
+  - "Local KB subsection in docs/kb/gemini-developer-capabilities-2026-11-26.md, explicitly marked local KB only — not published to wiki (revid 853 remains current)."
+
+verification:
+  - "One corrected batched call returned 40 distinct noul answers (HTTP 200, 19,533 input tokens, 0 output tokens); prompt template matches spec60 except card number substitution."
+  - "A first malformed call numbered every question 'card 1' and returned one constant answer; preserved as scripts/voice-bench/results/g4-decision-gate-fnfresh-response.invalid-card-number.json and excluded from grading."
+  - "Hand-audit reasons recorded per card in the review file; no overlap with any prior set; no key value appears in any artifact."
+
+notes: >-
+  Research only; no wiki publish, no threshold tuning, no gate adoption, and
+  no key/gateway/model-pin changes. N=29 positives is small; the two false
+  approvals are on ambiguous decision-gated cards. The FN result is consistent
+  with the spec60 exploratory arm (12/40 ≈ 30%), but does not make the gate a
+  readiness classifier. Commit locally only; do not push.
