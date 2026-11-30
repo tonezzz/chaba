@@ -1,7 +1,7 @@
 id: mddb-ops-host-logs-400k-expired-docs-del-e01433
 title: 'mddb-ops host-logs: ~400k expired docs, deleteWhere drains ~55/min (~120h) — needs bulk-expiry path'
 column: doing
-updated: 2026-11-30 11:33
+updated: 2026-11-30 12:04
 priority: high
 tags:
 - mddb
@@ -66,6 +66,13 @@ comms:
     collection took ~45s on the idle copy -> 373MB NDJSON; keys extracted in 7s. Drain path chosen: /v1/delete-batch
     chunks of exact {key,lang} (idempotent, notFound-safe) — avoids deleteWhere meta-eval (~55/min) AND the key-range
     trap (rt_us is truncated to 12 digits = ~11.6d wrap, '
+- at: 2026-11-30 12:04
+  from: devin
+  text: 'DONE (dispatch): exact count 501,044 expired of 752,855 host-logs docs (worse than ~400k est). Chose export+delete-batch
+    over deleteWhere/key-range/delete-collection: shipper keys truncate rt_us to 12 digits (~11.6d wrap) so key-range
+    is unsafe; deleteWhere is ~55/min forever; delete-collection OOM-risk + loses in-window docs. Deliverables on
+    branch dispatch/20261130-112016-found-during-mddb-fleet-storag: sweep_bulk in scripts/ada/prune-old-docs.py
+    (daily 09:30 sweep now uses this path for host-'
 action:
   type: dispatch
   status: running
