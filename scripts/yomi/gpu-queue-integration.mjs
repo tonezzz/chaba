@@ -64,7 +64,10 @@ export async function waitForJob(jobId, timeout = 300000) {
     }
 
     if (job.status === "completed") {
-      const result = job.result ? JSON.parse(job.result) : null;
+      // result is jsonb; node-postgres already parses it. Parsing again
+      // throws on plain-text yomi summaries and forces a needless 90s
+      // direct-API fallback (OPS-1528).
+      const result = job.result ?? null;
       return { success: true, result, job };
     }
 
