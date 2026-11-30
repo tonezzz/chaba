@@ -1,0 +1,178 @@
+---
+# tonydell-gpu-queue-yomi-timeout.yml — deploy the corrected yomi_summary
+# timeout (30s -> 90s) and error text to tony-dell's runtime GPU-queue copy.
+#
+# Diagnosis 2026-11-30: processYomiSummaryJob aborted at 30,000 ms but threw
+# "Llama API timeout after 60s", so every ~614-char Thai summary failed just
+# over 30s (measured 30.574s) while shorter jobs completed. The message hid the
+# real ceiling during triage. 90s matches idc03's LLAMA_REQUEST_TIMEOUT=90000
+# and stays under the gpu-llama-worker's 120s upstream timeout.
+#
+# The runtime files live in /home/tony/CascadeProjects/chaba-tony-dell, which
+# is bind-mounted read-only into both gpu-queue containers (they each import
+# orchestrator.mjs). Both containers are restarted so the new module is loaded.
+#
+# Usage (controller = any host with this repo and Ansible; ALWAYS --limit):
+#   ansible-playbook playbooks/tonydell-gpu-queue-yomi-timeout.yml --check --diff --limit tony-dell
+#   ansible-playbook playbooks/tonydell-gpu-queue-yomi-timeout.yml --limit tony-dell \
+#     -e queue_timeout_approved=true -e card_id=timer-alert-idc03-yomi-update-all
+#
+# Rollback: restore the timestamped copy printed by the play and restart both
+# gpu-queue services.
+
+- name: Deploy the corrected Yomi summary timeout to tony-dell's GPU queue
+  hosts: tony-dell
+  gather_facts: false
+  become: false
+
+  vars:
+    queue_timeout_approved: false
+    src_file: "{{ playbook_dir }}/../../scripts/gpu-queue/orchestrator.mjs"
+    dest_file: /home/tony/CascadeProjects/chaba-tony-dell/scripts/gpu-queue/orchestrator.mjs
+    backup_root: /home/tony/.local/share/chaba-backups/tonydell-gpu-queue-yomi-timeout
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - queue_timeout_approved | bool
+          - card_id is defined and card_id | length > 0
+        fail_msg: >-
+          PREVIEW only. Re-run with -e queue_timeout_approved=true and
+          -e card_id=<card> to install the 90s summary timeout and restart
+          both GPU-queue containers.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Report check-mode preview
+      ansible.builtin.debug:
+        msg: >-
+          tony-dell: check mode — would replace {{ dest_file }} from the repo
+          source and restart gpu-queue + gpu-queue-processor.
+      when: ansible_check_mode
+
+    - name: Compute one backup tag
+      ansible.builtin.set_fact:
+        backup_tag: "{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Confirm the repo source file exists on the controller
+      ansible.builtin.stat:
+        path: "{{ src_file }}"
+        get_checksum: true
+      register: src_stat
+      delegate_to: localhost
+      tags: [install]
+
+    - name: Fail if the repo source is missing
+      ansible.builtin.assert:
+        that: src_stat.stat.exists
+        fail_msg: "Source file not found on controller: {{ src_file }}"
+      tags: [install]
+
+    - name: Ensure the backup directory exists
+      ansible.builtin.file:
+        path: "{{ backup_root }}/{{ backup_tag }}"
+        state: directory
+        mode: "0755"
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Back up the installed orchestrator
+      ansible.builtin.copy:
+        src: "{{ dest_file }}"
+        dest: "{{ backup_root }}/{{ backup_tag }}/orchestrator.mjs"
+        remote_src: true
+        mode: preserve
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Record the rollback path
+      ansible.builtin.debug:
+        msg: >-
+          Rollback: cp {{ backup_root }}/{{ backup_tag }}/orchestrator.mjs
+          {{ dest_file }}; systemctl --user restart gpu-queue.service
+          gpu-queue-processor.service
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Install the corrected orchestrator into the runtime checkout
+      ansible.builtin.copy:
+        src: "{{ src_file }}"
+        dest: "{{ dest_file }}"
+        owner: tony
+        group: tony
+        mode: "0664"
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Hash the installed copy
+      ansible.builtin.stat:
+        path: "{{ dest_file }}"
+        get_checksum: true
+      register: dest_stat
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert the installed copy matches the repo source
+      ansible.builtin.assert:
+        that: dest_stat.stat.checksum == src_stat.stat.checksum
+        fail_msg: >-
+          Installed orchestrator checksum {{ dest_stat.stat.checksum }} does
+          not match source {{ src_stat.stat.checksum }}
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Restart both GPU-queue containers to reload the module
+      ansible.builtin.command:
+        argv: [systemctl, --user, restart, "{{ item }}"]
+      changed_when: false
+      loop:
+        - gpu-queue.service
+        - gpu-queue-processor.service
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Allow the processor a few polling cycles
+      ansible.builtin.command:
+        argv: [sleep, "12"]
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Read recent processor journal
+      ansible.builtin.command:
+        argv: [journalctl, --user, -u, gpu-queue-processor.service, --since, "-20s", --no-pager]
+      changed_when: false
+      register: proc_log
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert the processor is polling cleanly
+      ansible.builtin.assert:
+        that:
+          - "'28P01' not in proc_log.stdout"
+          - "'No pending jobs' in proc_log.stdout or 'Processing job' in proc_log.stdout or 'processing completed' in proc_log.stdout"
+        fail_msg: "Processor unhealthy after restart: {{ proc_log.stdout[-1200:] }}"
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Confirm the new timeout text is installed
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/grep
+          - -n
+          - -F
+          - "Llama API timeout after 90s"
+          - "{{ dest_file }}"
+      changed_when: false
+      register: timeout_line
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Report the deployed timeout
+      ansible.builtin.debug:
+        msg: "yomi_summary now aborts at 90s; installed line: {{ timeout_line.stdout }}"
+      when: not ansible_check_mode
+      tags: [verify]

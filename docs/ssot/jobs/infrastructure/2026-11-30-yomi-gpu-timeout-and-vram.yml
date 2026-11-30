@@ -1,0 +1,95 @@
+id: yomi-gpu-timeout-and-vram-20261130
+title: Restore Yomi GPU-queue summaries — correct 30s abort and rebalance tony-omen VRAM
+date: 2026-11-30
+card: timer-alert-idc03-yomi-update-all
+hosts: [tony-omen, tony-dell, idc03]
+repo: chaba
+branch: fix/yomi-gpu-queue-timeout-vram
+status: verified-live
+
+goal: >
+  Stop yomi_summary jobs from aborting at 30s while the error text claimed
+  60s, and free tony-omen's GTX 1650 so the ollama runner can prefill real
+  Thai prompts within that ceiling.
+
+diagnosis:
+  - 'scripts/gpu-queue/orchestrator.mjs:274 aborted yomi_summary at 30,000ms;
+    line 307 threw "Llama API timeout after 60s". yomi_daily (60s) and
+    batch (90s) messages were correct — only the summary path was mislabeled.'
+  - 'Replay of job 692 exact params through GPU_LLAMA_URL root took 30,574ms —
+    just over the 30s abort. Params of ~3107 chars failed; 888/929-char jobs
+    completed.'
+  - 'GPU_LLAMA_URL=http://100.75.102.88:8008 resolves to gpu-llama-worker.py,
+    a stdlib shim forwarding to ollama on 127.0.0.1:11434. It was healthy
+    (200) and has a 120s upstream timeout, so availability was not the issue.'
+  - 'bge-rerank.service held 2440 MiB of the 4096 MiB GTX 1650; ollama log
+    showed "offloaded 1/33 layers to GPU", 173 MiB VRAM, 1536 MiB CPU KV
+    cache. Even a tiny direct prompt took 18.9s — the GPU queue was a CPU
+    queue. Rerank had served only 21 requests since last start.'
+
+what_changed:
+  scripts/gpu-queue/orchestrator.mjs:
+    - 'yomi_summary abort 30000ms -> 90000ms (matches idc03
+      LLAMA_REQUEST_TIMEOUT=90000, under the worker 120s upstream timeout)'
+    - 'error text -> "Llama API timeout after 90s"'
+    - 'sha256 df7cc4604ba2c0f3174a7b27fc3c21eff0c3deaa1e7d2abf28f7290adcabf62e'
+  ansible/playbooks/tony-omen-gpu-rebalance.yml:
+    - 'drop-in override.conf pins bge-rerank to CPU via
+      CUDA_VISIBLE_DEVICES=-1; restarts the service; unloads and re-warms
+      phi3 so it re-fits on the freed GPU; asserts VRAM and a live completion'
+    - 'drop-in sha256 a1cbfe5180c204ceacb423e6be48c10ef01700268e8af86cce72fb51131538d1'
+  ansible/playbooks/tonydell-gpu-queue-yomi-timeout.yml:
+    - 'copies the repo orchestrator into /home/tony/CascadeProjects/chaba-tony-dell
+      (bind-mounted read-only into both containers), checksum-verifies,
+      restarts gpu-queue + gpu-queue-processor'
+    - 'installed sha256 matches source (df7cc4604...f62e)'
+
+preflight:
+  - 'both playbooks: --check --diff --limit <host> => unreachable=0 failed=0 changed=0'
+  - 'explicit approval flags + card_id passed for the real runs'
+
+verification:
+  live:
+    - 'tony-omen: bge-rerank /health device=cpu, ok=true; phi3 VRAM rose from
+      181 MiB to 2,690,740,387 bytes (~2.5 GiB); worker completion non-empty'
+    - 'tony-dell: processor restarted, no 28P01, "Llama API timeout after 90s"
+      installed at lines 311 and 477; queue /health 200'
+    - 'test job #708 (job 692 params) completed on attempt 1 in 42,117ms —
+      would have aborted at 30s under the old code'
+    - 'idc03 11:00 run: jobs #709-#716 (16 completions total, 6 failures —
+      the failures are the pre-deploy #705-#707 and slow fallbacks)
+      reported "GPU queue completed summary"; #716 completed in 21s'
+  idempotency:
+    - 're-run --check --diff on both playbooks: changed=0, failed=0'
+
+rollback:
+  tony_omen: 'rm /home/tony/.config/systemd/user/bge-rerank.service.d/override.conf;
+    systemctl --user daemon-reload; systemctl --user restart bge-rerank.service;
+    unload/re-warm phi3. Drop-in backups:
+    /home/tony/.local/share/chaba-backups/tony-omen-gpu-rebalance/20261130T105950/'
+  tony_dell: 'cp /home/tony/.local/share/chaba-backups/tonydell-gpu-queue-yomi-timeout/
+    20261130T110306/orchestrator.mjs
+    /home/tony/CascadeProjects/chaba-tony-dell/scripts/gpu-queue/orchestrator.mjs;
+    systemctl --user restart gpu-queue.service gpu-queue-processor.service'
+
+remaining:
+  - 'yomi-update-all still hit TimeoutStartSec=600 at 11:10:29 on the 11:00
+    run: ~14 summaries x 40-70s plus E2EE/media work exceed the 10-minute
+    budget even though every GPU-queue summary now succeeds. Raising the
+    service timeout (or shortening prompts) is a separate decision.'
+  - 'First real run of tony-omen-gpu-rebalance.yml failed on an unguarded
+    until: expression when the health probe ran before the CPU model load;
+    fixed with an `is defined` guard and re-ran clean. First-run backup dir
+    20261130T105913 has no override (none existed yet).'
+  - 'A bge-m3:latest runner (664 MiB) loaded on the GPU after verification;
+    phi3 still fits within the 4 GB card.'
+
+lessons:
+  - 'A misleading timeout message ("60s" for a 30s abort) cost triage time —
+    always compare the journal gap with the abort constant, not the text.'
+  - 'A healthy /v1/models endpoint proves availability, not throughput;
+    replay the exact failing params and measure wall time.'
+  - 'Ansible `until` expressions must guard registered `json` keys: an early
+    failed uri result has no json and aborts the task.'
+  - 'Freeing shared VRAM requires moving the co-tenant to CPU; a service
+    restart alone does not release torch model weights.'

@@ -1,0 +1,255 @@
+---
+# tony-omen-gpu-rebalance.yml — free the GTX 1650's VRAM for ollama so the
+# tony-dell GPU queue's yomi_summary jobs stop aborting before prefill finishes.
+#
+# Diagnosis 2026-11-30: gpu-llama-worker on tony-omen:8008 forwards to ollama
+# on 127.0.0.1:11434. bge-rerank.service held 2440 MiB of the 4 GB card, so
+# phi3:latest loaded with only 1/33 layers on GPU (173 MiB VRAM, 1536 MiB CPU
+# KV cache). A real 614-char Thai summary took 30.574s — just past the queue's
+# 30s abort. Reranking is a low-volume lane (served=21 since last start) and
+# its unit allows CPU fallback (auto-detects torch.cuda.is_available()).
+#
+# Effect: bge-rerank.service is RESTARTED on CPU (CUDA_VISIBLE_DEVICES=-1),
+# phi3 is unloaded and re-fitted onto the now-free GPU. Rerank latency rises;
+# rerank availability does not change. Combined with
+# tonydell-gpu-queue-yomi-timeout.yml this restores the GPU queue path.
+#
+# Usage (controller = any host with this repo and Ansible; ALWAYS --limit):
+#   ansible-playbook playbooks/tony-omen-gpu-rebalance.yml --check --diff --limit tony-omen
+#   ansible-playbook playbooks/tony-omen-gpu-rebalance.yml --limit tony-omen \
+#     -e gpu_rebalance_approved=true -e card_id=timer-alert-idc03-yomi-update-all
+#
+# Rollback: remove {{ override_file }}, daemon-reload, restart bge-rerank.service,
+# then unload/re-warm phi3. Timestamped backups are printed by the play.
+
+- name: Rebalance tony-omen GPU VRAM for the Yomi llama worker
+  hosts: tony-omen
+  gather_facts: false
+  become: false
+
+  vars:
+    gpu_rebalance_approved: false
+    rerank_unit: bge-rerank.service
+    override_dir: /home/tony/.config/systemd/user/bge-rerank.service.d
+    override_file: "{{ override_dir }}/override.conf"
+    rerank_health_url: http://100.75.102.88:11555/health
+    ollama_api: http://127.0.0.1:11434
+    llama_worker: http://100.75.102.88:8008
+    backup_root: /home/tony/.local/share/chaba-backups/tony-omen-gpu-rebalance
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - gpu_rebalance_approved | bool
+          - card_id is defined and card_id | length > 0
+        fail_msg: >-
+          PREVIEW only. Re-run with -e gpu_rebalance_approved=true and
+          -e card_id=<card> to move bge-rerank to CPU and re-fit phi3 on GPU.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Report check-mode preview
+      ansible.builtin.debug:
+        msg: >-
+          tony-omen: check mode — would install a CUDA_VISIBLE_DEVICES=-1
+          drop-in for bge-rerank.service, restart it, then unload and re-warm
+          phi3 so ollama can offload all 33 layers to the freed GTX 1650.
+      when: ansible_check_mode
+
+    - name: Compute one backup tag
+      ansible.builtin.set_fact:
+        backup_tag: "{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Ensure the drop-in and backup directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ override_dir }}"
+        - "{{ backup_root }}/{{ backup_tag }}"
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Check for a pre-existing drop-in
+      ansible.builtin.stat:
+        path: "{{ override_file }}"
+      register: override_existing
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Back up a pre-existing drop-in
+      ansible.builtin.copy:
+        src: "{{ override_file }}"
+        dest: "{{ backup_root }}/{{ backup_tag }}/override.conf"
+        remote_src: true
+        mode: preserve
+      when: not ansible_check_mode and override_existing.stat.exists
+      tags: [install]
+
+    - name: Record the rollback path
+      ansible.builtin.debug:
+        msg: >-
+          Rollback: rm {{ override_file }}; systemctl --user daemon-reload;
+          systemctl --user restart {{ rerank_unit }};
+          curl -sS -X POST {{ ollama_api }}/api/generate -H 'Content-Type: application/json'
+          -d '{"model":"phi3:latest","prompt":"ok","max_tokens":1,"keep_alive":0}'
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Pin bge-rerank to CPU so its ~2.4 GiB VRAM is released
+      ansible.builtin.copy:
+        dest: "{{ override_file }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+        content: |
+          # Managed by chaba/ansible (tony-omen-gpu-rebalance.yml). Do not edit on host.
+          [Service]
+          Environment=CUDA_VISIBLE_DEVICES=-1
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Reload the user systemd manager
+      ansible.builtin.command:
+        argv: [systemctl, --user, daemon-reload]
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Restart bge-rerank.service on CPU
+      ansible.builtin.command:
+        argv: [systemctl, --user, restart, "{{ rerank_unit }}"]
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Wait for bge-rerank to report device=cpu
+      ansible.builtin.uri:
+        url: "{{ rerank_health_url }}"
+        method: GET
+        status_code: 200
+        return_content: true
+        timeout: 15
+      register: rerank_health
+      # Guard the registered result: an early probe can fail before the CPU
+      # model finishes loading, and a failed uri result has no `json` key.
+      until: >-
+        rerank_health.json is defined
+        and rerank_health.json.device is defined
+        and rerank_health.json.device == 'cpu'
+      retries: 18
+      delay: 5
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert bge-rerank is healthy on CPU
+      ansible.builtin.assert:
+        that:
+          - rerank_health.json.ok | bool
+          - rerank_health.json.device == 'cpu'
+        fail_msg: "bge-rerank did not move to CPU: {{ rerank_health.json }}"
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Unload the CPU-fitted phi3 runner so it can re-fit on the GPU
+      ansible.builtin.command:
+        argv:
+          - /usr/bin/curl
+          - -sS
+          - -X
+          - POST
+          - "{{ ollama_api }}/api/generate"
+          - -H
+          - "Content-Type: application/json"
+          - -d
+          - '{"model":"phi3:latest","prompt":"ok","max_tokens":1,"keep_alive":0}'
+      changed_when: false
+      timeout: 180
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Warm phi3 back onto the freed GPU
+      ansible.builtin.uri:
+        url: "{{ ollama_api }}/v1/chat/completions"
+        method: POST
+        body_format: json
+        body:
+          model: phi3
+          messages:
+            - role: user
+              content: "Reply with exactly: ok"
+          max_tokens: 8
+          temperature: 0
+        status_code: 200
+        timeout: 180
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Read ollama's loaded-runner state
+      ansible.builtin.uri:
+        url: "{{ ollama_api }}/api/ps"
+        method: GET
+        status_code: 200
+        return_content: true
+      register: ollama_ps
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Extract phi3 VRAM residency
+      ansible.builtin.set_fact:
+        phi3_vram_bytes: >-
+          {{ (ollama_ps.json.models
+              | selectattr('name', 'equalto', 'phi3:latest')
+              | map(attribute='size_vram')
+              | first
+              | default(0)) | int }}
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert phi3 is mostly GPU-resident now
+      ansible.builtin.assert:
+        that:
+          - phi3_vram_bytes | int > 2000000000
+        fail_msg: >-
+          phi3 still has only {{ phi3_vram_bytes }} bytes in VRAM; expected
+          >2 GB after bge-rerank moved to CPU. Runners: {{ ollama_ps.json.models }}
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Probe a real completion through the queue's llama worker
+      ansible.builtin.uri:
+        url: "{{ llama_worker }}/v1/chat/completions"
+        method: POST
+        body_format: json
+        body:
+          model: Phi-3-mini-4k-instruct-q4
+          messages:
+            - role: user
+              content: "Reply with exactly: ok"
+          max_tokens: 8
+          temperature: 0
+        status_code: 200
+        timeout: 90
+      register: worker_probe
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert the worker completion is non-empty
+      ansible.builtin.assert:
+        that:
+          - worker_probe.json.choices[0].message.content | length > 0
+        fail_msg: "Empty completion through {{ llama_worker }}: {{ worker_probe.json }}"
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Report the rebalance
+      ansible.builtin.debug:
+        msg: >-
+          bge-rerank=device=cpu, phi3 VRAM={{ phi3_vram_bytes }} bytes;
+          worker completion={{ worker_probe.json.choices[0].message.content }}
+      when: not ansible_check_mode
+      tags: [verify]

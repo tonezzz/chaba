@@ -271,7 +271,11 @@ async function processYomiSummaryJob(job) {
     console.log(`Calling Llama API for chat ${params.chatId}`);
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30000); // 30 second timeout
+    // 90s ceiling: matches idc03's LLAMA_REQUEST_TIMEOUT=90000 and stays under
+    // the gpu-llama-worker's 120s upstream timeout. Was 30s, which aborted
+    // ordinary ~600-char Thai summaries before the CPU-offloaded runner could
+    // finish prefill (measured 30.6s on tony-omen).
+    const timeout = setTimeout(() => controller.abort(), 90000); // 90 second timeout for summaries
 
     try {
       const response = await fetch(llamaUrl, {
@@ -304,7 +308,7 @@ async function processYomiSummaryJob(job) {
     } catch (error) {
       clearTimeout(timeout);
       if (error.name === "AbortError") {
-        throw new Error("Llama API timeout after 60s");
+        throw new Error("Llama API timeout after 90s");
       }
       throw error;
     }
