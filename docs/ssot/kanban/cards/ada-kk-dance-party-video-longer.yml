@@ -1,7 +1,7 @@
 id: ada-kk-dance-party-video-longer
 title: Extend KK dance-party Veo video beyond 8 seconds
 column: doing
-updated: 2026-11-30 20:09
+updated: 2026-11-30 20:14
 brief: Decision needed before paid extension; recommended ~29s continuation of existing clip.
 priority: medium
 tags:
@@ -292,6 +292,10 @@ comms:
     KEY FINDING: approved Veo-extension plan is obsolete — veo-3.1-*-generate-preview shut down in Gemini API 2026-10-22;
     ada_render_video has been dead in prod since. Replacement path exists: Gemini Omni 1.2 Flash Interactions API
     extends uploaded videos 3-10s'
+- at: 2026-11-30 20:14
+  from: devin
+  text: 'raised request omni-extension-path-20261130: Veo 3.1 Preview was shut down in the Gemini API on 2026-10-22,
+    so the approved extend-to-29s plan cannot run on Veo — an'
 requests:
 - id: dance-video-method-and-spend-20261103
   ask: 'For the longer private dance-party version, choose the paid render plan. Recommended: extend the existing
@@ -315,6 +319,28 @@ requests:
   answer: extend-existing-to-29s — Recommended — implement Veo extension and extend the existing 8s clip to ~29s.
     Planning estimate ~$2.52 additional at 1080p Fast; verify exact extension billing before the paid call. Keep
     output private.
+- id: omni-extension-path-20261130
+  ask: 'Veo 3.1 Preview was shut down in the Gemini API on 2026-10-22, so the approved extend-to-29s plan cannot
+    run on Veo — and ada_render_video has been silently dead in prod since (no model override in backend.env). Successor:
+    Gemini Omni 1.2 Flash (gemini-omni-1.2-flash) extends an uploaded video 3-10s per turn up to a 30s total, so
+    2 turns takes the existing 8s clip to ~28s. Needs a new Interactions-API lane in ada_render_video (Files API
+    upload + task:extend + previous_interaction_id chaining). Cost est ~$1.40-4.80 depending on billing basis and
+    720p-vs-1080p output (original Veo estimate was ~$2.52). Which path?'
+  status: open
+  at: 2026-11-30 20:14
+  from: devin
+  options:
+  - id: omni-extend-720p
+    label: Recommended — implement Omni Flash extension in ada_render_video, 720p output, 2 turns to ~28s, private
+      delivery only. Est ~$1.40-3.20; verify billing basis on first call.
+  - id: omni-extend-1080p
+    label: Same but request 1080p output directly (upscaled). Est ~$2.08-4.80.
+  - id: hold-mlx-v2
+    label: Hold paid path; wait for review of the local MLX LTX-Video v2 dance proof (free, 640x384/3s clips, no
+      audio) first.
+  - id: hold
+    label: Hold; no implementation or spend.
+  suggested: omni-extend-720p
 action:
   type: dispatch
   status: running
