@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (11-30 18:37) of `opencode-models-sync.service` on `idc02` result=exit-code — investigate journal:
-  `journalctl --user -u opencode-models-sync.service` on the host. See CMS `timer-timeline-idc02`.'
+note: 'Last run (11-30 18:37) of `opencode-models-sync.service` on `idc02` result=exit-code — investigate
+  journal: `journalctl --user -u opencode-models-sync.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: OPS-1548
 comms:
 - at: 2026-11-30 18:46
@@ -18,3 +18,12 @@ comms:
   from: devin
   text: '[still suspicious] Last run (11-30 18:37) of `opencode-models-sync.service` on `idc02` result=exit-code
     — investigate journal: `journalctl --user -u opencode-models-sync.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-11-30 19:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: Investigate the failure of the `opencode-models-sync.service` timer unit on host `idc02` which resulted
+  in an exit-code failure on 11-30 18:37. Inspect the systemd user journal by running `journalctl --user
+  -u opencode-models-sync.service` on `idc02`, cross-referencing CMS `timer-timeline-idc02` for additional
+  context. Identify the root cause of the non-zero exit code and either resolve the issue or document
+  the failure mechanism. The done-condition is met when the root cause is identified in the journal and
+  a summary of the failure is posted as a card comment or the service is successfully rerun and verified.
