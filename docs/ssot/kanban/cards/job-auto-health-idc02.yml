@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
-column: done
-updated: 2026-11-26 23:26
+column: review
+updated: 2026-11-30 12:00
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -121,5 +121,17 @@ comms:
     scalar fix that had broken validate). Local idc02 script now matches master byte-for-byte; live job-health sweep
     green (9 checked, 0 failing) and card remains done. Source-level companion PR #249 makes retry-storm-watch exit
     0 on handled alerts so timer-sentinel stops filing false failure cards for the same condition.'
+- at: 2026-11-30 12:00
+  from: chaba
+  text: moved done -> review
+- at: 2026-11-30 12:00
+  from: chaba
+  text: '[job-health-sweep] 1 job(s) failing again on idc02 — card reopened.'
+- at: 2026-11-30 12:00
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: unit:timer-health-converge (undeclared unit timer-health-converge)
+    — undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
+    drift)'
+  req: jhs-idc02-unit:timer-health-converge-new-e0
 action:
   status: done
