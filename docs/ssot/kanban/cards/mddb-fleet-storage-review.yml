@@ -1,7 +1,7 @@
 id: mddb-fleet-storage-review
 title: mddb fleet storage review — revision compaction + read-replica necessity
 column: review
-updated: 2026-11-30 04:27
+updated: 2026-11-30 10:42
 priority: high
 tags:
 - mddb
@@ -129,6 +129,12 @@ comms:
 - at: 2026-11-30 04:27
   from: chaba
   text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-11-30 10:42
+  from: tony
+  text: 'answered retention-applied-fleet-wide-maxrevision-7449b6: proceed'
+- at: 2026-11-30 10:42
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 action:
   type: dispatch
   status: done
@@ -155,11 +161,13 @@ requests:
     ~30G stale idc02 artifacts (~/.local/share/mddb-scratch-20261023 22G + mddb-restore-20261023 8.2G)? Also found:
     host-logs :11026 has 400k expired docs but deleteWhere does ~55/min (~120h) — needs export/reimport or bulk-TTL
     path; will card separately.'
-  status: open
+  status: answered
   at: 2026-11-29 16:26
   from: devin
   options:
   - proceed
   - hold
   escalated_at: 2026-11-30 04:27
+  answer: proceed
 review_kind: verify
+awaiting_action: true
