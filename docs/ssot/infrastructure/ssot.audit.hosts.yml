@@ -2492,7 +2492,10 @@ hosts:
       - {name: jev-retrain.timer, type: timer, scope: user}
       - {name: log-shipper.timer, type: timer, scope: user}
       - {name: log-shipper-severe.timer, type: timer, scope: user}
-      - {name: mddb-watchdog.timer, type: timer, scope: user}
+      - {name: mddb-watchdog.timer, type: timer, scope: user, expected_state: inactive, critical: false,
+         note: "PARKED 2026-11-30 — idc02 read-only mddb follower retired keep-stopped; mddb.service not-found,
+           quadlet retired-20261130-no-consumers, watchdog disabled. Re-enable ONLY if the follower is restored.
+           Deliberate retirement approved on card MEM-1527; stale-alert card MEM-1539 closed/reverted."}
       - {name: runner-agent.timer, type: timer, scope: user,
          note: "60s claim timer — RUNNER_LABELS=ssd,always-on,cpu,small,push:chaba,push:ada-voice,vps via runner-agent.service.d/vps-lane.conf (2026-11-24, card idc02-second-ada-pi-lane): 'vps' is the fleet-unique ada-pi/ada-voice failover opt-in, push:ada-voice declared after live push --dry-run (github-ada-pi ssh -> GitHub rename-redirect to ada-voice). 29 prior ada-pi/ada-voice dispatch tasks on this host."}
       - {name: runner-agent.service, type: oneshot, scope: user,

@@ -1,0 +1,91 @@
+---
+job: 2026-11-30-idc02-watchdog-retired
+title: idc02 mddb-watchdog.timer re-disabled — idc02 follower retired; stale alert reverted
+area: infrastructure
+created: '2026-11-30'
+status: done
+card: timer-alert-idc02-mddb-watchdog   # MEM-1539
+related_card: mddb-fleet-storage-review # MEM-1527 (approved retirement)
+targets: [idc02]
+host: idc02
+approved_by: tony   # user choice 2026-11-30: "Disable again + document deliberate retirement"
+
+goal: >
+  Resolve MEM-1539 by reverting a same-day re-enable of mddb-watchdog.timer and
+  documenting that idc02's read-only mddb follower is intentionally retired.
+
+context:
+  - card_done_conflict: >
+      MEM-1539 was verified done at 2026-11-30 13:31 by a parallel devin
+      session which ran `systemctl --user enable --now mddb-watchdog.timer`
+      ("enabled, active, listed in timers", "applied the card-specified
+      remediation directly", "closed by devin"). Verified live at ~13:34: timer
+      enabled+active every 5m, symlink restored. However this conflicted with
+      deliberate retirement, so it was reverted on user instruction.
+  - prior_read_only_triage: >
+      Read-only triage established the disable was NOT accidental. At
+      2026-11-30 11:02:06 a daemon-reload stopped mddb.service and disabled
+      mddb-watchdog.timer; UnitFileState=disabled; timers.target.wants symlink
+      absent; mddb.service LoadState=not-found; quadlet renamed
+      mddb.container.retired-20261130-no-consumers; replication API on
+      :11023 unreachable; follower container removed; no STALL events before
+      disable (last harmful restarts 2026-11-27, fixed by
+      2026-11-27-idc02-mddb-follower-lifecycle-fix).
+  - approval_trail: >
+      On card MEM-1527 (mddb-fleet-storage-review), Tony answered "proceed"
+      (2026-11-30 10:53) and devin logged done (11:08/12:06): idc02 follower
+      retired keep-stopped, service+watchdog disabled, quadlet retired, 5.5G
+      data kept as rollback, 30.2G stale artifacts deleted, con01 sole healthy
+      follower, idc02 disk 73%->64%.
+  - stale_alert: >
+      MEM-1539 assumed `mddb-watchdog.timer` "expected active (audit census /
+      critical list)". Census `ssot.audit.hosts.yml` had no expected_state for
+      it; the underlying monitored service no longer exists. Original disable
+      satisfied the card's done-condition ("documented as deliberately
+      disabled"); the 13:31 re-enable satisfied only the literal "confirmed
+      active" branch while producing no-op noise.
+
+triage_skill: ansible-first
+ansible_first: >
+  Read-only host diagnosis via SSH; no existing ansible playbook for
+  mddb-watchdog; kanban/SSOT mutations NOT via Ansible; one-off disable with
+  recorded rollback. idc02 has no ansible on PATH (controller=tony-dell).
+
+change:
+  - "systemctl --user disable --now mddb-watchdog.timer on idc02"
+  - "removes timers.target.wants/mddb-watchdog.timer symlink; stops timer"
+  - "no change to mddb-watchdog.service (harmless oneshot, remains loaded)"
+  - "no change to retired mddb.service / mddb.container.retired-*; no restart"
+
+verification:
+  pre_13_31_revert:
+    - "UnitFileState=enabled ActiveState=active"
+    - "symlink present; last run 'api unreachable, skip'; next tick 13:36"
+  post_revert:
+    - "UnitFileState=disabled ActiveState=inactive SubState=dead"
+    - "symlink absent; `list-timers mddb-watchdog.timer` -> 0 timers listed"
+    - "mddb.service LoadState=not-found (unaffected)"
+    - "no mddb.container quadlet (unaffected)"
+
+rollback:
+  re_enable: "systemctl --user enable --now mddb-watchdog.timer on idc02 (only meaningful if mddb.service / mddb.container is restored first)"
+  restore_follower: >
+    restore /home/tony/.config/containers/systemd/mddb.container (backups:
+    mddb.container.bak-20261127-195127 / mddb.container.retired-20261130-no-consumers,
+    5.5G data retained at /home/tony/.local/share/mddb...), daemon-reload,
+    start mddb.service, re-enable watchdog.
+
+ssot_changes:
+  - "docs/ssot/infrastructure/ssot.audit.hosts.yml: mddb-watchdog.timer -> expected_state: inactive, critical: false + parked note"
+  - "this job doc"
+
+board_note: >
+  No ada-control board-comment tool is exposed in this session; card mutations
+  must use board-api `/comment`. MEM-1539 is already column=done; a human/
+  board-api step may add a correction comment noting the 13:31 re-enable was
+  reverted and the disable is deliberate retirement. Card not edited here.
+
+lessons:
+  - "A 'timer disabled' alert is only real if the monitored service still exists."
+  - "Done-conditions with an 'OR documented as deliberately disabled' branch need proof no deliberate-disable record exists (check card MEM-1527 trail), not just systemd state."
+  - "Parallel agents can mutate host+card; verify live state before asserting outcome."
