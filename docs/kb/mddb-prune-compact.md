@@ -79,6 +79,36 @@ podman unshare rm ~/.config/containers/mddb-<bank>/data/mddb.db.pre-compact
   above). A large bbolt compact can outlive an SSH session — run it detached or reattach
   before the swap; do not re-trigger it.
 
+## Procedure D — bulk-expiry drain via export + delete-batch (host-logs scale)
+
+For collections where the expired set is a large fraction of the collection
+(host-logs: ~500k expired of ~750k, 2026-11-30), `deleteWhere` is the wrong
+tool — it re-evaluates the meta filter over the whole collection per call
+(~110s fixed) ≈ 55 docs/min ≈ 120h to drain, and even at steady state
+(~84k docs/day expiry on host-logs) it cannot keep up.
+
+1. `POST /v1/export {"collection":"host-logs","format":"ndjson"}` — one
+   streaming pass, ~45s for 750k docs / 373MB even on the loaded ops
+   instance (well under the 120s `MDDB_HTTP_WRITE_TIMEOUT`).
+2. Filter client-side on `meta.ts < cutoff`; collect `{"key","lang"}`.
+   Do NOT try a key-range delete: shipper keys are
+   `hostlog/<host>/<rt_us[-12:]>-<hash8>` and rt is truncated to 12 digits
+   (~11.6-day wrap), so expired and live keys interleave.
+3. `POST /v1/delete-batch` in chunks of ~1000 docs (~50 docs/s measured;
+   chunk=5000 was slower per-doc — single big tx). Idempotent: `notFound`
+   is counted, not failed, so re-runs and mid-drain docs are safe.
+
+Implemented as `sweep_bulk` in `scripts/ada/prune-old-docs.py` (BULK =
+{"host-logs"}) — the daily 09:30 sweep now drains host-logs this way.
+Standalone helper: `scripts/ada/host-logs-drain.py` (keys/delete phases,
+for manual drains against an export file).
+
+For a one-shot drain while the service is otherwise busy, the same path
+works against an OFFLINE copy: `podman unshare cp` the data-dir `mddb.db`
+to scratch, run `mddbd` on `127.0.0.1:<port>` against the copy, export +
+extract keys there (idle instance = fast, zero prod load), then
+`delete-batch` the keys against the live API.
+
 ## Distillation guidance
 
 - Raw telemetry (host-logs) is a SEARCH INDEX, not an archive — journald keeps originals per host.

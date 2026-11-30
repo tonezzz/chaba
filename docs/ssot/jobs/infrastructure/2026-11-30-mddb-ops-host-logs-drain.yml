@@ -1,0 +1,102 @@
+title: mddb-ops host-logs bulk-expiry drain — export+delete-batch path replaces deleteWhere
+subtitle: 501,044 expired docs counted exactly; drain running ~15-20 docs/s (~7-9h); daily sweep now uses the same path
+icon: database
+job: mddb-ops-host-logs-drain
+date: 2026-11-30
+host: idc03 (mddb-ops :11026) — enumeration on con01 worktree + idc03 scratch
+card: mddb-ops-host-logs-400k-expired-docs-del-e01433 (MEM-1538)
+actor: devin (dispatch worktree dispatch/20261130-112016-found-during-mddb-fleet-storag)
+status: drain in progress on idc03 (nohup, idempotent) — verify completion before closing card
+
+context: |
+  Found during mddb-fleet-storage-review: host-logs on mddb-ops :11026 held
+  ~400k docs past the 3d retention cutoff while deleteWhere drained ~55
+  docs/min (~120h). deleteWhere re-evaluates the meta filter over the whole
+  collection per call (~110s fixed cost on ~750k docs) — and even at steady
+  state host-logs expires ~84k docs/day, which deleteWhere cannot keep up
+  with. Retention was effectively broken, not just behind.
+
+verified_state: |
+  - mddb-ops was DOWN for an unrelated offline compact
+    (mddb-compact-ops-20261130.service, run by the parallel mn01
+    fleet-retention session after Tony's "proceed" answer): 22.4G -> 7.7G,
+    verify+swap+restart completed 11:36 +07. This session did not touch it.
+  - Exact count via offline enumeration (copy of pre-compact mddb.db on a
+    scratch mddbd 127.0.0.1:11099): host-logs = 752,855 docs, 501,044
+    expired (>3d on meta.ts) — worse than the ~400k estimate.
+  - Live re-check during drain: X-Total-Count 738,266 -> 733,413 and
+    falling ~8-20 docs/s.
+
+key_scheme_finding: |
+  host-logs keys are `hostlog/<host>/<rt_us[-12:]>-<hash8>`
+  (scripts/ada/log-shipper.py). rt is __REALTIME_TIMESTAMP in microseconds
+  truncated to the LAST 12 DIGITS — a ~11.6-day wrap — so expired and live
+  keys interleave across the keyspace. Option (b) key-range delete is
+  UNSAFE; exact-key enumeration is required. (For the record the doc
+  comment in log-shipper.py says "Key = hostlog/<host>/<rt_us>-<hash8>
+  (unique" — the [-12:] truncation is real in code.)
+
+chosen_path: |
+  Option (a/b hybrid), implemented as sweep_bulk in
+  scripts/ada/prune-old-docs.py (BULK = {"host-logs"}):
+  1. POST /v1/export {collection, format:ndjson} — one streaming pass,
+     ~45-47s for ~750k docs / 373MB, well under the 120s
+     MDDB_HTTP_WRITE_TIMEOUT (verified on live :11026 DURING the drain).
+  2. Filter client-side meta.ts < cutoff -> {"key","lang"} list.
+  3. POST /v1/delete-batch chunks of 500-1000 docs.
+  Measured: chunk=1000 ~48s/call (~21/s), chunk=5000 slower per-doc
+  (132s/4100). chunk=500 used for the live drain to stay safely under the
+  120s server write timeout (~25-50s/call). Idempotent — notFound counted,
+  not failed; safe to re-run.
+  Rejected: (b) key-range — impossible per key-scheme finding;
+  (c) upstream fix — deleteWhere's per-call full-collection meta eval is
+  architectural at this scale; (d) accept — deleteWhere can't keep up with
+  daily inflow, backlog would regrow.
+
+drain_run: |
+  One-shot drain of the 501,044-key backlog running on idc03:
+    cd ~/mddb-ops-drain-out && python3 -u /tmp/host-logs-drain.py delete
+      --keys expired-keys.jsonl --dst http://100.102.134.91:11026/v1
+      --chunk 500 --collection host-logs   (nohup, log: drain2.log)
+  Script copy: scripts/ada/host-logs-drain.py in this worktree (also at
+  idc03:/tmp/host-logs-drain.py). First ~20k keys are notFound (deleted by
+  earlier test chunks + chunk=1000 run) — fast no-ops.
+  ETA ~7-9h at ~15-20 docs/s. Partial progress is safe; re-running the
+  same command resumes (already-deleted keys return notFound).
+  WORK ITEMS LEFT ON IDCDC03: ~/mddb-ops-drain-out/expired-keys.jsonl
+  (32MB) + drain2.log — delete both after verifying host-logs expired
+  count ~0 (export + keys phase, or X-Total-Count ~250k).
+
+steady_state_fix: |
+  The daily 09:30 prune-old-docs.timer on idc03 now takes the same bulk
+  path for host-logs automatically (sweep_bulk). Export ~47s + delete-batch
+  of ~84k/day expired at ~15-20/s ≈ 1.5-2.5h — fits the timer's
+  --budget-seconds 0 (unlimited) oneshot. deleteWhere remains for
+  ada-ha-* collections (small expired sets) and the frozen leader
+  host-logs residue (14d window).
+  CAVEAT: the change is in this worktree — it reaches idc03's served
+  checkout (%h/CascadeProjects/chaba) only after merge. Until then the
+  09:30 sweep still uses deleteWhere for host-logs and will keep
+  accumulating ~84k/day — the one-shot drain must finish first or the
+  backlog regrows.
+
+rejected_options_detail: |
+  (a) export/filter/reimport + delete-collection: unnecessary — exact-key
+  delete-batch drains without touching in-window docs; delete-collection
+  on ~730k docs would OOM the 2G-capped mddb-ops again and loses the
+  in-window 3d of searchability (shipper cursors never re-ship).
+  (c) upstream: filed as context only — mddb 2.19.x has setTTLWhere and
+  export `keys` param but nothing that fixes deleteWhere's per-call
+  full-collection filter eval; a real fix is an upstream meta-index-range
+  delete, not a config change.
+
+verify: |
+  - drain progress: ssh idc03 'tail ~/mddb-ops-drain-out/drain2.log'
+  - count: X-Total-Count on POST /v1/search {collection:host-logs,
+    query:"",limit:1} should fall ~750k -> ~250k; expired -> ~0 via
+    prune-old-docs.py --dry-run --only host-logs (export+delete-batch
+    path prints "expired N/M, would delete N").
+  - after merge: next 09:30 timer run log shows the export+delete-batch
+    summary line for host-logs.
+
+lessons_pending: []
