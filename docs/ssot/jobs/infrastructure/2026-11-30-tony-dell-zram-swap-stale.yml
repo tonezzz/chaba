@@ -1,0 +1,24 @@
+---
+job: 2026-11-30-tony-dell-zram-swap-stale
+title: Clear stale tony-dell zram-swap known_failed entry
+area: infrastructure
+created: '2026-11-30'
+status: done
+host: tony-dell
+targets: [tony-dell]
+related:
+  ssot: docs/ssot/infrastructure/ssot.audit.hosts.yml
+
+goal: >
+  Verify whether the 2026-11-30 08:58 zramctl /dev/zram0 'Device or resource
+  busy' failure is still present, and clear the whitelist only if resolved.
+
+evidence:
+  - "Live probe 2026-11-30 ~18:40: 'systemctl --user status zram-swap.service' reports 'Unit zram-swap.service could not be found'; the user unit file ~/.config/systemd/user/zram-swap.service does not exist."
+  - "Live probe: /proc/swaps lists only /dev/nvme0n1p2 (8 GiB partition); no zram device is plugged."
+
+decision:
+  - "The failed re-provision unit is gone and no zram swap remains, so the 08:58 failure is no longer a live breach. This does not re-enable zram; doing so would need an explicit owner decision."
+
+ssot_change:
+  - "Removed zram-swap.service from tony-dell known_failed in ssot.audit.hosts.yml."

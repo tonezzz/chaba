@@ -487,9 +487,6 @@ hosts:
         reason: Devin desktop runs as a background nohup job, not via the
           autostart unit — same rationale as the app-devin-desktop entry.
         action: restart-devin-desktop
-      - name: zram-swap.service
-        reason: "2026-11-30 08:58 run failed: zramctl /dev/zram0 reset returned 'Device or resource busy' (exit 1) on re-provision; the device is still plugged/active so swap is present, but the unit stays failed. Needs a zram reset/reprovision fix by the owner, not host drift."
-        action: fix-zram-reset-then-clear
     expected_resources:
       min_free_ram_mb: 500
       max_swap_used_percent: 80
@@ -1143,7 +1140,7 @@ hosts:
         action: ignore
       - {name: yomi-process.service, note: "system service fails with start-limit-hit at 2026-11-27 census; card tracks whether to revive or retire (triage group C)"}
       - name: ada-pi-orch-bench.service
-        reason: "2026-11-30 06:30 run killed by systemd timeout (status=15/TERM) — Nest topology bench + trend refresh exceeded its runtime budget; likely real, not a finding-reporter. Rollout cover only — recheck the next nightly run."
+        reason: "2026-11-30 run started 04:30 and was killed at the 2h systemd cap (06:30, status=15/TERM). ssot.jobs.yml declares timeout: 2h but expects ~30-60min CPU-heavy work; the run consumed the entire budget. Do not clear until a bounded run succeeds; needs an owner decision on bench limit vs timeout."
         action: review-bench-runtime-budget
       - name: chaba-pytest-suite.service
         reason: "2026-11-30 03:55 nightly suite: 32 failed / 2880 passed / 48 skipped (25 min). Real test failures — includes tests/ops/test_render_jobs.py::test_generated_tree_matches_manifest and tests/test_agents_skills_explored.py::test_each_skill_has_name_and_description. Finding-reporter behavior (a failing suite is the signal); needs the owning agents to fix the 32 tests."
@@ -2718,8 +2715,8 @@ hosts:
       - name: wp-backup-pull.service
         reason: "WP plugin-dump pull gets HTTP 404 from Plesk host — endpoint drift, not host drift; tracked by timer-alert-idc02-wp-backup-pull (OPS-1344)"
       - name: jev-retrain.service
-        reason: "Jev student retrain (corpus->train->deploy->bench) exited 255/EXCEPTION on 2026-11-29 05:20; still failed at the 2026-11-30 census. Not a finding-reporter — needs the retrain pipeline diagnosed (likely corpus/train stage), so this is rollout cover only, not a fix."
-        action: review-jev-retrain-journal-and-pipeline
+        reason: "Jev student retrain exited 255/EXCEPTION on 2026-11-29 05:20 at step [4/5] deploy to idc01. The script (~/CascadeProjects/ada-bridge/scripts/jev-retrain.sh) sets IDC01=idc01 and scp/ssh to it; idc01 is retired with dead SSH. This is an obsolete deploy target, not a host drift issue. Needs an owner decision to retire or retarget the pipeline; do not clear yet."
+        action: owner-decision-retire-or-retarget-idc01
   con01:
     tailscale_ip: 100.72.146.39
     description: "Public VPS — Contabo Cloud VPS 8, EU region (8 vCPU/23G/290G,
@@ -2874,8 +2871,8 @@ hosts:
         reason: "Hourly doc-archive to HA www mirror fails with curl exit 28 (operation timeout, ~2-3 min CPU) on every 2026-11-27 run from con01. Timer is live on con01 (idc03 copy retired). Card fix-flagged-ops-health-services tracks it."
         action: raise mirror-to-ha-www.sh curl timeout / check HA www reachability from con01
       - name: devin-bank-distill.service
-        reason: "Weekly Devin bank distill (canonical host con01) 2026-11-29 run: 0 weeks distilled, 4 weeks failed — weekly job's own report, not a host crash. Need to diagnose why all 4 source weeks fail before clearing; rollout cover only."
-        action: review-distill-source-week-failures
+        reason: "Weekly Devin bank distill on con01: 2026-11-29 run 0 weeks distilled / 4 failed; manual re-run 2026-11-30 19:09 also 0 / 5 failed. Journal shows repeated 'gemini 500' with 20-80s retries both times — upstream provider failure, not host drift. Keep whitelisted until a successful distill run is observed; owner should follow the Gemini API path."
+        action: owner-decision-gemini-500-distill
     oom_kills_tolerance: 0
   kk-mac:
     tailscale_ip: 100.108.217.17
