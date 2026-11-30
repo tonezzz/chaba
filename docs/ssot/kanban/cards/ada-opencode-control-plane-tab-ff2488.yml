@@ -19,6 +19,15 @@ comms:
 - at: 2026-11-30 19:52
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-30 19:52
+  from: chaba
+  text: classified as free_lane (kw:plan conf 1.00)
+- at: 2026-11-30 19:52
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-11-30 19:52
+  from: tony
+  text: queued for processing
 requests:
 - id: the-card-requests-queueing-ada-e971ee
   ask: The card requests queueing 'ada-opencode-control-plane-tab' for processing with high priority, but does not
@@ -32,4 +41,46 @@ requests:
   at: 2026-11-30 19:23
   from: backlog-spec-enrich
   answer: Use chaba repo on tony-dell for the opencode control plane tab implementation
-awaiting_action: true
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/ada-opencode-control-plane-tab-ff2488.json
+  target_host: idc02
+  lane_envelope:
+    id: ada-opencode-control-plane-tab-ff2488
+    card: ada-opencode-control-plane-tab-ff2488
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/ada-opencode-control-plane-tab-ff2488.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+claim: {}
