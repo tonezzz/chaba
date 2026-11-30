@@ -1,7 +1,7 @@
 id: mediawiki-private-sso-boundary
 title: MediaWiki private Wiki SSO and in-house access boundary
 column: backlog
-updated: 2026-11-30 14:54
+updated: 2026-11-30 19:04
 brief: Give the shared MediaWiki instance a private in-house hostname and identity-based login so Ada HA can open
   Infrastructure pages without a second manual login, while public News remains anonymous-safe.
 priority: high
@@ -334,6 +334,12 @@ comms:
     (chaba-team Google policy, Tony emails tonezzz@hotmail.com + tonezzzz@gmail.com, 720h, auto_redirect=true).
     Prepared: ansible/mediawiki/files/LocalSettings.h3-oidc-private.php (host-guarded PluggableAuth/OpenIDConnect,
     mapped email -> inhouse, addOnlyGroups ['
+- at: 2026-11-30 19:04
+  from: chaba
+  text: classified as devin (fallback conf 0.09)
+- at: 2026-11-30 19:04
+  from: tony
+  text: queued for processing
 requests:
 - id: oidc-provider-choice
   ask: 'Which identity provider should wiki-internal trust for automatic Tony/Ada login? Recommended: reuse the
@@ -369,4 +375,9 @@ requests:
     label: Stop SSO work and keep the private Wiki on manual login
   suggested: register-new-google-client
   answer: register-new-google-client — ★ Register a dedicated Google OIDC client for wiki-internal
-awaiting_action: true
+action:
+  type: dispatch
+  status: queued
+  lane: devin
+  lane_source: fallback
+claim: {}
