@@ -1,0 +1,137 @@
+id: idc03-watcher-units-restore-20261130
+title: OPS-1529 — restore four declared watcher unit pairs on idc03
+subtitle: >-
+  Four enabled systemd jobs declared host=idc03 had no installed .service/.timer
+  (is-enabled=not-found, no journal activations). A scoped render-jobs.py --check
+  then --install restored exactly those pairs; a fresh sweep shows all four green
+  with zero units-missing, and con01 was not touched.
+icon: check
+date: 2026-11-30
+card: job-auto-health-idc03
+ref: OPS-1529
+hosts: [idc03]
+repo: chaba
+status: verified-live
+owner: ada
+approved_by: tony   # explicit idc03 host-mutation approval 2026-11-30; no gate bypassed
+
+goal: >
+  Reopen the retry-storm and wiki-talk alert paths (plus the other two declared
+  watchers) by installing the four missing unit pairs on idc03 only, with proof,
+  leaving con01 and the unrelated OPS-1529 findings unchanged.
+
+background:
+  - >
+    Card OPS-1529 (job-auto-health-idc03) was opened 2026-11-29 by
+    job-health-sweep with 8 idc03 findings. Read-only triage 2026-11-30 (card
+    comment 14:02) ranked four as units-missing: devin-dispatch-tg-watch,
+    retry-storm-watch, wiki-talk-watch, wp-news-morning-brief. Each is declared
+    host=idc03, dispatch=systemd and enabled=true in
+    docs/ssot/infrastructure/ssot.jobs.yml, and the rendered pair already exists
+    in systemd/generated/idc03/.
+  - >
+    Before the change: `systemctl --user is-enabled` returned not-found for all
+    four timers, `is-active` returned inactive for the services/timers, and
+    `journalctl --user --since 2026-11-29 -u <timer>...` returned no entries.
+  - >
+    The same four units are also absent on con01. con01 is explicitly out of
+    scope and was not touched.
+
+triage_skill: ansible-first
+ansible_first: >
+  Read-only diagnosis via governed mcp-debug on idc03 (no ad-hoc SSH). No
+  existing Ansible playbook owns render-jobs.py installs; the repo tooling is
+  the single writer for unit pairs. Board/SSOT evidence goes through the
+  board-api write door and a repo commit, not Ansible. con01 was excluded by
+  explicit --host idc03 and re-checked afterwards.
+
+preflight:
+  command: >
+    python3 /home/tony/CascadeProjects/chaba/scripts/render-jobs.py
+    --host idc03
+    --ids devin-dispatch-tg-watch,retry-storm-watch,wiki-talk-watch,wp-news-morning-brief
+    --check
+  host: idc03
+  result: 'OK 140 jobs, 8 hosts  (rc=0)'
+  home: '/home/tony (Path.home() confirmed before --install)'
+  repo_head_on_host: f9a482415ede2be14740c629fe719507cd5b2760
+  generated_pairs_present: 'all 4 .service + 4 .timer files present in systemd/generated/idc03 on idc03'
+
+apply:
+  approval: >
+    Tony explicitly approved this idc03 host mutation on 2026-11-30. The install
+    ran through the governed mcp-debug host command, not ad-hoc SSH. No
+    tool-level confirmation gate was present or bypassed.
+  command: >
+    python3 /home/tony/CascadeProjects/chaba/scripts/render-jobs.py
+    --host idc03
+    --ids devin-dispatch-tg-watch,retry-storm-watch,wiki-talk-watch,wp-news-morning-brief
+    --install
+  result: >
+    rc=0; wrote exactly 8 unit files and 4 timers.target.wants symlinks; the
+    JSON summary listed exactly those 8 units and 4 timers.
+  units_written:
+    - devin-dispatch-tg-watch.service
+    - devin-dispatch-tg-watch.timer
+    - retry-storm-watch.service
+    - retry-storm-watch.timer
+    - wiki-talk-watch.service
+    - wiki-talk-watch.timer
+    - wp-news-morning-brief.service
+    - wp-news-morning-brief.timer
+  not_touched: >
+    chaba-jobs.{service,timer} dispatcher meta-units are excluded by --ids; no
+    con01 unit, no other idc03 job unit, no package or daemon configuration.
+
+verification:
+  is_enabled: '4/4 timers enabled'
+  is_active: >
+    4/4 timers active. The oneshot services read inactive/activating between
+    ticks (expected); the timers are the long-lived active units.
+  recent_activations: >
+    list-timers: devin-dispatch-tg-watch last 2026-11-30 14:24:19 +07,
+    retry-storm-watch last 2026-11-30 14:24:19 +07, wiki-talk-watch next
+    2026-11-30 14:37:00 +07, wp-news-morning-brief next 2026-12-01 08:00:00 +07.
+  byte_match: '8/8 installed units byte-identical to the repo systemd/generated/idc03 pairs'
+  fresh_sweep: >
+    python3 /home/tony/CascadeProjects/chaba/scripts/ops/job-health-sweep.py
+    --host idc03 --no-alert -> all four green, no units-missing;
+    devin-dispatch-tg-watch green [attempts=1 ok=1], retry-storm-watch green,
+    wiki-talk-watch green, wp-news-morning-brief green.
+  con01_control: 'is-enabled still not-found for all four timers — untouched.'
+
+out_of_scope_left_alone:
+  - 'chaba-lessons-due: zero-successes:2 (wiki door 502 on 11-29/11-30) — separate decision.'
+  - 'sweep:probes: yomi-update-all journalctl TimeoutExpired after 60s — separate decision.'
+  - 'unit:chaba-review-digest and unit:devin-taskdir-prune: undeclared stale units — separate decision.'
+
+rollback: >
+  On idc03, for each of the four ids run `systemctl --user disable --now <id>.timer`
+  (removes the timers.target.wants symlink and stops the timer), then move the two
+  unit files `<id>.service` and `<id>.timer` out of /home/tony/.config/systemd/user
+  into a timestamped backup directory, then `systemctl --user daemon-reload`.
+  That restores the pre-change not-found / inactive state. No data or repo file
+  is changed by the rollback.
+
+board_evidence:
+  door: 'POST /comment via the board-api write door on card job-auto-health-idc03'
+  from: ada
+  note: 'check output, install summary, verification, rollback and scope recorded on OPS-1529'
+
+ssot_changes:
+  - 'this job doc under docs/ssot/jobs/infrastructure/'
+  - 'no manifest change: the four jobs were already declared enabled on host idc03'
+
+lessons:
+  - >
+    A declared+enabled job with no installed pair is invisible to journal-based
+    alerting until the sweep checks installed units — verify is-enabled, not just
+    recent logs, when triaging a "never fired" watcher.
+  - >
+    render-jobs.py --ids is host-scoped by the manifest host field; duplicate job
+    ids across hosts do not leak installs and dispatcher meta-units stay
+    untouched. Re-check the control host afterwards to prove exclusion.
+  - >
+    Timers are the active unit for oneshot jobs; a service showing inactive
+    between ticks is healthy. Prove recovery with list-timers last-fire times
+    and a fresh sweep, not a service is-active snapshot alone.
