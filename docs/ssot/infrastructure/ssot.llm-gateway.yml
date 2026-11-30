@@ -44,14 +44,18 @@ auth:
     preserves persona slots across fleet switches.
 
 budgets:
-  proxy_cap: "$75 / 30d (litellm_settings.max_budget — raised 2026-11-07
-    from $50 after ledger hit $69.64; stays the outer brake below the
-    ~$92 sum of key caps)"
+  proxy_cap: "$120 / 30d (litellm_settings.max_budget — live+repo aligned
+    2026-11-25 after the $50 cap was crossed 2026-11-24; the 2026-11-07
+    'raise to $75' was SSOT-only. Outer brake below the ~$150 sum of key
+    caps. Verified live 2026-11-30: $85.87/$120, reset 2026-12-01.)"
   keys:
     LITELLM_KEY_ADA: "live $30 / 30d — shared interactive/eval role; virtual
-      alias ada-sec1286, budget tier sec1286-ada-20261201. The 2026-11-09
-      rotation retained the 2026-12-01 first reset and accrued spend; exposed
-      alias ada stays blocked. Logical dispatch alias remains ada. SEC-1286."
+      alias ada-sec1286, budget tier sec1286-ada-20261201. 2026-11-30: the
+      key had max_budget=$30 but NO budget_duration/reset — a lifetime
+      lockout at $30.004. Set budget_duration=30d and cleared spend via
+      /key/update; reset now aligned 2026-12-01, like the other keys.
+      Exposed alias ada stays blocked. Logical dispatch alias remains ada.
+      SEC-1286."
     ada-code: "live $10 / 30d — separate Ada-code runtime key in
       ~/.config/secrets/ada-code.env (LITELLM_KEY), not the shared ADA role.
       Verified 2026-11-09 with 2026-12-01 reset; SEC-1286."
@@ -64,8 +68,34 @@ budgets:
     LITELLM_KEY_MICHAEL: "live $5 / 30d (matches) — michael lane REST"
     LITELLM_KEY_MDDB: "live $10 / 30d (matches) — gemini-ollama-proxy,
       ada-embed-bench, board-api /lesson translation"
-    LITELLM_KEY_BENCH: "live $2 / 30d (matches) — benchmark runs + dev lanes"
+    LITELLM_KEY_BENCH: "live UNCAPPED, no duration, no allowlist (SSOT
+      previously claimed $2/30d) — legacy raw bench key; the capped,
+      allowlisted `bench` alias ($4/30d) is the gated surface. Waived in
+      key_contract below. Spend $1.20 as of 2026-11-30."
     LITELLM_KEY_KK: "live $5 / 30d (matches) — kk lane side-tools"
+    ada-dev-2: "live $25 / 30d, model-allowlisted — dev lane. Raised
+      $10->$20 on 2026-11-26 then $20->$25 on 2026-11-30 to unblock until
+      the 2026-12-01 reset; watch for repeat hits before the next reset."
+  key_contract:
+    # Machine-readable budget contract. ansible/playbooks/verify-litellm-gateway.yml
+    # reads this and gates every declared alias on cap, reset window and model
+    # allowlist. Add an entry here when minting a key; a missing duration will
+    # fail the gate instead of becoming a silent lifetime lockout. `waiver`
+    # marks an intentional deviation the gate permits but keeps visible.
+    - {alias: ada-sec1286, max_budget: 30, budget_duration: "30d", allowlist_required: false}
+    - {alias: ada-dev-2, max_budget: 25, budget_duration: "30d", allowlist_required: true}
+    - {alias: ada, max_budget: 30, budget_duration: "30d", allowlist_required: false}
+    - {alias: ada-code, max_budget: 10, budget_duration: "30d", allowlist_required: false}
+    - {alias: ada-branch-pilot, max_budget: 5, budget_duration: "30d", allowlist_required: true}
+    - {alias: chaba, max_budget: 40, budget_duration: "30d", allowlist_required: true}
+    - {alias: bench, max_budget: 4, budget_duration: "30d", allowlist_required: true}
+    - {alias: eval-judge, max_budget: 10, budget_duration: "30d", allowlist_required: true}
+    - {alias: mddb, max_budget: 10, budget_duration: "30d", allowlist_required: false}
+    - {alias: michael, max_budget: 5, budget_duration: "30d", allowlist_required: false}
+    - {alias: kk, max_budget: 5, budget_duration: "30d", allowlist_required: true}
+    - {alias: cline, max_budget: 1, budget_duration: null, allowlist_required: true}
+    - {alias: LITELLM_KEY_BENCH, max_budget: null, budget_duration: null, allowlist_required: false,
+       waiver: "legacy raw bench key; capped+allowlisted `bench` alias is the gated surface"}
   live_audit: >-
     2026-10-28 (card model-key-usage-control): LiteLLM_AuditLog is EMPTY
     — proxy audit logging off, cap changes attributable only via journal

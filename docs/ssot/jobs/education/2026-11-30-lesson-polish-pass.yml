@@ -32,51 +32,55 @@ write_path_outage: |
   retries the FIRST real write every 10min for 75min and only proceeds on
   success, so future passes self-heal across short remaining outages.
 
-per_lesson_actions: |
-  All /lesson re-files: POST /lesson {topic, level, source, status,
-  content: html.escape(stored wikitext), next_review, no_th:true when the
-  body carries Thai or holds a meta.no_th exemption, from:"devin"}.
-  Round-trip verified locally: html.escape -> door html_to_wikitext is
-  byte-identical for 12/16 bodies; 4 collapse \\n\\n\\n -> \\n\\n before the
-  Thai section (cosmetic, same normalization the door always applies).
-  - 13x R1:overdue -> next_review=2026-12-07 (+7d spaced review), bodies
-    preserved: lesson-049482bc8bc7 Fleet MCP inventory SSOT and reports,
-    lesson-06ecd4245705 ada-ocb tools MCP workflow card discovery,
-    lesson-163c276cd838 LLM Providers/Gemini API,
-    lesson-38e0e5554998 LLM Providers/Groq,
-    lesson-3da75cff08b2 SSOT-aligned knowledge auto-capture and pointer
-    notes, lesson-4cd98cb67e49 LLM Providers/LiteLLM Key Management,
-    lesson-82264918f8e9 ansible-fleet-management,
-    lesson-857690e2fb8c How Devin captures knowledge and decisions (SSOT
-    assessment), lesson-a07842afb644 Fleet MCP inventory report reading
-    delta and configured, lesson-a13d6913fa2f ada-ocb triage: Jules EOL
-    lane moves and dispatch limits (meta.no_th exemption preserved),
-    lesson-b1d67e8abe4d LLM Providers/Ollama,
-    lesson-c9aec5da771d LLM Providers/Openrouter,
-    lesson-f3529160993a LLM Providers/Cloudflare Workers AI.
-  - lesson-d0a458bfcf0b OpenSWE Robin eval stack (R3:no-pointer): EN-body
-    pointer strengthened in place — "Full runbook: docs/ssot/..." ->
-    "Full runbook (SSOT): docs/ssot/..." (+7 chars; the audit pointer
-    regex needs literal SSOT/devin-kb/ai-workforce-eval/docs-tools, and
-    lowercase docs/ssot did not match). next_review kept 2026-12-04.
-  - lesson-0c5b4a35ae59 ncm-code-block-composer-exploration
-    (R1:level-invalid + NON-CANONICAL title): migrated
-    Education:NCM-code-block-composer-exploration ->
-    Education:Ncm-Code-Block-Composer-Exploration via POST /wiki/page
-    (canonical page written with level=working [was invalid 'research'],
-    source=link [was non-enum 'chaba/OPS-1325'], learned_at=2026-11-27 and
-    next_review=2026-12-27 preserved, no_th=1 kept), old page converted
-    to #REDIRECT, then /lesson re-file synced the MDDB mirror. Body
-    byte-identical (2309 chars).
-  - lesson-d130c4fe95c8 hf-image-models (R3:no-pointer + NON-CANONICAL
-    title): migrated Education:HF-Image-Model-Research-2026-11-27 ->
-    Education:Hf-Image-Models via /wiki/page with a new "== References =="
-    section before "== Lesson ==" pointing at the KB companion
-    docs/kb/adobe-stock-model-options.md (source=link [was 'wiki-migrate'],
-    status=active preserved, learned_at/next_review kept), old page ->
-    #REDIRECT, /lesson re-file synced mirror AND auto-appended Thai
-    (content 2550 -> 6216 chars, R5 cleared as a side effect).
-
+per_lesson_actions:
+  - |
+    All /lesson re-files: POST /lesson {topic, level, source, status,
+    content: html.escape(stored wikitext), next_review, no_th:true when the
+    body carries Thai or holds a meta.no_th exemption, from:"devin"}.
+    Round-trip verified locally: html.escape -> door html_to_wikitext is
+    byte-identical for 12/16 bodies; 4 collapse \\n\\n\\n -> \\n\\n before the
+    Thai section (cosmetic, same normalization the door always applies).
+  - |
+    - 13x R1:overdue -> next_review=2026-12-07 (+7d spaced review), bodies
+      preserved: lesson-049482bc8bc7 Fleet MCP inventory SSOT and reports,
+      lesson-06ecd4245705 ada-ocb tools MCP workflow card discovery,
+      lesson-163c276cd838 LLM Providers/Gemini API,
+      lesson-38e0e5554998 LLM Providers/Groq,
+      lesson-3da75cff08b2 SSOT-aligned knowledge auto-capture and pointer
+      notes, lesson-4cd98cb67e49 LLM Providers/LiteLLM Key Management,
+      lesson-82264918f8e9 ansible-fleet-management,
+      lesson-857690e2fb8c How Devin captures knowledge and decisions (SSOT
+      assessment), lesson-a07842afb644 Fleet MCP inventory report reading
+      delta and configured, lesson-a13d6913fa2f ada-ocb triage: Jules EOL
+      lane moves and dispatch limits (meta.no_th exemption preserved),
+      lesson-b1d67e8abe4d LLM Providers/Ollama,
+      lesson-c9aec5da771d LLM Providers/Openrouter,
+      lesson-f3529160993a LLM Providers/Cloudflare Workers AI.
+  - |
+    - lesson-d0a458bfcf0b OpenSWE Robin eval stack (R3:no-pointer): EN-body
+      pointer strengthened in place — "Full runbook: docs/ssot/..." ->
+      "Full runbook (SSOT): docs/ssot/..." (+7 chars; the audit pointer
+      regex needs literal SSOT/devin-kb/ai-workforce-eval/docs-tools, and
+      lowercase docs/ssot did not match). next_review kept 2026-12-04.
+  - |
+    - lesson-0c5b4a35ae59 ncm-code-block-composer-exploration
+      (R1:level-invalid + NON-CANONICAL title): migrated
+      Education:NCM-code-block-composer-exploration ->
+      Education:Ncm-Code-Block-Composer-Exploration via POST /wiki/page
+      (canonical page written with level=working [was invalid 'research'],
+      source=link [was non-enum 'chaba/OPS-1325'], learned_at=2026-11-27 and
+      next_review=2026-12-27 preserved, no_th=1 kept), old page converted
+      to #REDIRECT, then /lesson re-file synced the MDDB mirror. Body
+      byte-identical (2309 chars).
+  - |
+    - lesson-d130c4fe95c8 hf-image-models (R3:no-pointer + NON-CANONICAL
+      title): migrated Education:HF-Image-Model-Research-2026-11-27 ->
+      Education:Hf-Image-Models via /wiki/page with a new "== References =="
+      section before "== Lesson ==" pointing at the KB companion
+      docs/kb/adobe-stock-model-options.md (source=link [was 'wiki-migrate'],
+      status=active preserved, learned_at/next_review kept), old page ->
+      #REDIRECT, /lesson re-file synced mirror AND auto-appended Thai
+      (content 2550 -> 6216 chars, R5 cleared as a side effect).
 canonical_title_migrations: |
   First live execution of the 2026-11-25 dup-hazard repair on flagged
   lessons. Both lessons sat on non-canonical Education: titles, so a raw

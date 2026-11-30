@@ -8,6 +8,9 @@
 #   - health endpoint 200
 #   - the `chaba` virtual key allowlists `agent-local`
 #     (the exact omission that produced the 403_MODEL_ACCESS_DENIED row)
+#   - every key in docs/ssot/infrastructure/ssot.llm-gateway.yml's
+#     budgets.key_contract matches its live cap, reset window and allowlist
+#     (a key with no budget_duration is a lifetime lockout — this catches it)
 #
 # Runs in --check with genuine evidence: every probe is check_mode: no and
 # changed_when: false. No service is restarted and no secret value is printed.
@@ -30,6 +33,8 @@
     # gateway binds the tailnet address, not 127.0.0.1 (loopback refuses)
     litellm_api_base: "http://100.102.134.91:4000"
     litellm_env: "{{ ansible_facts['user_dir'] }}/.config/secrets/litellm.env"
+    # Machine-readable key contract lives in SSOT; read from the controller.
+    litellm_ssot: "{{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.llm-gateway.yml"
     # Set only to inspect the other checks while a live-only edit is being
     # reconciled repo-side. The drift is still reported, never hidden.
     litellm_drift_ack: false
@@ -182,6 +187,42 @@
           ModelAccessDeniedProxyException (OPS-1363 regression)
         success_msg: "chaba key allowlists agent-local"
 
+    # --------------------------------------------------------- key budget contract
+    - name: Load declared key contract from SSOT (controller-side file lookup)
+      ansible.builtin.set_fact:
+        key_contract: "{{ (lookup('ansible.builtin.file', litellm_ssot) | from_yaml).budgets.key_contract }}"
+      run_once: true
+
+    - name: Index live key metadata by alias
+      ansible.builtin.set_fact:
+        key_info_by_alias: "{{ key_info_by_alias | default({}) | combine({item.json.info.key_alias: item.json.info}) }}"
+      loop: "{{ key_info.results }}"
+      loop_control:
+        label: "{{ item.json.info.key_alias }}"
+      no_log: true
+
+    - name: Assert live keys match the declared budget contract
+      ansible.builtin.assert:
+        that:
+          - item.alias in key_info_by_alias
+          - (key_info_by_alias[item.alias].max_budget | default(None)) == item.max_budget
+          - (key_info_by_alias[item.alias].budget_duration | default(None)) == item.budget_duration
+          - not (item.allowlist_required | bool) or (key_info_by_alias[item.alias].models | default([]) | length) > 0
+        fail_msg: >-
+          Key contract violation for {{ item.alias }}: expected
+          cap={{ item.max_budget }}, duration={{ item.budget_duration }},
+          allowlist_required={{ item.allowlist_required }}; got
+          cap={{ key_info_by_alias[item.alias].max_budget | default('MISSING') }},
+          duration={{ key_info_by_alias[item.alias].budget_duration | default('MISSING') }},
+          models={{ key_info_by_alias[item.alias].models | default([]) }}.
+          A key with no budget_duration is a lifetime lockout — set one via
+          /key/update and update the SSOT contract.
+      loop: "{{ key_contract }}"
+      loop_control:
+        label: "{{ item.alias }}{{ ' (waived: ' + item.waiver + ')' if item.waiver is defined else '' }}"
+
     - name: Report gate result
       ansible.builtin.debug:
-        msg: "PASS — LiteLLM gateway invariants satisfied on idc03"
+        msg: >-
+          PASS — LiteLLM gateway invariants satisfied on idc03;
+          {{ key_contract | length }} keys matched the SSOT budget contract
