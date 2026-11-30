@@ -311,7 +311,7 @@
         argv:
           - sh
           - -c
-          - 'printf "timeout=%s dpms_enabled=%s\n" "$(xset -display :1 q 2>/dev/null | awk "/timeout:/{print \$2; exit}")" "$(xset -display :1 q 2>/dev/null | grep -c "DPMS is Enabled")"'
+          - 'printf "timeout=%s dpms_enabled=%s\n" "$(DISPLAY=:0 XAUTHORITY=/run/user/1000/gdm/Xauthority xset q 2>/dev/null | awk "/timeout:/{print \$2; exit}")" "$(DISPLAY=:0 XAUTHORITY=/run/user/1000/gdm/Xauthority xset q 2>/dev/null | grep -c "DPMS is Enabled")"' 
       check_mode: false
       changed_when: false
       register: dell_blank_state
@@ -365,11 +365,12 @@
         backup: yes
         content: |
           [Unit]
-          Description=Apply {{ screen_blank_seconds }}s screen blank on physical seat :1
+          Description=Apply {{ screen_blank_seconds }}s screen blank on physical user session :0
 
           [Service]
           Type=oneshot
-          Environment=DISPLAY=:1
+          Environment=DISPLAY=:0
+          Environment=XAUTHORITY=/run/user/1000/gdm/Xauthority
           ExecStart=/bin/sh -c 'xset s {{ screen_blank_seconds }} {{ screen_blank_seconds }} && xset s blank && xset -dpms'
       when: login_screen_apply | bool
       tags: [apply]
@@ -383,7 +384,7 @@
         backup: yes
         content: |
           [Unit]
-          Description=Reapply {{ screen_blank_seconds }}s screen blank on physical seat :1
+          Description=Reapply {{ screen_blank_seconds }}s screen blank on physical user session :0
 
           [Timer]
           OnBootSec=2min
