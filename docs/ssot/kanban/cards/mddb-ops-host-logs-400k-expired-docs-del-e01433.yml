@@ -1,7 +1,7 @@
 id: mddb-ops-host-logs-400k-expired-docs-del-e01433
 title: 'mddb-ops host-logs: ~400k expired docs, deleteWhere drains ~55/min (~120h) — needs bulk-expiry path'
 column: doing
-updated: 2026-11-30 11:20
+updated: 2026-11-30 11:25
 priority: high
 tags:
 - mddb
@@ -52,6 +52,13 @@ comms:
     Root cause found: persistence.; [mddb-ops-regrowth-watch] analysis done: freelist is 6.6MB/8.1G (non-issue);
     rea; [prune-old-docs-sweep-exits-in-223ms-veri-6e0db7] Root cause found: the /v1/sear; [timer-alert-tony-omen-ada-review-refresh]
     RESOLVED 2026-11-2'
+- at: 2026-11-30 11:25
+  from: devin
+  text: 'progress: mddb-ops :11026 is DOWN right now — another devin session (mn01, fleet-retention proceed) is
+    running offline compact mddb-compact-ops-20261130 (src 22.4G, compact.db ~5.5G+ at 11:21). I will not touch
+    the compact. Key scheme confirmed: hostlog/<host>/<rt_us last12>-<hash8> — time-ordered per host BUT rt truncated
+    to 12 digits (~11.6d wrap) so pure key-range delete is unsafe across the full expired span; will enumerate exact
+    expired keys on an offline copy of mddb.db and drain via /dele'
 action:
   type: dispatch
   status: running
