@@ -413,7 +413,13 @@ router_settings:
       - model: colab-gemma3
         disable_fallbacks: true
     - agent-local: [gemini-3.5-flash-lite-free, ollama-qwen7b, ollama-llama3.2, colab-gemma3, gemini-3.5-flash-lite, or-gemini-3.5-flash-lite]  # free-lite first: local legs 265s+ / no S1 tool-call artifact (OPS-1363)
-    - chat: [gemini-3.5-flash-free, or-gemini-3.5-flash, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, colab-gemma3, ollama-llama3.2]
+    # `chat` is a class alias: virtual keys allowlist classes, not the raw
+    # legs below. Keys that omit the free/local legs (ada-dev-2, bench)
+    # 403 on every hop, so the paid primary's monthly cap ends the turn at
+    # 429. Insert `summary` — a class both keys allow, landing on local
+    # qwen2.5:32b — ahead of the colab/ollama terminal legs. Keep it behind
+    # the paid/free tiers so chat service tier is preserved.
+    - chat: [gemini-3.5-flash-free, or-gemini-3.5-flash, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, summary, colab-gemma3, ollama-llama3.2]
     - gemini-3.5-flash-lite: [gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, colab-gemma3, ollama-llama3.2]
     - summary: [gemini-3.5-flash-lite, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, colab-gemma3, ollama-llama3.2]
     - voice-aux: [gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, colab-gemma3, ollama-llama3.2]

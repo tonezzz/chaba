@@ -234,3 +234,68 @@ fallback_expansion_2026_11_30:
     account-wide :free cap makes its failures terminal. A `chat` chain can
     be healthy on /v1/chat/completions while still 429-ing on the Gemini
     v1beta passthrough — those are separate resolution paths.
+
+chat_fallback_and_budget_gate_2026_11_30:
+  at: 2026-11-30 10:52-12:10 ICT
+  trigger: |
+    40x HTTP 429 on POST /v1beta/models/chat:generateContent from the
+    ada-dev / ada-kk-dev text sessions on tony-omen (100.75.102.88).
+  diagnosis: |
+    Both instances had no ADA_TEXT_MODEL, so the provider defaulted to
+    the `chat` class. The paid Gemini primary 429s on the project's
+    monthly spending cap; their virtual keys (ada-dev-2, bench)
+    allowlist classes, not the raw fallback legs, so every leg they
+    cannot access 403s. Direct /v1beta probes with tool declarations
+    proved or-free-nemotron-35, summary and ollama-llama3.2 all work
+    (HTTP 200, functionCall{name:calculator}) — protocol was not the
+    problem. An attempted summary-first chain order was deployed and
+    reverted: it did not change the remaining failure and would have
+    served local qwen ahead of every paid/free tier for all keys.
+  change: |
+    1. router_settings.fallbacks `chat` gained `summary` immediately
+       before the colab-gemma3 / ollama-llama3.2 terminal legs:
+       chat: [gemini-3.5-flash-free, or-gemini-3.5-flash,
+              gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite,
+              summary, colab-gemma3, ollama-llama3.2]
+    2. tony-omen ~/.config/secrets/ada-dev.env gained
+       ADA_TEXT_MODEL=or-free-nemotron-nano (allowed by ada-dev-2 key,
+       verified 200), then ada-dev.service was restarted.
+  budget_gate_finding: |
+    The residual ada-dev `chat` 429 is budget-gated, not chain-order.
+    At spend 18.85 / max_budget 20.0 (94% of 30d, resets 2026-12-01),
+    `chat` 429s while every allowed bare model returns 200. A fresh
+    temporary key with the identical allowlist and max_budget returned
+    200; temporarily updating ada-dev-2 max_budget to 30 made `chat`
+    return 200, and restoring it to 20 reproduced the 429. Key was
+    restored to 20.0 and the temporary probe key was deleted.
+  installed_sha256: 0d4cf8d877068f9538343e8b42ce06118faf2ce53dbb781a1f04e72b976ae4b7
+  backups: |
+    /home/tony/.config/litellm/config.yaml.bak-chat-summary-20261130-112347
+    /home/tony/.config/litellm/config.yaml.bak-chat-summary-first-20261130-115143
+    /home/tony/.config/litellm/config.yaml.bak-chat-summary-pos5-20261130-120706
+    /home/tony/.config/secrets/ada-dev.env.bak-ada-text-model-20261130-120853
+  verify: |
+    Gateway /health/liveliness HTTP 200 after restart; container
+    /app/config.yaml line 422 carries the final `chat` chain; both
+    affected keys return HTTP 200 with a working calculator functionCall
+    on /v1beta/models/chat:generateContent (ada-kk-dev); ada-dev now
+    uses or-free-nemotron-nano and returns HTTP 200 with a working
+    functionCall on /v1beta/models/or-free-nemotron-nano:generateContent;
+    ada-dev.service active with MainPID env
+    ADA_TEXT_MODEL=or-free-nemotron-nano. Startup logs show only
+    pre-existing unrelated errors (HOME_ASSISTANT_TOKEN unset,
+    ada_adobe_stock declaration missing).
+  rollback: |
+    cp -p /home/tony/.config/litellm/config.yaml.bak-chat-summary-pos5-20261130-120706
+    ~/.config/litellm/config.yaml &&
+    systemctl --user restart litellm.service
+    cp -p /home/tony/.config/secrets/ada-dev.env.bak-ada-text-model-20261130-120853
+    ~/.config/secrets/ada-dev.env &&
+    systemctl --user restart ada-dev.service
+  lesson: |
+    On the Gemini v1beta passthrough, a virtual key near its 30-day
+    budget can turn a class alias (`chat`) into a terminal 429 even
+    while every bare model in its allowlist still serves 200. Verify
+    key budget headroom before concluding a fallback chain is broken;
+    move the client to an allowed bare model instead of raising the
+    shared budget.
