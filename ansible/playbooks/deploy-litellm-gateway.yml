@@ -1,0 +1,255 @@
+---
+# deploy-litellm-gateway.yml — idempotent convergence of the idc03 LiteLLM
+# gateway from stacks/idc03/litellm/.
+#
+# Replaces the scp loop in stacks/idc03/litellm/deploy.sh with hash-based copy,
+# timestamped backups, an explicit restart gate and a real health probe.
+# Content (not mtime) decides whether a file changes.
+#
+# SAFETY:
+#   - idc03-only; refuses to run against any other inventory host.
+#   - defaults to no restart: pass -e litellm_restart_ok=true to allow it.
+#   - --check --diff is a genuine simulation: every mutating shell step is
+#     guarded by `not ansible_check_mode` (the systemd module cannot reach
+#     the user bus over SSH here, so the proven `systemctl --user` path is used).
+#   - rollback: each changed file is backed up as <path>.<timestamp>~ on idc03;
+#     restart the older config by restoring that copy and restarting litellm.
+#   - drift guard covers EVERY managed artifact (config, container units, user
+#     units). -e litellm_drift_ack=true acknowledges all of them at once and
+#     prints the exact overwrite list; reconcile repo-side instead where possible.
+#
+# Usage:
+#   ansible-playbook -i ansible/inventory/hosts.yml \
+#     ansible/playbooks/deploy-litellm-gateway.yml --check --diff --limit idc03
+#   ansible-playbook -i ansible/inventory/hosts.yml \
+#     ansible/playbooks/deploy-litellm-gateway.yml --limit idc03 \
+#     -e litellm_restart_ok=true
+#   ansible-playbook -i ansible/inventory/hosts.yml \
+#     ansible/playbooks/verify-litellm-gateway.yml --limit idc03   # post-gate
+
+- name: Converge LiteLLM gateway on idc03
+  hosts: idc03
+  gather_facts: true
+  become: false
+
+  vars:
+    litellm_src_dir: "{{ playbook_dir }}/../../stacks/idc03/litellm"
+    litellm_conf_dir: "{{ ansible_facts['user_dir'] }}/.config/litellm"
+    litellm_user_unit_dir: "{{ ansible_facts['user_dir'] }}/.config/systemd/user"
+    litellm_quadlet_dir: "{{ ansible_facts['user_dir'] }}/.config/containers/systemd"
+    litellm_container_files:
+      - litellm-db.container
+      - litellm.container
+    litellm_user_units:
+      - litellm-ledger.service
+      - litellm-ledger.timer
+      - kkmac-admission-shim.service
+      - kkmac-ollama-tunnel.service
+    # Every artifact the play overwrites must also be covered by the drift
+    # guard — otherwise an ack for config.yaml alone can silently drop a
+    # live-only line from a container unit (e.g. the cloudflare.env
+    # EnvironmentFile that the repo's Cloudflare model definitions need).
+    litellm_managed_files:
+      - {name: config.yaml, dest: "{{ litellm_conf_dir }}/config.yaml"}
+      - {name: litellm-db.container, dest: "{{ litellm_quadlet_dir }}/litellm-db.container"}
+      - {name: litellm.container, dest: "{{ litellm_quadlet_dir }}/litellm.container"}
+      - {name: litellm-ledger.service, dest: "{{ litellm_user_unit_dir }}/litellm-ledger.service"}
+      - {name: litellm-ledger.timer, dest: "{{ litellm_user_unit_dir }}/litellm-ledger.timer"}
+      - {name: kkmac-admission-shim.service, dest: "{{ litellm_user_unit_dir }}/kkmac-admission-shim.service"}
+      - {name: kkmac-ollama-tunnel.service, dest: "{{ litellm_user_unit_dir }}/kkmac-ollama-tunnel.service"}
+    litellm_health_url: "http://100.102.134.91:4000/health/liveliness"
+    litellm_restart_ok: false
+    # Repo is the source of truth, but a live-only edit may be somebody else's
+    # in-flight fix. Refuse to overwrite it until it is reconciled repo-side,
+    # or the operator explicitly acknowledges the drift.
+    litellm_drift_ack: false
+
+  tasks:
+    - name: Refuse to run outside idc03
+      ansible.builtin.assert:
+        that: inventory_hostname == 'idc03'
+        fail_msg: "deploy-litellm-gateway is idc03-only; use --limit idc03"
+
+    - name: Verify every source artifact exists on the controller
+      ansible.builtin.stat:
+        path: "{{ litellm_src_dir }}/{{ item }}"
+      loop: "{{ ['config.yaml'] + litellm_container_files + litellm_user_units }}"
+      loop_control:
+        label: "{{ item }}"
+      register: litellm_sources
+      delegate_to: localhost
+      run_once: true
+      check_mode: false
+      changed_when: false
+
+    - name: Fail on missing source artifacts
+      ansible.builtin.assert:
+        that: litellm_sources.results | rejectattr('stat.exists') | list | length == 0
+        fail_msg: >-
+          Missing source artifact(s) in stacks/idc03/litellm/ —
+          {{ litellm_sources.results | rejectattr('stat.exists') | map(attribute='item') | list | join(', ') }}
+
+    - name: Create gateway config and unit directories
+      # No mode: the live dirs are 0775 via umask 002; forcing 0755 would be
+      # an unrelated permission change on every run.
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+      loop:
+        - "{{ litellm_conf_dir }}"
+        - "{{ litellm_user_unit_dir }}"
+        - "{{ litellm_quadlet_dir }}"
+
+    - name: Read every installed artifact for drift guard
+      ansible.builtin.slurp:
+        src: "{{ item.dest }}"
+      loop: "{{ litellm_managed_files }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: litellm_installed_files
+      check_mode: false
+      changed_when: false
+
+    - name: Read every repo artifact for drift guard
+      ansible.builtin.slurp:
+        src: "{{ litellm_src_dir }}/{{ item.name }}"
+      loop: "{{ litellm_managed_files }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: litellm_repo_files
+      delegate_to: localhost
+      run_once: true
+      check_mode: false
+      changed_when: false
+
+    - name: Identify live-only drift across all managed artifacts
+      ansible.builtin.set_fact:
+        litellm_drifted_files: >-
+          {{ litellm_drifted_files | default([]) + [item.item.name] }}
+      loop: "{{ litellm_installed_files.results }}"
+      when: >-
+        item.content !=
+        (litellm_repo_files.results | selectattr('item.name', 'equalto', item.item.name) | map(attribute='content') | first)
+      changed_when: false
+
+    - name: Refuse to overwrite unreconciled live-only edits (all artifacts)
+      ansible.builtin.assert:
+        that: (litellm_drifted_files | default([]) | length) == 0 or (litellm_drift_ack | bool)
+        fail_msg: >-
+          Live artifacts differ from stacks/idc03/litellm/: {{ litellm_drifted_files | default([]) | join(', ') }}.
+          Reconcile them repo-side first, or re-run with -e litellm_drift_ack=true
+          to overwrite deliberately (every listed file will be replaced).
+        success_msg: >-
+          {{ 'all managed artifacts in sync' if (litellm_drifted_files | default([]) | length) == 0
+             else 'DRIFT ACKNOWLEDGED — will overwrite: ' ~ (litellm_drifted_files | join(', ')) }}
+
+    - name: Deploy config.yaml (backup before overwrite)
+      ansible.builtin.copy:
+        src: "{{ litellm_src_dir }}/config.yaml"
+        dest: "{{ litellm_conf_dir }}/config.yaml"
+        mode: "0644"
+        backup: true
+      register: litellm_config_copy
+      tags: [config]
+
+    - name: Deploy quadlet container units (backup before overwrite)
+      ansible.builtin.copy:
+        src: "{{ litellm_src_dir }}/{{ item }}"
+        dest: "{{ litellm_quadlet_dir }}/{{ item }}"
+        mode: "0644"
+        backup: true
+      loop: "{{ litellm_container_files }}"
+      loop_control:
+        label: "{{ item }}"
+      register: litellm_container_copy
+      tags: [units]
+
+    - name: Deploy user units (backup before overwrite)
+      ansible.builtin.copy:
+        src: "{{ litellm_src_dir }}/{{ item }}"
+        dest: "{{ litellm_user_unit_dir }}/{{ item }}"
+        mode: "0644"
+        backup: true
+      loop: "{{ litellm_user_units }}"
+      loop_control:
+        label: "{{ item }}"
+      register: litellm_unit_copy
+      tags: [units]
+
+    - name: Set changed flag
+      ansible.builtin.set_fact:
+        litellm_changed: >-
+          {{ litellm_config_copy.changed or
+             (litellm_container_copy.results | selectattr('changed') | list | length > 0) or
+             (litellm_unit_copy.results | selectattr('changed') | list | length > 0) }}
+
+    - name: State rollback path before any restart
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: {{ 'CHANGED — backups are <path>~ beside each file' if litellm_changed else 'in-sync — nothing to restart' }}.
+          Restart allowed: {{ litellm_restart_ok }}. Check mode: {{ ansible_check_mode }}.
+
+    - name: Reload user systemd manager after unit changes
+      ansible.builtin.shell:
+        cmd: "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user daemon-reload"
+        executable: /bin/bash
+      when:
+        - litellm_changed
+        - litellm_restart_ok | bool
+        - not ansible_check_mode
+      changed_when: false
+      tags: [restart]
+
+    - name: Ensure kkmac admission shim is up before litellm repoints at it
+      ansible.builtin.shell:
+        cmd: "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user enable --now kkmac-admission-shim.service"
+        executable: /bin/bash
+      when:
+        - litellm_restart_ok | bool
+        - not ansible_check_mode
+      changed_when: false
+      tags: [restart]
+
+    - name: Restart litellm-db then litellm gateway
+      ansible.builtin.shell:
+        cmd: "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user restart {{ item }}.service"
+        executable: /bin/bash
+      loop:
+        - litellm-db
+        - litellm
+      loop_control:
+        label: "{{ item }}"
+      when:
+        - litellm_changed
+        - litellm_restart_ok | bool
+        - not ansible_check_mode
+      changed_when: false
+      tags: [restart]
+
+    - name: Probe LiteLLM health (real evidence even in --check)
+      ansible.builtin.uri:
+        url: "{{ litellm_health_url }}"
+        method: GET
+        status_code: 200
+        timeout: 8
+      register: litellm_health
+      check_mode: false
+      changed_when: false
+      retries: 15
+      delay: 4
+      until: litellm_health.status == 200
+      tags: [verify]
+
+    - name: Assert gateway is live
+      ansible.builtin.assert:
+        that: litellm_health.status == 200
+        fail_msg: "LiteLLM did not come healthy — ssh idc03 'journalctl --user -u litellm -n 50'"
+        success_msg: "LiteLLM live at {{ litellm_health_url }}"
+      tags: [verify]
+
+    - name: Report convergence result
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: {{ 'REDEPLOYED' if litellm_changed else 'in-sync' }}
+          (restart {{ 'performed' if (litellm_changed and litellm_restart_ok | bool and not ansible_check_mode) else 'skipped' }})
+      tags: [verify]
