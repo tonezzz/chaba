@@ -1,0 +1,184 @@
+title: KK dance-party clip — source reuse verified, extension path re-aimed at Gemini Omni Flash
+subtitle: 8s Veo clip found byte-identical in 3 places with full LINE context; the approved
+  Veo-extension plan is obsolete (Veo 3.1 Preview shut down 2026-10-22) — Gemini Omni
+  1.2 Flash Interactions API is the working successor (~30s total cap, ~$0.07/s @720p)
+icon: video
+
+planning:
+  goal: |
+    Card ada-kk-dance-party-video-longer. Tony answered
+    dance-video-method-and-spend-20261103 on 2026-11-03 with
+    "extend-existing-to-29s" (~$2.52 est at 1080p Fast). This dispatch:
+    find/reuse the existing private clip render-vid-20261014-131111-08c4e8.mp4,
+    recover its generation context, and determine the viable extension path.
+    No paid call, no new track, no LINE delivery, no public release.
+  scope: |
+    Read-only investigation across idc02/idc03/tony-macbook + ada-voice code
+    audit + vendor docs. Implementation of any new API lane and any paid
+    generation are explicitly out of scope pending Tony's path decision.
+  owner: devin (dispatch 20261130-195355, host idc02)
+  related_focus:
+    - label: ada-kk-dance-party-video-longer
+      file: docs/ssot/kanban/cards/ada-kk-dance-party-video-longer.yml
+
+processing:
+  status: completed
+  started_at: 2026-11-30T19:54:00+07:00
+  steps:
+    - id: 1
+      label: Locate and hash-verify the source clip
+      status: completed
+      notes: |
+        render-vid-20261014-131111-08c4e8.mp4, 35,638,482 bytes, sha256
+        1aa41423f6aa2523825877f59cea05014c2038adebeb265369c961a49413ef73 —
+        IDENTICAL in all three stores:
+          - idc02: ~/Downloads/render-vid-20261014-131111-08c4e8.mp4
+          - idc03: ~/.local/share/ada/renders/render-vid-20261014-131111-08c4e8.mp4
+          - idc03: ~/.local/share/ada/line-media/renders/render-vid-20261014-131111-08c4e8.mp4
+          - tony-macbook ~/Downloads (verified earlier this session via ssh)
+        ffprobe: h264 1920x1080 24fps, 8.0s video + AAC 48kHz stereo
+        (Veo-generated audio bed).
+    - id: 2
+      label: Recover original LINE request context
+      status: completed
+      notes: |
+        journal ~/.local/share/ada/line-media/C822026077530a29620b5041bd1a955c5/
+        journal-2026-10-14.jsonl on idc03:
+          - 12:57:21 image msg 636068104119517206 (the KK reference photo);
+            local copy ~/.local/share/ada/line-media/C8220…/636068104119517206.jpg
+            sha256 ba74ef73e892babed9a3e1f6792d32fc5227ed429b30b4c39621f138d2986b9f;
+            public relay URL
+            https://157.85.102.125.sslip.io/relay-img/arch/C822026077530a29620b5041bd1a955c5/636068104119517206.jpg
+          - 12:58:04 Thai text: "สร้างเป็นวีดีโอปาร์ตี้สุดเหวี่ยงให้หน่อย
+            ให้เคเคที่นอนอยู่ลุกมายืนเต้นหน้าร้านเลยนะ"
+            (make a wild party video — KK gets up from lying down and dances
+            in front of the shop)
+        Exact ref_url/prompt/operation metadata NOT recoverable: the render
+        bypassed session call-logs (direct /api/tools/call — Oct call-log
+        sessions show zero ada_render_video invocations), WP render_job search
+        returned 0 posts, MDDB searches empty, usage ledger has no
+        render_video rows for it.
+    - id: 3
+      label: Audit ada_render_video implementation
+      status: completed
+      notes: |
+        ada-voice repo backend/tools.d/ada_render_video.py (807 lines, read
+        fully): Veo predictLongRunning REST, default model
+        veo-3.1-fast-generate-preview, durations only 4/6/8s (_secs),
+        hard gate ADA_RENDER_VIDEO_OPEN=1 + ADA_GATES_DIR kill-switch,
+        LiteLLM /gemini passthrough via ADA_GEMINI_API_BASE, publish via
+        LINE_MEDIA_ARCHIVE_DIR/arch/renders/ (no size cap), fire-and-forget
+        WP render_job logging, usage-ledger metering
+        (ADA_RENDER_VIDEO_RATE_USD default $0.10/s). 31 tests in
+        tests/test_render_video.py. Deploy flow: edit on tony-dell, staging
+        idc02, prod idc03 via deploy-ada.sh.
+    - id: 4
+      label: Discover Veo 3.1 Preview shutdown — extension plan dead
+      status: completed
+      notes: |
+        veo-3.1-generate-preview / veo-3.1-fast-generate-preview /
+        veo-3.1-lite-generate-preview were SHUT DOWN in the Gemini API on
+        2026-10-22. ada_render_video prod env (idc03 backend.env +
+        ada-ha-tony.env) has NO ADA_RENDER_VIDEO_MODEL override and NO
+        ADA_GEMINI_API_BASE — it still targets the dead default. Tool has
+        been silently broken ~5 weeks; only 2 render-vid files ever exist
+        (2026-10-12 calendar, 2026-10-14 KK dance) and zero November
+        call-log invocations, so nobody hit it. Filed follow-up card
+        ada-render-video-dead-veo-shutdown for the migration.
+    - id: 5
+      label: Research successor — Gemini Omni 1.2 Flash extension
+      status: completed
+      notes: |
+        gemini-omni-1.2-flash, GA on Gemini API paid tier (NO free tier).
+        Interactions API: POST /v1beta/interactions?key=$KEY with
+        input=[{type:video, uri:Files-API-uri},{type:text,text:prompt}].
+        Upload video first via Files API (poll until ACTIVE). Extension
+        mechanics (aistudio.google.com/docs/omni + cloud docs extend-videos):
+          - extends uploaded OR generated video 3-10s per turn (10s default;
+            duration "3s"-"15s" in response_format for generation)
+          - TOTAL video length cap 30s; input video must be <=15s
+          - last ~10s of input is the lookback context window
+          - end-of-clip append only (no prepend/middle)
+          - task:"extend" inside video_config as fallback if prompt alone
+            doesn't trigger extension mode
+          - multi-turn via previous_interaction_id (requires store=true —
+            default; interactions retained ~7 days)
+          - output 16:9/9:16; resolution 360p default 720p / 1080p / 4k
+            (1080p+ are upscaled); native audio generated
+          - constraints: cannot extend uploaded video containing speech to
+            ADD dialogue; EEA/CH/UK excluded for uploaded-video extension
+            (Thailand fine); reference images <=6 supported
+        Pricing (ai.google.dev pricing + vendor writeups, checked
+        2026-11-30): ~$0.023/s 360p, ~$0.07/s 720p, ~$0.104/s 1080p
+        (upsampled), ~$0.21/s 4K; input tokens $1.50/1M (negligible for an
+        8s clip); billed on actual output seconds.
+
+findings:
+  clip_locations: |
+    See step 1 — three byte-identical copies; use the idc03
+    ~/.local/share/ada/renders/ copy as canonical for any extension job
+    (already on the host that runs Ada tools).
+  generation_context: |
+    Unrecoverable at prompt level; journal gives intent + ref photo.
+    Enough to re-prompt an extension continuation faithfully (KK dancing
+    in front of the shop, party vibe).
+  extension_path: |
+    Two ~10s Omni turns: 8s + ~10s = ~18s, + ~10s = ~28s (≈ the ~29s goal;
+    30s hard cap means a third turn has <3s headroom — below the 3s
+    per-turn minimum, so ~28s is the practical endpoint unless the input
+    is re-cut). Alternative: extend generated video via
+    previous_interaction_id for a cleaner chain.
+  cost_estimate: |
+    ~20s of generated extension. If billed per generated segment:
+    ~$1.40 @720p / ~$2.08 @1080p. If billed on the full delivered video
+    per turn (18s + 28s = 46s): ~$3.22 @720p / ~$4.79 @1080p. Billing
+    basis for extension turns is ambiguous in docs — verify on first
+    call; 720p keeps worst case near the original $2.52 estimate.
+  audio_caveat: |
+    Original 8s keeps its Veo-generated audio. Omni generates NEW audio
+    for each extension segment — expect a possible music/style
+    discontinuity at the 8s seam. "Keep original audio unless licensed
+    song supplied" can only be honored for the first 8s; post-hoc ffmpeg
+    mux (Veo audio 0-8s + chosen bed) is the fallback if the seam is bad.
+    Also: Omni cannot extend an uploaded video to ADD dialogue — fine
+    here (dance/music, no speech expected) but verify first output.
+  tool_gap: |
+    ada_render_video has no extension support AND its only model is dead.
+    Any path forward needs a new Interactions-API lane (different
+    submit/poll/download shape than predictLongRunning) plus a model
+    default that exists.
+
+decisions:
+  - label: Do not implement in this dispatch
+    rationale: |
+      The approved plan assumed live Veo extension; the model is gone and
+      the successor is a different API + billing model. Per spec-gathering
+      duty the path change + spend estimate goes back to Tony before any
+      code or paid call. Worktree scope is chaba anyway — ada-voice code
+      changes belong to an ada-voice dispatch.
+    alternatives_considered: |
+      (a) Implement Omni lane now in ada-voice — rejected: cross-repo,
+      needs its own worktree/dispatch, and spend path unconfirmed.
+      (b) Treat original $2.52 approval as covering Omni — rejected:
+      different vendor API, different cost basis, different output
+      characteristics (720p-native + upscale vs true 1080p Veo).
+
+results:
+  deliverables:
+    - docs/ssot/jobs/ada/2026-11-30-kk-dance-video-source-reuse.yml (this file)
+    - board request on ada-kk-dance-party-video-longer (path decision)
+    - card ada-render-video-dead-veo-shutdown (tool migration, filed backlog)
+  outcome: |
+    Source clip fully verified and reusable; generation intent recovered
+    from LINE journal; extension feasibility confirmed on Gemini Omni
+    1.2 Flash with concrete specs and cost range. Blocked only on Tony's
+    path/spend decision.
+  next_steps: |
+    - Tony answers board request: omni-extend (recommended) / hold-for-mlx
+      v2 review / hold.
+    - If omni: ada-voice dispatch implements Interactions-API extension
+      lane in ada_render_video (Files API upload, task:"extend",
+      previous_interaction_id chaining, mp4 download), then 2 turns to
+      ~28s, seam-audio check, private delivery only.
+    - Regardless: ada-render-video-dead-veo-shutdown card covers
+      migrating the tool off the dead Veo default (Omni or Vertex GA Veo).
