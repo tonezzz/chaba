@@ -1,6 +1,6 @@
 id: idc03-yomi-llama-timeout-90s
 title: 'yomi-update-all LLM timeout: raise LLAMA_REQUEST_TIMEOUT to 90s'
-column: doing
+column: done
 updated: 2026-11-30 14:18
 brief: After OPS-1523 restored the ollama tunnel, yomi-update-all still made 26 'Llama API timeout after 30000ms'
   attempts and wrote 0 summaries. Aborted requests keep running on ollama, so retries pile up and push later requests
@@ -31,3 +31,8 @@ comms:
     LLAMA_REQUEST_TIMEOUT=90000) deployed to idc03 chaba-tony-dell via ansible/playbooks/idc03-yomi-llama-timeout.yml
     --limit idc03: preflight --check --diff ok=4 changed=0 unreachable=0 failed=0; approval-gated apply (-e idc03_yomi_timeout_approved=true
     -e card_id=idc03-yomi-llama-timeout-90s) ok=11 changed=2 failed=0; timestamped backup /home/tony/.local/share/chaba-backups/idc03-yomi'
+- at: 2026-11-30 14:18
+  from: devin
+  text: closed by devin
+action:
+  status: done
