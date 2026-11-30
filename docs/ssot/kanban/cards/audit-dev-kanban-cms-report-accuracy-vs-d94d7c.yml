@@ -1,7 +1,7 @@
 id: audit-dev-kanban-cms-report-accuracy-vs-d94d7c
 title: Audit dev-kanban CMS report accuracy vs live board
 column: backlog
-updated: 2026-11-30 13:24
+updated: 2026-11-30 19:32
 priority: medium
 note: Audit discrepancies between dev-kanban page and live Kanban board card states.
 ref: AUD-1544
@@ -11,15 +11,67 @@ comms:
   text: Audit discrepancies between dev-kanban page and live Kanban board card states.
 - at: 2026-11-30 13:24
   from: ada
-  text: '[opinion] dev-kanban CMS page updated at 2026-11-30 06:13 UTC has structural inaccuracies compared
-    to the live board state (e.g. lists many cards under ''done'' or missing critical active items like
-    storage/swap/key faults).'
+  text: '[opinion] dev-kanban CMS page updated at 2026-11-30 06:13 UTC has structural inaccuracies compared to the
+    live board state (e.g. lists many cards under ''done'' or missing critical active items like storage/swap/key
+    faults).'
 - at: 2026-11-30 19:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: Goal is to audit discrepancies between the dev-kanban CMS page (updated at 2026-11-30 06:13 UTC)
-  and the live Kanban board card states, specifically checking structural inaccuracies such as incorrectly
-  categorized 'done' cards or missing active items like storage, swap, and key faults. Host is con01 and
-  repo is chaba. Constraints are to perform a read-only audit comparing the dev-kanban page against live
-  board states without modifying production data. Testable done-condition is a written audit report detailing
-  every structural discrepancy found between the dev-kanban CMS page and the live board.
+- at: 2026-11-30 19:32
+  from: chaba
+  text: classified as free_lane (kw:audit-ro conf 1.00)
+- at: 2026-11-30 19:32
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-11-30 19:32
+  from: chaba
+  text: queued for processing
+spec: Goal is to audit discrepancies between the dev-kanban CMS page (updated at 2026-11-30 06:13 UTC) and the live
+  Kanban board card states, specifically checking structural inaccuracies such as incorrectly categorized 'done'
+  cards or missing active items like storage, swap, and key faults. Host is con01 and repo is chaba. Constraints
+  are to perform a read-only audit comparing the dev-kanban page against live board states without modifying production
+  data. Testable done-condition is a written audit report detailing every structural discrepancy found between the
+  dev-kanban CMS page and the live board.
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/audit-dev-kanban-cms-report-accuracy-vs-d94d7c.json
+  target_host: idc02
+  lane_envelope:
+    id: audit-dev-kanban-cms-report-accuracy-vs-d94d7c
+    card: audit-dev-kanban-cms-report-accuracy-vs-d94d7c
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/audit-dev-kanban-cms-report-accuracy-vs-d94d7c.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+claim: {}
