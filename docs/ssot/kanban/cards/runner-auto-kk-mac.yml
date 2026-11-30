@@ -2,20 +2,13 @@ id: runner-auto-kk-mac
 title: Runner host `kk-mac` fails 5 dispatch bootstrap check(s)
 brief: Automated fleet audit found provisioning gaps on kk-mac that will strand dispatch cards. Read the note, fix
   on the host, close the card.
-column: review
+column: done
 review_kind: triage
 generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: high
-note: 'Failing: chaba clone 1871 commits behind origin/master (limit 200); runner-agent: checkout sha d0465bfe2a6e1ff2
-  != pin 4c39d271ab9de667 — chaba clone is stale/divergent; ~/.local/bin/runner-agent sha d0465bfe2a6e1ff2 != pin
-  4c39d271ab9de667 — installed build is stale; dispatch-repos: checkout sha 022176564c2684a2 != pin c77eecb4264a6922
-  — chaba clone is stale/divergent; ~/.local/bin/runner-agent sha d0465bfe2a6e1ff2 != repo 4c39d271ab9de667 — installed
-  copy drifted; redeploy. Info: chaba origin is fetch-only (by design — no push creds); merge-sweep salvage path
-  verified; devin-dispatch intentionally absent — declared lanes do not serve the devin executor; dispatch_repos
-  copy differs from repo (sha 022176564c2684a2 vs c77eecb4264a6922) — functional attrs present; repos.conf differs
-  from canonical (extra=[] missing=[''ada-voice'', ''gods-eye-view'', ''mddb-fork'', ''sunsynk-card''] branch-diff=[])'
+note: 'Auto-recovered 2026-11-30: all bootstrap checks pass.'
 help: 'Per-check fixes:
 
   - clone-stale: ssh <host> ''git -C ~/CascadeProjects/chaba pull --ff-only'' — stale clones crash runner-agent
@@ -41,7 +34,7 @@ help: 'Per-check fixes:
 
   - runner-agent: Usually self-heals within one chaba-repo-sync tick (sync-runner-tools.sh via git-safe-pull). Manual:
   scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent && ssh <host> chmod +x ~/.local/bin/runner-agent'
-updated: '2026-11-27'
+updated: '2026-11-30'
 comms:
 - at: 2026-11-26 13:30
   from: devin
