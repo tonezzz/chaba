@@ -72,11 +72,22 @@ rollback:
     /home/tony/CascadeProjects/chaba-tony-dell/scripts/gpu-queue/orchestrator.mjs;
     systemctl --user restart gpu-queue.service gpu-queue-processor.service'
 
+timeout_change:
+  playbook: ansible/playbooks/idc03-yomi-update-all-timeout.yml
+  change: 'drop-in timeout.conf sets TimeoutStartSec=1800 (base unit is
+    rendered from ssot.jobs.yml and must not be edited); effective
+    TimeoutStartUSec verified as 30min. No restart — next timer tick reads it.'
+  rollback: 'rm /home/tony/.config/systemd/user/yomi-update-all.service.d/timeout.conf;
+    systemctl --user daemon-reload'
+  backup: /home/tony/.local/share/chaba-backups/idc03-yomi-update-all-timeout/20261130T112033
+
 remaining:
-  - 'yomi-update-all still hit TimeoutStartSec=600 at 11:10:29 on the 11:00
-    run: ~14 summaries x 40-70s plus E2EE/media work exceed the 10-minute
-    budget even though every GPU-queue summary now succeeds. Raising the
-    service timeout (or shortening prompts) is a separate decision.'
+  - 'The 11:13 run still hit the new 30-minute cap at 11:42:59, but with
+    78 summaries submitted and 76 GPU-queue completions and ZERO queue
+    failures. The work is now throughput-bound (~23s per summary), not
+    error-bound: ~78 summaries exceed any reasonable finite budget. A
+    bounded timeout cannot fix this; either remove the cap (0 = unlimited,
+    timer ticks skip while active) or make summary generation incremental.'
   - 'First real run of tony-omen-gpu-rebalance.yml failed on an unguarded
     until: expression when the health probe ran before the CPU model load;
     fixed with an `is defined` guard and re-ran clean. First-run backup dir
@@ -93,3 +104,6 @@ lessons:
     failed uri result has no json and aborts the task.'
   - 'Freeing shared VRAM requires moving the co-tenant to CPU; a service
     restart alone does not release torch model weights.'
+  - 'A timeout that keeps failing after all errors are gone is a workload
+    signal, not a reliability signal — count completions before raising the
+    cap again.'

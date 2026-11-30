@@ -1,0 +1,132 @@
+---
+# idc03-yomi-update-all-timeout.yml — raise the hourly yomi-update-all oneshot
+# budget from 600s to 1800s (2026-11-30, card timer-alert-idc03-yomi-update-all).
+#
+# Diagnosis: after the GPU-queue timeout and tony-omen VRAM fixes landed, all
+# summary jobs now complete via the queue, but ~14 summaries x 40-70s plus
+# E2EE decryption and media-download retries still exceed TimeoutStartSec=600.
+# The timer is hourly, so a 30-minute budget is safe and does not overlap runs.
+#
+# The base unit is rendered from ssot.jobs.yml ("do not edit"), so this uses a
+# systemd drop-in instead. No service restart: the next timer tick reads it.
+#
+# Usage (controller = any host with this repo and Ansible; ALWAYS --limit):
+#   ansible-playbook playbooks/idc03-yomi-update-all-timeout.yml --check --diff --limit idc03
+#   ansible-playbook playbooks/idc03-yomi-update-all-timeout.yml --limit idc03 \
+#     -e yomi_timeout_approved=true -e card_id=timer-alert-idc03-yomi-update-all
+#
+# Rollback: remove {{ dropin_file }} and daemon-reload. Timestamped backup
+# printed by the play.
+
+- name: Raise the idc03 yomi-update-all start timeout to 30 minutes
+  hosts: idc03
+  gather_facts: false
+  become: false
+
+  vars:
+    yomi_timeout_approved: false
+    dropin_dir: /home/tony/.config/systemd/user/yomi-update-all.service.d
+    dropin_file: "{{ dropin_dir }}/timeout.conf"
+    backup_root: /home/tony/.local/share/chaba-backups/idc03-yomi-update-all-timeout
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - yomi_timeout_approved | bool
+          - card_id is defined and card_id | length > 0
+        fail_msg: >-
+          PREVIEW only. Re-run with -e yomi_timeout_approved=true and
+          -e card_id=<card> to install the 1800s timeout drop-in.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Report check-mode preview
+      ansible.builtin.debug:
+        msg: >-
+          idc03: check mode — would install a TimeoutStartSec=1800 drop-in for
+          yomi-update-all.service (no restart; next timer tick picks it up).
+      when: ansible_check_mode
+
+    - name: Compute one backup tag
+      ansible.builtin.set_fact:
+        backup_tag: "{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Ensure the drop-in and backup directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ dropin_dir }}"
+        - "{{ backup_root }}/{{ backup_tag }}"
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Check for a pre-existing timeout drop-in
+      ansible.builtin.stat:
+        path: "{{ dropin_file }}"
+      register: dropin_existing
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Back up a pre-existing timeout drop-in
+      ansible.builtin.copy:
+        src: "{{ dropin_file }}"
+        dest: "{{ backup_root }}/{{ backup_tag }}/timeout.conf"
+        remote_src: true
+        mode: preserve
+      when: not ansible_check_mode and dropin_existing.stat.exists
+      tags: [install]
+
+    - name: Record the rollback path
+      ansible.builtin.debug:
+        msg: >-
+          Rollback: rm {{ dropin_file }}; systemctl --user daemon-reload
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Install the 30-minute timeout drop-in
+      ansible.builtin.copy:
+        dest: "{{ dropin_file }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+        content: |
+          # Managed by chaba/ansible (idc03-yomi-update-all-timeout.yml). Do not edit on host.
+          # 2026-11-30: ~14 summaries x 40-70s + E2EE/media work exceed 600s
+          # even when every GPU-queue summary succeeds. Timer is hourly.
+          [Service]
+          TimeoutStartSec=1800
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Reload the user systemd manager
+      ansible.builtin.command:
+        argv: [systemctl, --user, daemon-reload]
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Read the effective start timeout
+      ansible.builtin.command:
+        argv: [systemctl, --user, show, yomi-update-all.service, -p, TimeoutStartUSec]
+      changed_when: false
+      register: timeout_value
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert the effective timeout is 30 minutes
+      ansible.builtin.assert:
+        that: "'30min' in timeout_value.stdout"
+        fail_msg: "Effective TimeoutStartUSec is {{ timeout_value.stdout }}, expected 30min"
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Report the new budget
+      ansible.builtin.debug:
+        msg: "yomi-update-all effective start timeout: {{ timeout_value.stdout | trim }}"
+      when: not ansible_check_mode
+      tags: [verify]
