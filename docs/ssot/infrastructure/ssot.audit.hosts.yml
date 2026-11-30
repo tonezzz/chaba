@@ -201,7 +201,9 @@ hosts:
       - {name: openchamber-update.timer, type: timer, scope: user,
          note: "monthly 1st 06:30 — OpenChamber+opencode update cadence;
            added 2026-11-12 (card openchamber-hardening)"}
-      - {name: chaba-tunnel.service, type: service, scope: user}
+      - {name: chaba-tunnel.service, type: service, scope: user,
+         expected_state: inactive,
+         note: "Disabled 2026-11-30 after ~2338 restart loops. The -R 127.0.0.1:7022:localhost:22 forwarding to tony-omen is refused because tony-omen sshd has AllowTcpForwarding no (documented security hardening). Direct tailnet SSH to tony-dell is the supported path. Re-enable only with an explicit owner policy decision."}
       - {name: dnsmasq-postgre.service, type: service, scope: user}
       - {name: ms-playwright-mcp-ram-cache.service, type: service, scope: user}
       - {name: ms-playwright-ram-cache.service, type: service, scope: user}
