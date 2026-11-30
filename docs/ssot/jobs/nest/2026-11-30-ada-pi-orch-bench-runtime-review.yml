@@ -1,0 +1,22 @@
+---
+job: 2026-11-30-ada-pi-orch-bench-runtime-review
+title: ada-pi-orch-bench 2h timeout — owner runtime decision
+area: nest
+created: '2026-11-30'
+status: blocked
+host: tony-omen
+targets: [tony-omen]
+related:
+  ssot: docs/ssot/infrastructure/ssot.audit.hosts.yml
+  jobs: docs/ssot/infrastructure/ssot.jobs.yml
+
+evidence:
+  - "systemctl --user status: failed (Result: timeout), Main PID killed signal=15/TERM at 2026-11-30 06:30; run started 04:30."
+  - "ssot.jobs.yml:411-432 declares timeout: 2h, exec orch-bench.py --limit 30 plus nest-bench-update.py --force; note expects ~30-60min CPU-heavy work."
+  - "The run consumed the full 2h budget rather than failing in a probe stage."
+
+decision_needed:
+  - "Either reduce the bench scope/limit or raise the systemd timeout. Do not change the timeout without an owner decision on acceptable weekly runtime."
+
+ssot_change:
+  - "known_failed entry KEPT; reason updated with the 2h-cap finding. Not cleared — no successful bounded run yet."
