@@ -1,0 +1,215 @@
+---
+# idc03-publish-outbox-drain.yml — install the board-api publication outbox
+# drain helper and a 5-minute user timer, plus the operator re-arm helper.
+#
+# Why: publication retries only ran piggybacked on /publish calls. During the
+# 2026-11-29 AbuseFilter outage events sat overdue for hours and three
+# wiki-reports deliveries dead-lettered. This timer makes the existing
+# board-api {op:"drain"} path run on a schedule; board-api still owns every
+# sink and all retry state — this play never calls an upstream directly.
+#
+# Disruption: no board-api restart. `systemctl --user daemon-reload` and
+# `enable --now <timer>` are the only service mutations; an in-flight pass
+# is not killed. Rollback: restore the timestamped backups from backup_root
+# and run `systemctl --user disable --now chaba-pub-outbox-drain.timer`.
+#
+# Usage (controller = tony-dell; ALWAYS --limit idc03):
+#   ansible-playbook playbooks/idc03-publish-outbox-drain.yml \
+#     --check --diff --limit idc03
+#   ansible-playbook playbooks/idc03-publish-outbox-drain.yml --limit idc03 \
+#     -e idc03_pub_outbox_approved=true \
+#     -e card_id=<card>
+- name: Install board-api publication outbox drain timer on idc03
+  hosts: idc03
+  gather_facts: false
+  become: false
+
+  vars:
+    idc03_pub_outbox_approved: false
+    backup_root: /home/tony/.local/share/chaba-backups/idc03-pub-outbox
+    repo: /home/tony/CascadeProjects/chaba-tony-dell
+    scripts:
+      - name: pub-outbox-drain.py
+        src: "{{ playbook_dir }}/../../scripts/board/pub-outbox-drain.py"
+        sha256: a9ec7646646e19139247b4c622aeee444aff6767268c40f2072efe18e9271e36
+      - name: pub-outbox-rearm.py
+        src: "{{ playbook_dir }}/../../scripts/board/pub-outbox-rearm.py"
+        sha256: 365880da0cdf2687e94652e95f06027c1162cec470fd7bbf2465a99de827d05e
+
+  tasks:
+    - name: Require explicit approval and a card reference for a real run
+      ansible.builtin.assert:
+        that:
+          - idc03_pub_outbox_approved | bool
+          - card_id is defined and card_id | length > 0
+        fail_msg: >-
+          Pass -e idc03_pub_outbox_approved=true and -e card_id=<card> to
+          install the publication outbox drain timer.
+      when: not ansible_check_mode
+
+    - name: Compute one backup tag for this run
+      ansible.builtin.set_fact:
+        backup_tag: "{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Verify controller sources match their pins
+      ansible.builtin.stat:
+        path: "{{ item.src }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: source_stat
+      loop: "{{ scripts }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Fail on a source/pin mismatch
+      ansible.builtin.assert:
+        that: item.stat.checksum == item.item.sha256
+        fail_msg: "{{ item.item.src }} hash changed — update the pin in the same commit"
+      loop: "{{ source_stat.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      run_once: true
+      delegate_to: localhost
+
+    - name: Create the timestamped backup directory
+      ansible.builtin.file:
+        path: "{{ backup_root }}/{{ backup_tag }}"
+        state: directory
+        mode: "0755"
+      when: not ansible_check_mode
+
+    - name: Check which installed artifacts already exist
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: installed_artifacts
+      loop:
+        - "{{ repo }}/scripts/board/pub-outbox-drain.py"
+        - "{{ repo }}/scripts/board/pub-outbox-rearm.py"
+        - /home/tony/.config/systemd/user/chaba-pub-outbox-drain.timer
+        - /home/tony/.config/systemd/user/chaba-pub-outbox-drain.service
+      loop_control:
+        label: "{{ item | basename }}"
+      when: not ansible_check_mode
+
+    - name: Back up any installed artifacts before replacing them
+      ansible.builtin.copy:
+        src: "{{ item.item }}"
+        dest: "{{ backup_root }}/{{ backup_tag }}/{{ item.item | basename }}"
+        remote_src: true
+        mode: preserve
+        force: true
+      loop: "{{ installed_artifacts.results }}"
+      loop_control:
+        label: "{{ item.item | basename }}"
+      when: not ansible_check_mode and item.stat.exists
+
+    - name: Install the pinned helpers
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ repo }}/scripts/board/{{ item.name }}"
+        mode: "0755"
+        backup: true
+      loop: "{{ scripts }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when: not ansible_check_mode
+
+    - name: Verify installed helper hashes match the pins
+      ansible.builtin.stat:
+        path: "{{ repo }}/scripts/board/{{ item.name }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: installed_stat
+      loop: "{{ scripts }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when: not ansible_check_mode
+
+    - name: Fail if an installed helper drifted
+      ansible.builtin.assert:
+        that: item.stat.checksum == item.item.sha256
+        fail_msg: "installed {{ item.item.name }} hash mismatch"
+      loop: "{{ installed_stat.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      when: not ansible_check_mode
+
+    - name: Syntax-check both installed helpers
+      ansible.builtin.command:
+        cmd: /usr/bin/python3 -m py_compile "{{ repo }}/scripts/board/{{ item.name }}"
+      loop: "{{ scripts }}"
+      loop_control:
+        label: "{{ item.name }}"
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Install the drain timer unit
+      ansible.builtin.copy:
+        dest: /home/tony/.config/systemd/user/chaba-pub-outbox-drain.timer
+        mode: "0644"
+        backup: true
+        content: |
+          [Unit]
+          Description=Board publication outbox drain (board-api owned sinks)
+
+          [Timer]
+          OnBootSec=2min
+          OnUnitActiveSec=5min
+          Persistent=true
+
+          [Install]
+          WantedBy=timers.target
+      when: not ansible_check_mode
+
+    - name: Install the oneshot drain service unit
+      ansible.builtin.copy:
+        dest: /home/tony/.config/systemd/user/chaba-pub-outbox-drain.service
+        mode: "0644"
+        backup: true
+        content: |
+          [Unit]
+          Description=Drain board-api publication outbox via /publish op=drain
+
+          [Service]
+          Type=oneshot
+          TimeoutStartSec=180
+          ExecStart=/usr/bin/python3 {{ repo }}/scripts/board/pub-outbox-drain.py
+          WorkingDirectory={{ repo }}
+      when: not ansible_check_mode
+
+    - name: Validate user units before enabling
+      ansible.builtin.command:
+        cmd: >-
+          /usr/bin/systemd-analyze --user verify
+          /home/tony/.config/systemd/user/chaba-pub-outbox-drain.timer
+          /home/tony/.config/systemd/user/chaba-pub-outbox-drain.service
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Reload the user systemd manager
+      ansible.builtin.command: /usr/bin/systemctl --user daemon-reload
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Enable and start the drain timer
+      ansible.builtin.command:
+        cmd: /usr/bin/systemctl --user enable --now chaba-pub-outbox-drain.timer
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Verify the timer is active
+      ansible.builtin.command:
+        cmd: /usr/bin/systemctl --user is-active chaba-pub-outbox-drain.timer
+      register: timer_active
+      changed_when: false
+      failed_when: timer_active.stdout | trim != 'active'
+      when: not ansible_check_mode
+
+    - name: Report convergence
+      ansible.builtin.debug:
+        msg: >-
+          {{ 'CHECK MODE - no changes' if ansible_check_mode else
+             'chaba-pub-outbox-drain.timer active; backups in '
+             + backup_root + '/' + backup_tag }}
