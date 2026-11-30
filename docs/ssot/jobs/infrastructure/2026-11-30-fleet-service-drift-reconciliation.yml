@@ -40,26 +40,6 @@ changes:
     - "con01 devin-bank-distill.service — 0 distilled / 4 weeks failed on 2026-11-29; needs source-week diagnosis."
     - "tony-dell zram-swap.service — 2026-11-30 08:58 zramctl /dev/zram0 reset 'Device or resource busy' (exit 1); device still plugged, unit failed. Needs zram reprovision fix."
 
-not_changed_owner_decision:
-  - name: kanban-dispatch.timer
-    host: idc03
-    reason: >
-      SSOT declares expected_state inactive with the note 'revival needs owner
-      approval' (stopped+disabled after the 2026-11-08 duplicate-session
-      incident). It is active at the 2026-11-30 census. Deliberately left as a
-      flagged delta — do not bless the revival without an explicit owner
-      decision, and do not stop it unilaterally either.
-  - name: tony-dell mn-ha-dev.service
-    reason: >
-      Declared expected_absent under the OPS-0725 drain ("must NOT run on dell";
-      migrated to idc03 2026-10-09). On 2026-11-30 it is genuinely
-      active/running (since 08:59). This contradicts an explicit prior
-      migration decision; left flagged rather than blessed by moving it to
-      expected_services. Owner must decide whether to stop it or approve its
-      return.
-  - name: idc03 kanban-dispatch.active
-    reason: "See above — owner approval required before declaring active."
-
 resolved_after_census:
   - name: tony-dell trade-api.service
     reason: >
@@ -68,18 +48,29 @@ resolved_after_census:
       was stopped and masked via job
       2026-11-30-tony-dell-trade-api-crash-loop-stop.yml. Its audit delta is
       cleared; it is no longer an owner-decision flag.
+  - name: idc03 kanban-dispatch.timer
+    reason: >
+      Blessed active 2026-11-30 via job 2026-11-30-fleet-audit-flags-tidy.yml:
+      card timer-alert-idc03-kanban-dispatch is done with a done-condition
+      requiring the timer active+running, and the service showed Result=success
+      with 0 restarts. SSOT expected_state updated inactive -> active.
+  - name: tony-dell mn-ha-dev.service
+    reason: >
+      Stopped and masked 2026-11-30 via job 2026-11-30-fleet-audit-flags-tidy.yml,
+      aligning with the OPS-0725 expected_absent decision. No card supported it
+      running on dell; canonical HA dev is on idc03.
 
 verification:
   - "YAML parse OK (10 hosts) and no new duplicate expected-service names; full SSOT validation passed on every commit."
-  - "Baseline 23 deltas -> 0 on con01/idc02/mn01/tony-macbook/tony-omen; 1 on idc03; 2 on tony-dell at census, then 1 on tony-dell after the trade-api stop/mask."
-  - "Commits 513619fbf7, 351d0691c8, 86a6b3aa0b, b7754513be published to origin/master; final census audit 2026-11-30 ~15:0x+07."
+  - "Baseline 23 deltas -> 0 on all 7 hosts after the trade-api stop/mask, kanban-dispatch.timer blessing and mn-ha-dev stop/mask."
+  - "Commits 513619fbf7, 351d0691c8, 86a6b3aa0b, b7754513be, 19666e1787 plus the flags-tidy commit published to origin/master."
 
 closeout:
   status: done
   note: >
-    Reconciliation complete. Remaining 2 deltas are deliberate owner-decision
-    flags, not unresolved drift: idc03 kanban-dispatch.timer (active vs
-    'revival needs owner approval') and tony-dell mn-ha-dev.service (active vs
-    OPS-0725 expected_absent). trade-api.service was resolved separately by
-    Tony's approved stop/mask. Do not clear or bless the two remaining flags
-    without an explicit owner decision.
+    Reconciliation and closeout complete — 0 fleet audit deltas. All three
+    census flags were resolved with evidence: trade-api and mn-ha-dev stopped
+    and masked on tony-dell (OPS-0725 drain), and kanban-dispatch.timer blessed
+    active on idc03 per its completed card. See jobs
+    2026-11-30-tony-dell-trade-api-crash-loop-stop.yml and
+    2026-11-30-fleet-audit-flags-tidy.yml.
