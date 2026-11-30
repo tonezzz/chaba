@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-11-29 19:24
+updated: 2026-11-30 14:02
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -43,3 +43,10 @@ comms:
 
     - wp-news-morning-brief[units-missing]'
   req: jhs-idc03-newbatch-2026-11-29-0
+- at: 2026-11-30 14:02
+  from: ada
+  text: '[ada triage 2026-11-30, read-only] Ranked idc03 findings: (1) 4 declared jobs have NO installed units on
+    host — devin-dispatch-tg-watch, retry-storm-watch, wiki-talk-watch, wp-news-morning-brief (rendered pairs exist
+    in repo) — install via render-jobs.py --check then --install; approval gate. (2) chaba-lessons-due: 2 consec
+    fails, wiki door 502 Bad Gateway at 07:31 on 11-29/11-30; wiki API now 200 — transient upstream, monitor next
+    tick. (3) sweep blind on yomi-update-all: journalctl 60s timeout'
