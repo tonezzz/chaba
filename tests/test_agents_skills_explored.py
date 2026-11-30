@@ -20,7 +20,9 @@ export = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(export)
 
 EXPLORED_SKILLS = {
+    "ansible-first",
     "auto-kb",
+    "code-decision",
     "docker-restart",
     "git-status",
     "health-check",
@@ -34,6 +36,7 @@ EXPLORED_SKILLS = {
 
 EXPLORED_SESSION_SKILLS = {
     "session-capture",
+    "wiki-education-publish",
 }
 
 

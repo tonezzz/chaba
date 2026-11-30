@@ -32,6 +32,8 @@ SKILL_DIRS = (".agents/skills", ".opencode/skills")
 # Recorded from the session history: when to invoke each skill in ada-ocb.
 USAGE = {
     "auto-kb": "Session-end capture of verified findings into docs/kb (MDDB-indexed); not for hypotheses.",
+    "ansible-first": "Check existing Ansible playbooks for idempotent execution before writing ad-hoc shell/SSH commands.",
+    "code-decision": "Jev decision door for code changes involving construct/template/library/replacement choice.",
     "docker-restart": "Restart the chaba web stack, with confirmation; verify localhost:8080/8081 after.",
     "git-status": "Quick branch / dirty-tree / diff / recent-commit summary when editing ada-ocb.",
     "health-check": "Deprecated: use the MCP health tools (check_health, get_alerts, restart_service) instead.",
@@ -42,6 +44,7 @@ USAGE = {
     "ssot-validate": "Validate SSOT YAML syntax/structure after edits.",
     "status": "Quick Working / Done / Remaining / Next-high-value summary.",
     "track4-smoke-test": "Quick navigation to the Track4 test page for smoke testing.",
+    "wiki-education-publish": "Publish, republish or verify an Education: lesson on wiki.h3 through board-api.",
 }
 
 # Repositories explored in the same session history (plus their role here).
