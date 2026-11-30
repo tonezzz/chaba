@@ -1,0 +1,109 @@
+---
+title: "OPS-1526/1527/1528 — Restore GPU worker, refresh queue DSN, fix jsonb double-parse"
+subtitle: >-
+  End-to-end recovery of the idc03 yomi-update-all summary lane: restored the
+  tony-omen :8008 llama worker, refreshed the tony-dell gpu-queue-processor
+  credentials from SSOT, removed a double JSON parse of a jsonb column, and
+  verified a successful hourly run with incremental cache persistence.
+icon: wrench
+date: 2026-11-30
+card: timer-alert-idc03-yomi-update-all
+ref: OPS-1526
+status: done
+owner: devin
+
+summary: |
+  The yomi summary lane failed in four independent layers. The tony-omen
+  :8008 OpenAI-compatible worker was gone (only the GPU-backed ollama on
+  :11434 survived); the tony-dell gpu-queue processor had a stale Postgres
+  password and looped on 28P01; waitForJob parsed an already-parsed jsonb
+  result, turning every successful summary into a 90-second direct-API
+  fallback; and the summary cache was flushed only at the end of a sweep, so
+  a timeout discarded all completed work. All four are fixed. The verified
+  run completed with Result=success and 12/12 summaries served by the GPU
+  queue with no fallback or retry.
+
+diagnosis:
+  worker_gone: >-
+    gpu-queue-processor dispatched to GPU_LLAMA_URL=http://100.75.102.88:8008.
+    No listener, unit, or container existed there. tony-omen still ran a
+    healthy GPU ollama on 127.0.0.1:11434 with phi3/qwen2.5 models installed.
+  stale_credentials: >-
+    gpu-queue-processor.service on tony-dell logged 10,228 consecutive
+    password authentication failures (28P01) from db.mjs getNextPendingJob,
+    backing off 30s each time. 53 yomi_summary jobs accumulated, abandoned
+    by timed-out parent runs.
+  double_parse: >-
+    gpu_queue_jobs.result is jsonb; node-postgres returns it as a native JS
+    value. scripts/yomi/gpu-queue-integration.mjs waitForJob then called
+    JSON.parse(job.result) again, throwing "Unexpected token 'Y',
+    \"Yut Rocket\"... is not valid JSON" on plain-text yomi summaries and
+    forcing a direct-API fallback that timed out at 90 seconds.
+  cache_loss: >-
+    saveSummaryCache() was called only at the end of exportAll. Runs killed
+    by TimeoutStartSec lost every summary generated in that sweep, so the
+    hourly job never converged. There was also no per-run summary budget.
+
+fixes:
+  worker_restore:
+    playbook: ansible/playbooks/tony-omen-gpu-llama-worker.yml
+    commit: 2997b503308
+    detail: >-
+      Ansible-managed stdlib-only OpenAI-compatible shim on tony-omen at
+      100.75.102.88:8008, forwarding /v1/chat/completions to local ollama and
+      aliasing Phi-3-mini-4k-instruct-q4 and qwen2.5:7b-instruct to installed
+      models. Runs as user unit gpu-llama-worker.service. Backups of any
+      pre-existing artifacts under
+      ~/.local/share/chaba-backups/tony-omen-gpu-llama-worker/.
+    note: >-
+      This reverses the 2026-11-29 decision that accepted :8008 staying
+      offline; the 2026-11-30 card decision explicitly asked to restore it.
+  dsn_refresh:
+    playbook: ansible/playbooks/tonydell-gpu-queue-processor-dsn.yml
+    detail: >-
+      Reads the canonical chaba DSN from docs/ssot/infrastructure/
+      ssot.services.yml on the controller, writes DATABASE_URL to
+      ~/.config/secrets/gpu-queue.env (0600 preserved), backs up the old
+      file, restarts the processor, and asserts no 28P01 in the last 15s.
+      No secret is stored in the playbook; credential tasks use no_log.
+  double_parse_removed:
+    file: scripts/yomi/gpu-queue-integration.mjs
+    commit: 5900b05cdcb
+    change: "const result = job.result ?? null;"
+  cache_and_budget: >-
+    A parallel change on master added saveSummaryCache() after each cache
+    mutation and YOMI_MAX_SUMMARIES_PER_RUN=12 for the hourly sweep, so a
+    timed-out run keeps its progress and each run always finishes.
+
+verification:
+  backlog: >-
+    The 53 abandoned jobs were allowed to drain naturally with no database
+    mutation, per the card decision. Processor resumed at 08:24:19 +07 and
+    completed jobs at ~21-29s each; the queue reached zero pending.
+  hourly_run: >-
+    yomi-update-all.service run 12:27:00-12:42:07 +07: Result=success,
+    ExecMainStatus=0, cache=51 entries at start, 12/12 summaries completed
+    through the GPU queue, zero parse errors, zero fallback-to-direct-API,
+    zero retries. Log ends with "Wrote 76 conversations to Postgres" and
+    "Wrote 71 message chats to Postgres". Cache grew 51 -> 61 entries.
+  canonical: >-
+    All fixes coexist on chaba master; no revert of the 2026-11-29 DSN fix
+    was needed.
+
+rollback: >-
+  systemctl --user disable --now gpu-llama-worker.service on tony-omen;
+  restore the timestamped gpu-queue.env backup printed by the DSN play and
+  restart gpu-queue-processor.service; restore the
+  gpu-queue-integration.mjs.pre-OPS-1528-* backup on idc03.
+
+lessons:
+  - >-
+    A jsonb column returned by node-postgres is already parsed; do not
+    JSON.parse it again. The symptom looked like bad model output but was a
+    client-side type error.
+  - >-
+    Long-running sweep jobs must persist partial progress, otherwise every
+    timeout restarts the entire workload and the job never converges.
+  - >-
+    When a service is described as "accepted offline" in SSOT, check for a
+    later card decision before restoring it, and record the reversal.
