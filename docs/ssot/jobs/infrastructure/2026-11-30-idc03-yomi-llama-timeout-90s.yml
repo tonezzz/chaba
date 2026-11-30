@@ -1,0 +1,129 @@
+---
+id: idc03-yomi-llama-timeout-90s-20261130
+title: OPS-1524 — prove the idc03 Yomi 90s Llama timeout end-to-end
+subtitle: >-
+  Pinned deploy re-proved after the GPU-worker restore: fresh yomi-update-all
+  run succeeded with 0 "30000ms" timeouts and 11 GPU-queue summaries.
+icon: check
+date: 2026-11-30
+card: idc03-yomi-llama-timeout-90s
+ref: OPS-1524
+hosts: [idc03]
+repo: chaba
+status: verified-live
+owner: devin
+
+goal: >
+  Close OPS-1524 by re-proving the pinned LLAMA_REQUEST_TIMEOUT=90000 deploy
+  on idc03 after the 2026-11-30 GPU-worker restore (OPS-1526/1527/1528), with
+  a fresh yomi-update-all run that succeeds and shows no 30s aborts.
+
+background:
+  - >-
+    2026-11-29 applied the same pinned file (backup 20261129T174301) but the
+    run still ended Result=timeout: the GPU queue worker on tony-omen :8008
+    was offline, so 90s direct-API fallbacks dominated. Card was left in
+    doing, blocked on the worker.
+  - >-
+    2026-11-30 restored the worker and fixed the queue DSN / jsonb double
+    parse (OPS-1526/1527/1528); the blocking condition is gone, so the
+    timeout fix can be verified on its own merits.
+
+controller: 'tony-dell (ansible-playbook core 2.21.6); target idc03 via --limit'
+
+read_only_diagnosis:
+  installed_before: >-
+    sha256 f21b903d61f14359ede8191bf944b27a4f439bd2c8aab47e547406af003de7be,
+    line 15 "export const LLAMA_REQUEST_TIMEOUT = 90000; // 90 seconds" — the
+    pin was already installed; re-running the playbook proves reproducibility
+    and creates a fresh backup/rollback point.
+  prior_run: >-
+    The 13:27:01 +07 run ended Result=timeout at the 1800s drop-in cap after
+    one "Llama API timeout after 90000ms" that then completed via the GPU
+    queue — no 30s abort and the lane was healthy.
+  health:
+    - 'idc03 ollama tunnel 127.0.0.1:11446/v1/models -> HTTP 200 in 33ms'
+    - 'tony-omen worker 100.75.102.88:8008/v1/models -> HTTP 200 in 1.7ms, gpu-llama-worker.service active'
+    - 'tony-dell gpu-queue-processor.service active'
+
+preflight:
+  command: >-
+    cd /home/tony/CascadeProjects/chaba/ansible &&
+    ansible-playbook playbooks/idc03-yomi-llama-timeout.yml
+    --check --diff --limit idc03
+  result: 'ok=4 changed=0 unreachable=0 failed=0 skipped=8; source/pin assertion passed'
+  source_pin: 'f21b903d61f14359ede8191bf944b27a4f439bd2c8aab47e547406af003de7be'
+  playbook_hash: 'a1f12e4a7adf9390838fa27da6d2f79dd1c2915fa8a394aa1ab7838f56927c8d'
+
+apply:
+  approval: >-
+    Tony approved the Ops + security batch; playbook gate satisfied with
+    -e idc03_yomi_timeout_approved=true
+    -e card_id=idc03-yomi-llama-timeout-90s. No confirmation gate bypassed.
+  command: >-
+    cd /home/tony/CascadeProjects/chaba/ansible &&
+    ansible-playbook playbooks/idc03-yomi-llama-timeout.yml --limit idc03
+    -e idc03_yomi_timeout_approved=true
+    -e card_id=idc03-yomi-llama-timeout-90s
+  result: 'ok=11 changed=2 unreachable=0 failed=0 skipped=1'
+  changed_tasks: 'create timestamped backup dir; back up installed script'
+  backup: >-
+    /home/tony/.local/share/chaba-backups/idc03-yomi-llama-timeout/
+    20261130T135655/summary-utils.mjs (sha256 f21b903d...de7be)
+  installed: >-
+    /home/tony/CascadeProjects/chaba-tony-dell/scripts/yomi/summary-utils.mjs
+    sha256 f21b903d61f14359ede8191bf944b27a4f439bd2c8aab47e547406af003de7be
+  constant_check: 'grep -F "export const LLAMA_REQUEST_TIMEOUT = 90000;" passed'
+  service_restart: 'none — oneshot container re-reads scripts on each timer tick'
+
+verification:
+  idempotency: 're-run --check --diff --limit idc03 => ok=4 changed=0 failed=0'
+  installed_hash: 'sha256 f21b903d...de7be == controller source pin'
+  fresh_run:
+    trigger: >-
+      systemctl --user reset-failed yomi-update-all.service then
+      systemctl --user start yomi-update-all.service on idc03, after the
+      prior run released at 13:55:xx.
+    window: '2026-11-30 13:58:36 .. 14:17:40 +07 (19m04s)'
+    unit_result: 'Result=success, ExecMainStatus=0, state inactive'
+    submissions: '12 unique jobs #805-#816 (journal shows each line twice via podman wrapper)'
+    completions: >-
+      11 "GPU queue completed summary" (cf367cfd, u35a10c3, ua20eadb,
+      ub72a16f, ud99667b, ue32d89c, ca457a6d, ccd36d10, cf1c51b4,
+      u0d48bef, u16fd5ed)
+    fallback: >-
+      1 job #813 (cd853e2e) logged "Job 813 failed: Llama API timeout after
+      90s, falling back to direct API" — a 90s fallback, not the 30s storm.
+    timeout_counts: '0 x "30000ms", 0 x "90000ms" in idc03 journal for the window'
+    cache: '62 -> 73 entries (11 new summaries)'
+    end_markers: '"Wrote 76 conversations to Postgres" / "Wrote 72 message chats to Postgres"'
+    deferrals: 'remaining chats deferred at YOMI_MAX_SUMMARIES_PER_RUN=12'
+
+card:
+  evidence: 'POST /comment on idc03-yomi-llama-timeout-90s with the hashes, counts and fresh-run result'
+  state: 'moved to done via POST /action do=close, verified:true (2026-11-30 14:18 +07)'
+
+rollback: >-
+  cp /home/tony/.local/share/chaba-backups/idc03-yomi-llama-timeout/
+  20261130T135655/summary-utils.mjs
+  /home/tony/CascadeProjects/chaba-tony-dell/scripts/yomi/summary-utils.mjs
+  (no service restart; next timer tick picks it up).
+
+remaining:
+  - >-
+    Job #813 still fell back to direct API after a 90s GPU-queue timeout;
+    not a 30s abort, but worth watching if the same chat recurs.
+  - >-
+    Some chats log E2EE decrypt failures during export; unrelated to the
+    timeout path and left unchanged.
+
+lessons:
+  - >-
+    Re-prove an already-installed pin after its blocking dependency is
+    restored: identical hash, different end-to-end outcome.
+  - >-
+    podman mirrors each container log line, so grep counts double — count
+    unique job ids before calling it 24 submissions.
+  - >-
+    Verify the exact timeout string ("30000ms" vs "after 90s"): a 90s
+    fallback is not a recurrence of the original 30s retry storm.
