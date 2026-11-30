@@ -1,0 +1,41 @@
+id: ada-render-video-dead-veo-3-1-preview-sh-d4f4df
+title: ada_render_video dead — Veo 3.1 Preview shut down 2026-10-22; migrate to a live model (Gemini Omni Flash
+  recommended)
+column: backlog
+updated: 2026-11-30 20:14
+tags:
+- ada-voice
+- video-render
+- gemini
+- ops
+spec: 'ada-voice backend/tools.d/ada_render_video.py targets veo-3.1-fast-generate-preview (default) — all Veo 3.1
+  Preview models (generate/fast/lite) were shut down in the Gemini API on 2026-10-22. Prod env on idc03 has no ADA_RENDER_VIDEO_MODEL
+  override and no ADA_GEMINI_API_BASE, so every render_video call fails; silently broken ~5 weeks (only 2 renders
+  ever, both pre-shutdown).
+
+
+  Scope (ada-voice repo; edit on tony-dell, staging idc02, prod idc03 via deploy-ada.sh):
+
+  1. Pick successor model. Recommended: gemini-omni-1.2-flash via the Interactions API (POST /v1beta/interactions)
+  — GA on paid tier, native audio, 3-15s generation, 720p native with 1080p/4k upscale, ~$0.07/s @720p / ~$0.104/s
+  @1080p. Alternative: GA Veo via Vertex/Agent Platform if available on our billing.
+
+  2. Implement the new submit/poll/download lane — Interactions API shape differs from predictLongRunning (input
+  array, response_format, output_video data/uri, background+SSE modes).
+
+  3. Optional same-lane win: video EXTENSION — Omni extends uploaded/generated video 3-10s per turn up to 30s total
+  (input <=15s, end-append only, last-10s lookback, task:extend fallback, previous_interaction_id multi-turn). This
+  unblocks card ada-kk-dance-party-video-longer (~28s dance video).
+
+  4. Update tests/test_render_video.py (31 tests) + usage metering rate (ADA_RENDER_VIDEO_RATE_USD default $0.10/s
+  is stale vs Omni pricing).
+
+  5. Keep ADA_RENDER_VIDEO_OPEN gate + spend caps behavior.
+
+
+  Found during dispatch 20261130-195355; full findings: chaba docs/ssot/jobs/ada/2026-11-30-kk-dance-video-source-reuse.yml.'
+ref: OPS-1553
+comms:
+- at: 2026-11-30 20:14
+  from: devin
+  text: card captured via board-api
