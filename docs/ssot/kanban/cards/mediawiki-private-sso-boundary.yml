@@ -1,7 +1,7 @@
 id: mediawiki-private-sso-boundary
 title: MediaWiki private Wiki SSO and in-house access boundary
 column: doing
-updated: 2026-11-30 19:51
+updated: 2026-11-30 19:53
 brief: Give the shared MediaWiki instance a private in-house hostname and identity-based login so Ada HA can open
   Infrastructure pages without a second manual login, while public News remains anonymous-safe.
 priority: high
@@ -361,6 +361,13 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.4778883529132428 choice=replan backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-11-30 19:53
+  from: devin
+  text: 'IMPLEMENTED+DEPLOYED via FTP webroot path (prior no-ops-path blocker obsolete). LocalSettings.php patched:
+    CF-edge origin guard on wiki-internal.* (direct-origin now 403 — Access bypass CLOSED), PluggableAuthUserAuthorization
+    hook maps Tony Google emails->inhouse, Home/Ops/Draft namespaces 3008-3013 with Lockdown inhouse+sysop. Verified:
+    anon deny on all private NS (test pages created+deleted), News anon OK, public OIDC reaches Google, spoofed
+    Cf-Access header still denied, HA Private Wiki tab a'
 requests:
 - id: oidc-provider-choice
   ask: 'Which identity provider should wiki-internal trust for automatic Tony/Ada login? Recommended: reuse the
