@@ -2384,10 +2384,6 @@ hosts:
       - name: device-telemetry-prune.service
         reason: "2026-11-30 04:31 run hit TimeoutError against the MDDB retention prune — transient dependency stall; recheck the next daily fire before treating as real"
         action: monitor-next-fire
-      - name: or-key-watch.service
-        reason: "Weekly OpenRouter key watch exited 1 on 2026-11-30 13:34 because two deployed keys return HTTP 401 (mddb-gemini.env, or-tony-mddb.txt). This is its finding signal, not a crash — the keys need rotating/replacing by the owner; rollout cover only"
-        action: rotate-invalid-openrouter-keys
-      - name: yomi-update-all.service
         reason: "2026-11-30 14:58 run killed by systemd timeout (status=9/KILL) after repeated GPU-queue job failures ('Llama API timeout after 90s, falling back to direct API', jobs 826-828). Upstream GPU/LLM latency, not host drift; owner should address the GPU queue timeouts before clearing."
         action: investigate-gpu-queue-llama-timeouts
   idc02:
