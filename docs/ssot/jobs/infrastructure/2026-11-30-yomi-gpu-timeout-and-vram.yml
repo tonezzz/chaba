@@ -117,8 +117,14 @@ incremental_summaries:
     - '12:07 run: Result=success, SERVICE_EXIT=0 in ~17m40s, 12 summaries,
       0 queue failures, 50 deferrals; cache 44 -> 51 entries (24 with
       summaries, 44 attemptedAt, errors down 11 -> 2).'
-    - 'Two consecutive hourly-capable runs completed instead of timing out;
-      cache convergence confirmed across runs.'
+    - '12:27 timer run (unattended): Result=success, 12 summaries, 0 queue
+      failures, 30 deferrals; cache 51 -> 61 entries (34 with summaries,
+      errors 4). Three consecutive runs completed instead of timing out.'
+    - 'idc03 chaba-repo-sync runs `git pull --rebase --autostash origin master`
+      every ~15min. It briefly reverted the uncommitted deployed file during
+      the 12:26 pull, then autostash restored it; once the fix was pushed,
+      the 12:41 pull promoted it into HEAD (commit 61eef77e85) with no
+      conflict. No further drift.'
 
 remaining:
   - 'First real run of tony-omen-gpu-rebalance.yml failed on an unguarded
