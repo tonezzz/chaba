@@ -138,14 +138,13 @@ QUOTA_TEXT = re.compile(
 # {host, file, var} are metadata pointers only; the probe reads the value
 # on that host and reports back fingerprint+verdict, never the secret.
 WATCHLIST = [
-    # openrouter-ada-safety — the fleet key lives in 3 env slots +
-    # openclaw sqlite (sqlite slot not probed — var-less store).
-    {"id": "or-tony-dell", "kind": "openrouter", "host": "tony-dell",
-     "file": "~/.config/secrets/openrouter.env", "var": "OPENROUTER_API_KEY"},
+    # openrouter-ada-safety — the fleet key lives in 2 env slots (omen, idc03)
+    # + openclaw sqlite (sqlite slot not probed — var-less store).
+    # tony-dell was intentionally stripped of its OR key: no watcher slot.
     {"id": "or-tony-omen", "kind": "openrouter", "host": "tony-omen",
      "file": "~/.config/secrets/openrouter.env", "var": "OPENROUTER_API_KEY"},
     {"id": "or-idc03", "kind": "openrouter", "host": "idc03",
-     "file": "~/.config/secrets/mddb-gemini.env", "var": "OPENROUTER_API_KEY"},
+     "file": "~/.config/secrets/litellm.env", "var": "OPENROUTER_API_KEY"},
     # HA long-lived tokens -> their instance's GET /api/.
     {"id": "ha-tony-ops-omen", "kind": "ha", "host": "tony-omen",
      "file": "~/.config/secrets/home-assistant-token.env",
@@ -743,8 +742,7 @@ SELFTEST_RESULTS = {
                             "expires_at": "2099-10-24T00:00:00Z",
                             "usage": 9.9, "limit": 10.0,
                             "limit_remaining": 0.75}},
-    "or-tony-dell": {"status": "host-unreachable",
-                     "detail": {"why": "timeout"}},
+    # or-tony-dell intentionally stripped (no OR key) — slot retired 2026-11-30.
     "ha-tony-ada-mn01": {"status": "dead", "masked": "eyJh…zz99",
                          "fp": "zz99", "detail": {"http": 401}},
     "cf-idc03": {"status": "valid", "masked": "cfat_…cc33", "fp": "cc33",
@@ -781,7 +779,6 @@ def selftest() -> int:
     assert by_id["or-idc03"]["level"] == "warn", "expected >80% warn"
     assert by_id["ha-tony-ada-mn01"]["level"] == "alert"
     assert by_id["cf-idc03"]["level"] == "ok"
-    assert by_id["or-tony-dell"]["level"] == "unknown"
     # OR /activity attribution fixtures — allowlisted embed spend under
     # the daily ceiling is clean; an unlisted model or over-ceiling day
     # warns.
