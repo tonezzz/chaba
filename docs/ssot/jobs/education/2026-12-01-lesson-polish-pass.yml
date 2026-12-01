@@ -1,0 +1,78 @@
+title: lesson-polish pass 2026-12-01 — 8 R1:overdue flags cleared; clean pass, no migrations needed
+subtitle: standing lesson-polish-run dispatch; smallest flagged set yet — all canonical titles, plain re-files only
+icon: education
+version: 1
+
+card: lesson-polish-run
+date: 2026-12-01
+dispatch: 25691201-074218-recurring-lesson-polish-pass-q
+attempt: 5 (attempt 4 on 2026-11-30 cleared 16 flags after the ~66h MediaWiki outage resolved)
+
+summary: |
+  Re-audited via POST /lesson {op:list, content:1} (238 lessons, wiki-primary
+  store — corpus grew by 1 since 11-30) and applied
+  scripts/lessons-audit.py audit_one — 8 R1/R3/R4-flagged lessons, ALL
+  R1:overdue with next_review=2026-11-30 (3 also carry out-of-scope
+  R5:consider-thai). No R3:no-pointer, no R4:orphan, no
+  R1:level-invalid. All 8 sit on canonical Education: titles, so no
+  canonical-title migration was needed (unlike 11-30's two repairs).
+  Write path healthy — first probe re-file succeeded, all 8 writes
+  landed action=updated. After-state: 0 R1/R3/R4 flags; 64 flagged rows
+  remain = R5 consider-thai x61 + R2 thin x5 (both out of scope).
+
+per_lesson_actions:
+  - |
+    All /lesson re-files: POST /lesson {topic, level=working, source=chat,
+    status=open, content: html.escape(stored wikitext),
+    next_review=2026-12-08 (+7d spaced review), from:"devin"}. Content
+    lengths verified byte-identical post-write; learned_at=2026-11-23
+    preserved by the door's re-file merge.
+  - |
+    - lesson-14b954a10af8 mcp-focus-disappeared-empty-yaml
+    - lesson-4fb9d2ceaa33 mddb-lab-cpu-spin-vector-trainer-root-cause
+    - lesson-751096f30ede Wiki Spam Prevention Plan (MediaWiki 1.46)
+      — meta.no_th exemption preserved (Thai-free on purpose; body
+      no_th:true keeps it marked)
+    - lesson-ba2db0f8e0a7 How Chaba uses agents
+    - lesson-c3cf65922e93 ansible-for-chaba-fleet-where-it-fits
+    - lesson-e1e15af7e11d safe-executor validation patterns for agent
+      tool design
+    - lesson-a3c239d5b1ed quadlet-env-hardcoding-and-mddb-freelist-spin
+      — Thai-free, NO exemption: no_th deliberately omitted so the
+      door's free LiteLLM translation could run; it degraded soft
+      (free tier), so the lesson stays Thai-free and meta.no_th was
+      NOT minted (correct — exemption is curated, not incidental)
+    - lesson-b08308a3819d kk-mac Ollama Models — Ada-Ocb Lane Verdict
+      — same treatment as a3c239d5b1ed
+
+no_th_semantics_confirmed: |
+  board-api do_lesson: body.no_th skips _gemini_thai AND, when the
+  landed body is Thai-free, sets meta.no_th — i.e. passing no_th on a
+  Thai-free non-exempt lesson MINTS an exemption. Correct pattern:
+  no_th=true only for bodies that already carry === ไทย === (prevents a
+  duplicate Thai append) or that hold a prior meta.no_th exemption;
+  omit it on Thai-free non-exempt lessons so the door either translates
+  (R5 clears) or fails soft without minting the exemption.
+
+verification: |
+  Fresh op:list content=1 after all writes: 238 lessons, 0 R1/R3/R4
+  polish flags (sig=''), 64 flagged rows = R5 x61 + R2 thin x5 — all
+  out of scope. Per-lesson spot-check: all 8 next_review=2026-12-08,
+  level/source/status/learned_at preserved, content lengths identical,
+  exactly one === ไทย === section on the 5 Thai-bearing lessons (no
+  double-append), meta.no_th intact on 751096f30ede and absent on the
+  two non-exempt Thai-free lessons. Report:
+  docs/reports/lesson-audit/lesson-polish-after-2026-12-01.json.
+  Staged runner: .dispatch-scratch/lesson-polish-20261201.py
+  (--plan/--run/--verify, 75min write-path retry retained).
+
+notes_for_future_passes: |
+  - The 11-30 runner generalized cleanly: same ACTIONS/refile/migrate
+    structure, only TODAY/NR/probe-slug/ACTIONS changed. Copy
+    .dispatch-scratch/lesson-polish-<date>.py forward each pass.
+  - Corpus is now 238 lessons; flagged sets are trending down (16 ->
+    8) as next_review cohorts roll forward — expect ~0-flag days soon.
+  - _gemini_thai on board-api is free-only (gemini-3.5-flash-lite-free
+    via LiteLLM, 12s timeout) and degraded soft again today — Thai-free
+    non-exempt lessons will keep accruing R5 until the free lane has
+    capacity or Tony curates exemptions.
