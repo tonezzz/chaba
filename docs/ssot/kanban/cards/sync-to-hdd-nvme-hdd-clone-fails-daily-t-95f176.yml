@@ -1,0 +1,24 @@
+id: sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176
+title: sync-to-hdd NVMe→HDD clone fails daily — target UUID gone
+column: backlog
+updated: 2026-12-01 16:36
+brief: 'Found 2026-12-01 during tony-dell ansible base-config inventory (playbook tony-dell-base.yml). sync-to-hdd.timer
+  fires daily but sync-to-hdd.service fails every run: nvme-hdd-clone.sh cannot mount UUID=565f7f54-9eec-47ba-8ea3-fd44a98cba78
+  — that filesystem no longer exists. sda was re-partitioned (sda2=6d519f54-6adb-460a-bc4c-7c40fae7b6d6 79G, sda3=/timeshift
+  385.8G); sdb 931.5G is mounted at /dell-backup. The NVMe root → HDD bootable-backup job has been silently failing
+  since the disk change; last success unknown. Bootable-backup coverage may be dark.'
+priority: high
+tags:
+- ops
+- backup
+- tony-dell
+- found-during-ansible-inventory
+note: 'Decision needed: which disk/partition is the clone target now (sda2 79G likely too small for 224G NVMe root
+  unless used-space-only; sdb /dell-backup 931G is the obvious candidate), then update UUID in scripts + ansible/files/tony-dell/local-bin/nvme-hdd-clone.sh,
+  redeploy, and verify one clean timer run. Also note sync-to-hdd.service is enabled=enabled (runs at boot AND timer)
+  — probably unintended; consider disabling the service and keeping only the timer.'
+ref: OPS-1587
+comms:
+- at: 2026-12-01 16:36
+  from: devin
+  text: found during tony-dell-base ansible inventory 2026-12-01
