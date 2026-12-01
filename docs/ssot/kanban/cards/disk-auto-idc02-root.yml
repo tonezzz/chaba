@@ -2,7 +2,7 @@ id: disk-auto-idc02-root
 title: Disk idc02 / critical
 brief: Disk space on idc02 (/) is running critically low — check the note for the rate and top growers, then free
   space or close the card.
-column: review
+column: done
 review_kind: triage
 generated: disk-trend-watch
 area: monitoring
@@ -10,7 +10,7 @@ priority: high
 note: 100% used (0.6 GiB free)
 help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. tony-dell playbook
   (2026-10-05): mddb backups, pip/go caches, journalctl --vacuum-size, ~/.cache/yt-live-media LRU is 8GiB.'
-updated: '2026-12-01'
+updated: 2026-12-01 20:17
 comms:
 - at: 2026-11-27 08:34
   from: tony
@@ -49,6 +49,16 @@ comms:
     (75%, was 78%). mddb is the steady consumer: idc02 :11023 is a READ-ONLY follower of idc03 leader (14G, no live
     consumers seen); :11028 embed DB 5.1G healthy. Leader idc03:11023=17G @ ~1.94 rev/doc. Full review + compaction
     + replica-necessity carded as MEM-1527. HF cache (~2.8G) still cleanable if more headroom needed.'
+- at: 2026-12-01 20:17
+  from: devin
+  text: '[antigravity] RESOLVED 2026-12-01 20:17 +07: Root cause was a single 115G runaway OpenCode shell output
+    file (~/.local/share/opencode/shell/974f7bb38896bdfdbdcb9023701bfe6f857d0f1a/sh_2316d42e20018hQPfBOZL419HL.out)
+    from a recursive grep on / reading its own .out file. Confirmed no open fd via lsof, removed the file -> /dev/sda1
+    recovered from 100% (666M free) to 61% (175G used / 116G avail). Verified via ansible-playbook playbooks/disk-headroom.yml
+    --limit idc02.'
+- at: 2026-12-01 20:17
+  from: devin
+  text: closed by devin
 action:
   status: done
 claim: {}
