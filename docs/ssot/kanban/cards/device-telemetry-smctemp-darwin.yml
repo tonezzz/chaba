@@ -1,7 +1,7 @@
 id: device-telemetry-smctemp-darwin
 title: 'device-telemetry: use smctemp for Darwin numeric temp (kk-mac)'
 column: doing
-updated: 2026-12-01 18:28
+updated: 2026-12-01 18:31
 priority: medium
 tags:
 - device-telemetry
@@ -55,6 +55,12 @@ comms:
 - at: 2026-12-01 18:28
   from: chaba
   text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-01 18:31
+  from: devin
+  text: 'Verified: smctemp probe already merged to master (ad9ffa2702, 2026-11-26) — agent.py tries ~/.local/bin/smctemp
+    then smctemp, osx-cpu-temp fallback, gpu via -g, thermal_pressure kept. Live check: MDDB device-telemetry/kk-mac/latest
+    temp_c=43.3 zones {cpu:40,gpu:43.3} source=live; HA sensor.kk_mac_temp=42.2C numeric + sensor.kk_mac_temp_cpu/gpu
+    + sensor.kk_mac_temps. Done-condition met; no code change needed.'
 action:
   type: dispatch
   status: running
