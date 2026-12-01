@@ -2,10 +2,11 @@
 # scenario-suite-run.sh <suite> — wrapper around scenario-benchmark.py that
 # turns the suite lock (:8199, TCP bind+listen) into a queue instead of a
 # drop:
-#   * wait up to 30 min per pass for the port to become bindable (holder =
-#     another scenario suite or the hourly smoke tier). Probe = an actual
-#     bind — the same test the benchmark itself makes (a connect-probe is
-#     unreliable here: backlog-1 listeners can refuse new connects).
+#   * wait up to SCENARIO_LOCK_WAIT_MIN (default 50 min) per pass for the port
+#     to become bindable (holder = another scenario suite or the hourly smoke
+#     tier, which can run ~40+ min). Probe = an actual bind — the same test the
+#     benchmark itself makes (a connect-probe is unreliable here: backlog-1
+#     listeners can refuse new connects).
 #   * a refused bind (exit 2) re-enters the wait — simultaneous starters
 #     (e.g. persistent timers making up missed slots on boot) can all see
 #     the port free in the same second and race the bind.
@@ -61,15 +62,16 @@ try: s.bind(("127.0.0.1", int(sys.argv[1])))
 except OSError: sys.exit(1)' "$LOCK_PORT" >/dev/null 2>&1
 }
 
+LOCK_WAIT_MIN="${SCENARIO_LOCK_WAIT_MIN:-50}"
 attempt=0
 while [ "$attempt" -lt 8 ]; do
     attempt=$((attempt + 1))
-    for i in $(seq 30); do
+    for i in $(seq "$LOCK_WAIT_MIN"); do
         free && break
-        echo "scenario lock :$LOCK_PORT held - waiting $i/30 (pass $attempt)"
+        echo "scenario lock :$LOCK_PORT held - waiting $i/$LOCK_WAIT_MIN (pass $attempt)"
         sleep 60
     done
-    free || { echo "scenario lock :$LOCK_PORT held >30m - abandoning this slot"; exit 1; }
+    free || { echo "scenario lock :$LOCK_PORT held >${LOCK_WAIT_MIN}m - abandoning this slot"; exit 1; }
     LOG="$(mktemp -t scenario-suite-run.XXXXXX)"
     "$PY" "$BENCH" --suite "$SUITE" 2>&1 | tee "$LOG"
     rc=${PIPESTATUS[0]}
