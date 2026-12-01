@@ -63,7 +63,13 @@ def annotate(path: str, name: str) -> bool:
             if '"name"' in line:
                 indent = line[:len(line) - len(line.lstrip())]
                 newline = "\r\n" if line.endswith("\r\n") else "\n"
-                replacement = indent + '"name": ' + json.dumps(name) + "," + newline
+                # Preserve the original trailing comma: `name` is the sole
+                # property in sync-opencode-models.py-written entries, so an
+                # unconditional comma leaves invalid JSON (trailing comma
+                # before `}`) and the next strict-JSON consumer dies.
+                comma = "," if line.rstrip().endswith(",") else ""
+                replacement = (indent + '"name": ' + json.dumps(name)
+                               + comma + newline)
                 if line != replacement:
                     lines[i] = replacement
                     tmp = f"{path}.tmp"
