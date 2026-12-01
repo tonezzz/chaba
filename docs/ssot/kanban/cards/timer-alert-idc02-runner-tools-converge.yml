@@ -1,7 +1,7 @@
 id: timer-alert-idc02-runner-tools-converge
 title: Timer runner-tools-converge on idc02 failing
 column: done
-updated: 2026-12-01 18:46
+updated: 2026-12-01 18:57
 priority: high
 tags:
 - timer-alert
@@ -86,6 +86,16 @@ comms:
 - at: 2026-12-01 18:46
   from: tony
   text: closed by tony
+- at: 2026-12-01 18:57
+  from: devin
+  text: '[antigravity] RESOLVED 2026-12-01 (commit 5f3df219cfb + e7db9e3c8bb on master): Root cause: ansible.cfg
+    sets vault_password_file=~/.config/secrets/ansible-vault-password, which does not exist on non-controller hosts
+    (idc02/tony-omen), causing ansible-inventory --host to fail with exit 1. Added dummy vault password fallback
+    in runner-tools-converge.sh, synced idc02 via fleet-repo-sync.yml, and verified runner-tools-converge.service
+    Result=success (status=0, 18:41:58 +07) + audit-runner-tools.yml '
+- at: 2026-12-01 18:57
+  from: devin
+  text: closed by devin
 spec: Investigate the failure of `runner-tools-converge.service` on host `idc02` from the 2026-11-27 00:02 run which
   exited with an error code. Check the systemd user journal using `journalctl --user -u runner-tools-converge.service`
   and consult CMS `timer-timeline-idc02` for context. The host is `idc02` and the target service is `runner-tools-converge.service`.

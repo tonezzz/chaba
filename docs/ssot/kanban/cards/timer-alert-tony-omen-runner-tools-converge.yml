@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-runner-tools-converge
 title: Timer runner-tools-converge on tony-omen failing
-column: backlog
-updated: 2026-12-01 16:26
+column: done
+updated: 2026-12-01 18:57
 priority: high
 tags:
 - timer-alert
@@ -61,6 +61,16 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-01 16:05) of `runner-tools-converge.service` on `tony-omen` result=exit-code
     — investigate journal: `journalctl --user -u runner-tools-converge.service` on the host. See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-01 18:57
+  from: devin
+  text: '[antigravity] RESOLVED 2026-12-01 (commit 5f3df219cfb + e7db9e3c8bb on master): Root cause: ansible.cfg
+    sets vault_password_file=~/.config/secrets/ansible-vault-password, and tony-omen has encrypted host_vars/tony-omen/vault.yml
+    without the controller vault key. Updated runner-tools-converge.sh to skip cleanly (exit 0) when encrypted host_vars
+    cannot be decrypted on a non-controller (tony-dell fleet pass + sync-runner-tools.sh converge it). Verified
+    runner-tools-converge.service on tony-omen Res'
+- at: 2026-12-01 18:57
+  from: devin
+  text: closed by devin
 spec: Investigate the failure of the last run (11-27 00:00) of `runner-tools-converge.service` on the host `tony-omen`.
   Run `journalctl --user -u runner-tools-converge.service` on `tony-omen` to inspect the exit-code failure and review
   the CMS record `timer-timeline-tony-omen`. The done-condition is verified when the root cause of the service exit-code
