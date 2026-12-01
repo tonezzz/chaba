@@ -1,0 +1,90 @@
+---
+title: "embed-pool cold-start vs mddb 15s embed deadline — evidence and decision"
+subtitle: >-
+  Root-caused the recurring mddb-embed-probe HTTP 400s: the query-embed
+  deadline is a hardcoded 15s inside mddb, and every pool upstream can
+  exceed it on cold-load or congestion. Recommendation: keep the deadline,
+  keep bge-m3 resident on all pool upstreams, restore the omen GPU.
+icon: gauge
+date: 2026-12-01
+card: embed-pool-cold-start-exceeds-mddb-embed-18087b
+ref: MEM-1576
+status: done
+owner: devin
+
+summary: |
+  The probe is honestly reporting real recall-path degradation, not a
+  canary bug. mddb embeds every query synchronously under a hardcoded
+  15-second context deadline; the embed-pool-shim upstreams (bge-m3 on
+  tony-omen GPU, con01 and idc02 CPU) exceed that whenever the model was
+  evicted by the 5-minute keepalive or the fleet is congested. 195 failed
+  probe runs in the retained 7-day journal window (21 down-transitions,
+  174 consecutive-down runs — sustained multi-hour episodes, not blips).
+  Live spot-checks: con01 direct embed 27.5s (cold), idc02 0.75s (warm),
+  omen running all models on CPU (GPU dead, OPS-1572 pending reboot).
+
+root_cause:
+  deadline_chain:
+    - "probe -> POST :11023/v1/vector-search (client timeout 60s)"
+    - "mddb handleVectorSearch embeds the query under context.WithTimeout(15s) — services/mddbd/vector_handlers.go:221; same 15s in hybrid_search.go:476, cross_search.go:135, mcp_direct_search.go:55, mcp_direct_advanced.go:382, memory_rag.go:428, vector_projection.go:157 (7 sites, all query surfaces)"
+    - "embed provider = ollama -> POST http://100.102.134.91:11436/api/embed (embed-pool-shim)"
+    - "shim races primaries with EMBED_POOL_TIMEOUT_S=16 — LONGER than mddb's 15s, so for the query path the effective budget is mddb's 15s; the 16s only governs the write path (embedding worker ctx 30s, client 60s, shim 16s effective cap, requeue maxAttempts=50 — no doc loss)"
+    - "on deadline: mddb returns HTTP 400 'failed to embed query: ...' -> probe exit 1 -> embed_outage ops-event on transitions"
+  upstream_state_2026_12_01:
+    tony-omen: "sole-fast upstream but GPU DEAD (NVRM 595.99.02 vs NVML 580.196, OPS-1572 — needs reboot); all models size_vram=0 on CPU at load ~30; bge-m3 resident via keep_alive=-1 but CPU-slow"
+    con01: "CPU-capped 2 cores, default 5m keepalive; direct embed measured 27.5s cold — over deadline even solo"
+    idc02: "CPU, OLLAMA_KEEP_ALIVE=5m, MAX_LOADED_MODELS=1, NUM_PARALLEL=2; direct embed 0.75s warm"
+    idc03-local: "removed from primaries 2026-11-27 (~16s/embed on 15GiB box)"
+    kk-mac: "deferred tier, dead — 4225 consecutive fails, heartbeat_stale"
+  config_drift_found:
+    - "live mddb :11023 env = bge-m3/1024d -> shim :11436 (leader migration done 2026-11-28) but repo stacks/idc03/mddb/mddb.container still says gemini-embedding-2/768d -> :11435 — stale, needs sync"
+    - "shim drop-ins on idc03 evolved past ansible/playbooks/idc03-embed-offload.yml: live primaries are [omen, con01, idc02] via unmanaged zzzzzz-omen-down-fallback.conf (2026-12-01, remove after omen reboot per OPS-1572)"
+    - "probe note bug FIXED in this dispatch: circuits_open listed cap config values (free_keys=6, or_daily_cap=5000, paid_*=N) as open circuits on every run — now only boolean *_open flags are listed"
+
+options_verdict:
+  a_keep_warm: >-
+    PARTIAL / already half-done. omen has keep_alive=-1 + warm script, but
+    the GPU is dead and CPU-resident bge-m3 on a load-30 box still misses
+    15s. The actionable version: extend permanent keepalive to the CPU
+    fallback tier (con01, idc02) so cold-loads stop happening there.
+  b_second_primary: >-
+    ALREADY LIVE as emergency fallback (zzzzzz-omen-down-fallback.conf
+    promotes con01+idc02). Insufficient alone: con01 measured 27.5s cold,
+    and under fleet congestion all CPU upstreams can miss 15s together.
+    Post-omen-reboot keep them deferred, not primary — they were removed
+    from the race for real reasons (con01 2-core cap, idc02
+    MAX_LOADED_MODELS=1 thrash).
+  c_raise_deadline: >-
+    NOT RECOMMENDED. The 15s is deliberate and uniform across all 7
+    query-embed call sites — it is the recall UX bound, not an
+    oversight. Raising it needs a mddb-fork patch + image rebuild +
+    leader/CMS redeploy, treats the symptom, adds no capacity, and makes
+    real Ada recall hang longer during outages. Revisit only if warm-pool
+    fixes prove insufficient.
+  d_downgrade_probe: >-
+    NOT RECOMMENDED as the fix. The signal is honest — vector-search
+    (Ada recall) genuinely fails during these windows. Outages are
+    sustained multi-hour episodes (174 consecutive-down runs), so
+    hysteresis would not have prevented the alert volume. Keep the probe
+    as-is; the cosmetic circuits_open fix above removes misleading
+    evidence from future triage.
+
+recommendation:
+  - "1. OPS-1572 (already carded): reboot tony-omen at Tony's timing — restores the only sub-second upstream; then remove zzzzzz-omen-down-fallback.conf (already in that card's spec)."
+  - "2. NEW small change (needs approval — remote host env edits): set OLLAMA_KEEP_ALIVE=-1 (or >=24h) for bge-m3 on con01 and idc02 ollama so the fallback tier never cold-loads. Warm CPU embeds measured 0.75s (idc02) — far under the 15s deadline; cost is ~1.2-1.8GB RAM per host, zero idle CPU. Ansible-able alongside the shim drop-in management."
+  - "3. Keep mddb's 15s deadline and shim's 16s timeout unchanged — they are correctly layered (query bound vs write-path budget)."
+  - "4. Optional later: if flap noise still annoys after warm-up, add a 2-consecutive-failure hysteresis to embed-probe.py — low value given sustained outages."
+
+verification:
+  - "shim /health 2026-12-01 ~18:40 +07: upstreams [omen,con01,idc02] all alive, kk-mac dead (4225 consec); timeout_s=16"
+  - "direct embeds: con01 27.5s (cold), idc02 0.75s (warm); shim /api/embed 200 in 0.29-0.45s x3"
+  - "probe journal 7d: 195 failed runs = 21 up->down transitions + 174 down-unchanged; all 'HTTP Error 400'"
+  - "mddb journal: write-path embed retries show shim 504 'no upstream answered in time' + EOF — requeueing, no loss"
+  - "embed-probe.state currently 'up'; last runs green"
+
+lessons:
+  - "mddb's query-embed deadline is a hardcoded 15s in 7 call sites (vector_handlers, hybrid_search, cross_search, mcp_direct_*, memory_rag, vector_projection) — it is the recall UX bound, shared by every search surface."
+  - "embed-pool-shim EMBED_POOL_TIMEOUT_S=16 exceeds mddb's 15s query deadline — fine for the write path (worker ctx 30s, requeue), but query embeds effectively have a 15s budget."
+  - "Default ollama OLLAMA_KEEP_ALIVE=5m on CPU upstreams guarantees cold-loads (>15s on con01-class boxes) whenever traffic idles — permanent keepalive is the cheap fix for the fallback tier."
+  - "gemini-ollama-proxy /health 'circuit' mixes boolean *_open flags with int cap/config values — any consumer listing 'truthy' keys will misreport caps as open circuits (fixed in embed-probe.py)."
+  - "Live host env drifts from repo stack files: mddb :11023 runs bge-m3/1024d via shim while stacks/idc03/mddb/mddb.container still declares gemini-embedding-2/768d via :11435."
