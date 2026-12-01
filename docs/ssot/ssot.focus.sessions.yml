@@ -390,6 +390,33 @@ sessions:
         title: Use buttonLabelMessage + MediaWiki message on h3, backup before edit, h3-only scope
     kb_items:
       - docs/ssot/decisions/ssot.technical-decisions.yml (wiki-h3-pluggableauth-button-label)
+  - date: "2026-12-01"
+    focus: tony-dell devin-desktop startup error fix + upgrade + memory relief
+    source: Tony request "fix tony-dell/devin startup error and upgrade to the latest version", then "merge and proceed the card, also improve the memory relief"
+    plan:
+      - Diagnose the devin-desktop launch failure on tony-dell
+      - Upgrade devin-desktop to latest
+      - Codify fix, merge, relieve memory pressure
+    done:
+      - Root cause found via /var/log/syslog: earlyoom SIGTERMed --type=renderer (oom_score_adj=300) whenever MemAvailable<10%; single 8G swap partition ~100% used. Not an app bug.
+      - Deployed earlyoom --avoid '(^|/)(devin-desktop|devin)$' via new ansible/playbooks/earlyoom-avoid-devin-desktop.yml (merged 93b089a)
+      - Upgraded devin-desktop 3.14.30833 -> 3.15.14-1795636274 via ansible apt
+      - Parameterized zram-swap-deploy.yml hosts (zram_deploy_hosts var, merged 2481d32); deployed /dev/zram0 8G zstd prio 100 on tony-dell — swap free 0->~7G
+      - Post-upgrade Agent-mode chunk error fixed by full app restart (stale in-memory manifest vs new files on disk)
+      - Card DEV-1603 moved to review; seat-drift request raised for Tony
+      - Learnings recorded in AGENTS.md tony-dell section (earlyoom signature, post-upgrade restart rule, zram, seat drift, upgrade path)
+    follow_up:
+      - Tony to answer DEV-1603 seat-drift request (keep LXQt :0 / back to xfce :1 / dual-seat)
+      - Watch whether earlyoom exemption shifts too many kills onto chrome renderers
+      - llama-server on tony-dell grew to ~2.3GB RSS and gpu-queue jobs were 502ing — separate issue if it persists
+    next_action: Await DEV-1603 request answer; monitor earlyoom/syslog on tony-dell for the next memory dip
+    decisions:
+      - id: tony-dell-devin-earlyoom-exempt
+        title: Exempt devin-desktop+devin comms from earlyoom victim selection (chrome renderers take the hits instead)
+      - id: tony-dell-zram-8g
+        title: Deploy fleet-standard 8G zstd zram at priority 100 ahead of the nvme swap partition
+    kb_items:
+      - AGENTS.md "Devin on tony-dell — Memory pressure, earlyoom & post-upgrade restart (learned 2026-12-01)"
 
 related_files:
   - docs/ssot/ssot.focus.current.yml
