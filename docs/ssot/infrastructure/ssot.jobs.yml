@@ -2319,6 +2319,41 @@ jobs:
     Decision + evidence: Education:Ansible-Galaxy-Collections-For-Chaba-Efficiency
     (sections 7-10). Declare + render + install with
     render-jobs.py --host tony_dell --ids ansible-runner-tool-guard --install.'
+- id: ansible-disk-headroom
+  name: Ansible disk headroom guard (fleet disk probe -> board card)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 07:25:00'
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/disk-headroom.yml'
+  exec: /usr/bin/ansible-playbook playbooks/disk-headroom.yml
+  note: 'Daily read-only fleet disk guard. Probes every inventory host''s
+    root/scratch/data mounts against crit_pct/warn_pct thresholds and alerts
+    via board-api card ansible-disk-headroom-alert only when a host crosses a
+    threshold or goes unreachable (heartbeat comments suppressed otherwise).
+    Writes per-host reports to reports/ansible-benchmark/disk/. Complements
+    ansible-runner-tool-guard (07:10) and config-drift-audit (06:47) as the
+    scheduled Ansible fleet-guard lane. Requires collections from
+    ansible/requirements.yml on the controller. Declare + render + install
+    with render-jobs.py --host tony_dell --ids ansible-disk-headroom --install.'
+- id: ansible-fleet-services
+  name: Ansible fleet service audit (ssot health diff -> board card)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 07:40:00'
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/audit-fleet-services.yml'
+  exec: /usr/bin/ansible-playbook playbooks/audit-fleet-services.yml
+  note: 'Daily read-only fleet service audit. Diffs each inventory host''s
+    declared ssot.health.yml services against live systemd state and alerts
+    via board-api only on drift (no heartbeat spam). Pairs with
+    ansible-disk-headroom (07:25) so the two fleet guards run back-to-back
+    after the runner-tool guard. Declare + render + install with
+    render-jobs.py --host tony_dell --ids ansible-fleet-services --install.'
 - id: config-drift-audit
   name: Ansible host-config drift audit (report-mode playbook sweep -> board card)
   host: tony_dell
