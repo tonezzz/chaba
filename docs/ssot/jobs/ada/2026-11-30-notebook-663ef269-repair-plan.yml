@@ -1,0 +1,262 @@
+title: Notebook 663ef269 (Tony - Memory) repair — read-only implementation plan
+date: 2026-11-30
+card: ~  # no dedicated card found at plan time; file one if this is approved
+dispatch: dispatch-wt-20261130-194207-produce-a-read-only-implementa
+status: plan-only   # read-only dispatch — nothing below has been executed
+
+summary: |
+  NotebookLM notebook 663ef269-4513-4241-9775-bb220e22535a ("Tony - Memory",
+  the shared deep-tier archive for the tony/kk/chaba/dev Ada lanes) has
+  outgrown notebooklm-py's streamed-RPC response cap, so calls through
+  notebooklm-rest on idc02 fail with RPCResponseTooLargeError. This plan
+  enumerates every repoint target, compares rotate / bump / split, and lists
+  the validation commands. Recommended path: ROTATE — create a fresh memory
+  notebook, repoint the ~11 lane env files + REST key scopes + one repo
+  constant, and leave 663ef269 frozen as the cold archive.
+
+failure_model:
+  what: |
+    RPCResponseTooLargeError is raised by teng-lin/notebooklm-py when a
+    batchexecute streaming response exceeds the configured byte cap
+    (src/notebooklm/_web/transport/streaming_post.py). Verified against the
+    pinned and latest releases:
+      - MAX_RPC_RESPONSE_BYTES = 50 MiB — default for EVERY streamed RPC
+        (sources.list, notebooks.get, sources.add_*, artifacts.*, etc.)
+      - chat.ask alone gets chat_response_max_bytes, default 256 MiB —
+        upstream fix for issue #1836 (~270+ sources blow the 50 MiB cap via
+        notebook-state sync bytes), merged 2026-07-09 and PRESENT in the
+        pinned 0.8.2 AND unchanged in latest 0.8.6.
+    notebooklm-py logs each failure as
+    `RPC <METHOD> failed after <t>s: RPCResponseTooLargeError ...`
+    (transport/executor.py ~L443-453, type(exc).__name__), so
+    `podman logs notebooklm-rest | grep RPCResponseTooLargeError` both counts
+    and identifies the failing RPC method.
+  where_it_runs: |
+    notebooklm-py is deployed in exactly ONE place: the notebooklm-rest
+    container on idc02 (:3011), image localhost/notebooklm-rest built from
+    stacks/tony-dell/notebooklm-rest/ (requirements.txt pins
+    notebooklm-py==0.8.2; Dockerfile pip-installs it). The `nlm` CLI and the
+    notebooklm-mcp MCP server on mn01 are jacob-bd/notebooklm-mcp-cli — a
+    DIFFERENT codebase with no RPCResponseTooLargeError and no equivalent
+    cap — so nlm-side commands (source list/add, notebook get, query) keep
+    working on the oversized notebook. That asymmetry is the repair lever:
+    validation and any migration reads can run on mn01 while REST is broken.
+  blast_radius: |
+    Consumers of 663ef269 via notebooklm-rest (all degrade to "NLM deep
+    recall unavailable" — MDDB fast tier unaffected):
+      - Ada lane recall escalation (ConversationMemory -> NotebooklmClient
+        -> POST /v1/notebooks/{id}/chat/ask, ~26s path)
+      - ada_remember NotebookLM mirror writes + transcript persistence to
+        the memory group (POST .../sources/text)
+      - lane-retention.py uploads do NOT use REST — they ssh to mn01 and
+        `podman exec notebooklm-mcp nlm source add/list`, so transcript
+        archiving likely still works; only dedup's `source list` is on the
+        mcp-cli stack.
+    notebooklm-mcp-cli consumers (nlm, Devin's notebooklm MCP, KB-sync
+    helpers) are unaffected by the cap but DO read/write the same notebook.
+
+repoint_list:
+  principle: |
+    Every consumer resolves the notebook by literal UUID. Grep each target
+    for the literal `663ef269` (and the full UUID) rather than trusting var
+    names — NOTEBOOKLM_NOTEBOOK_IDS_JSON is a JSON map, NOTEBOOKLM_NOTEBOOK_ID
+    (singular) and NOTEBOOKLM_MEMORY_NOTEBOOK_ID (legacy per-lane var, still
+    referenced in lane-retention.py's comment) may also carry it.
+  repo:   # lands via normal branch/PR — no live edits from a dispatch
+    - file: scripts/ada/lane-retention.py
+      line: 98
+      change: NB_MEMORY = "<new-id>"   # LANES tony/kk/chaba/dev all alias NB_MEMORY (lines 113,122,141,157); michael keeps NB_MICHAEL
+    - file: docs/ssot/apps/ssot.apps.ada_ha.yml
+      line: 112
+      change: group-map text "Tony groups: memory=663ef269" -> new id prefix (keep infra/apps/kb/ops prefixes)
+    - file: docs/ssot/jobs/ada/2026-11-17-lane-retention.yml
+      line: 29-30
+      change: append a rotation note to the notebook_map decision (do not rewrite history)
+  host_env_files:   # ~/.config/secrets/ on each host; edit + restart owning unit
+    idc03:
+      - tony-ha/backend.env      # ada-ha-tony.service :8002 — carries NOTEBOOKLM_NOTEBOOK_IDS_JSON (+ maybe NOTEBOOKLM_NOTEBOOK_ID)
+      - kk-ha/backend.env        # ada-kk.service :8007
+      - ada-ha/backend.env       # ada-ha-ada.service :8006
+      - ada-chaba.env            # ada-chaba.service :8008
+      - ada-dev.env              # ada-dev.service (inactive twin)
+      - ada-kk-dev.env           # ada-kk-dev.service (inactive twin)
+      - michael-ha/backend.env   # ada-ai-kraut :8003 — grep first; his memory group should be 1c12d5c8, repoint ONLY if 663ef269 appears
+      - ada-pi-pwa.env           # preserved but service removed 2026-11-17 — optional
+    tony-omen:
+      - ada-dev.env              # ada-dev.service (active dev lane)
+      - ada-kk-dev.env           # ada-kk-dev.service (active dev lane)
+    mn01:
+      - ada-ha-tony.env          # ada-ha-tony.service standby (disabled-but-running)
+      - ada-ha-michael.env       # ada-ha-michael.service standby — grep first (expect 1c12d5c8)
+    con01:
+      - tony-ha/backend.env      # warm-standby copy restored from idc03's daily secrets-backup tarball — self-heals on next restore; no manual edit needed (inert until failover)
+    note: |
+      Same file set as the 2026-11-25 NOTEBOOKLM_REST_BASE_URL repoint
+      (docs/ssot/jobs/ada/2026-11-25-notebooklm-rest-repoint.yml) — that job
+      proved the inventory; re-verify with grep, don't assume.
+  rest_key_scopes:
+    host: idc02
+    file: ~/.config/secrets/notebooklm-rest-api.env
+    var: NOTEBOOKLM_REST_KEY_SCOPES
+    change: |
+      JSON map; the ada-tony scoped key's `notebooks` allowlist contains
+      663ef269 (the "5 tony notebooks" memory/infra/apps/kb/ops set per
+      ssot.services.yml). Add the NEW id to that list — RECOMMEND keeping
+      the old id too so the ada-tony key can still read the frozen archive
+      during transition; drop it later if desired. Grep the whole file for
+      663ef269 first (michael's key should not list it). Then
+      `systemctl --user restart notebooklm-rest` — env is read at start.
+      Without this step every call to the new notebook 403s even after env
+      repoint (documented gotcha, ssot.apps.ada-memory-banks.yml:78).
+  explicitly_not_affected:   # verified — do NOT repoint
+    - KB-sync notebook fdfd3483-6b7e-4cb0-85f3-7f060698769c — scripts/notebooklm-kb-sync.py, notebooklm-query.py, nlm-status, nlm-pr-draft, nlm-explain-log, chaba-ask, bench-kb-search.py, ssot.values.yml notebooklm.sync.notebook_id
+    - Devin session archive 009b3efe-ff58-40bc-9a3b-9ec946b38deb — notebooklm-compaction.sh, notebooklm-recall.sh, devin-archive-sessions.sh, devin-chunked-extract.sh, devin-session-end.sh, ssot.test-manifest.yml, ssot.devin.maintenance.yml
+    - "Ada — Transcript Archive" c36cd0fc-ca98-484a-a2bd-b1ee405f3773 — scripts/ada/transcript-archive.py (ADA_ARCHIVE_NOTEBOOK; a DIFFERENT archive job from lane-retention — easy to confuse)
+    - scripts/nlm/nlm_batch.py — creates ephemeral notebooks per run
+    - Other group notebooks (infra=be2d05c6…, apps=fdbb97d0…, kb=c28b6ab9…, ops=76a31e03… prefixes; full ids live in the env JSON) and michael's set — repoint only if they independently hit the cap (check source_count in validation)
+
+options:
+  rotate:
+    verdict: recommended
+    steps: |
+      1. `ssh mn01 'podman exec -i notebooklm-mcp nlm notebook create "Tony - Memory" --json'`
+         (or REST POST /v1/notebooks) -> NEW_ID
+      2. Apply repoint_list (repo PR + host env edits + KEY_SCOPES + restarts)
+      3. Optional seed: `nlm source add <new> --text ... --title "archive-index"`
+         noting old notebook id/title so future humans/agents find history
+      4. Leave 663ef269 untouched — frozen cold archive; deletion is a
+         separate Tony decision, not part of repair
+      5. Update SSOT group map + append rotation note to lane-retention job doc
+    pros:
+      - Fixes EVERY RPC immediately — new notebook has few sources
+      - Zero code/deploy risk; pure config repoint with proven precedent (2026-11-25 repoint)
+      - Preserves append-only archive semantics; old data still browsable in NotebookLM UI
+      - nlm/mcp-cli path unaffected throughout (it never had the cap)
+    cons:
+      - Deep-tier recall history splits at rotation — NLM recall only sees
+        post-rotation sources (MDDB fast tier, the primary recall path, is unaffected)
+      - Recurrence is certain — the notebook grows until it hits the cap again
+    recurrence_note: |
+      ~100 sources on 2026-10-26 (dead-mcp-triage) -> failing by ~2026-11-30.
+      Growth drivers: weekly lane-retention transcript batches (tony/kk/
+      chaba/dev -> NB_MEMORY), ada_remember mirrors to the `general` bank
+      (notebooklm_group: memory), "Correction:" sources. If per-session
+      transcript writes still run inside ada-voice (SSOT line 112 says
+      "transcripts persist to the memory group" — verify against ada-voice
+      repo/journals), that is the dominant writer. Mitigation to card
+      separately: a source_count watchdog (extend memory-banks-audit.mjs or
+      add a check in lane-retention) + scheduled rotation, i.e. the split
+      option below.
+  bump_notebooklm_py:
+    verdict: not a fix (by itself)
+    detail: |
+      requirements.txt pins 0.8.2; latest is 0.8.6 (2026-10-29). Verified
+      in source: MAX_RPC_RESPONSE_BYTES is still 50 MiB for all non-chat
+      RPCs in 0.8.6, and the chat cap is the same 256 MiB since 0.8.0.
+      A version bump changes NOTHING for this failure unless the live
+      image somehow predates 0.8.2 (check `podman exec notebooklm-rest
+      pip show notebooklm-py` — the chat-cap fix landed before 0.8.2, so
+      even then only chat.ask is affected).
+      0.8.3-0.8.6 DO carry worthwhile auth fixes (expired cold-start
+      sessions #2461/#2464, tokenless recovery #2465, signed-out
+      misclassification #2479) — do the bump as hygiene in the same
+      window, but it is not the repair.
+    effort: low (one-line pin + deploy.sh rebuild + restart on idc02)
+  raise_the_cap_patch:
+    verdict: optional stopgap, not recommended as primary
+    detail: |
+      notebooklm-py exposes the knob: NotebookLMClient.from_storage(...,
+      chat_response_max_bytes=N) is a supported arg in 0.8.2, and
+      MAX_RPC_RESPONSE_BYTES is read at call time so
+      `import notebooklm._web.transport.streaming_post as s;
+       s.MAX_RPC_RESPONSE_BYTES = N` in app.py raises the generic cap.
+      A ~5-line app.py change + image rebuild buys time without rotating,
+      but response size/memory/latency grow with the notebook and the cap
+      will be hit again — treat as bridge only if rotation is delayed.
+    effort: low-medium (code change + rebuild + restart)
+  split:
+    verdict: right long-term shape, wrong first move
+    detail: |
+      Shard the memory notebook by time (monthly) or lane. Bounds every
+      notebook permanently and probably improves recall precision. But it
+      needs a shard router that does not exist: NOTEBOOKLM_NOTEBOOK_IDS_JSON
+      maps group->single id; ada-voice (separate repo) would need shard
+      selection for recall/writes, lane-retention.py would need date-based
+      shard pick, and REST KEY_SCOPES would need every shard id. Do this
+      only if post-rotation growth proves fast enough to recur within
+      weeks — decide from the measured source_count/runway in validation.
+    effort: high (multi-repo + schema + consumer changes)
+
+validation:
+  pre_repair_diagnostics:   # all read-only
+    - >-
+      ssh mn01 'podman exec -i notebooklm-mcp nlm notebook get
+      663ef269-4513-4241-9775-bb220e22535a --json' | jq '.source_count'
+      — source count via mcp-cli (no size cap; proves notebook reachable
+      and sizes the problem). If jq path differs, try `.notebook.source_count`.
+    - >-
+      ssh idc02 'podman logs notebooklm-rest --since 168h 2>&1 |
+      grep RPCResponseTooLargeError | tail -20'
+      — count AND identify the failing RPC method (log line carries
+      `RPC <METHOD> failed ... RPCResponseTooLargeError`).
+    - >-
+      ssh idc02 'podman logs notebooklm-rest --since 168h 2>&1 | grep -oE
+      "RPC [A-Z_]+ failed after [0-9.]+s: RPCResponseTooLargeError" |
+      sort | uniq -c' — per-method breakdown (chat.ask vs sources.*).
+    - >-
+      ssh idc02 'podman exec notebooklm-rest pip show notebooklm-py |
+      head -2' — confirm live pin is 0.8.2 (rules out stale-image theory).
+    - >-
+      curl -s -o /dev/null -w '%{http_code}\n' -H "X-API-Key: <scoped-key>"
+      http://100.123.163.11:3011/v1/notebooks/663ef269-4513-4241-9775-bb220e22535a/sources
+      — 502 = failing endpoint confirmed; 200 = sources list still fits.
+    - >-
+      Repeat the nlm notebook get source_count for the OTHER group
+      notebooks (full ids from env NOTEBOOKLM_NOTEBOOK_IDS_JSON) — if any
+      is also near the threshold, rotation scope may need widening.
+  post_repair:
+    - >-
+      ssh mn01 'podman exec -i notebooklm-mcp nlm notebook get <new-id>
+      --json' | jq '.source_count' — new notebook exists and is small.
+    - >-
+      grep -rl 663ef269 ~/.config/secrets/ on idc03, tony-omen, mn01 —
+      only .bak/archive files should remain (same verification pattern as
+      the 2026-11-25 repoint).
+    - >-
+      For each restarted lane: tr '\\0' '\\n' < /proc/<MainPID>/environ |
+      grep NOTEBOOKLM — confirm new id in NOTEBOOKLM_NOTEBOOK_IDS_JSON.
+    - >-
+      curl -H "X-API-Key: <ada-tony key>"
+      http://100.123.163.11:3011/v1/notebooks/<new-id> — 200 proves
+      KEY_SCOPES was updated (403 = scope missed).
+    - >-
+      journalctl --user -u ada-retention-tony --since <next Sun run> on
+      idc03 — uploads land on the new notebook; state file
+      ~/.cache/ada-lane-retention.json records notebook=<new-id>.
+    - >-
+      ssh idc02 'podman logs notebooklm-rest --since <restart> 2>&1 |
+      grep -c RPCResponseTooLargeError' — 0 on new-notebook traffic.
+    - >-
+      End-to-end recall proof: trigger an Ada deep-recall (low-confidence
+      MDDB path or explicit detail request) on ada-ha-tony and confirm a
+      chat/ask answer returns instead of degraded recall.
+
+rollback: |
+  Env edits are per-file sed-able; keep <env>.bak-nbmrotate-<date> next to
+  each file (house pattern). lane-retention NB_MEMORY is a one-line git
+  revert. KEY_SCOPES: keep the old id in the allowlist so rollback is just
+  re-pointing envs back — no REST restart needed for the old id to keep
+  working (it was never removed from scopes). Old notebook 663ef269 is
+  never modified, so rollback loses nothing.
+
+open_questions:
+  - Does ada-voice still write per-session transcripts to the memory group
+    via REST (SSOT says yes, lane-retention doc implies it died)? Check
+    ada-voice repo + lane journals for POST .../sources/text to 663ef269 —
+    determines whether double-archival explains the fast growth.
+  - Exact failing RPC method — resolved by the per-method log breakdown
+    above; if it is chat.ask exceeding even 256 MiB, rotation is still the
+    fix but note the notebook is exceptionally large.
+  - Whether Google-side NotebookLM has a hard source ceiling that add_text
+    will hit before our client caps — watch for a different error class
+    post-rotation.
