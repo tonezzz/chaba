@@ -1,7 +1,7 @@
 id: tony-dell-devin-earlyoom-startup-fix
 title: tony-dell devin-desktop startup error — earlyoom was SIGTERMing the renderer; fixed + upgraded to 3.15.14
 column: done
-updated: 2026-12-01 21:29
+updated: 2026-12-01 21:32
 brief: 'devin-desktop on tony-dell died ~10-20s after every launch (watchdog restart loop all day). Root cause:
   earlyoom SIGTERMed the --type=renderer process whenever MemAvailable<10% — Electron sets renderer oom_score_adj=300
   so it is the favourite victim; box has one 8G swap partition chronically ~100% used. syslog kill timestamps matched
@@ -201,6 +201,12 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261201-210141-remaining-work-1-merge-origin-,
     branch dispatch/20261201-210141-remaining-work-1-merge-origin- on con01'
+- at: 2026-12-01 21:32
+  from: devin
+  text: 'Session learnings landed on master (46cbb44): AGENTS.md tony-dell section now records the earlyoom signature
+    + syslog check, the post-upgrade restart rule (stale chunk manifest -> Agent-mode import error), zram0 deployment,
+    seat drift, and upgrade paths; ssot.focus.sessions.yml has the session entry. Note: another session already
+    updated the AGENTS.md seat refs :1->:0 upstream — merged cleanly. Still awaiting the seat-drift request answer.'
 action:
   type: dispatch
   status: done
