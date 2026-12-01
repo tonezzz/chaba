@@ -16,6 +16,9 @@
 #   /etc/sudoers.d/{99-barrierc-renice,sync-shutdown,tony-dell-assistant}
 #     -> verbatim codification (99-barrierc-renice gains /usr/bin/chvt *
 #        which barrier-pin-vt.sh needs via `sudo -n chvt` — 2782 calls/30d)
+#   /etc/sudoers (main file) -> strips hand-added `tony ALL=(ALL)
+#     NOPASSWD: ALL` line found after @includedir 2026-12-01 (a second
+#     NOPASSWD:ALL source that survived the 90-tony flip)
 #   /etc/systemd/system/{etc-snapshot,etc-snapshot.timer,ollama,
 #     sync-to-hdd,sync-to-hdd.timer,tailscale-serve-8080}
 #     -> verbatim unit files
@@ -151,6 +154,19 @@
         label: "{{ item }}"
       when: tony_dell_base_apply | bool
 
+    - name: Remove hand-added NOPASSWD:ALL line from main /etc/sudoers
+      # Found 2026-12-01: `tony ALL=(ALL) NOPASSWD: ALL` sat in /etc/sudoers
+      # itself (after @includedir) — a second NOPASSWD:ALL source outside
+      # sudoers.d that survived the 90-tony flip. 90-tony provides
+      # password-required ALL; this line must stay gone.
+      ansible.builtin.lineinfile:
+        path: /etc/sudoers
+        regexp: '^tony ALL=\(ALL\) NOPASSWD: ?ALL\s*$'
+        state: absent
+        validate: "/usr/sbin/visudo -cf %s"
+      become: true
+      when: tony_dell_base_apply | bool
+
     - name: Deploy codified system units (files/tony-dell)
       ansible.builtin.copy:
         src: "{{ dell_files }}/units/{{ item }}"
@@ -173,7 +189,7 @@
 
     - name: Deploy wan-failover units (scripts/ canonical copies)
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../scripts/tony-dell-wan-failover.{{ item }}"
+        src: "{{ playbook_dir }}/../../scripts/tony-dell-wan-failover.{{ item }}"
         dest: "/etc/systemd/system/tony-dell-wan-failover.{{ item }}"
         owner: root
         group: root
