@@ -1,7 +1,7 @@
 id: sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176
 title: sync-to-hdd NVMe→HDD clone fails daily — target UUID gone
 column: doing
-updated: 2026-12-01 19:00
+updated: 2026-12-01 19:13
 brief: 'Found 2026-12-01 during tony-dell ansible base-config inventory (playbook tony-dell-base.yml). sync-to-hdd.timer
   fires daily but sync-to-hdd.service fails every run: nvme-hdd-clone.sh cannot mount UUID=565f7f54-9eec-47ba-8ea3-fd44a98cba78
   — that filesystem no longer exists. sda was re-partitioned (sda2=6d519f54-6adb-460a-bc4c-7c40fae7b6d6 79G, sda3=/timeshift
@@ -54,6 +54,10 @@ comms:
     by UUID at /mnt/hdd-root, verifies mounted UUID via findmnt, rsyncs / into the subdir — restic repos at fs root
     are safe from --delete. Service enablement removed (stray multi-user.target.wants symlink deleted; unit has
     no [Install] so systemctl disable could not drop it — removed file '
+- at: 2026-12-01 19:13
+  from: chaba
+  text: 'stagnation gate: halt verdict 1/2 (noul p=0.515876087975018 choice=halt backends={''noul'': ''jevos'',
+    ''choice'': ''jevos''}) — one more interval before killing'
 action:
   type: dispatch
   status: running
