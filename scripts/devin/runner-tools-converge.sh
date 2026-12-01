@@ -74,6 +74,11 @@ fi
 LOCAL_HOST="$(hostname -s 2>/dev/null || hostname)"
 LOCAL_HOST="${LOCAL_HOST%%.*}"
 if ! inv_err="$(ansible-inventory --host "$LOCAL_HOST" 2>&1 >/dev/null)"; then
+  if [ "${ANSIBLE_VAULT_PASSWORD_FILE:-}" = "$WORK/vault-dummy" ] \
+    && printf '%s' "$inv_err" | grep -q 'Decryption failed'; then
+    say "SKIP: host '$LOCAL_HOST' has encrypted host_vars and no vault password file here — converged by controller fleet pass & sync-runner-tools.sh (exit 0)"
+    exit 0
+  fi
   say "FAIL: ansible-inventory --host '$LOCAL_HOST' failed — cannot scope convergence to self: $inv_err"
   exit 1
 fi
