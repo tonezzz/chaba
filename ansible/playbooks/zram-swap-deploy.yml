@@ -9,17 +9,18 @@
 # swapfile, raises CommitLimit and gives earlyoom a real swap arm instead of
 # a permanently-true one. zram is virtual until pages are swapped in.
 #
-# Sizing is opt-in via play vars / -e, no inventory edits required:
-#   ansible-playbook playbooks/zram-swap-deploy.yml --check --diff --limit idc03
-#   ansible-playbook playbooks/zram-swap-deploy.yml --limit idc03
-#   ansible-playbook playbooks/zram-swap-deploy.yml --limit idc03 -e zram_enabled=false
+# Sizing is opt-in via play vars / -e, no inventory edits required.
+# Target host is opt-in too (default idc03, the original OPS-1511 case):
+#   ansible-playbook playbooks/zram-swap-deploy.yml --check --diff
+#   ansible-playbook playbooks/zram-swap-deploy.yml -e zram_deploy_hosts=tony-dell
+#   ansible-playbook playbooks/zram-swap-deploy.yml -e zram_deploy_hosts=idc03 -e zram_enabled=false
 #
 # Rollback (keeps the kernel extras package, which is harmless):
-#   ansible-playbook playbooks/zram-swap-deploy.yml --limit idc03 -e zram_enabled=false
+#   ansible-playbook playbooks/zram-swap-deploy.yml -e zram_deploy_hosts=<host> -e zram_enabled=false
 #   or on the host: swapoff /dev/zram0 && systemctl disable --now zram-swap.service
 
 - name: Deploy compressed zram swap
-  hosts: idc03
+  hosts: "{{ zram_deploy_hosts | default('idc03') }}"
   gather_facts: true
   become: true
   serial: 1
@@ -90,7 +91,7 @@
     - name: Preview zram service state in check mode
       ansible.builtin.debug:
         msg: >-
-          idc03: check mode — would enable and
+          "{{ inventory_hostname }}: check mode — would enable and
           {{ zram_enabled | ternary('start', 'stop') }} zram-swap.service;
           rerun without --check to converge
       when: ansible_check_mode
