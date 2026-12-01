@@ -1,0 +1,27 @@
+---
+# runner-agent cap (managed by ansible/playbooks/runner-cap.yml)
+runner_cap: 2
+runner_max_load_pc: 0.7
+
+# Wave 1 pilot secret slots (active systemd consumers on tony-dell).
+# Encrypted payloads live in host_vars/tony-dell/vault.yml under `secrets_vault`.
+secrets_slots:
+  - name: ada-pi-pwa.env
+    consumers:
+      - ada-pi-pwa.service
+  - name: gpu-queue.env
+    consumers: []
+  - name: litellm-chaba.env
+    consumers:
+      - oswe-shim.service
+  - name: nodered-ha.env
+    consumers:
+      - ha-card-snapshot.service
+  - name: notebooklm-rest-api.env
+    consumers:
+      - ada-ha-michael.service
+      - ada-ha-tony.service
+  - name: restic-dell.env
+    consumers:
+      - dell-restic-critical.service
+      - dell-restic-home.service
