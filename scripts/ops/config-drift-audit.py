@@ -49,6 +49,7 @@ AUDITS = [
     ("playbooks/tony-macbook-base.yml", "tony-macbook"),
     ("playbooks/mn01-base.yml", "mn01"),
     ("playbooks/tony-omen-base.yml", "tony-omen"),
+    ("playbooks/tony-omen-services.yml", "tony-omen"),
     ("playbooks/tony-dell-base.yml", "tony-dell"),
 ]
 

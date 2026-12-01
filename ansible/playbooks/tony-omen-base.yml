@@ -22,20 +22,23 @@
 #        trade-automation is parked disabled)
 #   ~/.local/bin + ~/.config/systemd/user junk sweep (*.bak* / *~)
 #
-# Deliberately NOT touched:
+# The timer/service layer + user crontab moved to
+# playbooks/tony-omen-services.yml (2026-12-01, card
+# tony-omen-base-followups): chaba-assessment.* canonical assessment,
+# overnight-assessment.* retired, yomi-* secrets via EnvironmentFile,
+# crontab declared.
+#
+# Deliberately NOT touched here (handled elsewhere):
 #   * zram-swap.service — already codified by playbooks/zram-swap.yml
 #     (ansible/systemd/zram-swap.service, byte-identical).
-#   * The timer/service layer (chaba-assessment + overnight-assessment
-#     BOTH fire 02:00 daily AND cron runs overnight-assessment.mjs at
-#     02:00 — triple coverage, needs a canonical pick before codifying;
-#     chaba-backup*, yomi-* likewise) — carded, see session 2026-12-01.
-#   * yomi-api.service — contains plaintext POSTGRES_PASSWORD; flagged
-#     for secrets migration, not codified here.
+#   * The timer/service layer + user crontab + yomi-* secrets —
+#     codified in playbooks/tony-omen-services.yml (2026-12-01, card
+#     tony-omen-base-followups): chaba-assessment.* is the canonical
+#     overnight assessment, overnight-assessment.* retired, secrets via
+#     ~/.config/secrets/ EnvironmentFile.
 #   * Disabled units (tigervnc-x0, x11vnc-gdm, omen-cam-mjpeg,
 #     caddy-mddb) — parked state owned by ssot.audit.hosts.yml.
 #   * NM WiFi profiles — PSKs stay out of git (R4) pending vault flow.
-#   * User crontab (8 entries, several overlapping the timer layer) —
-#     carded with the duplication finding.
 #   * systemd-logind is never restarted; unit changes only daemon-reload.
 #
 # Usage (from ansible/ on the controller):
