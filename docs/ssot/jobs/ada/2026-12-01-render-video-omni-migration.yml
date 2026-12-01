@@ -1,0 +1,93 @@
+title: ada_render_video migrated off dead Veo 3.1 Preview onto gemini-omni-1.2-flash
+subtitle: OPS-1553 / card ada-render-video-dead-veo-3-1-preview-sh-d4f4df — new
+  Interactions-API lane plus same-lane video extension; committed on ada-voice
+  branch dispatch/20261201-render-video-omni (46ac49f), not yet pushed/deployed
+icon: video
+
+planning:
+  goal: |
+    Every ada_render_video call has failed since 2026-10-22 when Google shut
+    down all Veo 3.1 Preview models; prod has no ADA_RENDER_VIDEO_MODEL or
+    ADA_GEMINI_API_BASE override. Move the tool to gemini-omni-1.2-flash via
+    the Gemini Interactions API, add video extension (unblocks
+    ada-kk-dance-party-video-longer), and fix stale cost metering.
+  scope: |
+    ada-voice repo only — backend/tools.d/ada_render_video.py,
+    backend/tools.d/manifest.yml, tests/test_render_video.py. No push, no
+    staging/prod deploy (deploy-ada.sh flow is a separate gated step).
+  owner: devin (dispatch 20261201-185151, host mn01)
+  related_focus:
+    - label: ada-render-video-dead-veo-3-1-preview-sh-d4f4df
+      file: docs/ssot/kanban/cards/ada-render-video-dead-veo-3-1-preview-sh-d4f4df.yml
+    - label: ada-kk-dance-party-video-longer
+      file: docs/ssot/kanban/cards/ada-kk-dance-party-video-longer.yml
+
+processing:
+  status: completed
+  started_at: 2026-12-01T18:52:00+07:00
+  steps:
+    - id: 1
+      label: Rewrite submit/poll/download lane for Interactions API
+      status: completed
+      notes: |
+        POST {ADA_GEMINI_API_BASE|generativelanguage}/v1beta/interactions
+        with background:true, store:true; input[] items type=video|image|text;
+        response_format {type:video, aspect_ratio, resolution, duration};
+        generation_config.video_config.task. Poll GET /v1beta/interactions/<id>
+        until status=completed; clip extracted from steps[].content[]
+        type=video as base64 'data' or 'uri'. Operation resume accepts
+        'interactions/<id>', bare ids, and legacy models/.../operations/...
+        names — _finish dispatches on the 'interactions/' prefix.
+    - id: 2
+      label: Add extension lane
+      status: completed
+      notes: |
+        extend=<3-10s> + source_video='last'|<mp4 url>. 'last' prefers
+        previous_interaction_id chaining off the remembered render_state
+        entry (no re-upload, no 15s input cap, works past 15s total);
+        foreign clips go through the Files-API resumable upload
+        (POST /upload/v1beta/files, ACTIVE-state poll). 30s total cap
+        pre-checked only when cumulative length is known — upload-extends
+        record video_secs=None so the API enforces honestly.
+    - id: 3
+      label: Metering + manifest
+      status: completed
+      notes: |
+        _RATE_PER_SEC gains a 'gemini-omni' tier (360p .023 / 720p .07 /
+        1080p .104 / 4k .21 per sec); _FALLBACK_RATE .07 replaces the stale
+        flat $0.10/s. manifest timeout_s 220 -> 360 (upload + poll headroom).
+        ADA_RENDER_VIDEO_OPEN gate, daily_cap_usd 5.0, kill-switch gates
+        unchanged. Legacy Veo predictLongRunning lane retained for
+        non-Omni ADA_RENDER_VIDEO_MODEL overrides.
+    - id: 4
+      label: Tests + lint
+      status: completed
+      notes: |
+        tests/test_render_video.py grew to 59 tests (Omni submit/poll/clip
+        extraction, extension chain + upload paths, operation normalization,
+        metering). All pass via unittest (no pytest in .venv on mn01);
+        scripts/tool-lint.py clean apart from pre-existing warnings.
+
+outcome:
+  result: |
+    Committed 46ac49f on ada-voice branch dispatch/20261201-render-video-omni
+    (base origin/main 1c9e208). NOT pushed and NOT deployed — prod picks up
+    the Omni default automatically on the next deploy-ada.sh run since no
+    env overrides exist. First live render is still gated by
+    ADA_RENDER_VIDEO_OPEN=1 + daily_cap_usd.
+  verify: |
+    cd ~/CascadeProjects/ada-voice && git log dispatch/20261201-render-video-omni -1
+    # after merge+deploy on idc03: ADA_RENDER_VIDEO_OPEN=1 lane call with
+    # prompt + secs=8 should return ok:true with a video_url; check
+    # usage_ledger source='render_video' rows show model gemini-omni-1.2-flash.
+  artifacts:
+    - repo: ada-voice
+      ref: dispatch/20261201-render-video-omni @ 46ac49f
+      files:
+        - backend/tools.d/ada_render_video.py
+        - backend/tools.d/manifest.yml
+        - tests/test_render_video.py
+    - prior_art:
+        - docs/ssot/jobs/ada/2026-11-30-kk-dance-video-omni-extension.yml
+        - docs/ssot/jobs/ada/2026-11-30-kk-dance-video-source-reuse.yml
+        - scripts/ada/omni-video-extend.py (chaba; recipe ported)
