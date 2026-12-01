@@ -1,7 +1,7 @@
 id: sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176
 title: sync-to-hdd NVMe→HDD clone fails daily — target UUID gone
-column: doing
-updated: 2026-12-01 19:51
+column: review
+updated: 2026-12-01 19:55
 brief: 'Found 2026-12-01 during tony-dell ansible base-config inventory (playbook tony-dell-base.yml). sync-to-hdd.timer
   fires daily but sync-to-hdd.service fails every run: nvme-hdd-clone.sh cannot mount UUID=565f7f54-9eec-47ba-8ea3-fd44a98cba78
   — that filesystem no longer exists. sda was re-partitioned (sda2=6d519f54-6adb-460a-bc4c-7c40fae7b6d6 79G, sda3=/timeshift
@@ -114,15 +114,40 @@ comms:
     on vanished Chrome cache files despite cloning 150G). Playbook now codifies sync-to-hdd.service enabled=false
     (no [Install]; drops stray boot-time wants symlink — service now static, timer enabled weekly). Deployed via
     tony-dell-base.yml apply (changed=2, drift=no). Verification: ma'
+- at: 2026-12-01 19:55
+  from: tony-dell
+  text: 'finished (ok): exit=0 ull trail — next scheduled timer fire is Mon 2026-12-07 00:00. | devin-task-25691201-193155-sync-to-hdd-nvme-hdd-'
+- at: 2026-12-01 19:55
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-01 19:55
+  from: chaba
+  text: banked 1115 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-01 19:55
+  from: chaba
+  text: pushed dispatch/25691201-193155-sync-to-hdd-nvme-hdd-clone-fai to origin
+- at: 2026-12-01 19:55
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_wiki_extension.py tests/board/test_board_ap
+- at: 2026-12-01 19:55
+  from: chaba
+  text: auto-merged 37e3bd93 (dispatch/25691201-193155-sync-to-hdd-nvme-hdd-clone-fai) → origin/master
+- at: 2026-12-01 19:55
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691201-193155-sync-to-hdd-nvme-hdd-clone-fai,
+    branch dispatch/25691201-193155-sync-to-hdd-nvme-hdd-clone-fai'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: kw
   attempts: 2
-  result: 'stagnation-gate HALT (noul p=0.526044988180554, choice=halt, streak=2): no exit record — unit not-found
-    reports collected defaults (unproven, not ok) d-nvme-hdd-clone-fai.service: Sending signal SIGTERM to process
-    1795401 (sleep) on client request. | devin-task-20261201-182809-sync-to-hdd-nvme-hdd-c'
+  result: 'exit=0 ull trail — next scheduled timer fire is Mon 2026-12-07 00:00. | devin-task-25691201-193155-sync-to-hdd-nvme-hdd-clone-fai.service:
+    Consumed 2min 9.889s CPU time over 20min 29.332s wall clock time, 2.6G memory peak, 130.4M memory swap peak.'
   last_failure: 'stagnation-gate HALT (noul p=0.526044988180554, choice=halt, streak=2): no exit record — unit not-found
     reports collected defaults (unproven, not ok) d-nvme-hdd-clone-fai.service: Sending signal SIGTERM to process
     1795401 (sleep) on client request. | devin-task-20261201-182809-sy'
@@ -130,5 +155,7 @@ action:
   sweep:
     stale_running: 2026-12-01 19:31
     no_repo: 2026-12-01 19:31
+  verified: true
 claim:
   since: 2026-12-01 19:30
+review_kind: verify
