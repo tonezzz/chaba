@@ -55,14 +55,26 @@ trap 'rm -rf "$WORK"' EXIT
 
 cd "$ANS" || exit 1
 
+# Non-controller hosts (e.g., idc02, tony-omen) do not hold the Ansible vault
+# password file, yet ansible.cfg sets vault_password_file and Ansible fails
+# immediately if that file is absent — even when targeting hosts/playbooks
+# with no vault vars. Supply a dummy non-empty file when the configured file
+# is missing so local runner-tools convergence never fails on non-controllers.
+if [ -z "${ANSIBLE_VAULT_PASSWORD_FILE:-}" ] \
+  && [ ! -r "$HOME/.config/secrets/ansible-vault-password" ]; then
+  printf '%s\n' 'unused-non-vault-host' > "$WORK/vault-dummy"
+  chmod 600 "$WORK/vault-dummy"
+  export ANSIBLE_VAULT_PASSWORD_FILE="$WORK/vault-dummy"
+fi
+
 # The timer is shared across hosts, so scope every playbook call to the
 # inventory host matching this machine's hostname (verified == inventory
 # name on all managed hosts). Fail loudly if the name is unknown — a
 # silent no-op would hide a real provisioning gap.
 LOCAL_HOST="$(hostname -s 2>/dev/null || hostname)"
 LOCAL_HOST="${LOCAL_HOST%%.*}"
-if ! ansible-inventory --host "$LOCAL_HOST" >/dev/null 2>&1; then
-  say "FAIL: hostname '$LOCAL_HOST' is not in the ansible inventory — cannot scope convergence to self"
+if ! inv_err="$(ansible-inventory --host "$LOCAL_HOST" 2>&1 >/dev/null)"; then
+  say "FAIL: ansible-inventory --host '$LOCAL_HOST' failed — cannot scope convergence to self: $inv_err"
   exit 1
 fi
 
