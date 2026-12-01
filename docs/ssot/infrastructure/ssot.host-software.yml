@@ -5,6 +5,17 @@
 # layer down: a host either HAS a declared capability or it does not —
 # nothing in between (card r7-host-software-baseline-declared-capab-ab6a48).
 #
+# TWO runners consume this file on purpose (decision 2026-12-01,
+# DEV-1567 item 4 — keep both, document the split):
+#   - scripts/host-ready-check.py — SCHEDULED alerter. Weekly Sun 06:00
+#     job (chaba-host-ready-check on idc03); ssh-probes every capability,
+#     posts ONE deduped focus-inbox entry when the fail-set changes.
+#   - ansible/playbooks/verify-host-software.yml — ON-DEMAND deep audit.
+#     Manual runs from the ansible controller; renders per-host verdict
+#     reports under reports/ansible-benchmark/host-software/.
+# Probes live HERE so the runners cannot drift on data; only their
+# output surfaces differ (inbox alert vs benchmark artifact).
+#
 # Each capability has a probe (a shell snippet run over ssh) and a
 # bootstrap recipe key (scripts/host-capability-bootstrap.sh <cap>).
 # host-ready-check.py runs the probes and reports drift.

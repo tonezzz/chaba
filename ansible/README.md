@@ -23,6 +23,10 @@ playbooks/vars/ada-ocb-upgrade.yml  # safety defaults: ocb_change_approved=false
 playbooks/opencode-upgrade.yml     # upgrade ~/.opencode/bin/opencode on opencode_hosts
 playbooks/openchamber-update.yml   # npm @openchamber/web + @opencode/cli + patch + restart on openchamber_hosts
 playbooks/verify-host-software.yml # read-only R7 capability audit vs ssot.host-software.yml
+                                   # (on-demand deep audit — the scheduled
+                                   # alerter is scripts/host-ready-check.py,
+                                   # weekly on idc03; split documented in the
+                                   # ssot.host-software.yml header, DEV-1567)
 playbooks/tasks/ada-ocb-{probe,edge-probe,assert}.yml  # shared probes + shared gate
 playbooks/templates/ada-ocb-audit.j2       # audit report renderer
 playbooks/deploy-litellm-gateway.yml  # idempotent idc03 gateway config/unit convergence
