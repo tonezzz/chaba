@@ -134,6 +134,11 @@ hosts:
         expected_state: active
         critical: false
         note: Physical-seat helper; every 15s restores vt7 when the desktop is up. Not a Barrier KVM service.
+      # --- 2026-12-01: fleet-standard zram swap (same zram-swap.service as
+      #     idc02/idc03 — 8G zstd, prio 100 ahead of the 8G dell-swap
+      #     partition /dev/nvme0n1p2; deployed during the devin-desktop
+      #     earlyoom incident, card tony-dell-devin-earlyoom-startup-fix) ---
+      - {name: zram-swap.service, type: service, scope: system}
       - name: mddb.service
         type: service
         scope: user

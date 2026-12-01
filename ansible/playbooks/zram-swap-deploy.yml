@@ -14,12 +14,18 @@
 #   ansible-playbook playbooks/zram-swap-deploy.yml --limit idc03
 #   ansible-playbook playbooks/zram-swap-deploy.yml --limit idc03 -e zram_enabled=false
 #
+# The play targets idc03 by default; retarget with -e zram_deploy_hosts=<host>
+# (tony-dell got the same 8G zstd zram on 2026-12-01 during the devin-desktop
+# earlyoom incident — its single 8G swap partition was ~100% used):
+#   ansible-playbook playbooks/zram-swap-deploy.yml --limit tony-dell \
+#     -e zram_deploy_hosts=tony-dell --check --diff
+#
 # Rollback (keeps the kernel extras package, which is harmless):
 #   ansible-playbook playbooks/zram-swap-deploy.yml --limit idc03 -e zram_enabled=false
 #   or on the host: swapoff /dev/zram0 && systemctl disable --now zram-swap.service
 
 - name: Deploy compressed zram swap
-  hosts: idc03
+  hosts: "{{ zram_deploy_hosts | default('idc03') }}"
   gather_facts: true
   become: true
   serial: 1
@@ -90,7 +96,7 @@
     - name: Preview zram service state in check mode
       ansible.builtin.debug:
         msg: >-
-          idc03: check mode — would enable and
+          {{ inventory_hostname }}: check mode — would enable and
           {{ zram_enabled | ternary('start', 'stop') }} zram-swap.service;
           rerun without --check to converge
       when: ansible_check_mode
