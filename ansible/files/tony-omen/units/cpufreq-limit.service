@@ -1,0 +1,12 @@
+[Unit]
+Description=Set Omen CPU maximum frequency to 2.00 GHz
+After=sysinit.target
+
+[Service]
+Type=oneshot
+# Leave governor selection to power-profiles-daemon; this unit owns only the ceiling.
+ExecStart=/usr/bin/cpupower frequency-set -u 2.00GHz
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
