@@ -158,3 +158,16 @@
            | select('search', 'ethernet') | list }}
       loop_control:
         label: "{{ item }}"
+
+    - name: Resolve drift verdict
+      ansible.builtin.set_fact:
+        net_drift: >-
+          {{ (not (iphone_profile_exists | bool))
+             or (iphone_needs_modify | bool) }}
+
+    - name: Emit drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=tony-macbook-net.yml host={{ inventory_hostname }}
+          drift={{ 'yes' if net_drift | bool else 'no' }}
+          detail={{ 'iphone-usb profile missing or property drift' if net_drift | bool else 'in sync' }}

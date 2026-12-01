@@ -192,3 +192,25 @@
     - name: Show canary timer state
       ansible.builtin.debug:
         msg: "mn01-canary.timer is-{{ mn_canary_state.stdout | default('?') }}"
+
+    - name: Resolve /etc drift count
+      ansible.builtin.set_fact:
+        mn_etc_missing: >-
+          {{ mn_etc_stat.results
+             | map(attribute='stat')
+             | map(attribute='exists')
+             | select('equalto', false)
+             | list | length }}
+
+    - name: Resolve drift verdict
+      ansible.builtin.set_fact:
+        mn_drift_yes: >-
+          {{ (mn_etc_missing | int) > 0
+             or (mn_junk.matched | default(0) | int) > 0 }}
+
+    - name: Emit drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=mn01-base.yml host={{ inventory_hostname }}
+          drift={{ 'yes' if mn_drift_yes | bool else 'no' }}
+          detail={{ (mn_etc_missing | int) ~ ' /etc target(s) missing, ' ~ (mn_junk.matched | default(0) | int) ~ ' junk file(s)' if mn_drift_yes | bool else 'in sync' }}

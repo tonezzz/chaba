@@ -203,6 +203,22 @@
       ansible.builtin.debug:
         msg: "brcm-wifi-reprobe.service is-{{ mb_reprobe_state.stdout | default('?') }}"
 
+    - name: Resolve /etc drift count
+      ansible.builtin.set_fact:
+        mb_etc_missing: >-
+          {{ mb_etc_stat.results
+             | map(attribute='stat')
+             | map(attribute='exists')
+             | select('equalto', false)
+             | list | length }}
+
+    - name: Emit drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=tony-macbook-base.yml host={{ inventory_hostname }}
+          drift={{ 'yes' if (mb_etc_missing | int) > 0 else 'no' }}
+          detail={{ (mb_etc_missing | int) ~ ' /etc target(s) missing' if (mb_etc_missing | int) > 0 else 'in sync' }}
+
   handlers:
     - name: reload systemd
       ansible.builtin.systemd:
