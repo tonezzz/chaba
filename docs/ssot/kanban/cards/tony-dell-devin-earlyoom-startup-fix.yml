@@ -1,7 +1,7 @@
 id: tony-dell-devin-earlyoom-startup-fix
 title: tony-dell devin-desktop startup error — earlyoom was SIGTERMing the renderer; fixed + upgraded to 3.15.14
 column: review
-updated: 2026-12-01 20:31
+updated: 2026-12-01 20:34
 brief: 'devin-desktop on tony-dell died ~10-20s after every launch (watchdog restart loop all day). Root cause:
   earlyoom SIGTERMed the --type=renderer process whenever MemAvailable<10% — Electron sets renderer oom_score_adj=300
   so it is the favourite victim; box has one 8G swap partition chronically ~100% used. syslog kill timestamps matched
@@ -85,6 +85,13 @@ comms:
 - at: 2026-12-01 20:31
   from: devin
   text: moved doing -> review
+- at: 2026-12-01 20:34
+  from: devin
+  text: 'picked up on con01. (1) fix/tony-dell-earlyoom-devin found on github remote (not origin) — merged into
+    dispatch branch a6b5147, clean. (2) zram already LIVE on tony-dell: /dev/zram0 8G zstd prio100 ahead of 8G dell-swap,
+    zram-swap.service enabled+active since 20:29 today — codifying in ansible+audit census now. (3) verified dual-seat:
+    GDM LXQt on :0/vt2 is physical foreground; xfce-seat still active on :1/vt7; barrier-pin-vt correctly refuses
+    to steal a real session — will raise decision request'
 action:
   type: dispatch
   status: running
