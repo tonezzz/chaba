@@ -1,0 +1,6 @@
+# Managed by ansible (chaba/ansible/playbooks/tony-macbook-base.yml).
+# Passwordless WiFi reprobe primitives: brcmfmac_wcc module, PCI rescan
+# sysfs writes, and `nmcli connection up` for the two home SSIDs only.
+# NOTE: colons inside command arguments must be backslash-escaped in
+# sudoers (PCI address 0000:03:00.0) — visudo -cf validates this file.
+tony ALL=(root) NOPASSWD: /usr/sbin/modprobe brcmfmac_wcc, /usr/bin/nmcli connection up TONY-IP, /usr/bin/nmcli connection up TONY-WIFI_5G, /usr/bin/tee /etc/modules-load.d/brcmfmac-wcc.conf, /usr/bin/tee /sys/bus/pci/devices/0000\:03\:00.0/enable, /usr/bin/tee /sys/bus/pci/devices/0000\:03\:00.0/rescan, /usr/bin/tee /sys/bus/pci/devices/0000\:03\:00.0/remove, /usr/bin/tee /sys/bus/pci/rescan

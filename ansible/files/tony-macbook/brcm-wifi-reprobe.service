@@ -1,0 +1,12 @@
+[Unit]
+Description=Re-probe BCM43602 WiFi after brcmfmac_wcc is available
+After=systemd-modules-load.service NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/brcm-wifi-reprobe
+RemainAfterExit=yes
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target

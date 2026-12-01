@@ -1,0 +1,15 @@
+#!/bin/sh
+dev=/sys/bus/pci/devices/0000:03:00.0
+/usr/sbin/modprobe brcmfmac_wcc 2>/dev/null || true
+[ -e "$dev" ] || exit 0
+if [ "$(cat "$dev/enable" 2>/dev/null)" = "0" ]; then
+  echo 1 > "$dev/enable" 2>/dev/null || true
+fi
+echo 1 > "$dev/remove" 2>/dev/null || true
+sleep 2
+echo 1 > /sys/bus/pci/rescan
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+  [ -e /sys/class/net/wlp3s0 ] && break
+  sleep 1
+done
+/usr/bin/nmcli connection up TONY-WIFI_5G >/dev/null 2>&1 || true
