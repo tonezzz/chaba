@@ -1,7 +1,7 @@
 id: assessment-job-writes-ssot-dev-system-as-8d00e7
 title: Assessment job writes ssot.dev-system.assessment.yml into chaba-wt-* worktrees
 column: doing
-updated: 2026-12-01 19:33
+updated: 2026-12-01 19:50
 priority: low
 spec: 'Observed 2026-12-01 on tony-macbook: two separate git worktrees (chaba-wt-ocb-cli-pin-20261201, chaba-wt-doc-runner-split-20261201)
   each showed an uncommitted modification to docs/ssot/ssot.dev-system.assessment.yml with a fresh last_reviewed
@@ -89,6 +89,13 @@ comms:
   text: 'Investigating: dev-system-assess.py resolves output paths from its own checkout; ssot-optimize calls it
     with --metrics-only but that flag still writes ssot.dev-system.assessment.yml. Checking tony-macbook timer caller
     before patching.'
+- at: 2026-12-01 19:50
+  from: devin
+  text: 'DONE on dispatch/20261201-193109-observed-2026-12-01-on-tony-ma (commits 6c9839f5b12 + e0e5883e7ec, not
+    pushed). Root cause was NOT a scheduled job — tony-macbook has no dev-system timer/cron; the writer is the armed
+    .husky/pre-commit ssot-optimize gate calling dev-system-assess.py --metrics-only, which ignored its own no-SSOT-write
+    contract and saved whenever metrics changed. Fix: --metrics-only now skips the SSOT write, and bare runs inside
+    any linked worktree (git-dir != git-common-dir) warn '
 action:
   type: dispatch
   status: running
