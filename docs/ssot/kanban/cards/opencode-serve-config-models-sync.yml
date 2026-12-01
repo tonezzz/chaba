@@ -1,7 +1,7 @@
 id: opencode-serve-config-models-sync
 title: opencode-serve model maps drift — not covered by opencode-models-sync
-column: backlog
-updated: 2026-12-01 13:30
+column: done
+updated: 2026-12-01 15:58
 brief: The ada-ocb pane's model picker reads ~/.config/opencode-serve/opencode.json on each opencode-serve host
   (idc02, idc03, tony-dell, con01). This file is hand-maintained and NOT covered by the hourly opencode-models-sync
   job (which only maintains ~/.config/opencode/opencode.json). On 2026-12-01 it still offered 4 dead LiteLLM routes
@@ -29,3 +29,15 @@ comms:
     env LITELLM_KEY + openai-compatible package). Live-probed all 52 LiteLLM routes and disabled 36 dead/internal
     ones — picker is now a consistent 16-model enabled set on every host (agent-local, colab-gemma3, gemini-3.5-flash-lite,
     ollama-llama3.2/moondream/qwen38b-kkmac/qwen7b, or'
+- at: 2026-12-01 15:58
+  from: devin
+  text: 'DONE 2026-12-01 (Devin): spec implemented + verified. sync-opencode-models.py --serve-config PATH reconciles
+    ~/.config/opencode-serve/opencode.json per the card policy — serve map entries whose LiteLLM route is gone are
+    breaking findings pruned by --write (dead picker rows incl. disabled-for-dead-route entries); unmapped routes
+    are never auto-added, only counted as serve_curated_hidden notes (v2 catalog hides them anyway = curation preserved).
+    Job extended: idc02 :37 + tony_dell :41 exec lines g'
+- at: 2026-12-01 15:58
+  from: devin
+  text: closed by devin
+action:
+  status: done
