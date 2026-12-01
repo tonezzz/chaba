@@ -1,7 +1,7 @@
 id: ansible-become-broken-on-sudo-rs-hosts-t-4df119
 title: ansible become broken on sudo-rs hosts (tony-dell) — timeout waiting for privilege escalation prompt
 column: backlog
-updated: 2026-12-01 19:02
+updated: 2026-12-01 19:33
 priority: medium
 tags:
 - ops
@@ -9,10 +9,10 @@ tags:
 - tony-dell
 - found-during-sync-to-hdd
 note: 'Found 2026-12-01 while applying tony-dell-base.yml for card sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176.
-  ansible-playbook become tasks all fail: "Timeout (12s) waiting for privilege escalation prompt" / "Timed
-  out waiting for become success or become password prompt". Root cause: tony-dell runs sudo-rs 0.2.13
-  (Ubuntu 26.04) whose prompt renders as [sudo: <custom -p prompt>] Password: — ansible 2.20.1 become
-  plugin never matches its expected prompt, so it never sends the vaulted ansible_becom'
+  ansible-playbook become tasks all fail: "Timeout (12s) waiting for privilege escalation prompt" / "Timed out waiting
+  for become success or become password prompt". Root cause: tony-dell runs sudo-rs 0.2.13 (Ubuntu 26.04) whose
+  prompt renders as [sudo: <custom -p prompt>] Password: — ansible 2.20.1 become plugin never matches its expected
+  prompt, so it never sends the vaulted ansible_becom'
 ref: OPS-1597
 comms:
 - at: 2026-12-01 19:02
@@ -21,8 +21,20 @@ comms:
 - at: 2026-12-01 19:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: 'Goal: Fix ansible privilege escalation on hosts running sudo-rs (specifically tony-dell) where
-  become tasks fail with a timeout waiting for the prompt due to a custom sudo-rs prompt format. Host:
-  tony-dell. Repo: chaba. Constraints: Verify the fix against the actual sudo-rs prompt behavior on tony-dell
-  without breaking standard sudo behavior elsewhere. Done-condition: An ansible-playbook run containing
-  a become task on tony-dell completes successfully without timing out on privilege escalation.'
+- at: 2026-12-01 19:33
+  from: chaba
+  text: classified as devin (fallback conf 0.29)
+- at: 2026-12-01 19:33
+  from: chaba
+  text: queued for processing
+spec: 'Goal: Fix ansible privilege escalation on hosts running sudo-rs (specifically tony-dell) where become tasks
+  fail with a timeout waiting for the prompt due to a custom sudo-rs prompt format. Host: tony-dell. Repo: chaba.
+  Constraints: Verify the fix against the actual sudo-rs prompt behavior on tony-dell without breaking standard
+  sudo behavior elsewhere. Done-condition: An ansible-playbook run containing a become task on tony-dell completes
+  successfully without timing out on privilege escalation.'
+action:
+  type: dispatch
+  status: queued
+  lane: devin
+  lane_source: fallback
+claim: {}
