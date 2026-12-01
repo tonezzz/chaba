@@ -1,0 +1,12 @@
+// Allow user tony to control NetworkManager without an auth prompt.
+// Needed because agent sessions on this host run over chrome-remote-desktop,
+// where polkit resolves network-control/settings.modify.system to auth_admin
+// and no interactive agent is reachable — every nmcli write needed sudo.
+// Scope is deliberately narrow: NM control + NM settings only, no become.
+polkit.addRule(function(action, subject) {
+    if (subject.user == "tony" &&
+        (action.id == "org.freedesktop.NetworkManager.network-control" ||
+         action.id == "org.freedesktop.NetworkManager.settings.modify.system")) {
+        return polkit.Result.YES;
+    }
+});

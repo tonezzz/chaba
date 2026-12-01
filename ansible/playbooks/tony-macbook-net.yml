@@ -1,0 +1,160 @@
+---
+# tony-macbook-net.yml — iPhone USB tether profile + passwordless NM control.
+#
+# Codifies what was applied by hand on 2026-12-01 so host network config is
+# declarative and re-appliable:
+#
+#   * NM profile `iphone-usb` bound to the iPhone's USB-Ethernet MAC
+#     (7E:D2:DA:73:30:8A, iface enx7ed2da73308a). autoconnect=yes and
+#     autoconnect-retries=0 (forever) so the link activates whenever the
+#     phone is plugged in — iOS still gates DHCP on Personal Hotspot being
+#     on and the host being trusted, NM just keeps retrying until it is.
+#     The profile carries no static DNS/IPv6 overrides: DHCP supplies
+#     172.20.10.1 and the iPhone's IPv6.
+#   * polkit rule /etc/polkit-1/rules.d/49-tony-nm.rules granting user tony
+#     org.freedesktop.NetworkManager.network-control and
+#     settings.modify.system with no auth prompt. Without it, sessions on
+#     this host (chrome-remote-desktop seat) resolve those actions to
+#     auth_admin and every nmcli write needs interactive sudo.
+#
+# Scope: tony-macbook only (the portable group also has mn01; add it there
+# only if an iPhone tether is actually used). Always --limit explicitly.
+#
+# Usage (from ansible/ on the controller):
+#   ansible-playbook -i inventory/hosts.yml playbooks/tony-macbook-net.yml \
+#     --check --diff --limit tony-macbook
+#   ansible-playbook -i inventory/hosts.yml playbooks/tony-macbook-net.yml \
+#     --limit tony-macbook -e tony_macbook_net_apply=true -K
+# (-K is only needed for the /etc polkit file; NM profile tasks run as the
+# login user through the polkit grant itself.)
+#
+# Design notes:
+#   * Mutations are gated behind tony_macbook_net_apply (default false),
+#     same pattern as disk-remediate.yml — default run is a read-only
+#     report of profile presence and property drift.
+#   * NM tasks use ansible.builtin.command + nmcli, not become: the polkit
+#     rule is what makes them work without root. If the rule is missing,
+#     those tasks fail with "Not authorized" — install the file first.
+- name: tony-macbook network config — iPhone USB tether + NM polkit
+  hosts: tony-macbook
+  gather_facts: false
+  become: false
+
+  vars:
+    tony_macbook_net_apply: false
+    iphone_connection: iphone-usb
+    iphone_tether_mac: "7E:D2:DA:73:30:8A"
+    # nmcli -g prints one value per line in field order; the MAC comes back
+    # colon-escaped (7E\:D2\:...) so it is unescaped before comparison.
+    iphone_desired_props:
+      - "yes"                # connection.autoconnect
+      - "0"                  # connection.autoconnect-retries (0 = forever)
+      - "7E:D2:DA:73:30:8A"  # 802-3-ethernet.mac-address
+      - "auto"               # ipv4.method
+      - "auto"               # ipv6.method
+
+  tasks:
+    - name: Refuse unscoped or unexpected-host runs
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'tony-macbook'
+          - (not (tony_macbook_net_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit tony-macbook; apply additionally requires
+          -e tony_macbook_net_apply=true.
+
+    - name: List NM connection profiles
+      ansible.builtin.command: nmcli -t -f NAME connection show
+      register: nm_profiles
+      changed_when: false
+      failed_when: false
+      check_mode: false  # read-only: must run even in report/check mode
+
+    - name: Resolve whether the iPhone profile exists
+      ansible.builtin.set_fact:
+        iphone_profile_exists: >-
+          {{ 'iphone-usb'
+             in (nm_profiles.stdout_lines | default([])
+                 | map('trim') | list) }}
+
+    - name: Read current iPhone profile properties
+      ansible.builtin.command: "nmcli -g connection.autoconnect,connection.autoconnect-retries,802-3-ethernet.mac-address,ipv4.method,ipv6.method connection show {{ iphone_connection }}"
+      register: iphone_props
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: iphone_profile_exists | bool
+
+    - name: Resolve property drift
+      ansible.builtin.set_fact:
+        iphone_props_current: >-
+          {{ (iphone_props.stdout_lines | default([]))
+             | map('regex_replace', '\\:', ':') | list }}
+        iphone_needs_modify: >-
+          {{ ((iphone_props.stdout_lines | default([]))
+              | map('regex_replace', '\\:', ':') | list)
+             != iphone_desired_props }}
+
+    - name: Report drift summary
+      ansible.builtin.debug:
+        msg: >-
+          profile={{ 'present' if (iphone_profile_exists | bool)
+          else 'MISSING' }};
+          property_drift={{ 'yes' if (iphone_needs_modify | bool)
+          else 'no' }};
+          apply={{ tony_macbook_net_apply | bool }}.
+          Desired props: {{ iphone_desired_props | join(', ') }}.
+          Current props: {{ iphone_props_current | default([]) | join(', ') }}.
+
+    - name: Create iPhone USB profile if absent
+      ansible.builtin.command: >-
+        nmcli connection add type ethernet
+        con-name {{ iphone_connection }}
+        802-3-ethernet.mac-address {{ iphone_tether_mac }}
+        ipv4.method auto ipv6.method auto
+        connection.autoconnect yes
+        connection.autoconnect-retries 0
+      when:
+        - tony_macbook_net_apply | bool
+        - not (iphone_profile_exists | bool)
+
+    - name: Converge iPhone USB profile properties
+      ansible.builtin.command: >-
+        nmcli connection modify {{ iphone_connection }}
+        connection.autoconnect yes
+        connection.autoconnect-retries 0
+        802-3-ethernet.mac-address {{ iphone_tether_mac }}
+        ipv4.method auto
+        ipv6.method auto
+      when:
+        - tony_macbook_net_apply | bool
+        - iphone_profile_exists | bool
+        - iphone_needs_modify | bool
+
+    - name: Install passwordless NM polkit rule for tony
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/49-tony-nm.rules"
+        dest: /etc/polkit-1/rules.d/49-tony-nm.rules
+        owner: root
+        group: root
+        mode: "0644"
+      become: true
+      when: tony_macbook_net_apply | bool
+
+    - name: Report network device states
+      ansible.builtin.command: >-
+        nmcli -t -f DEVICE,TYPE,STATE,CONNECTION device
+      register: nm_devices
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show ethernet device states
+      ansible.builtin.debug:
+        msg: "{{ item }}"
+      loop: >-
+        {{ (nm_devices.stdout_lines | default([]))
+           | select('search', 'ethernet') | list }}
+      loop_control:
+        label: "{{ item }}"
