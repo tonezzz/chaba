@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 
-MODEL = "ollama-qwen25vl7b-kkmac"
+MODEL = "ollama-qwen38b-kkmac"
 BASE_NAME = MODEL
 CONFIG_PATH = os.environ.get(
     "OPENCODE_CONFIG_PATH",

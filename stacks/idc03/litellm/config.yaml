@@ -104,32 +104,14 @@ model_list:
   # device (card kk-mac-gateway-admission-shim, 2026-11-14). Fallback:
   # kkmac-ollama-tunnel.service (:11445 ssh -L -> kk-mac:11434) stays
   # installed-but-disabled — only for a loopback-bind rollback.
-  - model_name: ollama-qwen32b-kkmac
-    litellm_params:
-      model: ollama_chat/qwen2.5:32b
-      api_base: http://127.0.0.1:11447
-      timeout: 120
+  # 2026-11-30: kk-mac legs restricted to qwen3:8b only. The 19/24 GB
+  # qwen2.5:32b leg drove the GPU to 69C and free memory to 10% within one
+  # pass (job SSOT 2026-11-30-kkmac-thermal-control-live-deploy.yml); larger
+  # legs (qwen3:30b, gpt-oss:20b, qwen2.5vl:7b, llama3.2:3b) are also off
+  # the member device. All kk-mac traffic goes through the admission shim.
   - model_name: ollama-qwen38b-kkmac
     litellm_params:
       model: ollama_chat/qwen3:8b
-      api_base: http://127.0.0.1:11447
-  - model_name: ollama-qwen330b-a3b-kkmac
-    litellm_params:
-      model: ollama_chat/qwen3:30b-a3b
-      api_base: http://127.0.0.1:11447
-      timeout: 120
-  - model_name: ollama-gptoss20b-kkmac
-    litellm_params:
-      model: ollama_chat/gpt-oss:20b
-      api_base: http://127.0.0.1:11447
-      timeout: 120
-  - model_name: ollama-qwen25vl7b-kkmac
-    litellm_params:
-      model: ollama_chat/qwen2.5vl:7b
-      api_base: http://127.0.0.1:11447
-  - model_name: ollama-llama32-3b-kkmac
-    litellm_params:
-      model: ollama_chat/llama3.2:3b
       api_base: http://127.0.0.1:11447
   # tony-dell ollama via declared ssh tunnel on idc03
   # (tonydell-ollama-tunnel.service: 127.0.0.1:11446 -> tony-dell:11434;
@@ -141,14 +123,13 @@ model_list:
 
   # -- agent-local — OPS-1363: free_lane agentic dispatch alias (GATE PASS
   # 2026-11-25, p1-info-find-agent-local-test 16/16 @ $0). kk-mac leg-1 via
-  # the admission shim, fast-fail 15s — thermally throttled 32b previously
-  # burned the full 120s timeout before fallthrough (AGENTS.md 81KB system
-  # prompt inflation; see job doc post_gate_tuning_2026_11_25).
+  # the admission shim is qwen3:8b since 2026-11-30 — the former 32b leg
+  # drove the GPU to 69C. Fast-fail 15s keeps fallthrough prompt.
   - model_name: agent-local
     litellm_params:
-      model: ollama_chat/qwen2.5:32b
+      model: ollama_chat/qwen3:8b
       api_base: http://127.0.0.1:11447
-      timeout: 15  # fail fast: kkmac thermally throttled -> fallback qwen7b
+      timeout: 15  # fail fast: kkmac unavailable -> fallback qwen7b
 
   # ── OpenRouter :free tier (KNB-0932 Cline lane — zero-cost upstreams) ──
   - model_name: or-free-nemotron-nano
@@ -246,7 +227,7 @@ model_list:
       api_base: https://openrouter.ai/api/v1
   - model_name: summary
     litellm_params:
-      model: ollama_chat/qwen2.5:32b
+      model: ollama_chat/qwen3:8b
       api_base: http://127.0.0.1:11447
       timeout: 120
   - model_name: voice-aux
@@ -255,7 +236,7 @@ model_list:
       api_key: os.environ/GEMINI_API_KEY_PAID
   - model_name: classify
     litellm_params:
-      model: ollama_chat/qwen2.5:32b
+      model: ollama_chat/qwen3:8b
       api_base: http://127.0.0.1:11447
       timeout: 120
   - model_name: chat-local
@@ -265,7 +246,7 @@ model_list:
       timeout: 120
   - model_name: bench
     litellm_params:
-      model: ollama_chat/qwen2.5:32b
+      model: ollama_chat/qwen3:8b
       api_base: http://127.0.0.1:11447
       timeout: 120
   - model_name: image
@@ -384,19 +365,19 @@ router_settings:
     - gemini-2.5-flash: [or-gemini-2.5-flash]
     # ADA_TEXT_MODEL trial 2026-11-27: or-free-nemotron-35 is a
     # standalone $0 alias with no native chain. On OR :free cap/errors,
-    # fall back to the existing `summary` chain — local qwen2.5:32b
-    # (kkmac tunnel) then gemini-3.5-flash-lite free/paid legs — so
+    # fall back to the existing `summary` chain — local qwen3:8b
+    # (kk-mac shim) then gemini-3.5-flash-lite free/paid legs — so
     # text-relay turns degrade instead of failing hard.
     - or-free-nemotron-35: [summary]
     # The OpenRouter :free daily cap (`free-models-per-day-high-balance`)
     # is account-wide, so every or-free-* alias hard-fails together until
     # 00:00Z. Give the other deployed free aliases the same `summary`
-    # escape hatch: local qwen2.5:32b (:11447) first, then its own chain
+    # escape hatch: local qwen3:8b (:11447) first, then its own chain
     # through colab-gemma3 / ollama-llama3.2 — no paid-first assumption.
     - or-free-gemma31b: [summary]
     - or-free-nemotron-nano: [summary]
     - or-free-nemotron-ultra: [summary]
-    - tool-call: [gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, ollama-llama32-3b-kkmac, colab-gemma3, ollama-llama3.2]
+    - tool-call: [gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, ollama-qwen38b-kkmac, colab-gemma3, ollama-llama3.2]
     # eval-judge: paid-first, local last, FAIL CLOSED — deliberately NO
     # :free / or-free-* / gemini-*-free legs (the OPS-1255 429 path this
     # lane exists to avoid). Dict legs carry disable_fallbacks:true:
@@ -408,7 +389,7 @@ router_settings:
     - eval-judge:
       - model: gemini-3.5-flash-lite
         disable_fallbacks: true
-      - model: ollama-llama32-3b-kkmac
+      - model: ollama-qwen38b-kkmac
         disable_fallbacks: true
       - model: colab-gemma3
         disable_fallbacks: true
@@ -417,7 +398,7 @@ router_settings:
     # legs below. Keys that omit the free/local legs (ada-dev-2, bench)
     # 403 on every hop, so the paid primary's monthly cap ends the turn at
     # 429. Insert `summary` — a class both keys allow, landing on local
-    # qwen2.5:32b — ahead of the colab/ollama terminal legs. Keep it behind
+    # qwen3:8b — ahead of the colab/ollama terminal legs. Keep it behind
     # the paid/free tiers so chat service tier is preserved.
     - chat: [gemini-3.5-flash-free, or-gemini-3.5-flash, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, summary, colab-gemma3, ollama-llama3.2]
     - gemini-3.5-flash-lite: [gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, colab-gemma3, ollama-llama3.2]
@@ -425,7 +406,7 @@ router_settings:
     - voice-aux: [gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, colab-gemma3, ollama-llama3.2]
     - gemini-2.5-flash-lite: [or-gemini-2.5-flash-lite, colab-gemma3, ollama-llama3.2]
     - classify: [gemini-3.5-flash-lite, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, colab-gemma3, ollama-llama3.2]
-    - chat-local: [ollama-qwen32b-kkmac, ollama-llama3.2, colab-gemma3]
+    - chat-local: [ollama-qwen38b-kkmac, ollama-llama3.2, colab-gemma3]
     - bench: [gemini-3.5-flash-lite, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, colab-gemma3, ollama-llama3.2]
     - image: [gemini-3.1-flash-lite-image, or-gemini-3.1-flash-image]
     - gemini-3.1-flash-image: [gemini-3.1-flash-lite-image, or-gemini-3.1-flash-image]

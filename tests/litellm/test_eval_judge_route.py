@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFIG = ROOT / "stacks/idc03/litellm/config.yaml"
 
 EXPECTED_LEGS = ["gemini-3.5-flash-lite",
-                 "ollama-llama32-3b-kkmac",
+                 "ollama-qwen38b-kkmac",
                  "colab-gemma3"]
 
 
