@@ -1,7 +1,7 @@
 id: kk-external-drive-gdrive-backup
 title: KK external drive (DATA_KK KAK) → gdrive backup — initial copy in flight
 column: doing
-updated: 2026-12-01 08:28
+updated: 2026-12-01 08:41
 brief: KK's 1TB exFAT drive on tony-macbook is being backed up to gdrive:KK-External-Backup by an opencode session
   on idc02. Dry-run phase, nothing uploaded yet.
 priority: high
@@ -54,3 +54,10 @@ comms:
     Dry-run completed clean: 20,726 files / 244 GiB, 0 errors. Bird-CMS recency-first subset already in Drive (715
     files / 34.8 GiB) — rclone dedups by size+modtime. opencode session curious-knight on idc02 stalled on provider
     free-limit (429) a'
+- at: 2026-12-01 08:41
+  from: devin
+  text: 'Recurring backup job DEPLOYED 2026-12-01: scripts/ops/kk-external-backup.sh + ansible/playbooks/kk-external-backup.yml
+    (commit aeac968a103 on master). User timer kk-external-backup.timer on tony-macbook: weekly Sun 06:00 +07, Persistent=true,
+    next run 2026-12-06. Script: rclone copy --update (NEVER sync), dest gdrive:KK-External-Backup/current, excludes
+    hf-cache + fs junk, auto-mounts via udisksctl if needed, absent drive = skip rc=0, logs ~/var/log/kk-external-backup.log.
+    Ansible --check clean,'
