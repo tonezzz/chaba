@@ -1,0 +1,184 @@
+---
+# macbook-stay-on.yml — codify the 2026-11-27 "stay on" bundle for tony-macbook.
+#
+# SSOT / evidence:
+#   docs/ssot/infrastructure/ssot.home-assistant.automations.yml
+#   docs/ssot/ssot.mysystem.macbook.yml
+#   ~/tony-projects/infra/macbook-stay-on-2026-11-27.md (before/after + rollback)
+#
+# Default run is a READ-ONLY preflight (apply tasks are gated off):
+#   cd /home/tony/CascadeProjects/chaba/ansible
+#   ansible-playbook -i inventory/hosts.yml playbooks/macbook-stay-on.yml \
+#     --check --diff --limit tony-macbook
+#
+# Real converge (no password needed while converged; if a privileged task
+# actually drifts, add -K to prompt for the sudo/become password):
+#   cd /home/tony/CascadeProjects/chaba/ansible
+#   ansible-playbook -i inventory/hosts.yml playbooks/macbook-stay-on.yml \
+#     --limit tony-macbook -e macbook_stay_on_apply=true
+#
+# Design notes:
+#   * hosts is pinned to tony-macbook; --limit is asserted. No blanket fleet run.
+#   * ansible.cfg sets become=True globally; this play sets become:false so the
+#     read/verify tasks work with BatchMode SSH. Only the privileged logind
+#     drop-in task opts back into become (needs -k on a real apply).
+#   * HA token is read from tony-omen, delegated there, and never logged.
+#   * uri does not support --check; the GET task is explicitly check_mode:false
+#     because it is read-only. The POST is gated by macbook_stay_on_apply.
+- name: Keep tony-macbook permanently on (scoped, idempotent)
+  hosts: tony-macbook
+  gather_facts: false
+  become: false
+
+  vars:
+    macbook_stay_on_apply: false
+    ha_token_env_file: /home/tony/.config/secrets/telemetry-ha-push.env
+    ha_base_url: http://127.0.0.1:8123
+    ha_automation: automation.mac_plug_charge_band_80_60
+    logind_dropin: /etc/systemd/logind.conf.d/hibernate.conf
+    logind_wanted_line: 'HandleLidSwitch=suspend'
+
+  tasks:
+    - name: Refuse unscoped runs
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'tony-macbook'
+          - (ansible_limit | default('')) | length > 0
+        fail_msg: >-
+          This playbook is scoped to tony-macbook; always pass
+          --limit tony-macbook.
+      check_mode: false
+
+    - name: Read current GNOME idle settings
+      ansible.builtin.command:
+        argv:
+          - gsettings
+          - get
+          - org.gnome.settings-daemon.plugins.power
+          - "{{ item }}"
+      check_mode: false
+      changed_when: false
+      register: gnome_idle_probe
+      loop:
+        - sleep-inactive-battery-type
+        - sleep-inactive-ac-type
+
+    - name: Compute GNOME idle drift
+      ansible.builtin.set_fact:
+        gnome_idle_drift: >-
+          {{ gnome_idle_probe.results[0].stdout != "'nothing'" or
+             gnome_idle_probe.results[1].stdout != "'nothing'" }}
+
+    - name: Report GNOME idle drift
+      ansible.builtin.debug:
+        msg: >-
+          GNOME idle types: {{ gnome_idle_probe.results | map(attribute='stdout') | join(', ') }}
+          (desired 'nothing' for both)
+      changed_when: gnome_idle_drift | bool
+
+    - name: Read logind lid drop-in
+      ansible.builtin.slurp:
+        src: "{{ logind_dropin }}"
+      check_mode: false
+      changed_when: false
+      register: logind_dropin_raw
+
+    - name: Decode lid drop-in
+      ansible.builtin.set_fact:
+        logind_dropin_text: "{{ logind_dropin_raw.content | b64decode }}"
+
+    - name: Compute lid-config drift
+      ansible.builtin.set_fact:
+        logind_drift: >-
+          {{ logind_wanted_line not in logind_dropin_text or
+             'suspend-then-hibernate' in logind_dropin_text }}
+
+    - name: Report lid-config drift
+      ansible.builtin.debug:
+        msg: "logind {{ logind_dropin }} matches desired state: {{ not (logind_drift | bool) }}"
+      changed_when: logind_drift | bool
+
+    - name: Read HA admin token on omen (never logged)
+      ansible.builtin.command:
+        argv:
+          - sh
+          - -c
+          - '. {{ ha_token_env_file }}; printf %s "$HA_LONG_LIVED_TOKEN"'
+      delegate_to: tony-omen
+      check_mode: false
+      changed_when: false
+      no_log: true
+      register: ha_admin_token
+
+    - name: Get HA charge-band automation state (read-only)
+      ansible.builtin.uri:
+        url: "{{ ha_base_url }}/api/states/{{ ha_automation }}"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ ha_admin_token.stdout }}"
+        return_content: true
+        status_code: 200
+      delegate_to: tony-omen
+      check_mode: false
+      changed_when: false
+      register: ha_state_probe
+
+    - name: Remember HA automation state
+      ansible.builtin.set_fact:
+        ha_current_state: "{{ ha_state_probe.json.state | default('unknown') }}"
+
+    - name: Report HA charge-band drift
+      ansible.builtin.debug:
+        msg: "HA {{ ha_automation }} is {{ ha_current_state }} (desired off)"
+      changed_when: ha_current_state != 'off'
+
+    # ---- Apply half: opt-in only; real apply needs -k for the become task ----
+    - name: Apply GNOME idle setting (dconf)
+      community.general.dconf:
+        key: /org/gnome/settings-daemon/plugins/power/sleep-inactive-battery-type
+        value: "'nothing'"
+        state: present
+      when: macbook_stay_on_apply | bool
+      tags: [apply]
+
+    - name: Park HA charge-band automation
+      ansible.builtin.uri:
+        url: "{{ ha_base_url }}/api/services/automation/turn_off"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ ha_admin_token.stdout }}"
+          Content-Type: application/json
+        body_format: json
+        body:
+          entity_id: "{{ ha_automation }}"
+        status_code: 200
+      delegate_to: tony-omen
+      when: (macbook_stay_on_apply | bool) and (ha_current_state != 'off')
+      no_log: true
+      tags: [apply]
+
+    - name: Install plain-suspend lid drop-in (backup before overwrite)
+      ansible.builtin.copy:
+        dest: "{{ logind_dropin }}"
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+        content: |
+          # suspend-then-hibernate replaced 2026-11-27 (stay-on bundle):
+          # broken resume ("PM: Image not found") cold-booted the host.
+          # Rollback: restore hibernate.conf.bak-* and restart systemd-logind.
+          [Login]
+          HandleLidSwitch=suspend
+      become: true
+      when: (macbook_stay_on_apply | bool) and (logind_drift | bool)
+      notify: Restart systemd-logind
+      tags: [apply]
+
+  handlers:
+    - name: Restart systemd-logind
+      ansible.builtin.systemd:
+        name: systemd-logind
+        state: restarted
+      become: true
+      tags: [apply]
