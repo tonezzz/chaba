@@ -203,7 +203,12 @@ def check_provider_health() -> "tuple[str, bool]":
     consec_fail = int((h.get("embed") or {}).get("consecutive_failures", 0))
     degraded = (circuit.get("or_open") or circuit.get("gemini_open")
                 or consec_fail >= EMBED_PROXY_FAIL_ALERT)
-    which = ",".join(k for k, v in circuit.items() if v) or "none"
+    # Only boolean *_open flags are circuits; the proxy's /health also
+    # carries int cap/config values (free_keys, *_daily_cap, *_hourly_cap)
+    # and usage counters that are always truthy and must not be listed
+    # as "open" (they made every note read as all-circuits-open).
+    which = ",".join(k for k, v in circuit.items()
+                     if v is True or k.endswith("_open") and v) or "none"
     note = (f"provider_mode={h.get('provider_mode','?')} "
             f"circuits_open={which} consec_fail={consec_fail} "
             f"last_backup={h.get('last_backup_provider')}")
