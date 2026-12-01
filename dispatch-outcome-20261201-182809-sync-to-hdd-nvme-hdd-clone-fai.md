@@ -73,6 +73,16 @@ Playbook codifies `enabled: false` + a task removing the symlink.
   `Result: success`; `journalctl -u sync-to-hdd.service` clean; next timer
   fire Mon 2026-12-07 00:00.
 
+## Adjacent finding (not fixed — out of scope)
+
+`/usr/local/bin/{sync-now,sync-and-shutdown}.sh` + desktop launchers
+(`~/.local/share/applications/sync-{now,shutdown}.desktop`) are the
+pre-NVMe HDD-backup scripts: they rsync `/home/tony/` →
+`/media/storage/backup/`, a mount that no longer exists (fstab entry is
+commented out). If launched today, rsync would create that path on the
+NVMe root and copy ~100G onto the system disk. Candidates for removal or
+retarget in a follow-up.
+
 ## Rollback
 
 Revert commit e54d1673df1; on-host: restore prior script/unit files and
