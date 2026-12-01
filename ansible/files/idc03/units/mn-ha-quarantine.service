@@ -1,0 +1,14 @@
+[Unit]
+Description=mn-ha quarantine — DROP egress to michael-ha:8123 v4+v6 (Tony order 2026-10-16; restore: systemctl stop mn-ha-quarantine)
+After=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c "/usr/sbin/iptables -C OUTPUT -d 100.80.105.88 -p tcp --dport 8123 -j DROP 2>/dev/null || /usr/sbin/iptables -I OUTPUT 1 -d 100.80.105.88 -p tcp --dport 8123 -j DROP"
+ExecStart=/bin/sh -c "/usr/sbin/ip6tables -C OUTPUT -d fd7a:115c:a1e0::692d:6959 -p tcp --dport 8123 -j DROP 2>/dev/null || /usr/sbin/ip6tables -I OUTPUT 1 -d fd7a:115c:a1e0::692d:6959 -p tcp --dport 8123 -j DROP"
+ExecStop=/usr/sbin/iptables -D OUTPUT -d 100.80.105.88 -p tcp --dport 8123 -j DROP
+ExecStop=-/usr/sbin/ip6tables -D OUTPUT -d fd7a:115c:a1e0::692d:6959 -p tcp --dport 8123 -j DROP
+
+[Install]
+WantedBy=multi-user.target

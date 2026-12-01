@@ -1,0 +1,284 @@
+---
+# idc03-base.yml — codify hand-managed host config on idc03.
+#
+# idc03 is the served/writer host — heavily managed already via
+# ssot.jobs.yml rendered jobs, converge-ocb-services for the ~360 user
+# units in ~/.config/systemd/user, zram-swap-deploy.yml (zram-swap.service
+# + /usr/local/bin/zram-swap-*.sh — verified byte-identical 2026-12-01),
+# and runner-cap.yml. sshd is already hardened (no root, key-only,
+# AllowTcpForwarding no). This playbook covers what remains:
+#
+#   /etc/systemd/system/mn-ha-quarantine.service
+#     -> verbatim; Tony-ordered iptables DROP of egress to
+#        michael-ha:8123 v4+v6 (2026-10-16). Enabled, RemainAfterExit.
+#   /etc/sudoers.d/90-tony -> tony ALL=(ALL) ALL
+#     (password required — replaces NOPASSWD:ALL granted TWICE via
+#     identical 90-tony + tony files; same consolidation as mn01,
+#     tony-omen, tony-dell 2026-12-01. Apply gated on vault
+#     ansible_become_password in host_vars/idc03/vault.yml.)
+#   /etc/sudoers.d/tony -> RETIRED (duplicate of 90-tony)
+#   ~/.local/bin + ~/.config/systemd/user junk sweep (*.bak* / *~)
+#
+# Deliberately NOT touched:
+#   * /etc/sudoers main file — verified clean (%sudo ALL only, no
+#     hand-added tony line unlike tony-dell).
+#   * 90-cloud-init-users — stock cloud-init fragment.
+#   * zram-swap.* — owned by playbooks/zram-swap-deploy.yml.
+#   * The ~360 user units — converge-ocb-services domain.
+#   * /etc/hosts — cloud-init managed (manage_etc_hosts: true).
+#   * systemd-logind is never restarted; unit changes only daemon-reload.
+#
+# Usage (from ansible/ on the controller):
+#   ansible-playbook -i inventory/hosts.yml playbooks/idc03-base.yml \
+#     --limit idc03
+#   ansible-playbook -i inventory/hosts.yml playbooks/idc03-base.yml \
+#     --limit idc03 -e idc03_base_apply=true
+# Default run is a read-only report. Apply needs the vault
+# ansible_become_password once sudoers flips to password-required.
+- name: idc03 base config — quarantine unit, sudoers, junk sweep
+  hosts: idc03
+  gather_facts: false
+  become: false
+
+  vars:
+    idc03_base_apply: false
+    idc03_files: "{{ playbook_dir }}/../files/idc03"
+    idc03_etc_targets:
+      - /etc/systemd/system/mn-ha-quarantine.service
+      - /etc/systemd/system/zram-swap.service
+    # /etc/sudoers.d is root:root 750 on idc03 — user tony cannot stat
+    # inside it, so sudoers files are verified apply-side with become
+    # (idc03_sudoers_verify) instead of the unprivileged report stat.
+    # Drift signal in report mode = `sudo -n true` rc (catches any
+    # NOPASSWD:ALL reappearance regardless of source file).
+    idc03_sudoers_targets:
+      - /etc/sudoers.d/90-tony
+      - /etc/sudoers.d/90-cloud-init-users
+    # Retired /etc/sudoers.d/tony can't be stat'd unprivileged (dir is
+    # root:root 750); its removal is verified apply-side below and any
+    # NOPASSWD:ALL it could re-grant is caught by `sudo -n true`.
+    idc03_etc_retired: []
+    idc03_junk_dirs:
+      - /home/tony/.local/bin
+      - /home/tony/.config/systemd/user
+    idc03_unit_enable:
+      mn-ha-quarantine.service: true
+
+  tasks:
+    - name: Refuse unscoped or unexpected-host runs
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'idc03'
+          - (not (idc03_base_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit idc03; apply additionally requires
+          -e idc03_base_apply=true.
+
+    - name: Stat codified /etc targets (read-only report)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: idc03_etc_stat
+      loop: "{{ idc03_etc_targets }}"
+      loop_control:
+        label: "{{ item }}"
+      check_mode: false
+
+    - name: Report /etc target presence
+      ansible.builtin.debug:
+        msg: "{{ item.item }} -> {{ 'present' if item.stat.exists else 'MISSING' }}"
+      loop: "{{ idc03_etc_stat.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Stat retired /etc targets (should be absent)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: idc03_etc_retired_stat
+      loop: "{{ idc03_etc_retired }}"
+      loop_control:
+        label: "{{ item }}"
+      check_mode: false
+
+    - name: Report retired /etc target presence
+      ansible.builtin.debug:
+        msg: "{{ item.item }} -> {{ 'RETIRED-BUT-PRESENT' if item.stat.exists else 'absent (good)' }}"
+      loop: "{{ idc03_etc_retired_stat.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Install sudoers fragment (visudo-validated)
+      ansible.builtin.copy:
+        src: "{{ idc03_files }}/sudoers-{{ item }}"
+        dest: "/etc/sudoers.d/{{ item }}"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "/usr/sbin/visudo -cf %s"
+      become: true
+      loop:
+        - 90-tony
+      loop_control:
+        label: "{{ item }}"
+      when: idc03_base_apply | bool
+
+    - name: Remove retired duplicate sudoers fragment 'tony'
+      ansible.builtin.file:
+        path: /etc/sudoers.d/tony
+        state: absent
+      become: true
+      when: idc03_base_apply | bool
+
+    - name: Verify sudoers.d end-state (become — dir not user-readable)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: idc03_sudoers_stat
+      loop: "{{ idc03_sudoers_targets + ['/etc/sudoers.d/tony'] }}"
+      loop_control:
+        label: "{{ item }}"
+      become: true
+      when: idc03_base_apply | bool
+
+    - name: Report sudoers.d end-state
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.item }} ->
+          {{ 'present' if item.stat.exists else 'ABSENT' }}
+          {{ '(expected absent — retired)' if item.item == '/etc/sudoers.d/tony' else '' }}
+      loop: "{{ idc03_sudoers_stat.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: idc03_base_apply | bool
+
+    - name: Deploy codified system units
+      ansible.builtin.copy:
+        src: "{{ idc03_files }}/units/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      become: true
+      loop: "{{ idc03_unit_enable.keys() | list }}"
+      loop_control:
+        label: "{{ item }}"
+      when: idc03_base_apply | bool
+      notify: reload systemd
+
+    - name: Assert codified unit enablement
+      ansible.builtin.systemd:
+        name: "{{ item.key }}"
+        enabled: "{{ item.value }}"
+        daemon_reload: true
+      become: true
+      loop: "{{ idc03_unit_enable | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      when: idc03_base_apply | bool
+
+    - name: Find leftover .bak/~ junk in user config dirs
+      ansible.builtin.find:
+        paths: "{{ idc03_junk_dirs }}"
+        patterns:
+          - "*.bak*"
+          - "*~"
+        excludes:
+          - "*_retired-*"
+          - "*_retired-*/*"
+        recurse: true
+        file_type: file
+      register: idc03_junk
+      check_mode: false
+
+    - name: Report junk files found
+      ansible.builtin.debug:
+        msg: "{{ idc03_junk.files | map(attribute='path') | list }}"
+
+    - name: Remove leftover .bak/~ junk files
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ idc03_junk.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+      when:
+        - idc03_base_apply | bool
+        - idc03_junk.matched > 0
+
+    - name: Report effective sudo grants (expected to fail after apply — password required)
+      ansible.builtin.command: sudo -n -l
+      register: idc03_sudo_l
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show effective sudo grants
+      ansible.builtin.debug:
+        msg: "{{ idc03_sudo_l.stdout_lines | default([]) }}"
+
+    - name: Check passwordless sudo path (want failure = password required)
+      ansible.builtin.command: sudo -n true
+      register: idc03_sudo_nopass
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show passwordless-sudo check
+      ansible.builtin.debug:
+        msg: >-
+          sudo -n true rc={{ idc03_sudo_nopass.rc | default('?') }}
+          (nonzero = password required, desired; 0 = NOPASSWD still active)
+
+    - name: Report codified unit states
+      ansible.builtin.command: systemctl show {{ item.key }} -p ActiveState -p UnitFileState --value
+      register: idc03_unit_states
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop: "{{ idc03_unit_enable | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Show codified unit states
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.item.key }} active={{ item.stdout_lines[0] | default('?') }}
+          unit_file_state={{ item.stdout_lines[1] | default('?') }}
+      loop: "{{ idc03_unit_states.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+
+    - name: Resolve /etc drift counts
+      ansible.builtin.set_fact:
+        idc03_etc_missing: >-
+          {{ idc03_etc_stat.results
+             | map(attribute='stat')
+             | map(attribute='exists')
+             | select('equalto', false)
+             | list | length }}
+        idc03_etc_retired_present: >-
+          {{ idc03_etc_retired_stat.results
+             | map(attribute='stat')
+             | map(attribute='exists')
+             | select('equalto', true)
+             | list | length }}
+
+    - name: Resolve drift verdict
+      ansible.builtin.set_fact:
+        idc03_drift_yes: >-
+          {{ (idc03_etc_missing | int) > 0
+             or (idc03_etc_retired_present | int) > 0
+             or (idc03_junk.matched | default(0) | int) > 0
+             or (idc03_sudo_nopass.rc | default(1) | int) == 0 }}
+
+    - name: Emit drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=idc03-base.yml host={{ inventory_hostname }}
+          drift={{ 'yes' if idc03_drift_yes | bool else 'no' }}
+          detail={{ ((idc03_etc_missing | int) ~ ' /etc target(s) missing, ' ~ (idc03_etc_retired_present | int) ~ ' retired file(s) present, ' ~ (idc03_junk.matched | default(0) | int) ~ ' junk file(s)' ~ (', NOPASSWD sudo active' if (idc03_sudo_nopass.rc | default(1) | int) == 0 else '')) if idc03_drift_yes | bool else 'in sync' }}
+
+  handlers:
+    - name: reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+      become: true
