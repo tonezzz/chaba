@@ -1,16 +1,22 @@
 ---
 # mn01-base.yml — codify hand-managed host config on mn01.
 #
-# mn01 differs from tony-macbook in one big way: sudoers grants
-# `tony ALL=(ALL) NOPASSWD:ALL` (twice — see below), so every become task
-# runs unattended. No -K needed; the apply gate is the only control.
+# mn01 sudo posture (changed 2026-12-01): was `tony ALL=(ALL) NOPASSWD:ALL`
+# granted TWICE (90-tony + 99-mn01-setup — pure duplicates). Now consolidated
+# to a single password-required grant in 90-tony; 99-mn01-setup is retired
+# and removed on apply. Rationale: sshd is key-only and tony is the only
+# user, so NOPASSWD made a stolen SSH key equivalent to root. Ansible become
+# still runs unattended — it authenticates with ansible_become_password from
+# inventory/host_vars/mn01/vault.yml (vault-encrypted; vault password file
+# per-controller at ~/.config/secrets/ansible-vault-password, referenced by
+# ansible.cfg vault_password_file).
 #
 # Codified state (all verified on-host 2026-12-01):
 #   /etc/modules-load.d/libvirt-msr.conf     -> msr (libvirt/KVM host)
-#   /etc/sudoers.d/90-tony                   -> tony NOPASSWD:ALL
-#   /etc/sudoers.d/99-mn01-setup             -> tony NOPASSWD: ALL
-#     (the two grants are DUPLICATES — kept verbatim; consolidate only
-#     deliberately. Both are visudo-validated on install.)
+#   /etc/sudoers.d/90-tony                   -> tony ALL=(ALL) ALL
+#     (password required — was NOPASSWD:ALL; see header)
+#   /etc/sudoers.d/99-mn01-setup             -> RETIRED 2026-12-01, removed
+#     on apply; drift-audit flags it if it reappears
 #   ~/.local/bin/mn01-canary.sh              -> scripts/ops/mn01-canary.sh
 #     Repo copy was STALE (still probed retired ada-pi-pwa + parked
 #     ada-ha-michael); updated 2026-12-01 to the deployed version which
@@ -37,7 +43,8 @@
 #     --limit mn01
 #   ansible-playbook -i inventory/hosts.yml playbooks/mn01-base.yml \
 #     --limit mn01 -e mn01_base_apply=true
-# Default run is a read-only report. Apply needs no -K (NOPASSWD:ALL).
+# Default run is a read-only report. Apply needs no -K — become
+# authenticates via the vault ansible_become_password.
 - name: mn01 base config — sudoers, modules-load, canary units, junk sweep
   hosts: mn01
   gather_facts: false
@@ -52,6 +59,7 @@
     mn_etc_targets:
       - /etc/modules-load.d/libvirt-msr.conf
       - /etc/sudoers.d/90-tony
+    mn_etc_retired:
       - /etc/sudoers.d/99-mn01-setup
     mn_junk_dirs:
       - /home/tony/.config/systemd/user
@@ -84,6 +92,22 @@
       loop_control:
         label: "{{ item.item }}"
 
+    - name: Stat retired /etc targets (should be absent)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: mn_etc_retired_stat
+      loop: "{{ mn_etc_retired }}"
+      loop_control:
+        label: "{{ item }}"
+      check_mode: false
+
+    - name: Report retired /etc target presence
+      ansible.builtin.debug:
+        msg: "{{ item.item }} -> {{ 'RETIRED-BUT-PRESENT' if item.stat.exists else 'absent (good)' }}"
+      loop: "{{ mn_etc_retired_stat.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
     - name: Install libvirt-msr modules-load entry
       ansible.builtin.copy:
         src: "{{ mn_files }}/modules-load-libvirt-msr.conf"
@@ -94,7 +118,7 @@
       become: true
       when: mn01_base_apply | bool
 
-    - name: Install sudoers fragments (visudo-validated)
+    - name: Install sudoers fragment (visudo-validated)
       ansible.builtin.copy:
         src: "{{ mn_files }}/sudoers-{{ item }}"
         dest: "/etc/sudoers.d/{{ item }}"
@@ -105,9 +129,15 @@
       become: true
       loop:
         - 90-tony
-        - 99-mn01-setup
       loop_control:
         label: "{{ item }}"
+      when: mn01_base_apply | bool
+
+    - name: Remove retired sudoers fragment 99-mn01-setup
+      ansible.builtin.file:
+        path: /etc/sudoers.d/99-mn01-setup
+        state: absent
+      become: true
       when: mn01_base_apply | bool
 
     - name: Deploy mn01-canary script (repo source of truth)
@@ -171,7 +201,7 @@
         - mn01_base_apply | bool
         - mn_junk.matched > 0
 
-    - name: Report effective passwordless sudo
+    - name: Report effective sudo grants (expected to fail — password required)
       ansible.builtin.command: sudo -n -l
       register: mn_sudo_l
       changed_when: false
@@ -181,6 +211,19 @@
     - name: Show effective sudo grants
       ansible.builtin.debug:
         msg: "{{ mn_sudo_l.stdout_lines | default([]) }}"
+
+    - name: Check passwordless sudo path (want failure = password required)
+      ansible.builtin.command: sudo -n true
+      register: mn_sudo_nopass
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show passwordless-sudo check
+      ansible.builtin.debug:
+        msg: >-
+          sudo -n true rc={{ mn_sudo_nopass.rc | default('?') }}
+          (nonzero = password required, desired; 0 = NOPASSWD still active)
 
     - name: Report canary timer state
       ansible.builtin.command: systemctl --user is-enabled mn01-canary.timer
@@ -193,7 +236,7 @@
       ansible.builtin.debug:
         msg: "mn01-canary.timer is-{{ mn_canary_state.stdout | default('?') }}"
 
-    - name: Resolve /etc drift count
+    - name: Resolve /etc drift counts
       ansible.builtin.set_fact:
         mn_etc_missing: >-
           {{ mn_etc_stat.results
@@ -201,16 +244,24 @@
              | map(attribute='exists')
              | select('equalto', false)
              | list | length }}
+        mn_etc_retired_present: >-
+          {{ mn_etc_retired_stat.results
+             | map(attribute='stat')
+             | map(attribute='exists')
+             | select('equalto', true)
+             | list | length }}
 
     - name: Resolve drift verdict
       ansible.builtin.set_fact:
         mn_drift_yes: >-
           {{ (mn_etc_missing | int) > 0
-             or (mn_junk.matched | default(0) | int) > 0 }}
+             or (mn_etc_retired_present | int) > 0
+             or (mn_junk.matched | default(0) | int) > 0
+             or (mn_sudo_nopass.rc | default(1) | int) == 0 }}
 
     - name: Emit drift-audit verdict
       ansible.builtin.debug:
         msg: >-
           DRIFT-AUDIT playbook=mn01-base.yml host={{ inventory_hostname }}
           drift={{ 'yes' if mn_drift_yes | bool else 'no' }}
-          detail={{ (mn_etc_missing | int) ~ ' /etc target(s) missing, ' ~ (mn_junk.matched | default(0) | int) ~ ' junk file(s)' if mn_drift_yes | bool else 'in sync' }}
+          detail={{ ((mn_etc_missing | int) ~ ' /etc target(s) missing, ' ~ (mn_etc_retired_present | int) ~ ' retired file(s) present, ' ~ (mn_junk.matched | default(0) | int) ~ ' junk file(s)' ~ (', NOPASSWD sudo active' if (mn_sudo_nopass.rc | default(1) | int) == 0 else '')) if mn_drift_yes | bool else 'in sync' }}

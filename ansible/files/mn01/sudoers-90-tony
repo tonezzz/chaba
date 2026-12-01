@@ -1,4 +1,6 @@
 # Managed by ansible (chaba/ansible/playbooks/mn01-base.yml).
-# NOTE: duplicates the grant in 99-mn01-setup — kept verbatim to preserve
-# current behavior; consolidate deliberately if ever touched.
-tony ALL=(ALL) NOPASSWD:ALL
+# Password-required sudo for tony — replaced NOPASSWD:ALL on 2026-12-01.
+# Ansible become authenticates via ansible_become_password in
+# inventory/host_vars/mn01/vault.yml (vault-encrypted; the vault password
+# file lives per-controller at ~/.config/secrets/ansible-vault-password).
+tony ALL=(ALL) ALL
