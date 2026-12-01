@@ -1,7 +1,7 @@
 id: ansible-become-broken-on-sudo-rs-hosts-t-4df119
 title: ansible become broken on sudo-rs hosts (tony-dell) — timeout waiting for privilege escalation prompt
 column: doing
-updated: 2026-12-01 19:34
+updated: 2026-12-01 19:58
 priority: medium
 tags:
 - ops
@@ -49,6 +49,12 @@ comms:
     REPO via `Path(__file__).parents[5]` — to replay an OLD verif; [ansible-chaba-stale-quadlet-inventory] primer
     injected 8 lesson(s): [ansible-ve; [ansible-verify-host-software-r7] Full-fleet run 2026-11-23 (controller tony-ome;
     [education-lesson-no-th-marker-readback] [done] Root cause: c'
+- at: 2026-12-01 19:58
+  from: devin
+  text: 'fix implemented: new sudo_rs inventory group (tony-dell/tony-omen/mn01/tony-macbook) + group_vars ansible_become_exe=sudo.ws
+    (GNU sudo shipped by sudo pkg as /usr/bin/sudo.ws). Verified: reproduced 12s timeout on ansible-core 2.20.1,
+    passes after fix on 2.20.1 AND 2.21.6; idc02 GNU-sudo regression clean; mn01 (password-required since today)
+    passes. New become-smoke.yml playbook added.'
 spec: 'Goal: Fix ansible privilege escalation on hosts running sudo-rs (specifically tony-dell) where become tasks
   fail with a timeout waiting for the prompt due to a custom sudo-rs prompt format. Host: tony-dell. Repo: chaba.
   Constraints: Verify the fix against the actual sudo-rs prompt behavior on tony-dell without breaking standard
