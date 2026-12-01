@@ -1,7 +1,7 @@
 id: tony-omen-nvidia-driver-mismatch
 title: tony-omen NVIDIA driver/library mismatch — GPU dead, needs reboot
 column: doing
-updated: 2026-12-01 19:28
+updated: 2026-12-01 19:31
 brief: 'tony-omen ollama is wedged: kernel module NVRM 595.99.02 vs user-space NVML 580.196 — nvidia-smi fails with
   Driver/library version mismatch. All models run size_vram=0 on CPU; box at load ~30. This caused the 2026-12-01
   mddb embedding retry storm (embed-pool-shim sole primary was omen; CPU fallback took ~15s > mddb deadline). FIX:
@@ -75,6 +75,11 @@ comms:
     fix applied + verified live: user drop-in ; idc03 SSH needs double-hop `ssh tony-omen ''ssh tony@100.102.134.91
     ...''` — ~/.ss; [ansible-verify-host-software-r7] Full-fleet run 2026-11-23 (controller tony-ome; [chaba-jobs-dispatcher-dead-fleet-wide-di-765e5b]
     [verify] OP'
+- at: 2026-12-01 19:31
+  from: devin
+  text: 'Progress: tony-omen reboot already completed at 19:24:43 (+07); boot is clean but NVIDIA module is not
+    loading because Secure Boot rejects the DKMS module signature (local MOK unavailable). nvidia-smi/NVML still
+    unavailable; holding embed-pool-shim fallback until GPU is verified.'
 action:
   type: dispatch
   status: running
