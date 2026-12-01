@@ -1,7 +1,7 @@
 id: sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176
 title: sync-to-hdd NVMe→HDD clone fails daily — target UUID gone
 column: doing
-updated: 2026-12-01 19:32
+updated: 2026-12-01 19:35
 brief: 'Found 2026-12-01 during tony-dell ansible base-config inventory (playbook tony-dell-base.yml). sync-to-hdd.timer
   fires daily but sync-to-hdd.service fails every run: nvme-hdd-clone.sh cannot mount UUID=565f7f54-9eec-47ba-8ea3-fd44a98cba78
   — that filesystem no longer exists. sda was re-partitioned (sda2=6d519f54-6adb-460a-bc4c-7c40fae7b6d6 79G, sda3=/timeshift
@@ -100,6 +100,13 @@ comms:
     affects X" hypothesis needs a live check: timer-sentinel r; ansible only auto-loads group_vars/host_vars from
     the inventory dir or the playb; tony-dell has runner-agent-converge.timer (nightly checksum-gated ansible redepl;
     [ansible-chaba-stale-quadlet-inventory] finished (ok): exit=0'
+- at: 2026-12-01 19:35
+  from: devin
+  text: 'attempt 2 on tony-dell: attempt-1 live deploy survived (sdb1 UUID live, service enablement removed, timer
+    armed weekly) but its repo changes never merged — repo script still has dead UUID 565f7f54 + rsyncs to fs root.
+    Also found live run today exited rsync code 24 (vanished Chrome cache files) = unit failed despite data cloning.
+    Porting live->repo, adding exit-24 tolerance, fixing playbook enablement (sync-to-hdd.service:true would re-create
+    stray wants symlink / fail on [Install]-less unit), th'
 action:
   type: dispatch
   status: running
