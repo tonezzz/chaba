@@ -910,6 +910,8 @@ hosts:
       - {name: cast-stream-http.service, type: service, scope: user}
       - {name: cookie-bridge.service, type: service, scope: user}
       - {name: gev-workspace.service, type: service, scope: user}
+      - {name: gev-workspace-guard.service, type: service, scope: user,
+         note: "oneshot guard driven by gev-workspace-guard.timer — xdpyinfo :0 gate, start/stop gev-workspace accordingly"}
       - {name: mcp-debug-cors.service, type: service, scope: user}
       - {name: ms-playwright-ram-cache.service, type: service, scope: user}
       - {name: nest-mgr.service, type: service, scope: user}
@@ -1050,6 +1052,8 @@ hosts:
       - {name: runner-agent.timer, type: timer, scope: user, expected_state: inactive, note: "disabled on omen; card timer-alert-tony-omen-runner-agent tracks the revival decision"}
       - {name: ghostroute-watcher.service, type: service, scope: user, expected_state: inactive, note: "stopped + disabled 2026-11-26 (job 2026-11-26-openclaw-tg-error-loop.yml); re-enable only with owner approval"}
       - {name: gpu-llama-worker.service, type: service, scope: user, note: "GPU llama worker — active at the 2026-11-30 census; declared here to clear the false 'unexpected running' delta"}
+      - {name: gev-workspace-guard.timer, type: timer, scope: user, note: "5min guard — starts gev-workspace only while local X :0 exists; stops it cleanly at the greeter so the Chromium launch stops crash-looping (22k restarts, 2026-12-01)"}
+      - {name: gev-workspace-guard.service, type: service, scope: user, note: "oneshot guard driven by gev-workspace-guard.timer — xdpyinfo :0 gate, start/stop gev-workspace accordingly"}
 
     expected_absent:
       - name: raceman-php.service
