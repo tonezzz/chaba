@@ -1596,7 +1596,7 @@ jobs:
   persistent: true
   timeout: 5m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/sync-opencode-models.py --from-config %h/CascadeProjects/chaba/stacks/idc03/litellm/config.yaml --opencode %h/.config/opencode/opencode.json --profiles-root %h/CascadeProjects/chaba/evals/opencode-lane/profiles --write --alert
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/sync-opencode-models.py --from-config %h/CascadeProjects/chaba/stacks/idc03/litellm/config.yaml --opencode %h/.config/opencode/opencode.json --serve-config %h/.config/opencode-serve/opencode.json --profiles-root %h/CascadeProjects/chaba/evals/opencode-lane/profiles --write --alert
   note: 'card model-route-registration-unify (OPS-1020) — hourly: adds
     missing LiteLLM routes to this host''s opencode provider map
     (additive only; stale entries reported, --prune stays manual) and
@@ -1607,7 +1607,12 @@ jobs:
     false-flag routes other keys can call; config.yaml is what
     deploy.sh pushes live. --write refuses when the provider block
     lacks options.baseURL (map would be dead config). First seen
-    needed 2026-11-23 (or-deepseek-v4-flash, tony-dell).'
+    needed 2026-11-23 (or-deepseek-v4-flash, tony-dell).
+    2026-12-01 (OPS-1565): --serve-config also reconciles
+    ~/.config/opencode-serve/opencode.json — the curated picker map.
+    Serve policy is allowlist, not mirror: entries whose route is gone
+    are pruned by --write; unmapped routes are only counted, never
+    added (v2 catalog hides them anyway).'
 - id: opencode-models-sync
   name: OpenCode models sync — provider map + profile allowlist drift check
   host: tony_dell
@@ -1616,11 +1621,40 @@ jobs:
   persistent: true
   timeout: 5m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/sync-opencode-models.py --from-config %h/CascadeProjects/chaba/stacks/idc03/litellm/config.yaml --opencode %h/.config/opencode/opencode.json --profiles-root %h/CascadeProjects/chaba/evals/opencode-lane/profiles --write --alert
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/sync-opencode-models.py --from-config %h/CascadeProjects/chaba/stacks/idc03/litellm/config.yaml --opencode %h/.config/opencode/opencode.json --serve-config %h/.config/opencode-serve/opencode.json --profiles-root %h/CascadeProjects/chaba/evals/opencode-lane/profiles --write --alert
   note: 'card model-route-registration-unify (OPS-1020) — same job as
-    idc02, staggered :41. tony-dell carries a litellm provider map in
+    idc02, staggered :41, incl. the OPS-1565 --serve-config pass.
+    tony-dell carries a litellm provider map in
     ~/.config/opencode/opencode.json (apiKey via {file:...} — the sync
     only touches provider.litellm.models, never options).'
+- id: opencode-models-sync
+  name: OpenCode models sync — provider map + profile allowlist drift check
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* *:43:00'
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/sync-opencode-models.py --from-config %h/CascadeProjects/chaba/stacks/idc03/litellm/config.yaml --opencode %h/.config/opencode/opencode.json --serve-config %h/.config/opencode-serve/opencode.json --profiles-root %h/CascadeProjects/chaba/evals/opencode-lane/profiles --write --alert
+  note: 'OPS-1565 2026-12-01 — idc03 runs opencode-serve :4096 but had
+    no opencode-models-sync job; like con01 it has no
+    ~/.config/opencode/opencode.json runner map, so --opencode notes
+    opencode_map_absent (non-breaking) while --serve-config covers
+    the picker. Same job shape as idc02, staggered :43.'
+- id: opencode-models-sync
+  name: OpenCode models sync — provider map + profile allowlist drift check
+  host: con01
+  dispatch: systemd
+  on_calendar: '*-*-* *:47:00'
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/sync-opencode-models.py --from-config %h/CascadeProjects/chaba/stacks/idc03/litellm/config.yaml --opencode %h/.config/opencode/opencode.json --serve-config %h/.config/opencode-serve/opencode.json --profiles-root %h/CascadeProjects/chaba/evals/opencode-lane/profiles --write --alert
+  note: 'OPS-1565 2026-12-01 — con01 runs opencode-serve :4096 but had
+    no opencode-models-sync job and no ~/.config/opencode/opencode.json;
+    the --opencode pass will note opencode_map_absent (non-breaking)
+    until a runner map exists, while --serve-config covers the picker.
+    Staggered :47.'
 - id: chaba-lessons-due
   name: Education due-review queue + index -> wiki Education:Due/Index + WP page
   host: idc03

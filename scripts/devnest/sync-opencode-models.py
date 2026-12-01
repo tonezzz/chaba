@@ -15,6 +15,11 @@ config.yaml model_name entries), then:
   --check   report drift, exit 1 if any breaking class found (CI mode)
   --write   add missing models to the opencode provider map; stale map
             entries are reported, removed only with --prune
+  --serve-config PATH
+            also reconcile a curated opencode-serve picker config
+            (OPS-1565): map entries with no LiteLLM route are breaking
+            findings pruned by --write; routes absent from the map are
+            never auto-added — the serve map IS the picker allowlist.
 
 Breaking classes (fail --check):
   profile_route_missing    model.allowed / model.default names a route
@@ -146,6 +151,33 @@ def load_opencode(path: Path):
         return None, f"unreadable:{e}"
 
 
+def provider_map(ocfg: dict, provider: str):
+    """-> (models_map, prov_ready, prov_v2).
+
+    opencode config v2 keeps provider defs under `providers.<id>`
+    (settings.baseURL + env/package); the legacy `provider.<id>` block
+    (options.baseURL) still appears on un-migrated hosts. v2 wins when
+    both exist — it is the schema opencode >=2.4 actually serves from,
+    and its models map is the authoritative picker catalog (unmapped
+    routes never appear).
+    """
+    v2 = (ocfg.get("providers") or {}).get(provider) or {}
+    leg = (ocfg.get("provider") or {}).get(provider) or {}
+    if v2:
+        return (v2.get("models") or {},
+                bool((v2.get("settings") or {}).get("baseURL")), True)
+    return (leg.get("models") or {},
+            bool((leg.get("options") or {}).get("baseURL")), False)
+
+
+def write_provider_map(ocfg: dict, provider: str, mmap: dict,
+                       prov_v2: bool) -> None:
+    if prov_v2:
+        ocfg["providers"][provider]["models"] = mmap
+    else:
+        ocfg["provider"][provider]["models"] = mmap
+
+
 def file_alert(breaking: list[str]) -> None:
     """One deduped board-api /inbox entry per REPEAT_H window."""
     try:
@@ -188,6 +220,53 @@ def file_alert(breaking: list[str]) -> None:
         ALERT_STATE.write_text(json.dumps({"last_alert": now.isoformat()}))
 
 
+def serve_pass(path: Path, route_set: set, provider: str,
+               do_write: bool, breaking: list, notes: list) -> None:
+    """Reconcile a curated opencode-serve picker config (OPS-1565).
+
+    The serve models map IS the picker allowlist — under the v2 schema
+    unmapped routes never appear at all — so policy differs from the
+    runner map on purpose:
+
+      * map entries whose LiteLLM route is gone -> breaking finding,
+        pruned by --write (dead picker rows; "{disabled": true}" entries
+        for dead routes are pruned too — the route no longer exists to
+        re-enable against)
+      * routes absent from the map -> one count note only; curation is
+        deliberate, sync NEVER force-adds (that is the card's spec:
+        report valid-but-uncurated routes, do not mirror all routes)
+      * {"disabled": true} entries for live routes -> untouched
+    """
+    tag = f"serve:{path}"
+    cfg, err = load_opencode(path)
+    if err == "absent":
+        notes.append(f"{tag}_absent")
+        return
+    if err:
+        breaking.append(f"{tag}_unreadable: {err}")
+        return
+    mmap, ready, v2 = provider_map(cfg, provider)
+    if not ready:
+        notes.append(f"{tag}_provider_block_absent: neither "
+                     f"providers.{provider}.settings.baseURL nor "
+                     f"provider.{provider}.options.baseURL")
+        return
+    dead = sorted(k for k in mmap if k not in route_set)
+    for k in dead:
+        breaking.append(f"{tag}_route_missing: {k} — no LiteLLM route")
+    unmapped = route_set - set(mmap)
+    if unmapped:
+        notes.append(f"{tag}_curated_hidden: {len(unmapped)} routes "
+                     "not in the serve map — hidden by the v2 catalog, "
+                     "deliberate curation not drift")
+    if do_write and dead:
+        for k in dead:
+            mmap.pop(k, None)
+        write_provider_map(cfg, provider, mmap, v2)
+        path.write_text(json.dumps(cfg, indent=2) + "\n")
+        notes.append(f"{tag}_pruned: {json.dumps(dead)}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     src = ap.add_mutually_exclusive_group(required=True)
@@ -204,6 +283,12 @@ def main() -> int:
                     default=Path.home() / ".config/opencode/opencode.json",
                     help="opencode.json with providers.<name>.models "
                          "(v2) or provider.<name>.models (legacy) map")
+    ap.add_argument("--serve-config", type=Path, action="append",
+                    default=[],
+                    help="opencode-serve/opencode.json curated picker "
+                         "config to reconcile (repeatable); entries "
+                         "with no LiteLLM route are pruned by --write, "
+                         "unmapped routes are never auto-added")
     ap.add_argument("--profiles-root", type=Path,
                     default=Path("evals/opencode-lane/profiles"))
     ap.add_argument("--provider", default="litellm",
@@ -241,35 +326,13 @@ def main() -> int:
     route_set = set(routes)
 
     ocfg, oc_err = load_opencode(args.opencode)
-    mmap = {}
-    prov_ready = False
-    prov_v2 = False
+    mmap, prov_ready, prov_v2 = {}, False, False
     if oc_err == "absent":
         pass
     elif oc_err:
         oc_err = f"unreadable:{oc_err}"
     else:
-        # opencode config v2 keeps provider defs under `providers.<id>`
-        # (settings.baseURL + env/package); the legacy `provider.<id>`
-        # block (options.baseURL) still appears on un-migrated hosts.
-        # v2 wins when both exist — it is the schema opencode >=2.4
-        # actually serves from, and its models map is the authoritative
-        # picker catalog (unmapped routes never appear).
-        v2 = (ocfg.get("providers") or {}).get(args.provider) or {}
-        leg = (ocfg.get("provider") or {}).get(args.provider) or {}
-        if v2:
-            prov_v2 = True
-            mmap = v2.get("models") or {}
-            prov_ready = bool(
-                (v2.get("settings") or {}).get("baseURL"))
-        else:
-            mmap = leg.get("models") or {}
-            # --write may only maintain a map inside a provider block
-            # that already knows where LiteLLM lives — otherwise it
-            # would mint a dead provider.litellm.models stub with no
-            # baseURL/apiKey.
-            prov_ready = bool(
-                (leg.get("options") or {}).get("baseURL"))
+        mmap, prov_ready, prov_v2 = provider_map(ocfg, args.provider)
 
     breaking, notes = [], []
 
@@ -345,10 +408,7 @@ def main() -> int:
             # write back into whichever schema the file uses; entries
             # marked {"disabled": true} stay untouched (they are keys
             # in mmap, so missing_in_map never re-adds them enabled)
-            if prov_v2:
-                ocfg["providers"][args.provider]["models"] = mmap
-            else:
-                ocfg["provider"][args.provider]["models"] = mmap
+            write_provider_map(ocfg, args.provider, mmap, prov_v2)
             args.opencode.parent.mkdir(parents=True, exist_ok=True)
             args.opencode.write_text(json.dumps(ocfg, indent=2) + "\n")
             notes.append("map_written: "
@@ -363,6 +423,10 @@ def main() -> int:
             f"provider.{args.provider}.options.baseURL — configure "
             "the provider block once by hand, then rerun --write")
 
+    for sp in args.serve_config:
+        serve_pass(sp, route_set, args.provider, args.write,
+                   breaking, notes)
+
     report = {
         "ok": not breaking,
         "provider": args.provider,
@@ -371,6 +435,7 @@ def main() -> int:
         "routes": len(routes),
         "profiles": len(profiles),
         "opencode": str(args.opencode),
+        "serve_configs": [str(p) for p in args.serve_config],
         "breaking": breaking,
         "notes": notes,
     }
