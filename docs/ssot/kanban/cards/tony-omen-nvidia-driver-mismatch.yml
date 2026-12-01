@@ -1,0 +1,25 @@
+id: tony-omen-nvidia-driver-mismatch
+title: tony-omen NVIDIA driver/library mismatch — GPU dead, needs reboot
+column: backlog
+updated: 2026-12-01 13:08
+brief: 'tony-omen ollama is wedged: kernel module NVRM 595.99.02 vs user-space NVML 580.196 — nvidia-smi fails with
+  Driver/library version mismatch. All models run size_vram=0 on CPU; box at load ~30. This caused the 2026-12-01
+  mddb embedding retry storm (embed-pool-shim sole primary was omen; CPU fallback took ~15s > mddb deadline). FIX:
+  reboot tony-omen (DKMS has nvidia/580.196.11 built for running kernel 7.0.0-44-generic; greeter+4 sessions active
+  — Tony timing call). AFTER reboot: delete /home/tony/.config/systemd/user/embed-pool-shim.service.d/zzzzzz-omen-down-fallback.conf
+  on idc03, daemon-reloa'
+priority: high
+tags:
+- ops
+- tony-omen
+- gpu
+- nvidia
+- embed
+spec: 1) reboot tony-omen at Tony-approved time. 2) verify nvidia-smi works + ollama /api/embed bge-m3 fast. 3)
+  remove zzzzzz-omen-down-fallback.conf on idc03 + restart embed-pool-shim. 4) confirm /health shows omen winning
+  again.
+ref: OPS-1572
+comms:
+- at: 2026-12-01 13:08
+  from: tony
+  text: card captured via board-api
