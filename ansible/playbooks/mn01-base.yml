@@ -1,0 +1,194 @@
+---
+# mn01-base.yml — codify hand-managed host config on mn01.
+#
+# mn01 differs from tony-macbook in one big way: sudoers grants
+# `tony ALL=(ALL) NOPASSWD:ALL` (twice — see below), so every become task
+# runs unattended. No -K needed; the apply gate is the only control.
+#
+# Codified state (all verified on-host 2026-12-01):
+#   /etc/modules-load.d/libvirt-msr.conf     -> msr (libvirt/KVM host)
+#   /etc/sudoers.d/90-tony                   -> tony NOPASSWD:ALL
+#   /etc/sudoers.d/99-mn01-setup             -> tony NOPASSWD: ALL
+#     (the two grants are DUPLICATES — kept verbatim; consolidate only
+#     deliberately. Both are visudo-validated on install.)
+#   ~/.local/bin/mn01-canary.sh              -> scripts/ops/mn01-canary.sh
+#     Repo copy was STALE (still probed retired ada-pi-pwa + parked
+#     ada-ha-michael); updated 2026-12-01 to the deployed version which
+#     correctly checks only ada-ha-tony.
+#   ~/.config/systemd/user/mn01-canary.{service,timer}
+#     -> ansible/files/mn01/ verbatim; nightly 03:30 standby canary.
+#     Enablement is also audited by converge-ocb-services via
+#     ssot.audit.hosts.yml — this playbook owns the FILES, that one owns
+#     the enabled-state check.
+#   ~/.config/systemd/user + ~/.local/bin junk sweep
+#     -> removes *.bak* / *~ leftovers from manual deploys (host hygiene:
+#     declared-or-dead, no .bak). Found 9 files on 2026-12-01.
+#
+# Deliberately NOT touched:
+#   * systemd-logind, NetworkManager profiles (TONY-WIFI_2.4G has a PSK —
+#     secrets stay out of git, R4), virbr0/libvirt itself (declared host
+#     role, not drift), light-locker.desktop (disabled package artifact,
+#     X-GNOME-Autostart-enabled=false — not config).
+#   * The 31 other user units are covered by converge-ocb-services +
+#     deploy playbooks via ssot.audit.hosts.yml — not duplicated here.
+#
+# Usage (from ansible/ on the controller):
+#   ansible-playbook -i inventory/hosts.yml playbooks/mn01-base.yml \
+#     --limit mn01
+#   ansible-playbook -i inventory/hosts.yml playbooks/mn01-base.yml \
+#     --limit mn01 -e mn01_base_apply=true
+# Default run is a read-only report. Apply needs no -K (NOPASSWD:ALL).
+- name: mn01 base config — sudoers, modules-load, canary units, junk sweep
+  hosts: mn01
+  gather_facts: false
+  become: false
+  environment:
+    XDG_RUNTIME_DIR: /run/user/1000
+    DBUS_SESSION_BUS_ADDRESS: unix:path=/run/user/1000/bus
+
+  vars:
+    mn01_base_apply: false
+    mn_files: "{{ playbook_dir }}/../files/mn01"
+    mn_etc_targets:
+      - /etc/modules-load.d/libvirt-msr.conf
+      - /etc/sudoers.d/90-tony
+      - /etc/sudoers.d/99-mn01-setup
+    mn_junk_dirs:
+      - /home/tony/.config/systemd/user
+      - /home/tony/.local/bin
+
+  tasks:
+    - name: Refuse unscoped or unexpected-host runs
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'mn01'
+          - (not (mn01_base_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit mn01; apply additionally requires
+          -e mn01_base_apply=true.
+
+    - name: Stat codified /etc targets (read-only report)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: mn_etc_stat
+      loop: "{{ mn_etc_targets }}"
+      loop_control:
+        label: "{{ item }}"
+      check_mode: false
+
+    - name: Report /etc target presence
+      ansible.builtin.debug:
+        msg: "{{ item.item }} -> {{ 'present' if item.stat.exists else 'MISSING' }}"
+      loop: "{{ mn_etc_stat.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Install libvirt-msr modules-load entry
+      ansible.builtin.copy:
+        src: "{{ mn_files }}/modules-load-libvirt-msr.conf"
+        dest: /etc/modules-load.d/libvirt-msr.conf
+        owner: root
+        group: root
+        mode: "0644"
+      become: true
+      when: mn01_base_apply | bool
+
+    - name: Install sudoers fragments (visudo-validated)
+      ansible.builtin.copy:
+        src: "{{ mn_files }}/sudoers-{{ item }}"
+        dest: "/etc/sudoers.d/{{ item }}"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "/usr/sbin/visudo -cf %s"
+      become: true
+      loop:
+        - 90-tony
+        - 99-mn01-setup
+      loop_control:
+        label: "{{ item }}"
+      when: mn01_base_apply | bool
+
+    - name: Deploy mn01-canary script (repo source of truth)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../scripts/ops/mn01-canary.sh"
+        dest: /home/tony/.local/bin/mn01-canary.sh
+        owner: tony
+        group: tony
+        mode: "0755"
+      when: mn01_base_apply | bool
+
+    - name: Deploy mn01-canary user units
+      ansible.builtin.copy:
+        src: "{{ mn_files }}/{{ item }}"
+        dest: "/home/tony/.config/systemd/user/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      loop:
+        - mn01-canary.service
+        - mn01-canary.timer
+      loop_control:
+        label: "{{ item }}"
+      when: mn01_base_apply | bool
+      register: mn_canary_units
+
+    - name: Reload user systemd and ensure canary timer enabled
+      ansible.builtin.systemd:
+        name: mn01-canary.timer
+        scope: user
+        enabled: true
+        state: started
+        daemon_reload: true
+      when:
+        - mn01_base_apply | bool
+        - mn_canary_units is changed
+
+    - name: Find leftover .bak/~ junk in user config dirs
+      ansible.builtin.find:
+        paths: "{{ mn_junk_dirs }}"
+        patterns:
+          - "*.bak*"
+          - "*~"
+        recurse: true
+        file_type: file
+      register: mn_junk
+      check_mode: false
+
+    - name: Report junk files found
+      ansible.builtin.debug:
+        msg: "{{ mn_junk.files | map(attribute='path') | list }}"
+
+    - name: Remove leftover .bak/~ junk files
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ mn_junk.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+      when:
+        - mn01_base_apply | bool
+        - mn_junk.matched > 0
+
+    - name: Report effective passwordless sudo
+      ansible.builtin.command: sudo -n -l
+      register: mn_sudo_l
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show effective sudo grants
+      ansible.builtin.debug:
+        msg: "{{ mn_sudo_l.stdout_lines | default([]) }}"
+
+    - name: Report canary timer state
+      ansible.builtin.command: systemctl --user is-enabled mn01-canary.timer
+      register: mn_canary_state
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show canary timer state
+      ansible.builtin.debug:
+        msg: "mn01-canary.timer is-{{ mn_canary_state.stdout | default('?') }}"

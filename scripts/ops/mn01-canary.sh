@@ -50,14 +50,18 @@ code=$(curl -s -m 15 -o /dev/null -w "%{http_code}" -X POST "$MDDB_URL/v1/search
         -H 'content-type: application/json' -d '{"collection":"ada-ha-bank-general","q":"x","top_k":1}' 2>/dev/null)
 [ "$code" = "200" ] && ok "mddb REST" || fail "mddb REST ($code)"
 
-# 6. idc03 ada services — the primary we're standing by for
+# 6. idc03 ada services — the primary we're standing by for.
+# ada-pi-pwa retired 2026-11-17 (SSOT expected_absent; PWA served by
+# ada-ha-tony :8002); ada-ha-michael parked (no live unit/env on idc03).
+# Only ada-ha-tony is the live critical HA service to verify here.
 svc_out=$(ssh -o BatchMode=yes -o ConnectTimeout=8 idc03 \
-    'systemctl --user is-active ada-pi-pwa ada-ha-tony ada-ha-michael 2>/dev/null' || echo "ssh-fail")
+    'systemctl --user is-active ada-ha-tony 2>/dev/null' || echo "ssh-fail")
 if echo "$svc_out" | grep -q "ssh-fail"; then
     fail "idc03 ssh unreachable"
+elif echo "$svc_out" | grep -q "^active$"; then
+    ok "idc03 ada-ha-tony active (primary)"
 else
-    n=$(echo "$svc_out" | grep -c "^active$")
-    [ "$n" -eq 3 ] && ok "idc03 ada services 3/3" || fail "idc03 ada services $n/3 active"
+    fail "idc03 ada-ha-tony not active"
 fi
 
 # --- emit ---
