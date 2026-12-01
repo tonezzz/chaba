@@ -49,6 +49,13 @@ comms:
   from: devin
   text: 'raised request embed-pool-cold-start-fix-evidence-point-a9b170: embed-pool cold-start fix — evidence points
     to: keep mddb 15s deadline + set OLLAMA_KEEP_ALIVE=-1 for bge-m3 on con01+id'
+- at: 2026-12-01 18:47
+  from: devin
+  text: 'DONE (analysis + small fixes). Evidence: mddb query-embed deadline is hardcoded 15s in 7 call sites (mddb-fork
+    vector_handlers/hybrid_search/cross_search/mcp_direct_*/memory_rag/vector_projection); probe->:11023->shim:11436->upstreams.
+    195 failed runs in retained journal = sustained multi-hour episodes. Live: con01 cold embed 27.5s, idc02 warm
+    0.75s, omen GPU dead (OPS-1572) running all-CPU. Root mechanic: OLLAMA_KEEP_ALIVE=5m on CPU upstreams -> cold
+    loads >15s. VERDICT: keep 15s deadline (it i'
 action:
   type: dispatch
   status: running
