@@ -1,7 +1,7 @@
 id: sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176
 title: sync-to-hdd NVMe→HDD clone fails daily — target UUID gone
 column: doing
-updated: 2026-12-01 18:28
+updated: 2026-12-01 18:34
 brief: 'Found 2026-12-01 during tony-dell ansible base-config inventory (playbook tony-dell-base.yml). sync-to-hdd.timer
   fires daily but sync-to-hdd.service fails every run: nvme-hdd-clone.sh cannot mount UUID=565f7f54-9eec-47ba-8ea3-fd44a98cba78
   — that filesystem no longer exists. sda was re-partitioned (sda2=6d519f54-6adb-460a-bc4c-7c40fae7b6d6 79G, sda3=/timeshift
@@ -41,6 +41,12 @@ comms:
     group_vars/host_vars from the inventory dir or the playb; tony-dell has runner-agent-converge.timer (nightly
     checksum-gated ansible redepl; [ansible-chaba-stale-quadlet-inventory] finished (ok): exit=0 ice: No such file
     ; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc'
+- at: 2026-12-01 18:34
+  from: devin
+  text: 'investigating: live check shows sda2(79G,rescue-root) too small for 156G-used /; sdb1 /dell-backup has
+    804G free but hosts restic repos at fs root — clone must target a subdir, never fs root (--delete would wipe
+    backups). service enabled via multi-user.target.wants symlink (runs at boot+timer); timer Persistent=true already
+    covers missed runs. checking ansible vars next'
 action:
   type: dispatch
   status: running
