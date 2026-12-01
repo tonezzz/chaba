@@ -1,7 +1,7 @@
 id: generalize-desktop-session-repair-displa-66a5a4
 title: Generalize desktop session repair (DISPLAY/XAUTHORITY autodetect)
-column: doing
-updated: 2026-12-02 01:43
+column: backlog
+updated: 2026-12-02 05:29
 spec: 'host-login-screen.yml now hardcodes tony-dell''s session layout: DISPLAY=:0, XAUTHORITY=/run/user/1000/gdm/Xauthority,
   uid 1000 (commit 29d507d). The July ans-fleet fix_session.sh solved the same class of problem differently (stale
   X locks, Xauthority). Generalize: a pre_task that probes the active graphical session per host (loginctl list-sessions
@@ -97,17 +97,27 @@ comms:
   from: chaba
   text: 'stalled-claim reaper: status=running but no live devin-task unit (20261201-192941-host-login-screen-yml-now-hard)
     and no fresh runner report for >6h — runner=tony-omen. If the session is dead, requeue via /action do=queue.'
+- at: 2026-12-02 05:29
+  from: chaba
+  text: 'merge-sweep: no served checkout for repo ''?'' — can''t land devin-task-20261201-192941-host-login-screen-yml-now-hard'
+- at: 2026-12-02 05:29
+  from: chaba
+  text: 'stalled-claim reaper: moved doing/running -> backlog/failed — status=running still has no live devin-task
+    unit (20261201-192941-host-login-screen-yml-now-hard) and no fresh runner report after stalled flag (>10h, runner=tony-omen).
+    No auto-requeue; inspect/retry manually.'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
-  runner: tony-omen
   attempts: 1
   sweep:
     stale_running: 2026-12-01 19:58
     dirty: 3
     stalled_claim: 2026-12-02 01:28
-claim:
-  since: 2026-12-01 19:28
+    no_repo: 2026-12-02 05:29
+    stalled_claim_escalated: 2026-12-02 05:29
+  last_failure: finish/reconcile lost; no live unit, no fresh heartbeat
+claim: {}
+awaiting_action: true
