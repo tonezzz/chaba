@@ -1,0 +1,21 @@
+---
+# Become smoke test — verifies privilege escalation end-to-end.
+# Regression check for OPS-1597: sudo-rs hosts render the password prompt
+# as "[sudo: <prompt>] Password:" which ansible-core < 2.21 does not match;
+# host_vars/group_vars point ansible_become_exe at the co-installed GNU
+# sudo (sudo.ws) on those hosts.
+- name: Become smoke test
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Verify become reaches uid 0
+      ansible.builtin.command: id -u
+      register: become_uid
+      changed_when: false
+      become: true
+
+    - name: Assert running as root
+      ansible.builtin.assert:
+        that:
+          - become_uid.stdout == '0'
+        fail_msg: "become did not reach uid 0 (got '{{ become_uid.stdout }}')"

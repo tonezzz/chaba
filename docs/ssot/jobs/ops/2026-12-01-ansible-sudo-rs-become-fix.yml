@@ -1,0 +1,81 @@
+job: ansible-sudo-rs-become-fix-20261201
+title: Ansible become broken on sudo-rs hosts — fixed via ansible_become_exe=sudo.ws
+card: ansible-become-broken-on-sudo-rs-hosts-t-4df119
+ref: OPS-1597
+date: 2026-12-01
+domain: ops
+summary: >-
+  ansible-core < 2.21 cannot parse sudo-rs's become password prompt
+  ("[sudo: <prompt>] Password:"), so every become task on sudo-rs hosts
+  died with "Timeout (12s) waiting for privilege escalation prompt".
+  Ubuntu's sudo-rs coexistence packaging ships the real GNU sudo as
+  /usr/bin/sudo.ws (setuid, same /etc/sudoers). A new `sudo_rs` inventory
+  group + group_vars sets ansible_become_exe=sudo.ws on the four sudo-rs
+  hosts, restoring verbatim -p prompt output ansible expects — works on
+  ansible 2.20.1 (apt, /usr/bin) and 2.21.6 (uv, ~/.local/bin) alike,
+  from any controller.
+context: >-
+  tony-dell, tony-omen, mn01, tony-macbook run sudo-rs 0.2.13
+  (/etc/alternatives/sudo -> /usr/lib/cargo/bin/sudo). idc02/idc03/con01
+  run GNU sudo 1.9.15p5 + NOPASSWD. mn01's sudoers flipped NOPASSWD ->
+  password-required on 2026-12-01 (mn01-base.yml), which is what made
+  the prompt path load-bearing fleet-wide. Found when tony-dell-base.yml
+  apply tasks all timed out on become.
+root_cause: >-
+  ansible's sudo become plugin passes -p "[sudo via ansible, key=X]
+  password:" and then requires an output line STARTING with that prompt
+  (BecomeBase.check_password_prompt -> startswith). sudo-rs wraps custom
+  prompts as "[sudo: <prompt>] Password:" — the line never starts with
+  the prompt, no match, 12s timeout, password never sent. ansible-core
+  2.21 added a sudo-rs-specific regex in plugins/become/sudo.py
+  (check_password_prompt), but Ubuntu resolute only ships ansible-core
+  2.20.1 via apt and systemd units hardcode /usr/bin/ansible-playbook.
+changes:
+  - ansible/inventory/hosts.yml — new `sudo_rs` group under all.children
+    (tony-dell, tony-omen, mn01, tony-macbook) with migration notes.
+  - ansible/inventory/group_vars/sudo_rs.yml — sets
+    ansible_become_exe=sudo.ws with the full rationale; harmless on
+    ansible-core >= 2.21.
+  - ansible/playbooks/become-smoke.yml — new minimal become regression
+    test (id -u == 0); run with --limit per host or --limit sudo_rs.
+verified:
+  >-
+    Reproduced first: /usr/bin/ansible-playbook (core 2.20.1)
+    playbooks/become-smoke.yml --limit tony-dell -> fatal UNREACHABLE
+    "Timeout (12s) waiting for privilege escalation prompt".
+    After the group_vars change, same command -> ok=2 failed=0.
+    ~/.local/bin/ansible-playbook (core 2.21.6) --limit tony-dell -> ok.
+    --limit 'sudo_rs:!tony-macbook' -> tony-dell, tony-omen, mn01 all ok
+    (mn01 exercises the new password-required sudoers path).
+    Regression: --limit idc02 (GNU sudo, NOPASSWD, no become_exe var)
+    -> ok. ansible-inventory resolves ansible_become_exe only on the
+    four sudo_rs hosts; ansible-lint playbooks/become-smoke.yml clean.
+notes:
+  - >-
+    tony-macbook is in sudo_rs but has no ansible_become_password in
+    vault (sudo NEEDS-PASSWORD, no NOPASSWD) — become there fails with a
+    clean missing-password error, not a timeout; it was already broken
+    before this change. Card it if macbook become is ever needed.
+  - >-
+    Long-term alternative is ansible-core >= 2.21 on every controller
+    (uv tool already installed on tony-dell 2026-12-01 15:35); the
+    sudo.ws var remains correct there, so no rush. If sudo-rs ever
+    ships a GNU-compatible prompt mode, re-evaluate and drop the group.
+  - >-
+    sudo.ws is shipped by the `sudo` deb (dpkg -L sudo: sudo.ws,
+    visudo.ws, cvtsudoers.ws, sudoreplay.ws, sudo_sendlog.ws) — stable
+    across sudo package upgrades; alternatives only divert the
+    un-suffixed names to sudo-rs.
+rollback: >-
+  Remove ansible/inventory/group_vars/sudo_rs.yml and the sudo_rs group
+  block in hosts.yml; become on sudo-rs hosts returns to the 12s
+  timeout failure under ansible-core < 2.21.
+lessons:
+  - >-
+    ansible-core 2.21's sudo become plugin has a sudo-rs prompt regex;
+    apt ansible-core 2.20.1 does not — check `ansible --version` before
+    assuming become works on Ubuntu 26.04 hosts.
+  - >-
+    Ubuntu's sudo+sudo-rs packages coexist: real GNU sudo survives as
+    /usr/bin/<tool>.ws — ansible_become_exe is the clean per-host escape
+    hatch, no package patching needed.

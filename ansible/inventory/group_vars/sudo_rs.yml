@@ -1,0 +1,14 @@
+---
+# OPS-1597 — sudo-rs become fix.
+#
+# sudo-rs renders the become password prompt as "[sudo: <prompt>] Password:",
+# which ansible-core < 2.21's sudo become plugin never matches — tasks fail
+# with "Timeout (12s) waiting for privilege escalation prompt". The `sudo`
+# Debian package ships the real GNU sudo alongside as /usr/bin/sudo.ws
+# (setuid root, reads the same /etc/sudoers). Pointing become_exe at it
+# restores the verbatim -p prompt output ansible expects, on ANY ansible
+# version and from ANY controller. ansible-core >= 2.21 detects the sudo-rs
+# prompt natively; this var stays correct (and harmless) there too.
+# Verified 2026-12-01: ansible-core 2.20.1 become task on tony-dell fails
+# without this, passes with it (playbooks/become-smoke.yml).
+ansible_become_exe: sudo.ws
