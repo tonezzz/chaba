@@ -1,7 +1,7 @@
 id: tony-omen-nvidia-driver-mismatch
 title: tony-omen NVIDIA driver/library mismatch — GPU dead, needs reboot
 column: doing
-updated: 2026-12-01 19:49
+updated: 2026-12-01 19:58
 brief: 'tony-omen ollama is wedged: kernel module NVRM 595.99.02 vs user-space NVML 580.196 — nvidia-smi fails with
   Driver/library version mismatch. All models run size_vram=0 on CPU; box at load ~30. This caused the 2026-12-01
   mddb embedding retry storm (embed-pool-shim sole primary was omen; CPU fallback took ~15s > mddb deadline). FIX:
@@ -90,6 +90,14 @@ comms:
   text: 'Blocked on Tony decision: reboot cleared the 595/580 mismatch, but Secure Boot rejects the DKMS NVIDIA
     modules because the local MOK is not enrolled. Ollama is CPU-only; fallback stays. Options + evidence: docs/ssot/jobs/ops/2026-12-01-tony-omen-secureboot-nvidia-mok.yml;
     needs-input.txt raised.'
+- at: 2026-12-01 19:58
+  from: chaba
+  text: 'merge-sweep: devin-task-20261201-192810-1-reboot-tony-omen-at-tony-app no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-01 19:58
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261201-192810-1-reboot-tony-omen-at-tony-app on tony-omen still dirty
+    — 2 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
 action:
   type: dispatch
   status: running
@@ -98,5 +106,8 @@ action:
   model: swe-2-flash-medium
   runner: tony-omen
   attempts: 1
+  sweep:
+    stale_running: 2026-12-01 19:58
+    dirty: 2
 claim:
   since: 2026-12-01 19:26
