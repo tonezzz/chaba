@@ -158,13 +158,28 @@ class MultiKeyProbe(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertEqual(calls, [])
 
-    def test_default_var_is_paid(self):
+    def test_default_vars_are_all_paid_lanes(self):
+        """No --key-var must probe every paid lane key — the
+        2026-11-30 miss: TONY/KK/MICHAEL spend-capped while the
+        PAID-only default watched nothing."""
+        probes = {v: {"verdict": "ok"} for v in mod.DEFAULT_KEY_VARS}
+        with tempfile.TemporaryDirectory() as d:
+            rc, calls, state = _run(Path(d), [], probes)
+        self.assertEqual(rc, 0)
+        self.assertEqual(sorted(state["keys"]),
+                         sorted(mod.DEFAULT_KEY_VARS))
+
+    def test_default_missing_keys_record_no_key_without_alert(self):
+        """A lane key absent from the env file degrades to no-key,
+        not an alert — safe on hosts missing a lane's secret."""
         with tempfile.TemporaryDirectory() as d:
             rc, calls, state = _run(
                 Path(d), [],
                 {"GEMINI_API_KEY_PAID": {"verdict": "ok"}})
         self.assertEqual(rc, 0)
-        self.assertEqual(list(state["keys"]), ["GEMINI_API_KEY_PAID"])
+        self.assertEqual(calls, [])
+        self.assertEqual(state["keys"]["GEMINI_API_KEY_MICHAEL"]["status"],
+                         "no-key")
 
     def test_missing_var_records_no_key_without_alert(self):
         with tempfile.TemporaryDirectory() as d:

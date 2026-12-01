@@ -2,8 +2,9 @@
 # Install the Gemini lane canaries on idc03 (user units):
 #   ada-live-canary.timer        hourly :17 — FREE key connect (ceiling map)
 #   ada-live-canary-paid.timer   daily 06:12 — PAID key connect (1/day)
-#   gemini-wallet-watch.timer    hourly :47 — ~1-token PAID REST ping +
-#                                LINE alert on wallet transitions
+#   gemini-wallet-watch.timer    hourly :47 — ~1-token REST ping per
+#                                paid lane key + LINE alert on
+#                                wallet transitions
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
