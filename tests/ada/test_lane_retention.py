@@ -136,6 +136,114 @@ class TestTranscriptClaim(unittest.TestCase):
         self.assertEqual((up, skip), (0, 2))  # dedup + unclaimed
 
 
+class TestLaneSids(unittest.TestCase):
+    """sid coverage = recall-summary/actions + ops-events collections.
+
+    RCA fix #4 (2026-11-30): kk's recall-summary/actions coverage
+    stalled 2026-10-13 and a transient MDDB outage made lane_sids()
+    return empty, so the 2026-11-29 run logged 'no lane attribution'
+    for all 389 transcripts. ada-ha-events-<lane> carries
+    meta.session_id from session runtime — a second durable source.
+    """
+
+    def _sids(self, lane, docs_by_coll):
+        queried = []
+
+        def fake_search(coll, *a, **k):
+            queried.append(coll)
+            return docs_by_coll.get(coll, [])
+
+        with patch.object(lr, "mddb_search", side_effect=fake_search):
+            sids = lr.lane_sids(lr.LANES[lane])
+        return sids, queried
+
+    def test_every_lane_reads_its_events_collection(self):
+        for lane, cfg in lr.LANES.items():
+            events = [c for c in cfg["sid_collections"]
+                      if c.startswith("ada-ha-events-")]
+            self.assertTrue(events, f"{lane} has no events sid source")
+            for coll in events:
+                self.assertIn(coll, cfg["collections"],
+                              f"{lane}: {coll} not a lane ops collection")
+
+    def test_kk_events_sid_is_coverage(self):
+        # regression for the RCA: an ops-event session_id with no
+        # recall-summary/actions doc still lands in the lane->sid map
+        sids, queried = self._sids("kk", {
+            "ada-ha-recall-summary-kk": [doc("k1", session_id="aa11")],
+            "ada-ha-actions-kk": [],
+            "ada-ha-events-kk": [doc("e1", session_id="bb22cc33"),
+                                 doc("e2")],          # no session_id
+        })
+        self.assertEqual(sids, {"aa11", "bb22cc33"})
+        self.assertIn("ada-ha-events-kk", queried)
+
+    def test_events_sid_claims_transcript_end_to_end(self):
+        # archive_transcripts with the REAL lane_sids: a sid that only
+        # exists in ada-ha-events-kk claims its transcript; an
+        # unattributed file still stays local.
+        cfg = lr.LANES["kk"]
+        args = mkargs(lane="kk")
+        state = {"transcripts": {}}
+
+        def fake_search(coll, *a, **k):
+            if coll == "ada-ha-events-kk":
+                return [doc("ops-1", session_id="eeff0011")]
+            return []
+
+        with patch.object(lr, "mddb_search", side_effect=fake_search), \
+             patch.object(lr, "journal_sids", return_value=set()), \
+             patch.object(lr, "list_transcripts",
+                          return_value=[("2026-10-20-eeff0011.md",
+                                         "2026-10-20"),
+                                        ("2026-10-21-00112233.md",
+                                         "2026-10-21")]), \
+             patch.object(lr, "notebook_titles", return_value=set()), \
+             patch.object(lr, "fetch_transcript", return_value="t"), \
+             patch.object(lr, "nlm_add_text", return_value="src-1"), \
+             patch.object(lr, "save_state"):
+            up, skip = lr.archive_transcripts("kk", cfg, args, state)
+        self.assertEqual((up, skip), (1, 1))
+        self.assertIn("idc03/2026-10-20-eeff0011.md",
+                      state["transcripts"])
+        self.assertNotIn("idc03/2026-10-21-00112233.md",
+                         state["transcripts"])
+
+    def test_other_lanes_collections_never_leak(self):
+        # a michael events sid can't be seen by the kk run — each lane
+        # only queries its own collections, so non-kk lanes are
+        # unaffected by kk gaining an events source (and vice versa)
+        _, queried = self._sids("kk", {})
+        self.assertNotIn("ada-ha-events-michael", queried)
+        self.assertNotIn("ada-ha-recall-summary-michael", queried)
+        _, michael_queried = self._sids("michael", {})
+        self.assertNotIn("ada-ha-events-kk", michael_queried)
+
+    def test_all_collections_failed_warns_degraded(self):
+        # total lookup failure must not masquerade as 'no coverage' —
+        # that ambiguity produced the 2026-11-29 false '389 skipped'
+        with patch.object(lr, "mddb_search",
+                          side_effect=RuntimeError("mddb down")), \
+             patch.object(lr, "log") as mock_log:
+            sids = lr.lane_sids(lr.LANES["kk"])
+        self.assertEqual(sids, set())
+        msgs = " ".join(str(c) for c in mock_log.call_args_list)
+        self.assertIn("DEGRADED", msgs)
+
+    def test_partial_failure_keeps_surviving_sids(self):
+        def fake_search(coll, *a, **k):
+            if coll == "ada-ha-events-kk":
+                return [doc("e1", session_id="cc99dd88")]
+            raise RuntimeError("mddb down")
+
+        with patch.object(lr, "mddb_search", side_effect=fake_search), \
+             patch.object(lr, "log") as mock_log:
+            sids = lr.lane_sids(lr.LANES["kk"])
+        self.assertEqual(sids, {"cc99dd88"})
+        msgs = " ".join(str(c) for c in mock_log.call_args_list)
+        self.assertNotIn("DEGRADED", msgs)
+
+
 class TestLaneInventory(unittest.TestCase):
     def test_dev_archive_scope_is_bounded(self):
         # ada-pi-pwa included per Tony's 2026-11-18 decision (lane=dev);

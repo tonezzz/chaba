@@ -1,0 +1,74 @@
+title: lane-retention KK lane attribution fix (RCA fix #4)
+subtitle: ops-events collections added as durable sid->lane coverage; degraded-lookup warning
+icon: search
+card: devin-handoff/kk-memory-assessment-investigation
+
+implements: docs/ssot/jobs/ada/2026-11-30-kk-memory-retrieval-rca.yml ranked_fixes[3]
+  (rank 4 — restore kk lane attribution)
+dispatch: 20261130-184245-implement-fix-4-from-the-kk-me
+outcome_file: dispatch-outcome-20261130-184245-implement-fix-4-from-the-kk-me.md
+date: 2026-11-30
+mode: worktree-only (no commit/push/deploy/host/board/cloud/ledger writes)
+
+root_cause: |
+  lane_sids() built each lane's sid->lane map ONLY from
+  meta.session_id in ada-ha-recall-summary-<lane> + ada-ha-actions-<lane>
+  (scripts/ada/lane-retention.py LANES.sid_collections). Two failure
+  modes hid behind the same 'no lane attribution' log line:
+  1. kk's session-summary feed stalled after 2026-10-13 (kk's last
+     observed activity: LINE journal 2026-10-15, ops-events 2026-10-13)
+     so post-Oct-13 kk sessions had no recall-summary/actions coverage.
+  2. The 2026-11-29 'all 389 skipped' run was a transient MDDB outage —
+     mddb_search() raised, lane_sids() logged '! <coll>: sid list failed'
+     per collection and returned empty, making EVERY file look
+     unattributed. The same outage zeroed all lanes on 2026-11-25
+     (0 uploads fleet-wide). journal_sids() cannot cover kk: ada-kk's
+     journal has zero 'session=' lines in 150d (only ada-ha-tony and
+     ada-ai-kraut emit that pattern).
+
+  Healthy-run proof attribution was never truly broken: the
+  2026-11-30 10:56Z dry-run claimed all 68 kk-covered transcripts
+  (68 -> NLM, 321 skipped = other lanes' files, correctly skipped).
+
+fix:
+  - "LANES.sid_collections now includes ada-ha-events-<instance> for
+    every lane (kk gets ada-ha-events-kk; dev also gets
+    ada-ha-events-kk-dev). Ops-events carry meta.session_id written at
+    session runtime by the backend — a producer independent of the
+    recall-summary/actions feed, so a summary stall can't zero the
+    lane->sid map. Per-lane collections only, so no lane can claim
+    another lane's sessions."
+  - "lane_sids() tracks per-collection failures and logs a loud
+    'sid attribution DEGRADED' warning when ALL collections fail —
+    total lookup failure no longer masquerades as 'no coverage'."
+  - "Module docstring + LANES comment updated: attribution is
+    MDDB session_id first, journald 'session=' a sparse bonus."
+
+live_coverage_check (read-only, 2026-11-30 ~19:20Z):
+  - "kk union sids 68 -> 79; transcript hits 68 -> 69 (sid
+    f2290b16c4 exists only in ada-ha-events-kk)."
+  - "michael union 72 sids -> 30 transcript hits (events-michael is
+    current through 2026-11-30 — real coverage extension)."
+  - "tony/dev/kk-dev events sids use a different session-id space
+    (0 transcript hits) — harmless, never weaken claims."
+  - "kk has had no sessions since ~2026-10-13/15 — there is no
+    post-Oct-13 kk backlog to reclaim; the 321->320 skip delta is the
+    full available improvement on current data."
+
+validation:
+  - "pytest tests/ada/test_lane_retention.py -q -> 34 passed"
+  - "dry-run BEFORE (HEAD code): '68 transcript(s) -> NLM
+    (321 skipped) ... [dry-run]'"
+  - "dry-run AFTER (this change): '69 transcript(s) -> NLM
+    (320 skipped) ... [dry-run]' — 2026-10-12-f2290b16c4.md flips
+    skip->archive; 'no lane attribution' lines 321->320"
+  - "git status --porcelain: only scripts/ada/lane-retention.py +
+    tests/ada/test_lane_retention.py modified"
+
+followups:
+  - "Reprocessing the 389 historical transcripts and the NotebookLM
+    notebook 663ef269 repair remain with RCA fixes #2/#3 and the
+    CMS-only pilot decision (out of scope here)."
+  - "If kk sessions resume, ops-events keep attribution alive even if
+    recall-summary stalls again; watch the DEGRADED warning line in
+    ada-retention-kk journal for MDDB outages."
