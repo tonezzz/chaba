@@ -1,0 +1,192 @@
+---
+# kk-external-backup.yml — recurring Google Drive backup for KK's exFAT drive
+# on tony-macbook (card OPS-1554).
+#
+# What it installs (user-level, no sudo):
+#   - ~/.local/bin/kk-external-backup.sh   (canonical: scripts/ops/ in this repo)
+#   - ~/.config/systemd/user/kk-external-backup.{service,timer}
+#     weekly Sun 06:00, Persistent=true; oneshot rclone copy, NEVER sync.
+#
+# Default run is READ-ONLY preflight (reports mount/rclone/gdrive state and
+# whether the units exist). Real converge is gated:
+#   cd /home/tony/CascadeProjects/chaba-wt-kk-ext-backup/ansible
+#   ansible-playbook -i inventory/hosts.yml playbooks/kk-external-backup.yml \
+#     --check --diff --limit tony-macbook
+#   ansible-playbook -i inventory/hosts.yml playbooks/kk-external-backup.yml \
+#     --limit tony-macbook -e kk_backup_apply=true
+#
+# Notes:
+#   * The 2026-11-30 initial copy lands in gdrive:KK-External-Backup/2026-11-30/
+#     01_Irreplaceable/. Once it completes, move it server-side:
+#       rclone moveto gdrive:KK-External-Backup/2026-11-30/01_Irreplaceable \
+#                      gdrive:KK-External-Backup/current
+#     so the weekly job dedups against `current/` instead of re-uploading 244G.
+#   * ansible.cfg sets become=True globally; this play sets become:false —
+#     everything is user-level (BatchMode SSH safe).
+- name: KK exFAT drive -> Google Drive recurring backup (tony-macbook)
+  hosts: tony-macbook
+  gather_facts: true
+  become: false
+
+  vars:
+    kk_backup_apply: false
+    kk_backup_script_src: "{{ playbook_dir }}/../../scripts/ops/kk-external-backup.sh"
+    kk_backup_bin: "{{ ansible_facts.env.HOME }}/.local/bin/kk-external-backup.sh"
+    kk_backup_systemd_user_dir: "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+    kk_backup_rclone: "{{ ansible_facts.env.HOME }}/.local/bin/rclone"
+    kk_backup_dest: "gdrive:KK-External-Backup/current"
+
+  tasks:
+    - name: Refuse unscoped runs
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'tony-macbook'
+          - (ansible_limit | default('')) | length > 0
+        fail_msg: >-
+          This playbook is scoped to tony-macbook; always pass
+          --limit tony-macbook.
+      check_mode: false
+
+    - name: Preflight — is the KK drive mounted?
+      ansible.builtin.command:
+        argv: [findmnt, -rn, -o, "TARGET,SOURCE,FSTYPE", /mnt/kk-exfat-ro]
+      register: kk_backup_findmnt
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Preflight — mounted exfat filesystems (any mountpoint)
+      ansible.builtin.command:
+        argv: [findmnt, -rn, -o, "TARGET,SOURCE,FSTYPE"]
+      register: kk_backup_findmnt_all
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Preflight — rclone binary present?
+      ansible.builtin.stat:
+        path: "{{ kk_backup_rclone }}"
+      register: kk_backup_rclone_stat
+
+    - name: Preflight — gdrive remote configured?
+      ansible.builtin.command:
+        argv: ["{{ kk_backup_rclone }}", listremotes]
+      register: kk_backup_remotes
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: kk_backup_rclone_stat.stat.exists
+
+    - name: Report preflight state
+      ansible.builtin.debug:
+        msg: >-
+          mount(/mnt/kk-exfat-ro)={{ kk_backup_findmnt.stdout | default('') | trim
+          | default('not mounted', true) }};
+          exfat mounts={{ (kk_backup_findmnt_all.stdout_lines | default([]))
+          | select('search', 'exfat') | list | length }};
+          rclone={{ 'present' if kk_backup_rclone_stat.stat.exists
+          else 'MISSING' }};
+          gdrive remote={{ 'yes' if 'gdrive:' in
+          (kk_backup_remotes.stdout | default('')) else 'no/unknown' }}.
+      check_mode: false
+
+    - name: Ensure user bin + systemd dirs exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ ansible_facts.env.HOME }}/.local/bin"
+        - "{{ kk_backup_systemd_user_dir }}"
+        - "{{ ansible_facts.env.HOME }}/var/log"
+      when: kk_backup_apply | bool
+
+    - name: Install kk-external-backup.sh
+      ansible.builtin.copy:
+        src: "{{ kk_backup_script_src }}"
+        dest: "{{ kk_backup_bin }}"
+        mode: "0755"
+      when: kk_backup_apply | bool
+      register: kk_backup_script
+
+    - name: Install kk-external-backup.service
+      ansible.builtin.copy:
+        dest: "{{ kk_backup_systemd_user_dir }}/kk-external-backup.service"
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=KK exFAT drive -> Google Drive backup (rclone copy, weekly)
+          After=default.target
+
+          [Service]
+          Type=oneshot
+          ExecStart=%h/.local/bin/kk-external-backup.sh
+          Nice=10
+          IOSchedulingClass=best-effort
+          IOSchedulingPriority=7
+          TimeoutStartSec=0
+      when: kk_backup_apply | bool
+      register: kk_backup_service
+
+    - name: Install kk-external-backup.timer
+      ansible.builtin.copy:
+        dest: "{{ kk_backup_systemd_user_dir }}/kk-external-backup.timer"
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Weekly KK exFAT drive -> Google Drive backup
+
+          [Timer]
+          OnCalendar=Sun *-*-* 06:00:00
+          RandomizedDelaySec=1800
+          Persistent=true
+          Unit=kk-external-backup.service
+
+          [Install]
+          WantedBy=timers.target
+      when: kk_backup_apply | bool
+      register: kk_backup_timer
+
+    - name: Reload user systemd daemon when units changed
+      ansible.builtin.command: systemctl --user daemon-reload
+      when:
+        - not ansible_check_mode
+        - kk_backup_apply | bool
+        - (kk_backup_service is changed) or (kk_backup_timer is changed)
+      changed_when: true
+
+    - name: Enable and start kk-external-backup timer
+      ansible.builtin.command: systemctl --user enable --now kk-external-backup.timer
+      when:
+        - not ansible_check_mode
+        - kk_backup_apply | bool
+      register: kk_backup_enable
+      changed_when: "'Created symlink' in (kk_backup_enable.stdout | default('') + kk_backup_enable.stderr | default(''))"
+      failed_when: false
+
+    - name: Show timer schedule after converge
+      ansible.builtin.command: systemctl --user list-timers kk-external-backup.timer --no-pager
+      when:
+        - not ansible_check_mode
+        - kk_backup_apply | bool
+      changed_when: false
+      failed_when: false
+      register: kk_backup_listtimers
+
+    - name: Report list-timers output
+      ansible.builtin.debug:
+        var: kk_backup_listtimers.stdout_lines
+      when:
+        - not ansible_check_mode
+        - kk_backup_apply | bool
+        - kk_backup_listtimers is not skipped
+
+    - name: Reminder — post-copy server-side move to current/
+      ansible.builtin.debug:
+        msg: >-
+          After the 2026-11-30 initial rclone copy finishes, run on
+          tony-macbook: rclone moveto
+          gdrive:KK-External-Backup/2026-11-30/01_Irreplaceable
+          gdrive:KK-External-Backup/current  — so this weekly job dedups
+          against current/ instead of re-uploading ~244 GiB.
+      when: kk_backup_apply | bool
