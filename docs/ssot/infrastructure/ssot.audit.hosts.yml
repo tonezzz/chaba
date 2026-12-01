@@ -2525,11 +2525,13 @@ hosts:
          note: "OpenChamber ada-ocb pane — migrated tony-dell -> idc02 2026-11-18
           (card openchamber-migrate-tony-dell-to-idc02). Same recipe as dell:
           node24 (~/.local/node24/bin/node) running @openchamber/web@2.8.0 +
-          @opencode/cli@2.4.2 installed under ~/.local/node prefix, binds
+          @opencode/cli@2.4.3 installed under ~/.local/node prefix, binds
           127.0.0.1:3000, managed opencode child per session. CLI pin moved
           2.3.2 -> 2.4.1 on 2026-11-24 (Tony decision, card ocb-cli-pin-drift)
-          and 2.4.1 -> 2.4.2 accepted 2026-11-26 (OPS-1424 decision B)
-          after live upgrade; opencode --version = 2.4.2, pane healthy.
+          and 2.4.1 -> 2.4.2 accepted 2026-11-26 (OPS-1424 decision B);
+          floated to 2.4.3 via the monthly timer, then ExecStart pinned
+          @opencode/cli@2.4.3 on 2026-12-01 (DEV-1567) — unit backup
+          openchamber-update.service.bak-20261201, pane healthy.
           Carries a
           hand-patch adding models.status action +
           /api/openchamber/models/status (LiteLLM gateway liveness probe;
@@ -2557,9 +2559,10 @@ hosts:
           stops applying on a new upstream version the unit FAILS instead
           of silently dropping /api/openchamber/models/status (and the
           restart is skipped, leaving the old process serving). ExecStart
-          pins web@2.8.0 but installs @opencode/cli bare — accepted 2026-11-26
-          (OPS-1424 decision B) rather than changed; cli float is expected
-          here and the declared pin tracks the installed 2.4.2."}
+          pins web@2.8.0 AND @opencode/cli@2.4.3 — the cli float accepted
+          under OPS-1424 decision B ended 2026-12-01 (DEV-1567) when the
+          installed 2.4.3 was pinned into the unit; declared pin in
+          ocb_pane.yml tracks the same version."}
       - {name: openchamber-update.timer, type: timer, scope: user,
          note: "monthly 1st 06:30 OpenChamber+opencode update cadence
           (migrated tony-dell -> idc02 2026-11-18)"}
