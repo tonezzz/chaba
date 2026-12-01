@@ -1,0 +1,51 @@
+---
+# host-reboot.yml — governed single-host reboot: preboot -> reboot -> postboot.
+#
+# Approval-gated: requires -e reboot_approved=true and --limit <single-host>.
+# Defaults drain_approved=true and recover_approved=true so runner-agent is
+# quiesced before shutdown and verified/started after boot.
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/host-reboot.yml --limit tony-omen -e reboot_approved=true
+
+- name: Gate planned host reboot
+  hosts: all:!disabled:!macos
+  gather_facts: false
+  become: false
+  serial: 1
+
+  vars:
+    reboot_approved: false
+
+  tasks:
+    - name: Enforce single-host --limit and explicit reboot_approved=true
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts | length == 1
+          - reboot_approved | bool
+        fail_msg: >-
+          Refusing reboot: pass --limit <single-host> and -e reboot_approved=true.
+      run_once: true
+
+- name: Run pre-boot baseline and drain
+  ansible.builtin.import_playbook: host-preboot.yml
+  vars:
+    drain_approved: true
+
+- name: Execute planned reboot
+  hosts: all:!disabled:!macos
+  gather_facts: false
+  become: true
+  serial: 1
+
+  tasks:
+    - name: Reboot target host and wait for SSH recovery
+      ansible.builtin.reboot:
+        msg: "Ansible-managed planned reboot (host-reboot.yml)"
+        reboot_timeout: 300
+        post_reboot_delay: 15
+
+- name: Run post-boot verification and recovery
+  ansible.builtin.import_playbook: host-postboot.yml
+  vars:
+    recover_approved: true

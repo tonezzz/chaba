@@ -1,0 +1,120 @@
+---
+# host-postboot.yml — post-reboot SSOT verification & optional runner recovery.
+#
+# Runs scripts/post-restart-verify.py (driven by docs/ssot/infrastructure/ssot.operations.yml),
+# checks systemd failed units, GPU availability (if /dev/nvidia0 exists), and
+# runner-agent state. Can be run standalone after a manual reboot or chained
+# from host-reboot.yml.
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/host-postboot.yml --limit tony-omen
+#   ansible-playbook playbooks/host-postboot.yml --limit tony-omen -e recover_approved=true
+
+- name: Post-boot verification and optional recovery
+  hosts: all:!disabled:!macos
+  gather_facts: true
+  become: false
+  serial: 1
+
+  vars:
+    recover_approved: false
+    report_dir: "{{ playbook_dir }}/../../reports/ansible-benchmark/host-reboot/{{ inventory_hostname }}"
+
+  tasks:
+    - name: Enforce single-host --limit (never run blanket fleet postboot)
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts | length == 1
+        fail_msg: "Pass --limit <single-host> (got {{ ansible_play_hosts | length }} hosts)."
+      run_once: true
+
+    - name: Run SSOT post-restart-verify.py
+      ansible.builtin.command: python3 ~/CascadeProjects/chaba/scripts/post-restart-verify.py --force --exit-code
+      register: postboot_ssot_verify
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Check if NVIDIA device node exists
+      ansible.builtin.stat:
+        path: /dev/nvidia0
+      register: postboot_nvidia_dev
+
+    - name: Verify nvidia-smi when NVIDIA GPU is present
+      ansible.builtin.command: nvidia-smi -L
+      register: postboot_nvidia_smi
+      check_mode: false
+      changed_when: false
+      when: postboot_nvidia_dev.stat.exists
+
+    - name: Capture system failed units
+      ansible.builtin.command: systemctl --failed --no-pager --plain --no-legend
+      register: postboot_sys_failed
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Capture user failed units
+      ansible.builtin.command: systemctl --user --failed --no-pager --plain --no-legend
+      register: postboot_user_failed
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Start runner-agent when recover_approved=true
+      ansible.builtin.systemd_service:
+        name: runner-agent.service
+        scope: user
+        state: started
+      when: recover_approved | bool
+
+    - name: Check runner-agent user service state
+      ansible.builtin.command: systemctl --user is-active runner-agent.service
+      register: postboot_runner_state
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Ensure local report directory exists
+      ansible.builtin.file:
+        path: "{{ report_dir }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+
+    - name: Write postboot verification snapshot
+      ansible.builtin.copy:
+        dest: "{{ report_dir }}/postboot.json"
+        mode: "0644"
+        content: >-
+          {{
+            {
+              'host': inventory_hostname,
+              'captured_at': ansible_facts['date_time']['iso8601'],
+              'kernel': ansible_facts['kernel'],
+              'uptime_seconds': ansible_facts['uptime_seconds'] | default(0),
+              'ssot_verify_rc': postboot_ssot_verify.rc,
+              'runner_agent_state': postboot_runner_state.stdout | trim,
+              'nvidia_smi': (postboot_nvidia_smi.stdout_lines | default([])),
+              'system_failed_units': postboot_sys_failed.stdout_lines,
+              'user_failed_units': postboot_user_failed.stdout_lines,
+            } | to_nice_json
+          }}
+      delegate_to: localhost
+
+    - name: Fail if SSOT post-restart-verify.py reported must-level failures
+      ansible.builtin.assert:
+        that:
+          - postboot_ssot_verify.rc == 0
+        fail_msg: >-
+          post-restart-verify.py exited {{ postboot_ssot_verify.rc }} on {{ inventory_hostname }}:
+          {{ postboot_ssot_verify.stdout }} {{ postboot_ssot_verify.stderr }}
+
+    - name: Summarize postboot status
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} postboot OK | kernel={{ ansible_facts['kernel'] }}
+          | ssot_verify_rc={{ postboot_ssot_verify.rc }}
+          | runner-agent={{ postboot_runner_state.stdout | trim }}
+          | sys_failed={{ postboot_sys_failed.stdout_lines | length }}
+          | user_failed={{ postboot_user_failed.stdout_lines | length }}

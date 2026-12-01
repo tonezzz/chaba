@@ -1,0 +1,110 @@
+---
+# host-preboot.yml — read-only pre-reboot baseline & optional runner drain.
+#
+# Enforces single-host --limit (refuses fleet-wide runs). Captures systemd
+# failed units, active devin-task-* jobs, runner-agent state, and kernel
+# version into reports/ansible-benchmark/host-reboot/<host>/preboot.json.
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/host-preboot.yml --limit tony-omen
+#   ansible-playbook playbooks/host-preboot.yml --limit tony-omen -e drain_approved=true
+
+- name: Pre-boot baseline and optional drain
+  hosts: all:!disabled:!macos
+  gather_facts: true
+  become: false
+  serial: 1
+
+  vars:
+    drain_approved: false
+    force_reboot: false
+    report_dir: "{{ playbook_dir }}/../../reports/ansible-benchmark/host-reboot/{{ inventory_hostname }}"
+
+  tasks:
+    - name: Enforce single-host --limit (never run blanket fleet preboot)
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts | length == 1
+        fail_msg: "Pass --limit <single-host> (got {{ ansible_play_hosts | length }} hosts)."
+      run_once: true
+
+    - name: Capture system failed units
+      ansible.builtin.command: systemctl --failed --no-pager --plain --no-legend
+      register: preboot_sys_failed
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Capture user failed units
+      ansible.builtin.command: systemctl --user --failed --no-pager --plain --no-legend
+      register: preboot_user_failed
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Check active devin-task units
+      ansible.builtin.command: systemctl --user list-units 'devin-task-*' --state=running --no-pager --plain --no-legend
+      register: preboot_devin_tasks
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Check runner-agent user service state
+      ansible.builtin.command: systemctl --user is-active runner-agent.service
+      register: preboot_runner_state
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Abort if devin-task is actively running (unless force_reboot=true)
+      ansible.builtin.assert:
+        that:
+          - (preboot_devin_tasks.stdout | trim | length == 0) or (force_reboot | bool)
+        fail_msg: >-
+          Active devin-task running on {{ inventory_hostname }}:
+          {{ preboot_devin_tasks.stdout | trim }}. Pass -e force_reboot=true to override.
+
+    - name: Drain runner-agent before reboot (when drain_approved=true)
+      ansible.builtin.systemd_service:
+        name: runner-agent.service
+        scope: user
+        state: stopped
+      when:
+        - drain_approved | bool
+        - preboot_runner_state.stdout | trim == 'active'
+
+    - name: Ensure local report directory exists
+      ansible.builtin.file:
+        path: "{{ report_dir }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+
+    - name: Write preboot baseline snapshot
+      ansible.builtin.copy:
+        dest: "{{ report_dir }}/preboot.json"
+        mode: "0644"
+        content: >-
+          {{
+            {
+              'host': inventory_hostname,
+              'captured_at': ansible_facts['date_time']['iso8601'],
+              'kernel': ansible_facts['kernel'],
+              'uptime_seconds': ansible_facts['uptime_seconds'] | default(0),
+              'runner_agent_state': preboot_runner_state.stdout | trim,
+              'drained': (drain_approved | bool),
+              'active_devin_tasks': preboot_devin_tasks.stdout_lines,
+              'system_failed_units': preboot_sys_failed.stdout_lines,
+              'user_failed_units': preboot_user_failed.stdout_lines,
+            } | to_nice_json
+          }}
+      delegate_to: localhost
+
+    - name: Summarize preboot status
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} preboot OK | kernel={{ ansible_facts['kernel'] }}
+          | runner-agent={{ preboot_runner_state.stdout | trim }}
+          | active_devin_tasks={{ preboot_devin_tasks.stdout_lines | length }}
+          | sys_failed={{ preboot_sys_failed.stdout_lines | length }}
+          | user_failed={{ preboot_user_failed.stdout_lines | length }}
