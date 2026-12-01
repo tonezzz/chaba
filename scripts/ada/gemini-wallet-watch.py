@@ -25,6 +25,10 @@ Usage:
                          [--key-var GEMINI_API_KEY_PAID]...   (repeatable)
                          [--relay-url http://127.0.0.1:8912/send]
                          [--model gemini-3.5-flash-lite]
+
+Default key set (no --key-var): every PAID lane key — PAID, TONY,
+KK, MICHAEL. FREE stays opt-in via --key-var (the free tier is a
+dev lane watched separately by ada-live-canary).
 """
 from __future__ import annotations
 
@@ -51,6 +55,16 @@ LANE_LABELS = {
 
 # Lanes whose group should hear about their own key dying (Thai).
 KK_LANE_VARS = {"GEMINI_API_KEY_KK"}
+
+# Keys probed when --key-var is not passed. Must cover every key that
+# can kill a voice lane — the 2026-11-30 incident: TONY/KK/MICHAEL all
+# hit monthly spend caps while a PAID-only default watched nothing.
+DEFAULT_KEY_VARS = [
+    "GEMINI_API_KEY_PAID",
+    "GEMINI_API_KEY_TONY",
+    "GEMINI_API_KEY_KK",
+    "GEMINI_API_KEY_MICHAEL",
+]
 
 
 def _depleted_en(var: str) -> str:
@@ -165,7 +179,8 @@ def main() -> int:
     ap.add_argument("--env-file", required=True)
     ap.add_argument("--key-var", action="append", default=None,
                     help="env var to probe; repeatable. "
-                         "Default: GEMINI_API_KEY_PAID")
+                         "Default: all paid lane keys "
+                         "(PAID, TONY, KK, MICHAEL)")
     ap.add_argument("--relay-url", default=RELAY)
     ap.add_argument("--model", default=MODEL)
     ap.add_argument("--state", type=Path, default=STATE)
@@ -173,7 +188,7 @@ def main() -> int:
                     help="probe + report but do not notify or write state")
     args = ap.parse_args()
 
-    key_vars = args.key_var or ["GEMINI_API_KEY_PAID"]
+    key_vars = args.key_var or DEFAULT_KEY_VARS
     ts = datetime.datetime.now().astimezone().isoformat(timespec="seconds")
     state = _load_state(args.state)
     prev_keys = state.get("keys", {})
