@@ -95,6 +95,14 @@
 4. cups → **KEEP** (dell returns to service — printing retained).
 5. idc02 90% explained: `hf-cache-archive-202610` 68G + `mddb-backups-idc01-retired` 64G — archive payload, not a leak. Open: is the retired-idc01 pile redundant with idc03's own 56G mddb-backups?
 
+Update 2026-12-01 (card sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176):
+item 3's sda5 clone target was destroyed by the 2026-11-18 sda
+repartition into rescue-efi/rescue-root/timeshift. The job was
+retargeted to sdb1 `/dell-backup/nvme-root-clone/` — it is now a
+restore image, not a bootable partition (no sda partition is both
+free and big enough; rescue-root is the rescue OS itself). Service
+enablement removed — timer-only, `Persistent=true` catches missed runs.
+
 ## Wave status
 
 - **Wave 1 done (2026-10-21):** `~/.config/secrets/` → `idc03:~/.config/secrets/from-dell-20261021/` (staged, no clobber — merge when units install); `ada-ha`/`mn-ha-dev`/`caddy` configs → `idc03:~/.config/dell-lane-configs/`; `rclone.conf` → idc02.

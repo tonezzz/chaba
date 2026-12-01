@@ -232,6 +232,19 @@ sections:
           Pre-repartition June-2026 /home/tony snapshot archived to restic
           tag sda5-archive (snapshot 6b797162, 47.3GiB new / 6.7GiB stored).
 
+      - label: NVMe Clone Image
+        text: >-
+          sync-to-hdd.timer (weekly) rsyncs live / to
+          /dell-backup/nvme-root-clone/ on sdb1 — full-fidelity image incl.
+          container volumes that restic home-tier excludes
+          (~/.local/share/containers: postgres/weaviate/mddb data). Not a
+          bootable partition; restore = rsync back onto a partition or
+          fresh disk. Retargeted 2026-12-01 from the destroyed sda5
+          rollback (UUID 565f7f54...) to the sdb1 subdir — the fs root
+          holds the restic repos and must never be an rsync --delete
+          target. Service disabled (timer-only; Persistent catches missed
+          runs).
+
   - title: Documentation References
     icon: 📚
     layout: list

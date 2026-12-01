@@ -31,11 +31,17 @@
 #     deployed was NEWER: dongle WiFi w/ Naris primary + TONY-IP alt)
 #   ~/.local/bin + ~/.config/systemd/user junk sweep (*.bak* / *~)
 #
-# KNOWN LIVE ISSUE (carded, not fixed here): sync-to-hdd.service fails
-# daily — nvme-hdd-clone.sh mounts UUID=565f7f54-... which no longer exists
-# (sda was re-partitioned; sda2=6d519f54..., sdb=/dell-backup). The
-# NVMe→HDD bootable-backup job has been silently failing since the disk
-# change. Codified as-found; target disk is Tony's call.
+# sync-to-hdd RESOLVED 2026-12-01 (card sync-to-hdd-nvme-hdd-clone-fails-
+# daily-t-95f176): the old target UUID=565f7f54 (sda5 pre-migration
+# rollback root) was destroyed by the 2026-11-18 sda repartition into
+# rescue-efi/rescue-root/timeshift. Retargeted to sdb1 (/dell-backup)
+# subdir nvme-root-clone/ — sda2 rescue-root is a live rescue OS and too
+# small (79G) for the ~156G-used rootfs; sdb1 fs root holds the restic
+# repos so the clone stays in its own subdir (--delete safety). The
+# clone is now a restore image, not a bootable partition. Service
+# enablement flipped to false: the unit had a stray
+# multi-user.target.wants symlink (ran at every boot AND weekly via
+# timer); the timer's Persistent=true already catches missed runs.
 #
 # Deliberately NOT touched:
 #   * xorg-seat.service — owned by playbooks/host-login-screen.yml
@@ -85,7 +91,7 @@
     dell_unit_enable:
       etc-snapshot.timer: true
       ollama.service: true
-      sync-to-hdd.service: true
+      sync-to-hdd.service: false
       sync-to-hdd.timer: true
       tailscale-serve-8080.service: true
       tony-dell-wan-failover.timer: true
@@ -200,6 +206,17 @@
         - timer
       loop_control:
         label: "{{ item }}"
+      when: tony_dell_base_apply | bool
+      notify: reload systemd
+
+    - name: Remove stray multi-user wants symlink for sync-to-hdd.service
+      # The unit file has no [Install] section, so `systemctl disable`
+      # cannot drop this hand-created symlink — it made the oneshot run at
+      # every boot in addition to the weekly timer (card OPS-1587).
+      ansible.builtin.file:
+        path: /etc/systemd/system/multi-user.target.wants/sync-to-hdd.service
+        state: absent
+      become: true
       when: tony_dell_base_apply | bool
       notify: reload systemd
 

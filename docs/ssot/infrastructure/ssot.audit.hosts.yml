@@ -62,10 +62,14 @@ hosts:
           - {part: nvme0n1p2, size: 8G, fstype: swap, label: dell-swap}
           - {part: nvme0n1p3, size: 224G, fstype: ext4, label: dell-root, mount: /}
       rollback:
-        device: /dev/sda5
+        device: /dev/sda
         model: Seagate ST500LM000 SSHD 500GB
-        note: "Untouched pre-migration root (label: none, UUID 565f7f54...);
-          efibootmgr Boot0002 'Ubuntu' still boots it — F12 fallback"
+        note: "Repartitioned 2026-11-18 — pre-migration sda5 root
+          (UUID 565f7f54...) destroyed, archived to restic tag
+          sda5-archive. Now: sda1 rescue-efi ESP + sda2 79G
+          rescue-root minimal Ubuntu (UEFI Boot0004 'Ubuntu-Rescue',
+          BootOrder #2) + sda3 timeshift store. DR detail:
+          ssot.disaster-recovery.yml Host-Level DR — tony-dell."
       boot:
         entry: "Boot0005 Ubuntu-NVMe -> \\EFI\\ubuntu\\shimx64.efi (first in BootOrder)"
         secureboot: disabled
@@ -289,7 +293,7 @@ hosts:
       - {name: runner-agent.timer, type: timer, scope: user, note: "Timer census 2026-11-27: ad-hoc fleet timer. Poll board-api for queued cards (runner-agent)"}
       - {name: runner-tools-converge.timer, type: timer, scope: user, note: "Timer census 2026-11-27: ad-hoc fleet timer. Daily convergence of pinned runner tools"}
       - {name: screen-blank-seat.timer, type: timer, scope: user, note: "Timer census 2026-11-27: ad-hoc fleet timer. Reapply 900s screen blank on physical seat :1"}
-      - {name: sync-to-hdd.timer, type: timer, scope: system, note: "Timer census 2026-11-27: ad-hoc fleet timer. Weekly clone of NVMe root to HDD backup"}
+      - {name: sync-to-hdd.timer, type: timer, scope: system, note: "Timer census 2026-11-27: ad-hoc fleet timer. Weekly clone of NVMe root to HDD backup — retargeted 2026-12-01 to sdb1:/dell-backup/nvme-root-clone after sda5 rollback partition was destroyed in the 2026-11-18 repartition; service disabled (timer-only, Persistent catches missed runs)"}
       - {name: system-report-watchdog.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:system-report-watchdog. System-report freshness watchdog (stale-data / host-down alert) (job:system-report-watchdog, rendered from ssot.jobs.yml..."}
       - {name: tony-dell-wan-failover.timer, type: timer, scope: system, note: "Timer census 2026-11-27: ad-hoc fleet timer. Run tony-dell WAN failover check every 30 seconds"}
       - {name: chaba-postgres-16.service, type: service, scope: user, note: "podman quadlet active on dell again (Description: restored to live) — supersedes the OPS-0725 migration note; idc03 now uses chaba-postgres.service"}
@@ -415,9 +419,6 @@ hosts:
       - name: apport-autoreport.service
         reason: whoopsie upload timeout
         action: disable-if-not-needed
-      - name: sync-to-hdd.service
-        reason: /media/storage/backup not mounted
-        action: mount-backup-drive
       - name: ha-card-snapshot.service
         reason: Home Assistant card snapshot helper is not currently running
         action: investigate

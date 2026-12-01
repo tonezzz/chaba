@@ -206,8 +206,10 @@ up`) — `systemctl --user restart trade-automation.service` after postgres is u
   `http://tony-dell:8080` returns 400 because `tailscale-serve-8080` terminates
   HTTPS — use `https://tony-dell.taila0626a.ts.net:8080` or loopback/LAN.
 - Pre-existing breakage (failed before and after): `gemini-live.service`
-  not-found → ha-live `:8444` 502; `sync-to-hdd.service`; `mcp-debug-h3-sync`;
-  `obex.service`; `dnsmasq-postgre.service`.
+  not-found → ha-live `:8444` 502; `mcp-debug-h3-sync`; `obex.service`;
+  `dnsmasq-postgre.service`. (`sync-to-hdd.service` was fixed
+  2026-12-01 — retargeted to sdb1:/dell-backup/nvme-root-clone and
+  disabled; timer-only now.)
 
 ## Evidence record
 
