@@ -1,7 +1,7 @@
 id: timer-alert-idc03-mddb-embed-probe
 title: Timer mddb-embed-probe on idc03 failing
 column: done
-updated: 2026-11-27 09:33
+updated: 2026-12-01 13:21
 priority: high
 tags:
 - timer-alert
@@ -1620,6 +1620,13 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261127-083508-investigate-the-recurring-fail,
     branch dispatch/20261127-083508-investigate-the-recurring-fail'
+- at: 2026-12-01 13:21
+  from: devin
+  text: '[triage 2026-12-01] Still recurring (198 fails/7d) — root cause identified: vector-search embeds go mddb
+    -> embed-pool-shim :11436 -> pool. When ALL upstreams are slow (tony-omen bge-m3 cold-load ~14s after 5min keepalive
+    eviction, or fleet congestion), mddb internal deadline fires first -> EOF -> HTTP 400 -> probe exit 1. EMBED_POOL_TIMEOUT_S=16
+    is deliberate (OPS-1521: 8s aborted cold loads). The probe is honestly reporting real embed-path degradation,
+    not a canary bug. Deeper fix options: kee'
 action:
   status: done
   type: dispatch
