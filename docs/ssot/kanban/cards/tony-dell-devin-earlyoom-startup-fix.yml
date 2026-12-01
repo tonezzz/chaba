@@ -78,6 +78,10 @@ comms:
     — /dev/zram0 8G zstd priority 100 active+enabled ahead of the 8G nvme partition; swap free went 0 -> ~7G, survives
     reboot. earlyoom dual arm now has real headroom. devin-desktop 3.15.14 up ~40min, 3 renderers, zero kills since
     exemption. Remaining: display-seat drift decisi'
+- at: 2026-12-01 20:31
+  from: devin
+  text: 'raised request physical-seat-drift-on-tony-dell-since-2-7e365b: Physical seat drift on tony-dell: since
+    2026-11-30 ~08:59 the foreground display is tty2/:0 — a GDM-launched LXQt sessio'
 action:
   type: dispatch
   status: running
@@ -87,3 +91,22 @@ action:
   attempts: 1
 claim:
   since: 2026-12-01 20:24
+requests:
+- id: physical-seat-drift-on-tony-dell-since-2-7e365b
+  ask: 'Physical seat drift on tony-dell: since 2026-11-30 ~08:59 the foreground display is tty2/:0 — a GDM-launched
+    LXQt session. xfce-seat.service still runs :1/vt7 (the documented ''persistent seat'' Barrier controls) in the
+    background, and barrier-pin-vt yields because a real session occupies the foreground VT. devin-desktop watchdog
+    now launches on :0 (user-owned socket wins) which matches what you actually see. Decide the seat going forward:'
+  status: open
+  at: 2026-12-01 20:31
+  from: devin
+  options:
+  - id: keep-lxqt-0
+    label: Keep LXQt on :0/vt2 as the seat — update AGENTS.md seat docs + retire/disable xfce-seat
+    action: none
+  - id: back-to-xfce-1
+    label: Return to xfce-seat on :1/vt7 — log out the LXQt GDM session, re-pin vt7, watchdog retargets
+    action: none
+  - id: dual-seat
+    label: Run both intentionally — document which apps live on which display
+    action: none
