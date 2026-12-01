@@ -54,34 +54,48 @@ capabilities:
     bootstrap: manual
     note: quadlet/container tasks — install is sudo, out of bootstrap scope
   opencode:
-    probe: 'for c in "$OPENCODE_BIN" "$HOME/.opencode/bin/opencode" "$HOME/.local/bin/opencode" "$HOME/.npm-global/bin/opencode" "$HOME/.local/node/bin/opencode"; do [ -n "$c" ] && [ -x "$c" ] && exit 0; done; command -v opencode >/dev/null 2>&1'
+    probe: 'for c in "$OPENCODE_BIN" "$HOME/.opencode/bin/opencode" "$HOME/.local/bin/opencode" "$HOME/.npm-global/bin/opencode" "$HOME/.local/node/bin/opencode"; do if [ -n "$c" ] && [ -x "$c" ]; then printf "%s -> " "$c"; "$c" --version 2>/dev/null | head -n1 || true; exit 0; fi; done; if command -v opencode >/dev/null 2>&1; then printf "PATH:%s -> " "$(command -v opencode)"; opencode --version 2>/dev/null | head -n1 || true; exit 0; fi; exit 1'
     bootstrap: manual
     note: >-
       opencode CLI binary only — lane enablement is separate
       (OPENCODE_LANES drop-in + lane_gate stage, ssot.devnest-lanes.yml).
       Probe mirrors runner-agent opencode_bin() resolution
       ($OPENCODE_BIN -> PATH -> ~/.opencode/bin -> ~/.local/bin) plus
-      the npm-global prefix install path (omen 2026-11-24). Install is
+      the npm-global prefix install path (omen 2026-11-24), and prints
+      resolved path + --version so version drift is visible in probe
+      detail (added 2026-12-01 — idc02 carries a stale v1.19.6 curl
+      leftover next to the npm @opencode/cli lane). Install is
       `npm i -g @opencode/cli` or the official installer into
       ~/.opencode/bin. Added 2026-11-24 (KNB-1008 card
       tony-omen-declares-opencode-lanes-1-but-4cbe02) after omen ran
       OPENCODE_LANES=1 with no binary for weeks.
+  devin_cli:
+    probe: 'D="$HOME/.local/bin/devin"; if [ -x "$D" ]; then printf "%s -> " "$D"; "$D" --version 2>/dev/null | head -n1 || true; exit 0; fi; exit 1'
+    bootstrap: manual
+    note: >-
+      Devin CLI snapshot — ~/.local/bin/devin symlinks into
+      ~/.local/share/devin/cli/_versions/. Version is REPORTED not
+      gated: auto-update channels differ per host and `devin update`
+      needs a TTY (exits 130 headless — card
+      devin-cli-fleet-update-20261108). Fleet ran 3000.10.35–3000.15.14
+      mixed on 2026-12-01; drift shows in probe detail for the weekly
+      host-ready-check / verify-host-software reports.
 
 hosts:
   tony-dell:
-    capabilities: [python3, venv, node, podman, opencode]
+    capabilities: [python3, venv, node, podman, opencode, devin_cli]
   tony-omen:
-    capabilities: [python3, venv, python_ml, python_ml_gpu, ollama_bge_m3, opencode]
+    capabilities: [python3, venv, python_ml, python_ml_gpu, ollama_bge_m3, opencode, devin_cli]
   con01:
-    capabilities: [python3, venv, python_ml, ollama_bge_m3, opencode]
+    capabilities: [python3, venv, python_ml, ollama_bge_m3, opencode, devin_cli]
   idc02:
-    capabilities: [python3, venv, ollama_bge_m3, opencode]
+    capabilities: [python3, venv, ollama_bge_m3, opencode, devin_cli]
   idc03:
-    capabilities: [python3, venv, ollama_bge_m3, podman, opencode]
+    capabilities: [python3, venv, ollama_bge_m3, podman, opencode, devin_cli]
   kk-mac:
     capabilities: [python3, venv, ollama_bge_m3]
   kk-macbook:
-    capabilities: [python3, venv]
+    capabilities: [python3, venv, devin_cli, opencode]
     note: laptop — often offline; unreachable is informational, not a defect
   mn01:
-    capabilities: [python3, venv]
+    capabilities: [python3, venv, devin_cli, opencode]

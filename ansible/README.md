@@ -20,6 +20,9 @@ playbooks/ada-ocb-audit.yml   # read-only pane surface probe + durable artifact
 playbooks/ada-ocb-verify.yml  # contract gate (producer + consumer), nonzero on drift
 playbooks/ada-ocb-upgrade.yml # approval-gated write path (starts the host's update unit)
 playbooks/vars/ada-ocb-upgrade.yml  # safety defaults: ocb_change_approved=false
+playbooks/opencode-upgrade.yml     # upgrade ~/.opencode/bin/opencode on opencode_hosts
+playbooks/openchamber-update.yml   # npm @openchamber/web + @opencode/cli + patch + restart on openchamber_hosts
+playbooks/verify-host-software.yml # read-only R7 capability audit vs ssot.host-software.yml
 playbooks/tasks/ada-ocb-{probe,edge-probe,assert}.yml  # shared probes + shared gate
 playbooks/templates/ada-ocb-audit.j2       # audit report renderer
 playbooks/deploy-litellm-gateway.yml  # idempotent idc03 gateway config/unit convergence
