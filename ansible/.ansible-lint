@@ -1,0 +1,35 @@
+exclude_paths:
+  - .github/
+  - .git/
+  # Emergency localhost bootstrap — runs with `-i localhost, -c local`,
+  # outside the fleet inventory ansible-lint resolves against.
+  - playbooks/restore-ssh-shell.yml
+  # Approval-gated one-shot migration — `hosts` is intentionally empty
+  # until -e jevos_target_host=<host> is passed at run time.
+  - playbooks/jevos-migrate.yml
+
+# Baseline profile: the fleet playbooks predates lint enforcement, so
+# high-volume style/idiom rules are warnings (visible, non-blocking).
+# Real error classes stay fatal: syntax-check, jinja[invalid],
+# schema/args validation.
+warn_list:
+  - yaml
+  - experimental
+  - run-once
+  - command-instead-of-module
+  - risky-shell-pipe
+  - risky-file-permissions
+  - ignore-errors
+  - no-changed-when
+  - no-handler
+  - no-relative-paths
+  - fqcn
+  - key-order
+  - name
+  - jinja[spacing]
+  - yaml[truthy]
+  - yaml[line-length]
+
+skip_list:
+  - name[casing]
+  - package-latest

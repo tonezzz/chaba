@@ -78,7 +78,7 @@
                 'deltas': [],
                 'evidence': [
                   {'kind': 'probe', 'error': p.get('error', 'ocb_probe fact missing — host not in probe play')},
-                  {'kind': 'edge', 'http': ocb_edge.http | default('?'), 'csp_contains': ocb_edge_csp_must_contain in (ocb_edge.csp | default(''))}
+                  {'kind': 'edge', 'http': ocb_edge.http | default('?'), 'csp_contains': (ocb_edge_csp_must_contain | default('')) in (ocb_edge.csp | default(''))}
                 ]
               } }}
               {%- else -%}
@@ -115,7 +115,7 @@
                 'checks': checks,
                 'deltas': deltas,
                 'evidence': [
-                  {'kind': 'edge', 'http': ocb_edge.http | default('?'), 'csp_contains': ocb_edge_csp_must_contain in (ocb_edge.csp | default(''))},
+                  {'kind': 'edge', 'http': ocb_edge.http | default('?'), 'csp_contains': (ocb_edge_csp_must_contain | default('')) in (ocb_edge.csp | default(''))},
                   {'kind': 'contract', 'ocb_web_version': ocb_web_version, 'ocb_cli_version': ocb_cli_version}
                 ]
               } }}
