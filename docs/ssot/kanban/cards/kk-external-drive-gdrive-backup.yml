@@ -1,7 +1,7 @@
 id: kk-external-drive-gdrive-backup
 title: KK external drive (DATA_KK KAK) → gdrive backup — initial copy in flight
 column: doing
-updated: 2026-12-01 08:41
+updated: 2026-12-01 10:07
 brief: KK's 1TB exFAT drive on tony-macbook is being backed up to gdrive:KK-External-Backup by an opencode session
   on idc02. Dry-run phase, nothing uploaded yet.
 priority: high
@@ -61,3 +61,10 @@ comms:
     next run 2026-12-06. Script: rclone copy --update (NEVER sync), dest gdrive:KK-External-Backup/current, excludes
     hf-cache + fs junk, auto-mounts via udisksctl if needed, absent drive = skip rc=0, logs ~/var/log/kk-external-backup.log.
     Ansible --check clean,'
+- at: 2026-12-01 10:07
+  from: devin
+  text: 'HARDWARE ISSUE 2026-12-01 ~09:51-10:05: KK exFAT drive (Ugreen enclosure, USB VID 174c:225c) dropped off
+    bus mid-copy — UAS reset FAILED, DID_TIME_OUT, re-enumerated full-speed then high-speed, now fails enumeration
+    entirely (error -62/-110). 3,749 files errored with I/O errors (all read-side; Drive uploads unaffected, rclone
+    dedups on retry). Drive is currently UNPLUGGED/dead on the bus. Likely cable/enclosure/port fault — UASP marginal-link
+    symptom. rclone jobs stopped. Next: Tony replugs with'
