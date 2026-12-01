@@ -1,0 +1,80 @@
+---
+# prune-worktrees.yml — safe, approval-gated git worktree pruner.
+#
+# Companion to `audit-worktrees.yml`:
+#   * `audit-worktrees.yml` is read-only telemetry.
+#   * `prune-worktrees.yml` removes ONLY linked worktrees that are strictly:
+#       1. Not the primary checkout (entry 0 of `git worktree list`)
+#       2. Not matching any protected_path_contains pattern
+#       3. Clean working tree (`git status --porcelain` is empty)
+#       4. Zero unmerged commits (`git rev-list --count <base>..HEAD == 0`)
+#       5. Not referenced in any running process command line
+#     and runs `git worktree prune` for missing worktree directories.
+#
+# Default is DRY-RUN / PREVIEW (no mutations unless BOTH:
+#   -e prune_worktrees_approved=true AND not ansible_check_mode).
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/prune-worktrees.yml --check --diff --limit idc02
+#   ansible-playbook playbooks/prune-worktrees.yml --limit idc02 -e prune_worktrees_approved=true
+#   ansible-playbook playbooks/prune-worktrees.yml -e prune_worktrees_approved=true
+
+- name: Safe git worktree prune across fleet
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+  ignore_unreachable: true
+
+  vars:
+    repo_root: "{{ (chaba_repo | default(playbook_dir ~ '/../..')) | regex_replace('/+$', '') }}"
+    audited_hosts: >-
+      {{ groups['all']
+         | difference(groups['macos'] | default([]))
+         | difference(groups['disabled'] | default([]))
+         | sort }}
+    controller_idents: >-
+      {{ (lookup('ansible.builtin.pipe', 'hostname -I', errors='ignore')
+          | default('')).split()
+         + [lookup('ansible.builtin.pipe', 'hostname', errors='ignore') | default(''),
+            lookup('ansible.builtin.pipe', 'hostname -f', errors='ignore') | default('')]
+         | select('truthy') | unique | list }}
+    controller_self: >-
+      {{ self_host | default(
+          ((hostvars | dict2items
+            | selectattr('key', 'in', audited_hosts)
+            | selectattr('value.ansible_host', 'defined')
+            | selectattr('value.ansible_host', 'in', controller_idents)
+            | map(attribute='key') | list)
+           + (audited_hosts | select('in', controller_idents) | list))
+          | unique | sort | first | default(''), true) }}
+    prune_worktrees_approved: false
+    prune_repos:
+      - "$HOME/CascadeProjects/chaba"
+      - "$HOME/CascadeProjects/ada-voice"
+      - "$HOME/CascadeProjects/mddb-fork"
+    protected_path_contains:
+      - "/.local/share/opencode/worktree/"
+      - "/CascadeProjects/ada-ocb"
+      - "/chaba-wt-exec-rescue"
+      - "/chaba-wt-kk-ext-mount"
+      - "/evals/shadow/"
+
+  tasks:
+    - name: Plan / execute safe worktree prune on host
+      ansible.builtin.script:
+        cmd: "{{ playbook_dir }}/scripts/prune_worktrees_host.py"
+      args:
+        executable: python3
+      environment:
+        PRUNE_REPOS: "{{ prune_repos | join(':') }}"
+        PROTECTED_CONTAINS: "{{ protected_path_contains | join(':') }}"
+        PRUNE_APPLY: "{{ '1' if ((prune_worktrees_approved | bool) and (not ansible_check_mode)) else '0' }}"
+      connection: "{{ 'local' if inventory_hostname == controller_self else 'ssh' }}"
+      check_mode: false
+      register: prune_out
+      changed_when: (prune_out.stdout | from_json).removed_count | default(0) > 0
+
+    - name: Show worktree prune summary
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: {{ prune_out.stdout | from_json }}"
+      when: prune_out.stdout is defined and (prune_out.stdout | trim | length > 0)
