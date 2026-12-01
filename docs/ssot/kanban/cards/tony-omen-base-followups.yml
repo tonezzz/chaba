@@ -1,0 +1,29 @@
+id: tony-omen-base-followups
+title: tony-omen codification follow-ups — assessment triple-run, yomi-api secret, cron overlap
+column: backlog
+updated: 2026-12-01 15:58
+brief: Found during tony-omen-base.yml inventory (2026-12-01). The system layer is now codified; these items need
+  decisions before the timer/service layer and secrets can be codified too.
+priority: medium
+program: chaba-ci
+review_kind: triage
+tags:
+- ops
+- ansible
+- tony-omen
+- codification
+note: '1) overnight assessment runs THREE ways at ~02:00: chaba-assessment.timer->service->overnight-assessment.mjs
+  AND overnight-assessment.timer->service->overnight-jobs-expanded.sh AND user crontab 0 2 * * * overnight-assessment.mjs
+  — the .mjs likely runs twice nightly. Pick canonical, retire the rest.
+
+  2) yomi-api.service embeds plaintext POSTGRES_PASSWORD=chabapass in /etc/systemd/system unit (world-readable).
+  Move to EnvironmentFile ~/.config/secrets/ per host-hygiene rules, then codify.
+
+  3) user c'
+help: 'Playbook: ansible/playbooks/tony-omen-base.yml (report mode shows current drift). Timer/service layer deliberately
+  excluded until item 1 is decided.'
+ref: OPS-1584
+comms:
+- at: 2026-12-01 15:58
+  from: chaba
+  text: auto-card from tony-omen-base session
