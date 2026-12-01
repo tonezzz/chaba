@@ -1,6 +1,6 @@
 id: sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176
 title: sync-to-hdd NVMe→HDD clone fails daily — target UUID gone
-column: backlog
+column: doing
 updated: 2026-12-01 19:30
 brief: 'Found 2026-12-01 during tony-dell ansible base-config inventory (playbook tony-dell-base.yml). sync-to-hdd.timer
   fires daily but sync-to-hdd.service fails every run: nvme-hdd-clone.sh cannot mount UUID=565f7f54-9eec-47ba-8ea3-fd44a98cba78
@@ -80,17 +80,21 @@ comms:
 - at: 2026-12-01 19:30
   from: chaba
   text: 'idc02 defers: disk headroom 646MB < 2048MB floor'
+- at: 2026-12-01 19:30
+  from: tony-dell
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: kw
-  attempts: 1
+  attempts: 2
   result: 'stagnation-gate HALT (noul p=0.526044988180554, choice=halt, streak=2): no exit record — unit not-found
     reports collected defaults (unproven, not ok) d-nvme-hdd-clone-fai.service: Sending signal SIGTERM to process
     1795401 (sleep) on client request. | devin-task-20261201-182809-sync-to-hdd-nvme-hdd-c'
   last_failure: 'stagnation-gate HALT (noul p=0.526044988180554, choice=halt, streak=2): no exit record — unit not-found
     reports collected defaults (unproven, not ok) d-nvme-hdd-clone-fai.service: Sending signal SIGTERM to process
     1795401 (sleep) on client request. | devin-task-20261201-182809-sy'
+  runner: tony-dell
 claim:
-  since: 2026-12-01 18:26
+  since: 2026-12-01 19:30
