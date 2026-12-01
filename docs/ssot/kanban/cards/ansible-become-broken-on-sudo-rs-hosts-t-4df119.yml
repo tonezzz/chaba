@@ -1,6 +1,6 @@
 id: ansible-become-broken-on-sudo-rs-hosts-t-4df119
 title: ansible become broken on sudo-rs hosts (tony-dell) — timeout waiting for privilege escalation prompt
-column: doing
+column: done
 updated: 2026-12-01 20:01
 priority: medium
 tags:
@@ -66,6 +66,11 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691201-193455-goal-fix-ansible-privilege-esc no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-01 20:01
+  from: chaba
+  text: 'merge-sweep: merged bf43604b (dispatch/25691201-193455-goal-fix-ansible-privilege-esc from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691201-193455-goal-fix-ansible-privilege-esc.md)
+    — auto-closed'
 spec: 'Goal: Fix ansible privilege escalation on hosts running sudo-rs (specifically tony-dell) where become tasks
   fail with a timeout waiting for the prompt due to a custom sudo-rs prompt format. Host: tony-dell. Repo: chaba.
   Constraints: Verify the fix against the actual sudo-rs prompt behavior on tony-dell without breaking standard
@@ -73,12 +78,17 @@ spec: 'Goal: Fix ansible privilege escalation on hosts running sudo-rs (specific
   successfully without timing out on privilege escalation.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: tony-dell
   attempts: 1
   sweep:
     stale_running: 2026-12-01 20:01
+  verified: true
 claim:
   since: 2026-12-01 19:34
+auto_close:
+  by: merge-sweep
+  at: 2026-12-01 20:01
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691201-193455-goal-fix-ansible-privilege-esc.md
