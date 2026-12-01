@@ -4,7 +4,8 @@ runner_cap: 3
 runner_max_load_pc: 0.8
 secrets_slots:
 - name: ada-dev.env
-  consumers: []
+  consumers:
+  - ada-dev.service
 - name: ada-free
   consumers: []
 - name: ada-google-calendar-token.json
@@ -12,23 +13,32 @@ secrets_slots:
 - name: ada-ha-dev-keys.json
   consumers: []
 - name: ada-ha-token.env
-  consumers: []
+  consumers:
+  - telemetry-ha-push-ada.service
 - name: ada-kk-dev.env
-  consumers: []
+  consumers:
+  - ada-kk-dev.service
 - name: ada-paid
   consumers: []
 - name: ada-pi-pwa.env
-  consumers: []
+  consumers:
+  - ada-memory-rollup.service
+  - ada-pi-pwa.service
 - name: asus-router.env
   consumers: []
 - name: bge-rerank.env
-  consumers: []
+  consumers:
+  - bge-rerank.service
 - name: boards-surf-thailand-com-wp-admin-credential
   consumers: []
 - name: chaba-backup.env
-  consumers: []
+  consumers:
+  - chaba-backup.service
 - name: chaba-guest.env
-  consumers: []
+  consumers:
+  - cam-wall-cms.service
+  - cam-wall-roster-audit.service
+  - chaba-guest.service
 - name: cloudflare.env
   consumers: []
 - name: devnest-branch-code-fable-202611.txt
@@ -50,7 +60,8 @@ secrets_slots:
 - name: ha-mn-ha-dev.env
   consumers: []
 - name: home-assistant-token.env
-  consumers: []
+  consumers:
+  - ha-live.service
 - name: ipcam65.env
   consumers: []
 - name: kk-mac-password.txt
@@ -68,13 +79,16 @@ secrets_slots:
 - name: nodered-ha.env
   consumers: []
 - name: notebooklm-rest-api.env
-  consumers: []
+  consumers:
+  - ada-dev.service
+  - ada-kk-dev.service
 - name: open-notebook.env
   consumers: []
 - name: opennb-mcp.env
   consumers: []
 - name: openrouter.env
-  consumers: []
+  consumers:
+  - ghostroute-watcher.service
 - name: or-next-key
   consumers: []
 - name: postgres-mcp.env
@@ -88,7 +102,8 @@ secrets_slots:
 - name: telegram-bot.env
   consumers: []
 - name: telemetry-ha-push.env
-  consumers: []
+  consumers:
+  - telemetry-ha-push.service
 - name: tp-link-admin.env
   consumers: []
 - name: tp-link-wifi.env
@@ -98,6 +113,26 @@ secrets_slots:
 - name: xiaomi-miot.env
   consumers: []
 - name: yomi-api.env
-  consumers: []
+  consumers:
+  - yomi-api.service
 - name: yomi-process.env
   consumers: []
+host_role:
+  description: Primary dev workstation and main web server
+  tags:
+  - primary
+  - server
+  - web-server
+  headless_browser:
+    enabled: true
+    role: fallback
+    playlive_port: 9231
+    playlive_url: http://tony-omen:9231/sessions
+  web_preview:
+    enabled: true
+    chaba_h3:
+      url: http://tony-omen:8081
+      description: Pre-deploy parity preview before pushing to the chaba.h3 branch
+    caddy:
+      url: http://tony-omen:8080
+  mcp_debug_name: tony_omen
