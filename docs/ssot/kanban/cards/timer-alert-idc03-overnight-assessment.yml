@@ -1,7 +1,7 @@
 id: timer-alert-idc03-overnight-assessment
 title: Timer overnight-assessment on idc03 failing
-column: backlog
-updated: 2026-12-01 19:39
+column: done
+updated: 2026-12-01 19:52
 priority: high
 tags:
 - timer-alert
@@ -1442,6 +1442,15 @@ comms:
   text: '[antigravity] DIAGNOSED 2026-12-01 19:39 +07: overnight-assessment.service is 5/6 steps ok (failed only
     on health_snapshot -> node scripts/audits/http-health-audit.mjs, rc=1). Live re-run on idc03: 93/94 endpoints
     ok; single failure is tony-omen-sensor-reader (http://100.75.102.88:8001/health -> ECONNREFUSED, severity=error).'
+- at: 2026-12-01 19:52
+  from: devin
+  text: '[antigravity] RESOLVED 2026-12-01 19:51 +07: Built and started missing sensor-reader Docker container on
+    tony-omen (`cd ~/CascadeProjects/chaba/stacks/web && docker compose up -d --build sensor-reader` -> Up on 0.0.0.0:8001->8001/tcp,
+    /health -> {"status":"ok"}). Verified on idc03: http-health-audit.mjs rc=0 (94/94), overnight-assessment.service
+    Result=success (ExecMainStatus=0, 6/6 steps ok).'
+- at: 2026-12-01 19:52
+  from: devin
+  text: closed by devin
 spec: Investigate the failure of overnight-assessment.service on idc03 from the 11-08 02:01 run which exited with
   an exit-code during the mddb-embed runaway window. Examine the journal using journalctl --user -u overnight-assessment.service
   on idc03 and cross-reference with CMS timer-timeline-idc03. Confirm successful execution of the next scheduled
