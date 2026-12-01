@@ -1,7 +1,7 @@
 id: tony-dell-devin-earlyoom-startup-fix
 title: tony-dell devin-desktop startup error — earlyoom was SIGTERMing the renderer; fixed + upgraded to 3.15.14
-column: review
-updated: 2026-12-01 20:47
+column: backlog
+updated: 2026-12-01 20:59
 brief: 'devin-desktop on tony-dell died ~10-20s after every launch (watchdog restart loop all day). Root cause:
   earlyoom SIGTERMed the --type=renderer process whenever MemAvailable<10% — Electron sets renderer oom_score_adj=300
   so it is the favourite victim; box has one 8G swap partition chronically ~100% used. syslog kill timestamps matched
@@ -146,12 +146,21 @@ comms:
 - at: 2026-12-01 20:47
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-01 20:58
+  from: chaba
+  text: 'answer-sweep: ''keep-lxqt-0'' resolves physical-seat-drift-on-tony-dell-since-2-7e365b — no board action
+    (option ''keep-lxqt-0'' action=none)'
+- at: 2026-12-01 20:58
+  from: chaba
+  text: 'answer-sweep: executed ''proceed'' -> queued for processing'
+- at: 2026-12-01 20:59
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 5.02 > 0.75)'
 action:
   type: dispatch
-  status: done
+  status: queued
   lane: free_lane
   lane_source: kw
-  runner: con01
   attempts: 1
   sweep:
     stale_running: 2026-12-01 20:46
@@ -159,7 +168,6 @@ action:
   result: 'exit=0 , dispatch outcome file, card comms posted. The only open item is the seat decision awaiting Tony.
     | devin-task-20261201-202654-remaining-work-1-merge-origin-.service: Consumed 2min 53.471s CPU time, 772.6M
     memory peak, 0B memory swap peak.'
-  verified: false
 claim:
   since: 2026-12-01 20:24
 requests:
@@ -182,6 +190,7 @@ requests:
     label: Run both intentionally — document which apps live on which display
     action: none
   answer: keep-lxqt-0
+  executed: 2026-12-01 none
 - id: tony-dell-seat-drift-since-2026-11-30-ph-be76da
   ask: 'tony-dell seat drift since 2026-11-30: physical foreground is now GDM->LXQt on tty2/:0, while xfce-seat
     still runs :1/vt7 and docs (AGENTS.md ~L405-455, audit census) still call :1/vt7 xfce the seat. barrier-pin-vt
@@ -196,6 +205,7 @@ requests:
   - proceed
   - hold
   answer: proceed
+  executed: 2026-12-01 queue
 - id: merge-conflict
   ask: 'merge-sweep can''t land dispatch/20261201-202654-remaining-work-1-merge-origin-: 4 commit(s) conflict with
     origin/master in chaba — conflicted paths: ansible/playbooks/zram-swap-deploy.yml. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261201-202654-remaining-work-1-merge-origin-
