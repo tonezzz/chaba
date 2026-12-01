@@ -1,7 +1,7 @@
 id: kk-external-drive-gdrive-backup
 title: KK external drive (DATA_KK KAK) → gdrive backup — initial copy in flight
 column: doing
-updated: 2026-11-30 21:12
+updated: 2026-12-01 08:28
 brief: KK's 1TB exFAT drive on tony-macbook is being backed up to gdrive:KK-External-Backup by an opencode session
   on idc02. Dry-run phase, nothing uploaded yet.
 priority: high
@@ -47,3 +47,10 @@ comms:
     -> gdrive:KK-External-Backup/2026-11-30/01_Irreplaceable/, then phase2 = remaining 715-file Bird-CMS set (~32GiB
     total, junk ._*/.DS_Store excluded). Same dest tree as the manifest plan so the later full-manifest copy dedups
     by size+modtime. Logs: /tmp/kk-birdcms-copy.log, manifests '
+- at: 2026-12-01 08:28
+  from: devin
+  text: 'Real copy LAUNCHED on tony-macbook (detached via setsid, log /tmp/kk-real-copy.log): rclone copy --files-from
+    /tmp/kk-irreplaceable-manifest.txt --no-traverse --checkers 16 --transfers 4 /mnt/kk-exfat-ro gdrive:KK-External-Backup/2026-11-30/01_Irreplaceable.
+    Dry-run completed clean: 20,726 files / 244 GiB, 0 errors. Bird-CMS recency-first subset already in Drive (715
+    files / 34.8 GiB) — rclone dedups by size+modtime. opencode session curious-knight on idc02 stalled on provider
+    free-limit (429) a'
