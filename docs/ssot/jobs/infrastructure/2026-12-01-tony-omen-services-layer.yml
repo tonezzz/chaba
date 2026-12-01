@@ -1,0 +1,110 @@
+title: tony-omen services layer codification — assessment canonical pick, yomi secrets, crontab
+subtitle: Card tony-omen-base-followups — decisions + ansible codification for the system timer/service layer
+date: 2026-12-01
+host: tony-omen
+card: tony-omen-base-followups
+ref: OPS-1584
+
+summary: >
+  The 2026-12-01 tony-omen-base inventory found the system layer hand-managed.
+  tony-omen-base.yml codified the static system layer; this job codifies the
+  timer/service layer + user crontab via ansible/playbooks/tony-omen-services.yml
+  and resolves the three flagged items.
+
+decisions:
+  assessment_canonical:
+    choice: "chaba-assessment.timer -> chaba-assessment.service -> scripts/overnight-assessment.mjs"
+    why: >
+      Only path that is host-correct (HOST=tony-omen.local, ssot.health.home.yml
+      checks, GPU/Yomi surfaces) and documented as canonical in
+      docs/kb/overnight-assessment.md. Runs cleanly daily (02:00, ~80s).
+    retired:
+      - >-
+        overnight-assessment.timer/.service — ran scripts/overnight-jobs-expanded.sh,
+        a tony-dell-era linear script hardcoded to REPO_DIR=~/CascadeProjects/chaba-tony-dell
+        and curl http://tony-dell:8080/api/health; superseded by the orchestrate.py
+        DAG (ssot.orchestration.overnight.yml) whose canonical host is idc03
+        (ssot.jobs.yml job:overnight-assessment, 02:09).
+      - >-
+        user crontab `0 2 * * * overnight-assessment.mjs` — exact duplicate of
+        chaba-assessment.service (confirmed double-run — reports
+        ...-02-00-01.md and ...-02-00-02.md same night).
+    note: >
+      idc03's orchestrate.py workflow is the fleet-level DAG and stays; the
+      tony-omen mjs is the host-local complement, not a duplicate of it.
+
+  yomi_secrets:
+    problem: >
+      /etc/systemd/system/yomi-api.service embedded POSTGRES_PASSWORD=chabapass
+      (world-readable 0644) and yomi-api.service.d/override.conf +
+      yomi-process.service.d/override.conf each embedded a plaintext
+      GEMINI_API_KEY — three leaked secrets in the system unit layer.
+    fix: >
+      Secrets moved to ~/.config/secrets/{yomi-api,yomi-process}.env (mode 600,
+      owner tony) consumed via EnvironmentFile= (host-hygiene R4). Non-secret
+      Environment= lines stay inline. Values codified in
+      ansible/inventory/host_vars/tony-omen/vault.yml (yomi_api_env,
+      yomi_process_env — whole-file AES256 vault, same file as
+      ansible_become_password). yomi-api.service.d/ removed entirely.
+    units: "ansible/files/tony-omen/units/{yomi-api.service,yomi-process.service.d/override.conf}"
+
+  crontab:
+    removed:
+      - "*/5 gpu-monitor.mjs — script retired 2026-09-12 per ssot.automation.yml; cron entry was undeclared drift (and logged 'Failed to get GPU status')."
+      - "0 2 overnight-assessment.mjs — duplicate of chaba-assessment.service."
+      - "0 2 chaba-kbman/.../backup-native.sh — dead path: chaba-kbman checkout no longer exists on tony-omen and no local mddb container runs; inbound MDDB backups are covered by mddb-backup-pull.timer (rsync from idc01)."
+    kept_declared:
+      - "0 3 system-maintenance.mjs (ssot.automation.yml system_maintenance, active)"
+      - "0 3 backup-configs.sh (docs/MCP config backup; internal BACKUP_DIR still points at chaba-tony-dell — path drift noted, not changed)"
+      - "0 2 * * 0 verify-docs.sh (weekly docs verification)"
+      - "*/30 BrowserMetrics *.pma cleanup (hygiene)"
+      - "@reboot snap-boot-verify-ops1323.sh (OPS-1323 boot verify)"
+    mechanism: >
+      ansible.builtin.cron state=present with names — first apply adopts the
+      existing identical lines and adds '# Ansible: <name>' headers; removal of
+      the three hand-installed lines goes through crontab(1) in the playbook
+      because cron state=absent only matches Ansible-commented entries.
+
+codified:
+  playbook: ansible/playbooks/tony-omen-services.yml
+  files: "ansible/files/tony-omen/units/ (13 units + 1 drop-in, verbatim from live)"
+  vault: "ansible/inventory/host_vars/tony-omen/vault.yml (+yomi_api_env, +yomi_process_env)"
+  audit: "scripts/ops/config-drift-audit.py AUDITS += tony-omen-services.yml"
+  ssot: >-
+    docs/ssot/infrastructure/ssot.audit.hosts.yml (overnight-assessment.timer
+    moved expected_services -> expected_absent for tony-omen),
+    ssot.automation.yml (overnight_assessment + gpu_monitoring notes)
+
+apply:
+  command: >
+    cd ansible && ansible-playbook -i inventory/hosts.yml
+    playbooks/tony-omen-services.yml --limit tony-omen
+    -e tony_omen_services_apply=true
+  gates: >-
+    report-default; apply needs vault ansible_become_password
+    (~/.config/secrets/ansible-vault-password on the controller — copied
+    from tony-dell 2026-12-01; sudo on tony-omen is password-required).
+  side_effects: >-
+    yomi-api.service restarted once to load EnvironmentFile
+    (~seconds of :3000 downtime); overnight-assessment.timer stopped+disabled;
+    crontab rewritten once (3 lines removed, 5 adopted with Ansible names).
+
+verify:
+  - "systemctl list-timers | grep -E 'chaba-assessment|overnight-assessment' — only chaba-assessment.timer at 02:00"
+  - "grep -rE 'PASSWORD|API_KEY' /etc/systemd/system/yomi-* — clean"
+  - "ls -l ~/.config/secrets/yomi-*.env — mode 600"
+  - "crontab -l — 5 entries, no gpu-monitor/overnight-assessment.mjs/backup-native"
+  - "curl localhost:3000 health on tony-omen after yomi-api restart"
+
+followups:
+  - >-
+    tony-dell carries the same system-unit names in ssot.audit.hosts.yml
+    (chaba-assessment/overnight-assessment/chaba-backup/yomi-*) — same
+    triple-run audit may be warranted there (out of scope, card tony-omen only).
+  - >-
+    backup-configs.sh still writes into ~/CascadeProjects/chaba-tony-dell/
+    docs/backups while its cron log redirects into ~/CascadeProjects/chaba/ —
+    internal path drift worth a look.
+  - >-
+    yomi-process.service oneshot still exits nonzero (start-limit-hit at
+    2026-11-27 census) — pre-existing, tracked in expected_absent.

@@ -1,0 +1,15 @@
+[Unit]
+Description=Chaba Infrastructure Backup System
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=tony
+WorkingDirectory=/home/tony/CascadeProjects/chaba
+Environment="RCLONE_FAST_LIST=true"
+EnvironmentFile=/home/tony/.config/secrets/chaba-backup.env
+ExecStart=/home/tony/CascadeProjects/chaba/scripts/backup-manager.sh
+StandardOutput=append:/var/log/chaba-backup.log
+StandardError=append:/var/log/chaba-backup.log
+TimeoutStartSec=2h

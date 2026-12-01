@@ -15,7 +15,7 @@ automation:
       temp_warning: 75
       temp_critical: 85
     status: retired (2026-09-12)
-    note: Superseded by tony-omen sensor-reader and the live monitoring dashboard. The script is no longer scheduled.
+    note: Superseded by tony-omen sensor-reader and the live monitoring dashboard. The script is no longer scheduled. The stray */5 user-crontab entry on tony-omen was removed 2026-12-01 (card tony-omen-base-followups).
 
   system_maintenance:
     script: scripts/system-maintenance.mjs
@@ -58,6 +58,15 @@ automation:
       - performance baseline comparison (7-day trend analysis + degradation detection)
       - auto-improvement creation (automatic SSOT entry generation for critical findings)
     status: active (2026-08-13)
+    note: >-
+      2026-12-01 (card tony-omen-base-followups): tony-omen's triple 02:00
+      coverage resolved — chaba-assessment.timer->service->
+      overnight-assessment.mjs is the canonical host-local run (system
+      units, ansible/playbooks/tony-omen-services.yml); the
+      overnight-assessment.timer/service pair running the stale
+      tony-dell-hardcoded overnight-jobs-expanded.sh and the duplicate
+      user-cron .mjs entry were retired. Fleet DAG canonical remains
+      idc03 orchestrate.py --workflow overnight (ssot.jobs.yml).
 
   worktree_sync:
     script: python3 scripts/worktree-sync.py
