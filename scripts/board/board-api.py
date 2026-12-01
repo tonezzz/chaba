@@ -361,7 +361,7 @@ ARCHIVE_MIN_DAYS = float(os.environ.get("BOARD_API_ARCHIVE_DAYS", "7"))
 # no author pin needed; strict executors stay explicit-only.
 BOARD_CLASSIFY_AT_QUEUE = \
     os.environ.get("BOARD_CLASSIFY_AT_QUEUE", "1") == "1"
-COLUMNS = {"backlog", "doing", "review", "done"}
+COLUMNS = {"lab", "backlog", "doing", "review", "done"}
 
 # /card spawn fields (report-session-loop §1a)
 REPORT_SLUG_RE = r"[a-z0-9-]{1,80}"
@@ -1753,6 +1753,10 @@ def do_move(card: dict, body: dict, frm: str = "tony") -> str:
         # every review card needs a close-out contract or the ssot-optimize
         # gate fails commits repo-wide (same rule do_finish enforces)
         card.setdefault("review_kind", "verify")
+    if col == "lab":
+        lab = card.setdefault("lab", {})
+        if not lab.get("review_by"):
+            lab["review_by"] = (date.today() + timedelta(days=14)).isoformat()
     if col == "done":
         _ensure_act(card)["status"] = "done"
         _ensure_claim(card).pop("session", None)
@@ -3861,6 +3865,15 @@ def _wiki_page_templates(env: dict) -> set:
 
 
 WIKI_PAGE_PREFIXES = ("Education:", "Reports:", "Infrastructure:")
+# Interface (MediaWiki:) pages editable via this door -- narrowly
+# allowlisted because they require the editinterface right
+# (sysop/interface-admin), which the door's Ada account holds.
+# Only the TitleBlacklist spam-control pages are admitted; this is
+# NOT a generic MediaWiki: write backdoor.
+WIKI_PAGE_EXACT_TITLES = frozenset({
+    "MediaWiki:Titleblacklist",
+    "MediaWiki:Titleblacklist-custom-spam",
+})
 WIKI_PAGE_TITLE_MAX = 150
 WIKI_PAGE_TEXT_MAX = 200000
 
@@ -3890,13 +3903,15 @@ def do_wiki_page(body: dict, frm: str) -> dict:
     env, api_url = _wiki_env()
     opener = urllib.request.build_opener(
         urllib.request.HTTPCookieProcessor(CookieJar()))
-    if title not in _wiki_page_templates(env):
+    if (title not in _wiki_page_templates(env)
+            and title not in WIKI_PAGE_EXACT_TITLES):
         prefix = next((p for p in WIKI_PAGE_PREFIXES
                        if title.startswith(p)), None)
         if prefix is None:
             raise ValueError(
-                "title not allowed — must be an approved template or "
-                f"under {'/'.join(WIKI_PAGE_PREFIXES)}")
+                "title not allowed — must be an approved template, one of "
+                f"{sorted(WIKI_PAGE_EXACT_TITLES)}, or under "
+                f"{'/'.join(WIKI_PAGE_PREFIXES)}")
         if prefix[:-1].lower() not in _wiki_namespaces(api_url, opener):
             raise ValueError(
                 f"namespace {prefix[:-1]!r} is not registered on the "
