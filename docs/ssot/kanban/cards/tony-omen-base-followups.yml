@@ -1,7 +1,7 @@
 id: tony-omen-base-followups
 title: tony-omen codification follow-ups — assessment triple-run, yomi-api secret, cron overlap
 column: doing
-updated: 2026-12-01 19:17
+updated: 2026-12-01 19:19
 brief: Found during tony-omen-base.yml inventory (2026-12-01). The system layer is now codified; these items need
   decisions before the timer/service layer and secrets can be codified too.
 priority: medium
@@ -63,6 +63,13 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.4496851959541598 choice=replan backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-12-01 19:19
+  from: devin
+  text: 'DONE — all 3 items resolved + applied live on tony-omen via new ansible/playbooks/tony-omen-services.yml
+    (drift=no). 1) canonical assessment = chaba-assessment.timer->service->overnight-assessment.mjs; retired overnight-assessment.*
+    (stale tony-dell expanded.sh) + cron dup. 2) yomi secrets: found 3 plaintext (POSTGRES_PASSWORD + 2x GEMINI_API_KEY
+    drop-ins) -> ~/.config/secrets/*.env mode 600 via EnvironmentFile, values in vault.yml, yomi-api.service.d deleted,
+    api restarted+verified. 3) crontab:'
 action:
   type: dispatch
   status: running
