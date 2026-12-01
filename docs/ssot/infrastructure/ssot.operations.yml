@@ -486,22 +486,21 @@ host_notes:
         expect_status: [200, 401, 403]
         timeout: 15
         severity: warn
-      - id: xorg-seat
-        label: Physical seat Xorg :1 running
+      - id: physical-seat-xorg
+        label: Physical seat Xorg :0 running
         type: command
-        shell: "pgrep -a Xorg | grep -q ':1'"
+        shell: "pgrep -a Xorg | grep -q ':0'"
         severity: warn
       - id: seat-session
-        label: Seat session unit active (lxqt-seat or xfce-seat)
+        label: GDM LXQt seat session present
         type: command
-        shell: "systemctl --user is-active lxqt-seat.service xfce-seat.service 2>/dev/null | grep -qx active"
+        shell: "pgrep -a -f '[l]xqt' >/dev/null"
         severity: warn
-      - id: barrier-pin-vt
-        label: barrier-pin-vt.timer active (VT pin helper; Barrier KVM retired)
-        type: systemd
-        unit: barrier-pin-vt.timer
-        scope: user
-        expect: active
+      - id: legacy-seat-stack
+        label: Legacy xfce :1/vt7 seat stack stopped
+        type: command
+        shell: "! systemctl is-active --quiet xorg-seat.service && ! systemctl --user is-active --quiet xfce-seat.service && ! systemctl --user is-active --quiet barrier-pin-vt.timer"
+        expect_exit: 0
         severity: warn
       - id: display-dp2
         label: Monitor connected on iGPU card1-DP-2
@@ -523,11 +522,13 @@ host_notes:
       - mddb takes ~4-8 min to bind ports after start; wait before restarting.
       - >-
         Physical monitor is on the Intel iGPU (card1-DP-2), NOT the AMD card
-        (card2). GDM autologin (Session=Lubuntu) exits immediately on the seat
-        (reason unresolved; greeter is Wayland despite WaylandEnable=false).
-        Working seat path since 2026-09-07: system unit xorg-seat.service
-        (root Xorg :1 on vt7) + user unit lxqt-seat.service (startlxqt,
-        waits for /tmp/.X11-unix/X1, chvt 7). GDM greeter remains on tty1.
+        (card2). Seat decision 2026-12-01 (card
+        tony-dell-devin-earlyoom-startup-fix): keep the GDM-managed LXQt
+        session on tty2/:0 as the physical seat; devin-desktop watchdog and
+        screen-blank-seat target :0. The legacy root-Xorg :1/vt7 stack
+        (xorg-seat.service, xfce-seat.service, barrier-pin-vt.timer) is
+        pending retirement — post-restart checks now expect :0 LXQt and the
+        legacy stack stopped.
   tony_omen:
     reboot_role: interactive primary and GPU host
     pre_shutdown:

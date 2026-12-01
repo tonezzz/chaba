@@ -1,12 +1,15 @@
 ---
 # host-login-screen.yml — restore the GDM login screen on tony-omen / mn01 and
 # enforce the 15-minute (900s) screen-off standard on all three hosts.
-# tony-dell uses a separate physical-seat path (:1 on vt7) and deliberately
-# keeps screen-timeout-daemon.service disabled (see 2026-09-11 freeze item).
+# tony-dell's physical seat is the GDM-managed LXQt session on tty2/:0
+# (decision 2026-12-01, card tony-dell-devin-earlyoom-startup-fix) and it
+# deliberately keeps screen-timeout-daemon.service disabled (see 2026-09-11
+# freeze item). The legacy :1/vt7 stack (xorg-seat.service, xfce-seat.service,
+# barrier-pin-vt.timer) is pending retirement — do not target :1.
 #
 # SSOT / evidence:
 #   docs/ssot/infrastructure/ssot.operations.yml
-#     "GDM greeter remains on tty1" (physical Dell seat is vt7, separate).
+#     "GDM greeter remains on tty1" (physical Dell seat is :0 LXQt on tty2).
 #   docs/ssot/jobs/nest/2026-10-23-omen-travel-slim-exit.yml
 #     "gdm greeter on tty1, no interactive session; CRD active -> headless+CRD".
 #   docs/ssot/ssot.mysystem.home.yml (screen off, no system suspend).
@@ -279,10 +282,11 @@
         state: restarted
       tags: [apply]
 
-# ---- tony-dell physical seat (:1 on vt7) ---------------------------------
-# Do NOT touch GDM or chvt here: xorg-seat.service owns vt7 and the
-# barrier-pin-vt.timer keeps the physical seat there. The screen-timeout
-# daemon stays inactive by design after the 2026-09-11 display freeze.
+# ---- tony-dell physical seat (GDM LXQt on tty2/:0) -----------------------
+# Do NOT touch GDM or chvt here: the seat is the GDM user session on :0.
+# Legacy xorg-seat/xfce-seat/barrier-pin-vt (:1/vt7) are pending retirement.
+# The screen-timeout daemon stays inactive by design after the 2026-09-11
+# display freeze.
 - name: Apply 15-minute screen blank to tony-dell physical seat (scoped)
   hosts: tony-dell
   gather_facts: false
@@ -321,7 +325,7 @@
         argv:
           - sh
           - -c
-          - 'systemctl is-active xorg-seat.service; systemctl --user is-active xfce-seat.service barrier-pin-vt.timer'
+          - 'pgrep -a Xorg | grep -q ":0" && echo seat-xorg-ok || echo seat-xorg-missing; pgrep -a lxqt-session >/dev/null && echo seat-lxqt-ok || echo seat-lxqt-missing; systemctl is-active gdm.service'
       check_mode: false
       changed_when: false
       register: dell_seat_state
@@ -344,7 +348,8 @@
       ansible.builtin.set_fact:
         dell_drift: >-
           {{ (want_blank not in dell_blank_state.stdout)
-             or ('inactive' in dell_seat_state.stdout)
+             or ('seat-xorg-ok' not in dell_seat_state.stdout)
+             or ('seat-lxqt-ok' not in dell_seat_state.stdout)
              or ('active' not in dell_timer_state.stdout)
              or ('enabled' not in dell_timer_state.stdout) }}
 

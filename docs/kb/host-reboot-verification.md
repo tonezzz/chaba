@@ -97,8 +97,13 @@ curl -s -o /dev/null -w '%{http_code}\n' https://tony-dell.taila0626a.ts.net:844
 #    MDDB stats endpoints) are back or accounted for.
 
 # 5. Physical display (monitor is on iGPU DP-2, not the AMD card)
-ssh tony-dell 'pgrep -a Xorg'                       # expect ":1 vt7" (xorg-seat.service)
-ssh tony-dell 'systemctl --user is-active lxqt-seat.service xfce-seat.service barrier-pin-vt.timer'
+#    Seat decision 2026-12-01 (card tony-dell-devin-earlyoom-startup-fix):
+#    physical seat is the GDM LXQt session on tty2/:0; legacy :1/vt7 stack
+#    (xorg-seat.service, xfce-seat.service, barrier-pin-vt.timer) is pending
+#    retirement — expect :0 up and the legacy units stopped/inactive.
+ssh tony-dell 'pgrep -a Xorg'                       # expect ":0" (GDM seat Xorg)
+ssh tony-dell 'pgrep -a lxqt-session'               # expect lxqt-session on :0
+ssh tony-dell 'systemctl is-active xorg-seat.service; systemctl --user is-active xfce-seat.service barrier-pin-vt.timer'  # legacy stack should be inactive
 ssh tony-dell 'cat /sys/class/drm/card1-DP-2/status' # expect connected (else check cable)
 ```
 
@@ -106,7 +111,7 @@ ssh tony-dell 'cat /sys/class/drm/card1-DP-2/status' # expect connected (else ch
 - [ ] Resume focus via focus-dispatcher if it was paused.
 - [ ] Screen black after reboot → check `/sys/class/drm/card1-DP-2/status`
       (monitor may be on the other GPU or unplugged), then
-      `systemctl status xorg-seat` / `systemctl --user status lxqt-seat`.
+      `systemctl status gdm` / `pgrep -a lxqt-session` (seat is :0 LXQt).
 
 ## tony-omen — pre-shutdown
 
@@ -138,7 +143,8 @@ ping -c 2 tony-dell
 
 Barrier KVM was retired on 2026-10-25. The historical Barrier recovery notes
 below document the former setup only; do not reinstall its server/client or
-open port 24800. `barrier-pin-vt.timer` remains as a physical-seat helper.
+open port 24800. `barrier-pin-vt.timer` was a physical-seat helper for the
+old :1/vt7 stack and is pending retirement with it.
 
 Evidence: `2026-09-07 tony-dell reboot: 42/52 healthy after remediation; 1 error (ha-live, pre-existing), 2 unknown (check-config).`
 
@@ -161,6 +167,9 @@ Fixed during recovery — all now persistent:
     `100.75.102.88`. Note: the CRD session (`:20`) no longer gets barrier input.
     Post-reboot verify: `pgrep -a Xorg` (expect `:1`), `pgrep lxqt-session`,
     `systemctl --user status barrier-client` ("connected to server").
+    SUPERSEDED 2026-12-01: the seat is now the GDM LXQt session on tty2/:0 —
+    see step 5 above; the :1/vt7 stack (xorg-seat, xfce-seat,
+    barrier-pin-vt.timer) is pending retirement.
     To log in at the greeter instead: plug in a keyboard — the greeter is Wayland
     and barrierc can't attach to it.
 - **tailscaled vs `0.0.0.0` port race**: `tailscale serve`/funnel entries and the

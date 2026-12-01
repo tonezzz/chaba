@@ -159,7 +159,7 @@ sections:
       - label: remote-protect drop-in
         text: systemd/dropins/chaba-remote-protect.conf + scripts/ops/install-ssh-protect.sh (installs to /etc/systemd/system/<unit>.d/ on the target host)
       - label: screen blank/wake + physical seat pin
-        text: 'X screen saver 900s on both seats (autostart screen-blank-15min.desktop on tony-omen:0 and tony-dell:1); wake-screens.timer on tony-omen polls xprintidle every 20s (scripts/ops/wake-screens-on-activity.sh): return from >=60s idle -> xset s reset on tony-dell:1, 45s cooldown. barrier-pin-vt.timer retains its legacy name but only pins the Dell physical desktop seat; Barrier KVM watchdog/enforcement are retired.'
+        text: 'X screen saver 900s on both seats (autostart screen-blank-15min.desktop on tony-omen:0 and tony-dell:0); wake-screens.timer on tony-omen polls xprintidle every 20s (scripts/ops/wake-screens-on-activity.sh): return from >=60s idle -> xset s reset on tony-dell:0, 45s cooldown. barrier-pin-vt.timer retains its legacy name and is pending retirement with the old :1/vt7 seat stack (seat decision 2026-12-01); Barrier KVM watchdog/enforcement are retired.'
 
   - title: Verification
     icon: 🧪

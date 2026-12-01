@@ -18,7 +18,7 @@ category: operations
 
 - **Purpose**: Monitor workstation-level services and cron jobs
 - **Check Type**: Local process monitoring using `ps -ef | grep <process> | grep -v grep`
-- **Retired**: Barrier KVM server/client and recovery actions were removed on 2026-10-25. The `barrier-pin-vt` timer is a physical-seat helper, not a Barrier KVM service.
+- **Retired**: Barrier KVM server/client and recovery actions were removed on 2026-10-25. The `barrier-pin-vt` timer is a legacy physical-seat helper pending retirement with the old :1/vt7 seat stack (seat moved to GDM LXQt on tty2/:0, 2026-12-01), not a Barrier KVM service.
 - **Screen Timeout Cron**: Power management automation
   - Check: `crontab -l | grep screen-timeout`
   - Scripts: `/home/tony/scripts/screen-timeout-night.sh`, `/home/tony/scripts/screen-timeout-day.sh`

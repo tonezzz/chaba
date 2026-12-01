@@ -2,13 +2,13 @@
 title: tony-dell zram swap + earlyoom/devin-desktop exemption — codification of the 2026-12-01 incident fixes
 subtitle: >-
   8 GiB zstd zram0 (prio 100) live ahead of the 8 GiB dell-swap partition,
-  earlyoom --avoid devin-desktop exemption merged, and the remaining seat /
-  updater drift items documented for decision
+  earlyoom --avoid devin-desktop exemption merged, and the seat drift decided:
+  keep the GDM LXQt session on tty2/:0
 icon: shield
 date: 2026-12-01
 card: tony-dell-devin-earlyoom-startup-fix
 ref: DEV-1603
-status: applied-verified (zram + earlyoom live on host; seat decision pending Tony)
+status: applied-verified (zram + earlyoom live on host; seat decision recorded — legacy :1 stack retirement pending)
 
 context:
   trigger: >-
@@ -44,6 +44,15 @@ live_state_verified_2026_12_01_20_30:
     remote, NOT origin).
   mem: "15,354 MB total, ~5,038 MB available, load ~3-4"
 
+decision:
+  seat: >-
+    Tony answered keep-lxqt-0 / proceed on 2026-12-01: the GDM-managed LXQt
+    session on tty2/:0 is the physical seat. The legacy root-Xorg :1/vt7
+    stack (xorg-seat.service + xfce-seat.service + barrier-pin-vt.timer) is
+    to be retired/disabled; repo docs and checks now describe :0 as the seat
+    and the :1 stack as pending-retirement. Host-side disable/remove remains
+    a separate apply step (this dispatch is repo-only).
+
 changes:
   - "ansible/playbooks/zram-swap-deploy.yml — hosts: now
     \"{{ zram_deploy_hosts | default('idc03') }}\" so any inventory host can
@@ -56,22 +65,21 @@ changes:
   - "Merged origin fix/tony-dell-earlyoom-devin (github remote) into the
     dispatch branch — playbook codification only; the live /etc/default/
     earlyoom change was already applied on tony-dell."
+  - "Seat decision codified: AGENTS.md runbook, ssot.audit.hosts.yml,
+    ssot.operations.yml post-restart checks, ssot.mysystem.home.yml (+public
+    copy), overview host pages (+public copies), host-login-screen.yml probe,
+    host-reboot-verification.md, ssot.tony-dell-monitoring.yml and
+    ssot.security.tony-dell.yml now treat GDM LXQt tty2/:0 as the seat and
+    mark xorg-seat/xfce-seat/barrier-pin-vt :1/vt7 as legacy pending-retirement."
 
 open_items:
-  seat_drift: >-
-    Physical foreground has been the GDM->LXQt session on tty2/:0 since
-    2026-11-30 ~08:59 (gdm-x-session startlxqt, seat0). xfce-seat.service
-    (user unit) still runs xfce4-session on DISPLAY=:1/vt7 and xorg-seat.service
-    (system) still runs root Xorg :1 vt7 — both active but not foreground.
-    barrier-pin-vt.timer is active and CORRECTLY does nothing: its script
-    exits when the foreground VT hosts a real (non-greeter) session, so it
-    will not steal tty2 back. devin-desktop-watchdog auto-restart lands on
-    :0 (what Tony sees). AGENTS.md (~lines 405-455) and the audit census
-    notes still document :1/vt7 xfce as 'the physical desktop seat' and
-    claim 'GDM autologin is intentionally DISABLED' — no longer true.
-    DECISION NEEDED (board request raised): keep LXQt :0 as the seat
-    (retire xfce-seat/xorg-seat:1/barrier-pin-vt or repin docs) vs return
-    to xfce :1 (disable the GDM LXQt session path).
+  seat_cleanup: >-
+    DECIDED 2026-12-01: keep the GDM->LXQt session on tty2/:0 as the physical
+    seat. Repo docs/checks now reflect that. Remaining host-side cleanup is a
+    separate apply: disable/stop xfce-seat.service, xorg-seat.service and
+    barrier-pin-vt.timer (and remove or archive the :1/vt7 unit files) while
+    verifying the LXQt :0 session and devin-desktop watchdog still work. Until
+    that lands, the legacy units may still be active but are not the seat.
   updater_feed: >-
     In-app 'update available' after apt upgrade to 3.15.14-1795636274 is
     COSMETIC: apt candidate == installed (windsurf-stable.codeiumdata.com
