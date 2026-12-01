@@ -1,7 +1,7 @@
 id: generalize-desktop-session-repair-displa-66a5a4
 title: Generalize desktop session repair (DISPLAY/XAUTHORITY autodetect)
 column: doing
-updated: 2026-12-01 19:29
+updated: 2026-12-01 19:55
 spec: 'host-login-screen.yml now hardcodes tony-dell''s session layout: DISPLAY=:0, XAUTHORITY=/run/user/1000/gdm/Xauthority,
   uid 1000 (commit 29d507d). The July ans-fleet fix_session.sh solved the same class of problem differently (stale
   X locks, Xauthority). Generalize: a pre_task that probes the active graphical session per host (loginctl list-sessions
@@ -78,6 +78,13 @@ comms:
     can be left `disabled` — check is-enabled, not just is-activ; Same-named yolo units have different roles per
     host: omen yolo-xiaomi retired (y; [runner-per-executor-caps] primer injected 8 lesson(s): Check `sha256sum`
     of BOT; [timer-alert-idc02-kk-mac-model-status] root cause found via '
+- at: 2026-12-01 19:55
+  from: devin
+  text: 'Done in worktree (no push): new ansible/files/screen-blank-seat.sh self-probes the seat session each run
+    (loginctl -> session VTNr -> X server tty match -> -auth/Xauthority candidates -> xset q verify); playbook seat
+    play now probes the same way read-only and templates nothing hardcoded — unit ExecStart is just the script.
+    Play-1 daemon also de-hardcoded (socket-scan displays, id -u runtime dir). Verified live: --probe on dell=(:0,
+    session31, gdm Xauthority), mn01=wayland n/a, omen=no seat; appl'
 action:
   type: dispatch
   status: running
