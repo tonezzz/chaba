@@ -1,7 +1,7 @@
 id: review-and-archive-uploaded-document-doc-c78eee
 title: 'Review and archive uploaded document: doc-receipt.png'
 column: backlog
-updated: 2026-11-30 19:51
+updated: 2026-12-01 18:59
 priority: medium
 note: 'Intake key: doc/20261130-055932-doc-receipt-png-1531a1. Faded scan with low contrast; needs classification,
   archiving, or printing.'
@@ -16,19 +16,28 @@ comms:
   text: raised a decision request — spec needs owner input
 - at: 2026-11-30 19:51
   from: tony
-  text: 'answered an-uploaded-document-doc-recei-dc80ba: ★ Classify, enhance contrast, and archive the
-    document into the standard document repository'
+  text: 'answered an-uploaded-document-doc-recei-dc80ba: ★ Classify, enhance contrast, and archive the document
+    into the standard document repository'
 - at: 2026-11-30 19:51
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 - at: 2026-12-01 01:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-01 18:59
+  from: chaba
+  text: classified as free_lane (kw:audit-ro conf 1.00)
+- at: 2026-12-01 18:59
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-01 18:59
+  from: tony
+  text: queued for processing
 requests:
 - id: an-uploaded-document-doc-recei-dc80ba
   ask: An uploaded document (doc-receipt.png) has been intake-keyed as doc/20261130-055932-doc-receipt-png-1531a1.
-    The scan is faded and low contrast, and requires a decision on whether to classify and archive it,
-    or route it for printing, before further processing can occur.
+    The scan is faded and low contrast, and requires a decision on whether to classify and archive it, or route
+    it for printing, before further processing can occur.
   options:
   - ★ Classify, enhance contrast, and archive the document into the standard document repository
   - Route the document for physical printing and subsequent filing
@@ -37,9 +46,50 @@ requests:
   at: 2026-11-30 19:23
   from: backlog-spec-enrich
   answer: ★ Classify, enhance contrast, and archive the document into the standard document repository
-awaiting_action: true
-spec: 'Goal: Enhance contrast of the faded scan doc-receipt.png, classify it, and archive it into the
-  standard document repository. Host: tony-dell. Repo: mddb-fork. Constraints: Rely only on the intake
-  artifact doc/20261130-055932-doc-receipt-png-1531a1. Testable done-condition: The processed document
-  is successfully classified, contrast-enhanced, and stored in the standard document repository with a
-  verified confirmation trail.'
+spec: 'Goal: Enhance contrast of the faded scan doc-receipt.png, classify it, and archive it into the standard document
+  repository. Host: tony-dell. Repo: mddb-fork. Constraints: Rely only on the intake artifact doc/20261130-055932-doc-receipt-png-1531a1.
+  Testable done-condition: The processed document is successfully classified, contrast-enhanced, and stored in the
+  standard document repository with a verified confirmation trail.'
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/review-and-archive-uploaded-document-doc-c78eee.json
+  target_host: idc02
+  lane_envelope:
+    id: review-and-archive-uploaded-document-doc-c78eee
+    card: review-and-archive-uploaded-document-doc-c78eee
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/review-and-archive-uploaded-document-doc-c78eee.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+claim: {}
