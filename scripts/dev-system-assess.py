@@ -85,6 +85,17 @@ def load_ssot():
         return yaml.safe_load(f) or {}
 
 
+def is_linked_worktree():
+    gitdir = run("git rev-parse --absolute-git-dir")
+    common = run("git rev-parse --git-common-dir")
+    if not gitdir or not common:
+        return False
+    common_path = Path(common)
+    if not common_path.is_absolute():
+        common_path = REPO / common_path
+    return Path(gitdir).resolve() != common_path.resolve()
+
+
 def save_ssot(data):
     SSOT.parent.mkdir(parents=True, exist_ok=True)
     with open(SSOT, "w", encoding="utf-8") as f:
@@ -187,7 +198,11 @@ def build_assessment(check_only=False, metrics_only=False):
         "next_review": next_review,
     }
 
-    if not check_only:
+    write_ssot = not check_only and not metrics_only
+    if write_ssot and is_linked_worktree():
+        print("dev-system: skipping SSOT write inside a linked worktree", file=sys.stderr)
+        write_ssot = False
+    if write_ssot:
         changed = {k: v for k, v in assessment.items() if k != "last_reviewed"} != \
                   {k: v for k, v in old.items() if k != "last_reviewed"}
         if changed:
