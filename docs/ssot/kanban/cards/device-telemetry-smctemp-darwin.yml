@@ -1,0 +1,23 @@
+id: device-telemetry-smctemp-darwin
+title: 'device-telemetry: use smctemp for Darwin numeric temp (kk-mac)'
+column: backlog
+updated: 2026-12-01 12:49
+priority: medium
+tags:
+- device-telemetry
+- kk-mac
+- darwin
+- telemetry
+spec: 'kk-mac numeric temp was read two weeks ago via ~/.local/bin/smctemp -c (user-built arm64 Mach-O, no root)
+  — same probe used by kk_mac_admission ssh fallback, nest-queue-health kk_thermal, and ada-nest-heartbeat cpu_temp_c/gpu_temp_c.
+  Current scripts/device-telemetry/agent.py _temps() Darwin path only tries /opt/homebrew/bin/osx-cpu-temp (returns
+  0.0C on Apple Silicon -> parse fails -> temp_c/temp_zones empty) plus _thermal_pressure() (Nominal/Moderate only).
+  Add a Darwin probe order: try `smctemp -c` then `~/.local/bin/smctemp -c` first for numeric cpu temp (and gpu
+  temp if the binary exposes it), keep osx-cpu-temp as fallback and keep thermal_pressure. This restores sensor.<dev>_temp/_temps
+  numeric state on tony-ha hosts card and gives HA a real temp alongside the 55C admission gate. Done when device-telemetry/kk-mac/latest
+  carries temp_c and HA sensor.kk_mac_temp(s) show a numeric value; verify on tony-ha chaba-admin/hosts.'
+ref: OPS-1571
+comms:
+- at: 2026-12-01 12:49
+  from: devin
+  text: found while answering 'how did we read kk-mac numeric temp two weeks ago' — it was smctemp, not osx-cpu-temp/powermetrics.
