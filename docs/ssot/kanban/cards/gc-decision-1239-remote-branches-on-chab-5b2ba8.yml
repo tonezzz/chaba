@@ -1,0 +1,18 @@
+id: gc-decision-1239-remote-branches-on-chab-5b2ba8
+title: 'GC decision: ~1239 remote branches on chaba origin (1042 dispatch/*) + 116 on ada-voice'
+column: backlog
+updated: 2026-12-01 19:49
+priority: low
+spec: 'Found during worktree-residue-audit-17-chaba-wt-dispa-c19082 (2026-12-01). chaba origin (github.com:tonezzz/chaba)
+  carries 1239 remote heads: 1042 dispatch/*, 76 wip/*, 28 fix/*, 26 feat/*, 14 rescue/*, plus misc. ada-voice origin
+  carries 124 heads (116 dispatch/*). Most dispatch/* branches are merged-and-done residue from the dispatch fleet.
+  Suggested approach: for each remote branch, check if its commits are reachable from origin/master (git cherry
+  / branch --merged equivalent via ls-remote + local fetch); delete branches fully merged, keep or escalate the
+  rest. This is a destructive remote op — needs an explicit go-ahead and probably a dry-run report first. Local
+  checkouts on job hosts also accumulate local dispatch/* branches (17 remain on tony-macbook chaba after today''s
+  tidy).'
+ref: OPS-1602
+comms:
+- at: 2026-12-01 19:49
+  from: tony
+  text: card captured via board-api
