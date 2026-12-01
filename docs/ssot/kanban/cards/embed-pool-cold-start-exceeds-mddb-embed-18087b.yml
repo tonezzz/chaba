@@ -1,6 +1,6 @@
 id: embed-pool-cold-start-exceeds-mddb-embed-18087b
 title: embed-pool cold-start exceeds mddb embed deadline — recurring embed-probe 400s
-column: backlog
+column: doing
 updated: 2026-12-01 18:26
 spec: 'mddb-embed-probe on idc03 fails ~198x/7d with HTTP 400 (EOF) because all embed-pool-shim upstreams occasionally
   exceed mddb''s internal embed deadline: tony-omen bge-m3 cold-load ~14s after 5min keepalive eviction, fleet congestion
@@ -26,9 +26,15 @@ comms:
   from: chaba
   text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-01 18:26
+  from: tony-dell
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: codemod
   lane_source: kw
-claim: {}
+  runner: tony-dell
+  attempts: 1
+claim:
+  since: 2026-12-01 18:26
