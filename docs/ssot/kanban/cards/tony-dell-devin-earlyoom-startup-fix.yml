@@ -1,6 +1,6 @@
 id: tony-dell-devin-earlyoom-startup-fix
 title: tony-dell devin-desktop startup error — earlyoom was SIGTERMing the renderer; fixed + upgraded to 3.15.14
-column: backlog
+column: doing
 updated: 2026-12-01 20:59
 brief: 'devin-desktop on tony-dell died ~10-20s after every launch (watchdog restart loop all day). Root cause:
   earlyoom SIGTERMed the --type=renderer process whenever MemAvailable<10% — Electron sets renderer oom_score_adj=300
@@ -156,20 +156,24 @@ comms:
 - at: 2026-12-01 20:59
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 5.02 > 0.75)'
+- at: 2026-12-01 20:59
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-01 20:46
     conflict_sig: 7ebffb62c41b|ansible/playbooks/zram-swap-deploy.yml
   result: 'exit=0 , dispatch outcome file, card comms posted. The only open item is the seat decision awaiting Tony.
     | devin-task-20261201-202654-remaining-work-1-merge-origin-.service: Consumed 2min 53.471s CPU time, 772.6M
     memory peak, 0B memory swap peak.'
+  runner: con01
 claim:
-  since: 2026-12-01 20:24
+  since: 2026-12-01 20:59
 requests:
 - id: physical-seat-drift-on-tony-dell-since-2-7e365b
   ask: 'Physical seat drift on tony-dell: since 2026-11-30 ~08:59 the foreground display is tty2/:0 — a GDM-launched
