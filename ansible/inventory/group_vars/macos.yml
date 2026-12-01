@@ -1,0 +1,19 @@
+---
+# macOS group defaults (OPS-1574; currently kk-mac only).
+# Excluded from Linux `baseline` and systemd/apt plays via `!macos`.
+# Service management on macOS uses launchd (not systemd) and packages use Homebrew.
+
+ansible_python_interpreter: /usr/bin/python3
+ansible_gather_subset:
+  - "!all"
+  - min
+  - os_family
+  - distribution
+  - hardware
+
+macos_service_manager: launchd
+homebrew_prefix: /opt/homebrew
+
+# Override Debian package list from group_vars/all.yml so Linux defaults
+# never leak into macOS runs.
+common_packages: []

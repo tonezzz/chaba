@@ -1,7 +1,15 @@
 ---
-# Windows provisioning vars (ported from ans-fleet group_vars/windows.yml).
-# Group is intentionally empty — no Windows hosts yet; needs
-# chocolatey.chocolatey collection when the first host arrives.
+# Windows provisioning vars (ported from ans-fleet group_vars/windows.yml; OPS-1573/OPS-1574).
+# Strategy: single inventory (inventory/hosts.yml `windows` group, no separate inventory)
+# using WinRM over Tailscale + Chocolatey (roles/windows, playbooks/windows_setup.yml).
+# Group is intentionally empty — no Windows hosts yet; needs `chocolatey.chocolatey`
+# (pinned in requirements.yml) and `pywinrm` on the controller when the first host arrives.
+
+ansible_connection: winrm
+ansible_port: 5986
+ansible_winrm_transport: ntlm
+ansible_winrm_server_cert_validation: ignore
+common_packages: []
 
 windows_packages:
   - firefox

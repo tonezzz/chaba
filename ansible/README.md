@@ -290,8 +290,15 @@ ansible-playbook playbooks/ubuntu_desktop.yml --check --diff --limit tony-omen
 ansible-playbook playbooks/ubuntu_desktop.yml --limit tony-omen
 ```
 
-Per-OS coverage gaps (kk-mac macOS, Windows host strategy, mn01
-`--limit` handling) are tracked in OPS-1574.
+### Per-OS & Portable Host Strategy (OPS-1574)
+
+- **`portable` (`mn01`, `tony-macbook`)**: Excluded from `baseline` because laptops sleep/leave the tailnet.
+  - Ad-hoc / targeted runs **must** pass `--limit mn01` (or `--limit tony-macbook`) so an offline laptop does not fail other hosts noisily.
+  - Scheduled fleet audits (`disk-headroom.yml`, `verify-host-software.yml`, `audit-mcp-verify.yml`) and `deploy-runner-agent.yml` use `ignore_unreachable: true` (or a separate `portable:!disabled` play) to tolerate sleeping hosts.
+- **`macos` (`kk-mac`)**: Excluded from Linux `baseline` and systemd/apt plays via `!macos`.
+  - Uses `inventory/group_vars/macos.yml` (minimal `ansible_gather_subset`, `launchd` instead of systemd, Homebrew instead of `apt`, `common_packages: []`).
+  - `kk-mac` currently has `ssh_enabled: false` (member device, pending KK sign-off).
+- **`windows` (`windows` group, empty)**: Kept in the **single** `inventory/hosts.yml` (no separate inventory) using **WinRM** (`inventory/group_vars/windows.yml`: `ansible_connection: winrm`, port `5986`, NTLM) and `chocolatey.chocolatey` via `playbooks/windows_setup.yml` + `roles/windows`. Add `pywinrm` on the controller when the first Windows host is onboarded.
 
 ## Conventions
 
