@@ -1,7 +1,7 @@
 id: generalize-desktop-session-repair-displa-66a5a4
 title: Generalize desktop session repair (DISPLAY/XAUTHORITY autodetect)
 column: doing
-updated: 2026-12-01 19:55
+updated: 2026-12-01 19:58
 spec: 'host-login-screen.yml now hardcodes tony-dell''s session layout: DISPLAY=:0, XAUTHORITY=/run/user/1000/gdm/Xauthority,
   uid 1000 (commit 29d507d). The July ans-fleet fix_session.sh solved the same class of problem differently (stale
   X locks, Xauthority). Generalize: a pre_task that probes the active graphical session per host (loginctl list-sessions
@@ -85,6 +85,14 @@ comms:
     play now probes the same way read-only and templates nothing hardcoded — unit ExecStart is just the script.
     Play-1 daemon also de-hardcoded (socket-scan displays, id -u runtime dir). Verified live: --probe on dell=(:0,
     session31, gdm Xauthority), mn01=wayland n/a, omen=no seat; appl'
+- at: 2026-12-01 19:58
+  from: chaba
+  text: 'merge-sweep: devin-task-20261201-192941-host-login-screen-yml-now-hard no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-01 19:58
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261201-192941-host-login-screen-yml-now-hard on tony-omen still dirty
+    — 3 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
 action:
   type: dispatch
   status: running
@@ -93,5 +101,8 @@ action:
   model: swe-2-flash-medium
   runner: tony-omen
   attempts: 1
+  sweep:
+    stale_running: 2026-12-01 19:58
+    dirty: 3
 claim:
   since: 2026-12-01 19:28
