@@ -1,0 +1,75 @@
+---
+# SEC-1530 — minimal remediation of the idc03 OpenRouter watcher pointer.
+# Tony approved 2026-11-30: NO rotation, no new key, no key material in logs.
+# Scope: remove only the unapproved OPENROUTER_API_KEY line (suffix 76fb) from
+# mddb-gemini.env, preserving every other line and all other stores.
+- name: SEC-1530 minimal watcher-pointer remediation (idc03)
+  hosts: vps
+  gather_facts: false
+  vars:
+    target_host: idc03
+    secrets_dir: /home/tony/.config/secrets
+    target_file: "{{ secrets_dir }}/mddb-gemini.env"
+    backup_file: "{{ secrets_dir }}/mddb-gemini.env.{{ backup_stamp }}.bak"
+    watcher_source: /home/tony/CascadeProjects/chaba/scripts/ops/key-watch.py
+    bad_key_suffix: "76fb"
+  tasks:
+    - name: Capture a single timestamp for the backup
+      ansible.builtin.set_fact:
+        backup_stamp: "{{ lookup('pipe','date +%Y%m%d%H%M%S') }}"
+      check_mode: false
+
+    - name: Guard — only idc03 is targeted
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == target_host
+        fail_msg: "This playbook must only run on idc03"
+
+    - name: Show current OR-key lines on idc03 (fingerprints only)
+      ansible.builtin.command:
+        cmd: "awk -F= '/^OPENROUTER_API_KEY=/{print substr($2,length($2)-3)}' {{ target_file }}"
+      register: or_suffixes
+      changed_when: false
+      check_mode: false
+
+    - name: Assert the unapproved 76fb line is present before removal
+      ansible.builtin.assert:
+        that: bad_key_suffix in or_suffixes.stdout
+        fail_msg: "Expected 76fb key line not found — nothing to remediate"
+        success_msg: "Unapproved 76fb OR line is present; safe to remove"
+
+    - name: Take a timestamped 0600 backup of mddb-gemini.env
+      ansible.builtin.command:
+        cmd: "cp -p {{ target_file }} {{ backup_file }}"
+      when: not ansible_check_mode
+      changed_when: true
+
+    - name: Set backup permissions to 0600
+      ansible.builtin.file:
+        path: "{{ backup_file }}"
+        mode: "0600"
+      when: not ansible_check_mode
+
+    - name: Remove ONLY the unapproved OPENROUTER_API_KEY line
+      ansible.builtin.lineinfile:
+        path: "{{ target_file }}"
+        regexp: '^OPENROUTER_API_KEY=.*76fb\s*$'
+        state: absent
+        backup: false
+        mode: "0600"
+      when: not ansible_check_mode
+      register: removal
+
+    - name: Confirm no 76fb OR line remains and the file still exists
+      ansible.builtin.command:
+        cmd: "awk -F= '/^OPENROUTER_API_KEY=/{print substr($2,length($2)-3)}' {{ target_file }}"
+      register: after_suffixes
+      changed_when: false
+      check_mode: false
+      when: not ansible_check_mode
+
+    - name: Assert remediation result
+      ansible.builtin.assert:
+        that: bad_key_suffix not in (after_suffixes.stdout | default(''))
+        fail_msg: "76fb OR line still present after remediation"
+      when: not ansible_check_mode
