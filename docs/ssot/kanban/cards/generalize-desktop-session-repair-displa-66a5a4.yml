@@ -1,7 +1,7 @@
 id: generalize-desktop-session-repair-displa-66a5a4
 title: Generalize desktop session repair (DISPLAY/XAUTHORITY autodetect)
-column: backlog
-updated: 2026-12-01 19:17
+column: doing
+updated: 2026-12-01 19:28
 spec: 'host-login-screen.yml now hardcodes tony-dell''s session layout: DISPLAY=:0, XAUTHORITY=/run/user/1000/gdm/Xauthority,
   uid 1000 (commit 29d507d). The July ans-fleet fix_session.sh solved the same class of problem differently (stale
   X locks, Xauthority). Generalize: a pre_task that probes the active graphical session per host (loginctl list-sessions
@@ -65,9 +65,16 @@ comms:
 - at: 2026-12-01 19:17
   from: chaba
   text: 'idc02 defers: disk headroom 203MB < 2048MB floor'
+- at: 2026-12-01 19:28
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
-claim: {}
+  model: swe-2-flash-medium
+  runner: tony-omen
+  attempts: 1
+claim:
+  since: 2026-12-01 19:28
