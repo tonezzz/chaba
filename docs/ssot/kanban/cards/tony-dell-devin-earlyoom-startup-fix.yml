@@ -1,7 +1,7 @@
 id: tony-dell-devin-earlyoom-startup-fix
 title: tony-dell devin-desktop startup error — earlyoom was SIGTERMing the renderer; fixed + upgraded to 3.15.14
 column: review
-updated: 2026-12-01 20:39
+updated: 2026-12-01 20:43
 brief: 'devin-desktop on tony-dell died ~10-20s after every launch (watchdog restart loop all day). Root cause:
   earlyoom SIGTERMed the --type=renderer process whenever MemAvailable<10% — Electron sets renderer oom_score_adj=300
   so it is the favourite victim; box has one 8G swap partition chronically ~100% used. syslog kill timestamps matched
@@ -96,6 +96,13 @@ comms:
   from: devin
   text: 'raised request tony-dell-seat-drift-since-2026-11-30-ph-be76da: tony-dell seat drift since 2026-11-30:
     physical foreground is now GDM->LXQt on tty2/:0, while xfce-seat still runs :1/vt'
+- at: 2026-12-01 20:43
+  from: devin
+  text: 'DONE pending seat decision. (1) fix/tony-dell-earlyoom-devin was on github remote not origin — merged a6b5147.
+    (2) zram already live on tony-dell (zram0 8G zstd prio100, svc active 20:29) — codified: playbook hosts parameterized,
+    hosts.yml zram_size, audit census entry (c5c1b9d). (3) seat drift verified: LXQt :0/vt2 is real foreground,
+    xfce :1/vt7 still running, pin-vt correctly no-ops — raised request tony-dell-seat-drift-since-2026-11-30-ph-be76da
+    (recommend keep LXQt :0). (4) updater banner ='
 action:
   type: dispatch
   status: running
