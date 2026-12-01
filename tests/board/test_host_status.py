@@ -39,7 +39,8 @@ def hb_doc(body: dict) -> dict:
 
 def kk_heartbeat(**kw) -> dict:
     body = {"host": "KKs-Mac-Studio", "ts": NOW - 240, "ollama_ok": True,
-            "disk_free_gb": 92.0, "load_1m": 1.2}
+            "disk_free_gb": 92.0, "load_1m": 1.2,
+            "cpu_temp_c": 40.0, "gpu_temp_c": 42.0}
     body.update(kw)
     return hb_doc(body)
 

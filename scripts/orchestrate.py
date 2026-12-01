@@ -141,8 +141,13 @@ def main():
     ordered = topo_sort(steps)
     by_id = {s["id"]: s for s in steps}
 
-    state_file = REPORTS_DIR / (workflow.get("state_file", "reports/ORCHESTRATION_STATE.json").lstrip("reports/"))
-    report_file = REPORTS_DIR / (workflow.get("report_file", "reports/ORCHESTRATION.json").lstrip("reports/"))
+    # state_file/report_file live under `config:` in the workflow SSOT —
+    # reading them from `workflow:` silently fell back to the ORCHESTRATION
+    # defaults, so every workflow clobbered the same report file.
+    config = ssot.get("config", {})
+    default_on_fail = config.get("default_on_fail", "abort")
+    state_file = REPORTS_DIR / (config.get("state_file", "reports/ORCHESTRATION_STATE.json").lstrip("reports/"))
+    report_file = REPORTS_DIR / (config.get("report_file", "reports/ORCHESTRATION.json").lstrip("reports/"))
     state = load_state(state_file) if not args.dry_run else {}
     run_id = datetime.now(timezone.utc).isoformat()
 
@@ -187,12 +192,22 @@ def main():
                 severity="info" if result.get("ok") else "error",
                 data={"workflow": args.workflow, "step": sid, "rc": result.get("rc"), "duration_ms": result.get("duration_ms")},
             )
-            if not result.get("ok") and step.get("on_fail", "abort") == "abort":
+            if not result.get("ok") and step.get("on_fail", default_on_fail) == "abort":
                 results[sid] = result
                 break
         results[sid] = result
 
-    overall = all(r.get("ok") or r.get("skipped") for r in results.values())
+    # on_fail policy decides whether a failed step fails the run: "abort"
+    # steps already break the DAG above; "continue" failures are tolerated —
+    # they stay visible per-step in the report and EVENTS.jsonl but must not
+    # fail the unit (otherwise every tolerated blip pages the timer-alert).
+    fatal = [sid for sid, r in results.items()
+             if not r.get("ok") and not r.get("skipped")
+             and by_id.get(sid, {}).get("on_fail", default_on_fail) != "continue"]
+    tolerated = [sid for sid, r in results.items()
+                 if not r.get("ok") and not r.get("skipped")
+                 and by_id.get(sid, {}).get("on_fail", default_on_fail) == "continue"]
+    overall = not fatal
 
     if not args.dry_run:
         save_state(state_file, state)
@@ -205,9 +220,11 @@ def main():
             for sid, res in results.items()
         ]
         report["ok"] = overall
+        if tolerated:
+            report["tolerated_failures"] = tolerated
         report_file.parent.mkdir(parents=True, exist_ok=True)
         report_file.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
-        emit_report_meta(ssot.get("config", {}), results, overall, report_file)
+        emit_report_meta(config, results, overall, report_file)
 
     print(f"Workflow {args.workflow}: {len(results)} step(s), ok={overall}")
     if not overall and not args.dry_run:

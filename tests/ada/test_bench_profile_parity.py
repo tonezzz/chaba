@@ -106,11 +106,16 @@ def test_no_tool_is_both_included_and_excluded() -> None:
         assert not clash, f"{name}: in both lists: {sorted(clash)}"
 
 
+# OPS-1511 (2026-11-27): kk-cms-only relocated with the dev twin to
+# tony-omen; the idc03 twin is retired. kk-parity stays on idc03.
+EXPECTED_HOST = {"kk-cms-only": "tony-omen", "kk-parity": "idc03"}
+
+
 def test_bench_profiles_target_dev_lane_only() -> None:
     for name in BENCH_PROFILES:
         prof = _profile(name)
         assert prof["instance"] == "kk-dev", f"{name}: wrong instance"
-        assert prof["host"] == "idc03", f"{name}: wrong host"
+        assert prof["host"] == EXPECTED_HOST[name], f"{name}: wrong host"
         assert prof["env_file"].endswith("-dev.env"), (
             f"{name}: bench profile must never target a prod env file"
         )
