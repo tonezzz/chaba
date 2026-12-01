@@ -1,7 +1,7 @@
 id: gc-decision-1239-remote-branches-on-chab-5b2ba8
 title: 'GC decision: ~1239 remote branches on chaba origin (1042 dispatch/*) + 116 on ada-voice'
 column: doing
-updated: 2026-12-01 20:53
+updated: 2026-12-01 21:27
 priority: low
 spec: 'Found during worktree-residue-audit-17-chaba-wt-dispa-c19082 (2026-12-01). chaba origin (github.com:tonezzz/chaba)
   carries 1239 remote heads: 1042 dispatch/*, 76 wip/*, 28 fix/*, 26 feat/*, 14 rescue/*, plus misc. ada-voice origin
@@ -60,6 +60,10 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.3966250634325678 choice=replan backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-12-01 21:27
+  from: devin
+  text: 'raised request dry-run-done-remote-already-self-pruned-4a7b3a: Dry-run done — remote already self-pruned
+    1243->326 heads mid-audit. Of 325 survivors: 12 fully merged (safe delete, lis'
 action:
   type: dispatch
   status: running
@@ -70,3 +74,14 @@ action:
   attempts: 1
 claim:
   since: 2026-12-01 20:04
+requests:
+- id: dry-run-done-remote-already-self-pruned-4a7b3a
+  ask: 'Dry-run done — remote already self-pruned 1243->326 heads mid-audit. Of 325 survivors: 12 fully merged (safe
+    delete, list in docs/reports/2026-12-01-remote-branch-gc-dryrun.md), 313 carry unmerged patches — mostly intentional
+    wip/(75)+rescue/(14) plus ~152 dispatch/* with work that never landed. Delete the 12 merged branches now?'
+  status: open
+  at: 2026-12-01 21:27
+  from: devin
+  options:
+  - proceed
+  - hold
