@@ -20,9 +20,9 @@ sections:
     layout: list
     items:
       - label: Barrier KVM
-        text: "RETIRED 2026-10-25 — no barriers.service, barrierc client, or port 24800. Do not reinstall; see docs/kb/host-reboot-verification.md for the historical record. barrier-pin-vt.timer remains only as a physical-seat VT pin helper."
+        text: "RETIRED 2026-10-25 — no barriers.service, barrierc client, or port 24800. Do not reinstall; see docs/kb/host-reboot-verification.md for the historical record. barrier-pin-vt.timer is a legacy VT-pin helper pending retirement with the :1/vt7 seat stack."
       - label: Physical seat
-        text: 'xorg-seat.service (root Xorg :1 vt7) + lxqt-seat.service user unit; verify: pgrep -a Xorg (expect ":1"), systemctl --user is-active lxqt-seat.service barrier-pin-vt.timer'
+        text: 'GDM LXQt session on tty2/:0 (decision 2026-12-01, card tony-dell-devin-earlyoom-startup-fix); legacy xorg-seat.service + xfce-seat.service + barrier-pin-vt.timer on :1/vt7 are pending retirement; verify: pgrep -a Xorg (expect ":0"), pgrep -a lxqt-session'
       - label: Chaba Funnel
         text: "24/7 Tailscale Funnel landing page and active-connections API on port 8444 (local listener 8082). Port 443 is the mcp-rview OAuth proxy; 8443 is Caddy/rview."
         url: "https://tony-dell.taila0626a.ts.net:8444/"

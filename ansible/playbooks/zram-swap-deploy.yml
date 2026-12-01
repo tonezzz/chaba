@@ -11,12 +11,16 @@
 #
 # Sizing is opt-in via play vars / -e, no inventory edits required.
 # Target host is opt-in too (default idc03, the original OPS-1511 case):
-#   ansible-playbook playbooks/zram-swap-deploy.yml --check --diff
-#   ansible-playbook playbooks/zram-swap-deploy.yml -e zram_deploy_hosts=tony-dell
-#   ansible-playbook playbooks/zram-swap-deploy.yml -e zram_deploy_hosts=idc03 -e zram_enabled=false
+#   ansible-playbook playbooks/zram-swap-deploy.yml --check --diff --limit idc03
+#   ansible-playbook playbooks/zram-swap-deploy.yml -e zram_deploy_hosts=tony-dell --limit tony-dell
+#   ansible-playbook playbooks/zram-swap-deploy.yml -e zram_deploy_hosts=idc03 -e zram_enabled=false --limit idc03
+#
+# tony-dell got the same 8G zstd zram on 2026-12-01 during the devin-desktop
+# earlyoom incident — its single 8G swap partition was ~100% used:
+#   ansible-playbook playbooks/zram-swap-deploy.yml -e zram_deploy_hosts=tony-dell --limit tony-dell --check --diff
 #
 # Rollback (keeps the kernel extras package, which is harmless):
-#   ansible-playbook playbooks/zram-swap-deploy.yml -e zram_deploy_hosts=<host> -e zram_enabled=false
+#   ansible-playbook playbooks/zram-swap-deploy.yml -e zram_deploy_hosts=<host> -e zram_enabled=false --limit <host>
 #   or on the host: swapoff /dev/zram0 && systemctl disable --now zram-swap.service
 
 - name: Deploy compressed zram swap
@@ -91,7 +95,7 @@
     - name: Preview zram service state in check mode
       ansible.builtin.debug:
         msg: >-
-          "{{ inventory_hostname }}: check mode — would enable and
+          {{ inventory_hostname }}: check mode — would enable and
           {{ zram_enabled | ternary('start', 'stop') }} zram-swap.service;
           rerun without --check to converge
       when: ansible_check_mode

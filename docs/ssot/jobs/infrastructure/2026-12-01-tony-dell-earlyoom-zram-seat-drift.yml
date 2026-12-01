@@ -1,0 +1,108 @@
+---
+title: tony-dell zram swap + earlyoom/devin-desktop exemption — codification of the 2026-12-01 incident fixes
+subtitle: >-
+  8 GiB zstd zram0 (prio 100) live ahead of the 8 GiB dell-swap partition,
+  earlyoom --avoid devin-desktop exemption merged, and the seat drift decided:
+  keep the GDM LXQt session on tty2/:0
+icon: shield
+date: 2026-12-01
+card: tony-dell-devin-earlyoom-startup-fix
+ref: DEV-1603
+status: applied-verified (zram + earlyoom live on host; seat decision recorded — legacy :1 stack retirement pending)
+
+context:
+  trigger: >-
+    devin-desktop on tony-dell died ~10-20s after every launch all day
+    (watchdog restart loop). syslog proved earlyoom SIGTERMed the
+    --type=renderer process whenever MemAvailable<10% — Electron sets
+    renderer oom_score_adj=300, making it the favourite victim. The box has
+    a single 8 GiB swap partition (/dev/nvme0n1p2, label dell-swap)
+    chronically ~100% used, so earlyoom's swap arm was permanently true.
+  prior_test: >-
+    A 2 GiB zram was tested and rolled back on 2026-08-31
+    (docs/ssot/jobs/infrastructure/2026-08-31-tony-dell-ram-optimization.yml)
+    — "does not help the current workload enough to retain". The workload
+    has changed since (15.3 GiB RAM post-upgrade, devin-desktop + chrome
+    ~5.5 GiB RSS + dispatch load), and the fleet-standard mechanism
+    (zram-swap.service, proven on tony-omen/macbook/idc02/idc03) now exists.
+
+live_state_verified_2026_12_01_20_30:
+  zram: >-
+    /dev/zram0 zstd disksize 8G, swapon prio 100, 2.5G used at check time;
+    zram-swap.service enabled + active (oneshot, RemainAfterExit, retry
+    drop-in). Unit + /usr/local/bin/zram-swap-{setup,teardown}.sh written
+    2026-12-01 20:29 +07 — content byte-matches the rendered
+    ansible/templates/zram-swap-setup.sh.j2 with zram_size=8G/zstd/4/prio 100.
+  swap: >-
+    /dev/nvme0n1p2 8G partition ~8G used (disk arm still saturated — zram
+    absorbs ahead of it at prio 100, disk swap remains the fallback tier).
+  earlyoom: >-
+    /etc/default/earlyoom carries EARLYOOM_ARGS="-r 3600 --avoid
+    '(^|/)(devin-desktop|devin)$'" via ansible/playbooks/
+    earlyoom-avoid-devin-desktop.yml (branch fix/tony-dell-earlyoom-devin,
+    merged into master by dispatch a6b5147 — the branch lived on the github
+    remote, NOT origin).
+  mem: "15,354 MB total, ~5,038 MB available, load ~3-4"
+
+decision:
+  seat: >-
+    Tony answered keep-lxqt-0 / proceed on 2026-12-01: the GDM-managed LXQt
+    session on tty2/:0 is the physical seat. The legacy root-Xorg :1/vt7
+    stack (xorg-seat.service + xfce-seat.service + barrier-pin-vt.timer) is
+    to be retired/disabled; repo docs and checks now describe :0 as the seat
+    and the :1 stack as pending-retirement. Host-side disable/remove remains
+    a separate apply step (this dispatch is repo-only).
+
+changes:
+  - "ansible/playbooks/zram-swap-deploy.yml — hosts: now
+    \"{{ zram_deploy_hosts | default('idc03') }}\" so any inventory host can
+    be converged with -e zram_deploy_hosts=<host> --limit <host>; check-mode
+    preview message uses inventory_hostname instead of hardcoded idc03."
+  - "ansible/inventory/hosts.yml — tony-dell gains zram_size: 8G with the
+    deployment comment (same convention as idc02)."
+  - "docs/ssot/infrastructure/ssot.audit.hosts.yml — zram-swap.service added
+    to tony-dell expected_services (system scope, active)."
+  - "Merged origin fix/tony-dell-earlyoom-devin (github remote) into the
+    dispatch branch — playbook codification only; the live /etc/default/
+    earlyoom change was already applied on tony-dell."
+  - "Seat decision codified: AGENTS.md runbook, ssot.audit.hosts.yml,
+    ssot.operations.yml post-restart checks, ssot.mysystem.home.yml (+public
+    copy), overview host pages (+public copies), host-login-screen.yml probe,
+    host-reboot-verification.md, ssot.tony-dell-monitoring.yml and
+    ssot.security.tony-dell.yml now treat GDM LXQt tty2/:0 as the seat and
+    mark xorg-seat/xfce-seat/barrier-pin-vt :1/vt7 as legacy pending-retirement."
+
+open_items:
+  seat_cleanup: >-
+    DECIDED 2026-12-01: keep the GDM->LXQt session on tty2/:0 as the physical
+    seat. Repo docs/checks now reflect that. Remaining host-side cleanup is a
+    separate apply: disable/stop xfce-seat.service, xorg-seat.service and
+    barrier-pin-vt.timer (and remove or archive the :1/vt7 unit files) while
+    verifying the LXQt :0 session and devin-desktop watchdog still work. Until
+    that lands, the legacy units may still be active but are not the seat.
+  updater_feed: >-
+    In-app 'update available' after apt upgrade to 3.15.14-1795636274 is
+    COSMETIC: apt candidate == installed (windsurf-stable.codeiumdata.com
+    apt repo), but product.json updateUrl points at
+    https://windsurf-stable.codeium.com — a different feed the app's own
+    updater polls. No action; if the banner annoys, disable update checks
+    in the app settings.
+
+rollback: >-
+  zram: `swapoff /dev/zram0 && systemctl disable --now zram-swap.service`
+  (or ansible-playbook zram-swap-deploy.yml -e zram_deploy_hosts=tony-dell
+  -e zram_enabled=false). earlyoom exemption: restore the timestamped
+  /etc/default/earlyoom backup sibling and restart earlyoom.service.
+
+lessons:
+  - "The fix/tony-dell-earlyoom-devin branch was pushed to the github
+    remote (git@github.com:tonezzz/chaba.git), not origin
+    (tony-dell:~/CascadeProjects/chaba) — card said 'origin/' loosely;
+    ls-remote both remotes before declaring a pushed branch missing."
+  - "barrier-pin-vt.sh deliberately refuses to chvt away from a real
+    non-greeter session — on tony-dell it correctly leaves the GDM LXQt
+    tty2 session alone, so 'timer active but vt not pinned' is expected,
+    not a bug."
+  - "systemctl is-active <user-unit> over ssh checks the SYSTEM manager —
+    xfce-seat/barrier-pin-vt are user units; use systemctl --user or you
+    will read 'inactive' for a running seat."

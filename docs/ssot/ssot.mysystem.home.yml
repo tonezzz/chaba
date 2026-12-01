@@ -81,7 +81,7 @@ sections:
       - label: Current Settings (mn01)
         text: "X screensaver 900s, GNOME idle-delay 900, daemon active (verified 2026-11-27)"
       - label: Current Settings (tony-dell)
-        text: "Physical seat :1 on vt7: X screensaver 900s / DPMS disabled, GNOME idle-delay 900; screen-timeout-daemon stays inactive by design (see 2026-09-11 freeze item), 900s reapplied by screen-blank-seat.timer (verified 2026-11-27)"
+        text: "Physical seat tty2/:0 on the GDM LXQt session (decision 2026-12-01, card tony-dell-devin-earlyoom-startup-fix): X screensaver 900s / DPMS disabled, GNOME idle-delay 900; screen-timeout-daemon stays inactive by design (see 2026-09-11 freeze item), 900s reapplied by screen-blank-seat.timer on :0 (verified 2026-11-27; seat moved :1->:0 2026-11-30)"
       - label: Implementation Date
         text: 2026-09-07
       - label: Standard Updated
@@ -115,20 +115,22 @@ sections:
         text: DP-2 on the Intel iGPU (PCI 0:2:0, /dev/dri/card1-DP-2)
       - label: Black screen cause
         text: Xorg autoconfig picks the AMD card (PCI 1:0:0, /dev/dri/card0) by default, which has no monitor connected
-      - label: Xorg seat service
-        text: root Xorg :1 vt7 via /etc/systemd/system/xorg-seat.service; repo copy in systemd/xorg-seat.service
+      - label: Seat decision (2026-12-01)
+        text: Physical seat is the GDM-managed LXQt session on tty2/:0 (X0 owned by tony); the root-Xorg :1/vt7 stack is legacy pending retirement — card tony-dell-devin-earlyoom-startup-fix, answer keep-lxqt-0
+      - label: Legacy Xorg seat service
+        text: root Xorg :1 vt7 via /etc/systemd/system/xorg-seat.service; repo copy in systemd/xorg-seat.service — PENDING RETIREMENT, not the seat
       - label: Xorg iGPU config
-        text: /etc/X11/xorg.conf.d/20-xorg-seat.conf forces the Intel iGPU; repo copy in systemd/xorg-seat.conf
-      - label: Install / update
-        text: sudo install -m 0644 systemd/xorg-seat.conf /etc/X11/xorg.conf.d/20-xorg-seat.conf && sudo install -m 0644 systemd/xorg-seat.service /etc/systemd/system/xorg-seat.service && sudo systemctl daemon-reload && sudo systemctl restart xorg-seat.service
-      - label: LXQt desktop session
-        text: User unit lxqt-seat.service runs startlxqt on DISPLAY=:1; it needs XAUTHORITY=/run/user/1000/gdm/Xauthority to connect to the root Xorg; repo copy in systemd/lxqt-seat.service
-      - label: Install LXQt user unit
-        text: cp systemd/lxqt-seat.service ~/.config/systemd/user/lxqt-seat.service && systemctl --user daemon-reload && systemctl --user enable --now lxqt-seat.service
+        text: /etc/X11/xorg.conf.d/20-xorg-seat.conf forces the Intel iGPU; repo copy in systemd/xorg-seat.conf — pending retirement with xorg-seat.service
+      - label: Legacy install / update
+        text: sudo install -m 0644 systemd/xorg-seat.conf /etc/X11/xorg.conf.d/20-xorg-seat.conf && sudo install -m 0644 systemd/xorg-seat.service /etc/systemd/system/xorg-seat.service && sudo systemctl daemon-reload && sudo systemctl restart xorg-seat.service — do NOT reinstall; retire instead
+      - label: Seat desktop session
+        text: GDM autologin LXQt session on tty2/:0 (startlxqt under the user session, DISPLAY=:0); devin-desktop autostart + watchdog target :0
+      - label: Legacy LXQt/xfce seat units
+        text: lxqt-seat.service / xfce-seat.service ran on DISPLAY=:1 against the root Xorg — pending retirement with the :1/vt7 stack; repo copies in systemd/
       - label: Physical-seat VT pin
-        text: barrier-pin-vt.timer retains its legacy name but only keeps the Xorg/LXQt physical seat on vt7; it does not run Barrier KVM.
+        text: barrier-pin-vt.timer retains its legacy name; it no-ops while a real session owns the foreground VT and is pending retirement with the :1/vt7 stack. It does not run Barrier KVM.
       - label: Check
-        text: DISPLAY=:1 XAUTHORITY=/run/user/1000/gdm/Xauthority xrandr should show DP-2 connected and primary, and systemctl --user is-active xfce-seat barrier-pin-vt.timer should be active
+        text: DISPLAY=:0 XAUTHORITY=/run/user/1000/gdm/Xauthority xrandr should show DP-2 connected and primary; pgrep -a Xorg expects ":0"; legacy units (xorg-seat, xfce-seat, barrier-pin-vt.timer) should be inactive
 
   - title: Web (tony-dell)
     icon: 🌐

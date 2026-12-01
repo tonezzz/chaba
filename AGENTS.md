@@ -404,28 +404,25 @@ Caveats:
 
 ## Restart after a crash
 
-tony-dell's display stack (as of 2026-09-18):
+tony-dell's display stack (updated 2026-12-01):
 
-- `:1` / vt7 — the **persistent seat**: root Xorg + `xfce-seat.service` (`dbus-run-session -- xfce4-session`, `Restart=always`). This is what Barrier controls. It is NOT the GDM greeter — the greeter lives on tty1 and `barrier-pin-vt.timer` keeps vt7 in the foreground. (`lxqt-seat.service` was the predecessor — disabled 2026-09-18; pin-vt accepts either unit.)
+- `tty2` / `:0` — the **physical seat**: GDM-managed LXQt session (`gdm-x-session`/`startlxqt`, seat0; X0 owned by tony). This is what Tony sees and what devin-desktop/watchdog target. Tony chose to keep LXQt `:0` over returning to xfce `:1` (card `tony-dell-devin-earlyoom-startup-fix`).
+- `:1` / vt7 — legacy xfce stack: root `xorg-seat.service` + user `xfce-seat.service` (`dbus-run-session -- xfce4-session`) + `barrier-pin-vt.timer`. Still present at the decision time but no longer the seat; retirement/disable is the chosen cleanup. `barrier-pin-vt` correctly refuses to steal a real foreground session, so it is a no-op while `:0` has the LXQt session.
 - `:20` — Chrome Remote Desktop's Xvfb session (`startxfce4`), separate and less durable.
 - `:99` — headless Xvfb for browser automation.
 
-`devin-desktop` belongs on `:1` (the persistent seat — same model as tony-omen's `:0` console session). Launching it on the CRD `:20` session means it dies when CRD restarts; launching it as a child of xfce4-session means it dies when `xfce-seat` restarts (but the XDG autostart immediately relaunches it — that is the designed lifecycle; a stray ssh-launched instance on the same display produces a SECOND devin process and duplicate windows, so don't launch manually while the seat session is alive).
+`devin-desktop` belongs on `:0` (the physical seat). Launching it on the CRD `:20` session means it dies when CRD restarts; launching it manually while the seat session is alive races the XDG autostart and produces a SECOND devin process/duplicate windows.
 
-As of 2026-09-18 there is an XDG autostart entry (`~/.config/autostart/devin-desktop.desktop`), so devin-desktop starts automatically inside whichever desktop session comes up — after a reboot, `linger` → `xfce-seat` → xfce4-session → autostart brings it back on `:1` with no manual step. GDM autologin is intentionally DISABLED: a gdm session on tty2 would steal the foreground VT from the Barrier seat and `barrier-pin-vt` is designed not to steal it back.
+The XDG autostart entry (`~/.config/autostart/devin-desktop.desktop`) starts devin-desktop inside the GDM LXQt session on `:0`; `devin-desktop-watchdog` auto-detects the user-owned X socket and prefers `:0` for autorestart. The old `xfce-seat`/`xorg-seat` `:1` path is legacy pending retirement — do not restart it as the seat.
 
-`xfce4-session` on the seat needs its own dbus session: the unit wraps it in `dbus-run-session` and unsets `SESSION_MANAGER DBUS_SESSION_BUS_ADDRESS GNOME_KEYRING_CONTROL SSH_AUTH_SOCK` — running bare `xfce4-session` or `startxfce4` under the shared user bus makes the session exit instantly (org.xfce.SessionManager name collision with the CRD session; `startxfce4` also exits immediately which restart-loops the unit).
+Legacy `:1` note (until xfce-seat is retired): `xfce4-session` on that stack needs its own dbus session — the unit wraps it in `dbus-run-session` and unsets `SESSION_MANAGER DBUS_SESSION_BUS_ADDRESS GNOME_KEYRING_CONTROL SSH_AUTH_SOCK`; running bare `xfce4-session` or `startxfce4` under the shared user bus makes the session exit instantly (`startxfce4` also exits immediately, which restart-loops the unit).
 
-If devin is missing on `:1`, restart the seat session rather than launching devin by hand (a manual launch races the XDG autostart and produces two devin instances = duplicate windows):
+If devin is missing on `:0` while the LXQt session is alive, prefer the watchdog/autostart path; do not restart the legacy `xfce-seat`/`xorg-seat` stack as the seat. For a wedged app, kill the main PID and let `devin-desktop-watchdog` relaunch on the user-owned `:0` socket.
 
-```bash
-ssh tony-dell 'systemctl --user restart xfce-seat.service'
-```
-
-Manual launch on `:1` is only for when NO desktop session is running (e.g. seat service broken):
+Manual launch on `:0` is only for when NO desktop session is running (e.g. the seat itself is broken):
 
 ```bash
-ssh tony-dell 'env DISPLAY=:1 XAUTHORITY=/run/user/1000/gdm/Xauthority DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus nohup /usr/share/devin-desktop/devin-desktop > /home/tony/.local/share/devin/cli/devin-restart-$(date +%Y%m%d-%H%M%S).log 2>&1 </dev/null &'
+ssh tony-dell 'env DISPLAY=:0 XAUTHORITY=/run/user/1000/gdm/Xauthority DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus nohup /usr/share/devin-desktop/devin-desktop > /home/tony/.local/share/devin/cli/devin-restart-$(date +%Y%m%d-%H%M%S).log 2>&1 </dev/null &'
 ```
 
 Verify:
@@ -439,7 +436,7 @@ ssh tony-dell 'pgrep -a -f devin-desktop | grep -v "pgrep\|ssh\|tailscaled"'
 If devin-desktop processes are running but no usable window appears, check window state before restarting anything:
 
 ```bash
-ssh tony-dell 'export DISPLAY=:1 XAUTHORITY=/run/user/1000/gdm/Xauthority; \
+ssh tony-dell 'export DISPLAY=:0 XAUTHORITY=/run/user/1000/gdm/Xauthority; \
   xdotool search --class devin-desktop; \
   xprop -id <win> _NET_WM_DESKTOP; xprop -root _NET_CURRENT_DESKTOP; \
   xwininfo -id <win> | grep "Map State"; scrot /tmp/scr.png'  # screenshot shows the truth
@@ -447,12 +444,12 @@ ssh tony-dell 'export DISPLAY=:1 XAUTHORITY=/run/user/1000/gdm/Xauthority; \
 
 Two observed variants:
 
-1. **Window on another workspace** — xfwm4 unmaps windows on inactive desktops. `_NET_WM_DESKTOP` ≠ `_NET_CURRENT_DESKTOP`. Fix: `xdotool set_desktop_for_window <win> <current> && xdotool windowactivate <win>`.
-2. **Hung renderer (black window)** — window is `IsViewable` and focused but paints solid black; taskbar shows it but it never displays. The renderer is dead; remapping won't help. Restart the instance: `kill <main-pid>` (TERM first), clean leftover children (`pgrep -f devin-desktop`), then relaunch on `:1` with the manual-launch command above. Sessions persist in `sessions.db` — nothing is lost. Careful with `pkill -f` over ssh: the remote shell's own cmdline matches the pattern and kills the session — use explicit PIDs or exclude self.
+1. **Window on another workspace** — the seat's window manager may unmap windows on inactive desktops. `_NET_WM_DESKTOP` ≠ `_NET_CURRENT_DESKTOP`. Fix: `xdotool set_desktop_for_window <win> <current> && xdotool windowactivate <win>`.
+2. **Hung renderer (black window)** — window is `IsViewable` and focused but paints solid black; taskbar shows it but it never displays. The renderer is dead; remapping won't help. Restart the instance: `kill <main-pid>` (TERM first), clean leftover children (`pgrep -f devin-desktop`), then relaunch on `:0` with the manual-launch command above. Sessions persist in `sessions.db` — nothing is lost. Careful with `pkill -f` over ssh: the remote shell's own cmdline matches the pattern and kills the session — use explicit PIDs or exclude self.
 
 Also check for a duplicate instance: clicking the launcher while the first instance is alive spawns a second devin-desktop that stalls (only a 10x10 dummy window, no renderer). Kill the duplicate's main PID — do NOT kill the instance that owns the real session window (check `_NET_WM_PID` on the titled window).
 
-3. **"Remote ACP is disconnected. Authentication failed: Failed to fetch team settings: fetch timed out after 10000ms"** (seen 2026-09-21) — banner in the chat pane; acp log shows `team_settings: Team settings refresh failed` plus continuous `remote config revalidation failed ... operation timed out` warnings. If curl to `server.codeium.com`/`api.devin.ai` works but the app's fetches hang, the acp process is wedged: the Reconnect button will NOT respawn it. Fix: `kill <devin-acp-pid>` (banner changes to "Process exited"), and if Reconnect still doesn't respawn, kill the main PID and relaunch on `:1` with the manual-launch command — xfce4-session does NOT auto-respawn devin-desktop on exit (autostart only fires at login). Sessions persist in `sessions.db`. Residual `remote config revalidation` WARNs ~1/min are non-fatal (keeps last-good config).
+3. **"Remote ACP is disconnected. Authentication failed: Failed to fetch team settings: fetch timed out after 10000ms"** (seen 2026-09-21) — banner in the chat pane; acp log shows `team_settings: Team settings refresh failed` plus continuous `remote config revalidation failed ... operation timed out` warnings. If curl to `server.codeium.com`/`api.devin.ai` works but the app's fetches hang, the acp process is wedged: the Reconnect button will NOT respawn it. Fix: `kill <devin-acp-pid>` (banner changes to "Process exited"), and if Reconnect still doesn't respawn, kill the main PID and relaunch on `:0` with the manual-launch command — the LXQt/GDM session does NOT auto-respawn devin-desktop on exit (autostart only fires at login; the watchdog autorestart path is the recovery). Sessions persist in `sessions.db`. Residual `remote config revalidation` WARNs ~1/min are non-fatal (keeps last-good config).
 4. **"Unable to watch for file changes"** notification — inotify exhaustion. Bumped to `fs.inotify.max_user_watches=524288` / `max_user_instances=1024` via `/etc/sysctl.d/90-devin-inotify.conf` (passwordless sudo works on tony-dell).
 
 ## What was observed today

@@ -116,24 +116,35 @@ hosts:
         note: Currently disabled — superseded by devin-summaries-sync /
           devin-dispatch-watch units; service skips if Devin code.lock
           is present
-      - name: xorg-seat.service
+      - name: gdm.service
         type: service
         scope: system
         expected_state: active
         critical: true
-        note: Root Xorg :1 on vt7 — the physical desktop seat
+        note: GDM session/greeter hosting the physical LXQt seat on tty2/:0 (X0 owned by tony) — seat decision 2026-12-01
+      - name: xorg-seat.service
+        type: service
+        scope: system
+        expected_state: inactive
+        critical: false
+        note: Legacy root Xorg :1 on vt7 — not the seat since the GDM LXQt :0 session became foreground 2026-11-30; disable/retire pending
       - name: xfce-seat.service
         type: service
         scope: user
-        expected_state: active
-        critical: true
-        note: dbus-run-session xfce4-session on DISPLAY=:1 (vt7) — physical desktop seat; replaced lxqt-seat 2026-09-18
+        expected_state: inactive
+        critical: false
+        note: Legacy dbus-run-session xfce4-session on DISPLAY=:1 (vt7) — not the seat; disable/retire pending
       - name: barrier-pin-vt.timer
         type: timer
         scope: user
-        expected_state: active
+        expected_state: inactive
         critical: false
-        note: Physical-seat helper; every 15s restores vt7 when the desktop is up. Not a Barrier KVM service.
+        note: Legacy physical-seat VT pin for :1/vt7; correctly no-ops while a real session owns the foreground VT — retire pending
+      # --- 2026-12-01: fleet-standard zram swap (same zram-swap.service as
+      #     idc02/idc03 — 8G zstd, prio 100 ahead of the 8G dell-swap
+      #     partition /dev/nvme0n1p2; deployed during the devin-desktop
+      #     earlyoom incident, card tony-dell-devin-earlyoom-startup-fix) ---
+      - {name: zram-swap.service, type: service, scope: system}
       - name: mddb.service
         type: service
         scope: user

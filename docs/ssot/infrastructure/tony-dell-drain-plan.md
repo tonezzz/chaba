@@ -35,7 +35,7 @@
 | Board/CMS ops | board-statics-sync, chaba-cms-reflect, chaba-jobs, chaba-repo-sync*, chaba-served-mirror-sync, chaba-services-regen, chaba-system-report, check-serve-config, cms-h3-publish, devin-dispatch-prune, mcp-debug-h3-sync, ssot-optimization-snapshot, staleness-sentinel, timer-sentinel, ops-percussion, chaba-route-health | **M → idc03** (*repo-sync: retire — it exists to sync dell's exec checkout) |
 | HA-adjacent | ha-auth-watch, network-scan-tony | **M** — ha-auth-watch → idc03; network-scan-tony (home-LAN scan) → **mn01** |
 | Dell-health | chaba-dell-health-agent, tony-dell-health-snapshot, tony-dell-mcp-health, tony-dell-monitor | **R** — retire (spare box doesn't need the agent fleet) or collapse to one lightweight check |
-| KVM/display | Barrier client/watchdog/enforcement retired; barrier-pin-vt remains a physical-seat helper | **R** — only the KVM stack is retired |
+| KVM/display | Barrier client/watchdog/enforcement retired; barrier-pin-vt + the :1/vt7 seat stack (xorg-seat, xfce-seat) pending retirement — seat is now GDM LXQt on tty2/:0 (2026-12-01) | **R** — KVM stack retired; legacy seat stack retire pending |
 | Log shipping | log-shipper, log-shipper-mha, log-shipper-severe, log-shipper-severe-mha | **M → destination of log pipeline** (likely idc03) — verify targets first |
 | Stock | ubuntu-insights-*, launchpadlib-cache-clean, snap.firmware-notifier | **R** — stock, drop from tracking |
 
