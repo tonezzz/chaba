@@ -1,0 +1,159 @@
+---
+# earlyoom-avoid-devin-desktop.yml — exempt Devin Desktop (and its devin CLI/ACP
+# backend) from earlyoom victim selection on tony-dell.
+#
+# 2026-12-01 incident: devin-desktop 3.14.30833 kept dying ~10-20s after every
+# launch — main.log showed "CodeWindow: renderer process gone (reason: killed,
+# code: 61696)" and the watchdog modal-hang path TERM'd + restarted the app on
+# a ~30min loop all day. syslog proved the killer: earlyoom SIGTERMed the
+# --type=renderer process at 17:00:29, 17:40:24, 18:10:22, 18:40:22 +07 —
+# exactly matching each renderer-gone timestamp — whenever MemAvailable fell
+# under 10% (swap is a single 8G partition, chronically ~100% used; chrome
+# alone holds ~5.5GB RSS). Electron sets renderer oom_score_adj=300, making it
+# earlyoom's favourite victim. The app never stays up long enough to be usable.
+#
+# Chosen fix (same pattern as playbooks/earlyoom-avoid-jev.yml for idc02):
+# add --avoid '(^|/)(devin-desktop|devin)$' to EARLYOOM_ARGS in
+# /etc/default/earlyoom and restart earlyoom.service. Exempting the whole
+# devin-desktop comm covers main+renderer+gpu processes; the alternation also
+# covers comm "devin" — the standalone CLI and the `devin acp` backend the
+# desktop spawns — so dispatch runs and in-app agents survive the same pressure.
+# earlyoom then picks the next-worst process (typically a chrome renderer,
+# which restores its tab) instead of the user's active IDE.
+#
+# The regex was verified to match comm "devin-desktop" and "devin" exactly and
+# NOT match "code", "chrome", "devin-task" style names (see verify task).
+# systemd's ExecStart=$EARLYOOM_ARGS word-splitting honors the single quotes
+# (verified on idc02 2026-11-27), so earlyoom receives the clean regex argv.
+#
+# Usage (run from ansible/):
+#   ansible-playbook playbooks/earlyoom-avoid-devin-desktop.yml --check --diff --limit tony-dell
+#   ansible-playbook playbooks/earlyoom-avoid-devin-desktop.yml --limit tony-dell \
+#     -e earlyoom_avoid_approved=true -e card_id=<card>
+#
+# Disruption: restarts earlyoom.service once (~instant; brief gap in
+# userspace-OOM coverage). Does NOT touch devin-desktop or any workload.
+# Rollback: restore /etc/default/earlyoom.<timestamp> (lineinfile backup: true
+# sibling) and `systemctl restart earlyoom.service`.
+
+- name: Exempt devin-desktop from earlyoom victim selection on tony-dell
+  hosts: tony-dell
+  gather_facts: false
+  become: true
+
+  vars:
+    earlyoom_avoid_approved: false
+    earlyoom_defaults: /etc/default/earlyoom
+    earlyoom_args: '-r 3600 --avoid ''(^|/)(devin-desktop|devin)$'''
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - earlyoom_avoid_approved | bool
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          This is a PREP preview. Re-run with
+          -e earlyoom_avoid_approved=true -e card_id=<card>. Rollback: restore
+          the /etc/default/earlyoom.<timestamp> backup and restart
+          earlyoom.service.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Verify earlyoom supports --avoid before changing config
+      ansible.builtin.command: earlyoom -h
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      register: earlyoom_help
+      tags: [guard]
+
+    - name: Refuse to configure an earlyoom that lacks --avoid
+      ansible.builtin.assert:
+        that:
+          - "'--avoid' in (earlyoom_help.stdout ~ earlyoom_help.stderr)"
+        fail_msg: >-
+          earlyoom on {{ inventory_hostname }} does not advertise --avoid;
+          refusing to write EARLYOOM_ARGS it cannot honor.
+      tags: [guard]
+
+    - name: Set EARLYOOM_ARGS with the devin-desktop exemption (timestamped backup)
+      ansible.builtin.lineinfile:
+        path: "{{ earlyoom_defaults }}"
+        regexp: '^EARLYOOM_ARGS='
+        line: 'EARLYOOM_ARGS="{{ earlyoom_args }}"'
+        backup: true
+        validate: '/bin/sh -n %s'
+      register: earlyoom_args_line
+      notify: Restart earlyoom
+      tags: [guard]
+
+    - name: Flush handlers so earlyoom restarts before verification
+      ansible.builtin.meta: flush_handlers
+      tags: [verify]
+
+    - name: Check earlyoom service state
+      ansible.builtin.command: systemctl is-active earlyoom.service
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      register: earlyoom_state
+      tags: [verify]
+
+    - name: Assert earlyoom is active after converge
+      ansible.builtin.assert:
+        that:
+          - earlyoom_state.stdout == 'active'
+        fail_msg: >-
+          earlyoom.service is '{{ earlyoom_state.stdout }}' after converge;
+          check `journalctl -u earlyoom.service -n 50` on the host.
+      tags: [verify]
+
+    - name: Read the running earlyoom argv
+      ansible.builtin.command: pgrep -a earlyoom
+      changed_when: false
+      check_mode: false
+      register: earlyoom_argv
+      tags: [verify]
+
+    - name: Assert the running earlyoom carries the --avoid exemption
+      ansible.builtin.assert:
+        that:
+          - "'--avoid' in earlyoom_argv.stdout"
+          - "'devin-desktop|devin' in earlyoom_argv.stdout"
+        fail_msg: >-
+          Running earlyoom argv '{{ earlyoom_argv.stdout }}' does not carry
+          the expected --avoid '(^|/)(devin-desktop|devin)$' — the unit may
+          not have reloaded /etc/default/earlyoom.
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Prove the avoid regex exempts devin but not neighbours
+      ansible.builtin.shell: |
+        re='(^|/)(devin-desktop|devin)$'
+        for name in devin-desktop devin; do
+          printf '%s\n' "$name" | grep -qE "$re" || { echo "FAIL: $name not matched"; exit 1; }
+        done
+        printf '/usr/share/devin-desktop/devin-desktop\n' | grep -qE "$re" || { echo 'FAIL: desktop path not matched'; exit 1; }
+        printf '/home/tony/.local/share/devin/cli/_versions/current/bin/devin\n' | grep -qE "$re" || { echo 'FAIL: cli path not matched'; exit 1; }
+        for name in chrome code devin-task openjev devin-cli; do
+          printf '%s\n' "$name" | grep -qE "$re" && { echo "FAIL: $name wrongly exempted"; exit 1; }
+        done
+        echo 'regex OK: devin-desktop+devin exempt; chrome/code/devin-task stay exposed'
+      check_mode: false
+      changed_when: false
+      tags: [verify]
+
+    - name: Report verification summary
+      ansible.builtin.debug:
+        msg: >-
+          earlyoom={{ earlyoom_state.stdout }}
+          argv={{ earlyoom_argv.stdout | default('n/a') }}
+      tags: [verify]
+
+  handlers:
+    - name: Restart earlyoom
+      ansible.builtin.systemd:
+        name: earlyoom.service
+        state: restarted
+      tags: [guard]
