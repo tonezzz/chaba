@@ -1,0 +1,192 @@
+date: 2026-11-30
+title: kk CMS-only pilot window check — env/surface verified, zero usage, wp-seat strip found
+id: 2026-11-30-kk-cms-pilot-window-check
+domain: ada
+job: dispatch 20261130-195452-ada-excluded-tools-grep-on-kk-
+host: idc03
+repo: chaba (dispatch worktree, branch dispatch/20261130-195452-ada-excluded-tools-grep-on-kk-)
+card_ref: kk-cms-only-memory-pilot-acceptance (archived done 2026-11-26; MEM-1429)
+status: assessment-complete — read-only; no apply, no writes to board/host/cloud
+
+summary: >
+  Window-end check for the kk CMS-only memory pilot (applied 2026-11-26,
+  window ~11-26 -> 11-29/12-03). Env render is correct and healthy, but
+  the pilot has had ZERO real usage — every daily check is vacuous.
+  Bigger finding: the merged `wp` tool is stripped on every keep-list
+  lane (kk AND tony) because profiles name pre-merge aliases
+  (wp_post/cpt_post/place_report) instead of the declared seat `wp`.
+  KK currently has no WordPress write path at all — predates the pilot.
+
+env_grep_evidence:
+  file: ~/.config/secrets/kk-ha/backend.env on idc03 (mtime 2026-11-26 13:04:41 +07)
+  snapshot: backend.env.bak.20261126T060430Z retained
+  tool_profile_block: |
+    lines 25-29 chaba-rendered ada-tool-profile (persons.kk)
+    ADA_INCLUDED_TOOLS = 21 names (cms_read, conv_journal, wp_post,
+      cpt_post, wp_read, wp_update, chat_send, calendar_read,
+      calendar_write, plan_day, tasks, ada_persona, speaker_profiles,
+      voice_fx, set_facial_expression, ada_market_quote,
+      ada_render_image, page_snapshot, trip_calendar, doc_read,
+      place_report)
+    ADA_EXCLUDED_TOOLS = 36 names — first 5 are the pilot drops
+      (ada_memory_search, ada_remember, ada_forget, ada_session_recall,
+      web_search), then the standing denylist
+  knobs_block: |
+    lines 47-51 chaba-rendered ada-env-knobs:
+    ADA_PRIME_SKIP_HISTORY=1, ADA_SESSION_PRIME=1
+  process_env: |
+    ada-kk.service PID env verified — all four vars live
+    (ActiveEnterTimestamp 2026-11-27 19:46:41 +07 > env mtime)
+  retired_line: |
+    line 14 holds the pre-merge hand-written ADA_EXCLUDED_TOOLS=
+    commented "migrated to managed block below" — inert
+
+api_surface:
+  health: "GET /api/health :8007 -> ok:true, degraded:false, active_sessions:0;
+    gemini.keys_configured:1, exhausted:0, reset_at 2026-12-01T15:00+07;
+    lane_budget period_end 2026-12-01, kk spent_usd 0.0248;
+    tony lane latched AI-Studio monthly cap 2026-11-28 (lane=tony only)"
+  tools_endpoint: |
+    GET /api/tools (X-Api-Key from lane env) -> HTTP 200, 150 raw
+    runner names. All 5 pilot-dropped tools ARE listed — expected:
+    this endpoint is the server-side registry, NOT the session-filtered
+    declaration surface (known caveat, dispatch 20261126 outcome).
+  effective_surface: |
+    Computed via ada-voice scripts/tool-lint.py collect_surface on
+    idc03 checkout (HEAD 5d1d383, merge 2026-11-26 22:30): 74 declared
+    tools, 96 aliases. Env include resolves to:
+      - 16 declared names kept (cms_read, conv_journal, chat_send,
+        calendar_read/write, plan_day, tasks, ada_persona,
+        speaker_profiles, voice_fx, set_facial_expression,
+        ada_market_quote, ada_render_image, page_snapshot,
+        trip_calendar, doc_read)
+      - wp_post/cpt_post/place_report -> alias of `wp`, but `wp` itself
+        is in NEITHER include nor exclude -> STRIPPED (see finding)
+      - wp_read/wp_update -> no declared tool, no alias -> dead names
+      - kk_places -> in SSOT include, not yet in env (correct: drop 23
+        not deployed on idc03, no ADA_PLACES_API_KEY/GOOGLE_MAPS_API_KEY
+        in lane env — render must follow the ada-voice deploy)
+
+finding_wp_seat_strip:
+  what: |
+    ada-tool-consolidation-merge (card ada-tool-consolidation-merge-
+    overlapping-615ba9, ~2026-11-24) collapsed wp_post/cpt_post/
+    place_report/wp_chat_page into ONE declared tool `wp`
+    (actions: post|record|place|chat_page; old names live on only as
+    tool_runner._ALIASES call-time redirects). The env filter in
+    realtime_provider.py matches declaration names EXACTLY
+    (`fd.name in ADA_INCLUDED_TOOLS`) — aliases are NOT expanded.
+    Every profile still lists the absorbed names, so `wp` lands in
+    neither include nor exclude and is stripped from session decls.
+  blast_radius: |
+    render-tool-profiles --lint on idc03 warns "declared tool 'wp' in
+    neither include nor exclude" for tony AND kk; "alias of wp — list
+    the declared seat" for wp_post/cpt_post/place_report on both.
+    Live decl snapshots prove it: tool-decls-tony-voice.json
+    (2026-11-28, post-merge) has 51 decls and zero wp/cpt/place names;
+    tool-decls-michael-voice.json (2026-11-30) HAS `wp` (michael lane
+    carries no keep-list). Env files with alias-name includes and no
+    `wp` seat: kk-ha, tony-ha, ada-chaba, ada-ha-tony, ada-kk-dev
+    backend.env on idc03.
+  impact: |
+    KK has NO WordPress surface: cannot wp_post/cpt_post/place_report/
+    wp_chat_page — the pilot plan's "public writes stay on
+    wp_*/cpt_post — unchanged" is FALSE on the live lane. Same for
+    Tony's lane. Predates the pilot (merge deployed before/around the
+    11-26 apply; pre-pilot env backup shows the same alias names).
+    Reverting the pilot does NOT fix this — orthogonal defect.
+  fix_direction: |
+    persons.<key>.tools.include should name the declared seat `wp`
+    (lint's own guidance) — replace wp_post/cpt_post/place_report;
+    wp_read/wp_update are permanently dead (wp has no read/update
+    action) and should be dropped. bench_profiles kk-parity must
+    re-mirror prod include/exclude in the same edit or
+    test_bench_profile_parity fails. Then re-render + restart affected
+    lanes — a prod change, Tony gate. NOT applied here (out of scope).
+
+pilot_exercise_status:
+  usage: "ZERO. usage.jsonl lane:kk last entry 2026-11-24T14:35Z (live,
+    pre-pilot); journalctl ada-kk since 11-26 = health probes + this
+    session's /api/tools calls only; no reports/*.json or transcripts
+    newer than 2026-11-25; ada-tg-relay-kk journal shows only Telegram
+    getUpdates 502/429 poll errors (11-29/11-30), no forwards; LINE
+    path still down (yomi session expired per 11-26 dispatch)."
+  consequence: |
+    Every pilot-plan daily check (covered CMS recall, honest miss,
+    fabrication/tool_denied review, KK preference) is vacuous — nothing
+    exercised the new surface. Bench evidence (kk_memory_cms 3/3,
+    2026-11-24) remains the only green signal.
+
+knobs_delta:
+  ADA_SESSION_PRIME: "=1 is the default — explicit pin, no behavior change"
+  ADA_PRIME_SKIP_HISTORY: |
+    =1 is the real change: suppresses recent-sessions summary,
+    cross-channel tails, headlines, prime-flagged facts AND bank-facts
+    injection; keeps identity note + CMS catalog (lane has
+    ADA_CMS_CATALOG_PRIME=1 set) + persona style. Combined with the 5
+    excluded tools, KK's recall surface is genuinely CMS-only.
+  side_effect: |
+    ada_remember/ada_forget excluded -> personal-kk bank gets NO new
+    writes during the pilot; conv_journal->CMS remains the only
+    durable capture path.
+
+keep_vs_revert:
+  keep: |
+    Status quo: CMS-only recall + no bank writes + no web_search +
+    (already) no wp. Modest token savings per session (~5 fewer decls
+    + no history prime) — moot at current ~zero usage. Risk: an
+    unexercised restriction silently becomes the de-facto config;
+    KK's memory bank freezes.
+  revert: |
+    Restore 5 tools to include, drop env_knobs, re-render, restart
+    ada-kk (snapshot .bak.20261126T060430Z also works). Restores bank
+    recall + web_search + memory writes + full session prime.
+    Does NOT restore wp — that needs the seat fix either way.
+    Rollback is minutes, no data touched.
+
+decision_criteria_window_end:
+  prerequisite_either_way: |
+    Land the `wp` include-seat fix first (kk + tony + bench mirrors),
+    re-render, restart — otherwise the surface never matches SSOT
+    intent and "wp_*/cpt_post unchanged" stays false.
+  keep_requires_all: |
+    1. wp-seat fix landed and verified in a fresh session's decls.
+    2. At least one real KK session post-fix running the pilot-plan
+       checks: covered CMS recall answers, uncovered question ->
+       honest miss, zero fabrication/invented URLs, no tool_denied
+       storm, CMS writes work.
+    3. KK does not report worse experience.
+    4. kk_memory_cms bench still 3/3 after any ada-voice change.
+  revert_triggers: |
+    Any of: fabrication/invented URLs, KK dissatisfaction, tool_denied
+    spike, CMS write failures, bench regression — plus the default:
+    if STILL zero real usage by ~Dec 3, revert. An unexercised 3-7d
+    pilot produced no evidence; keeping it indefinitely taxes KK
+    (frozen bank, no web_search) for an unproven benefit. Keeping
+    anyway is legitimate only if Tony declares CMS-only the standing
+    design (then it stops being a pilot and needs re-justification).
+  timing_notes: |
+    Window end overlaps the Gemini monthly reset (health:
+    gemini.reset_at 2026-12-01T15:00+07, lane_budget period_end
+    2026-12-01) and the Devin free-model window end (~Dec 4). Tony
+    lane latched the AI-Studio monthly cap on 11-28; kk lane spend is
+    trivial ($0.0248) so quota pressure is not a kk-pilot factor.
+  access_blocker: |
+    KK cannot generate evidence until her channel works — LINE needs
+    the yomi re-login (phone), TG relay had transient Telegram API
+    errors. One real message doubles as the pending LINE smoke.
+
+recommendation: |
+  Revert at window end UNLESS real usage materializes in the next
+  ~72h AND the wp-seat fix lands first. The pilot answered its
+  deploy-mechanics question (render/restart/health all clean) but its
+  product question is untested; revert restores the known-good
+  surface at zero evidence cost. File the wp-seat strip as its own
+  fix — it is a live prod defect on two lanes independent of this
+  decision.
+
+verify_commands:
+  - "ssh idc03 'grep -nE \"ADA_(INCLUDED|EXCLUDED)_TOOLS|ADA_SESSION_PRIME|ADA_PRIME_SKIP_HISTORY\" ~/.config/secrets/kk-ha/backend.env'"
+  - "ssh idc03 'systemctl --user is-active ada-kk.service; curl -s http://127.0.0.1:8007/api/health'"
+  - "ssh idc03 'cd ~/CascadeProjects/chaba && ADA_PI_REPO=~/CascadeProjects/ada-voice python3 scripts/ada/render-tool-profiles.py --lint'"
+  - "ssh idc03 'cd ~/CascadeProjects/ada-voice && python3 scripts/tool-lint.py --repo . --json'"
