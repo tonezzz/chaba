@@ -9,11 +9,13 @@ Card ada-transcript-archive-retention. Three duties for one Ada lane:
    (docs/ada-memory/README.md tier 3), before the implicit ~5d source
    loss can drop them. Per-session uploads used to run inside ada-voice
    but died with the notebooklm-rest service; this job is the durable
-   replacement. Lane attribution: filename <date>-<sid>.md -> journalctl
-   --user 'session=<sid>' on that host. Sessions with no lane attribution
-   remain local and are skipped rather than assigned to another person's
-   notebook. Dedup is a local state file + a deterministic title scan of
-   the notebook — re-runs never re-upload.
+   replacement. Lane attribution: filename <date>-<sid>.md ->
+   meta.session_id in the lane's MDDB recall-summary/actions/events
+   collections (journalctl 'session=' lines are a sparse bonus).
+   Sessions with no lane attribution remain local and are skipped
+   rather than assigned to another person's notebook. Dedup is a
+   local state file + a deterministic title scan of the notebook —
+   re-runs never re-upload.
 
 2. Ops TTL — ada-ha-events-<lane> / ada-ha-snapshots-<lane> swept at 30d
    on BOTH the ada-ops store (mddb-ops :11025) and the leader (:11023);
@@ -102,14 +104,20 @@ NB_MICHAEL = "1c12d5c8-cd31-47ef-841b-528b0a89ba09"
 # that attribute session ids to it. sid attribution is the ONLY lane
 # signal on multi-lane hosts (one shared transcript dir): a file's
 # <date>-<sid>.md stem matches meta.session_id in the lane's
-# recall-summary/actions collections (journald 'session=' lines are a
-# sparse bonus). Sessions without a reliable lane claim are skipped.
+# recall-summary/actions/events collections (journald 'session=' lines
+# are a sparse bonus). recall-summary/actions are written by the
+# session-summary path; ops-events carry meta.session_id from session
+# runtime, so coverage survives a summary-feed stall (kk's summaries
+# stopped 2026-10-13 while events kept the lane attributable — RCA
+# fix #4, 2026-11-30). Sessions without a reliable lane claim are
+# skipped.
 LANES = {
     "tony": {
         "hosts": ["idc03", "mn01"],
         "units": {"idc03": ["ada-ha-tony"], "mn01": ["ada-ha-tony"]},
         "sid_collections": ["ada-ha-recall-summary-tony",
-                            "ada-ha-actions-tony"],
+                            "ada-ha-actions-tony",
+                            "ada-ha-events-tony"],
         "notebook": NB_MEMORY,
         "scopes": {"tony"},
         "collections": ["ada-ha-events-tony", "ada-ha-snapshots-tony"],
@@ -118,7 +126,8 @@ LANES = {
         "hosts": ["idc03"],
         "units": {"idc03": ["ada-kk"]},
         "sid_collections": ["ada-ha-recall-summary-kk",
-                            "ada-ha-actions-kk"],
+                            "ada-ha-actions-kk",
+                            "ada-ha-events-kk"],
         "notebook": NB_MEMORY,
         "scopes": {"kk"},
         "collections": ["ada-ha-events-kk", "ada-ha-snapshots-kk"],
@@ -127,7 +136,8 @@ LANES = {
         "hosts": ["idc03", "mn01"],
         "units": {"idc03": ["ada-ai-kraut"], "mn01": ["ada-ha-michael"]},
         "sid_collections": ["ada-ha-recall-summary-michael",
-                            "ada-ha-actions-michael"],
+                            "ada-ha-actions-michael",
+                            "ada-ha-events-michael"],
         "notebook": NB_MICHAEL,
         "scopes": {"michael"},
         "collections": ["ada-ha-events-michael",
@@ -137,7 +147,8 @@ LANES = {
         "hosts": ["idc03"],
         "units": {"idc03": ["ada-chaba"]},
         "sid_collections": ["ada-ha-recall-summary-chaba",
-                            "ada-ha-actions-chaba"],
+                            "ada-ha-actions-chaba",
+                            "ada-ha-events-chaba"],
         "notebook": NB_MEMORY,
         "scopes": set(),  # no bank scope — transcripts + ops only
         "collections": ["ada-ha-events-chaba", "ada-ha-snapshots-chaba"],
@@ -153,7 +164,9 @@ LANES = {
         "units": {"idc03": ["ada-dev", "ada-kk-dev", "ada-pi-pwa"]},
         "sid_collections": ["ada-ha-recall-summary-dev",
                             "ada-ha-actions-dev",
-                            "ada-ha-recall-summary-kk-dev"],
+                            "ada-ha-recall-summary-kk-dev",
+                            "ada-ha-events-dev",
+                            "ada-ha-events-kk-dev"],
         "notebook": NB_MEMORY,
         "scopes": set(),  # dev extract noise isn't canonical memory
         "collections": ["ada-ha-events-dev", "ada-ha-snapshots-dev",
@@ -226,16 +239,32 @@ def mddb_search(collection: str, limit: int = 5000,
 
 def lane_sids(cfg: dict) -> set[str]:
     """Session ids attributed to this lane via its MDDB
-    recall-summary/actions collections — the durable lane->sid map."""
+    recall-summary/actions/events collections — the durable
+    lane->sid map. recall-summary/actions come from the
+    session-summary path; ops-events carry meta.session_id from
+    session runtime, so a summary-feed stall can't zero the map.
+    Journald 'session=' lines remain a sparse secondary signal
+    (archive_transcripts unions them in)."""
     sids: set[str] = set()
-    for coll in cfg.get("sid_collections") or []:
+    colls = cfg.get("sid_collections") or []
+    failed = 0
+    for coll in colls:
         try:
             for d in mddb_search(coll):
                 sid = mval(d, "session_id")
                 if sid:
                     sids.add(sid)
         except Exception as e:
+            failed += 1
             log(f"  ! {coll}: sid list failed — {e}")
+    if colls and failed == len(colls):
+        # every lookup failed -> attribution is blind, not empty.
+        # Without this the run logs 'no lane attribution' per file,
+        # indistinguishable from genuinely uncovered sessions — the
+        # false signal behind the 2026-11-29 kk '389 skipped' scare.
+        log(f"  ! lane sid attribution DEGRADED: all {len(colls)} "
+            f"collections failed — transcripts will skip as "
+            f"'no lane attribution'")
     return sids
 
 
