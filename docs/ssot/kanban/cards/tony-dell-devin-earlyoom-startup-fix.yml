@@ -115,6 +115,18 @@ comms:
   from: chaba
   text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261201-202654-remaining-work-1-merge-origin-:
     4 commit(s) conflict with origin/master '
+- at: 2026-12-01 20:47
+  from: tony
+  text: 'answered physical-seat-drift-on-tony-dell-since-2-7e365b: keep-lxqt-0'
+- at: 2026-12-01 20:47
+  from: tony
+  text: 'answered tony-dell-seat-drift-since-2026-11-30-ph-be76da: proceed'
+- at: 2026-12-01 20:47
+  from: chaba
+  text: answer saved but session delivery skipped (bad task_id)
+- at: 2026-12-01 20:47
+  from: chaba
+  text: answer saved but session delivery skipped (bad task_id)
 action:
   type: dispatch
   status: running
@@ -133,7 +145,7 @@ requests:
     LXQt session. xfce-seat.service still runs :1/vt7 (the documented ''persistent seat'' Barrier controls) in the
     background, and barrier-pin-vt yields because a real session occupies the foreground VT. devin-desktop watchdog
     now launches on :0 (user-owned socket wins) which matches what you actually see. Decide the seat going forward:'
-  status: open
+  status: answered
   at: 2026-12-01 20:31
   from: devin
   options:
@@ -146,6 +158,7 @@ requests:
   - id: dual-seat
     label: Run both intentionally — document which apps live on which display
     action: none
+  answer: keep-lxqt-0
 - id: tony-dell-seat-drift-since-2026-11-30-ph-be76da
   ask: 'tony-dell seat drift since 2026-11-30: physical foreground is now GDM->LXQt on tty2/:0, while xfce-seat
     still runs :1/vt7 and docs (AGENTS.md ~L405-455, audit census) still call :1/vt7 xfce the seat. barrier-pin-vt
@@ -153,12 +166,13 @@ requests:
     (A) KEEP LXQt :0 as the seat [recommended — matches what you actually use; retire/repurpose xfce-seat+xorg-seat:1+barrier-pin-vt,
     update docs; saves ~400MB swap on a box whose 8G swap was just saturated]; (B) RETURN to xfce :1 [restore documented
     Barrier seat; needs GDM session change + seat restart]. Which?'
-  status: open
+  status: answered
   at: 2026-12-01 20:39
   from: devin
   options:
   - proceed
   - hold
+  answer: proceed
 - id: merge-conflict
   ask: 'merge-sweep can''t land dispatch/20261201-202654-remaining-work-1-merge-origin-: 4 commit(s) conflict with
     origin/master in chaba — conflicted paths: ansible/playbooks/zram-swap-deploy.yml. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261201-202654-remaining-work-1-merge-origin-
