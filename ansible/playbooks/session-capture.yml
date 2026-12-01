@@ -44,9 +44,22 @@
         fail_msg: "chaba_repo_path must be set (group_vars/session_capture.yml or host_vars)."
       tags: [always]
 
+    - name: Resolve chaba repo path (expand ~ against remote HOME fact)
+      # chaba_repo_path may contain a literal ~ (host_vars use it for the SSH
+      # push probe where the remote shell expands it). ~ inside quoted strings
+      # and systemd units does NOT expand, so resolve to an absolute path once
+      # and use chaba_repo_path_resolved everywhere below. ansible_facts.env.HOME
+      # is gathered on the target, so this is correct per-host and works in
+      # --check mode (no shell task required).
+      ansible.builtin.set_fact:
+        chaba_repo_path_resolved: >-
+          {{ chaba_repo_path
+             | regex_replace('^~(?=/|$)', ansible_facts.env.HOME) }}
+      tags: [always]
+
     - name: Check chaba repo/scripts availability
       ansible.builtin.stat:
-        path: "{{ chaba_repo_path }}/scripts/chaba/render-memory.py"
+        path: "{{ chaba_repo_path_resolved }}/scripts/chaba/render-memory.py"
       register: chaba_render_script
       tags: [always]
 
@@ -82,7 +95,7 @@
           # Helper for Devin/Chaba session-capture aids (SSOT-aligned, pointer-first).
           # Does NOT replace durable sinks or the Session Handoff Packet.
           set -euo pipefail
-          REPO="{{ chaba_repo_path }}"
+          REPO="{{ chaba_repo_path_resolved }}"
           PY="${PYTHON:-python3}"
           CMD="${1:-help}"
           shift || true
@@ -142,7 +155,7 @@
 
           [Service]
           Type=oneshot
-          WorkingDirectory={{ chaba_repo_path }}
+          WorkingDirectory={{ chaba_repo_path_resolved }}
           ExecStart=/usr/bin/env python3 scripts/chaba/render-memory.py --if-stale
           Nice=10
           TimeoutStartSec=120
