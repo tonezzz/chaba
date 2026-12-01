@@ -31,11 +31,13 @@
 #     deployed was NEWER: dongle WiFi w/ Naris primary + TONY-IP alt)
 #   ~/.local/bin + ~/.config/systemd/user junk sweep (*.bak* / *~)
 #
-# KNOWN LIVE ISSUE (carded, not fixed here): sync-to-hdd.service fails
-# daily — nvme-hdd-clone.sh mounts UUID=565f7f54-... which no longer exists
-# (sda was re-partitioned; sda2=6d519f54..., sdb=/dell-backup). The
-# NVMe→HDD bootable-backup job has been silently failing since the disk
-# change. Codified as-found; target disk is Tony's call.
+# sync-to-hdd RESOLVED 2026-12-01 (card OPS-1587): retargeted from dead
+# sda5 UUID 565f7f54 to sdb1 UUID 88d73722 at subdir
+# /dell-backup/nvme-root-clone (restic repos share the fs root — clone
+# must never rsync onto it). Script tolerates rsync exit 24 (vanished
+# source files on live rootfs). sync-to-hdd.service has no [Install] —
+# it is timer-triggered only; enabled:false below keeps any stray
+# multi-user.target.wants symlink removed (found + deleted 2026-12-01).
 #
 # Deliberately NOT touched:
 #   * xorg-seat.service — owned by playbooks/host-login-screen.yml
@@ -85,7 +87,7 @@
     dell_unit_enable:
       etc-snapshot.timer: true
       ollama.service: true
-      sync-to-hdd.service: true
+      sync-to-hdd.service: false  # no [Install]; timer-triggered only — disable drops stray wants symlinks
       sync-to-hdd.timer: true
       tailscale-serve-8080.service: true
       tony-dell-wan-failover.timer: true

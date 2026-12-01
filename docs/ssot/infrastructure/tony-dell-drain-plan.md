@@ -91,7 +91,7 @@
 
 1. `~/.config/home-assistant` 3.9G — **DROPPED** (verified tony-ha runs on omen container; dell copy was the stale pre-ph5 config).
 2. Media corpus → **relocate** — caddy media route + rclone gdrive mount → idc02 edge (rclone.conf already staged on idc02, wave 1).
-3. sync-to-hdd → **REPURPOSED** as NVMe→HDD bootable clone (`/usr/local/bin/nvme-hdd-clone.sh`, weekly `sync-to-hdd.timer`, `--exclude=/etc/fstab` keeps sda5 self-consistent; first seed running 2026-10-21). This replaces the frozen Oct-20 rollback with a refreshed clone — intended.
+3. sync-to-hdd → **REPURPOSED** as NVMe→HDD bootable clone (`/usr/local/bin/nvme-hdd-clone.sh`, weekly `sync-to-hdd.timer`, `--exclude=/etc/fstab` keeps sda5 self-consistent; first seed running 2026-10-21). This replaces the frozen Oct-20 rollback with a refreshed clone — intended. **Amended 2026-12-01:** sda5 was destroyed in the 2026-11-18 sda repartition; target is now sdb1 `/dell-backup/nvme-root-clone/` subdir (restic repos share the fs root), a restore image rather than a bootable partition.
 4. cups → **KEEP** (dell returns to service — printing retained).
 5. idc02 90% explained: `hf-cache-archive-202610` 68G + `mddb-backups-idc01-retired` 64G — archive payload, not a leak. Open: is the retired-idc01 pile redundant with idc03's own 56G mddb-backups?
 
