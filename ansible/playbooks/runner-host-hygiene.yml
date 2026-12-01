@@ -1,0 +1,161 @@
+---
+# runner-host-hygiene.yml — runner host disk, opencode-shell, and toolchain hygiene.
+#
+# Prevents runner hosts from blocking queued Kanban cards due to:
+#   - Root disk headroom dropping below the 2048 MB runner-agent floor
+#   - Runaway ~/.local/share/opencode/shell/**/*.out files (e.g. 115 GB grep /)
+#   - Missing pytest on runner PATH (causes merge-sweep test-gate holds)
+#
+# Default is read-only audit/report. Pass -e hygiene_prune_approved=true to
+# remove closed oversized (>500M) or stale (>7d) opencode shell .out files.
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/runner-host-hygiene.yml --check --diff --limit idc02
+#   ansible-playbook playbooks/runner-host-hygiene.yml --limit idc02 -e hygiene_prune_approved=true
+
+- name: Runner host hygiene on portable hosts (best-effort)
+  hosts: portable:!disabled
+  gather_facts: false
+  become: false
+  ignore_unreachable: true
+
+  vars:
+    hygiene_prune_approved: false
+    opencode_shell_dir: "~/.local/share/opencode/shell"
+    opencode_max_size: "500m"
+    opencode_max_age: "7d"
+    min_root_avail_mb: 2048
+
+  tasks:
+    - name: Check root filesystem available MB
+      ansible.builtin.command: df -BM --output=avail /
+      register: root_df
+      check_mode: false
+      changed_when: false
+
+    - name: Check pytest availability
+      ansible.builtin.command: which pytest
+      register: pytest_bin
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Check runner-agent user service state
+      ansible.builtin.command: systemctl --user is-active runner-agent.service
+      register: runner_state
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Find oversized opencode shell outputs (>500M)
+      ansible.builtin.find:
+        paths: "{{ opencode_shell_dir }}"
+        recurse: true
+        patterns: "*.out"
+        size: "{{ opencode_max_size }}"
+      register: oversized_opencode
+      check_mode: false
+      failed_when: false
+
+    - name: Find stale opencode shell outputs (>7d)
+      ansible.builtin.find:
+        paths: "{{ opencode_shell_dir }}"
+        recurse: true
+        patterns: "*.out"
+        age: "{{ opencode_max_age }}"
+      register: stale_opencode
+      check_mode: false
+      failed_when: false
+
+    - name: Remove closed oversized/stale opencode outputs (when hygiene_prune_approved=true)
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ (oversized_opencode.files | default([])) + (stale_opencode.files | default([])) }}"
+      loop_control:
+        label: "{{ item.path }}"
+      when:
+        - hygiene_prune_approved | bool
+        - (item.mtime | float) < ((ansible_facts['date_time']['epoch'] | default(lookup('pipe', 'date +%s')) | float) - 300)
+
+    - name: Report hygiene summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: avail_mb={{ (root_df.stdout_lines[-1] | regex_replace('[^0-9]', '')) }}
+          (floor={{ min_root_avail_mb }}) | oversized_out={{ oversized_opencode.matched | default(0) }}
+          | stale_out={{ stale_opencode.matched | default(0) }}
+          | pytest={{ 'yes' if pytest_bin.rc == 0 else 'MISSING' }}
+          | runner-agent={{ runner_state.stdout | trim }}
+
+- name: Runner host hygiene on always-on hosts
+  hosts: all:!macos:!disabled:!portable
+  gather_facts: false
+  become: false
+
+  vars:
+    hygiene_prune_approved: false
+    opencode_shell_dir: "~/.local/share/opencode/shell"
+    opencode_max_size: "500m"
+    opencode_max_age: "7d"
+    min_root_avail_mb: 2048
+
+  tasks:
+    - name: Check root filesystem available MB
+      ansible.builtin.command: df -BM --output=avail /
+      register: root_df
+      check_mode: false
+      changed_when: false
+
+    - name: Check pytest availability
+      ansible.builtin.command: which pytest
+      register: pytest_bin
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Check runner-agent user service state
+      ansible.builtin.command: systemctl --user is-active runner-agent.service
+      register: runner_state
+      check_mode: false
+      changed_when: false
+      failed_when: false
+
+    - name: Find oversized opencode shell outputs (>500M)
+      ansible.builtin.find:
+        paths: "{{ opencode_shell_dir }}"
+        recurse: true
+        patterns: "*.out"
+        size: "{{ opencode_max_size }}"
+      register: oversized_opencode
+      check_mode: false
+      failed_when: false
+
+    - name: Find stale opencode shell outputs (>7d)
+      ansible.builtin.find:
+        paths: "{{ opencode_shell_dir }}"
+        recurse: true
+        patterns: "*.out"
+        age: "{{ opencode_max_age }}"
+      register: stale_opencode
+      check_mode: false
+      failed_when: false
+
+    - name: Remove closed oversized/stale opencode outputs (when hygiene_prune_approved=true)
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ (oversized_opencode.files | default([])) + (stale_opencode.files | default([])) }}"
+      loop_control:
+        label: "{{ item.path }}"
+      when:
+        - hygiene_prune_approved | bool
+        - (item.mtime | float) < ((ansible_facts['date_time']['epoch'] | default(lookup('pipe', 'date +%s')) | float) - 300)
+
+    - name: Report hygiene summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: avail_mb={{ (root_df.stdout_lines[-1] | regex_replace('[^0-9]', '')) }}
+          (floor={{ min_root_avail_mb }}) | oversized_out={{ oversized_opencode.matched | default(0) }}
+          | stale_out={{ stale_opencode.matched | default(0) }}
+          | pytest={{ 'yes' if pytest_bin.rc == 0 else 'MISSING' }}
+          | runner-agent={{ runner_state.stdout | trim }}
