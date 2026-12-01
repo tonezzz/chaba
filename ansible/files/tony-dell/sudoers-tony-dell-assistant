@@ -1,0 +1,30 @@
+# Scoped passwordless sudo for the assistant on tony-dell
+# Multi-WAN active-backup deployment and testing only.
+
+Cmnd_Alias TD_WAN_SCRIPT = /usr/bin/tee /usr/local/bin/tony-dell-wan-failover.sh, \
+                           /bin/chmod +x /usr/local/bin/tony-dell-wan-failover.sh, \
+                           /usr/local/bin/tony-dell-wan-failover.sh
+
+Cmnd_Alias TD_WAN_SYSTEMD = /usr/bin/tee /etc/systemd/system/tony-dell-wan-failover.service, \
+                            /usr/bin/tee /etc/systemd/system/tony-dell-wan-failover.timer, \
+                            /usr/bin/systemctl daemon-reload, \
+                            /usr/bin/systemctl enable tony-dell-wan-failover.timer, \
+                            /usr/bin/systemctl enable tony-dell-wan-failover.service, \
+                            /usr/bin/systemctl enable --now tony-dell-wan-failover.timer, \
+                            /usr/bin/systemctl enable --now tony-dell-wan-failover.service, \
+                            /usr/bin/systemctl start tony-dell-wan-failover.timer, \
+                            /usr/bin/systemctl start tony-dell-wan-failover.service, \
+                            /usr/bin/systemctl stop tony-dell-wan-failover.timer, \
+                            /usr/bin/systemctl stop tony-dell-wan-failover.service, \
+                            /usr/bin/systemctl restart tony-dell-wan-failover.timer, \
+                            /usr/bin/systemctl restart tony-dell-wan-failover.service, \
+                            /usr/bin/systemctl status tony-dell-wan-failover.timer, \
+                            /usr/bin/systemctl status tony-dell-wan-failover.service, \
+                            /usr/bin/systemctl is-active tony-dell-wan-failover.timer, \
+                            /usr/bin/systemctl is-active tony-dell-wan-failover.service, \
+                            /usr/bin/systemctl list-timers --all
+
+Cmnd_Alias TD_WAN_IP = /usr/sbin/ip -4 route, \
+                       /usr/sbin/ip link set enp0s31f6
+
+tony ALL=(ALL) NOPASSWD: TD_WAN_SCRIPT, TD_WAN_SYSTEMD, TD_WAN_IP

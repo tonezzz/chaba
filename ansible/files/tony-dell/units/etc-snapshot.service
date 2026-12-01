@@ -1,0 +1,7 @@
+[Unit]
+Description=Snapshot /etc to a tarball for user-level restic backup
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/tar czf /var/backups/dell-etc-snapshot.tar.gz --exclude='ssl/private' --exclude='ssl/certs/ssl-cert-snakeoil.pem' /etc
+ExecStartPost=/usr/bin/chmod 644 /var/backups/dell-etc-snapshot.tar.gz

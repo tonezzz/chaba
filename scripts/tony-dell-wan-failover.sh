@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tony-dell multi-WAN active-backup: wired (enp0s31f6) primary, iPhone (TONY-IP) Wi-Fi backup.
+# tony-dell multi-WAN active-backup: wired (enp0s31f6) primary, wifi backup (dongle: Naris primary, TONY-IP alt).
 # Runs as root. Switches default-route metric to Wi-Fi if wired internet fails.
 
 set -uo pipefail
@@ -51,7 +51,7 @@ get_gw() {
 set_wired_primary() {
     local wired_gw wifi_gw
     wired_gw=$(get_gw "$WIRED_CON")
-    wifi_gw=$(get_gw "$WIFI_CON")
+    wifi_gw=$(nmcli -g IP4.GATEWAY device show "$WIFI_DEV" 2>/dev/null | head -n1)
     [[ -z "$wired_gw" ]] && { log "no-wired-gateway"; return 1; }
     ip -4 route replace default via "$wired_gw" dev "$WIRED_DEV" metric 100 2>/dev/null || true
     if [[ -n "$wifi_gw" ]]; then
@@ -63,7 +63,7 @@ set_wired_primary() {
 set_wifi_primary() {
     local wired_gw wifi_gw
     wired_gw=$(get_gw "$WIRED_CON")
-    wifi_gw=$(get_gw "$WIFI_CON")
+    wifi_gw=$(nmcli -g IP4.GATEWAY device show "$WIFI_DEV" 2>/dev/null | head -n1)
     [[ -z "$wifi_gw" ]] && { log "no-wifi-gateway"; return 1; }
     if [[ -n "$wired_gw" ]]; then
         ip -4 route replace default via "$wired_gw" dev "$WIRED_DEV" metric 2000 2>/dev/null || true
@@ -88,7 +88,7 @@ else
     log "wired-internet-fail"
     FAIL_COUNT=$((FAIL_COUNT + 1))
     if [[ "$FAIL_COUNT" -ge "$FAILOVER_THRESHOLD" && "$PRIMARY" == "wired" ]]; then
-        if set_wifi_primary; then
+        if ping_dev "$WIFI_DEV" && set_wifi_primary; then
             PRIMARY="wifi"
         fi
     fi

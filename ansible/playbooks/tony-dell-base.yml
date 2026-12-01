@@ -1,0 +1,314 @@
+---
+# tony-dell-base.yml — codify hand-managed host config on tony-dell.
+#
+# tony-dell is the exec/controller host — heavily managed already via
+# ssot.jobs.yml (~140 rendered jobs), ssot.audit.hosts.yml expected_services,
+# converge-ocb-services for user units, and host-login-screen.yml for
+# xorg-seat. This playbook covers the SYSTEM layer that lives only on the
+# host:
+#
+#   /etc/modules-load.d/cups-filters.conf   -> lp, ppdev (cups parallel)
+#   /etc/sudoers.d/90-tony                  -> tony ALL=(ALL) ALL
+#     (password required — replaces NOPASSWD:ALL; same treatment as mn01 +
+#     tony-omen 2026-12-01. Narrow NOPASSWD grants in the other three
+#     sudoers.d files stay: barrier renice/chrt/chvt, sync scripts,
+#     wan-failover TD_WAN aliases.)
+#   /etc/sudoers.d/{99-barrierc-renice,sync-shutdown,tony-dell-assistant}
+#     -> verbatim codification (99-barrierc-renice gains /usr/bin/chvt *
+#        which barrier-pin-vt.sh needs via `sudo -n chvt` — 2782 calls/30d)
+#   /etc/systemd/system/{etc-snapshot,etc-snapshot.timer,ollama,
+#     sync-to-hdd,sync-to-hdd.timer,tailscale-serve-8080}
+#     -> verbatim unit files
+#   /etc/systemd/system/tony-dell-wan-failover.{service,timer}
+#     -> deployed from scripts/tony-dell-wan-failover.{service,timer}
+#        (previously manual `sudo tee`; units verified byte-identical)
+#   /usr/local/bin/{tony-dell-wan-failover,nvme-hdd-clone,sync-now,
+#     sync-and-shutdown}.sh -> root-owned scripts, previously no repo copy
+#     (wan-failover.sh repo copy updated 2026-12-01 to match deployed —
+#     deployed was NEWER: dongle WiFi w/ Naris primary + TONY-IP alt)
+#   ~/.local/bin + ~/.config/systemd/user junk sweep (*.bak* / *~)
+#
+# KNOWN LIVE ISSUE (carded, not fixed here): sync-to-hdd.service fails
+# daily — nvme-hdd-clone.sh mounts UUID=565f7f54-... which no longer exists
+# (sda was re-partitioned; sda2=6d519f54..., sdb=/dell-backup). The
+# NVMe→HDD bootable-backup job has been silently failing since the disk
+# change. Codified as-found; target disk is Tony's call.
+#
+# Deliberately NOT touched:
+#   * xorg-seat.service — owned by playbooks/host-login-screen.yml
+#     (presence-checked below only).
+#   * User crontab (tony-dell.sh every minute, adobe-stock lane-watcher,
+#     inbox-processor) — carded, not codified yet.
+#   * NM WiFi profiles — PSKs stay out of git pending vault flow.
+#   * systemd-logind is never restarted; unit changes only daemon-reload.
+#
+# Usage (from ansible/ on the controller):
+#   ansible-playbook -i inventory/hosts.yml playbooks/tony-dell-base.yml \
+#     --limit tony-dell
+#   ansible-playbook -i inventory/hosts.yml playbooks/tony-dell-base.yml \
+#     --limit tony-dell -e tony_dell_base_apply=true
+# Default run is a read-only report. Apply needs the vault
+# ansible_become_password once sudoers flips to password-required.
+- name: tony-dell base config — modules-load, sudoers, system units, local-bin scripts
+  hosts: tony-dell
+  gather_facts: false
+  become: false
+
+  vars:
+    tony_dell_base_apply: false
+    dell_files: "{{ playbook_dir }}/../files/tony-dell"
+    dell_etc_targets:
+      - /etc/modules-load.d/cups-filters.conf
+      - /etc/sudoers.d/90-tony
+      - /etc/sudoers.d/99-barrierc-renice
+      - /etc/sudoers.d/sync-shutdown
+      - /etc/sudoers.d/tony-dell-assistant
+      - /etc/systemd/system/etc-snapshot.service
+      - /etc/systemd/system/etc-snapshot.timer
+      - /etc/systemd/system/ollama.service
+      - /etc/systemd/system/sync-to-hdd.service
+      - /etc/systemd/system/sync-to-hdd.timer
+      - /etc/systemd/system/tailscale-serve-8080.service
+      - /etc/systemd/system/tony-dell-wan-failover.service
+      - /etc/systemd/system/tony-dell-wan-failover.timer
+      - /etc/systemd/system/xorg-seat.service
+      - /usr/local/bin/tony-dell-wan-failover.sh
+      - /usr/local/bin/nvme-hdd-clone.sh
+      - /usr/local/bin/sync-now.sh
+      - /usr/local/bin/sync-and-shutdown.sh
+    dell_junk_dirs:
+      - /home/tony/.local/bin
+      - /home/tony/.config/systemd/user
+    dell_unit_enable:
+      etc-snapshot.timer: true
+      ollama.service: true
+      sync-to-hdd.service: true
+      sync-to-hdd.timer: true
+      tailscale-serve-8080.service: true
+      tony-dell-wan-failover.timer: true
+    dell_localbin_scripts:
+      - tony-dell-wan-failover.sh
+      - nvme-hdd-clone.sh
+      - sync-now.sh
+      - sync-and-shutdown.sh
+
+  tasks:
+    - name: Refuse unscoped or unexpected-host runs
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'tony-dell'
+          - (not (tony_dell_base_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit tony-dell; apply additionally requires
+          -e tony_dell_base_apply=true.
+
+    - name: Stat codified targets (read-only report)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: dell_etc_stat
+      loop: "{{ dell_etc_targets }}"
+      loop_control:
+        label: "{{ item }}"
+      check_mode: false
+
+    - name: Report target presence
+      ansible.builtin.debug:
+        msg: "{{ item.item }} -> {{ 'present' if item.stat.exists else 'MISSING' }}"
+      loop: "{{ dell_etc_stat.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Install modules-load entries
+      ansible.builtin.copy:
+        src: "{{ dell_files }}/modules-load-{{ item }}.conf"
+        dest: "/etc/modules-load.d/{{ item }}.conf"
+        owner: root
+        group: root
+        mode: "0644"
+      become: true
+      loop:
+        - cups-filters
+      loop_control:
+        label: "{{ item }}"
+      when: tony_dell_base_apply | bool
+
+    - name: Install sudoers fragments (visudo-validated)
+      ansible.builtin.copy:
+        src: "{{ dell_files }}/sudoers-{{ item }}"
+        dest: "/etc/sudoers.d/{{ item }}"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "/usr/sbin/visudo -cf %s"
+      become: true
+      loop:
+        - 90-tony
+        - 99-barrierc-renice
+        - sync-shutdown
+        - tony-dell-assistant
+      loop_control:
+        label: "{{ item }}"
+      when: tony_dell_base_apply | bool
+
+    - name: Deploy codified system units (files/tony-dell)
+      ansible.builtin.copy:
+        src: "{{ dell_files }}/units/{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      become: true
+      loop:
+        - etc-snapshot.service
+        - etc-snapshot.timer
+        - ollama.service
+        - sync-to-hdd.service
+        - sync-to-hdd.timer
+        - tailscale-serve-8080.service
+      loop_control:
+        label: "{{ item }}"
+      when: tony_dell_base_apply | bool
+      notify: reload systemd
+
+    - name: Deploy wan-failover units (scripts/ canonical copies)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../scripts/tony-dell-wan-failover.{{ item }}"
+        dest: "/etc/systemd/system/tony-dell-wan-failover.{{ item }}"
+        owner: root
+        group: root
+        mode: "0644"
+      become: true
+      loop:
+        - service
+        - timer
+      loop_control:
+        label: "{{ item }}"
+      when: tony_dell_base_apply | bool
+      notify: reload systemd
+
+    - name: Assert codified unit enablement
+      ansible.builtin.systemd:
+        name: "{{ item.key }}"
+        enabled: "{{ item.value }}"
+        daemon_reload: true
+      become: true
+      loop: "{{ dell_unit_enable | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      when: tony_dell_base_apply | bool
+
+    - name: Deploy root-owned /usr/local/bin scripts
+      ansible.builtin.copy:
+        src: "{{ dell_files }}/local-bin/{{ item }}"
+        dest: "/usr/local/bin/{{ item }}"
+        owner: root
+        group: root
+        mode: "0755"
+      become: true
+      loop: "{{ dell_localbin_scripts }}"
+      loop_control:
+        label: "{{ item }}"
+      when: tony_dell_base_apply | bool
+
+    - name: Find leftover .bak/~ junk in user config dirs
+      ansible.builtin.find:
+        paths: "{{ dell_junk_dirs }}"
+        patterns:
+          - "*.bak*"
+          - "*~"
+        excludes:
+          - "*_retired-*"
+          - "*_retired-*/*"
+        recurse: true
+        file_type: file
+      register: dell_junk
+      check_mode: false
+
+    - name: Report junk files found
+      ansible.builtin.debug:
+        msg: "{{ dell_junk.files | map(attribute='path') | list }}"
+
+    - name: Remove leftover .bak/~ junk files
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ dell_junk.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+      when:
+        - tony_dell_base_apply | bool
+        - dell_junk.matched > 0
+
+    - name: Report effective sudo grants (expected to fail for arbitrary cmds after apply)
+      ansible.builtin.command: sudo -n -l
+      register: dell_sudo_l
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show effective sudo grants
+      ansible.builtin.debug:
+        msg: "{{ dell_sudo_l.stdout_lines | default([]) }}"
+
+    - name: Check passwordless sudo path (want failure = password required for arbitrary cmds)
+      ansible.builtin.command: sudo -n true
+      register: dell_sudo_nopass
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show passwordless-sudo check
+      ansible.builtin.debug:
+        msg: >-
+          sudo -n true rc={{ dell_sudo_nopass.rc | default('?') }}
+          (nonzero = password required, desired; 0 = NOPASSWD:ALL still active)
+
+    - name: Report codified unit states
+      ansible.builtin.command: >-
+        systemctl show {{ item.key }} -p ActiveState -p UnitFileState --value
+      register: dell_unit_states
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop: "{{ dell_unit_enable | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Show codified unit states
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.item.key }} active={{ item.stdout_lines[0] | default('?') }}
+          unit_file_state={{ item.stdout_lines[1] | default('?') }}
+      loop: "{{ dell_unit_states.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+
+    - name: Resolve /etc drift counts
+      ansible.builtin.set_fact:
+        dell_etc_missing: >-
+          {{ dell_etc_stat.results
+             | map(attribute='stat')
+             | map(attribute='exists')
+             | select('equalto', false)
+             | list | length }}
+
+    - name: Resolve drift verdict
+      ansible.builtin.set_fact:
+        dell_drift_yes: >-
+          {{ (dell_etc_missing | int) > 0
+             or (dell_junk.matched | default(0) | int) > 0
+             or (dell_sudo_nopass.rc | default(1) | int) == 0 }}
+
+    - name: Emit drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=tony-dell-base.yml host={{ inventory_hostname }}
+          drift={{ 'yes' if dell_drift_yes | bool else 'no' }}
+          detail={{ ((dell_etc_missing | int) ~ ' target(s) missing, ' ~ (dell_junk.matched | default(0) | int) ~ ' junk file(s)' ~ (', NOPASSWD:ALL sudo active' if (dell_sudo_nopass.rc | default(1) | int) == 0 else '')) if dell_drift_yes | bool else 'in sync' }}
+
+  handlers:
+    - name: reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+      become: true
