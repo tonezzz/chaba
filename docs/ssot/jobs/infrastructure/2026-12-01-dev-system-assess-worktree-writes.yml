@@ -1,0 +1,51 @@
+icon: wrench
+title: Stop dev-system-assess from dirtying dispatch/chaba worktrees
+card: assessment-job-writes-ssot-dev-system-as-8d00e7
+date: 2026-12-01
+status: done
+context: >-
+  Card reported two tony-macbook chaba-wt-* worktrees showing an uncommitted
+  docs/ssot/ssot.dev-system.assessment.yml modification with a fresh
+  last_reviewed. Live check on tony-macbook found NO dev-system/ssot timer —
+  systemctl --user list-timers shows only repo-sync, runner-tools-converge,
+  dispatch-watch/prune and telemetry units, and no crontab entries. The real
+  writer is the armed .husky/pre-commit gate: every commit runs
+  `node scripts/ssot-optimize.mjs --staged`, whose runDevSystemCheck() calls
+  `python3 scripts/dev-system-assess.py --metrics-only`. The flag is documented
+  as "do not overwrite SSOT", but build_assessment() still ran save_ssot()
+  whenever metrics changed (branch/worktree/untracked counts almost always
+  differ inside a dispatch worktree). Dispatch transcripts show the file
+  re-dirtying immediately after session commits — matching the observed
+  worktree-remove failures.
+changes:
+  - "scripts/dev-system-assess.py: --metrics-only now truly skips the SSOT
+    write (write_ssot = not check_only and not metrics_only); it still emits
+    reports/DEV_SYSTEM_ASSESSMENT.{json,md} for ssot-optimize to consume."
+  - "scripts/dev-system-assess.py: added is_linked_worktree() (git
+    rev-parse --absolute-git-dir vs --git-common-dir) — a bare
+    `dev-system-assess.py` run inside any linked worktree (dispatch-wt-*,
+    chaba-wt-*, eval shadow wts) prints a stderr warning and skips the SSOT
+    write, so generated assessment output can only land in a main checkout."
+  - "tests/test_dev_system_assess.py: covers metrics-only purity, linked-
+    worktree skip, and canonical-write paths."
+verification:
+  - "python3 -m pytest tests/test_dev_system_assess.py -q → 3 passed."
+  - "Live in this dispatch worktree (a linked worktree of ~/CascadeProjects/chaba):
+    `python3 scripts/dev-system-assess.py --metrics-only` and a bare
+    `python3 scripts/dev-system-assess.py` both left
+    docs/ssot/ssot.dev-system.assessment.yml untouched (git status clean for
+    that path); the bare run logged 'skipping SSOT write inside a linked
+    worktree'."
+  - "ssot-optimize.mjs needs no change — it already asks for --metrics-only;
+    the bug was the flag not being honored."
+rollback: >-
+  Revert the two scripts/dev-system-assess.py hunks and delete
+  tests/test_dev_system_assess.py; behaviour returns to writing the SSOT file
+  from any checkout including worktrees.
+lesson: >-
+  "--metrics-only" flags that are documented but not honored are worse than
+  no flag — the pre-commit ssot-optimize gate runs on EVERY armed-checkout
+  commit, so a single wrong condition turns a nightly assessment into
+  per-commit worktree churn fleet-wide. When a generated file keeps
+  re-dirtying worktrees, check .husky/pre-commit and ssot-optimize.mjs before
+  hunting for a timer — the 'scheduled job' hypothesis was wrong here.
