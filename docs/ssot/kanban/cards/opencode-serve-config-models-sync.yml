@@ -1,0 +1,24 @@
+id: opencode-serve-config-models-sync
+title: opencode-serve model maps drift — not covered by opencode-models-sync
+column: backlog
+updated: 2026-12-01 08:48
+brief: The ada-ocb pane's model picker reads ~/.config/opencode-serve/opencode.json on each opencode-serve host
+  (idc02, idc03, tony-dell, con01). This file is hand-maintained and NOT covered by the hourly opencode-models-sync
+  job (which only maintains ~/.config/opencode/opencode.json). On 2026-12-01 it still offered 4 dead LiteLLM routes
+  (ollama-qwen32b-kkmac, ollama-qwen25vl7b-kkmac, ollama-llama32-3b-kkmac, gemini-3-flash) weeks after removal —
+  hand-pruned on all 4 hosts. Drift will recur on every route add/remove.
+priority: medium
+tags:
+- opencode
+- litellm
+- model-drift
+spec: 'Extend sync-opencode-models.py (or a sibling job) to also reconcile ~/.config/opencode-serve/opencode.json
+  provider.litellm.models against the LiteLLM route truth. The serve file is a CURATED subset (~18 hand-picked models
+  with display names + token limits) — do NOT mirror all routes; define policy: prune entries with no route (breaking),
+  report valid-but-uncurated routes as notes. Done when: removing a LiteLLM route drops it from the serve map on
+  the next sync tick, verified on idc02.'
+ref: OPS-1565
+comms:
+- at: 2026-12-01 08:48
+  from: tony
+  text: card captured via board-api
