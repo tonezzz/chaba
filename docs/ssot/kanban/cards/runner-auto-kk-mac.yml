@@ -8,11 +8,15 @@ generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: high
-note: 'Failing: probe failed: ssh: connect to host kk-mac port 22: Connection timed out.'
+note: 'Failing: chaba clone 480 commits behind origin/master (limit 200). Info: chaba origin is fetch-only (by design
+  — no push creds); merge-sweep salvage path verified; devin-dispatch intentionally absent — declared lanes do not
+  serve the devin executor; repos.conf differs from canonical (extra=[] missing=[''ada-voice'', ''gods-eye-view'',
+  ''mddb-fork'', ''sunsynk-card''] branch-diff=[]) — per-host table, review only; devin CLI intentionally absent
+  — declared lanes do not serve the devin executor.'
 help: 'Per-check fixes:
 
-  - unreachable: ssh <host> fails — the runner can''t be probed, claimed, or salvaged. Check tailscale + sshd +
-  the key on the host.'
+  - clone-stale: ssh <host> ''git -C ~/CascadeProjects/chaba pull --ff-only'' — stale clones crash runner-agent
+  on missing dispatch_repos helpers (idc01, 860 behind).'
 updated: '2026-11-30'
 comms:
 - at: 2026-11-26 13:30
