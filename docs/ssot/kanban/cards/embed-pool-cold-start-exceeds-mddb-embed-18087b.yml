@@ -1,7 +1,7 @@
 id: embed-pool-cold-start-exceeds-mddb-embed-18087b
 title: embed-pool cold-start exceeds mddb embed deadline — recurring embed-probe 400s
 column: doing
-updated: 2026-12-01 18:41
+updated: 2026-12-01 18:47
 spec: 'mddb-embed-probe on idc03 fails ~198x/7d with HTTP 400 (EOF) because all embed-pool-shim upstreams occasionally
   exceed mddb''s internal embed deadline: tony-omen bge-m3 cold-load ~14s after 5min keepalive eviction, fleet congestion
   windows. EMBED_POOL_TIMEOUT_S=16 is deliberate (OPS-1521). Options: (a) keep bge-m3 warm on primary (raise ollama
@@ -45,6 +45,10 @@ comms:
 - at: 2026-12-01 18:41
   from: devin
   text: 'investigating: traced deadline chain + pulled live evidence from idc03/con01/idc02/omen. Findings shortly.'
+- at: 2026-12-01 18:47
+  from: devin
+  text: 'raised request embed-pool-cold-start-fix-evidence-point-a9b170: embed-pool cold-start fix — evidence points
+    to: keep mddb 15s deadline + set OLLAMA_KEEP_ALIVE=-1 for bge-m3 on con01+id'
 action:
   type: dispatch
   status: running
@@ -54,3 +58,16 @@ action:
   attempts: 1
 claim:
   since: 2026-12-01 18:26
+requests:
+- id: embed-pool-cold-start-fix-evidence-point-a9b170
+  ask: 'embed-pool cold-start fix — evidence points to: keep mddb 15s deadline + set OLLAMA_KEEP_ALIVE=-1 for bge-m3
+    on con01+idc02 (kills 15-30s cold-loads on fallback tier; warm CPU embed ~0.75s) + OPS-1572 omen reboot. Options:
+    ★ recommended: approve keepalive change on con01/idc02 + proceed OPS-1572 reboot | raise mddb embed deadline
+    (mddb-fork patch x7 sites + image rebuild + redeploy — treats symptom, no new capacity) | probe hysteresis only
+    (signal stays honest; outages are sustained so low value) | other'
+  status: open
+  at: 2026-12-01 18:47
+  from: devin
+  options:
+  - proceed
+  - hold
