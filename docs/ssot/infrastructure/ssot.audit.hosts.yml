@@ -62,10 +62,16 @@ hosts:
           - {part: nvme0n1p2, size: 8G, fstype: swap, label: dell-swap}
           - {part: nvme0n1p3, size: 224G, fstype: ext4, label: dell-root, mount: /}
       rollback:
-        device: /dev/sda5
+        device: /dev/sda
         model: Seagate ST500LM000 SSHD 500GB
-        note: "Untouched pre-migration root (label: none, UUID 565f7f54...);
-          efibootmgr Boot0002 'Ubuntu' still boots it — F12 fallback"
+        note: "Repartitioned 2026-11-18 — old sda5 rollback root
+          (UUID 565f7f54...) DESTROYED; that is why the sync-to-hdd
+          clone target moved to sdb1:/dell-backup/nvme-root-clone.
+          Current layout: sda1 rescue-efi 1G, sda2 rescue-root 79G
+          (UUID 6d519f54..., live minimal rescue OS — too small for
+          the ~156G-used /, NOT a clone target), sda3 timeshift
+          385.8G mounted /timeshift. Boot0004 'Ubuntu-Rescue' boots
+          sda1; Boot0002 'Ubuntu' is a legacy VenHw entry."
       boot:
         entry: "Boot0005 Ubuntu-NVMe -> \\EFI\\ubuntu\\shimx64.efi (first in BootOrder)"
         secureboot: disabled
@@ -415,9 +421,6 @@ hosts:
       - name: apport-autoreport.service
         reason: whoopsie upload timeout
         action: disable-if-not-needed
-      - name: sync-to-hdd.service
-        reason: /media/storage/backup not mounted
-        action: mount-backup-drive
       - name: ha-card-snapshot.service
         reason: Home Assistant card snapshot helper is not currently running
         action: investigate

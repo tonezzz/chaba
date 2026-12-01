@@ -1,0 +1,110 @@
+job: sync-to-hdd-clone-retarget-20261201
+title: sync-to-hdd NVMe→HDD clone retarget — dead sda5 UUID → sdb1 subdir
+date: 2026-12-01
+domain: ops
+card: sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176
+ref: OPS-1587
+summary: >-
+  sync-to-hdd.service had been failing every run since the 2026-11-18
+  sda repartition destroyed the clone target (sda5, UUID 565f7f54...).
+  Retargeted to sdb1 (UUID 88d73722-7d55-4c22-bce8-18dad157caa5,
+  /dell-backup, USB HDD in Innostor enclosure) at the dedicated
+  subdirectory /dell-backup/nvme-root-clone — the fs root holds the
+  restic repos (restic/, restic-fleet/, models/) and --delete would
+  wipe them. Repo copies under ansible/files/tony-dell/ were still
+  stale (attempt-1 dispatch deployed live but its branch never merged);
+  this run ported live→repo, added rsync exit-24 tolerance, codified
+  service non-enablement, and updated stale SSOT.
+
+premise_corrections:
+  - >-
+    Card said "fails daily" — the timer is actually weekly
+    (OnCalendar=weekly, Persistent=true; next Mon 00:00). It had been
+    failing every scheduled run since the disk change; last success
+    unknown.
+  - >-
+    Card framed it as "target UUID gone, pick a disk" — attempt 1 had
+    already picked correctly (sda2 rescue-root 79G < 156G used; sda5
+    destroyed) but only deployed live; the repo/playbook still carried
+    the dead UUID, so the next ansible apply or fresh deploy would have
+    regressed it.
+  - >-
+    "verify one clean timer run" — the weekly timer cannot be waited
+    on; verified via manual `systemctl start sync-to-hdd.service`,
+    which runs the identical ExecStart path the timer triggers.
+
+decision:
+  target: >-
+    sdb1 /dell-backup/nvme-root-clone/ (subdir, never fs root). Rationale:
+    sda2 rescue-root is a live minimal rescue OS AND only 79G vs ~156G
+    used on /; sda3 is timeshift; sdb1 has ~650-800G free. The clone is
+    a restore IMAGE, not a bootable partition — /etc/fstab stays
+    excluded, so no boot entries needed updating.
+  enablement: >-
+    sync-to-hdd.service has no [Install] section and is timer-triggered
+    only. A stray multi-user.target.wants symlink (runs at boot AND
+    timer) was found and removed; playbook now codifies enabled:false
+    so `systemctl disable` actively drops any recurrence.
+  rsync_24: >-
+    Live rootfs churn (Chrome Service Worker cache files vanish
+    mid-scan) makes rsync exit 24 routine. Script now treats 24 as
+    success — everything readable was transferred; other codes still
+    fail the unit.
+
+verification:
+  - >-
+    ansible-playbook tony-dell-base.yml --limit tony-dell (report):
+    DRIFT-AUDIT drift=no detail=in sync, all 19 codified targets present.
+  - >-
+    ansible-playbook ... -e tony_dell_base_apply=true: changed=2
+    (nvme-hdd-clone.sh deployed with exit-24 fix; sync-to-hdd.service
+    disabled→static), failed=0; post-run is-enabled: service=static,
+    timer=enabled; deployed files byte-identical to repo copies.
+  - >-
+    systemctl start --no-block sync-to-hdd.service → clean run:
+    "Finished sync-to-hdd.service" 2026-12-01 19:49:41 +07, Result=success,
+    ExecMainStatus=0, 5min 28s wall (incremental; seed run was 31min).
+    rsync exited 0 — no vanished-file noise this pass; /mnt/hdd-root
+    unmounted cleanly; clone rootfs layout verified under
+    /dell-backup/nvme-root-clone/. Next scheduled timer run Mon
+    2026-12-07 00:00.
+  - >-
+    /dell-backup listing confirms subdir isolation: fs root holds
+    lost+found, models/, restic/, restic-fleet/, nvme-root-clone/ —
+    restic repos untouched by --delete.
+
+changes:
+  - >-
+    ansible/files/tony-dell/local-bin/nvme-hdd-clone.sh — ported
+    attempt-1 live version (sdb1 UUID mount at /mnt/hdd-root, findmnt
+    UUID verification, rsync into nvme-root-clone/ subdir) PLUS
+    exit-24 tolerance.
+  - >-
+    ansible/files/tony-dell/units/sync-to-hdd.service — Description
+    updated to sdb1 target (matches live).
+  - >-
+    ansible/playbooks/tony-dell-base.yml — dell_unit_enable
+    sync-to-hdd.service: true→false (no [Install]; disable drops stray
+    wants symlinks); KNOWN LIVE ISSUE comment replaced with resolution
+    note.
+  - >-
+    docs/ssot/infrastructure/ssot.audit.hosts.yml — tony-dell storage
+    rollback block rewritten: sda5/UUID 565f7f54 destroyed 2026-11-18,
+    current sda layout (rescue-efi/rescue-root/timeshift) recorded.
+  - >-
+    docs/ssot/infrastructure/tony-dell-drain-plan.md — decision item 3
+    amended with 2026-12-01 retarget note.
+  - >-
+    Live (via playbook apply): /usr/local/bin/nvme-hdd-clone.sh,
+    /etc/systemd/system/sync-to-hdd.service daemon-reloaded;
+    multi-user.target.wants/sync-to-hdd.service symlink absent.
+
+followups:
+  - >-
+    known_failed entry for sync-to-hdd.service in
+    ssot.audit.hosts.yml removed after the green verification run —
+    leaving it would mask future failures.
+  - >-
+    sdb is USB-attached (Innostor enclosure, HGST 1TB): if the enclosure
+    is ever unplugged the weekly clone fails mount — acceptable for a
+    backup target, but worth knowing during hardware moves.
