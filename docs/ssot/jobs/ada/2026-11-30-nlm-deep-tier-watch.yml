@@ -1,0 +1,91 @@
+date: 2026-11-30
+title: nlm-queue-watch — bounded checker for NotebookLM deep-tier
+       dead-queue growth + RPCResponseTooLargeError 502 rate
+       (KK memory-retrieval RCA fix #5)
+card: dispatch 20261130-192553-implement-fix-5-from-the-kk-me
+domain: ada
+job: devin-dispatch, runner tony-omen
+host: reads idc02 (notebooklm-rest) + mn01 (ada-ha journals); runs from
+      any host with ssh access
+repo: chaba (branch dispatch/20261130-192553-implement-fix-5-from-the-kk-me,
+      this worktree only — no commit/push/deploy)
+
+summary: >
+  Implements fix #5 from the KK memory-retrieval RCA
+  (docs/ssot/jobs/ada/2026-11-30-kk-memory-retrieval-rca.yml on the RCA
+  dispatch branch): the deep tier rotted ~4 weeks unnoticed — 1,343
+  source-adds dead-lettered into write_queue.dead.json on idc02 while
+  chat/ask intermittently 502ed with RPCResponseTooLargeError
+  (GET_CONVERSATION_TURNS, >50MiB notebooklm-py cap). This adds the
+  reader: scripts/ada/nlm-queue-watch.py, a bounded read-only checker
+  covering five probes — REST /health + /health/auth, dead-file stats
+  computed inside the container, live-queue oldest-pending age,
+  podman-logs RPC/502/chat-ask counts over a capped window, and
+  consumer-side 'notebooklm failed' journal counts on mn01 — with
+  thresholds, delta-vs-state tracking, --json output and exit codes
+  0/1/2 (ok/warn/crit). Offline tests + runbook with threshold
+  rationale and read-only validation commands. Not wired to a timer —
+  that needs a host job declaration + approval (out of scope).
+
+fix:
+  - >-
+    scripts/ada/nlm-queue-watch.py (new): five read-only checks, every
+    remote call hard-timed-out, log scans windowed + remote grep -c so
+    only counts cross the wire, dead-file stats computed in-container
+    so the ~12MB payload never transfers, --window-hours capped at
+    168h. Dead-count delta tracked via ~/.cache/nlm-queue-watch.json
+    (--no-state to skip).
+  - >-
+    tests/ada/test_nlm_queue_watch.py (new): 25 unittest cases, all
+    remote surfaces stubbed — threshold boundaries, delta tracking,
+    window clamp, JSON shape, exit-code mapping.
+  - >-
+    docs/kb/notebooklm-deep-tier-watch.md (new): runbook — what each
+    check sees, threshold rationale grounded in RCA evidence, run
+    commands, read-only validation commands with expected outputs,
+    per-signal triage guide.
+
+thresholds_rationale: >
+  Dead count >=1900 crit (approaching _DEAD_MAX=2000 trim, file stops
+  being a complete loss ledger at ~95%); dead delta >0 warn (dead
+  letters are permanent — steady state must be zero); live queue
+  oldest >=1h warn / >=6h crit vs the 900s keepalive flush cadence,
+  depth >=100 warn (queue is unbounded); RPCResponseTooLargeError
+  >=1 warn / >=3 per window crit (each is a user-visible 502;
+  chat/ask volume ~2/day so counts dominate); chat/ask 502 rate
+  >=50% warn / >=80% crit with min-4-ask sample floor; consumer
+  'notebooklm failed' >=3/window warn (observed floor 0/day).
+  Unreachable probes report warn, never silent.
+
+verification:
+  - >-
+    python3 -m pytest tests/ada/test_nlm_queue_watch.py -q -> 25 passed
+    (offline, stubbed ssh/http/state)
+  - >-
+    Live read-only validation on idc02+mn01 2026-11-30: dead file
+    1343 entries / 12,156,466 bytes (reasons retired_backlog 1341 +
+    permanent_rejection 2, all notebook 663ef269, newest dead_at
+    2026-11-25T14:51Z); /health/auth auth=ok queued_writes=0;
+    live queue empty; mn01 ada-ha journals 0 'notebooklm failed' in
+    72h. Full run --window-hours 72 exited 2 (crit) on rpc_502_rate —
+    3 RPCResponseTooLargeError + 75% chat/ask 502 rate, i.e. the known
+    live 663ef269 pathology (RCA fix #2 still open): the alert fires
+    correctly. 24h window run exited 0 (errors were 24-72h old).
+    State delta verified: second run reports 'delta +0'. Live output
+    recorded in
+    dispatch-outcome-20261130-192553-implement-fix-5-from-the-kk-me.md.
+
+followups:
+  - >-
+    Wiring: declare a daily timer job (idc03, next to burn-watch /
+    disk-trend-watch) that runs --json and posts to board-api /comment
+    on breach — needs a ssot.jobs.yml entry + host approval; not done
+    here per scope.
+  - >-
+    Deployed /app/app.py on idc02 is NEWER than
+    stacks/tony-dell/notebooklm-rest/app.py (has dead-letter logic the
+    repo copy lacks) — repo copy should be synced from the deployed
+    source or the drift will bite the next redeploy. Noted, not fixed.
+  - >-
+    Notebook 663ef269 repair is RCA fix #2 — still open; this checker
+    will keep warning on its RPCResponseTooLargeError 502s until then.
