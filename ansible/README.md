@@ -27,6 +27,10 @@ playbooks/tasks/ada-ocb-{probe,edge-probe,assert}.yml  # shared probes + shared 
 playbooks/templates/ada-ocb-audit.j2       # audit report renderer
 playbooks/deploy-litellm-gateway.yml  # idempotent idc03 gateway config/unit convergence
 playbooks/verify-litellm-gateway.yml  # read-only OPS-1363 invariant gate
+playbooks/ubuntu_desktop.yml   # workstation provisioning (roles/*) — opt-in
+playbooks/ubuntu_server.yml    # generic server provisioning — opt-in
+playbooks/windows_setup.yml    # Windows/Chocolatey provisioning — opt-in
+roles/                        # provisioning roles ported from ans-fleet (OPS-1573)
 ```
 
 ## LiteLLM gateway (idc03 only)
@@ -262,6 +266,28 @@ asserts to warnings for a broad survey.
 - `idc01` is under `disabled:` (retired 2026-11-14) — never target it.
 - SSH auth relies on `~/.ssh/config` keys already working; no vault needed
   for the baseline playbook.
+
+## Workstation provisioning (ported from ans-fleet, OPS-1573)
+
+The ans-fleet repo was merged into this tree and archived. Its roles
+(`common`, `desktop`, `dev_tools`, `chrome`, `windsurf`, `devin_kb`,
+`git_credentials`, `server`, `windows`) live in `roles/`; its playbooks are
+`ubuntu_desktop.yml`, `ubuntu_server.yml`, `windows_setup.yml`.
+
+These are **opt-in converge playbooks for new/rebuilt machines**, targeting
+the top-level groups `ubuntu_desktops` (tony-dell, tony-omen, tony-macbook,
+mn01), `ubuntu_servers` (intentionally empty — the `server` role enables
+UFW default-deny, unsafe on the production vps hosts), and `windows`
+(empty — needs `chocolatey.chocolatey`, now in requirements.yml). They are
+NOT part of `baseline` and nothing runs until invoked:
+
+```bash
+ansible-playbook playbooks/ubuntu_desktop.yml --check --diff --limit tony-omen
+ansible-playbook playbooks/ubuntu_desktop.yml --limit tony-omen
+```
+
+Per-OS coverage gaps (kk-mac macOS, Windows host strategy, mn01
+`--limit` handling) are tracked in OPS-1574.
 
 ## Conventions
 

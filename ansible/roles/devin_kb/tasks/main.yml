@@ -1,0 +1,13 @@
+---
+- name: Ensure knowledge base parent directory exists
+  ansible.builtin.file:
+    path: "{{ devin_kb_path | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Clone devin-kb repository
+  ansible.builtin.git:
+    repo: "{{ devin_kb_repo }}"
+    dest: "{{ devin_kb_path }}"
+    version: main
+    update: true
