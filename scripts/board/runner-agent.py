@@ -344,10 +344,14 @@ LANE_MODELS = {
     # (never deployed — OPS-1021). The queue-staged lane_envelope's
     # model must equal this pick (prepare_profile_dispatch compares).
     "free_lane": "litellm/agent-local",
-    # was litellm/or-claude-fable-5.1 — that alias was never deployed
-    # on the litellm proxy (OPS-1021 escalation, 2026-11-02);
-    # gemini-3.5-flash is the strongest served non-lite model
-    "paid_frontier": "litellm/gemini-2.5-flash",
+    # was litellm/gemini-2.5-flash — repointed 2026-12-01 off the
+    # retired 2.5 family (ssot.llm-gateway.yml: DEAD upstream
+    # 2026-10-11, route only 200s via fallback and is not in
+    # STRONG_MODELS). or-claude-fable-5.1 is now deployed on the
+    # gateway (the OPS-1021 gap is stale), in STRONG_MODELS, and
+    # allowed by branch-code-supervised-pilot — mirrors
+    # dispatch_repos.
+    "paid_frontier": "litellm/or-claude-fable-5.1",
 }
 DEVIN_LANE_MODELS = {
     "free_lane": "swe-2-flash-medium",

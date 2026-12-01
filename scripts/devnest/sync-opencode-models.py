@@ -202,7 +202,8 @@ def main() -> int:
                          "(default %(default)s)")
     ap.add_argument("--opencode", type=Path,
                     default=Path.home() / ".config/opencode/opencode.json",
-                    help="opencode.json with provider.<name>.models map")
+                    help="opencode.json with providers.<name>.models "
+                         "(v2) or provider.<name>.models (legacy) map")
     ap.add_argument("--profiles-root", type=Path,
                     default=Path("evals/opencode-lane/profiles"))
     ap.add_argument("--provider", default="litellm",
@@ -242,18 +243,33 @@ def main() -> int:
     ocfg, oc_err = load_opencode(args.opencode)
     mmap = {}
     prov_ready = False
+    prov_v2 = False
     if oc_err == "absent":
         pass
     elif oc_err:
         oc_err = f"unreadable:{oc_err}"
     else:
-        prov = (ocfg.get("provider") or {}).get(args.provider) or {}
-        mmap = prov.get("models") or {}
-        # --write may only maintain a map inside a provider block that
-        # already knows where LiteLLM lives — otherwise it would mint a
-        # dead provider.litellm.models stub with no baseURL/apiKey.
-        prov_ready = bool(
-            (prov.get("options") or {}).get("baseURL"))
+        # opencode config v2 keeps provider defs under `providers.<id>`
+        # (settings.baseURL + env/package); the legacy `provider.<id>`
+        # block (options.baseURL) still appears on un-migrated hosts.
+        # v2 wins when both exist — it is the schema opencode >=2.4
+        # actually serves from, and its models map is the authoritative
+        # picker catalog (unmapped routes never appear).
+        v2 = (ocfg.get("providers") or {}).get(args.provider) or {}
+        leg = (ocfg.get("provider") or {}).get(args.provider) or {}
+        if v2:
+            prov_v2 = True
+            mmap = v2.get("models") or {}
+            prov_ready = bool(
+                (v2.get("settings") or {}).get("baseURL"))
+        else:
+            mmap = leg.get("models") or {}
+            # --write may only maintain a map inside a provider block
+            # that already knows where LiteLLM lives — otherwise it
+            # would mint a dead provider.litellm.models stub with no
+            # baseURL/apiKey.
+            prov_ready = bool(
+                (leg.get("options") or {}).get("baseURL"))
 
     breaking, notes = [], []
 
@@ -298,8 +314,10 @@ def main() -> int:
                         f"({oc_err}) — fix or rename; sync cannot "
                         "maintain it")
     elif not prov_ready:
-        notes.append(f"provider_block_absent: provider.{args.provider} "
-                     ".options.baseURL missing — map checks skipped")
+        notes.append(f"provider_block_absent: neither "
+                     f"providers.{args.provider}.settings.baseURL nor "
+                     f"provider.{args.provider}.options.baseURL — map "
+                     "checks skipped")
     else:
         missing_in_map = sorted(r for r in routes if r not in mmap)
         stale_in_map = sorted(k for k in mmap if k not in route_set)
@@ -324,7 +342,13 @@ def main() -> int:
                 for k in stale_in_map:
                     mmap.pop(k, None)
                     pruned.append(k)
-            ocfg["provider"][args.provider]["models"] = mmap
+            # write back into whichever schema the file uses; entries
+            # marked {"disabled": true} stay untouched (they are keys
+            # in mmap, so missing_in_map never re-adds them enabled)
+            if prov_v2:
+                ocfg["providers"][args.provider]["models"] = mmap
+            else:
+                ocfg["provider"][args.provider]["models"] = mmap
             args.opencode.parent.mkdir(parents=True, exist_ok=True)
             args.opencode.write_text(json.dumps(ocfg, indent=2) + "\n")
             notes.append("map_written: "
@@ -334,9 +358,10 @@ def main() -> int:
 
     if args.write and oc_err is None and not prov_ready:
         breaking.append(
-            f"opencode_map_unwritable: provider.{args.provider} lacks "
-            "options.baseURL — configure the provider block once by "
-            "hand, then rerun --write")
+            f"opencode_map_unwritable: neither "
+            f"providers.{args.provider}.settings.baseURL nor "
+            f"provider.{args.provider}.options.baseURL — configure "
+            "the provider block once by hand, then rerun --write")
 
     report = {
         "ok": not breaking,

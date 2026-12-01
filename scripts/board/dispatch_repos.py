@@ -169,7 +169,13 @@ LANE_MODELS = {
     # (S1 gate PASS 16/16, 80.9s, $0.00). Was litellm/gemini-3.5-flash-lite;
     # before that or-claude-fable-5.1 (never deployed — OPS-1021).
     "free_lane": "litellm/agent-local",
-    "paid_frontier": "litellm/gemini-2.5-flash",
+    # 2026-12-01: repointed off litellm/gemini-2.5-flash — Google retired
+    # the 2.5 family upstream 2026-10-11 (ssot.llm-gateway.yml); the route
+    # only 200'd via LiteLLM fallback and is not in STRONG_MODELS, so
+    # every profile denied it (paid_frontier was dead in the water).
+    # or-claude-fable-5.1 is deployed on the gateway (OPS-1021 stale),
+    # in STRONG_MODELS, and allowed by branch-code-supervised-pilot.
+    "paid_frontier": "litellm/or-claude-fable-5.1",
 }
 # devin-native lane picks — every id MUST appear in `devin models list`
 # (the preflight in devin-dispatch.sh enforces it at launch).
