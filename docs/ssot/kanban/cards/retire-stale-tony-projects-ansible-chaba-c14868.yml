@@ -1,0 +1,28 @@
+id: retire-stale-tony-projects-ansible-chaba-c14868
+title: Retire stale ~/tony-projects/ansible-chaba on idc02 (pre-vault ansible project)
+column: backlog
+updated: 2026-12-02 14:17
+spec: 'Found 2026-12-02 while debugging fleet-wide ansible become failures.
+
+
+  `~/tony-projects/ansible-chaba` on idc02 is a SEPARATE repo (github.com:tonezzz/chaba-ansible.git), last commit
+  2026-11-27 — an old monolithic bootstrap experiment (site.yml -> common/docker-services/quadlet-services/gpu_workers
+  roles). It predates the vault/become program: become_ask_pass=false, vault_password_file=~/.ansible/vault-pass.txt
+  (absent), zero vault files in host_vars, assumes NOPASSWD:ALL sudo.
+
+
+  After fleet sudo hardening (password-required everywhere), any run from this dir fails become on ALL hosts — reported
+  symptom: ''sudo: interactive authentication is required'' (sudo-rs hosts) / ''Missing sudo password'' (idc03).
+
+
+  Nothing references it: no cron, no systemd timer, no script on idc02 uses site.yml or that path. Real ansible
+  = ~/CascadeProjects/chaba/ansible (become verified working via vault on all controllers: macbook, tony-dell, idc02).
+
+
+  DECISION NEEDED: delete the directory, or drop a DEPRECATED.md pointer to chaba/ansible. If any site.yml role
+  functionality is still wanted, port it into chaba/ansible playbooks — do NOT revive the old repo.'
+ref: OPS-1637
+comms:
+- at: 2026-12-02 14:17
+  from: devin
+  text: card captured via board-api
