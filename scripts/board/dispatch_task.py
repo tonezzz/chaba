@@ -126,11 +126,25 @@ def build_task_text(card: dict, host: str, api: str,
         task += "\n\n" + lp.format_good_block(good_lines)
     a = _act(card)
     attempts = int(a.get("attempts") or 0)
-    if attempts > 0 or a.get("last_failure"):
+    lf = str(a.get("last_failure") or "")
+    # last_failure can hold success-text pollution — pre-fix do=retry
+    # doors promoted action.result ('exit=0 <journal tail>') verbatim,
+    # and re-arms that bypass retry (auto-close -> requeue) never clean
+    # it (kanban-selftest-71c594 run-6 was handed 'Prior failure:
+    # exit=0 licenses=MIT…' for a run that exited 0). Success text is
+    # not failure evidence; don't pose it as RETRY_RAILS' prior
+    # failure. dr is optional — when it can't be imported, keep the
+    # old pass-through rather than guess.
+    try:
+        import dispatch_repos as _dr
+        if lf and not _dr.result_is_failure(lf):
+            lf = ""
+    except Exception:
+        pass
+    if attempts > 0 or lf:
         task += "\n\n" + RETRY_RAILS.format(
             id=card["id"], api=api, n=attempts + 1,
-            failure=str(a.get("last_failure")
-                        or "(no detail — inspect the card comms)")[:400])
+            failure=lf[:400] or "(no detail — inspect the card comms)")
     slug = str(card.get("report") or "").strip()
     if slug:
         task += "\n\n" + REPORT_RAILS.format(slug=slug)
