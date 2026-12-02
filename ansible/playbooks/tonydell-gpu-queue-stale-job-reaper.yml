@@ -88,19 +88,26 @@
         fail_msg: "Missing source file(s) under {{ src_dir }}"
       tags: [install]
 
+    - name: Compute one backup tag
+      ansible.builtin.set_fact:
+        backup_tag: "{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+      run_once: true
+      delegate_to: localhost
+      when: not ansible_check_mode
+      tags: [install]
+
     - name: Ensure the backup directory exists
       ansible.builtin.file:
-        path: "{{ backup_root }}/{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+        path: "{{ backup_root }}/{{ backup_tag }}"
         state: directory
         mode: "0755"
-      register: backup_dir
       when: not ansible_check_mode
       tags: [install]
 
     - name: Back up the installed gpu-queue files
       ansible.builtin.copy:
         src: "{{ dest_dir }}/{{ item }}"
-        dest: "{{ backup_dir.dest }}/{{ item }}"
+        dest: "{{ backup_root }}/{{ backup_tag }}/{{ item }}"
         remote_src: true
         mode: preserve
       loop: "{{ gpu_queue_files }}"
@@ -110,7 +117,7 @@
     - name: Record the rollback path
       ansible.builtin.debug:
         msg: >-
-          Rollback: cp {{ backup_dir.dest }}/*.mjs {{ dest_dir }}/;
+          Rollback: cp {{ backup_root }}/{{ backup_tag }}/*.mjs {{ dest_dir }}/;
           systemctl --user restart gpu-queue.service gpu-queue-processor.service
       when: not ansible_check_mode
       tags: [install]
