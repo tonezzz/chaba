@@ -54,6 +54,13 @@ AUDITS = [
     ("playbooks/idc03-base.yml", "idc03"),
     ("playbooks/idc02-base.yml", "idc02"),
     ("playbooks/con01-base.yml", "con01"),
+    # SYS-1638: NM wifi profiles + vault PSKs — one entry per wifi host
+    # (the audit matches verdict host==limit, so the wifi_clients group
+    # can't be a single --limit).
+    ("playbooks/wifi-profiles.yml", "tony-macbook"),
+    ("playbooks/wifi-profiles.yml", "tony-dell"),
+    ("playbooks/wifi-profiles.yml", "tony-omen"),
+    ("playbooks/wifi-profiles.yml", "mn01"),
 ]
 
 DRIFT_RE = re.compile(r"DRIFT-AUDIT\s+playbook=(\S+)\s+host=(\S+)\s+"

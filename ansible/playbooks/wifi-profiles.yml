@@ -1,0 +1,240 @@
+---
+# wifi-profiles.yml — converge NM WiFi client profiles from vault PSKs.
+#
+# Codifies SYS-1638 (2026-12-02): WiFi PSKs were hand-managed inside the
+# /etc/netplan/90-NM-<uuid>.yaml files NetworkManager generates per
+# connection (root:root 600). Now:
+#
+#   host_vars/<host>/vault.yml  -> wifi_psks: {SSID: psk}   (ansible-vault)
+#   host_vars/<host>/vars.yml  -> wifi_profiles:           (non-secret)
+#       - name: <NM connection name>
+#         ssid: <SSID>
+#         key_mgmt: psk|none
+#         band: "5GHz"|"2.4GHz"     (optional; maps to nmcli band=a|bg)
+#         autoconnect: false       (optional, default true)
+#         autoconnect_priority: N  (optional)
+#         autoconnect_retries: N   (optional)
+#
+# Targets the wifi_clients inventory group (hosts.yml): tony-macbook,
+# tony-dell, tony-omen, mn01 — the only hosts with WiFi clients.
+# idc02/idc03/con01 are VPS (no wifi); kk-mac ssh-disabled.
+#
+# Converge semantics (idempotent):
+#   * profile missing           -> nmcli connection add (apply only)
+#   * psk differs from vault    -> nmcli connection modify wifi-sec.psk
+#     (`nmcli -s -g ...psk` needs become — secrets hidden even from
+#      root without -s; report mode becomes for this read-only check
+#      so the daily drift-audit catches PSK drift too)
+#   * non-secret drift (ssid/key-mgmt/band/autoconnect*) -> modify
+#   * EXTRA profiles not in wifi_profiles are reported, never deleted
+#     (saved travel/hotel networks are intentional).
+#
+# Parsing notes (learned 2026-12-02):
+#   * `nmcli -g f1,f2,...` OMITS empty fields entirely — positional
+#     parsing breaks (open networks have no key-mgmt line). Use
+#     `-m multiline -f ...` and parse `field: value` lines instead;
+#     absent field = unset. Values may carry a ` (default)` suffix.
+#   * Profile names/SSIDs contain spaces — always quote args.
+#
+# NOTE: TP-Link_C4DC on tony-omen exists with key-mgmt=psk but NO
+# password stored anywhere — unmanaged/broken profile, left as-is
+# (not in wifi_profiles; shows up in the extras report).
+#
+# Usage (from ansible/ on a controller with the vault key):
+#   ansible-playbook -i inventory/hosts.yml playbooks/wifi-profiles.yml
+#   ansible-playbook -i inventory/hosts.yml playbooks/wifi-profiles.yml \
+#     --limit tony-omen -e wifi_apply=true
+# Default run is a read-only report (become only for psk reads).
+- name: wifi-profiles — NM wifi PSK converge from vault
+  hosts: wifi_clients
+  gather_facts: false
+  become: false
+
+  vars:
+    wifi_apply: false
+
+  tasks:
+    - name: Refuse unscoped or unexpected-host runs
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname in groups['wifi_clients']
+          - (not (wifi_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit <host>; apply additionally requires
+          -e wifi_apply=true.
+
+    - name: List existing NM connections
+      ansible.builtin.command: nmcli -t -f NAME connection show
+      register: wifi_nm_conns
+      changed_when: false
+      check_mode: false
+
+    - name: Report profile presence
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.name }} ->
+          {{ 'present' if item.name in (wifi_nm_conns.stdout_lines | default([])) else 'MISSING' }}
+      loop: "{{ wifi_profiles | default([]) }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Read current psk for psk profiles (secret — needs become+-s)
+      ansible.builtin.command: >-
+        nmcli -s -g 802-11-wireless-security.psk connection show "{{ item.name }}"
+      register: wifi_psk_cur
+      become: true
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      no_log: true
+      loop: "{{ wifi_profiles | default([]) | selectattr('key_mgmt','equalto','psk') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when: item.name in (wifi_nm_conns.stdout_lines | default([]))
+
+    - name: Read non-secret profile props (multiline key:value — empty fields omitted)
+      ansible.builtin.command: >-
+        nmcli -m multiline -f 802-11-wireless.ssid,802-11-wireless-security.key-mgmt,connection.autoconnect,connection.autoconnect-priority,connection.autoconnect-retries,802-11-wireless.band connection show "{{ item.name }}"
+      register: wifi_props
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop: "{{ wifi_profiles | default([]) }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when: item.name in (wifi_nm_conns.stdout_lines | default([]))
+
+    - name: Compute per-profile drift report
+      ansible.builtin.set_fact:
+        wifi_report: >-
+          {% set ns = namespace(out=[]) %}
+          {% set conns = wifi_nm_conns.stdout_lines | default([]) %}
+          {% set psk_results = wifi_psk_cur.results | default([]) %}
+          {% set prop_results = wifi_props.results | default([]) %}
+          {% for prof in wifi_profiles | default([]) %}
+            {% set probs = [] %}
+            {% if prof.name not in conns %}
+              {% set _ = probs.append('missing') %}
+            {% else %}
+              {% set pres = prop_results | selectattr('item.name','equalto',prof.name) | list | first | default({}) %}
+              {% set ns2 = namespace(props={}) %}
+              {% for line in pres.stdout_lines | default([]) %}
+                {% if ':' in line %}
+                  {% set k, v = line.split(':', 1) %}
+                  {% set v = v.strip() | regex_replace(' \\((default|emulated)\\)$', '') %}
+                  {% set ns2.props = ns2.props | combine({k.strip(): v}) %}
+                {% endif %}
+              {% endfor %}
+              {% set cur_ssid = ns2.props.get('802-11-wireless.ssid', '') %}
+              {% if cur_ssid != prof.ssid %}{% set _ = probs.append('ssid=' ~ (cur_ssid | default('?'))) %}{% endif %}
+              {% set want_km = 'wpa-psk' if prof.key_mgmt == 'psk' else '' %}
+              {% set cur_km = ns2.props.get('802-11-wireless-security.key-mgmt', '') %}
+              {% if cur_km != want_km %}{% set _ = probs.append('key-mgmt=' ~ (cur_km | default('(unset)')) ~ ' want ' ~ (want_km | default('(unset)'))) %}{% endif %}
+              {% set want_ac = 'yes' if (prof.autoconnect | default(true) | bool) else 'no' %}
+              {% set cur_ac = ns2.props.get('connection.autoconnect', 'yes') %}
+              {% if cur_ac != want_ac %}{% set _ = probs.append('autoconnect=' ~ cur_ac ~ ' want ' ~ want_ac) %}{% endif %}
+              {% if prof.autoconnect_priority is defined
+                   and (ns2.props.get('connection.autoconnect-priority', '0') | int) != (prof.autoconnect_priority | int) %}
+                {% set _ = probs.append('autoconnect-priority=' ~ ns2.props.get('connection.autoconnect-priority','?') ~ ' want ' ~ prof.autoconnect_priority) %}
+              {% endif %}
+              {% if prof.autoconnect_retries is defined
+                   and (ns2.props.get('connection.autoconnect-retries', '-1') | int) != (prof.autoconnect_retries | int) %}
+                {% set _ = probs.append('autoconnect-retries=' ~ ns2.props.get('connection.autoconnect-retries','?') ~ ' want ' ~ prof.autoconnect_retries) %}
+              {% endif %}
+              {% if prof.band is defined %}
+                {% set want_band = 'a' if prof.band == '5GHz' else 'bg' %}
+                {% set cur_band = ns2.props.get('802-11-wireless.band', '') %}
+                {% if cur_band in ['', '--'] %}{% set cur_band = '' %}{% endif %}
+                {% if cur_band != want_band %}{% set _ = probs.append('band=' ~ (cur_band | default('(unset)')) ~ ' want ' ~ want_band) %}{% endif %}
+              {% endif %}
+              {% if prof.key_mgmt == 'psk' %}
+                {% set kres = psk_results | selectattr('item.name','equalto',prof.name) | list | first | default({}) %}
+                {% set cur_psk = kres.stdout | default('') %}
+                {% set vault_psk = hostvars[inventory_hostname].wifi_psks[prof.ssid] | default('') %}
+                {% if kres is mapping and kres.stdout is defined and cur_psk != '' and cur_psk != vault_psk %}
+                  {% set _ = probs.append('psk mismatch') %}
+                {% endif %}
+                {% if vault_psk == '' %}{% set _ = probs.append('no vault psk for ' ~ prof.ssid) %}{% endif %}
+              {% endif %}
+            {% endif %}
+            {% set _ = ns.out.append({'name': prof.name, 'drift': probs}) %}
+          {% endfor %}
+          {{ ns.out | to_json }}
+
+    - name: Show per-profile drift
+      ansible.builtin.debug:
+        msg: "{{ item.name }}: {{ 'in sync' if (item.drift | length) == 0 else item.drift | join(', ') }}"
+      loop: "{{ wifi_report | from_json }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Create missing profiles (apply)
+      ansible.builtin.command: >-
+        nmcli connection add type wifi con-name "{{ item.name }}" ssid "{{ item.ssid }}"
+        wifi-sec.key-mgmt {{ 'wpa-psk' if item.key_mgmt == 'psk' else 'none' }}
+        {{ 'wifi-sec.psk "' ~ hostvars[inventory_hostname].wifi_psks[item.ssid] ~ '"' if item.key_mgmt == 'psk' else '' }}
+        connection.autoconnect {{ 'yes' if (item.autoconnect | default(true) | bool) else 'no' }}
+        {{ 'connection.autoconnect-priority ' ~ item.autoconnect_priority | string if item.autoconnect_priority is defined else '' }}
+        {{ 'connection.autoconnect-retries ' ~ item.autoconnect_retries | string if item.autoconnect_retries is defined else '' }}
+        {{ '802-11-wireless.band a' if item.band == '5GHz' else ('802-11-wireless.band bg' if item.band == '2.4GHz' else '') }}
+      loop: "{{ wifi_profiles | default([]) }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when:
+        - wifi_apply | bool
+        - item.name not in (wifi_nm_conns.stdout_lines | default([]))
+      become: true
+      register: wifi_created
+      changed_when: wifi_created.rc == 0
+      no_log: true
+
+    - name: Sync drifted profiles (apply)
+      ansible.builtin.command: >-
+        nmcli connection modify "{{ item.name }}"
+        802-11-wireless.ssid "{{ item.ssid }}"
+        wifi-sec.key-mgmt {{ 'wpa-psk' if item.key_mgmt == 'psk' else 'none' }}
+        {{ 'wifi-sec.psk "' ~ hostvars[inventory_hostname].wifi_psks[item.ssid] ~ '"' if item.key_mgmt == 'psk' else '' }}
+        connection.autoconnect {{ 'yes' if (item.autoconnect | default(true) | bool) else 'no' }}
+        {{ 'connection.autoconnect-priority ' ~ item.autoconnect_priority | string if item.autoconnect_priority is defined else '' }}
+        {{ 'connection.autoconnect-retries ' ~ item.autoconnect_retries | string if item.autoconnect_retries is defined else '' }}
+        {{ '802-11-wireless.band ' ~ ('a' if item.band == '5GHz' else 'bg') if item.band is defined else '' }}
+      loop: "{{ wifi_profiles | default([]) }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when:
+        - wifi_apply | bool
+        - item.name in (wifi_nm_conns.stdout_lines | default([]))
+        - (wifi_report | from_json | selectattr('name','equalto',item.name) | list | first).drift | length > 0
+      become: true
+      register: wifi_modified
+      changed_when: wifi_modified.rc == 0
+      no_log: true
+
+    - name: Report extra (unmanaged) wifi profiles
+      ansible.builtin.debug:
+        msg: >-
+          unmanaged wifi profiles kept as-is:
+          {{ (wifi_nm_conns.stdout_lines | default([]))
+             | difference((wifi_profiles | default([]) | map(attribute='name') | list))
+             | list }}
+
+    - name: Resolve missing-profile count
+      ansible.builtin.set_fact:
+        wifi_missing: >-
+          {{ (wifi_profiles | default([]) | map(attribute='name') | list)
+             | difference(wifi_nm_conns.stdout_lines | default([])) | list | length }}
+        wifi_drift_count: >-
+          {{ (wifi_report | from_json | map(attribute='drift') | map('length') | sum) }}
+
+    - name: Resolve drift verdict
+      ansible.builtin.set_fact:
+        wifi_drift_yes: >-
+          {{ (wifi_missing | int) > 0 or (wifi_drift_count | int) > 0 }}
+
+    - name: Emit drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=wifi-profiles.yml host={{ inventory_hostname }}
+          drift={{ 'yes' if wifi_drift_yes | bool else 'no' }}
+          detail={{ ((wifi_missing | int) ~ ' missing profile(s), ' ~ (wifi_drift_count | int) ~ ' drifted profile(s)') if wifi_drift_yes | bool else 'in sync' }}
