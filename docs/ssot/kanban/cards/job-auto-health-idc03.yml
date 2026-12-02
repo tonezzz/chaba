@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-02 16:16
+updated: 2026-12-02 17:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -189,5 +189,18 @@ comms:
     in commit 2de8aaca1d9 (idc03, daily 06:20, expected_alert_exit). Next sweep should clear it. Remaining idc03
     failures (chaba-lessons-due, devin-dispatch-tg-watch, retry-storm-watch, sweep:probes, chaba-review-digest,
     devin-taskdir-prune, wiki-talk-watch, wp-news-morning-brief, device-te
+- at: 2026-12-02 17:23
+  from: devin
+  text: 'Failing-set triage complete (2026-12-02 ~17:00):
+
+    - devin-taskdir-prune: RESOLVED — units were pre-installed on idc03+tony_dell but never declared; added both
+    host entries to ssot.jobs.yml (7511d2d9bf3 on master).
+
+    - chaba-review-digest: RESOLVED — stale unit, job was merged into board-janitor Nov 9 (94f2cc54419, OPS-1244d).
+    Removed idc03 unit files + disabled timer.
+
+    - nlm-queue-watch: already resolved (declare race, 2de8aaca1d9).
+
+    - device-telemetry-prune TimeoutError: transient — mddb-ops :11026 '
 action:
   status: done
