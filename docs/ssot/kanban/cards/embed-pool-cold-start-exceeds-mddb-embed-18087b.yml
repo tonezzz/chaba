@@ -1,7 +1,7 @@
 id: embed-pool-cold-start-exceeds-mddb-embed-18087b
 title: embed-pool cold-start exceeds mddb embed deadline — recurring embed-probe 400s
 column: done
-updated: 2026-12-02 17:19
+updated: 2026-12-02 17:20
 spec: 'mddb-embed-probe on idc03 fails ~198x/7d with HTTP 400 (EOF) because all embed-pool-shim upstreams occasionally
   exceed mddb''s internal embed deadline: tony-omen bge-m3 cold-load ~14s after 5min keepalive eviction, fleet congestion
   windows. EMBED_POOL_TIMEOUT_S=16 is deliberate (OPS-1521). Options: (a) keep bge-m3 warm on primary (raise ollama
@@ -100,6 +100,17 @@ comms:
 - at: 2026-12-02 17:19
   from: devin
   text: probe
+- at: 2026-12-02 17:20
+  from: devin
+  text: 'FIXED 2026-12-02 — root cause was not cold-start but pool capacity: sole primary tony-omen saturates during
+    embed-queue drain storms (load 10-13/12 cores, warm embeds 6-9s, spikes >16s) -> shim 504 -> mddb query embed
+    blows its hardcoded 15s deadline (hybrid_search.go) -> HTTP 400 -> probe flap (~hourly, 1-3 runs each).
+
+
+    Changes deployed:
+
+    1. idc02 ollama: the SYS-1082 clamp (MAX_LOADED_MODELS=1 + KEEP_ALIVE=5m) was thrashing bge-m3 — model set is
+    now embed-only (bge-m3+nomic ~1.5G), bumped to MA'
 action:
   type: dispatch
   status: done
