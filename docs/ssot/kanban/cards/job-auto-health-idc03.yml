@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-03 02:25
+updated: 2026-12-03 03:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -241,5 +241,18 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:4), now green.'
   req: jhs-idc03-chaba-tony-ideas-rec-e1
+- at: 2026-12-03 03:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-tony-ideas (Tony ideas/decisions harvest -> CMS tony-ideas)
+    — consecutive-failures:3 — journal: 56 attempt(s), 47 success(es), consec-fail=3 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-tony-ideas-new-e1
+- at: 2026-12-03 03:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: job-health-sweep (sweep probe errors) — probe-errors:1 unit(s)
+    unreadable — sweep blind for them: yomi-update-all: journalctl failed: TimeoutExpired: Command ''[''journalctl'',
+    ''--user'', ''-u'', ''yomi-update-all.service'', ''--grep'', ''^(Starting|Started|Finished|Failed to start)
+    yomi-update-all\\.service|yomi-update-all\\.service: (Deactiv'
+  req: jhs-idc03-sweep:probes-new-e0
 action:
   status: done
