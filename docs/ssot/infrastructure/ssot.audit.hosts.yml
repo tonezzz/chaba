@@ -1888,10 +1888,14 @@ hosts:
         expected_state: active
         critical: false
         note: "Ollama-shaped /api/embed racing proxy on 100.102.134.91:11436
-          (MEM-0805) — hedged fan-out to idc03/idc02/tony-omen/kk-mac ollama
-          bge-m3 (kk-mac via kkmac-admission-shim :11447 -> direct
-          tailnet bind, repointed 2026-11-19; added 2026-10-30);
-          first 2xx wins, 8s upstream timeout; fronts mddb-embed embeds"
+          (MEM-0805) — primary: tony-omen ollama; deferred tier (join after
+          EMBED_POOL_DEFER_AFTER_MS=2500 with no winner): idc02, con01,
+          kk-mac (via kkmac-admission-shim :11447 -> direct tailnet bind).
+          2026-12-02 (MEM-1576): idc02 re-added deferred after its
+          MAX_LOADED_MODELS/KEEP_ALIVE thrash was fixed — covers the
+          tony-omen saturation windows that 504'd embeds into mddb's
+          15s query deadline. Local idc03 ollama stays OUT of the pool
+          (~16-36s/embed on the 15GiB hot box). Timeout 16s (OPS-1521)."
       - name: mddb-panel.service
         type: service
         scope: user
@@ -2544,7 +2548,7 @@ hosts:
       - {name: opencode-serve.service, type: service, scope: user,
          note: "OpenCode API server on idc02 (enabled unit)"}
       - {name: ollama.service, type: service, scope: user,
-         note: "Ollama local LLM — free-lane compute for LiteLLM chat-local (qwen2.5:7b, nomic-embed); quadlet-generated unit"}
+         note: "Ollama embed lane (bge-m3 + nomic-embed-text only — LiteLLM routing removed SYS-1082). 2026-12-02 (MEM-1576): MAX_LOADED_MODELS 1->2 + KEEP_ALIVE -1 so bge-m3 stays resident — the SYS-1082 clamp thrashed on every model swap and got this host dropped from embed-pool-shim; re-added as deferred upstream same day. Quadlet: ~/.config/containers/systemd/ollama.container"}
       - {name: mddb-lab.service, type: service, scope: user,
          note: "mddb lab replica container — RUNNING but unit is masked (masked 2026-11-24 during mddb-lab-pull wind-down; container survives until reboot/stop). Reconcile mask-vs-running when lab retirement decision lands (timer-alert-idc02-mddb-lab-pull was closed 11-24)"}
       # --- timer census 2026-10-13 (OPS-0531 sweep): live fleet timers declared so drift-reconcile flags disabled/missing ticks ---
