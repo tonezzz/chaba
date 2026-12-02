@@ -122,7 +122,8 @@ def load(path, definitions_only=False):
     # on hosts without google-genai installed (tony-omen nightly, 2026-12-02).
     root = str(path.resolve().parent.parent)
     before = sys.path.count(root)
-    sys.path.insert(0, root)
+    if definitions_only:
+        sys.path.insert(0, root)
     try:
         exec(compile(source, str(path), "exec"), vars(mod))
     finally:
