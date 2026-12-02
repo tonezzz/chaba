@@ -1,7 +1,7 @@
 id: job-health-sweep-oom-killed-on-idc03-boa-523aae
 title: job-health-sweep OOM-killed on idc03 — board hygiene automation degraded
 column: backlog
-updated: 2026-12-02 17:40
+updated: 2026-12-02 18:43
 priority: high
 tags:
 - idc03
@@ -31,3 +31,10 @@ comms:
 - at: 2026-12-02 17:40
   from: devin
   text: card captured via board-api
+- at: 2026-12-02 18:43
+  from: devin
+  text: '[devin] FIXED — option (a), PR https://github.com/tonezzz/chaba/pull/279 merged as 2d75dc7. journal_marker_events
+    now pulls only lifecycle/alert-marker MESSAGEs via journalctl --grep (~1000x fewer lines); failing activations
+    get a bounded [Started,Failed-to-start] window refetch for last_error. Measured on idc03 (--no-alert, same path):
+    peak RSS 8.35GiB -> 155MB, wall 5m44s -> 18s. Deployed verification: idc03 checkout synced to 2d75dc7, manual
+    unit start -> Result=success, 17.9s CPU, sweep comp'
