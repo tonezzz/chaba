@@ -9,4 +9,12 @@ priority: high
 note: 'enabled every 180m but never ran. last_run=None interval=180m status=None. Page: https://idc03.taila0626a.ts.net/cms/#/bkk-traffic-report-sep26'
 help: 'Trigger a manual regen: cms_automation run_now for ''bkk-traffic-report-sep26'' (or POST /api/cms/pages/bkk-traffic-report-sep26/regenerate).
   If it repeats, check the page''s generator command in the registry doc.'
-updated: '2026-12-02'
+updated: 2026-12-02 12:26
+comms:
+- at: 2026-12-02 12:26
+  from: devin
+  text: 'Root cause found 2026-12-02: registry doc in ada-cms-automation had {enabled:true, interval_min:180} but
+    NO generator block and NO page exists for this slug in ada-cms-pages — orphan entry seeded ~Sep 26 in error
+    (one of 4 bkk-traffic variants). Fixed: set enabled:false + explanatory note via MDDB /add. judge() now returns
+    ok/disabled — card should auto-close on green windows. where-things-go card was already self-recovering (page
+    fresh).'
