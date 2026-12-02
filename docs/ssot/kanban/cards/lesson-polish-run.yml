@@ -1,7 +1,7 @@
 id: lesson-polish-run
 title: 'lesson-polish: Fable pass on audit-flagged lessons (auto-queued)'
-column: doing
-updated: 2026-12-02 19:16
+column: review
+updated: 2026-12-02 19:19
 brief: Auto-queued by chaba-lessons-audit when R1/R3/R4 flags > 0 — the Fable polish pass; standing card, re-armed
   each audit run (AUD-0831 loop).
 priority: medium
@@ -36,7 +36,7 @@ action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: running
+  status: done
   attempts: 1
   sweep:
     stale_running: 2026-11-27 07:59
@@ -48,6 +48,9 @@ action:
     Failed to open /run/user/1000/systemd/transient/devin-task-20261130-104356-recurring-lesson-polish-pass-q.service:
     No such file or directory'
   runner: idc02
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261202-190103-recurring-lesson-polish-pass-q/transcript.json
+    | devin-task-20261202-190103-recurring-lesson-polish-pass-q.service: Consumed 14.260s CPU time, 602.5M memory
+    peak, 50.3M memory swap peak.'
 ref: OPS-1477
 comms:
 - at: 2026-11-27 07:41
@@ -525,6 +528,30 @@ comms:
 
 
     Per-lesson acti'
+- at: 2026-12-02 19:19
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261202-190103-recurring-lesson-polish-pass-q/transcript.json
+    | devin-task'
+- at: 2026-12-02 19:19
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-02 19:19
+  from: chaba
+  text: 'checkpoint failed: commit: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-20261202-190103-recurring-lesson-polish-pass-q'',
+    ''commit'', ''-q'', ''-m'', ''dispatch checkpoint: 5 le'
+- at: 2026-12-02 19:19
+  from: chaba
+  text: banked 1138 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-02 19:19
+  from: chaba
+  text: pushed dispatch/20261202-190103-recurring-lesson-polish-pass-q to origin
+- at: 2026-12-02 19:19
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-02 19:19
+  from: chaba
+  text: 'worktree kept: dirty — 9 uncommitted file(s)'
 claim:
   since: 2026-12-02 18:59
 review_kind: verify
