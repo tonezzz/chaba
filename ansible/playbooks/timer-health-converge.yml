@@ -1,0 +1,130 @@
+---
+# timer-health-converge.yml — converge failed fleet systemd timers.
+#
+# Context (2026-11-30 system report): fleet-jobs-report flagged 10 failing timers
+# across 10 hosts; kanban / overnight-assessment / daily-brief rollups surfaced as
+# stale behind them. audit-fleet-services.yml already *probes* the drift and files
+# it; this playbook is the convergent half of the timer-health loop.
+#
+# Policy (deliberate, conservative):
+#   * Probed units: system-scope timers only (user-scope needs a user manager
+#     session; out of scope here). Portable laptops excluded via
+#     `all:!macos:!disabled` (sleep/off-net is normal there).
+#   * Restart ONLY units currently in failed state — never preemptively restart
+#     healthy timers.
+#   * In-scope set = fleet_timer_re OR os_timer_re (mirrors the regexes in
+#     audit-fleet-services.yml; keep in sync or converge/ignore lists drift).
+#   * Idempotent by construction: restart tasks are gated on a fresh failed-list
+#     probe and skipped under --check / ansible_check_mode.
+#   * Unreachable hosts: ignore_unreachable: true (off-net must not fail the run).
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/timer-health-converge.yml --check --diff
+#   ansible-playbook playbooks/timer-health-converge.yml
+#   ansible-playbook playbooks/timer-health-converge.yml --limit tony-dell
+
+- name: Converge failed fleet systemd timers
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+
+  vars:
+    # Keep in sync with audit-fleet-services.yml (fleet_sys_re / os_timer_re).
+    # Fleet-owned timer units only (no distro plumbing like apt-daily/fstrim).
+    fleet_timer_re: >-
+      (chaba|ada[-_.]|home-?assist|michael|ollama|mddb|vcast|go2rtc|nest|jev|kanban|cms|mcp[-_.]|cloudflared|cast-|camwall|sunsynk|devin|litellm|openjev|caddy|rclone|notebooklm|workflows|yomi|obsidian|input-bridge|barrier|gods-eye|gev[-_.]|playwright|yolo|xmeye|vms|raceman|helm|node-red|dnsmasq|gesture|plug-watch|secrets-console|status-data|trade-api|websockify|xvfb|bserver|redis|postgres|weaviate)
+    os_timer_re: >-
+      ^(anacron|apport-autoreport|apt-daily|apt-daily-upgrade|dailyaidecheck|dpkg-db-backup|e2scrub_all|fstrim|fwupd-refresh|launchpadlib-cache-clean|logrotate|lynis|man-db|motd-news|phpsessionclean|plocate-updatedb|podman-auto-update|snap\.firmware-updater\.firmware-notifier|snapd\.snap-repair|sysstat-collect|sysstat-rotate|sysstat-summary|systemd-tmpfiles-clean|ua-timer|ubuntu-insights-collect|ubuntu-insights-upload|update-notifier-download|update-notifier-motd|xfs_scrub_all)\.timer$
+
+  tasks:
+    - name: Probe failed timer units on this host (single round-trip, JSON out)
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, subprocess
+        def sh(c):
+            try:
+                p = subprocess.run(["bash", "-c", c], capture_output=True, text=True, timeout=60)
+                return p.stdout
+            except Exception:
+                return ""
+        def lines(t):
+            return [l.strip() for l in t.splitlines() if l.strip()]
+        out = {
+            "failed_timers": sorted(set(lines(sh(r"systemctl list-units --type=timer --state=failed --no-pager --plain 2>/dev/null | awk 'NF {print $1}'")))),
+        }
+        print(json.dumps(out))
+        PYEOF
+      register: timer_probe_failed
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+
+    - name: Set failed timer list (unreachable-safe)
+      ansible.builtin.set_fact:
+        failed_timer_units: "{{ ((timer_probe_failed.stdout | from_json).failed_timers) | default([]) }}"
+      when: timer_probe_failed.stdout is defined and timer_probe_failed.stdout | length > 0
+      ignore_unreachable: true
+
+    - name: Restrict failed timers to in-scope fleet/OS units
+      ansible.builtin.set_fact:
+        in_scope_failed_timers: "{{ failed_timer_units | default([]) | select('search', fleet_timer_re) | list }}"
+      when: (failed_timer_units | default([])) | length > 0
+
+    - name: Report in-scope failed timers before remediation
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: restarting failed in-scope timers -> {{ in_scope_failed_timers }}"
+      when: (in_scope_failed_timers | default([])) | length > 0
+
+    - name: Restart in-scope failed timers
+      ansible.builtin.shell:
+        cmd: "systemctl restart {{ item }}"
+        executable: /bin/bash
+      loop: "{{ in_scope_failed_timers | default([]) }}"
+      loop_control:
+        label: "{{ item }}"
+      when:
+        - (in_scope_failed_timers | default([])) | length > 0
+        - not ansible_check_mode
+      changed_when: true
+      ignore_unreachable: true
+
+    - name: Re-probe failed timer units after remediation (single round-trip, JSON out)
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, subprocess
+        def sh(c):
+            try:
+                p = subprocess.run(["bash", "-c", c], capture_output=True, text=True, timeout=60)
+                return p.stdout
+            except Exception:
+                return ""
+        def lines(t):
+            return [l.strip() for l in t.splitlines() if l.strip()]
+        out = {
+            "failed_timers": sorted(set(lines(sh(r"systemctl list-units --type=timer --state=failed --no-pager --plain 2>/dev/null | awk 'NF {print $1}'")))),
+        }
+        print(json.dumps(out))
+        PYEOF
+      register: timer_probe_failed_after
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+
+    - name: Set post-remediation failed timer list (unreachable-safe)
+      ansible.builtin.set_fact:
+        in_scope_failed_timers_after: "{{ ((timer_probe_failed_after.stdout | from_json).failed_timers) | default([]) }}"
+      when: timer_probe_failed_after.stdout is defined and timer_probe_failed_after.stdout | length > 0
+      ignore_unreachable: true
+
+    - name: Restrict post-remediation failures to in-scope units
+      ansible.builtin.set_fact:
+        in_scope_failed_timers_after: >-
+          {{ (in_scope_failed_timers_after | default([])) | select('search', fleet_timer_re) | list }}
+      when: (in_scope_failed_timers_after | default([])) | length > 0
+
+    - name: Fail if in-scope failed fleet timers remain after converge
+      ansible.builtin.fail:
+        msg: >-
+          {{ inventory_hostname }}: failed in-scope fleet timers remain after
+          remediation: {{ in_scope_failed_timers_after | default([]) | join(', ') }}
+      when: (in_scope_failed_timers_after | default([])) | length > 0

@@ -2407,6 +2407,26 @@ jobs:
     ~/.local/state/config-drift-audit.json. Declare + render + install
     with render-jobs.py --host tony_dell --ids config-drift-audit
     --install.'
+- id: timer-health-converge
+  name: Declared-timer health converge (failed fleet timers -> restart)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 07:30:00'
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/timer-health-converge.yml'
+  exec: /usr/bin/ansible-playbook playbooks/timer-health-converge.yml
+  note: 'Nightly converge for the declared-fleet timer health loop opened by
+    the 2026-11-30 system report (fleet-jobs-report: 10 failing timers across
+    10 hosts; kanban / overnight-assessment / daily-brief rollups stale behind
+    them). Converge half of the loop; playbooks/audit-fleet-services.yml stays
+    the read-only probe + board-drift reporter. Policy: restart ONLY in-scope
+    (fleet_timer_re / os_timer_re) units currently in failed state, never
+    preemptively; skip under --check; ignore_unreachable for off-net hosts; fail
+    the run if in-scope failures remain post-restart (retry-friendly). Declare +
+    render + install with
+    render-jobs.py --host tony_dell --ids timer-health-converge --install.'
 
 related_files:
 - scripts/render-jobs.py
