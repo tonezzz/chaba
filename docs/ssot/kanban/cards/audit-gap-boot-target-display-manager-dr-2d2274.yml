@@ -1,0 +1,27 @@
+id: audit-gap-boot-target-display-manager-dr-2d2274
+title: 'Audit gap: boot target / display-manager drift on workstation hosts'
+column: backlog
+updated: 2026-12-02 16:29
+priority: medium
+tags:
+- ansible
+- audit
+- fleet
+spec: 'FOUND 2026-12-02: tony-omen ran multi-user.target (text screen) for ~3 weeks — /etc/systemd/system/default.target
+  symlink dated Oct 23, gdm inactive. Nothing in ansible/SSOT manages boot target, and no audit check covers it:
+  verify-host-software probes binaries, audit-fleet-services checks declared services, site.yml converges packages.
+  A workstation silently falling back to text mode is invisible to all of them.
+
+
+  FIXED manually via ansible: set-default graphical.target + isolate graphical.target (gdm active now).
+
+
+  PROPOSED: add a boot-target/display-manager capability check — e.g. a probe in ssot.host-software.yml or audit-fleet-services
+  asserting `systemctl get-default` == expected target per host role (graphical for primary/secondary workstations
+  with displays, multi-user OK for declared-headless like GPU compute hosts), plus display-manager.service active
+  where graphical. Declare expected target per host so deliberate headless (e.g. idc0*) is codified, not drift.'
+ref: AUD-1640
+comms:
+- at: 2026-12-02 16:29
+  from: devin
+  text: card captured via board-api
