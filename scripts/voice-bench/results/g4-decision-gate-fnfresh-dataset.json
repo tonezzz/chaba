@@ -1,0 +1,418 @@
+{
+  "schema": "decision-gate-fnfresh-dataset",
+  "date": "2026-11-30",
+  "source": "Fresh deterministic-stride sample from /tmp/opencode/cards-baseline kanban snapshot; disjoint by id and normalized brief from expanded, heldout110, validation130, diverse60, spec60 and /tmp heldout",
+  "label_rule": "Hand audited from brief+spec alone. READY = concrete action/deliverable and target with no external gate; NOT_READY = approval/decision gate, blocked dependency, credentials/maintenance window, umbrella/audit-only scope, or descriptive/done-only text.",
+  "selection": "sorted by card id, fixed stride 4 over 218 eligible cards, first 50 sampled; 40 hand-selected from that fixed pool",
+  "counts": {
+    "ready": 29,
+    "not_ready": 11
+  },
+  "families": {
+    "approval_gated": 7,
+    "umbrella_or_audit": 2,
+    "blocked_by": 2
+  },
+  "items": [
+    {
+      "n": 1,
+      "id": "ada-chat-card-cannot-receive-pushed-medi-099b01",
+      "brief": "tony-ha/mn-ha ChatUI (ada-chat-card.js) connects ws with only ?device_id&api_key \u2014 no channel/chat_id binding \u2014 and _handleControl has no chat_push case. webchat_deliver only reaches channel=web sessions (boards widget web-<member>). Result: nothing can push text/image/video into a household ChatUI lane; chat_send channel=web misses it entirely. Surfaced 2026-10-18 when a cast-to-tony-ha ask had no reachable surface.",
+      "spec": "1) bind the card session: add &channel=web&chat_id=web-<member-or-device> to the ws URL (member when a key maps to one). 2) render chat_push in _handleControl: text bubble, <img> for image_url, <video controls> for video_url. 3) verify: POST /api/webchat/send on the lane reaches the open card live; offline parks + flushes on reconnect.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "named file and target lane; bind ws URL and render chat_push with a live send/offline-flush verification"
+    },
+    {
+      "n": 2,
+      "id": "ada-ha-strip-inherited-household-entities",
+      "brief": "ada-ha was cp-a cloned from tony-ha prod config. 2026-10-21 removed the Omen workspace screens (4 image thumbs in templates.yaml + 4 ffmpeg cameras desktop_1/20/99 + tony_omen_desktop_1 in configuration.yaml, registry orphans WS-deleted, verified clean). Still on ada-ha and equally household-only: camera.tony_dell_usb(+_2 dup), camera.ip_cam_65(+_2), camera.xiaomi_c100/c201(+_2 dups), image.yolo_annotated, image.vms (both still pull via 127.0.0.1:8123 = tony-ha www), sensor.tony_omen_* (cpu/gpu/battery), automation.battery_reminder_tony_omen, and the cloned lovelace.smart-home dashboard (now h",
+      "spec": "Decide whether ada-ha keeps ANY household cameras/images, or strip them all: (1) configuration.yaml camera: ffmpeg block has 6 remaining entries all pointed at household sources; (2) templates.yaml image.yolo_annotated + image.vms pull through tony-ha www on 127.0.0.1:8123 \u2014 same cross-instance leak class as the workspace thumbs removed 2026-10-21; (3) sensor.tony_omen_* + automation.battery_reminder_tony_omen are Tony-hardware-specific; (4) lovelace.smart-home on ada-ha is a full clone of the household dashboard \u2014 now with 3 unavailable camera cards; consider deleting the dashboard entirely rather than card-surgery. Note the camera.*_2 duplicates suggest the clone also created UI-side duplicates of each ffmpeg cam. Removal = same pattern as 2026-10-21: yaml strip + podman restart ada-ha + WS config/entity_registry/remove for orphans. Backups at ~/.config/ada-ha/*.bak-20261021.",
+      "source": "archive",
+      "label": false,
+      "kind": "approval_gated",
+      "label_reason": "spec opens with 'decide whether ada-ha keeps ANY household cameras/images' \u2014 owner choice before the strip"
+    },
+    {
+      "n": 3,
+      "id": "ada-memory-write-caps",
+      "brief": "Memory writes currently succeed silently regardless of size \u2014 oversized entries and unbounded bank growth degrade recall quality. This gives every write a hard character cap that fails loudly (structured error telling the model to shorten or split), like Hermes' 2,200-char limit that rejects instead of truncating.",
+      "spec": "Where: ada-pi repo \u2014 extend backend/memory_write_guard.py (from ada-memory-injection-scan; if that card isn't done, create the module with caps only and let the scan card merge in later).  Caps (config in the module header; per-bank override map allowed):   - entry body: 2,000 chars default (Hermes uses ~2,200 for a whole store;     ours is per-entry)   - key/title fields: 160 chars   - bank doc count: warn threshold logged as event, not a hard stop     (banks legitimately grow; the sweep jobs handle decay)  Refusal contract \u2014 make the error USEFUL, not just a stop:   {ok: false, error: \"memory_cap\", size: N, cap: M,    hint: \"shorten by K chars or split into N entries\"} so the model can self-correct in the same turn instead of giving up.  Edge cases: supersede/append paths (vocab_note) must count the FINAL merged size, not the delta. guest_remember inherits the same caps.  Ship with --selftest covering over/at/under boundary and merged-append.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "named module and exact caps/refusal contract with merged-size edge cases and a --self-test"
+    },
+    {
+      "n": 4,
+      "id": "ada-ocb-free-lane-workflow-pilot",
+      "brief": "The pilot is approved, but no zero-cost model route is currently verified on idc02. Confirm an available free route before queueing one bounded read-only canary; do not use a paid fallback.",
+      "spec": "Goal: validate the existing free OpenCode lane and the Kanban-to-runner-to-artifact-to-verifier path with one bounded report. No production changes.\\n\\nPreflight on 2026-11-19: board-api reads succeeded; the existing S1 ops-readonly envelope passes lint; idc02 lane gate reports S3 and not killed. However, the current ada-ocb card reports the Gemini Flash Lite project default is paid and the configured local Qwen endpoint at 127.0.0.1:8780 is not listening. No zero-cost model route is currently verified.\\n\\nGate: do not queue this card or send any model request until the exact provider/model route is independently verified as available and zero-cost. Do not use a paid fallback, alter model configuration, or change service environment. If no free route is verified, hold and request Tony\\s decision.\\n\\nAfter the free route is verified: run exactly one supervised S3 read-only report using the existing ops-readonly profile; pin the verified free model in a complete lane_envelope; use the existing held-out verifier; require the declared artifact and zero mutations; record model/provider, actual spend or verified zero-cost evidence, tokens/quota if available, wall time, human minutes, verifier result, retries, and any escalation. Max retries: 0. Do not mark done until independent verification passes.",
+      "source": "archive",
+      "label": false,
+      "kind": "approval_gated",
+      "label_reason": "explicit gate: do not queue until a verified zero-cost route exists, otherwise hold and request Tony decision"
+    },
+    {
+      "n": 5,
+      "id": "ada-speech-capture-degraded",
+      "brief": "Audit 2026-10-09: ~8 \"didn't catch that\" turns across sessions; speaker_profiles returned \"not enough speech captured in the buffer\" \u00d73; ada_enroll_speaker for KK failed with \"0.0s captured \u2014 capture bridge may be dead\". Tony noted the line drops (\"AI \u0e2b\u0e25\u0e38\u0e14\u0e1a\u0e48\u0e2d\u0e22\") \u2014 related to the kanban card Ada filed herself.",
+      "spec": "Check the mic/capture bridge feeding speaker_profiles and enrollment (the 0.0s-capture error says the bridge may be dead). Also the session-rotation amnesia: within one transcript Ada lost the Lisa-clip context minutes after discussing it \u2014 check whether provider session rotation drops the rolling summary. Evidence: journal speaker_profiles results 16:3x ICT, ada_enroll_speaker error ~16:02; transcripts b0698a4e9a, e47b155e99, 73d7713ce8. VERIFY: enroll_speaker captures >0s on a live session; consecutive related questions recall prior context.",
+      "source": "active",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "bounded diagnosis of the named capture bridge plus session-rotation amnesia, with enroll_speaker and recall verification"
+    },
+    {
+      "n": 6,
+      "id": "ada-write-fidelity-drop-parity",
+      "brief": "Pre-commit blocks PR #138 CI repair because the staged write-fidelity.patch diverges against canonical Ada main; canonical fidelity tests still pass 17/17.",
+      "spec": "Observed on tony-dell: Chaba tests/ada/test_write_fidelity_drop.py::test_patch_state_vs_checkout fails with diverged after 269 passes and one skip. Ada canonical checkout is clean main edb7c83; its tests/test_write_fidelity.py passes 17/17 and read-back/provider guard markers remain present. Do not disable hooks, relax _drops/drop_guard_ok, skip safety tests, or change runtime guards to unblock CI. Owner direction required before preparing a separately reviewed integration-artifact parity refresh. Preserve guard implementation and all tests; verify artifact applicability and canonical functional fidelity tests. Blocks committing seven SSOT fixes for PR #138. Worktree /home/tony/CascadeProjects/chaba-knb1257; staged generator/catalog regression plus unstaged three dossier repairs; all 4003 SSOT files validate locally.",
+      "source": "archive",
+      "label": false,
+      "kind": "approval_gated",
+      "label_reason": "spec says 'Owner direction required before preparing' the parity refresh; guard relaxation is forbidden"
+    },
+    {
+      "n": 7,
+      "id": "audit-miss-ada-chaba-home-snapshot",
+      "brief": "The Ada HA chaba-home dashboard is live, but its documented sanitized snapshot is absent from origin/master.",
+      "spec": "Reconcile the live Ada HA chaba-home dashboard with its SSOT snapshot reference. On 2026-10-29, a read-only HA WebSocket lookup returned the live chaba-home views (ai, chat, calendar, gesture, report, nobito). The referenced docs/home-assistant/dashboards/ada-ha-chaba-home-current.json was deleted in commit 86ae90671 because the dashboard was believed to no longer exist, but the live dashboard exists now. Either regenerate a sanitized snapshot through a supported read-only sync path or intentionally remove/update the stale SSOT reference with rationale. Do not mutate the live dashboard. Verify no credential values or private calendar data are newly committed; run SSOT validation.",
+      "source": "archive",
+      "label": false,
+      "kind": "approval_gated",
+      "label_reason": "either regenerate the snapshot or remove the SSOT reference \u2014 disposition choice not made in brief+spec"
+    },
+    {
+      "n": 8,
+      "id": "audit-miss-uncommitted-worktree-job-artifacts",
+      "brief": "Session audit 2026-11-20 (AUD-0973): produced artifacts found only as uncommitted or local-branch files in still-existing worktrees; never reached origin/master.",
+      "spec": "Land or consciously discard these produced artifacts, currently only in worktrees under ~/CascadeProjects on tony-macbook: chaba-wt-kk-mac-video-render-probe-20261029 (untracked: docs/ssot/jobs/nest/2026-10-29-kk-mac-storyboard-i2v-probe.yml, 2026-10-30-kk-mac-i2v-fullshot-probe.yml, 2026-10-30-kk-mac-i2v-shot02-test.yml, 2026-10-30-kk-mac-nest-dispatch-standard.yml, 2026-11-04-kk-mac-dance-party-local-render.yml; modified docs/kb/colab-mcp-jobs.md); chaba-wt-kk-pdf-image-audit (docs/ssot/jobs/nest/2026-10-29-kk-private-v2-preview.yml); chaba-wt-sacred-father-panel-procedure-20261031 (modified-on-branch docs/ssot/jobs/nest/2026-10-31-storyboard-panel-to-cut-procedure.yml, docs/kb/storyboard-panel-to-cut-procedure.md, docs/kb/nang-sibsong-lxmf-contacts.md); chaba-wt-opencode-first-eval-20261029 (untracked evals/opencode-lane additions: compile_proposal.py, jobs/plan-proposal-v2-*.yml + v3, profiles, reports, runs outputs; docs/ssot/jobs/devnest/2026-10-29-opencode-jev-plan-route-eval.yml); plus docs/ssot/jobs/ops/2026-11-03-ops1037-command-efficiency-apply.yml and docs/ssot/jobs/models/2026-11-03-kk-ltx23-gpu-format-audit.yml in other worktrees. Related systemic cards: OPS-0941 (zero-commit sessions), OPS-1288 (dispatch-worktree-merged-triage). Salvage via branch+merge, not direct master commits.",
+      "source": "archive",
+      "label": false,
+      "kind": "approval_gated",
+      "label_reason": "spec asks to 'land or consciously discard' each named artifact; owner disposition decision required"
+    },
+    {
+      "n": 9,
+      "id": "board-api-card-lane-executor-edit",
+      "brief": "No board-api endpoint can change action.lane, action.executor or tags on an existing card (POST /card only creates or re-arms; /action only changes state; lane/executor are settable only inside a claim). Hit 2026-11-20 on ADA-1285 (ada-tools-command-reference): after the Jules lane retired, the stale lane=jules/tag could not be cleared through the door, and the re-queue then misclassified onto lane=codemod.",
+      "spec": "REPO work (chaba, scripts/board/board-api.py + docs/kb/board-api-write-door.md). WORKTREE ONLY. Do NOT deploy to idc03 and do not restart chaba-board-api: promotion needs Tony's explicit approval; deliver a branch + outcome note.  GOAL: add one narrow write door so a card's routing fields can be corrected without hand-editing YAML.  DESIGN: POST /card-set {id, set:{lane?, executor?, tags?}, from, reason}. Whitelist ONLY action.lane (same allowed set as /card validation: sorted(set(dr.LANE_MODELS)|set(dr.LANE_EXECUTORS)), minus any lane retired in ssot.devnest-lanes.yml), action.executor (must be in dr.EXECUTORS), and tags (list, <=20, each <=40 chars; support add/remove forms). An explicit lane set clears lane_source so it counts as author-set (wins over the classifier, per _apply_classify_at_queue). REFUSE while action.status is running or the card is claimed. Hold the existing card flock (no network/git inside it). Append a comms line 'routing edited: <fields> by <from>: <reason>' for audit. Field-ownership rule: producers must not use it on workflow fields (column, requests, comms). Also add a board-cli subcommand. Note: 'devin' is currently not a valid action.lane value at /card (executor=devin is the way to pin devin) \u2014 document that, do not widen it here.  DONE-CONDITION: selftest cases in board-api.py covering set lane, set executor, tags add/remove, refusal when running, invalid lane/executor, comms audit line; docs/kb/board-api-write-door.md endpoint table row; all existing selftests pass. Deliver a dispatch-outcome note with the diff summary.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "worktree-only repo change with exact POST /card-set contract, whitelist and refusal rules; deploy explicitly out of scope"
+    },
+    {
+      "n": 10,
+      "id": "boards-error-post-type",
+      "brief": "Tony's idea from the kk-ha audit: prepare errors in boards with post types so Kaewta explains each truthfully. Design: an `ops_error` (or `error`) CPT in chaba-boards plugin \u2014 auto-created by a small writer that watches ada ops-events/tool failures per lane; meta: lane/session_id/tool/error_type/raw_result; Kaewta comments her plain-language explanation on each; Tony reviews pairs (raw error vs explanation). Private status like other member CPTs. This is the REVIEW layer \u2014 the in-conversation honesty fix is card ada-error-truthfulness-narration (ADA-0676).",
+      "spec": "Design + build in integrations/wp-boards/chaba-boards.php (v0.3.2 live). Proposed: - CPT `ops_error`: private, REST-writable meta: lane (kk|tony|michael), session_id, tool, error_type (schema_error|runtime_error|silent_reconnect|stale_result|phantom_claim|degraded_result), raw_result (json), transcript_ref, occurred_at. - Title convention: 'Err \u2014 {lane} {tool} {date}' per title_conventions style in ssot.wp-boards.yml. - Writer: new small script on idc03 (e.g. scripts/ada/ops-error-posts.py) tails journald/ops-events per lane, dedups by session+tool+ts, POSTs via WP app password to origin_base (boards.h3 \u2014 public edge 1010s script UAs, per writers caveat). - Review loop: comments enabled on the CPT (already in supports); Kaewta or Devin posts the truthful explanation as a comment; Tony marks resolved via a meta flag or comment. Optional later: nudge Ada to explain within N hours via a board request. - FluentBoards assessed_plugins note in ssot.wp-boards.yml says member-kanban is viable if wanted \u2014 but ops_error as a CPT keeps it in wp/v2 watcher reach. Seed rows from session 183e9c8d7e: enroll_speaker schema-error (kk), silent reconnect (kk), web_search empty-args (kk).",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "CPT, meta fields, writer script and review loop are specified against named live files with a defined title convention"
+    },
+    {
+      "n": 11,
+      "id": "chaba-testgate-suite-timeout",
+      "brief": "dispatch_repos.py REPO_TESTS['chaba'] gate = python3 -m pytest tests -x -q @240s, but the suite (122 test files) runs >>1h on tony-omen \u2014 every chaba dispatch merge holds on 'suite timeout'. Observed 2026-11-15 holding dispatch/20261113-201329-per-docs-kb-ncm-jev-nest-explo (NCM P0 packet). CI has no pytest job, so this gate is the only suite runner.",
+      "spec": "Fix the chaba merge test gate so it can actually pass: options (a) raise timeout to measured suite duration +margin, (b) run a fast subset (-k smoke or tests/board only) at merge time with full suite on a schedule, (c) pytest-xdist if available, (d) mark chaba command None and rely on CI. Measure real suite duration first (probe running 2026-11-15). Also check why suite is so slow \u2014 possible pathological test.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "one named failing gate, measure-first instruction and four bounded fix options with a clear done condition"
+    },
+    {
+      "n": 12,
+      "id": "cms-auto-health-stop-carding-powered-off-e11c7a",
+      "brief": "cms-auto-* cards reopen every time a portable host (tony-macbook) is powered off > interval+grace. nest-tony-macbook alone has auto-recovered 4x (11-18, 11-19, 11-21, 11-23) and each open card can burn a dispatch triage \u2014 dispatch 20261123-202118 was triggered by exactly this. Host-down alerting already exists separately (ops-event reachability flips), so the cms-auto card is redundant noise for a host that is simply off.",
+      "spec": "Recurring false-positive class in scripts/ada/cms-auto-health.py: judge() marks state=stale when last_run is older than interval_min+GRACE_S, with no notion of whether the generator host is even reachable. For per-host daemons (nest-mgr publishes nest-<host> pages+registry docs), a powered-off host is expected, not broken.  Evidence (card cms-auto-nest-tony-macbook): host off ~34.6h (boot gap 2026-11-21 20:07 -> 2026-11-23 06:45 ICT); last_run froze at 2026-11-21T13:04:52Z = 3min before shutdown; card open since 11-18 with 4 auto-recoveries.  Fix directions (pick one): A) nest-mgr writes host:<hostname> into the ada-cms-automation registry cfg (it already owns that doc \u2014 one-line add in stacks/services/nest-mgr/nest-mgr.py save path); cms-auto-health probes reachability for cfgs carrying host (tailscale ping <host> or tailscale status from idc03) and classifies state=host-down -> suppress card creation, or downgrade to a note on an existing card. B) cms-auto-health derives host from slug prefix (nest-<host>) \u2014 zero producer change but convention-fragile. C) Per-automation grace/interval bump for portable hosts \u2014 delays the alert, does not fix nightly sleep flap. Recommendation: A \u2014 explicit host field + reachability gate; keep real staleness alerting for reachable hosts.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "named script and registry fix directions with a concrete host-down classification and suppression outcome"
+    },
+    {
+      "n": 13,
+      "id": "crush-provider-bench",
+      "brief": "Tony: crush runs gemini-first, but benchmark the other provider lanes for rainy-day options. crush v0.98.0 adopted as alt lane (card lab-crush-cli, done 2026-10-09 \u2014 currently on OpenRouter nemotron-3-super :free). Run the same smoke suite per provider so fallback quality is known before it is needed.",
+      "spec": "Repeat the lab-crush-cli smoke (fizzbuzz+pytest 4/4, surgical edit 5/5, MCP stdio connect+invoke) against each lane: (1) gemini-api-key.env on tony-dell \u2014 primary; (2) Anthropic \u2014 needs key decision; (3) OpenRouter paid tier \u2014 $100 credit bought 2026-10-09; (4) local ollama on idc03/tony-omen as fully-offline lane. Record latency + pass rates in a jobs/bench doc. Use a project-local .crush.json \u2014 parallel agents clobber the shared ~/.config/crush/crush.json (observed 2026-10-09).",
+      "source": "archive",
+      "label": false,
+      "kind": "approval_gated",
+      "label_reason": "Anthropic leg explicitly 'needs key decision' and OpenRouter paid-tier spend is in scope; not dispatchable as written"
+    },
+    {
+      "n": 14,
+      "id": "diagnose-unattended-devin-session-storm-20261108",
+      "brief": "Investigate the repeated unattended Devin sessions and keep their runner source paused until the trigger is understood.",
+      "spec": "Investigate the repeated session entries using the title/prompt prefix `You are running unattended via...` on tony-omen, tony-macbook, and tony-dell. Verify source, status transitions, and safe re-enable conditions. Evidence 2026-11-08: Omen runner-agent.timer was active and repeated runner-agent logs showed finish failed with `not running (status=queued)` followed by new claims; one active devin-task unit had the unattended prompt marker when first observed. Omen and MacBook runner-agent.timer are now stopped and disabled; no active devin-task units remain. Dell had no active devin-task units or runner-agent timer. Devin Desktop ACP processes remain active on Omen/Dell and were not stopped because they do not match the unattended title. Do not re-enable either timer until the root cause is identified and Tony approves resume. Preserve task artifacts; do not delete session/task data.",
+      "source": "active",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "investigate the named unattended prompt on three named hosts with status/transition evidence; re-enable is separately gated"
+    },
+    {
+      "n": 15,
+      "id": "dispatch-lesson-primer",
+      "brief": "Dispatches start from zero every time \u2014 the 24k/8k compression storm, the empty-DEVIN_MODEL stale runner, worktree races are all written down but nothing reads them before the next run. Add a primer step to devin-dispatch/kanban-dispatch: before launching, pull the top-K relevant lessons (job docs with failures, card comms marked \"gotcha\"/\"failed\", docs/kb/ ops notes, ops-events) scoped by host+repo+task keywords, and append a \"known pitfalls\" block to the prompt. Each failure makes the next dispatch smarter \u2014 compounding quality, like mddb did for Ada.",
+      "spec": "1. scripts/board/kanban-dispatch.py (or devin-dispatch.sh wrapper):    before launch, build primer = top ~8 lesson lines matched on    (host, repo, task keywords) from:      - docs/ssot/jobs/**/ (fields: method_notes, side_findings, gotchas)      - card comms lines containing gotcha|failed|lesson|do NOT|never      - docs/kb/ ops runbooks (title+abstract match)    Cap ~1.5k tokens (ssot.tokens.policy baseline-discipline). 2. Prompt gains a KNOWN_PITFALLS block appended after TASK_RAILS. 3. Every dispatch outcome doc gains `lessons:` list \u2014 explicit short    gotcha lines the primer can harvest next time (self-seeding). 4. Log which lesson lines were injected (card comms) \u2014 observability.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "numbered changes to named dispatch scripts, token cap, prompt block and self-seeding outcome doc"
+    },
+    {
+      "n": 16,
+      "id": "eval-ide-openhands-gui",
+      "brief": "OpenHands GUI = watch-an-agent-work web surface, closest analog to Devin web sessions. CLI already installed via uv.",
+      "spec": "~30min. Launch openhands GUI (uv tool run openhands or docker variant). Configure LLM_MODEL=litellm_proxy/bench + LLM_BASE_URL=http://100.102.134.91:4000/v1 + key from ~/.config/secrets/litellm-chaba.env (bench alias REQUIRED \u2014 disables Gemini context caching that 429s on free tier). Test: o1 endpoint-health chore in the GUI. Accept when: agent loop completes in GUI.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "30-minute bounded GUI launch with exact env vars, one chore and an explicit acceptance condition"
+    },
+    {
+      "n": 17,
+      "id": "fix-scenario-schedule-collision",
+      "brief": "2026-10-09 audit \u2014 ada-scenario-reports (Thu 03:30) and ada-scenario-tools (Fri 03:30) fail with 'another scenario benchmark is already running \u2014 refusing'. The refusal is correct (concurrent suites share the Ada session and corrupt results), but the schedule guarantees collisions \u2014 hourly ada-scenario-smoke + daily ada-scenario-casting (04:30) + ada-bench-casting (02:00) all surround the weekly 03:30 slots. Weekly suites get skipped whenever a run overruns.",
+      "spec": "Fix scenario-suite scheduling on idc03 so weekly suites aren't refused:  Option A (preferred if cheap): move weekly suites to a slot with clear runway \u2014 e.g. 06:30 (after casting 04:30 + embed-bench 06:00) \u2014 or make the hourly smoke skip its slot when a weekly suite is due within N min. Option B: a real queue \u2014 refused suites retry instead of dropping.  Where the schedule lives: check whether timers are rendered from ssot.jobs.yml or installed on idc03 directly (systemctl --user list-timers | grep scenario on idc03). Fix the source of truth.  Also check ada-scenario-casting.service \u2014 it produced no journal output in the audit window; confirm it runs (timer shows next Sat 04:30).  Remove known_failed entries for ada-scenario-{casting,reports,tools} in ssot.audit.hosts.yml when suites pass. VERIFY: the next weekly suite (Tue ada-scenario-cms 03:30) completes instead of refusing \u2014 or demonstrate with a manual run while smoke is idle.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "named timers and weekly slots, preferred schedule fix plus verifier and known_failed cleanup"
+    },
+    {
+      "n": 18,
+      "id": "ha-staging-actuation-guard",
+      "brief": "A cloned tony-ha/ada-ha config carries real automations, scripts, shell_commands and cloud integrations. If a dev twin boots as-is it will actuate real devices twice. Define the strip list before ha-dev-instances boots anything.",
+      "spec": "Strategy: keep config byte-identical where possible; neutralize only the write paths. Strip/stub on the staging copy: automation + script automations that actuate (or set `initial_state: 'off'` via a staging overlay), shell_command entries (point at a no-op script that logs), rest_command targets (rewrite to a local echo endpoint or drop), Tuya/cloud integrations that can write (keep entities readable where safe), cast/notify services, webhooks outbound (board-api, recent-event posts). Read-keep: sensors, history, dashboards, Lovelace resources, themes. Deliverable: scripts/home-assistant/stage-clone.sh \u2014 copies prod config and applies the overlay; overlay list lives in SSOT so it stays reviewable. Open question to decide in-card: test automations on staging should run against mha_mirror_*/dev_* mock entities (michael-dev already proves this pattern) rather than real entities.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "concrete stage-clone.sh deliverable with a read-keep/write-strip overlay and a mock-entity test path"
+    },
+    {
+      "n": 19,
+      "id": "idc03-michael-ha-omen-relay",
+      "brief": "Temporary operational fix is live: idc03 cannot TCP-reach michael-ha:8123 directly, while tony-omen can SSH/HTTP reach it. Installed ~/.config/systemd/user/michael-ha-via-omen-tunnel.service on idc03 (127.0.0.1:18123 -> via tony-omen -> michael-ha:8123) and pointed kraut weather/backend envs at it. Weather and rain TG sends now succeed.",
+      "spec": "Make the relay durable under host hygiene: declare the tunnel in the appropriate SSOT/service manifest, render/install through the canonical deploy path, document the tony-omen dependency and health check, add ordering for weather-bakeoff/kraut-rain-watch/ada-ai-kraut consumers, and audit idc03/michael-ha route policy. Preserve rollback: stop/disable tunnel and restore HOME_ASSISTANT_URL=michael-ha:8123 only after direct connectivity is restored.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "live relay with named SSOT declaration, render path, consumers and rollback; no unresolved gate"
+    },
+    {
+      "n": 20,
+      "id": "jack-opencode-project-directory-creation",
+      "brief": "Jack OpenCode is healthy and /workspace is writable, but the UI cannot create/open a new project directory as Tony expects.",
+      "spec": "Diagnose and improve the Jack OpenCode project flow. The container may write only inside the bind-mounted /workspace, whose standard layout is repos/, worktrees/, incoming/, shared/, and outputs/. Determine whether the UI expects an existing directory rather than creating one, and whether external_directory=deny is confusing the flow. Provide a safe project-create/import path that never permits host paths, secrets, SSH keys, or arbitrary mounts. Preserve the isolated Jack workspace, rootless container, no published port, Access/enrollment gateway, and repository promotion flow. Add an operator-facing guide and a verified smoke: create a disposable directory under /workspace/repos or worktrees, open it in OpenCode, write a test artifact, verify it, then remove only the disposable fixture if the test creates one. Do not expose Tony's private host paths, change mounts, grant broad filesystem access, or restore the deleted Tony OpenCode service without a separate decision.",
+      "source": "active",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "diagnose the named UI flow with a safe project-create path and a disposable-directory smoke test"
+    },
+    {
+      "n": 21,
+      "id": "kanban-act-loop",
+      "brief": "Review piles grow because closing is manual. kanban-act.py already implements T2 auto-close (autonomy: t2 + auto_done_when deterministic checks), but nothing runs it and most cards never declare the contract. Make close-out a standard procedure: cards declare done-criteria at file time, a timer drains review automatically, human attention lands only on rk=verify/decide.",
+      "spec": "(1) Add a kanban-act step to the timer loop \u2014 simplest correct placement is a 4th ExecStart on chaba-kanban-brief.service (30min cadence, same host as the writer) or its own kanban-act.timer \u2014 pick whichever matches existing systemd conventions; --dry-run log first pass optional. (2) Card template/standard: document in ssot.kanban.yml (or wherever the card schema lives) that new dispatch/lab cards SHOULD declare autonomy + auto_done_when; add the fields to the card template. (3) Extend kanban-act checks if needed: git_merged:<branch-prefix> (branch landed on origin main/master) so dispatch cards can express \"verified\" natively \u2014 merge-sweep already sets verified: true, so an alternative is a verified_true check that just reads the field. (4) CI nudge: ssot-validate-all.mjs (or the card validator) warns on review-column cards with no auto_done_when and no review_kind \u2014 warning only, not an error. (5) Safety stays: MAX_ACTS cap, ops event per act, t3/rk=decide cards never auto-close, open requests block close.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "four numbered changes to named scripts, card template and validator with a timer placement decision left to convention"
+    },
+    {
+      "n": 22,
+      "id": "kanban-wide-cleanup-audit-and-colab-read-cfbc33",
+      "brief": "Read-only assess all open Kanban work for stale, duplicate, blocked, verified-done, and runnable items; produce a clean, ranked Colab/fleet queue so paid T4 time is loaded before connecting.",
+      "spec": "Scan cards across backlog/doing/review/queued and classify each as: ready now; needs a small spec/fixture; blocked on Tony/external; likely done with evidence; duplicate/overlapping; or not dispatchable. Also identify cache-independent small assessments and Colab T4-ready work, listing needs (GPU/RAM/disk), prep/model-cache cost, expected runtime, artifacts, and verifier. Reconcile with existing cards rather than duplicating them (e.g. answer-auto-verb-triage-impl, kanban-act-loop, boards-migration-cleanup, OPS-0880 DevNest Colab assessment, OPS-0881 HF Pro decision). Output a concise ranked queue and suggested card actions. Read-only by default: do not delete cards, move workflow columns, close, or auto-dispatch; use board-api comments for findings and ask before consequential card state changes.",
+      "source": "archive",
+      "label": false,
+      "kind": "umbrella_or_audit",
+      "label_reason": "read-only assessment of ALL open Kanban work across lanes; no bounded first deliverable beyond a ranked queue"
+    },
+    {
+      "n": 23,
+      "id": "kk-mac-jev-adapter-integration",
+      "brief": "Connect the verified KK-Mac admission and read-only LLM adapter to JEV as an explicit optional executor without blocking fallback lanes.",
+      "spec": "Add an explicit executor contract for kk_mac_local or equivalent. Admission must require a fresh Ada Nest heartbeat, ollama_ok=true, disk threshold, and a bounded task class. Route only summary, operator_brief, structured_extract, and safe_route. Execute through scripts/devnest/kk_mac_llm.py, persist usage/admission/response artifact, independently verify schema and facts, and mark the card verified only after artifact+verifier pass. If KK-Mac is stale, unavailable, overloaded, or returns invalid output, fail closed and fall back to the next lane. No shell, code mutation, credentials, destructive action, or public publish. Add unit tests and one supervised live dispatch before enabling automatic routing.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "explicit executor contract, named adapter script, bounded task classes, fail-closed fallback and one supervised dispatch"
+    },
+    {
+      "n": 24,
+      "id": "knowledge-capture-harvester-guards-phase-c-d-64d812ef",
+      "brief": "Follow-on to DEV-0038 (closed). Phase C: idempotent capture-router + harvester/index-refresh jobs. Phase D: measure repeat-ask/miss rate, stale-pointer incidents, time-to-find; tune matrix + promotion thresholds in SSOT. Spec source: docs/ssot/ssot.knowledge-capture.yml (Automation Implementation Notes, Phase C/D).",
+      "spec": "Goal: implement remaining automation phases from docs/ssot/ssot.knowledge-capture.yml (~lines 256-259). Phase C - idempotent capture-router and harvester/index-refresh jobs writing ONLY to approved sinks (SSOT, board-api, /lesson, docs/kb, evidence surfaces, OpenChamber notes) with audit metadata and stable dedupe keys; no Ada personal-memory (ada-*) writes; respect single-writer/served-checkout and checkout-role rules and the board-api mutation door. Phase D - measure repeat-ask/miss rate, stale-pointer incidents, and time-to-find; use results to tune the routing matrix and promotion thresholds in SSOT. Constraints: pointer-first captures (refs + as_of + refresh recipe, not copied SSOT bodies or volatile snapshots); verify by surface (producer AND consumer); fail loud/bounded evidence, bounded retries, advisory components degrade (per DEV-0253 error-handling standard for any unattended lane). Done-condition: jobs run idempotently with auditable dedupe, metrics reported, SSOT tuned. Out of scope / already decided: focus parity (mcp_focus/logs) was raised on DEV-0038 and answered 'card-only' by Tony 2026-11-21 \u2014 do not re-open unless Tony asks. Phase B+ hooks and ansible playbook already landed; do not duplicate.",
+      "source": "active",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "Phases C/D map to named SSOT lines with idempotent sinks, dedupe keys and per-surface verification"
+    },
+    {
+      "n": 25,
+      "id": "lesson-drift-check-flag-lessons-whose-so-dd7ed2",
+      "brief": "Education lessons summarize external corpora (docs-trade 62 pages, ada-nest packs, repo docs). Each trade docs page carries a Last-Updated date; when a covered page is newer than the lesson that summarizes it, the lesson is silently stale. A periodic check should compare doc mtimes vs lesson updated_at and either flag (card comms / focus-inbox) or auto-refresh.",
+      "spec": "Topics: trade-map hub + trade-architecture, trade-data-sources, trade-signals-backtest, trade-gold-thb (posts 2167-2171). Source: docs-trade MCP list_sections/get_page (lastModified per page). Job shape: dispatcher job (every: 1d or on_calendar), scans covered pages, compares against lesson post modified date, writes a stale list to the hub lesson's comms or focus-inbox. Decision point for Tony: flag-only vs auto-regenerate \u2014 recommend flag-only (auto-regen writes worse prose than a session that actually learned something).",
+      "source": "archive",
+      "label": false,
+      "kind": "approval_gated",
+      "label_reason": "spec states 'Decision point for Tony: flag-only vs auto-regenerate'; job shape cannot be fixed without that choice"
+    },
+    {
+      "n": 26,
+      "id": "macbook-suspend-dgpu-wedge",
+      "brief": "2026-10-11 15:52 suspend entry (deep) \u2192 on resume pcieports stuck in D3cold (\"device inaccessible\") + thunderbolt tb_cfg_read WARN storm \u2192 15:56 amdgpu SMU mailbox dead, fw reload failed, GPU Recovery Failed -22 \u2192 display pipe dead, host stayed up (ssh/power-key worked until force-off ~16:01). Known MBP13,3-on-Linux disease: Alpine Ridge TB fabric does not recover PCIe links after S3; dGPU rides that fabric. Dock MST displays make the impact visible.",
+      "spec": "Root cause chain (journal -b -1, boot a7e1c2fd):   15:52:56 suspend entry (deep) \u2192 resume: pcieport 0000:7b:00/01/02/04 + 0000:05:00/01/02/04   \"Unable to change power state D3cold\u2192D0, device inaccessible\"; thunderbolt tb_switch_reset   WARN storm (ctl.c:1131/1157).   15:56:02-29 amdgpu SMU mailbox timeouts, \"SMU load firmware failed\", GPU reset end ret=-22,   GPU Recovery Failed; 15:56:31 sdma0 ring timeout \u2192 second reset, devcoredump written. Fix candidates (pick after live test):   A) mem_sleep_default=s2idle \u2014 keeps PCIe links powered; standard workaround, higher idle      drain (~small on this hw). Test: `echo s2idle | sudo tee /sys/power/mem_sleep`, close      lid while docked, verify display comes back, then persist via GRUB_CMDLINE_LINUX_DEFAULT.   B) pcie_port_pm=off \u2014 stops D3cold on ports; heavier hammer, more idle power.   C) leave deep sleep but never suspend while docked \u2014 policy-only, fragile. Related: dock MST flakiness already documented in docs/kb/hardware-tony-macbook.md.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "root-cause chain and three concrete fix candidates with a live lid-close test before persisting GRUB config"
+    },
+    {
+      "n": 27,
+      "id": "micro-ai-input-polish",
+      "brief": "Hypothesis (Tony 2026-10-11): a small local model sits in front of each receiving AI and rewrites raw user input (ASR errors, Thai/Eng mix, fragments) into the format that AI performs best on \u2014 better accuracy AND fewer downstream tokens. Bench-first per model-eval procedure; adopt only on measured gain.",
+      "spec": "Build scripts/micro-bench/ cloning the scripts/voice-bench/ harness pattern:  1. fixtures/ \u2014 ~40 real-shape messy inputs + gold canonical form + expected downstream    result. Sources: ada ASR transcripts (the noisiest real input \u2014 mishearings, Thai    transliteration), kanban-style fragments, voice commands. Synthesized fixtures per    voice-bench precedent are acceptable.  2. variants.yml \u2014 {direct (baseline), micro-polish:<model>} where <model> tries: llama-router    on omen (existing), macbook Vulkan llama.cpp (host-roles offload lane), idc02. Each variant    = polish step (or none) -> same downstream call.  3. bench.py \u2014 per fixture: downstream-result match vs gold (exact/partial/none),    end-to-end latency, token cost (polish tokens + downstream tokens \u2014 the efficiency claim    is NET tokens, must count both).  4. report.py \u2014 reports/micro-polish/LATEST.md (variant x metric) + trend row + board comment.  Adopt gate (write into the report): polish adopted at an insertion point only if match-rate >= baseline AND net-token OR latency cost is neutral-or-better. If it only helps on ASR-class input, deploy scoped to that lane \u2014 not a universal layer.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "build scripts/micro-bench/ with fixtures, variants, bench and report; adoption is gated only by measured net gain"
+    },
+    {
+      "n": 28,
+      "id": "ncm-jev-p0-replay-contract",
+      "brief": "Run the P0 stage of docs/kb/ncm-jev-nest-exploration-procedure.md: freeze corpus + worker contract, replay Sudoku/Thai fixtures through AR baseline / NCM / pinned LLM arms / JEV route-only / mixed candidates. Deterministic schema validity gate only; publish manifest.json+results.json+report.md+verdict.json+education.html packet. No GPU, no production route changes.",
+      "spec": "Per docs/kb/ncm-jev-nest-exploration-procedure.md P0: (1) freeze corpus \u2014 existing Sudoku + Thai fixtures + fixed short prompts, frozen before running; (2) implement common worker contract JSON (task_id,input,candidate,model_id,model_revision,prompt_hash,seed,output,latency_ms,tokens_in,tokens_out,verdict,artifact_ref); (3) arms: small Thai AR baseline, NCM generator, each pinned LLM generator as separate arm, JEV route-only, JEV route + selected candidate, bounded parallel + deterministic verifier; (4) pin model/revision/tokenizer/quantization/hardware per arm; (5) P0 gate = deterministic schema validity + reproducible replay from manifest.json without provider calls; (6) publish standard packet: manifest.json, results.json, report.md, verdict.json, education.html. Explicitly NO account upgrade, paid GPU, or paid inference; GPU stages stay blocked until authorized compute exists. NCM/JEV outputs never set allowed_paths/tools/credentials \u2014 Nest owns queueing.",
+      "source": "active",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "P0 procedure names the corpus freeze, worker schema, arms, deterministic gate and full packet; no paid or GPU dependency in P0"
+    },
+    {
+      "n": 29,
+      "id": "nest-manager-node",
+      "brief": "Tony 2026-10-09: \"Can the nest page include a report for all nest nodes on its host? What it is trying to do & progress, be brief. What if we make this report as a Nest manager node \u2014 when it exists, it takes authority for all ownerless lesser nodes it discovers, just like the polity AI. Then it generates a live report on cms.\" Maps directly onto the Asher governance tier: a per-host governor mind that adopts unclaimed students/lanes and reports fleet state to CMS, which auto-surfaces on /chaba-nest.",
+      "spec": "nest-mgr service (one per host; start idc03 + tony-omen + tony-dell):  DISCOVERY \u2014 a nest node is any of:   - systemd user unit matching nest patterns (jev|student|bankq|nest|     serve-*.py|openjev)   - a `serves:` endpoint in ada-pi tests/bench/topologies.yml `models:`/     `lanes:` that resolves to this host   - a live /metrics endpoint on a known nest port Ownership: a unit/env declaring NEST_OWNER (or a kanban card claim) owns the node; everything else is OWNERLESS \u2192 the manager adopts it (registers in ~/.local/share/nest/manager-state.json, begins tracking). Adoption is observational in v1 \u2014 manager reports and health-checks, never restarts or enforces (leash principle in ssot.nest-training.yml promotion_gate).  REPORT \u2014 publish/update one CMS page per host (`nest-<host>`, e.g. `nest-idc03`) via the CMS write path used by report-distill. Per node, BRIEF: name \u00b7 kind (student/scorer/lane/brain) \u00b7 endpoint \u00b7 state (active|shadow|failed|parked) \u00b7 current goal (from its card/topology \u2014 e.g. \"shadow-scoring memory-bank routing\") \u00b7 progress (requests served, divergence count, last bench score \u2014 read /metrics or state file) \u00b7 owner (manager|card:<id>|unmanaged). Max 2 lines/node. Page refreshes on a 15-min timer + on state change.  SURFACE \u2014 /chaba-nest auto-picks these: the nest topic match regex `nest|polity|tony-ideas` already matches `nest-idc03` etc. \u2014 tiles land as PROPOSED via chaba-nest-build.py --discover (Tony accepts \u2192 pinned). No dashboard spec change needed.  VERIFICATION \u2014   - unit runs, manager-state.json has \u22653 adopted nodes on idc03     (jev-student, bankq-student, openjev-student)   - CMS page nest-idc03 exists with per-node rows   - --discover proposes the tile auto_done_when:   - file_exists: ~/.local/share/nest/manager-state.json   - command: curl -sf http://127.0.0.1:<cms>/api/pages/nest-idc03",
+      "source": "archive",
+      "label": false,
+      "kind": "umbrella_or_audit",
+      "label_reason": "open 'what if' proposal for a per-host manager adopting all ownerless nodes fleet-wide; no authorized bounded first deliverable"
+    },
+    {
+      "n": 30,
+      "id": "ocb-models-status-patch-durability",
+      "brief": "ada-ocb on idc02 runs @openchamber/web@2.7.3 with a hand-patch adding a models.status action + /api/openchamber/models/status route (LiteLLM gateway liveness probe). The patch is applied directly to files under ~/.local/node/lib/node_modules/@openchamber/web/build/ \u2014 any npm i -g (manual or openchamber-update.timer, monthly 1st) silently reverts it.",
+      "spec": "Context: 2026-11-20 incident \u2014 a hand-patch to node_modules added models.status (openchamber-control service.js/actions.js, self-update/openchamber-routes.js, runtime.js lazy controlService getter, server-frame/bootstrap-runtime.js) and initially crash-looped the service via an eager destructure TDZ bug (fixed in-place same day).  Durability problem: node_modules is not a source of truth. Next 'npm i -g @openchamber/web' (openchamber-update.service fires monthly, ExecStart now uses node24 npm --prefix=~/.local/node) restores pristine files and the feature vanishes with no warning.  Task: 1. Extract the current patch: diff the 5 modified files on idc02 (~/.local/node/lib/node_modules/@openchamber/web/build/...) against pristine @openchamber/web@2.7.3 (npm pack). Files: build/server/runtime.js, build/server/lib/server-frame/bootstrap-runtime.js, build/server/lib/openchamber-control/{service.js,actions.js}, build/server/lib/self-update/openchamber-routes.js. 2. Decide durable home (in order of preference): (a) upstream PR to the OpenChamber repo if it is public/forkable; (b) a patch file + postinstall/apply script in a repo (e.g. chaba stacks/ or ada-voice scripts/) that openchamber-update.service runs after npm i -g; (c) pin @openchamber/web version and document manual re-apply. 3. Wire the apply step into openchamber-update.service ExecStartPost (or a dedicated ocb-patch.service) on idc02 so updates cannot silently drop the feature. 4. Verify: reinstall @openchamber/web@2.7.3 into a scratch prefix, apply the durable mechanism, confirm /api/openchamber/models/status responds and openchamber.service stays active. 5. Record the mechanism in docs/ssot/infrastructure/ssot.audit.hosts.yml openchamber.service note.  Done when: a fresh npm install + the documented apply step yields a working models.status endpoint, and the update unit cannot regress it silently.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "five named patched files, pristine-version extraction and a durability fix with an explicit verification path"
+    },
+    {
+      "n": 31,
+      "id": "opencode-explicit-executor-routing",
+      "brief": "Ensure a request to use OpenCode is persisted, honored, audited, and never silently falls back to Devin.",
+      "spec": "Add an explicit executor contract for delegated cards: action.executor=opencode|devin|script|manual and optional action.agent_profile/model/target_host. Board-api must preserve and validate executor/profile fields; dispatcher/runner must honor executor=opencode, require OPENCODE_LANES=1 and a compatible runner, and fail closed or request reroute instead of silently falling back to Devin. Persist executor/provider/model/profile in task meta, card comms, usage.json, and closeout. The OpenCode path must create an isolated worktree/branch, run the selected profile/model, land the declared artifact, run the verifier, then merge/close only with exit evidence and durable proof. Add tests for explicit OpenCode, unavailable OpenCode, explicit Devin, and no executor (safe classifier fallback). Add a read-only smoke card proving the end-to-end flow. No production/write capability expansion in this card.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "field contract, fail-closed dispatcher behavior, tests for four cases and a read-only smoke are all specified"
+    },
+    {
+      "n": 32,
+      "id": "opencode-lane-regraduation",
+      "brief": "idc02 ~/.local/state/opencode-lane/stage.json: current_stage=S0 after manual rollback 2026-10-29 (S1 had 3 jobs done, review_due 2026-11-05 now overdue). OPENCODE_LANES=1 + JEV_LANE=1 are live in runner envs on idc02 and dell \u2014 the executor + closeout are proven (opencode-lane-branch-closeout, merged marker). But the stage gate throttles what classes may run: S0 = entry only. Path per lane_gate.py: re-run S1 supervised canary -> S2 five-job read-only -> S3 sampled prod -> S4 reversible writes -> S5 branch_code. S5 currently admits only STRONG_MODELS (fable-5.1, gemini-3-pro, gpt-5.2-codex \u2014 al",
+      "spec": "DECISION 2026-11-26 Tony: run S1 then S2, hold S5. S1 - re-run the canary on idc02 with the ops-readonly profile, quota 3, human watch, recording human_minutes. If promote_gate passes, S2 - five-job read-only pilot with independent_devin verification. Stop before S3 and report both gate results. Do NOT change STRONG_MODELS or admit any free model; S5 is reserved for Tony policy call. Done: gate evidence and human_minutes recorded on the card.",
+      "source": "active",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "Tony's 2026-11-26 decision fixes the scope: S1 then S2, hold S5, with quota, watch and gate evidence"
+    },
+    {
+      "n": 33,
+      "id": "opencode-session-audit-parity",
+      "brief": "Audit every OpenCode session since a marker for tool safety, artifact landing, claims/evidence, latency, and token metrics.",
+      "spec": "Build a read-only OpenCode session audit equivalent to the Chaba Voice transcript audit. Use an audit marker and inspect every OpenCode session/event file in the window, not only the newest. Report per session: prompt/task turns, model/provider, tool calls, denied/error calls, write/delete/commit/push attempts, artifact paths and durable landing, claims without evidence, context/cache/input/output tokens, wall/step latency, retries, mixed-focus/context contamination, and safety flags. Cross-check session claims against filesystem/Git/board artifacts; never trust final prose alone. Produce JSON + Markdown report, update marker only after successful audit, and file one Kanban card per durable artifact miss or safety issue. Reuse evals/opencode-lane and evals/shadow artifacts where possible. Acceptance: audit current S1/S2 OpenCode sessions, reconcile the promotion ledger vs shadow benchmark discrepancy, report pass/fail evidence, and add a repeatable command/test. Read-only; no session deletion or model changes.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "read-only audit with a named marker, per-session field list, cross-check method and acceptance target"
+    },
+    {
+      "n": 34,
+      "id": "opencode-verifiable-ops-pilot",
+      "brief": "Delegate a small set of real read-only ops reports to OpenCode and have Devin independently verify every artifact.",
+      "spec": "Run a minimum delegation pilot using fresh OpenCode sessions and the verified mcp-debug-readonly profile. Jobs: (1) host health snapshot, (2) storage dry-run candidate report, (3) dispatch worktree/task safety audit, (4) service/config drift report, (5) backup/log retention status. Each job must have target_host, exact JSON artifact schema, read-only tool allowlist, no mutation, and deterministic verifier. OpenCode produces the report; Devin independently verifies the artifact/evidence and marks pass/fail, without trusting OpenCode's narrative. Record input/cache/output tokens, wall time, retries, denied tools, artifact validity, Devin verification, and escalation. Send one Telegram summary only after all five results are verified. No production changes, cleanup apply, deployments, secrets, or broad MCP tools. Acceptance: 5 artifacts landed, 5 independent Devin verifications, 0 mutations, 0 unverified completion claims; failures remain review with evidence.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "five named read-only jobs with artifact schema, independent verifier and a single Telegram summary gate"
+    },
+    {
+      "n": 35,
+      "id": "pattern-library-coding-research",
+      "brief": "Test the hypothesis: a big share of coding is match-and-transform. Build pattern library (mined from repo history) + JEV matcher + two application arms (hint/codemod), benchmark against existing eval corpus (same gates).",
+      "spec": "P1 pattern mine (leak-safe, terrology/mddb/chaba) -> mddb code-patterns collection + embeddings. P2 JEV matcher = semantic top-k over triggers. P3 arms: hint mode (pattern in prompt) + codemod mode (deterministic, T1 first: covered_by rule). P4 bench: arms 0-3 on existing corpus, same score.py + held-out tests, metrics pass/cost/latency. P5 every verified fix mined back. Anti-leak: never mine benchmark-task commits.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "P1-P5 phases name the collections, matcher, two arms, existing eval corpus and anti-leak rule"
+    },
+    {
+      "n": 36,
+      "id": "primer-efficacy-measurement",
+      "brief": "The lesson primer claims compounding (each failure makes the next dispatch smarter) but nothing measures it. Build scripts/board/primer_efficacy.py: an offline analysis over the card corpus + outcome docs that computes whether injected lessons correlate with better outcomes, and reports the numbers honestly.",
+      "spec": "Goal: prove or kill the primer's compounding claim with numbers, and produce the A/B design.  Build scripts/board/primer_efficacy.py (read-only analysis, runs anywhere with a chaba checkout):  Inputs: - docs/ssot/kanban/cards/*.yml \u2014 comms lines 'primer injected N lesson(s): <previews>', action.attempts, action.last_failure, action.verified, action.status, action.result, updated timestamps. - dispatch-outcome-*.md at repo root.  Metrics: - Coverage: % of dispatches since 2026-10-09 (primer launch) where >=1 lesson was injected; distribution of line counts. - Repeat-failure rate: for cards with a recorded failure after a primer injection, classify the failure's topic signature (keyword signature over last_failure/result, same tokenization the primer uses) and count how often a matching lesson class had been injected \u2014 i.e., did we fail on something we were warned about? - Success comparison: verified/merge rate for primer-era dispatches vs pre-primer era baseline \u2014 report raw numbers AND label the confounds (no causal claim). - Dead-primer rate: dispatches where 0 lines injected (corpus gaps).  Deliverables: - The script (idempotent, --json and --md output modes). - docs/ssot/jobs/kanban/<date>-primer-efficacy.yml job doc + reports/primer-efficacy-<date>.md with the computed table + verdict (supported / inconclusive / contradicted). - A/B design written into the report: run KANBAN_PRIMER=0 on a sample fraction of dispatches (propose the mechanism \u2014 e.g., hash(card_id)%k in kanban-dispatch) and which metric to watch.  Constraints: read-only on the corpus; never blocks anything; cite this analysis card in comms. Verify: script runs clean on the live corpus; report lands; spot-check 3 counted cases against the actual card YAML.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "named read-only script with concrete inputs, coverage/repeat-failure metrics and an A/B design deliverable"
+    },
+    {
+      "n": 37,
+      "id": "render-board-worktree-rglob-slow",
+      "brief": "Found via OPS-0127 test profiling: kanban-dispatch runs render-board.py after every card mutation; _outcome_index() does root.rglob('dispatch-outcome-*.md') for EVERY dispatch-wt-* sibling of the repo. On hosts with 15+ worktrees this is ~60-100s per render, every dispatch pass. Tests now noop it; production still pays it.",
+      "spec": "Fix _outcome_index in scripts/render-board.py: the per-worktree rglob exists to find dispatch-outcome files written inside dispatch worktrees. Options: (a) index only worktrees with recent mtimes (e.g. skip dirs untouched >24h), (b) maintain a single index file updated at dispatch close-out instead of scanning, (c) cap the worktree set to active ones from /queue or runner state, (d) accept a --no-outcomes fast path for the kanban-dispatch inline render and let the dedicated chaba-board-render job do the full scan. Measure first: time render-board.py on idc03 (served) and tony-omen.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "one named function, four fix options and a measure-first step on two named hosts"
+    },
+    {
+      "n": 38,
+      "id": "runner-agent-primer-coverage",
+      "brief": "primer-efficacy measurement (2026-11-09 report): only kanban-dispatch.build_task injects KNOWN_PITFALLS \u2014 15/41 dispatches post-launch. runner-agent.py (the dominant lane, ~893 dispatches, ~96%) builds spec+RAILS with no primer at all. Wire the primer into the runner-agent devin path.",
+      "spec": "Evidence: reports/primer-efficacy-2026-11-09.md + docs/ssot/jobs/kanban/2026-11-09-primer-efficacy.yml (primer-efficacy-measurement card).  Gap: scripts/board/runner-agent.py (~line 1816, the devin-path fallback) builds spec + RAILS for the task text \u2014 no lp.build call, no KNOWN_PITFALLS, no RETRY_RAILS equivalent (compare its RAILS constant vs kanban-dispatch TASK_RAILS/RETRY_RAILS). runner-agent carries ~96% of dispatches, so the lesson loop effectively never fires.  Implement (pick the cleaner of): A. Extract the task-composition from kanban-dispatch.build_task (spec + TASK_RAILS + KNOWN_PITFALLS + RETRY_RAILS + REPORT_RAILS) into a shared helper both callers use \u2014 single source, future rails land in both lanes. B. Minimal: in runner-agent's devin-path task build, call lp.build(card, HOST, repo, REPO-root) and append lp.format_block lines after its RAILS block; add a retry-failure block mirroring RETRY_RAILS when action.attempts>0 or last_failure is set. Prefer A if the import boundary is clean (both live in scripts/board); keep the primer warn-only + KANBAN_PRIMER=0 honored, and log injected lines to card comms like kanban-dispatch start_pending does.  Scope note (record the decision in the outcome doc): inject primer ONLY on the devin path \u2014 opencode/kk_mac lanes have bounded profile contracts where extra prompt blocks could break the contract. Do NOT inject into start_opencode_lane or start_kk_mac_lane.  Verify: unit test or smoke \u2014 build a card task on the runner-agent devin path and show KNOWN_PITFALLS renders; pytest tests/board green; comms log shows injected lines on the next claimed card.",
+      "source": "archive",
+      "label": true,
+      "kind": "ready",
+      "label_reason": "two concrete implementation options (shared helper or minimal call) with evidence line and verification intent"
+    },
+    {
+      "n": 39,
+      "id": "trade-docs-education-migration",
+      "brief": "Migrate ~/CascadeProjects/trade/docs into WP lessons + wiki Education + one news milestone, drafting on the $0 free lane.",
+      "spec": "Migrate the trade system docs (~/CascadeProjects/trade/docs, ~40 pages, indexed in trade/.docs-mcp/documents.json) into the wiki education + news surfaces, with drafting done on the FREE lane ($0 models).  TARGET SURFACES (all via board-api doors \u2014 agents never hold WP/wiki creds): - Education lessons: POST /lesson (scripts/lesson-add.py) \u2014 WP lesson CPT, auto-mirrored to MDDB chaba-lessons. Existing family: trade-map hub + trade-architecture, trade-data-sources, trade-signals-backtest, trade-gold-thb. Upsert by topic slug; extend scripts/lesson-drift-map.yml coverage + SERIES['trade']='Trade' in scripts/wiki-lesson-migrate.py. - Wiki Education: namespace on wiki.h3 via /publish sink wiki-education (scripts/wiki-lesson-migrate.py --apply --only trade) after LocalSettings gate exists. - News: ONE milestone event via POST /publish kind=news (requires confidence=verified + evidence links) when migration completes \u2014 NOT per lesson (noise policy).  FREE LANE: executor=opencode / lane=free_lane -> litellm/gemini-3.5-flash-lite or opencode/*-free / or-free-nemotron-*. Constraint found 2026-11-13: ~/CascadeProjects/trade is NOT a git repo, so no dispatch worktree \u2014 drafting runs host-side via `opencode run` headless (gh-radar leaf precedent) inside a type:script card on tony_dell (has opencode + litellm-chaba.env + trade checkout; idc02 also has all three).  ORDER: (1) build scripts/trade-lesson-migrate.py [card trade-lesson-migrate-script], (2) per-topic draft cards [trade-lesson-*], (3) wiki Education mirror, (4) news milestone, (5) update trade-map hub lesson inventory + lesson-drift-map.yml so the daily drift check covers new topics.  Gate per topic: lesson slug returned by /lesson + drift-map entry present. Flash-lite is single-doc->single-lesson only; Thai prose and multi-step reasoning escalate to devin.",
+      "source": "active",
+      "label": false,
+      "kind": "blocked_by",
+      "label_reason": "wiki publish waits on a LocalSettings gate and the news event requires verified confidence plus evidence links"
+    },
+    {
+      "n": 40,
+      "id": "trade-lesson-ui-integration",
+      "brief": "Distill trade docs (features/ui/* (TRADECANVAS_INTEGRATION, TRADECANVAS_QUICKSTART, WICK_INTEGRATION, UI_COMPARISON_EVALUATION, TRADING_TERMINAL_INTEGRATION, TRADING_TERMINAL_QUICKSTART)) into lesson trade-trade-ui; drafting on the $0 free lane via trade-lesson-migrate.py.",
+      "spec": "Free-lane draft+publish for trade docs topic 'trade-ui' (parent: trade-docs-education-migration / OPS-0102; depends on trade-lesson-migrate-script / OPS-0103).  Executor note: pinned devin because the board-api /card door cannot yet create type:script cards (ACTION_TYPES dispatch|manual, and action.script is not in ACTION_KEYS) and opencode profiles all deny bash \u2014 the actual LLM drafting inside the script still runs on the FREE lane (opencode run + litellm/gemini-3.5-flash-lite). If a script-card door lands first, convert to type:script host:tony_dell (or idc02 \u2014 both have opencode + litellm-chaba.env + ~/CascadeProjects/trade).  Work: on a host with the trade checkout + opencode (tony_dell or idc02), run `python3 scripts/trade-lesson-migrate.py --topic trade-ui --apply` from the synced chaba checkout. Source pages: features/ui/* (TRADECANVAS_INTEGRATION, TRADECANVAS_QUICKSTART, WICK_INTEGRATION, UI_COMPARISON_EVALUATION, TRADING_TERMINAL_INTEGRATION, TRADING_TERMINAL_QUICKSTART)  Gate: exit=0 AND /lesson op:list shows a lesson for topic trade-trade-ui AND scripts/lesson-drift-map.yml has a trade-trade-ui entry. On opencode failure: review with run.log tail \u2014 do NOT retry silently; escalate to devin if the free model can't handle the doc set.",
+      "source": "active",
+      "label": false,
+      "kind": "blocked_by",
+      "label_reason": "explicit dependency on trade-lesson-migrate-script / OPS-0103 and on a host with the trade checkout"
+    }
+  ]
+}
