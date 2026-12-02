@@ -417,6 +417,46 @@ sessions:
         title: Deploy fleet-standard 8G zstd zram at priority 100 ahead of the nvme swap partition
     kb_items:
       - AGENTS.md "Devin on tony-dell — Memory pressure, earlyoom & post-upgrade restart (learned 2026-12-01)"
+  - date: "2026-12-02"
+    focus: Fleet hygiene arc — ansible audit, workspace+remote GC, stale-PR rescue, host fixes (mn01 net, omen GUI)
+    source: Tony requests across session — ansible usage audit, "process the stale", "sweep", "please proceed all in order", "ops-1631", "cms automation", "dig it" (mn01), "use ansible to fix", "tony-omen text screen", "process both", "tidy & close"
+    plan:
+      - Audit ansible fleet tooling coverage and close gaps
+      - Remediate fleet version drift found by new probes
+      - GC local worktrees/branches then remote branches
+      - Work the 4-item queue: stale PRs, rescue/* review, repeat-asks, backlog triage
+      - Fix mn01 chaba-repo-sync failure, omen text screen, dead CMS automations
+    done:
+      - Ansible groups opencode_hosts/openchamber_hosts defined; version-reporting opencode probe + devin_cli capability; runner split documented (167d8c7b128, 0191f312105)
+      - Fleet converged: devin CLI 3000.15.14 on idc02/idc03, idc02 opencode v1-clobber fixed to v2.4.2, @opencode/cli pinned 2.4.3 (36849575fad); DEV-1567 closed
+      - Local GC: 46->3 worktrees, 73->16 branches; 14 dirty worktrees rescued to origin rescue/* branches; AUD-1589 closed
+      - Remote GC: ~1,223 branches deleted (918 merged + 62 patch-equiv + 243 option-B); origin 1,244->14 refs; OPS-1610 closed; rescue/* reviewed (dispatch WIP residue) then deleted per Tony
+      - Stale PRs: #164 landed as 3ad862f647d (gh-radar declare), #160/#181 superseded — all closed with comments
+      - 4 orphan bkk-traffic CMS automations disabled via production MDDB /add (NOT mddb MCP add_document — writes to different instance, verified trap)
+      - mn01 chaba-repo-sync: root-caused to wedged NetworkManager (LAN+WAN+DNS dead, ARP chaos, tailscale alive); fixed remote via ansible vaulted become — no physical access needed; OPS card updated
+      - tony-omen: multi-user.target since Oct 23 -> set-default+isolate graphical.target, gdm active; AUD-1640 carded for boot-target audit gap
+      - Job-health triage: removed stale units chaba-review-digest (idc03, merged into board-janitor Nov 9) + timer-health-converge (idc02, declared tony_dell only); declared devin-taskdir-prune on idc03+tony_dell (7511d2d9bf3)
+      - Learned: card notes go stale when the sweep itself fails — job-health-sweep OOM-killed twice on memory-pressured idc03 (12/15Gi, 7.4/11Gi swap); verified journals before carding phantom failures; MEM-1646 filed (high)
+    follow_up:
+      - MEM-1646 (high): job-health-sweep OOM on idc03 — lighten script or relieve memory; board notes unreliable until it completes
+      - OPS-1636: net-wedge watchdog carded (controller-side NM restart via vaulted become)
+      - AUD-1640: boot-target/display-manager audit gap carded
+      - OPS-1631: idc03 drift clean; macbook iphone-usb half clears when tony-macbook-net.yml converge lands
+      - kk-mac offline (last seen ~54m at check) — runner-auto card will recur until host wakes
+      - tony-dell fallback pane web 2.8.1 vs declared 2.8.0 (INFO-only, pending fallback-retire decision)
+      - Tony in-flight ansible work in exec checkout: restic_backup group (OPS-1566), wifi-profiles + config-drift-audit (SYS-1638/OPS-1649) — commits landing as 7cfef88e0cf/afa940833f4
+    next_action: MEM-1646 dispatch or manual fix; then board is clear for whatever Tony picks next
+    decisions:
+      - id: remote-gc-option-b
+        title: Delete all unmerged remote branches except rescue/*, chaba.h3, live-local, open-PR heads
+      - id: rescue-branches-delete
+        title: rescue/* content reviewed = abandoned dispatch WIP residue — safe to delete (done 2026-12-02)
+      - id: runner-split-keep-both
+        title: Keep host-ready-check.py (weekly alerter) + verify-host-software.yml (on-demand audit) — documented in ssot.host-software.yml
+    kb_items:
+      - MDDB mddb MCP add_document writes to different instance than production /add API — verify via /get before trusting MCP writes on ada-cms-* collections
+      - ansible become works fleet-wide via vaulted ansible_become_password (inventory/host_vars/*/vault.yml) — remote NM/service fixes need no physical access
+      - job-health-sweep card notes are only as fresh as the sweep's last completed run — verify journals before acting on failure lists
 
 related_files:
   - docs/ssot/ssot.focus.current.yml
