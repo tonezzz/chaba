@@ -15,6 +15,7 @@
       /home/tony/.local/share/chaba/retired/yolo/{{ yolo_backup_stamp }}
     yolo_recovery_backup_roots: []
     yolo_unit_dir: /home/tony/.config/systemd/user
+    yolo_tony_uid: 1000
     yolo_units_by_host:
       tony-omen:
         - yolo-detect.service
@@ -282,10 +283,30 @@
 
     - name: Stop and disable installed YOLO user services
       ansible.builtin.shell: |
-        active=$(systemctl --user is-active {{ item.item }} 2>/dev/null || true)
-        enabled=$(systemctl --user is-enabled {{ item.item }} 2>/dev/null || true)
-        if [ "$active" = active ]; then systemctl --user stop {{ item.item }}; fi
-        if [ "$enabled" = enabled ]; then systemctl --user disable {{ item.item }}; fi
+        active=$(sudo -u tony env \
+          XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }} \
+          DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus \
+          systemctl --user is-active {{ item.item }} 2>/dev/null || true)
+        enabled=$(sudo -u tony env \
+          XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }} \
+          DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus \
+          systemctl --user is-enabled {{ item.item }} 2>/dev/null || true)
+        if [ -z "$active" ] || [ -z "$enabled" ]; then
+          echo "could not read user-unit state for {{ item.item }}" >&2
+          exit 1
+        fi
+        if [ "$active" = active ]; then
+          sudo -u tony env \
+            XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }} \
+            DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus \
+            systemctl --user stop {{ item.item }}
+        fi
+        if [ "$enabled" = enabled ]; then
+          sudo -u tony env \
+            XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }} \
+            DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus \
+            systemctl --user disable {{ item.item }}
+        fi
         printf 'active=%s enabled=%s\n' "$active" "$enabled"
       args:
         executable: /bin/bash
@@ -294,15 +315,8 @@
         - yolo_retire_approved | bool
         - not ansible_check_mode
         - item.stat.exists
-      environment:
-        XDG_RUNTIME_DIR: "/run/user/{{ ansible_user_uid | default(1000) }}"
-        DBUS_SESSION_BUS_ADDRESS: >-
-          unix:path=/run/user/{{ ansible_user_uid | default(1000) }}/bus
-      become: true
-      become_user: tony
       register: yolo_unit_stop
-      changed_when: >-
-        'active=active' in stdout or 'enabled=enabled' in stdout
+      changed_when: true
 
     - name: Remove the installed YOLO user unit after backup
       ansible.builtin.file:
@@ -316,13 +330,16 @@
 
     - name: Reload user systemd after unit removal
       ansible.builtin.command:
-        argv: [systemctl, --user, daemon-reload]
-      environment:
-        XDG_RUNTIME_DIR: "/run/user/{{ ansible_user_uid | default(1000) }}"
-        DBUS_SESSION_BUS_ADDRESS: >-
-          unix:path=/run/user/{{ ansible_user_uid | default(1000) }}/bus
-      become: true
-      become_user: tony
+        argv:
+          - sudo
+          - -u
+          - tony
+          - env
+          - "XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }}"
+          - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus"
+          - systemctl
+          - --user
+          - daemon-reload
       changed_when: false
       when:
         - yolo_retire_approved | bool
@@ -353,12 +370,46 @@
       when:
         - inventory_hostname == "idc02"
         - yolo_retire_approved | bool
-      notify:
-        - Validate web Caddy
-        - Reload web Caddy
 
-    - name: Apply Caddy reload before consumer verification
-      ansible.builtin.meta: flush_handlers
+    - name: Validate idc02 edge Caddy after YOLO route retirement
+      ansible.builtin.command:
+        argv:
+          - sudo
+          - -u
+          - tony
+          - env
+          - "XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }}"
+          - podman
+          - exec
+          - caddy-edge
+          - caddy
+          - validate
+          - --config
+          - /etc/caddy/Caddyfile
+      changed_when: false
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+
+    - name: Reload idc02 edge Caddy with the retired YOLO route
+      ansible.builtin.command:
+        argv:
+          - sudo
+          - -u
+          - tony
+          - env
+          - "XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }}"
+          - podman
+          - exec
+          - caddy-edge
+          - caddy
+          - reload
+          - --config
+          - /etc/caddy/Caddyfile
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
 
     - name: Remove the installed YOLO app mirror after backup
       ansible.builtin.file:
@@ -410,29 +461,3 @@
         - inventory_hostname == "idc02"
         - yolo_retire_approved | bool
         - not ansible_check_mode
-
-  handlers:
-    - name: Validate web Caddy
-      ansible.builtin.command:
-        argv:
-          - podman
-          - exec
-          - web
-          - caddy
-          - validate
-          - --config
-          - /etc/caddy/Caddyfile
-      changed_when: false
-      when: inventory_hostname == "idc02"
-
-    - name: Reload web Caddy
-      ansible.builtin.command:
-        argv:
-          - podman
-          - exec
-          - web
-          - caddy
-          - reload
-          - --config
-          - /etc/caddy/Caddyfile
-      when: inventory_hostname == "idc02"
