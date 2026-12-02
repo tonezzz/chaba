@@ -1,7 +1,7 @@
 id: config-drift-audit
 title: Ansible config drift — codified host config diverged
 column: review
-updated: 2026-12-02 13:12
+updated: 2026-12-02 18:32
 brief: Automated drift sweep (scripts/ops/config-drift-audit.py) ran the codified host-config playbooks in report
   mode and found divergence. Each comment names the playbook/host and the drift detail. Converge with the playbook's
   *_apply run; the card auto-closes when green.
@@ -39,3 +39,10 @@ comms:
 
     Remaining drift: tony-macbook-net.yml @ tony-macbook iphone-usb profile — overlaps Tony''s uncommitted playbook
     edits in the exec checkout (drift-verdict tasks); left alone deliberat'
+- at: 2026-12-02 18:32
+  from: chaba
+  text: "[config-drift-audit 2026-12-02 18:27] drift signature changed:\n- tony-macbook-net.yml @ tony-macbook:
+    drift — iphone-usb profile missing or property drift\n  fix: cd ~/CascadeProjects/chaba/ansible && ansible-playbook
+    -i inventory/hosts.yml playbooks/tony-macbook-net.yml --limit tony-macbook -e tony_macbook_net_apply=true\n-
+    tony-dell-base.yml @ tony-dell: error — no DRIFT-AUDIT verdict emitted\n  fix: cd ~/CascadeProjects/chaba/ansible
+    && ansible-playbook -i inventory/hosts.yml playbooks/tony-dell"
