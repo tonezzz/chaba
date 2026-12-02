@@ -16,8 +16,8 @@ async function getQueueStatus() {
 }
 
 async function processNextJob() {
-  // Get next pending job
-  const job = await db.getNextPendingJob();
+  // Atomically claim next pending job (already marked 'running')
+  const job = await db.claimNextJob();
 
   if (!job) {
     console.log("No pending jobs");

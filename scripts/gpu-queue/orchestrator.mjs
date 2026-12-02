@@ -11,8 +11,8 @@ const IMAGEN2_URL = process.env.GPU_IMAGEN2_URL || "http://tony-omen:8000";
 const TXT2VID_URL = process.env.GPU_TXT2VID_URL || "http://tony-omen:8002";
 
 async function processNextJob() {
-  // Get next pending job
-  const job = await db.getNextPendingJob();
+  // Atomically claim next pending job (already marked 'running')
+  const job = await db.claimNextJob();
 
   if (!job) {
     console.log("No pending jobs");
@@ -20,9 +20,6 @@ async function processNextJob() {
   }
 
   console.log(`Processing job ${job.id}: ${job.type}`);
-
-  // Mark as running
-  await db.updateJobStatus(job.id, "running");
 
   return job;
 }

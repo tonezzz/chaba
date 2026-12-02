@@ -23,7 +23,7 @@ async function processNextJob() {
 
   try {
     isProcessing = true;
-    const job = await db.getNextPendingJob();
+    const job = await db.claimNextJob();
 
     if (!job) {
       console.log("No pending jobs to process");
@@ -50,11 +50,27 @@ async function processNextJob() {
   }
 }
 
+const STALE_JOB_MAX_AGE_SECONDS = Number(process.env.GPU_QUEUE_STALE_SECONDS || 1800);
+
+async function reapStaleJobs(context) {
+  try {
+    const reaped = await db.reapStaleRunningJobs(STALE_JOB_MAX_AGE_SECONDS);
+    if (reaped.length) {
+      console.log(`${context}: reaped ${reaped.length} stale running job(s): ${reaped.join(",")}`);
+    }
+  } catch (error) {
+    console.error(`${context}: stale-job reap failed:`, error.message);
+  }
+}
+
 async function startAutoProcessor() {
   console.log("Starting automatic GPU queue processor...");
   console.log(`Processing interval: ${PROCESSING_INTERVAL_MS}ms`);
   console.log(`Max consecutive errors: ${MAX_CONSECUTIVE_ERRORS}`);
   console.log(`Error backoff: ${ERROR_BACKOFF_MS}ms`);
+
+  await reapStaleJobs("startup");
+  setInterval(() => reapStaleJobs("periodic"), 5 * 60 * 1000);
 
   // Process immediately on start
   await processNextJob();

@@ -71,6 +71,53 @@ export async function getNextPendingJob() {
   return result.rows[0] || null;
 }
 
+// Atomically claim the next pending job: single UPDATE ... FOR UPDATE
+// SKIP LOCKED so concurrent processors (gpu-queue API loop and
+// gpu-queue-processor) can never grab the same row. Returns the claimed
+// job already marked 'running', or null when the queue is empty.
+export async function claimNextJob() {
+  const result = await pool.query(
+    `UPDATE gpu_queue_jobs
+     SET status = 'running', started_at = NOW()
+     WHERE id = (
+       SELECT id FROM gpu_queue_jobs
+       WHERE status = 'pending'
+       ORDER BY priority DESC, created_at ASC
+       LIMIT 1
+       FOR UPDATE SKIP LOCKED
+     )
+     RETURNING *`
+  );
+  return result.rows[0] || null;
+}
+
+// Release a claimed job back to pending (e.g. rate-limited before start).
+export async function releaseJob(id) {
+  await pool.query(
+    `UPDATE gpu_queue_jobs
+     SET status = 'pending', started_at = NULL
+     WHERE id = $1 AND status = 'running'`,
+    [id]
+  );
+}
+
+// Reap jobs stuck in 'running' longer than maxAgeSeconds. Covers crashes
+// and container restarts mid-job, which previously left rows 'running'
+// forever (OPS-1639: jobs 638/706/707).
+export async function reapStaleRunningJobs(maxAgeSeconds = 1800) {
+  const result = await pool.query(
+    `UPDATE gpu_queue_jobs
+     SET status = 'failed',
+         error = TRIM(COALESCE(error, '') || ' [reaped: stale running job]'),
+         completed_at = NOW()
+     WHERE status = 'running'
+       AND started_at < NOW() - ($1 * INTERVAL '1 second')
+     RETURNING id`,
+    [maxAgeSeconds]
+  );
+  return result.rows.map((r) => r.id);
+}
+
 // Update job status
 export async function updateJobStatus(id, status, error = null) {
   const updates = ["status = $1"];

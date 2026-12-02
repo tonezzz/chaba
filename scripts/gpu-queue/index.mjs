@@ -509,8 +509,25 @@ async function checkGPUStatus() {
 }
 
 // Start queue processor with direct API calls (no MCP required)
+const STALE_JOB_REAP_INTERVAL_MS = 5 * 60 * 1000;
+const STALE_JOB_MAX_AGE_SECONDS = Number(process.env.GPU_QUEUE_STALE_SECONDS || 1800);
+
+async function reapStaleJobs(context) {
+  try {
+    const reaped = await db.reapStaleRunningJobs(STALE_JOB_MAX_AGE_SECONDS);
+    if (reaped.length) {
+      console.log(`${context}: reaped ${reaped.length} stale running job(s): ${reaped.join(",")}`);
+    }
+  } catch (error) {
+    console.error(`${context}: stale-job reap failed:`, error.message);
+  }
+}
+
 async function startQueueProcessor() {
   console.log("Starting GPU-aware queue processor...");
+
+  await reapStaleJobs("startup");
+  setInterval(() => reapStaleJobs("periodic"), STALE_JOB_REAP_INTERVAL_MS);
 
   while (true) {
     try {
@@ -526,18 +543,18 @@ async function startQueueProcessor() {
         continue;
       }
 
-      const job = await db.getNextPendingJob();
+      const job = await db.claimNextJob();
 
       if (job) {
         // Check rate limits for job type
         if (!canProcessJobType(job.type)) {
-          console.log(`Rate limit reached for ${job.type}, skipping`);
+          console.log(`Rate limit reached for ${job.type}, releasing claim`);
+          await db.releaseJob(job.id);
           await new Promise((resolve) => setTimeout(resolve, 3000));
           continue;
         }
 
         console.log(`Processing job ${job.id}: ${job.type}`);
-        await db.updateJobStatus(job.id, "running");
 
         try {
           if (job.type === "imagen2") {
