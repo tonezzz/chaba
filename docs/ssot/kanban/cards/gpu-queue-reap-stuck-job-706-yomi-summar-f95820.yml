@@ -1,0 +1,22 @@
+id: gpu-queue-reap-stuck-job-706-yomi-summar-f95820
+title: 'gpu-queue: reap stuck job 706 (yomi_summary running ~2d) + investigate yomi_summary failure rate'
+column: backlog
+updated: 2026-12-02 16:19
+priority: medium
+tags:
+- tony-dell
+- gpu-queue
+- yomi
+spec: On tony-dell, gpu-queue container (:3001) reports job 706 yomi_summary running since 2026-11-30. Investigate
+  why it never completes, check gpu-queue-processor and the GPU workers on tony-omen (100.75.102.88:8008), and add
+  a stuck-job reaper if none exists. Also triage the 191 lifetime yomi_summary failures.
+note: 'Found during systemwide status sweep 2026-12-02. gpu-queue /health shows job id 706 (type=yomi_summary, started_at
+  2026-11-30T04:02:47Z) still running ~2 days — almost certainly hung/stuck. Lifetime stats: yomi_summary completed=248
+  failed=191 running=3. Tasks: (1) verify job 706 is actually stuck (check gpu-queue-processor logs / worker on
+  tony-omen), (2) add reap/timeout logic for jobs running beyond a threshold, (3) sample recent yomi_summary failures
+  for a common cause.'
+ref: OPS-1639
+comms:
+- at: 2026-12-02 16:19
+  from: devin
+  text: card captured via board-api
