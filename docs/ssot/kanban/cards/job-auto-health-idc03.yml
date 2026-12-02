@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-03 00:25
+updated: 2026-12-03 02:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -231,5 +231,15 @@ comms:
     — consecutive-failures:4 — journal: 50 attempt(s), 46 success(es), consec-fail=4 — last error: ''Failed with
     result ''timeout'''''
   req: jhs-idc03-chaba-tony-ideas-new-e0
+- at: 2026-12-03 02:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-standard-drift (Standard-drift digest -> CMS standard-drift)
+    — consecutive-failures:3 — journal: 27 attempt(s), 24 success(es), consec-fail=3 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-standard-drift-new-e0
+- at: 2026-12-03 02:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:4), now green.'
+  req: jhs-idc03-chaba-tony-ideas-rec-e1
 action:
   status: done
