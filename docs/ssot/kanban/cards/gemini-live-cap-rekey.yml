@@ -1,7 +1,7 @@
 id: gemini-live-cap-rekey
 title: 'Un-latch lane tony: Gemini monthly cap + key rotation'
-column: backlog
-updated: 2026-12-01 19:34
+column: done
+updated: 2026-12-02 17:47
 ref: ADA-0761
 comms:
 - at: 2026-10-20 20:08
@@ -264,6 +264,16 @@ comms:
     in the opencode picker configs (20 litellm models now). gemini-3.1-pro-free still 429s. This card''s blocker
     is unchanged: it needs Tony''s new paid-project key for the ada-voice tony lane ProviderCapLatched state — a
     different cap surface than the LiteLLM gateway spend cap.'
+- at: 2026-12-02 17:47
+  from: devin
+  text: 'REKEY DONE 2026-12-02 (Devin): new paid-project key entered via Ansible vault — never touched chat. Path:
+    Tony dropped key at tony-dell ~/.config/secrets/gemini_api_key_tony.txt -> encrypted into idc03 vault secrets_vault[gemini-keys.env].vars.GEMINI_API_KEY_TONY
+    (fp 9c8a82ea4d -> 8095ec53e41f), committed+pushed (chaba 7eddba9dec1), applied via secrets-converge.yml --limit
+    idc03 -e secrets_apply=true. ALSO updated ~/.config/secrets/tony-ha/backend.env GEMINI_API_KEY (the file ada-ha-tony
+    actuall'
+- at: 2026-12-02 17:47
+  from: devin
+  text: closed by devin
 spec: 'Goal: Un-latch the tony lane in ada-voice by putting a new paid-project Gemini key into idc03 at ~/.config/secrets/
   (following ~/.config/secrets/gemini-keys.template.env) and clearing the ProviderCapLatched state in ~/CascadeProjects/ada-voice/data/lane-budget.json.
   Host: idc03. Repo: ada-voice. Constraints: Keys are pending from Tony via the specified template path; do not
@@ -287,7 +297,7 @@ requests:
   answer: wait — wait for the 2026-12-01 rollover (recommended; no spend)
   executed: 2026-11-12 hold
 action:
-  status: idle
+  status: done
   type: dispatch
   lane: manual
   lane_source: kw
