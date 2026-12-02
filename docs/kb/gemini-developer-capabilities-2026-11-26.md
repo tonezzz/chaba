@@ -8,7 +8,7 @@ status: living — re-check the catalog before reusing any model ID
 Pointer-first record for the board card
 `gemini-dev-capabilities-research-2026-11-26` (ADA-1440). Published to
 `Education:Gemini-Developer-Capabilities-2026-11-26` through the board-api
-`wiki-education` sink (revision 5, MediaWiki revid 809, 2026-11-27).
+`wiki-education` sink (latest: revision 7, MediaWiki revid 886, 2026-12-02).
 **Research only — no key, billing, gateway, or model-pin changes were made.**
 
 ## Why this exists
@@ -225,11 +225,11 @@ Keep preflight preconditions and human dispatch approval; do not adopt a
 threshold from this set. Evidence:
 `scripts/voice-bench/results/g4-decision-gate-spec60-graded.json`.
 
-### Out-of-sample false-negative check (2026-11-30) — local KB only — not published to wiki (revid 853 remains current)
+### Out-of-sample false-negative check (2026-11-30)
 
-A fifth set of 40 cards (29 READY / 11 NOT_READY), disjoint by card ID and normalized brief from every earlier Decisions set, was hand-audited from brief+spec alone and sent in one batched `noul` call using the same prompt template as the spec60 arm. Free-tier key from env; zero output tokens. At the fixed 0.5 threshold: **TP 20, FN 9, TN 9, FP 2**, accuracy 0.725, approve precision 0.9091, approve recall 0.6897. The false-negative rate is **9/29 = 0.3103 (Wilson 95% CI 0.1728–0.4923)**, which confirms out-of-sample the ~30% FN side seen in the exploratory spec60 calibration (12/40). An earlier malformed call (all questions numbered "card 1") produced one constant answer and is preserved as an invalid artifact, excluded from grading.
+A fifth disjoint set of 40 cards (29 READY / 11 NOT_READY), disjoint by card ID and normalized brief from every earlier Decisions set, was hand-audited from brief+spec alone and sent in one batched `noul` call using the same prompt template as the spec60 arm. Free-tier key from env; zero output tokens. At the fixed 0.5 threshold: **TP 20, FN 9, TN 9, FP 2**, accuracy 0.725, approve precision 0.9091, approve recall 0.6897. The false-negative rate is **9/29 = 0.3103 (Wilson 95% CI 0.1728–0.4923)**, which confirms out-of-sample the ~30% FN side seen in the exploratory spec60 calibration (12/40). An earlier malformed call (all questions numbered "card 1") produced one constant answer and is preserved as an invalid artifact, excluded from grading. Published to wiki as revision 7 (revid 886, 2026-12-02).
 
-Caveats: N=29 positives is small, the two false approvals sit on ambiguous decision-gated cards, and this is research only — no threshold tuning, no gate adoption, no wiki publish. Human dispatch approval and `ada_preflight` preconditions remain authoritative. Evidence: `scripts/voice-bench/results/g4-decision-gate-fnfresh-{dataset,payload,response,graded}.json`, `g4-decision-gate-fnfresh-review.txt`, and job SSOT `docs/ssot/jobs/devnest/2026-11-30-decision-gate-fn-fresh.yml`.
+Caveats: N=29 positives is small, the two false approvals sit on ambiguous decision-gated cards, and this is research only — no threshold tuning, no gate adoption. Human dispatch approval and `ada_preflight` preconditions remain authoritative. Evidence: `scripts/voice-bench/results/g4-decision-gate-fnfresh-{dataset,payload,response,graded}.json`, `g4-decision-gate-fnfresh-review.txt`, and job SSOT `docs/ssot/jobs/devnest/2026-11-30-decision-gate-fn-fresh.yml`.
 
 ### Managed Agents
 
