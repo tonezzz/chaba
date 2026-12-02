@@ -1,7 +1,7 @@
 id: kk-external-drive-gdrive-backup
 title: KK external drive (DATA_KK KAK) → gdrive backup — initial copy in flight
 column: backlog
-updated: 2026-12-02 10:29
+updated: 2026-12-02 13:29
 brief: KK's 1TB exFAT drive on tony-macbook is being backed up to gdrive:KK-External-Backup by an opencode session
   on idc02. Dry-run phase, nothing uploaded yet.
 priority: high
@@ -76,6 +76,13 @@ comms:
   from: chaba
   text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
     — doing means a live claim exists'
+- at: 2026-12-02 13:29
+  from: devin
+  text: '2026-12-02 update: yesterday''s ''19,391 failed files'' was a misdiagnosis — the enclosure dropped off
+    USB at 12:25:36 (bridge re-enumerated but disk never spun up), so rclone burned through the remaining manifest
+    against a dead mount. Real pre-drop error count was ~0. Drive reconnected today 13:25 as /dev/sda1 via UAS,
+    mounted ro at /mnt/kk-exfat-ro, copy restarted (dedup resumes). Drive tally in gdrive:KK-External-Backup = 1,404
+    files / 51.9 GB. Root cause is the enclosure/USB link (4th disconnec'
 action:
   sweep:
     stalled_claim: 2026-12-02 10:13
