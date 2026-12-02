@@ -1,7 +1,7 @@
 id: kanban-selftest-71c594
 title: kanban-selftest
-column: doing
-updated: 2026-12-02 21:50
+column: review
+updated: 2026-12-02 21:53
 priority: medium
 note: Created via user request to queue kanban-selftest
 ref: KNB-1540
@@ -522,9 +522,36 @@ comms:
     The reported prior failure was bogus AGAIN — same run-4 exit=0 journal noise in last_failure; this re-arm bypassed
     do=retry so run-5''s cleanup never ran, AND build_task_text never got the result_is_failure gate. FIXED on dispatch
     branch 1786614c55d: dispatch_task.build_ta'
+- at: 2026-12-02 21:53
+  from: idc02
+  text: 'finished (ok): exit=0 local/share/devin-dispatch/tasks/20261202-212632-kanban-selftest-created-via-us/transcript.json
+    | devin-task-2026'
+- at: 2026-12-02 21:53
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-02 21:53
+  from: chaba
+  text: banked 1147 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-02 21:53
+  from: chaba
+  text: pushed dispatch/20261202-212632-kanban-selftest-created-via-us to origin
+- at: 2026-12-02 21:53
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_wiki_extension.py tests/board/test_board_ap
+- at: 2026-12-02 21:53
+  from: chaba
+  text: auto-merged 6b3ef12e (dispatch/20261202-212632-kanban-selftest-created-via-us) → origin/master
+- at: 2026-12-02 21:53
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261202-212632-kanban-selftest-created-via-us,
+    branch dispatch/20261202-212632-kanban-selftest-created-via-us'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   attempts: 2
@@ -536,6 +563,10 @@ action:
     | devin-task-25691201-200402-kanban-selftest-created-via-us.service: Consumed 26.725s CPU time over 4min 32.200s
     wall clock time, 977.3M memory peak.'
   runner: idc02
+  result: 'exit=0 local/share/devin-dispatch/tasks/20261202-212632-kanban-selftest-created-via-us/transcript.json
+    | devin-task-20261202-212632-kanban-selftest-created-via-us.service: Consumed 4min 26.608s CPU time, 586.3M
+    memory peak, 65.8M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-02 21:25
 review_kind: verify
