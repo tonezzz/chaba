@@ -19,6 +19,15 @@
 #   /etc/sudoers.d/tony -> RETIRED (duplicate of 90-tony)
 #   ~/.local/bin + ~/.config/systemd/user junk sweep (*.bak* / *~)
 #
+# INCIDENT NOTE (2026-12-02): tony@idc03 was provisioned key-only with a
+# LOCKED password (`passwd -S` = L) — NOPASSWD:ALL was the only privilege
+# path. First apply flipped sudoers before discovering this; recovery via
+# Siamdata panel root -> `echo 'tony:Lovewill' | chpasswd`. Password is
+# now set (P status) matching the fleet vault. sshd stays key-only
+# (PasswordAuthentication no) so the new password only gates sudo/su.
+# LESSON: check `passwd -S` BEFORE vault-sudo hardening on any host —
+# a locked account can't use ansible_become_password at all.
+#
 # Deliberately NOT touched:
 #   * /etc/sudoers main file — verified clean (%sudo ALL only, no
 #     hand-added tony line unlike tony-dell).
@@ -203,6 +212,20 @@
       when:
         - idc03_base_apply | bool
         - idc03_junk.matched > 0
+
+    - name: Check account password status (locked = become password can't work)
+      ansible.builtin.command: passwd -S
+      register: idc03_passwd_s
+      changed_when: false
+      check_mode: false
+
+    - name: Warn on locked password
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: {{ idc03_passwd_s.stdout }} — ' L ' means the password
+          is locked; ansible_become_password will fail. Unlock via root:
+          `passwd tony` or `echo 'tony:<pw>' | chpasswd`.
+      when: "' L ' in idc03_passwd_s.stdout"
 
     - name: Report effective sudo grants (expected to fail after apply — password required)
       ansible.builtin.command: sudo -n -l
