@@ -52,6 +52,7 @@ AUDITS = [
     ("playbooks/tony-omen-services.yml", "tony-omen"),
     ("playbooks/tony-dell-base.yml", "tony-dell"),
     ("playbooks/idc03-base.yml", "idc03"),
+    ("playbooks/con01-base.yml", "con01"),
 ]
 
 DRIFT_RE = re.compile(r"DRIFT-AUDIT\s+playbook=(\S+)\s+host=(\S+)\s+"
@@ -185,7 +186,8 @@ def ensure_card(items: list[dict]) -> bool:
             "help": ("Re-run the named playbook with its apply var "
                      "(tony_macbook_net_apply / tony_macbook_base_apply / "
                      "mn01_base_apply / tony_omen_base_apply / "
-                     "tony_dell_base_apply / idc03_base_apply=true, "
+                     "tony_dell_base_apply / idc03_base_apply / "
+                     "con01_base_apply=true, "
                      "--limit <host>). Playbooks under ansible/playbooks/."),
             "text": "auto-card from config-drift-audit",
             "from": "chaba",

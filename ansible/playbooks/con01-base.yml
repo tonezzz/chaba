@@ -1,0 +1,155 @@
+---
+# con01-base.yml — codify hand-managed host config on con01.
+#
+# con01 is the Contabo DR/absorber VPS — stock Ubuntu cloud image, already
+# heavily managed via ssot.jobs.yml rendered jobs + converge-ocb-services
+# for the ~47 user units. sshd already hardened (no root, key-only,
+# AllowTcpForwarding no). modules-load.d, logind, /etc/hosts all stock.
+# This playbook covers the small remaining surface:
+#
+#   /etc/sudoers.d/90-tony -> tony ALL=(ALL) ALL
+#     (password required — replaces NOPASSWD:ALL. NOTE: tony@con01 was
+#     provisioned key-only with a LOCKED password (`passwd -S` = L,
+#     checked 2026-12-02) — same as idc03. Apply is BLOCKED until the
+#     account password is unlocked via Contabo panel root ->
+#     `echo 'tony:<pw>' | chpasswd`, then vault-become-setup.sh con01.)
+#   ~/.local/bin + ~/.config/systemd/user junk sweep (*.bak* / *~)
+#
+# Deliberately NOT touched:
+#   * /etc/sudoers main file — verified clean (%sudo ALL only).
+#   * 90-cloud-init... n/a — only 90-tony + README in sudoers.d.
+#   * The ~47 user units — converge-ocb-services domain.
+#   * systemd-logind is never restarted.
+#
+# Usage (from ansible/ on the controller):
+#   ansible-playbook -i inventory/hosts.yml playbooks/con01-base.yml \
+#     --limit con01
+#   ansible-playbook -i inventory/hosts.yml playbooks/con01-base.yml \
+#     --limit con01 -e con01_base_apply=true
+# Default run is a read-only report.
+- name: con01 base config — sudoers, junk sweep
+  hosts: con01
+  gather_facts: false
+  become: false
+
+  vars:
+    con01_base_apply: false
+    con01_files: "{{ playbook_dir }}/../files/con01"
+    con01_junk_dirs:
+      - /home/tony/.local/bin
+      - /home/tony/.config/systemd/user
+
+  tasks:
+    - name: Refuse unscoped or unexpected-host runs
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'con01'
+          - (not (con01_base_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit con01; apply additionally requires
+          -e con01_base_apply=true.
+
+    - name: Check account password status (locked = become password can't work)
+      ansible.builtin.command: passwd -S
+      register: con01_passwd_s
+      changed_when: false
+      check_mode: false
+
+    - name: Report password status
+      ansible.builtin.debug:
+        msg: "passwd -S -> {{ con01_passwd_s.stdout }}"
+
+    - name: Warn on locked password
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: account password is LOCKED — ansible_become_password
+          cannot work and apply MUST NOT run until unlocked via panel
+          root -> `echo 'tony:<pw>' | chpasswd` (idc03 precedent).
+      when: "' L ' in con01_passwd_s.stdout"
+
+    - name: Find leftover .bak/~ junk in user config dirs
+      ansible.builtin.find:
+        paths: "{{ con01_junk_dirs }}"
+        patterns:
+          - "*.bak*"
+          - "*~"
+        excludes:
+          - "*_retired-*"
+          - "*_retired-*/*"
+        recurse: true
+        file_type: file
+      register: con01_junk
+      check_mode: false
+
+    - name: Report junk files found
+      ansible.builtin.debug:
+        msg: "{{ con01_junk.files | map(attribute='path') | list }}"
+
+    - name: Install sudoers fragment (visudo-validated)
+      ansible.builtin.copy:
+        src: "{{ con01_files }}/sudoers-{{ item }}"
+        dest: "/etc/sudoers.d/{{ item }}"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "/usr/sbin/visudo -cf %s"
+      become: true
+      loop:
+        - 90-tony
+      loop_control:
+        label: "{{ item }}"
+      when:
+        - con01_base_apply | bool
+        # Hard gate: never flip sudoers while the account password is
+        # locked — that was the idc03 lockout.
+        - "' L ' not in con01_passwd_s.stdout"
+
+    - name: Remove leftover .bak/~ junk files
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ con01_junk.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+      when:
+        - con01_base_apply | bool
+        - con01_junk.matched > 0
+
+    - name: Report effective sudo grants
+      ansible.builtin.command: sudo -n -l
+      register: con01_sudo_l
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show effective sudo grants
+      ansible.builtin.debug:
+        msg: "{{ con01_sudo_l.stdout_lines | default([]) }}"
+
+    - name: Check passwordless sudo path (want failure = password required)
+      ansible.builtin.command: sudo -n true
+      register: con01_sudo_nopass
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show passwordless-sudo check
+      ansible.builtin.debug:
+        msg: >-
+          sudo -n true rc={{ con01_sudo_nopass.rc | default('?') }}
+          (nonzero = password required/NOPASSWD gone, desired; 0 = still active)
+
+    - name: Resolve drift verdict
+      ansible.builtin.set_fact:
+        con01_drift_yes: >-
+          {{ (con01_junk.matched | default(0) | int) > 0
+             or (con01_sudo_nopass.rc | default(1) | int) == 0
+             or (' L ' in con01_passwd_s.stdout) }}
+
+    - name: Emit drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=con01-base.yml host={{ inventory_hostname }}
+          drift={{ 'yes' if con01_drift_yes | bool else 'no' }}
+          detail={{ ((con01_junk.matched | default(0) | int) ~ ' junk file(s)' ~ (', NOPASSWD sudo active' if (con01_sudo_nopass.rc | default(1) | int) == 0 else '') ~ (', account password LOCKED' if (' L ' in con01_passwd_s.stdout) else '')) if con01_drift_yes | bool else 'in sync' }}
