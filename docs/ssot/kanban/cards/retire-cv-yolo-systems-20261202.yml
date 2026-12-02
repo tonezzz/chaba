@@ -1,7 +1,7 @@
 id: retire-cv-yolo-systems-20261202
 title: Retire computer-vision YOLO systems
 column: doing
-updated: 2026-12-02 17:46
+updated: 2026-12-02 19:12
 brief: Tony directed retirement of all computer-vision YOLO services and user-facing features for now; preserve
   source, models, config snapshots and history so the project can be revived later. Archive all YOLO development
   cards after live retirement is verified.
@@ -40,3 +40,14 @@ comms:
     narrowly scoped retire action is necessary to remove suspended work without falsifying completion. Jev choice
     picked add-retire-action (0.791); Noul gates collapsed at p=0.00488 x3 (OOD-suspect), so the gate is unusable;
     preserve existing archive behavior and reject running work.
+- at: 2026-12-02 19:12
+  from: devin
+  text: 'Design specifics for the retire action (from parallel session review of board-api archive mechanics):
+
+
+    REUSE, dont fork: /action do=archive already exists — do_archive() gate (column=done + verified + age SLA +
+    no open requests) then _archive_move() file-move to cards/archive/ + comms + cached _archive_index. Add "retire"
+    to ACTIONS (~line 346) + do_retire() gate as a SIBLING, same mover.
+
+
+    GATE: allow from backlog/doing/review; REJECT column=done (use normal archive) and action.status running/qu'
