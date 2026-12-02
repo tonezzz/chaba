@@ -1,0 +1,29 @@
+id: ssot-audit-hosts-yml-catch-up-expected-s-8826b4
+title: ssot.audit.hosts.yml catch-up — expected_services drift both directions (fleet audit 2026-12-02)
+column: backlog
+updated: 2026-12-02 18:42
+priority: medium
+tags:
+- ansible
+- ssot
+- audit
+spec: 'verify-host-software + audit-fleet-services run 2026-12-02 ~18:45 produced these deltas needing SSOT sync:
+
+  REMOVE stale expectations (units deleted as drift): idc02 timer-health-converge.timer, idc03 chaba-review-digest.timer
+  (both removed today — job merged into board-janitor / declared tony_dell only).
+
+  ADD missing expectations for legit running timers: tony-dell ansible-disk-headroom/ansible-fleet-services/config-drift-audit/opencode-models-sync/timer-health-converge
+  timers; idc03 nlm-queue-watch.timer + opencode-models-sync.timer; con01 opencode-models-sync.timer; tony-macbook
+  kk-external-backup.timer.
+
+  FIX declared-state mismatches: idc03 jevos.service (declared-inactive but running), con01 caddy-edge.service (same).
+
+  VERIFY gh-radar on omen: unit+timer exist and timer active, but audit expects .service — likely expectation should
+  be the .timer or is-enabled semantics.
+
+  Reports: reports/ansible-benchmark/services/*.yml'
+ref: AUD-1652
+comms:
+- at: 2026-12-02 18:42
+  from: devin
+  text: card captured via board-api
