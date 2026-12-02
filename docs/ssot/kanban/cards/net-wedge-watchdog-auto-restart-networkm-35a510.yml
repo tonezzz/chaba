@@ -1,0 +1,45 @@
+id: net-wedge-watchdog-auto-restart-networkm-35a510
+title: net-wedge watchdog — auto-restart NetworkManager on LAN-dead/tailscale-alive hosts
+column: backlog
+updated: 2026-12-02 14:15
+priority: medium
+tags:
+- fleet
+- network
+- self-heal
+spec: 'INCIDENT 2026-12-02: mn01 physical network wedged (LAN+WAN+DNS dead, ARP chaos across enp1s0+wlx8811 same
+  /24, likely suspend/resume) while tailscale0 kept working. chaba-repo-sync failed hourly until manual fix.
+
+
+  FIX APPLIED: ansible mn01 -m service -a "name=NetworkManager state=restarted" --become — vaulted ansible_become_password
+  in inventory/host_vars/mn01/vault.yml made it fully remote-capable, no sudoers change needed.
+
+
+  PROPOSED: scheduled job (controller-side, tony-dell or idc03 — NOT on the wedged host) that per host:
+
+  1. checks LAN health: ping gateway, DNS resolve, TCP to internet
+
+  2. confirms wedge signature: physical dead AND tailscale SSH still alive (distinguishes host-wedge from site/ISP
+  outage — do NOT restart NM on fleet-wide outage)
+
+  3. remediates: ansible <host> -m service -a "name=NetworkManager state=restarted" --become
+
+  4. verifies recovery; on failure or repeated wedge (>=2/day) files/updates a card instead of looping
+
+
+  DESIGN NOTES:
+
+  - Reuses existing vaulted become — zero new secrets, zero host changes
+
+  - Could extend host-ready-check.py or live as its own ssot.jobs.yml entry; detection logic is the same probe style
+  as ssot.host-software.yml capabilities
+
+  - Fleet scope: start with mn01 (laptop, suspend-prone) then optionally all inventory hosts
+
+  - Guard: rate-limit restarts per host per day; a host that wedges daily needs hardware/driver investigation, not
+  endless NM bounces'
+ref: OPS-1636
+comms:
+- at: 2026-12-02 14:15
+  from: devin
+  text: card captured via board-api
