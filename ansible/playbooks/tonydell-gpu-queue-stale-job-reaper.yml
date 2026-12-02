@@ -141,6 +141,7 @@
           | map(attribute='stat.checksum') | list
           == src_stats.results | map(attribute='stat.checksum') | list
         fail_msg: "Installed gpu-queue checksum mismatch vs repo source"
+      when: not ansible_check_mode
       tags: [verify]
 
     - name: Restart both GPU-queue containers to reload the modules
@@ -176,9 +177,10 @@
       register: reap_check
       changed_when: false
       failed_when: "'failed' not in reap_check.stdout"
+      when: not ansible_check_mode
       tags: [verify]
 
     - name: Report reap result
       ansible.builtin.debug:
-        msg: "Stale job status after restart: {{ reap_check.stdout }}"
+        msg: "Stale job status after restart: {{ reap_check.stdout | default('n/a (check mode)') }}"
       tags: [verify]
