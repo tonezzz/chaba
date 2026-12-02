@@ -1,0 +1,24 @@
+id: ada-voice-checkout-drift-on-tony-omen-st-60fe6d
+title: 'ada-voice checkout drift on tony-omen: stale branch + uncommitted MEM-1507 hotfix'
+column: backlog
+updated: 2026-12-02 17:57
+tags:
+- pytest
+- ada-voice
+- drift
+- tony-omen
+spec: 'Found during pytest-suite triage 2026-12-02. tony-omen ~/CascadeProjects/ada-voice sits on branch feat/ada-ocb-ssot-search
+  ([gone] upstream) with UNCOMMITTED local edits to scripts/ops-health-report.py (+ .bak-20261129) that duplicate
+  the already-committed upstream fix 04aa253 (fix(mem-1507): gate ops-health writes on MDDB route readiness, merged
+  to main 2026-11-27). Consequences: (a) test_publisher_mddb_retry.py execs whatever branch is checked out — passes
+  on tony-omen only because of the dirty file; fails on any checkout predating 04aa253 (verified on tony-dell branch
+  ada-consult-pr12-edit). (b) the checkout itself is drifted — stale branch, uncommitted hotfix, no sync path. Fix
+  direction: reconcile tony-omen ada-voice checkout to main (snapshot dirty file first — verify it matches 04aa253
+  then drop), and make the chaba test hermetic (materialize origin/main via tests/ada/_checkout.materialize_main
+  — but note tony-omen origin/main is ALSO stale at eaf4eba, predating 04aa253, so a fetch or pinned-sha fallback
+  is needed).'
+ref: ADA-1648
+comms:
+- at: 2026-12-02 17:57
+  from: devin
+  text: card captured via board-api
