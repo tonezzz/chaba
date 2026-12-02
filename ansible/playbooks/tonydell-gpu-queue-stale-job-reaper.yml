@@ -1,0 +1,184 @@
+---
+# tonydell-gpu-queue-stale-job-reaper.yml — deploy the atomic job-claim +
+# stale-running reaper fix (OPS-1639) to tony-dell's runtime GPU-queue copy.
+#
+# Diagnosis 2026-12-02: gpu-queue's API loop (index.mjs) and
+# gpu-queue-processor's auto-processor (auto-processor.mjs) both polled
+# getNextPendingJob() with no row lock, then marked 'running' separately.
+# The select-then-update race let one side fail a job (timeout,
+# completed_at + error set) while the other resurrected it to 'running'
+# afterwards — rows 638/706/707 sat 'running' for days with
+# completed_at < started_at. Nothing reaped stale 'running' rows after
+# crashes/restarts either.
+#
+# Fix (chaba@033eed3c45f, scripts/gpu-queue):
+#   - db.claimNextJob(): UPDATE ... FOR UPDATE SKIP LOCKED — atomic claim
+#   - db.releaseJob(): return a claim to pending on the rate-limit path
+#   - db.reapStaleRunningJobs(): fail 'running' rows older than
+#     GPU_QUEUE_STALE_SECONDS (default 1800s); runs at startup and every
+#     5 min in BOTH processors
+#   - index.mjs / auto-processor.mjs / orchestrator.mjs / process-job.mjs
+#     all claim via claimNextJob()
+#
+# The runtime files live in /home/tony/CascadeProjects/chaba-tony-dell,
+# bind-mounted read-only into both gpu-queue containers. Both containers
+# are restarted so the new modules are loaded; on startup the reaper
+# fails the three stale rows (638, 706, 707).
+#
+# Usage (controller = tony-dell, this repo; ALWAYS --limit):
+#   ansible-playbook playbooks/tonydell-gpu-queue-stale-job-reaper.yml --check --diff --limit tony-dell
+#   ansible-playbook playbooks/tonydell-gpu-queue-stale-job-reaper.yml --limit tony-dell \
+#     -e reaper_approved=true -e card_id=OPS-1639
+#
+# Rollback: restore the timestamped copies printed by the play and
+# restart both gpu-queue services. Stale rows reaped to 'failed' stay
+# failed (they were dead anyway); requeue manually if ever needed.
+
+- name: Deploy gpu-queue atomic claim + stale-job reaper to tony-dell
+  hosts: tony-dell
+  gather_facts: false
+  become: false
+
+  vars:
+    reaper_approved: false
+    gpu_queue_files:
+      - db.mjs
+      - index.mjs
+      - auto-processor.mjs
+      - orchestrator.mjs
+      - process-job.mjs
+    src_dir: "{{ playbook_dir }}/../../scripts/gpu-queue"
+    dest_dir: /home/tony/CascadeProjects/chaba-tony-dell/scripts/gpu-queue
+    backup_root: /home/tony/.local/share/chaba-backups/tonydell-gpu-queue-stale-job-reaper
+    stale_job_ids: "638,706,707"
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - reaper_approved | bool
+          - card_id is defined and card_id | length > 0
+        fail_msg: >-
+          PREVIEW only. Re-run with -e reaper_approved=true and
+          -e card_id=OPS-1639 to install the claim/reaper fix and restart
+          both GPU-queue containers.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Report check-mode preview
+      ansible.builtin.debug:
+        msg: >-
+          tony-dell: check mode — would replace {{ gpu_queue_files | join(', ') }}
+          under {{ dest_dir }} from the repo source and restart
+          gpu-queue + gpu-queue-processor.
+      when: ansible_check_mode
+
+    - name: Confirm every repo source file exists on the controller
+      ansible.builtin.stat:
+        path: "{{ src_dir }}/{{ item }}"
+        get_checksum: true
+      register: src_stats
+      loop: "{{ gpu_queue_files }}"
+      delegate_to: localhost
+      tags: [install]
+
+    - name: Fail if any repo source file is missing
+      ansible.builtin.assert:
+        that: src_stats.results | selectattr('stat.exists') | list | length == gpu_queue_files | length
+        fail_msg: "Missing source file(s) under {{ src_dir }}"
+      tags: [install]
+
+    - name: Ensure the backup directory exists
+      ansible.builtin.file:
+        path: "{{ backup_root }}/{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+        state: directory
+        mode: "0755"
+      register: backup_dir
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Back up the installed gpu-queue files
+      ansible.builtin.copy:
+        src: "{{ dest_dir }}/{{ item }}"
+        dest: "{{ backup_dir.dest }}/{{ item }}"
+        remote_src: true
+        mode: preserve
+      loop: "{{ gpu_queue_files }}"
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Record the rollback path
+      ansible.builtin.debug:
+        msg: >-
+          Rollback: cp {{ backup_dir.dest }}/*.mjs {{ dest_dir }}/;
+          systemctl --user restart gpu-queue.service gpu-queue-processor.service
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Install the fixed gpu-queue files into the runtime checkout
+      ansible.builtin.copy:
+        src: "{{ src_dir }}/{{ item }}"
+        dest: "{{ dest_dir }}/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0664"
+      loop: "{{ gpu_queue_files }}"
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Hash the installed copies
+      ansible.builtin.stat:
+        path: "{{ dest_dir }}/{{ item }}"
+        get_checksum: true
+      register: dest_stats
+      loop: "{{ gpu_queue_files }}"
+      tags: [verify]
+
+    - name: Assert installed copies match the repo sources
+      ansible.builtin.assert:
+        that: >-
+          dest_stats.results
+          | map(attribute='stat.checksum') | list
+          == src_stats.results | map(attribute='stat.checksum') | list
+        fail_msg: "Installed gpu-queue checksum mismatch vs repo source"
+      tags: [verify]
+
+    - name: Restart both GPU-queue containers to reload the modules
+      ansible.builtin.command:
+        argv: [systemctl, --user, restart, "{{ item }}"]
+      changed_when: false
+      loop:
+        - gpu-queue.service
+        - gpu-queue-processor.service
+      when: not ansible_check_mode
+      tags: [install]
+
+    - name: Allow the processors a few polling cycles
+      ansible.builtin.command:
+        argv: [sleep, "15"]
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Verify the stale rows were reaped to failed
+      ansible.builtin.command:
+        argv:
+          - docker
+          - exec
+          - chaba-postgres-16
+          - psql
+          - -U
+          - chaba
+          - -d
+          - chaba
+          - -tAc
+          - "SELECT string_agg(id::text || ':' || status, ',') FROM gpu_queue_jobs WHERE id IN ({{ stale_job_ids }})"
+      register: reap_check
+      changed_when: false
+      failed_when: "'failed' not in reap_check.stdout"
+      tags: [verify]
+
+    - name: Report reap result
+      ansible.builtin.debug:
+        msg: "Stale job status after restart: {{ reap_check.stdout }}"
+      tags: [verify]
