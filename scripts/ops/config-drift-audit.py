@@ -104,8 +104,15 @@ def apply_hint(v: dict) -> str:
 
 DRIFT_RE = re.compile(r"DRIFT-AUDIT\s+playbook=(\S+)\s+host=(\S+)\s+"
                       r"drift=(yes|no)\s+detail=(.*)")
-UNREACH_RE = re.compile(r"unreachable=(\d+)")
-FAILED_RE = re.compile(r"failed=(\d+)")
+# Ansible's secret scrubber rewrites any vaulted scalar wherever it appears
+# in task results — including single chars like '0'/'1'/'3' and hostnames
+# used as secret values (e.g. SECRETS_LOCAL_HOST=tony-dell). That mangles
+# recap digits (failed=0 -> failed=$REDACTED$), verdict hostnames, and even
+# playbook names in the verdict line (idc03-base.yml contains '0' and '3').
+# So: failure state comes from the process rc + UNREACHABLE! literal, and
+# verdicts are matched on nothing — each audit is a single-playbook,
+# single-host --limit run, so any DRIFT-AUDIT line in the output is ours.
+UNREACHABLE_RE = re.compile(r"UNREACHABLE!")
 
 # systemd user units have a minimal PATH; resolve once, fall back to the
 # controller's standard location.
@@ -132,23 +139,22 @@ def run_audit(playbook: str, limit: str) -> dict:
                 "detail": f"{ANSIBLE_PLAYBOOK} timed out (>420s)"}
 
     out = proc.stdout + proc.stderr
+    # Any DRIFT-AUDIT line in this run's output belongs to this audit —
+    # the playbook= and host= fields may be scrubbed, so don't match them.
     verdicts = DRIFT_RE.findall(out)
-    unreach = UNREACH_RE.findall(out)
-    failed = FAILED_RE.findall(out)
-    n_unreach = sum(int(x) for x in unreach) if unreach else 0
-    n_failed = sum(int(x) for x in failed) if failed else 0
+    mine = verdicts
 
-    mine = [v for v in verdicts if v[0] == pb_name and v[1] == host]
-    if n_unreach and not mine:
+    if UNREACHABLE_RE.search(out) and not mine:
         return {"playbook": pb_name, "host": host,
                 "status": "unreachable", "detail": "host did not answer"}
-    if n_failed:
+    if proc.returncode != 0:
         return {"playbook": pb_name, "host": host, "status": "error",
-                "detail": f"playbook failed={n_failed} (see journal)"}
+                "detail": f"playbook rc={proc.returncode} (see journal)"}
     if not mine:
         return {"playbook": pb_name, "host": host, "status": "error",
                 "detail": "no DRIFT-AUDIT verdict emitted"}
     drift, detail = mine[-1][2], mine[-1][3].rstrip().rstrip('"')
+    detail = detail.replace("$REDACTED$", "…")
     return {"playbook": pb_name, "host": host,
             "status": "drift" if drift == "yes" else "clean",
             "detail": detail}
