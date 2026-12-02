@@ -1,0 +1,127 @@
+title: lesson-qc sweep 2026-11-26 — 133 flags (97 dup, 36 stale, 0 contradiction)
+subtitle: advisory QC over the self-reported lesson corpus — report-only damping layer, never deletes
+icon: 🧹
+id: 2026-11-26-lesson-qc
+status: done
+owner: lesson-qc
+project: chaba
+card: lesson-qc-sweep
+started: '2026-11-26'
+completed: '2026-11-26'
+corpus:
+  outcome:
+    docs: 724
+    docs_with_lessons: 291
+    docs_since_seed_rule: 680
+    docs_seeded_since_rule: 291
+    lines: 844
+  jobs:
+    docs: 772
+    lines: 165
+  comms:
+    docs: 616
+    lines: 1347
+  total_lines: 2356
+growth:
+  delta: 0
+  prev: 2356
+findings:
+  dup_clusters: 97
+  dup_cluster_top:
+  - count: 64
+    representative: '[mddb-cms-11027-embed-coverage-gap-250-do-e35321] test gate failed — merge held:
+      pytest unavailable — no test evidence'
+  - count: 35
+    representative: '[dispatch-zero-commit-sessions-epidemic] session produced no commits — the branch
+      head is just an old base commit; NOT verified (merge-sweep counts this a failed dispatch attempt)'
+  - count: 27
+    representative: '[timer-alert-idc03-chaba-lessons-audit] [still suspicious] Last run (11-11 07:45)
+      of `chaba-lessons-audit.service` on `idc03` result=exit-code — investigate journal: `journalctl
+      --user -u chaba-lessons-audit.service` on the host. See CMS `…'
+  - count: 25
+    representative: '[ops-1025-remote-read-smoke-idc03] finished (failed): exit=2 ead-only profile. |
+      devin-task-ops-1025-remote-read-smoke-idc03-1795427272.service: Main process exited, code=exi —
+      attempt cap 1 reached; moved doing -> backlog, a manual retry …'
+  - count: 24
+    representative: '[jules-lane-feedback-state-handling] idc02 defers: executor=jules declared but this
+      runner can''t serve it (JULES_LANES=0, no jules key) — the card stays queued for a Jules-capable
+      runner; it will never silently fall back to devin'
+  - count: 18
+    representative: '[trade-lesson-ui-integration] merge-sweep: dispatch/20261116-202622-free-lane-draft-publish-for-tr
+      conflicts with origin/master: scripts/lesson-drift-map.yml — merge aborted, card stays for human
+      resolution'
+  - count: 18
+    representative: '[trade-lesson-workflows-automation] merge-sweep: dispatch/20261116-202630-free-lane-draft-publish-for-tr
+      conflicts with origin/master: scripts/lesson-drift-map.yml — merge aborted, card stays for human
+      resolution'
+  - count: 16
+    representative: '[ops-kanban-commit-guard] commit refused (yaml-syntax): unparseable YAML staged in:
+      docs/ssot/kanban/cards/adobe-stock-inpaint-defect-repair.yml,docs/ssot/kanban/cards/trade-lesson-ui-integration.yml,docs/ssot/kanban/cards/trade-lesson-wor…'
+  - count: 16
+    representative: '[ops-kanban-commit-guard] commit refused (failure-streak): kanban-commit failed 3+
+      consecutive ticks — last: unparseable YAML staged'
+  - count: 15
+    representative: "[ada-dispatch-approval-scenario] checkpoint failed: commit: \U0001F50D Validating\
+      \ SSOT files... \U0001F4CB Found SSOT files to validate: docs/ssot/ssot.dev-system.assessment.yml\
+      \ \U0001F527 Checking YAML syntax... \e[0;32m✅ YAML syntax valid\e[0m \U0001F527 C"
+  stale_lines: 36
+  stale_sample:
+  - src: dispatch-outcome-20261123-144258-fix-the-cms-publish-page-call-.md
+    hits:
+    - renamed-repo:tony-chaba-dell
+    text: The live `~/CascadeProjects/ada-voice` checkout may sit on someone else's feature branch with
+      dirty files — use `git worktree add -b dispatch/... <dir> origin/m
+  - src: dispatch-outcome-20261124-120558-define-and-implement-the-media.md
+    hits:
+    - retired-ref:idc01
+    text: ssot.audit.hosts.yml `hosts:` is the real fleet registry (10 hosts incl. retired idc01, member
+      kk-mac, HAOS michael-ha) — audit-hosts.py HOSTS and host-services
+  - src: dispatch-outcome-20261124-122449-integrate-the-google-flood-hub.md
+    hits:
+    - retired-ref:idc01
+    text: Google Flood Hub key is spec'd IP-restricted to idc01 — poll→MDDB→consume is the only viable
+      topology; do not design HA sensors that call the API directly.
+  - src: dispatch-outcome-20261124-164243-purge-retained-ada-ha-househol.md
+    hits:
+    - renamed-repo:archive
+    text: 'Backup artifacts named in cards can be silently relocated (here: `~` → `~/CascadeProjects/archive/`);
+      always `find`/`ls` the actual parent before declaring abse'
+  - src: dispatch-outcome-20261124-170535-use-the-proven-kk-mac-mlx-lane.md
+    hits:
+    - renamed-repo:tony-chaba-dell
+    text: '`/home/tony/ada-nest-videos` in card text is stale — real archive is `tony-dell:~/CascadeProjects/tony-chaba-dell/archive/ada-nest-videos/`;
+      ViMax runs also liv'
+  - src: dispatch-outcome-20261124-210549-in-ada-voice-repo-edit-point-t.md
+    hits:
+    - missing-path:tests/dep_stubs.py
+    text: 'ada-voice tests run without the full requirements.txt: tests/dep_stubs.py stubs genai/fastapi/mcp;
+      torch/speechbrain/faster-whisper/soundfile/av can be skipped '
+  - src: dispatch-outcome-20261124-210549-in-ada-voice-repo-edit-point-t.md
+    hits:
+    - missing-path:tests/scenario_engine.py
+    text: 'The scenario fakeboard (tests/scenario_engine.py) is the right place to mirror a hardened door
+      — asserting ''"confirm": true'' in the `audit: board` call log give'
+  - src: docs/ssot/jobs/infrastructure/2026-10-09-jev-bench-retarget.yml
+    hits:
+    - retired-ref:idc01
+    text: jev-bench.service on idc02 failed hourly with Connection refused since idc01 retirement (2026-10-05).
+      Unit ExecStart pointed at http://100.74.146.0:8778 (jev-st
+  - src: docs/ssot/kanban/cards/devin-lane-cheap-ops-reroute.yml
+    hits:
+    - renamed-repo:ada-ocb
+    text: '[devin-lane-cheap-ops-reroute] 2026-11-24 Ansible correction: playbook lives in THIS checkout
+      at ~/CascadeProjects/ada-ocb/ansible/playbooks/agent-runner.yml (c'
+  - src: docs/ssot/kanban/cards/devnest-upstream-skills-review.yml
+    hits:
+    - missing-path:docs/reports/upstream-agent-skills-review-2026-11-25.md
+    text: '[devnest-upstream-skills-review] Assessment committed this time (prior run had no commits —
+      checkpoint failed on 23-behind worktree). Deliverable: docs/reports/'
+  contradiction_pairs: 0
+  contradiction_sample: []
+flag_count: 133
+flag_fingerprint: 06c5bd4374143bda
+ops_event_threshold: 10
+report: reports/lesson-qc-2026-11-26.md
+invocation: best-effort tail of devin-dispatch-watch.sh — same mechanism render-handoff-inbox.py uses;
+  chosen over a standalone timer because the corpus grows exactly when dispatches land, which is what
+  the watcher already polls
