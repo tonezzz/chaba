@@ -214,7 +214,7 @@ class EvaluateThresholds(unittest.TestCase):
             + fail_activation(3)
         with patch.object(mod, "timer_problems",
                           lambda jid: ([], {})), \
-                patch.object(mod, "journal_events",
+                patch.object(mod, "journal_marker_events",
                              lambda u, s: (events, "")):
             verdicts, errs = mod.evaluate([self._job()], "30 days ago")
         self.assertEqual(errs, [])
@@ -225,7 +225,7 @@ class EvaluateThresholds(unittest.TestCase):
         events = fail_activation(1)
         with patch.object(mod, "timer_problems",
                           lambda jid: ([], {})), \
-                patch.object(mod, "journal_events",
+                patch.object(mod, "journal_marker_events",
                              lambda u, s: (events, "")):
             verdicts, _ = mod.evaluate([self._job()], "30 days ago")
         v = verdicts["demo"]
@@ -237,7 +237,7 @@ class EvaluateThresholds(unittest.TestCase):
             + ok_activation(3)
         with patch.object(mod, "timer_problems",
                           lambda jid: ([], {})), \
-                patch.object(mod, "journal_events",
+                patch.object(mod, "journal_marker_events",
                              lambda u, s: (events, "")):
             verdicts, _ = mod.evaluate([self._job()], "30 days ago")
         self.assertEqual(verdicts["demo"]["reasons"], [])
@@ -246,7 +246,7 @@ class EvaluateThresholds(unittest.TestCase):
         events = fail_activation(1, out="alert filed: log-storm:mddb-lab")
         with patch.object(mod, "timer_problems",
                           lambda jid: ([], {})), \
-                patch.object(mod, "journal_events",
+                patch.object(mod, "journal_marker_events",
                              lambda u, s: (events, "")):
             verdicts, _ = mod.evaluate(
                 [self._job(expected_alert_exit=True)], "30 days ago")
@@ -257,7 +257,7 @@ class EvaluateThresholds(unittest.TestCase):
         events = fail_activation(1, out="Traceback (most recent call last)")
         with patch.object(mod, "timer_problems",
                           lambda jid: ([], {})), \
-                patch.object(mod, "journal_events",
+                patch.object(mod, "journal_marker_events",
                              lambda u, s: (events, "")):
             verdicts, _ = mod.evaluate(
                 [self._job(expected_alert_exit=True)], "30 days ago")
@@ -267,7 +267,7 @@ class EvaluateThresholds(unittest.TestCase):
     def test_timer_problem_surfaces_without_journal(self):
         with patch.object(mod, "timer_problems",
                           lambda jid: (["timer-inactive:inactive"], {})), \
-                patch.object(mod, "journal_events",
+                patch.object(mod, "journal_marker_events",
                              lambda u, s: ([], "")):
             verdicts, _ = mod.evaluate([self._job()], "30 days ago")
         self.assertIn("timer-inactive:inactive",
