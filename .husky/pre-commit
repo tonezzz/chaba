@@ -163,38 +163,44 @@ if [ "${CHABA_PRECOMMIT_PINS:-1}" != "0" ] \
 fi
 
 # --- Fast Ansible lint gate -----------------------------------------------
-# Staged changes under ansible/ run `ansible-lint` on the changed YAML files
-# (skipping encrypted vault.yml), capped at 20s. Hosts without ansible-lint
-# on PATH skip with a warning so satellite commits aren't blocked; opt out
-# per-commit with CHABA_PRECOMMIT_ANSIBLE=0.
+# Staged changes under ansible/playbooks/ or ansible/roles/ run `ansible-lint`
+# on the changed YAML files, capped at 30s. Vault files and paths already in
+# .ansible-lint exclude_paths are skipped — direct file args bypass
+# exclude_paths, so archived/one-off playbooks must be filtered here too.
+# Config-only changes (.ansible-lint / ansible.cfg) skip the fast gate and
+# rely on CI's full-project run. Hosts without ansible-lint on PATH skip with
+# a warning so satellite commits aren't blocked; opt out per-commit with
+# CHABA_PRECOMMIT_ANSIBLE=0.
 if [ "${CHABA_PRECOMMIT_ANSIBLE:-1}" != "0" ]; then
     ansible_files=()
     ansible_config_changed=0
     while IFS= read -r f; do
         case "$f" in
-            ansible/*/vault.yml|ansible/*/*/vault.yml|ansible/*/*/*/vault.yml)
+            ansible/vault*.yml|ansible/*/vault*.yml|\
+            ansible/playbooks/archive/*|ansible/playbooks/restore-ssh-shell.yml)
                 ;;
-            ansible/*.yml|ansible/*.yaml)
+            ansible/playbooks/*.yml|ansible/playbooks/*.yaml|\
+            ansible/roles/*.yml|ansible/roles/*.yaml)
                 ansible_files+=("${f#ansible/}")
                 ;;
             ansible/.ansible-lint|ansible/ansible.cfg)
                 ansible_config_changed=1
                 ;;
         esac
-    done < <(git diff --cached --name-only --diff-filter=ACM)
-    if [ "${#ansible_files[@]}" -gt 0 ] || [ "$ansible_config_changed" -eq 1 ]; then
+    done < <(git diff --cached --name-only --diff-filter=ACMR)
+    if [ "${#ansible_files[@]}" -gt 0 ]; then
         if ! command -v ansible-lint >/dev/null 2>&1; then
             echo "⚠️  ansible-lint not installed — fast ansible gate skipped" \
                  "(GitHub CI still runs ansible-lint)"
         else
-            echo "🔍 Fast Ansible lint gate (${#ansible_files[@]} file(s), ≤20s)"
+            echo "🔍 Fast Ansible lint gate (${#ansible_files[@]} file(s), ≤30s)"
             arc=0
-            (cd ansible && timeout 20 ansible-lint "${ansible_files[@]}" \
+            (cd ansible && timeout 30 ansible-lint "${ansible_files[@]}" \
                 >/tmp/chaba-precommit-ansible-lint.log 2>&1) || arc=$?
             if [ "$arc" -eq 0 ]; then
                 echo "✅ ansible-lint passed"
             elif [ "$arc" -eq 124 ]; then
-                echo "⚠️  ansible-lint hit the 20s budget — not blocking;" \
+                echo "⚠️  ansible-lint hit the 30s budget — not blocking;" \
                      "run 'cd ansible && ansible-lint' manually before pushing"
             else
                 echo "❌ ansible-lint failed:" >&2
@@ -203,6 +209,9 @@ if [ "${CHABA_PRECOMMIT_ANSIBLE:-1}" != "0" ]; then
                 exit 1
             fi
         fi
+    elif [ "$ansible_config_changed" -eq 1 ]; then
+        echo "⚠️  ansible config changed — fast gate skipped;" \
+             "GitHub CI runs full ansible-lint"
     fi
 fi
 

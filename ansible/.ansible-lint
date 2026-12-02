@@ -10,6 +10,8 @@ exclude_paths:
   # syntax like {{#cargo_declare}} that jinja[invalid] misparses
   # (OPS-1684 false positive red-lining master CI).
   - inventory/host_vars/
+  # Encrypted vault files — ansible-lint must never decrypt or lint secrets.
+  - "**/vault*.yml"
 
 # Baseline profile: the fleet playbooks predates lint enforcement, so
 # high-volume style/idiom rules are warnings (visible, non-blocking).
