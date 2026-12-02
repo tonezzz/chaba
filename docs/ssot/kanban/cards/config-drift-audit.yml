@@ -1,7 +1,7 @@
 id: config-drift-audit
 title: Ansible config drift — codified host config diverged
 column: review
-updated: 2026-12-02 06:48
+updated: 2026-12-02 13:12
 brief: Automated drift sweep (scripts/ops/config-drift-audit.py) ran the codified host-config playbooks in report
   mode and found divergence. Each comment names the playbook/host and the drift detail. Converge with the playbook's
   *_apply run; the card auto-closes when green.
@@ -30,3 +30,12 @@ comms:
     - tony-macbook-net.yml @ tony-macbook: drift — iphone-usb profile missing or property drift
 
     - idc03-base.yml @ idc03: drift — 0 /etc target(s) missing, 0 retired file(s) present, 37 junk file(s)'
+- at: 2026-12-02 13:12
+  from: devin
+  text: '2026-12-02 verified: idc03-base drift CLEARED — ran ansible/playbooks/idc03-base.yml --limit idc03 report-mode
+    → DRIFT-AUDIT drift=no in sync; direct ssh find on idc03 confirms 0 *.bak/~ files in ~/.local/bin + ~/.config/systemd/user
+    (the 37 junk files from the 06:48 finding are gone — cleaned between then and now).
+
+
+    Remaining drift: tony-macbook-net.yml @ tony-macbook iphone-usb profile — overlaps Tony''s uncommitted playbook
+    edits in the exec checkout (drift-verdict tasks); left alone deliberat'
