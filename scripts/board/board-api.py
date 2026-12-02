@@ -1702,8 +1702,15 @@ def do_action(card: dict, verb: str, frm: str) -> str:
             return refused
         a["status"] = "queued"
         prev = a.pop("result", None)
-        if prev:
+        if dr.result_is_failure(prev):
             a["last_failure"] = str(prev)[:300]
+        elif prev and not dr.result_is_failure(
+                str(a.get("last_failure") or "")):
+            # the last run exited clean — a success string ('exit=0 …')
+            # is not a failure record and must not pose as RETRY_RAILS'
+            # 'prior failure'; drop success-text pollution but keep a
+            # real recorded failure (merge/test-gate hold)
+            a.pop("last_failure", None)
         a.pop("runner", None)  # free for any host to re-claim
         a.pop("task_id", None)
         # a human re-arm gets a fresh dispatch budget — claims count

@@ -225,6 +225,60 @@ class BoardApiLifecycleTest(unittest.TestCase):
         self.assertEqual(c["column"], "backlog")
         self.assertEqual(a.get("last_failure"), "died")
 
+    def test_retry_does_not_promote_success_result(self):
+        # action.result is the last run's outcome text, not a failure
+        # record — collect() reports a clean exit as 'exit=0 …'.
+        # Promoting it fabricated 'Prior failure: exit=0 licenses=MIT…'
+        # in RETRY_RAILS on re-runs of cards whose last attempt passed
+        # (kanban-selftest-71c594 run-5).
+        c = {"id": "lc-retry-ok", "column": "done", "comms": [],
+             "action": {"type": "dispatch", "status": "failed",
+                        "attempts": 2, "runner": "tony-dell",
+                        "result": "exit=0 licenses=MIT, "
+                                  "org.opencontainers.image.source=x | "
+                                  "unit.service: Consumed 1s"}}
+        self.api.do_action(c, "retry", "tony")
+        a = c["action"]
+        self.assertEqual(a["status"], "queued")
+        self.assertNotIn("last_failure", a)
+
+    def test_retry_success_result_with_token_frag(self):
+        # lane closeouts prepend a {"tokens":…} frag ahead of the
+        # verdict token — the success match must survive the prefix.
+        c = {"id": "lc-retry-frag", "column": "done", "comms": [],
+             "action": {"type": "dispatch", "status": "failed",
+                        "attempts": 1,
+                        "result": '{"tokens":{"total":9,"input":7,'
+                                  '"output":2}} exit=0 tail noise'}}
+        self.api.do_action(c, "retry", "tony")
+        self.assertNotIn("last_failure", c["action"])
+
+    def test_retry_success_result_drops_stale_success_pollution(self):
+        # last_failure already polluted with an older 'exit=0 …' string
+        # is not a real failure record — drop it so RETRY_RAILS stays
+        # quiet on a re-run-after-success.
+        c = {"id": "lc-retry-stale", "column": "done", "comms": [],
+             "action": {"type": "dispatch", "status": "failed",
+                        "attempts": 2,
+                        "result": "exit=0 fresh tail",
+                        "last_failure": "exit=0 were posted to the "
+                                        "card — stale run-1 text"}}
+        self.api.do_action(c, "retry", "tony")
+        self.assertNotIn("last_failure", c["action"])
+
+    def test_retry_success_result_keeps_real_failure(self):
+        # a genuine recorded failure (merge/test-gate hold) survives a
+        # retry whose last unit exit was clean.
+        c = {"id": "lc-retry-real", "column": "done", "comms": [],
+             "action": {"type": "dispatch", "status": "failed",
+                        "attempts": 2,
+                        "result": "exit=0 merged? no — gate held",
+                        "last_failure": "test gate failed — "
+                                        "test_broke"}}
+        self.api.do_action(c, "retry", "tony")
+        self.assertEqual(c["action"].get("last_failure"),
+                         "test gate failed — test_broke")
+
     def test_queue_from_doing_goes_backlog(self):
         c = {"id": "lc-q", "column": "doing", "comms": [],
              "action": {"type": "dispatch", "status": "failed"}}

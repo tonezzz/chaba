@@ -141,6 +141,27 @@ def rate_limit_hit(text: str) -> str:
     return (m.group(0)[:80] if m else "")
 
 
+# Dispatch result strings that report a CLEAN run. collect()
+# (runner-agent) and unit_exit_evidence format these 'exit=0 …' /
+# 'journal=success …'; lane closeouts may PREPEND a {"tokens":…} frag
+# ahead of the verdict token, so the match is unanchored. Anything
+# else — 'exit=N', 'no exit record', free-text failure notes — is
+# failure evidence.
+RESULT_OK_RE = re.compile(r"(?:^|\s)(?:exit=0|journal=success)(?=\s|$)")
+
+
+def result_is_failure(text) -> bool:
+    """True when a dispatch `action.result` string is failure evidence.
+
+    do=retry promotes result -> last_failure for RETRY_RAILS; promoting
+    an 'exit=0 …' success fabricates a 'prior failure' on re-runs of
+    cards whose last attempt actually passed (kanban-selftest-71c594
+    run-5: 'Prior failure: exit=0 licenses=MIT…' — journal noise, not a
+    failure)."""
+    s = str(text or "")
+    return bool(s.strip()) and not RESULT_OK_RE.search(s)
+
+
 # --- lane -> cheapest-executor routing (jev-pilot Phase 2, 2026-10-25) --
 # Canonical home for the lane tables + classifier so a queued card's lane
 # resolves to DISPATCH_MODEL identically whichever claimer wins the race —
@@ -1845,6 +1866,7 @@ REPO_TESTS = {
               "tests/board/test_wiki_extension.py "
               "tests/board/test_board_api_action_persistence.py "
               "tests/board/test_runner_tooling_contract.py "
+              "tests/board/test_stalled_claim_lifecycle.py "
               "tests/test_ssot_validate_refs.py "
               "-x -q",
               "timeout": 240},
