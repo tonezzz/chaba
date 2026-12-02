@@ -105,6 +105,62 @@ class DoArchiveTest(unittest.TestCase):
             self.mod.do_archive(_card(column="review"), "devin", min_days=0)
 
 
+class RetireTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load()
+
+    def test_retire_preserves_history_and_sets_safe_backlog_state(self):
+        card = _card(column="doing", verified=False)
+        card["action"]["status"] = "failed"
+        card["requests"] = [{"id": "decision-1", "ask": "keep?"}]
+        original_requests = list(card["requests"])
+
+        msg = self.mod.do_retire(card, "devin", " YOLO paused for now ")
+
+        self.assertIn("without marking done", msg)
+        self.assertEqual(card["column"], "backlog")
+        self.assertEqual(card["action"]["status"], "idle")
+        self.assertEqual(card["retired"]["from_column"], "doing")
+        self.assertEqual(card["retired"]["action_status"], "failed")
+        self.assertEqual(card["retired"]["reason"], "YOLO paused for now")
+        self.assertEqual(card["requests"], original_requests)
+        self.assertIn("retired from doing", card["comms"][-1]["text"])
+
+    def test_retire_rejects_blank_or_running_work(self):
+        with self.assertRaisesRegex(ValueError, "needs a reason"):
+            self.mod.do_retire(_card(column="backlog"), "devin", " ")
+        card = _card(column="doing")
+        card["action"]["status"] = "running"
+        with self.assertRaisesRegex(ValueError, "running work"):
+            self.mod.do_retire(card, "devin", "pause")
+
+    def test_retired_card_unarchives_to_backlog_idle(self):
+        card = _card(column="doing", verified=False)
+        card["action"]["status"] = "failed"
+        self.mod.do_retire(card, "devin", "paused")
+
+        msg = self.mod.do_unarchive(card, "tony")
+
+        self.assertEqual(msg, "unarchived to backlog")
+        self.assertEqual(card["column"], "backlog")
+        self.assertEqual(card["action"]["status"], "idle")
+        self.assertNotIn("retired", card)
+
+    def test_completed_retirement_unarchives_to_done(self):
+        card = _card(column="done", verified=True)
+        msg = self.mod.do_retire(card, "devin", "project paused")
+        self.assertEqual(card["column"], "done")
+        self.assertEqual(card["action"]["status"], "done")
+        self.assertEqual(card["retired"]["action_status"], "done")
+
+        self.assertEqual(self.mod.do_unarchive(card, "tony"),
+                         "unarchived to done")
+        self.assertEqual(card["column"], "done")
+        self.assertTrue(card["action"]["verified"])
+        self.assertNotIn("retired", card)
+
+
 class SweepPlanTest(unittest.TestCase):
     """archive-done.py plan(): verified first, then oldest done to cap."""
 

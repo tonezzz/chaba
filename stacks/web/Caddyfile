@@ -305,19 +305,9 @@ http://127.0.0.1:8080 {
 		file_server
 	}
 
-	handle /apps/yolo/api {
-		redir * /apps/yolo/api/ 308
-	}
-	handle_path /apps/yolo/api/* {
-		reverse_proxy 100.106.196.22:8780
-	}
-
-	handle /apps/yolo {
-		redir * /apps/yolo/ 308
-	}
-	handle_path /apps/yolo/* {
-		root * /srv/public/apps/yolo
-		file_server
+	@retired_yolo path /apps/yolo /apps/yolo/*
+	handle @retired_yolo {
+		respond "Computer-vision YOLO has been retired." 410
 	}
 
 	handle /apps/dance2energy {

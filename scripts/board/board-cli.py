@@ -11,6 +11,7 @@ Usage:
              [--brief B] [--spec S] [--program P] [--tag a,b] [--set k=v ...]
   board-cli.py comment CARD_ID "text" [--from devin]
   board-cli.py action CARD_ID move COLUMN [--from devin]
+  board-cli.py action CARD_ID retire --reason "why this work is suspended"
   board-cli.py request CARD_ID "text" [--options a|b|c] [--option id|label|action ...] [--from devin]
   board-cli.py respond CARD_ID REQUEST_ID "answer" [--from devin]
   board-cli.py card-set CARD_ID --reason "why" [--lane L|''] [--executor E|'']
@@ -147,8 +148,11 @@ def main() -> int:
 
     ac = sub.add_parser("action")
     ac.add_argument("id")
-    ac.add_argument("do", choices=["move", "claim", "release", "close"])
+    ac.add_argument("do", choices=["move", "claim", "release", "close",
+                                   "retire"])
     ac.add_argument("column", nargs="?")
+    ac.add_argument("--reason", default="",
+                    help="required retirement reason for do=retire")
     ac.add_argument("--from", dest="frm", default="devin")
 
     rq = sub.add_parser("request")
@@ -217,9 +221,13 @@ def main() -> int:
                        {"id": args.id, "from": args.frm,
                         "text": args.text}, ssh)
         elif args.cmd == "action":
+            if args.do == "retire" and not args.reason.strip():
+                raise ValueError("action retire needs --reason")
             out = call("POST", "/action",
                        {"id": args.id, "from": args.frm, "do": args.do,
-                        "column": args.column}, ssh)
+                        "column": args.column,
+                        **({"reason": args.reason} if args.do == "retire"
+                           else {})}, ssh)
         elif args.cmd == "request":
             options = args.options.split("|") if args.options else []
             for spec in args.option:

@@ -1,0 +1,15 @@
+[Unit]
+Description=YOLOv8 detector for iPad camera uplink (vcast screen 1)
+After=network-online.target
+[Service]
+Type=simple
+Environment=YOLO_HOST=100.106.196.22
+Environment=YOLO_PORT=8781
+Environment=GO2RTC_SOURCE=1
+Environment=YOLO_FRAME_URL=http://100.102.134.91:3010/frame?screen={src}&token=cam
+WorkingDirectory=/home/tony/CascadeProjects/chaba/experiments/ultralytics-yolo-ha
+ExecStart=/home/tony/.cache/ultralytics-yolo-venv/bin/python -u server.py
+Restart=on-failure
+RestartSec=10
+[Install]
+WantedBy=default.target

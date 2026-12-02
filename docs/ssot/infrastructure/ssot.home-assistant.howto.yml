@@ -538,31 +538,14 @@ runbooks:
 
       '
   person_detect_switch_automation:
-    purpose: Wire YOLO person detection on a go2rtc camera to a switch on tony-ha
-      (used for the Coffee Corner fan).
+    status: retired
+    purpose: "Retired 2026-12-02: computer-vision YOLO detection was removed.
+      Do not restore this automation without reopening the YOLO revival plan."
     steps:
-    - Ensure yolo-xiaomi.service is running on mn01; it serves person_count on http://mn01.taila0626a.ts.net:8780/detect
-      (source selectable via input_select.yolo_camera_source + rest_command.yolo_set_source)
-    - Add a rest resource in configuration.yaml polling /detect every 5s — a sensor
-      for person_count and a binary_sensor gated on the desired source stream
-    - Add the automation to automations.yaml: state trigger binary_sensor on for ~5s
-        -> turn_on; off/unavailable/unknown for the clear delay -> turn_off
-    - 'Reload live without restart: POST /api/services/rest/reload and /api/services/automation/reload
-      with HA_LONG_LIVED_TOKEN from ~/.config/secrets/home-assistant-token.env'
-    note: 'Verified 2026-09-18 (automation.coffee_corner_fan_follows_person -> switch.plakphadlom).
-
-      availability_template is NOT a valid rest binary_sensor option — fold error
-      checks
-
-      into value_template. for: triggers only arm on NEW transitions after a reload;
-      a
-
-      state already in place before reload will not start the timer. Switching the
-      YOLO
-
-      source away from the gated camera flips the binary sensor off.
-
-      '
+    - "Refer to docs/kb/retired-apps/computer-vision-yolo.md for the preserved
+      scope, rollback material, and explicit revival procedure."
+    note: "Historical implementation notes are preserved in Git and host-local
+      retirement backups; the live automation/config is removed."
   request_iphone_confirmation:
     purpose: Ask the user for an approve/deny decision via an actionable iPhone push
       on tony-ha, with the result readable by tony-ada.
@@ -805,6 +788,6 @@ status:
     src/cards/pfg/ with registry + single placement engine; pfg_3d_charts runbook
     added (category x-axis, incremental cache, dev-vs-live data note); deployment_policy,
     promote_tony_ha and build_typecheck runbooks added 2026-09-09; rename_device_via_websocket
-    and person_detect_switch_automation runbooks added 2026-09-18; request_iphone_confirmation
+    person_detect_switch_automation retired 2026-12-02; request_iphone_confirmation
     runbook added 2026-09-20 (tony-ha iPhone approve/deny via notify.mobile_app_tony_ip
     + input_text.devin_confirmation, verified end-to-end)

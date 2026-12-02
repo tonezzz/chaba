@@ -8,7 +8,7 @@ import yaml
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-REPO = Path.home() / "CascadeProjects" / "chaba"
+REPO = Path(__file__).resolve().parents[1]
 APPS_DIR = REPO / "stacks" / "web" / "public" / "apps"
 APPS_YML = APPS_DIR / "apps.yml"
 SSOT_APPS = REPO / "docs" / "ssot" / "apps" / "ssot.apps.yml"

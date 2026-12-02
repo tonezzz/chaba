@@ -384,7 +384,7 @@ hosts:
       - {name: workflows-mcp.service, scope: user, note: "pre-existing breakage — image missing on dell before migration"}
       - {name: playlived.service, scope: user}
       - {name: playlive-chrome.service, scope: user}
-      - {name: yolo-detect.service, scope: user}
+      - {name: yolo-detect.service, scope: user, note: "Retired 2026-12-02; source and rollback material are preserved in experiments/ultralytics-yolo-ha and host-local backups."}
       - {name: cast-ha-panel.service, scope: user}
       - {name: cast-ha-panel.timer, scope: user}
       - {name: audit-cast.service, scope: user}
@@ -1017,7 +1017,6 @@ hosts:
       - {name: raceman-web.service, type: service, scope: user, note: ":8083 nginx — raceman app + yt-live media; PHP fastcgi_pass -> 100.68.142.13:9001 (dell)"}
       - {name: playlived.service, type: service, scope: user}
       - {name: playlive-chrome.service, type: service, scope: user}
-      - {name: yolo-detect.service, type: service, scope: user}
       - {name: cast-ha-panel.timer, type: timer, scope: user}
       - {name: audit-cast.timer, type: timer, scope: user}
       - {name: xiaomi-token-refresh.timer, type: timer, scope: user, expected_state: inactive, note: "Masked 2026-11-26 (user chose retire over interactive re-login): refresh script had no valid passToken cookie, failing daily with exit-1. Unit files backed up to ~/.config/systemd/user/_retired-20261126/ and both .timer/.service masked to /dev/null. Cameras keep streaming on the stored token until it expires. Unmask only after logging in to account.xiaomi.com in the browser and verifying a fresh token."}
@@ -1050,7 +1049,6 @@ hosts:
       - {name: opencode-serve.service, type: service, scope: user, note: "OpenCode API server :4096"}
       - {name: sidecar-collector.service, type: service, scope: user, note: "Ansible dispatch sidecar metrics collector"}
       - {name: voice-miniapp.service, type: service, scope: user, note: "local STT+LLM+TTS mini-app"}
-      - {name: yolo-gesture.service, type: service, scope: user, note: "hand-pointer gesture uplink -> vcast screen 1 (moved from idc03 OPS-0753)"}
       # 2026-11-27 timer-delta census: active fleet timers found undeclared
       # by the read-only fleet snapshot (job-rendered + ad-hoc). Declared so
       # a disabled/removed timer raises a delta. Distro/OS timers are filtered
@@ -1109,12 +1107,17 @@ hosts:
           card job-health-sweep-consecutive-failure-alerts)"
       - name: yolo-xiaomi.service
         scope: user
-        note: "superseded 2026-11-25 — yolo-detect.service owns HA's
-          127.0.0.1:8780 consumer (rest_command.yolo_set_source + /detect
-          sensor); /set-source switches cameras at runtime so a second
-          detector is redundant. Also cannot bind: 0.0.0.0:8780 collides
-          with jev-student.service on 100.75.102.88:8780 (migrated
-          2026-11-18). Unit left installed+disabled on omen."
+        note: "Retired 2026-12-02 with all computer-vision YOLO units;
+          backup and revival instructions are in
+          docs/kb/retired-apps/computer-vision-yolo.md."
+      - name: yolo-detect.service
+        scope: user
+        note: "Retired 2026-12-02; unit and HA consumer removed after
+          timestamped backup. See docs/kb/retired-apps/computer-vision-yolo.md."
+      - name: yolo-gesture.service
+        scope: user
+        note: "Retired 2026-12-02; VCast hand-pointer path removed. See
+          docs/kb/retired-apps/computer-vision-yolo.md."
       - {name: wp-cam-snapshot.timer, scope: user, note: "masked fleet-wide 2026-11-24 after 8/8 FAIL; no host runs it (job go2rtc-empty-frames-dell-omen-diagnosis)"}
       - {name: vcast-real-macbook.service, scope: user, note: "retired — superseded by vcast-real@6/@7 (idc02 audit census 2026-11-25)"}
       - {name: mddb-tunnel.service, scope: user, note: "no unit file on omen (not-found); retired"}
@@ -1595,10 +1598,7 @@ hosts:
       - {name: devin-taskdir-prune.timer, type: timer, scope: user, note: "Timer census 2026-11-27: ad-hoc fleet timer (unit still active; job no longer in ssot.jobs.yml). Devin dispatch task-dir GC (job:devin-taskdir-prune, rendered from ssot.jobs.yml \u2014 do not edit)"}
       - {name: fleet-restic-backup.timer, type: timer, scope: user, note: "Timer census 2026-11-27: ad-hoc fleet timer. Daily fleet restic backup"}
       - {name: runner-tools-converge.timer, type: timer, scope: user, note: "Timer census 2026-11-27: ad-hoc fleet timer. Daily convergence of pinned runner tools"}
-      - {name: yolo-ipad-2.service, type: service, scope: user, expected_state: inactive, note: "enabled but inactive(dead) after a clean stop (capacity)"}
-      - {name: yolo-ipad-1.service, type: service, scope: user, expected_state: inactive, note: "enabled but inactive(dead) after a clean stop (capacity)"}
       - {name: vms-snap.service, type: service, scope: user, expected_state: inactive, note: "enabled but inactive(dead) after a clean stop; camwall snapshot shim still cited for Ada snapshots"}
-      - {name: yolo-xiaomi.service, type: service, scope: user, expected_state: inactive, note: "enabled but clean-stopped for capacity; card AUD-1399 + job 2026-11-25-mn01-yolo-xiaomi-restart.yml — restart when mn-ha-dev is stable"}
 
     expected_absent:
       - name: vcast-real-macbook.service
@@ -1607,6 +1607,19 @@ hosts:
           list-unit-files 2026-11-25) — stale declaration from the 11-12
           fleet-wide copy; current displays are vcast-real@N template
           instances where deployed"
+      - name: yolo-xiaomi.service
+        scope: user
+        note: "Retired 2026-12-02; rollback material retained under
+          ~/.local/share/chaba/retired/yolo and revival notes in
+          docs/kb/retired-apps/computer-vision-yolo.md."
+      - name: yolo-ipad-1.service
+        scope: user
+        note: "Retired 2026-12-02; rollback material retained under
+          ~/.local/share/chaba/retired/yolo."
+      - name: yolo-ipad-2.service
+        scope: user
+        note: "Retired 2026-12-02; rollback material retained under
+          ~/.local/share/chaba/retired/yolo."
     known_failed:
       - name: mn01-canary.service
         reason: "nightly Ada-standby canary exits 1 when it detects an outage — failed 11-25 03:30 on 'idc03 ada services 1/3 active' (real signal, tracked by timer-alert-mn01-mn01-canary); not host drift"
@@ -2345,6 +2358,9 @@ hosts:
       - name: ada-pi-pwa.service
         scope: user
         note: "Retired 2026-11-17; PWA root and public API are served by ada-ha-tony on :8002. Preserve its legacy env file for scripts; no unit or listener on :8001."
+      - name: yolo-gesture.service
+        scope: user
+        note: "Retired 2026-12-02; computer-vision gesture input and unit backup are documented in docs/kb/retired-apps/computer-vision-yolo.md."
       - {name: redis.service, scope: user, note: "superseded by the chaba-redis.service podman quadlet on idc03"}
       - {name: chaba-postgres-16.service, scope: user, note: "superseded by the chaba-postgres.service podman quadlet on idc03"}
       - {name: vcast-real-macbook.service, scope: user, note: "retired — superseded by vcast-real@6/@7"}

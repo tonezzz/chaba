@@ -45,7 +45,6 @@ const KEYS = {
   help: '/local/ha/cast-help.html',
   vms: 'http://tony-dell/apps/vnc/vnc.html'
     + (MACBOOK_VNC_PASSWORD ? `?password=${encodeURIComponent(MACBOOK_VNC_PASSWORD)}` : '?password='),
-  yolo: 'http://127.0.0.1:8080/apps/yolo/',
 };
 
 // Legacy aliases that keep old cast requests working.
