@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-02 19:23
+updated: 2026-12-02 23:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -219,5 +219,11 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: job-health-sweep — was failing (consecutive-failures:3), now green.'
   req: jhs-idc03-job-health-sweep-rec-e1
+- at: 2026-12-02 23:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — consecutive-failures:3
+    — journal: 106 attempt(s), 103 success(es), consec-fail=3 — last error: ''runner-fleet-health: 1 hosts failing,
+    7 ok, 0 cards auto-closed, 0 queued cards unsatisfiable (8 hosts)'''
+  req: jhs-idc03-kanban-sync-new-e0
 action:
   status: done
