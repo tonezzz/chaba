@@ -316,6 +316,109 @@ post_reset_retry:
     reason: "Skipped: probe returned 503 high demand; no retry loop per the retry condition."
     note: "Neon and Carbon were not probed in this retry; they still need paid capacity and no results are claimed for them."
 
+paid_tier_eval:
+  date: 2026-12-02
+  runner: idc03
+  card: gemini4-interactions-text-agent-eval-2026-11-26  # ADA-1451
+  key_used: GEMINI_API_KEY_PAID  # name only; value never displayed
+  probe: "One raw REST POST /v1beta/interactions with model gemini-4-neon and input 'Reply with exactly: OK' returned HTTP 200 with output_text 'OK' (39 input / 2 output / 59 thought tokens, 100 total). Paid access was already visible in gemini-wallet-watch state (PAID ok, 2026-12-02 15:47 +07). No key, billing, gateway, model-pin or production-path change."
+  harness: scripts/voice-bench/g4-interactions-eval.py
+  result_json:
+    neon: scripts/voice-bench/results/g4-neon-paid-eval-20261202.json
+    carbon: scripts/voice-bench/results/g4-carbon-paid-eval-20261202.json
+  rates_per_1m_tokens_usd:
+    gemini-4-neon: {input: 3.00, output: 15.00}
+    gemini-4-carbon: {input: 4.00, output: 20.00}  # from 2026-12-01
+    gemini-3.8-flash: {input: 0.75, output: 3.75}
+  budget:
+    hard_ceiling_usd: 4.00
+    carbon_gate_usd: 2.00
+    neon_run_estimate_usd: 0.0885
+    carbon_run_estimate_usd: 0.0987
+    combined_estimate_usd: 0.1871
+    decision: "Neon estimate was below the $2.00 gate, so Carbon ran. Both runs plus their paired 3.8-flash baselines stay far below the $4.00 ceiling."
+    basis: "Captured input/output tokens from the result JSONs. The harness does not record thought tokens, so this is a lower bound; even a 10x margin remains under both thresholds."
+  arms:
+    neon_stateful:
+      completed: "6/6"
+      tool_exact: "5/6"
+      tool_normalized: "6/6"
+      recall: "6/6"
+      both_strict: "5/6"
+      input_tokens: 9578
+      output_tokens: 764
+      mean_elapsed_s: 30.35
+    neon_stateless:
+      completed: "6/6"
+      tool_exact: "4/6"
+      tool_normalized: "6/6"
+      recall: "6/6"
+      both_strict: "4/6"
+      input_tokens: 10235
+      output_tokens: 765
+      mean_elapsed_s: 20.39
+    neon_legacy_3.8_flash:
+      completed: "6/6"
+      tool_exact: "3/6"
+      tool_normalized: "6/6"
+      recall: "0/6"
+      both_strict: "0/6"
+      input_tokens: 5190
+      output_tokens: 592
+      mean_elapsed_s: 11.46
+    carbon_stateful:
+      completed: "6/6"
+      tool_exact: "4/6"
+      tool_normalized: "5/6"
+      recall: "6/6"
+      both_strict: "4/6"
+      input_tokens: 7210
+      output_tokens: 857
+      mean_elapsed_s: 62.86
+    carbon_stateless:
+      completed: "6/6"
+      tool_exact: "5/6"
+      tool_normalized: "6/6"
+      recall: "6/6"
+      both_strict: "5/6"
+      input_tokens: 7363
+      output_tokens: 837
+      mean_elapsed_s: 87.09
+    carbon_legacy_3.8_flash:
+      completed: "6/6"
+      tool_exact: "4/6"
+      tool_normalized: "6/6"
+      recall: "0/6"
+      both_strict: "0/6"
+      input_tokens: 5703
+      output_tokens: 587
+      mean_elapsed_s: 10.20
+  token_totals:
+    neon_interactions: {input: 19813, output: 1529}
+    carbon_interactions: {input: 14573, output: 1694}
+    legacy_3.8_flash_aggregate: {input: 10893, output: 1179}
+    all_arms: {input: 45279, output: 4402}
+  baseline_comparison:
+    legacy_3.8_flash_aggregate:
+      completed: "12/12"
+      tool_exact: "7/12"
+      tool_normalized: "12/12"
+      recall: "0/12"
+      both_strict: "0/12"
+    gemini4_interactions_aggregate:
+      completed: "24/24"
+      tool_exact: "18/24"
+      tool_normalized: "23/24"
+      recall: "24/24"
+      both_strict: "18/24"
+    note: "The legacy arm preserved tool arguments but lost the cross-turn fact/time every time (0/12 recall); both Gemini 4 models recalled 24/24. Strict tool misses are topic phrasing only: Neon used 'audit'/'migration'/'rollout' for 'the audit'/'the migration'/'the rollout'; Carbon stateful task 5 used 'Comet rollout' (codename-enriched, still a normalized miss). Attendees, date and time were exact on every completed Interactions call."
+  findings:
+    - "Paid Gemini 4 Neon and Carbon both complete the synthetic tool-plus-recall loop. The clear signal is cross-turn recall: 24/24 for Gemini 4 Interactions vs 0/12 for the 3.8-flash legacy arm."
+    - "Strict tool exact-match undercounts correctness: all four scheduling arguments were present with exact date/time/attendees; only topic phrasing varied. Normalized tool is 23/24."
+    - "Stateful did not save meaningful input tokens on this short 4-turn set (Neon 9578 vs 10235; Carbon 7210 vs 7363). Do not claim a token-cost win from previous_interaction_id."
+    - "Carbon latency was high and variable (62.9s / 87.1s mean per 4-call task) versus Neon (30.4s / 20.4s); the set is too small to rank models on speed."
+    - "Estimated spend $0.1871 on captured tokens, under the $4.00 hard ceiling. No key, gateway, model-pin or production-path change; no wiki publish; synthetic task text only."
+
 verdict: >
   Interactions API is a viable stateful text-agent primitive and is worth a
   paid-tier trial with a Gemini 4 model, but this run cannot validate the
@@ -345,8 +448,8 @@ remaining:
   - "DONE 2026-11-26: token counting, model metadata and Files API upload/get/list/delete verified after generation quota was exhausted."
   - "DONE 2026-11-27: after the 500/day reset, re-ran g4-interactions-misc.py on gemini-3.5-flash-lite; all 8 surfaces OK (thought summaries default/high/stream, token count, inline image, Files API, OpenAI SDK + REST). Were blocked by quota on 2026-11-26, not failed."
   - "DONE 2026-11-26: Tony gave go-ahead and set the shared paid cap target at $5/month. Applying the cap itself is a billing-console action on Tony's account; this agent cannot change it."
-  - "SCHEDULED (task 059dec83, daily 09:00 UTC): raw one-call cap check; on success run the six tasks on gemini-4-neon then gemini-4-carbon with gemini-3.8-flash as baseline, hard estimated-cost ceiling $4.00, then self-disable."
-  - "DONE 2026-11-27 (probe) / BLOCKED (eval): one-call gemini-4-hydrogen free-tier probe returned HTTP 503 'currently experiencing high demand' (retry-after 30s) again on 2026-11-27, so the six-task Hydrogen eval was skipped; new blocker is Hydrogen high demand, retry when capacity allows. Hydrogen is documented free of charge. Neon/Carbon still confirm 0 free input tokens/min and need paid capacity — no results claimed."
+  - "DONE 2026-12-02 (task 059dec83): raw one-call cap check returned HTTP 200; ran the six tasks on gemini-4-neon then gemini-4-carbon with gemini-3.8-flash baselines; see paid_tier_eval. Estimated spend $0.1871, under the $4.00 hard ceiling."
+  - "DONE 2026-11-27 (probe) / BLOCKED (eval): one-call gemini-4-hydrogen free-tier probe returned HTTP 503 'currently experiencing high demand' (retry-after 30s) again on 2026-11-27, so the six-task Hydrogen eval was skipped; new blocker is Hydrogen high demand, retry when capacity allows. Hydrogen is documented free of charge. Neon/Carbon still confirm 0 free input tokens/min on the free tier; paid-tier results are recorded in paid_tier_eval (2026-12-02)."
   - "DONE 2026-11-26: 20-turn free-tier run found only a 2.6% input-token saving; do not claim a token-cost benefit from previous_interaction_id on this evidence."
   - "SCHEDULED: legacy generateContent arm on a paid quota replaces the 2/6 partial baseline in the 059dec83 harness."
   - "OPEN, not scheduled: gemini-4-argon (paid-only, outside the approved eval scope); Managed Agents eval; computer-use acknowledgement; TTS/voice design/replication; batch generation; explicit and paid implicit caching; Priority/Flex tier confirmation on paid; large PDF/audio/video Files API paths; Genie 4, Omni video and Transcribe Live catalog surfaces."
