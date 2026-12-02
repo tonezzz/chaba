@@ -24,10 +24,17 @@ NET_POLL="${FLEET_RESTIC_NET_POLL:-10}"     # probe interval
 ATTEMPTS="${FLEET_RESTIC_ATTEMPTS:-4}"      # tries per restic invocation
 BACKOFF="${FLEET_RESTIC_BACKOFF:-15}"       # s, doubles per retry, capped 120
 
+# 2026-12-02 (OPS-1566): FLEET_RESTIC_FULL_HOME=1 in restic-fleet.env opts a
+# host into backing up all of $HOME (user data, models, browser profile)
+# instead of the rebuild set. Excludes unchanged; other fleet hosts unaffected.
 PATHS=()
-for d in "$HOME/.config/secrets" "$HOME/.config/systemd" "$HOME/.config/containers" "$HOME/.config/devin" "$HOME/.local/bin" "$HOME/bin" "$HOME/.ssh"; do
-  [ -d "$d" ] && PATHS+=("$d")
-done
+if [ "${FLEET_RESTIC_FULL_HOME:-0}" = "1" ]; then
+  PATHS+=("$HOME")
+else
+  for d in "$HOME/.config/secrets" "$HOME/.config/systemd" "$HOME/.config/containers" "$HOME/.config/devin" "$HOME/.local/bin" "$HOME/bin" "$HOME/.ssh"; do
+    [ -d "$d" ] && PATHS+=("$d")
+  done
+fi
 
 # sftp repo target, e.g. sftp:tony@tony-dell:/dell-backup/restic-fleet/<host>
 SFTP_TARGET=""
