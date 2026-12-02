@@ -1,7 +1,7 @@
 id: kanban-selftest-71c594
 title: kanban-selftest
 column: doing
-updated: 2026-12-02 21:27
+updated: 2026-12-02 21:50
 priority: medium
 note: Created via user request to queue kanban-selftest
 ref: KNB-1540
@@ -515,6 +515,13 @@ comms:
   from: devin
   text: 'self-test attempt 6 (idc02 dispatch 2026-12-02 21:26): session live. Card auto-closed 19:59, re-queued
     21:25, idc03 deferred (load+push-guard), idc02 claimed. Verifying loop evidence via /queue + comms.'
+- at: 2026-12-02 21:50
+  from: devin
+  text: 'self-test PASS (run 6, idc02 — third idc02 run): auto-close 19:59 -> re-queue 21:25 -> idc03 defer (load+push-guard)
+    -> idc02 claim -> dispatch 21:26 -> /queue heartbeat fresh (age 43s, this unit active) -> comms round-trip ok.
+    The reported prior failure was bogus AGAIN — same run-4 exit=0 journal noise in last_failure; this re-arm bypassed
+    do=retry so run-5''s cleanup never ran, AND build_task_text never got the result_is_failure gate. FIXED on dispatch
+    branch 1786614c55d: dispatch_task.build_ta'
 action:
   type: dispatch
   status: running
