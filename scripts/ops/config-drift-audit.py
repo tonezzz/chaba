@@ -61,6 +61,15 @@ AUDITS = [
     ("playbooks/wifi-profiles.yml", "tony-dell"),
     ("playbooks/wifi-profiles.yml", "tony-omen"),
     ("playbooks/wifi-profiles.yml", "mn01"),
+    # OPS-1643: host OS-layer health (failed units, disk, zram, mem) —
+    # complements job-health-sweep which owns declared-job timers.
+    ("playbooks/fleet-health.yml", "tony-macbook"),
+    ("playbooks/fleet-health.yml", "tony-dell"),
+    ("playbooks/fleet-health.yml", "tony-omen"),
+    ("playbooks/fleet-health.yml", "mn01"),
+    ("playbooks/fleet-health.yml", "idc02"),
+    ("playbooks/fleet-health.yml", "idc03"),
+    ("playbooks/fleet-health.yml", "con01"),
 ]
 
 DRIFT_RE = re.compile(r"DRIFT-AUDIT\s+playbook=(\S+)\s+host=(\S+)\s+"
