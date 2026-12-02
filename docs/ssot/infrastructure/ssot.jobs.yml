@@ -2427,6 +2427,27 @@ jobs:
     the run if in-scope failures remain post-restart (retry-friendly). Declare +
     render + install with
     render-jobs.py --host tony_dell --ids timer-health-converge --install.'
+- id: nlm-queue-watch
+  name: NotebookLM deep-tier watch (dead-queue growth + RPC 502 rate)
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 06:20:00'
+  persistent: true
+  timeout: 10m
+  expected_alert_exit: true
+  condition_path: '%h/CascadeProjects/chaba/scripts/ada/nlm-queue-watch.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/nlm-queue-watch.py --json
+  note: 'Wires the read-only checker from commit 26b2ec1eb52 to a daily timer.
+    idc03 has passwordless ssh to idc02 (notebooklm-rest / dead+live queues)
+    and mn01 (ada-ha consumer journals) plus tailnet access to idc02:3011.
+    Thresholds are fixed in the checker/runbook and unchanged here: dead
+    >=1900 crit, delta >0 warn, live queue >=1h/6h, RPC error >=1/3,
+    chat-ask 502 rate >=50%/80%. Exit 0/1/2 (ok/warn/crit) is intentional —
+    expected_alert_exit keeps a breach from being read as a broken unit.
+    Runbook docs/kb/notebooklm-deep-tier-watch.md; job doc
+    docs/ssot/jobs/ada/2026-11-30-nlm-deep-tier-watch.yml. State
+    ~/.cache/nlm-queue-watch.json. Declare + render + install with
+    render-jobs.py --host idc03 --ids nlm-queue-watch --install.'
 
 related_files:
 - scripts/render-jobs.py
