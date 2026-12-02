@@ -1,0 +1,26 @@
+---
+# Defaults for the reusable `fleet-restic` role.
+# Read-only preflight/report by default; pass `-e restic_apply=true` with
+# `--limit` to converge script/units/env on the target host.
+restic_apply: false
+
+# Per-host knobs (override in inventory host vars):
+#   restic_repo_name       repo dir under /dell-backup/restic-fleet/
+#                          (default: inventory_hostname)
+#   restic_repo_host       sftp target host (default: tony-dell)
+#   restic_repo_base       repo base path on the target (default below)
+#   restic_timer_calendar  systemd OnCalendar for the daily timer
+#   restic_full_home       "1" -> back up all of $HOME (scripts/ops/
+#                          fleet-restic-backup.sh FLEET_RESTIC_FULL_HOME)
+restic_repo_user: "tony"
+restic_repo_name: "{{ inventory_hostname }}"
+restic_repo_host: "tony-dell"
+restic_repo_base: "/dell-backup/restic-fleet"
+restic_timer_calendar: "*-*-* 05:15:00"
+restic_full_home: false
+
+restic_bin_dir: "{{ ansible_facts['user_dir'] }}/.local/bin"
+restic_script_dest: "{{ restic_bin_dir }}/fleet-restic-backup.sh"
+restic_systemd_user_dir: "{{ ansible_facts['user_dir'] }}/.config/systemd/user"
+restic_env_file: "{{ ansible_facts['user_dir'] }}/.config/secrets/restic-fleet.env"
+restic_log_dir: "{{ ansible_facts['user_dir'] }}/var/log"

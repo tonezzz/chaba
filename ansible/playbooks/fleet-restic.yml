@@ -1,0 +1,44 @@
+---
+# fleet-restic.yml — converge the daily fleet restic backup client
+# (script + user units + restic-fleet.env repo/full-home lines) on hosts
+# in the `restic_backup` inventory group.
+#
+# Default run is READ-ONLY preflight (reports restic binary, env file,
+# password presence, repo target, calendar per host). Real converge is
+# gated and requires an explicit --limit:
+#   cd ansible
+#   ansible-playbook -i inventory/hosts.yml playbooks/fleet-restic.yml \
+#     --check --diff --limit idc03
+#   ansible-playbook -i inventory/hosts.yml playbooks/fleet-restic.yml \
+#     --limit idc03 -e restic_apply=true
+#
+# Notes:
+#   * RESTIC_PASSWORD is never templated — restic-fleet.env must already
+#     exist on the host with the password (provision manually or via the
+#     secrets flow); the role fails loudly if it is absent.
+#   * Script source is the canonical scripts/ops/fleet-restic-backup.sh —
+#     this is what kills per-host script drift (idc02/idc03/mn01 were on
+#     the pre-OPS-1486 14-line version before this playbook existed).
+#   * ansible.cfg sets become=True globally; this play sets become:false —
+#     everything is user-level (BatchMode SSH safe).
+- name: Fleet restic backup client converge
+  hosts: restic_backup
+  gather_facts: true
+  become: false
+
+  vars:
+    restic_apply: false
+    fleet_restic_script_src: "{{ playbook_dir }}/../../scripts/ops/fleet-restic-backup.sh"
+
+  tasks:
+    - name: Refuse unscoped apply runs
+      ansible.builtin.assert:
+        that:
+          - (not (restic_apply | bool)) or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Applying restic changes requires an explicit --limit <host|group>.
+      check_mode: false
+
+    - name: Converge fleet-restic client
+      ansible.builtin.include_role:
+        name: fleet-restic

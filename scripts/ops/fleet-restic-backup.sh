@@ -16,7 +16,10 @@ LOG="$HOME/var/log/fleet-restic.log"; mkdir -p "$HOME/var/log"
 exec >>"$LOG" 2>&1
 echo "=== $(date -Is) start ==="
 
-RESTIC="$HOME/.local/bin/restic"
+# restic binary: PATH first (servers ship /usr/bin/restic), else the
+# user-local install (~/.local/bin/restic on tony-macbook).
+RESTIC="${FLEET_RESTIC_BIN:-$(command -v restic 2>/dev/null || true)}"
+[ -n "$RESTIC" ] || RESTIC="$HOME/.local/bin/restic"
 
 # Bounded retry knobs (env-overridable for tests).
 NET_WAIT="${FLEET_RESTIC_NET_WAIT:-180}"    # max s to wait for repo host pre-run
@@ -34,6 +37,8 @@ else
   for d in "$HOME/.config/secrets" "$HOME/.config/systemd" "$HOME/.config/containers" "$HOME/.config/devin" "$HOME/.local/bin" "$HOME/bin" "$HOME/.ssh"; do
     [ -d "$d" ] && PATHS+=("$d")
   done
+  # /etc snapshot produced by the host etc-snapshot.timer unit (servers).
+  [ -f /var/backups/host-etc-snapshot.tar.gz ] && PATHS+=(/var/backups/host-etc-snapshot.tar.gz)
 fi
 
 # sftp repo target, e.g. sftp:tony@tony-dell:/dell-backup/restic-fleet/<host>
