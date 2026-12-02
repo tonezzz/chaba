@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-01 20:25
+updated: 2026-12-02 08:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -158,5 +158,24 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: overnight-assessment — was failing (zero-successes:1 attempt(s),
     0 success(es) in journal window), now green.'
   req: jhs-idc03-overnight-assessment-rec-e1
+- at: 2026-12-02 08:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: device-telemetry-prune (Device telemetry retention prune (7d))
+    — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1
+    — last error: ''TimeoutError: timed out'''
+  req: jhs-idc03-device-telemetry-prune-new-e1
+- at: 2026-12-02 08:25
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (3 job(s)):
+
+    - device-telemetry-prune: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-02)
+
+    - unit:chaba-review-digest: undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml
+    (stale unit / host-move drift) (consec=0, failing since 2026-11-29)
+
+    - unit:devin-taskdir-prune: undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml
+    (stale unit / host-m'
+  req: jhs-idc03-summary-2026-12-02
 action:
   status: done
