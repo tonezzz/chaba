@@ -1,4 +1,16 @@
-# Computer-vision YOLO — retired 2026-12-02
+# Computer-vision YOLO — retirement in progress (2026-12-02)
+
+## Live retirement status
+
+The governed Ansible apply is **partial, not complete**. User units were
+stopped and removed on `tony-omen`, `idc03`, and `mn01`; public app mirrors
+were removed on `idc02` and `mn01`, while `tony-dell`'s mirror was backed up
+and removed during the first attempt. The idc02 route currently answers 404,
+not the intended 410. Home Assistant YAML removal stopped because the script
+rejected a backup mismatch for `configuration.yaml`. Do not treat the
+retirement as verified until HA consumers and the public route are reconciled.
+Timestamped copies remain under each host's
+`~/.local/share/chaba/retired/yolo/` directory; inspect before rollback.
 
 ## Decision and scope
 
