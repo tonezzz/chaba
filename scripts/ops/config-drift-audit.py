@@ -52,6 +52,7 @@ AUDITS = [
     ("playbooks/tony-omen-services.yml", "tony-omen"),
     ("playbooks/tony-dell-base.yml", "tony-dell"),
     ("playbooks/idc03-base.yml", "idc03"),
+    ("playbooks/idc02-base.yml", "idc02"),
     ("playbooks/con01-base.yml", "con01"),
 ]
 

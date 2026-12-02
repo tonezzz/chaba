@@ -1,0 +1,193 @@
+---
+# idc02-base.yml — codify hand-managed host config on idc02.
+#
+# idc02 is a Siamdata VPS — stock Ubuntu cloud image, already heavily
+# managed via ssot.jobs.yml rendered jobs + converge-ocb-services for the
+# user units, and zram-swap-deploy.yml (zram-swap.service verified
+# byte-identical to ansible/systemd/zram-swap.service 2026-12-02).
+# sshd already hardened (no root, key-only, AllowTcpForwarding no).
+# modules-load.d, logind, /etc/hosts all stock; no custom system units,
+# no crontab customs (AIDE check is stock), no junk files found.
+# This playbook covers the small remaining surface:
+#
+#   /etc/sudoers.d/90-tony -> tony ALL=(ALL) ALL
+#     (password required — replaces NOPASSWD:ALL. NOTE: tony@idc02 was
+#     provisioned key-only with a LOCKED password (`passwd -S` = L,
+#     checked 2026-12-02) — same as idc03/con01. Apply is BLOCKED until
+#     the account password is unlocked via Siamdata panel root ->
+#     `echo 'tony:<pw>' | chpasswd`, then vault-become-setup.sh idc02.)
+#   ~/.local/bin + ~/.config/systemd/user junk sweep (*.bak* / *~)
+#
+# Known cosmetic drift (NOT fixed here — zram-swap-deploy.yml owns it):
+#   /usr/local/bin/zram-swap-teardown.sh on idc02 lacks a trailing period
+#   in one comment vs repo copy (matches tony-omen's older deploy;
+#   idc03 has the repo version). Next zram-swap-deploy run converges it.
+#
+# Deliberately NOT touched:
+#   * /etc/sudoers main file — verified clean (no hand-added tony line).
+#   * 90-cloud-init-users — stock cloud-init fragment (root NOPASSWD:ALL
+#     is cloud-init's own grant, same on every cloud image).
+#   * zram-swap.* — owned by playbooks/zram-swap-deploy.yml.
+#   * The user units — converge-ocb-services domain.
+#   * systemd-logind is never restarted.
+#
+# Usage (from ansible/ on the controller):
+#   ansible-playbook -i inventory/hosts.yml playbooks/idc02-base.yml \
+#     --limit idc02
+#   ansible-playbook -i inventory/hosts.yml playbooks/idc02-base.yml \
+#     --limit idc02 -e idc02_base_apply=true
+# Default run is a read-only report.
+- name: idc02 base config — sudoers, junk sweep
+  hosts: idc02
+  gather_facts: false
+  become: false
+
+  vars:
+    idc02_base_apply: false
+    idc02_files: "{{ playbook_dir }}/../files/idc02"
+    idc02_etc_targets:
+      - /etc/systemd/system/zram-swap.service
+    idc02_junk_dirs:
+      - /home/tony/.local/bin
+      - /home/tony/.config/systemd/user
+
+  tasks:
+    - name: Refuse unscoped or unexpected-host runs
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'idc02'
+          - (not (idc02_base_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit idc02; apply additionally requires
+          -e idc02_base_apply=true.
+
+    - name: Stat codified /etc targets (read-only report)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      register: idc02_etc_stat
+      loop: "{{ idc02_etc_targets }}"
+      loop_control:
+        label: "{{ item }}"
+      check_mode: false
+
+    - name: Report /etc target presence
+      ansible.builtin.debug:
+        msg: "{{ item.item }} -> {{ 'present' if item.stat.exists else 'MISSING' }}"
+      loop: "{{ idc02_etc_stat.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Check account password status (locked = become password can't work)
+      ansible.builtin.command: passwd -S
+      register: idc02_passwd_s
+      changed_when: false
+      check_mode: false
+
+    - name: Report password status
+      ansible.builtin.debug:
+        msg: "passwd -S -> {{ idc02_passwd_s.stdout }}"
+
+    - name: Warn on locked password
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: account password is LOCKED — ansible_become_password
+          cannot work and apply MUST NOT run until unlocked via panel
+          root -> `echo 'tony:<pw>' | chpasswd` (idc03/con01 precedent).
+      when: "' L ' in idc02_passwd_s.stdout"
+
+    - name: Find leftover .bak/~ junk in user config dirs
+      ansible.builtin.find:
+        paths: "{{ idc02_junk_dirs }}"
+        patterns:
+          - "*.bak*"
+          - "*~"
+        excludes:
+          - "*_retired-*"
+          - "*_retired-*/*"
+        recurse: true
+        file_type: file
+      register: idc02_junk
+      check_mode: false
+
+    - name: Report junk files found
+      ansible.builtin.debug:
+        msg: "{{ idc02_junk.files | map(attribute='path') | list }}"
+
+    - name: Install sudoers fragment (visudo-validated)
+      ansible.builtin.copy:
+        src: "{{ idc02_files }}/sudoers-{{ item }}"
+        dest: "/etc/sudoers.d/{{ item }}"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: "/usr/sbin/visudo -cf %s"
+      become: true
+      loop:
+        - 90-tony
+      loop_control:
+        label: "{{ item }}"
+      when:
+        - idc02_base_apply | bool
+        # Hard gate: never flip sudoers while the account password is
+        # locked — that was the idc03 lockout.
+        - "' L ' not in idc02_passwd_s.stdout"
+
+    - name: Remove leftover .bak/~ junk files
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ idc02_junk.files }}"
+      loop_control:
+        label: "{{ item.path }}"
+      when:
+        - idc02_base_apply | bool
+        - idc02_junk.matched > 0
+
+    - name: Report effective sudo grants
+      ansible.builtin.command: sudo -n -l
+      register: idc02_sudo_l
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show effective sudo grants
+      ansible.builtin.debug:
+        msg: "{{ idc02_sudo_l.stdout_lines | default([]) }}"
+
+    - name: Check passwordless sudo path (want failure = password required)
+      ansible.builtin.command: sudo -n true
+      register: idc02_sudo_nopass
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Show passwordless-sudo check
+      ansible.builtin.debug:
+        msg: >-
+          sudo -n true rc={{ idc02_sudo_nopass.rc | default('?') }}
+          (nonzero = password required/NOPASSWD gone, desired; 0 = still active)
+
+    - name: Resolve /etc drift count
+      ansible.builtin.set_fact:
+        idc02_etc_missing: >-
+          {{ idc02_etc_stat.results
+             | map(attribute='stat')
+             | map(attribute='exists')
+             | select('equalto', false)
+             | list | length }}
+
+    - name: Resolve drift verdict
+      ansible.builtin.set_fact:
+        idc02_drift_yes: >-
+          {{ (idc02_etc_missing | int) > 0
+             or (idc02_junk.matched | default(0) | int) > 0
+             or (idc02_sudo_nopass.rc | default(1) | int) == 0
+             or (' L ' in idc02_passwd_s.stdout) }}
+
+    - name: Emit drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=idc02-base.yml host={{ inventory_hostname }}
+          drift={{ 'yes' if idc02_drift_yes | bool else 'no' }}
+          detail={{ ((idc02_etc_missing | int) ~ ' /etc target(s) missing, ' ~ (idc02_junk.matched | default(0) | int) ~ ' junk file(s)' ~ (', NOPASSWD sudo active' if (idc02_sudo_nopass.rc | default(1) | int) == 0 else '') ~ (', account password LOCKED' if (' L ' in idc02_passwd_s.stdout) else '')) if idc02_drift_yes | bool else 'in sync' }}
