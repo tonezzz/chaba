@@ -1,0 +1,20 @@
+id: fleet-health-check-playbook
+title: fleet-health playbook — systemd failed units, timers, disk, zram drift checks
+column: doing
+updated: 2026-12-02 17:14
+brief: 'Extend drift-audit from config-drift to health-drift: assert failed units=0, key timers active, disk<threshold,
+  zram present per host. Same report-mode + DRIFT-AUDIT pattern as wifi-profiles.yml.'
+priority: medium
+tags:
+- ansible
+- ops
+spec: 'Tony approved 2026-12-02 after ansible-workflow review. Build ansible/playbooks/fleet-health.yml, report-mode
+  only, emitting DRIFT-AUDIT verdict lines parseable by config-drift-audit.py. Checks v1: (1) systemctl --failed
+  system+user units empty, (2) critical timers active per host (chaba-repo-sync, config-drift-audit etc), (3) root
+  disk usage < threshold var, (4) zram swap present where expected. Wire per-host entries into AUDITS. Verify drift=no
+  fleet-wide, commit via worktree.'
+ref: OPS-1643
+comms:
+- at: 2026-12-02 17:14
+  from: tony
+  text: card captured via board-api
