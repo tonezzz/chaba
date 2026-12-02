@@ -1,7 +1,7 @@
 id: timer-alert-mn01-chaba-repo-sync
 title: Timer chaba-repo-sync on mn01 failing
 column: backlog
-updated: 2026-12-02 13:26
+updated: 2026-12-02 13:45
 priority: high
 tags:
 - timer-alert
@@ -388,6 +388,21 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-02 13:00) of `chaba-repo-sync.service` on `mn01` result=exit-code — investigate
     journal: `journalctl --user -u chaba-repo-sync.service` on the host. See CMS `timer-timeline-mn01`.'
+- at: 2026-12-02 13:45
+  from: devin
+  text: 'DIAGNOSIS COMPLETE (Devin session, 2026-12-02 ~13:50):
+
+
+    Timer failure is a symptom, not a script bug. mn01 physical networking is wedged:
+
+    - git pull fails: ssh Could not resolve hostname github.com — DNS dead
+
+    - ping 192.168.2.1 (gateway), ping 1.1.1.1, TCP to 1.1.1.1:443 all FAIL
+
+    - LAN-local also dead: mn01 cannot ping tony-macbook (192.168.2.98) or tony-dell (192.168.2.67)
+
+    - ARP chaos: both .74 (enp1s0 ethernet) and .81 (wlx8811 wifi) answer with the WIFI MAC 88:11:00:c5:0a:2c —
+    ethernet NIC no'
 action:
   status: done
 spec: Investigate the recurring failure of chaba-repo-sync.service on host mn01 by checking the systemd user journal
