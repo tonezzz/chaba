@@ -1,7 +1,7 @@
 id: config-drift-audit
 title: Ansible config drift — codified host config diverged
 column: done
-updated: 2026-12-02 19:05
+updated: 2026-12-02 19:07
 brief: Automated drift sweep (scripts/ops/config-drift-audit.py) ran the codified host-config playbooks in report
   mode and found divergence. Each comment names the playbook/host and the drift detail. Converge with the playbook's
   *_apply run; the card auto-closes when green.
@@ -52,5 +52,12 @@ comms:
 - at: 2026-12-02 19:05
   from: chaba
   text: closed by chaba
+- at: 2026-12-02 19:07
+  from: devin
+  text: '2026-12-02 drift-audit parser fix (e8ce966e48a): ansible''s secret scrubber was mangling audit output on
+    tony-dell/idc02/idc03 — vaulted scalars like ''0'' (OPENROUTER_PRIMARY, ADA_AUDIO_ARCHIVE) and ''tony-dell''
+    (SECRETS_LOCAL_HOST) get rewritten to $REDACTED$ everywhere in task results, including recap digits (failed=0),
+    verdict hostnames, and playbook names (idc03-base.yml). 7 false ''no verdict'' errors per sweep. run_audit now
+    uses proc rc + UNREACHABLE! literal and accepts any DRIFT-AUDIT line ('
 action:
   status: done
