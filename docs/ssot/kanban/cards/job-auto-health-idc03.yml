@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-02 11:26
+updated: 2026-12-02 16:16
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -182,5 +182,12 @@ comms:
   text: '[job-health-sweep] NEW failure on idc03: unit:nlm-queue-watch (undeclared unit nlm-queue-watch) — undeclared-job-unit:
     installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move drift)'
   req: jhs-idc03-unit:nlm-queue-watch-new-e0
+- at: 2026-12-02 16:16
+  from: devin
+  text: nlm-queue-watch resolved — was a declare/install ordering race, not real drift. Unit rendered+installed
+    on idc03 before its ssot.jobs.yml declaration committed; sweep flagged it at 11:26, declaration landed 12:17
+    in commit 2de8aaca1d9 (idc03, daily 06:20, expected_alert_exit). Next sweep should clear it. Remaining idc03
+    failures (chaba-lessons-due, devin-dispatch-tg-watch, retry-storm-watch, sweep:probes, chaba-review-digest,
+    devin-taskdir-prune, wiki-talk-watch, wp-news-morning-brief, device-te
 action:
   status: done
