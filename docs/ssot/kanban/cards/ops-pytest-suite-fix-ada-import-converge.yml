@@ -1,0 +1,26 @@
+id: ops-pytest-suite-fix-ada-import-converge
+title: 'Fix chaba-pytest-suite: ada-voice lazy import + stale converge test'
+column: in_progress
+updated: 2026-12-02 17:30
+priority: high
+tags:
+- tests
+- bug
+- cross-repo
+- timer-alert
+- chaba-pytest-suite
+note: 'Nightly chaba-pytest-suite.service on tony-omen failed 2026-12-02 03:59:43 +07 (6 failed, 2934 passed, 48 skipped).\n\nRoot
+  causes:\n1) 5 tests (test_draft_hit_frame x2, test_persona_photo_store x3) failed importing backend.tool_runner.memory ->
+  common -> decision_check which eagerly imports google.genai; service runs under /usr/bin/python3 (no google-genai) while
+  ada-voice venv has 2.23.0.\n2) tests/devin/test_runner_tools_converge.py::test_unknown_hostname_fails_loudly expected old
+  message "not in the ansible inventory"; script now emits "cannot scope convergence to self" (e7db9e3c8bb).\n\nFixes applied
+  on tony-omen (uncommitted):\n- ada-voice: backend/tool_runner/common.py removed eager DecisionCheckEngine import; backend/tool_runner/__init__.py
+  lazy-imports it in decision_engine property.\n- chaba: updated converge test assertion to stable "cannot scope convergence
+  to self".\n\nVerification: /usr/bin/python3 -m pytest tests/ada/test_draft_hit_frame.py tests/ada/test_persona_photo_store.py
+  tests/devin/test_runner_tools_converge.py::test_unknown_hostname_fails_loudly -q => 27 passed.'
+ref: OPS-0003
+comms:
+- at: 2026-12-02 17:30
+  from: opencode
+  text: Triaged and applied local fixes on tony-omen; both repos have uncommitted changes. Need commit, cross-repo linkage,
+    and next nightly green confirmation.
