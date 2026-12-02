@@ -105,6 +105,9 @@ comms:
 - at: 2026-12-02 18:58
   from: tony
   text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-02 18:58
+  from: tony
+  text: retry requested
 requests:
 - id: an-uploaded-document-doc-recei-dc80ba
   ask: An uploaded document (doc-receipt.png) has been intake-keyed as doc/20261130-055932-doc-receipt-png-1531a1.
@@ -124,7 +127,7 @@ spec: 'Goal: Enhance contrast of the faded scan doc-receipt.png, classify it, an
   standard document repository with a verified confirmation trail.'
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -164,13 +167,9 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  attempts: 2
+  attempts: 0
   last_failure: 'exit=2 devin-task-review-and-archive-uploaded-document-doc-c78eee-17961.service: Main process exited,
     code=exited, status=2/INVALIDARGUMENT | devin-task-review-and-archive-uploaded-document-doc-c78eee-17961.service:
     Failed with result ''exit-code''.'
-  result: 'exit=2 devin-task-review-and-archive-uploaded-document-doc-c78eee-17961.service: Main process exited,
-    code=exited, status=2/INVALIDARGUMENT | devin-task-review-and-archive-uploaded-document-doc-c78eee-17961.service:
-    Failed with result ''exit-code''.'
-  runner: idc02
 claim:
   since: 2026-12-01 21:44
