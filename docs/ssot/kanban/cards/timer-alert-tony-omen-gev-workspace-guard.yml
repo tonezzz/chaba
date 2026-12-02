@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: '`gev-workspace-guard.timer` on `tony-omen` is disabled but expected active (audit census / critical list).
-  Deliberate? If not: `systemctl --user enable --now gev-workspace-guard.timer`. See CMS `timer-timeline`.'
+note: '`gev-workspace-guard.timer` on `tony-omen` is disabled but expected active (audit census / critical
+  list). Deliberate? If not: `systemctl --user enable --now gev-workspace-guard.timer`. See CMS `timer-timeline`.'
 ref: MED-1641
 comms:
 - at: 2026-12-02 16:46
@@ -16,5 +16,14 @@ comms:
   text: card captured via board-api
 - at: 2026-12-02 16:56
   from: devin
-  text: '[still suspicious] `gev-workspace-guard.timer` on `tony-omen` is disabled but expected active (audit census
-    / critical list). Deliberate? If not: `systemctl --user enable --now gev-workspace-guard.timer`. See CMS `timer-timeline`.'
+  text: '[still suspicious] `gev-workspace-guard.timer` on `tony-omen` is disabled but expected active
+    (audit census / critical list). Deliberate? If not: `systemctl --user enable --now gev-workspace-guard.timer`.
+    See CMS `timer-timeline`.'
+- at: 2026-12-02 19:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: The goal is to ensure `gev-workspace-guard.timer` on `tony-omen` is enabled and active if the disabled
+  state was not deliberate. Connect to host `tony-omen` and verify the current status of the timer via
+  systemd. If it is disabled and unintentional, execute `systemctl --user enable --now gev-workspace-guard.timer`.
+  The verifiable done-condition is that `systemctl --user is-active --quiet gev-workspace-guard.timer`
+  returns active and enabled status.
