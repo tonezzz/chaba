@@ -1,7 +1,7 @@
 id: ada-opencode-control-plane-tab-ff2488
 title: ada-opencode-control-plane-tab
 column: backlog
-updated: 2026-12-02 09:53
+updated: 2026-12-02 14:44
 priority: high
 note: Queue ada-opencode-control-plane-tab for processing, priority high
 ref: ADA-1541
@@ -185,6 +185,9 @@ comms:
   from: ada
   text: 'raised request should-i-queue-the-ada-opencode-control-aad69c: Should I queue the ada-opencode-control-plane-tab
     card for processing?'
+- at: 2026-12-02 14:44
+  from: tony
+  text: retry requested
 requests:
 - id: the-card-requests-queueing-ada-e971ee
   ask: The card requests queueing 'ada-opencode-control-plane-tab' for processing with high priority, but does not
@@ -242,7 +245,7 @@ requests:
   - hold
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -282,18 +285,13 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  attempts: 2
+  attempts: 0
   last_failure: 'exit=2 rofile. | devin-task-ada-opencode-control-plane-tab-ff2488-1796131079.service: Main process
     exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ada-opencode-control-plane-tab-ff2488-1796131079.service:
     Failed with result ''exit-code''.'
-  result: 'exit=2 rofile. | devin-task-ada-opencode-control-plane-tab-ff2488-1796131079.service: Main process exited,
-    code=exited, status=2/INVALIDARGUMENT | devin-task-ada-opencode-control-plane-tab-ff2488-1796131079.service:
-    Failed with result ''exit-code''.'
-  runner: idc02
 claim:
   since: 2026-12-01 20:17
 spec: 'Goal: Triage, queue, or process the ada-opencode-control-plane-tab card which hit its attempt cap (2/2) and
   requires an active action to proceed. Host/repo: tony-dell / chaba. Constraints: Only use actions allowed by the
   chaba runner and respect attempt caps without fabricating unstated paths or decisions. Done-condition: The card
   is successfully re-armed or processed without triggering further attempt-cap refusals.'
-awaiting_action: true
