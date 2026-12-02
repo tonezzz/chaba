@@ -1,7 +1,7 @@
 id: timer-alert-mn01-chaba-repo-sync
 title: Timer chaba-repo-sync on mn01 failing
 column: backlog
-updated: 2026-12-02 13:45
+updated: 2026-12-02 14:11
 priority: high
 tags:
 - timer-alert
@@ -403,6 +403,22 @@ comms:
 
     - ARP chaos: both .74 (enp1s0 ethernet) and .81 (wlx8811 wifi) answer with the WIFI MAC 88:11:00:c5:0a:2c —
     ethernet NIC no'
+- at: 2026-12-02 14:11
+  from: devin
+  text: 'RESOLVED — fixed via Ansible, no physical access needed.
+
+
+    mn01 become works through the vaulted ansible_become_password (inventory/host_vars/mn01/vault.yml). Ran ad-hoc:
+    ansible mn01 -m service -a "name=NetworkManager state=restarted" --become
+
+
+    Post-restart verification:
+
+    - ping gateway 192.168.2.1 OK, DNS OK, ping 1.1.1.1 OK
+
+    - git-safe-pull.sh manual run: CONVERGED — HEAD 15c9d08a74b, 0 behind origin/master (was 38)
+
+    - 4 untracked lesson-qc job files auto-renamed to *.local-20261202-141041 per sa'
 action:
   status: done
 spec: Investigate the recurring failure of chaba-repo-sync.service on host mn01 by checking the systemd user journal
