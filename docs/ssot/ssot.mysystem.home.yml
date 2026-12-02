@@ -71,7 +71,7 @@ sections:
       - label: Timeout Value
         text: "900 seconds (15 minutes) - X screensaver: 900s, DPMS disabled"
       - label: Service
-        text: systemd --user screen-timeout-daemon.service on tony-omen and mn01; screen-blank-seat.timer on tony-dell's physical seat (enforced by ansible/playbooks/host-login-screen.yml)
+        text: systemd --user screen-timeout-daemon.service on tony-omen and mn01; screen-blank-seat.timer on tony-dell's physical seat driven by self-probing ~/.local/bin/screen-blank-seat.sh (enforced by ansible/playbooks/host-login-screen.yml, OPS-1575)
       - label: Daemon Script
         text: /home/tony/screen-timeout-daemon.sh
       - label: Log Location
@@ -81,7 +81,7 @@ sections:
       - label: Current Settings (mn01)
         text: "X screensaver 900s, GNOME idle-delay 900, daemon active (verified 2026-11-27)"
       - label: Current Settings (tony-dell)
-        text: "Physical seat tty2/:0 on the GDM LXQt session (decision 2026-12-01, card tony-dell-devin-earlyoom-startup-fix): X screensaver 900s / DPMS disabled, GNOME idle-delay 900; screen-timeout-daemon stays inactive by design (see 2026-09-11 freeze item), 900s reapplied by screen-blank-seat.timer on :0 (verified 2026-11-27; seat moved :1->:0 2026-11-30)"
+        text: "Physical seat tty2/:0 on the GDM LXQt session (decision 2026-12-01, card tony-dell-devin-earlyoom-startup-fix): X screensaver 900s / DPMS disabled, GNOME idle-delay 900; screen-timeout-daemon stays inactive by design (see 2026-09-11 freeze item), 900s reapplied by self-probing screen-blank-seat.timer via ~/.local/bin/screen-blank-seat.sh (OPS-1575, verified 2026-12-01)"
       - label: Implementation Date
         text: 2026-09-07
       - label: Standard Updated

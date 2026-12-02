@@ -37,6 +37,11 @@
 #     read/user tasks work over BatchMode SSH. Only the GDM task opts in.
 #   * XDG_RUNTIME_DIR / DBUS_SESSION_BUS_ADDRESS are pinned so `systemctl
 #     --user`, gsettings and the dconf module reach the real user session.
+#   * OPS-1575 (2026-12-01): the seat play no longer hardcodes DISPLAY /
+#     XAUTHORITY / uid — ansible/files/screen-blank-seat.sh re-detects the
+#     active graphical session (loginctl -> session VT -> X -auth -> xset
+#     q verify) on every timer fire; the play probes the same way for the
+#     drift check. See docs/ssot/jobs/ops/2026-12-01-seat-session-autodetect.yml.
 - name: Restore login screen and 15-minute screen blank (scoped)
   hosts: tony-omen:mn01
   gather_facts: false
@@ -168,8 +173,18 @@
               echo "$(date '+%Y-%m-%d %H:%M:%S') $1" >> "$LOG_FILE"
           }
 
-          displays=(":0" ":1" ":20")
-          auths=("$HOME/.Xauthority" "/run/user/1000/gdm/Xauthority" "/run/user/1000/.Xauthority")
+          # Discover live X displays from sockets (survives display
+          # renumbering); fall back to the historical list when none exist.
+          run_dir="/run/user/$(id -u)"
+          displays=()
+          [ -n "${DISPLAY:-}" ] && displays+=("$DISPLAY")
+          for s in /tmp/.X11-unix/X*; do
+              [ -S "$s" ] || continue
+              d=":${s##*X}"
+              case " ${displays[*]} " in *" $d "*) ;; *) displays+=("$d");; esac
+          done
+          [ -z "${displays[*]}" ] && displays=(':0' ':1' ':20')
+          auths=("$HOME/.Xauthority" "$run_dir/gdm/Xauthority" "$run_dir/.Xauthority")
 
           log "screen-timeout-daemon started (timeout=${TIMEOUT_SEC}s)"
 
@@ -284,20 +299,31 @@
 
 # ---- tony-dell physical seat (GDM LXQt on tty2/:0) -----------------------
 # Do NOT touch GDM or chvt here: the seat is the GDM user session on :0.
-# Legacy xorg-seat/xfce-seat/barrier-pin-vt (:1/vt7) are pending retirement.
+# Legacy xorg-seat.service, xfce-seat.service, barrier-pin-vt.timer
+# (:1/vt7 stack) is pending retirement and must not be targeted.
 # The screen-timeout daemon stays inactive by design after the 2026-09-11
 # display freeze.
-- name: Apply 15-minute screen blank to tony-dell physical seat (scoped)
+#
+# OPS-1575 (2026-12-01): the seat unit no longer hardcodes DISPLAY /
+# XAUTHORITY / uid. ansible/files/screen-blank-seat.sh re-detects the
+# active graphical session on every timer fire (loginctl -> session VT ->
+# X server -auth -> xset q verify), so it survives new users, VT moves and
+# DM changes (GDM/SDDM). The probe task below mirrors that detection for
+# the read-only drift check. Reusable for tony-omen/mn01 seats by widening
+# `hosts:` — both already run the play-1 daemon, so the seat timer is
+# belt-and-suspenders there.
+- name: Apply 15-minute screen blank to physical seat session (scoped)
   hosts: tony-dell
   gather_facts: false
   become: false
   environment:
-    XDG_RUNTIME_DIR: /run/user/1000
-    DBUS_SESSION_BUS_ADDRESS: unix:path=/run/user/1000/bus
+    XDG_RUNTIME_DIR: "{{ seat_runtime_dir | default('/run/user/1000') }}"
+    DBUS_SESSION_BUS_ADDRESS: "unix:path={{ seat_runtime_dir | default('/run/user/1000') }}/bus"
 
   vars:
     login_screen_apply: false
     screen_blank_seconds: 900
+    seat_script: /home/tony/.local/bin/screen-blank-seat.sh
     seat_service: /home/tony/.config/systemd/user/screen-blank-seat.service
     seat_timer: /home/tony/.config/systemd/user/screen-blank-seat.timer
 
@@ -310,27 +336,138 @@
         fail_msg: 'Scope with --limit tony-dell.'
       check_mode: false
 
-    - name: Read Dell seat blanking state
+    # Probe the live graphical session (read-only; mirrors
+    # ansible/files/screen-blank-seat.sh detection). Emits key=value lines.
+    - name: Probe active graphical seat session
+      ansible.builtin.shell: |
+        set -u
+        emit() { printf '%s=%s\n' "$1" "$2"; }
+        emit ssh_user "$(id -un 2>/dev/null)"
+        emit ssh_uid "$(id -u 2>/dev/null)"
+        best_sid='' best_score=-1
+        best_uid='' best_user='' best_type='' best_vt='' best_seat=''
+        while read -r sid uid user seat leader class tty idle since; do
+            [ -n "${sid:-}" ] || continue
+            [ "$seat" = "-" ] && continue
+            [ "$class" = "greeter" ] && continue
+            typ=$(loginctl show-session "$sid" -p Type --value 2>/dev/null)
+            case "$typ" in x11|wayland) ;; *) continue ;; esac
+            score=0
+            [ "$(loginctl show-session "$sid" -p Active --value 2>/dev/null)" = "yes" ] && score=$((score+2))
+            [ "$seat" = "seat0" ] && score=$((score+1))
+            if [ "$score" -gt "$best_score" ]; then
+                best_score=$score
+                best_sid=$sid best_uid=$uid best_user=$user best_type=$typ best_seat=$seat
+                best_vt=$(loginctl show-session "$sid" -p VTNr --value 2>/dev/null)
+            fi
+        done < <(loginctl list-sessions --no-legend --no-pager 2>/dev/null)
+        emit session "$best_sid"
+        emit user "$best_user"
+        emit uid "$best_uid"
+        emit seat "$best_seat"
+        emit type "$best_type"
+        emit vt "$best_vt"
+        emit display ''
+        emit xauthority ''
+        [ -z "$best_sid" ] && exit 0
+        [ "$best_type" != "x11" ] && exit 0
+        declare -A srv_pid=()
+        while read -r line; do
+            case "$line" in *pid=*) ;; *) continue ;; esac
+            sock=${line##*/tmp/.X11-unix/}; sock=${sock%% *}
+            pid=${line##*pid=}; pid=${pid%%,*}
+            srv_pid[$sock]=$pid
+        done < <(ss -xlp 2>/dev/null | grep '/tmp/.X11-unix/')
+        # display candidates: session-VT X server first, then all sockets
+        displays=()
+        vt_tty="tty${best_vt:-}"
+        if [ -n "$best_vt" ]; then
+            for sock in /tmp/.X11-unix/X*; do
+                [ -S "$sock" ] || continue
+                pid=${srv_pid[${sock##*/}]:-}
+                [ -n "$pid" ] || continue
+                [ "$(ps -o tty= -p "$pid" 2>/dev/null | tr -d ' ')" = "$vt_tty" ] && displays+=(":${sock##*X}") && break
+            done
+        fi
+        d=$(loginctl show-session "$best_sid" -p Display --value 2>/dev/null)
+        case "$d" in :*) displays+=("$d");; esac
+        for sock in /tmp/.X11-unix/X*; do
+            [ -S "$sock" ] || continue
+            dd=":${sock##*X}"
+            case " ${displays[*]} " in *" $dd "*) ;; *) displays+=("$dd");; esac
+        done
+        for d in ${displays[@]+"${displays[@]}"}; do
+            # xauthority candidates: server -auth, then session-user paths
+            auths=()
+            n=${d#:}
+            pid=${srv_pid[X$n]:-}
+            if [ -n "$pid" ]; then
+                dyn=$(tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | awk '/^-auth$/ {getline; print; exit}')
+                [ -n "$dyn" ] && auths+=("$dyn")
+            fi
+            [ -n "$best_uid" ] && auths+=("/run/user/$best_uid/gdm/Xauthority" "/run/user/$best_uid/.Xauthority")
+            if [ -n "$best_user" ]; then
+                home=$(getent passwd "$best_user" 2>/dev/null | cut -d: -f6)
+                [ -n "$home" ] && auths+=("$home/.Xauthority")
+            fi
+            for a in ${auths[@]+"${auths[@]}"}; do
+                [ -e "$a" ] || continue
+                if DISPLAY="$d" XAUTHORITY="$a" timeout 5 xset q >/dev/null 2>&1; then
+                    emit display "$d"
+                    emit xauthority "$a"
+                    exit 0
+                fi
+            done
+        done
+      args:
+        executable: /bin/bash
+      register: seat_probe
+      changed_when: false
+      check_mode: false
+
+    - name: Load probed seat session facts
+      ansible.builtin.set_fact:
+        seat_probe_facts: "{{ dict(seat_probe.stdout_lines | map('split', '=') | list) }}"
+
+    - name: Set seat runtime facts
+      ansible.builtin.set_fact:
+        seat_runtime_dir: "/run/user/{{ seat_probe_facts.ssh_uid | default('1000') }}"
+        seat_probe_ok: "{{ seat_probe_facts.session | default('') | length > 0 }}"
+        seat_probe_display: "{{ seat_probe_facts.display | default('') }}"
+        seat_probe_xauthority: "{{ seat_probe_facts.xauthority | default('') }}"
+        seat_probe_type: "{{ seat_probe_facts.type | default('') }}"
+
+    - name: Read seat blanking state (probed display)
       ansible.builtin.command:
         argv:
           - sh
           - -c
-          - 'printf "timeout=%s dpms_enabled=%s\n" "$(DISPLAY=:0 XAUTHORITY=/run/user/1000/gdm/Xauthority xset q 2>/dev/null | awk "/timeout:/{print \$2; exit}")" "$(DISPLAY=:0 XAUTHORITY=/run/user/1000/gdm/Xauthority xset q 2>/dev/null | grep -c "DPMS is Enabled")"' 
+          - >-
+            if [ -n '{{ seat_probe_display }}' ] && [ -n '{{ seat_probe_xauthority }}' ]; then
+              out=$(DISPLAY={{ seat_probe_display }} XAUTHORITY={{ seat_probe_xauthority }} xset q 2>/dev/null);
+              t=$(printf '%s\n' "$out" | awk '/timeout:/{print $2; exit}');
+              dpms=$(printf '%s\n' "$out" | grep -c 'DPMS is Enabled');
+              printf 'timeout=%s dpms_enabled=%s\n' "${t:-MISSING}" "$([ "$dpms" -gt 0 ] && echo 1 || echo 0)";
+            else echo 'no-probe'; fi
       check_mode: false
       changed_when: false
-      register: dell_blank_state
+      register: seat_blank_state
 
-    - name: Read Dell physical-seat units
+    - name: Read physical-seat units
       ansible.builtin.command:
         argv:
           - sh
           - -c
-          - 'pgrep -a Xorg | grep -q ":0" && echo seat-xorg-ok || echo seat-xorg-missing; pgrep -a lxqt-session >/dev/null && echo seat-lxqt-ok || echo seat-lxqt-missing; systemctl is-active gdm.service'
+          - >-
+            v="{{ seat_probe_facts.vt | default('2') }}";
+            pgrep -a Xorg | grep -q " vt${v} " && echo seat-xorg-ok || echo seat-xorg-missing;
+            pgrep -a lxqt-session >/dev/null && echo seat-lxqt-ok || echo seat-lxqt-missing;
+            systemctl is-active gdm.service
       check_mode: false
       changed_when: false
-      register: dell_seat_state
+      register: seat_units_state
 
-    - name: Read Dell screen-blank timer state
+    - name: Read seat screen-blank timer state
       ansible.builtin.command:
         argv:
           - sh
@@ -338,30 +475,42 @@
           - 'systemctl --user is-active screen-blank-seat.timer 2>&1 || true; systemctl --user is-enabled screen-blank-seat.timer 2>&1 || true'
       check_mode: false
       changed_when: false
-      register: dell_timer_state
+      register: seat_timer_state
 
-    - name: Compute desired Dell blank string
+    - name: Compute desired seat blank string
       ansible.builtin.set_fact:
         want_blank: 'timeout={{ screen_blank_seconds }} dpms_enabled=0'
 
-    - name: Compute Dell drift flag
+    - name: Compute seat drift flag
       ansible.builtin.set_fact:
-        dell_drift: >-
-          {{ (want_blank not in dell_blank_state.stdout)
-             or ('seat-xorg-ok' not in dell_seat_state.stdout)
-             or ('seat-lxqt-ok' not in dell_seat_state.stdout)
-             or ('active' not in dell_timer_state.stdout)
-             or ('enabled' not in dell_timer_state.stdout) }}
+        seat_drift: >-
+          {{ (seat_probe_display | length > 0 and want_blank not in seat_blank_state.stdout)
+             or ('seat-xorg-ok' not in seat_units_state.stdout)
+             or ('seat-lxqt-ok' not in seat_units_state.stdout)
+             or ('active' not in seat_timer_state.stdout)
+             or ('enabled' not in seat_timer_state.stdout) }}
 
-    - name: Report Dell seat drift
+    - name: Report seat drift
       ansible.builtin.debug:
         msg:
-          - 'tony-dell: {{ dell_blank_state.stdout | trim }}'
-          - 'seat units: {{ dell_seat_state.stdout | trim }}'
-          - 'screen-blank-seat.timer: {{ dell_timer_state.stdout | trim }}'
-      changed_when: dell_drift | bool
+          - 'tony-dell: seat={{ seat_probe_facts.seat | default("?") }} type={{ seat_probe_type }} vt={{ seat_probe_facts.vt | default("?") }} display={{ seat_probe_display | default("none") }}'
+          - 'blank state: {{ seat_blank_state.stdout | trim }}'
+          - 'seat units: {{ seat_units_state.stdout | trim }}'
+          - 'screen-blank-seat.timer: {{ seat_timer_state.stdout | trim }}'
+      changed_when: seat_drift | bool
 
-    - name: Deploy Dell seat screen-blank oneshot
+    - name: Deploy self-probing seat blank script
+      ansible.builtin.copy:
+        src: '{{ playbook_dir }}/../files/screen-blank-seat.sh'
+        dest: '{{ seat_script }}'
+        owner: '{{ seat_probe_facts.ssh_user | default("tony") }}'
+        group: '{{ seat_probe_facts.ssh_user | default("tony") }}'
+        mode: '0755'
+        backup: yes
+      when: login_screen_apply | bool
+      tags: [apply]
+
+    - name: Deploy seat screen-blank oneshot
       ansible.builtin.copy:
         dest: '{{ seat_service }}'
         owner: tony
@@ -370,17 +519,15 @@
         backup: yes
         content: |
           [Unit]
-          Description=Apply {{ screen_blank_seconds }}s screen blank on physical user session :0
+          Description=Apply {{ screen_blank_seconds }}s screen blank on the active graphical seat session
 
           [Service]
           Type=oneshot
-          Environment=DISPLAY=:0
-          Environment=XAUTHORITY=/run/user/1000/gdm/Xauthority
-          ExecStart=/bin/sh -c 'xset s {{ screen_blank_seconds }} {{ screen_blank_seconds }} && xset s blank && xset -dpms'
+          ExecStart=%h/.local/bin/screen-blank-seat.sh {{ screen_blank_seconds }}
       when: login_screen_apply | bool
       tags: [apply]
 
-    - name: Deploy Dell seat screen-blank timer
+    - name: Deploy seat screen-blank timer
       ansible.builtin.copy:
         dest: '{{ seat_timer }}'
         owner: tony
@@ -389,7 +536,7 @@
         backup: yes
         content: |
           [Unit]
-          Description=Reapply {{ screen_blank_seconds }}s screen blank on physical user session :0
+          Description=Reapply {{ screen_blank_seconds }}s screen blank on the active graphical seat session
 
           [Timer]
           OnBootSec=2min
@@ -401,7 +548,7 @@
       when: login_screen_apply | bool
       tags: [apply]
 
-    - name: Enable and start Dell screen-blank timer
+    - name: Enable and start seat screen-blank timer
       ansible.builtin.systemd:
         name: screen-blank-seat.timer
         scope: user
@@ -410,7 +557,7 @@
       when: login_screen_apply | bool
       tags: [apply]
 
-    - name: Enforce GNOME idle delay on Dell
+    - name: Enforce GNOME idle delay on seat session
       community.general.dconf:
         key: /org/gnome/desktop/session/idle-delay
         value: 'uint32 {{ screen_blank_seconds }}'
