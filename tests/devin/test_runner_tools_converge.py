@@ -152,7 +152,7 @@ def test_controller_skips_fleet_when_only_self_reachable(tmp_path):
 def test_unknown_hostname_fails_loudly(tmp_path):
     proc, calls = _run(tmp_path, "bogus-host", INVENTORY)
     assert proc.returncode == 1
-    assert "not in the ansible inventory" in proc.stdout
+    assert "cannot scope convergence to self" in proc.stdout
     assert calls == []
 
 
