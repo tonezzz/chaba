@@ -1,7 +1,7 @@
 id: kanban-selftest-71c594
 title: kanban-selftest
 column: doing
-updated: 2026-12-02 19:33
+updated: 2026-12-02 19:50
 priority: medium
 note: Created via user request to queue kanban-selftest
 ref: KNB-1540
@@ -454,6 +454,13 @@ comms:
 - at: 2026-12-02 19:33
   from: chaba
   text: comment saved but session delivery skipped (bad task_id)
+- at: 2026-12-02 19:50
+  from: devin
+  text: 'self-test PASS (run 5, con01 — first con01 dispatch of this card): re-arm 18:59 -> con01 claim -> dispatch
+    19:02 -> /queue heartbeat active -> comms round-trip confirmed. The reported prior failure was bogus: do=retry
+    promoted run-4''s exit=0 result into last_failure, so RETRY_RAILS fabricated a failure. FIXED on dispatch branch
+    96e7056897c: new dr.result_is_failure() gate at both retry doors (board-api do_action + answer-sweep apply_verb)
+    — success results no longer become last_failure; stale su'
 action:
   type: dispatch
   status: running
