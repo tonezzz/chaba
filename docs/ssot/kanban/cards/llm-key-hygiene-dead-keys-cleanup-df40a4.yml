@@ -1,0 +1,24 @@
+id: llm-key-hygiene-dead-keys-cleanup-df40a4
+title: llm-key-hygiene-dead-keys-cleanup
+column: doing
+updated: 2026-12-03 15:21
+priority: medium
+note: 'Found by verify-llm-keys.yml fleet run (SEC-1689 P1, PR #290). Dead credentials sitting in declared secrets
+  slots — cleaned 2026-12-03 where consumer-free; one repoint applied.'
+ref: SEC-1696
+comms:
+- at: 2026-12-03 15:21
+  from: devin
+  text: 'Dead LLM keys found by the new fleet verify playbook (~60 keys probed, 5 hosts):
+
+
+    REPOINTED (live consumer):
+
+    - idc03 openrouter.env OPENROUTER_API_KEY ...f05528 -> 401 invalid. Consumer: ada-embed-bench.service (timer-driven
+    bench). Repointed to the working gateway OR key (...098545 from litellm.env, verified 200) — same trust domain,
+    unblocks embed-bench OR lane.
+
+
+    RETIRED (no consumers, dead config — slot+vault+live file removed):
+
+    - tony-omen yomi-process.env GEMINI_API_KEY ...GlUEQA (401) — yo'
