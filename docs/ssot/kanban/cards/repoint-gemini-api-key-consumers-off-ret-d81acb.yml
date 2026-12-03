@@ -1,7 +1,7 @@
 id: repoint-gemini-api-key-consumers-off-ret-d81acb
 title: Repoint GEMINI_API_KEY consumers off retired key (devin-bank-distill, yt-live, bench)
 column: backlog
-updated: 2026-12-03 10:50
+updated: 2026-12-03 11:14
 help: Pick repoint target per consumer; card stays manual until Tony chooses.
 ref: ADA-1644
 comms:
@@ -19,3 +19,17 @@ comms:
     -> LiteLLM gateway (x-goog-api-key header auth verified live: gateway answers proper LiteLLM errors, routing
     works). Runs on con01 weekly. (2) yt-live.sh -> yt-vtt-translate.py HARDCODES generativelanguage.googleapis.com
     + ?key= query param — GEMINI_BASE_URL does NOT cover it; needs'
+- at: 2026-12-03 11:14
+  from: devin
+  text: 'ADA-1644 option (a) IMPLEMENTED + verified live (2026-12-03).
+
+
+    SHIPPED:
+
+    - PR #283 (4b05100): yt-vtt-translate.py honors GEMINI_BASE_URL + x-goog-api-key header auth (same convention
+    as gemini_rest.py). Deployed to ~/.local/bin on tony-omen + tony-dell; repo exec checkouts pick it up via chaba-repo-sync.
+
+    - PR #284 (3297206): ssot.jobs.yml devin-bank-distill env_file converged to litellm-chaba.env — live con01 unit
+    already used it; manifest would have reverted to the retired key on next render.
+
+    - '
