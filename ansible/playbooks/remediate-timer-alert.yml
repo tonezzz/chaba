@@ -23,8 +23,17 @@
           - target_host is defined
           - unit is defined
           - card_id is defined
-          - remediation_action in ['pytest_env_preflight', 'render_jobs_check']
-        fail_msg: "Required: -e target_host=... -e unit=... -e card_id=... -e remediation_action=pytest_env_preflight|render_jobs_check [-e remediate=true]"
+          - >-
+            remediation_action in [
+            'pytest_env_preflight',
+            'render_jobs_check',
+            'device_telemetry_prune_dry_run',
+            'kk_external_backup_diagnose'
+            ]
+        fail_msg: >-
+          Required: -e target_host=... -e unit=... -e card_id=...
+          -e remediation_action=pytest_env_preflight|render_jobs_check|device_telemetry_prune_dry_run|kk_external_backup_diagnose
+          [-e remediate=true]
 
     - name: Refuse remediation unless explicitly enabled
       ansible.builtin.assert:
@@ -57,9 +66,39 @@
       failed_when: false
       when: remediation_action == 'render_jobs_check'
 
+    - name: Device telemetry prune dry-run (read-only, no delete)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        python3 "$HOME/.local/share/device-telemetry/prune.py" --dry-run
+      args:
+        executable: /bin/bash
+      register: telemetry_dry_run
+      changed_when: false
+      when: remediation_action == 'device_telemetry_prune_dry_run'
+
+    - name: KK external backup diagnose (read-only, no mount/repair/sync)
+      ansible.builtin.shell: |
+        set -uo pipefail
+        echo "== mount =="
+        mount | grep -F '/mnt/kk-exfat-ro' || echo "(not mounted)"
+        echo "== block =="
+        lsblk -f 2>&1 | grep -i exfat || true
+        echo "== recent kernel io =="
+        dmesg -T 2>&1 | grep -iE 'exfat|sda|I/O error|usb' | tail -n 40 || true
+        echo "== backup log tail =="
+        tail -n 60 "$HOME/var/log/kk-external-backup.log" 2>&1 | tail -n 60
+      args:
+        executable: /bin/bash
+      register: backup_diag
+      changed_when: false
+      failed_when: false
+      when: remediation_action == 'kk_external_backup_diagnose'
+
     - name: Show remediation result
       ansible.builtin.debug:
         msg: >-
           {{ inventory_hostname }} {{ unit }} action={{ remediation_action }}
           pytest_env_rc={{ pytest_env.rc | default('n/a') }}
           render_check_rc={{ render_check.rc | default('n/a') }}
+          telemetry_dry_run_rc={{ telemetry_dry_run.rc | default('n/a') }}
+          backup_diag_rc={{ backup_diag.rc | default('n/a') }}
