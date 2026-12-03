@@ -2,6 +2,7 @@
 # Routing table SSOT: docs/ssot/infrastructure/ssot.llm-gateway.yml
 # Env (all via ~/.config/secrets on idc03, never committed):
 #   GEMINI_API_KEY_PAID / GEMINI_API_KEY_FREE  (gemini-keys.env)
+#   GEMINI_FREE_KEYS_01..04                    (mddb-gemini.env — free-leg pool)
 #   OPENROUTER_API_KEY                          (mddb-gemini.env)
 #   OPENROUTER_BENCH_API_KEY                   (litellm.env — bench/eval or-* chat routes)
 #   LITELLM_MASTER_KEY / DATABASE_URL           (litellm.env)
@@ -37,10 +38,29 @@ model_list:
     litellm_params:
       model: gemini/gemini-3.5-flash
       api_key: os.environ/GEMINI_API_KEY_PAID
+  # free-tier legs pool across GEMINI_FREE_KEYS_01..04 (mddb-gemini.env
+  # pool, verified 200 on gemini-3.5-flash-lite 2026-12-03). Duplicate
+  # model_name entries are LiteLLM deployments of one model — the router
+  # load-balances and per-deployment allowed_fails/cooldown parks a
+  # 429'd key while siblings serve. GEMINI_API_KEY_FREE (...dRUCiA) is
+  # deliberately NOT in the pool: it is the leaked dev key, capped, and
+  # already serves gemini-tier free lanes directly.
   - model_name: gemini-3.5-flash-free
     litellm_params:
       model: gemini/gemini-3.5-flash
-      api_key: os.environ/GEMINI_API_KEY_FREE
+      api_key: os.environ/GEMINI_FREE_KEYS_01
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_02
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_03
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_04
   - model_name: or-gemini-3.5-flash
     litellm_params:
       model: openrouter/google/gemini-3.5-flash
@@ -53,7 +73,19 @@ model_list:
   - model_name: gemini-3.5-flash-lite-free
     litellm_params:
       model: gemini/gemini-3.5-flash-lite
-      api_key: os.environ/GEMINI_API_KEY_FREE
+      api_key: os.environ/GEMINI_FREE_KEYS_01
+  - model_name: gemini-3.5-flash-lite-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_02
+  - model_name: gemini-3.5-flash-lite-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_03
+  - model_name: gemini-3.5-flash-lite-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_04
   - model_name: or-gemini-3.5-flash-lite
     litellm_params:
       model: openrouter/google/gemini-3.5-flash-lite
@@ -80,7 +112,19 @@ model_list:
   - model_name: gemini-3.1-pro-free
     litellm_params:
       model: gemini/gemini-3.1-pro-preview
-      api_key: os.environ/GEMINI_API_KEY_FREE
+      api_key: os.environ/GEMINI_FREE_KEYS_01
+  - model_name: gemini-3.1-pro-free
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_FREE_KEYS_02
+  - model_name: gemini-3.1-pro-free
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_FREE_KEYS_03
+  - model_name: gemini-3.1-pro-free
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_FREE_KEYS_04
 
   # ── local ollama (tailnet bind on idc03, host-net reachable) ─────
   # timeout:120 on both legs (2026-12-03): single-slot CPU ollama does
