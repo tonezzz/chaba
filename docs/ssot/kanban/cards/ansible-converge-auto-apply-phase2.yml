@@ -1,7 +1,7 @@
 id: ansible-converge-auto-apply-phase2
 title: 'ansible: converge-check phase 2 — whitelisted auto-apply after clean digest period'
 column: backlog
-updated: 2026-12-03 11:05
+updated: 2026-12-03 12:36
 brief: 'Phase 2 of OPS-1675 (now done): after converge-digest cards stay green ~2 weeks, whitelist trivially-safe
   task classes for auto-apply in converge-check.py. NEVER service restarts, never secrets/manual-flagged playbooks.
   Gated — do not start until digest period is clean.'
@@ -36,3 +36,12 @@ comms:
 - at: 2026-12-03 11:05
   from: tony
   text: card captured via board-api
+- at: 2026-12-03 12:36
+  from: devin
+  text: '[devin] Phase 2 implemented — PR #287 (feat/converge-check-apply, commit e3528e34a7c).
+
+
+    Auto-apply gate (ALL required): status=drift from a clean --check run; every changed task maps to a whitelisted
+    module (copy/template/file/lineinfile/replace/blockinfile/assemble/sysctl; package-family minus state=latest/upgrade=dist|full;
+    systemd minus restarted|reloaded|masked); no diff path matches MANUAL_PATTERNS; <=25 changed tasks. command/shell/cron/service/user/mount/uri
+    + unmapped tasks (includes/rol'
