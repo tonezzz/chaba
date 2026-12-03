@@ -1,0 +1,151 @@
+---
+# triage-timer-alert.yml — read-only evidence capture for a systemd timer/service alert.
+#
+# Produces a normalized chaba.card-evidence/v1 JSON artifact for agent/human triage.
+# Does NOT remediate, restart services, or mutate kanban cards.
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/triage-timer-alert.yml \
+#     -e target_host=idc03 \
+#     -e unit=device-telemetry-prune.service \
+#     -e card_id=timer-alert-idc03-device-telemetry-prune \
+#     -e job_id=device-telemetry-prune
+#
+# Optional:
+#   -e systemd_scope=user          # user|system (default: user)
+#   -e journal_lines=200
+#   -e report_root=/abs/path       # default: <repo>/docs/reports/triage
+
+- name: Capture timer-alert evidence
+  hosts: "{{ target_host | default('triage_target_undefined') }}"
+  gather_facts: false
+  become: false
+  vars:
+    systemd_scope: user
+    journal_lines: 200
+    repo_root: "{{ playbook_dir }}/../.."
+    report_root: "{{ repo_root }}/docs/reports/triage"
+    _systemctl_cmd: >-
+      {{ 'systemctl --user' if systemd_scope == 'user' else 'systemctl' }}
+    _journal_cmd: >-
+      {{ 'journalctl --user' if systemd_scope == 'user' else 'journalctl' }}
+  tasks:
+    - name: Assert required variables
+      ansible.builtin.assert:
+        that:
+          - target_host is defined
+          - unit is defined
+          - card_id is defined
+        fail_msg: "Required: -e target_host=... -e unit=... -e card_id=... [job_id=...]"
+
+    - name: Collect systemd status
+      ansible.builtin.shell: |
+        set -uo pipefail
+        {{ _systemctl_cmd }} status {{ unit }} --no-pager -l 2>&1 | tail -120
+      args:
+        executable: /bin/bash
+      register: svc_status
+      changed_when: false
+      failed_when: false
+
+    - name: Collect recent journal
+      ansible.builtin.shell: |
+        set -uo pipefail
+        {{ _journal_cmd }} -u {{ unit }} -n {{ journal_lines }} --no-pager 2>&1 | tail -{{ journal_lines }}
+      args:
+        executable: /bin/bash
+      register: svc_journal
+      changed_when: false
+      failed_when: false
+
+    - name: Collect timer info
+      ansible.builtin.shell: |
+        set -uo pipefail
+        timer="{{ unit | regex_replace('\\.service$', '.timer') }}"
+        {{ _systemctl_cmd }} list-timers "$timer" --no-pager 2>&1 | tail -40
+      args:
+        executable: /bin/bash
+      register: svc_timer
+      changed_when: false
+      failed_when: false
+
+    - name: Derive basic classification
+      ansible.builtin.set_fact:
+        evidence_status: "{{ 'failed' if (svc_status.rc | int) != 0 else 'ok' }}"
+        evidence_classification: >-
+          {{
+            'hardware' if (svc_journal.stdout is search('input/output error|I/O error|readdirent|read-only file system'))
+            else 'dependency-timeout' if (svc_journal.stdout is search('TimeoutError|timed out|504|Connection refused|No route to host'))
+            else 'env-drift' if (svc_journal.stdout is search('ModuleNotFoundError|ImportError|No module named|command not found'))
+            else 'config-drift' if (svc_journal.stdout is search('missing from tree|content differs|drift'))
+            else 'unknown'
+          }}
+        evidence_confidence: >-
+          {{
+            'medium' if (svc_journal.stdout is search('TimeoutError|I/O error|ModuleNotFoundError|ImportError|missing from tree'))
+            else 'low'
+          }}
+
+    - name: Build normalized evidence artifact
+      ansible.builtin.set_fact:
+        card_evidence:
+          schema: chaba.card-evidence/v1
+          card_id: "{{ card_id | default('unknown') }}"
+          host: "{{ inventory_hostname }}"
+          unit: "{{ unit }}"
+          job_id: "{{ job_id | default(None) }}"
+          collected_at: "{{ lookup('pipe', 'date -Is') }}"
+          collector: "ansible/playbooks/triage-timer-alert.yml"
+          status: "{{ evidence_status }}"
+          classification: "{{ evidence_classification | trim }}"
+          confidence: "{{ evidence_confidence | trim }}"
+          summary: "{{ (svc_journal.stdout_lines | default([]) | select('search', 'ERROR|Error|FAILED|Timeout|Traceback|I/O error') | list | last) | default((svc_status.stdout_lines | default(['no status output']) | last), true) | trim }}"
+          checks:
+            - id: systemd_status
+              ok: "{{ (svc_status.rc | int) == 0 }}"
+              detail: "rc={{ svc_status.rc }}"
+              evidence: "{{ _systemctl_cmd }} status {{ unit }} --no-pager -l"
+            - id: journal_tail
+              ok: "{{ (svc_status.rc | int) == 0 }}"
+              detail: "{{ (svc_journal.stdout_lines | default([]) | length) }} lines captured"
+              evidence: "{{ _journal_cmd }} -u {{ unit }} -n {{ journal_lines }} --no-pager"
+            - id: timer_info
+              ok: true
+              detail: "{{ (svc_timer.stdout_lines | default([]) | select('search', unit | regex_replace('\\.service$', '.timer')) | list | length) }} timer line(s)"
+              evidence: "{{ _systemctl_cmd }} list-timers {{ unit | regex_replace('\\.service$', '.timer') }}"
+          artifacts: []
+          recommended_actions: []
+          next_green_run_required: "{{ (svc_status.rc | int) != 0 }}"
+
+    - name: Ensure report directories exist on controller
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ report_root }}"
+        - "{{ report_root }}/raw"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write raw journal on controller
+      ansible.builtin.copy:
+        dest: "{{ report_root }}/raw/{{ lookup('pipe', 'date +%F') }}-{{ inventory_hostname }}-{{ unit | regex_replace('[^A-Za-z0-9_.-]', '_') }}.log"
+        content: "{{ svc_journal.stdout | default('') }}\n"
+        mode: "0644"
+      delegate_to: localhost
+
+    - name: Write normalized JSON evidence on controller
+      ansible.builtin.copy:
+        dest: "{{ report_root }}/{{ lookup('pipe', 'date +%F') }}-{{ inventory_hostname }}-{{ unit | regex_replace('[^A-Za-z0-9_.-]', '_') }}.json"
+        content: "{{ card_evidence | to_nice_json }}\n"
+        mode: "0644"
+      delegate_to: localhost
+
+    - name: Show evidence summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} {{ unit }} status={{ evidence_status }}
+          classification={{ evidence_classification | trim }}
+          confidence={{ evidence_confidence | trim }}
+          summary={{ card_evidence.summary }}
