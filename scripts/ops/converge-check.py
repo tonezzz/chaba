@@ -39,7 +39,8 @@ is the canonical scheduled-job controller), CONVERGE_AUTO_APPLY=0
 disables phase-2 auto-apply. --emit-fixtures [PATH] appends consultant
 fixture rows (fixtures/consultant-tasks.jsonl shape) for every drift
 verdict — default reports/converge-review/converge-review.jsonl
-(append log, gitignored; promote into fixtures/ deliberately).
+(append log, gitignored; substance-deduped by fingerprint so persistent
+drift doesn't multiply cases; promote into fixtures/ deliberately).
 """
 import hashlib
 import json
@@ -478,6 +479,41 @@ def fixture_row(v: dict, host: str, ts: str, applied: bool) -> dict:
     }
 
 
+def _row_fp(row: dict) -> str:
+    """Substance fingerprint — everything except the timestamp. Two rows
+    with the same fp are the same drift verdict; `at` alone differing
+    means 'still drifting', not a new case."""
+    body = {k: v for k, v in row.items() if k not in ("at", "_fp")}
+    return hashlib.sha1(
+        json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def emit_fixture_rows(out: Path, rows: list[dict]) -> tuple[int, int]:
+    """Append rows to the JSONL log, skipping substance-duplicates
+    already present. Persistent drift re-appearing daily must not
+    multiply bench cases or re-trigger consult calls (OPS-1712).
+    Returns (written, skipped)."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    seen = set()
+    if out.exists():
+        for line in out.read_text().splitlines():
+            try:
+                seen.add(_row_fp(json.loads(line)))
+            except Exception:
+                continue
+    written = skipped = 0
+    with out.open("a") as f:
+        for row in rows:
+            fp = _row_fp(row)
+            if fp in seen:
+                skipped += 1
+                continue
+            seen.add(fp)
+            f.write(json.dumps(row) + "\n")
+            written += 1
+    return written, skipped
+
+
 # ------------------------------------------------------------ board-api
 def api(path: str, body: dict | None = None, timeout: int = 30):
     url = f"{BOARD_API}{path}"
@@ -782,12 +818,9 @@ def main() -> int:
         out = Path(emit_path)
         if not out.is_absolute():
             out = REPO / out
-        out.parent.mkdir(parents=True, exist_ok=True)
-        with out.open("a") as f:
-            for row in review_rows:
-                f.write(json.dumps(row) + "\n")
-        print(f"converge-check: wrote {len(review_rows)} consultant "
-              f"fixture row(s) -> {out}")
+        written, skipped = emit_fixture_rows(out, review_rows)
+        print(f"converge-check: wrote {written} new consultant fixture "
+              f"row(s) ({skipped} unchanged dupes skipped) -> {out}")
 
     st["last_run"] = ts
     save_state(st)
