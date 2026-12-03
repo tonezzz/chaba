@@ -316,6 +316,27 @@
              | select('match', '.*(gpu-monitor\.mjs|overnight-assessment\.mjs|backup-native\.sh).*')
              | list | length > 0 }}
 
+    # ansible.builtin.cron keys entries by '#Ansible: <name>' marker. When a
+    # job line is hand-deleted the marker stays orphaned; the module then
+    # appends a second marker+job and every later run wants to churn the
+    # duplicate (seen live 2026-12-03 on snap-boot-verify). Orphans sit
+    # directly above the canonical block, so drop any '#Ansible:' line
+    # immediately followed by another one — before the module declares.
+    - name: Drop orphaned #Ansible: crontab markers
+      ansible.builtin.shell: |
+        set -e
+        before=$(crontab -l | grep -c '^#Ansible: ' || true)
+        crontab -l | awk '
+          { l[NR]=$0 }
+          END { for (i=1;i<=NR;i++)
+                  if (l[i] !~ /^#Ansible: / || l[i+1] !~ /^#Ansible: /)
+                    print l[i] }' | crontab -
+        after=$(crontab -l | grep -c '^#Ansible: ' || true)
+        [ "$before" = "$after" ] || echo "dropped $((before-after)) orphan marker(s)"
+      register: omen_cron_dedupe
+      changed_when: omen_cron_dedupe.stdout | default('') | length > 0
+      when: tony_omen_services_apply | bool
+
     - name: Declare surviving crontab entries
       ansible.builtin.cron:
         name: "{{ item.name }}"
