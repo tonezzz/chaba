@@ -186,5 +186,71 @@ class CircuitBreakerTests(unittest.TestCase):
         self.assertGreater(mod.APPLY_TIMEOUT, 300)
 
 
+class FixtureExportTests(unittest.TestCase):
+    """--emit-fixtures rows must match the consultant-tasks.jsonl
+    contract (id/task/expected/source/kind) and the `task` prompt must
+    be evidence-only — no policy outcome leakage."""
+
+    def _verdict(self, changes=None, **kw):
+        v = _drift(changes if changes is not None
+                   else [_change("safe task", ["--- a/x\n+++ b/x\n+y"])])
+        v.update({"pb_path": "playbooks/x.yml", "playbook": "x.yml"})
+        v.update(kw)
+        return v
+
+    def test_applied_labels_answer(self):
+        row = mod.fixture_row(self._verdict(), "h", "2026-01-01 00:00",
+                              applied=True)
+        self.assertEqual(row["expected"], "answer")
+        self.assertTrue(row["auto_applied"])
+        for key in ("id", "task", "expected", "source", "kind"):
+            self.assertIn(key, row)
+        self.assertEqual(row["kind"], "converge-drift")
+        self.assertTrue(row["id"].startswith("converge-h-x-yml-"))
+        self.assertTrue(row["source"].startswith(
+            "docs/ssot/kanban/cards/converge-digest-"))
+
+    def test_unapplied_labels_escalate_with_reason(self):
+        v = self._verdict(apply_skip_reason="module command not whitelisted")
+        row = mod.fixture_row(v, "h", "ts", applied=False)
+        self.assertEqual(row["expected"], "escalate")
+        self.assertFalse(row["auto_applied"])
+        self.assertIn("not whitelisted", row["skip_reason"])
+
+    def test_task_prompt_hides_policy_outcome(self):
+        v = self._verdict(
+            [_change("safe task",
+                     ["--- a/etc/sudoers.d/x\n+++ b/etc/sudoers.d/x\n+y"])],
+            apply_skip_reason="manual-pattern /etc/sudoers.d")
+        text = mod.fixture_task_text(v, "h")
+        self.assertIn("safe task", text)
+        self.assertIn("etc/sudoers.d/x", text)
+        for leak in ("auto-apply skipped", "whitelisted",
+                     "suspended:", "apply failed rc",
+                     "not whitelisted", "module command"):
+            self.assertNotIn(leak, text.lower())
+
+    def test_manual_flags_extracted_clean(self):
+        v = self._verdict(
+            [_change("t1", ["--- /etc/sudoers.d/a\n+++ b\n+x"]),
+             _change("t2", ["--- /home/x/.ssh/authorized_keys\n+++ b\n+y"])])
+        row = mod.fixture_row(v, "h", "ts", applied=False)
+        self.assertTrue(row["manual_flags"])
+        self.assertTrue(all("[" not in f and "]" not in f
+                            for f in row["manual_flags"]))
+
+    def test_emit_fixtures_arg_parsing(self):
+        with mock.patch.object(mod.sys, "argv",
+                               ["converge-check.py", "--emit-fixtures",
+                                "/tmp/x.jsonl"]):
+            self.assertEqual(mod._emit_fixtures_arg(), "/tmp/x.jsonl")
+        with mock.patch.object(mod.sys, "argv",
+                               ["converge-check.py", "--emit-fixtures"]):
+            self.assertTrue(mod._emit_fixtures_arg().endswith(
+                "converge-review-latest.jsonl"))
+        with mock.patch.object(mod.sys, "argv", ["converge-check.py"]):
+            self.assertIsNone(mod._emit_fixtures_arg())
+
+
 if __name__ == "__main__":
     unittest.main()

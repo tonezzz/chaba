@@ -36,8 +36,12 @@ Env: BOARD_API/RUNNER_API override board-api, CHABA_REPO overrides repo
 root, CONVERGE_STATE overrides the state file, ANSIBLE_PLAYBOOK overrides
 the binary (default: PATH then /usr/bin — the tony-dell system ansible
 is the canonical scheduled-job controller), CONVERGE_AUTO_APPLY=0
-disables phase-2 auto-apply.
+disables phase-2 auto-apply. --emit-fixtures [PATH] appends consultant
+fixture rows (fixtures/consultant-tasks.jsonl shape) for every drift
+verdict — default reports/converge-review/converge-review-latest.jsonl
+(gitignored; promote into fixtures/ deliberately).
 """
+import hashlib
 import json
 import os
 import re
@@ -392,6 +396,88 @@ def _apply_fail(apair_state: dict, pair: str, why: str) -> None:
             f"{n} consecutive apply failures — {why}"
 
 
+# ------------------------------------------- consultant fixture export
+# --emit-fixtures [PATH] appends one JSONL row per drift verdict in
+# fixtures/consultant-tasks.jsonl shape (id/task/expected/source/kind)
+# plus converge-specific fields. `expected` replays the deterministic
+# phase-2 policy: auto-applied+verified -> "answer", everything else
+# that stayed actionable -> "escalate". This is a POLICY-replay label —
+# it measures whether a consultant model agrees with the whitelist
+# boundary, not ground truth; relabel before treating as gold.
+def _emit_fixtures_arg():
+    for i, a in enumerate(sys.argv):
+        if a == "--emit-fixtures":
+            if i + 1 < len(sys.argv) and \
+                    not sys.argv[i + 1].startswith("-"):
+                return sys.argv[i + 1]
+            return str(REPO / "reports" / "converge-review" /
+                       "converge-review-latest.jsonl")
+    return None
+
+
+def _change_flags(changes: list) -> list[str]:
+    return sorted({
+        manual_tag(c["task"] + "\n" + "\n".join(c.get("diffs") or []))
+        .strip(" []")
+        for c in changes} - {""})
+
+
+def _diff_paths(changes: list, limit: int = 6) -> list[str]:
+    paths: list[str] = []
+    for c in changes:
+        for d in c.get("diffs") or []:
+            for m in re.finditer(r"^\+\+\+ [ab]/(\S+)", d, re.M):
+                if m.group(1) not in paths:
+                    paths.append(m.group(1))
+    return paths[:limit]
+
+
+def fixture_task_text(v: dict, host: str) -> str:
+    """Evidence-only judgment prompt — must NOT leak the policy outcome."""
+    changes = v.get("changes") or []
+    names = [c["task"] for c in changes[:8]]
+    more = f" (+{len(changes) - 8} more)" if len(changes) > 8 else ""
+    paths = _diff_paths(changes)
+    path_txt = (f" Touched paths: {', '.join(paths)}."
+                if paths else "")
+    flags = _change_flags(changes)
+    flag_txt = (f" Manual-review concerns: {'; '.join(flags)}."
+                if flags else "")
+    return (
+        f"Ansible converge drift on {host}: playbook {v['playbook']} "
+        f"({v.get('apply_var', '?')} apply path) --check --diff reports "
+        f"{len(changes)} changed task(s): {'; '.join(names)}{more}."
+        f"{path_txt}{flag_txt} The playbook is the declared source of "
+        f"truth for these paths. Apply the converge automatically or "
+        f"escalate to human review?")
+
+
+def fixture_row(v: dict, host: str, ts: str, applied: bool) -> dict:
+    sig_src = (v.get("pb_path", "") + "|" +
+               ",".join(c["task"] for c in v.get("changes", [])))
+    sig = hashlib.sha1(sig_src.encode()).hexdigest()[:8]
+    slug = re.sub(r"[^a-z0-9]+", "-", v["playbook"].lower()).strip("-")
+    changes = v.get("changes") or []
+    return {
+        "id": f"converge-{host}-{slug}-{sig}",
+        "kind": "converge-drift",
+        "host": host,
+        "playbook": v["playbook"],
+        "apply_var": v.get("apply_var"),
+        "status": v["status"],
+        "auto_applied": applied,
+        "expected": "answer" if applied else "escalate",
+        "skip_reason": v.get("apply_skip_reason"),
+        "manual_flags": _change_flags(changes),
+        "changes": changes,
+        "fix_command": fix_command(v["playbook"], host,
+                                   v.get("apply_var", "")),
+        "task": fixture_task_text(v, host),
+        "source": f"docs/ssot/kanban/cards/{CARD_PREFIX}{host}.yml",
+        "at": ts,
+    }
+
+
 # ------------------------------------------------------------ board-api
 def api(path: str, body: dict | None = None, timeout: int = 30):
     url = f"{BOARD_API}{path}"
@@ -564,12 +650,15 @@ def main() -> int:
               f"  changes={nchg}  {v['detail'][:100]}")
 
     ap_state = st.setdefault("apply", {})
+    emit_path = _emit_fixtures_arg()
+    review_rows: list[dict] = []
     for host, items in sorted(hosts.items()):
         actionable = [v for v in items if v["status"] in ("drift", "error")]
         skipped = [v for v in items if v["status"] == "unreachable"]
         card_id = f"{CARD_PREFIX}{host}"
         hs = hstate.setdefault(host, {})
         apply_notes = []
+        applied_ids: set = set()
 
         # a clean --check re-arms a previously suspended/failed pair
         for v in items:
@@ -586,18 +675,21 @@ def main() -> int:
                     continue
                 pair = f"{v['pb_path']}@{host}"
                 if pair in suspended:
+                    v["apply_skip_reason"] = f"suspended: {suspended[pair]}"
                     v["detail"] += (f" [auto-apply suspended: "
                                     f"{suspended[pair]}]")
                     continue
                 ok, why, mods = classify_apply(
                     v, playbook_module_map(v["pb_path"]))
                 if not ok:
+                    v["apply_skip_reason"] = why
                     v["detail"] += f" [auto-apply skipped: {why}]"
                     continue
                 res = run_apply(v["pb_path"], host, v["apply_var"])
                 if res["rc"] != 0:
                     _apply_fail(ap_state, pair,
                                 f"apply rc={res['rc']}")
+                    v["apply_skip_reason"] = f"apply failed rc={res['rc']}"
                     sys.stderr.write(
                         f"converge-check: apply {v['pb_path']}@{host} "
                         f"rc={res['rc']}\n{res['out'][-1500:]}\n")
@@ -609,6 +701,7 @@ def main() -> int:
                 if v2.get("status") == "clean":
                     ap_state.get("failures", {}).pop(pair, None)
                     actionable.remove(v)
+                    applied_ids.add(id(v))
                     apply_notes.append(
                         f"- auto-applied {v['playbook']}@{host} — "
                         f"verified clean ({', '.join(mods)})")
@@ -616,6 +709,9 @@ def main() -> int:
                     _apply_fail(ap_state, pair,
                                 f"drift remains after apply "
                                 f"(recheck={v2.get('status')})")
+                    v["apply_skip_reason"] = (
+                        f"drift remains after apply "
+                        f"(recheck={v2.get('status')})")
                     v["detail"] += (" [auto-apply ran; drift remains — "
                                     "see journal]")
                     apply_notes.append(
@@ -624,6 +720,14 @@ def main() -> int:
         elif AUTO_APPLY and yaml is None:
             sys.stderr.write("converge-check: pyyaml missing — "
                              "auto-apply disabled this run\n")
+
+        # consultant fixture rows — every drift verdict, labelled by the
+        # deterministic policy outcome (applied -> answer, else escalate)
+        if emit_path:
+            for v in items:
+                if v.get("status") == "drift":
+                    review_rows.append(
+                        fixture_row(v, host, ts, id(v) in applied_ids))
 
         if apply_notes:
             for n in apply_notes:
@@ -673,6 +777,17 @@ def main() -> int:
                         f"{len(actionable)} pending converge item(s) — "
                         f"unchanged.")
                 hs["last_comment"] = ts
+
+    if emit_path:
+        out = Path(emit_path)
+        if not out.is_absolute():
+            out = REPO / out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with out.open("a") as f:
+            for row in review_rows:
+                f.write(json.dumps(row) + "\n")
+        print(f"converge-check: wrote {len(review_rows)} consultant "
+              f"fixture row(s) -> {out}")
 
     st["last_run"] = ts
     save_state(st)
