@@ -1698,6 +1698,20 @@ jobs:
     the --opencode pass will note opencode_map_absent (non-breaking)
     until a runner map exists, while --serve-config covers the picker.
     Staggered :47.'
+- id: opencode-models-sync
+  name: OpenCode models sync — provider map + profile allowlist drift check
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* *:49:00'
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/sync-opencode-models.py --from-config %h/CascadeProjects/chaba/stacks/idc03/litellm/config.yaml --opencode %h/.config/opencode/opencode.json --serve-config %h/.config/opencode-serve/opencode.json --profiles-root %h/CascadeProjects/chaba/evals/opencode-lane/profiles --write --alert
+  note: 'OPS-1565 follow-up 2026-12-02 — omen runs opencode-serve :4096
+    and a CLI opencode map but had no sync job; both configs were still
+    on the legacy provider.* schema with dead routes enabled until the
+    same-day migration. --opencode reconciles the CLI map (present here,
+    unlike idc03/con01), --serve-config covers the picker. Staggered :49.'
 - id: chaba-lessons-due
   name: Education due-review queue + index -> wiki Education:Due/Index + WP page
   host: idc03
