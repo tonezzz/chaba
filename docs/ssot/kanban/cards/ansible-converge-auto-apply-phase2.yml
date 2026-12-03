@@ -1,0 +1,38 @@
+id: ansible-converge-auto-apply-phase2
+title: 'ansible: converge-check phase 2 — whitelisted auto-apply after clean digest period'
+column: backlog
+updated: 2026-12-03 11:05
+brief: 'Phase 2 of OPS-1675 (now done): after converge-digest cards stay green ~2 weeks, whitelist trivially-safe
+  task classes for auto-apply in converge-check.py. NEVER service restarts, never secrets/manual-flagged playbooks.
+  Gated — do not start until digest period is clean.'
+priority: low
+program: chaba-ci
+tags:
+- ops
+- ansible
+- converge
+spec: 'Precondition: converge-digest-<host> cards show no drift for ~14 days AND no false-positive signatures in
+  converge-check state.
+
+
+  Scope: in scripts/ops/converge-check.py add an AUTO_APPLY allowlist — task classes safe to converge unattended:
+  copy/file/template content fixes, unit enablement, junk-file removal. Explicitly EXCLUDE: systemd state=restarted/started
+  tasks, secrets env writes, cron changes, anything matching MANUAL_PATTERNS, nmcli/wifi.
+
+
+  Implementation sketch: re-run drifted (playbook,host) pairs with *_apply=true (no --check) ONLY for tasks matching
+  the allowlist — or safer, run full apply but with a task-tag/when gate added to playbooks marking auto-safe tasks.
+  Decide per-playbook; the conservative path is a new auto_apply var distinct from *_apply.
+
+
+  Also fix first: tony-omen-services restart gating shipped (c967998854f) — verify no other unconditional restarts
+  exist in CONVERGES playbooks before enabling auto-apply for them.
+
+
+  Done when: a seeded benign drift (e.g. touch a codified file) is auto-converged and carded without human apply;
+  a seeded restart-class drift is NOT auto-applied.'
+ref: OPS-1682
+comms:
+- at: 2026-12-03 11:05
+  from: tony
+  text: card captured via board-api
