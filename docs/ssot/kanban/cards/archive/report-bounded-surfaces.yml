@@ -1,0 +1,747 @@
+id: report-bounded-surfaces
+title: Bounded surfaces — shared budget/noise machinery for the report pipeline
+brief: 'The report registry now declares the standard (bounded_surfaces in ssot.reports.yml): every rendered surface
+  gets limits, suppression, explicit empties, and ordered overflow — the same knobs the memory render just gained.
+  This card implements it: extract the shared helpers, wire the L3 system report as pilot, and teach report-watch
+  to flag surfaces that breach their declared budget.'
+column: done
+priority: medium
+created: '2026-10-08'
+updated: 2026-12-04 04:25
+pipeline: ci
+autonomy: t2
+metric: 'SYSTEM-REPORT.md renders with a declared budget: over-budget sections shed in declared order (not arbitrary
+  crop), an empty section shows ''_(empty — ran clean)_'', and meta.extra.chars is recorded per rendered node. Memory
+  render and report render share the same helper code — no duplicate truncation logic.'
+verify: Render SYSTEM-REPORT with an artificially tiny limit -> sections shed in overflow_order with markers; a
+  clean-run section renders the empty marker; meta records chars. render-memory.py keeps passing its render unchanged
+  after the lib extraction (diff before/after context.md).
+spec: "1. scripts/lib/bounded.py (new): extract from render-memory.py —\n   apply_budget(lines, soft, hard), dedupe_consecutive
+  (×N),\n   drop_patterns, skip_status filter, entry cap. render-memory.py\n   imports from it (behavior must not
+  change — diff a render).\n2. scripts/report-system.py (pilot L3): read limits/overflow_order/\n   empty/suppress
+  from the node's registry entry; render through\n   bounded.py; write extra.chars via lib/report.py::write_meta.\n3.
+  ssot.reports.yml: add limits/overflow_order to the system-report\n   node only — other nodes opt in as their producers
+  get wired\n   (follow-on work, not this card).\n4. report-watch.py: flag nodes whose meta.extra.chars > declared
+  hard\n   limit (new BAD-class: 'overrun' is informational — report via a\n   focus-inbox note, don't page).\n5.
+  Do NOT add budgets to L0 artifact writers — bounded_surfaces is\n   rendered-surface only (the registry section
+  says why).\n\nAfter the pilot proves out, rolling the fields onto other rendered\nnodes is a per-node follow-up
+  — this card is the machinery + one\nworking example, per the usual demo pattern.\n"
+expected_goals:
+- id: shared-lib
+  check: file-exists scripts/lib/bounded.py
+- id: memory-render-uses-lib
+  check: command grep -l 'lib.bounded\|from lib import bounded\|bounded' scripts/chaba/render-memory.py expect render-memory.py
+links:
+- chaba-ci-standard
+- chaba-memory-producer-hygiene
+- release-lifecycle-standard
+blocked_by: []
+action:
+  type: dispatch
+  status: done
+  labels:
+  - always-on
+  runner: idc03
+  result: 'exit=0 new-e.md`, trail doc at `docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml`, board
+    updated. | devin-task-20261009-195511-1-scripts-lib-bounded-py-new-e.service: Consumed 29.668s CPU time, 248.8M
+    memory peak, 0B memory swap peak.'
+  sweep:
+    merge_err: 2026-10-10 03:36
+comms:
+- at: 2026-10-09 19:55
+  from: idc03
+  text: claimed
+- at: 2026-10-09 19:55
+  from: chaba
+  text: started devin-task-20261009-195511-1-scripts-lib-bounded-py-new-e on idc03 (dispatch)
+- at: 2026-10-09 19:57
+  from: devin
+  text: picked up — extracting scripts/lib/bounded.py from render-memory.py, then piloting on L3 system-report
+- at: 2026-10-09 20:03
+  from: devin
+  text: 'done — scripts/lib/bounded.py extracted (render diff byte-identical + 11/11 equivalence), report-system.py
+    renders through it w/ limits+overflow_order from registry, meta.extra.chars written, report-watch flags overruns
+    as low-pri inbox notes, limits declared on system-report node only. trail doc: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml'
+- at: 2026-10-09 20:04
+  from: idc03
+  text: 'finished (ok): exit=0 new-e.md`, trail doc at `docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml`,
+    board updated. | devin-t'
+- at: 2026-10-09 20:04
+  from: chaba
+  text: 'session-end checkpoint 86db834c: 7 leftover file(s) committed'
+- at: 2026-10-09 20:04
+  from: chaba
+  text: 'test gate skipped: pytest unavailable — fail-open'
+- at: 2026-10-09 20:04
+  from: chaba
+  text: 'auto-merge not done: push: fatal: could not read Username for ''https://github.com'': No such device or
+    address — close will block until merged'
+- at: 2026-10-09 20:18
+  from: chaba
+  text: 'merge-sweep: dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e conflicts with origin/master: scripts/chaba/render-memory.py
+    — merge aborted, card stays for human resolution'
+- at: 2026-10-09 20:18
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e:
+    1 commit(s) conflict with origin/master '
+- at: 2026-10-10 03:36
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261009-195511-1-scripts-lib-bounded-py-new-e failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-xyjzcxab'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-10-10 09:13
+  from: devin
+  text: 'verified+salvaged: stranded idc03 dispatch applied to master (bb60959c2). Conflict in render-memory.py
+    resolved keeping today''s drop_kind feature + delegating regex drop to lib/bounded.drop_patterns. Job-doc YAML
+    repaired (quoted scalars).'
+- at: 2026-10-11 06:18
+  from: tony
+  text: 'answered merge-conflict: Merge by hand'
+- at: 2026-10-11 08:35
+  from: chaba
+  text: 'ref assigned: KNB-0416'
+- at: 2026-11-08 16:04
+  from: chaba
+  text: '[lifecycle] bounced done->doing — card declares a `verify:` criterion but closed with no evidence comms.
+    Re-close with a [verify] note naming what was actually run, or amend `verify:` if the criterion is obsolete.'
+- at: 2026-11-08 16:22
+  from: chaba
+  text: 'merge-sweep: dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e conflicts with origin/master: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml,
+    scripts/chaba/render-memory.py — merge aborted, card stays for human resolution'
+- at: 2026-11-08 16:22
+  from: chaba
+  text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e:
+    1 commit(s) conflict with origin/master '
+- at: 2026-11-08 18:48
+  from: tony
+  text: 'answered merge-conflict-2: let devin resolve the conflict and land it ★'
+- at: 2026-11-08 18:48
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-08 19:03
+  from: chaba
+  text: 'merge-sweep: dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e conflicts with origin/master: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml,
+    scripts/chaba/render-memory.py — merge aborted, card stays for human resolution'
+- at: 2026-11-08 19:03
+  from: chaba
+  text: 'raised request merge-conflict-3: merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e:
+    1 commit(s) conflict with origin/master '
+- at: 2026-11-08 19:48
+  from: tony
+  text: 'answered merge-conflict-3: let devin resolve the conflict and land it ★'
+- at: 2026-11-08 19:48
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-08 20:05
+  from: chaba
+  text: 'merge-sweep: dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e conflicts with origin/master: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml,
+    scripts/chaba/render-memory.py — merge aborted, card stays for human resolution'
+- at: 2026-11-08 20:05
+  from: chaba
+  text: 'raised request merge-conflict-4: merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e:
+    1 commit(s) conflict with origin/master '
+- at: 2026-11-08 20:38
+  from: tony
+  text: 'answered merge-conflict-4: let devin resolve the conflict and land it ★'
+- at: 2026-11-08 20:38
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-08 20:49
+  from: chaba
+  text: 'merge-sweep: dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e conflicts with origin/master: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml,
+    scripts/chaba/render-memory.py — merge aborted, card stays for human resolution'
+- at: 2026-11-08 20:49
+  from: chaba
+  text: 'raised request merge-conflict-5: merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e:
+    1 commit(s) conflict with origin/master '
+- at: 2026-11-09 09:00
+  from: tony
+  text: 'answered merge-conflict-5: let devin resolve the conflict and land it ★'
+- at: 2026-11-09 09:00
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-09 09:05
+  from: chaba
+  text: 'merge-sweep: dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e conflicts with origin/master: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml,
+    scripts/chaba/render-memory.py — merge aborted, card stays for human resolution'
+- at: 2026-11-09 09:05
+  from: chaba
+  text: 'raised request merge-conflict-6: merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e:
+    1 commit(s) conflict with origin/master '
+- at: 2026-11-09 10:57
+  from: tony
+  text: 'answered merge-conflict-6: let devin resolve the conflict and land it ★'
+- at: 2026-11-09 10:57
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-09 11:04
+  from: chaba
+  text: 'merge-sweep: dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e conflicts with origin/master: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml,
+    scripts/chaba/render-memory.py — merge aborted, card stays for human resolution'
+- at: 2026-11-09 11:04
+  from: chaba
+  text: 'raised request merge-conflict-7: merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e:
+    1 commit(s) conflict with origin/master '
+- at: 2026-11-09 17:26
+  from: tony
+  text: 'answered merge-conflict-7: let devin resolve the conflict and land it ★'
+- at: 2026-11-09 17:26
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-09 17:34
+  from: chaba
+  text: 'merge-sweep: dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e conflicts with origin/master: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml,
+    scripts/chaba/render-memory.py — merge aborted, card stays for human resolution'
+- at: 2026-11-09 17:34
+  from: chaba
+  text: 'raised request merge-conflict-8: merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e:
+    1 commit(s) conflict with origin/master '
+- at: 2026-11-09 18:00
+  from: tony
+  text: 'answered merge-conflict-8: let devin resolve the conflict and land it ★'
+- at: 2026-11-09 18:00
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-09 18:04
+  from: chaba
+  text: 'merge-sweep: dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e conflicts with origin/master: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml,
+    scripts/chaba/render-memory.py — merge aborted, card stays for human resolution'
+- at: 2026-11-09 18:04
+  from: chaba
+  text: 'raised request merge-conflict-9: merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e:
+    1 commit(s) conflict with origin/master '
+- at: 2026-11-09 18:43
+  from: tony
+  text: 'answered merge-conflict-9: let devin resolve the conflict and land it ★'
+- at: 2026-11-09 18:43
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-09 18:49
+  from: chaba
+  text: 'merge-sweep: dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e conflicts with origin/master: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml,
+    scripts/chaba/render-memory.py — merge aborted, card stays for human resolution'
+- at: 2026-11-09 18:49
+  from: chaba
+  text: 'raised request merge-conflict-10: merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e:
+    1 commit(s) conflict with origin/master '
+- at: 2026-11-09 19:15
+  from: tony
+  text: 'answered merge-conflict-10: let devin resolve the conflict and land it ★'
+- at: 2026-11-09 19:15
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-09 19:19
+  from: chaba
+  text: 'merge-sweep: dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e conflicts with origin/master: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml,
+    scripts/chaba/render-memory.py — merge aborted, card stays for human resolution'
+- at: 2026-11-09 19:19
+  from: chaba
+  text: 'raised request merge-conflict-11: merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e:
+    1 commit(s) conflict with origin/master '
+- at: 2026-11-09 19:37
+  from: devin
+  text: 'Verified 2026-11-09: salvage commit bb60959c2 is an ancestor of origin/master and the requested bounded-surface
+    library, memory-render wiring, report-system pilot, report-watch, and registry are present on master. The stale
+    worktree HEAD 86db834c08 is an old checkpoint 31,902 commits behind origin/master; its content was salvaged
+    via bb60959c2 with later fixes (drop_kind and normalized job-doc scalars). Do not merge/rebase this stale branch
+    or delete its worktree as part of this card. The repeat'
+- at: 2026-11-09 19:38
+  from: devin
+  text: 'answered merge-conflict-11: Verified: this implementation is already salvaged in bb60959c2, which is an
+    ancestor of origin/master. Do not merge the stale checkpoint branch; it is superseded by the salvaged master
+    commit and late'
+- at: 2026-11-09 19:38
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-09 19:38
+  from: devin
+  text: moved doing -> done
+- at: 2026-11-14 14:16
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-14 14:16
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 15:29
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-17 18:10
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:24
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:41
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:43
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:59
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 21:11
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 21:30
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-18 03:31
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-18 09:32
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-18 15:32
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-18 17:29
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:15
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:18
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 21:21
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 21:32
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-18 22:08
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:10
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 08:13
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-19 14:13
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-19 17:04
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 18:54
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 19:09
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 20:05
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 20:14
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-20 02:15
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-20 08:16
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-20 14:17
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-20 18:54
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-21 04:38
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-21 10:39
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-21 16:39
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-21 17:49
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-21 22:40
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-22 04:40
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-22 10:40
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-22 16:41
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-22 22:41
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-23 04:41
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-23 10:42
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-23 14:08
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:20
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 16:18
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 16:42
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-23 19:10
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:10
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 22:43
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-24 00:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:12
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:14
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:23
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:33
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:40
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 09:03
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-24 11:43
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 12:08
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 15:03
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the only
+    eligible runner (idc03) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host pins
+    or teach a runner the capability'
+- at: 2026-11-24 17:03
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 21:13
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 07:48
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:49
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:58
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:02
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:03
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:12
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:27
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:39
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:52
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:52
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:52
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:00
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:03
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 20:34
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, board over card cap)
+claim: {}
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: scripts/chaba/render-memory.py. Merge idc03:/home/tony/CascadeProjects/dispatch-wt-20261009-195511-1-scripts-lib-bounded-py-new-e
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-10-09 20:18
+  from: chaba
+  answer: Merge by hand
+- id: merge-conflict-2
+  ask: 'merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml, scripts/chaba/render-memory.py.
+    Merge idc03:/home/tony/CascadeProjects/dispatch-wt-20261009-195511-1-scripts-lib-bounded-py-new-e by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-11-08 16:22
+  from: chaba
+  options:
+  - let devin resolve the conflict and land it ★
+  - drop this dispatch — re-dispatch fresh from current main
+  - hold the card
+  suggested: let devin resolve the conflict and land it ★
+  answer: let devin resolve the conflict and land it ★
+- id: merge-conflict-3
+  ask: 'merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml, scripts/chaba/render-memory.py.
+    Merge idc03:/home/tony/CascadeProjects/dispatch-wt-20261009-195511-1-scripts-lib-bounded-py-new-e by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-11-08 19:03
+  from: chaba
+  options:
+  - let devin resolve the conflict and land it ★
+  - drop this dispatch — re-dispatch fresh from current main
+  - hold the card
+  suggested: let devin resolve the conflict and land it ★
+  answer: let devin resolve the conflict and land it ★
+- id: merge-conflict-4
+  ask: 'merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml, scripts/chaba/render-memory.py.
+    Merge idc03:/home/tony/CascadeProjects/dispatch-wt-20261009-195511-1-scripts-lib-bounded-py-new-e by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-11-08 20:05
+  from: chaba
+  options:
+  - let devin resolve the conflict and land it ★
+  - drop this dispatch — re-dispatch fresh from current main
+  - hold the card
+  suggested: let devin resolve the conflict and land it ★
+  answer: let devin resolve the conflict and land it ★
+- id: merge-conflict-5
+  ask: 'merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml, scripts/chaba/render-memory.py.
+    Merge idc03:/home/tony/CascadeProjects/dispatch-wt-20261009-195511-1-scripts-lib-bounded-py-new-e by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-11-08 20:49
+  from: chaba
+  options:
+  - let devin resolve the conflict and land it ★
+  - drop this dispatch — re-dispatch fresh from current main
+  - hold the card
+  suggested: let devin resolve the conflict and land it ★
+  answer: let devin resolve the conflict and land it ★
+- id: merge-conflict-6
+  ask: 'merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml, scripts/chaba/render-memory.py.
+    Merge idc03:/home/tony/CascadeProjects/dispatch-wt-20261009-195511-1-scripts-lib-bounded-py-new-e by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-11-09 09:05
+  from: chaba
+  options:
+  - let devin resolve the conflict and land it ★
+  - drop this dispatch — re-dispatch fresh from current main
+  - hold the card
+  suggested: let devin resolve the conflict and land it ★
+  answer: let devin resolve the conflict and land it ★
+- id: merge-conflict-7
+  ask: 'merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml, scripts/chaba/render-memory.py.
+    Merge idc03:/home/tony/CascadeProjects/dispatch-wt-20261009-195511-1-scripts-lib-bounded-py-new-e by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-11-09 11:04
+  from: chaba
+  options:
+  - let devin resolve the conflict and land it ★
+  - drop this dispatch — re-dispatch fresh from current main
+  - hold the card
+  suggested: let devin resolve the conflict and land it ★
+  answer: let devin resolve the conflict and land it ★
+- id: merge-conflict-8
+  ask: 'merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml, scripts/chaba/render-memory.py.
+    Merge idc03:/home/tony/CascadeProjects/dispatch-wt-20261009-195511-1-scripts-lib-bounded-py-new-e by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-11-09 17:34
+  from: chaba
+  options:
+  - let devin resolve the conflict and land it ★
+  - drop this dispatch — re-dispatch fresh from current main
+  - hold the card
+  suggested: let devin resolve the conflict and land it ★
+  answer: let devin resolve the conflict and land it ★
+- id: merge-conflict-9
+  ask: 'merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml, scripts/chaba/render-memory.py.
+    Merge idc03:/home/tony/CascadeProjects/dispatch-wt-20261009-195511-1-scripts-lib-bounded-py-new-e by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-11-09 18:04
+  from: chaba
+  options:
+  - let devin resolve the conflict and land it ★
+  - drop this dispatch — re-dispatch fresh from current main
+  - hold the card
+  suggested: let devin resolve the conflict and land it ★
+  answer: let devin resolve the conflict and land it ★
+- id: merge-conflict-10
+  ask: 'merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml, scripts/chaba/render-memory.py.
+    Merge idc03:/home/tony/CascadeProjects/dispatch-wt-20261009-195511-1-scripts-lib-bounded-py-new-e by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-11-09 18:49
+  from: chaba
+  options:
+  - let devin resolve the conflict and land it ★
+  - drop this dispatch — re-dispatch fresh from current main
+  - hold the card
+  suggested: let devin resolve the conflict and land it ★
+  answer: let devin resolve the conflict and land it ★
+- id: merge-conflict-11
+  ask: 'merge-sweep can''t land dispatch/20261009-195511-1-scripts-lib-bounded-py-new-e: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/jobs/infrastructure/2026-10-09-bounded-surfaces.yml, scripts/chaba/render-memory.py.
+    Merge idc03:/home/tony/CascadeProjects/dispatch-wt-20261009-195511-1-scripts-lib-bounded-py-new-e by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-11-09 19:19
+  from: chaba
+  options:
+  - let devin resolve the conflict and land it ★
+  - drop this dispatch — re-dispatch fresh from current main
+  - hold the card
+  suggested: let devin resolve the conflict and land it ★
+  answer: 'Verified: this implementation is already salvaged in bb60959c2, which is an ancestor of origin/master.
+    Do not merge the stale checkpoint branch; it is superseded by the salvaged master commit and later fixes.'
+ref: KNB-0416

@@ -1,0 +1,177 @@
+id: gemini-eval-judge-lane
+title: Gemini eval/judge lane — paid-first litellm group with a hard daily cap
+column: done
+updated: 2026-12-04 04:25
+brief: Use the essentially untouched Gemini paid-tier allowance for NEW bulk eval/judge work — the 2026-11-26 Console
+  quota capture showed 1 request used against a 350,000/day flash-lite allowance. This removes the free-tier 429
+  failure mode (OPS-1255 run 2) for new work while keeping deterministic verifiers and the pending nemotron canary
+  untouched.
+priority: high
+tags:
+- devnest
+- eval
+- litellm
+- gemini
+spec: "CONTEXT\n- GCP Console quota capture 2026-11-26 (project gen-lang-client-0694401188):\n  Gemini API \"Request
+  limit per model per day for a project in the paid tier 2\"\n  for gemini-3.5-flash-lite = 350,000, current usage
+  1. gemini-3.8-live and\n  gemini-3.8-live-extended-thinking are Unlimited with 25 / 31 requests.\n- OPS-1255 S1
+  run 2 failed only because or-free-nemotron-ultra had no litellm\n  fallback and OpenRouter free tier returned
+  429 free-models-per-day-high-balance.\n  Tony's decision: requalify the SAME nemotron canary after quota reset
+  — do not\n  switch its model. This card does NOT touch that canary, its verifier, or the\n  or-free-* group.\n\nROUTING
+  (stacks/idc03/litellm/config.yaml)\n1. Add a new model_name `eval-judge` mirroring the existing paid gemini-3.5-flash-lite\n
+  \  entry: litellm_params.model = gemini/gemini-3.5-flash-lite,\n   api_key = os.environ/GEMINI_API_KEY_PAID (mddb-gemini.env
+  on idc03).\n2. router_settings.fallbacks add:\n     eval-judge: [gemini-3.5-flash-lite, ollama-llama32-3b-kkmac,
+  colab-gemma3]\n   Paid first, local last. NO `:free` and NO `or-free-*` legs — those are the\n   exact rate-limited
+  path this lane exists to avoid. If all legs are down the\n   caller fails closed with a visible reason; no silent
+  free-tier retry.\n3. Deploy on idc03 via the normal config sync/restart; verify with a single\n   chat completion
+  through the gateway before any bulk run.\n\nKEY + CAP\n4. Mint a scoped virtual key on idc03:\n     bash scripts/litellm/mint-key.sh
+  eval-judge 10 30d \"eval-judge\"\n   Append the returned sk- key to ~/.config/secrets/litellm-keys.env as\n   LITELLM_KEY_EVAL_JUDGE
+  (never print or commit the value). If any service\n   pins this key in its own env file, follow the OPS-1291 dependent-sync\n
+  \  pattern in mint-key.sh; otherwise document \"no dependents\".\n5. App-level daily ceiling: EVAL_JUDGE_DAILY_MAX=10000
+  requests (≈3% of the\n   350,000 available), plus the virtual key's $10/30d budget. Add a small\n   ledger writer
+  (extend scripts/litellm/budget-watch.py or add\n   scripts/litellm/eval-budget.py) recording {ts, task, tokens,
+  spend, verdict}\n   to ~/.local/state/eval-judge/<YYYY-MM-DD>.jsonl on the caller host.\n   On cap: park the card/job
+  with a visible reason on the board (gate visibility\n   rule) — no retry storm, no silent fallback to free models.\n\nADOPTION
+  + VERIFIER BOUNDARY\n6. Opt in only NEW bulk eval/judge work (e.g. evals/shadow judge arm,\n   consultant-bench
+  style sweeps) via LITELLM_URL + LITELLM_KEY_EVAL_JUDGE.\n   Do not repoint existing prod/chat lanes and do not
+  modify\n   scripts/devnest/kk_mac_executor.py verify() or any held-out verifier:\n   model verdicts are advisory;
+  the deterministic verifier remains authoritative.\n7. Update docs/ssot/infrastructure/ssot.llm-gateway.yml: add
+  `eval-judge` to\n   the canonical routing table and the virtual-key section, with the quota\n   source and cap
+  noted.\n\nTESTS / DONE-CONDITION\n8. Tests:\n   - unit: config asserts eval-judge fallback chain has no `:free`/`or-free-*`\n
+  \    member and that paid gemini leg is first;\n   - smoke: 1 completion via the new key returns 200 and a row
+  with\n     tag service=eval lands in LiteLLM_SpendLogs;\n   - 100-call bounded eval on held-out fixtures: zero
+  429s, zero escalations,\n     and verdict agreement with the deterministic verifier >= current baseline;\n   -
+  cap test: set EVAL_JUDGE_DAILY_MAX=2, third call is parked with a visible\n     reason and makes no provider request;\n
+  \  - regression assert: OPS-1255 card, its canary job and or-free-nemotron-ultra\n     are unchanged.\n9. Outcome
+  doc under docs/ssot/jobs/devnest/ with the measured spend per 100\n   verdicts and the quota delta from the Console
+  capture. Card to review on\n   completion; no auto-close."
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: tony-dell
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-26 23:09
+  verified: true
+ref: ADA-1458
+comms:
+- at: 2026-11-26 21:55
+  from: tony
+  text: card captured via board-api
+- at: 2026-11-26 22:01
+  from: chaba
+  text: classified as codemod (kw:cap conf 1.00)
+- at: 2026-11-26 22:01
+  from: chaba
+  text: queued for processing
+- at: 2026-11-26 22:01
+  from: chaba
+  text: '[auto-dispatch] wave 21 (2026-11-26 22:01): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-11-26 22:02
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-11-26 22:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.35 > 0.7)'
+- at: 2026-11-26 22:02
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-26 22:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-26 22:04
+  from: tony-dell
+  text: claimed
+- at: 2026-11-26 22:04
+  from: chaba
+  text: started devin-task-20261126-220447-context-gcp-console-quota-capt on tony-dell (dispatch)
+- at: 2026-11-26 22:04
+  from: chaba
+  text: 'primer injected 8 lesson(s): Job secrets pattern: `env_file: ''%h/.config/secrets/litellm-chaba.env''`
+    supplies; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; prod lane classifier
+    substring-matches keywords (''installed'' hits ''install'', ''un; [devin-usage-allowance-visibility] checkpoint
+    failed: commit: ⚠️ pytest not inst; [ssot-registry-split-review] checkpoint failed: commit: ⚠️ single-writer:
+    docs/s; LiteLLM virtual keys return per-key-filtered /v1/models — con'
+- at: 2026-11-26 22:25
+  from: devin
+  text: 'dispatch started (wt dispatch-wt-20261126-220447). Recon done: live idc03 config.yaml == repo (md5 match,
+    no drift); litellm 1.105.0. Found nested-fallback behavior: string leg gemini-3.5-flash-lite would recursively
+    expand into its own fallbacks incl. gemini-3.5-flash-lite-free — the free-tier path this lane forbids. Plan:
+    pin all 3 legs as dict entries with disable_fallbacks:true so the effective chain is exactly paid->paid-retry->ollama-kkmac->colab,
+    fail closed. Building eval-budget.py + tes'
+- at: 2026-11-26 22:59
+  from: devin
+  text: 'eval-judge lane DEPLOYED + verified on idc03: model_name eval-judge (paid gemini-3.5-flash-lite) with fail-closed
+    chain [paid -> ollama-llama32-3b-kkmac -> colab-gemma3], dict legs pin disable_fallbacks (no free-tier recursion).
+    Virtual key minted ($10/30d, models=[eval-judge] only, no dependents) as LITELLM_KEY_EVAL_JUDGE. eval-budget.py
+    owns EVAL_JUDGE_DAILY_MAX=10000 cap + JSONL ledger + service=eval spend tags. Tests 10/10 pass; smoke 200 +
+    tagged SpendLogs row; cap test parks 3rd call with '
+- at: 2026-11-26 22:59
+  from: devin
+  text: 'raised request gemini-api-key-paid-project-gen-lang-cli-7350a6: GEMINI_API_KEY_PAID project gen-lang-client-0854236591
+    is monthly-spend-capped — every paid gemini/* leg 429s fleet-wide'
+- at: 2026-11-26 23:00
+  from: tony
+  text: 'answered gemini-api-key-paid-project-gen-lang-cli-7350a6: proceed'
+- at: 2026-11-26 23:00
+  from: chaba
+  text: answer saved but session delivery skipped (bad task_id)
+- at: 2026-11-26 23:09
+  from: chaba
+  text: 'merge-sweep: devin-task-20261126-220447-context-gcp-console-quota-capt no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-11-26 23:10
+  from: chaba
+  text: 'merge-sweep: merged 3d4c5e7d (dispatch/20261126-220447-context-gcp-console-quota-capt from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261126-220447-context-gcp-console-quota-capt.md)
+    — auto-closed'
+- at: 2026-11-26 23:10
+  from: local
+  text: 'pub milestone: card verified: gemini-eval-judge-lane on idc03 — merged 3d4c5e7d (dispatch/20261126-220447-context-gcp-console-quota-capt
+    from tony-dell) -> origin/master — verified — a — merged 3d4c5e7d (dispatch/20261126-220447-context-gcp-console-quota-capt
+    from tony-dell) -> origin/master — verified — auto-closed [evt-f54f90b277b0fbfd]'
+- at: 2026-11-26 23:10
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261126-220447-context-gcp-console-quota-capt,
+    branch dispatch/20261126-220447-context-gcp-console-quota-capt on tony-dell'
+- at: 2026-11-26 23:21
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-26 23:21
+  from: chaba
+  text: banked 823 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-26 23:21
+  from: chaba
+  text: 'branch push failed: fatal: cannot change to ''/home/tony/CascadeProjects/dispatch-wt-20261126-220447-context-gcp-console-quota-capt'':
+    No such file or directory'
+- at: 2026-11-26 23:21
+  from: chaba
+  text: 'push failed AND patch-relay failed: bundle: cannot pin session head to a ref — rescue the branch by hand'
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-11-26 22:04
+requests:
+- id: gemini-api-key-paid-project-gen-lang-cli-7350a6
+  ask: 'GEMINI_API_KEY_PAID project gen-lang-client-0854236591 is monthly-spend-capped — every paid gemini/* leg
+    429s fleet-wide since ~20:41 +07 (prod chat lane degraded; eval-judge paid leg dark). ALSO: the 350k/day quota
+    capture motivating this card was project 0694401188, which is the ARCHIVED ops project — the serving project
+    0854236591 quota headroom is unverified. Options: (a) raise the monthly spend cap on 0854236591 in AI Studio
+    + re-check its daily quota in Console, (b) wait for the billing-cycle reset then re-run evals/eval-judge/run.py
+    --calls 100, (c) both. Spend decision is yours.'
+  status: answered
+  at: 2026-11-26 22:59
+  from: devin
+  options:
+  - proceed
+  - hold
+  answer: proceed
+auto_close:
+  by: merge-sweep
+  at: 2026-11-26 23:10
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261126-220447-context-gcp-console-quota-capt.md

@@ -1,0 +1,746 @@
+id: ops0790-rollout-tony-dell
+title: 'OPS-0790 rollout: install migrated timers on tony_dell'
+column: done
+updated: 2026-12-04 04:25
+priority: high
+tags:
+- systemd
+- dispatcher
+- ops-0790
+- rollout
+- tony-dell
+spec: 'OPS-0790 host rollout on tony_dell — Tony-approved deploy step (2026-11-07). Prereq: chaba repo at commit
+  7b5f86014 or later (origin/master). Steps: (1) python3 scripts/render-jobs.py --host tony_dell --ids mcp-debug-h3-sync,tony-dell-health-snapshot,network-scan-tony,lesson-drift-check
+  --install — writes only those unit pairs to ~/.config/systemd/user, daemon-reload, enables --now exactly those
+  4 .timer units. (2) Verify each: systemctl --user list-timers <id>.timer shows armed; then one forced run per
+  job: systemctl --user start <id>.service and check status/journal — a job runtime failure is data, not a blocker:
+  record it, leave the timer armed. (3) Do NOT touch chaba-jobs.timer or any other unit; no other systemctl verbs;
+  no package installs. (4) Commit a short rollout note to docs/reports/ops0790-rollout-tony-dell.md with per-job
+  armed+first-run results; push or patch-relay per runner capability.'
+action:
+  type: dispatch
+  repo: chaba
+  labels:
+  - exec
+  target_host: tony-dell
+  artifact: docs/reports/ops0790-rollout-tony-dell.md
+  status: done
+ref: OPS-1072
+comms:
+- at: 2026-11-07 11:54
+  from: tony
+  text: card captured via board-api
+- at: 2026-11-07 11:54
+  from: tony
+  text: queued for processing
+- at: 2026-11-07 15:52
+  from: devin
+  text: 'DONE (runner claimed it before my direct run): all 4 timers armed on tony_dell ~15:46. Verify starts: mcp-debug-h3-sync
+    success, tony-dell-health-snapshot success, lesson-drift-check success; network-scan-tony.service FAILED first
+    run (exit-code — job-runtime issue, not install; timer stays armed per spec). chaba-jobs untouched.'
+- at: 2026-11-07 15:52
+  from: tony
+  text: closed by tony
+- at: 2026-11-12 03:21
+  from: chaba
+  text: 'tony-omen defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-14 14:15
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-14 14:16
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 15:31
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-17 15:33
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-17 15:43
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-17 16:46
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-17 17:21
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-17 18:10
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:20
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:38
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:41
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 21:07
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 21:32
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-17 21:35
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-17 21:43
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-17 22:52
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-17 23:21
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 03:33
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 03:37
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-18 03:44
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 04:53
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 05:22
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 09:34
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 09:40
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-18 09:44
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 10:54
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 11:22
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 15:34
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 15:41
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-18 15:44
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 16:54
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 17:23
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 17:29
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:10
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:12
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 21:18
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 21:35
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 21:42
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-18 21:45
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 22:04
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:08
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:56
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-18 23:23
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-19 08:13
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-19 08:13
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-19 08:13
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-19 08:14
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-19 08:14
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-19 14:13
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-19 14:13
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-19 14:15
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-19 14:17
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-19 14:22
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-19 17:04
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 18:53
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 19:08
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 20:03
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 20:13
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-19 20:14
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-19 20:16
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-19 20:18
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-19 20:24
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-20 02:13
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 02:15
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 02:17
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 02:19
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 02:26
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-20 08:13
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 08:16
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 08:17
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 08:22
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 08:29
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-20 14:14
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 14:16
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 14:20
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 14:24
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 14:30
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-20 18:54
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-20 20:15
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 20:29
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 20:58
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-20 20:59
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-21 04:37
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-21 08:16
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-21 08:34
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-21 08:59
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-21 10:38
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-21 14:17
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-21 14:35
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-21 14:48
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-21 15:02
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-21 16:39
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-21 17:49
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-21 20:17
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-21 20:41
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-21 21:02
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-21 22:39
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-22 02:18
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-22 04:40
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-22 08:18
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-22 08:45
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-22 09:03
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-22 10:40
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-22 14:18
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-22 14:48
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-22 15:03
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-22 16:41
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-22 20:20
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-22 20:54
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-22 21:05
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-22 22:41
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 02:20
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 02:55
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 03:05
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 04:41
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 08:21
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 09:01
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 09:08
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 10:14
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-23 10:42
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 14:08
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:19
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:23
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 15:09
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 15:10
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 16:15
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 16:42
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 16:49
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-23 19:05
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:06
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 20:26
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 21:15
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 21:22
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 22:42
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-23 23:03
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix
+    action.labels/host pins or teach a runner the capability'
+- at: 2026-11-24 00:12
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 02:27
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-24 03:16
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-24 03:28
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-24 08:11
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:13
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:22
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:24
+  from: chaba
+  text: 'con01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-24 08:32
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:39
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 09:01
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-24 09:03
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-24 09:16
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-24 09:29
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-24 11:42
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 12:02
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 14:24
+  from: chaba
+  text: 'con01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-24 15:02
+  from: chaba
+  text: 'idc02 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-24 15:03
+  from: chaba
+  text: 'idc03 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-24 15:17
+  from: chaba
+  text: 'tony-dell defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-24 15:29
+  from: chaba
+  text: 'mn01 defers: unclaimable by the declared runner fleet: tony-dell lacks labels [''exec''] — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-24 17:02
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 21:12
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 07:43
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:49
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:50
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:53
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:59
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:12
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:26
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:38
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:48
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:49
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:50
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:59
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 20:31
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, board over card cap)

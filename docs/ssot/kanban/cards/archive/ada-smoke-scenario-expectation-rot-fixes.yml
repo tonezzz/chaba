@@ -1,0 +1,179 @@
+id: ada-smoke-scenario-expectation-rot-fixes
+title: 'Smoke scenarios: fix expectation rot (4 yamls) + scenario-live cleanup MDDB plane bug'
+column: done
+updated: 2026-12-04 04:25
+priority: medium
+tags:
+- ada
+- scenario-runner
+- regression
+spec: 'Follow-up to ada-smoke-regressions-20261107 triage (docs/ssot/jobs/ada/2026-11-26-smoke-regressions-triage.yml).
+  All fixes land in ada-voice repo (tests/scenarios-live/*.yaml + scripts/scenario-live.py).
+
+
+  1. ada_opencode_control.yaml turn3 — approval-handshake contract: dispatch now requires a preflight-minted approval_receipt.
+  Rework: either mint a real receipt in setup then dispatch a bogus card, or flip expectation to calls_not:[ada_opencode_dispatch]
+  + response assertion.
+
+  2. auto_report_worthy.yaml turn1 — widen calls_any to [ada_memory_search, cms_read]; canonical source is now the
+  auto-report CMS page (ada-cms-pages key ''auto-report'').
+
+  3. cms_public_url_lane.yaml — kk-lane assertions (/kk-ha/ URL, ada-cms-pages-kk cleanup) run on ada-dev tony lane.
+  Parameterize per lane or repoint to kk instance; ALSO delete stray public page ada-cms-pages/kk-site-test (public=true
+  since 2026-10-11, live on surf-thailand.com — needs Tony OK before delete).
+
+  4. cms_translate.yaml — ''lang'':''th'' never emitted; investigate whether model passes lang=''th'' on Thai turns
+  (th doc untouched since Oct-14 suggests arg-shape miss).
+
+  5. REAL BUG scripts/scenario-live.py run_cleanup (~L1532): mddb_delete posts to single $MDDB_BASE_URL (ops plane
+  :11023) but ada-cms-pages* live on cms plane (:11027) — cleanup 404/400s for every cms_* scenario. Route by collection
+  prefix like scripts/ada/nest-overview.py _base() (ada-cms-*/chaba-*/kb-* -> MDDB_CMS_URL).'
+ref: ADA-1456
+comms:
+- at: 2026-11-26 21:13
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-26 21:31
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-11-26 21:31
+  from: chaba
+  text: queued for processing
+- at: 2026-11-26 21:31
+  from: chaba
+  text: '[auto-dispatch] wave 20 (2026-11-26 21:31): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-11-26 21:31
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 11.30 > 0.7)'
+- at: 2026-11-26 21:31
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-26 21:31
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-26 21:32
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-11-26 21:32
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-11-26 21:39
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-11-26 21:44
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-26 22:08
+  from: con01
+  text: claimed
+- at: 2026-11-26 22:09
+  from: chaba
+  text: started devin-task-20261126-220949-follow-up-to-ada-smoke-regress on con01 (dispatch)
+- at: 2026-11-26 22:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): MDDB has multiple planes (:11023 ops, :11027 cms); collection-prefix routing
+    mat; The card lives in the chaba kanban but the fix target was the ada-voice repo — c; `scenario-live.py` +
+    a 1-turn `response_nonempty` yaml is a cheap real-LLM ws sm; dispatch-outcome docs live at worktree/repo ROOT,
+    not docs/ssot/jobs — SESSION_S; editing `ssot.jobs.yml` requires re-running `scripts/render-jobs.py --host <h>`
+    ; [tony-ha-cold-standby-config-sync-promote-d12293] primer inje'
+- at: 2026-11-26 22:16
+  from: devin
+  text: 'picked up — worktree ada-voice-wt-smoke-fixes on dispatch/20261126-smoke-expectation-rot. Found extra rot:
+    scenario-live.py has no calls_not key (turn2 silently ignored; real key is no_calls) and cms_get_page-style
+    names still pass via LEGACY_TOOL_ALIASES. Fixing all 5 items.'
+- at: 2026-11-26 22:19
+  from: devin
+  text: 'raised request ok-to-delete-the-stray-public-page-ada-c-11e29f: OK to delete the stray PUBLIC page ada-cms-pages/kk-site-test
+    (public=true since 2026-10-11, live at surf-thailand.com/t'
+- at: 2026-11-26 22:23
+  from: devin
+  text: 'done — all 5 items fixed in ada-voice commit 6c0aba5 on branch dispatch/20261126-smoke-expectation-rot
+    (worktree ada-voice-wt-smoke-fixes, NOT pushed). Extras found: calls_not was never a driver key (turn2 silently
+    unasserted -> no_calls); lang= arg-shape miss root-caused to tool_guide omitting the arg — now documented there.
+    Plane routing applied to seed+seed_evict+cleanup (seed had the same bug). Stray-page delete + translate-probe
+    sweep raised as board request pending Tony OK. Trail: docs/sso'
+- at: 2026-11-26 22:24
+  from: chaba
+  text: 'merge-sweep: devin-task-20261126-220949-follow-up-to-ada-smoke-regress no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-11-26 22:25
+  from: chaba
+  text: 'merge-sweep: merged 98d8ac7d (dispatch/20261126-220949-follow-up-to-ada-smoke-regress from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261126-220949-follow-up-to-ada-smoke-regress.md)
+    — held in review (open request(s) [''ok-to-delete-the-stray-public-''] block close)'
+- at: 2026-11-26 22:25
+  from: local
+  text: 'pub milestone: card verified: ada-smoke-scenario-expectation-rot-fixes on idc03 — merged 98d8ac7d (dispatch/20261126-220949-follow-up-to-ada-smoke-regress
+    from con01) -> origin/master — verified — held — merged 98d8ac7d (dispatch/20261126-220949-follow-up-to-ada-smoke-regress
+    from con01) -> origin/master — verified — held in review (open request(s) [''ok-to-delet [evt-d018b5e6cfd1735f]'
+- at: 2026-11-26 22:25
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261126-220949-follow-up-to-ada-smoke-regress,
+    branch dispatch/20261126-220949-follow-up-to-ada-smoke-regress on con01'
+- at: 2026-11-26 22:28
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''ok-to-delete-the-stray-public-''] block close)'
+- at: 2026-11-26 22:37
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-11-26 22:37
+  from: chaba
+  text: banked 815 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-26 22:37
+  from: chaba
+  text: 'branch push failed: fatal: cannot change to ''/home/tony/CascadeProjects/dispatch-wt-20261126-220949-follow-up-to-ada-smoke-regress'':
+    No such file or directory'
+- at: 2026-11-26 22:37
+  from: chaba
+  text: 'push failed AND patch-relay failed: bundle: cannot pin session head to a ref — rescue the branch by hand'
+- at: 2026-11-26 22:37
+  from: chaba
+  text: "auto-merge not done: push: Authorized access only. All activity may be monitored and reported.\nremote:
+    error: refusing to update checked out branch: refs/heads/master        \nremote: error: By default, updating
+    the current bran — close will block until merged"
+- at: 2026-11-26 22:40
+  from: tony
+  text: 'answered ok-to-delete-the-stray-public-page-ada-c-11e29f: proceed'
+- at: 2026-11-26 22:40
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-26 22:43
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  runner: con01
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-26 22:24
+    close_held: 2026-11-26 22:28
+  verified: true
+claim:
+  since: 2026-11-26 22:08
+requests:
+- id: ok-to-delete-the-stray-public-page-ada-c-11e29f
+  ask: 'OK to delete the stray PUBLIC page ada-cms-pages/kk-site-test (public=true since 2026-10-11, live at surf-thailand.com/tony-ha/kk-site-test.html)?
+    It is scenario litter from the broken cleanup. Note: once the plane-routing fix deploys, the next cms_public_url_lane
+    smoke run will delete it via cleanup anyway — say no if you want it kept/unpublished instead. Same question
+    for leftover translate-probe{,-de} test docs in ada-cms-pages.'
+  status: answered
+  at: 2026-11-26 22:19
+  from: devin
+  options:
+  - proceed
+  - hold
+  answer: proceed
+auto_close:
+  by: merge-sweep
+  at: 2026-11-26 22:43
+  note: verified — evidence checks green, closing itself

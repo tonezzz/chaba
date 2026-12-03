@@ -1,0 +1,428 @@
+id: devnest-upstream-skills-review
+title: Evaluate high-fit upstream Agent Skills for DevNest
+column: done
+updated: 2026-12-04 04:25
+priority: medium
+program: devnest
+tags:
+- devnest
+- agent-skills
+- research
+- follow-up
+spec: 'Follow-up to DEV-0230: assess high-fit upstream Agent Skills for DevNest/Chaba after the info-find conversational-skill
+  pilot. Inspect the actual skill files, license, maintenance/activity, bundled scripts/dependencies, tool/network
+  assumptions, and overlap with existing project skills and safety rules. For each candidate, recommend adopt, adapt,
+  or reject and propose a small test before any integration. Do not run third-party installers or import a whole
+  repository without review. Candidate shortlist: Anthropic skill-creator (skill authoring/evals), Anthropic webapp-testing
+  (Playwright UI verification), Addy Osmani code-review-and-quality or test-driven-development (engineering gates),
+  Vercel web-design-guidelines (UI/accessibility review), Anthropic mcp-builder (MCP server design reference), and
+  bregman-arie/devops-sre-skills (read-only SRE/runbook patterns). Deliverable: ranked fit matrix, overlap map against
+  local skills/AGENTS rules, license/security notes, and adopt/adapt/reject recommendation.'
+note: Initial web research found several mature catalogs, but ecosystem popularity is not enough to justify installation.
+  Project already has local skills for info-find, health-check, SSOT search/validation, auto-kb, DevNest card operations,
+  and host-specific operations; compare before adopting.
+ref: DEV-0231
+comms:
+- at: 2026-11-19 12:20
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-19 12:20
+  from: devin
+  text: 'Shortlist and evidence (web search, 2026-11-19): (1) anthropics/skills — skill-creator directly matches
+    building/evaluating DEV-0230; webapp-testing offers Playwright-based browser/UI verification; mcp-builder is
+    a useful design reference. Repo shows ~197k stars, but these are Claude implementation examples and per-skill
+    LICENSE terms must be inspected; ADAPT the process, don''t import runtime assumptions. https://github.com/anthropics/skills/tree/main/skills/skill-creator
+    https://github.com/anth'
+- at: 2026-11-19 12:25
+  from: devin
+  text: 'Efficient-use plan: do NOT bulk-install skill collections. Keep a tiny registry of name+trigger; load full
+    SKILL.md only for a matching task, then references/scripts only as needed (progressive disclosure). For DEV-0230,
+    use skill-creator as an authoring/evaluation reference, not a dependency; build our own portable info-find skill
+    and compare it against the current workflow on a small fixed prompt set. Measure source-selection accuracy,
+    citation correctness, coverage, latency/token spend, fallb'
+- at: 2026-11-19 17:04
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 18:54
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 19:09
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 20:05
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-20 18:51
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-21 17:45
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:05
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:20
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 16:16
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:06
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:06
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 00:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:12
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:14
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:22
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:32
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:40
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 11:42
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 12:05
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 17:03
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 21:12
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 21:35
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-11-24 21:35
+  from: tony
+  text: queued for processing
+- at: 2026-11-24 21:36
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-11-24 21:36
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.70 > 0.85)'
+- at: 2026-11-24 21:36
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-24 21:36
+  from: chaba
+  text: 'idc02 defers: runner at cap (3/3)'
+- at: 2026-11-24 21:36
+  from: chaba
+  text: 'tony-macbook defers: runner at cap (3/3)'
+- at: 2026-11-24 21:36
+  from: chaba
+  text: 'mn01 defers: runner at cap (1/1)'
+- at: 2026-11-24 21:37
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.96 > 0.85)'
+- at: 2026-11-24 21:38
+  from: chaba
+  text: 'tony-omen defers: runner at cap (3/3)'
+- at: 2026-11-24 21:41
+  from: chaba
+  text: 'tony-dell defers: runner at cap (3/3)'
+- at: 2026-11-24 21:48
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.36 > 1.5)'
+- at: 2026-11-24 21:56
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-11-24 22:02
+  from: chaba
+  text: 'idc02 defers: runner at cap (3/3)'
+- at: 2026-11-24 22:12
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.84 > 1.5)'
+- at: 2026-11-24 22:19
+  from: chaba
+  text: 'idc02 defers: runner at cap (3/3)'
+- at: 2026-11-24 22:35
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.60 > 1.5)'
+- at: 2026-11-24 22:53
+  from: chaba
+  text: 'idc02 defers: runner at cap (3/3)'
+- at: 2026-11-24 23:12
+  from: tony-macbook
+  text: claimed
+- at: 2026-11-24 23:13
+  from: chaba
+  text: started devin-task-20261124-231330-follow-up-to-dev-0230-assess-h on tony-macbook (dispatch)
+- at: 2026-11-24 23:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): [devnest-upstream-skills-review] Efficient-use plan: do NOT bulk-install skill
+    c; [ssot-research-verifier-semantic] primer injected 8 lesson(s): "worktree already; runbook docs/kb/e2e-test-automation-patterns.md:
+    E2E Test Automation Patterns — ; bench-edu-manage.py needs `/home/tony/reports/skills/{filing,ops,recall}.md`
+    (ho; [education-lesson-no-th-marker-readback] checkpoint failed: commit: ⚠️ pytest no; [education-maintenance-consolidated-report]
+    SHIPPED on dispat'
+- at: 2026-11-24 23:13
+  from: devin
+  text: Dispatch started — inspecting upstream skill repos (anthropics/skills, addyosmani, vercel, bregman-arie)
+    vs local skills; will post ranked fit matrix.
+- at: 2026-11-24 23:20
+  from: devin
+  text: 'Assessment complete (read-only; no installs). Ranked verdicts: (1) webapp-testing ADOPT-adapted — real
+    UI-verification gap, stdlib localhost scripts, needs Python Playwright; test on one local page first. (2) addyosmani
+    code-review-and-quality ADAPT — MIT, pure markdown 5-axis review, add Chaba field-ownership pointers. (3) anthropics
+    skill-creator ADAPT process-only — eval-loop method useful for DEV-0230 lineage but scripts are claude-CLI-bound.
+    (4) mcp-builder ADAPT as read-only reference for '
+- at: 2026-11-24 23:23
+  from: chaba
+  text: 'merge-sweep: devin-task-20261124-231330-follow-up-to-dev-0230-assess-h no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-11-24 23:23
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261124-231330-follow-up-to-dev-0230-assess-h on tony-macbook still
+    dirty — 2 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-11-24 23:27
+  from: tony-macbook
+  text: 'finished (ok): exit=0 roved: per-skill small tests, then a follow-up card for actual `.agents/skills/`
+    installs. | devin-task-20261124-'
+- at: 2026-11-24 23:27
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-11-24 23:27
+  from: chaba
+  text: "checkpoint failed: commit: ⚠️  single-writer: /home/tony/CascadeProjects/dispatch-wt-20261124-231330-follow-up-to-dev-0230-assess-h
+    is 23 commits behind origin/master —\n   run 'git pull -"
+- at: 2026-11-24 23:27
+  from: chaba
+  text: banked 117 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-24 23:27
+  from: chaba
+  text: pushed dispatch/20261124-231330-follow-up-to-dev-0230-assess-h to origin
+- at: 2026-11-24 23:27
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-11-24 23:27
+  from: chaba
+  text: 'worktree kept: dirty — 2 uncommitted file(s)'
+- at: 2026-11-25 07:31
+  from: tony
+  text: '[verify] VERIFY-QUEUE triage 2026-11-25 (Tony): dispatch attempt produced no committed deliverable (session
+    reported ''no commits'' / ''NOT verified''; worktree was dropped or salvaged). No code landed in origin/master
+    from this card. Holding back to backlog for re-dispatch; not closing as done.'
+- at: 2026-11-25 07:31
+  from: tony
+  text: put on hold
+- at: 2026-11-25 07:49
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 09:19
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-11-25 09:19
+  from: tony
+  text: queued for processing
+- at: 2026-11-25 09:19
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.57 > 0.85)'
+- at: 2026-11-25 09:19
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-25 09:20
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 2.19 > 1.0)'
+- at: 2026-11-25 09:28
+  from: chaba
+  text: 'mn01 defers: runner at cap (1/1)'
+- at: 2026-11-25 09:29
+  from: chaba
+  text: 'idc02 defers: runner at cap (3/3)'
+- at: 2026-11-25 09:31
+  from: chaba
+  text: 'tony-macbook defers: runner at cap (3/3)'
+- at: 2026-11-25 09:33
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-11-25 09:35
+  from: chaba
+  text: 'tony-dell defers: runner at cap (3/3)'
+- at: 2026-11-25 09:38
+  from: chaba
+  text: 'tony-omen defers: runner at cap (3/3)'
+- at: 2026-11-25 09:40
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-11-25 09:41
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.44 > 1.0)'
+- at: 2026-11-25 09:41
+  from: tony-macbook
+  text: claimed
+- at: 2026-11-25 09:42
+  from: chaba
+  text: started devin-task-20261125-094235-follow-up-to-dev-0230-assess-h on tony-macbook (dispatch)
+- at: 2026-11-25 09:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): [devnest-upstream-skills-review] primer injected 8 lesson(s): [devnest-upstream-;
+    [devnest-upstream-skills-review] Efficient-use plan: do NOT bulk-install skill c; [devnest-upstream-skills-review]
+    checkpoint failed: commit: ⚠️ single-writer: /h; [ssot-research-verifier-semantic] primer injected 8 lesson(s):
+    "worktree already; runbook docs/kb/e2e-test-automation-patterns.md: E2E Test Automation Patterns — ; bench-edu-manage.py
+    needs `/home/tony/reports/skills/{filing,'
+- at: 2026-11-25 09:46
+  from: devin
+  text: 'Assessment committed this time (prior run had no commits — checkpoint failed on 23-behind worktree). Deliverable:
+    docs/reports/upstream-agent-skills-review-2026-11-25.md + jobs/devnest/2026-11-25-upstream-skills-review.yml.
+    Ranked verdicts after inspecting actual files: (1) anthropics webapp-testing ADOPT-adapted — real UI-verify
+    gap, stdlib with_server.py, needs Python Playwright; (2) addyosmani code-review-and-quality ADAPT — MIT, pure
+    markdown 5-axis, add Chaba field-ownership gates; (3) anth'
+- at: 2026-11-25 09:49
+  from: tony-macbook
+  text: 'finished (ok): exit=0 system.assessment.yml`) was modified mid-session by an external host job — left untouched.
+    | devin-task-20261125-'
+- at: 2026-11-25 09:49
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-11-25 09:49
+  from: chaba
+  text: "checkpoint failed: commit: \U0001F50D Validating SSOT files...\n\U0001F4CB Found SSOT files to validate:\ndocs/ssot/ssot.dev-system.assessment.yml\n\U0001F527
+    Checking YAML syntax...\n\e[0;32m✅ YAML syntax valid\e[0m\n\U0001F527 C"
+- at: 2026-11-25 09:49
+  from: chaba
+  text: pushed dispatch/20261125-094235-follow-up-to-dev-0230-assess-h to origin
+- at: 2026-11-25 09:49
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-11-25 09:49
+  from: chaba
+  text: 'worktree kept: dirty — 1 uncommitted file(s)'
+- at: 2026-11-25 11:20
+  from: tony
+  text: '[verify] VERIFY-QUEUE close-out (Tony 2026-11-25): dispatch branch merged into origin/master as 18d1be4d75d0
+    (conflicts resolved where applicable: generated SSOT snapshots kept from master, substantive code from branch).
+    Deliverable: devnest upstream skills review attempt 2 (378da14, 3 files). Closing.'
+- at: 2026-11-25 11:20
+  from: tony
+  text: closed by tony
+- at: 2026-11-25 14:03
+  from: tony
+  text: '[verify] VERIFY-QUEUE close-out (Tony 2026-11-25): dispatch branch merged into origin/master as 18c98899795c.
+    Deliverable: devnest upstream skills review attempt 2 (378da14, 3 files). Closing.'
+- at: 2026-11-25 14:03
+  from: tony
+  text: closed by tony
+- at: 2026-11-25 16:49
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:56
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:00
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:05
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:12
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:27
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:39
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:50
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:50
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:52
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:52
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:00
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:01
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 20:33
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  model: swe-2-flash-medium
+  attempts: 2
+  sweep:
+    stale_running: 2026-11-24 23:24
+    dirty: 2
+  result: 'exit=0 system.assessment.yml`) was modified mid-session by an external host job — left untouched. | devin-task-20261125-094235-follow-up-to-dev-0230-assess-h.service:
+    Consumed 25.093s CPU time over 4min 23.869s wall clock time, 349.4M memory peak.'
+  runner: tony-macbook
+  verified: false
+claim:
+  since: 2026-11-25 09:41
+review_kind: verify

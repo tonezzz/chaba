@@ -1,0 +1,147 @@
+id: idc02-exec-checkout-117-staged-files-of-70de51
+title: 'idc02 exec checkout: 117 staged files of autostash-pop residue break repo-sync exit code'
+column: done
+updated: 2026-12-04 04:25
+program: infrastructure
+tags:
+- ops
+- infra
+- idc02
+- repo-sync
+spec: 'On idc02, ~/CascadeProjects/chaba carries ~117 staged modifications/deletions (index holds the pre-pull tree)
+  left by the 2026-11-26 20:01 chaba-repo-sync autostash-pop conflict. chaba-repo-sync.service exits 1 every run
+  while HEAD still advances, so exec jobs on idc02 run stale worktree code for everything except the two runner-tooling
+  files already restored to HEAD. Task: (1) inventory the staged set — `git -C ~/CascadeProjects/chaba status --short`
+  + `git diff --cached --stat`; (2) verify no staged path is genuine uncommitted local work (compare against stash@{0..2}
+  autostash entries and *.local-conflict-* sidecars); (3) converge the checkout — `git reset` (mixed) then `git
+  checkout HEAD -- .` or `git restore` for paths confirmed residue, preserving any real local changes as patches;
+  (4) run scripts/git-safe-pull.sh once and confirm exit 0 + `git status` clean-ish; (5) confirm runner-agent.py/manifest
+  stay at pin 4259ca6f. Do NOT touch the served checkout on idc03 or commit anything.'
+note: 'Found during system-report-chain-17h-stale dispatch (2026-11-26). idc02 ~/CascadeProjects/chaba has ~117
+  staged files where index=pre-pull tree vs HEAD=current (autostash-pop residue from the 20:01 chaba-repo-sync conflict;
+  journal: "autostash pop left changes needing manual merge — worktree resolved to HEAD, local sides preserved as
+  .local-conflict-*"). repo-sync.service exits 1 nightly though HEAD still advances; worktree files for non-runner
+  paths stay stale. Scoped fix already applied for sc'
+ref: OPS-1457
+comms:
+- at: 2026-11-26 21:22
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-26 21:31
+  from: chaba
+  text: classified as paid_frontier (kw:compare conf 1.00)
+- at: 2026-11-26 21:31
+  from: chaba
+  text: queued for processing
+- at: 2026-11-26 21:31
+  from: chaba
+  text: '[auto-dispatch] wave 20 (2026-11-26 21:31): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-11-26 21:31
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 11.30 > 0.7)'
+- at: 2026-11-26 21:31
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-26 21:32
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-26 21:32
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-11-26 21:39
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-11-26 21:44
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-26 22:38
+  from: con01
+  text: claimed
+- at: 2026-11-26 22:39
+  from: chaba
+  text: started devin-task-20261126-223935-on-idc02-cascadeprojects-chaba on con01 (dispatch)
+- at: 2026-11-26 22:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-exec-checkout-idc02-dirty-files] DECISION 2026-11-24: all 7 code/WIP
+    file; [ops-local-conflict-guard] ROOT CAUSE found + cleared (2026-10-21): the served c; A dispatch that edits
+    files OUTSIDE its worktree (live /home/tony/ansible on idc; `git stash`/`cherry-pick --no-commit` leave unmerged
+    index entries that silently; [ada-opencode-v2-upgrade] primer injected 8 lesson(s): [chaba-exec-checkout-idc0;
+    [con01-runner-pilot-smoke-2] primer injected 8 lesson(s): [ch'
+- at: 2026-11-26 22:40
+  from: devin
+  text: dispatch started on con01; operating on idc02 ~/CascadeProjects/chaba via ssh. Inventorying staged set now.
+- at: 2026-11-26 23:06
+  from: devin
+  text: 'DONE on idc02: staged residue converged (was 709 staged + 1 unmerged, not 117). git reset --hard HEAD then
+    git-safe-pull.sh exit 0 twice; the 23:00 chaba-repo-sync.service run Finished successfully (was exit 1 every
+    run). Genuine uncommitted job work preserved as patches in ~/.local/share/chaba-stash-archive/idc02-rescue-20261126/
+    on idc02 + still live as unstaged edits. runner tooling verified at current manifest pin 4ed3afdb (card pin
+    4259ca6f is stale — runner-agent.py changed upstream today)'
+- at: 2026-11-26 23:06
+  from: devin
+  text: 'FINAL: idc02 ~/CascadeProjects/chaba converged — 709 staged + 1 unmerged residue cleared via git reset
+    --hard HEAD, then git-safe-pull.sh exit 0 (ran twice; 23:00 chaba-repo-sync.service Finished successfully —
+    first clean exit after the streak). Status now: only ?? untracked (sidecars/new job files) + 3 unstaged edits
+    that are LIVE in-flight job work re-dirtied post-reset (ssot.jobs.yml expected_alert_exit, ssot.secrets.yml
+    slot statuses, job-health-sweep.py alert markers — running idc02 job). '
+- at: 2026-11-26 23:10
+  from: chaba
+  text: 'merge-sweep: devin-task-20261126-223935-on-idc02-cascadeprojects-chaba no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-11-26 23:10
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261126-223935-on-idc02-cascadeprojects-chaba on con01 still dirty —
+    1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-11-26 23:29
+  from: chaba
+  text: 'merge-sweep: merged a8bb9e82 (dispatch/20261126-223935-on-idc02-cascadeprojects-chaba from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261126-223935-on-idc02-cascadeprojects-chaba.md)
+    — auto-closed'
+- at: 2026-11-26 23:29
+  from: local
+  text: 'pub milestone: card verified: idc02-exec-checkout-117-staged-files-of-70de51 on idc03 — merged a8bb9e82
+    (dispatch/20261126-223935-on-idc02-cascadeprojects-chaba from con01) -> origin/master — verified — auto- — merged
+    a8bb9e82 (dispatch/20261126-223935-on-idc02-cascadeprojects-chaba from con01) -> origin/master — verified —
+    auto-closed [evt-4852f7ba35867401]'
+- at: 2026-11-26 23:29
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261126-223935-on-idc02-cascadeprojects-chaba,
+    branch dispatch/20261126-223935-on-idc02-cascadeprojects-chaba on con01'
+- at: 2026-11-26 23:32
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-26 23:32
+  from: chaba
+  text: 'session-end checkpoint fc46747c: 1 leftover file(s) committed'
+- at: 2026-11-26 23:32
+  from: chaba
+  text: banked 829 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-26 23:32
+  from: chaba
+  text: pushed dispatch/20261126-223935-on-idc02-cascadeprojects-chaba to origin
+- at: 2026-11-26 23:32
+  from: chaba
+  text: "auto-merge not done: push: Authorized access only. All activity may be monitored and reported.\nTo tony-dell:CascadeProjects/chaba\n
+    ! [rejected]                HEAD -> master (fetch first)\nerror: failed to push some refs to 'ton — close will
+    block until merged"
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  runner: con01
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-26 23:10
+    dirty: 1
+  verified: true
+claim:
+  since: 2026-11-26 22:38
+auto_close:
+  by: merge-sweep
+  at: 2026-11-26 23:29
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261126-223935-on-idc02-cascadeprojects-chaba.md
