@@ -453,10 +453,10 @@ jobs:
     env MDDB_CMS_URL added 2026-10-22 (cms-11023-parked-writers) — mixed producer — scenario-report docs stay on
     :11023 via --mddb, ada-cms-pages writes route to :11027 via ada-pi mddb_client cms-plane.
 - id: jev-bench
-  name: Jev decision bench — hourly noul/choice accuracy vs jev-student (runs on con01, targets tony-omen)
+  name: Jev decision bench — daily noul/choice accuracy vs jev-student (runs on con01, targets tony-omen)
   host: con01
   dispatch: systemd
-  on_calendar: hourly
+  on_calendar: '*-*-* 05:10:00'
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/ada-voice/tests/bench/jev-bench.py http://100.75.102.88:8778 --mddb http://100.102.134.91:11023/v1
@@ -471,6 +471,33 @@ jobs:
     nest-overview.py (chaba-nest L2). Bench script lives in the ada-voice checkout on idc02. Unit was hand-installed
     2026-10-01; now rendered from this manifest. MDDB_CMS_URL added 2026-10-22 (cms-11023-parked-writers) — mixed
     producer — ada-cms-pages writes route to :11027 via ada-pi mddb_client cms-plane.
+    Cadence hourly -> daily 2026-12-03 (card jev-bench-covers-wrong-lane, option c) — endpoint :8778 is the gemma-3-1b
+    student pre-filter, not the production router — production lane classification falls through to jevos on
+    idc02:8017 (classify_lane, JEV_LANE=1 on the idc02 runner-agent) and card stamps show kw=260 / fallback=105 /
+    jevos=13, so ~432 of ~480 daily :8778 calls were the bench measuring a lane nobody routes through. The lane
+    that DOES route cards is now probed hourly by job jev-lane-probe; the student bench stays daily as a
+    pre-filter health signal. meta.target on bench/jev-* docs already records which endpoint was measured.
+- id: jev-lane-probe
+  name: Jev lane-classify probe — hourly jevos accuracy/drift vs labeled corpus (runs on idc02, targets idc02:8017)
+  host: idc02
+  dispatch: systemd
+  on_calendar: hourly
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/jev/lane-classify-probe.py --emit-mddb --stats-out
+    %h/.local/state/jev/lane-probe.jsonl
+  condition_path: '%h/CascadeProjects/chaba/scripts/jev/lane-classify-probe.py'
+  env:
+    MDDB_BASE_URL: http://100.102.134.91:11023/v1
+  note: 'card jev-bench-covers-wrong-lane (option c, 2026-12-03) — replays scripts/jev/lane-classify-cases.jsonl
+    (84 labeled cards: explicit human lanes + kw/router-rule lanes + jevos-baseline answers captured at build
+    time) through the exact payload production sends — dispatch_repos.LANE_QUESTIONS/lane_state/jevos_lane are
+    imported, not copied, so classifier wording changes can''t silently diverge the probe. Emits bench/jevcls-<ts>
+    docs to ada-ha-scenario-reports (the score series for the lane that actually routes cards) + appends a stats
+    line to ~/.local/state/jev/lane-probe.jsonl. JEVOS_URL unset on purpose — probe uses dispatch_repos.JEVOS,
+    the same default the idc02 runner-agent classifies with. Exits nonzero when every case errors (dead jevos
+    = visible failure, not silent success). Corpus rebuild: scripts/jev/lane-corpus-build.py.'
 - id: doc-mirror
   name: Hourly doc-archive -> HA www mirror (runs on con01 since 2026-10-22)
   host: con01
