@@ -1,0 +1,30 @@
+id: litellm-route-or-free-nemotron-nano-off-27daa3
+title: 'litellm: route or-free-nemotron-nano off idc03 ollama (CPU saturation root cause)'
+column: backlog
+updated: 2026-12-03 15:21
+priority: medium
+tags:
+- idc03
+- litellm
+- ollama
+- capacity
+- ada
+spec: 'Root cause of fleet-wide log-shipper backlog (logs-auto-* cards, 2026-12-03): ada-voice pwa_server on tony-omen
+  drives a sustained ~0.5 req/s generateContent stream for model or-free-nemotron-nano through litellm (idc03:4000)
+  into idc03 local ollama. llama-server holds ~76% CPU + 2.3GB RAM with CPUWeight=1000; combined with mddbd x3 +
+  tailscaled + job fleet, idc03 CPU pressure hit ~93% and MDDB /add writes slowed to ~100s (shipped budget 130s)
+  -> shipper timeouts fleet-wide. Cursor-hold means no data loss, but backlogs grow (idc03 1369+ lines).
+
+
+  Options: (a) repoint or-free-nemotron-nano in litellm config to tony-omen ollama (GTX 1650, already runs ollama.service
+  Ada Nest lane) or another tailnet ollama; (b) route via gemini-ollama-proxy pattern already used for embeddings;
+  (c) accept and fix via idc03 capacity work. Decide based on latency needs of Ada text turns vs idc03 headroom.
+  Evidence: journal litellm POST /v1beta/models/or-free-nemotron-nano:generateContent every ~2s from 100.75.102.88;
+  ss shows litellm->ollama:11434 established; probe /add 200 in 100.6s.'
+action:
+  type: manual
+ref: ADA-1697
+comms:
+- at: 2026-12-03 15:21
+  from: tony
+  text: card captured via board-api
