@@ -1,31 +1,39 @@
 ---
-# verify-llm-keys.yml — READ-ONLY liveness/permission probe for every LLM
-# API key stored on the target host. Spike for the ansible-managed
-# key-inventory pattern (card: llm-key-inventory-verification).
+# verify-llm-keys.yml — READ-ONLY liveness/permission probe for LLM API keys,
+# fleet-scoped and driven by the secrets slot map (SEC-1689 P1).
 #
-# What it proves per key, with real HTTP evidence:
-#   LiteLLM virtual keys (sk-…, LITELLM_KEY*) -> GET {gw}/v1/models
-#     200 = valid; 401 = dead/expired; anything else reported raw.
-#   Google AI Studio keys (AIza…, GEMINI_* / raw key files)
-#     -> GET generativelanguage /v1beta/models (auth check, zero spend)
-#     -> POST :generateContent on gemini-2.5-flash-lite (capability check;
-#        429 = quota/budget capped, 403 = model/access denied)
+# Probe sources, in order:
+#   1. Declared env slots — vars in secrets_vault[slot].vars whose names match
+#      LITELLM_KEY*/GEMINI_*KEY*/OPENROUTER_*KEY and whose values carry a known
+#      key prefix. Vault scalars auto-decrypt at template time (vars values are
+#      never !unsafe), so the probe sees the real key, not the file bytes.
+#   2. Declared raw slots — secrets_vault[slot].content. Plaintext keys are
+#      probed; $ANSIBLE_VAULT blobs are reported as 'vault-ciphertext'
+#      (undecryptable via templating). NOTE: 'AQ.'-prefixed values are NOT
+#      ciphertext — they are live Google API keys (new key format) and are
+#      probed like AIza keys.
+#   3. Undeclared files — any ~/.config/secrets file NOT in secrets_slots that
+#      parses as env/raw and contains key-prefixed values. Reported with an
+#      'undeclared:' id prefix so codification gaps are visible.
 #
-# Secrets discipline: key values live only in no_log-registered vars.
-# The report prints slot ids (file:var), last-6 fingerprints and HTTP
-# classes — never a key. All probes are check_mode: false +
-# changed_when: false, so --check runs the same evidence path.
+# Probes (all read-only-ish; generateContent costs one tiny completion):
+#   sk-* (not sk-or-)  -> GET {gw}/v1/models            (LiteLLM virtual keys)
+#   sk-or-*            -> GET openrouter /api/v1/auth/key
+#   AIza*/AQ.*          -> GET google /v1beta/models + POST :generateContent
+#   gsk_*              -> GET groq /openai/v1/models
 #
-# Spike scope: idc03 only (holds litellm-keys.env, gemini-keys.env,
-# mddb-gemini.env, ada-free/ada-paid/kaewta-paid.env raw stores).
-# Production version extends slot discovery via secrets-config.yml.
+# Secrets discipline: values live only in no_log vars; the report prints
+# slot:var ids, last-6 fingerprints and HTTP classes — never a key.
+# Optional assertions: set llm_expect = {"<slot:var>": "<class>"} per host to
+# fail the run on status drift (e.g. a key that must stay 'ok' going 402).
 #
 # Usage:
 #   ansible-playbook ansible/playbooks/verify-llm-keys.yml --limit idc03
-#   ansible-playbook ansible/playbooks/verify-llm-keys.yml --check --limit idc03
+#   ansible-playbook ansible/playbooks/verify-llm-keys.yml --limit 'idc03:con01:idc02'
+#   ansible-playbook --check ansible/playbooks/verify-llm-keys.yml --limit idc03
 
-- name: Verify LLM API keys (read-only probes)
-  hosts: idc03
+- name: Verify LLM API keys (read-only probes, slot-map driven)
+  hosts: all
   gather_facts: true
   become: false
 
@@ -33,58 +41,121 @@
     secrets_dir: "{{ ansible_facts['user_dir'] }}/.config/secrets"
     gw_base: "http://100.102.134.91:4000"          # tailnet bind, not loopback
     google_base: "https://generativelanguage.googleapis.com"
+    or_base: "https://openrouter.ai/api/v1"
+    groq_base: "https://api.groq.com/openai/v1"
     gen_model: "gemini-3.5-flash-lite"             # current-gen probe; 2.5-* 404s on
                                                    # keys whose projects only serve 3.5
-    key_files: [litellm-keys.env, gemini-keys.env, mddb-gemini.env]
-    raw_key_files: [ada-free.env, ada-paid.env, kaewta-paid.env]
+    llm_expect: {}                                 # {probe_id: expected_class}
+    key_name_re: "^(LITELLM_KEY[A-Z0-9_]*|GEMINI_API_KEY[A-Z0-9_]*|GEMINI_FREE_KEYS_[0-9]+|GEMINI_KEY[A-Z0-9_]*|OPENROUTER_API_KEY|OPENROUTER_BENCH_API_KEY)$"
 
   tasks:
-    # ---------------------------------------------------------- collect
-    - name: Extract key inventory on the host (values stay in no_log)
+    - name: Refuse unscoped runs
+      ansible.builtin.assert:
+        that:
+          - (ansible_limit | default('all')) not in ['', 'all']
+        fail_msg: >-
+          verify-llm-keys probes every key on every targeted host — always pass
+          --limit <host|group> (e.g. --limit idc03 or --limit gpu_hosts).
+
+    # ------------------------------------------------- collect (declared)
+    - name: Build declared-key probe list from secrets slot map
+      ansible.builtin.set_fact:
+        declared_probes: >-
+          {%- set ns = namespace(items=[]) -%}
+          {%- for slot in (secrets_slots | default([])) -%}
+            {%- set sv = (secrets_vault | default({}))[slot.name] | default({}) -%}
+            {%- set fmt = slot.format | default(sv.format | default('env')) -%}
+            {%- if fmt == 'env' -%}
+              {%- for k, v in (sv.vars | default({})).items() -%}
+                {%- set vs = v | string -%}
+                {%- if (k is match(key_name_re)) and (vs[:3] in ['sk-','AIza','AQ.'] or vs[:4] == 'gsk_' or vs[:6] == 'sk-or-') -%}
+                  {{- ns.items.append({'id': slot.name ~ ':' ~ k, 'value': v}) -}}
+                {%- endif -%}
+              {%- endfor -%}
+            {%- else -%}
+              {%- set c = ((sv.content | default('')) | string).strip() -%}
+              {%- if c[:3] in ['sk-','AIza','AQ.'] or c[:4] == 'gsk_' or c[:6] == 'sk-or-' -%}
+                {{- ns.items.append({'id': slot.name ~ ':content', 'value': c}) -}}
+              {%- endif -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ ns.items }}
+        cipher_slots: >-
+          {%- set ns = namespace(items=[]) -%}
+          {%- for slot in (secrets_slots | default([])) -%}
+            {%- set sv = (secrets_vault | default({}))[slot.name] | default({}) -%}
+            {%- set fmt = slot.format | default(sv.format | default('env')) -%}
+            {%- if fmt != 'env' -%}
+              {%- set c = ((sv.content | default('')) | string).strip() -%}
+              {%- if '$ANSIBLE_VAULT' in c -%}
+                {{- ns.items.append(slot.name) -}}
+              {%- endif -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ ns.items }}
+      no_log: true
+
+    # ------------------------------------- collect (undeclared files)
+    - name: Scan ~/.config/secrets for undeclared key files
       ansible.builtin.shell: |
         python3 -c '
         import json, os, re
-        d = os.path.expanduser("~/.config/secrets")
-        files = {{ key_files | to_json }}
-        raw = {{ raw_key_files | to_json }}
+        d = os.path.expanduser("{{ secrets_dir }}")
+        declared = set({{ (secrets_slots | default([]) | map(attribute="name") | list) | to_json }})
         out = {}
-        for fn in files:
-            p = os.path.join(d, fn)
-            if not os.path.exists(p):
+        if not os.path.isdir(d):
+            print(json.dumps(out)); raise SystemExit
+        for fn in sorted(os.listdir(d)):
+            if fn in declared or fn.startswith("."):
                 continue
-            for line in open(p):
+            p = os.path.join(d, fn)
+            if not os.path.isfile(p) or os.path.islink(p):
+                continue
+            if ".bak" in fn or fn.endswith((".old", "~", ".orig", ".save")) or "-key-rot" in fn or "-pre-svc" in fn:
+                continue
+            try:
+                txt = open(p, errors="replace").read()
+            except OSError:
+                continue
+            # env-style vars with key-ish names
+            for line in txt.splitlines():
                 line = line.strip()
                 if not line or line.startswith("#") or "=" not in line:
                     continue
                 k, v = line.split("=", 1)
-                k = k.strip()
-                v = v.strip().strip(chr(34)).strip(chr(39))
-                if not v or not re.match(r"^(LITELLM_KEY|GEMINI_)", k):
-                    continue
-                out["{}:{}".format(fn, k)] = v
-        for fn in raw:
-            p = os.path.join(d, fn)
-            if not os.path.exists(p):
-                continue
-            v = open(p).read().strip().strip(chr(34)).strip(chr(39))
-            if v:
-                out["{}:RAW".format(fn)] = v
+                k = k.strip(); v = v.strip().strip(chr(34)).strip(chr(39))
+                if re.match(r"^(LITELLM_KEY|GEMINI_|OPENROUTER_)", k) and re.match(r"^(sk-|AIza|AQ\.|gsk_|sk-or-)", v):
+                    out["undeclared:{}:{}".format(fn, k)] = v
+            # single-token raw files holding a bare key
+            t = txt.strip().strip(chr(34)).strip(chr(39))
+            if "\n" not in t and re.match(r"^(sk-|AIza|AQ\.|gsk_|sk-or-)", t):
+                out["undeclared:{}:RAW".format(fn)] = t
         print(json.dumps(out))
         '
-      register: key_extract
+      register: undeclared_extract
       no_log: true
       changed_when: false
       check_mode: false
 
-    - name: Parse inventory into keyring
+    - name: Rebuild merged probe list with ids (values stringified → vault scalars decrypt)
       ansible.builtin.set_fact:
-        keyring: "{{ key_extract.stdout | from_json }}"
+        keyring: >-
+          {%- set ns = namespace(items=[]) -%}
+          {%- for p in declared_probes -%}
+            {{- ns.items.append({'id': p.id, 'value': p.value | string}) -}}
+          {%- endfor -%}
+          {%- for k, v in (undeclared_extract.stdout | from_json).items() -%}
+            {{- ns.items.append({'id': k, 'value': v}) -}}
+          {%- endfor -%}
+          {{ ns.items }}
       no_log: true
 
-    - name: Split keyring into gateway vs google probes
+    - name: Split probes by key prefix
       ansible.builtin.set_fact:
-        gw_slots: "{{ keyring | dict2items | selectattr('key', 'search', 'LITELLM_KEY') | list }}"
-        google_slots: "{{ keyring | dict2items | rejectattr('key', 'search', 'LITELLM_KEY') | list }}"
+        gw_probes: "{{ keyring | selectattr('value', 'match', '^sk-(?!or-)') | list }}"
+        or_probes: "{{ keyring | selectattr('value', 'match', '^sk-or-') | list }}"
+        google_probes: "{{ keyring | selectattr('value', 'match', '^(AIza|AQ\\.)') | list }}"
+        groq_probes: "{{ keyring | selectattr('value', 'match', '^gsk_') | list }}"
       no_log: true
 
     # ------------------------------------------------- gateway probes
@@ -97,8 +168,40 @@
         status_code: [200, 400, 401, 403, 404, 429, 500]
         timeout: 20
         return_content: false
-      loop: "{{ gw_slots }}"
+      loop: "{{ gw_probes }}"
       register: gw_probe
+      no_log: true
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    - name: Probe OpenRouter keys against /auth/key
+      ansible.builtin.uri:
+        url: "{{ or_base }}/auth/key"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ item.value }}"
+        status_code: [200, 400, 401, 402, 403, 404, 429, 500]
+        timeout: 20
+        return_content: false
+      loop: "{{ or_probes }}"
+      register: or_probe
+      no_log: true
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    - name: Probe Groq keys against /models
+      ansible.builtin.uri:
+        url: "{{ groq_base }}/models"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ item.value }}"
+        status_code: [200, 400, 401, 403, 404, 429, 500]
+        timeout: 20
+        return_content: false
+      loop: "{{ groq_probes }}"
+      register: groq_probe
       no_log: true
       failed_when: false
       changed_when: false
@@ -114,7 +217,7 @@
         status_code: [200, 400, 401, 403, 404, 429, 500]
         timeout: 20
         return_content: false
-      loop: "{{ google_slots }}"
+      loop: "{{ google_probes }}"
       register: gmodels_probe
       no_log: true
       failed_when: false
@@ -136,7 +239,7 @@
         status_code: [200, 400, 401, 403, 404, 429, 500, 503]
         timeout: 45
         return_content: false
-      loop: "{{ google_slots }}"
+      loop: "{{ google_probes }}"
       register: ggen_probe
       no_log: true
       failed_when: false
@@ -150,6 +253,7 @@
           200: ok
           400: bad-request
           401: invalid
+          402: billing-dead
           403: denied
           404: no-route
           429: capped
@@ -162,17 +266,73 @@
       ansible.builtin.debug:
         msg: |
           {% for r in gw_probe.results %}
-          {{ '%-52s' | format(r.item.key) }} fp=…{{ r.item.value[-6:] }}  /v1/models -> {{ r.status }} ({{ code_class.get(r.status | int, 'http-' ~ r.status) }})
+          {{ '%-56s' | format(r.item.id) }} fp=…{{ r.item.value[-6:] }}  /v1/models -> {{ r.status }} ({{ code_class.get(r.status | int, 'http-' ~ r.status) }})
           {% endfor %}
-      no_log: false
+      when: gw_probe.results | length > 0
+
+    - name: Report — OpenRouter keys
+      ansible.builtin.debug:
+        msg: |
+          {% for r in or_probe.results %}
+          {{ '%-56s' | format(r.item.id) }} fp=…{{ r.item.value[-6:] }}  /auth/key -> {{ r.status }} ({{ code_class.get(r.status | int, 'http-' ~ r.status) }})
+          {% endfor %}
+      when: or_probe.results | length > 0
+
+    - name: Report — Groq keys
+      ansible.builtin.debug:
+        msg: |
+          {% for r in groq_probe.results %}
+          {{ '%-56s' | format(r.item.id) }} fp=…{{ r.item.value[-6:] }}  /models -> {{ r.status }} ({{ code_class.get(r.status | int, 'http-' ~ r.status) }})
+          {% endfor %}
+      when: groq_probe.results | length > 0
 
     - name: Report — Google keys
       ansible.builtin.debug:
         msg: |
           {% set gm = gmodels_probe.results %}
           {% set gg = ggen_probe.results %}
-          {% for r in google_slots %}
+          {% for r in google_probes %}
           {% set idx = loop.index0 %}
-          {{ '%-52s' | format(r.key) }} fp=…{{ r.value[-6:] }}  models={{ gm[idx].status }}({{ code_class.get(gm[idx].status | int, 'http') }})  gen={{ gg[idx].status }}({{ code_class.get(gg[idx].status | int, 'http') }})
+          {{ '%-56s' | format(r.id) }} fp=…{{ r.value[-6:] }}  models={{ gm[idx].status }}({{ code_class.get(gm[idx].status | int, 'http') }})  gen={{ gg[idx].status }}({{ code_class.get(gg[idx].status | int, 'http') }})
           {% endfor %}
-      no_log: false
+      when: google_probes | length > 0
+
+    - name: Report — vault-ciphertext raw slots (not probed)
+      ansible.builtin.debug:
+        msg: |
+          {% for s in cipher_slots %}
+          {{ '%-56s' | format(s ~ ':content') }}  vault-ciphertext (!unsafe AQ./$ANSIBLE_VAULT — undecryptable via template)
+          {% endfor %}
+      when: cipher_slots | length > 0
+
+    # ------------------------------------------------- expectations
+    - name: Build result map for assertions
+      ansible.builtin.set_fact:
+        probe_results: >-
+          {%- set ns = namespace(items=[]) -%}
+          {%- for r in (gw_probe.results | default([])) -%}
+            {{- ns.items.append(r.item.id ~ '|' ~ (code_class.get(r.status | int, 'http-' ~ r.status))) -}}
+          {%- endfor -%}
+          {%- for r in (or_probe.results | default([])) -%}
+            {{- ns.items.append(r.item.id ~ '|' ~ (code_class.get(r.status | int, 'http-' ~ r.status))) -}}
+          {%- endfor -%}
+          {%- for r in (groq_probe.results | default([])) -%}
+            {{- ns.items.append(r.item.id ~ '|' ~ (code_class.get(r.status | int, 'http-' ~ r.status))) -}}
+          {%- endfor -%}
+          {%- for i in range(google_probes | length) -%}
+            {%- set gg = ggen_probe.results[i] -%}
+            {{- ns.items.append(google_probes[i].id ~ '|' ~ (code_class.get(gg.status | int, 'http-' ~ gg.status))) -}}
+          {%- endfor -%}
+          {{ ns.items | join(',') }}
+      no_log: true
+
+    - name: Assert expected key statuses (llm_expect)
+      ansible.builtin.assert:
+        that:
+          - "(probe_results.split(',') | select('match', item.key ~ '\\|.*') | first | default('') | regex_replace('.*\\|', '')) == item.value"
+        fail_msg: "llm_expect mismatch on {{ item.key }}: expected '{{ item.value }}'"
+        success_msg: "{{ item.key }} = {{ item.value }} (expected)"
+      loop: "{{ llm_expect | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      when: llm_expect | length > 0
