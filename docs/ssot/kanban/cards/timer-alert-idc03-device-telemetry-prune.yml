@@ -1,7 +1,7 @@
 id: timer-alert-idc03-device-telemetry-prune
 title: Timer device-telemetry-prune on idc03 failing
 column: backlog
-updated: 2026-12-03 09:34
+updated: 2026-12-03 09:37
 priority: high
 tags:
 - timer-alert
@@ -1397,6 +1397,13 @@ comms:
     storm. Root cause carded as OPS-1660 (embed-pool-degraded-ollama-fleet: only 1 healthy upstream 100.75.102.88
     ~13s/embed, kk-mac dead, 2243 shim 504s since 2026-12-01). ALSO FOUND: deployed ~/.local/share/device-telemetry/prune.py
     was stale — repo had newer pagination fixes (sor'
+- at: 2026-12-03 09:37
+  from: devin
+  text: 'UPDATE 2026-12-03 09:35: recurred — 04:20 run failed again, same /delete-batch TimeoutError at ~300s (2nd
+    consecutive). OPS-1660 is confirmed blocker, not transient. mddb-ops alive but degraded: /search limit=1 took
+    5.4s, host load ~22 (ollama llama-server 88% CPU + mddbd 79%). Embed storm quieted last 10min but pool still
+    1 upstream. Next: harden prune.py per this card spec (retry/backoff + longer delete timeout) — unit has 1800s
+    budget, currently burns 300s on one request.'
 spec: Investigate the failure of device-telemetry-prune.service on idc03, which previously exited with an error
   during a high-load window. The runner must inspect the journal via journalctl --user -u device-telemetry-prune.service
   on idc03 to verify if subsequent runs recovered successfully. Constraints are to inspect the specified host and
