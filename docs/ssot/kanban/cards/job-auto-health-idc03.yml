@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-03 03:27
+updated: 2026-12-03 07:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -254,5 +254,26 @@ comms:
     ''--user'', ''-u'', ''yomi-update-all.service'', ''--grep'', ''^(Starting|Started|Finished|Failed to start)
     yomi-update-all\\.service|yomi-update-all\\.service: (Deactiv'
   req: jhs-idc03-sweep:probes-new-e0
+- at: 2026-12-03 07:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    consecutive-failures:4 — journal: 28 attempt(s), 24 success(es), consec-fail=4 — last error: ''Failed with result
+    ''timeout'''''
+  req: jhs-idc03-log-shipper-new-e0
+- at: 2026-12-03 07:25
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (5 job(s)):
+
+    - chaba-standard-drift: consecutive-failures:8 (consec=8, failing since 2026-12-03)
+
+    - chaba-tony-ideas: consecutive-failures:11 (consec=11, failing since 2026-12-03)
+
+    - device-telemetry-prune: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
+    2026-12-02)
+
+    - kanban-sync: consecutive-failures:35 (consec=35, failing since 2026-12-02)
+
+    - log-shipper: consecutive-failures:4 (consec=4, failing since 2026-12-'
+  req: jhs-idc03-summary-2026-12-03
 action:
   status: done
