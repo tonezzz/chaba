@@ -1,0 +1,243 @@
+---
+# env-key-set.yml — surgical set/unset of ONE `KEY=value` line in a host env
+# file (default ~/.config/secrets/<env_file>). For repoints like ADA_JEV_URL
+# where the file carries hand-managed keys a whole-file converge would drop.
+#
+# WHEN NOT TO USE: if the file is a secrets slot whose live keys are ALL
+# declared in host_vars secrets_config/secrets_vault, prefer
+# secrets-converge.yml — whole-file converge is the governed end-state.
+# Verified gap this covers (2026-12-03, OPS-1680): omen ada-dev.env has ~20
+# live keys absent from secrets_config, so secrets_apply would truncate it.
+#
+# SAFETY:
+#   - Read-only probe by default: reports whether the key is present and
+#     what would change; mutates nothing.
+#   - Mutation requires ALL of: -e env_key_apply=true, -e card_id=<id>, and
+#     an explicit --limit scope.
+#   - env_value may be secret: pass via `-e @varsfile.yml` or a vault var
+#     (never literal on shared command lines) and set env_secret=true to
+#     no_log the write/verify tasks.
+#   - env_backup=true (default) writes a timestamped sibling copy first.
+#
+# Vars:
+#   env_file      (required) basename under ~/.config/secrets, e.g. ada-dev.env
+#   env_path      (optional) absolute path override (non-standard locations)
+#   env_key       (required) KEY name matching [A-Za-z_][A-Za-z0-9_]*
+#   env_value     (required unless env_unset) new value
+#   env_unset     bool — remove the key line instead of setting (default false)
+#   env_create    bool — create the file if missing (default false)
+#   env_backup    bool — timestamped sibling backup before change (default true)
+#   env_secret    bool — no_log value-handling tasks (default false)
+#   restart_units list of user units restarted iff the file changed (default [])
+#   env_key_apply / card_id — apply gate
+#
+# Usage (canonical wrapper; any host with ansible-playbook >= core 2.20):
+#   # probe only:
+#   scripts/ansible-run.sh playbooks/env-key-set.yml --limit tony-omen \
+#     -e env_file=ada-dev.env -e env_key=ADA_JEV_URL \
+#     -e env_value=http://100.123.163.11:8777
+#   # gated apply:
+#   scripts/ansible-run.sh playbooks/env-key-set.yml --limit tony-omen \
+#     -e env_file=ada-dev.env -e env_key=ADA_JEV_URL \
+#     -e env_value=http://100.123.163.11:8777 \
+#     -e env_key_apply=true -e card_id=OPS-XXXX -e restart_units=ada-dev.service
+
+- name: Surgical single-key env file edit
+  hosts: all:!disabled
+  gather_facts: true
+  become: false
+
+  vars:
+    env_key_apply: false
+    env_unset: false
+    env_create: false
+    env_backup: true
+    env_secret: false
+    restart_units: []
+    secrets_dir: "{{ ansible_facts['user_dir'] }}/.config/secrets"
+    env_path: "{{ secrets_dir }}/{{ env_file }}"
+
+  tasks:
+    - name: Validate env-key vars
+      ansible.builtin.assert:
+        that:
+          - env_file is defined and (env_file | length) > 0
+          - env_key is defined and env_key is match('^[A-Za-z_][A-Za-z0-9_]*$')
+          - (env_unset | bool) or (env_value is defined)
+        fail_msg: >-
+          env-key-set needs env_file, env_key (^[A-Za-z_][A-Za-z0-9_]*$) and
+          env_value (unless env_unset=true). Got env_file={{ env_file | default('(unset)') }}
+          env_key={{ env_key | default('(unset)') }} env_unset={{ env_unset }}.
+
+    - name: Warn when target is a declared secrets slot
+      ansible.builtin.debug:
+        msg: >-
+          NOTE {{ inventory_hostname }}: {{ env_file }} is a declared
+          secrets_slots entry. If every live key in the file is covered by
+          secrets_config/secrets_vault, prefer secrets-converge.yml
+          (-e secrets_apply=true) so the file stays fully converge-managed.
+          env-key-set is for surgical repoints on partially-managed files.
+      when: env_file in ((secrets_slots | default([])) | map(attribute='name') | list)
+
+    - name: Normalize restart_units (accept list or comma-separated string)
+      ansible.builtin.set_fact:
+        env_restart_units: >-
+          {{ (restart_units | default([]))
+             if (restart_units is not string)
+             else (restart_units | split(',') | map('trim') | reject('equalto', '') | list) }}
+
+    - name: Stat target env file
+      ansible.builtin.stat:
+        path: "{{ env_path }}"
+      register: env_stat
+
+    - name: Refuse missing file unless env_create=true
+      ansible.builtin.fail:
+        msg: >-
+          {{ inventory_hostname }}: {{ env_path }} does not exist. Pass
+          -e env_create=true to create it, or fix env_path/env_file.
+      when:
+        - not env_stat.stat.exists
+        - not (env_create | bool)
+
+    - name: Create empty env file
+      ansible.builtin.file:
+        path: "{{ env_path }}"
+        state: touch
+        mode: "0600"
+        modification_time: preserve
+        access_time: preserve
+      when:
+        - not env_stat.stat.exists
+        - env_create | bool
+        - env_key_apply | bool
+        - not ansible_check_mode
+
+    - name: Probe whether key is currently present (value never read)
+      ansible.builtin.command:
+        cmd: "grep -q '^{{ env_key }}=' {{ env_path }}"
+      register: env_key_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: env_stat.stat.exists or (env_create | bool)
+
+    - name: Report current vs desired (key name only, value redacted)
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} {{ env_path }}: KEY={{ env_key }}
+          currently={{ 'present' if (env_key_probe.rc | default(1)) == 0 else 'absent' }}
+          -> {{ 'unset' if (env_unset | bool) else 'set' }}
+          apply={{ env_key_apply | bool }} secret={{ env_secret | bool }}
+      when: env_key_probe is defined
+
+    - name: Apply gate — approval var + card_id + explicit --limit
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - card_id is defined and (card_id | length) > 0
+        fail_msg: >-
+          env-key-set apply requires -e env_key_apply=true, -e card_id=<CARD>,
+          and an explicit --limit <host|group>.
+      when: env_key_apply | bool
+
+    # ---- mutation --------------------------------------------------------
+
+    - name: Timestamped backup of env file before change
+      ansible.builtin.copy:
+        src: "{{ env_path }}"
+        dest: "{{ env_path }}.bak-{{ ansible_facts.date_time.epoch }}"
+        remote_src: true
+        mode: "0600"
+      register: env_backup_result
+      when:
+        - env_key_apply | bool
+        - not ansible_check_mode
+        - (env_backup | bool)
+        - env_stat.stat.exists
+        - (env_key_probe.rc | default(1)) == 0 or not (env_unset | bool)
+
+    - name: Set env key
+      ansible.builtin.lineinfile:
+        path: "{{ env_path }}"
+        regexp: "^{{ env_key }}="
+        line: "{{ env_key }}={{ env_value }}"
+        mode: "0600"
+      register: env_line_result
+      no_log: "{{ env_secret | bool }}"
+      when:
+        - env_key_apply | bool
+        - not (env_unset | bool)
+
+    - name: Unset env key
+      ansible.builtin.lineinfile:
+        path: "{{ env_path }}"
+        regexp: "^{{ env_key }}="
+        state: absent
+      register: env_line_result
+      no_log: "{{ env_secret | bool }}"
+      when:
+        - env_key_apply | bool
+        - env_unset | bool
+
+    # ---- consumer restarts (only when the file actually changed) ---------
+    # Mirrors the secrets role: check is-active first so a stopped consumer
+    # is never started as a side effect; restart failures are loud.
+
+    - name: Check which consumer user units are active
+      ansible.builtin.command:
+        cmd: "systemctl --user is-active --quiet {{ item }}"
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts.user_uid }}"
+      loop: "{{ env_restart_units | default([]) }}"
+      loop_control:
+        label: "{{ item }}"
+      register: env_consumer_active
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when:
+        - env_key_apply | bool
+        - not ansible_check_mode
+        - env_line_result is defined and env_line_result.changed | default(false)
+
+    - name: Restart active user consumer units
+      ansible.builtin.command:
+        cmd: "systemctl --user restart {{ item.item }}"
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts.user_uid }}"
+      loop: "{{ env_consumer_active.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item }}"
+      changed_when: true
+      when:
+        - env_key_apply | bool
+        - not ansible_check_mode
+        - env_line_result is defined and env_line_result.changed | default(false)
+        - item.rc == 0
+
+    # ---- verify -----------------------------------------------------------
+
+    - name: Verify key end state
+      ansible.builtin.command:
+        cmd: "grep -q '^{{ env_key }}=' {{ env_path }}"
+      register: env_key_verify
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when:
+        - env_key_apply | bool
+        - not ansible_check_mode
+
+    - name: Assert key end state matches request
+      ansible.builtin.assert:
+        that:
+          - >-
+            ((env_unset | bool) and (env_key_verify.rc | default(1)) != 0) or
+            ((not (env_unset | bool)) and (env_key_verify.rc | default(1)) == 0)
+        fail_msg: >-
+          {{ inventory_hostname }} {{ env_path }}: post-apply check failed —
+          {{ env_key }} {{ 'still present' if (env_unset | bool) else 'not found' }}.
+      when:
+        - env_key_apply | bool
+        - not ansible_check_mode
