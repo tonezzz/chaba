@@ -1,6 +1,6 @@
 id: llm-key-hygiene-dead-keys-cleanup-df40a4
 title: llm-key-hygiene-dead-keys-cleanup
-column: backlog
+column: doing
 updated: 2026-12-03 16:47
 priority: medium
 note: 'Found by verify-llm-keys.yml fleet run (SEC-1689 P1, PR #290). Dead credentials sitting in declared secrets
@@ -53,10 +53,16 @@ comms:
 - at: 2026-12-03 16:47
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 2.18 > 1.5)'
+- at: 2026-12-03 16:47
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   task_class: verify_only
   executor: claude
   executor_source: queue
-claim: {}
+  runner: con01
+  attempts: 1
+claim:
+  since: 2026-12-03 16:47
