@@ -1,0 +1,30 @@
+id: audit-orphan-playbooks-wire-or-retire
+title: Wire or retire 7 orphaned audit/verify playbooks (no schedule, no DRIFT-AUDIT verdict)
+column: backlog
+updated: 2026-12-03 14:27
+brief: 'audit-log-shipper, audit-mcp-verify, audit-stale-checkouts, audit-worktrees, verify-llm-keys, verify-host-software,
+  ssh-mesh-verify have zero scheduled invocations and emit no DRIFT-AUDIT verdict — dead unless run by hand. For
+  each: add verdict task + AUDITS entry in config-drift-audit.py, or document as manual-only/retire.'
+priority: medium
+program: chaba-ci
+tags:
+- ops
+- ansible
+- audit
+spec: 'For each orphan playbook decide: (a) worth periodic -> add DRIFT-AUDIT verdict emission + entry in config-drift-audit.py
+  AUDITS (respecting the single-playbook/single-host --limit convention and unreachable-skip for portable hosts),
+  or (b) manual/dispatch-only -> note why in playbook header, or (c) dead -> retire.
+
+
+  Candidates worth checking first: verify-llm-keys (key expiry/drift is audit material), audit-log-shipper (log
+  pipeline health), ssh-mesh-verify (connectivity). audit-stale-checkouts/audit-worktrees may belong to a different
+  cadence or host scope.
+
+
+  Done when: every playbook in ansible/playbooks/ is either scheduled+verdict-emitting, explicitly documented manual-only,
+  or removed; config-drift-audit covers the newly wired ones.'
+ref: OPS-1692
+comms:
+- at: 2026-12-03 14:27
+  from: tony
+  text: card captured via board-api
