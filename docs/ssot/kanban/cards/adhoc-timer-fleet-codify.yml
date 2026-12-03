@@ -1,0 +1,70 @@
+id: adhoc-timer-fleet-codify
+title: Codify ~60 ad-hoc fleet timers into ssot.jobs.yml / owning playbooks (OPS-1680 leftover)
+column: backlog
+updated: 2026-12-03 14:26
+brief: Timer census found ~60 hand-installed systemd timers with no ssot.jobs.yml entry; fleet-duplicated ones (runner-tools-converge
+  x5, devin-watchdog x4, fleet-restic x3...) drift invisibly. Reconcile per-timer ownership, codify the fleet set,
+  install via render-jobs.py.
+priority: medium
+tags:
+- ansible
+- systemd
+- ssot-jobs
+- ops-1680
+spec: 'From OPS-1680 phase-A sweep (2026-12-03): ssot.audit.hosts.yml timer census (2026-11-27) declared ~60 ''ad-hoc
+  fleet timer'' units — systemd timers living on hosts with NO ssot.jobs.yml job entry and no owning playbook. They
+  were hand-installed per host, so schedule/content drift is invisible to render-jobs.py and converge-check.
+
+
+  Fleet-duplicated (same timer hand-installed on multiple hosts — worst drift surface): runner-tools-converge.timer
+  x5, devin-taskdir-prune.timer x4, devin-watchdog.timer x4, fleet-restic-backup.timer x3, chaba-render-memory.timer
+  x3, chaba-repo-sync.timer x3, ada-ocb-bridge-sync.timer x2, kk-mac-model-status.timer x2. Spot-verified ZERO ssot.jobs.yml
+  refs for devin-watchdog, runner-tools-converge, fleet-restic-backup, chaba-render-memory, chaba-repo-sync, ada-ocb-bridge-sync,
+  kk-mac-model-status, yomi-fetch, board-statics-sync (153 jobs exist; these aren''t among them).
+
+
+  Some already have partial install paths — reconcile before codifying: runner-tools-converge has ansible/playbooks/install-runner-tools-converge.yml;
+  runner-agent has agent-runner.yml/deploy-runner-agent.yml; chaba-repo-sync is described in AGENTS.md exec-checkout
+  sync. The question per timer is which canonical owner it SHOULD have: ssot.jobs.yml job (render-jobs.py), an ansible
+  playbook, or documented host-local exception.
+
+
+  PHASES:
+
+  1. Reconcile — for every ''ad-hoc fleet timer'' entry in ssot.audit.hosts.yml, determine true management path
+  today (job entry that should have rendered it / playbook / orphan hand-install). Output: per-timer verdict table
+  on this card.
+
+  2. Codify — add ssot.jobs.yml entries for fleet-duplicated timers that should be job-rendered (check how host:/fleet
+  scoping works in the schema first; per-host variants where schedules differ). Keep genuinely host-local timers
+  as documented exceptions in the audit file.
+
+  3. Install + retire — render-jobs.py --host <h> --ids <ids> --install per affected host; verify each new unit
+  active+enabled; disable/remove the hand-installed duplicates (unit-lifecycle.yml now exists for the disable/mask
+  step — gated, card_id=this card).
+
+  4. Close the loop — update ssot.audit.hosts.yml timer notes (ad-hoc -> job-rendered/playbook-managed) so the census
+  stops flagging them.
+
+
+  Done when: every timer in the 2026-11-27 census has a declared owner; fleet-duplicated timers render from ssot.jobs.yml;
+  zero timers exist only as undocumented hand-installs; audit file reflects reality.
+
+
+  Constraints: do NOT mass-install — phase 3 goes host-by-host with verification; timers that are intentionally
+  host-local (laptop sleep/off-net classes) stay exceptions; secrets/env contracts for each job must match what
+  the hand-installed unit actually used (diff unit files before assuming).'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  lane: free_lane
+  lane_source: kw
+comms:
+- at: 2026-12-03 14:26
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-12-03 14:26
+  from: devin
+  text: card captured via board-api
+ref: OPS-1691
