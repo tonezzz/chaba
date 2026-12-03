@@ -1,0 +1,65 @@
+---
+# remediate-timer-alert.yml — guarded, known-safe remediation for timer-alert cards.
+# Read-only by default; remediation requires explicit -e remediate=true and an allowlisted action.
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/remediate-timer-alert.yml \
+#     -e target_host=tony_omen -e unit=chaba-pytest-suite.service \
+#     -e card_id=timer-alert-tony-omen-chaba-pytest-suite \
+#     -e remediation_action=pytest_env_preflight -e remediate=true
+
+- name: Guarded timer-alert remediation
+  hosts: "{{ target_host | default('triage_target_undefined') }}"
+  gather_facts: false
+  become: false
+  vars:
+    remediate: false
+    remediation_action: ""
+    repo_root: "{{ playbook_dir }}/../.."
+  tasks:
+    - name: Assert required variables
+      ansible.builtin.assert:
+        that:
+          - target_host is defined
+          - unit is defined
+          - card_id is defined
+          - remediation_action in ['pytest_env_preflight', 'render_jobs_check']
+        fail_msg: "Required: -e target_host=... -e unit=... -e card_id=... -e remediation_action=pytest_env_preflight|render_jobs_check [-e remediate=true]"
+
+    - name: Refuse remediation unless explicitly enabled
+      ansible.builtin.assert:
+        that:
+          - remediate | bool
+        fail_msg: "Remediation refused. Re-run with -e remediate=true after reviewing evidence."
+      when: remediation_action != 'render_jobs_check'
+
+    - name: Pytest env preflight (known-safe)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        cd "$HOME/CascadeProjects/chaba"
+        ./scripts/ops/check-ada-voice-contract.sh
+        ./scripts/ops/run-chaba-pytest-suite.sh --collect-only -q >/tmp/chaba-pytest-collect.log 2>&1 || tail -n 40 /tmp/chaba-pytest-collect.log
+      args:
+        executable: /bin/bash
+      register: pytest_env
+      changed_when: false
+      when: remediation_action == 'pytest_env_preflight'
+
+    - name: Render jobs check (read-only)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        cd "$HOME/CascadeProjects/chaba"
+        python3 scripts/render-jobs.py --check
+      args:
+        executable: /bin/bash
+      register: render_check
+      changed_when: false
+      failed_when: false
+      when: remediation_action == 'render_jobs_check'
+
+    - name: Show remediation result
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} {{ unit }} action={{ remediation_action }}
+          pytest_env_rc={{ pytest_env.rc | default('n/a') }}
+          render_check_rc={{ render_check.rc | default('n/a') }}
