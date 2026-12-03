@@ -32,4 +32,7 @@ PY
 
 export ADA_VOICE_ROOT="${ADA_VOICE_ROOT:-$HOME/CascadeProjects/ada-voice}"
 cd "$ROOT"
-exec "$VENV_PY" -m pytest tests -q "$@"
+if [[ $# -eq 0 ]]; then
+  set -- tests -q
+fi
+exec "$VENV_PY" -m pytest "$@"
