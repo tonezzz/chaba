@@ -1,7 +1,7 @@
 id: llm-key-hygiene-dead-keys-cleanup-df40a4
 title: llm-key-hygiene-dead-keys-cleanup
 column: doing
-updated: 2026-12-03 15:21
+updated: 2026-12-03 16:45
 priority: medium
 note: 'Found by verify-llm-keys.yml fleet run (SEC-1689 P1, PR #290). Dead credentials sitting in declared secrets
   slots — cleaned 2026-12-03 where consumer-free; one repoint applied.'
@@ -22,3 +22,15 @@ comms:
     RETIRED (no consumers, dead config — slot+vault+live file removed):
 
     - tony-omen yomi-process.env GEMINI_API_KEY ...GlUEQA (401) — yo'
+- at: 2026-12-03 16:45
+  from: devin
+  text: 'SEC-1696 DONE — PR #291 merged (bc807ac).
+
+
+    REMOVED dead slots (consumers=[] verified): tony-dell devnest-branch-code-fable-202611.txt + gemini-mic-test.env
+    + or-tony-mddb.txt (dead OR ...6ecbd2/...00735b); tony-omen devnest-branch-code-fable-202611.txt + yomi-process.env
+    (dead gemini ...GlUEQA). Live files deleted on both hosts.
+
+
+    ADOPTED live-verified rotations into vault (was drift vs parallel session work): idc03 openrouter.env -> fleet
+    OR key ...75b810 (dead ...f05528 replaced; matches 6e783f'
