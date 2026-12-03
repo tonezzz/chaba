@@ -1,0 +1,149 @@
+date: 2026-12-03
+title: Ad-hoc fleet timer codification — 76 census timers given declared
+       owners (OPS-1680 phase-A sweep)
+card: adhoc-timer-fleet-codify
+domain: infrastructure
+job: devin-dispatch, runner con01
+host: reads all fleet hosts over ssh; writes only this worktree
+repo: chaba (branch dispatch/20261203-142856-from-ops-1680-phase-a-sweep-20)
+
+summary: >
+  The 2026-11-27 timer census in ssot.audit.hosts.yml flagged 76
+  'ad-hoc fleet timer' expected_services entries — hand-installed
+  systemd user/system units with no ssot.jobs.yml job and no owning
+  playbook, so schedule/content drift was invisible to render-jobs.py
+  and converge-check. This change reconciles every one of them:
+  56 new ssot.jobs.yml job entries (55 generated + kk-mac-model-status
+  idc02 follow-up), 4 playbook-managed verdicts, 8 system-scope
+  host-local exceptions, 3 unverified macbook exceptions, 1 retire
+  verdict, and 4 already-declared jobs needing only --install
+  normalization. ssot.audit.hosts.yml notes now carry the owner per
+  timer; zero entries still say 'ad-hoc fleet timer'.
+
+method: >
+  Dumped every flagged .timer/.service pair from tony-dell, tony-omen,
+  mn01, idc03, idc02 and con01 over BatchMode ssh (macbook and kk-mac
+  unreachable — offline). Parsed OnCalendar/OnUnitActiveSec/OnBootSec/
+  Persistent/TimeoutStartSec/WorkingDirectory/EnvironmentFile/
+  Environment/ExecStart verbatim and re-encoded each as a job entry,
+  preserving per-host schedule drift (fleet-restic stagger is owned by
+  ansible inventory, not jobs) and env contracts. Verified every
+  ExecStart target exists on its host before codifying.
+
+verdicts:
+  job_rendered: >
+    60 timers -> ssot.jobs.yml (56 new entries this change +
+    devin-taskdir-prune idc03/tony_dell, gh-radar + xiaomi-cam-resolve
+    tony_omen which already had entries — their live units are the
+    hand-installed copies and need --install normalize). Fleet-
+    duplicated set now rendered: runner-tools-converge x7 hosts,
+    devin-taskdir-prune x5, devin-watchdog x3, chaba-render-memory x3,
+    chaba-repo-sync x5, ada-ocb-bridge-sync x2 (idc02 only — see
+    retire), kk-mac-model-status x2.
+  playbook_managed:
+    - fleet-restic-backup.timer (tony-omen, mn01, idc03, idc02; macbook
+      declared) — ansible/playbooks/fleet-restic.yml + roles/fleet-restic;
+      staggered calendars live in ansible/inventory/hosts.yml
+      restic_backup group (04:30/04:45/05:00/05:15/05:30). Live units
+      match the role templates — no change needed.
+    - runner-agent.timer (tony-dell, con01; also active on idc02/mn01
+      under hand-declared census entries) — ansible/playbooks/
+      agent-runner.yml + deploy-runner-agent.yml own the unit contract
+      (host-specific RUNNER_LABELS env). Deliberately NOT a jobs.yml
+      entry: two owners would recreate the duplicate-unit drift this
+      card removes.
+  host_local_exceptions:
+    system_scope: >
+      render-jobs.py emits user units only (~/.config/systemd/user),
+      so these stay documented exceptions unless an ansible owner is
+      later declared: tony-dell etc-snapshot, sync-to-hdd,
+      tony-dell-wan-failover; tony-omen chaba-assessment,
+      chaba-backup, chaba-backup-monitor, yomi-fetch, yomi-process.
+    macbook_unverified: >
+      devin-cleanup, devin-dispatch-prune, devin-dispatch-watch —
+      laptop-class timers on an offline host; census notes kept as
+      exceptions pending verification on next contact.
+  retire:
+    - tony-dell ada-ocb-bridge-sync.timer — DEAD: ExecCondition tests
+      %h/CascadeProjects/ada-bridge/scripts/sync-ocb-bridge.sh which no
+      longer exists (ada-bridge checkout removed; ada-ocb dir is empty).
+      journal shows 'Skipped due to exec-condition' every run. The
+      working bridge sync lives on idc02 (now job-rendered). Disable +
+      remove via ansible/playbooks/unit-lifecycle.yml gated on this
+      card.
+  already_declared: >
+    devin-taskdir-prune on idc03 + tony_dell (job entries landed
+    2026-12-02), gh-radar + xiaomi-cam-resolve on tony_omen — census
+    notes were stale; units just need --install normalize.
+
+phase_3_status: >
+  NOT executed — render-jobs.py --install writes to the LOCAL
+  ~/.config/systemd/user of the host it runs on, remote hosts need
+  the merged manifest in their job-exec checkout first (this dispatch
+  may not push), and unit-lifecycle.yml retire/mask is gated. Per-host
+  runbook below; every step is verify-then-act.
+
+install_runbook: |
+  # after this branch merges and each host's chaba-repo-sync pulls it:
+  # on EACH host, from ~/CascadeProjects/chaba:
+  python3 scripts/render-jobs.py --check
+  # install only this card's ids (safe: overwrites same-named hand units
+  # with rendered equivalents; timers re-enabled --now automatically):
+  python3 scripts/render-jobs.py --host <jobs-host> --ids \
+    runner-tools-converge,devin-taskdir-prune,devin-watchdog,chaba-render-memory,chaba-repo-sync \
+    --install   # subset per host — see ssot.jobs.yml host: fields
+  systemctl --user list-timers | grep -E 'runner-tools|taskdir|watchdog|render-memory|repo-sync'
+  # verify each new unit: is-active + is-enabled + next-elapse sane,
+  # then journalctl --user -u <id>.service -n 20 after first fire.
+  # retire (gated, card_id=adhoc-timer-fleet-codify):
+  #   ansible-playbook playbooks/unit-lifecycle.yml --limit tony-dell \
+  #     -e unit=ada-ocb-bridge-sync.timer state=disabled
+  #   + remove ~/.config/systemd/user/ada-ocb-bridge-sync.{timer,service}
+
+per_host_jobs: |
+  tony_dell:  runner-tools-converge devin-watchdog chaba-render-memory
+              chaba-served-mirror-sync board-statics-sync kk-mac-model-status
+              runner-agent-converge dell-restic-critical dell-restic-home
+              dell-restic-offsite screen-blank-seat
+  tony_omen:  runner-tools-converge devin-taskdir-prune devin-watchdog
+              chaba-render-memory chaba-repo-sync ada-market-report
+              arp-inventory-scan open-jev-reclaim
+              (+ normalize gh-radar, xiaomi-cam-resolve)
+  mn01:       runner-tools-converge devin-taskdir-prune chaba-repo-sync
+  idc03:      runner-tools-converge ada-burn-watch ada-spend-ledger
+              auto-dispatch chaba-archive-digest chaba-kanban-archive
+              chaba-nag chaba-render-memory chaba-repeat-asks-sync
+              chaba-report-watch line-chat-timeline or-credits-poll
+              or-key-watch prune-old-docs rika-hmi-watch rika-wx-alert
+              wp-heartbeat wp-news-digest wp-news-fetch
+              (+ normalize devin-taskdir-prune)
+  idc02:      runner-tools-converge chaba-repo-sync ada-ocb-bridge-sync
+              ada-ocb-eval ansible-audit-board gdrive-backup
+              kk-mac-model-status web-srv-sync wp-watch
+  con01:      runner-tools-converge chaba-repo-sync
+  macbook:    runner-tools-converge devin-taskdir-prune devin-watchdog
+              chaba-repo-sync   (offline — apply on next contact)
+
+gotchas:
+  - runner-agent must stay ansible-owned; a jobs.yml twin would
+    re-create the duplicate-unit drift class this card removes.
+  - idc03 writer-host jobs intentionally exec from
+    ~/CascadeProjects/chaba-tony-dell (served checkout) — preserved
+    verbatim; do not "fix" to the exec checkout.
+  - fleet-restic staggered calendars are inventory vars, not job
+    fields — do not duplicate them into ssot.jobs.yml.
+  - Nice=10 on hand units (chaba-render-memory, ansible-audit-board)
+    is not expressible in the job schema — accepted, noted per entry.
+  - every: renders OnBootSec=1min fixed; hand units with 2-5min boot
+    delays drift by <=4min on first fire only — noted per entry.
+  - tony-dell ada-ocb-bridge-sync is dead weight (ExecCondition skip);
+    retire it rather than codify the stale ada-bridge path.
+
+related_files:
+- docs/ssot/infrastructure/ssot.jobs.yml
+- docs/ssot/infrastructure/ssot.audit.hosts.yml
+- scripts/render-jobs.py
+- ansible/playbooks/fleet-restic.yml
+- ansible/playbooks/agent-runner.yml
+- ansible/playbooks/install-runner-tools-converge.yml
+- ansible/playbooks/unit-lifecycle.yml
