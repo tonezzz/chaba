@@ -1,7 +1,7 @@
 id: ansible-coverage-expansion-sweep
 title: 'Expand ansible coverage: sweep recent ad-hoc fleet mutations into playbooks + standardize run ledger'
 column: backlog
-updated: 2026-12-03 11:48
+updated: 2026-12-03 11:50
 brief: 'Tony 2026-12-03: ''consider recent tasks suitable for ansible, expand coverage — good for controlling flow
   of jobs and keeping logs.'' Phase A: mine recent jobs for hand-done remote mutations that deserve playbooks. Phase
   B: codify top candidates per the 9-step procedure. Phase C: uniform run ledger so ansible mutations get dispatch-grade
@@ -81,3 +81,14 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc02 apply=True check=False rc=0 dur=5s git=4477b3a1131
     host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-03 11:50
+  from: devin
+  text: 'PHASE C landed on master (4dd797942f8). Uniform run ledger is live:
+
+
+    - scripts/ansible-run.sh now records EVERY invocation (playbook|adhoc|tool) via scripts/ops/ansible-ledger.py
+    -> ~/.local/state/chaba/ansible-runs.jsonl on the running host. Record: ts, host, user, bin, mode, playbook,
+    limit, check, apply, card_id, extra_keys (NAMES ONLY — values redacted, verified: a test secret never hit disk),
+    rc, dur_s, git_rev, cwd.
+
+    - Gated applies (any *_apply/*_approved var truthy + card_id, non-check) p'
