@@ -29,7 +29,7 @@ playbooks/vars/ada-ocb-upgrade.yml  # safety defaults: ocb_change_approved=false
 playbooks/opencode-upgrade.yml     # upgrade ~/.opencode/bin/opencode on opencode_hosts
 playbooks/openchamber-update.yml   # npm @openchamber/web + @opencode/cli + patch + restart on openchamber_hosts
 playbooks/verify-host-software.yml # read-only R7 capability audit vs ssot.host-software.yml
-playbooks/unit-lifecycle.yml   # gated start/stop/enable/disable/mask/unmask of one
+playbooks/unit-lifecycle.yml   # gated start/stop/restart/enable/disable/mask/unmask of one
                                # systemd unit (user|system); probe by default,
                                # apply needs unit_lifecycle_apply+card_id+--limit
 playbooks/env-key-set.yml      # gated surgical set/unset of one KEY= line in a

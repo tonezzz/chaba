@@ -25,7 +25,10 @@
 # Vars:
 #   unit_name      (required) systemd unit name, e.g. mn-ha-dev.service
 #   unit_scope     user|system                     (default: user)
-#   unit_state     started|stopped|unchanged       (default: unchanged)
+#   unit_state     started|stopped|restarted|unchanged (default: unchanged)
+#                  restarted = `systemctl restart` semantics: on an inactive
+#                  unit it STARTS it (standard systemctl behavior — do not
+#                  use it to poke parked units; stop+disable instead).
 #   unit_enabled   enabled|disabled|masked|unmasked|unchanged (default: unchanged)
 #
 # Usage (canonical wrapper; any host with ansible-playbook >= core 2.20):
@@ -56,7 +59,7 @@
         that:
           - unit_name is defined and (unit_name | length) > 0
           - unit_scope in ['user', 'system']
-          - unit_state in ['started', 'stopped', 'unchanged']
+          - unit_state in ['started', 'stopped', 'restarted', 'unchanged']
           - unit_enabled in ['enabled', 'disabled', 'masked', 'unmasked', 'unchanged']
           - (unit_state != 'unchanged') or (unit_enabled != 'unchanged')
         fail_msg: >-
@@ -234,6 +237,21 @@
         - unit_state == 'stopped'
         - unit_active_state == 'failed'
 
+    - name: Restart unit
+      ansible.builtin.command:
+        cmd: >-
+          {% if unit_scope == 'user' %}systemctl --user{% else %}systemctl{% endif %}
+          restart {{ unit_name }}
+      environment: >-
+        {{ {'XDG_RUNTIME_DIR': '/run/user/' ~ ansible_facts.user_uid}
+           if unit_scope == 'user' else {} }}
+      changed_when: true
+      become: "{{ unit_scope == 'system' }}"
+      when:
+        - unit_lifecycle_apply | bool
+        - not ansible_check_mode
+        - unit_state == 'restarted'
+
     # ---- verify: re-probe and assert desired end state ------------------
 
     - name: Re-probe unit state after apply
@@ -259,6 +277,7 @@
           - >-
             (unit_state == 'unchanged') or
             (unit_state == 'started' and unit_probe_after.stdout_lines[1] == 'active') or
+            (unit_state == 'restarted' and unit_probe_after.stdout_lines[1] == 'active') or
             (unit_state == 'stopped' and unit_probe_after.stdout_lines[1] in ['inactive', 'failed'])
         fail_msg: >-
           {{ inventory_hostname }} {{ unit_name }}: post-apply ActiveState={{
