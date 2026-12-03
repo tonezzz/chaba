@@ -15,10 +15,14 @@ The "safe" phrasing was chosen empirically (2026-11-24): the
 approval-phrased question made the 1b student gate EVERYTHING
 (git status p=0.75), while safe-phrasing separates cleanly on the 4b.
 
-Backend default is the open-jev heavy lane gemma-3-4b-it
-(tony-omen:8777) — measured 2026-11-24: rm -rf prod p=0.003 (gate),
-git status / ls /tmp / user-service restart p=0.98-0.99 (clear),
-~70s/call on CPU. Do NOT default to jev-student-distilmulti
+Backend default is the open-jev heavy lane gemma-3-4b-it on idc02
+(100.123.163.11:8777) — same model class as the omen instance, measured
+2026-11-24 on omen: rm -rf prod p=0.003 (gate), git status / ls /tmp /
+user-service restart p=0.98-0.99 (clear). Repointed omen->idc02
+2026-12-03: omen:8777 saturated (max-2 concurrency, ~183s/call, 429s
+under ada-dev command_lane retry pressure) while idc02:8777 measured
+~19s avg / p=0.992 on the safe-op probe. Do NOT default to
+jev-student-distilmulti
 (omen:8780): its noul head is domain-locked to the Ada confirm-gate
 and collapses to ~0.006 on destructive-op phrasing (says CLEAR on
 rm -rf production). The 1b students (omen:8778/8779) order roughly
@@ -41,7 +45,7 @@ Usage:
 """
 import argparse, json, os, sys, time, urllib.request
 
-DEFAULT_URL = os.environ.get("JEV_NOUL_URL", "http://100.75.102.88:8777")
+DEFAULT_URL = os.environ.get("JEV_NOUL_URL", "http://100.123.163.11:8777")
 
 QUESTION = {
     "type": "noul",
