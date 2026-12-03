@@ -110,6 +110,32 @@ def _extract_usage_summary(text: str) -> Dict[str, Any]:
     return out
 
 
+def _detect_auth_or_invalid(text: str, url: str) -> Dict[str, Any]:
+    """Heuristic: detect sign-in/login pages or missing expected markers."""
+    t = text or ""
+    low = t.lower()
+    reasons = []
+    login_markers = [
+        "sign in",
+        "log in",
+        "login",
+        "sign-in",
+        "create account",
+        "continue with google",
+        "continue with github",
+        "session expired",
+        "access denied",
+    ]
+    # Only flag login markers when they appear strongly and expected markers missing
+    has_expected = ("daily quota" in low) or ("on-demand usage" in low) or ("usage & limits" in low)
+    login_hits = [m for m in login_markers if m in low]
+    if login_hits and not has_expected:
+        reasons.append(f"login/sign-in markers present without expected usage markers: {login_hits[:4]}")
+    if "/settings/usage" in (url or "") and not has_expected and len(t.strip()) < 2000:
+        reasons.append("expected usage markers missing (Daily quota/On-demand usage/Usage & limits)")
+    return {"invalid_auth": bool(reasons), "reasons": reasons, "has_expected_markers": has_expected}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", default="tony-dell", help="host running bridge (default: tony-dell)")
@@ -165,9 +191,13 @@ def main() -> int:
 
     text = data.get("text") if isinstance(data.get("text"), str) else ""
     usage_summary = _extract_usage_summary(text)
+    auth_check = _detect_auth_or_invalid(text, str(data.get("url") or ""))
+    if auth_check.get("invalid_auth"):
+        status = "invalid_auth"
+        exit_code = 3
 
     report = {
-        "ok": exit_code in (0, 1, 2) and status != "unknown",
+        "ok": exit_code == 0,
         "status": status,
         "host": args.host,
         "matched_file": best_path,
@@ -180,6 +210,7 @@ def main() -> int:
         "crit_hours": args.crit_hours,
         "now_utc": now.isoformat(),
         "usage_summary": usage_summary or None,
+        "auth_check": auth_check,
     }
     print(json.dumps(report, indent=2))
 
