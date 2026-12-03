@@ -1,7 +1,7 @@
 id: llm-key-hygiene-dead-keys-cleanup-df40a4
 title: llm-key-hygiene-dead-keys-cleanup
 column: doing
-updated: 2026-12-03 17:08
+updated: 2026-12-03 17:14
 priority: medium
 note: 'Found by verify-llm-keys.yml fleet run (SEC-1689 P1, PR #290). Dead credentials sitting in declared secrets
   slots — cleaned 2026-12-03 where consumer-free; one repoint applied.'
@@ -78,6 +78,19 @@ comms:
     gemini-mic-test.env, or-tony-mddb.txt) + tony-omen (devnest-branch-code-fable-202611.txt, yomi-process.env);
     vault rotations adopted (idc03 openrouter.env -> ...75b810, gemini free/dev -> ...2K7CmQ). Tombstone d2bb54d3
     on master emptied tony-or-devnest-fable.env vaul'
+- at: 2026-12-03 17:14
+  from: devin
+  text: 'Fleet rotation of revoked …dRUCiA COMPLETE — PR #292 merged (d39098e).
+
+
+    - Vault: omen 3 slots + dell mddb-gemini.env FREE_KEYS_09 + macbook slot renamed tony-gem-ada-free-UCiA.env→2K7CmQ.env;
+    secrets-converge --check changed=0 on all 3 hosts
+
+    - Live: secrets-converge apply done (omen ada-dev.service+ada-kk-dev.service restarted); fleet grep dRUCiA under
+    ~/.config/secrets = 0 hits
+
+    - Extra find: undeclared idc03 ~/.config/secrets/ada-ha/backend.env held …dRUCiA — patched live + ada-ha-ada.service
+    r'
 action:
   type: dispatch
   status: running
