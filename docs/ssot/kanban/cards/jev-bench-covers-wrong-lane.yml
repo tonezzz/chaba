@@ -1,7 +1,7 @@
 id: jev-bench-covers-wrong-lane
 title: jev-bench measures omen:8778, not the production jevos lane — add classify probe or cut cadence
-column: doing
-updated: 2026-12-03 17:06
+column: review
+updated: 2026-12-03 17:09
 brief: Hourly jev-bench scores the 1b student lane nobody routes through; the production jevos classifier has no
   accuracy monitoring. ~432 of ~480 daily :8778 calls are the bench itself.
 priority: low
@@ -31,11 +31,14 @@ spec: 'Found 2026-12-02 during the Jev fleet assessment. jev-bench (con01, hourl
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: paid_frontier
   lane_source: kw
   runner: mn01
   attempts: 1
+  result: 'exit=0 epo-sync + `render-jobs --install`, left for the normal pipeline per dispatch scope. | devin-task-20261203-161313-found-2026-12-02-during-the-je.service:
+    Consumed 1min 53.333s CPU time over 53min 16.285s wall clock time, 647.1M memory peak.'
+  verified: false
 ref: BEN-1678
 comms:
 - at: 2026-12-03 09:53
@@ -74,5 +77,25 @@ comms:
     dispatch_repos.py LANE_QUESTIONS/lane_state/jevos_lane extracted for verbatim payload reuse; ssot.jobs.yml jev-bench
     hourly->daily 05:10 + new jev-lane-probe job (idc02 hourly); rendered units for con01+idc02; tests/jev (6 tests);
     trail doc docs/ssot/jobs/bench/2026-12-03'
+- at: 2026-12-03 17:09
+  from: mn01
+  text: 'finished (ok): exit=0 epo-sync + `render-jobs --install`, left for the normal pipeline per dispatch scope.
+    | devin-task-20261203-161313'
+- at: 2026-12-03 17:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-03 17:09
+  from: chaba
+  text: banked 1163 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-03 17:09
+  from: chaba
+  text: pushed dispatch/20261203-161313-found-2026-12-02-during-the-je to origin
+- at: 2026-12-03 17:09
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-03 17:09
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-03 16:12
+review_kind: verify
