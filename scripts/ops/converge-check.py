@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
 """converge-check — scheduled ansible --check --diff digest -> per-host cards.
 
-Phase 1 of OPS-1675 (detect -> fix loop, no auto-apply). Runs the safe,
-idempotent converge playbooks with their *_apply var + ansible --check
---diff, per host, and files ONE digest card per host
-(`converge-digest-<host>`) listing what would change plus the exact
-apply command. Phase 2 (whitelisted auto-apply) is gated on a clean
-digest period — this script never mutates: --check only.
+OPS-1675 detect -> fix loop. Runs the safe, idempotent converge
+playbooks with their *_apply var + ansible --check --diff, per host,
+and files ONE digest card per host (`converge-digest-<host>`) listing
+what would change plus the exact apply command.
+
+Phase 2 (auto-apply): a drift item is applied automatically ONLY when
+every changed task resolves to a whitelisted converge module
+(file/package/systemd-enable class — see module_safe) AND no diff
+path matches MANUAL_PATTERNS AND the playbook check itself was clean.
+Anything else stays digest-only. Applied pairs are re-checked
+immediately; two consecutive apply failures suspend auto-apply for
+that pair until a clean check resets it. CONVERGE_AUTO_APPLY=0
+restores phase-1 report-only behavior.
 
 Why this exists alongside config-drift-audit.py: the audit's report
 mode verifies presence/state of known artifacts; --check --diff on the
 apply path additionally catches CONTENT drift the stat checks can't
 see (someone edits a codified file in place). wifi-profiles apply tasks
 are nmcli command calls which can't preview under --check — its
-DRIFT-AUDIT verdict still reports drift, diffs just won't show.
+DRIFT-AUDIT verdict still reports drift, diffs just won't show; its
+command/shell tasks are never auto-appliable.
 
 Secrets playbooks are deliberately NOT in CONVERGES: --diff would
 render secret values into the card.
@@ -27,7 +35,8 @@ still-drifting heartbeat, auto-close when the host is clean. Unreachable
 Env: BOARD_API/RUNNER_API override board-api, CHABA_REPO overrides repo
 root, CONVERGE_STATE overrides the state file, ANSIBLE_PLAYBOOK overrides
 the binary (default: PATH then /usr/bin — the tony-dell system ansible
-is the canonical scheduled-job controller).
+is the canonical scheduled-job controller), CONVERGE_AUTO_APPLY=0
+disables phase-2 auto-apply.
 """
 import json
 import os
@@ -40,6 +49,11 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+
+try:
+    import yaml
+except ImportError:  # pragma: no cover - tony-dell system python has it
+    yaml = None
 
 REPO = Path(os.environ.get(
     "CHABA_REPO", Path.home() / "CascadeProjects/chaba")).expanduser()
@@ -212,6 +226,172 @@ def run_check(playbook: str, host: str, var: str) -> dict:
             "changes": changes}
 
 
+# ------------------------------------------------- phase 2: auto-apply
+AUTO_APPLY = os.environ.get("CONVERGE_AUTO_APPLY", "1") != "0"
+APPLY_MAX_CHANGES = 25      # a pair wanting >25 changed tasks is not 'routine'
+APPLY_TIMEOUT = 600         # real applies run longer than --check previews
+APPLY_MAX_FAILURES = 2      # consecutive failures suspend the pair
+
+# Task-dict keys that are NOT the module action. with_* covered by prefix.
+_TASK_META_KEYS = {
+    "name", "when", "vars", "register", "changed_when", "failed_when",
+    "ignore_errors", "ignore_unreachable", "become", "become_user",
+    "become_method", "tags", "notify", "until", "retries", "delay",
+    "delegate_to", "delegate_facts", "run_once", "check_mode", "diff",
+    "throttle", "poll", "async", "async_status", "environment", "args",
+    "collections", "module_defaults", "no_log", "loop_control",
+    "action", "local_action",
+}
+
+# Modules whose changed-task is converge-safe. command/shell/raw/script,
+# service state ops, user/group, cron, mount, uri/get_url and every
+# include/meta are deliberately absent — unknown means unsafe.
+_SAFE_FILE_MODULES = {
+    "copy", "template", "file", "lineinfile", "replace", "blockinfile",
+    "assemble", "sysctl",
+}
+_PKG_MODULES = {"apt", "dnf", "yum", "zypper", "package"}
+
+_PB_MAPS: dict = {}
+
+
+def _task_action(task: dict):
+    """(module_name, args) — first non-meta key of a task dict."""
+    for k, v in task.items():
+        if k in _TASK_META_KEYS or k.startswith("with_"):
+            continue
+        return k, v
+    return None, None
+
+
+def _iter_play_tasks(tasklist, out):
+    for t in tasklist or []:
+        if not isinstance(t, dict):
+            continue
+        for sect in ("block", "rescue", "always"):
+            _iter_play_tasks(t.get(sect), out)
+        name = str(t.get("name") or "")
+        mod, args = _task_action(t)
+        out.append((name, mod, args))
+
+
+def playbook_module_map(playbook: str) -> dict:
+    """{task_name: [(module, args), ...]} parsed from the playbook YAML.
+    Cached per run. Dynamic includes/roles leave their inner task names
+    unmapped — those changed tasks fail classification (safe default).
+    Returns {} when yaml is unavailable or the file won't parse — which
+    makes every changed task unclassifiable, i.e. phase-1 behavior."""
+    if playbook in _PB_MAPS:
+        return _PB_MAPS[playbook]
+    m: dict = {}
+    if yaml is not None:
+        try:
+            doc = yaml.safe_load((ANSIBLE_DIR / playbook).read_text())
+            for play in doc if isinstance(doc, list) else []:
+                if not isinstance(play, dict):
+                    continue
+                for sect in ("pre_tasks", "tasks", "post_tasks"):
+                    tmp = []
+                    _iter_play_tasks(play.get(sect), tmp)
+                    for name, mod, args in tmp:
+                        m.setdefault(name, []).append((mod, args))
+        except Exception:
+            m = {}
+    _PB_MAPS[playbook] = m
+    return m
+
+
+def _norm_module(mod) -> str:
+    mod = str(mod or "")
+    return mod.split(".")[-1] if mod.startswith("ansible.builtin.") \
+        else mod
+
+
+def _args_text(args) -> str:
+    if isinstance(args, dict):
+        return " ".join(f"{k}={v}" for k, v in args.items())
+    return str(args or "")
+
+
+def module_safe(mod, args) -> tuple:
+    """(ok, base_module, why-not). Conservative: dict args get value
+    checks, string args get a regex scan for the same hazards."""
+    base = _norm_module(mod)
+    if not base:
+        return False, "?", "no module resolved"
+    if base in _SAFE_FILE_MODULES:
+        return True, base, ""
+    txt = _args_text(args)
+    if base in _PKG_MODULES:
+        low = txt.lower()
+        if re.search(r"state\s*[:=]\s*latest\b", low) or \
+                re.search(r"upgrade\s*[:=]\s*(dist|full)\b", low):
+            return False, base, "blanket package upgrade"
+        return True, base, ""
+    if base == "systemd":
+        low = txt.lower()
+        if re.search(r"state\s*[:=]\s*(restarted|reloaded)\b", low):
+            return False, base, "service restart/reload"
+        if re.search(r"masked\s*[:=]\s*(yes|true)\b", low):
+            return False, base, "unit mask"
+        return True, base, ""
+    return False, base, f"module {base} not whitelisted"
+
+
+def classify_apply(v: dict, pmap: dict) -> tuple:
+    """(ok, reason, modules). A drift item auto-applies only when EVERY
+    changed task maps to whitelisted modules with safe args and no diff
+    blob touches MANUAL_PATTERNS."""
+    if v.get("status") != "drift":
+        return False, "not drift-status", []
+    changes = v.get("changes") or []
+    if not changes:
+        return False, "verdict-only drift, no parsed changes", []
+    if len(changes) > APPLY_MAX_CHANGES:
+        return False, f"{len(changes)} changed tasks > {APPLY_MAX_CHANGES}", []
+    mods = set()
+    for ch in changes:
+        blob = ch["task"] + "\n" + "\n".join(ch.get("diffs") or [])
+        tag = manual_tag(blob)
+        if tag:
+            return False, f"manual-pattern{tag}", []
+        entries = pmap.get(ch["task"])
+        if not entries:
+            return False, f"task unmapped: {ch['task'][:60]}", []
+        used = set()
+        for mod, args in entries:
+            ok, base, why = module_safe(mod, args)
+            if not ok:
+                return False, f"{why} in '{ch['task'][:50]}'", []
+            used.add(base)
+        mods |= used
+    return True, "ok", sorted(mods)
+
+
+def run_apply(playbook: str, host: str, var: str) -> dict:
+    """Real converge run (no --check). Returns rc + combined output."""
+    cmd = [ANSIBLE_PLAYBOOK, "-i", "inventory/hosts.yml", playbook,
+           "--limit", host, "-e", f"{var}=true"]
+    try:
+        proc = subprocess.run(
+            cmd, cwd=str(ANSIBLE_DIR), capture_output=True, text=True,
+            timeout=APPLY_TIMEOUT)
+    except FileNotFoundError:
+        return {"rc": -1, "out": f"{ANSIBLE_PLAYBOOK} not found"}
+    except subprocess.TimeoutExpired:
+        return {"rc": -1, "out": f"{ANSIBLE_PLAYBOOK} timed out"}
+    return {"rc": proc.returncode,
+            "out": (proc.stdout + proc.stderr)[-4000:]}
+
+
+def _apply_fail(apair_state: dict, pair: str, why: str) -> None:
+    n = apair_state.get("failures", {}).get(pair, 0) + 1
+    apair_state.setdefault("failures", {})[pair] = n
+    if n >= APPLY_MAX_FAILURES:
+        apair_state.setdefault("suspended", {})[pair] = \
+            f"{n} consecutive apply failures — {why}"
+
+
 # ------------------------------------------------------------ board-api
 def api(path: str, body: dict | None = None, timeout: int = 30):
     url = f"{BOARD_API}{path}"
@@ -365,6 +545,7 @@ def main() -> int:
     hosts: dict[str, list[dict]] = {}
     for pb, host, var, v in runs:
         v["apply_var"] = var
+        v["pb_path"] = pb
         hosts.setdefault(host, []).append(v)
 
     done = [v for _, _, _, v in runs
@@ -382,20 +563,77 @@ def main() -> int:
         print(f"  {v['status']:>11}  {v['playbook']}@{host}"
               f"  changes={nchg}  {v['detail'][:100]}")
 
+    ap_state = st.setdefault("apply", {})
     for host, items in sorted(hosts.items()):
         actionable = [v for v in items if v["status"] in ("drift", "error")]
         skipped = [v for v in items if v["status"] == "unreachable"]
         card_id = f"{CARD_PREFIX}{host}"
         hs = hstate.setdefault(host, {})
+        apply_notes = []
+
+        # ---- phase 2: whitelisted auto-apply -------------------------
+        if AUTO_APPLY and yaml is not None:
+            suspended = ap_state.get("suspended", {})
+            for v in list(actionable):
+                if v.get("status") != "drift":
+                    continue
+                pair = f"{v['pb_path']}@{host}"
+                if pair in suspended:
+                    v["detail"] += (f" [auto-apply suspended: "
+                                    f"{suspended[pair]}]")
+                    continue
+                ok, why, mods = classify_apply(
+                    v, playbook_module_map(v["pb_path"]))
+                if not ok:
+                    v["detail"] += f" [auto-apply skipped: {why}]"
+                    continue
+                res = run_apply(v["pb_path"], host, v["apply_var"])
+                if res["rc"] != 0:
+                    _apply_fail(ap_state, pair,
+                                f"apply rc={res['rc']}")
+                    sys.stderr.write(
+                        f"converge-check: apply {v['pb_path']}@{host} "
+                        f"rc={res['rc']}\n{res['out'][-1500:]}\n")
+                    apply_notes.append(
+                        f"- auto-apply FAILED {v['playbook']}@{host} "
+                        f"rc={res['rc']} — left on digest")
+                    continue
+                v2 = run_check(v["pb_path"], host, v["apply_var"])
+                if v2.get("status") == "clean":
+                    ap_state.get("failures", {}).pop(pair, None)
+                    actionable.remove(v)
+                    apply_notes.append(
+                        f"- auto-applied {v['playbook']}@{host} — "
+                        f"verified clean ({', '.join(mods)})")
+                else:
+                    _apply_fail(ap_state, pair,
+                                f"drift remains after apply "
+                                f"(recheck={v2.get('status')})")
+                    v["detail"] += (" [auto-apply ran; drift remains — "
+                                    "see journal]")
+                    apply_notes.append(
+                        f"- auto-applied {v['playbook']}@{host} but "
+                        f"drift remains (recheck={v2.get('status')})")
+        elif AUTO_APPLY and yaml is None:
+            sys.stderr.write("converge-check: pyyaml missing — "
+                             "auto-apply disabled this run\n")
+
+        if apply_notes:
+            for n in apply_notes:
+                print(f"  {host}: {n}")
 
         if not actionable:
             if skipped:
                 print(f"  {host}: all reachable checks clean "
                       f"({len(skipped)} unreachable — portable host)")
             if card_state(card_id) == "open":
-                comment(card_id,
-                        f"[converge-check {ts}] {host} converged — "
-                        f"all --check --diff runs clean. Closing.")
+                close_text = (f"[converge-check {ts}] {host} converged — "
+                              f"all --check --diff runs clean. Closing.")
+                if apply_notes:
+                    close_text = ("[converge-check] auto-apply "
+                                  "results:\n" + "\n".join(apply_notes)
+                                  + "\n\n" + close_text)
+                comment(card_id, close_text)
                 ok, msg = post("/action", {"id": card_id, "do": "close",
                                            "from": "chaba"})
                 if not ok:
@@ -412,6 +650,10 @@ def main() -> int:
         card_ok = ensure_card(host, actionable)
         if not card_ok:
             continue
+        if apply_notes:
+            comment(card_id,
+                    f"[converge-check {ts}] auto-apply results on {host}:\n"
+                    + "\n".join(apply_notes))
         if sig != hs.get("signature", ""):
             comment(card_id, digest_comment(host, actionable, ts))
             hs["signature"] = sig
