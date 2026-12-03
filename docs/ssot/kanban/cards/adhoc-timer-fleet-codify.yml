@@ -1,7 +1,7 @@
 id: adhoc-timer-fleet-codify
 title: Codify ~60 ad-hoc fleet timers into ssot.jobs.yml / owning playbooks (OPS-1680 leftover)
 column: doing
-updated: 2026-12-03 14:55
+updated: 2026-12-03 14:59
 brief: Timer census found ~60 hand-installed systemd timers with no ssot.jobs.yml entry; fleet-duplicated ones (runner-tools-converge
   x5, devin-watchdog x4, fleet-restic x3...) drift invisibly. Reconcile per-timer ownership, codify the fleet set,
   install via render-jobs.py.
@@ -62,6 +62,8 @@ action:
   lane_source: kw
   runner: con01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-03 14:59
 comms:
 - at: 2026-12-03 14:26
   from: chaba
@@ -107,6 +109,10 @@ comms:
     kk-mac-status x2, ocb-bridge idc02 + verified single-host timers), 4 playbook-managed (fleet-restic x5 hosts
     via fleet-restic.yml role; runner-agent via agent-runner.yml — deliberately not jobs), 8 system-scope exceptions,
     3 unverified macbook, 1 RETIRE (dell ada-ocb-bridge-sync — Ex'
+- at: 2026-12-03 14:59
+  from: chaba
+  text: 'merge-sweep: devin-task-20261203-142856-from-ops-1680-phase-a-sweep-20 no longer active on con01 but card
+    still says running — sweeping its branch'
 ref: OPS-1691
 claim:
   since: 2026-12-03 14:27
