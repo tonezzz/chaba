@@ -1,6 +1,6 @@
 id: command-lane-systemone-backoff
 title: 'command_lane: circuit-break /v1/systemone calls on failure (ada-voice)'
-column: backlog
+column: doing
 updated: 2026-12-03 16:12
 brief: ada-dev shadow-mode command_lane storms a saturated /v1/systemone backend every ~8s with no failure memory
   — add backoff/circuit breaker.
@@ -38,9 +38,11 @@ spec: 'Found 2026-12-02/03 during the Jev fleet assessment: ada-dev.service on t
 action:
   type: dispatch
   repo: ada-voice
-  status: queued
+  status: running
   lane: devin
   lane_source: fallback
+  runner: tony-dell
+  attempts: 1
 ref: OPS-1674
 comms:
 - at: 2026-12-03 09:53
@@ -56,4 +58,12 @@ comms:
   from: chaba
   text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-claim: {}
+- at: 2026-12-03 16:12
+  from: tony-dell
+  text: claimed
+- at: 2026-12-03 16:12
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+claim:
+  since: 2026-12-03 16:12
