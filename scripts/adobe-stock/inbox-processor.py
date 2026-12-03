@@ -29,7 +29,7 @@ PICKER_DIR = Path.home() / "adobe-work/picker"
 LAND = Path(__file__).resolve().parent / "land-render.py"
 CAMPAIGN = "AS-2026-11-05-REMOTE-WORK-001"
 REMOTE = os.environ.get("ADA_ADOBE_STOCK_REMOTE", "gdrive:ada-nest/adobe-stock")
-GEMINI_MODEL = "gemini-2.5-flash-image"
+GEMINI_MODEL = "gemini-3.1-flash-image"  # ADA-1644: gateway has no 2.5-flash-image
 
 
 def log(msg: str) -> None:
