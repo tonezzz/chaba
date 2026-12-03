@@ -1,7 +1,7 @@
 id: llm-key-hygiene-dead-keys-cleanup-df40a4
 title: llm-key-hygiene-dead-keys-cleanup
 column: done
-updated: 2026-12-03 17:33
+updated: 2026-12-03 18:39
 priority: medium
 note: 'Found by verify-llm-keys.yml fleet run (SEC-1689 P1, PR #290). Dead credentials sitting in declared secrets
   slots — cleaned 2026-12-03 where consumer-free; one repoint applied.'
@@ -127,6 +127,18 @@ comms:
   text: "auto-merge not done: push: Authorized access only. All activity may be monitored and reported.\nremote:
     error: refusing to update checked out branch: refs/heads/master        \nremote: error: By default, updating
     the current bran — close will block until merged"
+- at: 2026-12-03 18:39
+  from: devin
+  text: 'Follow-up fixes this session:
+
+
+    1. tony-ha/backend.env GEMINI_API_KEY → …2K7CmQ (free key); ada-ha-tony restarted. CORRECTION: …4r9XlQ is NOT
+    billing-dead — probes 200 on gemini-3.5-flash-lite (only pro models 429). Repoin''ted anyway per Tony — backend
+    now on free tier until billing settles.
+
+
+    2. NEW FIND: 4 undeclared idc03 backend.env files held DEAD OpenRouter keys — michael-ha/ada-ha/tony-ha (…f05528)
+    + kk-ha (…63c966), all 401. Repointed OPENROUTER_API_KEY → fleet …75b810; restarted 8 consume'
 action:
   type: dispatch
   status: done
