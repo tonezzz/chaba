@@ -38,8 +38,8 @@ the binary (default: PATH then /usr/bin — the tony-dell system ansible
 is the canonical scheduled-job controller), CONVERGE_AUTO_APPLY=0
 disables phase-2 auto-apply. --emit-fixtures [PATH] appends consultant
 fixture rows (fixtures/consultant-tasks.jsonl shape) for every drift
-verdict — default reports/converge-review/converge-review-latest.jsonl
-(gitignored; promote into fixtures/ deliberately).
+verdict — default reports/converge-review/converge-review.jsonl
+(append log, gitignored; promote into fixtures/ deliberately).
 """
 import hashlib
 import json
@@ -411,7 +411,7 @@ def _emit_fixtures_arg():
                     not sys.argv[i + 1].startswith("-"):
                 return sys.argv[i + 1]
             return str(REPO / "reports" / "converge-review" /
-                       "converge-review-latest.jsonl")
+                       "converge-review.jsonl")
     return None
 
 
