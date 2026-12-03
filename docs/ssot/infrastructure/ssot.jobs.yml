@@ -2452,6 +2452,104 @@ jobs:
     ansible-disk-headroom (07:25) so the two fleet guards run back-to-back
     after the runner-tool guard. Declare + render + install with
     render-jobs.py --host tony_dell --ids ansible-fleet-services --install.'
+# OPS-1692: scheduled lane for the board-notify audit playbooks that were
+# orphaned (zero ssot.jobs refs, Phase-2 design 2026-11-25 never finished).
+# All read-only; board_notify=true gives each playbook's built-in
+# fingerprint-deduped card alerts. Staggered 08:10-09:50 after the morning
+# guard cluster. verify-llm-keys stays manual (idc03-scoped spike with
+# real key probes); ssh-mesh-verify is a localhost contract gate — its
+# failures surface via job-health-sweep, no board_notify needed.
+- id: ansible-stale-checkouts
+  name: Ansible stale-checkout audit (exec checkout drift -> board card)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 08:10:00'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/audit-stale-checkouts.yml'
+  exec: /usr/bin/ansible-playbook playbooks/audit-stale-checkouts.yml -e board_notify=true
+  note: 'Daily read-only exec-checkout drift audit (behind/diverged/dirty/
+    locked checkouts fleet-wide). Alerts via its built-in board_notify ->
+    card ansible-stale-checkouts, fingerprint-deduped. Reports to
+    reports/ansible-benchmark/stale-checkouts/. Declare + render + install
+    with render-jobs.py --host tony_dell --ids ansible-stale-checkouts --install.'
+- id: ansible-ssh-mesh-verify
+  name: Ansible SSH mesh contract gate (declared access vs live probes)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 08:30:00'
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/ssh-mesh-verify.yml'
+  exec: /usr/bin/ansible-playbook playbooks/ssh-mesh-verify.yml
+  note: 'Daily read-only SSH access contract gate (SYS-0032) — probes the
+    declared inventory SSH contract from the controller via BatchMode ssh.
+    No board_notify by design: nonzero exit surfaces via job-health-sweep
+    as a declared-job failure. Declare + render + install with
+    render-jobs.py --host tony_dell --ids ansible-ssh-mesh-verify --install.'
+- id: ansible-host-software
+  name: Ansible host-software capability audit (ssot.host-software -> board card)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 08:50:00'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/verify-host-software.yml'
+  exec: /usr/bin/ansible-playbook playbooks/verify-host-software.yml -e board_notify=true
+  note: 'Daily read-only R7 capability audit — probes declared
+    ssot.host-software.yml capabilities per host, alerts via board_notify
+    -> card ansible-host-software-alert. Was in the 2026-11-25 Phase-2
+    design scope but never got a job entry. Declare + render + install
+    with render-jobs.py --host tony_dell --ids ansible-host-software --install.'
+- id: ansible-log-shipper-audit
+  name: Ansible log-shipper audit (unit/timer/journal drift -> board card)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 09:10:00'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/audit-log-shipper.yml'
+  exec: /usr/bin/ansible-playbook playbooks/audit-log-shipper.yml -e board_notify=true
+  note: 'Daily read-only fleet log-shipper audit — compares live unit/
+    timer/journal state against ssot.jobs.yml + log-digest-standard,
+    alerts via board_notify -> card ansible-log-shipper-alert.
+    Declare + render + install with render-jobs.py --host tony_dell
+    --ids ansible-log-shipper-audit --install.'
+- id: ansible-mcp-verify
+  name: Ansible fleet MCP server verification (per-host probe -> board card)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 09:30:00'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/audit-mcp-verify.yml'
+  exec: /usr/bin/ansible-playbook playbooks/audit-mcp-verify.yml -e board_notify=true
+  note: 'Daily read-only fleet MCP verification — runs
+    verify-all-mcp-servers.py per host with chaba checkout, renders
+    reports, alerts via board_notify -> card ansible-mcp-verify-alert.
+    Fleet counterpart to the GH workflow that cannot reach tailnet.
+    Declare + render + install with render-jobs.py --host tony_dell
+    --ids ansible-mcp-verify --install.'
+- id: ansible-worktree-audit
+  name: Ansible worktree/checkout hygiene audit (-> board card)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 09:50:00'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/audit-worktrees.yml'
+  exec: /usr/bin/ansible-playbook playbooks/audit-worktrees.yml -e board_notify=true
+  note: 'Daily read-only git worktree/checkout hygiene audit — discovers
+    chaba checkouts + worktrees per host, applies declarative role/dirty
+    policy, alerts via board_notify -> card ansible-worktree-audit-alert.
+    Read-only; never fetches/cleans/resets. Declare + render + install
+    with render-jobs.py --host tony_dell --ids ansible-worktree-audit --install.'
 - id: config-drift-audit
   name: Ansible host-config drift audit (report-mode playbook sweep -> board card)
   host: tony_dell

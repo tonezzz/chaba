@@ -1,0 +1,9 @@
+[Unit]
+Description=Ansible log-shipper audit (unit/timer/journal drift -> board card) (job:ansible-log-shipper-audit, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/audit-log-shipper.yml
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/ansible-playbook playbooks/audit-log-shipper.yml -e board_notify=true
+WorkingDirectory=%h/CascadeProjects/chaba/ansible

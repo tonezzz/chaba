@@ -1,0 +1,9 @@
+[Unit]
+Description=Ansible host-software capability audit (ssot.host-software -> board card) (job:ansible-host-software, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/verify-host-software.yml
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/ansible-playbook playbooks/verify-host-software.yml -e board_notify=true
+WorkingDirectory=%h/CascadeProjects/chaba/ansible
