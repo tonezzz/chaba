@@ -2276,11 +2276,14 @@ jobs:
   on_calendar: '*-*-* 03:30:00'
   persistent: true
   timeout: 2h
-  exec: /bin/bash -c 'cd %h/CascadeProjects/chaba && exec /usr/bin/python3 -m pytest tests -q'
+  exec: /bin/bash -lc '%h/CascadeProjects/chaba/scripts/ops/run-chaba-pytest-suite.sh'
   note: 'OPS-0127 — the dispatch merge gate runs only a 12-file smoke set
-    (~60s); this is the full-suite signal (1549 tests, ~1h on tony-omen).
+    (~60s); this is the full-suite signal (~3k tests, ~30-40m on tony-omen).
     Failure -> unit fails -> timer-sentinel timer-alert card. Runs in the
-    job-exec checkout kept current by chaba-repo-sync. Added 2026-11-17.'
+    job-exec checkout kept current by chaba-repo-sync. Uses pinned
+    ~/.venvs/chaba-pytest (--system-site-packages) via
+    scripts/ops/run-chaba-pytest-suite.sh with preflight dep check
+    (ops-pytest-suite-pinned-env). Added 2026-11-17.'
 - id: ada-transcript-archive
   name: Ada transcript deep-archive to NotebookLM (weekly)
   host: idc03
@@ -2491,6 +2494,26 @@ jobs:
     docs/ssot/jobs/ada/2026-11-30-nlm-deep-tier-watch.yml. State
     ~/.cache/nlm-queue-watch.json. Declare + render + install with
     render-jobs.py --host idc03 --ids nlm-queue-watch --install.'
+- id: aihub-devin-usage-freshness
+  name: AI Hub Devin usage dump freshness (bridge capture staleness)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 00/6:17:00'
+  persistent: true
+  timeout: 5m
+  expected_alert_exit: true
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/check-aihub-devin-usage-freshness.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/check-aihub-devin-usage-freshness.py --host tony-dell --warn-hours 24 --crit-hours 48
+  note: 'Read-only freshness check for the latest Devin usage page-dump on
+    tony-dell (AI Hub bridge). Selects newest dump by URL /settings/usage and
+    receivedAt (filename fallback). Exit 0/1/2/3 = ok/warn/crit/error;
+    expected_alert_exit keeps warn/crit from being read as a broken unit.
+    Warn >=24h, crit >=48h. Requires SSH BatchMode access to tony-dell and
+    recent dumps under ~/.local/ai-hub/page-dumps/. Companion tools:
+    scripts/devin/capture_aihub_dump.py (queue+wait capture) and
+    read_gcp_quota_dump.py --url-contains /settings/usage (robust read).
+    Declare + render + install with
+    render-jobs.py --host tony_dell --ids aihub-devin-usage-freshness --install.'
 
 related_files:
 - scripts/render-jobs.py
