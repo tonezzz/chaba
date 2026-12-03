@@ -18,7 +18,7 @@ STAMP="$(date +%Y%m%d-%H%M)"
 SSH="ssh -o BatchMode=yes -o ConnectTimeout=10"
 
 # Hosts to sweep. tony-omen handled locally (no self-ssh needed).
-HOSTS=(idc03 idc02 con01 tony-dell mn01 tony-omen)
+HOSTS=(idc03 idc02 con01 tony-dell mn01 tony-omen tony-macbook)
 
 # Credential-shaped paths, relative to $HOME — same set as idc03's script.
 PATHS=(.config/secrets .ssh .config/rclone .config/camwall.env
