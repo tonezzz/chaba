@@ -1,7 +1,7 @@
 id: embed-pool-degraded-ollama-fleet
 title: embed-pool degraded — 1 healthy upstream, embed retry storm heating idc03
-column: backlog
-updated: 2026-12-03 10:21
+column: done
+updated: 2026-12-03 10:30
 brief: 'Found while digging MEM-1646 follow-up (device-telemetry-prune delete-batch timeout 2026-12-02 04:28). embed-pool-shim
   :11436 is running degraded: only ONE primary upstream (100.75.102.88:11434, last embed 13.3s), deferred tier 100.123.163.11
   (~8.3s) + 100.72.146.39 (0 wins ever) + kk-mac shim (99 consec fails, parked — kk-mac offline). Pool timeout_s=16;
@@ -35,3 +35,15 @@ comms:
     (Gemini ada-dev-2 budget cap, OR :free daily cap, kk-mac dead) cascaded chat traffic there: 27 /api/chat in
     30min at 10-28min each, 37 queued conns, callers retrying — this (not just embed backlog) drove load 45 + swap-full
     + 09:40 OOM + mddb-ops starvation. FIX DEPLOYED: PR #281 mer'
+- at: 2026-12-03 10:30
+  from: devin
+  text: 'RESOLVED-INVESTIGATION 10:35 — storm is over, root cause identified. Pool archaeology via systemd drop-ins:
+    the 25h 504 storm (since 2026-12-01 18:00) ran while defer tier was con01 (~12s, too slow for 16s timeout) +
+    kk-mac (dead). MEM-1576 fix deployed yesterday 17:14 via ansible idc03-embed-offload.yml re-added idc02 to deferred
+    tier — idc02 now answers embeds in ~269ms warm. Current state: 0 embed failures across mddb/mddb-ops/mddb-cms
+    in last 30-50min (last fails 09:37-10:01); primary tony-o'
+- at: 2026-12-03 10:30
+  from: devin
+  text: closed by devin
+action:
+  status: done
