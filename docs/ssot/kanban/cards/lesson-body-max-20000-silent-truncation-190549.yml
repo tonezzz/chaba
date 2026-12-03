@@ -1,0 +1,31 @@
+id: lesson-body-max-20000-silent-truncation-190549
+title: lesson BODY_MAX=20000 silent truncation — /lesson re-file loses lesson tails
+column: backlog
+updated: 2026-12-03 08:32
+brief: 'board-api validate_event truncates ev.body to publication.BODY_MAX=20000; /lesson sends content html-escaped
+  so any lesson whose escaped body >20000 chars is silently cut before the wiki write — permanent tail loss. Found
+  2026-12-03: 6 large lessons truncated during a 165-lesson polish re-file; all restored via /wiki/page raw wikitext.
+  Latent victim: lesson-34d534c1f525.'
+priority: high
+tags:
+- lesson
+- board-api
+- data-loss
+- bug
+spec: 'Bug: scripts/board/publication.py BODY_MAX=20000 + validate_event ev["body"]=body_text[:BODY_MAX] applies
+  to kind=lesson events from /lesson. /lesson callers send html-escaped wikitext, so the cap trips at ~15-19k wikitext
+  chars. Silent data loss — write returns success.
+
+
+  Evidence + repair trail: docs/ssot/jobs/education/2026-12-03-lesson-polish-pass.yml (6 lessons truncated byte-exact
+  at html_to_wikitext(escape(content)[:20000]), restored via POST /wiki/page raw wikitext).
+
+
+  Fix options: (a) raise BODY_MAX or exempt kind=lesson; (b) meta.format=wikitext passthrough on /lesson; (c) both.
+  MDDB chaba-lessons mirror for the 6 repaired lessons still holds truncated revisions — needs resync once fixed.
+  Verify: re-file a >20k-escaped lesson, confirm op:get returns full body.'
+ref: OPS-1672
+comms:
+- at: 2026-12-03 08:32
+  from: devin
+  text: filed by lesson-polish-run dispatch 2026-12-03
