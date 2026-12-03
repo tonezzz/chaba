@@ -18,6 +18,12 @@
 #   scripts/ansible-run.sh playbooks/wifi-profiles.yml -e wifi_apply=true --limit tony-omen
 #   scripts/ansible-run.sh ad idc03 -m ping
 #
+# Run ledger (OPS-1680 phase C): every invocation appends one sanitized
+# JSONL record (playbook, limit, apply flag, card_id, rc, duration — extra-var
+# VALUES are never recorded) to ~/.local/state/chaba/ansible-runs.jsonl via
+# scripts/ops/ansible-ledger.py; gated applies (apply var + card_id) also
+# post a board-api comment to that card. Disable with ANSIBLE_LEDGER=off.
+#
 # Scheduled jobs are exempt by design: tony-dell's system ansible
 # (/usr/bin/ansible-playbook, core 2.20) is the canonical controller for
 # them — config-drift-audit.py already runs playbooks with cwd=ansible/.
@@ -60,4 +66,14 @@ fi
 
 export ANSIBLE_CONFIG="$ANSIBLE_DIR/ansible.cfg"
 cd "$ANSIBLE_DIR"
-exec "$BIN" "$@"
+
+# Run, capture rc + duration, ledger the run, preserve exit code.
+# Ledger failure must never fail the ansible run it records.
+start_s="$(date +%s)"
+rc=0
+"$BIN" "$@" || rc=$?
+dur_s=$(( $(date +%s) - start_s ))
+python3 "$REPO/scripts/ops/ansible-ledger.py" record \
+  --bin "$BIN" --rc "$rc" --dur "$dur_s" --cwd "$ANSIBLE_DIR" -- "$@" \
+  >/dev/null 2>&1 || true
+exit "$rc"

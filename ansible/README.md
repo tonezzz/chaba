@@ -4,6 +4,12 @@ Ansible scaffold for the chaba fleet. Companion to (not a replacement for)
 `scripts/audit-hosts.py` + `docs/ssot/infrastructure/ssot.audit.hosts.yml`
 — the audit runner *observes* drift; Ansible *converges* declared state.
 
+Canonical agent/ad-hoc entrypoint: `scripts/ansible-run.sh` (pins
+`ansible.cfg`, enforces core >= 2.20, and appends every run to the JSONL
+ledger `~/.local/state/chaba/ansible-runs.jsonl` — gated applies also post
+a board-api comment to `card_id`; see
+`docs/ssot/infrastructure/ssot.ansible-change-procedure.yml#run_ledger`).
+
 ## Layout
 
 ```
