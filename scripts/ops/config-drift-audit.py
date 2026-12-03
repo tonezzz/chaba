@@ -92,9 +92,8 @@ APPLY_VARS = {
 
 def apply_hint(v: dict) -> str:
     """Copy-paste remediation command for one drifted audit verdict."""
-    base = ("cd ~/CascadeProjects/chaba/ansible && ansible-playbook "
-            f"-i inventory/hosts.yml playbooks/{v['playbook']} "
-            f"--limit {v['host']}")
+    base = ("cd ~/CascadeProjects/chaba && scripts/ansible-run.sh "
+            f"playbooks/{v['playbook']} --limit {v['host']}")
     var = APPLY_VARS.get(v["playbook"])
     if var is None:
         return (f"no converge playbook — investigate {v['host']} "

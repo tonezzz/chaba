@@ -205,16 +205,60 @@
       when: tony_dell_base_apply | bool
       notify: reload systemd
 
-    - name: Assert codified unit enablement
+    - name: Assert codified unit enablement (enabled units)
       ansible.builtin.systemd:
         name: "{{ item.key }}"
-        enabled: "{{ item.value }}"
+        enabled: true
         daemon_reload: true
       become: true
-      loop: "{{ dell_unit_enable | dict2items }}"
+      loop: "{{ dell_unit_enable | dict2items | selectattr('value') | list }}"
       loop_control:
         label: "{{ item.key }}"
       when: tony_dell_base_apply | bool
+
+    # enabled:false can't use the systemd module — on a static unit
+    # (no [Install], e.g. timer-triggered sync-to-hdd.service) it reports
+    # changed forever. The real drift is stray *.wants symlinks, so check
+    # those directly; converged state = no wants entry at all.
+    - name: Find systemd wants dirs (stray enablement symlinks live here)
+      ansible.builtin.find:
+        paths:
+          - /etc/systemd/system
+          - /run/systemd/system
+          - /home/tony/.config/systemd/user
+        patterns: "*.wants"
+        file_type: directory
+      register: dell_wants_dirs
+      become: true
+      check_mode: false
+
+    - name: Find stray enablement symlinks for disabled units
+      ansible.builtin.find:
+        paths: "{{ dell_wants_dirs.files | map(attribute='path') | list }}"
+        patterns: "{{ item.key }}"
+        file_type: link
+      loop: "{{ dell_unit_enable | dict2items | rejectattr('value') | list }}"
+      loop_control:
+        label: "{{ item.key }}"
+      register: dell_stray_links
+      become: true
+      check_mode: false
+      when: (dell_wants_dirs.files | length) > 0
+
+    - name: Remove stray enablement symlinks for disabled units
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ dell_stray_links.results | default([])
+               | map(attribute='files') | flatten
+               | map(attribute='path') | list }}"
+      loop_control:
+        label: "{{ item }}"
+      become: true
+      when:
+        - tony_dell_base_apply | bool
+        - (dell_stray_links.results | default([])
+           | map(attribute='files') | flatten | length) > 0
 
     - name: Deploy root-owned /usr/local/bin scripts
       ansible.builtin.copy:
@@ -310,12 +354,16 @@
              | map(attribute='exists')
              | select('equalto', false)
              | list | length }}
+        dell_stray_link_count: >-
+          {{ dell_stray_links.results | default([])
+             | map(attribute='files') | flatten | length }}
 
     - name: Resolve drift verdict
       ansible.builtin.set_fact:
         dell_drift_yes: >-
           {{ (dell_etc_missing | int) > 0
              or (dell_junk.matched | default(0) | int) > 0
+             or (dell_stray_link_count | default(0) | int) > 0
              or (dell_sudo_nopass.rc | default(1) | int) == 0 }}
 
     - name: Emit drift-audit verdict
@@ -323,7 +371,7 @@
         msg: >-
           DRIFT-AUDIT playbook=tony-dell-base.yml host={{ inventory_hostname }}
           drift={{ 'yes' if dell_drift_yes | bool else 'no' }}
-          detail={{ ((dell_etc_missing | int) ~ ' target(s) missing, ' ~ (dell_junk.matched | default(0) | int) ~ ' junk file(s)' ~ (', NOPASSWD:ALL sudo active' if (dell_sudo_nopass.rc | default(1) | int) == 0 else '')) if dell_drift_yes | bool else 'in sync' }}
+          detail={{ ((dell_etc_missing | int) ~ ' target(s) missing, ' ~ (dell_junk.matched | default(0) | int) ~ ' junk file(s)' ~ ((', ' ~ (dell_stray_link_count | default(0) | int) ~ ' stray enablement link(s)') if (dell_stray_link_count | default(0) | int) > 0 else '') ~ (', NOPASSWD:ALL sudo active' if (dell_sudo_nopass.rc | default(1) | int) == 0 else '')) if dell_drift_yes | bool else 'in sync' }}
 
   handlers:
     - name: reload systemd

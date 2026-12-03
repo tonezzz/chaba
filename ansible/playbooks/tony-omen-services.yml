@@ -282,6 +282,7 @@
         owner: tony
         group: tony
         mode: "0600"
+      register: omen_yomi_api_env_write
       when: tony_omen_services_apply | bool
 
     - name: Write yomi-process secrets env file
@@ -369,7 +370,9 @@
         state: restarted
         daemon_reload: true
       become: true
-      when: tony_omen_services_apply | bool
+      when:
+        - tony_omen_services_apply | bool
+        - omen_yomi_api_env_write is changed
 
     # ---------- report: post-change verification ----------
     - name: Report codified unit states
