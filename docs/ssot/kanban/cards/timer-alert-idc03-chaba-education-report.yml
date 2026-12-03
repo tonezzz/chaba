@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-03 07:53) of `chaba-education-report.service` on `idc03` result=exit-code — investigate journal:
-  `journalctl --user -u chaba-education-report.service` on the host. See CMS `timer-timeline-idc03`.'
+note: 'Last run (12-03 07:53) of `chaba-education-report.service` on `idc03` result=exit-code — investigate
+  journal: `journalctl --user -u chaba-education-report.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: KNB-1671
 comms:
 - at: 2026-12-03 08:07
@@ -17,4 +17,14 @@ comms:
 - at: 2026-12-03 08:17
   from: devin
   text: '[still suspicious] Last run (12-03 07:53) of `chaba-education-report.service` on `idc03` result=exit-code
-    — investigate journal: `journalctl --user -u chaba-education-report.service` on the host. See CMS `timer-timeline-idc03`.'
+    — investigate journal: `journalctl --user -u chaba-education-report.service` on the host. See CMS
+    `timer-timeline-idc03`.'
+- at: 2026-12-03 13:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: Investigate the failure of the chaba-education-report.service timer on host idc03, which exited
+  with a non-zero code on 12-03 at 07:53. SSH into idc03 and inspect the user journal using 'journalctl
+  --user -u chaba-education-report.service', cross-referencing CMS timer-timeline-idc03 as needed. Fix
+  the underlying issue causing the exit-code failure and ensure the service runs successfully. The done-condition
+  is verified when 'systemctl --user status chaba-education-report.service' or a manual trigger shows
+  a clean exit (status 0) and the recent logs show no lingering errors.
