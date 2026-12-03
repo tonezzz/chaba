@@ -1,0 +1,103 @@
+title: lesson-polish pass 2026-12-03 — 166 flags cleared at scale; BODY_MAX=20000 silent-truncation bug found + 6 lessons restored
+subtitle: standing lesson-polish-run dispatch; first mass-overdue cohort (165 lessons aligned by the 2026-11-25 bulk re-file) handled with staggered next_review + a raw-wikitext repair path
+icon: education
+version: 1
+
+card: lesson-polish-run
+date: 2026-12-03
+dispatch: 20261203-074225-recurring-lesson-polish-pass-q
+attempt: 7 (attempt 6 on 2026-12-02 cleared 7 flags)
+
+summary: |
+  Re-audited via POST /lesson {op:list, content:1} (240 lessons, wiki-primary
+  store — corpus +2 since 12-02) and applied scripts/lessons-audit.py
+  audit_one — 166 R1/R3/R4-flagged lessons, the largest set yet:
+  165x R1:overdue ALL with next_review=2026-12-02 + 1x R3:no-pointer
+  (lesson-729dc156d0ac jev-decision-layer-fleet-assessment, filed
+  post-audit). No R4:orphan, no R1:level-invalid.
+
+  The 165 overdue share one cause: a bulk re-file on 2026-11-25 stamped
+  next_review=2026-12-02 uniformly (163 lessons carry meta.updated
+  2026-11-25), so the whole cohort came due the same day. Re-filing them
+  all to one date would re-create the same mass-flag every week, so this
+  pass STAGGERED next_review across 7 days (2026-12-10..2026-12-16,
+  ~21-28/day via sha1(slug)%7) — self-perpetuating IF future passes keep
+  the same rule: nr = today+7 + sha1(slug) % NR_SPREAD.
+
+  During verification, 6 re-filed lessons showed content-length loss.
+  Root cause found: board-api validate_event() truncates ev["body"] to
+  publication.BODY_MAX=20000 chars, and /lesson sends content
+  html-escaped — any lesson whose ESCAPED body exceeds 20000 chars is
+  silently cut before html_to_wikitext + the wiki edit. Reproduced
+  byte-exact: html_to_wikitext(escape(content)[:20000]) == stored
+  truncation for all 6. This is silent data loss (lost Thai sections,
+  SSOT pointers, whole follow-up sections) and a LATENT bug: any
+  /lesson re-file of an oversized lesson truncates it. Lesson
+  lesson-34d534c1f525 is the known un-hit victim (escaped >20000, not
+  flagged today).
+
+  Repair: the 6 were restored byte-identical via POST /wiki/page raw
+  wikitext writes (the guarded door admits Education: titles, 200KB
+  limit, no validate_event) reconstructing template+body+categories
+  exactly as WikiLessonSink._wikitext emits. Caveat: /wiki/page does
+  NOT sync the MDDB chaba-lessons mirror — the mirror keeps truncated
+  revisions for these 6 until a code fix lands (raise BODY_MAX or add a
+  format=wikitext passthrough on /lesson). Wiki is canonical.
+
+per_lesson_actions:
+  - |
+    165x R1:overdue -> /lesson re-file: {topic, level, source, status,
+    content: html.escape(stored wikitext), next_review=STAGGERED
+    (2026-12-10..16 via sha1(slug)%7), from:"devin"}. no_th=True on
+    Thai-bearing bodies (skips _gemini_thai, prevents duplicate
+    === ไทย ===) and on the 2 Thai-free meta.no_th-exempt lessons
+    (a20f0c2294e2, e1eabf680d4b); no_th omitted on the other 20
+    Thai-free non-exempt lessons so the door's free LiteLLM translation
+    could run — it degraded soft again (0 appended), so they stay
+    Thai-free with NO wrongful exemption minted.
+  - |
+    lesson-729dc156d0ac jev-decision-layer-fleet-assessment (R3):
+    additive "SSOT/KB pointer:" line inserted inside the EN body before
+    the ---- / === ไทย === tail (canonical fleet/job state in
+    ssot.audit.hosts.yml + ssot.jobs.yml; eval evidence in
+    evals/results/jev/ + MDDB bench/jev-*), then /lesson re-file with
+    next_review preserved at 2026-12-09.
+  - |
+    6x BODY_MAX truncation repair via /wiki/page (see summary):
+    lesson-51569f4faa8f (NCM), lesson-bab732f3fa0b (vps-fleet),
+    lesson-dffe269a27c5 (ada-nest-hardware), lesson-e1eabf680d4b
+    (kanban-shipped-digest, meta.no_th=1 preserved),
+    lesson-f16f13e54382 (Sacred Father), lesson-f9068ebe2181
+    (kk-mac local inference). All verified byte-identical post-write.
+
+verification: |
+  Fresh op:list content=1 after all writes + repairs: 240 lessons,
+  0 R1/R3/R4 polish flags (sig=''), 61 flagged rows = R5 consider-thai
+  x58 + R2 thin x5 (both out of scope; R5 back to pre-pass 58 once the
+  truncated Thai section was restored). Full-fidelity check across all
+  166 re-files: 160 byte-identical, 6 confirmed BODY_MAX truncations
+  (all repaired), 0 other mismatches. Report:
+  docs/reports/lesson-audit/lesson-polish-after-2026-12-03.json.
+  Staged runners: .dispatch-scratch/lesson-polish-20261203.py
+  (--plan/--run/--verify) + lesson-polish-20261203-repair.py.
+
+lessons_for_future_passes: |
+  - NEVER trust a clean /lesson re-file on content >~15K wikitext chars:
+    verify body length after write. html.escape inflates ' " & < > so
+    the 20000-char BODY_MAX trips well below 20K wikitext chars.
+  - Oversized lessons (>20000 escaped) CANNOT be fixed via /lesson at
+    all — use POST /wiki/page raw wikitext (Education: prefix allowed,
+    200KB cap) reconstructing template+body+categories; mirror stays
+    stale until BODY_MAX is raised.
+  - Stagger rule adopted this pass: next_review = today+7 +
+    sha1(slug)%7 days — keeps mass-due cohorts from re-aligning weekly.
+    Copy forward in .dispatch-scratch/lesson-polish-<date>.py.
+  - _gemini_thai free lane still capped — 20 Thai-free non-exempt
+    re-files attempted translation, all degraded soft, no exemptions
+    minted (correct).
+
+followups: |
+  - Card filed for BODY_MAX=20000 silent truncation (data-loss bug +
+    latent victim lesson-34d534c1f525) — needs code fix: raise
+    BODY_MAX, exempt kind=lesson, or add meta.format=wikitext
+    passthrough on /lesson so big lessons round-trip verbatim.
