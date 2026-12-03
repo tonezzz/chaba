@@ -6,6 +6,10 @@ exclude_paths:
   - playbooks/restore-ssh-shell.yml
   # Archived one-off incident/migration playbooks (kept for git history).
   - playbooks/archive/
+  # host_vars are data files, not playbooks — embedded docs carry wiki
+  # syntax like {{#cargo_declare}} that jinja[invalid] misparses
+  # (OPS-1684 false positive red-lining master CI).
+  - inventory/host_vars/
 
 # Baseline profile: the fleet playbooks predates lint enforcement, so
 # high-volume style/idiom rules are warnings (visible, non-blocking).
