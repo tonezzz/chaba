@@ -251,6 +251,33 @@ class FixtureExportTests(unittest.TestCase):
         with mock.patch.object(mod.sys, "argv", ["converge-check.py"]):
             self.assertIsNone(mod._emit_fixtures_arg())
 
+    def test_row_fp_ignores_timestamp_only(self):
+        v = self._verdict()
+        r1 = mod.fixture_row(v, "h", "2026-01-01 00:00", applied=False)
+        r2 = mod.fixture_row(v, "h", "2026-01-02 00:00", applied=False)
+        self.assertEqual(mod._row_fp(r1), mod._row_fp(r2))
+        # a changed policy outcome IS a new case
+        r3 = mod.fixture_row(v, "h", "2026-01-02 00:00", applied=True)
+        self.assertNotEqual(mod._row_fp(r1), mod._row_fp(r3))
+
+    def test_emit_fixture_rows_dedupes(self):
+        v = self._verdict()
+        row_a = mod.fixture_row(v, "h", "day1", applied=False)
+        row_b = mod.fixture_row(v, "h", "day2", applied=False)  # same substance
+        row_c = mod.fixture_row(v, "h", "day3", applied=True)   # outcome flip
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "rows.jsonl"
+            w, s = mod.emit_fixture_rows(out, [row_a])
+            self.assertEqual((w, s), (1, 0))
+            w, s = mod.emit_fixture_rows(out, [row_b, row_c])
+            self.assertEqual((w, s), (1, 1))
+            lines = out.read_text().splitlines()
+            self.assertEqual(len(lines), 2)
+            # corrupt lines in the log don't break dedupe
+            out.write_text(out.read_text() + "not-json\n")
+            w, s = mod.emit_fixture_rows(out, [row_a])
+            self.assertEqual((w, s), (0, 1))
+
 
 if __name__ == "__main__":
     unittest.main()
