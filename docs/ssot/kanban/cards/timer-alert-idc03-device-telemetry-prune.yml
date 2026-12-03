@@ -1,7 +1,7 @@
 id: timer-alert-idc03-device-telemetry-prune
 title: Timer device-telemetry-prune on idc03 failing
 column: backlog
-updated: 2026-12-03 09:40
+updated: 2026-12-03 12:50
 priority: high
 tags:
 - timer-alert
@@ -1411,6 +1411,9 @@ comms:
     md5 47baa9b, py_compile OK. Tonight 04:20 is first run on hardened code. Caveat: 120s x3 attempts may still
     lose to sustained mddb-ops saturation — OPS-1660 (embed pool) remains the root blocker; env DEVICE_TELEMETRY_TIMEOUT_S
     can be raised in ssot.jobs.yml without code change if 120s'
+- at: 2026-12-03 12:50
+  from: devin
+  text: test evidence comment
 spec: Investigate the failure of device-telemetry-prune.service on idc03, which previously exited with an error
   during a high-load window. The runner must inspect the journal via journalctl --user -u device-telemetry-prune.service
   on idc03 to verify if subsequent runs recovered successfully. Constraints are to inspect the specified host and
