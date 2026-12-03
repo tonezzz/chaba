@@ -1,7 +1,7 @@
 id: llm-key-hygiene-dead-keys-cleanup-df40a4
 title: llm-key-hygiene-dead-keys-cleanup
 column: doing
-updated: 2026-12-03 17:14
+updated: 2026-12-03 17:19
 priority: medium
 note: 'Found by verify-llm-keys.yml fleet run (SEC-1689 P1, PR #290). Dead credentials sitting in declared secrets
   slots — cleaned 2026-12-03 where consumer-free; one repoint applied.'
@@ -91,6 +91,10 @@ comms:
 
     - Extra find: undeclared idc03 ~/.config/secrets/ada-ha/backend.env held …dRUCiA — patched live + ada-ha-ada.service
     r'
+- at: 2026-12-03 17:19
+  from: chaba
+  text: 'merge-sweep: devin-task-20261203-164915-llm-key-hygiene-dead-keys-clea no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -99,5 +103,7 @@ action:
   executor_source: queue
   runner: con01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-03 17:19
 claim:
   since: 2026-12-03 16:47
