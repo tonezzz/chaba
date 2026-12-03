@@ -1,7 +1,7 @@
 id: command-lane-systemone-backoff
 title: 'command_lane: circuit-break /v1/systemone calls on failure (ada-voice)'
 column: backlog
-updated: 2026-12-03 09:53
+updated: 2026-12-03 16:11
 brief: ada-dev shadow-mode command_lane storms a saturated /v1/systemone backend every ~8s with no failure memory
   — add backoff/circuit breaker.
 priority: medium
@@ -38,8 +38,18 @@ spec: 'Found 2026-12-02/03 during the Jev fleet assessment: ada-dev.service on t
 action:
   type: dispatch
   repo: ada-voice
+  status: queued
+  lane: devin
+  lane_source: fallback
 ref: OPS-1674
 comms:
 - at: 2026-12-03 09:53
   from: tony
   text: card captured via board-api
+- at: 2026-12-03 16:11
+  from: chaba
+  text: classified as devin (fallback conf 0.16)
+- at: 2026-12-03 16:11
+  from: devin
+  text: queued for processing
+claim: {}
