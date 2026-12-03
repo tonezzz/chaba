@@ -1,0 +1,178 @@
+---
+# verify-llm-keys.yml — READ-ONLY liveness/permission probe for every LLM
+# API key stored on the target host. Spike for the ansible-managed
+# key-inventory pattern (card: llm-key-inventory-verification).
+#
+# What it proves per key, with real HTTP evidence:
+#   LiteLLM virtual keys (sk-…, LITELLM_KEY*) -> GET {gw}/v1/models
+#     200 = valid; 401 = dead/expired; anything else reported raw.
+#   Google AI Studio keys (AIza…, GEMINI_* / raw key files)
+#     -> GET generativelanguage /v1beta/models (auth check, zero spend)
+#     -> POST :generateContent on gemini-2.5-flash-lite (capability check;
+#        429 = quota/budget capped, 403 = model/access denied)
+#
+# Secrets discipline: key values live only in no_log-registered vars.
+# The report prints slot ids (file:var), last-6 fingerprints and HTTP
+# classes — never a key. All probes are check_mode: false +
+# changed_when: false, so --check runs the same evidence path.
+#
+# Spike scope: idc03 only (holds litellm-keys.env, gemini-keys.env,
+# mddb-gemini.env, ada-free/ada-paid/kaewta-paid.env raw stores).
+# Production version extends slot discovery via secrets-config.yml.
+#
+# Usage:
+#   ansible-playbook ansible/playbooks/verify-llm-keys.yml --limit idc03
+#   ansible-playbook ansible/playbooks/verify-llm-keys.yml --check --limit idc03
+
+- name: Verify LLM API keys (read-only probes)
+  hosts: idc03
+  gather_facts: true
+  become: false
+
+  vars:
+    secrets_dir: "{{ ansible_facts['user_dir'] }}/.config/secrets"
+    gw_base: "http://100.102.134.91:4000"          # tailnet bind, not loopback
+    google_base: "https://generativelanguage.googleapis.com"
+    gen_model: "gemini-3.5-flash-lite"             # current-gen probe; 2.5-* 404s on
+                                                   # keys whose projects only serve 3.5
+    key_files: [litellm-keys.env, gemini-keys.env, mddb-gemini.env]
+    raw_key_files: [ada-free.env, ada-paid.env, kaewta-paid.env]
+
+  tasks:
+    # ---------------------------------------------------------- collect
+    - name: Extract key inventory on the host (values stay in no_log)
+      ansible.builtin.shell: |
+        python3 -c '
+        import json, os, re
+        d = os.path.expanduser("~/.config/secrets")
+        files = {{ key_files | to_json }}
+        raw = {{ raw_key_files | to_json }}
+        out = {}
+        for fn in files:
+            p = os.path.join(d, fn)
+            if not os.path.exists(p):
+                continue
+            for line in open(p):
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                v = v.strip().strip(chr(34)).strip(chr(39))
+                if not v or not re.match(r"^(LITELLM_KEY|GEMINI_)", k):
+                    continue
+                out["{}:{}".format(fn, k)] = v
+        for fn in raw:
+            p = os.path.join(d, fn)
+            if not os.path.exists(p):
+                continue
+            v = open(p).read().strip().strip(chr(34)).strip(chr(39))
+            if v:
+                out["{}:RAW".format(fn)] = v
+        print(json.dumps(out))
+        '
+      register: key_extract
+      no_log: true
+      changed_when: false
+      check_mode: false
+
+    - name: Parse inventory into keyring
+      ansible.builtin.set_fact:
+        keyring: "{{ key_extract.stdout | from_json }}"
+      no_log: true
+
+    - name: Split keyring into gateway vs google probes
+      ansible.builtin.set_fact:
+        gw_slots: "{{ keyring | dict2items | selectattr('key', 'search', 'LITELLM_KEY') | list }}"
+        google_slots: "{{ keyring | dict2items | rejectattr('key', 'search', 'LITELLM_KEY') | list }}"
+      no_log: true
+
+    # ------------------------------------------------- gateway probes
+    - name: Probe LiteLLM virtual keys against /v1/models
+      ansible.builtin.uri:
+        url: "{{ gw_base }}/v1/models"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ item.value }}"
+        status_code: [200, 400, 401, 403, 404, 429, 500]
+        timeout: 20
+        return_content: false
+      loop: "{{ gw_slots }}"
+      register: gw_probe
+      no_log: true
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    # ----------------------------------------------- google probes
+    - name: Probe Google keys — model list (auth only, zero spend)
+      ansible.builtin.uri:
+        url: "{{ google_base }}/v1beta/models"
+        method: GET
+        headers:
+          x-goog-api-key: "{{ item.value }}"
+        status_code: [200, 400, 401, 403, 404, 429, 500]
+        timeout: 20
+        return_content: false
+      loop: "{{ google_slots }}"
+      register: gmodels_probe
+      no_log: true
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    - name: Probe Google keys — generateContent capability
+      ansible.builtin.uri:
+        url: "{{ google_base }}/v1beta/models/{{ gen_model }}:generateContent"
+        method: POST
+        headers:
+          Content-Type: "application/json"
+          x-goog-api-key: "{{ item.value }}"
+        body_format: json
+        body:
+          contents:
+            - parts:
+                - text: "ping"
+        status_code: [200, 400, 401, 403, 404, 429, 500, 503]
+        timeout: 45
+        return_content: false
+      loop: "{{ google_slots }}"
+      register: ggen_probe
+      no_log: true
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    # --------------------------------------------------- classify
+    - name: Classify HTTP codes
+      ansible.builtin.set_fact:
+        code_class:
+          200: ok
+          400: bad-request
+          401: invalid
+          403: denied
+          404: no-route
+          429: capped
+          500: upstream-error
+          503: upstream-error
+          -1: unreachable
+          0: unreachable
+
+    - name: Report — LiteLLM virtual keys
+      ansible.builtin.debug:
+        msg: |
+          {% for r in gw_probe.results %}
+          {{ '%-52s' | format(r.item.key) }} fp=…{{ r.item.value[-6:] }}  /v1/models -> {{ r.status }} ({{ code_class.get(r.status | int, 'http-' ~ r.status) }})
+          {% endfor %}
+      no_log: false
+
+    - name: Report — Google keys
+      ansible.builtin.debug:
+        msg: |
+          {% set gm = gmodels_probe.results %}
+          {% set gg = ggen_probe.results %}
+          {% for r in google_slots %}
+          {% set idx = loop.index0 %}
+          {{ '%-52s' | format(r.key) }} fp=…{{ r.value[-6:] }}  models={{ gm[idx].status }}({{ code_class.get(gm[idx].status | int, 'http') }})  gen={{ gg[idx].status }}({{ code_class.get(gg[idx].status | int, 'http') }})
+          {% endfor %}
+      no_log: false
