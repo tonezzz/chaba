@@ -71,6 +71,50 @@
       changed_when: false
       failed_when: false
 
+    - name: Profile - pytest suite preflight
+      ansible.builtin.shell: |
+        set -uo pipefail
+        VENV_PY="${CHABA_PYTEST_PYTHON:-$HOME/.venvs/chaba-pytest/bin/python}"
+        [[ -x "$VENV_PY" ]] || VENV_PY="$(command -v python3)"
+        "$VENV_PY" - <<'PY'
+        import importlib
+        for m in ("pytest","google.genai"):
+            importlib.import_module(m)
+        print("ok")
+        PY
+      args:
+        executable: /bin/bash
+      register: profile_pytest
+      changed_when: false
+      failed_when: false
+      when: unit is search('chaba-pytest-suite')
+
+    - name: Profile - device-telemetry-prune MDDB health
+      ansible.builtin.shell: |
+        set -uo pipefail
+        curl -sS -m 10 http://127.0.0.1:11023/healthz || true
+        echo "---"
+        curl -sS -m 15 -X POST http://127.0.0.1:11023/v1/search           -H 'Content-Type: application/json'           -d '{"collection":"device-telemetry","query":"","limit":1}' | head -c 200
+      args:
+        executable: /bin/bash
+      register: profile_mddb
+      changed_when: false
+      failed_when: false
+      when: unit is search('device-telemetry-prune')
+
+    - name: Profile - kk-external-backup mount/log check
+      ansible.builtin.shell: |
+        set -uo pipefail
+        mount | grep -F '/mnt/kk-exfat-ro' || true
+        echo "---"
+        tail -n 40 "$HOME/var/log/kk-external-backup.log" 2>&1 | tail -n 40
+      args:
+        executable: /bin/bash
+      register: profile_backup
+      changed_when: false
+      failed_when: false
+      when: unit is search('kk-external-backup')
+
     - name: Derive basic classification
       ansible.builtin.set_fact:
         evidence_status: "{{ 'failed' if (svc_status.rc | int) != 0 else 'ok' }}"
@@ -88,6 +132,31 @@
             else 'low'
           }}
 
+    - name: Build profile checks
+      ansible.builtin.set_fact:
+        profile_checks: >-
+          {{
+            ([] +
+            ([{
+              'id':'pytest_preflight',
+              'ok': (profile_pytest.rc | default(1) | int) == 0,
+              'detail': (profile_pytest.stdout_lines | default(['']) | last | default('')),
+              'evidence': 'python import pytest,google.genai'
+            }] if (profile_pytest is defined and not profile_pytest.skipped|default(false)) else []) +
+            ([{
+              'id':'mddb_health',
+              'ok': (profile_mddb.rc | default(1) | int) == 0 and ('---' in (profile_mddb.stdout | default(''))),
+              'detail': (profile_mddb.stdout_lines | default(['']) | last | default(''))[:200],
+              'evidence': 'curl /healthz and /v1/search on 127.0.0.1:11023'
+            }] if (profile_mddb is defined and not profile_mddb.skipped|default(false)) else []) +
+            ([{
+              'id':'backup_mount_log',
+              'ok': (profile_backup.stdout | default('')) is search('/mnt/kk-exfat-ro') and (profile_backup.stdout | default('')) is not search('input/output error'),
+              'detail': (profile_backup.stdout_lines | default(['']) | last | default(''))[:200],
+              'evidence': 'mount + tail ~/var/log/kk-external-backup.log'
+            }] if (profile_backup is defined and not profile_backup.skipped|default(false)) else []))
+          }}
+
     - name: Build normalized evidence artifact
       ansible.builtin.set_fact:
         card_evidence:
@@ -102,19 +171,11 @@
           classification: "{{ evidence_classification | trim }}"
           confidence: "{{ evidence_confidence | trim }}"
           summary: "{{ (svc_journal.stdout_lines | default([]) | select('search', 'ERROR|Error|FAILED|Timeout|Traceback|I/O error') | list | last) | default((svc_status.stdout_lines | default(['no status output']) | last), true) | trim }}"
-          checks:
-            - id: systemd_status
-              ok: "{{ (svc_status.rc | int) == 0 }}"
-              detail: "rc={{ svc_status.rc }}"
-              evidence: "{{ _systemctl_cmd }} status {{ unit }} --no-pager -l"
-            - id: journal_tail
-              ok: "{{ (svc_journal.rc | int) == 0 }}"
-              detail: "{{ (svc_journal.stdout_lines | default([]) | length) }} lines captured"
-              evidence: "{{ _journal_cmd }} -u {{ unit }} -n {{ journal_lines }} --no-pager"
-            - id: timer_info
-              ok: true
-              detail: "{{ (svc_timer.stdout_lines | default([]) | select('search', unit | regex_replace('\\.service$', '.timer')) | list | length) }} timer line(s)"
-              evidence: "{{ _systemctl_cmd }} list-timers {{ unit | regex_replace('\\.service$', '.timer') }}"
+          checks: "{{ [
+            {'id':'systemd_status','ok': (svc_status.rc | int) == 0, 'detail': 'rc=' ~ svc_status.rc, 'evidence': _systemctl_cmd ~ ' status ' ~ unit ~ ' --no-pager -l'},
+            {'id':'journal_tail','ok': (svc_journal.rc | int) == 0, 'detail': ((svc_journal.stdout_lines | default([]) | length) | string) ~ ' lines captured', 'evidence': _journal_cmd ~ ' -u ' ~ unit ~ ' -n ' ~ journal_lines ~ ' --no-pager'},
+            {'id':'timer_info','ok': true, 'detail': ((svc_timer.stdout_lines | default([]) | select('search', unit | regex_replace('\\.service$', '.timer')) | list | length) | string) ~ ' timer line(s)', 'evidence': _systemctl_cmd ~ ' list-timers ' ~ (unit | regex_replace('\\.service$', '.timer'))}
+          ] + (profile_checks | default([])) }}"
           artifacts: []
           recommended_actions: []
           next_green_run_required: "{{ (svc_status.rc | int) != 0 }}"
