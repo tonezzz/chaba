@@ -1,0 +1,86 @@
+{
+  "ok": true,
+  "validated_at": "2026-11-26T13:27:19.040479+00:00",
+  "deterministic": true,
+  "mode": "validate_only — no queue write, no Devin session, no quota spent",
+  "quota": {
+    "remaining_pct": null,
+    "min_required_pct": 30.0
+  },
+  "counts": {
+    "input": 2,
+    "accepted": 2,
+    "rejected": 0
+  },
+  "accepted": [
+    {
+      "task_id": "ada-0012",
+      "task_class": "repo_work",
+      "lane": "devin_cloud",
+      "repo": "ada-voice",
+      "repo_source": "action.repo",
+      "devin_mode": "lite",
+      "card_ref": "ADA-0012",
+      "card_id": "ada-capability-verb-wiring",
+      "source_hash": "61f67370558d",
+      "score_why": "priority medium, untouched 0d",
+      "autonomy": "t1",
+      "risk_flags": [],
+      "quiet_hours": false,
+      "waiting_verdict": {
+        "eligible": false,
+        "reasons": [
+          "no explicit action.target_host/host",
+          "no declared artifact (action.artifact/report/pipeline.goals)",
+          "no declared verifier (auto_done_when/action.verifier/pipeline.goals)",
+          "recoverability class undeclared (R0-R4)"
+        ]
+      },
+      "prompt": "/handoff Card ADA-0012: Ada what-can-you-do verb — vendor tools snapshot + capability-ask read path\n\nAda what-can-you-do verb — vendor tools snapshot + capability-ask read path\n\nREPO work (ada-voice repo). Implement the consumer half of docs/kb/ada-tools-verb-contract.md (chaba):\n\n1) Vendor the generated snapshot: copy chaba docs/kb/ada-tools-commands.json into ada-voice (suggest backend/generated/ada-tools-commands.json) at deploy time or via a small sync — the file ships with the code it describes.\n2) Capability-ask read path: load the JSON once per session (or first ask); answer \"what can you do\", \"can you X\", \"how does tool Y work\" deterministically from it — group/domain summaries, name+trigger+alias matching, merged_into honesty for retired names. Sub-second, never parses declarations live.\n3) Optional: wire `python3 scripts/ada/tools-commands-catalog.py --check` (chaba repo) into deploy-ada.sh gates alongside tool-lint so a declaration edit that forgets the regen fails loudly.\n\nDONE-CONDITION: Ada answers a capability ask from the vendored snapshot in a live session; snapshot regenerates on decl change without hand-editing.\n\nGuardrails: work in a fresh worktree; never edit the live checkout; no secrets in chat or commits; no host mutations; PR only via scripts/git-safe-push.sh.\nDone when: the card's stated done-condition is met, checks are green, and a PR is open with a short verification note. Stop at the PR.",
+      "expect": "tests green + PR open, no host mutations",
+      "artifact": "dispatch-outcome-ada-0012.md + PR",
+      "timeout": "45m",
+      "fallback": "manual",
+      "gate_reason": "eligible",
+      "validated_at": "2026-11-26T13:27:19.040479+00:00",
+      "source_verified": true,
+      "live_updated": "2026-11-26 03:59",
+      "next": "broker staging (lane devin_cloud) — not yet implemented"
+    },
+    {
+      "task_id": "hom-1383",
+      "task_class": "repo_work",
+      "lane": "devin_cloud",
+      "repo": "chaba",
+      "repo_source": "operator default",
+      "devin_mode": "lite",
+      "card_ref": "HOM-1383",
+      "card_id": "ha-template-image-yolo-annotated-points-5af431",
+      "source_hash": "4f416a6be06f",
+      "score_why": "priority low, untouched 0d",
+      "autonomy": "t1",
+      "risk_flags": [],
+      "quiet_hours": false,
+      "waiting_verdict": {
+        "eligible": false,
+        "reasons": [
+          "no explicit action.target_host/host",
+          "no declared artifact (action.artifact/report/pipeline.goals)",
+          "no declared verifier (auto_done_when/action.verifier/pipeline.goals)",
+          "recoverability class undeclared (R0-R4)"
+        ]
+      },
+      "prompt": "/handoff Card HOM-1383: HA template image.yolo_annotated points at dead LAN-IP :8780 — repoint to 127.0.0.1\n\nHA template image.yolo_annotated points at dead LAN-IP :8780 — repoint to 127.0.0.1\n\nGuardrails: work in a fresh worktree; never edit the live checkout; no secrets in chat or commits; no host mutations; PR only via scripts/git-safe-push.sh.\nDone when: the card's stated done-condition is met, checks are green, and a PR is open with a short verification note. Stop at the PR.",
+      "expect": "tests green + PR open, no host mutations",
+      "artifact": "dispatch-outcome-hom-1383.md + PR",
+      "timeout": "45m",
+      "fallback": "manual",
+      "gate_reason": "eligible",
+      "validated_at": "2026-11-26T13:27:19.040479+00:00",
+      "source_verified": true,
+      "live_updated": "2026-11-26 04:07",
+      "next": "broker staging (lane devin_cloud) — not yet implemented"
+    }
+  ],
+  "rejected": []
+}

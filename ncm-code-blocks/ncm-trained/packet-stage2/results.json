@@ -1,0 +1,49 @@
+{
+  "experiment": "ncm-code-blocks-real-ncm-stage2-v1",
+  "card": "OPS-1325",
+  "pre_registration": {
+    "status": "declared before training",
+    "frozen_tokenizer": "runs/ncm-v2/tokenizer.pt",
+    "budget": {"updates": 200, "batch": 64},
+    "gate": {
+      "loss_must_decrease": true,
+      "wellformed_min": 0.05,
+      "n_eval": 100,
+      "rule": "declared before training; failure -> stop, no retune"
+    },
+    "paid_spend_usd": 0.0
+  },
+  "training": {
+    "seconds": 9271,
+    "model_params": {"ncp_transformer": 3280000, "vqvae": 14900000},
+    "loss_by_step": {
+      "0": 2.9664, "25": 2.6433, "50": 1.6043, "75": 0.7501,
+      "100": 0.6522, "125": 0.6453, "150": 0.6406,
+      "175": 0.6410, "199": 0.6411
+    },
+    "code_acc_by_step": {
+      "0": 0.047, "25": 0.140, "50": 0.662, "75": 0.731,
+      "100": 0.731, "125": 0.730, "150": 0.733,
+      "175": 0.732, "199": 0.730
+    },
+    "corruption_rates": [1.0, 0.91, 0.82, 0.73, 0.64, 0.55, 0.45, 0.36, 0.27, 0.18, 0.09, 0.0]
+  },
+  "eval_sudoku": {
+    "n": 100,
+    "wellformed": 1.0,
+    "valid": 0.0,
+    "solved": 0.0
+  },
+  "gate": {
+    "loss_decreased": true,
+    "wellformed_pass": true,
+    "pass": true
+  },
+  "verdict": "watch",
+  "caveats": [
+    "The first orchestrated generator launch died with signal 4 after ~16s; a direct faulthandler rerun completed normally. Pre-registration was written before both attempts.",
+    "Generation is well-formed but NO board was valid or solved at this CPU-sized budget: the gate tests learning, not Sudoku competence.",
+    "No independent codebook-utilisation check; training-log codes/level=0 appears to be a logging artifact.",
+    "No paid spend, no GPU. Smoke budget, not adoption evidence."
+  ]
+}

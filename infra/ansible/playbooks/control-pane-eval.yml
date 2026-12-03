@@ -1,0 +1,131 @@
+---
+- name: SSOT Closed-Loop Control Pane Orchestrator
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  vars:
+    # Execution Profile: 'full', 'fast-lint', 'infra-drift', or 'auto-heal'
+    execution_profile: "{{ profile | default('full') }}"
+  tasks:
+    # ---------------------------------------------------------
+    # PROFILE: full, infra-drift, or auto-heal (Services & Probing)
+    # ---------------------------------------------------------
+    - name: Step 1 - Validate SSOT Intent
+      ansible.builtin.include_tasks: ../tasks/validate-ssot.yml
+      when: execution_profile in ['full', 'infra-drift', 'auto-heal']
+
+    - name: Step 2 - Gather Real-World State
+      ansible.builtin.include_tasks: ../tasks/probe-real-state.yml
+      when: execution_profile in ['full', 'infra-drift', 'auto-heal']
+
+    - name: Step 3 - Compute Diff & Dry-Run
+      ansible.builtin.include_tasks: ../tasks/dry-run-convergence.yml
+      when: execution_profile in ['full', 'infra-drift', 'auto-heal']
+
+    - name: Step 4 - Apply Convergence & Verify / Auto-Tune
+      ansible.builtin.include_tasks: ../tasks/apply-and-verify.yml
+      when: execution_profile in ['full', 'infra-drift', 'auto-heal']
+
+    - name: Step 5 - Auto-Tune SSOT Proposal Generation
+      ansible.builtin.include_tasks: ../tasks/auto-tune-ssot.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    # ---------------------------------------------------------
+    # PROFILE: full, infra-drift, or auto-heal (Terraform Cloud & Auto-Heal)
+    # ---------------------------------------------------------
+    - name: Step 6 - Terraform Infrastructure SSOT & Drift Check
+      ansible.builtin.include_tasks: ../tasks/terraform-validate.yml
+      when: execution_profile in ['full', 'infra-drift', 'auto-heal']
+
+    - name: Step 7 - Terraform Plan Drift Evaluation
+      ansible.builtin.include_tasks: ../tasks/terraform-drift-check.yml
+      when: execution_profile in ['full', 'infra-drift', 'auto-heal']
+
+    - name: Step 7b - Terraform Automated Apply Convergence (Auto-Heal)
+      ansible.builtin.include_tasks: ../tasks/terraform-auto-heal.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    # ---------------------------------------------------------
+    # PROFILE: full or auto-heal (Spend & Circuit Breakers)
+    # ---------------------------------------------------------
+    - name: Step 8 - Load Spend Control Policy SSOT
+      ansible.builtin.include_tasks: ../tasks/spend-control-validate.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    - name: Step 9 - AI Usage Ledger & Spend Watchdog Audit
+      ansible.builtin.include_tasks: ../tasks/spend-control-audit.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    - name: Step 9b - AI Spend Watchdog Auto-Throttle Circuit Breaker
+      ansible.builtin.include_tasks: ../tasks/spend-control-auto-heal.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    - name: Step 10 - Webhook Notification Gate
+      ansible.builtin.include_tasks: ../tasks/webhook-notify.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    - name: Step 11 - CMS, Wiki & Board State Synchronization
+      ansible.builtin.include_tasks: ../tasks/cms-wiki-sync.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    # ---------------------------------------------------------
+    # PROFILE: full or auto-heal (Kanban & Agent Workspaces)
+    # ---------------------------------------------------------
+    - name: Step 15 - Automated Kanban & Task Synchronization
+      ansible.builtin.include_tasks: ../tasks/kanban-sync.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    - name: Step 16 - Agent Sessions, Workspaces & Archival Audit
+      ansible.builtin.include_tasks: ../tasks/agent-session-audit.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    # ---------------------------------------------------------
+    # PROFILE: full or auto-heal (Security, Backups & TLS Watchdog)
+    # ---------------------------------------------------------
+    - name: Step 17 - Security & Vulnerability Scanning Audit
+      ansible.builtin.include_tasks: ../tasks/security-audit.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    - name: Step 18 - Database & State Backup Verification Audit
+      ansible.builtin.include_tasks: ../tasks/backup-audit.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    - name: Step 19 - SSL/TLS & Certificate Expiry Watchdog
+      ansible.builtin.include_tasks: ../tasks/cert-audit.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    # ---------------------------------------------------------
+    # PROFILE: full or auto-heal (GitOps & PR Automation)
+    # ---------------------------------------------------------
+    - name: Step 20 - GitOps Event Dispatcher & PR Automation
+      ansible.builtin.include_tasks: ../tasks/gitops-dispatch.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    # ---------------------------------------------------------
+    # PROFILE: full or auto-heal (Chaos Engineering & Resilience)
+    # ---------------------------------------------------------
+    - name: Step 21 - Chaos Engineering & Resilience Injection
+      ansible.builtin.include_tasks: ../tasks/chaos-audit.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    # ---------------------------------------------------------
+    # PROFILE: full or auto-heal (Telegram & Line Messaging)
+    # ---------------------------------------------------------
+    - name: Step 22 - Telegram & Line Messaging Notifications
+      ansible.builtin.include_tasks: ../tasks/messaging-notify.yml
+      when: execution_profile in ['full', 'auto-heal']
+
+    # ---------------------------------------------------------
+    # PROFILE: full or fast-lint (Governance, Docs, & Code Quality)
+    # ---------------------------------------------------------
+    - name: Step 12 - Wiki Structure & Quality Standards Audit
+      ansible.builtin.include_tasks: ../tasks/wiki-policy-audit.yml
+      when: execution_profile in ['full', 'fast-lint']
+
+    - name: Step 13 - Code Quality, Modularity & Lint Audit
+      ansible.builtin.include_tasks: ../tasks/code-quality-audit.yml
+      when: execution_profile in ['full', 'fast-lint']
+
+    - name: Step 14 - Legacy Policy & Quarantine Enforcement
+      ansible.builtin.include_tasks: ../tasks/legacy-audit.yml
+      when: execution_profile in ['full', 'legacy']

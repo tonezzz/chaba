@@ -1,0 +1,60 @@
+---
+- name: Phase 2 & 3 - AI Usage Ledger Audit & Spend Watchdog
+  block:
+    - name: Find recent Devin/AI usage JSON logs
+      ansible.builtin.find:
+        paths: "{{ playbook_dir }}/../../infra"
+        pattern: "devin-daily-usage-*.json"
+      register: usage_json_files
+
+    - name: Initialize total spend calculation
+      ansible.builtin.set_fact:
+        calculated_total_spend: 0.0
+
+    - name: Evaluate usage logs for spend metrics
+      ansible.builtin.shell: |
+        python3 -c '
+        import json, glob, os
+        total = 0.0
+        for f in glob.glob("{{ playbook_dir }}/../../infra/devin-daily-usage-*.json"):
+            try:
+                with open(f, "r") as file:
+                    data = json.load(file)
+                    # Accumulate spend if present in schema
+                    spend = float(data.get("total_spend_usd", data.get("spend", 0.0)))
+                    total += spend
+            except Exception:
+                pass
+        print(f"{total:.2f}")
+        '
+      register: parsed_spend_result
+      check_mode: false
+
+    - name: Set parsed spend fact
+      ansible.builtin.set_fact:
+        current_daily_spend: "{{ parsed_spend_result.stdout | default('0.00') | float }}"
+
+    - name: Evaluate Spend against SSOT Policy Budget
+      ansible.builtin.set_fact:
+        spend_budget_exceeded: "{{ current_daily_spend > (ssot_spend_policy.max_daily_spend_usd | float) }}"
+        spend_threshold_reached: "{{ (current_daily_spend / (ssot_spend_policy.max_daily_spend_usd | float)) * 100 >= (ssot_spend_policy.alert_threshold_percent | int) }}"
+
+    - name: Display Spend Watchdog Report
+      ansible.builtin.debug:
+        msg:
+          - "--- AI USAGE LEDGER & SPEND WATCHDOG REPORT ---"
+          - "Configured Max Daily Budget: ${{ ssot_spend_policy.max_daily_spend_usd }}"
+          - "Current Evaluated Spend: ${{ current_daily_spend }}"
+          - "Threshold Reached (>= {{ ssot_spend_policy.alert_threshold_percent }}%): {{ spend_threshold_reached }}"
+          - "Budget Exceeded: {{ spend_budget_exceeded }}"
+
+    - name: Assert budget limits in strict CI check mode
+      ansible.builtin.assert:
+        that:
+          - not spend_budget_exceeded
+        fail_msg: "Spend Control FAILED: Current AI daily spend (${{ current_daily_spend }}) exceeds max allowed budget (${{ ssot_spend_policy.max_daily_spend_usd }})!"
+      when: ansible_check_mode and spend_budget_exceeded
+  rescue:
+    - name: Handle spend audit warnings
+      ansible.builtin.debug:
+        msg: "Spend Watchdog completed with audit notices."

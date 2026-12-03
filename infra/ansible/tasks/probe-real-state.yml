@@ -1,0 +1,43 @@
+---
+- name: Phase 2 - Gather Real-World State and Status
+  block:
+    - name: Gather host system facts
+      ansible.builtin.setup:
+        gather_subset:
+          - "min"
+      ignore_errors: true
+
+    - name: Initialize real state fact dictionary
+      ansible.builtin.set_fact:
+        real_service_status: {}
+
+    - name: Probe live health endpoint for each SSOT service
+      ansible.builtin.uri:
+        url: "{{ item.health_endpoint }}"
+        method: GET
+        timeout: 5
+        return_content: true
+      register: service_health_probes
+      ignore_errors: true
+      loop: "{{ ssot_services_intent.managed_services }}"
+      loop_control:
+        loop_var: item
+      check_mode: false
+
+    - name: Compile real status results
+      ansible.builtin.set_fact:
+        real_service_status: "{{ real_service_status | combine({ item.item.name: { 'reachable': (item.status is defined and item.status == 200), 'status_code': item.status | default(0) } }) }}"
+      loop: "{{ service_health_probes.results }}"
+      loop_control:
+        loop_var: item
+
+    - name: Display compiled real-world status vs SSOT intent
+      ansible.builtin.debug:
+        msg:
+          - "--- SSOT vs REAL STATUS REPORT ---"
+          - "SSOT Intent: {{ ssot_services_intent.managed_services }}"
+          - "Real Probes: {{ real_service_status }}"
+  rescue:
+    - name: Log probe warning
+      ansible.builtin.debug:
+        msg: "Some real-world health probes failed; drift detection will mark them for convergence."

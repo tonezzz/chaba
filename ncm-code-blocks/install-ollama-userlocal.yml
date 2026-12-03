@@ -1,0 +1,124 @@
+---
+# install-ollama-userlocal.yml — user-local Ollama on tony-macbook.
+#
+# tony-macbook is Ubuntu 26.04 x86_64, 8c/15GiB, sudo needs a password, so a
+# system-wide install is not possible non-interactively. This installs the
+# upstream Linux tarball under ~tony/.local and runs a user systemd unit.
+# Linger is already enabled for tony on that host.
+#
+# Card: OPS-1325 (alternate local LLM lane for the Variant B baseline).
+# Controller: any host with chaba + ansible-playbook.
+#
+# Usage:
+#   ansible-playbook playbooks/install-ollama-userlocal.yml --check --diff --limit tony-macbook
+#   ansible-playbook playbooks/install-ollama-userlocal.yml --limit tony-macbook
+#
+# Restart effect: starts a new user service on 127.0.0.1:11434 (no prior
+# Ollama service existed). Rollback: disable --now ollama.service, delete
+# ~/.local/bin/ollama, ~/.local/lib/ollama and ~/.config/systemd/user/ollama.service.
+
+- name: Install user-local Ollama lane
+  hosts: tony-macbook
+  gather_facts: false
+  become: false  # sudo needs a password here; everything is under ~tony
+
+  vars:
+    archive: /home/tony/.cache/ollama-linux-amd64.tar.zst
+    url: https://github.com/ollama/ollama/releases/download/v0.40.18/ollama-linux-amd64.tar.zst
+    checksum: sha256:b82649006cb5b54ed1237fa2d1a26a7f939a4fd03150033759acbff7ff315adf
+    install_dir: /home/tony/.local
+
+  tasks:
+    - name: Ensure local directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: tony
+        group: tony
+        mode: "0700"
+      loop:
+        - /home/tony/.cache
+        - "{{ install_dir }}"
+        - /home/tony/.config/systemd/user
+      tags: [install]
+
+    - name: Download Ollama Linux tarball (verified)
+      ansible.builtin.get_url:
+        url: "{{ url }}"
+        dest: "{{ archive }}"
+        checksum: "{{ checksum }}"
+        mode: "0644"
+        timeout: 1800
+      tags: [install]
+
+    - name: Extract Ollama into ~/.local
+      ansible.builtin.command:
+        cmd: tar --zstd -xf {{ archive }} -C {{ install_dir }}
+        creates: "{{ install_dir }}/bin/ollama"
+      tags: [install]
+
+    - name: Install user systemd unit
+      ansible.builtin.copy:
+        dest: /home/tony/.config/systemd/user/ollama.service
+        owner: tony
+        group: tony
+        mode: "0644"
+        content: |
+          # Managed by chaba/ansible (install-ollama-userlocal.yml). Do not edit.
+          [Unit]
+          Description=Ollama local inference lane
+          After=network-online.target
+
+          [Service]
+          Type=simple
+          Environment=OLLAMA_MODELS=/home/tony/.ollama/models
+          Environment=OLLAMA_HOST=127.0.0.1:11434
+          ExecStart=/home/tony/.local/bin/ollama serve
+          Restart=on-failure
+          RestartSec=5
+
+          [Install]
+          WantedBy=default.target
+      tags: [service]
+
+    - name: Reload user systemd manager
+      ansible.builtin.command:
+        cmd: systemctl --machine=tony@.host --user daemon-reload
+      changed_when: false
+      tags: [service]
+
+    - name: Enable and start Ollama user service
+      ansible.builtin.command:
+        cmd: systemctl --machine=tony@.host --user enable --now ollama.service
+      changed_when: false
+      tags: [service]
+
+    - name: Verify Ollama API responds
+      ansible.builtin.command:
+        cmd: curl -s --max-time 10 http://127.0.0.1:11434/api/tags
+      register: ollama_tags
+      retries: 10
+      delay: 3
+      until: ollama_tags.rc == 0 and ollama_tags.stdout | length > 0
+      changed_when: false
+      check_mode: false  # read-only curl
+      when: not ansible_check_mode  # service is not started during preflight
+      tags: [verify]
+
+    - name: Pull qwen3:8b baseline model
+      ansible.builtin.command:
+        cmd: /home/tony/.local/bin/ollama pull qwen3:8b
+        creates: /home/tony/.ollama/models/manifests/registry.ollama.ai/library/qwen3/8b
+      tags: [models]
+
+    - name: Report installed models
+      ansible.builtin.command:
+        cmd: /home/tony/.local/bin/ollama list
+      register: models
+      changed_when: false
+      tags: [verify]
+
+    - name: Show model list
+      ansible.builtin.debug:
+        var: models.stdout_lines
+      tags: [verify]

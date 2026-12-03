@@ -1,0 +1,20 @@
+== Context ==
+A browser-capture bot was extended to Hugging Face model pages, then used to research local model options for an image-editing/upscaling/Adobe Stock workflow. All findings came from public HF pages and read-only API queries; no downloads or installs were made.
+
+== Capture workflow ==
+Recipes are hot-loaded from a small config file served by a local bridge: `hf_model`, `hf_files`, `hf_dataset`, `hf_space`, `hf_search`, `hf_discussion`. Opening a tracked page dumps its visible text and table rows to the bridge; an agent-triggered command can also navigate and capture on demand. A dynamic render delay is required — fast pages return navigation chrome but not the numbers.
+
+== Qwen3-8B quantization choice ==
+The official GGUF repository publishes five quantizations: Q4_K_M 5.03 GB, Q5_0 5.72 GB, Q5_K_M 5.85 GB, Q6_K 6.73 GB, Q8_0 8.71 GB. A community repository publishes 24 variants from IQ2_M 3.05 GB to bf16 16.4 GB, with identical sizes for the common variants. Recommendation: official Qwen repo for provenance, Q4_K_M as the balanced default (also the quantization shown in the llama.cpp documentation), Q5_K_M where memory allows, Q3_K_M for constrained hosts. The base model card reports Apache-2.0, 8.2B parameters, 32,768 native context (131,072 with YaRN), BF16 tensors and 5.6M monthly downloads.
+
+== Image editing candidates ==
+Qwen-Image-Edit-2511 (241k downloads, 1,592 likes) and FLUX.1-Kontext-dev (149k / 2,991) are the leading instruction-based image editors, both with GGUF ports for local batch work. An existing Gemini-based edit lane remains the primary; these are offline alternatives, not replacements for human QC.
+
+== Upscaling candidates ==
+Real-ESRGAN and SwinIR x2/x4 weights map directly onto existing evaluation backends. Compare with no-reference metrics (sharpness, roundtrip PSNR/SSIM, flat-region texture gain) because generated images have no ground truth.
+
+== Masking and QC candidates ==
+BiRefNet (963k downloads) and BiRefNet_HR-matting handle background removal and matting; SAM2 small/tiny gives interactive masks for composite inpainting. CLIP vit-base-patch32 (16.3M downloads) supports similarity, dedupe and campaign-coverage checks; an aesthetic predictor can advise but must never replace human QC.
+
+== Lesson ==
+Model-page dumps turn a browser tab into structured evidence for model selection. Capture first, parse exact numbers, then map each candidate to an existing tool in the project instead of introducing a parallel stack. Keep QC human-gated and keep secrets out of dumps.

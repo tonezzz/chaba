@@ -1,0 +1,221 @@
+{
+  "ok": true,
+  "dry_run": true,
+  "mode": "propose_only — no board mutation, no Devin session, no quota spent",
+  "generated_at": "2026-11-26T12:14:11.177991+00:00",
+  "counts": {
+    "scanned": 20,
+    "proposed": 4,
+    "held": 16
+  },
+  "quota": {
+    "remaining_pct": null,
+    "min_required_pct": 30.0,
+    "source": "operator-supplied; meter must be read at app.devin.ai/settings/usage"
+  },
+  "kill_switch": null,
+  "candidates": [
+    {
+      "task_id": "ada-0062",
+      "task_class": "repo_work",
+      "lane": "devin_cloud",
+      "repo": "chaba",
+      "repo_source": "operator default",
+      "devin_mode": "swe-2-medium",
+      "card_ref": "ADA-0062",
+      "card_id": "consultant-fixture-grow-20-cases",
+      "source_hash": "699114b14e12",
+      "score_why": "priority high, untouched 0d",
+      "autonomy": "t1",
+      "risk_flags": [],
+      "quiet_hours": false,
+      "waiting_verdict": {
+        "eligible": false,
+        "reasons": [
+          "no explicit action.target_host/host",
+          "no declared artifact (action.artifact/report/pipeline.goals)",
+          "no declared verifier (auto_done_when/action.verifier/pipeline.goals)",
+          "recoverability class undeclared (R0-R4)"
+        ]
+      },
+      "prompt": "/handoff Card ADA-0062: Grow consultant bench fixture to ~20 real consult prompts\n\nGrow consultant bench fixture to ~20 real consult prompts\n\nfixtures/consultant-tasks.jsonl is only 6 toy cases — cannot distinguish candidates (qwen3:8b 6/6 vs deepseek-v3.2 5/6 is within noise). Mine ~20 real answer/escalate consult prompts from kanban card history (failed dispatches, manual-escalation comms, answered requests) with expected verdicts; rerun consultant-bench on qwen3:8b + deepseek-v3.2 + fable; result decides the consultant first-filter model.\n\nGuardrails: work in a fresh worktree; never edit the live checkout; no secrets in chat or commits; no host mutations; PR only via scripts/git-safe-push.sh.\nDone when: the card's stated done-condition is met, checks are green, and a PR is open with a short verification note. Stop at the PR.",
+      "expect": "tests green + PR open, no host mutations",
+      "artifact": "dispatch-outcome-ada-0062.md + PR",
+      "timeout": "45m",
+      "fallback": "manual",
+      "gate_reason": "eligible"
+    },
+    {
+      "task_id": "dev-1209",
+      "task_class": "repo_work",
+      "lane": "devin_cloud",
+      "repo": "chaba",
+      "repo_source": "operator default",
+      "devin_mode": "swe-2-medium",
+      "card_ref": "DEV-1209",
+      "card_id": "diagnose-unattended-devin-session-storm-20261108",
+      "source_hash": "1480d7bbea8f",
+      "score_why": "priority high, untouched 0d",
+      "autonomy": "t1",
+      "risk_flags": [],
+      "quiet_hours": false,
+      "waiting_verdict": {
+        "eligible": false,
+        "reasons": [
+          "no explicit action.target_host/host",
+          "no declared artifact (action.artifact/report/pipeline.goals)",
+          "no declared verifier (auto_done_when/action.verifier/pipeline.goals)",
+          "recoverability class undeclared (R0-R4)"
+        ]
+      },
+      "prompt": "/handoff Card DEV-1209: Diagnose repeated unattended Devin sessions before re-enabling runners\n\nInvestigate the repeated unattended Devin sessions and keep their runner source paused until the trigger is understood.\n\nInvestigate the repeated session entries using the title/prompt prefix `You are running unattended via...` on tony-omen, tony-macbook, and tony-dell. Verify source, status transitions, and safe re-enable conditions. Evidence 2026-11-08: Omen runner-agent.timer was active and repeated runner-agent logs showed finish failed with `not running (status=queued)` followed by new claims; one active devin-task unit had the unattended prompt marker when first observed. Omen and MacBook runner-agent.timer are now stopped and disabled; no active devin-task units remain. Dell had no active devin-task units or runner-agent timer. Devin Desktop ACP processes remain active on Omen/Dell and were not stopped because they do not match the unattended title. Do not re-enable either timer until the root cause is identified and Tony approves resume. Preserve task artifacts; do not delete session/task data.\n\nGuardrails: work in a fresh worktree; never edit the live checkout; no secrets in chat or commits; no host mutations; PR only via scripts/git-safe-push.sh.\nDone when: the card's stated done-condition is met, checks are green, and a PR is open with a short verification note. Stop at the PR.",
+      "expect": "tests green + PR open, no host mutations",
+      "artifact": "dispatch-outcome-dev-1209.md + PR",
+      "timeout": "45m",
+      "fallback": "manual",
+      "gate_reason": "eligible"
+    },
+    {
+      "task_id": "ada-0020",
+      "task_class": "repo_work",
+      "lane": "devin_cloud",
+      "repo": "ada-voice",
+      "repo_source": "action.repo",
+      "devin_mode": "swe-2-medium",
+      "card_ref": "ADA-0020",
+      "card_id": "ada-capabilities-verb-wiring",
+      "source_hash": "a4848b46a3dc",
+      "score_why": "priority medium, untouched 0d",
+      "autonomy": "t1",
+      "risk_flags": [],
+      "quiet_hours": false,
+      "waiting_verdict": {
+        "eligible": false,
+        "reasons": [
+          "no explicit action.target_host/host",
+          "no declared artifact (action.artifact/report/pipeline.goals)",
+          "no declared verifier (auto_done_when/action.verifier/pipeline.goals)",
+          "recoverability class undeclared (R0-R4)"
+        ]
+      },
+      "prompt": "/handoff Card ADA-0020: ada-voice: wire the what-can-you-do verb — ada_capabilities drop-in reading the generated tools snapshot\n\nada-voice: wire the what-can-you-do verb — ada_capabilities drop-in reading the generated tools snapshot\n\nREPO work (ada-voice). Wire the Ada 'what can you do' read path per the contract in chaba docs/kb/ada-tools-verb-contract.md (from card ada-tools-command-reference).\n\n1) backend/tools.d/ada_capabilities.py + manifest row — policy=read, secondary_allowed=true, timeout_s=5. Loads a cached snapshot JSON (mtime-keyed loader, same pattern as tool_runner/common.py::_tool_guide) and answers 'what can you do / list your tools / capabilities / what commands / help' from a deterministic template: one-line count summary + grouped headline list + 'ask about a specific tool' offer; detail mode per tool/family from the snapshot fields. Canonical names only — absorbed _ALIASES names are never presented as surface.\n\n2) Snapshot file backend/data/ada-tools-snapshot.json — populated at deploy: deploy-ada.sh copies chaba's generated docs/kb/ada-tools-commands.json (single transport, one direction; never recompute live — producer/consumer split).\n\n3) DECLARATION routing blurb <=300 chars per ssot.tool-surface desc contract ('what Ada can do — capability list, tools and triggers').\n\n4) tests: unit test on a fixture snapshot (grouped answer, missing file -> ok:false, never fabricate) + tests/scenarios-live/capabilities.yaml so the tool does not enter coverage_debt.\n\nDONE-CONDITION: 'Ada, what can you do' answers from the snapshot (<50ms, deterministic); tool-lint + pytest green; deploy step ships the snapshot.\n\nGuardrails: work in a fresh worktree; never edit the live checkout; no secrets in chat or commits; no host mutations; PR only via scripts/git-safe-push.sh.\nDone when: the card's stated done-condition is met, checks are green, and a PR is open with a short verification note. Stop at the PR.",
+      "expect": "tests green + PR open, no host mutations",
+      "artifact": "dispatch-outcome-ada-0020.md + PR",
+      "timeout": "45m",
+      "fallback": "manual",
+      "gate_reason": "eligible"
+    },
+    {
+      "task_id": "ada-0012",
+      "task_class": "repo_work",
+      "lane": "devin_cloud",
+      "repo": "ada-voice",
+      "repo_source": "action.repo",
+      "devin_mode": "swe-2-medium",
+      "card_ref": "ADA-0012",
+      "card_id": "ada-capability-verb-wiring",
+      "source_hash": "61f67370558d",
+      "score_why": "priority medium, untouched 0d",
+      "autonomy": "t1",
+      "risk_flags": [],
+      "quiet_hours": false,
+      "waiting_verdict": {
+        "eligible": false,
+        "reasons": [
+          "no explicit action.target_host/host",
+          "no declared artifact (action.artifact/report/pipeline.goals)",
+          "no declared verifier (auto_done_when/action.verifier/pipeline.goals)",
+          "recoverability class undeclared (R0-R4)"
+        ]
+      },
+      "prompt": "/handoff Card ADA-0012: Ada what-can-you-do verb — vendor tools snapshot + capability-ask read path\n\nAda what-can-you-do verb — vendor tools snapshot + capability-ask read path\n\nREPO work (ada-voice repo). Implement the consumer half of docs/kb/ada-tools-verb-contract.md (chaba):\n\n1) Vendor the generated snapshot: copy chaba docs/kb/ada-tools-commands.json into ada-voice (suggest backend/generated/ada-tools-commands.json) at deploy time or via a small sync — the file ships with the code it describes.\n2) Capability-ask read path: load the JSON once per session (or first ask); answer \"what can you do\", \"can you X\", \"how does tool Y work\" deterministically from it — group/domain summaries, name+trigger+alias matching, merged_into honesty for retired names. Sub-second, never parses declarations live.\n3) Optional: wire `python3 scripts/ada/tools-commands-catalog.py --check` (chaba repo) into deploy-ada.sh gates alongside tool-lint so a declaration edit that forgets the regen fails loudly.\n\nDONE-CONDITION: Ada answers a capability ask from the vendored snapshot in a live session; snapshot regenerates on decl change without hand-editing.\n\nGuardrails: work in a fresh worktree; never edit the live checkout; no secrets in chat or commits; no host mutations; PR only via scripts/git-safe-push.sh.\nDone when: the card's stated done-condition is met, checks are green, and a PR is open with a short verification note. Stop at the PR.",
+      "expect": "tests green + PR open, no host mutations",
+      "artifact": "dispatch-outcome-ada-0012.md + PR",
+      "timeout": "45m",
+      "fallback": "manual",
+      "gate_reason": "eligible"
+    }
+  ],
+  "held": [
+    {
+      "ref": "KNB-1307",
+      "id": "board-diagram-lanes-view",
+      "reason": "risk keywords deploy static dir to web root on idc02 — human gate"
+    },
+    {
+      "ref": "OPS-0292",
+      "id": "disk-auto-tony-dell-root",
+      "reason": "column=review — not an open work card"
+    },
+    {
+      "ref": "OPS-1001",
+      "id": "jevnest-kk-mac-capacity-loop",
+      "reason": "risk keywords production — human gate"
+    },
+    {
+      "ref": "KNB-0013",
+      "id": "kanban-queue-manual-handoff",
+      "reason": "human-owned marker in brief/spec"
+    },
+    {
+      "ref": "SEC-1035",
+      "id": "mediawiki-private-sso-boundary",
+      "reason": "decision-shaped card — needs Tony, not a handoff"
+    },
+    {
+      "ref": "OPS-1255",
+      "id": "opencode-lane-regraduation",
+      "reason": "decision-shaped card — needs Tony, not a handoff"
+    },
+    {
+      "ref": "ADA-1062",
+      "id": "ada-kk-dance-party-video-longer",
+      "reason": "decision-shaped card — needs Tony, not a handoff"
+    },
+    {
+      "ref": "ADA-1110",
+      "id": "ada-smoke-regressions-20261107",
+      "reason": "candidate limit 4 reached — rerun with a larger --limit to include"
+    },
+    {
+      "ref": "ADA-0041",
+      "id": "ada-voice-fleet-jobs-verb",
+      "reason": "action.type=manual — human-owned unless --allow-manual"
+    },
+    {
+      "ref": "ADA-0040",
+      "id": "ada-voice-host-status-drop-19-pr",
+      "reason": "human-owned marker in brief/spec"
+    },
+    {
+      "ref": "ADA-0028",
+      "id": "ada-voice-map-embed-pr22-merge-deploy",
+      "reason": "risk keywords production — human gate"
+    },
+    {
+      "ref": "OPS-1079",
+      "id": "adobe-stock-illustration-pivot-test",
+      "reason": "candidate limit 4 reached — rerun with a larger --limit to include"
+    },
+    {
+      "ref": "KNB-0243",
+      "id": "answer-sweep-auto-compose-spec",
+      "reason": "action.type=manual — human-owned unless --allow-manual"
+    },
+    {
+      "ref": "OPS-1195",
+      "id": "apps-yml-host-url-still-tony-dell-x42",
+      "reason": "candidate limit 4 reached — rerun with a larger --limit to include"
+    },
+    {
+      "ref": "AUD-0020",
+      "id": "audit-miss-unlanded-oct06-dispatch-artifacts",
+      "reason": "action.type=manual — human-owned unless --allow-manual"
+    },
+    {
+      "ref": "KNB-0215",
+      "id": "auto-route-bounded-card-classes-to-execu-257c7a",
+      "reason": "risk keywords production — human gate"
+    }
+  ]
+}

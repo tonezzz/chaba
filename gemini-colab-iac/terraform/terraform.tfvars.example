@@ -1,0 +1,27 @@
+# Copy to terraform.tfvars and fill in values.
+# terraform.tfvars is gitignored in most projects - keep secrets out of VCS.
+
+project_id  = "my-gcp-project"
+region      = "us-central1"
+zone        = "us-central1-a"
+name_prefix = "gemini-ml"
+
+# Must be globally unique.
+bucket_name          = "my-gcp-project-gemini-finetune"
+bucket_force_destroy = false
+
+# Narrow to your public IP/CIDR, e.g. ["203.0.113.10/32"]
+ssh_source_ranges = ["0.0.0.0/0"]
+ssh_user          = "ansible"
+ssh_public_key    = "ssh-ed25519 AAAA... you@host"
+
+# GPU VM - request quota before apply.
+create_gpu_vm     = true
+machine_type      = "n1-standard-8"
+gpu_type          = "nvidia-tesla-t4"
+gpu_count         = 1
+boot_disk_size_gb = 200
+
+# Deep Learning VM image (has CUDA/Python basics)
+vm_image_project = "deeplearning-platform-release"
+vm_image_family  = "pytorch-latest-gpu"

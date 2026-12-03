@@ -1,0 +1,47 @@
+{
+  "card": "OPS-1325",
+  "config": "/home/tony/tony-projects/ncm-code-blocks/ncm-trained/configs/ncm-pack.yaml",
+  "experiment": "ncm-code-blocks-pipeline-on-pack-tokens",
+  "note": "gates test learning on synthetic pack variants, not runnable packs; no paid spend/GPU",
+  "pre_registration": {
+    "budget": {
+      "gen_batch": 64,
+      "gen_updates": 100,
+      "tok_batch": 64,
+      "tok_updates": 250
+    },
+    "card": "OPS-1325",
+    "data": "5400 augmented variants of 71 real packs; 440 heldout; synthetic, not additional real packs",
+    "experiment": "ncm-code-blocks-pipeline-on-pack-tokens",
+    "gates": {
+      "stage1_recon_min": 0.5,
+      "stage2_produce_rate_min": 0.05
+    },
+    "paid_spend_usd": 0.0,
+    "status": "declared before training"
+  },
+  "stage1": {
+    "gate_pass": true,
+    "recon_acc": 0.83758,
+    "recon_ce": 0.5867
+  },
+  "stage2": {
+    "eval": {
+      "mean_token_f1": 0.0178,
+      "n": 100,
+      "produce_rate": 0.0
+    },
+    "eval_fix": "generate() called with a GIVEN level-0 code (idx=zeros); config has query_level0=False",
+    "gate_pass": false,
+    "train_acc": {
+      "step0": 0.007,
+      "step99": 0.752
+    },
+    "train_loss": {
+      "step0": 5.0372,
+      "step99": 2.4852
+    },
+    "train_seconds": 2153
+  },
+  "verdict": "stop"
+}

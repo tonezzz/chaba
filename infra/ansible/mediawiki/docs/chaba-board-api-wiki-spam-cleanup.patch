@@ -1,0 +1,194 @@
+--- board-api.orig.py	2026-11-26 23:35:00.095275762 +0700
++++ board-api.patched.py	2026-11-26 23:35:36.157718908 +0700
+@@ -3372,6 +3372,7 @@
+ REMOTE_WRITE_PATHS = {"/lesson", "/job", "/report", "/publish",
+                       "/wiki/extension", "/wiki/news-review",
+                       "/wiki/news-diagnose", "/wiki/page",
++                      "/wiki/spam-cleanup",
+                       "/opencode-command", "/wp-comment"}
+ WIKI_EXTENSION_ALLOWLIST = {
+     "CategoryTree", "Mermaid", "MsUpload", "MultimediaViewer",
+@@ -3384,6 +3385,9 @@
+ WIKI_EXT_STATE = Path(os.environ.get(
+     "BOARD_API_WIKI_EXT_STATE",
+     str(Path.home() / ".local/state/board-api-wiki-ext")))
++WIKI_SPAM_CLEANUP_STATE = Path(os.environ.get(
++    "BOARD_API_WIKI_SPAM_CLEANUP_STATE",
++    str(Path.home() / ".local/state/board-api-wiki-spam-cleanup")))
+ 
+ # --- publication layer (devnest-publication-adapter-layer) ------------------
+ # State lives off-repo on the service host; tests redirect via env.
+@@ -3829,6 +3833,154 @@
+     return out
+ 
+ 
++
++WIKI_SPAM_CLEANUP_MAX_TITLES = 50
++WIKI_SPAM_CLEANUP_ALLOWED_NS = {0}  # main namespace only (MVP)
++
++
++def do_wiki_spam_cleanup(body: dict, frm: str) -> dict:
++    """POST /wiki/spam-cleanup — narrow, audited spam-page deletion.
++
++    Safety model (MVP): explicit titles only, main namespace only,
++    dry_run defaults true, real delete requires confirmed=true.
++    No raw MW admin creds exposed to callers; runs on board-api host.
++
++    Request:
++      titles: [str, ...]            required
++      reason: str                   required
++      dry_run: bool                 default true
++      confirmed: bool               default false (required for real delete)
++      allow_missing: bool           default true (missing -> skipped)
++    """
++    titles = body.get("titles")
++    if not isinstance(titles, list) or not titles:
++        raise ValueError("titles required (non-empty list)")
++    if len(titles) > WIKI_SPAM_CLEANUP_MAX_TITLES:
++        raise ValueError(
++            f"too many titles (max {WIKI_SPAM_CLEANUP_MAX_TITLES})")
++    reason = str(body.get("reason") or "").strip()
++    if not reason:
++        raise ValueError("reason required")
++    if len(reason) > 300:
++        raise ValueError("reason too long (max 300 chars)")
++    dry_run = body.get("dry_run", True)
++    confirmed = body.get("confirmed", False)
++    allow_missing = body.get("allow_missing", True)
++    if not isinstance(dry_run, bool):
++        raise ValueError("dry_run must be boolean")
++    if not isinstance(confirmed, bool):
++        raise ValueError("confirmed must be boolean")
++    if not isinstance(allow_missing, bool):
++        raise ValueError("allow_missing must be boolean")
++    if not dry_run and not confirmed:
++        raise ValueError(
++            "real deletion requires confirmed=true (and dry_run=false)")
++
++    # Normalize and validate titles before touching MediaWiki.
++    clean_titles = []
++    seen = set()
++    for raw in titles:
++        title = str(raw or "").strip().replace("_", " ")
++        if not title or "\n" in title or "\r" in title:
++            raise ValueError("invalid title")
++        if len(title) > WIKI_PAGE_TITLE_MAX:
++            raise ValueError(f"title too long: {title[:60]!r}")
++        key = title.lower()
++        if key in seen:
++            continue
++        seen.add(key)
++        # MVP guardrail: main-namespace pages only. Reject any explicit
++        # namespace prefix form "Ns:Title" for known/non-main namespaces
++        # by checking with siteinfo after login; also quick-reject obvious
++        # prefixes that should never be deleted by this endpoint.
++        if ":" in title:
++            prefix = title.split(":", 1)[0].strip().lower()
++            blocked = {"mediawiki", "special", "template", "module", "user",
++                       "file", "category", "education", "reports",
++                       "infrastructure", "privatenews", "news", "talk",
++                       "user talk", "project", "help"}
++            if prefix in blocked or prefix.startswith("talk"):
++                raise ValueError(
++                    f"refusing non-main/protected namespace title: {title!r}")
++        clean_titles.append(title)
++
++    env, api_url = _wiki_env()
++    opener, csrf = _wiki_login(api_url, env)
++    namespaces = _wiki_namespaces(api_url, opener)
++
++    results = []
++    for title in clean_titles:
++        if ":" in title:
++            prefix = title.split(":", 1)[0].strip().lower()
++            if prefix in namespaces:
++                results.append({
++                    "title": title, "status": "skipped",
++                    "reason": "non-main namespace refused"})
++                continue
++
++        info = _wiki_api_call(api_url, opener, {
++            "action": "query", "titles": title, "prop": "info",
++            "format": "json"})
++        page = next(iter((info.get("query") or {}).get("pages", {})
++                         .values()), {})
++        if "missing" in page:
++            status = "missing" if allow_missing else "failed"
++            results.append({"title": title, "status": status,
++                            "reason": "page missing"})
++            continue
++        ns = page.get("ns")
++        if ns not in WIKI_SPAM_CLEANUP_ALLOWED_NS:
++            results.append({
++                "title": title, "status": "skipped", "pageid": page.get("pageid"),
++                "ns": ns, "reason": "namespace not allowed"})
++            continue
++
++        if dry_run:
++            results.append({
++                "title": title, "status": "would_delete",
++                "pageid": page.get("pageid"), "ns": ns})
++            continue
++
++        try:
++            # Refresh CSRF before mutating (cheap; safer for long batches).
++            csrf_resp = _wiki_api_call(api_url, opener, {
++                "action": "query", "meta": "tokens", "format": "json"})
++            csrf = csrf_resp["query"]["tokens"]["csrftoken"]
++            del_resp = _wiki_api_call(api_url, opener, {
++                "action": "delete", "title": title,
++                "reason": f"{reason} ({frm})"[:500],
++                "token": csrf, "format": "json"}, post=True)
++            err = del_resp.get("error")
++            if err:
++                results.append({
++                    "title": title, "status": "failed",
++                    "pageid": page.get("pageid"),
++                    "reason": str(err.get("info") or err.get("code"))[:300]})
++            else:
++                results.append({
++                    "title": title, "status": "deleted",
++                    "pageid": page.get("pageid"), "ns": ns})
++        except Exception as e:
++            results.append({
++                "title": title, "status": "failed",
++                "pageid": page.get("pageid"), "reason": str(e)[:300]})
++
++    rec = {
++        "schema": "wiki-spam-cleanup-receipt/1",
++        "at": now(), "actor": frm, "reason": reason,
++        "dry_run": dry_run, "confirmed": confirmed,
++        "titles": clean_titles, "results": results,
++    }
++    rec["receipt"] = _wiki_ext_receipt(WIKI_SPAM_CLEANUP_STATE, rec)
++    summary = {}
++    for r in results:
++        summary[r["status"]] = summary.get(r["status"], 0) + 1
++    rec["summary"] = summary
++    rec["message"] = (
++        f"wiki spam cleanup {'dry-run' if dry_run else 'applied'}: "
++        + ", ".join(f"{k}={v}" for k, v in sorted(summary.items())))
++    return rec
++
+ WIKI_PAGE_PREFIXES = ("Education:", "Reports:", "Infrastructure:")
+ WIKI_PAGE_TITLE_MAX = 150
+ WIKI_PAGE_TEXT_MAX = 200000
+@@ -5596,6 +5748,8 @@
+         return do_wiki_news_diagnose(body, frm)
+     if path == "/wiki/page":
+         return do_wiki_page(body, frm)
++    if path == "/wiki/spam-cleanup":
++        return do_wiki_spam_cleanup(body, frm)
+     if path == "/opencode-command":
+         return do_opencode_command(body, frm)
+     if path == "/wp-comment":
+@@ -6340,7 +6494,8 @@
+                 frm = (job_actor(body, ident)
+                        if path in ("/job", "/publish", "/wiki/extension",
+                                    "/wiki/news-review",
+-                                   "/wiki/news-diagnose", "/wiki/page")
++                                   "/wiki/news-diagnose", "/wiki/page",
++                                   "/wiki/spam-cleanup")
+                        else actor(body))
+                 got = acquire_lock(
+                     WP_LOCK,

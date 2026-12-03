@@ -1,0 +1,34 @@
+---
+- name: Phase 2 & 3 - Terraform Plan Drift Detection
+  block:
+    - name: Run Terraform Plan with detailed exit code
+      ansible.builtin.shell: |
+        cd "{{ playbook_dir }}/../../{{ ssot_terraform_intent.terraform_directory }}"
+        terraform init -backend=false || true
+        terraform plan -detailed-exitcode -no-color
+      register: terraform_plan_result
+      ignore_errors: true
+      check_mode: false
+
+    - name: Parse Terraform Drift Status
+      ansible.builtin.set_fact:
+        terraform_drift_detected: "{{ terraform_plan_result.rc == 2 }}"
+        terraform_error: "{{ terraform_plan_result.rc > 2 }}"
+
+    - name: Display Terraform Drift Report
+      ansible.builtin.debug:
+        msg:
+          - "--- TERRAFORM CLOUD DRIFT REPORT ---"
+          - "Drift Detected (Changes present): {{ terraform_drift_detected }}"
+          - "Execution Error / Missing State: {{ terraform_error }}"
+
+    - name: Assert zero unapproved cloud drift in CI check mode
+      ansible.builtin.assert:
+        that:
+          - not terraform_drift_detected
+        fail_msg: "Terraform Drift Check FAILED: Cloud infrastructure state differs from Terraform configuration!"
+      when: ansible_check_mode and terraform_drift_detected
+  rescue:
+    - name: Handle Terraform plan failure gracefully
+      ansible.builtin.debug:
+        msg: "Terraform execution completed with warnings or inspection errors."

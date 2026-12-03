@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://devjev.local/requirement.schema.json",
+  "title": "DevJev requirement",
+  "description": "Requirement validated against devjev.spec.yml (concept §9). Designer does NOT write code; supplies allowed blocks + typed params + acceptance. requirement subset-of spec; unknown/out-of-range/out-of-spec => reject or escalate, never silently run. No secrets. No authority keys.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "task_family", "spec_version", "goal", "acceptance"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "id": { "type": "string", "pattern": "^REQ-[A-Za-z0-9._-]+$" },
+    "designer": { "type": "string" },
+    "task_family": {
+      "type": "string",
+      "description": "Must be in devjev.spec.yml supported_task_families (else escalate/reject).",
+      "default": "code-block-assemble"
+    },
+    "spec_version": {
+      "type": "string",
+      "description": "Pinned devjev.spec.yml version this requirement was written against (e.g. 0.1.0)."
+    },
+    "goal": { "type": "string", "minLength": 1 },
+    "constraints": {
+      "type": "array",
+      "description": "Only allowed knobs; each constraint must map to a spec parameter/role.",
+      "items": { "type": "object" }
+    },
+    "parameters": {
+      "type": "object",
+      "description": "Typed values keyed by parameter name; validated against parameter.schema.json + spec; unknown key => error; out-of-range => error. No secret values.",
+      "additionalProperties": true
+    },
+    "blocks_allowed": { "type": "array", "items": { "type": "string" } },
+    "blocks_forbidden": { "type": "array", "items": { "type": "string" } },
+    "acceptance": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Checkable criteria; verifier maps each to a deterministic/behavioral check.",
+      "items": { "type": ["string", "object"] }
+    },
+    "output_form": {
+      "enum": ["pack.yml+code", "single-block-artifact"],
+      "default": "pack.yml+code"
+    },
+    "escalation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "retry_max": { "type": "integer", "minimum": 0, "maximum": 2, "default": 2 },
+        "on_fail": { "enum": ["devjev-retry", "LLM", "human"], "default": "LLM" },
+        "then": { "enum": ["human", "reject"], "default": "human" }
+      }
+    },
+    "notes": { "type": "string", "description": "Free text; still validated; cannot smuggle secrets/authority keys." }
+  }
+}
