@@ -1,0 +1,8 @@
+[Unit]
+Description=Ada OpenCode bridge answer-quality eval (6-hourly) (job:ada-ocb-eval, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/env bash -lc 'PY=.venv/bin/python; [ -x "$PY" ] || PY=python3; exec "$PY" scripts/ocb-eval.py'
+WorkingDirectory=%h/CascadeProjects/ada-voice

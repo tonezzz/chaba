@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily GDrive backup offload (mddb dumps) (job:gdrive-backup, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=%h/.local/bin/gdrive-backup.sh
+Environment="GDRIVE_BACKUP_SRC=/home/tony/.local/share/mddb-backups"
+Environment="GDRIVE_BACKUP_REMOTE=gdrive:backups/mddb"
+Environment="GDRIVE_BACKUP_GLOB=mddb*.db"
+Environment="GDRIVE_BACKUP_KEEP=2"
+Environment="GDRIVE_BACKUP_DELETE_LOCAL=True"

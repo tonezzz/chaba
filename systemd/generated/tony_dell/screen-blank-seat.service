@@ -1,0 +1,9 @@
+[Unit]
+Description=Reapply 900s screen blank on physical seat :1 (job:screen-blank-seat, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/bin/sh -c 'xset s 900 900 && xset s blank && xset -dpms'
+Environment="DISPLAY=:0"
+Environment="XAUTHORITY=/run/user/1000/gdm/Xauthority"

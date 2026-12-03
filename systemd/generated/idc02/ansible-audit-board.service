@@ -1,0 +1,15 @@
+[Unit]
+Description=Daily ansible read-only audits -> board-api (job:ansible-audit-board, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1200
+ExecStart=/bin/sh -c '/usr/bin/ansible-playbook playbooks/audit-stale-checkouts.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000; rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
+ExecStart=/bin/sh -c '/usr/bin/ansible-playbook playbooks/audit-runner-tools.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000; rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
+ExecStart=/bin/sh -c '/usr/bin/ansible-playbook playbooks/audit-fleet-services.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000; rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
+ExecStart=/bin/sh -c '/usr/bin/ansible-playbook playbooks/disk-headroom.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000; rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
+ExecStart=/bin/sh -c '/usr/bin/ansible-playbook playbooks/verify-host-software.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000; rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
+ExecStart=/bin/sh -c '/usr/bin/ansible-playbook playbooks/audit-log-shipper.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000; rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
+ExecStart=/bin/sh -c '/usr/bin/ansible-playbook playbooks/audit-mcp-verify.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000; rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
+ExecStart=/bin/sh -c '/usr/bin/ansible-playbook playbooks/audit-worktrees.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000; rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
+WorkingDirectory=/home/tony/CascadeProjects/chaba/ansible
