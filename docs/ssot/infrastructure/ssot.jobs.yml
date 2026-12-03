@@ -1323,11 +1323,15 @@ jobs:
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/distill-devin-bank.py
-  env_file: '%h/.config/secrets/chaba-paid.env'
+  env_file: '%h/.config/secrets/litellm-chaba.env'
   note: migrated tony_dell -> idc02 2026-10-04 -> con01 2026-10-26 (batch shed);
     env_file repointed 2026-10-13 to chaba-paid.env
     (per-persona key split — old shared gemini-api-key.env key went stale/401 after rotation,
-    file kept as alias for legacy consumers like micro-bench)
+    file kept as alias for legacy consumers like micro-bench);
+    ADA-1644 2026-12-03 — live unit + manifest converged on litellm-chaba.env —
+    GEMINI_API_KEY is now the LiteLLM CHABA virtual key and GEMINI_BASE_URL
+    points at the gateway (/v1beta path; the /gemini mount 500s — do not use).
+    chaba-paid.env kept in sync as alias for legacy consumers
 - id: kanban-sync
   name: Kanban <-> CMS sync (xmatch)
   host: idc03   # moved 2026-10-16/17 OPS-0725
