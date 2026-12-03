@@ -1,0 +1,28 @@
+id: mddb-ops-52gb-ops-db-bloat-host-logs-ret-188566
+title: 'mddb-ops: 52GB ops DB bloat — host-logs retention or tighter restart cadence'
+column: backlog
+updated: 2026-12-03 16:25
+priority: medium
+tags:
+- idc03
+- mddb
+- capacity
+- logs
+spec: '2026-12-03 incident: fleet-wide log-shipper backlog traced to mddb-ops write latency degrading to ~65s idle
+  / ~160s under load. Restart fixed it instantly (/add 65.7s->3.0s) proving bbolt freelist+RSS bloat in the long-running
+  process. But the ops DB is 52GB with 639,523 host-logs docs (+30k device-telemetry) and no effective retention
+  — bloat will recur well before the weekly Sunday 05:00 restart cadence can keep up if growth continues.
+
+
+  Options: (a) retention/prune job for host-logs collection (age or count cap — shipper cursors already dedupe);
+  (b) increase mddb-restart frequency (daily? every 2d?) via ssot.jobs.yml on_calendar; (c) both. Also pending:
+  mddb 2.18.10 -> v2.19.13 upgrade (available per /v1/health) may include write-path improvements — evaluate together.
+  Evidence: /v1/stats documentCount host-logs=639523 db=52GB; journal WARN response-not-delivered elapsed 158-161s
+  vs writeTimeout 120s; restart at 2026-12-03 16:21 +07.'
+action:
+  type: manual
+ref: MEM-1701
+comms:
+- at: 2026-12-03 16:25
+  from: tony
+  text: card captured via board-api
