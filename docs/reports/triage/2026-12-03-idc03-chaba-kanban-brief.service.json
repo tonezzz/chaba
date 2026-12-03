@@ -1,0 +1,36 @@
+{
+    "artifacts": [],
+    "card_id": "timer-alert-idc03-chaba-kanban-brief",
+    "checks": [
+        {
+            "detail": "rc=3",
+            "evidence": "systemctl --user status chaba-kanban-brief.service --no-pager -l",
+            "id": "systemd_status",
+            "ok": false
+        },
+        {
+            "detail": "200 lines captured",
+            "evidence": "journalctl --user -u chaba-kanban-brief.service -n 200 --no-pager",
+            "id": "journal_tail",
+            "ok": true
+        },
+        {
+            "detail": "0 timer line(s)",
+            "evidence": "systemctl --user list-timers chaba-kanban-brief.timer",
+            "id": "timer_info",
+            "ok": true
+        }
+    ],
+    "classification": "dependency-timeout",
+    "collected_at": "2026-12-03T14:59:29+07:00",
+    "collector": "ansible/playbooks/triage-timer-alert.yml",
+    "confidence": "medium",
+    "host": "idc03",
+    "job_id": null,
+    "next_green_run_required": true,
+    "recommended_actions": [],
+    "schema": "chaba.card-evidence/v1",
+    "status": "failed",
+    "summary": "Dec 03 14:42:14 idc03 systemd[900]: chaba-kanban-brief.service: Consumed 1min 483ms CPU time, 104.5M memory peak, 0B memory swap peak.",
+    "unit": "chaba-kanban-brief.service"
+}

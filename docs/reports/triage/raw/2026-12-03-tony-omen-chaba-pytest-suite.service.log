@@ -1,0 +1,200 @@
+Dec 02 20:30:21 tony-omen bash[737300]:                 comms_add(card, "chaba", uncl)
+Dec 02 20:30:21 tony-omen bash[737300]:                 card["awaiting_action"] = True
+Dec 02 20:30:21 tony-omen bash[737300]:             if warn:
+Dec 02 20:30:21 tony-omen bash[737300]:                 comms_add(card, "chaba", warn)
+Dec 02 20:30:21 tony-omen bash[737300]:             if warn or uncl:
+Dec 02 20:30:21 tony-omen bash[737300]:                 return "queued — " + " ".join(
+Dec 02 20:30:21 tony-omen bash[737300]:                     x for x in (warn, uncl) if x)
+Dec 02 20:30:21 tony-omen bash[737300]:             return "queued — kanban-dispatch will claim it"
+Dec 02 20:30:21 tony-omen bash[737300]:         if verb == "retry":
+Dec 02 20:30:21 tony-omen bash[737300]:             refused = _refuse_human_queue(card, frm, verb,
+Dec 02 20:30:21 tony-omen bash[737300]:                                           queue_wait_reason(card))
+Dec 02 20:30:21 tony-omen bash[737300]:             if refused:
+Dec 02 20:30:21 tony-omen bash[737300]:                 return refused
+Dec 02 20:30:21 tony-omen bash[737300]:             a["status"] = "queued"
+Dec 02 20:30:21 tony-omen bash[737300]:             prev = a.pop("result", None)
+Dec 02 20:30:21 tony-omen bash[737300]: >           if dr.result_is_failure(prev):
+Dec 02 20:30:21 tony-omen bash[737300]:                ^^^^^^^^^^^^^^^^^^^^
+Dec 02 20:30:21 tony-omen bash[737300]: E           AttributeError: module 'dispatch_repos' has no attribute 'result_is_failure'
+Dec 02 20:30:21 tony-omen bash[737300]: scripts/board/board-api.py:1705: AttributeError
+Dec 02 20:30:21 tony-omen bash[737300]: _________ BoardApiLifecycleTest.test_retry_resets_attempts_and_column __________
+Dec 02 20:30:21 tony-omen bash[737300]: self = <tests.board.test_stalled_claim_lifecycle.BoardApiLifecycleTest testMethod=test_retry_resets_attempts_and_column>
+Dec 02 20:30:21 tony-omen bash[737300]:     def test_retry_resets_attempts_and_column(self):
+Dec 02 20:30:21 tony-omen bash[737300]:         c = {"id": "lc-retry", "column": "doing", "comms": [],
+Dec 02 20:30:21 tony-omen bash[737300]:              "action": {"type": "dispatch", "status": "failed",
+Dec 02 20:30:21 tony-omen bash[737300]:                         "attempts": 3, "runner": "mn01",
+Dec 02 20:30:21 tony-omen bash[737300]:                         "task_id": "t-9", "result": "died"},
+Dec 02 20:30:21 tony-omen bash[737300]:              "claim": {"session": "t-9"}}
+Dec 02 20:30:21 tony-omen bash[737300]: >       self.api.do_action(c, "retry", "tony")
+Dec 02 20:30:21 tony-omen bash[737300]: tests/board/test_stalled_claim_lifecycle.py:219:
+Dec 02 20:30:21 tony-omen bash[737300]: _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+Dec 02 20:30:21 tony-omen bash[737300]: card = {'action': {'attempts': 3, 'runner': 'mn01', 'status': 'queued', 'task_id': 't-9', ...}, 'claim': {'session': 't-9'}, 'column': 'doing', 'comms': [], ...}
+Dec 02 20:30:21 tony-omen bash[737300]: verb = 'retry', frm = 'tony'
+Dec 02 20:30:21 tony-omen bash[737300]:     def do_action(card: dict, verb: str, frm: str) -> str:
+Dec 02 20:30:21 tony-omen bash[737300]:         a = _ensure_act(card)
+Dec 02 20:30:21 tony-omen bash[737300]:         card.pop("awaiting_action", None)  # any deliberate action is triage
+Dec 02 20:30:21 tony-omen bash[737300]:         st = a.get("status", "idle")
+Dec 02 20:30:21 tony-omen bash[737300]:         if verb == "queue":
+Dec 02 20:30:21 tony-omen bash[737300]:             if st == "queued":
+Dec 02 20:30:21 tony-omen bash[737300]:                 # a legacy queued manual card is reconciled here, not left
+Dec 02 20:30:21 tony-omen bash[737300]:                 # looking claimable; classifier-stamped lane=manual counts
+Dec 02 20:30:21 tony-omen bash[737300]:                 # too (runners never claim it) but a fresh queue below can
+Dec 02 20:30:21 tony-omen bash[737300]:                 # still re-classify it once it is out of queued.
+Dec 02 20:30:21 tony-omen bash[737300]:                 refused = _refuse_human_queue(
+Dec 02 20:30:21 tony-omen bash[737300]:                     card, frm, verb, queue_wait_reason(card))
+Dec 02 20:30:21 tony-omen bash[737300]:                 if refused:
+Dec 02 20:30:21 tony-omen bash[737300]:                     return refused
+Dec 02 20:30:21 tony-omen bash[737300]:                 return "already queued"
+Dec 02 20:30:21 tony-omen bash[737300]:             if st == "running":
+Dec 02 20:30:21 tony-omen bash[737300]:                 return "already running"
+Dec 02 20:30:21 tony-omen bash[737300]:             refused = _refuse_human_queue(card, frm, verb)
+Dec 02 20:30:21 tony-omen bash[737300]:             if refused:
+Dec 02 20:30:21 tony-omen bash[737300]:                 return refused
+Dec 02 20:30:21 tony-omen bash[737300]:             a.setdefault("type", "dispatch")
+Dec 02 20:30:21 tony-omen bash[737300]:             # A plain re-queue is NOT a re-arm: it keeps attempts. Queueing a
+Dec 02 20:30:21 tony-omen bash[737300]:             # card that already spent its budget recreates the claim churn —
+Dec 02 20:30:21 tony-omen bash[737300]:             # park it and point the operator at do=retry (which resets
+Dec 02 20:30:21 tony-omen bash[737300]:             # attempts to 0). This closes the second path that left capped
+Dec 02 20:30:21 tony-omen bash[737300]:             # cards claimable-but-unclaimable.
+Dec 02 20:30:21 tony-omen bash[737300]:             att = int(a.get("attempts") or 0)
+Dec 02 20:30:21 tony-omen bash[737300]:             max_att = dr.dispatch_attempt_cap(card)
+Dec 02 20:30:21 tony-omen bash[737300]:             if att >= max_att:
+Dec 02 20:30:21 tony-omen bash[737300]:                 reason = (f"attempt cap reached ({att}/{max_att}) — "
+Dec 02 20:30:21 tony-omen bash[737300]:                           "/action do=retry re-arms it")
+Dec 02 20:30:21 tony-omen bash[737300]:                 a["status"] = "failed"
+Dec 02 20:30:21 tony-omen bash[737300]:                 # Keep the real failure — the cap is a lifecycle fact, not the
+Dec 02 20:30:21 tony-omen bash[737300]:                 # root cause. Overwriting it hid exit codes/OOM/precondition
+Dec 02 20:30:21 tony-omen bash[737300]:                 # evidence from triage (found the day this guard landed).
+Dec 02 20:30:21 tony-omen bash[737300]:                 a.setdefault("last_failure", reason)
+Dec 02 20:30:21 tony-omen bash[737300]:                 comms_add(card, frm, f"queue refused — {reason}")
+Dec 02 20:30:21 tony-omen bash[737300]:                 return f"parked at attempt cap — /action do=retry re-arms it"
+Dec 02 20:30:21 tony-omen bash[737300]:             a["status"] = "queued"
+Dec 02 20:30:21 tony-omen bash[737300]:             a.pop("runner", None)   # a re-queue after done/failed must be
+Dec 02 20:30:21 tony-omen bash[737300]:             a.pop("task_id", None)  # claimable by any host, not its last one
+Dec 02 20:30:21 tony-omen bash[737300]:             a.pop("verified", None)  # stale stamp must not survive a re-queue
+Dec 02 20:30:21 tony-omen bash[737300]:             _ensure_claim(card).pop("session", None)
+Dec 02 20:30:21 tony-omen bash[737300]:             msg = _apply_classify_at_queue(card, a)
+Dec 02 20:30:21 tony-omen bash[737300]:             if msg:
+Dec 02 20:30:21 tony-omen bash[737300]:                 return msg
+Dec 02 20:30:21 tony-omen bash[737300]:             # honest columns (dispatch-failed-cards-park-in-doing): queued
+Dec 02 20:30:21 tony-omen bash[737300]:             # means claimable, and claimable work lives in backlog — not
+Dec 02 20:30:21 tony-omen bash[737300]:             # doing/review/done
+Dec 02 20:30:21 tony-omen bash[737300]:             if card.get("column") in ("done", "review", "doing"):
+Dec 02 20:30:21 tony-omen bash[737300]:                 card["column"] = "backlog"
+Dec 02 20:30:21 tony-omen bash[737300]:             comms_add(card, frm, "queued for processing")
+Dec 02 20:30:21 tony-omen bash[737300]:             warn = queue_starve_warn(card)
+Dec 02 20:30:21 tony-omen bash[737300]:             uncl = queue_unclaimable_warn(card)
+Dec 02 20:30:21 tony-omen bash[737300]:             if uncl:
+Dec 02 20:30:21 tony-omen bash[737300]:                 comms_add(card, "chaba", uncl)
+Dec 02 20:30:21 tony-omen bash[737300]:                 card["awaiting_action"] = True
+Dec 02 20:30:21 tony-omen bash[737300]:             if warn:
+Dec 02 20:30:21 tony-omen bash[737300]:                 comms_add(card, "chaba", warn)
+Dec 02 20:30:21 tony-omen bash[737300]:             if warn or uncl:
+Dec 02 20:30:21 tony-omen bash[737300]:                 return "queued — " + " ".join(
+Dec 02 20:30:21 tony-omen bash[737300]:                     x for x in (warn, uncl) if x)
+Dec 02 20:30:21 tony-omen bash[737300]:             return "queued — kanban-dispatch will claim it"
+Dec 02 20:30:21 tony-omen bash[737300]:         if verb == "retry":
+Dec 02 20:30:21 tony-omen bash[737300]:             refused = _refuse_human_queue(card, frm, verb,
+Dec 02 20:30:21 tony-omen bash[737300]:                                           queue_wait_reason(card))
+Dec 02 20:30:21 tony-omen bash[737300]:             if refused:
+Dec 02 20:30:21 tony-omen bash[737300]:                 return refused
+Dec 02 20:30:21 tony-omen bash[737300]:             a["status"] = "queued"
+Dec 02 20:30:21 tony-omen bash[737300]:             prev = a.pop("result", None)
+Dec 02 20:30:21 tony-omen bash[737300]: >           if dr.result_is_failure(prev):
+Dec 02 20:30:21 tony-omen bash[737300]:                ^^^^^^^^^^^^^^^^^^^^
+Dec 02 20:30:21 tony-omen bash[737300]: E           AttributeError: module 'dispatch_repos' has no attribute 'result_is_failure'
+Dec 02 20:30:21 tony-omen bash[737300]: scripts/board/board-api.py:1705: AttributeError
+Dec 02 20:30:21 tony-omen bash[737300]: ______________ TestWarmupOverlap.test_warmup_cap_when_prep_hangs _______________
+Dec 02 20:30:21 tony-omen bash[737300]: self = <tests.colab.test_job_console.TestWarmupOverlap testMethod=test_warmup_cap_when_prep_hangs>
+Dec 02 20:30:21 tony-omen bash[737300]:     def test_warmup_cap_when_prep_hangs(self):
+Dec 02 20:30:21 tony-omen bash[737300]:         prep = subprocess.Popen(["sleep", "60"])
+Dec 02 20:30:21 tony-omen bash[737300]:         self.addCleanup(lambda: prep.poll() is None and prep.kill())
+Dec 02 20:30:21 tony-omen bash[737300]:         dt = self.exec_warmup(("restore-hf-cache", None, prep), 0.05, 0.5)
+Dec 02 20:30:21 tony-omen bash[737300]: >       self.assertLess(dt, 5)
+Dec 02 20:30:21 tony-omen bash[737300]: E       AssertionError: 9.200513362884521 not less than 5
+Dec 02 20:30:21 tony-omen bash[737300]: tests/colab/test_job_console.py:374: AssertionError
+Dec 02 20:30:21 tony-omen bash[737300]: ----------------------------- Captured stdout call -----------------------------
+Dec 02 20:30:21 tony-omen bash[737300]: warmup: {'mode': 'cpu-spin', 'ticks': 1, 'seconds': 9.2, 'waited_for_prep': 'restore-hf-cache', 'peak_gpu_gb': 0, 'boot_id': 'c66d2345-d10e-4229-87e1-2cf8c84139d1', 'ts': 1796217992.5526628}
+Dec 02 20:30:21 tony-omen bash[737300]: =============================== warnings summary ===============================
+Dec 02 20:30:21 tony-omen bash[737300]: tests/ada/test_line_reply_routing.py::TestPatchedRelay::test_send_records_instance_keyed_recent_chat
+Dec 02 20:30:21 tony-omen bash[737300]:   /home/tony/CascadeProjects/chaba/tests/ada/test_line_reply_routing.py:196: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+Dec 02 20:30:21 tony-omen bash[737300]:     from starlette.testclient import TestClient
+Dec 02 20:30:21 tony-omen bash[737300]: -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+Dec 02 20:30:21 tony-omen bash[737300]: =========================== short test summary info ============================
+Dec 02 20:30:21 tony-omen bash[737300]: FAILED tests/board/test_stalled_claim_lifecycle.py::BoardApiLifecycleTest::test_queue_at_cap_parks_instead_of_requeuing
+Dec 02 20:30:21 tony-omen bash[737300]: FAILED tests/board/test_stalled_claim_lifecycle.py::BoardApiLifecycleTest::test_retry_resets_attempts_and_column
+Dec 02 20:30:21 tony-omen bash[737300]: FAILED tests/colab/test_job_console.py::TestWarmupOverlap::test_warmup_cap_when_prep_hangs
+Dec 02 20:30:21 tony-omen bash[737300]: 3 failed, 2968 passed, 48 skipped, 1 warning, 47 subtests passed in 2191.93s (0:36:31)
+Dec 02 20:30:26 tony-omen systemd[2328]: chaba-pytest-suite.service: Main process exited, code=exited, status=1/FAILURE
+Dec 02 20:30:26 tony-omen systemd[2328]: chaba-pytest-suite.service: Failed with result 'exit-code'.
+Dec 02 20:30:26 tony-omen systemd[2328]: Failed to start chaba-pytest-suite.service - chaba full pytest suite (nightly) (job:chaba-pytest-suite, rendered from ssot.jobs.yml — do not edit).
+Dec 02 20:30:26 tony-omen systemd[2328]: chaba-pytest-suite.service: Consumed 27min 50.093s CPU time over 36min 41.593s wall clock time, 664.2M memory peak, 819.5M memory swap peak.
+Dec 03 03:30:00 tony-omen systemd[2328]: Starting chaba-pytest-suite.service - chaba full pytest suite (nightly) (job:chaba-pytest-suite, rendered from ssot.jobs.yml — do not edit)...
+Dec 03 03:30:24 tony-omen bash[2221952]: ........................................................................ [  2%]
+Dec 03 03:30:27 tony-omen bash[2221952]: ........................................................................ [  4%]
+Dec 03 03:30:35 tony-omen bash[2221952]: ........................................................................ [  7%]
+Dec 03 03:30:40 tony-omen bash[2221952]: ........................................................................ [  9%]
+Dec 03 03:30:40 tony-omen bash[2221952]: ........................................................................ [ 11%]
+Dec 03 03:30:42 tony-omen bash[2221952]: ........................................................................ [ 14%]
+Dec 03 03:30:44 tony-omen bash[2221952]: ........................................................................ [ 16%]
+Dec 03 03:30:45 tony-omen bash[2221952]: .............................................F................ssssssssss [ 19%]
+Dec 03 03:30:45 tony-omen bash[2221952]: sssssssssssssssssssssssssss............................................. [ 21%]
+Dec 03 03:30:53 tony-omen bash[2221952]: ........................................................................ [ 23%]
+Dec 03 03:31:09 tony-omen bash[2221952]: ........................................................................ [ 26%]
+Dec 03 03:40:12 tony-omen im-config[2256403]: @ IM_CONFIG_ENTRY='profile' XDG_SESSION_TYPE ='' UID=1000 PID=2256329 PPID=2221952
+Dec 03 03:40:12 tony-omen im-config[2256404]:   GTK_IM_MODULE='' QT_IM_MODULE='' CLUTTER_IM_MODULE='' SDL_IM_MODULE='' XMODIFIERS=''
+Dec 03 03:40:12 tony-omen im-config[2256406]:   Set IM_CONFIG_CURRENT_DESKTOP <- 'UNDEFINED'
+Dec 03 03:40:12 tony-omen im-config[2256481]: @ IM_CONFIG_ENTRY='profile' XDG_SESSION_TYPE ='' UID=1000 PID=2256417 PPID=2221952
+Dec 03 03:40:12 tony-omen im-config[2256484]:   GTK_IM_MODULE='' QT_IM_MODULE='' CLUTTER_IM_MODULE='' SDL_IM_MODULE='' XMODIFIERS=''
+Dec 03 03:40:12 tony-omen im-config[2256487]:   Set IM_CONFIG_CURRENT_DESKTOP <- 'UNDEFINED'
+Dec 03 03:40:13 tony-omen bash[2221952]: ........................................................................ [ 28%]
+Dec 03 03:41:01 tony-omen bash[2221952]: ........................................................................ [ 30%]
+Dec 03 03:44:03 tony-omen bash[2221952]: ........................................................................ [ 33%]
+Dec 03 03:44:09 tony-omen bash[2221952]: ....................................................... [ 35%]
+Dec 03 03:53:52 tony-omen bash[2221952]: ........................................................................ [ 37%]
+Dec 03 03:54:46 tony-omen bash[2221952]: ........................................................................ [ 39%]
+Dec 03 03:54:56 tony-omen bash[2221952]: ........................................................................ [ 42%]
+Dec 03 03:54:59 tony-omen bash[2221952]: ........................................................................ [ 44%]
+Dec 03 03:55:13 tony-omen bash[2221952]: ........................................................................ [ 47%]
+Dec 03 03:55:20 tony-omen bash[2221952]: ........................................................................ [ 49%]
+Dec 03 03:56:49 tony-omen bash[2221952]: ........................................................................ [ 51%]
+Dec 03 03:56:49 tony-omen bash[2221952]: ........................................................................ [ 54%]
+Dec 03 03:56:54 tony-omen bash[2221952]: ........................................................................ [ 56%]
+Dec 03 03:56:57 tony-omen bash[2221952]: ........................................................................ [ 58%]
+Dec 03 03:57:33 tony-omen bash[2221952]: ................................sssssssss.................................................................................. [ 63%]
+Dec 03 03:57:46 tony-omen bash[2221952]: ........................................................................ [ 65%]
+Dec 03 03:58:31 tony-omen bash[2221952]: ........................................................................ [ 67%]
+Dec 03 03:58:31 tony-omen bash[2221952]: ........................................................................ [ 70%]
+Dec 03 03:58:32 tony-omen bash[2221952]: ........................................................................ [ 72%]
+Dec 03 03:58:33 tony-omen bash[2221952]: ............................................................... [ 74%]
+Dec 03 03:58:35 tony-omen bash[2221952]: ........................................................................ [ 76%]
+Dec 03 03:58:36 tony-omen bash[2221952]: ........................................................................ [ 79%]
+Dec 03 03:58:44 tony-omen bash[2221952]: ........................................................................ [ 81%]
+Dec 03 03:58:47 tony-omen bash[2221952]: ........................................................................ [ 84%]
+Dec 03 03:58:50 tony-omen bash[2221952]: ........................................................................ [ 86%]
+Dec 03 03:58:50 tony-omen bash[2221952]: ........................................................................ [ 88%]
+Dec 03 03:58:59 tony-omen bash[2221952]: ........................................................................ [ 91%]
+Dec 03 03:59:00 tony-omen bash[2221952]: ....s................................................................... [ 93%]
+Dec 03 03:59:01 tony-omen bash[2221952]: ........................................................................ [ 96%]
+Dec 03 03:59:04 tony-omen bash[2221952]: ........................................................................ [ 98%]
+Dec 03 03:59:06 tony-omen bash[2221952]: ................................................                         [100%]
+Dec 03 03:59:06 tony-omen bash[2221952]: =================================== FAILURES ===================================
+Dec 03 03:59:06 tony-omen bash[2221952]: _____ TestMergeProposals.test_candidate_draft_requires_extract_and_recency _____
+Dec 03 03:59:06 tony-omen bash[2221952]: self = <tests.ada_memory.test_memory_scripts.TestMergeProposals testMethod=test_candidate_draft_requires_extract_and_recency>
+Dec 03 03:59:06 tony-omen bash[2221952]:     def test_candidate_draft_requires_extract_and_recency(self):
+Dec 03 03:59:06 tony-omen bash[2221952]:         d = self._doc("distill/x")
+Dec 03 03:59:06 tony-omen bash[2221952]: >       self.assertTrue(merges.is_candidate_draft(d, 14))
+Dec 03 03:59:06 tony-omen bash[2221952]: E       AssertionError: False is not true
+Dec 03 03:59:06 tony-omen bash[2221952]: tests/ada_memory/test_memory_scripts.py:210: AssertionError
+Dec 03 03:59:06 tony-omen bash[2221952]: =============================== warnings summary ===============================
+Dec 03 03:59:06 tony-omen bash[2221952]: tests/ada/test_line_reply_routing.py::TestPatchedRelay::test_send_records_instance_keyed_recent_chat
+Dec 03 03:59:06 tony-omen bash[2221952]:   /home/tony/CascadeProjects/chaba/tests/ada/test_line_reply_routing.py:196: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+Dec 03 03:59:06 tony-omen bash[2221952]:     from starlette.testclient import TestClient
+Dec 03 03:59:06 tony-omen bash[2221952]: -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+Dec 03 03:59:06 tony-omen bash[2221952]: =========================== short test summary info ============================
+Dec 03 03:59:06 tony-omen bash[2221952]: FAILED tests/ada_memory/test_memory_scripts.py::TestMergeProposals::test_candidate_draft_requires_extract_and_recency
+Dec 03 03:59:06 tony-omen bash[2221952]: 1 failed, 2977 passed, 48 skipped, 1 warning, 47 subtests passed in 1743.47s (0:29:03)
+Dec 03 03:59:08 tony-omen systemd[2328]: chaba-pytest-suite.service: Main process exited, code=exited, status=1/FAILURE
+Dec 03 03:59:08 tony-omen systemd[2328]: chaba-pytest-suite.service: Failed with result 'exit-code'.
+Dec 03 03:59:08 tony-omen systemd[2328]: Failed to start chaba-pytest-suite.service - chaba full pytest suite (nightly) (job:chaba-pytest-suite, rendered from ssot.jobs.yml — do not edit).
+Dec 03 03:59:08 tony-omen systemd[2328]: chaba-pytest-suite.service: Consumed 24min 57.529s CPU time over 29min 8.542s wall clock time, 716.1M memory peak, 385.6M memory swap peak.
