@@ -1,7 +1,7 @@
 id: command-lane-systemone-backoff
 title: 'command_lane: circuit-break /v1/systemone calls on failure (ada-voice)'
 column: doing
-updated: 2026-12-03 16:13
+updated: 2026-12-03 16:35
 brief: ada-dev shadow-mode command_lane storms a saturated /v1/systemone backend every ~8s with no failure memory
   — add backoff/circuit breaker.
 priority: medium
@@ -75,5 +75,12 @@ comms:
     NEW failure on idc03: chaba-tony-idea; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: chaba-tony-idea;
     [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: chaba-tony-idea; [log-shipper-mddb-heartbeat-timeout-fix]
     FINAL: fix verified '
+- at: 2026-12-03 16:35
+  from: devin
+  text: 'DONE — per-URL circuit breaker inside command_lane._systemone: 3 consecutive counted failures (429/5xx/timeout/transport)
+    suppress calls for exponential cooldown 60s→300s cap, Retry-After honored, one half-open probe/window, success
+    resets, fail-soft None throughout. Verify: 42/42 lane tests + 2070 full suite pass; live shadow run vs always-429
+    stub at ~3Hz: 60 probes → 5 real calls, <=1/window, cooldowns 3→6→12s. Deliverables: backend/command_lane.py,
+    tests/test_command_lane.py (+10 BreakerTest'
 claim:
   since: 2026-12-03 16:12
