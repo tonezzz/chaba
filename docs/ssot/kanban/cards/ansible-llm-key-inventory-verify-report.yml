@@ -1,0 +1,33 @@
+id: ansible-llm-key-inventory-verify-report
+title: Ansible-managed LLM key inventory, verification & usage reporting
+column: backlog
+updated: 2026-12-03 12:28
+priority: high
+spec: 'P1: codify LLM key files into ansible secrets-config/vault per host (gemini-keys.env, litellm-keys.env, mddb-gemini.env,
+  gemini-api-key.env, chaba-paid.env, litellm-chaba.env, ada-*.env raw stores) so secrets-converge.yml --check becomes
+  the drift detector — would have caught idc02 stale key + /gemini mount 500. Extend verify-llm-keys.yml beyond
+  idc03 spike scope via secrets-config slot map; add expected-status assertions vs ssot.secrets.yml; probe model
+  must match consumer reality (2.5-* 404s where only 3.5 served — needs per-key model matrix or probe both).
+
+
+  P2: usage management for DevNest/OpenChamber lanes — declare lane→virtual-key→budget in stacks/idc03/litellm/config.yaml
+  (LITELLM_KEY_DEVNEST/_OCB if needed), template consumer env files via secrets role. Spend already in SpendLogs
+  per key.
+
+
+  P3: llm-usage-digest scheduled job (ssot.jobs.yml) — LiteLLM spend/logs + probe results → board-api /report or
+  card comms. Ansible deploys the job; reports are pull-model, not ansible.
+
+
+  SPIKE FINDINGS (2026-12-03, idc03): all 10 LiteLLM virtual keys 200-ok. PAID(...SFB7MQ)/KK(...5Rbheg)/old ada-paid(...t2ppiw)
+  = 402 DEAD on all models — paid upstream dead, explains ongoing LiteLLM fallback load on idc03. GEMINI_FREE_KEYS_01-04
+  = 200 OK — healthy free capacity sitting in mddb-gemini.env pool but NOT wired into LiteLLM free legs (which use
+  single capped FREE key ...dRUCiA). FREE/MICHAEL/TONY = 429 capped. See requests for the P0 operational decision.'
+note: 'Spike PROVEN (PR #286, verify-llm-keys.yml): read-only probes of every LLM key in ~/.config/secrets — LiteLLM
+  virtual keys via /v1/models, Google keys via /v1beta/models + generateContent. Secrets stay in no_log vars; report
+  = slot id + last-6 fp + HTTP class only.'
+ref: SEC-1689
+comms:
+- at: 2026-12-03 12:28
+  from: devin
+  text: card captured via board-api
