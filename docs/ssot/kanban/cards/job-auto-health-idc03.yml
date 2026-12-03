@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-04 02:25
+updated: 2026-12-04 03:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -381,5 +381,26 @@ comms:
     CMS kanban-brief) — consecutive-failures:3 — journal: 53 attempt(s), 24 success(es), consec-fail=3 — last error:
     ''Failed with result ''timeout'''''
   req: jhs-idc03-chaba-kanban-brief-new-e2
+- at: 2026-12-04 03:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: board-janitor (Board Janitor Tick (runs all kanban sweeps)) —
+    consecutive-failures:5 — journal: 109 attempt(s), 58 success(es), consec-fail=5 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-board-janitor-new-e0
+- at: 2026-12-04 03:27
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (10 job(s)):
+
+    - board-janitor: consecutive-failures:5 (consec=5, failing since 2026-12-04)
+
+    - chaba-education-report: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-03)
+
+    - chaba-kanban-brief: consecutive-failures:5 (consec=5, failing since 2026-12-04)
+
+    - chaba-standard-drift: consecutive-failures:5 (consec=5, failing since 2026-12-04)
+
+    - chaba-tony-ideas: consecutive-failures:15 (consec=15, failing since'
+  req: jhs-idc03-summary-2026-12-04
 action:
   status: done
