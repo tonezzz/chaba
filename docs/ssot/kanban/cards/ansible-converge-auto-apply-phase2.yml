@@ -1,7 +1,7 @@
 id: ansible-converge-auto-apply-phase2
 title: 'ansible: converge-check phase 2 — whitelisted auto-apply after clean digest period'
-column: backlog
-updated: 2026-12-03 12:36
+column: review
+updated: 2026-12-03 12:50
 brief: 'Phase 2 of OPS-1675 (now done): after converge-digest cards stay green ~2 weeks, whitelist trivially-safe
   task classes for auto-apply in converge-check.py. NEVER service restarts, never secrets/manual-flagged playbooks.
   Gated — do not start until digest period is clean.'
@@ -45,3 +45,17 @@ comms:
     module (copy/template/file/lineinfile/replace/blockinfile/assemble/sysctl; package-family minus state=latest/upgrade=dist|full;
     systemd minus restarted|reloaded|masked); no diff path matches MANUAL_PATTERNS; <=25 changed tasks. command/shell/cron/service/user/mount/uri
     + unmapped tasks (includes/rol'
+- at: 2026-12-03 12:50
+  from: devin
+  text: '[devin] MERGED — PR #287 squash 4b8167173b5 on master. Unit refreshed on tony-dell: TimeoutStartSec 25m->45m,
+    timer armed for Fri 07:17 (next fire ~18h). Phase-2 code reaches the exec checkout via chaba-repo-sync well
+    before then.
+
+
+    First live run tomorrow 07:17 will exercise the auto-apply path for real — watch journalctl --user -u ansible-converge-check
+    on tony-dell and the converge-digest-<host> cards for auto-apply notes. Kill-switch if needed: CONVERGE_AUTO_APPLY=0
+    in the unit env or Environ'
+- at: 2026-12-03 12:50
+  from: devin
+  text: moved backlog -> review
+review_kind: verify
