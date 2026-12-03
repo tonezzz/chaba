@@ -1,0 +1,31 @@
+id: ansible-nopasswd-breakglass
+title: 'ansible: NOPASSWD break-glass sudoers allowlist per host'
+column: backlog
+updated: 2026-12-03 09:53
+priority: medium
+tags:
+- ansible
+- security
+- decision-needed
+spec: 'Con: become auth is password-via-vault — works, but if vault/become password is unavailable on a controller,
+  remote recovery is dead (OPS-1636 net-wedge watchdog and future auto-remediation depend on become working).
+
+
+  Proposal: narrow /etc/sudoers.d/chaba-breakglass per managed host allowing NOPASSWD for a small audited command
+  set only — e.g. `systemctl restart NetworkManager`, `systemctl isolate`, `systemctl restart <declared-unit>` for
+  ssot.jobs.yml units, `nmcli` connectivity checks. NOT general NOPASSWD ALL.
+
+
+  Privilege expansion — Tony decision required. Options: (a) approve narrow allowlist now via ansible itself, (b)
+  defer until OPS-1636 watchdog proves need, (c) reject — vault become sufficient.
+
+
+  Done when: decision recorded; if approved, sudoers.d rendered from SSOT (not hand-edited), audit-verified on all
+  managed hosts.'
+action:
+  type: manual
+ref: SEC-1677
+comms:
+- at: 2026-12-03 09:53
+  from: devin
+  text: card captured via board-api
