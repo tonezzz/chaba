@@ -25,6 +25,8 @@
     journal_lines: 200
     repo_root: "{{ playbook_dir }}/../.."
     report_root: "{{ repo_root }}/docs/reports/triage"
+    post_comment: false
+    comment_from: devin
     _systemctl_cmd: >-
       {{ 'systemctl --user' if systemd_scope == 'user' else 'systemctl' }}
     _journal_cmd: >-
@@ -106,7 +108,7 @@
               detail: "rc={{ svc_status.rc }}"
               evidence: "{{ _systemctl_cmd }} status {{ unit }} --no-pager -l"
             - id: journal_tail
-              ok: "{{ (svc_status.rc | int) == 0 }}"
+              ok: "{{ (svc_journal.rc | int) == 0 }}"
               detail: "{{ (svc_journal.stdout_lines | default([]) | length) }} lines captured"
               evidence: "{{ _journal_cmd }} -u {{ unit }} -n {{ journal_lines }} --no-pager"
             - id: timer_info
@@ -141,6 +143,21 @@
         content: "{{ card_evidence | to_nice_json }}\n"
         mode: "0644"
       delegate_to: localhost
+
+    - name: Post evidence summary to board card
+      ansible.builtin.command:
+        argv:
+          - python3
+          - "{{ repo_root }}/scripts/ops/card-evidence-summary.py"
+          - "{{ report_root }}/{{ lookup('pipe', 'date +%F') }}-{{ inventory_hostname }}-{{ unit | regex_replace('[^A-Za-z0-9_.-]', '_') }}.json"
+          - --post-comment
+          - --from
+          - "{{ comment_from }}"
+      delegate_to: localhost
+      register: post_comment_result
+      changed_when: false
+      failed_when: false
+      when: post_comment | bool
 
     - name: Show evidence summary
       ansible.builtin.debug:
