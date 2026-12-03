@@ -1,46 +1,33 @@
-id: mddb-2-15-4-v2-18-10-upgrade-custom-lsn-aa896c
-title: mddb 2.15.4 -> v2.18.10 upgrade (custom -lsn/-breaker builds)
+id: mddb-backup-tier2-idc02
+title: 'Off-host backup tier: idc03 leader/cms sets → idc02'
 column: done
-updated: 2026-11-26 20:35
-brief: All 5 instances report update available. They run localhost/mddb:*-lsn and *-breaker images — upgrade means
-  rebasing local patches onto 2.18.x and rebuilding, not a pull.
-ref: MEM-0024
+updated: 2026-12-04 04:25
+spec: 'idc02 already stores its own compressed mddb-ops backup (75M). Add an off-host copy tier: rsync/scp the gzipped
+  leader + cms sets from idc03 to idc02 ~/mddb-backups-tier2/ after nightly backup, same 3-day retention. LAN-cheap
+  insurance against idc03 loss (90% disk).'
+ref: MEM-0057
 comms:
-- at: 2026-11-11 21:39
+- at: 2026-11-12 14:13
   from: devin
   text: card captured via board-api
-- at: 2026-11-11 23:50
+- at: 2026-11-12 14:48
   from: devin
-  text: 'Session notes for the upgrade work: all 5 containers on localhost/mddb:2.15.4-lsn/-breaker; upstream v2.18.10.
-    Confirmed live: freeBytes metric is sampled once at startup (MEM-0027 root cause - check if 2.18 fixes it);
-    -repair-db crashes nil-ptr on FTS payload entries (do NOT rely on it for the upgrade path - use export/import
-    or bbolt compact per docs/kb/mddb-prune-compact.md).'
-- at: 2026-11-12 08:54
-  from: devin
-  text: 'CHECKLIST (folding MEM-1243 + MEM-1190 into this card): 1) diff custom -lsn and -breaker images vs stock
-    2.15.4 (what patches do they carry?); 2) rebuild both on v2.18.10 base; 3) stage on mddb-ops (least critical,
-    proven rebuild path); 4) cms + embed; 5) idc02 follower; 6) leader last; 7) verify per step: health, stats counts,
-    replication, vector-search. Rollback per step = keep previous .db + image tag. Note: embed freeBytes statfs-at-start
-    bug (MEM-0027) - check fixed in 2.18; -repair-db cras'
-- at: 2026-11-13 20:16
-  from: devin
-  text: 'Deployment-relevant finding 2026-11-13: mddb-cms@idc03 + mddb-embed@idc02 now run new tag 2.15.4-retry
-    (breaker 2767cdca + bounded job retry ad7d3f72). Leader mddb@idc03 + follower mddb@idc02 + mddb-ops still on
-    -lsn — upgrading them requires merging follower-lsn-persist (e1192e2a, d6ee6fd6, absent from feat/vector-algorithms)
-    + repl-heartbeat (498cdc38) into one maintained branch. Leader embeds (was a storm source) so it still loses
-    failed docs silently until then. Patch matrix: 3 live tags (ls'
-- at: 2026-11-14 12:08
-  from: devin
-  text: 'UPGRADE COMPLETE 2026-11-14: all 5 planes on localhost/mddb:2.18.10-merge (fork branch upgrade/2.18.10
-    = upstream v2.18.10 + LSN persist + heartbeat + breaker + bounded retry + vector allowlist + freelist follower
-    default). ops/cms/embed/idc02-follower/con01-follower/leader all healthy; followers heartbeat_capable=true,
-    LSNs in sync. Rollback per host = sed tag back to 2.15.4-lsn + daemon-reload + restart; backups fresh (idc03
-    02:30, idc02 03:30).'
-- at: 2026-11-14 14:16
+  text: 'Done 2026-11-12. ~/mddb-tier2-pull.sh on idc02 rsyncs idc03:~/mddb-backups/*.db.gz → ~/mddb-backups-tier2/
+    daily at 05:00 (after idc03''s 02:30 backup), 3-day retention, enabled via mddb-tier2-pull.timer. Pull verified
+    (rsync works both directions). Also: in-place gzip -9 of idc03''s 92G uncompressed backup backlog is running
+    now — frees ~75G on the 90%-full disk AND makes today''s sets tier-2-eligible tonight. Fixed idc03 INSTANCES
+    dropping relocated mddb-embed (idc02''s script covers it).'
+- at: 2026-11-12 14:49
+  from: tony
+  text: closed by tony
+- at: 2026-11-12 14:50
+  from: tony
+  text: closed by tony
+- at: 2026-11-14 14:14
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-14 14:18
+- at: 2026-11-14 14:14
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -60,25 +47,15 @@ comms:
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:55
-  from: devin
-  text: 'Board-state reconcile 2026-11-17: live verification confirms the upgrade is deployed and healthy on every
-    plane — leader idc03:11023 wr healthy durable v2.18.10 (Gemini index ready, queue 0); followers idc02:11023
-    + con01:11123 read-only healthy v2.18.10; ops :11026 and CMS :11027 v2.18.10; BGE plane idc02:11028 healthy
-    v2.18.10 (BGE-M3 1024-dim, index ready). con01 replication healthy LSN-matched; idc02 follower self-reports
-    unhealthy (~93s lag at 18:5x) — tracked under MEM-0799 recurrence comm'
-- at: 2026-11-17 18:55
-  from: devin
-  text: closed by devin
-- at: 2026-11-17 19:04
+- at: 2026-11-17 19:02
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 21:15
+- at: 2026-11-17 21:14
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 17:27
+- at: 2026-11-18 17:26
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -250,5 +227,8 @@ comms:
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, board over card cap)
 action:
   status: done

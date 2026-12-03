@@ -1,67 +1,27 @@
-id: mddb-embed-free-first
-title: 'Flip mddb embed order: free Gemini first, OR fallback'
+id: mddb-embed-relocate-idc03-to-idc02
+title: Relocate mddb-embed instance idc03 → idc02
 column: done
-updated: 2026-11-26 20:35
-spec: mddb-gemini.env on idc03 sets OPENROUTER_PRIMARY=1 (OR unconditional when key set). Bench 2026-09-27 proved
-  AI-Studio direct == OR (cosine 1.000, same vector space). Billed OR as unconditional primary buys nothing the
-  free Gemini leg doesn't. Flip to Gemini-first, OR-fallback -> OR spend ~0 except genuine outages. Edit ~tony/.config/secrets/mddb-gemini.env
-  on idc03, restart mddb/mddb-cms, verify embed leg in logs.
-ref: MEM-0045
+updated: 2026-12-04 04:25
+spec: 'idc03 runs the whole mddb fleet on 4 cores (load ~8): mddb-embed alone ~60% CPU. idc02 sits at load 1.4 /
+  7-of-15G / 171G free and already hosts the mddb follower + mddb-ops. Move the mddb-embed container/unit to idc02,
+  repoint producers (env/config), verify /v1/* endpoints + embed queue green on the new host, then retire the idc03
+  unit. Same-vector-space discipline: it serves gemini-embedding-2 768-dim, no vector-space change. Rollback = re-enable
+  idc03 unit; data is a DB copy.'
+ref: MEM-0053
 comms:
-- at: 2026-11-12 14:10
+- at: 2026-11-12 14:13
   from: devin
-  text: mddb-gemini.env on idc03 sets OPENROUTER_PRIMARY=1 (OR unconditional when key set). Bench 2026-09-27 proved
-    AI-Studio direct == OR (cosine 1.000, same vector space). Billed OR as unconditional primary buys nothing the
-    free Gemini leg doesn't. Flip to Gemini-first, OR-fallback -> OR spend ~0 except genuine outages. Edit ~tony/.config/secrets/mddb-gemini.env
-    on idc03, restart mddb/mddb-cms, verify e
-- at: 2026-11-12 14:18
+  text: card captured via board-api
+- at: 2026-11-12 14:30
   from: devin
-  text: 'DONE (ab8533ba5e): gemini-ollama-proxy now honors OPENROUTER_PRIMARY=0 (flag was documented in mddb-gemini.env
-    comments but never read by code — OR was unconditional in code). Set =0 on idc03, proxy restarted: provider_mode=gemini-primary.
-    Verified: embed served via OR google/gemini-embedding-2 while Gemini circuit open = correct paid-fallback-only
-    semantics. BUT see embed-legs-correlated-failure: free leg is 429-exhausted so OR still serving for now.'
-- at: 2026-11-12 14:21
-  from: chaba
-  text: classified as manual (kw conf 1.00)
-- at: 2026-11-12 14:22
-  from: devin
-  text: 'DONE (ab8533ba5e): gemini-ollama-proxy now honors OPENROUTER_PRIMARY=0 (flag was documented in mddb-gemini.env
-    comments but never read by code — OR was unconditional in code). Set =0 on idc03, proxy restarted: provider_mode=gemini-primary.
-    Verified: embed served via OR google/gemini-embedding-2 while Gemini circuit open = correct paid-fallback-only
-    semantics. BUT see embed-legs-correlated-failure: free leg is 429-exhausted so OR still serving for now.'
-- at: 2026-11-12 14:22
-  from: devin
-  text: queued for processing
-- at: 2026-11-12 16:24
-  from: chaba
-  text: 'idc02 defers: host overloaded (5m load/core 1.57 > 1.5)'
-- at: 2026-11-12 17:14
-  from: chaba
-  text: 'tony-omen defers: host overloaded (5m load/core 1.07 > 1.0)'
-- at: 2026-11-12 19:34
-  from: chaba
-  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-11-13 12:10
-  from: chaba
-  text: 'mn01 defers: runner at cap (1/1)'
-- at: 2026-11-13 14:26
-  from: chaba
-  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-11-13 15:50
-  from: chaba
-  text: 'mn01 defers: host overloaded (5m load/core 1.63 > 1.0)'
-- at: 2026-11-13 15:50
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.03 > 0.85)'
-- at: 2026-11-13 15:50
-  from: chaba
-  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails — this host can''t land the
-    branch'
-- at: 2026-11-13 15:50
-  from: devin
-  text: closed by devin
+  text: 'Done 2026-11-12. mddb-embed quadlet + 2.8G DB relocated idc03→idc02 (localhost/mddb:2.15.4-breaker image
+    copied; data tar''d via podman unshare, byte-exact). Live at http://100.123.163.11:11028 — /v1/health 200, vector-stats
+    intact (ada-cms-pages 1216/1252 embedded), POST /v1/search returns 50 results; embed calls still route to embed-pool-shim
+    on idc03 :11436 over tailnet. idc03 quadlet retired as mddb-embed.container.retired (rollback = rename back;
+    data intact). Consumer defaults repointed on '
+- at: 2026-11-12 14:31
+  from: tony
+  text: closed by tony
 - at: 2026-11-14 14:14
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
@@ -234,7 +194,7 @@ comms:
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:52
+- at: 2026-11-26 03:53
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -266,8 +226,8 @@ comms:
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, board over card cap)
 action:
-  type: dispatch
   status: done
-  lane: manual
-  lane_source: kw
