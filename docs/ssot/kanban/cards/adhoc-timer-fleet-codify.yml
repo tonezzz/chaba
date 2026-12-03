@@ -1,6 +1,6 @@
 id: adhoc-timer-fleet-codify
 title: Codify ~60 ad-hoc fleet timers into ssot.jobs.yml / owning playbooks (OPS-1680 leftover)
-column: doing
+column: done
 updated: 2026-12-03 14:59
 brief: Timer census found ~60 hand-installed systemd timers with no ssot.jobs.yml entry; fleet-duplicated ones (runner-tools-converge
   x5, devin-watchdog x4, fleet-restic x3...) drift invisibly. Reconcile per-timer ownership, codify the fleet set,
@@ -57,13 +57,14 @@ spec: 'From OPS-1680 phase-A sweep (2026-12-03): ssot.audit.hosts.yml timer cens
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   runner: con01
   attempts: 1
   sweep:
     stale_running: 2026-12-03 14:59
+  verified: true
 comms:
 - at: 2026-12-03 14:26
   from: chaba
@@ -113,6 +114,20 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261203-142856-from-ops-1680-phase-a-sweep-20 no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-03 14:59
+  from: chaba
+  text: 'merge-sweep: merged 2516521f (dispatch/20261203-142856-from-ops-1680-phase-a-sweep-20 from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261203-142856-from-ops-1680-phase-a-sweep-20.md)
+    — auto-closed'
+- at: 2026-12-03 14:59
+  from: local
+  text: 'pub milestone: card verified: adhoc-timer-fleet-codify on idc03 — merged 2516521f (dispatch/20261203-142856-from-ops-1680-phase-a-sweep-20
+    from con01) -> origin/master — verified — auto- — merged 2516521f (dispatch/20261203-142856-from-ops-1680-phase-a-sweep-20
+    from con01) -> origin/master — verified — auto-closed [evt-43992c10e216e14c]'
 ref: OPS-1691
 claim:
   since: 2026-12-03 14:27
+auto_close:
+  by: merge-sweep
+  at: 2026-12-03 14:59
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261203-142856-from-ops-1680-phase-a-sweep-20.md
