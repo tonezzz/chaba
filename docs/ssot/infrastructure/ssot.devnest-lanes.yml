@@ -6,7 +6,7 @@ subtitle: Production catalog of execution lanes — which work avoids paid
   OPS-0823.
 icon: route
 version: 1
-updated: 2026-10-26
+updated: 2026-12-01
 
 # Routing model (the one rule that makes the math work)
 #
@@ -29,9 +29,8 @@ updated: 2026-10-26
 # kanban-dispatch.py and runner-agent.py.
 
 routing:
-  classify_at: claim (per-claimer, JEV_LANE=1 opt-in) — queue-time classify
-    in board-api is the claimer-agnostic fix, card
-    dispatch-classify-at-queue-time (OPS-0838) still backlog
+  classify_at: queue + claim — board-api queue-time classification landed
+    (OPS-0838 done); claim-time JEV_LANE=1 remains as safety net
   lane_field: action.lane on the card; explicit action.model always wins
   env_gates:
     JEV_LANE: "1 = classify unset lanes at claim (off by default — a
@@ -142,7 +141,8 @@ lanes:
       by jev-model-chain-probe cards (card action.lane persisted + unit
       env DEVIN_MODEL set)
     target_host: "runs inside the claimer process; jevos on
-      idc02.taila0626a.ts.net:8777; jev-student on idc03:8778"
+      idc02.taila0626a.ts.net:8777; jev-student on tony-omen:8778
+      (migrated from idc03 2026-11-18)"
     expected_cost: "~$0 local; real Jev ~$0.042/MTok when keyed"
     expected_tokens: "<1k per decision"
     evidence_artifact: >-
@@ -478,18 +478,15 @@ reporting:
   node: reports/lane-savings (L2-domain, ssot.reports.yml)
 
 open_gaps:
-  - OPS-0838 dispatch-classify-at-queue-time — classify inside board-api
-    queue verb so every claimer sees action.lane/model (whack-a-mole fix
-    for unpatched runners)
-  - OPENCODE_LANES=1 enablement beyond the supervised pilot host —
-    OPS-0846 closeout proven 2026-10-26 (tony-dell probe); fleet-wide
-    still pending the three-job savings pilot (card
-    devnest-free-lane-savings-pilot)
+  - post-free-tier agent-local cascade — as free Devin and OpenCode
+    upstream models retire, agent-local routes gemini-3.5-flash-lite
+    (metered) ahead of local 7B/3B Ollama so single-step opencode
+    chores fail fast instead of stalling 265s+ on local tool-calling
+  - nlm_batch runner redundancy — tony-omen holds the only authed
+    ~/.notebooklm profile today; auth tony-dell + set NLM_LANES=1
   - KNB-0822 real Jev API key — unlocks jev-routing Choice/grading
   - behavioral verifiers for the dev family (m1-behavioral built; m2, t2
     outstanding) — gates are the cascade bottleneck, not models
-  - JEV_LANE=1 not yet set in any runner-agent unit env — unset-lane
-    cards still run the devin default until queue-time classify lands
 
 references:
   - docs/kb/cheap-agent-cascade.md
