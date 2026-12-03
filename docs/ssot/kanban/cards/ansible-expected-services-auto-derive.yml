@@ -1,0 +1,26 @@
+id: ansible-expected-services-auto-derive
+title: 'ansible: auto-derive expected_services from job declarations'
+column: backlog
+updated: 2026-12-03 09:53
+priority: high
+tags:
+- ansible
+- audit
+- ssot
+spec: 'Con: ssot.audit.hosts.yml expected_services drifts both directions (AUD-1652) — hand-maintained YAML lags
+  reality; declared units that don''t exist AND running units never declared.
+
+
+  Fix: stop hand-maintaining the expectation list. render-jobs.py already knows every unit it installs from ssot.jobs.yml
+  — emit a generated expected-services artifact (e.g. docs/ssot/infrastructure/generated/expected-services-<host>.yml
+  or JSON the audit reads) at render time. audit-fleet-services.yml consumes the generated file, not the hand-edited
+  map. Hand-edits become overrides-only (small explicit extra_expected/ignore list per host for legit non-job units).
+
+
+  Done when: a newly rendered job appears in audit expectations without any manual YAML edit; AUD-1652''s catch-up
+  list is resolved by regeneration, not hand-editing.'
+ref: AUD-1673
+comms:
+- at: 2026-12-03 09:53
+  from: devin
+  text: card captured via board-api

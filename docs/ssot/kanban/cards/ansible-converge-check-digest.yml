@@ -1,0 +1,34 @@
+id: ansible-converge-check-digest
+title: 'ansible: scheduled converge-check digest — close detect→fix loop'
+column: backlog
+updated: 2026-12-03 09:53
+priority: high
+tags:
+- ansible
+- drift
+- automation
+spec: 'Con: detection != convergence. Scheduled jobs audit (config-drift-audit, fleet-health, disk-headroom) but
+  nothing runs converge playbooks on a timer — drift sits until a human runs the fix (omen text-mode lasted 3 weeks;
+  AUD-1640 was an audit blind spot).
+
+
+  Phase 1 (safe): a scheduled job runs the safe/idempotent playbook set (baseline/site.yml scope or explicit SAFE_CONVERGE
+  list) with --check --diff per host, collects the diff, files ONE digest card per host listing drift + exact converge
+  command. No auto-apply yet.
+
+
+  Phase 2 (after clean digest period): whitelist trivially-safe task classes for auto-apply (package installs, unit
+  enables, file copies of rendered units) — never service restarts, never secrets/manual-flagged playbooks.
+
+
+  Also covers ad-hoc-bypass con: drift matching known-manual artifacts (systemd drop-in dirs not rendered by jobs)
+  gets flagged ''uncodified manual change — codify or revert'' — the OPS-1654 class generalized.
+
+
+  Done when: drift on any baseline host produces a card within 24h with the fix command, without anyone running
+  an audit by hand.'
+ref: OPS-1675
+comms:
+- at: 2026-12-03 09:53
+  from: devin
+  text: card captured via board-api
