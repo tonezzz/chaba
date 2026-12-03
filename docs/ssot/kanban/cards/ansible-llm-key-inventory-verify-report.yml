@@ -1,7 +1,7 @@
 id: ansible-llm-key-inventory-verify-report
 title: Ansible-managed LLM key inventory, verification & usage reporting
 column: backlog
-updated: 2026-12-03 14:20
+updated: 2026-12-03 15:10
 priority: high
 spec: 'P1: codify LLM key files into ansible secrets-config/vault per host (gemini-keys.env, litellm-keys.env, mddb-gemini.env,
   gemini-api-key.env, chaba-paid.env, litellm-chaba.env, ada-*.env raw stores) so secrets-converge.yml --check becomes
@@ -43,3 +43,15 @@ comms:
     - Deployed via deploy-litellm-gateway.yml + litellm_restart_ok; gateway liveliness 200.
 
     - VERIFIED: gemini-3.5-flash-lite-free genera'
+- at: 2026-12-03 15:10
+  from: devin
+  text: 'P1 DONE — merged PR #290 (d83ce48).
+
+
+    Secrets codification (secrets-converge --check --diff -e secrets_apply=true, all 5 LLM hosts changed=0):
+
+    - con01 vault.yml: defused revert-bomb — chaba-paid.env vault held dead Google key ...nf0MDA while live had
+    LITELLM_KEY_CHABA (ADA-1644); next apply would have reverted it. litellm-chaba.env GEMINI_BASE_URL /gemini->:4000
+    fixed in vault too.
+
+    - idc02 chaba-paid.env: was consistent-but-dead (vault+live both 402 key) — live+vault+config now LITELLM_KEY_CHABA '
