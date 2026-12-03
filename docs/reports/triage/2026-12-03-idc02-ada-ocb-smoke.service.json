@@ -1,0 +1,36 @@
+{
+    "artifacts": [],
+    "card_id": "timer-alert-idc02-ada-ocb-smoke",
+    "checks": [
+        {
+            "detail": "rc=3",
+            "evidence": "systemctl --user status ada-ocb-smoke.service --no-pager -l",
+            "id": "systemd_status",
+            "ok": false
+        },
+        {
+            "detail": "200 lines captured",
+            "evidence": "journalctl --user -u ada-ocb-smoke.service -n 200 --no-pager",
+            "id": "journal_tail",
+            "ok": true
+        },
+        {
+            "detail": "0 timer line(s)",
+            "evidence": "systemctl --user list-timers ada-ocb-smoke.timer",
+            "id": "timer_info",
+            "ok": true
+        }
+    ],
+    "classification": "regression",
+    "collected_at": "2026-12-03T14:52:43+07:00",
+    "collector": "ansible/playbooks/triage-timer-alert.yml",
+    "confidence": "high",
+    "host": "idc02",
+    "job_id": null,
+    "next_green_run_required": true,
+    "recommended_actions": [],
+    "schema": "chaba.card-evidence/v1",
+    "status": "failed",
+    "summary": "Dec 03 14:00:01 idc02 systemd[968]: ada-ocb-smoke.service: Failed with result 'exit-code'.",
+    "unit": "ada-ocb-smoke.service"
+}

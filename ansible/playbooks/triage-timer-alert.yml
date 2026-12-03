@@ -121,15 +121,46 @@
         evidence_classification: >-
           {{
             'hardware' if (svc_journal.stdout is search('input/output error|I/O error|readdirent|read-only file system'))
-            else 'dependency-timeout' if (svc_journal.stdout is search('TimeoutError|timed out|504|Connection refused|No route to host'))
             else 'env-drift' if (svc_journal.stdout is search('ModuleNotFoundError|ImportError|No module named|command not found'))
+            else 'regression' if (svc_journal.stdout is search('NameError:|TypeError:|ValueError:|AttributeError:|AssertionError:|SyntaxError:|KeyError:|IndentationError:|RuntimeError:|ZeroDivisionError:|FileNotFoundError:'))
+            else 'dependency-timeout' if (svc_journal.stdout is search('TimeoutError:|socket.timeout|timed out|504 Gateway Time-out|Connection refused|No route to host|Temporary failure in name resolution'))
             else 'config-drift' if (svc_journal.stdout is search('missing from tree|content differs|drift'))
             else 'unknown'
           }}
         evidence_confidence: >-
           {{
-            'medium' if (svc_journal.stdout is search('TimeoutError|I/O error|ModuleNotFoundError|ImportError|missing from tree'))
+            'high' if (svc_journal.stdout is search('NameError:|ModuleNotFoundError|ImportError|input/output error|AssertionError:'))
+            else 'medium' if (svc_journal.stdout is search('TimeoutError|timed out|504|Connection refused|missing from tree'))
             else 'low'
+          }}
+
+    - name: Compute evidence summary
+      ansible.builtin.set_fact:
+        _evidence_lines: >-
+          {{
+            svc_journal.stdout_lines | default([])
+            | reject('search', 'journal has been rotated|Consumed .* CPU time|Starting .*\.service|Started .*\.service|Stopped .*\.service|Deactivated successfully|Finished .*\.service')
+            | list
+          }}
+        evidence_summary: >-
+          {{
+            (
+              _evidence_lines
+              | select('search', 'Traceback|[A-Za-z]+Error:|[A-Za-z]+Exception:|AssertionError|I/O error|TimeoutError|timed out|Connection refused|No route to host')
+              | list | last | default('')
+            )
+            | trim
+            | default(
+                (_evidence_lines
+                 | select('search', 'FAILED|failed|exit-code|status=1/FAILURE')
+                 | list | last | default('')),
+                true
+              )
+            | trim
+            | default((_evidence_lines | last | default('')), true)
+            | trim
+            | default((svc_status.stdout_lines | default(['no status output']) | last), true)
+            | trim
           }}
 
     - name: Build profile checks
@@ -170,7 +201,7 @@
           status: "{{ evidence_status }}"
           classification: "{{ evidence_classification | trim }}"
           confidence: "{{ evidence_confidence | trim }}"
-          summary: "{{ (svc_journal.stdout_lines | default([]) | select('search', 'ERROR|Error|FAILED|Timeout|Traceback|I/O error') | list | last) | default((svc_status.stdout_lines | default(['no status output']) | last), true) | trim }}"
+          summary: "{{ evidence_summary }}"
           checks: "{{ [
             {'id':'systemd_status','ok': (svc_status.rc | int) == 0, 'detail': 'rc=' ~ svc_status.rc, 'evidence': _systemctl_cmd ~ ' status ' ~ unit ~ ' --no-pager -l'},
             {'id':'journal_tail','ok': (svc_journal.rc | int) == 0, 'detail': ((svc_journal.stdout_lines | default([]) | length) | string) ~ ' lines captured', 'evidence': _journal_cmd ~ ' -u ' ~ unit ~ ' -n ' ~ journal_lines ~ ' --no-pager'},
