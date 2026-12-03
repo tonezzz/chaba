@@ -1,0 +1,26 @@
+id: ansible-controller-pin
+title: 'ansible: pin the controller — one canonical ansible environment'
+column: backlog
+updated: 2026-12-03 09:53
+priority: medium
+tags:
+- ansible
+- tooling
+spec: 'Con: controller fragmentation — pip ansible 2.22 on workstations (~/.local/bin, ansible.cfg ignored when
+  cwd isn''t ansible/), system /usr/bin/ansible-playbook on tony_dell for scheduled jobs. Version drift between
+  controllers; ad-hoc runs silently miss vault config when ANSIBLE_CONFIG isn''t set.
+
+
+  Fix: designate tony_dell system ansible as THE canonical controller for scheduled jobs (already de-facto true);
+  for agent ad-hoc runs add thin wrapper scripts/ansible-run.sh exporting ANSIBLE_CONFIG=<repo>/ansible/ansible.cfg,
+  verifying ansible version against a pinned floor, exec''ing ansible with args passthrough. Optional bootstrap
+  playbook installing pinned ansible on new controller hosts.
+
+
+  Done when: an agent on any host runs `scripts/ansible-run.sh playbooks/x.yml --check` with identical vault/inventory/version
+  behavior; no more ''config file = None'' surprises.'
+ref: OPS-1676
+comms:
+- at: 2026-12-03 09:53
+  from: devin
+  text: card captured via board-api
