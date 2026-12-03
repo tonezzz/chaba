@@ -50,7 +50,7 @@ verdicts:
       under hand-declared census entries) — ansible/playbooks/
       agent-runner.yml + deploy-runner-agent.yml own the unit contract
       (host-specific RUNNER_LABELS env). Deliberately NOT a jobs.yml
-      entry: two owners would recreate the duplicate-unit drift this
+      entry — two owners would recreate the duplicate-unit drift this
       card removes.
   host_local_exceptions:
     system_scope: >
@@ -64,9 +64,10 @@ verdicts:
       laptop-class timers on an offline host; census notes kept as
       exceptions pending verification on next contact.
   retire:
-    - tony-dell ada-ocb-bridge-sync.timer — DEAD: ExecCondition tests
-      %h/CascadeProjects/ada-bridge/scripts/sync-ocb-bridge.sh which no
-      longer exists (ada-bridge checkout removed; ada-ocb dir is empty).
+    - tony-dell ada-ocb-bridge-sync.timer — DEAD — ExecCondition tests the
+      path %h/CascadeProjects/ada-bridge/scripts/sync-ocb-bridge.sh which
+      no longer exists (ada-bridge checkout removed; ada-ocb dir is
+      empty).
       journal shows 'Skipped due to exec-condition' every run. The
       working bridge sync lives on idc02 (now job-rendered). Disable +
       remove via ansible/playbooks/unit-lifecycle.yml gated on this
@@ -134,7 +135,7 @@ gotchas:
     fields — do not duplicate them into ssot.jobs.yml.
   - Nice=10 on hand units (chaba-render-memory, ansible-audit-board)
     is not expressible in the job schema — accepted, noted per entry.
-  - every: renders OnBootSec=1min fixed; hand units with 2-5min boot
+  - every renders OnBootSec=1min fixed; hand units with 2-5min boot
     delays drift by <=4min on first fire only — noted per entry.
   - tony-dell ada-ocb-bridge-sync is dead weight (ExecCondition skip);
     retire it rather than codify the stale ada-bridge path.
