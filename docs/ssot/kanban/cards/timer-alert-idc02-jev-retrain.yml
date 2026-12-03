@@ -1,7 +1,7 @@
 id: timer-alert-idc02-jev-retrain
 title: Timer jev-retrain on idc02 failing
 column: backlog
-updated: 2026-11-30 13:56
+updated: 2026-12-03 09:53
 priority: high
 tags:
 - timer-alert
@@ -41,6 +41,11 @@ comms:
   from: devin
   text: '[still suspicious] Last run (11-29 05:20) of `jev-retrain.service` on `idc02` result=exit-code — investigate
     journal: `journalctl --user -u jev-retrain.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-03 09:53
+  from: devin
+  text: '2026-12-03 assessment (lesson-729dc156d0ac): confirmed dead twice over — jev-retrain.sh harvests corpus
+    from AND deploys to retired idc01; the live corpus is on idc03 per ssot.audit.hosts note. Retarget harvest+deploy
+    to idc03 (or the omen:8780 student host) or retire the timer; it cannot succeed as written.'
 spec: Investigate the failure of `jev-retrain.service` on host `idc02` which exited with an error code on 2026-11-29
   at 05:20. Access the host `idc02` and run `journalctl --user -u jev-retrain.service` to diagnose the root cause
   of the failure. Cross-reference the timeline using CMS `timer-timeline-idc02` as noted in the card. The done-condition

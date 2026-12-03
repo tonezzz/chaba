@@ -1,0 +1,38 @@
+id: jev-bench-covers-wrong-lane
+title: jev-bench measures omen:8778, not the production jevos lane — add classify probe or cut cadence
+column: backlog
+updated: 2026-12-03 09:53
+brief: Hourly jev-bench scores the 1b student lane nobody routes through; the production jevos classifier has no
+  accuracy monitoring. ~432 of ~480 daily :8778 calls are the bench itself.
+priority: low
+tags:
+- jev
+- bench
+- observability
+spec: 'Found 2026-12-02 during the Jev fleet assessment. jev-bench (con01, hourly -> omen:8778) emits bench/jev-*
+  docs + CMS bench-jev, but :8778 is the gemma-3-1b student — production dispatch lane classification goes through
+  jevos on idc02:8017 (classify_lane in scripts/board/dispatch_repos.py, JEV_LANE=1 on idc02 runner-agent). No hourly
+  signal covers the lane that actually routes cards.
+
+
+  Options (pick one):
+
+  (a) Add a small jevos probe to jev-bench — replay N labeled lane-classify cases from evals/results/jev/ against
+  idc02:8017 /v1/systemone choice and track accuracy/confidence drift.
+
+  (b) Accept kw-first reality (card stamps: kw=260, fallback=105, jevos=13) and cut bench cadence to daily — the
+  1b lane is a pre-filter, not a gate.
+
+  (c) Both: daily student bench + hourly jevos classify probe.
+
+
+  Done when: bench output distinguishes which lane it measured (meta.target already does) AND either a jevos classify
+  score series exists or cadence is reduced with rationale recorded.'
+action:
+  type: dispatch
+  repo: chaba
+ref: BEN-1678
+comms:
+- at: 2026-12-03 09:53
+  from: tony
+  text: card captured via board-api
