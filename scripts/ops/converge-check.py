@@ -571,6 +571,13 @@ def main() -> int:
         hs = hstate.setdefault(host, {})
         apply_notes = []
 
+        # a clean --check re-arms a previously suspended/failed pair
+        for v in items:
+            if v["status"] == "clean":
+                pair = f"{v['pb_path']}@{host}"
+                ap_state.get("suspended", {}).pop(pair, None)
+                ap_state.get("failures", {}).pop(pair, None)
+
         # ---- phase 2: whitelisted auto-apply -------------------------
         if AUTO_APPLY and yaml is not None:
             suspended = ap_state.get("suspended", {})
