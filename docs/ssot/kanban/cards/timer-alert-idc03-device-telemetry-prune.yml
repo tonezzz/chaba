@@ -1,7 +1,7 @@
 id: timer-alert-idc03-device-telemetry-prune
 title: Timer device-telemetry-prune on idc03 failing
 column: backlog
-updated: 2026-12-03 09:37
+updated: 2026-12-03 09:40
 priority: high
 tags:
 - timer-alert
@@ -1404,6 +1404,13 @@ comms:
     5.4s, host load ~22 (ollama llama-server 88% CPU + mddbd 79%). Embed storm quieted last 10min but pool still
     1 upstream. Next: harden prune.py per this card spec (retry/backoff + longer delete timeout) — unit has 1800s
     budget, currently burns 300s on one request.'
+- at: 2026-12-03 09:40
+  from: devin
+  text: 'UPDATE 09:45: hardening already landed — parallel Devin session pushed e629341 at 09:16 (TIMEOUT_S=120
+    default, RETRIES=3 backoff, configurable via env). Was stale on host; ran install.sh prune on idc03 -> deployed
+    md5 47baa9b, py_compile OK. Tonight 04:20 is first run on hardened code. Caveat: 120s x3 attempts may still
+    lose to sustained mddb-ops saturation — OPS-1660 (embed pool) remains the root blocker; env DEVICE_TELEMETRY_TIMEOUT_S
+    can be raised in ssot.jobs.yml without code change if 120s'
 spec: Investigate the failure of device-telemetry-prune.service on idc03, which previously exited with an error
   during a high-load window. The runner must inspect the journal via journalctl --user -u device-telemetry-prune.service
   on idc03 to verify if subsequent runs recovered successfully. Constraints are to inspect the specified host and
