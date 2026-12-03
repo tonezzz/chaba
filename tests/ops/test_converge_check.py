@@ -247,7 +247,7 @@ class FixtureExportTests(unittest.TestCase):
         with mock.patch.object(mod.sys, "argv",
                                ["converge-check.py", "--emit-fixtures"]):
             self.assertTrue(mod._emit_fixtures_arg().endswith(
-                "converge-review-latest.jsonl"))
+                "converge-review.jsonl"))
         with mock.patch.object(mod.sys, "argv", ["converge-check.py"]):
             self.assertIsNone(mod._emit_fixtures_arg())
 

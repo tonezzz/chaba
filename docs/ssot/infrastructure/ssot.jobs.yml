@@ -2604,7 +2604,7 @@ jobs:
   persistent: true
   timeout: 45m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/converge-check.py
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/converge-check.py --emit-fixtures
   note: 'OPS-1675 — runs the SAFE_CONVERGE playbooks (9 base/net/
     services + wifi-profiles x4) with *_apply=true --check --diff per
     host. Catches content drift the report-mode stat checks miss;
@@ -2623,7 +2623,11 @@ jobs:
     tony-omen-services crontab/shell tasks can never auto-apply.
     secrets-converge and fleet-health excluded by design.
     Unreachable portable hosts skipped. State
-    ~/.local/state/converge-check.json. Declare + render + install
+    ~/.local/state/converge-check.json. --emit-fixtures appends
+    consultant-task rows per drift verdict to
+    reports/converge-review/converge-review.jsonl (gitignored) —
+    feeds the OPS-1712 consult-review lane / consultant bench.
+    Declare + render + install
     with render-jobs.py --host tony_dell --ids ansible-converge-check
     --install.'
 - id: timer-health-converge
