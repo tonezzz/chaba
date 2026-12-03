@@ -1,7 +1,7 @@
 id: adhoc-timer-fleet-codify
 title: Codify ~60 ad-hoc fleet timers into ssot.jobs.yml / owning playbooks (OPS-1680 leftover)
 column: doing
-updated: 2026-12-03 14:29
+updated: 2026-12-03 14:55
 brief: Timer census found ~60 hand-installed systemd timers with no ssot.jobs.yml entry; fleet-duplicated ones (runner-tools-converge
   x5, devin-watchdog x4, fleet-restic x3...) drift invisibly. Reconcile per-timer ownership, codify the fleet set,
   install via render-jobs.py.
@@ -100,6 +100,13 @@ comms:
 - at: 2026-12-03 14:29
   from: devin
   text: dispatch started — reconciling ad-hoc fleet timers census
+- at: 2026-12-03 14:55
+  from: devin
+  text: 'DONE (phases 1,2,4 + phase-3 runbook). All 76 census timers now have declared owners: 56 new ssot.jobs.yml
+    entries (fleet set: runner-tools-converge x7, taskdir-prune +3, watchdog x3, render-memory x3, repo-sync x5,
+    kk-mac-status x2, ocb-bridge idc02 + verified single-host timers), 4 playbook-managed (fleet-restic x5 hosts
+    via fleet-restic.yml role; runner-agent via agent-runner.yml — deliberately not jobs), 8 system-scope exceptions,
+    3 unverified macbook, 1 RETIRE (dell ada-ocb-bridge-sync — Ex'
 ref: OPS-1691
 claim:
   since: 2026-12-03 14:27
