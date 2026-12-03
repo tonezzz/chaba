@@ -83,14 +83,21 @@ model_list:
       api_key: os.environ/GEMINI_API_KEY_FREE
 
   # ── local ollama (tailnet bind on idc03, host-net reachable) ─────
+  # timeout:120 on both legs (2026-12-03): single-slot CPU ollama does
+  # ~4 tok/s — queued /api/chat requests held slots 10-28min while
+  # callers timed out at 10min and retried (37 conns, load ~45, OOM).
+  # Cap each attempt so a doomed request frees the slot in 2min; ollama
+  # aborts in-flight work on client disconnect.
   - model_name: ollama-llama3.2
     litellm_params:
       model: ollama_chat/llama3.2:3b
       api_base: http://100.102.134.91:11434
+      timeout: 120
   - model_name: ollama-moondream
     litellm_params:
       model: ollama_chat/moondream
       api_base: http://100.102.134.91:11434
+      timeout: 120
 
   # idc02 ollama removed from LiteLLM routing 2026-11-07 (SYS-1082):
   # chat-local/qwen7b -> tony-dell tunnel, nomic-embed LB leg ->
