@@ -1,0 +1,57 @@
+id: ansible-coverage-expansion-sweep
+title: 'Expand ansible coverage: sweep recent ad-hoc fleet mutations into playbooks + standardize run ledger'
+column: backlog
+updated: 2026-12-03 10:20
+brief: 'Tony 2026-12-03: ''consider recent tasks suitable for ansible, expand coverage — good for controlling flow
+  of jobs and keeping logs.'' Phase A: mine recent jobs for hand-done remote mutations that deserve playbooks. Phase
+  B: codify top candidates per the 9-step procedure. Phase C: uniform run ledger so ansible mutations get dispatch-grade
+  audit trail.'
+priority: medium
+tags:
+- ansible
+- fleet
+- coverage
+- idea-pipeline
+spec: 'Tony''s direction (2026-12-03, expand my idea): ansible is good for controlling the flow of jobs and keeping
+  logs — partially right, refine the model:
+
+
+  RIGHT: ansible is the fleet''s governed change plane — 75 playbooks, canonical scripts/ansible-run.sh (OPS-1676),
+  9-step prep->plan->apply->verify procedure (ssot.ansible-change-procedure.yml), approval-gated applies, run artifacts
+  under reports/ansible-benchmark/<playbook>/<ts>/.
+
+
+  REFINE: ansible does NOT control recurring job flow — that''s systemd timers rendered from ssot.jobs.yml. And
+  it is not the log fabric — journald -> MDDB host-logs (log-shipper) + job SSOT docs + kanban comms are. Ansible''s
+  contribution to ''flow+logs'' is per-run evidence + gates, which can be standardized further.
+
+
+  GAP (exhibit A, this session): repointing ADA_JEV_URL in omen''s ~/.config/secrets/ada-dev.env was a hand sed+restart
+  — repeatable, multi-consumer, error-prone, and invisible to converge. Next person may redo it differently.
+
+
+  PHASE A — suitability sweep (read-only): mine docs/ssot/jobs/** (last ~60d), dispatch-outcome-*.md, kanban comms
+  for ad-hoc remote mutations (ssh/sed/systemctl by hand, env-file edits, unit drop-in edits, restarts) that are
+  repeated / multi-host / error-prone. Output: ranked candidate list — which deserve playbooks vs which stay one-off.
+  Classify each: playbook-candidate | documented-procedure | leave-adhoc.
+
+
+  PHASE B — codify top candidates as playbooks following the 9-step procedure; register recurring ones in ssot.jobs.yml.
+  Seed candidates: secrets env-var repoints (ada-*.env JEV/URL keys), unit drop-in edits, service restarts with
+  health verify.
+
+
+  PHASE C — flow+log standardization (Tony''s instinct, formalized): extend scripts/ansible-run.sh (or a wrapper)
+  to emit a uniform run record — JSONL ledger (playbook, host limit, who, ts, rc, fp) + optional board-api comment
+  on gated applies — so ansible mutations carry the same audit trail as dispatch jobs. Update docs/kb/ansible-fleet-change-procedure.md.
+
+
+  Done when: Phase A candidate list filed on this card; top-N playbooks merged with --check/--diff evidence; run-ledger
+  spec implemented or carded.'
+action:
+  type: manual
+ref: OPS-1680
+comms:
+- at: 2026-12-03 10:20
+  from: tony
+  text: card captured via board-api
