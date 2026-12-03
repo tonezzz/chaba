@@ -1,0 +1,23 @@
+---
+- name: Phase 1 - Load and validate SSOT YAML files
+  block:
+    - name: Read SSOT services configuration
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../docs/ssot/infrastructure/services.ssot.yml"
+        name: ssot_services_intent
+
+    - name: Assert SSOT version is present and supported
+      ansible.builtin.assert:
+        that:
+          - ssot_services_intent.ssot_version is defined
+          - ssot_services_intent.managed_services is defined
+          - ssot_services_intent.managed_services | length > 0
+        fail_msg: "SSOT validation failed: missing required structure or version."
+
+    - name: Announce SSOT validation success
+      ansible.builtin.debug:
+        msg: "Phase 1 PASSED: SSOT intent loaded successfully with {{ ssot_services_intent.managed_services | length }} managed services."
+  rescue:
+    - name: Fail gracefully on SSOT error
+      ansible.builtin.fail:
+        msg: "Phase 1 FAILED: SSOT intent file is malformed or invalid."

@@ -1,0 +1,24 @@
+---
+- name: Phase 7b - Automated Terraform Apply Convergence
+  tags: ["auto-heal", "terraform"]
+  block:
+    - name: Check if Terraform Auto-Heal is enabled
+      ansible.builtin.debug:
+        msg: "Terraform Auto-Heal status: {{ terraform_auto_heal | default(false) }}"
+
+    - name: Execute Terraform Apply to reconcile cloud drift
+      ansible.builtin.shell: |
+        cd "{{ playbook_dir }}/../../{{ ssot_terraform_intent.terraform_directory }}"
+        terraform apply -auto-approve -no-color
+      register: terraform_apply_result
+      when: (terraform_drift_detected | default(false)) and (terraform_auto_heal | default(false) | bool)
+      check_mode: false
+
+    - name: Announce Terraform Auto-Heal Result
+      ansible.builtin.debug:
+        msg: "Terraform Auto-Heal executed successfully."
+      when: (terraform_drift_detected | default(false)) and (terraform_auto_heal | default(false) | bool)
+  rescue:
+    - name: Handle Terraform Auto-Heal failure
+      ansible.builtin.debug:
+        msg: "Terraform Auto-Heal failed or was bypassed."

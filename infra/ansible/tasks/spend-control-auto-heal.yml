@@ -1,0 +1,23 @@
+---
+- name: Phase 9b - AI Spend Watchdog Auto-Throttle Circuit Breaker
+  tags: ["auto-heal", "spend"]
+  block:
+    - name: Evaluate Spend Circuit Breaker Action
+      ansible.builtin.debug:
+        msg: "Spend budget exceeded: {{ spend_budget_exceeded | default(false) }}. Auto-throttle status: {{ spend_auto_throttle | default(false) }}"
+
+    - name: Trigger Circuit Breaker Throttle File / Flag
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/../../infra/SPEND_THROTTLED.lock"
+        state: "touch"
+      when: (spend_budget_exceeded | default(false)) and (spend_auto_throttle | default(false) | bool)
+      check_mode: false
+
+    - name: Announce Circuit Breaker Activation
+      ansible.builtin.debug:
+        msg: "AI Spend Watchdog activated emergency throttle lock due to budget breach."
+      when: (spend_budget_exceeded | default(false)) and (spend_auto_throttle | default(false) | bool)
+  rescue:
+    - name: Handle Spend Auto-Throttle Notice
+      ansible.builtin.debug:
+        msg: "Spend auto-throttle check completed."

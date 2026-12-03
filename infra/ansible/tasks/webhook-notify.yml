@@ -1,0 +1,41 @@
+---
+- name: Phase 10 - Webhook Notification Gate
+  block:
+    - name: Read Webhook SSOT configuration
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../docs/ssot/infrastructure/webhook-ssot.yml"
+        name: ssot_webhook_config
+
+    - name: Determine if notification should fire
+      ansible.builtin.set_fact:
+        should_notify: "{{ ssot_webhook_config.webhook_enabled and (ssot_webhook_config.webhook_url | length > 0) and ((terraform_drift_detected | default(false)) or (spend_budget_exceeded | default(false))) }}"
+
+    - name: Construct notification payload message
+      ansible.builtin.set_fact:
+        alert_message: |
+          🚨 *SSOT Control Pane Alert* 🚨
+          • *Environment:* {{ target_env | default('production') }}
+          • *Terraform Drift Detected:* {{ terraform_drift_detected | default(false) }}
+          • *Spend Budget Exceeded:* {{ spend_budget_exceeded | default(false) }}
+          • *Action Required:* Review control pane logs and active PR proposals.
+
+    - name: Send Webhook Notification (Slack/Discord/PagerDuty format)
+      ansible.builtin.uri:
+        url: "{{ ssot_webhook_config.webhook_url }}"
+        method: POST
+        body_format: json
+        body:
+          text: "{{ alert_message }}"
+          content: "{{ alert_message }}"
+        status_code: [200, 201, 204]
+      register: webhook_response
+      ignore_errors: true
+      when: should_notify | bool
+
+    - name: Announce Webhook Gate status
+      ansible.builtin.debug:
+        msg: "Webhook Notification Gate checked. Notification sent: {{ should_notify }}"
+  rescue:
+    - name: Handle webhook dispatch failure gracefully
+      ansible.builtin.debug:
+        msg: "Webhook dispatch skipped or failed; execution continuing safely."

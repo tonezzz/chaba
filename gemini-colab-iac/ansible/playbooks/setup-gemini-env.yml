@@ -1,0 +1,94 @@
+---
+# Configure a provisioned GPU VM for Gemini / Vertex AI development.
+# Run after provision-gpu-vm.yml and after inventory has the VM IP.
+#
+# Usage:
+#   ansible-playbook playbooks/setup-gemini-env.yml
+#   ansible-playbook playbooks/setup-gemini-env.yml --check --diff
+
+- name: Configure Gemini/Vertex AI environment on GPU VM
+  hosts: gemini_gpu_vms
+  gather_facts: true
+  become: true
+
+  vars_files:
+    - ../group_vars/all.yml
+
+  pre_tasks:
+    - name: Wait for apt/dpkg lock to clear
+      ansible.builtin.shell: |
+        while fuser /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 5; done
+      changed_when: false
+      when: ansible_os_family == "Debian"
+
+  tasks:
+    - name: Install base system packages
+      ansible.builtin.apt:
+        name:
+          - python3-venv
+          - python3-pip
+          - python3-dev
+          - build-essential
+          - git
+          - curl
+          - jq
+          - tmux
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      when: ansible_os_family == "Debian"
+
+    - name: Ensure venv parent directory exists
+      ansible.builtin.file:
+        path: "{{ venv_path | dirname }}"
+        state: directory
+        mode: "0755"
+
+    - name: Create Python virtual environment
+      ansible.builtin.command:
+        cmd: "python3 -m venv {{ venv_path }}"
+        creates: "{{ venv_path }}/bin/activate"
+
+    - name: Upgrade pip/setuptools/wheel in venv
+      ansible.builtin.pip:
+        name:
+          - pip
+          - setuptools
+          - wheel
+        state: latest
+        virtualenv: "{{ venv_path }}"
+
+    - name: Install Gemini/Vertex AI Python packages
+      ansible.builtin.pip:
+        name: "{{ pip_packages }}"
+        state: present
+        virtualenv: "{{ venv_path }}"
+
+    - name: Check NVIDIA driver
+      ansible.builtin.command: nvidia-smi
+      register: nvidia_smi
+      changed_when: false
+      failed_when: false
+
+    - name: Report NVIDIA status
+      ansible.builtin.debug:
+        msg: >-
+          {{ 'NVIDIA driver detected' if nvidia_smi.rc == 0
+             else 'nvidia-smi not available yet - DLVM may still be installing driver; reboot/wait if needed.' }}
+
+    - name: Verify Vertex AI SDK import in venv
+      ansible.builtin.command:
+        cmd: "{{ venv_path }}/bin/python -c 'import vertexai; print(vertexai.__version__)'"
+      register: vertexai_check
+      changed_when: false
+      failed_when: false
+
+    - name: Show verification result
+      ansible.builtin.debug:
+        msg:
+          - "vertexai import: {{ 'ok' if vertexai_check.rc == 0 else 'failed' }}"
+          - "{{ vertexai_check.stdout | default('') }}"
+          - "{{ vertexai_check.stderr | default('') }}"
+          - "Activate env: source {{ venv_path }}/bin/activate"
+          - "Auth: gcloud auth application-default login  (or attach a service account with Vertex AI permissions)"
+          - "Set project: gcloud config set project {{ gcp_project }}"

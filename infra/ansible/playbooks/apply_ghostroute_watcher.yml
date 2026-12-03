@@ -1,0 +1,43 @@
+---
+- name: Apply GhostRoute Watcher Service
+  hosts: pc
+  gather_facts: true
+  tasks:
+    - name: Ensure systemd user directory exists for ghostroute-watcher
+      file:
+        path: "{{ ansible_env.HOME }}/.config/systemd/user"
+        state: directory
+        mode: '0755'
+
+    - name: Deploy ghostroute-watcher systemd user service unit
+      copy:
+        dest: "{{ ansible_env.HOME }}/.config/systemd/user/ghostroute-watcher.service"
+        content: |
+          [Unit]
+          Description=GhostRoute watcher — rotate OpenClaw primary across OR free models on throttle
+          After=openclaw-gateway.service
+
+          [Service]
+          Environment=OPENROUTER_API_KEY_FILE=%h/.config/secrets/openrouter.env
+          ExecStartPre=/bin/sh -c 'set -a; . %h/.config/secrets/openrouter.env; set +a; exec true'
+          ExecStart=/bin/sh -c 'set -a; . %h/.config/secrets/openrouter.env; set +a; exec %h/.local/bin/ghostroute-watcher --daemon'
+          Restart=on-failure
+          RestartSec=30
+
+          [Install]
+          WantedBy=default.target
+        mode: '0644'
+      register: ghostroute_service_unit
+
+    - name: Reload systemd user daemon if unit changed
+      systemd:
+        daemon_reload: true
+        scope: user
+      when: ghostroute_service_unit.changed
+
+    - name: Ensure ghostroute-watcher service is enabled and started
+      systemd:
+        name: ghostroute-watcher.service
+        enabled: true
+        state: started
+        scope: user

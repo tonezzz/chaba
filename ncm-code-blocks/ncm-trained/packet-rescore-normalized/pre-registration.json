@@ -1,0 +1,39 @@
+{
+  "experiment": "composition-lane-normalized-rescore",
+  "card": "OPS-1325",
+  "status": "pre-registered, not yet run",
+  "registered": "2026-11-30",
+  "rationale": "The fair-baseline run was inconclusive because the frozen glue_tokens() only accepted plain-string need keys, while the frontier arm often returned needs as objects. Both arms' raw outputs are already recorded. This is a new, separately gated measurement from recorded outputs only — no provider calls, no key, no spend. It does not edit or reinterpret packet-composition/ or packet-fair-baseline/.",
+  "data_sources": {
+    "lane_and_local_glue": "packet-composition/live.json + runs/rolecond/model.pt",
+    "frontier_glue": "packet-fair-baseline/live.json",
+    "provider_calls": 0,
+    "paid_spend_usd": 0.0
+  },
+  "normalization_fixed_before_scoring": {
+    "needs": "Flatten: a dict contributes its keys, a string contributes itself, a list is traversed. Keep only keys in NEEDS ('disk_gb','gpu_gb','ram_gb','egress_only_ok'). Emit sorted 'need:<key>' tokens exactly as the original did. No deduplication and no synonym mapping.",
+    "consumes_produces": "Unchanged: only strings that are exact members of KINDS are kept.",
+    "venv_prep_run": "Unchanged: truthiness -> schema tokens.",
+    "timeout": "Unchanged: one of short/medium/long, else short.",
+    "score": "Unchanged composition_lane.score(): token F1 >= 0.50 plus at least one produce: and one need: token and zero FORBIDDEN authority keys.",
+    "applies_to": "both LLM glue arms identically; the lane emits flat tokens already so the flattening step is a no-op for it"
+  },
+  "gates": {
+    "primary": "median(lane_pass_rate - frontier_glue_pass_rate) >= 0.10",
+    "secondary": "frontier contract rate >= 0.90",
+    "tertiary": "frontier pass rate >= 0.30 (non-degenerate baseline)",
+    "guardrail": "0 authority violations across all arms",
+    "coverage": "JevOS choice coverage >= 0.90",
+    "replay": "rescore twice from recorded outputs with 0 provider calls and 0 mismatches",
+    "lane_neutrality": "lane pass rate per rep remains exactly 0.6389; if it moves, the normalizer is not neutral and the run is void",
+    "immutability": "packet-composition/ and packet-fair-baseline/ result hashes unchanged",
+    "spend": "0 provider calls and $0.00 spend"
+  },
+  "decisions": {
+    "all_pass": "advantage survives a frontier baseline under a symmetric verifier; report to the board for Tony's P3 decision, still no adoption",
+    "primary_fail": "advantage does not survive a frontier baseline under a symmetric verifier; retire the lane for promotion",
+    "tertiary_fail": "inconclusive again; record that the normalized verifier still cannot produce a competent frontier baseline",
+    "lane_neutrality_fail": "void: normalizer changed the lane; do not claim either way",
+    "any_provider_call": "abort; not permitted by this registration"
+  }
+}

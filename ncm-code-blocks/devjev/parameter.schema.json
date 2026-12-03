@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://devjev.local/parameter.schema.json",
+  "title": "DevJev parameter definition",
+  "description": "Typed slot (concept §5). One parameter declaration. Values are validated against kind/enum/min/max/pattern. No secret VALUES; secret-reference names only.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "kind"],
+  "properties": {
+    "name": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "kind": {
+      "enum": ["structural", "resource", "path", "scalar", "enum", "string", "secret-reference", "flag"]
+    },
+    "required": { "type": "boolean", "default": false },
+    "default": { "description": "Catalog default; type must match kind. MUST NOT be a secret value for secret-reference." },
+    "enum": { "type": "array", "minItems": 1, "items": { "type": ["string", "number", "integer"] } },
+    "type": {
+      "description": "Concrete value type for scalar/resource.",
+      "enum": ["integer", "number", "string", "boolean", "array", "object"]
+    },
+    "min": { "type": "number" },
+    "max": { "type": "number" },
+    "multiple_of": { "type": "number", "exclusiveMinimum": 0 },
+    "pattern": { "type": "string", "description": "Regex the value must match (for string/path/secret-reference names)." },
+    "dest": {
+      "type": "string",
+      "description": "Which rendered pack field this parameter renders to (e.g. needs.gpu_gb, timeout_s, run)."
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "enum": ["hard-invariant", "designer", "task-input", "devjev-inferred", "catalog-default", "placeholder"]
+      },
+      "description": "Allowed provenance; effective precedence is global (hard-invariant > designer > task-input > devjev-inferred > catalog-default > placeholder)."
+    },
+    "guard": {
+      "type": "boolean",
+      "description": "Hard block invariant; cannot be overridden.",
+      "default": false
+    },
+    "secret_value_allowed": {
+      "const": false,
+      "description": "Always false. secret-reference carries a NAME only, never a secret value."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "enum" } }, "required": ["kind"] },
+      "then": { "required": ["enum"] }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "secret-reference" } }, "required": ["kind"] },
+      "then": {
+        "properties": { "secret_value_allowed": { "const": false } },
+        "not": { "required": ["default"] }
+      }
+    }
+  ]
+}

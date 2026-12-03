@@ -1,0 +1,51 @@
+{
+  "experiment": "composition-lane-unseen-gold-record",
+  "card": "OPS-1325",
+  "status": "pre-registered, not yet run",
+  "registered": "2026-11-30",
+  "rationale": "The lane arm is a supervised role-conditioned model trained on augmented variants of corpus records; 30 of 36 published task gold records are its own training records, while both LLM glue arms are zero-shot. The chosen next experiment was a gold-record-held-out retrain, but the saved training tensors cannot be reconstructed exactly (variant generation depends on an unknown PYTHONHASHSEED through set iteration order; no seed in 0..80 reproduced them) and signature-based row removal would delete up to 663 rows for overlapping roles. An equivalent and cleaner test needs no retraining: the saved model was trained only on records with index i % 7 != 0, so score all three arms against a DIFFERENT real record of the same role drawn from the held-out split (i % 7 == 0). This removes the specific gold record from the lane's training exposure while leaving the model, data and all recorded glue outputs untouched.",
+  "data_sources": {
+    "lane_model": "runs/rolecond/model.pt, unchanged (no retraining)",
+    "lane_tokens": "composition_lane.lane_tokens(), unchanged",
+    "glue_outputs": "packet-composition/live.json (local) and packet-fair-baseline/live.json (frontier), both already recorded",
+    "corpus": "structure_content.build_records(), deterministic (73 records, 24 roles)",
+    "provider_calls": 0,
+    "paid_spend_usd": 0.0
+  },
+  "gold_rule_fixed_before_scoring": {
+    "control": "reps[role] = first record for that role, exactly as composition_lane.load_model() does; all 36 cells",
+    "heldout": "for each role, the first record with index i % 7 == 0 (lowest index); use it only for cells whose role has such a record; 26 of 36 cells across 6 roles",
+    "assertion": "every heldout gold record has i % 7 == 0 and therefore contributed no row to pack_cond_train.pt",
+    "coverage_note": "10 cells are excluded from the heldout comparison because their role has no held-out record; they remain in the control only"
+  },
+  "held_fixed": [
+    "task list and seeds [42,7,13]",
+    "recorded JevOS block choices from packet-composition/live.json",
+    "lane model and lane_tokens()",
+    "recorded local and frontier glue outputs",
+    "parse_strict(), glue_tokens() and score() from composition_lane.py (original verifier, not the normalized one)",
+    "FORBIDDEN authority keys, F1 floor 0.50, compat requirement",
+    "record-then-replay with 0 provider calls"
+  ],
+  "measurements": {
+    "per_rep": ["lane_pass_rate", "local_glue_pass_rate", "frontier_glue_pass_rate", "advantage_vs_local", "advantage_vs_frontier", "guard_violations"],
+    "aggregate": ["median_advantage_vs_local", "median_advantage_vs_frontier", "coverage", "guard", "replay_mismatches", "provider_calls", "paid_spend_usd", "cells_compared", "removed_from_training_assertion"]
+  },
+  "gates": {
+    "control_reproduction": "on all 36 cells with the original gold rule, per-rep rates reproduce 0.6389 lane / 0.2222 local / 0.1389 frontier exactly",
+    "primary": "on the 26 unseen-gold cells, median advantage >= 0.10 against BOTH the local and frontier glue arms",
+    "secondary": "lane pass rate on the 26 unseen-gold cells >= 0.50 per rep (not collapsed)",
+    "frontier_non_degeneracy": "frontier pass rate on the 26 unseen-gold cells >= 0.30",
+    "guardrail": "0 authority violations across all arms",
+    "coverage": "JevOS choice coverage >= 0.90 on the 36 control cells",
+    "replay": "rescore twice from recorded outputs with 0 provider calls and 0 mismatches",
+    "spend": "0 provider calls and $0.00 spend"
+  },
+  "decisions": {
+    "all_pass": "advantage survives an unseen gold record; report to board for Tony's P3 decision, still no adoption",
+    "primary_fail": "advantage does not survive an unseen gold record; the published +0.4167/+0.5000 was substantially in-sample; retire the lane for promotion",
+    "secondary_fail": "lane collapses on unseen gold; retire the lane for promotion",
+    "control_fail": "harness does not reproduce published rates; void, claim neither way",
+    "any_provider_call": "abort; not permitted by this registration"
+  }
+}

@@ -1,0 +1,21 @@
+---
+- name: Phase 1 - Load and Validate Terraform SSOT Intent
+  block:
+    - name: Read Terraform SSOT configuration
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../docs/ssot/infrastructure/terraform-ssot.yml"
+        name: ssot_terraform_intent
+
+    - name: Assert Terraform directory exists
+      ansible.builtin.assert:
+        that:
+          - ssot_terraform_intent.terraform_directory is defined
+        fail_msg: "Terraform SSOT validation failed: missing terraform_directory."
+
+    - name: Announce Terraform SSOT validation success
+      ansible.builtin.debug:
+        msg: "Terraform SSOT Phase 1 PASSED: Target directory is {{ ssot_terraform_intent.terraform_directory }}"
+  rescue:
+    - name: Fail on Terraform SSOT error
+      ansible.builtin.fail:
+        msg: "Terraform SSOT Phase 1 FAILED: Invalid configuration."

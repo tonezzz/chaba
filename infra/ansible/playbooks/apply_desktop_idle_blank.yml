@@ -1,0 +1,17 @@
+---
+- name: Apply desktop idle->blank policy (shared template)
+  hosts: "{{ target_group | default('pc') }}"
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    ansible_become: false
+  pre_tasks:
+    - name: "Fail fast if target_group has no hosts"
+      ansible.builtin.assert:
+        that:
+          - groups[target_group | default('pc')] is defined
+          - (groups[target_group | default('pc')] | length) > 0
+        fail_msg: "No hosts in group '{{ target_group | default('pc') }}'. Refusing to run."
+        quiet: true
+  roles:
+    - role: desktop_idle_blank

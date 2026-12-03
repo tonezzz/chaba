@@ -1,0 +1,111 @@
+---
+# board-api-lab-column.yml — let the board API move cards into Chaba Lab.
+#
+# SSOT kanban declares columns lab/backlog/doing/review/done, but the served
+# board-api.py COLUMNS set omits lab, so /action do=move column=lab returns
+# HTTP 400. Card OPS-1325 must be parked in lab for later follow-up.
+#
+# Card: OPS-1325 (Tony approved 2026-11-27).
+# Controller: any host with chaba + ansible-playbook.
+#
+# Usage:
+#   ansible-playbook playbooks/board-api-lab-column.yml --check --diff --limit idc03
+#   ansible-playbook playbooks/board-api-lab-column.yml --limit idc03
+#
+# Restart effect: chaba-board-api.service (user unit) restarts; in-flight
+# board writes during the restart may fail. Cards are committed by the API,
+# no card files are edited by this play.
+# Rollback: restore the .bak file and restart chaba-board-api.service.
+
+- name: Enable lab column in served board API
+  hosts: idc03
+  gather_facts: false
+  become: false  # user unit under ~tony; sudo needs a password here
+
+  vars:
+    api_file: /home/tony/CascadeProjects/chaba-tony-dell/scripts/board/board-api.py
+    backup_file: /home/tony/CascadeProjects/chaba-tony-dell/scripts/board/board-api.py.lab-column.bak
+
+  tasks:
+    - name: Confirm served board API source exists
+      ansible.builtin.stat:
+        path: "{{ api_file }}"
+      register: api_stat
+
+    - name: Fail if board API source is missing
+      ansible.builtin.fail:
+        msg: "board-api.py not found at {{ api_file }}"
+      when: not api_stat.stat.exists
+
+    - name: Back up board-api.py before edit
+      ansible.builtin.copy:
+        src: "{{ api_file }}"
+        dest: "{{ backup_file }}"
+        mode: preserve
+        force: false
+      tags: [backup]
+
+    - name: Add lab to served COLUMNS
+      ansible.builtin.replace:
+        path: "{{ api_file }}"
+        regexp: '^COLUMNS = \{"backlog", "doing", "review", "done"\}$'
+        replace: 'COLUMNS = {"lab", "backlog", "doing", "review", "done"}'
+      register: columns_edit
+      tags: [patch]
+
+    - name: Initialize lab.review_by on first move to lab
+      ansible.builtin.replace:
+        path: "{{ api_file }}"
+        regexp: '(?m)^(    if col == "review":\n        # every review card needs a close-out contract or the ssot-optimize\n        # gate fails commits repo-wide \(same rule do_finish enforces\)\n        card\.setdefault\("review_kind", "verify"\)\n)(?!(?:\n)?    if col == "lab":)'
+        replace: |
+          \1        if col == "lab":
+                      lab = card.setdefault("lab", {})
+                      if not lab.get("review_by"):
+                          lab["review_by"] = (date.today() + timedelta(days=14)).isoformat()
+      tags: [patch]
+
+    - name: Ensure lab init is outside the review block
+      ansible.builtin.replace:
+        path: "{{ api_file }}"
+        regexp: '(?m)^        if col == "lab":\n            lab = card\.setdefault\("lab", \{\}\)\n            if not lab\.get\("review_by"\):\n                lab\["review_by"\] = \(date\.today\(\) \+ timedelta\(days=14\)\)\.isoformat\(\)\n'
+        replace: |
+          {{ '\n' }}    if col == "lab":
+                  lab = card.setdefault("lab", {})
+                  if not lab.get("review_by"):
+                      lab["review_by"] = (date.today() + timedelta(days=14)).isoformat()
+      tags: [patch]
+
+    - name: Assert lab is in served COLUMNS
+      ansible.builtin.command:
+        cmd: grep -F 'COLUMNS = {"lab", "backlog", "doing", "review", "done"}' {{ api_file }}
+      changed_when: false
+      tags: [verify]
+
+    - name: Verify patched source compiles
+      ansible.builtin.command:
+        cmd: /usr/bin/python3 -m py_compile {{ api_file }}
+      changed_when: false
+      tags: [verify]
+
+    - name: Restart board API user service
+      ansible.builtin.command:
+        cmd: systemctl --user restart chaba-board-api.service
+      changed_when: false
+      tags: [service]
+
+    - name: Verify board API is active
+      ansible.builtin.command:
+        cmd: systemctl --user is-active chaba-board-api.service
+      register: api_active
+      until: api_active.stdout == "active"
+      retries: 10
+      delay: 2
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Report active state
+      ansible.builtin.debug:
+        var: api_active.stdout
+      when: not ansible_check_mode
+      tags: [verify]

@@ -1,0 +1,97 @@
+<!-- DevJev education page draft (wikitext). PRIVATE Education namespace.
+     Prepared 2026-12-01. Publish is card-gated via board-api POST /publish
+     sinks=["wiki-education"], visibility=private, meta.format=wikitext,
+     fresh event_id; verify source:"wiki". NOT published by preparing this file.
+     No secrets. No adoption. -->
+= DevJev =
+'''DevJev''' is a proposed [[JevNest]]-style '''sub-nest''' under '''DevNest''',
+fed by [[JevTeam]]. It is '''not a trained unit yet'''; this page records the
+'''concept on measured substrate''', not a measured product.
+
+== What it is ==
+A concept + concrete slice for '''spec-driven code production from prepared
+blocks'''. A '''designer''' writes a '''requirement''' against a versioned
+'''capability spec'''; DevJev (a JevTeam-fed sub-nest) '''chooses prepared
+code blocks + fills typed parameters'''; a '''deterministic renderer''' emits
+code; a '''verifier''' gates before run. '''No free-form code writing is
+claimed.'''
+
+== Reconciliation: "Jev never writes code" vs "DevJev produces code" ==
+Measured rule in this workspace (OPS-0825; NCM): '''let Jev route/verify/guard;
+let the LLM write'''; '''Jev never writes code'''. Kept by tiering:
+
+* '''T0 (recommended baseline):''' DevJev picks prepared blocks + fills typed
+  params; '''deterministic renderer''' materializes code; '''verifier''' gates.
+  "DevJev produces code" = produces a complete artifact '''by assembling +
+  parameterizing prepared blocks''', not by typing code.
+* '''T1''' bounded slots; '''T2''' + LLM glue (not DevJev itself);
+  '''T3 free-form code = separate pre-registered research, NOT baseline'''
+  (NCM proper '''retired''').
+
+== Honest current baseline (measured; no DevJev unit) ==
+* Substrate, not DevJev accuracy: '''composition lane +0.4167''' median
+  (36×3, strict contract, replay-clean, guard 0); contract 1.000; replay 0;
+  '''role→detail F1 0.6765 / produce 0.4545'''; structure +0.096;
+  '''held-out-gold 0.5385'''; in-sample ~0.10 bounded; '''no promotion''';
+  '''NCM proper retired'''; '''no adoption'''.
+* '''No DevJev unit is trained.''' No DevJev-unit accuracy/F1/ECE numbers.
+
+== The loop (closed) ==
+# '''P0b''' Write '''capability spec''' + schemas.
+# '''P1''' Simulate very specific tasks; gold; held-out; pre-registered gates.
+# '''P2''' Train DevJev unit(s) (frozen encoder + small head / LoRA;
+  one head per task; calibrated; ECE; shuffled control; no retune; no
+  in-sample; replay; no promotion).
+# '''P3''' Publish spec from measured packets.
+# '''P4''' '''Designer writes requirement''' according to spec (+add allowed
+  params + acceptance); out-of-spec rejected/escalated.
+# '''P5''' Assembly run: choose next block (pruned shortlist ≤255) →
+  fill typed params → '''deterministic render''' → '''verify''' →
+  bounded retry (≤2) → escalate; never silently run.
+# '''P6''' Execute on '''DevNest'''; resolve needs; artifacts;
+  verdict-on-failure; capacity-aware; no secrets; no authority keys.
+# '''P7''' Feedback → corpus growth → retrain/version → re-publish spec → P1.
+Then scale: expand task families; train more units; router; JevTeam fallback.
+
+== Concrete slice built (no execution; no adoption) ==
+In <code>ncm-code-blocks/devjev/</code> (2026-12-01), concept §17 steps 1+2:
+* <code>devjev.spec.yml</code> — '''capability spec v0''' (honest).
+* <code>requirement.schema.json</code>, <code>parameter.schema.json</code>,
+  <code>block.schema.json</code>.
+* <code>renderer.py</code> — '''deterministic renderer''': two-phase
+  structure→content; <code>{{slot}}</code>; source precedence; <code>dest</code>;
+  '''no authority keys; no secrets; non-executing until verified''';
+  byte-identical replay.
+* <code>verifier.py</code> — '''ordered verifier''': schema → compat → guard →
+  static → contract; '''never runs'''; contract ≠ executable.
+* <code>selftest.py</code> — '''27 checks''': clean render+verify, clean
+  replay, '''injected bad-case tests'''; all pass.
+Concept doc: <code>ncm-code-blocks/devjev-concept.md</code>.
+
+== Accepted scope (user 2026-12-01) ==
+"very good plan, let's proceed" + "update wiki education along."
+* '''T0''' baseline; '''DevJev sub-nest'''; '''P1 first task family =
+  <code>code-block-assemble</code> on the 71-pack corpus''' (not started;
+  pre-registered; no training run yet).
+* '''Not done:''' P0 reproduce; P1; training; T1/T2/T3; P2+; no secrets;
+  no authority keys; no adoption; no spend; no promotion.
+
+== Safety invariants ==
+No secrets emitted; no authority keys; no network beyond declared egress;
+timeout set; verdict-on-failure; bounded retry; escalate on uncertainty/OOD;
+no silently-run output; no inventing blocks; no out-of-spec requirements;
+no claim vs frontier without non-degeneracy floor + control + real execution;
+no promotion without human review + pre-registered gates + no-retune +
+held-out + clean replay + guard=0.
+
+== Sources ==
+* <code>ncm-code-blocks/devjev-concept.md</code>
+* <code>ncm-code-blocks/README.md</code>, <code>LEARNING.md</code>
+* chaba <code>docs/kb/jev-code-decision.md</code> (OPS-0825)
+* chaba <code>docs/kb/ncm-code-blocks-learnings.md</code>
+* <code>ncm-code-blocks/ncm-trained/composition_lane.py</code>,
+  <code>assemble_one.py</code>, <code>structure_content.py</code>
+* open-jev per-task fine-tuning design (ECE, shuffled control, LoRA)
+* <code>ncm-code-blocks/devjev/</code> (this slice)
+
+[[Category:Education]]

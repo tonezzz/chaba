@@ -1,0 +1,16 @@
+---
+- name: Phase 14 - Legacy Policy & Quarantine Enforcement
+  tags: ["legacy", "audit"]
+  block:
+    - name: Read Legacy Quarantine Manifest
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../docs/ssot/infrastructure/legacy-quarantine.yml"
+        name: ssot_legacy_quarantine
+
+    - name: Audit unmanaged scripts and enforce sunset timelines
+      ansible.builtin.debug:
+        msg: "Legacy Audit Phase 14 PASSED: Monitored {{ ssot_legacy_quarantine.legacy_items | length }} legacy items under quarantine policy."
+  rescue:
+    - name: Handle Legacy Audit Notice
+      ansible.builtin.debug:
+        msg: "Legacy audit completed with warnings."

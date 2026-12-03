@@ -1,0 +1,31 @@
+{
+  "experiment": "ncm-tokenizer-coarse-level-restart",
+  "card": "OPS-1325",
+  "status": "pre-registered, not yet run",
+  "registered": "2026-11-29",
+  "rationale": "The corrected tokenizer is reproducible at 0.526 mean utilisation / 1.000 recon on 2000 fresh boards but missed the >=0.55 margin gate. The deficit is concentrated in coarse levels 0-4 (mean 0.1125 vs official 0.5625; level 0 uses 2/16 codes vs 16/16); fine levels 6-11 are near parity. Target only the coarse levels with a stronger dead-code restart.",
+  "hypothesis": "Raising the relative dead-code restart threshold for levels 0-4 from 0.25 to 0.50 will revive and keep alive coarse-level codes, raising coarse utilisation to >=0.25 and overall utilisation to >=0.55 without hurting reconstruction.",
+  "intervention": "Retrain from scratch with the same 250-update budget, seed 42, batch 64, and k-means init as packet-util-fix; only change the relative restart fraction to 0.50 for levels 0-4 and keep 0.25 for levels 5-11. All other hyperparameters unchanged. Checkpointed in 50-step chunks (model + optimizer + RNG) for crash resilience.",
+  "measurements": {
+    "model": "runs/ncm-v2-coarse/tokenizer.pt",
+    "data": "data-v2/sudoku_train.pt indices 4000:6000 (2000 fresh boards, disjoint from training [0:3000] and earlier gate [3000:3200])",
+    "reference": "official-ncm/tokenizer.pt on the identical slice",
+    "segmentation": "per-level slices from v.vq.levels with v.vq.vqvae_vocab_sizes",
+    "recon": "argmax token accuracy over all 89 positions; Sudoku ids contain no pad tokens"
+  },
+  "gates": {
+    "primary": "mean per-level codebook utilisation >= 0.55 on the 2000-board slice",
+    "secondary": "mean utilisation of coarse levels 0-4 >= 0.25",
+    "tertiary": "pad-excluded reconstruction accuracy >= 0.95",
+    "decision": "All three must pass for NCM proper to earn a serious further look (still no adoption or spend). If only the coarse gate fails, leave parked and record the ceiling. If recon degrades below 0.95, revert to the packet-util-fix recipe as the best known tokenizer."
+  },
+  "guardrails": {
+    "gpu": false,
+    "paid_spend_usd": 0.0,
+    "network": false
+  },
+  "comparison_points": {
+    "fixed_previous": {"utilisation": 0.526, "coarse_0_4": 0.1125, "recon_acc": 1.0},
+    "official": {"utilisation": 0.8073, "coarse_0_4": 0.5625, "recon_acc": 1.0}
+  }
+}

@@ -1,0 +1,19 @@
+# Copy to group_vars/mediawiki.yml and encrypt secrets with ansible-vault.
+# ansible-vault create group_vars/mediawiki.yml
+
+# Docroot inferred from SSOT card paths (verify on host):
+# /var/www/vhosts/ultimate-official.com/www/wiki.h3.gizmo-thailand.com/
+mediawiki_root: /var/www/vhosts/ultimate-official.com/www/wiki.h3.gizmo-thailand.com  # VERIFY
+mediawiki_localsettings: "{{ mediawiki_root }}/LocalSettings.php"
+mediawiki_hardening_file: "{{ mediawiki_root }}/LocalSettings.h3-hardening.php"
+mediawiki_php_bin: php
+mediawiki_web_user: REPLACE_PLESK_VHOST_USER   # VERIFY: Plesk subscription system user, not www-data
+mediawiki_web_group: REPLACE_PLESK_VHOST_GROUP  # VERIFY
+
+# Spam cleanup (MW bot/admin credentials) - STORE IN VAULT, never commit plaintext
+mw_api_url: "https://wiki.h3.gizmo-thailand.com/api.php"
+mw_bot_user: "REPLACE_BOT_USER"
+mw_bot_password: "REPLACE_BOT_PASSWORD"
+mw_cleanup_manifest: "{{ playbook_dir }}/../files/wiki-spam-cleanup-manifest.json"
+mw_cleanup_dry_run: true
+mw_cleanup_reason: "Confirmed spam cleanup - audit 2026-11-23"
