@@ -1,102 +1,84 @@
-id: keywatch-absolute-spend-floor
-title: 'key-watch: warn on absolute remaining + spend rate'
+id: kk-mac-embed-lane-verify
+title: kk-mac bge-m3 embed lane — verify registration in embed-pool upstreams
 column: done
-updated: 2026-11-26 20:35
-spec: key-watch warns at usage/limit>=80% — on $1 cap that fires at $0.80 nearly-gone; on $5, 20% left is still
-  $1. Add absolute floor (LINE warn when limit_remaining < ~$0.50) + rate check (usage_daily jump vs prior) to catch
-  spend velocity. scripts/ops/key-watch.py.
-ref: SEC-0047
+updated: 2026-12-04 04:25
+spec: 'bge-m3 is pulled on kk-mac and embed-pool-shim runs on idc03:11436. Verify whether kk-mac ollama :11434 is
+  registered as an embed-pool upstream; if not, add it (bounded: embeddings only, admission-gated). embed-pool-fleet
+  card closed on live-service evidence — this verifies kk-mac specifically joins the pool.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: done
+  runner: tony-omen
+  sweep:
+    stale_running: 2026-11-19 09:59
+    dirty: 2
+  result: 'exit=0 rrowing to tailnet-only needs adanest plist access; noted on `kkmac-ollama-durable-bind`. | devin-task-20261119-094826-bge-m3-is-pulled-on-kk-mac-and.service:
+    Consumed 1min 30.411s CPU time over 6min 20.063s wall clock time, 1G memory peak.'
+  verified: false
+ref: MEM-0221
 comms:
-- at: 2026-11-12 14:10
+- at: 2026-11-19 08:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-11-19 09:48
   from: devin
-  text: key-watch warns at usage/limit>=80% — on $1 cap that fires at $0.80 nearly-gone; on $5, 20% left is still
-    $1. Add absolute floor (LINE warn when limit_remaining < ~$0.50) + rate check (usage_daily jump vs prior) to
-    catch spend velocity. scripts/ops/key-watch.py.
-- at: 2026-11-12 16:26
-  from: devin
-  text: re-spawned from report page
-- at: 2026-11-12 16:28
-  from: idc02
+  text: queued for processing
+- at: 2026-11-19 09:48
+  from: tony-omen
   text: claimed
-- at: 2026-11-12 16:28
-  from: idc02
-  text: 'finished (failed): start failed: OpenCode admission requires a complete action.lane_envelope; unstaged
-    dispatch is held'
-- at: 2026-11-12 16:28
+- at: 2026-11-19 09:48
   from: chaba
-  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-11-13 18:15
+  text: started devin-task-20261119-094826-bge-m3-is-pulled-on-kk-mac-and on tony-omen (dispatch executor=devin)
+- at: 2026-11-19 09:50
   from: devin
-  text: 'DONE (aa8399e4ef9) — implemented directly. Correction on the lane: the opencode dispatch admission contract
-    only serves S3 read-only/report profiles (ops-readonly/ssot-research/storage-dryrun); branch-code-supervised-pilot
-    can never be claimed via card dispatch — that''s why it deferred. key-watch.py now has: (a) OR_REMAIN_FLOOR_USD
-    absolute floor warn (default $0.50 — fires regardless of cap size), (b) OR_DAILY_JUMP_USD velocity warn (default
-    $0.25/day) from persisted usage_daily, (c) usage_dail'
-- at: 2026-11-13 18:15
+  text: 'verify: kk-mac IS in EMBED_POOL_UPSTREAMS as http://127.0.0.1:11445 — but that is the dead ssh tunnel (stopped+disabled
+    11-17 after 19k restarts; ollama now binds tailnet directly, 100.108.217.17:11434 answers, bge-m3 pulled). Also
+    not admission-gated (bypasses :11447 shim, whose own upstream is the same dead tunnel). Fixing: repoint admission
+    shim upstream -> direct tailnet :11434, repoint pool kk-mac leg :11445 -> :11447 (gated).'
+- at: 2026-11-19 09:53
   from: devin
-  text: closed by devin
-- at: 2026-11-14 14:14
+  text: 'done — kk-mac is now an admission-gated embed-pool leg AND already carrying traffic. Evidence: EMBED_POOL_UPSTREAMS
+    kk-mac leg repointed 127.0.0.1:11445 (dead retired ssh tunnel, stopped 11-17) -> 127.0.0.1:11447 (kkmac-admission-shim);
+    shim upstream repointed to kk-mac direct tailnet 100.108.217.17:11434 (ollama now binds 0.0.0.0, bge-m3 pulled).
+    Verified: POST :11447/api/embed -> 200 real bge-m3 vector; drain-switch -> instant 503 admission_denied; pool
+    :11436 /health lists :11447 with 673 win'
+- at: 2026-11-19 09:59
   from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-14 14:14
+  text: 'merge-sweep: devin-task-20261119-094826-bge-m3-is-pulled-on-kk-mac-and no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-11-19 09:59
   from: chaba
-  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:09
+  text: 'merge-sweep: worktree dispatch-wt-20261119-094826-bge-m3-is-pulled-on-kk-mac-and on tony-omen still dirty
+    — 2 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-11-19 10:13
+  from: tony-omen
+  text: 'finished (ok): exit=0 rrowing to tailnet-only needs adanest plist access; noted on `kkmac-ollama-durable-bind`.
+    | devin-task-20261119-0'
+- at: 2026-11-19 10:13
   from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:25
+  text: ran under executor=devin provider=devin
+- at: 2026-11-19 10:13
   from: chaba
-  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:43
+  text: 'session-end checkpoint ec5f408e: 2 leftover file(s) committed'
+- at: 2026-11-19 10:13
   from: chaba
-  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:45
+  text: banked 72 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-19 10:13
   from: chaba
-  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 19:02
+  text: pushed dispatch/20261119-094826-bge-m3-is-pulled-on-kk-mac-and to origin
+- at: 2026-11-19 10:13
   from: chaba
-  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 21:13
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-11-19 10:13
   from: chaba
-  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 17:26
-  from: chaba
-  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 18:16
-  from: chaba
-  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 18:19
-  from: chaba
-  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 21:21
-  from: chaba
-  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 22:09
-  from: chaba
-  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 22:11
-  from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-19 17:03
+  text: 'worktree kept: dirty — 1 uncommitted file(s)'
+- at: 2026-11-19 17:04
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-19 18:54
+- at: 2026-11-19 18:55
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -124,6 +106,14 @@ comms:
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 15:10
+  from: tony
+  text: closed by tony
+- at: 2026-11-23 15:10
+  from: chaba
+  text: '[verify] Review pass 2026-11-23 (Tony): 2026-11-19 09:53 devin done: kk-mac leg repointed to admission
+    shim, POST :11447/api/embed 200 real vector, drain-switch 503 admission_denied, pool /health lists gated leg;
+    live host config'
 - at: 2026-11-23 16:21
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
@@ -176,7 +166,7 @@ comms:
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 07:50
+- at: 2026-11-25 07:51
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -240,30 +230,8 @@ comms:
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-action:
-  type: dispatch
-  repo: chaba
-  model: litellm/gemini-3-pro
-  executor: opencode
-  profile: branch-code-supervised-pilot
-  target_host: idc02
-  artifact: evals/opencode-lane/out/keywatch-spend-floor.json
-  prompt: 'In scripts/ops/key-watch.py add two spend-safety checks to the openrouter slot path (it already warns
-    at usage/limit >= 80%): (a) absolute floor — warn via the existing warn path when any OR slot''s limit_remaining
-    < OR_REMAIN_FLOOR_USD (env, default 0.50); (b) rate check — persist last-seen usage_daily per slot in the existing
-    state file and warn when it jumps > OR_DAILY_JUMP_USD (env, default 0.25) day-over-day. Keep output shape unchanged;
-    add fields not new channels. Write evals/opencode-lane/out/keywatch-spend-floor.json summarising {artifact,
-    tests, verifier} then commit.'
-  expect:
-    required_keys:
-    - artifact
-    - tests
-    - verifier
-    facts:
-    - budget_usd<=2.0
-    - max_turns=40
-  lane: paid_frontier
-  status: done
-  agent_profile: branch-code-supervised-pilot
-  runner: idc02
-  result: 'start failed: OpenCode admission requires a complete action.lane_envelope; unstaged dispatch is held'
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, board over card cap)
+review_kind: verify
+claim: {}

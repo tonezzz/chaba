@@ -1,14 +1,79 @@
-id: helm-retirement
-title: Helm app retirement
+id: lane-cms-content-model
+title: 'Procedure: lane-cms-content-model — declare + audit each persona CMS coverage'
 column: done
-note: Container, unit, routes, compose, health entries removed 2026-09-30.
-updated: 2026-11-26 20:35
-ref: OPS-0004
+updated: 2026-12-04 04:25
+spec: 'Standard procedure for managing a persona lane CMS to cover its responsibility (Tony asked 2026-10-12). (1)
+  persons.<id>.cms block in ssot.apps.ada-persons.yml: section→producer→cadence→source allowlist; (2) producers
+  collection-scoped + source-allowlisted (member lanes = public zones only); (3) cms-auto-health-style coverage
+  audit (sections exist + fresh); (4) truthfulness contract: fresh_for + timestamps, agent states data age. Write
+  to ssot.procedures.yml + Ada mirror.'
+ref: KNB-0497
 comms:
-- at: 2026-10-11 08:35
+- at: 2026-10-12 08:38
+  from: devin
+  text: card captured via board-api
+- at: 2026-10-29 23:44
+  from: devin
+  text: 'devin: task 8b60e review-ready — lane-cms-coverage-procedure.md verified, 856B patch (lane-cms-coverage-procedure.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-lane-cms-content-model/task.patch.
+    Moving to review.'
+- at: 2026-10-29 23:44
+  from: devin
+  text: moved backlog -> review
+- at: 2026-10-29 23:45
+  from: devin
+  text: 'cline verdict (task 8b60e, qwen2.5:7b): WEAK-PASS. Real keys present (persons.<id>.cms, source allowlist,
+    fresh_for) and nothing hallucinated, but output is a skeletal outline of the spec — no operational detail beyond
+    what the card already said. Thin-but-true. Useful as a checklist skeleton only; the spec-injection trick fixed
+    truthfulness, not depth.'
+- at: 2026-10-30 00:11
+  from: devin
+  text: 'devin: task 8b60e review-ready — lane-cms-coverage-procedure.md verified, 856B patch (lane-cms-coverage-procedure.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-lane-cms-content-model/task.patch.
+    Moving to review.'
+- at: 2026-10-30 00:28
+  from: devin
+  text: 'devin: task 8b60e review-ready — lane-cms-coverage-procedure.md verified, 856B patch (lane-cms-coverage-procedure.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-lane-cms-content-model/task.patch.
+    Moving to review.'
+- at: 2026-10-30 00:43
+  from: devin
+  text: 'devin: task 8b60e review-ready — lane-cms-coverage-procedure.md verified, 856B patch (lane-cms-coverage-procedure.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-lane-cms-content-model/task.patch.
+    Moving to review.'
+- at: 2026-10-30 00:59
+  from: devin
+  text: 'devin: task 8b60e review-ready — lane-cms-coverage-procedure.md verified, 856B patch (lane-cms-coverage-procedure.md),
+    provider ollama/qwen2.5:7b. Patch: /home/tony/CascadeProjects/chaba/scripts/colab/packs/cline-kanban-nest-bridge/out/intake/cline-lane-cms-content-model/task.patch.
+    Moving to review.'
+- at: 2026-11-07 16:52
+  from: devin
+  text: '[KNB-1098] patch exists (cline task 8b60e, lane-cms-coverage-procedure.md 856B) but docs/kb/lane-cms-coverage-procedure.md
+    is NOT on master — never landed. Needs a landing decision: apply the intake patch or close as superseded.'
+- at: 2026-11-08 10:58
+  from: devin
+  text: 'raised request lane-cms-coverage-procedure-md-patch-exi-cc982b: lane-cms-coverage-procedure.md patch exists
+    (cline task 8b60e) but never landed on master. Apply the intake patch, or cl'
+- at: 2026-11-08 12:06
+  from: tony
+  text: 'answered lane-cms-coverage-procedure-md-patch-exi-cc982b: apply-patch'
+- at: 2026-11-08 12:06
   from: chaba
-  text: 'ref assigned: OPS-0004'
-- at: 2026-11-14 14:13
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-08 12:26
+  from: devin
+  text: '[sweep] Tony answered apply-patch. Original cline patch was LOST (out/intake dir GC''d, not on idc03 either)
+    — reconstructed docs/kb/lane-cms-coverage-procedure.md from the card spec (declare cms block / scoped producers
+    / coverage audit / freshness truthfulness) + ssot.procedures.yml entry. PR #118 opened. Ada-mirror step from
+    spec remains: procedure doc for Ada''s memory bank — needs her own write path, noted here not done.'
+- at: 2026-11-08 12:26
+  from: devin
+  text: '[sweep] PR #118 squash-merged — lane-cms-coverage-procedure.md + ssot.procedures.yml entry on master. Card
+    scope done; Ada-mirror memory doc remains a noted follow-up (her own write path). Closing.'
+- at: 2026-11-08 12:26
+  from: tony
+  text: closed by tony
+- at: 2026-11-14 14:14
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -36,11 +101,11 @@ comms:
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 21:13
+- at: 2026-11-17 21:14
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 17:25
+- at: 2026-11-18 17:26
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -48,7 +113,7 @@ comms:
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 18:18
+- at: 2026-11-18 18:19
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -136,22 +201,11 @@ comms:
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 12:00
-  from: devin
-  text: 'attempt 2: verifying helm retirement completeness. OPS-1310 already removed route/static/SSOT/service;
-    found residual compose + audit-regex leftovers, cleaning now.'
-- at: 2026-11-24 12:06
-  from: devin
-  text: 'attempt 2 done. OPS-1310 had already removed route/static/SSOT/service; this run removed residuals it missed:
-    helm blocks in docker-compose.prod.yml + .secrets.yml, HELM_* vars in .env.example/.env.production, Helm section
-    + log lines in production-deployment-operations.md runbook, helm in audit fleet regexes (audit-hosts.py + ansible
-    playbook, kept in sync), helm-llm fallback lane + primary_for/fallback_for refs in ssot.gemini-models*.yml,
-    stale prettierignore + workspaces purpose. Verified liv'
-- at: 2026-11-24 12:11
+- at: 2026-11-24 12:10
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 17:04
+- at: 2026-11-24 17:03
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -159,7 +213,7 @@ comms:
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 07:50
+- at: 2026-11-25 07:51
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -187,7 +241,7 @@ comms:
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 17:39
+- at: 2026-11-25 17:40
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -195,13 +249,17 @@ comms:
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:52
+- at: 2026-11-26 03:54
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:56
+- at: 2026-11-26 03:57
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:57
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
 - at: 2026-11-26 03:58
   from: chaba
@@ -219,3 +277,28 @@ comms:
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, board over card cap)
+tags:
+- cline
+cline:
+  deliverable: lane-cms-coverage-procedure.md
+  sentinel: source allowlist
+  model: ollama/qwen2.5:7b
+review_kind: verify
+requests:
+- id: lane-cms-coverage-procedure-md-patch-exi-cc982b
+  ask: lane-cms-coverage-procedure.md patch exists (cline task 8b60e) but never landed on master. Apply the intake
+    patch, or close the card as superseded?
+  status: answered
+  at: 2026-11-08 10:58
+  from: devin
+  options:
+  - apply-patch
+  - close-superseded
+  - hold
+  suggested: apply-patch
+  answer: apply-patch
+action:
+  status: done

@@ -1,31 +1,18 @@
-id: install-device-telemetry-beacon-on-kk-ma-126d1f
-title: Install device-telemetry beacon on kk-mac (hosts view)
+id: helm-retirement
+title: Helm app retirement
 column: done
-updated: 2026-11-26 20:35
-ref: OPS-0118
+note: Container, unit, routes, compose, health entries removed 2026-09-30.
+updated: 2026-12-04 04:25
+ref: OPS-0004
 comms:
-- at: 2026-11-14 08:48
-  from: devin
-  text: 'kk-mac (tailscale 100.108.217.17, macOS) is offline — beacon could not be installed 2026-11-14. When it
-    is online: ssh kk-mac, cd ~/CascadeProjects/chaba (or clone), run DEVICE_TELEMETRY_NAME=kk-mac bash scripts/device-telemetry/install.sh
-    — install.sh now writes the name into the launchd plist. Hosts view already has the kk-mac card (first position)
-    and telemetry-ha-push already includes kk-mac in TELEMETRY_DEVICES; entities appear automatically once the beacon
-    posts. Until then the card shows '
-- at: 2026-11-14 09:21
-  from: devin
-  text: 'DONE 2026-11-14: beacon installed on kk-mac via ssh (launchd, DEVICE_TELEMETRY_NAME=kk-mac). Fixed along
-    the way: agent.py py3.9 compat, Darwin uptime_s, tailscale CLI path (homebrew tailscaled, no GUI app), and repo/deployed
-    MDDB drift — beacons actually write mddb-ops :11026 not :11023 (embed-spend-cap change was never committed to
-    repo; kk-mac initially wrote :11023). Pusher now reads :11026 via TELEMETRY_MDBB. Verified: kk-mac online=on
-    uptime=0.3h users=1 in tony-ha; all other beacons fresh'
-- at: 2026-11-14 09:21
-  from: tony
-  text: closed by tony
-- at: 2026-11-14 14:16
+- at: 2026-10-11 08:35
+  from: chaba
+  text: 'ref assigned: OPS-0004'
+- at: 2026-11-14 14:13
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-14 14:18
+- at: 2026-11-14 14:14
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -149,11 +136,22 @@ comms:
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 12:09
+- at: 2026-11-24 12:00
+  from: devin
+  text: 'attempt 2: verifying helm retirement completeness. OPS-1310 already removed route/static/SSOT/service;
+    found residual compose + audit-regex leftovers, cleaning now.'
+- at: 2026-11-24 12:06
+  from: devin
+  text: 'attempt 2 done. OPS-1310 had already removed route/static/SSOT/service; this run removed residuals it missed:
+    helm blocks in docker-compose.prod.yml + .secrets.yml, HELM_* vars in .env.example/.env.production, Helm section
+    + log lines in production-deployment-operations.md runbook, helm in audit fleet regexes (audit-hosts.py + ansible
+    playbook, kept in sync), helm-llm fallback lane + primary_for/fallback_for refs in ssot.gemini-models*.yml,
+    stale prettierignore + workspaces purpose. Verified liv'
+- at: 2026-11-24 12:11
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 17:03
+- at: 2026-11-24 17:04
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -189,7 +187,7 @@ comms:
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 17:40
+- at: 2026-11-25 17:39
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -204,10 +202,6 @@ comms:
 - at: 2026-11-26 03:56
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:57
-  from: chaba
-  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
 - at: 2026-11-26 03:58
   from: chaba
@@ -225,5 +219,6 @@ comms:
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-action:
-  status: done
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, board over card cap)

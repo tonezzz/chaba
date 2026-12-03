@@ -1,84 +1,87 @@
-id: kk-mac-embed-lane-verify
-title: kk-mac bge-m3 embed lane — verify registration in embed-pool upstreams
+id: install-device-telemetry-beacon-on-kk-ma-126d1f
+title: Install device-telemetry beacon on kk-mac (hosts view)
 column: done
-updated: 2026-11-26 20:35
-spec: 'bge-m3 is pulled on kk-mac and embed-pool-shim runs on idc03:11436. Verify whether kk-mac ollama :11434 is
-  registered as an embed-pool upstream; if not, add it (bounded: embeddings only, admission-gated). embed-pool-fleet
-  card closed on live-service evidence — this verifies kk-mac specifically joins the pool.'
-action:
-  type: dispatch
-  repo: chaba
-  executor: devin
-  status: done
-  runner: tony-omen
-  sweep:
-    stale_running: 2026-11-19 09:59
-    dirty: 2
-  result: 'exit=0 rrowing to tailnet-only needs adanest plist access; noted on `kkmac-ollama-durable-bind`. | devin-task-20261119-094826-bge-m3-is-pulled-on-kk-mac-and.service:
-    Consumed 1min 30.411s CPU time over 6min 20.063s wall clock time, 1G memory peak.'
-  verified: false
-ref: MEM-0221
+updated: 2026-12-04 04:25
+ref: OPS-0118
 comms:
-- at: 2026-11-19 08:58
+- at: 2026-11-14 08:48
+  from: devin
+  text: 'kk-mac (tailscale 100.108.217.17, macOS) is offline — beacon could not be installed 2026-11-14. When it
+    is online: ssh kk-mac, cd ~/CascadeProjects/chaba (or clone), run DEVICE_TELEMETRY_NAME=kk-mac bash scripts/device-telemetry/install.sh
+    — install.sh now writes the name into the launchd plist. Hosts view already has the kk-mac card (first position)
+    and telemetry-ha-push already includes kk-mac in TELEMETRY_DEVICES; entities appear automatically once the beacon
+    posts. Until then the card shows '
+- at: 2026-11-14 09:21
+  from: devin
+  text: 'DONE 2026-11-14: beacon installed on kk-mac via ssh (launchd, DEVICE_TELEMETRY_NAME=kk-mac). Fixed along
+    the way: agent.py py3.9 compat, Darwin uptime_s, tailscale CLI path (homebrew tailscaled, no GUI app), and repo/deployed
+    MDDB drift — beacons actually write mddb-ops :11026 not :11023 (embed-spend-cap change was never committed to
+    repo; kk-mac initially wrote :11023). Pusher now reads :11026 via TELEMETRY_MDBB. Verified: kk-mac online=on
+    uptime=0.3h users=1 in tony-ha; all other beacons fresh'
+- at: 2026-11-14 09:21
   from: tony
-  text: card captured via board-api
-- at: 2026-11-19 09:48
-  from: devin
-  text: queued for processing
-- at: 2026-11-19 09:48
-  from: tony-omen
-  text: claimed
-- at: 2026-11-19 09:48
+  text: closed by tony
+- at: 2026-11-14 14:16
   from: chaba
-  text: started devin-task-20261119-094826-bge-m3-is-pulled-on-kk-mac-and on tony-omen (dispatch executor=devin)
-- at: 2026-11-19 09:50
-  from: devin
-  text: 'verify: kk-mac IS in EMBED_POOL_UPSTREAMS as http://127.0.0.1:11445 — but that is the dead ssh tunnel (stopped+disabled
-    11-17 after 19k restarts; ollama now binds tailnet directly, 100.108.217.17:11434 answers, bge-m3 pulled). Also
-    not admission-gated (bypasses :11447 shim, whose own upstream is the same dead tunnel). Fixing: repoint admission
-    shim upstream -> direct tailnet :11434, repoint pool kk-mac leg :11445 -> :11447 (gated).'
-- at: 2026-11-19 09:53
-  from: devin
-  text: 'done — kk-mac is now an admission-gated embed-pool leg AND already carrying traffic. Evidence: EMBED_POOL_UPSTREAMS
-    kk-mac leg repointed 127.0.0.1:11445 (dead retired ssh tunnel, stopped 11-17) -> 127.0.0.1:11447 (kkmac-admission-shim);
-    shim upstream repointed to kk-mac direct tailnet 100.108.217.17:11434 (ollama now binds 0.0.0.0, bge-m3 pulled).
-    Verified: POST :11447/api/embed -> 200 real bge-m3 vector; drain-switch -> instant 503 admission_denied; pool
-    :11436 /health lists :11447 with 673 win'
-- at: 2026-11-19 09:59
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-14 14:18
   from: chaba
-  text: 'merge-sweep: devin-task-20261119-094826-bge-m3-is-pulled-on-kk-mac-and no longer active on tony-omen but
-    card still says running — sweeping its branch'
-- at: 2026-11-19 09:59
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:09
   from: chaba
-  text: 'merge-sweep: worktree dispatch-wt-20261119-094826-bge-m3-is-pulled-on-kk-mac-and on tony-omen still dirty
-    — 2 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
-- at: 2026-11-19 10:13
-  from: tony-omen
-  text: 'finished (ok): exit=0 rrowing to tailnet-only needs adanest plist access; noted on `kkmac-ollama-durable-bind`.
-    | devin-task-20261119-0'
-- at: 2026-11-19 10:13
-  from: chaba
-  text: ran under executor=devin provider=devin
-- at: 2026-11-19 10:13
-  from: chaba
-  text: 'session-end checkpoint ec5f408e: 2 leftover file(s) committed'
-- at: 2026-11-19 10:13
-  from: chaba
-  text: banked 72 outcome lesson(s) → devin-handoff bank
-- at: 2026-11-19 10:13
-  from: chaba
-  text: pushed dispatch/20261119-094826-bge-m3-is-pulled-on-kk-mac-and to origin
-- at: 2026-11-19 10:13
-  from: chaba
-  text: 'test gate failed — merge held: suite timeout (240s)'
-- at: 2026-11-19 10:13
-  from: chaba
-  text: 'worktree kept: dirty — 1 uncommitted file(s)'
-- at: 2026-11-19 17:04
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:25
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-19 18:55
+- at: 2026-11-17 18:43
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:45
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 19:02
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 21:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 17:25
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:16
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:18
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 21:21
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:09
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:11
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 17:03
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 18:54
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -106,14 +109,6 @@ comms:
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-23 15:10
-  from: tony
-  text: closed by tony
-- at: 2026-11-23 15:10
-  from: chaba
-  text: '[verify] Review pass 2026-11-23 (Tony): 2026-11-19 09:53 devin done: kk-mac leg repointed to admission
-    shim, POST :11447/api/embed 200 real vector, drain-switch 503 admission_denied, pool /health lists gated leg;
-    live host config'
 - at: 2026-11-23 16:21
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
@@ -154,7 +149,7 @@ comms:
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 12:10
+- at: 2026-11-24 12:09
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -166,7 +161,7 @@ comms:
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 07:51
+- at: 2026-11-25 07:50
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -202,7 +197,7 @@ comms:
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:53
+- at: 2026-11-26 03:52
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -230,5 +225,8 @@ comms:
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-review_kind: verify
-claim: {}
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  status: done
