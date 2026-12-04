@@ -43,19 +43,19 @@
   gather_facts: false
   become: false
   vars:
-    chaba_repo_path: "/home/{{ ansible_user }}/CascadeProjects/chaba"
+    repo_sync_recover_path: "/home/{{ ansible_user }}/CascadeProjects/chaba"
     report_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/repo-sync-recover"
 
   tasks:
     - name: Probe checkout state (read-only)
       ansible.builtin.shell: |
         set -u
-        REPO="{{ chaba_repo_path }}"
+        REPO="{{ repo_sync_recover_path }}"
         if [ ! -d "$REPO/.git" ]; then
-          python3 -c 'import json; print(json.dumps({"exists": false, "path": "{{ chaba_repo_path }}"}))'
+          python3 -c 'import json; print(json.dumps({"exists": false, "path": "{{ repo_sync_recover_path }}"}))'
           exit 0
         fi
-        git -C "$REPO" fetch -q origin 2>/dev/null || true
+        GIT_TERMINAL_PROMPT=0 timeout 60 git -C "$REPO" fetch -q origin 2>/dev/null || true
         python3 - "$REPO" <<'PY'
         import json, subprocess, sys
         repo = sys.argv[1]
@@ -116,11 +116,12 @@
     - name: Recover eligible checkout (rescue WIP -> pull -> verify)
       ansible.builtin.shell: |
         set -uo pipefail
-        REPO="{{ chaba_repo_path }}"
+        export GIT_TERMINAL_PROMPT=0
+        REPO="{{ repo_sync_recover_path }}"
         REPORT="{{ report_out }}/{{ inventory_hostname }}"
         mkdir -p "$REPORT"
         CLASS="{{ recover_class }}"
-        git -C "$REPO" fetch -q origin 2>/dev/null || true
+        timeout 60 git -C "$REPO" fetch -q origin 2>/dev/null || true
         # dump tracked-diff patch before any mutation (evidence + fallback)
         git -C "$REPO" diff --cached --binary > "$REPORT/wip-staged-$(date +%s).patch" 2>/dev/null || true
         git -C "$REPO" diff --binary >> "$REPORT/wip-staged-$(date +%s).patch" 2>/dev/null || true
@@ -136,7 +137,7 @@
                 -c user.email="ansible-recover@chaba.local" \
                 commit --no-verify -q -m "WIP rescue: tracked checkout changes preserved by repo-sync-recover ($TS)" \
                 || { git -C "$REPO" checkout -q master 2>/dev/null; echo '{"class":"'"$CLASS"'","error":"rescue commit failed"}'; exit 1; }
-              if git -C "$REPO" push -q origin "$BR" 2>/dev/null; then
+              if timeout 60 git -C "$REPO" push -q origin "$BR" 2>/dev/null; then
                 RESULT="$RESULT"' ,"rescue_branch": "'"$BR"'", "rescue_pushed": true'
               else
                 BUNDLE="$REPORT/rescue-$(hostname)-wip-$TS.bundle"
