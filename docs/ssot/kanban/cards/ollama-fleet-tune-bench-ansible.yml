@@ -1,7 +1,7 @@
 id: ollama-fleet-tune-bench-ansible
 title: 'Ollama fleet tune-up: before/after benchmark harness + Ansible env convergence'
-column: backlog
-updated: 2026-12-04 15:00
+column: doing
+updated: 2026-12-04 15:01
 brief: Tune the local Ollama fleet with measured before/after benchmarks; converge all OLLAMA_* env changes through
   a new gated Ansible playbook, not ad-hoc edits.
 priority: medium
@@ -108,7 +108,9 @@ spec: 'GOAL: tune the local Ollama fleet using measured before/after benchmarks;
 action:
   type: dispatch
   executor: devin
-  status: queued
+  status: running
+  runner: idc02
+  attempts: 1
 ref: BEN-1734
 comms:
 - at: 2026-12-04 15:00
@@ -126,3 +128,11 @@ comms:
   from: chaba
   text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-04 15:01
+  from: idc02
+  text: claimed
+- at: 2026-12-04 15:01
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+claim:
+  since: 2026-12-04 15:01
