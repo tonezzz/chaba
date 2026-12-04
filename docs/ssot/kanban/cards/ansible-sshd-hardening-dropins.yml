@@ -1,7 +1,7 @@
 id: ansible-sshd-hardening-dropins
 title: 'ansible: sshd_config hardening drop-ins — PasswordAuthentication, AllowUsers, MaxAuthTries per host class'
 column: doing
-updated: 2026-12-04 21:05
+updated: 2026-12-04 21:12
 priority: low
 tags:
 - ansible
@@ -96,6 +96,11 @@ comms:
     effective passwordauthentication=yes contradicts its SSOT; tony-macbook is full Ubuntu defaults (password yes,
     x11 yes). Building playbook: literal single-file Include at top of sshd_config + 60-chaba-hardening.conf per
     host class.'
+- at: 2026-12-04 21:12
+  from: devin
+  text: 'playbook+SSOT written; --check --diff clean 7/7 on tony-dell controller (0 unreachable/0 failed). Applying
+    for real now: template 60-chaba-hardening.conf + literal Include at BOF on Linux hosts (macbook uses its stock
+    active glob), sshd -t then reload ssh. tony-macbook keeps PasswordAuthentication yes as declared exception.'
 claim:
   since: 2026-12-04 20:57
   session: 20261204-205715-gap-ssh-client-config-is-rende
