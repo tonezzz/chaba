@@ -2546,7 +2546,9 @@ hosts:
       - {name: web.service, type: service, scope: user,
          note: "web origin — chaba /apps stack; migrated tony-dell -> idc02 2026-10-19 (OPS-0725/0731), quadlet container"}
       - {name: opencode-serve.service, type: service, scope: user,
-         note: "OpenCode API server on idc02 (enabled unit)"}
+         note: "OpenCode API server on idc02 (enabled unit); drop-in
+          10-openrouter-env.conf loads %h/.config/secrets/openrouter.env
+          (added 2026-12-03, same cookie-auth fix as the pane)"}
       - {name: ollama.service, type: service, scope: user,
          note: "Ollama embed lane (bge-m3 + nomic-embed-text only — LiteLLM routing removed SYS-1082). 2026-12-02 (MEM-1576): MAX_LOADED_MODELS 1->2 + KEEP_ALIVE -1 so bge-m3 stays resident — the SYS-1082 clamp thrashed on every model swap and got this host dropped from embed-pool-shim; re-added as deferred upstream same day. Quadlet: ~/.config/containers/systemd/ollama.container"}
       - {name: mddb-lab.service, type: service, scope: user,
@@ -2591,7 +2593,10 @@ hosts:
           startup.env
           mode 600 (OPENCHAMBER_UI_PASSWORD, OPENCHAMBER_FRAME_ANCESTORS,
           OPENCODE_BINARY=~/.local/node/bin/opencode); drop-in
-          10-litellm-env.conf loads %h/.config/secrets/litellm-ada.env.
+          10-litellm-env.conf loads %h/.config/secrets/litellm-ada.env;
+          drop-in 20-openrouter-env.conf loads
+          %h/.config/secrets/openrouter.env (added 2026-12-03 after the
+          openrouter/* provider cookie-auth failure).
           Public edge ada-ocb.surf-thailand.com now proxies to local :3000
           (was dell tailscale :8443). claude-agent lane pending interactive
           `claude auth login` on this host. Verified 2026-11-26 by
