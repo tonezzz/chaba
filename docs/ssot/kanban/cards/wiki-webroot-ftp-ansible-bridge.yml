@@ -1,0 +1,24 @@
+id: wiki-webroot-ftp-ansible-bridge
+title: 'wiki webroot: codify FTP bridge (wiki-ftp.py + wiki-webroot.yml)'
+column: doing
+updated: 2026-12-04 19:23
+brief: Codify the ad-hoc FTP path to the ReadyIDC/Plesk MediaWiki webroot into scripts/wiki/wiki-ftp.py + ansible/playbooks/wiki-webroot.yml
+  so future sessions can fetch/edit/push LocalSettings.php & managed includes through the governed ansible door.
+priority: medium
+tags:
+- infra
+- wiki
+spec: 'Tony ask (2026-12-04): ''how can we make that into ansible playbook and integrate to the system so we can
+  use it in another session.'' Deliverables on branch dispatch/20261204-wiki-ftp-ansible: (1) scripts/wiki/wiki-ftp.py
+  — stdlib ftplib client, list/fetch/push/stat, creds from ~/.config/secrets/wiki-h3-gizmo.env (tony-dell only),
+  push auto-backups remote to <name>.bak.YYYYMMDD-HHMMSS; (2) ansible/playbooks/wiki-webroot.yml — localhost playbook,
+  actions fetch|push|converge|list, writes gated on wiki_apply+card_id+--limit localhost, post-push byte-verify
+  + api.php consumer probe; converge template-manages LocalSettings.h3-hardening.php (ansible/playbooks/templates/LocalSettings.h3-hardening.php.j2
+  = live file verbatim); (3) docs/kb/wiki-webroot-ftp.md runbook + ansible README + WIKI_FTP_HOST in tony-dell secrets-config.
+  Done = merged + verified on tony-dell (list, converge --check changed=0, one gated identical-content push proving
+  STOR+backup).'
+ref: SYS-1743
+comms:
+- at: 2026-12-04 19:23
+  from: tony
+  text: card captured via board-api
