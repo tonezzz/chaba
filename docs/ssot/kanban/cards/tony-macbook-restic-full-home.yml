@@ -1,7 +1,7 @@
 id: tony-macbook-restic-full-home
 title: 'tony-macbook: extend fleet-restic to full home backup'
 column: backlog
-updated: 2026-12-03 17:59
+updated: 2026-12-04 13:21
 brief: Back up all of /home/tony (~65G) on tony-macbook via fleet-restic; previously only the rebuild set (secrets/keys/configs)
   was covered.
 priority: high
@@ -34,6 +34,12 @@ comms:
   from: chaba
   text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
     — doing means a live claim exists'
+- at: 2026-12-04 13:21
+  from: devin
+  text: '2026-12-04 gap closure: (1) etc-snapshot timers were dead fleet-wide (Nov-18 tarballs) — new restic_etc_snapshot
+    group var deploys system etc-snapshot.{service,timer} on all 5 restic_backup hosts, fresh tarballs verified,
+    armed for 04:0x daily before each restic run. (2) Restore drill done: restic dump latest authorized_keys returned
+    real key material on all 5 repos — backups proven readable, not just stored. Commits on master through 3a0d03c6f34.'
 action:
   sweep:
     stalled_claim: 2026-12-03 17:47
