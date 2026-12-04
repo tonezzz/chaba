@@ -214,7 +214,11 @@ hosts:
           2026-11-18: canonical pane migrated to idc02 (card
           openchamber-migrate-tony-dell-to-idc02) — edge now proxies to
           idc02 local :3000; this unit stays active 24-48h as soak
-          fallback, retire-vs-local-only is Tony's close-out decision."
+          fallback, retire-vs-local-only is Tony's close-out decision.
+          Drop-in 20-openrouter-env.conf loads
+          %h/.config/secrets/openrouter.env (2026-12-03 - AUD-0054
+          gateway-only exception, Tony-approved; same bounded $1 key as
+          idc02)."
       - {name: openchamber-update.timer, type: timer, scope: user,
          note: "monthly 1st 06:30 — OpenChamber+opencode update cadence;
            added 2026-11-12 (card openchamber-hardening)"}
@@ -268,7 +272,7 @@ hosts:
       # 2026-11-27 in-scope triage: 3 live+enabled units were undeclared;
       # verified active+enabled with unit files present on dell the same day.
       - {name: ai-hub-page-dump.service, type: service, scope: user, note: "AI Hub page-dump bridge"}
-      - {name: opencode-serve.service, type: service, scope: user, note: "OpenCode API server :4096"}
+      - {name: opencode-serve.service, type: service, scope: user, note: "OpenCode API server :4096; drop-in 10-openrouter-env.conf loads %h/.config/secrets/openrouter.env (2026-12-03, AUD-0054 exception)"}
       - {name: sidecar-collector.service, type: service, scope: user, note: "Ansible dispatch sidecar metrics collector"}
       # OSWE/Robin eval stack — live+enabled on dell from 15:05/15:24 2026-11-27
       # (surfaced by the post-reconciliation audit, not part of the earlier triage).
