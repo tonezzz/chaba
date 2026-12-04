@@ -1,0 +1,117 @@
+id: ollama-fleet-tune-bench-ansible
+title: 'Ollama fleet tune-up: before/after benchmark harness + Ansible env convergence'
+column: backlog
+updated: 2026-12-04 15:00
+brief: Tune the local Ollama fleet with measured before/after benchmarks; converge all OLLAMA_* env changes through
+  a new gated Ansible playbook, not ad-hoc edits.
+priority: medium
+tags:
+- ollama
+- ansible
+- benchmark
+- infra
+spec: 'GOAL: tune the local Ollama fleet using measured before/after benchmarks; every change converged through
+  Ansible (host-hygiene rules).
+
+
+  VERIFIED FLEET STATE (probed 2026-12-04):
+
+  - idc03: ollama 0.35.1 (STALE, quadlet docker.io/ollama/ollama:latest just not pulled), 4c/16G CPU, env = OLLAMA_HOST
+  + KEEP_ALIVE=5m only. Models: llama3.2:3b, moondream, bge-m3, nomic-embed-text. Consumers: mcp-llama, LiteLLM
+  ollama legs, gemini-ollama-proxy fallback.
+
+  - idc02: 0.40.4, quadlet, live env NUM_PARALLEL=2 + KEEP_ALIVE=-1 + MAX_LOADED_MODELS=2 — but repo stacks/idc02/ollama/ollama.container
+  only declares NUM_PARALLEL=2 (DRIFT to fix). Embed-only now (bge-m3+nomic).
+
+  - tony-dell: 0.40.8, SYSTEM unit ollama.service (User=ollama, loopback :11434), ZERO OLLAMA_* env. chat-local
+  lane (qwen2.5:7b-instruct + nomic-embed) moved here 2026-11-07 — the 2026-10-22 NUM_PARALLEL=2 head-of-line fix
+  stayed on idc02 and never followed.
+
+  - tony-omen: 0.40.3, user unit, 19-model zoo (~60GB), GPU dead (OPS-1572) so all-CPU on 12c/31G. bge-m3 embed
+  primary + mcp-llama phi3.
+
+  - kk-mac: 0.40.8, member device, EXCLUDE from apply (needs KK sudo for LaunchDaemon; <0.40.17 MLX serializes anyway
+  — follow-up card).
+
+
+  RESEARCH BASIS (web+GitHub, session 2026-12-04): OLLAMA_NUM_PARALLEL (slots; memory ~= num_ctx x slots), OLLAMA_MAX_LOADED_MODELS
+  (default 3 CPU), OLLAMA_KEEP_ALIVE (-1 pin / 30m), OLLAMA_MAX_QUEUE=512, OLLAMA_FLASH_ATTENTION=1 + OLLAMA_KV_CACHE_TYPE=q8_0
+  (halves KV RAM; needs FA; llama.cpp engine only — NOT MLX; CPU dequant can regress decode — bench-gate it), OLLAMA_CONTEXT_LENGTH.
+  num_thread has NO env var (per-request/Modelfile only). MLX auto parallel slots need >=0.40.17. Tools: github.com/GuilhermeP96/ollama-accelerate
+  (ollama-accel scan/optimize/benchmark).
+
+
+  PHASE 1 — ARTIFACTS (in dispatch worktree):
+
+  1. scripts/bench/ollama-parallel-probe.py — stdlib python3: N concurrent POST /api/generate (stream:false, num_predict=200,
+  fixed prompt) via threads; per-request wall_ms + eval tok/s + first-byte latency + aggregate throughput + serialized-vs-overlapped
+  verdict. Modes: --parallel N (default sweep 1,2,4), --embed (POST /api/embed batch timing for bge-m3/nomic), --base-url,
+  --model, --runs, JSON out under reports/model-bench/.
+
+  2. scripts/bench/model-speed.py — add ssh support to provider=ollama (ssh field pipes payload via `ssh <h> curl
+  --data-binary @-` to remote loopback :11434 — tony-dell is loopback-only); optional --label filename prefix.
+
+  3. scripts/bench/targets.ollama-tune.yml — tony-dell qwen2.5:7b-instruct (via ssh), idc03 llama3.2:3b, idc02 bge-m3,
+  tony-omen llama3.2:3b (+qwen3:8b optional).
+
+  4. ansible/inventory/hosts.yml — new group ollama_hosts: tony-dell, tony-omen, idc02, idc03.
+
+  5. ansible/playbooks/ollama-tune.yml — modeled on playbooks/idc03-memory-guard.yml: vars ollama_tune_approved=false,
+  assert requires card_id on real runs; ollama_tune_mode=snapshot|apply|verify; per-host env maps; quadlet hosts
+  (idc02/idc03) converge Environment= lines in ~/.config/containers/systemd/ollama.container + systemctl --user
+  daemon-reload + restart; tony-dell drop-in /etc/systemd/system/ollama.service.d/60-chaba-ollama-tune.conf (system
+  unit, become); tony-omen user drop-in ~/.config/systemd/user/ollama.service.d/ (VERIFY live: it may be system
+  or user unit — adapt). Flags: ollama_tune_kv_quant (FLASH_ATTENTION=1 + KV_CACHE_TYPE=q8_0, default false — bench-gated),
+  ollama_tune_upgrade (podman pull ollama/ollama:latest + recreate quadlet hosts; idc03 0.35.1->0.40.x, default
+  false). Verify task asserts env landed (podman exec env / systemctl show) + /api/version + /api/ps. Header documents
+  rollback: remove managed lines/drop-ins + restart; backups ~/.local/share/chaba-backups/ollama-tune/<ts>/.
+
+  6. stacks/idc02/ollama/ollama.container — add Environment=OLLAMA_KEEP_ALIVE=-1 and OLLAMA_MAX_LOADED_MODELS=2
+  to match live (drift fix).
+
+  7. docs/kb/ollama-tune.md — runbook: env-var table, per-host values, bench commands, rollback.
+
+
+  PHASE-1 SAFE ENV SET (apply default; KV-quant stays flagged off until bench proves no regression):
+
+  - tony-dell: OLLAMA_NUM_PARALLEL=2, OLLAMA_KEEP_ALIVE=30m, OLLAMA_MAX_LOADED_MODELS=2
+
+  - idc03: OLLAMA_NUM_PARALLEL=2, OLLAMA_KEEP_ALIVE=30m, OLLAMA_MAX_LOADED_MODELS=3
+
+  - idc02: converge to live values (no-op)
+
+  - tony-omen: OLLAMA_NUM_PARALLEL=2, OLLAMA_KEEP_ALIVE=30m, OLLAMA_MAX_LOADED_MODELS=2
+
+
+  PHASE 2 — MEASURE:
+
+  snapshot mode on all 4 hosts -> baseline: model-speed.py --targets targets.ollama-tune.yml --runs 3 + parallel-probe
+  sweep + embed probe -> ansible-playbook playbooks/ollama-tune.yml --check --diff, then apply with -e ollama_tune_approved=true
+  -e card_id=ollama-fleet-tune-bench-ansible -> verify env landed -> identical bench suite -> docs/reports/ollama-tune-<date>.md
+  with before/after table (decode tok/s, TTFT, RSS, parallel scaling N=1vs2vs4, embed ms). If KV-quant flag is benched
+  on ONE host first (suggest idc03) and shows no decode regression, it may be applied fleet-wide; otherwise leave
+  off and document.
+
+
+  ALSO UPDATE: ssot.llm-gateway.yml ollama-* provider notes (env now managed by ansible/playbooks/ollama-tune.yml),
+  docs/kb/tonydell-ollama-lane.md + kkmac-ollama-lane.md pointers.
+
+
+  GATES: --check --diff preview before any apply; ollama restart = seconds of lane unavailability, all consumers
+  have fallbacks (chat-local->llama3.2, embed LB->other leg, mcp-llama->? verify); NO model deletion (omen 19-model
+  dedupe is a separate Tony decision); kk-mac untouched; idc03 image upgrade only via ollama_tune_upgrade flag AFTER
+  env bench is recorded.
+
+
+  DONE WHEN: report on this card contains the before/after diff table + artifact list; ansible ledger shows the
+  gated apply; verify task green on all 4 hosts.'
+action:
+  type: dispatch
+  executor: devin
+  status: queued
+ref: BEN-1734
+comms:
+- at: 2026-12-04 15:00
+  from: tony
+  text: 'carded+dispatched from Devin session — benchmark design: reuse scripts/bench/model-speed.py + new parallel/embed
+    probe; Ansible: new gated playbooks/ollama-tune.yml per idc03-memory-guard.yml pattern'
