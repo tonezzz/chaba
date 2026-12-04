@@ -1,0 +1,219 @@
+---
+# cloudflare-dns-converge.yml — declarative DNS desired-state converge for
+# the surf-thailand.com zone via the Cloudflare API.
+#
+# READ-ONLY BY DEFAULT: computes and prints the diff (to_create /
+# to_update / unmanaged) but mutates nothing. DNS changes are edge
+# infrastructure — apply requires ALL of:
+#   -e cf_dns_apply=true -e card_id=<id>   plus an explicit --limit scope
+# (same gate shape as env-key-set.yml).
+#
+# Deletes are NEVER performed: records present in the zone but absent from
+# inventory/cloudflare/dns-records.*.yml are reported as `unmanaged` for
+# human review. Retirement = remove from desired-state + delete via
+# scripts/ops/cf-dns-upsert.sh or the dashboard after approval.
+#
+# Token: CF_API_TOKEN (cfat_, Zone DNS r/w) comes from the target host's
+# vault slot secrets_vault['cloudflare.env'] — never from git or CLI args.
+# Default target idc03 (holds cfat_); override with -e cf_controller=<host>
+# if the DNS-capable token moves. idc01 also holds cfat_ but is disabled.
+#
+# Usage (from ansible/ on tony-dell):
+#   # diff report only (safe, --check compatible):
+#   scripts/ansible-run.sh playbooks/cloudflare-dns-converge.yml --limit idc03
+#   # gated apply:
+#   scripts/ansible-run.sh playbooks/cloudflare-dns-converge.yml --limit idc03 \
+#     -e cf_dns_apply=true -e card_id=OPS-XXXX
+
+- name: Cloudflare DNS converge — surf-thailand.com
+  hosts: "{{ cf_controller | default('idc03') }}"
+  gather_facts: false
+
+  vars:
+    cf_dns_apply: false
+    cf_api_base: https://api.cloudflare.com/client/v4
+    cf_zone_name: surf-thailand.com
+
+  vars_files:
+    - ../inventory/cloudflare/dns-records.surf-thailand.yml
+
+  tasks:
+    - name: Resolve CF API token from vault slot (cfat_ — DNS r/w)
+      ansible.builtin.set_fact:
+        cf_token: "{{ secrets_vault['cloudflare.env'].vars.CF_API_TOKEN }}"
+      no_log: true
+
+    - name: Look up zone id for {{ cf_zone_name }}
+      ansible.builtin.uri:
+        url: "{{ cf_api_base }}/zones?name={{ cf_zone_name }}"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ cf_token }}"
+        status_code: 200
+        return_content: true
+      check_mode: false
+      register: cf_zone
+      no_log: true
+
+    - name: Assert zone is visible to this token
+      ansible.builtin.assert:
+        that:
+          - cf_zone.json.result | length == 1
+          - cf_zone.json.result[0].name == cf_zone_name
+        fail_msg: >-
+          zone lookup failed — token lacks Zone.Read or zone name wrong
+          (result count={{ cf_zone.json.result | length }})
+
+    - name: List existing DNS records (page 1 of 1 — zone is small)
+      ansible.builtin.uri:
+        url: "{{ cf_api_base }}/zones/{{ cf_zone.json.result[0].id }}/dns_records?per_page=100"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ cf_token }}"
+        status_code: 200
+        return_content: true
+      check_mode: false
+      register: cf_records
+      no_log: true
+
+    - name: Compute diff — desired vs live
+      ansible.builtin.set_fact:
+        cf_diff_json: >-
+          {%- set ns = namespace(to_create=[], to_update=[], unmanaged=[]) -%}
+          {%- set existing = {} -%}
+          {%- for r in cf_records.json.result -%}
+            {%- set _ = existing.update({(r.type ~ '|' ~ r.name): r}) -%}
+          {%- endfor -%}
+          {%- for d in cf_dns_records -%}
+            {%- set k = d.type ~ '|' ~ d.name -%}
+            {%- set e = existing.get(k) -%}
+            {%- if e is none -%}
+              {%- set _ = ns.to_create.append(d) -%}
+            {%- elif e.content != d.content
+                   or e.proxied != d.proxied
+                   or (d.ttl | default(1)) != e.ttl -%}
+              {%- set _ = ns.to_update.append(d | combine({'_id': e.id})) -%}
+            {%- endif -%}
+            {%- set _ = existing.pop(k) -%}
+          {%- endfor -%}
+          {%- set _ = ns.unmanaged.extend(existing.values()) -%}
+          {{ {'to_create': ns.to_create, 'to_update': ns.to_update,
+              'unmanaged': ns.unmanaged} | to_json }}
+
+    - name: Parse diff
+      ansible.builtin.set_fact:
+        cf_diff: "{{ cf_diff_json | from_json }}"
+
+    - name: Report DNS drift
+      ansible.builtin.debug:
+        msg:
+          zone: "{{ cf_zone_name }}"
+          mode: "{{ 'APPLY' if (cf_dns_apply and not ansible_check_mode) else 'REPORT-ONLY' }}"
+          to_create: "{{ cf_diff.to_create | map(attribute='name') | list }}"
+          to_update: "{{ cf_diff.to_update | map(attribute='name') | list }}"
+          unmanaged_live_records: "{{ cf_diff.unmanaged | map(attribute='name') | list }}"
+          desired_count: "{{ cf_dns_records | length }}"
+          live_count: "{{ cf_records.json.result | length }}"
+
+    - name: Create missing records
+      ansible.builtin.uri:
+        url: "{{ cf_api_base }}/zones/{{ cf_zone.json.result[0].id }}/dns_records"
+        method: POST
+        headers:
+          Authorization: "Bearer {{ cf_token }}"
+        body_format: json
+        body:
+          type: "{{ item.type }}"
+          name: "{{ item.name }}"
+          content: "{{ item.content }}"
+          proxied: "{{ item.proxied }}"
+          ttl: "{{ item.ttl | default(1) }}"
+        status_code: 200
+        return_content: true
+      loop: "{{ cf_diff.to_create }}"
+      loop_control:
+        label: "{{ item.type }} {{ item.name }}"
+      register: cf_created
+      when:
+        - cf_dns_apply
+        - not ansible_check_mode
+        - cf_diff.to_create | length > 0
+      no_log: true
+
+    - name: Update drifted records
+      ansible.builtin.uri:
+        url: "{{ cf_api_base }}/zones/{{ cf_zone.json.result[0].id }}/dns_records/{{ item._id }}"
+        method: PUT
+        headers:
+          Authorization: "Bearer {{ cf_token }}"
+        body_format: json
+        body:
+          type: "{{ item.type }}"
+          name: "{{ item.name }}"
+          content: "{{ item.content }}"
+          proxied: "{{ item.proxied }}"
+          ttl: "{{ item.ttl | default(1) }}"
+        status_code: 200
+        return_content: true
+      loop: "{{ cf_diff.to_update }}"
+      loop_control:
+        label: "{{ item.type }} {{ item.name }}"
+      register: cf_updated
+      when:
+        - cf_dns_apply
+        - not ansible_check_mode
+        - cf_diff.to_update | length > 0
+      no_log: true
+
+    - name: Re-list records after apply (verification pass)
+      ansible.builtin.uri:
+        url: "{{ cf_api_base }}/zones/{{ cf_zone.json.result[0].id }}/dns_records?per_page=100"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ cf_token }}"
+        status_code: 200
+        return_content: true
+      register: cf_records_after
+      when:
+        - cf_dns_apply
+        - not ansible_check_mode
+      no_log: true
+
+    - name: Verify converge — recompute diff post-apply
+      ansible.builtin.set_fact:
+        cf_diff_after_json: >-
+          {%- set ns = namespace(to_create=[], to_update=[], unmanaged=[]) -%}
+          {%- set existing = {} -%}
+          {%- for r in cf_records_after.json.result -%}
+            {%- set _ = existing.update({(r.type ~ '|' ~ r.name): r}) -%}
+          {%- endfor -%}
+          {%- for d in cf_dns_records -%}
+            {%- set k = d.type ~ '|' ~ d.name -%}
+            {%- set e = existing.get(k) -%}
+            {%- if e is none -%}
+              {%- set _ = ns.to_create.append(d.name) -%}
+            {%- elif e.content != d.content
+                   or e.proxied != d.proxied
+                   or (d.ttl | default(1)) != e.ttl -%}
+              {%- set _ = ns.to_update.append(d.name) -%}
+            {%- endif -%}
+            {%- set _ = existing.pop(k) -%}
+          {%- endfor -%}
+          {%- set _ = ns.unmanaged.extend(existing.values()) -%}
+          {{ {'to_create': ns.to_create, 'to_update': ns.to_update,
+              'unmanaged': ns.unmanaged} | to_json }}
+      when:
+        - cf_dns_apply
+        - not ansible_check_mode
+
+    - name: Assert converged (only when apply ran)
+      ansible.builtin.assert:
+        that:
+          - (cf_diff_after_json | from_json).to_create | length == 0
+          - (cf_diff_after_json | from_json).to_update | length == 0
+        fail_msg: >-
+          post-apply diff non-empty — create={{ (cf_diff_after_json | from_json).to_create }}
+          update={{ (cf_diff_after_json | from_json).to_update }}
+      when:
+        - cf_dns_apply
+        - not ansible_check_mode
