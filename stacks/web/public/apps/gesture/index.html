@@ -137,21 +137,11 @@ if ('serviceWorker' in navigator) {
 </p></details>
 
 <script type="module">
-// ?engine=yolo — rebuild path: no on-device MediaPipe. The phone is a bare
-// camera: frames POST to input-bridge /frame (screen 0, token "gesture"),
-// a yolo-gesture service (hand_yolov8n.pt) turns the hand bounding box
-// into {type:"gesture"} msgs and publishes straight into the relay as a
-// controller. This page only uploads frames; the screen gets its cursor
-// from the service. Box world: no pinch — dwell clicks, 2 hands = grab.
+// Legacy ?engine=yolo links fall back to the preserved MediaPipe controller.
 const QS = new URLSearchParams(location.search);
-const ENGINE = QS.get('engine') === 'yolo' ? 'yolo' : 'mediapipe';
-const YOLO_UPLINK_MS = 300;              // ~3.3fps — pointer cadence
-// ?s=N — which vcast screen this phone drives. The uplink token carries
-// it (gesture-N) so the yolo service's vcast:auto sink can route the
-// pointer to the right screen; bare 'gesture' defaults to screen 1.
+const LEGACY_YOLO_REQUEST = QS.get('engine') === 'yolo';
+// ?s=N — which vcast screen this phone drives; bare URL targets screen 1.
 const TARGET_SCREEN = QS.get('s') || '1';
-const UPLINK_TOKEN = 'gesture-' + TARGET_SCREEN;
-if (!QS.get('s')) { /* bare URL still uplinks 'gesture-1' */ }
 
 /* --- remote-control channel — same mechanic as vcast displays ---------
    Joins the bridge 'gesture-ctl' room so ops can push commands without
@@ -159,8 +149,7 @@ if (!QS.get('s')) { /* bare URL still uplinks 'gesture-1' */ }
      {type:"reload"}            -> cache-busted reload (clears stale SW)
      {type:"reload", s:N}       -> only controllers targeting screen N
      {type:"ping"}              -> controller POSTs a status entry
-   Status lives in the screen-99 bucket (GET /frame?screen=99&meta=1) so
-   it never collides with the screen-0 frame channel the yolo reads. */
+   Status lives in the screen-99 bucket (GET /frame?screen=99&meta=1). */
 let ctlWs = null;
 function ctlPost(st, detail, error) {
   fetch('/api/input-bridge/frame', { method: 'POST',
@@ -183,18 +172,15 @@ function ctlConnect() {
       const u = new URL(location.href); u.searchParams.set('_r', Date.now());
       location.replace(u);
     } else if (m.type === 'ping') {
-      ctlPost('pong', `up=${upOk} err=${upErr} cam=${stream ? 'on' : 'off'}`);
+      ctlPost('pong', `camera=${stream ? 'on' : 'off'}`);
     }
   };
   ctlWs.onclose = () => setTimeout(ctlConnect, 5000);
 }
 ctlConnect();
 
-let FilesetResolver, HandLandmarker, FaceLandmarker, PoseLandmarker;
-if (ENGINE !== 'yolo') {
-  ({ FilesetResolver, HandLandmarker, FaceLandmarker, PoseLandmarker } =
-    await import('/apps/vendor/mediapipe/vision_bundle.mjs'));
-}
+const { FilesetResolver, HandLandmarker, FaceLandmarker, PoseLandmarker } =
+  await import('/apps/vendor/mediapipe/vision_bundle.mjs');
 
 const WASM_DIR   = '/apps/vendor/mediapipe/';
 const MODEL_HAND = '/apps/vendor/mediapipe/hand_landmarker.task';
@@ -229,6 +215,7 @@ const poseState = { y: null, t: 0, jumpT: 0, 'arm-up-L': false, 'arm-up-R': fals
 let frames = 0, fpsT = performance.now();
 
 function status(text, cls) { statusEl.textContent = text; statusEl.className = cls; }
+if (LEGACY_YOLO_REQUEST) status('YOLO retired; using MediaPipe', 'warn');
 
 /* ---------------- ws ---------------- */
 const wsUrl = QS.get('ws')
@@ -246,12 +233,12 @@ function connectWs() {
 // vcast lane — mediapipe mode ALSO feeds the input-bridge room for the
 // target screen: the shell reads {type:"gesture",x,y,action} for its
 // cursor and jam's remote module listens on the same room. Same contract
-// the yolo service emits, plus the richer edges (pinch, body events).
+// plus the richer edges (pinch, body events).
 // Room membership also means msgs we send reach every display+app on
 // that screen — one relay, no gesture-live dependency.
 let vWs = null, vOpen = false;
 function connectVcast() {
-  // hum msgs ride this room even in yolo mode — voice isn't a frame
+  // hum msgs ride this room — voice is independent of camera control
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   try { vWs = new WebSocket(`${proto}//${location.host}/api/input-bridge/ws`); }
   catch (e) { setTimeout(connectVcast, 5000); return; }
@@ -336,13 +323,6 @@ async function startCamera() {
   }
   video.srcObject = stream;
   await video.play();
-  if (ENGINE === 'yolo') {
-    status('yolo: frames → bridge', 'ok');
-    ctlPost('uplink-on', 'cam started');
-    holdWake();
-    scheduleYolo();
-    return;
-  }
   if ((want.hands && !landmarker) || (want.face && !faceLm) || (want.pose && !poseLm)) {
     status('loading models (hands+face+pose)…', 'warn');
     await initLandmarkers();
@@ -351,14 +331,7 @@ async function startCamera() {
   requestAnimationFrame(loop);
 }
 
-/* ---------------- yolo engine: bare camera uplink ---------------- */
-// The yolo-gesture service polls the bridge's latest frame, detects the
-// hand bbox, and publishes {type:"gesture"} into the relay itself — this
-// page never sees a pointer coordinate, it just ships frames.
-// Screen Wake Lock — the wand dies if the phone dims (iOS suspends rAF +
-// camera in a locked/dimmed page; observed 2026-10-16 as "yolo not
-// active": frames froze while the service sat healthy). Held while the
-// camera runs; auto-releases on hide, re-taken on return.
+// Screen Wake Lock keeps the camera controller active while visible.
 let wakeLock = null;
 async function holdWake() {
   try { wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
@@ -366,35 +339,6 @@ async function holdWake() {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && stream) holdWake();
 });
-let lastUp = 0, upOk = 0, upErr = 0;
-function scheduleYolo() {
-  // rAF freezes in background tabs — a 1s setTimeout keeps a dribble of
-  // frames alive so the service doesn't drop the pointer to 'gone'
-  if (document.hidden) setTimeout(yoloLoop, 1000);
-  else requestAnimationFrame(yoloLoop);
-}
-function yoloLoop() {
-  scheduleYolo();
-  if (video.readyState < 2 || !video.videoWidth) return;
-  const now = performance.now();
-  frames++;
-  if (now - fpsT > 1000) { hudFps.textContent = 'cam ' + frames + 'fps'; frames = 0; fpsT = now; }
-  hudHand.textContent = 'up ' + upOk + (upErr ? ' err ' + upErr : '');
-  hudPose.textContent = 'engine yolo';
-  if (now - lastUp < YOLO_UPLINK_MS) return;
-  lastUp = now;
-  const w = 480, h = Math.round(w * video.videoHeight / video.videoWidth);
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  c.getContext('2d').drawImage(video, 0, 0, w, h);
-  fetch('/api/input-bridge/frame', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ screen: 0, token: UPLINK_TOKEN,
-      state: 'gesture-uplink', detail: `up ${upOk}${upErr ? ' err ' + upErr : ''} t=${TARGET_SCREEN}`,
-      data: c.toDataURL('image/jpeg', 0.6) }),
-  }).then(r => { r.ok ? upOk++ : upErr++; }).catch(() => upErr++);
-}
-
 /* ---------------- gestures ---------------- */
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, (a.z || 0) - (b.z || 0));
 const folded = (lm, tip, mcp) => dist(lm[tip], lm[0]) < dist(lm[mcp], lm[0]);
@@ -602,8 +546,6 @@ function loop() {
 /* ---------------- ui ---------------- */
 function renderStatus() {
   if (!stream) return status('idle — tap Start camera', 'warn');
-  if (ENGINE === 'yolo')
-    return status('yolo: uplinking frames — pointer comes from the service', 'ok');
   if (!landmarker) return status('loading hand model…', 'warn');
   status(wsOpen ? 'tracking · relay connected' : 'tracking · relay OFFLINE (retrying)', wsOpen ? 'ok' : 'err');
 }
@@ -800,18 +742,6 @@ function humStop(btn) {
 }
 
 $('btn-screen').onclick = () => { location.href = '/apps/gesture/screen'; };
-
-if (ENGINE === 'yolo') {
-  // no on-device models in yolo mode — the toggles would init MediaPipe
-  for (const id of ['btn-hands', 'btn-face', 'btn-pose'])
-    $(id).style.display = 'none';
-  $('note').textContent =
-    'YOLO engine: this phone is only a camera — frames go to input-bridge, ' +
-    'a yolo-gesture service detects the hand bounding box and drives the ' +
-    'screen cursor. Point with an open hand; hold still to click; two ' +
-    'hands = grab. Service must run with YOLO_FRAME_URL pointing at ' +
-    'bridge /frame?screen=0&token=gesture and POINTER_SINK at the relay.';
-}
 
 /* zombie-ws watchdog: iOS suspends sockets on backgrounding WITHOUT
    firing onclose — the page wakes still believing it is connected and

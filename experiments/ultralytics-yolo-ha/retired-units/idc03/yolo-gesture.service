@@ -1,0 +1,21 @@
+[Unit]
+Description=YOLO hand-pointer — gesture uplink (screen 0 token=gesture) -> vcast screen 1
+After=network-online.target
+
+[Service]
+Type=simple
+Environment=YOLO_MODEL=hand_yolov8n.pt
+Environment=GO2RTC_SOURCE=1
+Environment=YOLO_FRAME_URL=http://127.0.0.1:3010/frame?screen=0&meta=1
+Environment=POINTER_SINK=vcast:auto
+Environment=INPUT_BRIDGE=http://127.0.0.1:3010
+Environment=YOLO_HOST=127.0.0.1
+Environment=YOLO_PORT=8785
+Environment=YOLO_LOOP_MS=150
+WorkingDirectory=/home/tony/CascadeProjects/chaba/experiments/ultralytics-yolo-ha
+ExecStart=/home/tony/CascadeProjects/chaba/experiments/ultralytics-yolo-ha/run.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

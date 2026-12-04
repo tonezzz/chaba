@@ -47,7 +47,11 @@ Endpoints (after prefix strip):
                  allows (Content-Encoding + Vary headers); small
                  replies and identity clients stay uncompressed
   GET  /card/<id>[?fields=|compact=1|comms_tail=<n>] -> {"ok", card} | 404
-  POST /action   {id, do, column?, host?}   do: queue|close|hold|retry|claim|move|finish
+  POST /action   {id, do, column?, host?, reason?}
+      do: queue|close|hold|retry|claim|move|finish|archive|retire|unarchive
+      retire {reason} moves any non-running card to cards/archive/ without
+      claiming unfinished work is done; unarchive returns unfinished work to
+      backlog/idle and preserves genuinely completed work as done.
       close/move->done runs the merge guard (dispatch_repos.guard): a
       dispatch card whose session branch still has commits not in
       origin/<default_branch> gets a comms entry ('unmerged commits
@@ -343,7 +347,7 @@ LOCK_REPO_SENTINEL = Path(str(LOCK) + ".repo")
 PORT = int(os.environ.get("BOARD_API_PORT", "8787"))
 ACTORS = {"devin", "ada", "chaba", "tony"}
 TRANSITIONS = {"queue", "close", "hold", "retry", "claim", "move",
-               "finish", "archive", "unarchive"}
+               "finish", "archive", "retire", "unarchive"}
 
 
 class AttemptCapError(ValueError):
@@ -1809,6 +1813,48 @@ def do_archive(card: dict, frm: str, cap: bool = False,
     return f"archived ({age}d in done)"
 
 
+def do_retire(card: dict, frm: str, reason: str) -> str:
+    """Remove intentionally suspended, non-running work from active Kanban.
+
+    Unlike archive, retirement does not imply completion or verification.
+    The full card (including requests, evidence, and comms) is preserved in
+    cards/archive/ and can later be restored without re-queueing it.
+    """
+    reason = " ".join(str(reason or "").split())
+    if not reason:
+        raise ValueError("retire needs a reason")
+    if len(reason) > 300:
+        raise ValueError("retirement reason must be <= 300 characters")
+    if card.get("retired"):
+        raise ValueError("card is already marked retired")
+
+    action = _ensure_act(card)
+    status = str(action.get("status") or "idle")
+    if status in ("running", "claimed"):
+        raise ValueError("cannot retire running work; stop/finish it first")
+
+    column = str(card.get("column") or "backlog")
+    if column not in COLUMNS:
+        raise ValueError(f"cannot retire unknown column {column!r}")
+
+    card["retired"] = {
+        "at": now(),
+        "by": frm,
+        "from_column": column,
+        "action_status": status,
+        "reason": reason,
+    }
+    if column != "done" or status != "done":
+        card["column"] = "backlog"
+        action["status"] = "idle"
+        action.pop("runner", None)
+        action.pop("task_id", None)
+    _ensure_claim(card).pop("session", None)
+    card.pop("awaiting_action", None)
+    comms_add(card, frm, f"retired from {column}: {reason}")
+    return f"retired from {column}; archived without marking done"
+
+
 def _archive_move(p: Path, card: dict) -> None:
     """Persist an archived card under cards/archive/ (non-recursive glob
     keeps it off the board, in git) and commit both sides of the move."""
@@ -1822,8 +1868,25 @@ def _archive_move(p: Path, card: dict) -> None:
 
 
 def do_unarchive(card: dict, frm: str) -> str:
-    """Inverse of do_archive — the caller checks the file actually lives
-    under cards/archive/ before calling. Restores column=done."""
+    """Restore an archived card; retired work returns safely to backlog."""
+    if card.get("retired"):
+        retired = card["retired"]
+        action = _ensure_act(card)
+        if (retired.get("from_column") == "done"
+                and retired.get("action_status") == "done"):
+            card["column"] = "done"
+            action["status"] = "done"
+        else:
+            card["column"] = "backlog"
+            action["status"] = "idle"
+            action.pop("runner", None)
+            action.pop("task_id", None)
+            _ensure_claim(card).pop("session", None)
+        card.pop("retired", None)
+        card.pop("awaiting_action", None)
+        comms_add(card, frm, f"unarchived after retirement — back in "
+                             f"{card['column']}")
+        return f"unarchived to {card['column']}"
     if card.get("column") != "done":
         raise ValueError(f"unarchive expects column=done, got "
                          f"{card.get('column')}")
@@ -6473,6 +6536,13 @@ class H(BaseHTTPRequestHandler):
                         msg = do_archive(card, actor(body),
                                          cap=body.get("cap") is True,
                                          min_days=body.get("min_days"))
+                        card["updated"] = now()
+                        _archive_move(p, card)
+                    elif verb == "retire":
+                        if p.parent == CARD_DIR / "archive":
+                            raise ValueError("card is already archived")
+                        msg = do_retire(card, actor(body),
+                                        body.get("reason", ""))
                         card["updated"] = now()
                         _archive_move(p, card)
                     elif verb == "unarchive":

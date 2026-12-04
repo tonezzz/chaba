@@ -1,0 +1,463 @@
+---
+- name: Retire computer-vision YOLO services and installed consumers
+  hosts: "tony-omen,idc03,mn01,idc02,tony-dell"
+  gather_facts: true
+  vars:
+    yolo_retire_approved: false
+    yolo_retire_card: lab-yolo-ha-detect
+    yolo_retire_rollback: >-
+      Restore the host-local timestamped unit/config/app copies under
+      ~/.local/share/chaba/retired/yolo/<stamp>, restore the unit files,
+      then re-enable and start only after the source/config is reviewed.
+    yolo_backup_stamp: >-
+      {{ ansible_date_time.date | replace('-', '') }}-{{ ansible_date_time.time | replace(':', '') }}
+    yolo_backup_root: >-
+      /home/tony/.local/share/chaba/retired/yolo/{{ yolo_backup_stamp }}
+    yolo_recovery_backup_roots: []
+    yolo_unit_dir: /home/tony/.config/systemd/user
+    yolo_tony_uid: 1000
+    yolo_units_by_host:
+      tony-omen:
+        - yolo-detect.service
+        - yolo-gesture.service
+        - yolo-xiaomi.service
+      idc03:
+        - yolo-gesture.service
+      mn01:
+        - yolo-xiaomi.service
+        - yolo-ipad-1.service
+        - yolo-ipad-2.service
+      idc02: []
+      tony-dell: []
+    yolo_app_dirs:
+      idc02: /home/tony/web-srv/public/apps/yolo
+      mn01: /home/tony/.config/caddy/public/apps/yolo
+      tony-dell: /home/tony/.config/caddy/public/apps/yolo
+    yolo_ha_config_dir: /home/tony/.config/home-assistant
+    yolo_caddyfile: /home/tony/web-srv/caddy/Caddyfile
+    yolo_caddy_new_block: |-
+      @retired_yolo path /apps/yolo /apps/yolo/*
+      handle @retired_yolo {
+        respond "Computer-vision YOLO has been retired." 410
+      }
+    yolo_ha_files:
+      - configuration.yaml
+      - input_selects.yaml
+      - templates.yaml
+      - automations.yaml
+      - scripts.yaml
+      - desktop-dashboard.yaml
+
+  pre_tasks:
+    - name: Require explicit approval and rollback for apply
+      ansible.builtin.assert:
+        that:
+          - yolo_retire_approved | bool
+          - yolo_retire_card | length > 0
+          - yolo_retire_rollback | length > 0
+        fail_msg: "Set yolo_retire_approved=true and retain the rollback path."
+      when: not ansible_check_mode
+
+    - name: Select this host's YOLO units and public app directory
+      ansible.builtin.set_fact:
+        yolo_units: "{{ yolo_units_by_host.get(inventory_hostname, []) }}"
+        yolo_app_dir: "{{ yolo_app_dirs.get(inventory_hostname, '') }}"
+
+    - name: Verify the HA YAML removal plan before any backup or edit
+      ansible.builtin.script:
+        cmd: >-
+          {{ playbook_dir }}/../../scripts/home-assistant/retire-yolo-config.py
+          --check --config-dir {{ yolo_ha_config_dir }}
+      args:
+        executable: python3
+      check_mode: false
+      changed_when: false
+      when: inventory_hostname == "tony-omen"
+
+    - name: Inspect installed YOLO unit files
+      ansible.builtin.stat:
+        path: "{{ yolo_unit_dir }}/{{ item }}"
+      loop: "{{ yolo_units }}"
+      register: yolo_unit_stats
+
+    - name: Inspect installed public YOLO app directory
+      ansible.builtin.stat:
+        path: "{{ yolo_app_dir }}"
+      register: yolo_app_stat
+      when: yolo_app_dir | length > 0
+
+    - name: Read the idc02 web Caddyfile for an exact route preflight
+      ansible.builtin.slurp:
+        src: "{{ yolo_caddyfile }}"
+      register: yolo_caddy_before
+      when: inventory_hostname == "idc02"
+
+    - name: Require exactly the expected YOLO Caddy block on idc02
+      ansible.builtin.assert:
+        that:
+          - >-
+            (
+              ((yolo_caddy_before.content | b64decode |
+                regex_findall('(?m)^[ \t]*handle /apps/yolo/api \{$')) | length == 1)
+              and
+              ((yolo_caddy_before.content | b64decode |
+                regex_findall('(?m)^[ \t]*handle_path /apps/yolo/\* \{$')) | length == 1)
+              and
+              ((yolo_caddy_before.content | b64decode |
+                regex_findall('(?m)^[ \t]*respond .* 410$')) | length == 0)
+            )
+            or
+            (
+              ((yolo_caddy_before.content | b64decode |
+                regex_findall('(?m)^[ \t]*handle /apps/yolo/api \{$')) | length == 0)
+              and
+              ((yolo_caddy_before.content | b64decode |
+                regex_findall('(?m)^[ \t]*handle_path /apps/yolo/\* \{$')) | length == 0)
+              and
+              ((yolo_caddy_before.content | b64decode |
+                regex_findall('(?m)^[ \t]*respond "Computer-vision YOLO has been retired\." 410$')) | length == 1)
+            )
+        fail_msg: "idc02 Caddyfile differs from the active or already-retired YOLO route; stop and review."
+      when: inventory_hostname == "idc02"
+
+  tasks:
+    - name: Restore ownership of an earlier interrupted backup tree
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: tony
+        group: tony
+        recurse: true
+      loop: "{{ yolo_recovery_backup_roots }}"
+      when: inventory_hostname == "tony-dell"
+
+    - name: Restrict earlier interrupted backup roots to the service owner
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: tony
+        group: tony
+        mode: "0700"
+      loop: "{{ yolo_recovery_backup_roots }}"
+      when: inventory_hostname == "tony-dell"
+
+    - name: Ensure private host-local rollback directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: tony
+        group: tony
+        mode: "0700"
+      loop:
+        - "{{ yolo_backup_root }}"
+        - "{{ yolo_backup_root }}/units"
+        - "{{ yolo_backup_root }}/ha"
+        - "{{ yolo_backup_root }}/apps"
+      when:
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+
+    - name: Back up installed YOLO unit files before removal
+      ansible.builtin.copy:
+        src: "{{ item.stat.path }}"
+        dest: "{{ yolo_backup_root }}/units/{{ item.item }}"
+        remote_src: true
+        owner: tony
+        group: tony
+        mode: "0600"
+      loop: "{{ yolo_unit_stats.results | default([]) }}"
+      when:
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+        - item.stat.exists
+      diff: false
+
+    - name: Back up Home Assistant YAML before editing
+      ansible.builtin.copy:
+        src: "{{ yolo_ha_config_dir }}/{{ item }}"
+        dest: "{{ yolo_backup_root }}/ha/{{ item }}"
+        remote_src: true
+        owner: tony
+        group: tony
+        mode: "0600"
+      loop: "{{ yolo_ha_files }}"
+      when:
+        - inventory_hostname == "tony-omen"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+      diff: false
+
+    - name: Back up idc02's Caddyfile before replacing YOLO handlers
+      ansible.builtin.copy:
+        src: "{{ yolo_caddyfile }}"
+        dest: "{{ yolo_backup_root }}/Caddyfile"
+        remote_src: true
+        owner: tony
+        group: tony
+        mode: "0600"
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+      diff: false
+
+    - name: Back up installed public app files
+      ansible.builtin.copy:
+        src: "{{ yolo_app_dir }}/"
+        dest: "{{ yolo_backup_root }}/apps/{{ inventory_hostname }}/"
+        remote_src: true
+        owner: tony
+        group: tony
+        mode: preserve
+      when:
+        - yolo_app_dir | length > 0
+        - yolo_app_stat.stat.exists | default(false)
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+      diff: false
+
+    - name: Verify YOLO unit backups match installed files
+      ansible.builtin.command:
+        argv:
+          - cmp
+          - -s
+          - "{{ item.stat.path }}"
+          - "{{ yolo_backup_root }}/units/{{ item.item }}"
+      loop: "{{ yolo_unit_stats.results | default([]) }}"
+      when:
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+        - item.stat.exists
+      changed_when: false
+
+    - name: Verify HA YAML backups match installed files
+      ansible.builtin.command:
+        argv:
+          - cmp
+          - -s
+          - "{{ yolo_ha_config_dir }}/{{ item }}"
+          - "{{ yolo_backup_root }}/ha/{{ item }}"
+      loop: "{{ yolo_ha_files }}"
+      when:
+        - inventory_hostname == "tony-omen"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+      changed_when: false
+
+    - name: Verify idc02 Caddyfile backup matches installed config
+      ansible.builtin.command:
+        argv:
+          - cmp
+          - -s
+          - "{{ yolo_caddyfile }}"
+          - "{{ yolo_backup_root }}/Caddyfile"
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+      changed_when: false
+
+    - name: Verify public YOLO app backup matches installed files
+      ansible.builtin.command:
+        argv:
+          - diff
+          - -qr
+          - "{{ yolo_app_dir }}"
+          - "{{ yolo_backup_root }}/apps/{{ inventory_hostname }}"
+      when:
+        - yolo_app_dir | length > 0
+        - yolo_app_stat.stat.exists | default(false)
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+      changed_when: false
+
+    - name: Show planned user-unit retirement during check mode
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.item }} will be stopped, disabled, and removed after its
+          host-local backup is verified.
+      loop: "{{ yolo_unit_stats.results | default([]) }}"
+      when:
+        - item.stat.exists
+        - ansible_check_mode
+
+    - name: Stop and disable installed YOLO user services
+      ansible.builtin.shell: |
+        active=$(sudo -u tony env \
+          XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }} \
+          DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus \
+          systemctl --user is-active {{ item.item }} 2>/dev/null || true)
+        enabled=$(sudo -u tony env \
+          XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }} \
+          DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus \
+          systemctl --user is-enabled {{ item.item }} 2>/dev/null || true)
+        if [ -z "$active" ] || [ -z "$enabled" ]; then
+          echo "could not read user-unit state for {{ item.item }}" >&2
+          exit 1
+        fi
+        if [ "$active" = active ]; then
+          sudo -u tony env \
+            XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }} \
+            DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus \
+            systemctl --user stop {{ item.item }}
+        fi
+        if [ "$enabled" = enabled ]; then
+          sudo -u tony env \
+            XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }} \
+            DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus \
+            systemctl --user disable {{ item.item }}
+        fi
+        printf 'active=%s enabled=%s\n' "$active" "$enabled"
+      args:
+        executable: /bin/bash
+      loop: "{{ yolo_unit_stats.results | default([]) }}"
+      when:
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+        - item.stat.exists
+      register: yolo_unit_stop
+      changed_when: true
+
+    - name: Remove the installed YOLO user unit after backup
+      ansible.builtin.file:
+        path: "{{ yolo_unit_dir }}/{{ item.item }}"
+        state: absent
+      loop: "{{ yolo_unit_stats.results | default([]) }}"
+      when:
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+        - item.stat.exists
+
+    - name: Reload user systemd after unit removal
+      ansible.builtin.command:
+        argv:
+          - sudo
+          - -u
+          - tony
+          - env
+          - "XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }}"
+          - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus"
+          - systemctl
+          - --user
+          - daemon-reload
+      changed_when: false
+      when:
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+        - yolo_units | length > 0
+
+    - name: Remove computer-vision YOLO entries from HA YAML
+      ansible.builtin.script:
+        cmd: >-
+          {{ playbook_dir }}/../../scripts/home-assistant/retire-yolo-config.py
+          --apply --config-dir {{ yolo_ha_config_dir }}
+          --backup-dir {{ yolo_backup_root }}/ha
+      args:
+        executable: python3
+      become: true
+      become_user: tony
+      when:
+        - inventory_hostname == "tony-omen"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+
+    - name: Replace idc02's public YOLO routes with explicit 410 response
+      ansible.builtin.replace:
+        path: "{{ yolo_caddyfile }}"
+        regexp: >-
+          (?ms)^[ \t]*handle /apps/yolo/api \{\r?\n[ \t]*redir \* /apps/yolo/api/ 308\r?\n[ \t]*\}\r?\n[ \t]*handle_path /apps/yolo/api/\* \{\r?\n[ \t]*reverse_proxy 100\.106\.196\.22:8780\r?\n[ \t]*\}\r?\n\r?\n[ \t]*handle /apps/yolo \{\r?\n[ \t]*redir \* /apps/yolo/ 308\r?\n[ \t]*\}\r?\n[ \t]*handle_path /apps/yolo/\* \{\r?\n[ \t]*root \* /srv/public/apps/yolo\r?\n[ \t]*file_server\r?\n[ \t]*\}
+        replace: "{{ yolo_caddy_new_block | indent(1, true) }}"
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+
+    - name: Validate idc02 edge Caddy after YOLO route retirement
+      ansible.builtin.command:
+        argv:
+          - sudo
+          - -u
+          - tony
+          - env
+          - "XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }}"
+          - podman
+          - exec
+          - web
+          - caddy
+          - validate
+          - --config
+          - /etc/caddy/Caddyfile
+      changed_when: false
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+
+    - name: Reload idc02 edge Caddy with the retired YOLO route
+      ansible.builtin.command:
+        argv:
+          - sudo
+          - -u
+          - tony
+          - env
+          - "XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }}"
+          - podman
+          - exec
+          - web
+          - caddy
+          - reload
+          - --config
+          - /etc/caddy/Caddyfile
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+
+    - name: Remove the installed YOLO app mirror after backup
+      ansible.builtin.file:
+        path: "{{ yolo_app_dir }}"
+        state: absent
+      when:
+        - yolo_app_dir | length > 0
+        - yolo_app_stat.stat.exists | default(false)
+        - yolo_retire_approved | bool
+
+    - name: Verify HA YOLO config blocks are absent
+      ansible.builtin.script:
+        cmd: >-
+          {{ playbook_dir }}/../../scripts/home-assistant/retire-yolo-config.py
+          --verify --config-dir {{ yolo_ha_config_dir }}
+      args:
+        executable: python3
+      check_mode: false
+      changed_when: false
+      when:
+        - inventory_hostname == "tony-omen"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+
+    - name: Verify the YOLO app mirror is absent
+      ansible.builtin.stat:
+        path: "{{ yolo_app_dir }}"
+      register: yolo_app_after
+      when:
+        - yolo_app_dir | length > 0
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+
+    - name: Assert no installed YOLO app directory remains
+      ansible.builtin.assert:
+        that: not yolo_app_after.stat.exists
+      when:
+        - yolo_app_dir | length > 0
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+
+    - name: Verify local idc02 route returns 410
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8099/apps/yolo/
+        method: GET
+        status_code: 410
+        return_content: false
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode

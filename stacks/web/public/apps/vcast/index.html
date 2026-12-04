@@ -440,15 +440,10 @@
       const u = panes[0] && panes[0].url || "";
       // jam's real controller is the camera wand — mediapipe mode detects
       // palm/face/pose ON the phone and drives the cursor + jam directly;
-      // ?engine=yolo remains the headless-uplink alternative
       if (u.startsWith("/apps/jam/"))
         // sax mod is loaded on the jam side — send the phone straight to
         // hum mode so "scan -> allow mic -> hum" is the whole flow
         return location.origin + "/apps/gesture/?s=" + screenNum + "&sax=1";
-      if (gMode === "hand")
-        // engine=yolo — the phone only uplinks frames; detection runs
-        // server-side, so the wand never downloads landmarker models
-        return location.origin + "/apps/gesture/?s=" + screenNum + "&engine=yolo";
       if (u.startsWith("/apps/")) return location.origin + u;
       return location.origin + "/apps/vcast/remote.html?s=" + screenNum;
     }
@@ -474,8 +469,7 @@
       b.addEventListener("click", () => {
         const url = b.dataset.open;
         if (url) nav(0, url);
-        else setGesture(gMode === "hand" ? "off" : "hand");
-        if (url.startsWith("/apps/jam/")) setGesture("hand");  // jam plays by hand
+        else setGesture(gMode === "room" ? "off" : "room");
       });
     });
     document.getElementById("menuBtn").addEventListener("click", showIdle);
@@ -758,7 +752,7 @@
     }
 
     // Camera uplink — getUserMedia frames POSTed to input-bridge under
-    // token "cam" so consumers (yolo-ipad, Ada) can poll
+    // token "cam" so snapshot clients can poll
     // GET /frame?screen=N&token=cam. Offscreen video element only.
     let uplinkStream = null, uplinkTimer = null, uplinkVideo = null;
     async function startUplink(intervalMs) {
@@ -810,11 +804,7 @@
 
     // Gesture control — the display's own camera watches for motion.
     // 'room' = wake-on-motion (a wave/approach wakes the screen and emits
-    // a gesture-wake event Ada can react to); 'hand' = YOLO hand-pointer:
-    // the camera uplink feeds input-bridge /frame, a yolo service turns
-    // hand bounding boxes into {type:"gesture",x,y,action?} msgs pushed
-    // back over this room's ws. Box centre is the pointer (no landmarks);
-    // dwell on a spot = click; a second hand = grab -> toggles pane zoom.
+    // a gesture-wake event Ada can react to). YOLO hand-pointer was retired.
     let gStream = null, gTimer = null, gVideo = null, gPrev = null,
         gStreak = 0, gCooldownUntil = 0, gMode = "off",
         gUplinkOwned = false;
@@ -913,44 +903,11 @@
       mode = String(mode || "off").toLowerCase();
       if (mode === "off") { stopGesture(); showToast("gesture off"); sendState("idle"); return; }
       if (mode === "hand") {
-        if (gMode === "hand") return;
-        stopGesture();                       // drop room-mode bits if any
-        gMode = "hand";
-        // frames go up at pointer cadence; the yolo service detects the
-        // hand and pushes {type:"gesture"} msgs back onto this room's ws
-        gUplinkOwned = !uplinkTimer;
-        await startUplink(300);
-        if (gUplinkOwned && !uplinkTimer) {
-          // local camera denied — but a REMOTE frame source (e.g. a phone
-          // running /apps/gesture/?engine=yolo, uplinking screen=0) can
-          // still drive the pointer: msgs arrive on this room's ws either
-          // way. Arm the cursor and note the source is remote.
-          sendState("gesture-hand", "remote-cam");
-        }
-        gCursor = document.createElement("div");
-        gCursor.id = "gestureCursor";
-        gCursor.style.cssText = "position:fixed;width:26px;height:26px;" +
-          "border:3px solid #22d3ee;border-radius:50%;z-index:98;" +
-          "pointer-events:none;transform:translate(-50%,-50%);" +
-          "box-shadow:0 0 14px rgba(34,211,238,.6);display:none;" +
-          "left:50%;top:50%";
-        document.body.appendChild(gCursor);
-        ptrPos = ptrTgt = { x: innerWidth / 2, y: innerHeight / 2 };
-        ptrRaf = requestAnimationFrame(ptrFrame);
-        const ov = document.createElement("div");
-        ov.id = "gestureOverlay";
-        ov.style.cssText = "position:fixed;top:8px;right:8px;padding:4px 10px;" +
-          "background:#22d3ee;color:#012;border-radius:12px;font:600 13px system-ui;" +
-          "z-index:99;opacity:.85;pointer-events:none";
-        ov.textContent = "gesture: hand";
-        document.body.appendChild(ov);
-        // the corner plate (renderCorner) shows the phone-controller QR —
-        // gMode === "hand" makes it encode /apps/gesture/?s=<this screen>
-        showToast("gesture hand on — point to move, dwell to click, two hands to zoom");
-        sendState("gesture-hand");
+        stopGesture();
+        showToast("YOLO hand-pointer is retired");
+        sendState("gesture-retired", "computer-vision YOLO retired");
         return;
       }
-      if (mode === "room" && gMode === "hand") stopGesture();
       if (mode !== "room") { sendState("gesture-error", "unknown mode " + mode); return; }
       if (gTimer) return;                              // already on
       try {

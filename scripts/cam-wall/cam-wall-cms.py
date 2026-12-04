@@ -4,13 +4,12 @@ a 'cctv-walls' index, written into the ada-cms-pages MDDB collection.
 
 Runs on tony-dell (systemd timer ~15min, or on demand). Sources:
   - relay /camwall          -> enabled flag + live settings knobs
-  - data/<zone>/manifest-*  -> cam roster, ok/err, freshness, detections
-  - data/<zone>/detections-*-> rolling detection window (yolo effect on)
+  - data/<zone>/manifest-*  -> cam roster, ok/err, freshness
   - data/<zone>/montage.jpg -> composite tile for the index page
 
 The pages are what Ada reads when asked about a wall — so they carry
-plain-language coverage notes, the roster, live health, the knobs that
-exist (and the cctv_wall call to change them), and recent detections.
+plain-language coverage notes, the roster, live health, and available
+thumbnail settings.
 
 Page lifecycle (supersede-by-construction, card cms-cam-page-compaction):
 the publish set this run computes is canonical truth — any page we
@@ -587,83 +586,14 @@ def regen_reports_index() -> None:
         print(f"reports-index regen failed: {exc}", file=sys.stderr)
 
 
-DET_MAX_BYTES = 8 * 1024 * 1024   # ~14d of hourly-ish sweeps
-
-
-def _det_recs(zone: str) -> list[dict]:
-    """Read the rolling detection log; trim it past DET_MAX_BYTES so a
-    long-running yolo wall doesn't grow the file unboundedly."""
-    f = DATA / zone / f"detections-{zone}.jsonl"
-    if not f.exists():
-        return []
-    try:
-        if f.stat().st_size > DET_MAX_BYTES and not DRY:
-            lines = f.read_text().splitlines()
-            f.write_text("\n".join(lines[-50_000:]) + "\n")
-        return [json.loads(x) for x in f.read_text().splitlines() if x.strip()]
-    except Exception:
-        return []
-
-
-def detections_tail(zone: str, n: int = 24) -> tuple[str, str]:
-    """Summarize the rolling detection log — latest window + span."""
-    recs = _det_recs(zone)[-n:]
-    if not recs:
-        return "", ""
-    from collections import Counter
-    counts: Counter = Counter()
-    for r in recs:
-        for cams_dets in r.get("cams", {}).values():
-            for d in cams_dets:
-                counts[d["cls"]] += 1
-    span = time.strftime("%H:%M", time.localtime(recs[0]["ts"])) + \
-        "–" + time.strftime("%H:%M", time.localtime(recs[-1]["ts"]))
-    top = ", ".join(f"{k}×{v}" for k, v in counts.most_common(8))
-    return span, top
-
-
-def detections_timeline(zone: str, lang: str = "en",
-                        hours: int = 24) -> str:
-    """Hourly detection counts per cam over the last `hours` — the CMS
-    comparison table Tony asked for (2026-09-30)."""
-    recs = [r for r in _det_recs(zone)
-            if r.get("ts", 0) > time.time() - hours * 3600]
-    if not recs:
-        return ""
-    from collections import Counter, defaultdict
-    # hour -> cam -> class counts
-    grid: dict[str, dict[str, Counter]] = defaultdict(
-        lambda: defaultdict(Counter))
-    cams: set[str] = set()
-    for r in recs:
-        hr = time.strftime("%H:00", time.localtime(r["ts"]))
-        for cam_key, dets in (r.get("cams") or {}).items():
-            cams.add(cam_key)
-            for d in dets:
-                grid[hr][cam_key][d["cls"]] += 1
-    cam_list = sorted(cams)
-    header = "| hour | " + " | ".join(cam_list) + " |"
-    sep = "|---|" + "---|" * len(cam_list)
-    rows = []
-    for hr in sorted(grid, reverse=True):
-        cells = []
-        for cam in cam_list:
-            c = grid[hr].get(cam)
-            cells.append(", ".join(f"{k}×{v}" for k, v in
-                                   c.most_common(3)) if c else "—")
-        rows.append(f"| {hr} | " + " | ".join(cells) + " |")
-    return (f"\n## {_t(lang, 'Detection timeline', 'ไทม์ไลน์การตรวจจับ')} "
-            f"({_t(lang, 'last', 'ล่าสุด')} {hours}{_t(lang, 'h', ' ชม.')})\n\n"
-            + header + "\n" + sep + "\n" + "\n".join(rows) + "\n")
-
-
 def wall_page(zone: str, man: dict, zstate: dict, lang: str = "en") -> str:
     s = zstate.get("settings") or {}
     live = [c for c in man["cams"] if c.get("ok")]
     stale = [c for c in man["cams"] if not c.get("ok") and c.get("ts")]
     dead = [c for c in man["cams"] if not c.get("ok") and not c.get("ts")]
     age = int(time.time() - man.get("updated", 0))
-    det_span, det_top = detections_tail(zone)
+    effects = [str(effect) for effect in (s.get("effects") or [])
+               if not str(effect).lower().startswith("yolo")]
     state_word = {"live": _t(lang, "live", "ออนไลน์"),
                   "down": _t(lang, "down", "ขัดข้อง")}
     rows = "\n".join(
@@ -675,16 +605,6 @@ def wall_page(zone: str, man: dict, zstate: dict, lang: str = "en") -> str:
         + (f" · {c['err']}" if c.get("err") else "")
         + " |"
         for c in man["cams"])
-    det_block = ""
-    if det_top:
-        det_block = (
-            f"\n## {_t(lang, 'Detections (yolo, window', 'การตรวจจับ (yolo ช่วง')} "
-            f"{det_span}{_t(lang, ')', ')')}\n\n"
-            f"{_t(lang, 'latest sweep', 'สแกนล่าสุด')}: {det_top}\n\n"
-            f"Raw log: `data/{zone}/detections-{zone}.jsonl` "
-            f"{_t(lang, '(append-only while the yolo effect is on).',
-                 '(บันทึกต่อเนื่องขณะเปิดเอฟเฟกต์ yolo)')}\n")
-    det_block += detections_timeline(zone, lang)
     return f"""# {_t(lang, 'CCTV Wall', 'กำแพงกล้อง')}: {zone_area(zone, lang)} (`{zone}`)
 
 {zone_info(zone, lang)}
@@ -694,7 +614,7 @@ def wall_page(zone: str, man: dict, zstate: dict, lang: str = "en") -> str:
 - **{_t(lang, 'Wall URL', 'ลิงก์กำแพง')}**: `{BASE}/?zone={zone}` ({_t(lang, 'cast via', 'ฉายด้วย')} `cctv_wall zone={zone} screen=N`)
 - **{_t(lang, 'Refresh', 'การรีเฟรช')}**: {_t(lang, 'enabled' if zstate.get('enabled') else 'off (warm thumbs only)', 'เปิด' if zstate.get('enabled') else 'ปิด (ภาพค้างไว้เท่านั้น)')} · {_t(lang, 'interval', 'ทุก')} {s.get('interval', 'default')}s
 - **{_t(lang, 'Status', 'สถานะ')}**: {len(live)}/{len(man['cams'])} {_t(lang, 'cams live', 'กล้องออนไลน์')} · {len(stale)} {_t(lang, 'stale', 'ภาพเก่า')} · {len(dead)} {_t(lang, 'dead', 'ดับ')} · {_t(lang, 'manifest', 'ข้อมูลอายุ')} {age}s
-- **{_t(lang, 'Effects', 'เอฟเฟกต์')}**: {', '.join(s.get('effects') or ['none'])}
+- **{_t(lang, 'Effects', 'เอฟเฟกต์')}**: {', '.join(effects or ['none'])}
 
 {_t(lang, 'Controls, status-card standard and Ada usage → `cctv-walls` '
           '(shared — kept on the index so wall pages carry data only).',
@@ -706,26 +626,7 @@ def wall_page(zone: str, man: dict, zstate: dict, lang: str = "en") -> str:
 | {_t(lang, 'camera', 'กล้อง')} | key | {_t(lang, 'state', 'สถานะ')} |
 |---|---|---|
 {rows}
-{det_block}
 """
-
-
-def cam_dets(zone: str, cam_key: str, hours: int = 24) -> tuple[str, str]:
-    """Per-cam detection roll-up: 24h class counts + last-seen time."""
-    cutoff = time.time() - hours * 3600
-    counts: dict[str, int] = {}
-    last = 0
-    for r in _det_recs(zone):
-        if r.get("ts", 0) < cutoff:
-            continue
-        for d in (r.get("cams") or {}).get(cam_key) or []:
-            counts[d["cls"]] = counts.get(d["cls"], 0) + 1
-            last = max(last, r["ts"])
-    if not counts:
-        return "", ""
-    top = ", ".join(f"{k}×{v}" for k, v in
-                    sorted(counts.items(), key=lambda x: -x[1]))
-    return top, time.strftime("%H:%M", time.localtime(last))
 
 
 def _err_short(err: str, lang: str = "en") -> str:
@@ -781,15 +682,6 @@ def cam_page(slug_key: str, entries: list[tuple[str, dict, dict]],
     else:
         state = _t(lang, "down — no frame on record",
                    "ขัดข้อง — ไม่มีเฟรมบันทึกไว้")
-    det_top, det_last = cam_dets(zone, key)
-    if det_top:
-        det_line = _t(lang, f"{det_top} (last seen {det_last}, 24h window)",
-                      f"{det_top} (พบล่าสุด {det_last} น., ช่วง 24 ชม.)")
-    elif any(c.get("det") for c in man.get("cams") or []):
-        det_line = _t(lang, "none in window", "ไม่มีในช่วง")
-    else:
-        det_line = _t(lang, "no detection feed on this wall",
-                      "กำแพงนี้ไม่มีการตรวจจับ")
     note = CAM_NOTES.get(key)
     note_line = (f"- **{_t(lang, 'Covers', 'ครอบคลุม')}**: "
                  f"{_t(lang, *note)}\n" if note else "")
@@ -808,8 +700,6 @@ def cam_page(slug_key: str, entries: list[tuple[str, dict, dict]],
         wall_key(z) for z in sorted({z for z, _, _ in entries}))}`)
 {note_line}- **{_t(lang, 'State', 'สถานะ')}**: {state} · {_t(lang, 'manifest as of', 'ข้อมูล ณ')} {bucket}
 {f"- **{_t(lang, 'Error', 'ข้อผิดพลาด')}**: {_err_short(err, lang)}" if err else ""}
-- **{_t(lang, 'Detections', 'การตรวจจับ')}**: {det_line}
-
 {_t(lang, f'Part of `cctv-walls` — camera dossier for `{slug_key}`.',
         f'ส่วนหนึ่งของ `cctv-walls` — แฟ้มกล้อง `{slug_key}`')}
 """
@@ -909,12 +799,13 @@ Detail pages: {', '.join(f'`{wall_key(z)}`' for z in sorted(zones))}
   camera capture.
 - **Knobs** — ⚙ drawer on the wall page, POST /camwall settings, or
   `cctv_wall` settings: `interval`, `jpeg_q`, `thumb_w`, `cams_skip`,
-  `cams_extra`, `effects` (timestamp, grid, yolo:classes@conf).
+  `cams_extra`, `effects` (timestamp, grid). YOLO effects are retired.
 - **Dead cams render status cards**, not broken images: STALE (dimmed
   last-good, <6h) · DELAYED (budget skip) · OFFLINE (no/ancient frame)
-  · NO SIGNAL (other). Standard: `docs/ssot/apps/ssot.apps.camwall.yml`.
-- **Detections** ("anyone at …?") are answerable only while the yolo
-  effect is on — each wall page shows its detections jsonl window.
+  · NO SIGNAL (other). Person detection is retired; existing camera data is
+  preserved. Standard: `docs/ssot/apps/ssot.apps.camwall.yml`.
+- Person detection has been retired; existing camera thumbnails and
+  historical detection files are preserved but no longer published.
 """
 
 
@@ -1056,7 +947,7 @@ def main() -> int:
                 lang=lang, summary=_t(lang, zone_info(zone, "en"),
                                       zone_info(zone, "th")),
                 sources=[f"zone:{zone}", "cam-wall-manifest",
-                         "cam-wall-state", "cam-wall-detections"],
+                         "cam-wall-state"],
                 classification=zcls,
                 page_role="wall",
                 supersedes=links.get(wall_key(zone)),
@@ -1098,8 +989,7 @@ def main() -> int:
                     f"{cam_cls['area_th']} — "
                     f"{_label(cam, lang)} "
                     f"({'ออนไลน์' if cam.get('ok') else 'ขัดข้อง'})"),
-                sources=sorted({f"zone:{z}" for z, _, _ in entries})
-                + ["cam-wall-detections"],
+                sources=sorted({f"zone:{z}" for z, _, _ in entries}),
                 classification=cam_cls,
                 page_role="cam",
                 supersedes=links.get(slug_key),

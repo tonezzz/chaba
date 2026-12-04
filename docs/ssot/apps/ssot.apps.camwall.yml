@@ -1,5 +1,5 @@
 title: camwall — CCTV/traffic camera walls
-subtitle: Periodic thumbnail walls, last-good frame retention, and the detection timeline — the standard Ada/Devin implement and hold to.
+subtitle: Periodic camera thumbnail walls and last-good frame retention. Computer-vision person detection was retired 2026-12-02.
 icon: "📷"
 sections:
   - title: Guaranteed-image contract
@@ -24,18 +24,8 @@ sections:
     items:
       - label: Thumbs
         text: "1 last-good JPG per cam, ~100-500KB at thumb_w 960 q80 — whole fleet ~55 cams ≈ 12MB. No ring buffer by default; if an hourly ring is ever wanted for before/after comparison, 24×~60 cams ≈ ~300MB/day — opt-in per zone, not standard."
-      - label: Detection log
-        text: "detections-<zone>.jsonl — append-only per pull cycle while a yolo:* effect is on; ~0.3-0.8MB/day/zone; trimmed by cam-wall-cms at 8MB (~14d). Format: {ts, zone, cams: {<key>: [{cls, conf, box}]}}."
       - label: Manifest
-        text: "manifest-<zone>.json rewritten atomically each pull: {zone, updated, cams:[{key, label, ts, ok, err?, det?, bytes?}]}. ts is the thumb mtime — stale cams keep their old ts so consumers compute age."
-  - title: Detection timeline → CMS
-    icon: "📈"
-    layout: list
-    items:
-      - label: Standard
-        text: "cam-wall-cms.py renders each wall page with a 'Detection timeline (last 24h)' table — rows = hour buckets, columns = cams, cells = top class×count. That is the comparison surface: Tony/Ada can see 'guard view had person×12 at 19:00, zero since'. Runs on the 15min timer; the jsonl stays the raw source."
-      - label: Only while yolo is on
-        text: "Detections exist only while the zone's yolo effect is enabled (cctv_wall settings effects=['yolo:person,car@0.35']). Ada must say 'detection history starts when yolo was switched on' — never pretend older coverage exists."
+        text: "manifest-<zone>.json rewritten atomically each pull: {zone, updated, cams:[{key, label, ts, ok, err?, bytes?}]}. ts is the thumb mtime — stale cams keep their old ts so consumers compute age. Historical detection logs and model weights are preserved but no longer read or published."
   - title: Ada contract
     icon: "🗣️"
     layout: list
@@ -55,7 +45,7 @@ sections:
       - label: Ada
         text: "backend/vms_camera.py stale_snapshot() + realtime_provider._camera_snapshot fallback; follow-up frame text marks '(STALE — last known frame)'. vision sidecar describes stale frames identically."
       - label: CMS
-        text: "scripts/cam-wall/cam-wall-cms.py (15min timer) → ada-cms-pages 'camwall-<area>' + 'cctv-walls' index + detection timeline table. kk lane twin: cam-wall-cms-kk.timer on tony-dell — same script with COLLECTION=ada-cms-pages-kk + CAMWALL_ZONE_GROUPS=public (zones.yml group is the privacy boundary; private zones never publish to Kaewta's collection)."
+        text: "scripts/cam-wall/cam-wall-cms.py (15min timer) → ada-cms-pages 'camwall-<area>' + 'cctv-walls' index. kk lane twin: cam-wall-cms-kk.timer on tony-dell — same script with COLLECTION=ada-cms-pages-kk + CAMWALL_ZONE_GROUPS=public (zones.yml group is the privacy boundary; private zones never publish to Kaewta's collection)."
       - label: Shim
         text: "mn01 vms-snap.py:8377 — channel select + 3 attach rounds + watchdog restart on 3 consecutive no-video; channels.json coordinate map."
       - label: Traffic shim

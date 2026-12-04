@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Regenerate ssot.health.home.apps.yml and sync public apps to each apps-host."""
+import argparse
 import subprocess
 import sys
 import urllib.parse
 import yaml
 from pathlib import Path
 
-REPO = Path.home() / "CascadeProjects" / "chaba"
+REPO = Path(__file__).resolve().parents[1]
 APPS_YML = REPO / "stacks" / "web" / "public" / "apps" / "apps.yml"
 APPS_DIR = REPO / "stacks" / "web" / "public" / "apps"
 OUT_YML = REPO / "docs" / "ssot" / "infrastructure" / "ssot.health.home.apps.yml"
@@ -21,6 +22,12 @@ def load_ssot_hosts():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--generate-only", action="store_true",
+        help="regenerate local health SSOT without syncing apps to hosts")
+    args = parser.parse_args()
+
     data = yaml.safe_load(APPS_YML.read_text())
     services = []
     for app in data.get("apps", []):
@@ -53,39 +60,35 @@ def main():
         yaml.safe_dump(out, f, sort_keys=False, allow_unicode=True)
     print(f"Wrote {len(services)} app health checks to {OUT_YML}")
 
-    # Known Caddy file_server SSH aliases. Add new app hosts here as they land
-    # in ssot.apps.yml. idc02 is NOT here — its /apps origin is web.service
-    # ~/web-srv/public fed by web-srv-sync.timer, not ~/.config/caddy/public.
-    SYNCABLE_HOSTS = {"mn01"}
+    if not args.generate_only:
+        # Known Caddy file_server SSH aliases. Add new app hosts here as they
+        # land in ssot.apps.yml. idc02 is NOT here — its /apps origin is
+        # web.service ~/web-srv/public, fed by web-srv-sync.timer.
+        SYNCABLE_HOSTS = {"mn01"}
 
-    # Deploy public apps to Caddy file_server roots on each distinct tailnet host.
-    # Caddy serves /apps/* from this directory, not from the repo path.
-    hosts = load_ssot_hosts()
-    synced = set()
-    for host_id, host_cfg in hosts.items():
-        if host_id not in SYNCABLE_HOSTS:
-            continue
-        ssh_host = host_id
-        if ssh_host in synced:
-            continue
-        synced.add(ssh_host)
-        target = f"{ssh_host}:/home/tony/.config/caddy/public/apps"
-        print(f"Syncing {APPS_DIR} to {target}...")
-        result = subprocess.run(
-            [
-                "rsync",
-                "-avz",
-                "--rsync-path=mkdir -p /home/tony/.config/caddy/public/apps && rsync",
-                f"{APPS_DIR}/",
-                f"{target}/",
-            ],
-            capture_output=True,
-            text=True,
-        )
-        if result.returncode == 0:
-            print(f"Synced public apps to {target}")
-        else:
-            print(f"WARNING: failed to sync to {target}: {result.stderr.strip()}")
+        # Deploy public apps to Caddy file_server roots on each tailnet host.
+        hosts = load_ssot_hosts()
+        for host_id in sorted(SYNCABLE_HOSTS & set(hosts)):
+            target = f"{host_id}:/home/tony/.config/caddy/public/apps"
+            print(f"Syncing {APPS_DIR} to {target}...")
+            result = subprocess.run(
+                [
+                    "rsync",
+                    "-avz",
+                    "--exclude=/yolo/",
+                    "--rsync-path=mkdir -p /home/tony/.config/caddy/public/apps && rsync",
+                    f"{APPS_DIR}/",
+                    f"{target}/",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            if result.returncode == 0:
+                print(f"Synced public apps to {target}")
+            else:
+                print(
+                    f"WARNING: failed to sync to {target}: "
+                    f"{result.stderr.strip()}")
 
     # Verification: consistency only. Use apps-yml-generate.py --verify --live manually
     # if you want to re-check HTTP status against each app's declared host_url.

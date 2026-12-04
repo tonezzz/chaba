@@ -6,6 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { WebSocketServer } from "ws";
+import { stripRetiredCamwallEffects, stripRetiredCamwallState } from "./camwall-settings.mjs";
 
 const PORT = parseInt(process.env.INPUT_BRIDGE_PORT || "3010", 10);
 // Default 0.0.0.0 is fine on a home host (LAN+tailnet). On idc01 (public VPS)
@@ -833,9 +834,11 @@ const server = http.createServer(async (req, res) => {
         }
         clean[k] = v;
       }
+      const { settings: safeSettings } =
+        stripRetiredCamwallEffects(clean, zone);
       camwallState.zones[zone].settings = {
         ...(camwallState.zones[zone].settings || {}),
-        ...clean,
+        ...safeSettings,
       };
     }
     saveCamwall();
@@ -1479,7 +1482,11 @@ loadPercControl();
 function loadCamwall() {
   try {
     const data = JSON.parse(fs.readFileSync(CAMWALL_FILE, "utf8"));
-    if (data && typeof data.zones === "object") camwallState.zones = data.zones;
+    if (data && typeof data.zones === "object") {
+      const result = stripRetiredCamwallState(data.zones);
+      camwallState.zones = result.zones;
+      if (result.changed) saveCamwall();
+    }
   } catch (e) { /* fresh state */ }
 }
 function saveCamwall() {

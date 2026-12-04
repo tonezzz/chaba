@@ -36,8 +36,6 @@
   #panel button { margin-top: 6px; width: 100%; padding: 5px; background: #134;
                   color: #8ef; border: 1px solid #2af; border-radius: 5px; cursor: pointer; }
   #panel .st { font-size: 11px; color: #6a8; margin-top: 6px; }
-  .det { position: absolute; right: 0; top: 0; padding: 2px 7px;
-         background: rgba(20,60,20,.6); color: #8f8; font-size: 11px; }
   /* tap-to-fullscreen overlay — scrollable so a big frame can be panned */
   #zoom { position: fixed; inset: 0; z-index: 50; background: #000; display: none;
           overflow: auto; -webkit-overflow-scrolling: touch; }
@@ -78,8 +76,6 @@
   <div class="fx">
     <label><input id="p-fx-ts" type="checkbox"> timestamp</label>
     <label><input id="p-fx-grid" type="checkbox"> grid</label>
-    <label><input id="p-fx-yolo" type="checkbox"> yolo detect</label>
-    <label>classes <input id="p-fx-cls" size="12" placeholder="person,car"></label>
   </div>
   <div class="cams" id="p-cams"></div>
   <button id="p-save">apply</button>
@@ -181,24 +177,12 @@
         div.innerHTML = `<span class="lbl">${cam.label}</span><img alt=""><span class="age"></span><div class="err" style="display:none"></div>`;
         grid.appendChild(div);
         c = { div, img: div.querySelector("img"), age: div.querySelector(".age"),
-              err: div.querySelector(".err"), ts: 0, url: "", det: null,
+              err: div.querySelector(".err"), ts: 0, url: "",
               key: cam.key, label: cam.label };
         div.addEventListener("click", () => openCamPage(cam));
         cells.set(cam.key, c);
       }
       try {
-        // yolo detection badge (counts from manifest 'det')
-        let db = c.det;
-        if (!db) {
-          db = document.createElement("div");
-          db.className = "det"; db.style.display = "none";
-          c.div.appendChild(db); c.det = db;
-        }
-        if (cam.det) {
-          db.textContent = Object.entries(cam.det)
-            .map(([k, n]) => `${k}×${n}`).join(" ");
-          db.style.display = "block";
-        } else db.style.display = "none";
         // guaranteed-image standard: a failed cam renders its generated
         // status card (<key>-status.jpg) — dimmed last-good + banner, or an
         // OFFLINE slate when it never had a frame. Regenerated each cycle,
@@ -310,9 +294,6 @@
     const fx = s.effects || [];
     $("p-fx-ts").checked = fx.includes("timestamp");
     $("p-fx-grid").checked = fx.includes("grid");
-    const yolo = fx.find(e => e.startsWith("yolo"));
-    $("p-fx-yolo").checked = !!yolo;
-    $("p-fx-cls").value = yolo && yolo.includes(":") ? yolo.split(":")[1].split("@")[0] : "person,car";
     // cam checkboxes from the current manifest
     try {
       const man = await (await fetch(`data/${zone}/manifest-${zone}.json`)).json();
@@ -328,10 +309,6 @@
     const fx = [];
     if ($("p-fx-ts").checked) fx.push("timestamp");
     if ($("p-fx-grid").checked) fx.push("grid");
-    if ($("p-fx-yolo").checked) {
-      const cls = $("p-fx-cls").value.trim();
-      fx.push(cls ? `yolo:${cls}@0.35` : "yolo");
-    }
     const skip = [...document.querySelectorAll("#p-cams input")]
       .filter(i => !i.checked).map(i => i.dataset.k);
     const body = { zone, enabled: $("p-enabled").checked, settings: {

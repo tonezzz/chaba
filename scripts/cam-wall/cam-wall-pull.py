@@ -267,24 +267,9 @@ def pull_cam(kind: str, key: str, alts: tuple = ()) -> bytes:
 
 # ---------------------------------------------------------------------------
 # effects pipeline — post-process thumbs before write.
-# effect strings: "thumb_w:480" "jpeg_q:5" "timestamp" "grid"
-#                 "yolo" | "yolo:person,car@0.4"  (classes + conf)
-# yolo runs lazily on first use; detections are recorded per zone while the
-# effect is on (detections-<zone>.jsonl — the "on duration" log).
+# Supported effect strings: "thumb_w:480", "jpeg_q:5", "timestamp", "grid".
+# YOLO is retired; old persisted yolo:* settings are ignored below.
 # ---------------------------------------------------------------------------
-COCO = ("person bicycle car motorcycle airplane bus train truck boat "
-        "traffic_light fire_hydrant stop_sign parking_meter bench bird cat "
-        "dog horse sheep cow elephant bear zebra giraffe backpack umbrella "
-        "handbag tie suitcase frisbee skis snowboard sports_ball kite "
-        "baseball_bat baseball_glove skateboard surfboard tennis_racket "
-        "bottle wine_glass cup fork knife spoon bowl banana apple sandwich "
-        "orange broccoli carrot hot_dog pizza donut cake chair couch "
-        "potted_plant bed dining_table toilet tv laptop mouse remote "
-        "keyboard cell_phone microwave oven toaster sink refrigerator book "
-        "clock vase scissors teddy_bear hair_drier toothbrush").split()
-YOLO_MODEL = os.environ.get(
-    "CAMWALL_YOLO", str(Path.home() / ".local/share/camwall/yolov8n.onnx"))
-_yolo = None
 
 # default thumb width — wall cells are ~380px; 960 covers ~2.5x zoom.
 # zones override via settings.thumb_w; thumb_w:0 keeps full-res frames.
@@ -303,63 +288,8 @@ VMS_COMPOSITE_TIMEOUT = float(
     os.environ.get("CAMWALL_VMS_COMPOSITE_TIMEOUT", "240"))
 
 
-def _yolo_session():
-    global _yolo
-    if _yolo is None:
-        import onnxruntime as ort
-        _yolo = ort.InferenceSession(
-            YOLO_MODEL, providers=["CPUExecutionProvider"])
-    return _yolo
-
-
-def _yolo_detect(img, classes: set, conf: float) -> list[dict]:
-    """YOLOv8n on a PIL image -> [{cls, conf, box:[x1,y1,x2,y2]}] in img px."""
-    import numpy as np
-    W, H = img.size
-    im = img.resize((640, 640))
-    x = np.asarray(im, dtype=np.float32).transpose(2, 0, 1)[None] / 255.0
-    pred = _yolo_session().run(None, {"images": x})[0][0]  # (84, 8400)
-    boxes, scores, cls_ids = [], [], []
-    for i in range(pred.shape[1]):
-        p = pred[:, i]
-        c = int(p[4:].argmax())
-        s = float(p[4 + c])
-        if s < conf or (classes and COCO[c] not in classes):
-            continue
-        cx, cy, w, h = p[:4]
-        boxes.append([cx - w / 2, cy - h / 2, w, h])
-        scores.append(s)
-        cls_ids.append(c)
-    # greedy NMS @ IoU 0.45
-    keep: list[int] = []
-    order = sorted(range(len(boxes)), key=lambda i: -scores[i])
-    while order:
-        i = order.pop(0)
-        keep.append(i)
-        order = [j for j in order if _iou(boxes[i], boxes[j]) < 0.45]
-    sx, sy = W / 640.0, H / 640.0
-    out = []
-    for i in keep:
-        x1, y1, w, h = boxes[i]
-        out.append({"cls": COCO[cls_ids[i]], "conf": round(scores[i], 2),
-                    "box": [round(x1 * sx), round(y1 * sy),
-                            round((x1 + w) * sx), round((y1 + h) * sy)]})
-    return out
-
-
-def _iou(a, b) -> float:
-    ax, ay, aw, ah = a
-    bx, by, bw, bh = b
-    ix1, iy1 = max(ax, bx), max(ay, by)
-    ix2, iy2 = min(ax + aw, bx + bw), min(ay + ah, by + bh)
-    iw, ih = max(0.0, ix2 - ix1), max(0.0, iy2 - iy1)
-    inter = iw * ih
-    union = aw * ah + bw * bh - inter
-    return inter / union if union > 0 else 0.0
-
-
 def apply_effects(data: bytes, effects: list[str]) -> tuple[bytes, list[dict]]:
-    """bytes -> PIL -> effects -> jpeg bytes (+ yolo detections)."""
+    """Apply thumbnail-only effects; the second result stays empty for callers."""
     import io
     from PIL import Image, ImageDraw
     img = Image.open(io.BytesIO(data)).convert("RGB")
@@ -371,20 +301,8 @@ def apply_effects(data: bytes, effects: list[str]) -> tuple[bytes, list[dict]]:
             tw = max(1, img.width // int(eff.split(":")[1]))
         elif eff.startswith("jpeg_q:"):
             q = int(eff.split(":")[1])
-        elif eff.startswith("yolo"):
-            classes, conf = set(), 0.4
-            if ":" in eff:
-                spec = eff.split(":", 1)[1]
-                if "@" in spec:
-                    spec, c = spec.rsplit("@", 1)
-                    conf = float(c)
-                classes = {c.strip() for c in spec.split(",") if c.strip()}
-            dets = _yolo_detect(img, classes, conf)
-            dr = ImageDraw.Draw(img)
-            for d in dets:
-                dr.rectangle(d["box"], outline=(46, 160, 255), width=2)
-                dr.text((d["box"][0] + 2, d["box"][1] + 2),
-                        f"{d['cls']} {d['conf']}", fill=(46, 160, 255))
+        elif eff.lower().startswith("yolo"):
+            continue
         elif eff == "timestamp":
             ImageDraw.Draw(img).text(
                 (6, img.height - 18),
@@ -583,7 +501,13 @@ def merge_settings(cfg: dict, settings: dict | None) -> dict:
     for k in ("interval", "warm"):
         if isinstance(settings.get(k), (int, float)):
             eff[k] = max(15, int(settings[k]))
-    eff["effects"] = list(settings.get("effects") or [])
+    effects = [str(effect) for effect in (settings.get("effects") or [])]
+    retired = [effect for effect in effects if effect.lower().startswith("yolo")]
+    if retired:
+        print(f"{settings.get('zone', 'camwall')}: ignored retired YOLO effects",
+              file=sys.stderr)
+    eff["effects"] = [effect for effect in effects
+                      if not effect.lower().startswith("yolo")]
     if isinstance(settings.get("thumb_w"), (int, float)):
         eff["effects"].append(f"thumb_w:{int(settings['thumb_w'])}")
     if isinstance(settings.get("thumb_frac"), (int, float)):
@@ -599,7 +523,8 @@ def pull_zone(zone: str, cfg: dict, zdir: Path) -> dict:
     vms = [c for c in cfg["cams"] if c[1] == "vms"]
     fast = [c for c in cfg["cams"] if c[1] != "vms"]
 
-    effects = cfg.get("effects") or []
+    effects = [str(effect) for effect in (cfg.get("effects") or [])
+               if not str(effect).lower().startswith("yolo")]
     if not any(e.startswith("thumb_") for e in effects):
         effects = [*effects, f"thumb_w:{THUMB_W}"]
 
@@ -720,14 +645,6 @@ def pull_zone(zone: str, cfg: dict, zdir: Path) -> dict:
         bake_montage(zdir, cams)
     except Exception as exc:
         print(f"{zone}: montage failed: {exc}", file=sys.stderr)
-    # detections roll into a per-zone rolling log while a yolo effect is on
-    if any(e.startswith("yolo") for e in effects):
-        recs = [c for c in cams if c.get("dets")]
-        if recs:
-            line = json.dumps({"zone": zone, "ts": int(time.time()),
-                               "cams": {c["key"]: c["dets"] for c in recs}})
-            with (zdir / f"detections-{zone}.jsonl").open("a") as f:
-                f.write(line + "\n")
     # zones.yml classification rides inside the manifest — the CMS sidebar
     # and any other HTTP consumer get group/site/tab without guessing.
     cls = zone_meta.classify(zone, ZMETA)
