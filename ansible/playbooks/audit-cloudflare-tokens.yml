@@ -1,0 +1,135 @@
+---
+# audit-cloudflare-tokens.yml — read-only capability audit of the
+# Cloudflare API tokens held in each host's vault slot
+# secrets_vault['cloudflare.env'].
+#
+# WHY: token death/rot is a recurring silent failure (cfat_ died
+# 2026-10-26 and cf-dns-upsert.sh only discovered it at next use; the
+# ssot.secrets.yml note even warns /user/tokens/verify rejects cfat_ —
+# this playbook probes REAL endpoints instead).
+#
+# For every token var present on a host it runs two capability probes:
+#   zone_read  — GET /zones?name=<zone>             (Zone.Read scope)
+#   workers    — GET /accounts/<acct>/workers/scripts (Workers scope)
+# LIMIT: these are READ probes — zone_read proves Zone.Read, not DNS
+# Edit. Write scopes (DNS Edit, Workers Scripts Edit) can only be proven
+# by a mutating call; the converge playbook's apply path is the real test.
+# /user/tokens/verify is deliberately NOT used (cfat_ is rejected there
+# despite working on zone APIs).
+#
+# Token suffixes (...last4) are printed for identification; values are
+# never logged. Pure read-only — safe to schedule.
+#
+# Usage (from ansible/ on tony-dell):
+#   scripts/ansible-run.sh playbooks/audit-cloudflare-tokens.yml
+#   scripts/ansible-run.sh playbooks/audit-cloudflare-tokens.yml --limit idc03
+
+- name: Cloudflare token capability audit
+  hosts: idc02:idc03:tony-dell:tony-omen
+  gather_facts: false
+
+  vars:
+    cf_api_base: https://api.cloudflare.com/client/v4
+    cf_zone_name: surf-thailand.com
+    # Account id is non-secret (secrets-config.yml) and identical fleet-wide.
+    cf_account_id: "{{ hostvars['idc03'].secrets_config['cloudflare.env'].vars.CF_API_ACCOUNT_ID }}"
+    cf_token_vars:
+      - CF_API_TOKEN
+      - CF_API_WORKER_TOKEN
+
+  tasks:
+    - name: Collect token vars present in vault slot (values stay vaulted)
+      ansible.builtin.set_fact:
+        cf_audit_tokens: >-
+          {%- set ns = namespace(out=[]) -%}
+          {%- for v in cf_token_vars -%}
+            {%- set t = (secrets_vault['cloudflare.env'].vars | default({})).get(v, '') -%}
+            {%- if t | length > 0 -%}
+              {%- set _ = ns.out.append({'var': v, 'token': t,
+                                         'suffix': '...' ~ t[-4:]}) -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ ns.out }}
+      no_log: true
+
+    - name: Probe zone read per token (DNS capability)
+      ansible.builtin.uri:
+        url: "{{ cf_api_base }}/zones?name={{ cf_zone_name }}"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ item.token }}"
+        status_code: [200, 400, 401, 403]
+        return_content: true
+        timeout: 20
+      loop: "{{ cf_audit_tokens }}"
+      loop_control:
+        label: "{{ item.var }}{{ item.suffix }}"
+      register: cf_zone_probes
+      no_log: true
+      failed_when: false
+
+    - name: Probe workers scripts read per token (Workers capability)
+      ansible.builtin.uri:
+        url: "{{ cf_api_base }}/accounts/{{ cf_account_id }}/workers/scripts"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ item.token }}"
+        status_code: [200, 400, 401, 403]
+        return_content: true
+        timeout: 20
+      loop: "{{ cf_audit_tokens }}"
+      loop_control:
+        label: "{{ item.var }}{{ item.suffix }}"
+      register: cf_worker_probes
+      no_log: true
+      failed_when: false
+
+    - name: Build capability matrix
+      ansible.builtin.set_fact:
+        cf_capability: >-
+          {%- set ns = namespace(rows=[]) -%}
+          {%- for t in cf_audit_tokens -%}
+            {%- set zp = cf_zone_probes.results
+                 | selectattr('item.var', 'equalto', t.var) | first -%}
+            {%- set wp = cf_worker_probes.results
+                 | selectattr('item.var', 'equalto', t.var) | first -%}
+            {%- set zone_ok = (zp.status == 200
+                 and (zp.json.success | default(false))) -%}
+            {%- set work_ok = (wp.status == 200
+                 and (wp.json.success | default(false))) -%}
+            {%- set _ = ns.rows.append({
+                 'var': t.var, 'suffix': t.suffix,
+                 'zone_read': 'ok' if zone_ok else 'FAIL(' ~ zp.status | string ~ ')',
+                 'workers': 'ok' if work_ok else 'FAIL(' ~ wp.status | string ~ ')'}) -%}
+          {%- endfor -%}
+          {{ ns.rows }}
+
+    - name: Report token capabilities
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: {{ item }}"
+      loop: "{{ cf_capability }}"
+
+    - name: Flag dead tokens (both probes failed)
+      ansible.builtin.debug:
+        msg: >-
+          ALERT {{ inventory_hostname }} {{ item.var }}{{ item.suffix }} is
+          DEAD — zone_read={{ item.zone_read }} workers={{ item.workers }}.
+          Rotate per docs/ssot/infrastructure/ssot.secrets.yml
+          (cloudflare-cfat / cloudflare-cfut).
+      loop: "{{ cf_capability }}"
+      loop_control:
+        label: "{{ item.var }}{{ item.suffix }}"
+      when: >-
+        item.zone_read != 'ok' and item.workers != 'ok'
+
+    - name: Note expected under-scoping (single-probe failures are by design)
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} {{ item.var }}{{ item.suffix }}:
+          zone_read={{ item.zone_read }} workers={{ item.workers }}
+          (cfut_ workers-only tokens fail zone_read by design; cfat_ has both)
+      loop: "{{ cf_capability }}"
+      loop_control:
+        label: "{{ item.var }}{{ item.suffix }}"
+      when: >-
+        (item.zone_read != 'ok') != (item.workers != 'ok')

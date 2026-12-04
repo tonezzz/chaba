@@ -1,0 +1,46 @@
+---
+# Desired-state DNS records for the surf-thailand.com zone.
+# Consumed by playbooks/cloudflare-dns-converge.yml — seeded from the live
+# zone pull 2026-12-04 (27 records). `name` is the FQDN exactly as the CF
+# API expects it. ttl: 1 = automatic (proxied records must use 1).
+#
+# This file is desired state, NOT a live dump: records removed here are
+# reported as "unmanaged" by the converge playbook but NEVER auto-deleted.
+# To retire a record, remove it here AND delete it via cf-dns-upsert.sh or
+# the dashboard after approval.
+#
+# Cross-refs: docs/ssot/infrastructure/ssot.routes.yml (public vhosts),
+# scripts/ops/cf-dns-upsert.sh (one-off imperative creates).
+
+cf_dns_records:
+  # ── A records ──────────────────────────────────────────────────────
+  - {type: A, name: ada-code.surf-thailand.com,          content: 45.136.236.190, proxied: true,  ttl: 1, note: "opencode/ada lane edge"}
+  - {type: A, name: ada-ocb.surf-thailand.com,           content: 45.136.236.190, proxied: true,  ttl: 1, note: "ada-ocb pane (idc02 canonical)"}
+  - {type: A, name: api.surf-thailand.com,               content: 157.85.102.125, proxied: true,  ttl: 1, note: "idc03 caddy-edge public bind"}
+  - {type: A, name: app.surf-thailand.com,               content: 157.85.102.125, proxied: true,  ttl: 1, note: "fleet-installer-v2"}
+  - {type: A, name: cline.surf-thailand.com,             content: 45.136.236.190, proxied: true,  ttl: 1}
+  - {type: A, name: edge.surf-thailand.com,              content: 45.136.236.190, proxied: false, ttl: 1, note: "unproxied origin for the CNAME fleet below"}
+  - {type: A, name: idc01.surf-thailand.com,             content: 157.85.110.99,  proxied: false, ttl: 1, note: "RETIREMENT CANDIDATE — idc01 is disabled in inventory; keep until decommission confirmed"}
+  - {type: A, name: netdata.surf-thailand.com,           content: 45.136.236.190, proxied: true,  ttl: 1, note: "CF Access gated"}
+  - {type: A, name: opencode-ada.surf-thailand.com,      content: 45.136.236.190, proxied: true,  ttl: 1}
+  - {type: A, name: opencode-jack.surf-thailand.com,     content: 45.136.236.190, proxied: true,  ttl: 1}
+
+  # ── AAAA ───────────────────────────────────────────────────────────
+  # Worker custom-domain placeholder for claw-channel (KV-backed, no origin).
+  - {type: AAAA, name: claw.surf-thailand.com,           content: "100::",       proxied: true,  ttl: 1, note: "claw-channel worker custom domain"}
+
+  # ── CNAME fleet → edge.surf-thailand.com ───────────────────────────
+  - {type: CNAME, name: ada-ha.surf-thailand.com,        content: edge.surf-thailand.com, proxied: true, ttl: 1, note: "CF Access"}
+  - {type: CNAME, name: boards.surf-thailand.com,        content: edge.surf-thailand.com, proxied: true, ttl: 1}
+  - {type: CNAME, name: cms.surf-thailand.com,           content: edge.surf-thailand.com, proxied: true, ttl: 1, note: "chaba-cms-render via idc02 edge"}
+  - {type: CNAME, name: kk-ha.surf-thailand.com,         content: edge.surf-thailand.com, proxied: true, ttl: 1, note: "kaewta lane, CF Access"}
+  - {type: CNAME, name: michael-dev.surf-thailand.com,   content: edge.surf-thailand.com, proxied: true, ttl: 1}
+  - {type: CNAME, name: michael-ha.surf-thailand.com,    content: edge.surf-thailand.com, proxied: true, ttl: 1, note: "legacy name — mn-ha is canonical since 2026-10-16; retirement candidate"}
+  - {type: CNAME, name: mn-ha.surf-thailand.com,         content: edge.surf-thailand.com, proxied: true, ttl: 1, note: "Michael's HA lane, CF Access"}
+  - {type: CNAME, name: monitor.surf-thailand.com,       content: edge.surf-thailand.com, proxied: true, ttl: 1, note: "system-report static"}
+  - {type: CNAME, name: status.surf-thailand.com,        content: edge.surf-thailand.com, proxied: true, ttl: 1}
+  - {type: CNAME, name: surf-thailand.com,               content: edge.surf-thailand.com, proxied: true, ttl: 1, note: "apex"}
+  - {type: CNAME, name: tony-ha.surf-thailand.com,       content: edge.surf-thailand.com, proxied: true, ttl: 1, note: "Chaba dashboard, CF Access"}
+  - {type: CNAME, name: wiki-internal.surf-thailand.com, content: edge.surf-thailand.com, proxied: true, ttl: 1}
+  - {type: CNAME, name: wiki.surf-thailand.com,          content: edge.surf-thailand.com, proxied: true, ttl: 1}
+  - {type: CNAME, name: www.surf-thailand.com,           content: edge.surf-thailand.com, proxied: true, ttl: 1}
