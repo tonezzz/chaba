@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-04 04:00
+updated: 2026-12-04 14:00
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -234,5 +234,9 @@ comms:
     — journal: 56 attempt(s), 44 success(es), consec-fail=3 — last error: ''idc02: 0 shipped (292 lines matched,
     4499 dups capped, 1 failed)'''
   req: jhs-idc02-log-shipper-severe-new-e1
+- at: 2026-12-04 14:00
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc02-log-shipper-rec-e2
 action:
   status: done
