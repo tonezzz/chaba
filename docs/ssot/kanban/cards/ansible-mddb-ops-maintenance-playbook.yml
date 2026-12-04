@@ -1,0 +1,33 @@
+id: ansible-mddb-ops-maintenance-playbook
+title: 'ansible: mddb-ops maintenance playbook — repair-db compaction + restart cadence + GOMEMLIMIT as declared
+  state'
+column: backlog
+updated: 2026-12-04 14:04
+priority: high
+tags:
+- ansible
+- mddb
+- capacity
+- idc03
+spec: 'DEPENDENCY: MEM-1701 decision pending (Tony: (a) -repair-db compaction, (b) host-logs retention, (c) tighter
+  restart cadence — recommend a+c). This card implements whichever lands as ANSIBLE-DECLARED state, not a runbook.
+
+
+  CONTEXT (2026-12-04): mddb-ops 52GB bbolt DB regrows write latency to 140-400s within ~24h of restart (RSS ->
+  GOMEMLIMIT GC thrash). Two manual restarts in 2 days restored 1.9-3.0s writes. Weekly Sunday restart is too loose.
+
+
+  GOAL (after MEM-1701 decision): playbook that converges mddb-ops maintenance — GOMEMLIMIT/memory env in the unit,
+  MDDB_FREELIST_SYNC, restart timer cadence in ssot.jobs.yml, and a documented -repair-db compaction procedure (offline
+  window, backup-first per host-hygiene rules).
+
+
+  DONE WHEN: maintenance state is declared + converge-checked; compaction runbook is a playbook with pre-flight
+  backup gate; cadence matches MEM-1701 decision.'
+action:
+  type: manual
+ref: MEM-1730
+comms:
+- at: 2026-12-04 14:04
+  from: tony
+  text: card captured via board-api

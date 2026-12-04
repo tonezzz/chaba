@@ -1,0 +1,39 @@
+id: converge-check-coverage-expansion
+title: 'converge-check: expand coverage — drop-ins, cron, logrotate, sysctl drift surfaces'
+column: backlog
+updated: 2026-12-04 14:04
+priority: low
+tags:
+- ansible
+- converge-check
+- drift
+spec: 'converge-check.py currently runs 13 playbook×host --check --diff pairs. The detect->digest->auto-apply loop
+  generalizes to any render-from-SSOT surface.
+
+
+  CANDIDATE SURFACES (audit first — only add pairs with a real SSOT source):
+
+  - systemd drop-ins vs declared governance (pairs with ansible-systemd-resource-governance OPS-1726)
+
+  - cron entries vs SSOT
+
+  - logrotate configs
+
+  - sysctl vs declared
+
+  - ~/.config/devin + ~/.local/bin helpers vs repo (pairs with DEV-1728)
+
+
+  NOTE: each new surface needs (a) a declared desired-state source, (b) a --check-only probe that produces diff-able
+  output, (c) auto-apply only if module-whitelisted. Do NOT add surfaces without SSOT backing — that recreates the
+  manual-drift problem.
+
+
+  DONE WHEN: each added surface has SSOT source + check probe + tests; fixture emission covers new verdict types.'
+action:
+  type: dispatch
+ref: OPS-1731
+comms:
+- at: 2026-12-04 14:04
+  from: tony
+  text: card captured via board-api

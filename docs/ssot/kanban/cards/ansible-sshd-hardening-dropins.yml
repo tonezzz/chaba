@@ -1,0 +1,42 @@
+id: ansible-sshd-hardening-dropins
+title: 'ansible: sshd_config hardening drop-ins — PasswordAuthentication, AllowUsers, MaxAuthTries per host class'
+column: backlog
+updated: 2026-12-04 14:04
+priority: low
+tags:
+- ansible
+- security
+- ssh
+spec: 'GAP: ssh CLIENT config is rendered (ssh-config-render/generate playbooks) but sshd DAEMON config is unmanaged
+  — PasswordAuthentication, PermitRootLogin, AllowUsers/DenyUsers, MaxAuthTries, LoginGraceTime, X11Forwarding live
+  as whatever the distro/image default was. SEC-1677 break-glass just shipped; sshd posture is the other half of
+  remote-access hardening.
+
+
+  GOAL: /etc/ssh/sshd_config.d/60-chaba-hardening.conf rendered per host class from SSOT.
+
+
+  SCOPE:
+
+  1. Audit current sshd -T effective config on all 7 managed hosts; document per-host exceptions (con01 Contabo
+  panel access? tony-macbook Remote Login?).
+
+  2. Baseline proposal: PasswordAuthentication no (key-only — verify every host has working key auth BEFORE applying;
+  this is the lockout risk), PermitRootLogin prohibit-password or no, MaxAuthTries 3, LoginGraceTime 30, X11Forwarding
+  no.
+
+  3. Per-host overrides where legit (e.g. a host that still needs password auth gets an explicit exception in SSOT,
+  not silent drift).
+
+  4. Apply via sshd -t validate + reload (NOT restart — reload keeps sessions).
+
+
+  DONE WHEN: effective sshd -T matches declared on all hosts; key-auth verified before PasswordAuthentication no
+  anywhere; exceptions documented in SSOT.'
+action:
+  type: dispatch
+ref: SEC-1729
+comms:
+- at: 2026-12-04 14:04
+  from: tony
+  text: card captured via board-api
