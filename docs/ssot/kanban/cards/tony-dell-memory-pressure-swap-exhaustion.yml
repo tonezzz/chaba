@@ -1,7 +1,7 @@
 id: tony-dell-memory-pressure-swap-exhaustion
 title: 'tony-dell memory pressure: swap 94% used, zram 99%, earlyoom+kernel OOM killing chrome renderers'
 column: backlog
-updated: 2026-12-04 12:50
+updated: 2026-12-04 13:39
 brief: 'Dig 2026-12-04 (ansible memory-pressure-dig.yml): 15.3GB RAM host lives at swap edge — zram0 7.9/8G + nvme
   swap 7.1/8G. earlyoom SIGTERMs chrome renderers (mem10%/swap10% limits fire constantly since swap is always >10%
   used); kernel global_oom also killed chrome pids Dec 3. Chrome = 5.2GB/74 procs/60 renderers, dominant consumer
@@ -23,3 +23,10 @@ comms:
 - at: 2026-12-04 12:50
   from: tony
   text: card captured via board-api
+- at: 2026-12-04 13:39
+  from: devin
+  text: 'Instrumentation wired 2026-12-04 ~13:40: mem-trend-tony-dell.timer installed on tony_dell (hourly :17)
+    — runs ansible/playbooks/memory-pressure-dig.yml -c local, appends jsonl to ~/.local/state/mem-trend/mem-trend.jsonl
+    (mem/swap avail, PSI avg300). Manual start verified Result=success. First sample already shows swap 16121/16383MB
+    (98%) and PSI avg300 climbing 3.4→5.9 — pressure is real and worsening this hour. Playbook also usable on-demand:
+    ansible-playbook playbooks/memory-pressure-dig.yml -'
