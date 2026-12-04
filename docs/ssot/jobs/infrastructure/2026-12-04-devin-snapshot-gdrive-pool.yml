@@ -1,0 +1,89 @@
+title: Devin snapshot pool on gdrive — shared rollback artifacts via rclone
+subtitle: >-
+  Rollback artifacts for devin CLI + Desktop are now pooled on
+  gdrive:backups/devin-snapshots/ and maintained by the daily
+  devin-fleet-update job. Closes the gap where a host whose local
+  snapshot/.deb cache was cleaned had no offline rollback source.
+id: 2026-12-04-devin-snapshot-gdrive-pool
+status: done
+owner: devin-session
+project: chaba
+started: "2026-12-04"
+
+artifacts:
+  cli_playbook: ansible/playbooks/devin-cli-update.yml
+  desktop_playbook: ansible/playbooks/devin-desktop-update.yml
+  ctl_playbook: ansible/playbooks/devin-snapshot-ctl.yml
+  pool: gdrive:backups/devin-snapshots/{cli,desktop}/
+  keep: "cli: 3 version tarballs; desktop: 3 debs per package"
+
+pool_layout: |
+  cli/devin-<ver>.tar.gz            deterministic tar of _versions/<ver>
+                                   (~100MB gzipped per version)
+  desktop/devin-desktop_<ver>_amd64.deb
+  desktop/windsurf_<ver>_amd64.deb  (~344MB per desktop release)
+
+verification:
+  end_to_end_upload: >-
+    Real run on tony-dell 2026-12-04 ~13:18-13:24 +07: cli playbook
+    uploaded devin-3000.16.16.tar.gz (98,557,409 bytes); desktop
+    playbook synced 5 debs covering 3.15.14/3.16.11/3.16.16. ctl
+    `list` shows both pools populated.
+  download_integrity: >-
+    rclone copyto of the CLI tarball back to tony-dell /tmp: gzip -t
+    clean via tar -tzf, 269 entries, top dir 3000.16.16/ with
+    bin/libexec/share — matches _versions layout exactly.
+  desktop_restore_fetch: >-
+    ctl restore -e snapshot_kind=desktop -e snapshot_version=
+    3.16.11-1796178892 on tony-dell (no apply): resolved
+    devin-desktop_3.16.11-1796178892 + windsurf_3.16.11-1796178963
+    (windsurf matched by base version — its build suffix differs),
+    fetched both debs (344MB) into the root-owned rollback dir.
+    Caught + fixed: fetch needs become:true (rollback dir is
+    root-owned) and rclone binary resolution under root.
+  check_mode: >-
+    --check --diff on both update playbooks against tony-dell: clean,
+    snapshot tasks skip under check mode as designed.
+
+findings_fixed_during_implementation:
+  - >-
+    ansible arg-splitter rejects ${#arr[@]} and apostrophes inside
+    shell comments — rewrote prune loops without mapfile/arrays and
+    removed comment apostrophes.
+  - >-
+    rclone as unprivileged user cannot descend into
+    /var/cache/apt/archives/partial (root 700) — added --max-depth 1
+    to the apt-cache sync.
+  - >-
+    rclone lives in ~/.local/bin on macbook/mn01/idc0x but /usr/bin on
+    dell/omen and is not always on non-login PATH — every rclone shell
+    task exports PATH or resolves RBIN explicitly; become:true rescue
+    paths resolve /home/<user>/.local/bin fallback.
+  - >-
+    ctl playbook -e vars cannot share names with play vars: (recursive
+    template) — internal vars renamed ctl_*.
+
+design_notes:
+  shared_pool_rationale: >-
+    Version dirs/debs are vendor artifacts identical across hosts, so
+    the pool is keyed by version not host — first uploader wins, other
+    hosts skip via rclone existence check (CLI) or rclone copy
+    dedup (desktop). ~100MB + ~350MB per release on gdrive.
+  best_effort_uploads: >-
+    post_tasks upload/prune run failed_when:false with a warn debug —
+    a gdrive outage must not fail an otherwise-good update; local
+    rollback remains primary.
+  rescue_integration: >-
+    devin-cli-update rescue fetches the pre-update version tarball
+    only when _versions/<before> is missing locally; desktop rescue
+    fetches missing debs before apt-get --allow-downgrades. Both
+    degrade gracefully (POOL_MISS -> existing failure path).
+  ctl_usage: >-
+    ansible-playbook playbooks/devin-snapshot-ctl.yml --limit <host>
+    [-e snapshot_action=list|prune|restore -e snapshot_kind=cli|
+    desktop|all -e snapshot_version=<v> -e snapshot_apply=true]
+
+constraints_honored:
+  - "no new timer — pool sync rides the existing devin-fleet-update job"
+  - "no Devin Desktop restart; apply paths are opt-in via snapshot_apply"
+  - "gdrive remote reused as-is on all 11 hosts — zero new credentials"

@@ -23,6 +23,12 @@
 # Portable hosts (tony-macbook, mn01) sleep/off-net is normal — an
 # unreachable host fails the run's recap; --limit the reachable set or
 # re-run for the stragglers.
+#
+# gdrive snapshot pool: post_tasks sync the rollback dir + apt-cache
+# debs to gdrive:backups/devin-snapshots/desktop/ (shared across hosts —
+# debs are identical per version) so rollback survives cache cleans;
+# the rescue block fetches missing debs from the pool first. Pool ops:
+# devin-snapshot-ctl.yml. Upload/prune are best-effort.
 
 - import_playbook: preflight.yml
   vars:
@@ -48,6 +54,12 @@
     # failed upgrade can be reverted without the vendor repo carrying the
     # old version. Pruned to the newest 2 debs per package.
     dd_rollback_dir: "/home/{{ ansible_user }}/.local/share/devin-desktop-rollback"
+    # Shared gdrive snapshot pool — debs are identical across hosts (same
+    # apt repo), so one copy per version serves the whole fleet's
+    # rollback. Pool is pruned to the newest dd_pool_keep debs per package.
+    gdrive_pool: "gdrive:backups/devin-snapshots/desktop"
+    rclone_conf: "/home/{{ ansible_user }}/.config/rclone/rclone.conf"
+    dd_pool_keep: 3
 
   tasks:
     - name: Get installed devin-desktop version
@@ -174,6 +186,39 @@
           when: not ansible_check_mode
           tags: [verify]
       rescue:
+        - name: Fetch rollback debs from gdrive pool when local snapshot incomplete
+          ansible.builtin.shell: |
+            set -uo pipefail
+            RB="{{ dd_rollback_dir }}"
+            POOL="{{ gdrive_pool }}"
+            mkdir -p "$RB"
+            need=0
+            # become:true here (root) — rclone may live in the login
+            # user ~/.local/bin (macbook/mn01) or /usr/bin (dell/omen).
+            RBIN="$(command -v rclone 2>/dev/null || true)"
+            [ -z "$RBIN" ] && RBIN="/home/{{ ansible_user }}/.local/bin/rclone"
+            [ -x "$RBIN" ] || { echo "NO_RCLONE"; exit 0; }
+            for spec in "devin-desktop:{{ dd_before }}" "windsurf:{{ dd_windsurf_before }}"; do
+              pkg="${spec%%:*}"; ver="${spec##*:}"
+              f="$RB/${pkg}_${ver}_amd64.deb"
+              [ -f "$f" ] && { echo "HAVE_LOCAL ${pkg}_${ver}_amd64.deb"; continue; }
+              need=1
+              if "$RBIN" --config "{{ rclone_conf }}" copyto \
+                   "$POOL/${pkg}_${ver}_amd64.deb" "$f"; then
+                echo "FETCHED ${pkg}_${ver}_amd64.deb"
+              else
+                echo "POOL_MISS ${pkg}_${ver}_amd64.deb"
+              fi
+            done
+            [ "$need" -eq 0 ] && echo "ALL_LOCAL"
+            exit 0
+          args:
+            executable: /bin/bash
+          register: dd_pool_fetch
+          changed_when: "'FETCHED' in (dd_pool_fetch.stdout | default(''))"
+          failed_when: false
+          tags: [always]
+
         - name: Reinstall snapshotted pre-update debs
           ansible.builtin.shell: |
             RB="{{ dd_rollback_dir }}"
@@ -218,6 +263,99 @@
               {%- if dd_rollback.rc == 3 %} (no snapshotted debs — manual reinstall needed)
               {%- else %} (restored {{ dd_before }}){% endif %}
           tags: [always]
+
+  # gdrive snapshot pool sync — best-effort insurance, never fails the
+  # update: local rollback dir + apt cache are the primary sources, the
+  # pool is the fallback for cleaned/missing debs (see rescue above).
+  # Skipped automatically under --check (command/shell tasks don't run).
+  post_tasks:
+    - name: Check rclone + gdrive remote available
+      ansible.builtin.shell: |
+        export PATH="$HOME/.local/bin:$PATH"
+        command -v rclone >/dev/null \
+          && rclone --config "{{ rclone_conf }}" listremotes 2>/dev/null \
+               | grep -qx 'gdrive:' \
+          && echo GDRIVE_OK || echo NO_GDRIVE
+      register: dd_gdrive_probe
+      changed_when: false
+      failed_when: false
+      become: false
+      tags: [snapshot]
+
+    - name: Upload rollback + cached debs to gdrive snapshot pool
+      ansible.builtin.shell: |
+        export PATH="$HOME/.local/bin:$PATH"
+        set -uo pipefail
+        POOL="{{ gdrive_pool }}"
+        RB="{{ dd_rollback_dir }}"
+        RC="rclone --config {{ rclone_conf }}"
+        rc=0
+        $RC mkdir "$POOL" 2>/dev/null || true
+        if [ -d "$RB" ]; then
+          $RC copy "$RB/" "$POOL/" --include '*.deb' --max-depth 1 \
+            --transfers=4 \
+            && echo "SYNCED_ROLLBACK_DIR" || { echo "SYNC_FAIL_ROLLBACK_DIR"; rc=1; }
+        fi
+        # --max-depth 1: /var/cache/apt/archives/partial is root-only —
+        # descending into it fails the whole copy for the unprivileged
+        # rclone user; the debs we want are all top-level anyway.
+        $RC copy /var/cache/apt/archives/ "$POOL/" --max-depth 1 \
+          --include 'devin-desktop_*_amd64.deb' \
+          --include 'windsurf_*_amd64.deb' \
+          --transfers=4 \
+          && echo "SYNCED_APT_CACHE" || { echo "SYNC_FAIL_APT_CACHE"; rc=1; }
+        exit $rc
+      args:
+        executable: /bin/bash
+      register: dd_pool_upload
+      changed_when: false
+      failed_when: false
+      become: false
+      when: "'GDRIVE_OK' in (dd_gdrive_probe.stdout | default(''))"
+      tags: [snapshot]
+
+    - name: Warn when desktop snapshot pool sync failed
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: gdrive snapshot upload failed —
+          local rollback still works, pool coverage has a gap.
+          {{ dd_pool_upload.stdout | default('') }}
+          {{ dd_pool_upload.stderr | default('') }}
+      when:
+        - "'GDRIVE_OK' in (dd_gdrive_probe.stdout | default(''))"
+        - dd_pool_upload.rc | default(0) != 0
+      become: false
+      tags: [snapshot]
+
+    - name: Prune desktop snapshot pool to newest {{ dd_pool_keep }} debs per package
+      ansible.builtin.shell: |
+        export PATH="$HOME/.local/bin:$PATH"
+        set -uo pipefail
+        POOL="{{ gdrive_pool }}"
+        RC="rclone --config {{ rclone_conf }}"
+        KEEP="{{ dd_pool_keep }}"
+        for pkg in devin-desktop windsurf; do
+          files="$($RC lsf "$POOL/" 2>/dev/null \
+            | grep -E "^${pkg}_[0-9].*_amd64\.deb$" | sort -t_ -k2,2V)"
+          [ -z "$files" ] && { echo "pool empty $pkg"; continue; }
+          n=$(printf '%s\n' "$files" | wc -l)
+          [ "$n" -le "$KEEP" ] && { echo "pool ok $pkg ($n <= $KEEP)"; continue; }
+          printf '%s\n' "$files" | head -n "-$KEEP" | while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            echo "PRUNE $pkg $f"
+            $RC deletefile "$POOL/$f" 2>/dev/null \
+              || echo "prune miss/race: $f"
+          done
+        done
+        exit 0
+      args:
+        executable: /bin/bash
+      register: dd_pool_prune
+      changed_when: "'PRUNE ' in (dd_pool_prune.stdout | default(''))"
+      failed_when: false
+      become: false
+      when: "'GDRIVE_OK' in (dd_gdrive_probe.stdout | default(''))"
+      tags: [snapshot]
 
 - import_playbook: preflight.yml
   vars:

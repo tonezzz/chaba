@@ -1,0 +1,373 @@
+---
+# devin-snapshot-ctl.yml — manual control for the gdrive devin snapshot
+# pool that devin-cli-update.yml / devin-desktop-update.yml maintain.
+#
+# Pool layout (shared across the fleet — artifacts are identical per
+# version, not per host):
+#   gdrive:backups/devin-snapshots/cli/devin-<ver>.tar.gz
+#   gdrive:backups/devin-snapshots/desktop/<pkg>_<ver>_amd64.deb
+#
+# Actions (all via -e, run against ONE host with rclone+gdrive — any
+# devin_cli_hosts member works; desktop hosts are a subset):
+#
+#   list      (default) show pool contents with sizes
+#   prune     delete artifacts beyond snapshot_keep newest per stream
+#   restore   download snapshot_version artifacts to this host
+#             -e snapshot_kind=cli|desktop|all  (default all)
+#             -e snapshot_apply=true           also activates:
+#               cli     -> extracts + repoints _versions/current
+#               desktop -> apt-get install --allow-downgrades the debs
+#
+# Examples:
+#   ansible-playbook playbooks/devin-snapshot-ctl.yml --limit idc02
+#   ansible-playbook playbooks/devin-snapshot-ctl.yml --limit tony-dell \
+#     -e snapshot_action=restore -e snapshot_kind=cli \
+#     -e snapshot_version=3000.16.11 -e snapshot_apply=true
+#   ansible-playbook playbooks/devin-snapshot-ctl.yml --limit mn01 \
+#     -e snapshot_action=restore -e snapshot_kind=desktop \
+#     -e snapshot_version=3.16.11-1796178892
+#
+# become:false — rclone runs as the login user with their own
+# rclone.conf; only the desktop apply step escalates for apt-get.
+
+- name: Devin gdrive snapshot pool control
+  hosts: devin_cli_hosts
+  gather_facts: true
+  become: false
+
+  vars:
+    ctl_action: "{{ snapshot_action | default('list') }}"
+    ctl_kind: "{{ snapshot_kind | default('all') }}"
+    ctl_version: "{{ snapshot_version | default('') }}"
+    ctl_apply: "{{ snapshot_apply | default(false) | bool }}"
+    ctl_keep: "{{ snapshot_keep | default(3) | int }}"
+    gdrive_pool: "gdrive:backups/devin-snapshots"
+    rclone_conf: "{{ ansible_facts.env.HOME }}/.config/rclone/rclone.conf"
+    devin_versions_dir: "{{ ansible_facts.env.HOME }}/.local/share/devin/cli/_versions"
+    devin_bin: "{{ ansible_facts.env.HOME }}/.local/bin/devin"
+    dd_rollback_dir: "{{ ansible_facts.env.HOME }}/.local/share/devin-desktop-rollback"
+
+  tasks:
+    - name: Validate action
+      ansible.builtin.assert:
+        that:
+          - ctl_action in ['list', 'prune', 'restore']
+          - ctl_kind in ['cli', 'desktop', 'all']
+          - ctl_action != 'restore' or ctl_version | length > 0
+        fail_msg: >-
+          bad args — action={{ ctl_action }} kind={{ ctl_kind }}
+          version='{{ ctl_version }}'. restore needs snapshot_version.
+      tags: [always]
+
+    - name: Check rclone + gdrive remote available
+      ansible.builtin.shell: |
+        export PATH="$HOME/.local/bin:$PATH"
+        command -v rclone >/dev/null \
+          && rclone --config "{{ rclone_conf }}" listremotes 2>/dev/null \
+               | grep -qx 'gdrive:' \
+          && echo GDRIVE_OK || echo NO_GDRIVE
+      register: snap_probe
+      changed_when: false
+      failed_when: false
+      tags: [always]
+
+    - name: Fail when this host has no gdrive remote
+      ansible.builtin.assert:
+        that:
+          - "'GDRIVE_OK' in (snap_probe.stdout | default(''))"
+        fail_msg: >-
+          {{ inventory_hostname }} has no working rclone gdrive remote —
+          re-run with --limit on a host that has one.
+      tags: [always]
+
+    # ------------------------------------------------------------- list
+    - name: List CLI snapshot pool
+      ansible.builtin.shell: |
+        export PATH="$HOME/.local/bin:$PATH"
+        rclone --config "{{ rclone_conf }}" lsl "{{ gdrive_pool }}/cli/" \
+          2>/dev/null | sort -k2 || true
+      register: snap_list_cli
+      changed_when: false
+      failed_when: false
+      when:
+        - ctl_action == 'list'
+        - ctl_kind in ['cli', 'all']
+      tags: [list]
+
+    - name: Show CLI pool
+      ansible.builtin.debug:
+        var: snap_list_cli.stdout_lines
+      when:
+        - ctl_action == 'list'
+        - ctl_kind in ['cli', 'all']
+      tags: [list]
+
+    - name: List desktop snapshot pool
+      ansible.builtin.shell: |
+        export PATH="$HOME/.local/bin:$PATH"
+        rclone --config "{{ rclone_conf }}" lsl "{{ gdrive_pool }}/desktop/" \
+          2>/dev/null | sort -k2 || true
+      register: snap_list_desktop
+      changed_when: false
+      failed_when: false
+      when:
+        - ctl_action == 'list'
+        - ctl_kind in ['desktop', 'all']
+      tags: [list]
+
+    - name: Show desktop pool
+      ansible.builtin.debug:
+        var: snap_list_desktop.stdout_lines
+      when:
+        - ctl_action == 'list'
+        - ctl_kind in ['desktop', 'all']
+      tags: [list]
+
+    # ------------------------------------------------------------ prune
+    - name: Prune CLI pool to newest {{ ctl_keep }} versions
+      ansible.builtin.shell: |
+        set -uo pipefail
+        export PATH="$HOME/.local/bin:$PATH"
+        POOL="{{ gdrive_pool }}/cli"
+        RC="rclone --config {{ rclone_conf }}"
+        KEEP="{{ ctl_keep }}"
+        files="$($RC lsf "$POOL/" 2>/dev/null \
+          | grep -E '^devin-[0-9][0-9.]*\.tar\.gz$' | sort -V)"
+        [ -z "$files" ] && { echo "pool empty"; exit 0; }
+        n=$(printf '%s\n' "$files" | wc -l)
+        [ "$n" -le "$KEEP" ] && { echo "pool ok ($n <= $KEEP)"; exit 0; }
+        printf '%s\n' "$files" | head -n "-$KEEP" | while IFS= read -r f; do
+          [ -n "$f" ] || continue
+          echo "PRUNE $f"
+          $RC deletefile "$POOL/$f" 2>/dev/null \
+            || echo "prune miss/race: $f"
+        done
+        exit 0
+      args:
+        executable: /bin/bash
+      register: snap_prune_cli
+      changed_when: "'PRUNE ' in (snap_prune_cli.stdout | default(''))"
+      failed_when: false
+      when:
+        - ctl_action == 'prune'
+        - ctl_kind in ['cli', 'all']
+      tags: [prune]
+
+    - name: Prune desktop pool to newest {{ ctl_keep }} debs per package
+      ansible.builtin.shell: |
+        export PATH="$HOME/.local/bin:$PATH"
+        set -uo pipefail
+        POOL="{{ gdrive_pool }}/desktop"
+        RC="rclone --config {{ rclone_conf }}"
+        KEEP="{{ ctl_keep }}"
+        for pkg in devin-desktop windsurf; do
+          files="$($RC lsf "$POOL/" 2>/dev/null \
+            | grep -E "^${pkg}_[0-9].*_amd64\.deb$" | sort -t_ -k2,2V)"
+          [ -z "$files" ] && { echo "pool empty $pkg"; continue; }
+          n=$(printf '%s\n' "$files" | wc -l)
+          [ "$n" -le "$KEEP" ] && { echo "pool ok $pkg ($n <= $KEEP)"; continue; }
+          printf '%s\n' "$files" | head -n "-$KEEP" | while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            echo "PRUNE $pkg $f"
+            $RC deletefile "$POOL/$f" 2>/dev/null \
+              || echo "prune miss/race: $f"
+          done
+        done
+        exit 0
+      args:
+        executable: /bin/bash
+      register: snap_prune_desktop
+      changed_when: "'PRUNE ' in (snap_prune_desktop.stdout | default(''))"
+      failed_when: false
+      when:
+        - ctl_action == 'prune'
+        - ctl_kind in ['desktop', 'all']
+      tags: [prune]
+
+    # ---------------------------------------------------------- restore
+    - name: Check this host has a CLI _versions layout
+      ansible.builtin.stat:
+        path: "{{ devin_versions_dir }}"
+      register: snap_versions_dir
+      tags: [restore]
+
+    - name: Check this host has devin-desktop installed
+      ansible.builtin.command: dpkg-query -W -f='${Version}' devin-desktop
+      register: snap_dd_installed
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [restore]
+
+    - name: Restore CLI version from pool
+      ansible.builtin.shell: |
+        export PATH="$HOME/.local/bin:$PATH"
+        set -uo pipefail
+        ver="{{ ctl_version }}"
+        VDIR="{{ devin_versions_dir }}"
+        POOL="{{ gdrive_pool }}/cli"
+        RC="rclone --config {{ rclone_conf }}"
+        if [ -d "$VDIR/$ver" ]; then
+          echo "HAVE_LOCAL $ver"
+        else
+          tmp="$(mktemp -d)"
+          if $RC copyto "$POOL/devin-$ver.tar.gz" "$tmp/v.tar.gz" \
+               && gzip -t "$tmp/v.tar.gz" \
+               && tar -xzf "$tmp/v.tar.gz" -C "$VDIR"; then
+            echo "EXTRACTED $ver"
+          else
+            echo "POOL_MISS $ver"
+            rm -rf "$tmp"
+            exit 1
+          fi
+          rm -rf "$tmp"
+        fi
+        if [ "{{ ctl_apply | bool }}" = "True" ] && [ -d "$VDIR/$ver" ]; then
+          ln -sfn "$VDIR/$ver" "$VDIR/current"
+          echo "ACTIVATED $ver"
+        fi
+        exit 0
+      args:
+        executable: /bin/bash
+      register: snap_restore_cli
+      changed_when: "'EXTRACTED' in (snap_restore_cli.stdout | default('')) or 'ACTIVATED' in (snap_restore_cli.stdout | default(''))"
+      failed_when: false
+      when:
+        - ctl_action == 'restore'
+        - ctl_kind in ['cli', 'all']
+        - snap_versions_dir.stat.isdir | default(false)
+      tags: [restore]
+
+    - name: Verify CLI version after restore
+      ansible.builtin.command: "{{ devin_bin }} --version"
+      register: snap_cli_verify
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when:
+        - ctl_action == 'restore'
+        - ctl_kind in ['cli', 'all']
+        - snap_versions_dir.stat.isdir | default(false)
+      tags: [restore]
+
+    - name: Show CLI verify output
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: {{ snap_cli_verify.stdout | default('') }}"
+      when:
+        - ctl_action == 'restore'
+        - ctl_kind in ['cli', 'all']
+        - snap_versions_dir.stat.isdir | default(false)
+      tags: [restore]
+
+    - name: Resolve desktop deb filenames for version
+      ansible.builtin.shell: |
+        export PATH="$HOME/.local/bin:$PATH"
+        set -uo pipefail
+        ver="{{ ctl_version }}"
+        base="${ver%-*}"
+        POOL="{{ gdrive_pool }}/desktop"
+        RC="rclone --config {{ rclone_conf }}"
+        dd_deb="devin-desktop_${ver}_amd64.deb"
+        $RC lsf "$POOL/" | grep -qx "$dd_deb" \
+          || { echo "POOL_MISS $dd_deb"; exit 1; }
+        ws_deb=$($RC lsf "$POOL/" | grep -E "^windsurf_${base}-[0-9]+_amd64\.deb$" \
+          | sort -V | tail -1)
+        [ -n "$ws_deb" ] || { echo "POOL_MISS windsurf_${base}-*_amd64.deb"; exit 1; }
+        echo "DEBS $dd_deb $ws_deb"
+        exit 0
+      args:
+        executable: /bin/bash
+      register: snap_dd_resolve
+      changed_when: false
+      failed_when: false
+      when:
+        - ctl_action == 'restore'
+        - ctl_kind in ['desktop', 'all']
+        - snap_dd_installed.rc == 0
+      tags: [restore]
+
+    - name: Set desktop deb list fact
+      ansible.builtin.set_fact:
+        snap_dd_debs: >-
+          {{ ((snap_dd_resolve.stdout_lines
+               | select('match', '^DEBS ')
+               | first | default('', true)
+               | regex_replace('^DEBS ', '')
+               | split(' ')) | list) }}
+      when:
+        - ctl_action == 'restore'
+        - ctl_kind in ['desktop', 'all']
+        - snap_dd_installed.rc == 0
+        - "'DEBS ' in (snap_dd_resolve.stdout | default(''))"
+      tags: [restore]
+
+    - name: Fetch desktop debs from pool to rollback dir
+      ansible.builtin.shell: |
+        set -uo pipefail
+        RB="{{ dd_rollback_dir }}"
+        POOL="{{ gdrive_pool }}/desktop"
+        # become:true — the rollback dir is root-owned (created by the
+        # update playbook become:true snapshot task).
+        RBIN="$(command -v rclone 2>/dev/null || true)"
+        [ -z "$RBIN" ] && RBIN="/home/{{ ansible_user }}/.local/bin/rclone"
+        [ -x "$RBIN" ] || { echo "NO_RCLONE"; exit 1; }
+        RC="$RBIN --config {{ rclone_conf }}"
+        mkdir -p "$RB"
+        for deb in {{ snap_dd_debs | join(' ') }}; do
+          $RC copyto "$POOL/$deb" "$RB/$deb" \
+            && echo "FETCHED $deb" || { echo "FETCH_FAIL $deb"; exit 1; }
+        done
+        exit 0
+      args:
+        executable: /bin/bash
+      become: true
+      register: snap_dd_fetch
+      changed_when: "'FETCHED' in (snap_dd_fetch.stdout | default(''))"
+      failed_when: false
+      when:
+        - ctl_action == 'restore'
+        - ctl_kind in ['desktop', 'all']
+        - snap_dd_debs is defined
+      tags: [restore]
+
+    - name: Apply desktop downgrade from fetched debs
+      ansible.builtin.shell: |
+        set -e
+        RB="{{ dd_rollback_dir }}"
+        paths=""
+        for deb in {{ snap_dd_debs | join(' ') }}; do paths="$paths $RB/$deb"; done
+        apt-get install -y --allow-downgrades $paths
+      args:
+        executable: /bin/bash
+      become: true
+      register: snap_dd_apply
+      changed_when: snap_dd_apply.rc == 0
+      failed_when: snap_dd_apply.rc != 0
+      when:
+        - ctl_action == 'restore'
+        - ctl_kind in ['desktop', 'all']
+        - ctl_apply | bool
+        - snap_dd_debs is defined
+      tags: [restore]
+
+    - name: Show desktop version after restore
+      ansible.builtin.command: dpkg-query -W -f='${Version}' devin-desktop
+      register: snap_dd_verify
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      become: true
+      when:
+        - ctl_action == 'restore'
+        - ctl_kind in ['desktop', 'all']
+        - snap_dd_installed.rc == 0
+      tags: [restore]
+
+    - name: Show desktop verify output
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: devin-desktop {{ snap_dd_verify.stdout | default('') }} (wanted {{ ctl_version }})"
+      when:
+        - ctl_action == 'restore'
+        - ctl_kind in ['desktop', 'all']
+        - snap_dd_installed.rc == 0
+      tags: [restore]

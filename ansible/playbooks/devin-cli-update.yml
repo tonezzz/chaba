@@ -30,6 +30,13 @@
 # Portable hosts (tony-macbook, mn01) sleep/off-net is normal — an
 # unreachable host fails the run's recap; --limit the reachable set or
 # re-run for the stragglers.
+#
+# gdrive snapshot pool: post_tasks upload each transition version dir
+# (deterministic tar -> gdrive:backups/devin-snapshots/cli/) so rollback
+# survives local version pruning; the rescue block fetches from the pool
+# when the pre-update dir is missing. Pool ops: devin-snapshot-ctl.yml.
+# Upload/prune are best-effort (failed_when:false) — local _versions
+# remains the primary rollback.
 
 - import_playbook: preflight.yml
   vars:
@@ -47,6 +54,13 @@
   vars:
     devin_bin: "{{ ansible_facts.env.HOME }}/.local/bin/devin"
     devin_versions_dir: "{{ ansible_facts.env.HOME }}/.local/share/devin/cli/_versions"
+    # Shared gdrive snapshot pool — version dirs are pure vendor payload
+    # (bin/libexec/share), identical across hosts, so one tarball per
+    # version serves the whole fleet's rollback. See
+    # playbooks/devin-snapshot-ctl.yml for manual pool operations.
+    gdrive_pool: "gdrive:backups/devin-snapshots"
+    rclone_conf: "{{ ansible_facts.env.HOME }}/.config/rclone/rclone.conf"
+    cli_pool_keep: 3
 
   tasks:
     - name: Check devin binary present
@@ -152,6 +166,33 @@
               installer manually (cli.devin.ai/install.sh).
           tags: [verify]
       rescue:
+        - name: Fetch pre-update version from gdrive pool when dir missing
+          ansible.builtin.shell: |
+            set -uo pipefail
+            export PATH="$HOME/.local/bin:$PATH"
+            ver="{{ devin_before | default('') }}"
+            [ -n "$ver" ] || { echo "NO_VERSION"; exit 0; }
+            [ -d "{{ devin_versions_dir }}/$ver" ] && { echo "HAVE_LOCAL $ver"; exit 0; }
+            [ -d "{{ devin_versions_dir }}" ] || { echo "NO_VERSIONS_DIR"; exit 0; }
+            command -v rclone >/dev/null || { echo "NO_RCLONE"; exit 0; }
+            tmp="$(mktemp -d)"
+            if rclone --config "{{ rclone_conf }}" copyto \
+                 "{{ gdrive_pool }}/cli/devin-$ver.tar.gz" "$tmp/v.tar.gz" \
+                 && gzip -t "$tmp/v.tar.gz" \
+                 && tar -xzf "$tmp/v.tar.gz" -C "{{ devin_versions_dir }}"; then
+              echo "RESTORED $ver"
+            else
+              echo "POOL_MISS $ver"
+            fi
+            rm -rf "$tmp"
+            exit 0
+          args:
+            executable: /bin/bash
+          register: cli_pool_restore
+          changed_when: "'RESTORED' in (cli_pool_restore.stdout | default(''))"
+          failed_when: false
+          tags: [always]
+
         - name: Check pre-update version dir exists for rollback
           ansible.builtin.stat:
             path: "{{ devin_versions_dir }}/{{ devin_before | default('') }}"
@@ -198,6 +239,96 @@
             devin_before | default('') | length > 0
             and devin_before in (devin_rollback_version.stdout | default(''))
           tags: [always]
+
+  # gdrive snapshot pool sync — best-effort insurance, never fails the
+  # update: local _versions dirs are the primary rollback, the pool is
+  # the fallback for pruned/missing dirs (see rescue task above).
+  # Skipped automatically under --check (command/shell tasks don't run).
+  post_tasks:
+    - name: Check rclone + gdrive remote available
+      ansible.builtin.shell: |
+        export PATH="$HOME/.local/bin:$PATH"
+        command -v rclone >/dev/null \
+          && rclone --config "{{ rclone_conf }}" listremotes 2>/dev/null \
+               | grep -qx 'gdrive:' \
+          && echo GDRIVE_OK || echo NO_GDRIVE
+      register: cli_gdrive_probe
+      changed_when: false
+      failed_when: false
+      tags: [snapshot]
+
+    - name: Upload CLI version dirs to gdrive snapshot pool
+      ansible.builtin.shell: |
+        export PATH="$HOME/.local/bin:$PATH"
+        set -uo pipefail
+        POOL="{{ gdrive_pool }}/cli"
+        RC="rclone --config {{ rclone_conf }}"
+        rc=0
+        $RC mkdir "$POOL" 2>/dev/null || true
+        for ver in "{{ devin_before | default('') }}" "{{ devin_after | default('') }}"; do
+          [ -n "$ver" ] || continue
+          [ -d "{{ devin_versions_dir }}/$ver" ] || { echo "SKIP $ver (no local dir)"; continue; }
+          if $RC lsf "$POOL/" 2>/dev/null | grep -qx "devin-$ver.tar.gz"; then
+            echo "SKIP $ver (already pooled)"
+            continue
+          fi
+          echo "UPLOAD $ver"
+          if tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner \
+               -cf - -C "{{ devin_versions_dir }}" "$ver" \
+               | gzip -n \
+               | $RC rcat "$POOL/devin-$ver.tar.gz"; then
+            echo "UPLOADED $ver"
+          else
+            echo "UPLOAD_FAIL $ver"
+            rc=1
+          fi
+        done
+        exit $rc
+      args:
+        executable: /bin/bash
+      register: cli_pool_upload
+      changed_when: "'UPLOADED' in (cli_pool_upload.stdout | default(''))"
+      failed_when: false
+      when: "'GDRIVE_OK' in (cli_gdrive_probe.stdout | default(''))"
+      tags: [snapshot]
+
+    - name: Warn when CLI snapshot pool sync failed
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: gdrive snapshot upload failed —
+          local rollback still works, pool coverage has a gap.
+          {{ cli_pool_upload.stderr | default('') }}
+      when:
+        - "'GDRIVE_OK' in (cli_gdrive_probe.stdout | default(''))"
+        - cli_pool_upload.rc | default(0) != 0
+      tags: [snapshot]
+
+    - name: Prune CLI snapshot pool to newest {{ cli_pool_keep }} versions
+      ansible.builtin.shell: |
+        export PATH="$HOME/.local/bin:$PATH"
+        set -uo pipefail
+        POOL="{{ gdrive_pool }}/cli"
+        RC="rclone --config {{ rclone_conf }}"
+        KEEP="{{ cli_pool_keep }}"
+        files="$($RC lsf "$POOL/" 2>/dev/null \
+          | grep -E '^devin-[0-9][0-9.]*\.tar\.gz$' | sort -V)"
+        [ -z "$files" ] && { echo "pool empty"; exit 0; }
+        n=$(printf '%s\n' "$files" | wc -l)
+        [ "$n" -le "$KEEP" ] && { echo "pool ok ($n <= $KEEP)"; exit 0; }
+        printf '%s\n' "$files" | head -n "-$KEEP" | while IFS= read -r f; do
+          [ -n "$f" ] || continue
+          echo "PRUNE $f"
+          $RC deletefile "$POOL/$f" 2>/dev/null \
+            || echo "prune miss/race: $f"
+        done
+        exit 0
+      args:
+        executable: /bin/bash
+      register: cli_pool_prune
+      changed_when: "'PRUNE ' in (cli_pool_prune.stdout | default(''))"
+      failed_when: false
+      when: "'GDRIVE_OK' in (cli_gdrive_probe.stdout | default(''))"
+      tags: [snapshot]
 
 - import_playbook: preflight.yml
   vars:
