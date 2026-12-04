@@ -537,6 +537,22 @@ jobs:
     via mddb-vector-reindex.service(.d) — lost with that host 2026-10-12;
     declared here 2026-10-22 (OPS-0763). Same script stays wired to
     mddb.service ExecStartPost + mddb-embed-probe on idc03.
+- id: mddb-ops-daily-restart
+  name: MDDB ops-bank daily restart — bbolt freelist/RSS hygiene
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 04:30:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/mddb/ops-daily-restart.sh
+  note: >-
+    MEM-1701 decision (a+c, Tony 2026-12-04): the ops bank regrows write
+    stalls within ~24h under host-logs/telemetry load (62G DB, GC thrash at
+    GOMEMLIMIT=2000MiB). Weekly mddb-restart.timer (Sun 05:00, all banks,
+    host-local unit) can't hold that cadence, so ops gets a scoped daily
+    restart. Script skips while mddb-backup runs and health-gates on :11026.
+    Sunday overlap is harmless — ops restart at 04:30, full-bank restart at
+    05:00. Long-term fix is host-logs retention (MEM-1730 follow-up).
 - id: embed-lane-news
   name: Embed lane — news title vectors (nomic) refresh
   host: idc03
