@@ -97,3 +97,10 @@ git -C ~/CascadeProjects/chaba show origin/master:.agents/skills/ansible-first/S
   returns to ~1 minute. Do not mistake it for a hang.
 - Idempotency is the proof the fleet is converged: a second `--check` must show
   `changed=0` on every host.
+- `ansible.builtin.shell`/`command` arg-splitting rejects two constructs with
+  `failed at splitting arguments, either an unbalanced jinja2 block or quotes`
+  (verified 2026-12-04, devin-snapshot pool playbooks): bash array-length
+  `${#arr[@]}` — rewrite with `printf | wc -l` / `head -n -N` pipelines instead
+  of `mapfile`+indexed loops — and apostrophes inside `#` comments in the
+  script text (the splitter counts quotes naively, even in comments; keep
+  shell comments apostrophe-free or move prose to the task name/YAML comment).

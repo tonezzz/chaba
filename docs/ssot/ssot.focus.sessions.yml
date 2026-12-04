@@ -457,6 +457,38 @@ sessions:
       - MDDB mddb MCP add_document writes to different instance than production /add API — verify via /get before trusting MCP writes on ada-cms-* collections
       - ansible become works fleet-wide via vaulted ansible_become_password (inventory/host_vars/*/vault.yml) — remote NM/service fixes need no physical access
       - job-health-sweep card notes are only as fresh as the sweep's last completed run — verify journals before acting on failure lists
+  - date: "2026-12-04"
+    focus: Devin fleet self-update automation — CLI+Desktop converge, rollback, gdrive snapshot pool
+    source: Tony requests — "update Devin everywhere using Ansible", "also update the desktops", "make this automatic with verification and roll back", "cache and share snapshot control by ansible via gdrive", "any tidy up?", "close"
+    plan:
+      - Update devin CLI fleet-wide via ansible
+      - Update Devin Desktop (.deb) on all desktops
+      - Automate daily with verification + rollback
+      - Share/cache rollback snapshots via gdrive
+    done:
+      - ansible/playbooks/devin-cli-update.yml created — devin update under script-PTY on devin_cli_hosts (7 hosts); fleet converged to 3000.16.11 then 3000.16.16 (45168df4ef2)
+      - ansible/playbooks/devin-desktop-update.yml created — apt state=latest on devin-desktop+windsurf for devin_desktop_hosts (4 hosts); converged to 3.16.16-1796313491 (f485d367d9b, 30c4b74a99d)
+      - block/rescue rollback both playbooks: CLI repoints _versions/current symlink; desktop apt-get --allow-downgrades from ~/.local/share/devin-desktop-rollback/ deb snapshots (89b268d7a01)
+      - scripts/devin/devin-fleet-update.sh wrapper + devin-fleet-update job in ssot.jobs.yml — daily 05:40 on tony_dell, ping-probe + --limit, preflight_fail_fast=false; timer installed via render-jobs.py, next run 2026-12-05 05:40 (89b268d7a01)
+      - gdrive snapshot pool gdrive:backups/devin-snapshots/{cli,desktop} — post_tasks upload (deterministic tar / deb sync) + prune keep-3; rescue paths fall back to pool; new devin-snapshot-ctl.yml for list/prune/restore (55af22aa76e)
+      - Verified end-to-end on tony-dell: real uploads (98.5MB cli tarball, 5 debs), tarball download integrity, desktop restore-fetch round-trip
+      - Job evidence: docs/ssot/jobs/infrastructure/2026-12-03-devin-cli-fleet-update.yml, 2026-12-03-devin-desktop-fleet-update.yml, 2026-12-04-devin-fleet-update-automation.yml, 2026-12-04-devin-snapshot-gdrive-pool.yml
+      - Worktree chaba-wt-devin-cli-update removed, branch merged+deleted; ssot.jobs.yml note updated for pool fallback (2a96e80d25d)
+    follow_up:
+      - First scheduled devin-fleet-update run 2026-12-05 05:40 +07 — confirm job-health-sweep stays quiet; pool fills to keep-3 over coming releases
+      - idc03 ambient load_high (~11-14 vs limit 8) observed during verifies — unrelated runner load, watch if persistent
+      - Desktop hosts keep running old build until Devin Desktop relaunch — expected, no action needed
+    next_action: None — all requests completed and verified; monitor first scheduled run tomorrow
+    decisions:
+      - id: devin-fleet-daily-0540
+        title: Daily 05:40 fleet converge — after restic backup window, before 08:50 ansible-host-software audit verifies post-update state for free
+      - id: snapshot-pool-shared-by-version
+        title: gdrive pool keyed by version not host — vendor artifacts identical across fleet; first uploader wins via rclone dedup
+      - id: snapshot-upload-best-effort
+        title: Pool upload/prune failed_when:false — gdrive outage degrades coverage but never fails an otherwise-good update; local rollback stays primary
+    kb_items:
+      - docs/kb/ansible-fleet-change-procedure.md "Lessons that generalise" — shell arg-splitter rejects ${#arr[@]} and apostrophes in # comments
+      - rclone+gdrive remote exists on all 11 devin hosts but binary path varies (~/.local/bin vs /usr/bin, absent from non-login PATH) — export PATH or resolve RBIN in every rclone shell task; become:true rescue paths need /home/<user>/.local/bin fallback
 
 related_files:
   - docs/ssot/ssot.focus.current.yml
