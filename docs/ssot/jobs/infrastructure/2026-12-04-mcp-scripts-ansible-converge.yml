@@ -25,7 +25,8 @@ layout:
     tony-macbook: "all shared; local-exec wrappers are dormant (mcp_config uses only *-ssh.sh + allowlists)"
     idc02: "mcp-allowlist.py + mcp-debug-ssh.sh only — opencode/eval lanes, no mcp_config.json"
 
-playbook: ansible/playbooks/deploy-mcp-scripts.yml
+playbook:
+  path: ansible/playbooks/deploy-mcp-scripts.yml
   hosts: "tony-dell,tony-macbook,tony-omen,idc03,idc02 (matrix-enforced; refuses unlisted hosts)"
   flow: >
     per-host mcp_scripts_matrix -> resolve each name to host override else
