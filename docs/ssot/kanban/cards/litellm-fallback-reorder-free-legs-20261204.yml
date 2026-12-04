@@ -1,7 +1,7 @@
 id: litellm-fallback-reorder-free-legs-20261204
 title: LiteLLM fallback reorder — $0 legs before paid or-gemini in degraded chains
 column: doing
-updated: 2026-12-04 12:46
+updated: 2026-12-04 13:08
 brief: Reorder router_settings.fallbacks in stacks/idc03/litellm/config.yaml so degraded-mode traffic tries $0-capable
   legs (Cloudflare Workers AI, OR :free, local ollama) before paid or-gemini-* legs where quality permits; mirror
   in ssot.llm-gateway.yml. Triggered by the 2026-12-04 outage where every text lane burned the OR bench key ahead
@@ -99,6 +99,18 @@ comms:
   from: devin
   text: 'dispatch started on idc02 worktree. Plan: drift-check deployed config.yaml vs repo, run cf-* tool-call
     hard gate, reorder fallbacks per class principles, deploy via deploy.sh, verify + mirror SSOT.'
+- at: 2026-12-04 13:08
+  from: devin
+  text: 'DONE — fallbacks reordered, deployed via deploy.sh, live-verified. HARD GATE: cf-qwen38-27b + cf-gpt-oss-120b
+    BOTH returned valid tool_calls through the gateway (finish_reason=tool_calls, correct fn+args) → proven-$0 for
+    agentic chains.
+
+
+    PER-CLASS ORDER (paid google still 402-dead rn, lite-free 429, kkmac force_deny — live verification below is
+    a REAL degraded-state test):
+
+    • AGENTIC tool-call/gemini-3.5-flash-lite/chat: paid/free/or quality kept; cf-* BEFORE first paid or-* leg (eval
+    pass); kkma'
 ref: OPS-1723
 claim:
   since: 2026-12-04 12:42
