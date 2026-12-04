@@ -1,11 +1,19 @@
 ---
-code_quality_version: "1.0"
+code_quality_version: "1.1"
 monitored_codebases:
   - path: "infra/ansible"
     max_file_lines: 500
     require_documentation: true
   - path: "scripts"
     enforce_pep8: true
+  - path: "."
+    check_dependencies: true
+    dependency_files:
+      - "requirements.txt"
+      - "pyproject.toml"
+      - "package.json"
 lint_rules:
   - "no-hardcoded-credentials"
   - "require-idempotent-tasks"
+  - "require-pinned-dependencies"
+  - "no-deprecated-libraries"

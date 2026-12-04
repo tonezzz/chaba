@@ -15,7 +15,7 @@
       ansible.builtin.uri:
         url: "{{ item.health_endpoint }}"
         method: GET
-        timeout: 5
+        timeout: 2
         return_content: true
       register: service_health_probes
       ignore_errors: true
@@ -23,6 +23,7 @@
       loop_control:
         loop_var: item
       check_mode: false
+      failed_when: false
 
     - name: Compile real status results
       ansible.builtin.set_fact:

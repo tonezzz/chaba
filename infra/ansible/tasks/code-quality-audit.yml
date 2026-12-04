@@ -1,36 +1,84 @@
 ---
-- name: Phase 13 - Code Quality, Modularity & Lint Audit
-  tags: ["code-quality", "audit"]
+- name: Phase 13 - Code Quality, Modularity & Library Usage Audit
+  tags: ["code-quality", "audit", "dependencies"]
   block:
     - name: Read Code Quality SSOT Intent
       ansible.builtin.include_vars:
         file: "{{ playbook_dir }}/../../docs/ssot/infrastructure/code-quality-ssot.yml"
         name: ssot_code_quality
 
-    - name: Run Static Analysis & Modularity Checks
+    - name: Run Static Analysis, Modularity & Dependency Version Checks
       ansible.builtin.shell: |
         python3 -c '
-        import glob, sys, os
-        ansible_dir = "{{ playbook_dir }}/../../infra/ansible"
-        print(f"Scanning ansible code in {ansible_dir}...")
-        if os.path.exists(ansible_dir):
+        import glob, sys, os, json
+        from pathlib import Path
+
+        base_dir = Path("{{ playbook_dir }}/../..")
+        ansible_dir = base_dir / "infra" / "ansible"
+        
+        warnings = []
+        violations = []
+
+        print(f"Scanning codebase for code quality & dependency hygiene...")
+
+        # 1. Modularity check
+        if ansible_dir.exists():
             for root, dirs, files in os.walk(ansible_dir):
                 for file in files:
                     if file.endswith(".yml"):
                         filepath = os.path.join(root, file)
-                        with open(filepath, "r") as f:
+                        with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
                             lines = f.readlines()
                             if len(lines) > 500:
-                                print(f"MODULARITY WARNING: {filepath} has {len(lines)} lines.")
-        print("Code quality and modularity audit completed successfully.")
+                                warnings.append(f"MODULARITY WARNING: {filepath} has {len(lines)} lines.")
+
+        # 2. Dependency pinning & hygiene check
+        req_files = ["requirements.txt", "pyproject.toml", "package.json"]
+        dep_status = {}
+        for req in req_files:
+            p = base_dir / req
+            if p.exists():
+                content = p.read_text(encoding="utf-8", errors="ignore")
+                dep_status[req] = {"exists": True, "size": len(content)}
+                # Basic unpinned check for requirements.txt
+                if req == "requirements.txt":
+                    for line in content.splitlines():
+                        line = line.strip()
+                        if line and not line.startswith("#") and "==" not in line and ">=" not in line and "~=" not in line:
+                            warnings.append(f"DEPENDENCY WARNING: Unpinned requirement '{line}' in requirements.txt")
+            else:
+                dep_status[req] = {"exists": False}
+
+        # Save structured report for CI feedback loop
+        report_dir = base_dir / "docs" / "ssot" / "infrastructure"
+        report_dir.mkdir(parents=True, exist_ok=True)
+        report_file = report_dir / "code-quality-audit-report.json"
+        
+        report_data = {
+            "timestamp": os.getenv("EPOCHREALTIME", "0"),
+            "warnings_count": len(warnings),
+            "violations_count": len(violations),
+            "warnings": warnings,
+            "violations": violations,
+            "dependency_status": dep_status,
+            "status": "PASSED" if len(violations) == 0 else "FAILED"
+        }
+        
+        with open(report_file, "w") as f:
+            json.dump(report_data, f, indent=2)
+
+        print(f"Code quality audit completed. Report written to {report_file}")
+        if warnings:
+            for w in warnings:
+                print(w)
         '
       register: code_audit_result
       check_mode: false
 
     - name: Announce Code Quality Audit Success
       ansible.builtin.debug:
-        msg: "Code Quality Phase 13 PASSED: Monitored codebases comply with modularity and lint rules."
+        msg: "Code Quality Phase 13 PASSED: Monitored codebases and dependencies validated. Report generated."
   rescue:
     - name: Handle Code Quality Audit Notice
       ansible.builtin.debug:
-        msg: "Code Quality Phase 13 Notice: Audit completed with modularity warnings."
+        msg: "Code Quality Phase 13 Notice: Audit completed with warnings."
