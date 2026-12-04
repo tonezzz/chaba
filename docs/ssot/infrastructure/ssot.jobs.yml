@@ -2739,6 +2739,24 @@ jobs:
     install with render-jobs.py --host tony_dell --ids aihub-credit-usage-sweep
     --install.'
 
+- id: mem-trend-tony-dell
+  name: Memory trend snapshot (tony-dell memory-pressure-dig)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* *:17:00'
+  persistent: true
+  timeout: 5m
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/memory-pressure-dig.yml'
+  exec: /bin/bash -c 'cd %h/CascadeProjects/chaba/ansible && /usr/bin/ansible-playbook -i inventory/hosts.yml playbooks/memory-pressure-dig.yml --limit tony-dell -c local -e mem_trend_file=%h/.local/state/mem-trend/mem-trend.jsonl'
+  note: 'Hourly memory snapshot for MEM-1724 (tony-dell swap exhaustion /
+    chrome OOM kills): runs the read-only memory-pressure-dig playbook
+    against localhost (-c local — ssh-to-self over tailnet has no key path,
+    OPS-0019) and appends one jsonl line per run (mem/swap avail, PSI
+    avg300, ts) to ~/.local/state/mem-trend/mem-trend.jsonl. Trend data
+    decides whether pressure is chronic or spike-driven before touching
+    earlyoom thresholds or chrome workload. Declare + render + install
+    with render-jobs.py --host tony_dell --ids mem-trend-tony-dell --install.'
+
 - id: runner-tools-converge
   name: Runner tools converge (pinned tools check/apply/audit)
   host: tony_dell

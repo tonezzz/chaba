@@ -92,6 +92,15 @@
       changed_when: false
       failed_when: false
 
+    - name: PSI avg300 values (some/full)
+      ansible.builtin.shell: |
+        awk '/^some/{for(i=1;i<=NF;i++)if($i~/^avg300=/){split($i,a,"=");s=a[2]}}
+             /^full/{for(i=1;i<=NF;i++)if($i~/^avg300=/){split($i,a,"=");f=a[2]}}
+             END{print s, f}' /proc/pressure/memory
+      register: dig_psi_avg300
+      changed_when: false
+      failed_when: false
+
     - name: ollama loaded models (empty when not installed)
       ansible.builtin.command: ollama ps
       register: dig_ollama
@@ -117,14 +126,28 @@
       ansible.builtin.debug:
         var: mem_dig_report
 
+    - name: Ensure trend dir exists (controller-side, opt-in)
+      ansible.builtin.file:
+        path: "{{ mem_trend_file | dirname }}"
+        state: directory
+      delegate_to: localhost
+      become: false
+      when: mem_trend_file is defined
+
     - name: Append trend sample (controller-side, opt-in)
       ansible.builtin.lineinfile:
         path: "{{ mem_trend_file | default(omit) }}"
         line: >-
           {{ {'ts': ansible_date_time.iso8601, 'host': inventory_hostname,
                'mem_available_mb': (ansible_facts.memory_mb.nocache.free | default(0)),
-               'mem_total_mb': (ansible_facts.memory_mb.real.total | default(0))} | to_json }}
+               'mem_total_mb': (ansible_facts.memory_mb.real.total | default(0)),
+               'swap_used_mb': (ansible_facts.memory_mb.swap.used | default(0)),
+               'swap_total_mb': (ansible_facts.memory_mb.swap.total | default(0)),
+               'psi_some_avg300': ((dig_psi_avg300.stdout | default('0 0')
+                   | regex_replace('^\\s+', '') | split)[0] | float),
+               'psi_full_avg300': ((dig_psi_avg300.stdout | default('0 0')
+                   | regex_replace('^\\s+', '') | split)[1] | float)} | to_json }}
         create: true
       delegate_to: localhost
-      run_once: false
+      become: false
       when: mem_trend_file is defined
