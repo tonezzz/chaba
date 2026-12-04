@@ -1,7 +1,7 @@
 id: ansible-mcp-scripts-converge
 title: 'ansible: converge ~/.config/devin/mcp-scripts + helper scripts into repo-managed state'
-column: doing
-updated: 2026-12-04 15:14
+column: done
+updated: 2026-12-04 15:15
 priority: medium
 tags:
 - ansible
@@ -35,13 +35,14 @@ spec: 'GAP (found 2026-12-03): the GitHub MCP fix (GITHUB_TOOLSETS=default,actio
   changes survive rebuild.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: con01
   attempts: 1
   sweep:
     stale_running: 2026-12-04 15:14
+  verified: true
 ref: DEV-1728
 comms:
 - at: 2026-12-04 14:04
@@ -91,5 +92,19 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261204-140620-gap-found-2026-12-03-the-githu no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-04 15:15
+  from: chaba
+  text: 'merge-sweep: merged b85b710c (dispatch/20261204-140620-gap-found-2026-12-03-the-githu from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261204-140620-gap-found-2026-12-03-the-githu.md)
+    — auto-closed'
+- at: 2026-12-04 15:15
+  from: local
+  text: 'pub milestone: card verified: ansible-mcp-scripts-converge on idc03 — merged b85b710c (dispatch/20261204-140620-gap-found-2026-12-03-the-githu
+    from con01) -> origin/master — verified — auto- — merged b85b710c (dispatch/20261204-140620-gap-found-2026-12-03-the-githu
+    from con01) -> origin/master — verified — auto-closed [evt-92e45afb49cd6e28]'
 claim:
   since: 2026-12-04 14:04
+auto_close:
+  by: merge-sweep
+  at: 2026-12-04 15:15
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261204-140620-gap-found-2026-12-03-the-githu.md
