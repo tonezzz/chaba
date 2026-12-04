@@ -92,6 +92,17 @@ CONVERGES = [
     ("playbooks/wifi-profiles.yml", "tony-dell", "wifi_apply"),
     ("playbooks/wifi-profiles.yml", "tony-omen", "wifi_apply"),
     ("playbooks/wifi-profiles.yml", "mn01", "wifi_apply"),
+    # ollama model catalog (card ansible-ollama-model-catalog): per-host
+    # /api/tags vs docs/ssot/infrastructure/ssot.ollama-models.yml; pulls
+    # missing declared models on apply. command-class uri pulls are NOT
+    # auto-appliable — digests stay manual-apply. kk-mac runs over its
+    # tailnet ollama API (no ssh).
+    ("playbooks/ollama-models.yml", "idc02", "ollama_models_apply"),
+    ("playbooks/ollama-models.yml", "idc03", "ollama_models_apply"),
+    ("playbooks/ollama-models.yml", "con01", "ollama_models_apply"),
+    ("playbooks/ollama-models.yml", "tony-dell", "ollama_models_apply"),
+    ("playbooks/ollama-models.yml", "tony-omen", "ollama_models_apply"),
+    ("playbooks/ollama-models.yml", "kk-mac", "ollama_models_apply"),
 ]
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these

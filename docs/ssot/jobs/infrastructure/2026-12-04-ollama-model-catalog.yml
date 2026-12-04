@@ -1,0 +1,86 @@
+---
+title: Ollama model catalog SSOT + converge playbook — close the litellm silent-fallback gap
+subtitle: Card ansible-ollama-model-catalog; gap found during ADA-1697 (hand-pulled moondream on tony-omen mid-incident)
+icon: database
+date: 2026-12-04
+card: ansible-ollama-model-catalog
+status: deployed-pending-merge
+
+context:
+  trigger: >-
+    GAP found 2026-12-04 during ADA-1697: litellm fallback chains assume
+    models exist on specific hosts' ollama endpoints, but nothing declared
+    which models live where. A missing model = silent fallback failure.
+  audit: >-
+    Live /api/tags audited 2026-12-04: tony-omen 19 models (binds *),
+    tony-dell 3 (loopback-only bind), kk-mac 5 (0.0.0.0 tailnet, member
+    device no-ssh), idc03 4 (tailscale-IP bind only), idc02 2 (tailscale-IP
+    bind), con01 1 (tailscale-IP bind), mn01 none. litellm ollama legs in
+    stacks/idc03/litellm/config.yaml resolve: omen direct
+    (100.75.102.88:11434) for llama3.2:3b + moondream; kk-mac admission
+    shim (127.0.0.1:11447) for qwen3:8b; tony-dell ssh tunnel
+    (127.0.0.1:11446) for qwen2.5:7b-instruct + nomic-embed-text; idc03
+    local ollama (100.102.134.91:11434) for the second nomic-embed leg;
+    colab worker (127.0.0.1:11434, ephemeral) for gemma3:12b.
+
+changes:
+  - "docs/ssot/infrastructure/ssot.ollama-models.yml — NEW catalog:
+    litellm_endpoints api_base->host map, per-host endpoint/tailnet_ip/
+    extras_policy/models[] with role, keep_alive intent, gpu note,
+    used_by leg references. mn01 declared enabled:false (no ollama)."
+  - "ansible/playbooks/ollama-models.yml + tasks/ollama-models-converge.yml
+    — NEW converge playbook, two plays: ollama_managed (ssh hosts) and
+    ollama_remote (kk-mac via play-level ansible_connection:local +
+    tailnet API). uri GET /api/tags diff vs catalog; POST /api/pull for
+    missing declared models on apply (async 3h — GB pulls); extras
+    reported, never removed; DRIFT-AUDIT verdict per host; idc03
+    additionally runs the catalog-check script and folds dangling legs
+    into its verdict."
+  - "ansible/inventory/hosts.yml — new ollama_managed (idc02,idc03,con01,
+    tony-dell,tony-omen) and ollama_remote (kk-mac) groups."
+  - "scripts/ops/ollama-catalog-check.py — NEW: static validation that
+    every ollama leg in config.yaml resolves api_base->host->declared
+    model (dangling refs = drift; colab ephemeral skipped); --live mode
+    diffs /api/tags fleet-wide both directions."
+  - "scripts/ops/converge-check.py — 6 new CONVERGES pairs
+    (ollama-models.yml x {idc02,idc03,con01,tony-dell,tony-omen,kk-mac},
+    apply var ollama_models_apply). uri pulls are command-class so
+    phase-2 auto-apply refuses them — digests stay manual-apply."
+  - "docs/ssot/ssot.index.yml — registered the new SSOT file (x2 sections)."
+
+decisions:
+  - "extras_policy per host: strict (idc02/idc03/con01/tony-dell — every
+    live model must be declared) vs report (tony-omen experiment host,
+    kk-mac member device — undeclared extras reported, not drifted).
+    Rationale: omen has 15 hand-pulled experiment models; strict there
+    would card drift permanently."
+  - "Pulls go through POST /api/pull (HTTP), not `ollama pull` CLI —
+    idc02/idc03/omen have no ollama CLI on PATH; HTTP is uniform and
+    also covers ssh-less kk-mac."
+  - "keep_alive/gpu fields are informational only — ollama has no
+    per-model keep_alive in the model store; recorded for audit, not
+    enforced."
+  - "litellm leg check lives on the idc03 play only (gateway host owns
+    config.yaml) so a dangling leg cards idc03's digest, not every host."
+
+verification:
+  - "python3 scripts/ops/ollama-catalog-check.py -> 12 ollama legs, 0
+    dangling, verdict=clean. --live diffs all reachable hosts."
+  - "ansible-playbook --check run from tony-dell controller against all
+    6 catalog hosts: all DRIFT-AUDIT drift=no (catalog matches live);
+    tony-omen correctly reports 15 undeclared extras under report policy."
+  - "Drift path proven: doctored catalog copy on tony-dell /tmp added a
+    bogus declared model -> idc02 verdict drift=yes with correct detail."
+  - "kk-mac remote play verified: ansible_connection:local + uri to
+    100.108.217.17:11434 works without ssh."
+  - "ssot-validate-all: 11765 files, 0 errors."
+
+notes:
+  - "First converge-check run will card any host whose live set diverges;
+    apply command: scripts/ansible-run.sh playbooks/ollama-models.yml
+    --limit <host> -e ollama_models_apply=true"
+  - "idc03 ollama binds tailnet IP only (not loopback) — endpoint declared
+    accordingly; tony-dell loopback-only (refused on tailnet)."
+  - "Registry file docs/ssot/ssot.registry.ssot-infrastructure.yml is
+    already ~4000 assets stale fleet-wide; new file indexed in
+    ssot.index.yml only, registry draft regenerated separately."

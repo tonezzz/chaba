@@ -1,0 +1,173 @@
+# ssot.ollama-models.yml — declared Ollama model catalog per host.
+#
+# GAP closed 2026-12-04 (card ansible-ollama-model-catalog, found during
+# ADA-1697): LiteLLM fallback chains assumed models exist on specific
+# hosts' ollama endpoints, but nothing declared which models live where —
+# moondream had to be hand-pulled on tony-omen mid-incident, and a missing
+# model is a silent fallback failure at 3am.
+#
+# Consumers:
+#   - ansible/playbooks/ollama-models.yml — converge playbook. Per host it
+#     diffs `GET {endpoint}/api/tags` against `models:` + `known_extras:`,
+#     pulls missing declared models via POST /api/pull (apply only,
+#     `ollama_models_apply=true`), and reports undeclared extras — extras
+#     are NEVER auto-removed. Emits DRIFT-AUDIT per host for
+#     scripts/ops/converge-check.py (pairs added 2026-12-04).
+#   - scripts/ops/ollama-catalog-check.py — validates every ollama leg in
+#     stacks/idc03/litellm/config.yaml resolves (api_base -> host ->
+#     declared model) and diffs live /api/tags fleet-wide. The playbook
+#     runs it on idc03 (gateway host) and folds dangling legs into the
+#     idc03 DRIFT-AUDIT verdict.
+#
+# Model fields:
+#   name:       ollama tag as /api/tags reports it (':latest' explicit).
+#               Comparison normalizes a trailing ':latest' so litellm
+#               legs that say `moondream` match `moondream:latest`.
+#   role:       primary | chat | embed | vision | fallback | spare |
+#               experiment — intended use, documentation + audit tag.
+#   keep_alive: intended residency hint ("5m" default, "-1" never unload,
+#               "24h" ...). INFORMATIONAL — ollama has no per-model
+#               keep_alive in the store; residency is driven by
+#               OLLAMA_KEEP_ALIVE env / request params. Recorded so the
+#               intent is auditable; not enforced by the playbook.
+#   gpu:        offload expectation note (e.g. "full offload expected —
+#               8GB+ VRAM", "cpu-only host"). INFORMATIONAL.
+#   used_by:    litellm model_name legs that route here (audit trail).
+#
+# Host fields:
+#   endpoint:        base URL the converge playbook queries ON the host.
+#                    tony-dell binds loopback only; idc02/idc03/con01 bind
+#                    their tailscale IP; tony-omen binds *; kk-mac 0.0.0.0.
+#   tailnet_ip:      host tailnet IP — --live fallback when the endpoint
+#                    is loopback-bound and the check runs off-host.
+#   extras_policy:   strict  -> undeclared live models = drift
+#                    report  -> undeclared live models reported, not drift
+#                    (experiment hosts where Tony hand-pulls freely)
+#   enabled: false   -> host declared but not managed (audit note only)
+#
+# litellm_endpoints maps each api_base used by ollama legs in
+# stacks/idc03/litellm/config.yaml to the catalog host it lands on.
+# `colab` is the ephemeral Colab T4 worker (reverse-ssh onto idc03
+# loopback :11434) — excluded from drift; when the session dies the leg
+# falls through by design.
+
+id: ssot.ollama-models
+title: Ollama Model Catalog
+subtitle: Declared per-host pulled models, roles, and LiteLLM leg resolution
+icon: "\U0001f9e0"
+version: 1
+maintainer: tony
+status: active
+category: infrastructure
+
+litellm_endpoints:
+  http://100.75.102.88:11434: tony-omen        # direct tailnet
+  http://127.0.0.1:11447: kk-mac              # kkmac-admission-shim.service (fail-fast gate)
+  http://127.0.0.1:11446: tony-dell           # tonydell-ollama-tunnel.service (ssh -L)
+  http://100.102.134.91:11434: idc03         # idc03 local ollama (embed LB leg)
+  http://127.0.0.1:11434: colab               # ephemeral Colab worker — not drift-tracked
+
+hosts:
+  tony-omen:
+    tailnet_ip: 100.75.102.88
+    endpoint: http://127.0.0.1:11434   # binds *:11434; loopback on-host
+    extras_policy: report              # experiment host — Tony hand-pulls
+    gpu: "RTX-class GPU present; 30B q4 models partially offload"
+    models:
+      - name: llama3.2:3b
+        role: fallback
+        used_by: [ollama-llama3.2]     # last-resort leg in most chains
+      - name: moondream:latest
+        role: vision
+        used_by: [ollama-moondream]    # `vision` fallback chain
+      - name: bge-m3:latest
+        role: embed
+        note: embed-pool primary upstream (100.75.102.88:11434)
+      - name: qwen3:8b
+        role: spare
+        note: pulled for local experiments; no litellm leg points here
+
+  tony-dell:
+    tailnet_ip: 100.68.142.13
+    endpoint: http://127.0.0.1:11434   # loopback-only bind (refused on tailnet)
+    extras_policy: strict
+    gpu: "GPU present; batch/chat offload host"
+    models:
+      - name: qwen2.5:7b-instruct
+        role: chat
+        used_by: [ollama-qwen7b, chat-local]   # via idc03 :11446 tunnel
+      - name: nomic-embed-text:latest
+        role: embed
+        used_by: [ollama-nomic-embed]          # second LB leg via :11446
+      - name: llama3.2:3b
+        role: spare
+        note: pulled, no litellm leg — kept as local spare
+
+  kk-mac:
+    tailnet_ip: 100.108.217.17
+    endpoint: http://100.108.217.17:11434  # binds 0.0.0.0 tailnet; member device
+    extras_policy: report               # member device — KK manages pulls
+    ssh: false                          # no ansible ssh; playbook audits via HTTP from controller
+    gpu: "Apple Silicon GPU; qwen3:8b is the sanctioned resident (32b leg removed 2026-11-30 — GPU 69C)"
+    models:
+      - name: qwen3:8b
+        role: primary
+        keep_alive: "residency via shim traffic; member device sleeps"
+        used_by: [ollama-qwen38b-kkmac, agent-local, chat-local, summary, classify, bench]
+      - name: bge-m3:latest
+        role: spare
+        note: pulled, no litellm leg
+      - name: qwen2.5vl:7b
+        role: spare
+        note: vision-capable spare; no litellm leg
+      - name: qwen2.5:32b
+        role: experiment
+        note: RETIRED from routing 2026-11-30 (69C GPU) — still pulled;
+              removal is KK's call, never auto-removed by converge
+      - name: llama3.2:3b
+        role: spare
+
+  idc03:
+    tailnet_ip: 100.102.134.91
+    endpoint: http://100.102.134.91:11434  # binds tailnet IP only (not loopback)
+    extras_policy: strict
+    gpu: "cpu-only VPS — embedding fallback lane for mddb"
+    models:
+      - name: bge-m3:latest
+        role: embed
+      - name: nomic-embed-text:latest
+        role: embed
+        used_by: [ollama-nomic-embed]      # first LB leg (idc03-local :11434)
+      - name: llama3.2:3b
+        role: spare
+      - name: moondream:latest
+        role: spare
+        note: vision spare; no litellm leg targets idc03 ollama
+
+  idc02:
+    tailnet_ip: 100.123.163.11
+    endpoint: http://100.123.163.11:11434  # binds tailnet IP only
+    extras_policy: strict
+    gpu: "cpu-only VPS — ollama kept for direct/local consumers (removed from litellm routing 2026-11-07, SYS-1082)"
+    models:
+      - name: nomic-embed-text:latest
+        role: embed
+        note: no litellm leg — idc02 ollama is direct/local consumers only
+            (removed from LiteLLM routing 2026-11-07, SYS-1082)
+      - name: bge-m3:latest
+        role: embed
+        note: embed-pool deferred tier
+
+  con01:
+    tailnet_ip: 100.72.146.39
+    endpoint: http://100.72.146.39:11434   # binds tailnet IP only
+    extras_policy: strict
+    gpu: "cpu-only VPS — DR/absorber tier"
+    models:
+      - name: bge-m3:latest
+        role: embed
+        note: standby embed capacity; no litellm leg
+
+  mn01:
+    enabled: false
+    note: "no ollama service on mn01 (audited 2026-12-04) — declared for completeness; not converge-managed"
