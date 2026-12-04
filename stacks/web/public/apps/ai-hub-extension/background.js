@@ -491,8 +491,18 @@ async function navigateAndCapture(url, slug) {
     body: JSON.stringify(payload),
   });
   const detail = await resp.text();
+  let dumpData = null;
+  try { dumpData = JSON.parse(detail); } catch (_) {}
   if (!resp.ok) return { ok: false, error: `${resp.status} ${detail.slice(0, 120)}` };
-  const out = { ok: true, slug: payload.title, url, detail: detail.slice(0, 200) };
+  const out = {
+    ok: true,
+    deduped: !!(dumpData && dumpData.deduped),
+    slug: payload.title,
+    url,
+    dump_path: dumpData?.path || null,
+    receivedAt: dumpData?.receivedAt || null,
+    detail: detail.slice(0, 200),
+  };
   await appendCaptureLog(out);
   return out;
 }
@@ -523,10 +533,12 @@ async function pollCommands() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             id: cmd.id,
-            status: result.ok ? "ok" : "error",
+            status: result.ok ? (result.deduped ? "deduped" : "ok") : "error",
             ok: !!result.ok,
             error: result.error || null,
-            url: cmd.url || null,
+            url: result.url || cmd.url || null,
+            dump_path: result.dump_path || null,
+            receivedAt: result.receivedAt || null,
           }),
         });
       } catch (_) {
