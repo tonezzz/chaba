@@ -1,7 +1,7 @@
 id: litellm-fallback-reorder-free-legs-20261204
 title: LiteLLM fallback reorder — $0 legs before paid or-gemini in degraded chains
-column: doing
-updated: 2026-12-04 13:17
+column: done
+updated: 2026-12-04 13:18
 brief: Reorder router_settings.fallbacks in stacks/idc03/litellm/config.yaml so degraded-mode traffic tries $0-capable
   legs (Cloudflare Workers AI, OR :free, local ollama) before paid or-gemini-* legs where quality permits; mirror
   in ssot.llm-gateway.yml. Triggered by the 2026-12-04 outage where every text lane burned the OR bench key ahead
@@ -70,13 +70,14 @@ spec: 'INCIDENT (verified 2026-12-04 ~09:42-10:50Z, card ADA-1720): gemini-3.5-f
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: paid_frontier
   lane_source: kw
   runner: idc02
   attempts: 1
   sweep:
     stale_running: 2026-12-04 13:17
+  verified: true
 comms:
 - at: 2026-12-04 12:42
   from: chaba
@@ -124,6 +125,20 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261204-124315-incident-verified-2026-12-04-0 no longer active on idc02 but card
     still says running — sweeping its branch'
+- at: 2026-12-04 13:18
+  from: chaba
+  text: 'merge-sweep: merged 2329afc0 (dispatch/20261204-124315-incident-verified-2026-12-04-0 from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261204-124315-incident-verified-2026-12-04-0.md)
+    — auto-closed'
+- at: 2026-12-04 13:18
+  from: local
+  text: 'pub milestone: card verified: litellm-fallback-reorder-free-legs-20261204 on idc03 — merged 2329afc0 (dispatch/20261204-124315-incident-verified-2026-12-04-0
+    from idc02) -> origin/master — verified — auto- — merged 2329afc0 (dispatch/20261204-124315-incident-verified-2026-12-04-0
+    from idc02) -> origin/master — verified — auto-closed [evt-8f4424344bcc0c8a]'
 ref: OPS-1723
 claim:
   since: 2026-12-04 12:42
+auto_close:
+  by: merge-sweep
+  at: 2026-12-04 13:18
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261204-124315-incident-verified-2026-12-04-0.md
