@@ -1,7 +1,7 @@
 id: aihub-credit-usage-sweep
 title: AI Hub credit/usage sweep — restore command channel, 6h captures of AI Studio/GCP/Devin billing surfaces
 column: backlog
-updated: 2026-12-04 10:50
+updated: 2026-12-04 12:10
 brief: Standardize the AI Studio rate-limit + credit/usage check flow through the AI Hub extension command channel
   on tony-dell chrome, on a 6h timer.
 priority: high
@@ -27,3 +27,14 @@ comms:
 - at: 2026-12-04 10:50
   from: tony
   text: card captured via board-api
+- at: 2026-12-04 12:10
+  from: devin
+  text: 'DONE (verified end-to-end 2026-12-04 ~12:07):
+
+
+    1. Extension command channel live on tony-dell chrome — root cause was Chrome ScriptCache serving a stale Dec-2
+    pre-command-channel SW script; fixed via chrome://extensions → Update (forced SW re-register). Polls /commands
+    every 60s, acks every command with outcome.
+
+    2. scripts/ops/aihub-credit-usage-sweep.py ran live: 4 navigate_capture cmds consumed in ~95s, exit 2 (crit)
+    — gemini_rate_limits CRIT (Tier2 Ada paid, prepay credits depleted), gcp_bill'
