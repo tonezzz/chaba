@@ -1,7 +1,7 @@
 id: ansible-systemd-resource-governance
 title: 'ansible: systemd resource governance as code — CPUWeight/MemoryMax/IOWeight drop-ins per service class'
 column: review
-updated: 2026-12-04 21:11
+updated: 2026-12-04 21:14
 priority: high
 tags:
 - ansible
@@ -48,6 +48,8 @@ action:
   result: 'exit=0 are/devin-dispatch/tasks/20261204-191214-incident-class-2026-12-03-04-i/transcript.json | devin-task-20261204-191214-incident-class-2026-12-03-04-i.service:
     Consumed 51.160s CPU time over 1h 57min 2.988s wall clock time, 378.9M memory peak.'
   verified: false
+  sweep:
+    conflict_sig: 8de8a29d4a1b|docs/ssot/ssot.index.yml, scripts/ops/converge-check.py
 ref: OPS-1726
 comms:
 - at: 2026-12-04 14:03
@@ -132,6 +134,33 @@ comms:
 - at: 2026-12-04 21:11
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-04 21:14
+  from: chaba
+  text: 'merge-sweep: dispatch/20261204-191214-incident-class-2026-12-03-04-i conflicts with origin/master: docs/ssot/ssot.index.yml,
+    scripts/ops/converge-check.py — merge aborted, card stays for human resolution'
+- at: 2026-12-04 21:14
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261204-191214-incident-class-2026-12-03-04-i:
+    1 commit(s) conflict with origin/master '
 claim:
   since: 2026-12-04 19:11
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261204-191214-incident-class-2026-12-03-04-i: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/ssot.index.yml, scripts/ops/converge-check.py. Merge mn01:/home/tony/CascadeProjects/dispatch-wt-20261204-191214-incident-class-2026-12-03-04-i
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-04 21:14
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
