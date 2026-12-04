@@ -1,0 +1,25 @@
+id: or-vault-dead-key-slots-idc02-idc03
+title: 'OR vault drift: idc03+idc02 openrouter.env slots hold deleted key …b810'
+column: backlog
+updated: 2026-12-04 19:30
+brief: 'Found during keywatch-or-tony-omen (SEC-1722) vault↔live fp audit 2026-12-04: host_vars vault openrouter.env
+  slots on idc03 and idc02 still hold deleted OR key sk-or-v1-e55…b810 (fp 7c41d550). A secrets-converge apply would
+  resurrect it live.'
+priority: medium
+review_kind: triage
+tags:
+- secrets
+- ansible
+- monitoring
+spec: 'idc03: live ~/.config/secrets/openrouter.env deliberately emptied 2026-12-04 (comment: or-new-key deleted
+  after ocb panes reverted to LiteLLM); vault still holds dead …b810; slot consumer ada-embed-bench.service. Decide
+  end-state: re-key vault slot to fleet fp 1a80999d OR remove/empty the slot+vault entry to match keyless live file.
+  idc02: vault holds …b810, live file absent, consumers=[] — dormant but converge would create it. Also confirm
+  ada-embed-bench still needs an OR key at all post-LiteLLM-revert.'
+note: 'Auto-context: fleet key is idc03-litellm-fleet sk-or-v1-ca7…8545 fp 1a80999d ($5/wk, no expiry) per ssot.secrets.yml
+  openrouter-ada-safety. tony-omen slot was re-keyed in dispatch/20261004 worktree commit for keywatch-or-tony-omen.'
+ref: SEC-1746
+comms:
+- at: 2026-12-04 19:30
+  from: devin
+  text: card captured via board-api
