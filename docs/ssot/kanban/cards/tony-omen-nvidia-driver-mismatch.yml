@@ -1,7 +1,7 @@
 id: tony-omen-nvidia-driver-mismatch
 title: tony-omen NVIDIA driver/library mismatch — GPU dead, needs reboot
 column: done
-updated: 2026-12-01 20:00
+updated: 2026-12-04 18:05
 brief: 'tony-omen ollama is wedged: kernel module NVRM 595.99.02 vs user-space NVML 580.196 — nvidia-smi fails with
   Driver/library version mismatch. All models run size_vram=0 on CPU; box at load ~30. This caused the 2026-12-01
   mddb embedding retry storm (embed-pool-shim sole primary was omen; CPU fallback took ~15s > mddb deadline). FIX:
@@ -101,6 +101,13 @@ comms:
 - at: 2026-12-01 20:00
   from: tony
   text: closed by tony
+- at: 2026-12-04 18:05
+  from: devin
+  text: 'GPU confirmed ALIVE post-reboot: nvidia-smi works (driver 595.99.02), GTX 1650 at 38% util / 2622MiB. ollama
+    user unit restarted 2026-12-04 ~17:56+07 during ollama-fleet-tune apply — fresh runners now offload 25/25 layers
+    to CUDA0 (journal: load_tensors offloaded to GPU). Decode llama3.2:3b measured 27.3 tok/s median (was 0.5 tok/s
+    CPU-pinned). Root cause of 3-day CPU-only gap: KEEP_ALIVE=-1 pinned pre-reboot CPU runners — they never re-enumerated
+    GPU until restart. OPS-1572 fix verified end-to-'
 action:
   type: dispatch
   status: done
