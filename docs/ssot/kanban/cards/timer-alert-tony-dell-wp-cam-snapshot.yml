@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: '`wp-cam-snapshot.timer` on `tony-dell` is disabled but expected active (audit census / critical list). Deliberate?
-  If not: `systemctl --user enable --now wp-cam-snapshot.timer`. See CMS `timer-timeline`.'
+note: '`wp-cam-snapshot.timer` on `tony-dell` is disabled but expected active (audit census / critical
+  list). Deliberate? If not: `systemctl --user enable --now wp-cam-snapshot.timer`. See CMS `timer-timeline`.'
 ref: MED-1713
 comms:
 - at: 2026-12-04 04:27
@@ -16,5 +16,13 @@ comms:
   text: card captured via board-api
 - at: 2026-12-04 04:37
   from: devin
-  text: '[still suspicious] `wp-cam-snapshot.timer` on `tony-dell` is disabled but expected active (audit census
-    / critical list). Deliberate? If not: `systemctl --user enable --now wp-cam-snapshot.timer`. See CMS `timer-timeline`.'
+  text: '[still suspicious] `wp-cam-snapshot.timer` on `tony-dell` is disabled but expected active (audit
+    census / critical list). Deliberate? If not: `systemctl --user enable --now wp-cam-snapshot.timer`.
+    See CMS `timer-timeline`.'
+- at: 2026-12-04 07:31
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: The goal is to ensure `wp-cam-snapshot.timer` on `tony-dell` is active if disabled unintentionally.
+  The host is `tony-dell` with no specific repo mentioned. The constraint is to check if the disabled
+  state is deliberate before taking action. The testable done-condition is that `systemctl --user is-active
+  --quiet wp-cam-snapshot.timer` returns true or the disabled state is explicitly confirmed as deliberate.
