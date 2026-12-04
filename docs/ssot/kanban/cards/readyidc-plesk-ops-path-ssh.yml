@@ -1,0 +1,22 @@
+id: readyidc-plesk-ops-path-ssh
+title: 'readyidc Plesk ops path: enable SSH (or confirm FTP-only) for wiki/boards host'
+column: backlog
+updated: 2026-12-04 19:49
+brief: 'The ReadyIDC/Plesk host 103.99.11.249 (boards.surf-thailand.com WP + wiki.h3/h3 MediaWiki origin) has NO
+  SSH ops path: port 22 filtered, alternates probed closed 2026-11-24. WIKI_SSH_HOST/USER/PASSWORD vars already
+  exist in tony-dell''s wiki-h3-gizmo.env but no listener answers. All webroot edits go through jailed Plesk FTP
+  (now codified: scripts/wiki/wiki-ftp.py + ansible/playbooks/wiki-webroot.yml, SYS-1743). Enabling SSH for the
+  Plesk subscription would give a real ansible-managed path (fetch/edit/template whole files, run php -l, manage
+  vhosts) and could obsolete the FTP bridge. Requires Pl'
+priority: medium
+tags:
+- infra
+spec: 'Blocked on Tony supplying Plesk panel login (https://103.99.11.249:8443) or ReadyIDC client-area credentials.
+  Once available: store as ~/.config/secrets/h3-plesk.env (PLESK_URL/PLESK_USER/PLESK_PASSWORD per ssot.secrets.yml),
+  enable SSH access for the subscription in Plesk, verify WIKI_SSH_* login, then evaluate adding the host to ansible/inventory
+  as a real (jailed) target vs keeping the FTP bridge.'
+ref: SYS-1748
+comms:
+- at: 2026-12-04 19:49
+  from: tony
+  text: card captured via board-api
