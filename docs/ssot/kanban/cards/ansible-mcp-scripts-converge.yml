@@ -1,0 +1,42 @@
+id: ansible-mcp-scripts-converge
+title: 'ansible: converge ~/.config/devin/mcp-scripts + helper scripts into repo-managed state'
+column: backlog
+updated: 2026-12-04 14:04
+priority: medium
+tags:
+- ansible
+- mcp
+- devin
+- drift
+spec: 'GAP (found 2026-12-03): the GitHub MCP fix (GITHUB_TOOLSETS=default,actions + allowlist.github.json +4 tools)
+  was hand-applied to ~/.config/devin/mcp-scripts/ on tony-dell and mirrored to macbook — ZERO drift protection.
+  Host rebuild or sibling-session edit silently loses it; SYS-1718 carded the change but the files themselves are
+  unmanaged.
+
+
+  GOAL: mcp-scripts (run-*.sh wrappers, mcp-allowlist.py, allowlist.*.json, mcp-single-instance.sh) and similar
+  ~/.local/bin helper scripts become ansible-managed per-host files, like the sudoers-* pattern.
+
+
+  SCOPE:
+
+  1. Inventory: what lives in ~/.config/devin/mcp-scripts/ on each host (tony-dell controller, macbook, idc03?)
+  — which files are identical vs host-specific.
+
+  2. Move canonical copies into ansible/files/<host>/mcp-scripts/ (or a shared dir + per-host overrides), deployed
+  by base playbooks with the existing visudo-style validate pattern (bash -n for scripts, json.load for allowlists).
+
+  3. Exclude secrets: allowlists/configs only — token env vars stay in ~/.config/secrets/.
+
+  4. Drift audit: hash-compare live vs repo in converge-check or host-software audit.
+
+
+  DONE WHEN: all mcp-scripts on managed hosts render from repo; a hand-edit is detected as drift; SYS-1718 github-mcp
+  changes survive rebuild.'
+action:
+  type: dispatch
+ref: DEV-1728
+comms:
+- at: 2026-12-04 14:04
+  from: tony
+  text: card captured via board-api

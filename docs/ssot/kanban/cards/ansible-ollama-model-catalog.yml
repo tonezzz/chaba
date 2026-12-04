@@ -1,0 +1,47 @@
+id: ansible-ollama-model-catalog
+title: 'ansible: ollama model catalog as code — per-host model inventory, pull lists, keep_alive'
+column: backlog
+updated: 2026-12-04 14:04
+priority: medium
+tags:
+- ansible
+- ollama
+- litellm
+- capacity
+spec: 'GAP (found 2026-12-04 during ADA-1697): litellm fallback chains assume models exist on specific hosts ollama
+  endpoints, but nothing declares which models live where. Hand-pulled moondream on tony-omen during the fix; a
+  missing model = silent fallback failure at 3am.
+
+
+  GOAL: ssot.ollama-models.yml (or extend existing SSOT) declaring per-host: pulled models, intended role (primary/chat/embed/vision),
+  keep_alive, GPU offload expectation. Converge playbook ensures `ollama list` matches declared (pull missing via
+  ollama pull, report extras — never auto-remove).
+
+
+  SCOPE:
+
+  1. Audit current state: ollama list on idc03, tony-omen, tony-dell, kk-mac, mn01 + which api_base each litellm
+  ollama_* leg points at (stacks/idc03/litellm/config.yaml).
+
+  2. SSOT file: host -> models[] with role tags; cross-check litellm config legs resolve to declared models (catch
+  dangling references).
+
+  3. Playbook: idempotent `ollama pull` for missing declared models (long timeouts — 30B models are GBs), report
+  undeclared extras.
+
+  4. Wire into converge-check as a new pair or extend host-software audit.
+
+
+  DONE WHEN: declared catalog matches live on all ollama hosts; litellm legs validated against catalog; converge-check
+  detects drift both directions.
+
+
+  REFERENCES: ADA-1697 (merged — legs now point at omen), kk-mac admission shim (127.0.0.1:11447), gemini-ollama-proxy
+  pattern on omen.'
+action:
+  type: dispatch
+ref: OPS-1727
+comms:
+- at: 2026-12-04 14:04
+  from: tony
+  text: card captured via board-api
