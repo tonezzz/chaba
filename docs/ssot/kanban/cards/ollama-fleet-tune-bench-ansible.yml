@@ -1,7 +1,7 @@
 id: ollama-fleet-tune-bench-ansible
 title: 'Ollama fleet tune-up: before/after benchmark harness + Ansible env convergence'
 column: doing
-updated: 2026-12-04 15:06
+updated: 2026-12-04 15:21
 brief: Tune the local Ollama fleet with measured before/after benchmarks; converge all OLLAMA_* env changes through
   a new gated Ansible playbook, not ad-hoc edits.
 priority: medium
@@ -154,6 +154,12 @@ comms:
   from: devin
   text: 'raised request tony-omen-ollama-keep-alive-card-safe-se-4db225: tony-omen OLLAMA_KEEP_ALIVE: card safe-set
     says 30m, but live -1 (drop-in 10-keepalive.conf) is load-bearing — embed poo'
+- at: 2026-12-04 15:21
+  from: devin
+  text: 'answered tony-omen-ollama-keep-alive-card-safe-se-4db225: keep-pin'
+- at: 2026-12-04 15:21
+  from: chaba
+  text: answer saved but session delivery skipped (bad task_id)
 claim:
   since: 2026-12-04 15:01
 requests:
@@ -161,7 +167,7 @@ requests:
   ask: 'tony-omen OLLAMA_KEEP_ALIVE: card safe-set says 30m, but live -1 (drop-in 10-keepalive.conf) is load-bearing
     — embed pool has 8s timeout vs ~14s+ bge-m3 cold load (GPU dead, now CPU = slower). Applying 30m would drop
     omen from embed rotation after 30min idle. Keep -1 or apply 30m?'
-  status: open
+  status: answered
   at: 2026-12-04 15:06
   from: devin
   options:
@@ -171,3 +177,4 @@ requests:
   - id: apply-30m
     label: Apply 30m per card spec
     action: none
+  answer: keep-pin
