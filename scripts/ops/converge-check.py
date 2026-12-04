@@ -92,6 +92,15 @@ CONVERGES = [
     ("playbooks/wifi-profiles.yml", "tony-dell", "wifi_apply"),
     ("playbooks/wifi-profiles.yml", "tony-omen", "wifi_apply"),
     ("playbooks/wifi-profiles.yml", "mn01", "wifi_apply"),
+    # deploy-mcp-scripts.yml converges ~/.config/devin/mcp-scripts/ —
+    # copy-only, no become, no apply gate (the copy IS the converge, same
+    # model as deploy-runner-tools.yml). The apply var is accepted for
+    # converge-check compatibility; the playbook ignores it.
+    ("playbooks/deploy-mcp-scripts.yml", "tony-dell", "mcp_scripts_apply"),
+    ("playbooks/deploy-mcp-scripts.yml", "tony-macbook", "mcp_scripts_apply"),
+    ("playbooks/deploy-mcp-scripts.yml", "tony-omen", "mcp_scripts_apply"),
+    ("playbooks/deploy-mcp-scripts.yml", "idc03", "mcp_scripts_apply"),
+    ("playbooks/deploy-mcp-scripts.yml", "idc02", "mcp_scripts_apply"),
 ]
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these
