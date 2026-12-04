@@ -1,7 +1,7 @@
 id: litellm-fallback-reorder-free-legs-20261204
 title: LiteLLM fallback reorder — $0 legs before paid or-gemini in degraded chains
 column: doing
-updated: 2026-12-04 13:08
+updated: 2026-12-04 13:15
 brief: Reorder router_settings.fallbacks in stacks/idc03/litellm/config.yaml so degraded-mode traffic tries $0-capable
   legs (Cloudflare Workers AI, OR :free, local ollama) before paid or-gemini-* legs where quality permits; mirror
   in ssot.llm-gateway.yml. Triggered by the 2026-12-04 outage where every text lane burned the OR bench key ahead
@@ -111,6 +111,13 @@ comms:
 
     • AGENTIC tool-call/gemini-3.5-flash-lite/chat: paid/free/or quality kept; cf-* BEFORE first paid or-* leg (eval
     pass); kkma'
+- at: 2026-12-04 13:15
+  from: devin
+  text: 'DONE: fallbacks reordered + deployed + verified. Commit 001709af010 on dispatch branch (not pushed). Agentic
+    classes keep paid/free/or-gemini quality order with cf-qwen38-27b+cf-gpt-oss-120b inserted before first paid
+    or-* (HARD GATE: both returned valid tool_calls through gateway). Batch classes lead with $0 legs (google-free→cf-*→ollama-qwen7b→pinned
+    or-free-*→paid gemini→or-gemini→tail). chat-local stays $0-only. eval-judge/consult-*/image/vision/embedding
+    untouched. LiteLLM 1.105 recursive f'
 ref: OPS-1723
 claim:
   since: 2026-12-04 12:42
