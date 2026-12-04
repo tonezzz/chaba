@@ -216,6 +216,51 @@ class Case(unittest.TestCase):
         self.assertFalse(res.get("empty_session"), res)
         self.assertIn("already in", res.get("note") or "")
 
+    def test_already_landed_on_stale_base_returns_before_push(self):
+        # kanban-selftest-71c594 (2026-12-04): merge-sweep landed the
+        # session head on the board host while this runner's
+        # origin/master was still stale — close_out judged ancestry on
+        # the stale ref, pushed, re-merged and lost the post-gate push
+        # race ('auto-merge not done: push rejected' on work already on
+        # origin; push/relay also failed against the GC'd worktree).
+        # The pre-push freshen must see the landed head and return
+        # merged+noop WITHOUT attempting the branch push.
+        commit(self.wt, "landed.py", "x=1\n", "work")
+        head = git(self.wt, "rev-parse", "HEAD").stdout.strip()
+        # the board host's merge: a separate clone lands the head on
+        # origin/master — self.main's origin/master stays stale
+        sweep = self.tmp / "sweep"
+        r = subprocess.run(["git", "clone", "-q", str(self.origin),
+                            str(sweep)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        r = git(sweep, "fetch", "-q", str(self.wt), "HEAD")
+        assert r.returncode == 0, r.stderr
+        r = git(sweep, "merge", "--no-ff", "--no-edit", "-m", "m",
+                "FETCH_HEAD")
+        assert r.returncode == 0, r.stderr
+        r = git(sweep, "push", "-q", "origin", "master")
+        assert r.returncode == 0, r.stderr
+        # sanity: self.main really is stale — head not yet an ancestor
+        # of its origin/master view
+        r = git(self.main, "merge-base", "--is-ancestor", head,
+                "origin/master")
+        self.assertNotEqual(r.returncode, 0)
+
+        res = dr.close_out(self.card)
+
+        self.assertTrue(res.get("merged"), res)
+        self.assertTrue(res.get("noop"), res)
+        self.assertFalse(res.get("empty_session"), res)
+        self.assertIn("already in", res.get("note") or "")
+        # no push/relay/merge was attempted on the stale view
+        self.assertFalse(res.get("pushed"), res)
+        self.assertFalse(res.get("push_error"), res)
+        self.assertFalse((res.get("relay") or {}).get("relayed"), res)
+        notes = dr.close_out_notes(res)
+        self.assertFalse(any("push failed" in n
+                             or "auto-merge not done" in n
+                             for n in notes), notes)
+
     def test_real_conflict_reports_paths(self):
         commit(self.wt, "file.txt", "session\n", "session change")
         commit(self.main, "file.txt", "upstream\n", "upstream change")
