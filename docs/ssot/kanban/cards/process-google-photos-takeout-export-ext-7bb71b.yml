@@ -1,7 +1,7 @@
 id: process-google-photos-takeout-export-ext-7bb71b
 title: Process Google Photos Takeout export — extract 2026 gold trading slips to Drive
 column: backlog
-updated: 2026-12-04 18:51
+updated: 2026-12-04 19:56
 priority: medium
 tags:
 - photos
@@ -53,3 +53,10 @@ comms:
     are SPLIT ACROSS ZIPS — so two-phase pipeline: (1) 46 idx packs build global photo index (member path -> taken
     ts + GPS) into gdrive:takeout-nest/index/, (2) barrier pack, (3) 46 med packs extract media taken>=2025-01-01
     into takeout-nest/extracted/photos/<album>/ with content-hash suff'
+- at: 2026-12-04 19:56
+  from: devin
+  text: '2026-12-04 ~20:00 ICT — EXTRACTION DONE: 46/46 idx + 45/46 med complete, 0 unresolved failures (1-022-med
+    hit transient disk-quota on tony-dell, failed marker cleared, auto-requeued). Extracted tree: gdrive:takeout-nest/extracted/photos/Google
+    Photos/<24 albums>/ = 1,742 files / 10.2 GiB (media taken>=2025-01-01, hash-suffixed names). CLASSIFICATION
+    phase staged: tools/classify.py (Gemini vision via LiteLLM proxy gemini-3.5-flash-lite, structured JSON verdicts)
+    + takeout-media-barrier + 24 cls-*'
