@@ -2595,7 +2595,10 @@ jobs:
     advisory for these small updates; the real safety is each playbook''s
     block/rescue — CLI rescue repoints _versions/current to the previous
     version dir, desktop rescue reinstalls snapshotted .debs via apt
-    --allow-downgrades from ~/.local/share/devin-desktop-rollback/. 05:40
+    --allow-downgrades from ~/.local/share/devin-desktop-rollback/; both
+    rescues fall back to the shared gdrive:backups/devin-snapshots pool
+    (synced by the same run''s post_tasks, ctl: devin-snapshot-ctl.yml)
+    when local artifacts are missing. 05:40
     sits before the 06:47-09:50 ansible audit cluster so ansible-host-software
     (08:50) verifies the converged devin_cli versions the same morning.
     Failure (incl. failed rollback) exits nonzero -> job-health-sweep.
