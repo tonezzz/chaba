@@ -1,7 +1,7 @@
 id: process-google-photos-takeout-export-ext-7bb71b
 title: Process Google Photos Takeout export — extract 2026 gold trading slips to Drive
 column: backlog
-updated: 2026-12-04 16:42
+updated: 2026-12-04 18:51
 priority: medium
 tags:
 - photos
@@ -46,3 +46,10 @@ comms:
     ~/.local/bin/rclone). PLAN: (1) wait for export-complete email, (2) stream-extract zips to a working host —
     mn01 (138G free) preferred over idc02 (112G, tight) and tony-dell (45G, no), preserving Takeout/Google Photos/Photos
     from YYYY/ tree, (3) build photos-index.sqlite from JSON s'
+- at: 2026-12-04 18:51
+  from: devin
+  text: '2026-12-04 ~19:00 ICT — fleet extraction RUNNING. Design changed after inspecting real zip: this Takeout
+    export is ALBUM-organized (Google Photos/<Album>/) with *.supplemental-metadata.json sidecars, and sidecars
+    are SPLIT ACROSS ZIPS — so two-phase pipeline: (1) 46 idx packs build global photo index (member path -> taken
+    ts + GPS) into gdrive:takeout-nest/index/, (2) barrier pack, (3) 46 med packs extract media taken>=2025-01-01
+    into takeout-nest/extracted/photos/<album>/ with content-hash suff'
