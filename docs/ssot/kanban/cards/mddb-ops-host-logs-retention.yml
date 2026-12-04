@@ -1,7 +1,7 @@
 id: mddb-ops-host-logs-retention
 title: 'mddb-ops: host-logs retention — the real growth fix (MEM-1701 option b)'
 column: doing
-updated: 2026-12-04 19:26
+updated: 2026-12-04 20:22
 priority: high
 tags:
 - mddb
@@ -61,6 +61,13 @@ comms:
     deletes today. A drain of the Nov-30 501k-key backlog is running on idc03 but delete-batch chunks are timing
     out under current write congestion. Plan: declare retention policy in SSOT, make sweep resilient, dry-run report,
     keep drain bounded.'
+- at: 2026-12-04 20:22
+  from: devin
+  text: 'DONE (pending merge): retention policy declared in docs/ssot/infrastructure/ssot.mddb-retention.yml (host-logs
+    3d bulk on :11026 + 14d leader residue, ada-ha-* 30d both ops banks, device-telemetry 7d external, not_pruned
+    list). prune-old-docs.py now loads it at runtime + whole-export retry x3; host-logs-drain.py gained --delay.
+    Live dry-run on idc03: expired 472703/584837 would delete, export 79s, leader residue 0. FOUND+FIXED live: write-latency
+    collapse 18:14-20:10 was orphan delete-batch txs '
 action:
   type: dispatch
   lane: free_lane
