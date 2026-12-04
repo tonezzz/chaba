@@ -1,0 +1,170 @@
+---
+# gemini-models-check.yml — read-only Gemini model inventory for an Ansible-managed key.
+#
+# Purpose: list models visible to a key and (optionally) run a single tiny probe.
+# NOT a billing proof. Listing/probe != free/no-spend proof; verify tier/quota in
+# AI Studio / Cloud Console and capture a redacted snapshot before any eval.
+#
+# SAFETY:
+#   - Read-only by default: models.list only.
+#   - Probe requires -e probe_apply=true and -e probe_model=<models/...>.
+#   - Key is read from a local env file on target; never printed/logged.
+#   - Output artifact is redacted (no key values). API key-like strings redacted.
+#   - Requires explicit --limit.
+#
+# Usage:
+#   # models list (read-only):
+#   scripts/ansible-run.sh playbooks/gemini-models-check.yml --limit tony-dell \
+#     -e key_env_file=~/.config/secrets/ada-free.env -e key_format=raw \
+#     -e out_file=/tmp/opencode/gemini-models-check.json
+#
+#   # with 1 tiny probe (explicit gate):
+#   scripts/ansible-run.sh playbooks/gemini-models-check.yml --limit tony-dell \
+#     -e key_env_file=~/.config/secrets/gemini-keys.env -e key_var=GEMINI_API_KEY_FREE \
+#     -e probe_model=models/gemini-2.5-flash-lite -e probe_apply=true \
+#     -e out_file=/tmp/opencode/gemini-models-check.json
+
+- name: Gemini models check (read-only, no_log)
+  hosts: all
+  gather_facts: false
+  become: false
+  vars:
+    key_env_file: "~/.config/secrets/ada-free.env"
+    key_format: "raw"        # raw | env
+    key_var: "GEMINI_API_KEY"
+    out_file: "/tmp/opencode/gemini-models-check.json"
+    probe_model: ""
+    probe_apply: false
+    probe_prompt: "Reply with exactly: OK"
+  tasks:
+    - name: Require explicit limit
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+        fail_msg: "gemini-models-check requires explicit --limit <host|group>."
+
+    - name: Validate vars
+      ansible.builtin.assert:
+        that:
+          - key_format in ['raw', 'env']
+          - (not (probe_apply | bool)) or (probe_model | length > 0)
+        fail_msg: "Invalid vars. probe_apply=true requires probe_model."
+
+    - name: Check key file exists
+      ansible.builtin.stat:
+        path: "{{ key_env_file }}"
+      register: key_stat
+
+    - name: Fail if key file missing
+      ansible.builtin.fail:
+        msg: "Key file missing: {{ key_env_file }}"
+      when: not key_stat.stat.exists
+
+    - name: Read key (no_log)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import os, pathlib, re, sys
+        p = os.path.expanduser({{ key_env_file | to_json }})
+        fmt = {{ key_format | to_json }}
+        var = {{ key_var | to_json }}
+        s = pathlib.Path(p).read_text(encoding='utf-8', errors='replace')
+        if fmt == 'raw':
+            key = s.strip()
+        else:
+            key = ''
+            for line in s.splitlines():
+                m = re.match(r'^' + re.escape(var) + r'=(.*)$', line)
+                if m:
+                    key = m.group(1).strip().strip('"').strip("'")
+                    break
+        if not key:
+            print('MISSING', file=sys.stderr); sys.exit(2)
+        print(key)
+        PY
+      args:
+        executable: /bin/bash
+      register: key_read
+      no_log: true
+      changed_when: false
+
+    - name: Ensure output dir exists
+      ansible.builtin.file:
+        path: "{{ out_file | dirname }}"
+        state: directory
+        mode: "0755"
+
+    - name: List models and optionally probe (no_log)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import json, os, urllib.request, urllib.error, re, time, pathlib
+        key = {{ key_read.stdout | trim | to_json }}
+        out_file = os.path.expanduser({{ out_file | to_json }})
+        probe_apply = {{ probe_apply | bool | to_json }}
+        probe_model = {{ probe_model | to_json }}
+        probe_prompt = {{ probe_prompt | to_json }}
+        key_alias = {"file": {{ key_env_file | to_json }}, "format": {{ key_format | to_json }}, "var": {{ key_var | to_json }}}
+        def redact(x):
+            s = json.dumps(x) if not isinstance(x, str) else x
+            s = re.sub(r'AIza[0-9A-Za-z_\-]{20,}', '[REDACTED_KEYLIKE]', s)
+            return s
+        def get(url):
+            req = urllib.request.Request(url, headers={'x-goog-api-key': key})
+            try:
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    return r.status, r.read().decode('utf-8', errors='replace')
+            except urllib.error.HTTPError as e:
+                return e.code, e.read().decode('utf-8', errors='replace')
+            except Exception as e:
+                return None, str(e)
+        status, raw = get('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200')
+        obj = {}
+        try: obj = json.loads(raw)
+        except Exception: pass
+        models = []
+        for m in obj.get('models', []):
+            models.append({
+                'name': m.get('name'),
+                'supportedGenerationMethods': m.get('supportedGenerationMethods'),
+                'inputTokenLimit': m.get('inputTokenLimit'),
+                'outputTokenLimit': m.get('outputTokenLimit'),
+            })
+        probe = None
+        if probe_apply and probe_model:
+            model = probe_model.replace('models/', '')
+            url = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+            body = json.dumps({"contents":[{"parts":[{"text":probe_prompt}]}],"generationConfig":{"temperature":0,"maxOutputTokens":8}}).encode()
+            req = urllib.request.Request(url, data=body, headers={'Content-Type':'application/json','x-goog-api-key':key})
+            t0=time.time()
+            try:
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    pstatus, praw = r.status, r.read().decode('utf-8', errors='replace')
+            except urllib.error.HTTPError as e:
+                pstatus, praw = e.code, e.read().decode('utf-8', errors='replace')
+            except Exception as e:
+                pstatus, praw = None, str(e)
+            probe = {'model': probe_model, 'status': pstatus, 'latency_ms': int((time.time()-t0)*1000), 'raw_excerpt_redacted': redact(praw)[:500], 'not_billing_proof': True}
+        result = {
+            'ts': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+            'key_alias': key_alias,
+            'list_status': status,
+            'model_count': len(models),
+            'models': models,
+            'probe': probe,
+            'warning': 'Model listing/probe != free/no-spend proof. Verify tier/quota/billing in AI Studio/Cloud Console.'
+        }
+        pathlib.Path(out_file).write_text(json.dumps(result, indent=2))
+        # stdout summary only (no key, no raw bodies)
+        gc = [m['name'] for m in models if 'generateContent' in (m.get('supportedGenerationMethods') or [])]
+        print(json.dumps({'list_status': status, 'model_count': len(models), 'generateContent_count': len(gc), 'out_file': out_file, 'probe_status': (probe or {}).get('status')}, indent=2))
+        PY
+      args:
+        executable: /bin/bash
+      register: check_run
+      no_log: true
+      changed_when: false
+
+    - name: Show summary (no secrets)
+      ansible.builtin.debug:
+        var: check_run.stdout

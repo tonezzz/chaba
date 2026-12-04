@@ -127,19 +127,19 @@ hosts:
         scope: system
         expected_state: inactive
         critical: false
-        note: Legacy root Xorg :1 on vt7 — not the seat since the GDM LXQt :0 session became foreground 2026-11-30; disable/retire pending
+        note: Legacy root Xorg :1 on vt7 — retired/disabled 2026-12-02 triage decision (was pending retirement)
       - name: xfce-seat.service
         type: service
         scope: user
         expected_state: inactive
         critical: false
-        note: Legacy dbus-run-session xfce4-session on DISPLAY=:1 (vt7) — not the seat; disable/retire pending
+        note: Legacy dbus-run-session xfce4-session on DISPLAY=:1 (vt7) — retired/disabled 2026-12-02 triage decision
       - name: barrier-pin-vt.timer
         type: timer
         scope: user
         expected_state: inactive
         critical: false
-        note: Legacy physical-seat VT pin for :1/vt7; correctly no-ops while a real session owns the foreground VT — retire pending
+        note: Legacy physical-seat VT pin for :1/vt7 — retired/disabled 2026-12-02 triage decision
       # --- 2026-12-01: fleet-standard zram swap (same zram-swap.service as
       #     idc02/idc03 — 8G zstd, prio 100 ahead of the 8G dell-swap
       #     partition /dev/nvme0n1p2; deployed during the devin-desktop
@@ -314,6 +314,11 @@ hosts:
       - {name: openchamber-update.service, type: oneshot, scope: user, note: "Monthly OpenChamber + @opencode/cli update — oneshot fired by its timer (unit file present, inactive between fires)"}
       - {name: picker-server.service, scope: user, note: "Adobe Stock mask-picker HTTP server (chaba/scripts/adobe-stock/picker-server.py) on :8777; unitized 2026-11-27"}
       - {name: redis.service, type: service, scope: user, note: "User redis.service active/running on tony-dell at the 2026-11-30 census (the system redis-server.service alias is a separate unit). Moved from expected_absent 2026-11-30 because the unit is genuinely running; the chaba Redis presence on idc03 is the separate chaba-redis.service quadlet"}
+      - {name: ansible-disk-headroom.timer, type: timer, scope: user, note: "Ansible disk-headroom audit timer — intentional ops timer on controller"}
+      - {name: ansible-fleet-services.timer, type: timer, scope: user, note: "Ansible fleet-services audit timer — intentional ops timer on controller"}
+      - {name: config-drift-audit.timer, type: timer, scope: user, note: "Config drift audit timer — intentional ops timer on controller"}
+      - {name: opencode-models-sync.timer, type: timer, scope: user, note: "multi-host copy — OpenCode models sync drift check (job:opencode-models-sync, rendered from ssot.jobs.yml)"}
+      - {name: timer-health-converge.timer, type: timer, scope: user, note: "Declared-timer health converge — intentional ops timer (playbook: timer-health-converge.yml)"}
 
     expected_absent:   # migrated/retired in OPS-0725 drain — must NOT run on dell
       # 2026-11-08 move to tony-omen (ssot.jobs.yml): collector + sentinel
@@ -924,7 +929,7 @@ hosts:
         critical: false
         note: Hourly — renders /local/chaba-report.json (focus SSOT + ada-review) and scp's to tony-dell HA www; units chaba/systemd/chaba-report-feed.{service,timer}
       - name: gh-radar.service
-        type: service
+        type: oneshot
         scope: user
         expected_state: active
         critical: false
@@ -945,9 +950,10 @@ hosts:
       - {name: cast-shots-http.service, type: service, scope: user}
       - {name: cast-stream-http.service, type: service, scope: user}
       - {name: cookie-bridge.service, type: service, scope: user}
-      - {name: gev-workspace.service, type: service, scope: user}
-      - {name: gev-workspace-guard.service, type: service, scope: user,
-         note: "oneshot guard driven by gev-workspace-guard.timer — xdpyinfo :0 gate, start/stop gev-workspace accordingly"}
+      - {name: gev-workspace.service, type: service, scope: user, expected_state: inactive, note: "Disabled/gated 2026-12-02 triage — no DISPLAY in headless context; re-enable with display gating when needed"}
+      - {name: gev-workspace-guard.service, type: service, scope: user, expected_state: inactive,
+         note: "Disabled with gev-workspace.service 2026-12-02 triage — guard timer also disabled"}
+      - {name: sd-server.service, type: service, scope: user, expected_state: active, critical: false, note: "sd.cpp SDXL-Lightning image server on tailnet 100.75.102.88:8399; intentional local render lane (2026-12-02 triage)"}
       - {name: mcp-debug-cors.service, type: service, scope: user}
       - {name: ms-playwright-ram-cache.service, type: service, scope: user}
       - {name: nest-mgr.service, type: service, scope: user}
@@ -1085,8 +1091,8 @@ hosts:
       - {name: runner-agent.timer, type: timer, scope: user, expected_state: inactive, note: "disabled on omen; card timer-alert-tony-omen-runner-agent tracks the revival decision"}
       - {name: ghostroute-watcher.service, type: service, scope: user, expected_state: inactive, note: "stopped + disabled 2026-11-26 (job 2026-11-26-openclaw-tg-error-loop.yml); re-enable only with owner approval"}
       - {name: gpu-llama-worker.service, type: service, scope: user, note: "GPU llama worker — active at the 2026-11-30 census; declared here to clear the false 'unexpected running' delta"}
-      - {name: gev-workspace-guard.timer, type: timer, scope: user, note: "5min guard — starts gev-workspace only while local X :0 exists; stops it cleanly at the greeter so the Chromium launch stops crash-looping (22k restarts, 2026-12-01)"}
-      - {name: gev-workspace-guard.service, type: service, scope: user, note: "oneshot guard driven by gev-workspace-guard.timer — xdpyinfo :0 gate, start/stop gev-workspace accordingly"}
+      - {name: gev-workspace-guard.timer, type: timer, scope: user, expected_state: inactive, note: "Disabled with gev-workspace.service 2026-12-02 triage — no DISPLAY/headless context"}
+      - {name: gev-workspace-guard.service, type: service, scope: user, expected_state: inactive, note: "Disabled with gev-workspace.service 2026-12-02 triage"}
 
     expected_absent:
       - name: raceman-php.service
@@ -2346,8 +2352,8 @@ hosts:
       - {name: opencode-serve.service, type: service, scope: user, note: "OpenCode API server on idc03"}
       - {name: michael-ha-via-omen-tunnel.service, type: service, scope: user, note: "SSH relay to michael-ha through tony-omen (:18123)"}
       - {name: litellm-spend-hook.service, type: service, scope: user, note: "LiteLLM spend webhook receiver + OR panel JSON API"}
-      - {name: jevos.service, type: service, scope: user, expected_state: inactive,
-         note: "Relocated off idc03 by the 2026-11-27 swap-placement work (OPS-1511); loaded but inactive here, now active on idc02. Do not restart on idc03 — it would undo the swap reclamation."}
+      - {name: jevos.service, type: service, scope: user, expected_state: active,
+         note: "Running on idc03 as of 2026-12-02 triage decision; SSOT aligned to observed intent. Earlier note (2026-11-27 OPS-1511) marked relocated/inactive — verify placement before future swap-reclamation work."}
       - {name: devnest-tg-relay.service, type: service, scope: user, note: "DevNest Telegram relay (capture + card commands)"}
       - {name: chaba-redis.service, type: service, scope: user, note: "podman quadlet chaba-redis active on idc03 (supersedes redis.service)"}
       - {name: chaba-postgres.service, type: service, scope: user, note: "podman quadlet chaba-postgres-16 active on idc03 (supersedes chaba-postgres-16.service)"}
@@ -2359,6 +2365,8 @@ hosts:
       - {name: kanban-dispatch.timer, type: timer, scope: user, note: "Revived and blessed 2026-11-30: card timer-alert-idc03-kanban-dispatch is done with a done-condition that required this timer active+running on idc03; at the census it is active+enabled and kanban-dispatch.service has Result=success / NRestarts=0 with no failures that day. Supersedes the 2026-11-08 dispatch-gate parking note — monitor for any recurrence of the duplicate-session incident."}
       - {name: ada-line-digest.timer, type: timer, scope: user, expected_state: inactive, note: "weekly LINE digest still in dry-run (members=tony); enable only after rollout approval"}
       - {name: jev-student.service, type: service, scope: user, expected_state: inactive, note: "loaded/disabled — parked after the capacity move to tony-omen (openjev-student.service :8779)"}
+      - {name: opencode-models-sync.timer, type: timer, scope: user, note: "multi-host copy — OpenCode models sync drift check (job:opencode-models-sync, rendered from ssot.jobs.yml)"}
+      - {name: nlm-queue-watch.timer, type: timer, scope: user, note: "NotebookLM deep-tier queue watch (job:nlm-queue-watch, rendered from ssot.jobs.yml)"}
 
     expected_absent:
       - name: ada-pi-pwa.service
@@ -2889,6 +2897,7 @@ hosts:
       # 2026-11-24: nest-mgr fleet rollout (stacks/services/nest-mgr) was
       # never declared here — running+active in daily audits since install.
       - {name: nest-mgr.service, type: service, scope: user}
+      - {name: opencode-models-sync.timer, type: timer, scope: user, note: "multi-host copy — OpenCode models sync drift check (job:opencode-models-sync, rendered from ssot.jobs.yml)"}
       # 2026-11-27 timer-delta census: active fleet timers found undeclared
       # by the read-only fleet snapshot (job-rendered + ad-hoc). Declared so
       # a disabled/removed timer raises a delta. Distro/OS timers are filtered
@@ -2904,7 +2913,7 @@ hosts:
       - {name: runner-tools-converge.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: job-rendered via ssot.jobs.yml (codified 2026-12-03, card adhoc-timer-fleet-codify). Daily convergence of pinned runner tools"}
       - {name: sidecar-collector.service, type: service, scope: user, note: "Sidecar Metrics Collector for Ansible Dispatch"}
       - {name: opencode-serve.service, type: service, scope: user, note: "OpenCode API server on con01"}
-      - {name: caddy-edge.service, type: service, scope: user, expected_state: inactive, note: "warm standby — stopped 2026-11-25; start gated on Tony (job 2026-11-26-con01-ada-lane-warm-standby.yml)"}
+      - {name: caddy-edge.service, type: service, scope: user, expected_state: active, note: "Running as of 2026-12-02 triage decision; previously warm standby/stopped 2026-11-25 (job 2026-11-26-con01-ada-lane-warm-standby.yml) — SSOT aligned to observed intent"}
 
     expected_absent:
       # 2026-11-26: Cline fully retired (Tony approval). con01 app/proxy/

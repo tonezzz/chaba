@@ -69,6 +69,25 @@ HOP_BY_HOP = {"connection", "keep-alive", "proxy-authenticate",
 # upstream reply is chunked/length-less the body is close-delimited.
 RESP_STRIP = HOP_BY_HOP - {"content-length"}
 
+
+def _request_model(body):
+    """Best-effort model name from an Ollama request body, for logging only.
+
+    Never logs prompts or any other payload field. Oversized or unparseable
+    bodies read as '-' so this stays cheap and cannot disturb the proxy path.
+    """
+    if not body or len(body) > (1 << 20):
+        return "-"
+    try:
+        obj = json.loads(body)
+    except (ValueError, TypeError):
+        return "-"
+    if not isinstance(obj, dict):
+        return "-"
+    model = obj.get("model") or obj.get("model_name") or "-"
+    return str(model)[:80].replace("\n", " ").replace("\r", " ")
+
+
 _cache = {"at": 0.0, "snap": None}
 _stats = {"admitted": 0, "denied": 0, "proxied": 0, "upstream_errors": 0,
           "started": time.time()}
@@ -157,6 +176,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         length = int(self.headers.get("Content-Length") or 0)
         body = self.rfile.read(length) if length else None
+        sys.stderr.write("kkmac-shim model=%s method=%s path=%s\n"
+                         % (_request_model(body), self.command, self.path))
+        sys.stderr.flush()
         headers = {k: v for k, v in self.headers.items()
                    if k.lower() not in HOP_BY_HOP}
         try:
