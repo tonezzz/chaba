@@ -1,7 +1,7 @@
 id: litellm-fallback-reorder-free-legs-20261204
 title: LiteLLM fallback reorder — $0 legs before paid or-gemini in degraded chains
 column: doing
-updated: 2026-12-04 12:43
+updated: 2026-12-04 12:46
 brief: Reorder router_settings.fallbacks in stacks/idc03/litellm/config.yaml so degraded-mode traffic tries $0-capable
   legs (Cloudflare Workers AI, OR :free, local ollama) before paid or-gemini-* legs where quality permits; mirror
   in ssot.llm-gateway.yml. Triggered by the 2026-12-04 outage where every text lane burned the OR bench key ahead
@@ -95,6 +95,10 @@ comms:
     now confirmed capped, not just OpenRouter: gemini-3.5-; idc02''s kanban-dispatch.service was a linked unit running
     a stale scripts/-only ; ALL remote free pools are now daily-capped, not just OpenRouter: AI Studio gemin; LiteLLM
     virtual keys have per-key model allowlists — cf-qwen3'
+- at: 2026-12-04 12:46
+  from: devin
+  text: 'dispatch started on idc02 worktree. Plan: drift-check deployed config.yaml vs repo, run cf-* tool-call
+    hard gate, reorder fallbacks per class principles, deploy via deploy.sh, verify + mirror SSOT.'
 ref: OPS-1723
 claim:
   since: 2026-12-04 12:42
