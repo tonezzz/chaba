@@ -1,0 +1,24 @@
+---
+loki_mddb_sync_version: "1.0"
+enabled: true
+loki_endpoint: "http://localhost:3100"
+mddb_collection: "operational_knowledge"
+query_window_hours: 24
+alert_labels:
+  - "severity=critical"
+  - "severity=warning"
+  - "component=control-pane"
+  - "component=web-apps"
+  - "component=terraform"
+  - "component=spend"
+  - "component=security"
+llm_summarization_prompt: |
+  You are an SRE knowledge curator. Given a set of Loki log entries and alert events from the last 24 hours,
+  produce a concise knowledge entry with:
+  1. Title (one line)
+  2. What happened (2-3 sentences)
+  3. Root cause hypothesis
+  4. Recommended fix / prevention
+  5. Tags for retrieval
+  6. Loki query URL for forensics
+  Output as JSON.

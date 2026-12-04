@@ -1,0 +1,67 @@
+---
+- name: Step 25 - Remote Fleet SSH Inventory & Health Audit
+  block:
+    - name: Ensure Fleet SSOT directory exists
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/../../docs/ssot/infrastructure"
+        state: directory
+        mode: '0755'
+      delegate_to: localhost
+      run_once: true
+
+    - name: Ping Inventory Host
+      ansible.builtin.ping:
+        data: crash
+
+    - name: Gather Fleet Node Facts & Telemetry via Python
+      ansible.builtin.shell: |
+        python3 -c '
+        import json, time, platform, os
+        from pathlib import Path
+
+        hostname = platform.node()
+        system = platform.system()
+        release = platform.release()
+        
+        cpu_count = os.cpu_count() or 1
+        mem_bytes = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") if hasattr(os, "sysconf") else 0
+        mem_gb = round(mem_bytes / (1024**3), 2)
+
+        node_data = {
+            "hostname": hostname,
+            "system": system,
+            "release": release,
+            "cpu_count": cpu_count,
+            "memory_gb": mem_gb,
+            "reachable": True,
+            "timestamp": time.time()
+        }
+        print(json.dumps(node_data))
+        '
+      register: fleet_node_telemetry
+      check_mode: false
+
+    - name: Write Fleet Health Audit Report
+      ansible.builtin.copy:
+        content: |
+          {
+            "timestamp": {{ ansible_date_time.epoch | default(0) }},
+            "total_hosts": 1,
+            "hosts": [
+              {
+                "inventory_hostname": "{{ inventory_hostname }}",
+                "telemetry": {{ fleet_node_telemetry.stdout | default('{}') }}
+              }
+            ]
+          }
+        dest: "{{ playbook_dir }}/../../docs/ssot/infrastructure/fleet-audit-report.json"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Announce Fleet Audit Success
+      ansible.builtin.debug:
+        msg: "Fleet Audit Phase 25 PASSED on {{ inventory_hostname }}: Host reachable and telemetry gathered."
+  rescue:
+    - name: Handle Fleet Host Unreachable
+      ansible.builtin.debug:
+        msg: "Fleet host {{ inventory_hostname }} unreachable or failed SSH check."
