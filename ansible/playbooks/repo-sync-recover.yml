@@ -1,0 +1,255 @@
+---
+# repo-sync-recover.yml — unstuck chaba exec checkouts fleet-wide.
+#
+# Companion to audit-stale-checkouts.yml (detect-only). This playbook can
+# APPLY the safe subset of its decision list:
+#
+#   clean-behind  behind>0, no tracked changes, on master
+#                 -> scripts/git-safe-pull.sh (ff/rebase + untracked
+#                    collision rename, the declared sync path)
+#   wip-behind    behind>0 + tracked dirty, on master, no merge/rebase in
+#                 progress
+#                 -> commit tracked WIP to rescue/<host>-wip-<epoch>
+#                    (pushed to origin; bundle fallback), back to master,
+#                    then git-safe-pull.sh
+#
+# NEVER touched (reported as attention, board-alerted):
+#   stuck      — .git/MERGE_HEAD|rebase-merge|rebase-apply|CHERRY_PICK_HEAD
+#                or index.lock present (a session may be mid-operation)
+#   diverged   — ahead>0 AND behind>0 (needs a rebase decision, not a pull)
+#   ahead-only — local commits not on origin (legit local work)
+#   on-branch  — HEAD not on master
+#   missing    — no checkout at the canonical path
+#
+# Untracked files are never committed, moved, or deleted — git-safe-pull's
+# untracked-collision handling renames only files the merge would overwrite.
+#
+# Rescue commits use --no-verify deliberately: they preserve WIP on a
+# rescue/* branch (never master), so pre-commit gates (card-file block,
+# exec-role block, ssot-validate) must not strand the recovery. The patch
+# is also dumped to the report dir before any mutation.
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/repo-sync-recover.yml                    # report only
+#   ansible-playbook playbooks/repo-sync-recover.yml --limit idc02      # report one
+#   ansible-playbook playbooks/repo-sync-recover.yml -e recover=true \
+#     -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000
+#
+# Artifacts: reports/ansible-benchmark/repo-sync-recover/<host>.yml
+#            reports/ansible-benchmark/repo-sync-recover/<host>-wip-<epoch>.patch
+
+- name: Probe + classify chaba exec checkouts
+  hosts: all:!disabled:!macos
+  gather_facts: false
+  become: false
+  vars:
+    chaba_repo_path: "/home/{{ ansible_user }}/CascadeProjects/chaba"
+    recover: "{{ recover | default(false) | bool }}"
+    report_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/repo-sync-recover"
+
+  tasks:
+    - name: Probe checkout state (read-only)
+      ansible.builtin.shell: |
+        set -u
+        REPO="{{ chaba_repo_path }}"
+        if [ ! -d "$REPO/.git" ]; then
+          python3 -c 'import json; print(json.dumps({"exists": false, "path": "{{ chaba_repo_path }}"}))'
+          exit 0
+        fi
+        git -C "$REPO" fetch -q origin 2>/dev/null || true
+        python3 - "$REPO" <<'PY'
+        import json, subprocess, sys
+        repo = sys.argv[1]
+        def sh(*a):
+            r = subprocess.run(a, cwd=repo, capture_output=True, text=True)
+            return (r.stdout or '').strip()
+        out = {
+          'exists': True, 'path': repo,
+          'head': sh('git','rev-parse','--short','HEAD'),
+          'branch': sh('git','branch','--show-current'),
+          'origin_master': sh('git','rev-parse','--short','origin/master'),
+          'behind': int(sh('git','rev-list','--count','HEAD..origin/master') or 0),
+          'ahead': int(sh('git','rev-list','--count','origin/master..HEAD') or 0),
+        }
+        st = subprocess.run(['git','status','--porcelain'], cwd=repo,
+                            capture_output=True, text=True).stdout.splitlines()
+        tracked = [l for l in st if l and not l.startswith('??')]
+        untracked = [l for l in st if l.startswith('??')]
+        out['tracked_dirty'] = len(tracked)
+        out['untracked'] = len(untracked)
+        out['dirty_sample'] = (tracked + untracked)[:20]
+        rp = subprocess.run(['bash','-lc',
+              'ls -d .git/rebase-merge .git/rebase-apply .git/MERGE_HEAD .git/CHERRY_PICK_HEAD 2>/dev/null || true'],
+              cwd=repo, capture_output=True, text=True).stdout.split()
+        out['in_progress'] = rp
+        out['index_lock'] = bool(subprocess.run(
+              ['bash','-lc','ls .git/index.lock 2>/dev/null || true'],
+              cwd=repo, capture_output=True, text=True).stdout.strip())
+        print(json.dumps(out))
+        PY
+      args:
+        executable: /bin/bash
+      register: checkout_probe
+      changed_when: false
+      failed_when: false
+      check_mode: no
+
+    - name: Parse probe + classify
+      ansible.builtin.set_fact:
+        checkout: "{{ checkout_probe.stdout | default('{}') | from_json }}"
+        recover_class: >-
+          {{
+            'missing' if not (checkout.exists | default(false)) else
+            'stuck' if ((checkout.in_progress | default([]) | length) > 0 or (checkout.index_lock | default(false))) else
+            'on-branch' if ((checkout.branch | default('')) != 'master') else
+            'diverged' if ((checkout.ahead | default(0) | int) > 0 and (checkout.behind | default(0) | int) > 0) else
+            'ahead-only' if ((checkout.ahead | default(0) | int) > 0) else
+            'wip-behind' if ((checkout.behind | default(0) | int) > 0 and (checkout.tracked_dirty | default(0) | int) > 0) else
+            'clean-behind' if ((checkout.behind | default(0) | int) > 0) else
+            'current'
+          }}
+      when: checkout_probe.rc == 0
+
+    - name: Recover eligible checkout (rescue WIP -> pull -> verify)
+      ansible.builtin.shell: |
+        set -uo pipefail
+        REPO="{{ chaba_repo_path }}"
+        REPORT="{{ report_out }}/{{ inventory_hostname }}"
+        mkdir -p "$REPORT"
+        CLASS="{{ recover_class }}"
+        git -C "$REPO" fetch -q origin 2>/dev/null || true
+        # dump tracked-diff patch before any mutation (evidence + fallback)
+        git -C "$REPO" diff --cached --binary > "$REPORT/wip-staged-$(date +%s).patch" 2>/dev/null || true
+        git -C "$REPO" diff --binary >> "$REPORT/wip-staged-$(date +%s).patch" 2>/dev/null || true
+        RESULT='{"class": "'"$CLASS"'", "actions": []}'
+        if [ "$CLASS" = "clean-behind" ] || [ "$CLASS" = "wip-behind" ]; then
+          if [ "$CLASS" = "wip-behind" ]; then
+            TS=$(date +%s)
+            BR="rescue/$(hostname)-wip-$TS"
+            git -C "$REPO" checkout -q -b "$BR" || { echo '{"class":"'"$CLASS"'","error":"rescue branch failed"}'; exit 1; }
+            git -C "$REPO" add -u
+            if ! git -C "$REPO" diff --cached --quiet; then
+              git -C "$REPO" -c user.name="Ansible RepoSyncRecover" \
+                -c user.email="ansible-recover@chaba.local" \
+                commit --no-verify -q -m "WIP rescue: tracked checkout changes preserved by repo-sync-recover ($TS)" \
+                || { git -C "$REPO" checkout -q master 2>/dev/null; echo '{"class":"'"$CLASS"'","error":"rescue commit failed"}'; exit 1; }
+              if git -C "$REPO" push -q origin "$BR" 2>/dev/null; then
+                RESULT="$RESULT"' ,"rescue_branch": "'"$BR"'", "rescue_pushed": true'
+              else
+                BUNDLE="$REPORT/rescue-$(hostname)-wip-$TS.bundle"
+                git -C "$REPO" bundle create "$BUNDLE" "$BR" 2>/dev/null \
+                  && RESULT="$RESULT"' ,"rescue_branch": "'"$BR"'", "rescue_pushed": false, "rescue_bundle": "'"$BUNDLE"'"' \
+                  || { git -C "$REPO" checkout -q master 2>/dev/null; echo '{"class":"'"$CLASS"'","error":"rescue push+bundle failed"}'; exit 1; }
+              fi
+            fi
+            git -C "$REPO" checkout -q master || { echo '{"class":"'"$CLASS"'","error":"return to master failed"}'; exit 1; }
+          fi
+          BEFORE=$(git -C "$REPO" rev-parse --short HEAD)
+          if bash "$REPO/scripts/git-safe-pull.sh" "$REPO" >/dev/null 2>&1; then
+            AFTER=$(git -C "$REPO" rev-parse --short HEAD)
+            OM=$(git -C "$REPO" rev-parse --short origin/master)
+            if [ "$AFTER" = "$OM" ]; then
+              RESULT="$RESULT"' ,"action": "recovered", "before": "'"$BEFORE"'", "after": "'"$AFTER"'"'
+            else
+              RESULT="$RESULT"' ,"action": "pulled-unverified", "before": "'"$BEFORE"'", "after": "'"$AFTER"'", "origin_master": "'"$OM"'"'
+            fi
+          else
+            RESULT="$RESULT"' ,"action": "pull-failed", "before": "'"$BEFORE"'"'
+          fi
+        else
+          RESULT="$RESULT"' ,"action": "skipped-'"$CLASS"'"'
+        fi
+        echo "$RESULT}"
+      args:
+        executable: /bin/bash
+      register: recover_result
+      when:
+        - recover | bool
+        - (recover_class | default('')) in ['clean-behind', 'wip-behind']
+      changed_when: true
+      failed_when: false
+
+    - name: Write per-host report
+      ansible.builtin.copy:
+        dest: "{{ report_out }}/{{ inventory_hostname }}.yml"
+        mode: "0644"
+        content: |
+          host: {{ inventory_hostname }}
+          recover: {{ recover | bool }}
+          class: {{ recover_class | default('unprobed') }}
+          checkout: {{ checkout | default({}) | to_nice_json }}
+          result: {{ (recover_result.stdout | default('{}') | from_json) | to_nice_json }}
+      when: checkout is defined
+      check_mode: no
+
+- name: Summarize + notify board-api
+  hosts: localhost
+  gather_facts: false
+  become: false
+  vars:
+    report_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/repo-sync-recover"
+    audited_hosts: "{{ groups['all'] | difference(groups['disabled'] | default([])) | difference(groups['macos'] | default([])) | sort }}"
+    board_notify: false
+    board_api_base: "https://idc03.taila0626a.ts.net:10000"
+    board_from: "devin"
+    recover: "{{ recover | default(false) | bool }}"
+  tasks:
+    - name: Collect attention hosts
+      ansible.builtin.set_fact:
+        attention_hosts: >-
+          {{
+            audited_hosts
+            | select('in', hostvars)
+            | map('extract', hostvars)
+            | selectattr('recover_class', 'defined')
+            | selectattr('recover_class', 'in', ['stuck', 'diverged', 'ahead-only', 'on-branch', 'missing'])
+            | map(attribute='inventory_hostname')
+            | list
+          }}
+
+    - name: Build action summary + fingerprint
+      ansible.builtin.set_fact:
+        recover_actions: >-
+          {{
+            audited_hosts
+            | select('in', hostvars)
+            | map('extract', hostvars)
+            | selectattr('recover_result.stdout', 'defined')
+            | map(attribute='inventory_hostname')
+            | list
+          }}
+        recover_fingerprint: >-
+          {%- set parts = [] -%}
+          {%- for h in audited_hosts -%}
+            {%- if h in hostvars and hostvars[h].recover_class is defined -%}
+              {%- set _ = parts.append(h ~ ':' ~ hostvars[h].recover_class) -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ parts | join('|') }}
+
+    - name: Ensure report dir exists
+      ansible.builtin.file:
+        path: "{{ report_out }}"
+        state: directory
+        mode: "0755"
+      check_mode: no
+
+    - name: Notify board-api on attention hosts or recovery actions
+      ansible.builtin.include_tasks: tasks/board-api-card-notify.yml
+      vars:
+        board_card_id: ansible-repo-sync-recover
+        board_card_title: "Ansible repo-sync-recover: checkout recovery report"
+        board_card_column: backlog
+        board_card_spec: >-
+          repo-sync-recover playbook output. Report mode is read-only;
+          recover=true preserves WIP to rescue/* branches then pulls.
+          Reports: reports/ansible-benchmark/repo-sync-recover/.
+        board_comment_text: >-
+          repo-sync-recover {{ 'RECOVER' if recover | bool else 'REPORT' }}:
+          classes fp={{ recover_fingerprint }}.
+          attention(needs-decision)={{ attention_hosts | join(',') or 'none' }}.
+          recovered={{ recover_actions | join(',') or 'none' }}.
+          See reports/ansible-benchmark/repo-sync-recover/.
+      when:
+        - board_notify | bool
+        - (attention_hosts | length) > 0 or (recover_actions | length) > 0
