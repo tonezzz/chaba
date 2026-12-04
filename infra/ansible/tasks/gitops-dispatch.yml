@@ -14,19 +14,31 @@
         from pathlib import Path
 
         base_dir = Path("{{ playbook_dir }}/../../infra")
+        report_dir = base_dir / "docs" / "ssot" / "infrastructure"
+        
+        # Load code quality report if available to attach to PR summary
+        cq_status = "UNKNOWN"
+        cq_file = report_dir / "code-quality-audit-report.json"
+        if cq_file.exists():
+            try:
+                cq_data = json.loads(cq_file.read_text())
+                cq_status = cq_data.get("status", "UNKNOWN")
+            except Exception:
+                pass
+
         gitops_report = {
             "timestamp": time.time(),
             "event_type": os.environ.get("GITHUB_EVENT_NAME", "manual_dispatch"),
             "routed_profile": "{{ execution_profile }}",
+            "code_quality_status": cq_status,
             "pr_comment_generated": True,
             "status": "success"
         }
 
-        report_dir = base_dir / "docs" / "ssot" / "infrastructure"
         report_dir.mkdir(parents=True, exist_ok=True)
         with open(report_dir / "gitops-audit-report.json", "w") as f:
             json.dump(gitops_report, f, indent=2)
-        print("GitOps event dispatcher and PR automation audit completed successfully.")
+        print(f"GitOps event dispatcher completed. Attached code quality status: {cq_status}")
         '
       register: gitops_audit_result
       check_mode: false

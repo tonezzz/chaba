@@ -3,7 +3,7 @@
   block:
     - name: Run Terraform Plan with detailed exit code
       ansible.builtin.shell: |
-        cd "{{ playbook_dir }}/../../{{ ssot_terraform_intent.terraform_directory }}"
+        cd "{{ playbook_dir }}/../../{{ ssot_terraform_intent.terraform_directory | default('../gemini-colab-iac/terraform') }}"
         terraform init -backend=false || true
         terraform plan -detailed-exitcode -no-color
       register: terraform_plan_result
@@ -12,8 +12,8 @@
 
     - name: Parse Terraform Drift Status
       ansible.builtin.set_fact:
-        terraform_drift_detected: "{{ terraform_plan_result.rc == 2 }}"
-        terraform_error: "{{ terraform_plan_result.rc > 2 }}"
+        terraform_drift_detected: "{{ (terraform_plan_result.rc | default(0)) == 2 }}"
+        terraform_error: "{{ (terraform_plan_result.rc | default(0)) > 2 }}"
 
     - name: Display Terraform Drift Report
       ansible.builtin.debug:

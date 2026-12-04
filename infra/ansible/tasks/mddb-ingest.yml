@@ -112,6 +112,22 @@
                     'ingested_at': time.time()
                 })
 
+    # 7. Load code quality & dependency audit report for indexing
+    cq_file = base_dir / 'code-quality-audit-report.json'
+    if cq_file.exists():
+        with open(cq_file) as f:
+            cq = json.load(f)
+        entries_to_index.append({
+            'title': f'Code Quality Audit: Status {cq.get(\"status\", \"UNKNOWN\")}',
+            'summary': f'Warnings: {cq.get(\"warnings_count\", 0)}, Violations: {cq.get(\"violations_count\", 0)}',
+            'root_cause': f'Codebase static analysis and dependency pinning check',
+            'fix': 'Address any flagged modularity warnings or unpinned requirements',
+            'tags': ['code-quality', 'dependencies', 'lint', 'static-analysis'],
+            'type': 'code_quality_audit',
+            'source_file': 'code-quality-audit-report.json',
+            'ingested_at': time.time()
+        })
+
     # Write all indexed entries to a batch file for MDDB import
     with open(batch_file, 'w') as f:
         for entry in entries_to_index:
