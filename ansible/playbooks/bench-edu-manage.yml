@@ -1,0 +1,120 @@
+---
+# bench-edu-manage.yml — run chaba scripts/bench-edu-manage.py reproducibly.
+#
+# MVP defaults are read-only/no-network for *Ansible* preflight:
+#   bench_mode=prepare, bench_lanes=["clawbot"], bench_reps=1,
+#   bench_no_judge=true, bench_agent_topics=false.
+#
+# This playbook does NOT deploy LiteLLM. Use deploy-litellm-gateway.yml
+# + verify-litellm-gateway.yml separately, with approval.
+#
+# Secrets: NEVER in chat/committed YAML. Use Ansible Vault vars
+# (vault_*) or host secret files; bench-edu-manage.py also reads
+# ~/.config/secrets/... . No kanban/wiki/SSOT mutations.
+#
+# Governed workflow (docs/ssot/infrastructure/ssot.ansible-change-procedure.yml):
+#   1) syntax-check
+#   2) --check --diff --limit <host>
+#   3) approval + timestamped backups for any *service/config* change
+#      (none here; this playbook only writes repo venv + reports artifacts)
+#   4) converge --limit
+#   5) verify + re-run --check for idempotency
+#   6) file docs/ssot/jobs/... evidence
+
+- name: Run chaba education-manager benchmark reproducibly
+  hosts: all   # always narrow with --limit; confirm target in inventory
+  gather_facts: false
+  vars:
+    repo: /home/tony/CascadeProjects/chaba
+    venv: "{{ repo }}/.venv-bench"
+    chaba_ref: origin/master
+    bench_manage_repo: false
+    bench_mode: prepare            # prepare | run
+    bench_name: prod-parity
+    bench_out: "reports/bench-edu-manage"
+    bench_lanes:
+      - clawbot
+    bench_reps: 1
+    bench_no_judge: true
+    bench_agent_topics: false
+    bench_or_model: nvidia/nemotron-3.5-super-vl:free
+    bench_clawbot_ollama: false
+    bench_ollama_model: hermes3:8b     # hermes lane model; default HERMES_MODEL
+    bench_hermes_gateway: false
+    bench_current_model: ""        # -> ADA_CURRENT_MODEL
+    bench_judge_model: ""          # -> ADA_JUDGE_MODEL
+    bench_gemini_base_url: ""      # hub mode: http://100.102.134.91:4000
+    litellm_url: http://100.102.134.91:4000
+    bench_ollama_url: ""           # -> OLLAMA_URL
+    # secrets via vault_*; defaults omit => not set
+    vault_openrouter_api_key: ""
+    vault_gemini_api_key: ""
+    vault_gemini_api_key_free: ""
+    vault_litellm_key_chaba: ""
+    vault_litellm_key: ""
+
+  tasks:
+    - name: ensure repo checkout
+      ansible.builtin.git:
+        repo: https://github.com/tonezzz/chaba.git
+        dest: "{{ repo }}"
+        version: "{{ chaba_ref }}"
+        update: true
+      when: bench_manage_repo | bool
+
+    - name: ensure project venv
+      ansible.builtin.command:
+        cmd: python3 -m venv "{{ venv }}"
+      args:
+        creates: "{{ venv }}/bin/python"
+
+    - name: install test/benchmark deps
+      ansible.builtin.pip:
+        name:
+          - pytest
+          - httpx
+          - PyYAML
+          - requests
+          - Pillow
+          - websockets
+        virtualenv: "{{ venv }}"
+        state: present
+
+    - name: run benchmark
+      ansible.builtin.command:
+        chdir: "{{ repo }}"
+        cmd: >-
+          {{ venv }}/bin/python scripts/bench-edu-manage.py
+          --lanes {{ bench_lanes | join(' ') }}
+          --reps {{ bench_reps }}
+          --out {{ bench_out }}-{{ bench_name }}
+          --or-model {{ bench_or_model }}
+          {{ '--no-judge' if (bench_no_judge | bool) else '' }}
+          {{ '--agent-topics' if (bench_agent_topics | bool) else '' }}
+          {{ '--clawbot-ollama' if (bench_clawbot_ollama | bool) else '' }}
+          --ollama-model {{ bench_ollama_model }}
+          {{ '--hermes-gateway' if (bench_hermes_gateway | bool) else '' }}
+      environment:
+        OPENROUTER_API_KEY: "{{ vault_openrouter_api_key if vault_openrouter_api_key else omit }}"
+        GEMINI_API_KEY: "{{ vault_gemini_api_key if vault_gemini_api_key else omit }}"
+        GEMINI_API_KEY_FREE: "{{ vault_gemini_api_key_free if vault_gemini_api_key_free else omit }}"
+        GEMINI_BASE_URL: "{{ bench_gemini_base_url if bench_gemini_base_url else omit }}"
+        LITELLM_URL: "{{ litellm_url }}"
+        LITELLM_KEY_CHABA: "{{ vault_litellm_key_chaba if vault_litellm_key_chaba else omit }}"
+        LITELLM_KEY: "{{ vault_litellm_key if vault_litellm_key else omit }}"
+        ADA_CURRENT_MODEL: "{{ bench_current_model if bench_current_model else omit }}"
+        ADA_JUDGE_MODEL: "{{ bench_judge_model if bench_judge_model else omit }}"
+        OLLAMA_URL: "{{ bench_ollama_url if bench_ollama_url else omit }}"
+      when: bench_mode == "run"
+      register: bench_result
+      changed_when: true   # benchmark always rewrites reports/*.json|md
+
+    - name: fetch artifacts
+      ansible.builtin.fetch:
+        src: "{{ repo }}/{{ bench_out }}-{{ bench_name }}.{{ item }}"
+        dest: "{{ playbook_dir }}/artifacts/{{ inventory_hostname }}/"
+        flat: true
+      loop:
+        - json
+        - md
+      when: bench_mode == "run"
