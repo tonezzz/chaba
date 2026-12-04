@@ -1,7 +1,7 @@
 id: readyidc-plesk-ops-path-ssh
 title: 'readyidc Plesk ops path: enable SSH (or confirm FTP-only) for wiki/boards host'
 column: backlog
-updated: 2026-12-04 19:49
+updated: 2026-12-04 20:07
 brief: 'The ReadyIDC/Plesk host 103.99.11.249 (boards.surf-thailand.com WP + wiki.h3/h3 MediaWiki origin) has NO
   SSH ops path: port 22 filtered, alternates probed closed 2026-11-24. WIKI_SSH_HOST/USER/PASSWORD vars already
   exist in tony-dell''s wiki-h3-gizmo.env but no listener answers. All webroot edits go through jailed Plesk FTP
@@ -24,6 +24,13 @@ comms:
   from: devin
   text: 'raised request need-plesk-panel-access-to-enable-ssh-fo-4229d6: Need Plesk panel access to enable SSH for
     the ReadyIDC wiki/boards subscription. Which do you want to provide?'
+- at: 2026-12-04 20:07
+  from: devin
+  text: 'Credential check 2026-12-04: plesk-ssh.env IS already vaulted+deployed on idc02 (PLESK_HOST=h3.gizmo-thailand.com,
+    PLESK_USER=ada, PLESK_PASSWORD — slot since 2026-12-02). BUT it does not authenticate the Plesk panel: POST
+    /login_up.php on https://103.99.11.249:8443, https://h3.gizmo-thailand.com:8443 and http://103.99.11.249:8880
+    all return ''incorrect''. SSH :22 still filtered so the SSH interpretation can''t be tested either. Likely stale
+    password or it''s a subscription-SSH cred that only works '
 requests:
 - id: need-plesk-panel-access-to-enable-ssh-fo-4229d6
   ask: Need Plesk panel access to enable SSH for the ReadyIDC wiki/boards subscription. Which do you want to provide?

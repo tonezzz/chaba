@@ -1,0 +1,22 @@
+id: kkmac-ollama-04017-upgrade
+title: kk-mac Ollama upgrade to >=0.40.17 (MLX auto-parallel) — needs KK sudo
+column: backlog
+updated: 2026-12-04 20:07
+brief: 'kk-mac runs ollama 0.40.8 via /Library/LaunchDaemons/net.adanest.ollama.plist. >=0.40.17 makes the MLX engine
+  auto-pick 1/2/4/8 parallel slots from free memory; <0.40.17 MLX serializes requests regardless of OLLAMA_NUM_PARALLEL
+  (upstream ollama/ollama#17280, PR #17317 still open for full continuous batching).'
+priority: low
+tags:
+- ollama
+- kk-mac
+- member-device
+spec: 'BLOCKED on KK (member device, needs his sudo). When KK is available: (1) upgrade ollama on kk-mac to latest
+  (verify install method via launchctl print system/net.adanest.ollama); (2) optionally set OLLAMA_NUM_PARALLEL
+  in the plist EnvironmentVariables (unset = auto-pick since 0.40.17); (3) keep the 0.0.0.0 bind question separate
+  (kkmac-ollama-durable-bind card). Bench before/after with scripts/bench/ollama-parallel-probe.py --base-url http://100.108.217.17:11434
+  (tailnet-direct works). qwen3:8b is the lane default (~60 tok/s warm per kkmac-ollama-lane.md).'
+ref: OPS-1750
+comms:
+- at: 2026-12-04 20:07
+  from: tony
+  text: carded from Devin session — follow-up to BEN-1734/SYS-1749
