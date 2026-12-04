@@ -165,3 +165,62 @@
     - not ansible_check_mode
     - restic_apply | bool
     - restic_listtimers is not skipped
+
+# --- /etc snapshot (system units, become) — feeds host-etc-snapshot.tar.gz
+# into the same restic repo via the backup script's PATHS check. ---
+
+- name: Ensure /var/backups exists (root)
+  ansible.builtin.file:
+    path: /var/backups
+    state: directory
+    mode: "0755"
+  become: true
+  when:
+    - restic_apply | bool
+    - restic_etc_snapshot | bool
+
+- name: Install etc-snapshot.service (system)
+  ansible.builtin.template:
+    src: etc-snapshot.service.j2
+    dest: /etc/systemd/system/etc-snapshot.service
+    mode: "0644"
+  become: true
+  when:
+    - restic_apply | bool
+    - restic_etc_snapshot | bool
+  register: restic_etc_service
+
+- name: Install etc-snapshot.timer (system)
+  ansible.builtin.template:
+    src: etc-snapshot.timer.j2
+    dest: /etc/systemd/system/etc-snapshot.timer
+    mode: "0644"
+  become: true
+  when:
+    - restic_apply | bool
+    - restic_etc_snapshot | bool
+  register: restic_etc_timer
+
+- name: Reload systemd + enable etc-snapshot.timer when units changed
+  ansible.builtin.systemd:
+    name: etc-snapshot.timer
+    state: started
+    enabled: true
+    daemon_reload: true
+  become: true
+  when:
+    - not ansible_check_mode
+    - restic_apply | bool
+    - restic_etc_snapshot | bool
+    - (restic_etc_service is changed) or (restic_etc_timer is changed)
+
+- name: Run etc-snapshot.service once so the tarball is fresh
+  ansible.builtin.systemd:
+    name: etc-snapshot.service
+    state: started
+  become: true
+  when:
+    - not ansible_check_mode
+    - restic_apply | bool
+    - restic_etc_snapshot | bool
+    - (restic_etc_service is changed) or (restic_etc_timer is changed)
