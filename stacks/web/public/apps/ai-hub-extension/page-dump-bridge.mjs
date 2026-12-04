@@ -61,6 +61,7 @@ function listRecentDumps(limit = 20) {
 }
 
 createServer((req, res) => {
+  console.log(new Date().toISOString(), req.method, req.url);
   if (req.method === "GET" && req.url === "/health") {
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ ok: true, service: "ai-hub-page-dump-bridge", startedAt, now: new Date().toISOString() }));
