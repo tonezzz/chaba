@@ -1,7 +1,7 @@
 id: ansible-mcp-scripts-converge
 title: 'ansible: converge ~/.config/devin/mcp-scripts + helper scripts into repo-managed state'
 column: doing
-updated: 2026-12-04 15:08
+updated: 2026-12-04 15:14
 priority: medium
 tags:
 - ansible
@@ -40,6 +40,8 @@ action:
   lane_source: fallback
   runner: con01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-04 15:14
 ref: DEV-1728
 comms:
 - at: 2026-12-04 14:04
@@ -85,5 +87,9 @@ comms:
     + per-host overrides (tony-omen chaba-paths, idc03 ssh-relay allowlists w/ SYS-1718 actions tools). New ansible/playbooks/deploy-mcp-scripts.yml:
     per-host matrix, sha256 DRIFT-AUDIT verdicts, bash -n/ast.parse/json.load validate, unmanaged|exempt|junk reporting
     (alphavantage ke'
+- at: 2026-12-04 15:14
+  from: chaba
+  text: 'merge-sweep: devin-task-20261204-140620-gap-found-2026-12-03-the-githu no longer active on con01 but card
+    still says running — sweeping its branch'
 claim:
   since: 2026-12-04 14:04
