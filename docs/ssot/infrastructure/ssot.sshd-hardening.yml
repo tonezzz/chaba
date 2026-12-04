@@ -1,0 +1,101 @@
+title: "sshd Hardening — managed drop-in"
+subtitle: "Declared sshd daemon posture per host; rendered by ansible/playbooks/sshd-hardening.yml"
+icon: shield
+version: 1
+last_updated: "2026-12-04"
+maintainer: tony
+
+card: ansible-sshd-hardening-dropins
+standard: docs/ssot/infrastructure/ssot.security.yml
+
+# ---------------------------------------------------------------------------
+# Mechanism
+#
+# /etc/ssh/sshd_config.d/60-chaba-hardening.conf is rendered per host from the
+# play vars in ansible/playbooks/sshd-hardening.yml (inventory group
+# `sshd_managed`). sshd uses first-obtained-value-wins, so the file only bites
+# when it is Included BEFORE the inline settings in sshd_config:
+#
+#   * Linux fleet (tony-omen, tony-dell, idc02, idc03, con01, mn01): the stock
+#     `Include /etc/ssh/sshd_config.d/*.conf` is COMMENTED OUT at ~line 80 of
+#     the static "managed by Ansible" sshd_config (artifact of the retired
+#     ansible-chaba repo). The playbook inserts a literal
+#     `Include /etc/ssh/sshd_config.d/60-chaba-hardening.conf` at BOF
+#     (lineinfile insertafter=BOF, backup=yes). The glob stays commented ON
+#     PURPOSE: stale drop-ins (00-no-password.conf, 10-hardening.conf,
+#     20-root.conf, 50-cloud-init.conf, 60-cloudimg-settings.conf,
+#     60-clientalive.conf, tailnet-m2m.conf) are inert and must stay that way.
+#   * tony-macbook (Ubuntu): stock `Include /etc/ssh/sshd_config.d/*.conf` is
+#     ACTIVE near the top — the drop-in file alone is installed; no
+#     sshd_config edit.
+#
+# Apply path: template + lineinfile -> `sshd -t` -> `systemctl reload ssh`
+# (reload, never restart — live sessions survive) -> `sshd -T` asserted
+# against the declared values in the play's verify task.
+#
+# Audit 2026-12-04 (sshd -T on all 7 hosts, controller tony-dell):
+#   * Linux fleet was ALREADY effectively key-only via inline sshd_config
+#     settings — but that file is now orphaned (old repo gone), i.e. drift
+#     waiting to happen. con01 was the exception: PasswordAuthentication
+#     effectively YES, contradicting ssot.security.con01.yml.
+#   * tony-macbook ran stock Ubuntu defaults: password yes,
+#     permitrootlogin prohibit-password, logingracetime 120, maxauthtries 6,
+#     x11forwarding yes, allowtcpforwarding/allowagentforwarding yes.
+#   * Tailscale SSH (RunSSH) is false on all 7 hosts — sshd is the real :22.
+#   * Key auth verified BEFORE apply: ansible connects pubkey-only to all 7
+#     (no ansible_password anywhere in the group); independent BatchMode ssh
+#     idc03->each host also succeeded 2026-12-04.
+# ---------------------------------------------------------------------------
+
+baseline:                        # play vars in sshd-hardening.yml
+  pubkeyauthentication: "yes"
+  passwordauthentication: "no"   # key-only
+  kbdinteractiveauthentication: "no"
+  permitrootlogin: "no"
+  maxauthtries: "3"
+  logingracetime: "30"
+  x11forwarding: "no"
+  allowtcpforwarding: "no"
+  allowagentforwarding: "no"
+
+host_classes:
+  linux_server:    # idc02 idc03 con01 — baseline, no exceptions
+  linux_desktop:   # tony-omen tony-dell mn01 — baseline, no exceptions
+  portable_laptop: # tony-macbook — baseline EXCEPT passwordauthentication
+
+exceptions:
+  tony-macbook:
+    passwordauthentication: "yes"
+    reason: >-
+      Declared deviation, not drift: ssot.security.tony-macbook.yml records
+      password_auth "yes — hardening pending Tony paste-block" (card
+      host-hardening-residuals). Tony has not yet decided to flip the laptop
+      to key-only; flipping is a one-line host var change
+      (sshd_password_auth: "no" in ansible/inventory/hosts.yml) once decided.
+      All other directives still get the baseline.
+    last_verified: "2026-12-04"
+
+dropped_from_scope:
+  allowusers_denyusers: >-
+    Card lists them as unmanaged knobs but the baseline proposal does not set
+    them — adding AllowUsers risks lockout for accounts not enumerated here.
+    Revisit only with an explicit per-host user list.
+  permitemptypasswords: >-
+    Left at distro default (no everywhere observed); PasswordAuthentication
+    no / KbdInteractiveAuthentication no already make it moot.
+
+hosts:                         # effective state after 2026-12-04 converge
+  tony-omen:     { class: linux_desktop, exceptions: [] }
+  tony-dell:     { class: linux_desktop, exceptions: [] }
+  idc02:         { class: linux_server,  exceptions: [] }
+  idc03:         { class: linux_server,  exceptions: [] }
+  con01:         { class: linux_server,  exceptions: ["passwordauthentication was effectively yes — FIXED to no; matches ssot.security.con01.yml claim"] }
+  mn01:          { class: linux_desktop, exceptions: [] }
+  tony-macbook:  { class: portable_laptop, exceptions: ["passwordauthentication yes (declared)"] }
+  kk-mac:        { managed: false, reason: "ssh_enabled: false — member device, pending KK sign-off" }
+  idc01:         { managed: false, reason: "retired 2026-11-14 (OPS-0096)" }
+
+verify: >-
+  ansible-playbook playbooks/sshd-hardening.yml   # play asserts sshd -T
+  per host: sshd -T | grep -E 'passwordauthentication|permitrootlogin|
+  maxauthtries|logingracetime|x11forwarding'

@@ -1,0 +1,118 @@
+---
+# sshd-hardening.yml — converge /etc/ssh/sshd_config.d/60-chaba-hardening.conf
+# on every managed host (card ansible-sshd-hardening-dropins / SEC-1729).
+#
+# Why a drop-in and not editing sshd_config: sshd uses first-obtained-value-
+# wins, and the fleet sshd_config is a static "managed by Ansible" artifact of
+# the retired ansible-chaba repo. The playbook therefore ALSO ensures an
+# Include for exactly this file sits at the top of sshd_config (BOF), ahead of
+# every inline setting — on Linux hosts the stock `Include .../*.conf` glob is
+# commented out (left that way on purpose: stale cloud-init drop-ins like
+# 50-cloud-init.conf / 10-hardening.conf stay inert). tony-macbook already has
+# an active `Include /etc/ssh/sshd_config.d/*.conf` near the top, so only the
+# drop-in file is installed there.
+#
+# Declared state: docs/ssot/infrastructure/ssot.sshd-hardening.yml
+# Per-host posture: docs/ssot/infrastructure/ssot.security.<host>.yml
+#
+# Lockout safety: the Ansible connection itself is pubkey (no ansible_password
+# is set for these hosts), so a successful connect proves key auth works before
+# PasswordAuthentication is touched. Apply uses `systemctl reload ssh`
+# (sshd -t validated first) — reload re-execs sshd and keeps live sessions.
+#
+# Usage (controller = tony-dell):
+#   cd ~/CascadeProjects/chaba/ansible
+#   ansible-playbook playbooks/sshd-hardening.yml --check --diff
+#   ansible-playbook playbooks/sshd-hardening.yml
+#   ansible-playbook playbooks/sshd-hardening.yml --limit con01   # single host
+
+- name: sshd hardening drop-in (60-chaba-hardening.conf)
+  hosts: sshd_managed
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+
+  # Baseline values + expected sshd -T map live in
+  # inventory/group_vars/sshd_managed.yml (inventory precedence, so per-host
+  # vars like tony-macbook's sshd_password_auth: "yes" override them).
+  # Canonical declaration: docs/ssot/infrastructure/ssot.sshd-hardening.yml
+
+  tasks:
+    - name: Confirm this run arrived over pubkey auth (lockout preflight)
+      ansible.builtin.assert:
+        that:
+          - ansible_password is not defined or ansible_password | length == 0
+        fail_msg: >-
+          ansible_password is set for {{ inventory_hostname }} — the play
+          assumes key-only transport. Verify key auth independently before
+          letting PasswordAuthentication flip.
+        quiet: true
+
+    - name: Install /etc/ssh/sshd_config.d/60-chaba-hardening.conf
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/templates/sshd-chaba-hardening.conf.j2"
+        dest: /etc/ssh/sshd_config.d/60-chaba-hardening.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload sshd
+
+    - name: Read sshd_config
+      ansible.builtin.slurp:
+        src: /etc/ssh/sshd_config
+      register: sshd_config_raw
+
+    - name: Read sshd_config text
+      ansible.builtin.set_fact:
+        sshd_config_text: "{{ sshd_config_raw.content | b64decode }}"
+
+    - name: Detect an active Include covering sshd_config.d
+      ansible.builtin.set_fact:
+        sshd_dropin_include_active: >-
+          {{ sshd_config_text is search('(?m)^Include\s+/etc/ssh/sshd_config\.d/') }}
+
+    - name: Ensure top-of-file Include for the managed drop-in
+      ansible.builtin.lineinfile:
+        path: /etc/ssh/sshd_config
+        regexp: '^Include\s+/etc/ssh/sshd_config\.d/60-chaba-hardening\.conf\s*$'
+        line: "Include /etc/ssh/sshd_config.d/60-chaba-hardening.conf"
+        insertafter: BOF
+        backup: true
+      when: not (sshd_dropin_include_active | bool)
+      notify: Reload sshd
+
+    - name: Validate rendered config (sshd -t)
+      ansible.builtin.command: sshd -t
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Flush handlers so sshd reloads before verification
+      ansible.builtin.meta: flush_handlers
+
+    - name: Read effective config (sshd -T)
+      ansible.builtin.command: sshd -T
+      register: sshd_effective
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Assert effective sshd -T matches the SSOT declaration
+      ansible.builtin.assert:
+        that:
+          - (item.key ~ ' ' ~ item.value) in sshd_effective.stdout_lines
+        fail_msg: >-
+          {{ inventory_hostname }}: expected '{{ item.key }} {{ item.value }}'
+          but sshd -T shows something else — inspect
+          /etc/ssh/sshd_config.d/60-chaba-hardening.conf and any earlier
+          Include that may shadow it.
+        success_msg: "{{ inventory_hostname }}: {{ item.key }} {{ item.value }} OK"
+      loop: "{{ sshd_expected_effective | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}={{ item.value }}"
+      when: not ansible_check_mode
+
+  handlers:
+    - name: Reload sshd
+      ansible.builtin.service:
+        name: ssh
+        state: reloaded

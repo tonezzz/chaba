@@ -1,0 +1,31 @@
+---
+# group_vars/sshd_managed.yml — baseline sshd hardening values for
+# playbooks/sshd-hardening.yml. Declared canonically in
+# docs/ssot/infrastructure/ssot.sshd-hardening.yml — keep in sync.
+#
+# These live in group_vars (not play vars) so per-host inventory vars win:
+# tony-macbook carries sshd_password_auth: "yes" inline in hosts.yml as a
+# declared exception. Host/group vars here are inventory-precedence, so any
+# host_vars/<host>/vars.yml override also beats this file.
+
+sshd_pubkey_auth: "yes"
+sshd_password_auth: "no"
+sshd_kbd_interactive_auth: "no"
+sshd_permit_root_login: "no"
+sshd_max_auth_tries: "3"
+sshd_login_grace_time: "30"
+sshd_x11_forwarding: "no"
+sshd_allow_tcp_forwarding: "no"
+sshd_allow_agent_forwarding: "no"
+
+# Expected `sshd -T` lines, asserted by the play's verify task.
+sshd_expected_effective:
+  pubkeyauthentication: "{{ sshd_pubkey_auth }}"
+  passwordauthentication: "{{ sshd_password_auth }}"
+  kbdinteractiveauthentication: "{{ sshd_kbd_interactive_auth }}"
+  permitrootlogin: "{{ sshd_permit_root_login }}"
+  maxauthtries: "{{ sshd_max_auth_tries }}"
+  logingracetime: "{{ sshd_login_grace_time }}"
+  x11forwarding: "{{ sshd_x11_forwarding }}"
+  allowtcpforwarding: "{{ sshd_allow_tcp_forwarding }}"
+  allowagentforwarding: "{{ sshd_allow_agent_forwarding }}"
