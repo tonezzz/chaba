@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-04 14:23
+updated: 2026-12-04 20:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -483,5 +483,11 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: log-shipper-severe — was failing (consecutive-failures:3), now green.'
   req: jhs-idc03-log-shipper-severe-rec-e2
+- at: 2026-12-04 20:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: wp-heartbeat (WP ops heartbeat (5 min)) — consecutive-failures:3
+    — journal: 320 attempt(s), 317 success(es), consec-fail=3 — last error: ''urllib.error.HTTPError: HTTP Error
+    502: Bad Gateway'''
+  req: jhs-idc03-wp-heartbeat-new-e0
 action:
   status: done
