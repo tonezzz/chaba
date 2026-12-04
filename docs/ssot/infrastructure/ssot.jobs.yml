@@ -2577,6 +2577,32 @@ jobs:
     policy, alerts via board_notify -> card ansible-worktree-audit-alert.
     Read-only; never fetches/cleans/resets. Declare + render + install
     with render-jobs.py --host tony_dell --ids ansible-worktree-audit --install.'
+- id: devin-fleet-update
+  name: Devin CLI + Desktop fleet self-update (verify + auto-rollback)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 05:40:00'
+  persistent: true
+  timeout: 45m
+  condition_path: '%h/CascadeProjects/chaba/scripts/devin/devin-fleet-update.sh'
+  exec: '%h/CascadeProjects/chaba/scripts/devin/devin-fleet-update.sh'
+  note: 'Daily MUTATING converge — scripts/devin/devin-fleet-update.sh runs
+    playbooks/devin-cli-update.yml (devin_cli_hosts, `devin update` under
+    script-PTY) then playbooks/devin-desktop-update.yml (devin_desktop_hosts,
+    apt state=latest on devin-desktop+windsurf). Reachability is ping-probed
+    per group and plays run --limit''d to reachable hosts only — sleeping
+    laptops skip quietly. preflight_fail_fast=false: load/mem gates are
+    advisory for these small updates; the real safety is each playbook''s
+    block/rescue — CLI rescue repoints _versions/current to the previous
+    version dir, desktop rescue reinstalls snapshotted .debs via apt
+    --allow-downgrades from ~/.local/share/devin-desktop-rollback/. 05:40
+    sits before the 06:47-09:50 ansible audit cluster so ansible-host-software
+    (08:50) verifies the converged devin_cli versions the same morning.
+    Failure (incl. failed rollback) exits nonzero -> job-health-sweep.
+    First declared 2026-12-04 after manual converges 3000.16.11/3.16.11->
+    3.16.16 (job 2026-12-03-devin-desktop-fleet-update). Declare + render +
+    install with render-jobs.py --host tony_dell --ids devin-fleet-update
+    --install.'
 - id: config-drift-audit
   name: Ansible host-config drift audit (report-mode playbook sweep -> board card)
   host: tony_dell
