@@ -1,0 +1,23 @@
+id: omen-ollama-model-zoo-dedupe
+title: tony-omen Ollama 19-model zoo dedupe — pick the keep set
+column: backlog
+updated: 2026-12-04 20:07
+brief: 'tony-omen ollama holds 19 models (~60GB). MAX_LOADED_MODELS=2 now caps residency, but the zoo invites eviction
+  churn and confusion about which model is canonical. Candidates for dedupe: qwen3:30b-a3b-instruct-2507-q4_K_M
+  (18.6GB) vs qwen3-30b-a3b-iq3 (12.2GB) near-duplicates; gpt-oss:20b (13.8GB); phi3 + phi3-gguf duplicates; llama3.2
+  1b/3b pair; qwen2.5:7b vs qwen2.5-coder:7b vs qwen3:8b overlap.'
+priority: low
+tags:
+- ollama
+- tony-omen
+- decision
+spec: 'Survey first: which models have real consumers (grep litellm config.yaml model_list + scripts for model names;
+  mcp-llama uses phi3-gguf; embed lane uses bge-m3+nomic). Then propose keep-set vs delete-list for Tony''s approval
+  — deletion is irreversible-ish (re-pull needed) so NEVER auto-delete. Partial GPU offload returned after the OPS-1572
+  reboot (BEN-1734 report: 25/25 layers on GTX1650, 27 t/s decode) — 4GB VRAM means only <=4B Q4 models fully offload;
+  larger ones spill to the 12 CPU cores.'
+ref: OPS-1751
+comms:
+- at: 2026-12-04 20:07
+  from: tony
+  text: carded from Devin session — follow-up to BEN-1734/SYS-1749
