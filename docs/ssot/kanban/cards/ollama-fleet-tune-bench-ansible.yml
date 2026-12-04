@@ -1,7 +1,7 @@
 id: ollama-fleet-tune-bench-ansible
 title: 'Ollama fleet tune-up: before/after benchmark harness + Ansible env convergence'
 column: doing
-updated: 2026-12-04 17:50
+updated: 2026-12-04 19:37
 brief: Tune the local Ollama fleet with measured before/after benchmarks; converge all OLLAMA_* env changes through
   a new gated Ansible playbook, not ad-hoc edits.
 priority: medium
@@ -191,6 +191,13 @@ comms:
 - at: 2026-12-04 17:50
   from: devin
   text: probe
+- at: 2026-12-04 19:37
+  from: devin
+  text: 'DONE — gated ollama-tune.yml converged + verified on all 4 ollama_hosts (kk-mac excluded); idc02 true no-op.
+    Measured: idc03 N=2 agg 0.89→1.44 tok/s (+62%); omen decode 0.52→27.3 t/s (GPU offload surfaced post-restart,
+    not env); dell generate still starved both sides (env-null, needs CPU headroom); idc02 control shows embed walls
+    are traffic-bound. KV-quant + idc03 image upgrade left flagged off. Open: omen KEEP_ALIVE=-1 vs 30m request
+    still unanswered — -1 kept live. Report: docs/reports/ollama'
 claim:
   since: 2026-12-04 15:01
 requests:
