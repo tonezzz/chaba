@@ -1,0 +1,47 @@
+id: ansible-systemd-resource-governance
+title: 'ansible: systemd resource governance as code — CPUWeight/MemoryMax/IOWeight drop-ins per service class'
+column: backlog
+updated: 2026-12-04 14:03
+priority: high
+tags:
+- ansible
+- systemd
+- capacity
+- idc03
+spec: 'INCIDENT CLASS (2026-12-03/04): idc03 CPU saturation from ollama llama-server + mddbd x3 + litellm starved
+  mddb-ops /v1/add writes to 140-400s fleet-wide. Mitigation was MANUAL systemctl set-property CPUWeight drop-ins
+  — host-local, invisible to SSOT, lost on reboot/rebuild. OPS-1654 carded the idc03 weights specifically; this
+  generalizes it.
+
+
+  GOAL: declared resource governance for heavyweight services fleet-wide.
+
+
+  SCOPE:
+
+  1. New ansible role or playbook section deploying systemd drop-ins (~/.config/systemd/system/<unit>.service.d/*.conf
+  for user units; /etc/systemd/system for system units) with CPUWeight, MemoryMax, IOWeight, ManagedOOMPreference
+  per service class.
+
+  2. Seed values from CURRENT live state — audit first: systemctl show <unit> -p CPUWeight,MemoryMax,IOWeight on
+  idc03 for ollama, mddb-*, litellm, plus tony-omen ollama and tony-dell job fleet. Codify what works, dont invent.
+
+  3. SSOT: extend ssot.jobs.yml or new ssot.systemd-governance.yml declaring per-host per-unit weights so converge-check
+  can detect drift.
+
+  4. Priority classes: inference (ollama) vs datastore (mddb) vs gateway (litellm) vs batch (job fleet) — idc03
+  lesson: datastore writes must never starve behind inference.
+
+
+  DONE WHEN: drop-ins rendered from SSOT on all managed hosts, converge-check covers them (or new audit pair), live
+  weights verified == declared, reboot-survival documented.
+
+
+  REFERENCES: OPS-1654 (idc03 weights), MEM-1701 (mddb-ops bloat), ADA-1697 (ollama offload — merged).'
+action:
+  type: dispatch
+ref: OPS-1726
+comms:
+- at: 2026-12-04 14:03
+  from: tony
+  text: card captured via board-api
