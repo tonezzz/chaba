@@ -2,13 +2,15 @@
 
 ## Live retirement status
 
-The governed Ansible apply is **partial, not complete**. User units were
-stopped and removed on `tony-omen`, `idc03`, and `mn01`; public app mirrors
-were removed on `idc02` and `mn01`, while `tony-dell`'s mirror was backed up
-and removed during the first attempt. The idc02 route currently answers 404,
-not the intended 410. Home Assistant YAML removal stopped because the script
-rejected a backup mismatch for `configuration.yaml`. Do not treat the
-retirement as verified until HA consumers and the public route are reconciled.
+As of 2026-12-04, retirement is **partial, not complete**. User units were
+stopped and removed on `tony-omen`, `idc03`, and `mn01`. The mirrors on
+`idc02` and `mn01` reappeared after an older scheduled sync restored them;
+`tony-dell`'s mirror remains absent. The active idc02 `web` container still
+serves the old `/apps/yolo/` route with HTTP 200. A prior reload targeted the
+separate `caddy-edge` container, so it did not load the updated `web` config.
+HA removal stopped on a reported `configuration.yaml` backup mismatch, though
+the current source and backup hashes now match. Reconcile the source sync and
+re-run the governed cleanup before treating retirement as verified.
 Timestamped copies remain under each host's
 `~/.local/share/chaba/retired/yolo/` directory; inspect before rollback.
 

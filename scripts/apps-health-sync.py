@@ -75,6 +75,7 @@ def main():
                 [
                     "rsync",
                     "-avz",
+                    "--exclude=/yolo/",
                     "--rsync-path=mkdir -p /home/tony/.config/caddy/public/apps && rsync",
                     f"{APPS_DIR}/",
                     f"{target}/",
