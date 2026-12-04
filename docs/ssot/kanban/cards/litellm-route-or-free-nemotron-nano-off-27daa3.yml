@@ -1,7 +1,7 @@
 id: litellm-route-or-free-nemotron-nano-off-27daa3
 title: 'litellm: route or-free-nemotron-nano off idc03 ollama (CPU saturation root cause)'
-column: backlog
-updated: 2026-12-04 12:44
+column: done
+updated: 2026-12-04 12:54
 priority: medium
 tags:
 - idc03
@@ -23,6 +23,7 @@ spec: 'Root cause of fleet-wide log-shipper backlog (logs-auto-* cards, 2026-12-
   ss shows litellm->ollama:11434 established; probe /add 200 in 100.6s.'
 action:
   type: manual
+  status: done
 ref: ADA-1697
 comms:
 - at: 2026-12-03 15:21
@@ -41,3 +42,6 @@ comms:
     It reaches idc03 ollama only via the FALLBACK chain: OR :free account cap -> [summary] -> ... -> ollama-llama3.2
     (terminal leg).\n\n2. REAL CULPRIT: three idc03-LOCAL ollama legs in litellm config serving CPU inference on
     the saturated box:\n   - ollama-llama3.2 -> llama3.2:3b @ 100.1"
+- at: 2026-12-04 12:54
+  from: devin
+  text: closed by devin
