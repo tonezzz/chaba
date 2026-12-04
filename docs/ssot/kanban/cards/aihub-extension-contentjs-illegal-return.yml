@@ -1,0 +1,22 @@
+id: aihub-extension-contentjs-illegal-return
+title: 'AI Hub extension content.js: Illegal return statement at top level (line ~23)'
+column: backlog
+updated: 2026-12-04 13:19
+brief: 'chrome stderr on tony-dell shows recurring Uncaught SyntaxError: Illegal return statement from chrome-extension://emeljcclmededmnnnoejcccnbeadeilm/content.js:23
+  on every AI-site page load. Root cause: top-level `if (window.__aiHubInjected) { return; }` — a classic-script
+  content script cannot use return outside a function. Fix: wrap the whole file in an IIFE, or convert the guard
+  to `if (!window.__aiHubInjected) { ... }` around the body. File: stacks/web/public/apps/ai-hub-extension/content.js.
+  After fixing, bump manifest version and remind: unpacked-extension changes need chrome://extensions '
+priority: low
+tags:
+- ai-hub
+- extension
+- bug
+spec: 'One-file fix in stacks/web/public/apps/ai-hub-extension/content.js — remove top-level return, keep the __aiHubInjected
+  dedup guard semantics. Verify: reload extension on tony-dell chrome (Update button), open gemini.google.com, confirm
+  no content.js console error.'
+ref: OPS-1725
+comms:
+- at: 2026-12-04 13:19
+  from: tony
+  text: card captured via board-api
