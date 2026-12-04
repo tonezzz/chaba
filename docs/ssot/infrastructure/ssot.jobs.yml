@@ -1196,6 +1196,26 @@ jobs:
     the guarded vacuum-devin-db.sh only after two consecutive clear checks (no devin process, no fuser on sessions.db)
     — same logic as devin-vacuum-when-closed.sh. Logs each pruned session to timeline.jsonl. Added 2026-10-05 (card
     devin-session-prune). Coexists with devin-cleanup.timer (Sun 04:00, 7d, all sessions).
+- id: devin-cli-summaries-prune
+  name: Devin CLI Summaries Prune
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: Sun *-*-* 06:00:00
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/cli-summaries-prune.py
+  note: 'Added 2026-12-04. Prunes the FILES session-prune.py leaves behind:
+    ~/.local/share/devin/cli/summaries/history_*.md (223MB/1740 files and
+    growing), sessions.db.* backup rotation (keep 4), and cli/logs/*.log*
+    (>180d). A history file is deleted only when ALL guards pass: mtime
+    >30d, mtime older than ~/.local/share/devin/session-audit-marker (the
+    devin-session-audit skill reads these files), and the remote MDDB doc
+    devin/<sid> exists in ada-ha-bank-devin-tony (paginated /search —
+    single-call limit silently truncates at 1000). MDDB unreachable =>
+    zero deletes (fail-safe). Content lives on in MDDB via the hourly
+    devin-summaries-sync job (50k-char clip is the designated archive).
+    NAMED_SUMMARIES and transcripts/ T2 dumps are never touched. 06:00
+    sits after the daily 05:30 session-audit so the marker is fresh.'
 - id: backlog-spec-enrich
   name: Backlog spec enrichment (thin cards -> drafted spec | owner ask)
   host: idc03
