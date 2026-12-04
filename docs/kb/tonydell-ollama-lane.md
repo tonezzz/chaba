@@ -40,6 +40,12 @@ direct/local consumers, clamped (`OLLAMA_MAX_LOADED_MODELS=1`,
   (idc03) fallback; a dead nomic leg surfaces as LiteLLM LB errors on
   ~half of embed calls — watch `ollama-nomic-embed` error rates if
   embeds start failing.
+- **Env management**: `OLLAMA_*` env is converged by
+  `ansible/playbooks/ollama-tune.yml` (inventory `ollama_hosts`) via
+  `/etc/systemd/system/ollama.service.d/60-chaba-ollama-tune.conf` —
+  NUM_PARALLEL=2, KEEP_ALIVE=30m, MAX_LOADED_MODELS=2 since 2026-12-04
+  (the 2026-10-22 NUM_PARALLEL=2 head-of-line fix followed the lane
+  here). Do not hand-edit; runbook: `docs/kb/ollama-tune.md`.
 - **Throughput**: 8 cores vs idc02's 4 — qwen7b should eval faster;
   `chat-local` consumers keep their deterministic/gemini fallbacks
   (`litellm_chat.py` callers) so a dead lane never stalls a job.

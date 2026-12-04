@@ -1,0 +1,85 @@
+id: jobs/bench/2026-12-04-ollama-fleet-tune
+title: ollama-fleet-tune — measured OLLAMA_* env convergence across the fleet via gated ansible playbook
+card: ollama-fleet-tune-bench-ansible
+ref: BEN-1734
+date: 2026-12-04
+host: idc02 (ansible controller), tony-dell, tony-omen, idc02, idc03 (targets)
+session: devin-dispatch 20261204-150207-goal-tune-the-local-ollama-fle
+status: implemented — merges with this dispatch branch
+
+finding: >-
+  The Ollama fleet ran four different env stories: idc02 had the
+  MEM-1576 embed-residency pin (NUM_PARALLEL=2, KEEP_ALIVE=-1,
+  MAX_LOADED_MODELS=2) that the repo file didn't declare (drift); idc03
+  ran 0.35.1 with only KEEP_ALIVE=5m; tony-dell's chat-local lane moved
+  hosts 2026-11-07 but the 2026-10-22 NUM_PARALLEL=2 head-of-line fix
+  stayed behind on idc02 (zero OLLAMA_* env on a saturated box);
+  tony-omen had ad-hoc drop-ins nobody documented as managed.
+  kk-mac excluded (member device, KK sudo, <0.40.17 MLX serializes).
+
+decision: >-
+  One gated playbook owns all OLLAMA_* env fleet-wide:
+  ansible/playbooks/ollama-tune.yml (inventory group ollama_hosts).
+  Per-host desired map: tony-dell NUM_PARALLEL=2/KEEP_ALIVE=30m/
+  MAX_LOADED_MODELS=2 via /etc/systemd/system/ollama.service.d/
+  60-chaba-ollama-tune.conf; idc03 same keys but MAX_LOADED_MODELS=3 via
+  quadlet Environment= lines; idc02 converges to live (true no-op —
+  conditional restart means it doesn't even bounce); tony-omen keeps
+  KEEP_ALIVE=-1 (embed pin is load-bearing — board request pending,
+  conservative preserve chosen) + NUM_PARALLEL=2/MAX_LOADED_MODELS=2 via
+  user drop-in. KV-quant (FLASH_ATTENTION=1 + KV_CACHE_TYPE=q8_0) stays
+  flagged off — bench-gated per card; idc03 image upgrade stays behind
+  ollama_tune_upgrade=false pending the env bench record.
+
+artifacts:
+  - ansible/playbooks/ollama-tune.yml — snapshot|apply|verify modes;
+    apply gated on -e ollama_tune_approved=true -e card_id=...;
+    restarts only when config actually changed; backups to
+    ~/.local/share/chaba-backups/ollama-tune/<ts>/ per host.
+  - ansible/inventory/hosts.yml — new ollama_hosts group (4 hosts).
+  - stacks/idc02/ollama/ollama.container — drift fix, declared
+    KEEP_ALIVE=-1 + MAX_LOADED_MODELS=2 to match live (MEM-1576).
+  - scripts/bench/ollama-parallel-probe.py — concurrent /api/generate
+    sweep (N=1,2,4) + /api/embed batch + concurrent single-doc embed
+    sweep; --ssh pipes via remote curl for loopback-only ollama.
+  - scripts/bench/model-speed.py — provider=ollama ssh transport
+    (--data-binary @- through ssh curl), --label prefix, rss_ssh.
+  - scripts/bench/targets.ollama-tune.yml — before/after target set.
+  - docs/kb/ollama-tune.md — runbook (env table, per-host values, bench
+    commands, rollback).
+  - docs/reports/ollama-tune-2026-12-04.md — before/after table.
+  - docs/reports/ollama-tune-bench-2026-12-04/ — durable JSON artifact
+    copies (reports/model-bench/ is gitignored).
+
+measured: >-
+  Decode is contention-bound on CPU hosts (idc03 ~0.4-1.0 t/s both
+  sides; tony-dell generate starved — all probes timed out 150s/0
+  bytes both sides). NUM_PARALLEL=2 lifted idc03 N=2 aggregate
+  0.89->1.44 tok/s (+62%). tony-omen's apply restart re-enumerated
+  the GTX 1650 (alive since OPS-1572 reboot; KEEP_ALIVE=-1 had pinned
+  pre-reboot CPU runners for 3 days) — decode 0.52->27.3 t/s is GPU
+  offload surfacing, NOT an env effect. idc02 embed lane swung ~10x
+  between windows on production traffic alone (control host, env
+  unchanged, no restart) — embed wall-time is traffic-bound. Full
+  table: docs/reports/ollama-tune-2026-12-04.md; raw JSON:
+  docs/reports/ollama-tune-bench-2026-12-04/.
+
+pitfalls: >-
+  - Quadlet container env lives in the generated unit's `podman run
+    --env` args — `systemctl show -p Environment` does NOT show it;
+    verify via `podman exec <ctr> printenv`.
+  - `ssh host curl --data-binary @-` posts to whatever URL you give —
+    omitting /api/generate hits POST / which returns "405 method not
+    allowed"; json.loads reports the misleading "Extra data: line 1
+    column 5 (char 4)" (405 + space).
+  - Runner RSS probe pattern must be `llama-server`, not
+    `ollama runner` — the latter matches nothing and silently reports
+    ~4MB. Same for playbook snapshot pgrep.
+  - urllib timeout is per-read, not total — streamed ollama requests
+    can run far past --timeout while tokens trickle; hung requests
+    (0 bytes) do hit the timeout.
+  - systemd --user over ssh needs `systemctl --machine=<user>@.host
+    --user` (works passwordless for tony on fleet hosts).
+  - KEEP_ALIVE=-1 pins RUNNERS not just models — a CPU-era runner
+    survives driver/GPU recovery indefinitely; only a service restart
+    re-enumerates devices. Restart is also the GPU-resurrection op.
