@@ -1,0 +1,130 @@
+---
+# memory-pressure-dig.yml — read-only memory-pressure diagnostic (report mode).
+#
+# Codifies the manual tony-dell memory dig (2026-12-04, card
+# aihub-credit-usage-sweep session): the ansible-preflight mem_low gate
+# fired and the answer needed live /proc state, not logs. This playbook
+# gathers that state deterministically so nobody burns agent tokens on
+# ad-hoc ssh+ps archaeology.
+#
+# Collects per host:
+#   * MemAvailable / swap used (free -m + /proc/swaps)
+#   * PSI memory some/full avg10/avg60/avg300
+#   * top 15 processes by RSS, top 10 by VmSwap
+#   * failed system units
+#   * earlyoom: active state + SIGTERM lines from the last 24h journal
+#   * kernel OOM-kill lines from the last 24h (journalctl -k)
+#   * ollama ps (only when the binary exists)
+#
+# Read-only: every task is a probe; nothing is written on the target.
+# Emits one JSON report per host on stdout — pipe to jq or save:
+#   ansible-playbook playbooks/memory-pressure-dig.yml --limit tony-dell \
+#     | tee /tmp/mem-dig.json
+#
+# Optional trend feed (controller-side jsonl, same idea as
+# disk-headroom.yml's DISK_TREND_HISTORY):
+#   -e mem_trend_file=/tmp/mem-trend.jsonl   # appends one line per host
+
+- name: memory-pressure-dig — host memory state
+  hosts: workstations:servers
+  gather_facts: true
+
+  tasks:
+    - name: Gather memory/swap/PSI snapshot
+      ansible.builtin.shell: |
+        set -e
+        echo "==FREE=="
+        free -m
+        echo "==SWAPS=="
+        swapon --show
+      register: dig_mem
+      changed_when: false
+
+    - name: Top 15 processes by RSS
+      ansible.builtin.shell: |
+        ps -eo pid,ppid,rss,etimes,comm --sort=-rss | head -16
+      register: dig_toprss
+      changed_when: false
+
+    - name: Top 10 processes by VmSwap
+      ansible.builtin.shell: |
+        for p in /proc/[0-9]*/status; do
+          awk -v pid=$(basename $(dirname $p)) \
+            '/VmSwap/{if($2>20480) print pid, $2}' "$p"
+        done 2>/dev/null | sort -k2 -rn | head -10
+      register: dig_topswap
+      changed_when: false
+      failed_when: false
+
+    - name: Failed system units
+      ansible.builtin.command: systemctl --failed --no-legend --plain
+      register: dig_failed
+      changed_when: false
+      failed_when: false
+
+    - name: earlyoom state
+      ansible.builtin.shell: |
+        systemctl is-active earlyoom 2>/dev/null || echo absent
+        grep -E '^EARLYOOM_ARGS' /etc/default/earlyoom 2>/dev/null || true
+      register: dig_earlyoom
+      changed_when: false
+      failed_when: false
+
+    - name: earlyoom kills in last 24h (syslog)
+      ansible.builtin.shell: |
+        journalctl -u earlyoom --since "24 hours ago" --no-pager 2>/dev/null \
+          | grep -E "SIGTERM|sending" | tail -10 || true
+      register: dig_earlyoom_kills
+      changed_when: false
+      failed_when: false
+
+    - name: Kernel OOM kills in last 24h
+      ansible.builtin.shell: |
+        journalctl -k --since "24 hours ago" --no-pager 2>/dev/null \
+          | grep -iE "out of memory|oom-kill|oom_reaper" | tail -10 || true
+      register: dig_oom
+      changed_when: false
+      failed_when: false
+
+    - name: PSI memory pressure
+      ansible.builtin.command: cat /proc/pressure/memory
+      register: dig_psi_raw
+      changed_when: false
+      failed_when: false
+
+    - name: ollama loaded models (empty when not installed)
+      ansible.builtin.command: ollama ps
+      register: dig_ollama
+      changed_when: false
+      failed_when: false
+
+    - name: Compose report
+      ansible.builtin.set_fact:
+        mem_dig_report:
+          host: "{{ inventory_hostname }}"
+          as_of: "{{ ansible_date_time.iso8601 }}"
+          memory: "{{ dig_mem.stdout }}"
+          psi: "{{ dig_psi_raw.stdout | default('') }}"
+          top_rss: "{{ dig_toprss.stdout_lines }}"
+          top_swap: "{{ dig_topswap.stdout_lines }}"
+          failed_units: "{{ dig_failed.stdout_lines }}"
+          earlyoom: "{{ dig_earlyoom.stdout_lines }}"
+          earlyoom_kills_24h: "{{ dig_earlyoom_kills.stdout_lines }}"
+          kernel_oom_24h: "{{ dig_oom.stdout_lines }}"
+          ollama_ps: "{{ dig_ollama.stdout_lines | default([]) }}"
+
+    - name: Emit report
+      ansible.builtin.debug:
+        var: mem_dig_report
+
+    - name: Append trend sample (controller-side, opt-in)
+      ansible.builtin.lineinfile:
+        path: "{{ mem_trend_file | default(omit) }}"
+        line: >-
+          {{ {'ts': ansible_date_time.iso8601, 'host': inventory_hostname,
+               'mem_available_mb': (ansible_facts.memory_mb.nocache.free | default(0)),
+               'mem_total_mb': (ansible_facts.memory_mb.real.total | default(0))} | to_json }}
+        create: true
+      delegate_to: localhost
+      run_once: false
+      when: mem_trend_file is defined
