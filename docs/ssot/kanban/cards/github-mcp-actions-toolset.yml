@@ -1,0 +1,22 @@
+id: github-mcp-actions-toolset
+title: 'github MCP: actions toolset enabled (CI logs via get_job_logs)'
+column: done
+updated: 2026-12-04 09:39
+priority: low
+tags:
+- mcp
+- github
+- ci
+- infra
+spec: 'Diagnosed 2026-12-03: github-mcp-server v1.11.0 default toolset = 44 tools with zero actions/checks/workflow/log
+  tools. GITHUB_TOOLSETS env selects toolsets but run-github-mcp.sh did not forward it into the container, and mcp-allowlist.py
+  filtered to 19 names anyway. Fix on tony-dell (~/.config/devin/mcp-scripts/, mirrored to macbook): run-github-mcp.sh
+  exports GITHUB_TOOLSETS=default,actions and passes -e GITHUB_TOOLSETS to docker; allowlist.github.json gained
+  actions_list, actions_get, actions_run_trigger, get_job_logs (22 tools total). Verified: get_job_logs returns
+  signed log URLs; return_content=true inlines logs. Note: GITHUB_TOOLSETS replaces the default set — actions alone
+  would hide the other 44. New tools appear on MCP reconnect/new session.'
+ref: SYS-1718
+comms:
+- at: 2026-12-04 09:39
+  from: tony
+  text: card captured via board-api
