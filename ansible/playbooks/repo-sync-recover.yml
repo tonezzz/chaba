@@ -19,6 +19,9 @@
 #   diverged   — ahead>0 AND behind>0 (needs a rebase decision, not a pull)
 #   ahead-only — local commits not on origin (legit local work)
 #   on-branch  — HEAD not on master
+#   bad-origin — origin URL not matching repo_sync_origin_allow (e.g. a
+#                non-bare checkout or stale mirror — behind/ahead are
+#                measured against the WRONG upstream, never auto-pull)
 #   missing    — no checkout at the canonical path
 #
 # Untracked files are never committed, moved, or deleted — git-safe-pull's
@@ -42,8 +45,10 @@
   hosts: all:!disabled:!macos
   gather_facts: false
   become: false
+  strategy: free
   vars:
     repo_sync_recover_path: "/home/{{ ansible_user }}/CascadeProjects/chaba"
+    repo_sync_origin_allow: "github\\.com|gh-chaba"
     report_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/repo-sync-recover"
 
   tasks:
@@ -67,6 +72,7 @@
           'head': sh('git','rev-parse','--short','HEAD'),
           'branch': sh('git','branch','--show-current'),
           'origin_master': sh('git','rev-parse','--short','origin/master'),
+          'origin_url': sh('git','remote','get-url','origin'),
           'behind': int(sh('git','rev-list','--count','HEAD..origin/master') or 0),
           'ahead': int(sh('git','rev-list','--count','origin/master..HEAD') or 0),
         }
@@ -104,6 +110,7 @@
           {{
             'missing' if not (checkout.exists | default(false)) else
             'stuck' if ((checkout.in_progress | default([]) | length) > 0 or (checkout.index_lock | default(false))) else
+            'bad-origin' if not ((checkout.origin_url | default('')) is search(repo_sync_origin_allow)) else
             'on-branch' if ((checkout.branch | default('')) != 'master') else
             'diverged' if ((checkout.ahead | default(0) | int) > 0 and (checkout.behind | default(0) | int) > 0) else
             'ahead-only' if ((checkout.ahead | default(0) | int) > 0) else
@@ -212,7 +219,7 @@
             | select('in', hostvars)
             | map('extract', hostvars)
             | selectattr('recover_class', 'defined')
-            | selectattr('recover_class', 'in', ['stuck', 'diverged', 'ahead-only', 'on-branch', 'missing'])
+            | selectattr('recover_class', 'in', ['stuck', 'diverged', 'ahead-only', 'on-branch', 'bad-origin', 'missing'])
             | map(attribute='inventory_hostname')
             | list
           }}

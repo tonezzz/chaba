@@ -118,6 +118,12 @@
 #         1 = needs manual resolution; 2 = not a repo.
 set -uo pipefail
 
+# Never block on a credential/host-key prompt — an unattended pull that
+# hangs here stalls every caller (chaba-repo-sync.timer, repo-sync-recover,
+# dispatch close-out). Fail fast instead; callers surface the error.
+export GIT_TERMINAL_PROMPT=0
+export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=15}"
+
 REPO="${1:-$PWD}"
 REPO_OK=0
 RECONCILE="$REPO/scripts/board/reconcile-local-conflicts.py"

@@ -20,6 +20,11 @@
 # card the missing cred (runner-push-cred-gap pattern).
 set -uo pipefail
 
+# Never block on a credential/host-key prompt — an unattended push that
+# hangs here stalls the whole retry loop (and any caller timer).
+export GIT_TERMINAL_PROMPT=0
+export GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=15}"
+
 REPO="${1:-$PWD}"
 cd "$REPO" || exit 2
 HERE="$(dirname "$0")"
