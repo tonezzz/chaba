@@ -1888,14 +1888,16 @@ hosts:
         expected_state: active
         critical: false
         note: "Ollama-shaped /api/embed racing proxy on 100.102.134.91:11436
-          (MEM-0805) — primary: tony-omen ollama; deferred tier (join after
-          EMBED_POOL_DEFER_AFTER_MS=2500 with no winner): idc02, con01,
-          kk-mac (via kkmac-admission-shim :11447 -> direct tailnet bind).
-          2026-12-02 (MEM-1576): idc02 re-added deferred after its
-          MAX_LOADED_MODELS/KEEP_ALIVE thrash was fixed — covers the
-          tony-omen saturation windows that 504'd embeds into mddb's
-          15s query deadline. Local idc03 ollama stays OUT of the pool
-          (~16-36s/embed on the 15GiB hot box). Timeout 16s (OPS-1521)."
+          (MEM-0805) — primaries: tony-omen + idc02 ollama (idc02 promoted
+          deferred->primary 2026-12-04 after deferred-only still flapped:
+          every slow call fanned out to ALL deferred legs and saturated
+          idc02's 2 slots -> 16s timeouts -> 504 during queue drains);
+          deferred tier (join after EMBED_POOL_DEFER_AFTER_MS=2500):
+          con01, kk-mac (via kkmac-admission-shim :11447 -> direct
+          tailnet bind). idc02 runs embed-only models with
+          MAX_LOADED_MODELS=2 + KEEP_ALIVE=-1 (~0.5-3s warm).
+          Local idc03 ollama stays OUT of the pool (~16-36s/embed on the
+          15GiB hot box). Timeout 16s (OPS-1521)."
       - name: mddb-panel.service
         type: service
         scope: user
