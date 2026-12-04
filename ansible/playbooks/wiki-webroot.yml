@@ -281,7 +281,7 @@
       check_mode: false
       when:
         - wiki_verify_src is defined
-        - wiki_verify_fetch is defined and wiki_verify_fetch.rc == 0
+        - wiki_verify_fetch.rc | default(1) == 0
 
     - name: Assert uploaded bytes match source
       ansible.builtin.assert:
@@ -293,8 +293,8 @@
           Roll back: re-push the newest {{ wiki_work_dir }} copy or the
           remote .bak.* file via wiki_action=push.
       when:
-        - wiki_verify_cmp is defined
-        - wiki_verify_fetch is defined and wiki_verify_fetch.rc == 0
+        - wiki_verify_src is defined
+        - wiki_verify_fetch.rc | default(1) == 0
 
     - name: Consumer proof — public api.php still serves
       ansible.builtin.uri:
