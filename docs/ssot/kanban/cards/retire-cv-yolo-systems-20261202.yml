@@ -1,7 +1,7 @@
 id: retire-cv-yolo-systems-20261202
 title: Retire computer-vision YOLO systems
 column: doing
-updated: 2026-12-04 14:15
+updated: 2026-12-04 14:25
 brief: Tony directed retirement of all computer-vision YOLO services and user-facing features for now; preserve
   source, models, config snapshots and history so the project can be revived later. Archive all YOLO development
   cards after live retirement is verified.
@@ -85,6 +85,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/retire-cv-yolo.yml limit=tony-omen apply=True check=False rc=0 dur=53s git=08092339a28
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-04 14:25
+  from: devin
+  text: 'Verified closeout (2026-12-04): 68 YOLO development cards were archived through board-api; OPS-1645 is
+    the final YOLO-specific tracker to retire. OPS-1653 remains active because it is an unrelated checkout-tangle
+    card. YOLO units are absent on tony-omen/idc03/mn01; public mirrors are absent on idc02/mn01/tony-dell; the
+    five-host Ansible check-mode pass had 0 failures and 0 unreachable hosts. HA check_config and affected reloads
+    passed; YAML and dashboard consumers are gone, though image.yolo_ann'
 action:
   sweep:
     stalled_claim: 2026-12-03 19:19
