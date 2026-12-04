@@ -1,0 +1,67 @@
+title: Devin fleet update automation — daily timer with verify + rollback
+subtitle: >-
+  The manual devin-cli/devin-desktop converges from 2026-12-03 are now a
+  declared daily job: devin-fleet-update on tony_dell at 05:40 runs
+  scripts/devin/devin-fleet-update.sh, which ping-probes both inventory
+  groups and runs the two playbooks --limit'd to reachable hosts. Each
+  playbook carries block/rescue rollback; a failed update+verify
+  self-reverts and a failed rollback fails the job loudly.
+id: 2026-12-04-devin-fleet-update-automation
+status: done
+owner: devin-session
+project: chaba
+started: "2026-12-04"
+
+artifacts:
+  wrapper: scripts/devin/devin-fleet-update.sh
+  cli_playbook: ansible/playbooks/devin-cli-update.yml
+  desktop_playbook: ansible/playbooks/devin-desktop-update.yml
+  job_decl: docs/ssot/infrastructure/ssot.jobs.yml#devin-fleet-update
+  installed_unit: ~/.config/systemd/user/devin-fleet-update.{service,timer} on tony-dell
+  schedule: "*-*-* 05:40:00 daily, persistent, timeout 45m"
+
+verification:
+  end_to_end: >-
+    Manual run of the wrapper on tony-dell 2026-12-04 ~12:50 +07:
+    reachable cli=[all 7] desktop=[all 4]; both playbooks completed
+    failed=0 everywhere; script exit 0 ("devin-fleet-update: OK").
+    Side observation: idc02 already reported devin 3000.16.16 — the
+    CLI vendor shipped a new build and at least one host self-updated
+    between converges, exactly the drift this job absorbs daily.
+  timer: >-
+    render-jobs.py --host tony_dell --ids devin-fleet-update --install
+    wrote + enabled devin-fleet-update.timer; NEXT Sat 2026-12-05
+    05:40:00 +07.
+  rollback_syntax: >-
+    apt-get install -s --allow-downgrades -y <cached old deb> on
+    tony-dell simulated a clean 3.16.16->3.16.11 downgrade — the
+    rescue path's command shape is proven (not executed for real).
+  cli_rollback: >-
+    _versions/current symlink repoint to <prev-version> dir — layout
+    verified on tony-macbook (_versions/{3000.13.4,3000.14.30821,
+    3000.15.14,3000.16.11} + current symlink). Rescue guards on the
+    previous dir existing (standalone installs skip cleanly).
+
+design_notes:
+  schedule_rationale: >-
+    05:40 sits after the 04:30-05:30 restic fleet-backup window and
+    before the 06:47-09:50 ansible audit cluster — ansible-host-software
+    (08:50) probes devin_cli versions, so a same-morning audit verifies
+    the converged fleet for free.
+  fail_fast_false: >-
+    preflight load/mem gates stay evaluated and printed but do not
+    block the scheduled run — they flapped on transient readings during
+    manual runs; the playbook block/rescue is the real protection.
+  unreachable_policy: >-
+    ping probe per group + --limit means sleeping laptops (tony-macbook,
+    mn01, kk-macbook) skip quietly; a reachable host that fails
+    update+verify+rollback still exits nonzero -> job-health-sweep.
+  desktop_rollback_debs: >-
+    ~/.local/share/devin-desktop-rollback/ per desktop keeps the
+    installed version's .debs (cp --reflink=auto, pruned to newest 2 per
+    package) because the windsurf-stable repo only carries latest.
+
+constraints_honored:
+  - "mutating job declared in ssot.jobs.yml — same lane as runner-tools-converge"
+  - "no Devin Desktop restart — GUI takes new build on next relaunch"
+  - "rollback verified syntactically; no forced failure drill run"
