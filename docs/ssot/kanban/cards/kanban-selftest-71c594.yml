@@ -1,7 +1,7 @@
 id: kanban-selftest-71c594
 title: kanban-selftest
 column: doing
-updated: 2026-12-04 20:39
+updated: 2026-12-04 20:57
 priority: medium
 note: Created via user request to queue kanban-selftest
 ref: KNB-1540
@@ -661,6 +661,13 @@ comms:
     (attempts reset), idc03 defer (load 2.61) + mn01 defer (runner local cap 1/1 — new defer reason), idc02 claim
     20:26, /queue heartbeat fresh, comms round-trip ok. Side-find: answer-sweep apply_verb drifted from do_action
     (no attempt-cap guard on queue; retry bumps attempts instead of resetting) — fixing on dispatch branch.'
+- at: 2026-12-04 20:57
+  from: devin
+  text: 'self-test PASS (run 7, idc02): Tony do=retry 20:25 -> idc03 defer (load) + mn01 defer (local cap 1/1, new)
+    -> idc02 claim -> dispatch -> /queue heartbeat fresh -> comms ok. FIX on dispatch branch 147510b0454: answer-sweep
+    apply_verb now mirrors do_action — queue refuses at attempt cap (was re-arming capped cards into claim churn),
+    retry resets attempts=0 + clears task_id/claim.session (was +1, re-armed into same cap). Gate += test_answer_sweep.py;
+    410 gate tests pass. Side-find carded: ADA-1756 '
 action:
   type: dispatch
   status: running
