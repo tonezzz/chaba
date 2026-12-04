@@ -1,7 +1,7 @@
 id: mddb-ops-host-logs-retention
 title: 'mddb-ops: host-logs retention — the real growth fix (MEM-1701 option b)'
 column: doing
-updated: 2026-12-04 20:22
+updated: 2026-12-04 20:29
 priority: high
 tags:
 - mddb
@@ -68,11 +68,17 @@ comms:
     list). prune-old-docs.py now loads it at runtime + whole-export retry x3; host-logs-drain.py gained --delay.
     Live dry-run on idc03: expired 472703/584837 would delete, export 79s, leader residue 0. FOUND+FIXED live: write-latency
     collapse 18:14-20:10 was orphan delete-batch txs '
+- at: 2026-12-04 20:29
+  from: chaba
+  text: 'merge-sweep: devin-task-20261204-191828-mem-1701-decision-was-a-c-comp no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   lane: free_lane
   status: running
   runner: con01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-04 20:29
 claim:
   since: 2026-12-04 19:16
