@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ada-ocb-smoke
 title: Timer ada-ocb-smoke on idc02 failing
 column: doing
-updated: 2026-12-04 19:25
+updated: 2026-12-04 19:29
 priority: high
 tags:
 - timer-alert
@@ -753,6 +753,10 @@ comms:
     cascade; 14 consecutive hourly exit-codes since 05:00. Third fixture-rot recurrence, so the fix removes the
     pinned ref entirely: scripts/ocb-smoke.py _fixture_ref() now picks the first done-column card by id live each
     run (OPS-1558 this run) — archive moves can never strand'
+- at: 2026-12-04 19:29
+  from: chaba
+  text: 'merge-sweep: timer-alert-idc02-ada-ocb-smoke is verified but dispatch/20261204-191648-investigate-the-failure-of-ada
+    has 5 commit(s) not in origin/main — not re-gating a proven card; check by hand'
 action:
   status: running
   type: dispatch
@@ -762,6 +766,7 @@ action:
   attempts: 2
   sweep:
     stale_running: 2026-11-27 08:55
+    verified_unmerged: 2026-12-04 19:29
   result: 'exit=0 cb-smoke.py` until the dispatch merge lands and it pulls once (bytes are identical, so it self-cleans).
     | devin-task-20261127-083400-investigate-the-failure-of-ada.service: Consumed 19.968s CPU time, 515.1M memory
     peak, 0B memory swap peak.'
