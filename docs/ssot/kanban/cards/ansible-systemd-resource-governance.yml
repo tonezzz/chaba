@@ -1,7 +1,7 @@
 id: ansible-systemd-resource-governance
 title: 'ansible: systemd resource governance as code — CPUWeight/MemoryMax/IOWeight drop-ins per service class'
 column: doing
-updated: 2026-12-04 20:28
+updated: 2026-12-04 21:09
 priority: high
 tags:
 - ansible
@@ -103,5 +103,12 @@ comms:
   text: 'progress: SSOT+renderer+playbook+converge-check landed in worktree; live audit done (idc03 24x1000/39x50
     verified, omen/dell/idc02/con01 unweighted); idc03 applied+verified (ollama=1000,mddb-ops=1000,job=50, idempotent
     changed=0); applying remaining hosts now'
+- at: 2026-12-04 21:09
+  from: devin
+  text: 'DONE + APPLIED fleet-wide (commit 8de8a29d4a1 on dispatch branch). New ssot.systemd-governance.yml: 5 classes
+    — interactive/datastore/gateway/inference=1000, batch(ssot.jobs-derived)=50; playbook systemd-governance.yml
+    renders 99-cpu-*.conf drop-ins (user + system scope), converge-check covers all 7 hosts. Live-verified: idc03
+    115 drop-ins (ollama/mddb-ops=1000, jobs=50), dell sys-ollama=1000, omen/idc02/con01 heavyweight units=1000,
+    mn01+macbook job fleets=50. Idempotent (changed=0), drift-dete'
 claim:
   since: 2026-12-04 19:11
