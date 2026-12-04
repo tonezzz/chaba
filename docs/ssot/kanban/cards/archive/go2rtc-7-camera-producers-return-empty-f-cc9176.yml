@@ -1,97 +1,77 @@
-id: omen-lan-reservation
-title: tony-omen LAN IP needs DHCP reservation (or dynamic refs)
+id: go2rtc-7-camera-producers-return-empty-f-cc9176
+title: 'go2rtc: 7 camera producers return empty frames on omen'
 column: done
-updated: 2026-11-27 15:56
-brief: 'Omen DHCP drifted 192.168.2.86->.84 on 2026-10-12 and silently broke every hardcoded LAN reference (cast-browser-proxy
-  target, cast-shots-http bind, MEDIA_BASE, barrier scripts). Proxy+shots now DHCP-proof, but MEDIA_BASE=http://192.168.2.84:8090
-  must stay a LAN IP (Chromecast cannot reach tailnet) — it will break again on the next renumber. Fix: pin a DHCP
-  reservation for omen on the router (needs Tony), or make MEDIA_BASE resolve at service start. See docs/ssot/jobs/vcast/2026-10-12-omen-lan-ip-drift-cast-proxy.yml.'
-priority: medium
-ref: OPS-0522
+updated: 2026-12-05 04:21
+program: infrastructure
+tags:
+- ops
+- cameras
+- go2rtc
+note: 'wp-cam-snapshot fixed 2026-11-10 (GO2RTC_URL now points at omen; omen_cam works, 1 ok). Remaining: ip_cam_65,
+  xiaomi_c100(+h264,+hd,+hd_h264), xiaomi_c201(+h264,+hd,+hd_h264) all return 200/0B from omen go2rtc frame.jpeg.
+  Check producers in ~/.config/go2rtc/*.sh on tony-omen and xiaomi-token-refresh.py.'
+ref: OPS-1304
 comms:
-- at: 2026-10-12 22:27
-  from: tony
+- at: 2026-11-10 06:50
+  from: devin
   text: card captured via board-api
-- at: 2026-10-26 07:20
-  from: backlog-spec-enrich
-  text: raised a decision request — spec needs owner input
-- at: 2026-10-26 08:21
-  from: tony
-  text: 'answered the-card-notes-that-the-tony-o-1dbcf8: ★ Configure a static DHCP reservation on the network router
-    for tony-omen once the MAC address and desired IP are provided by the owner.'
-- at: 2026-10-26 08:21
-  from: chaba
-  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
-- at: 2026-11-14 14:09
+- at: 2026-11-14 14:14
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-14 14:10
+- at: 2026-11-14 14:14
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 01:20
-  from: backlog-spec-enrich
-  text: raised a decision request — spec needs owner input
-- at: 2026-11-17 06:41
-  from: tony
-  text: 'answered the-dhcp-reservation-for-tony-4e9426: ★ Provide the MAC address and desired IP address for tony-omen
-    so a router DHCP reservation can be configured.'
-- at: 2026-11-17 06:41
-  from: chaba
-  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
-- at: 2026-11-17 18:10
+- at: 2026-11-17 18:09
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:24
+- at: 2026-11-17 18:25
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:41
-  from: chaba
-  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
 - at: 2026-11-17 18:43
   from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:45
+  from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:59
+- at: 2026-11-17 19:02
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 21:10
+- at: 2026-11-17 21:13
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 13:20
-  from: backlog-spec-enrich
-  text: spec drafted by backlog-spec-enrich (gemini-3.5-flash-lite) — review before queueing
-- at: 2026-11-18 17:23
+- at: 2026-11-18 17:25
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 18:14
+- at: 2026-11-18 18:16
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 18:15
+- at: 2026-11-18 18:18
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 21:20
+- at: 2026-11-18 21:21
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 22:07
+- at: 2026-11-18 22:09
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 22:09
+- at: 2026-11-18 22:11
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-19 17:02
+- at: 2026-11-19 17:03
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -107,15 +87,18 @@ comms:
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-20 18:52
+- at: 2026-11-20 18:53
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-21 17:46
+- at: 2026-11-21 13:20
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (gemini-3.5-flash-lite) — review before queueing
+- at: 2026-11-21 17:47
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-23 14:05
+- at: 2026-11-23 14:07
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -123,15 +106,15 @@ comms:
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-23 16:18
+- at: 2026-11-23 16:21
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-23 19:07
+- at: 2026-11-23 19:11
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-23 19:07
+- at: 2026-11-23 19:11
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -147,7 +130,7 @@ comms:
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 08:23
+- at: 2026-11-24 08:24
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -155,15 +138,15 @@ comms:
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 08:40
+- at: 2026-11-24 08:41
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 11:42
+- at: 2026-11-24 11:43
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 12:07
+- at: 2026-11-24 12:09
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -171,35 +154,54 @@ comms:
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 21:12
+- at: 2026-11-24 21:13
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 07:47
+- at: 2026-11-25 07:50
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 16:49
+- at: 2026-11-25 08:02
+  from: devin
+  text: 'Cross-post from go2rtc-empty-frames-all-cams dispatch: restarted go2rtc-omen.service on omen (was wedged
+    1d12h, frame.jpeg hung >100s). omen_cam now OK (30KB JPEG/1s). Remaining producers still dead for upstream reasons:
+    (1) xiaomi_c100/c201 all variants — xiaomi-token-refresh.service FAILED today 00:00: no valid passToken cookie;
+    Tony must re-login to account.xiaomi.com in Chrome on omen, then the job re-patches yaml+restarts. (2) ip_cam_65
+    — camera 192.168.2.71 still absent from network (no ro'
+- at: 2026-11-25 10:36
+  from: devin
+  text: '[corroboration 2026-11-25] Still empty on omen after yolo-detect restore: ip_cam_65@192.168.2.71 and xiaomi_c201@192.168.2.77
+    do not even ping now (physical/L2 layer, not just producer); xiaomi_c100@192.168.2.81 pings OK but xiaomi://
+    streams still 0B — points at token/producer side for c100. omen_cam fine. yolo-detect.service is back up serving
+    127.0.0.1:8780 but /detect reports imdecode empty-buffer until frames return.'
+- at: 2026-11-25 16:50
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 16:57
+- at: 2026-11-25 16:59
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 17:01
+- at: 2026-11-25 17:00
+  from: chaba
+  text: classified as manual (kw:camera conf 1.00)
+- at: 2026-11-25 17:00
+  from: chaba
+  text: classified as manual (kw:camera conf 1.00)
+- at: 2026-11-25 17:02
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 17:03
+- at: 2026-11-25 17:07
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 17:12
+- at: 2026-11-25 17:13
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 17:27
+- at: 2026-11-25 17:28
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -207,225 +209,248 @@ comms:
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:51
+- at: 2026-11-26 03:52
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:51
+- at: 2026-11-26 03:52
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:52
+- at: 2026-11-26 03:56
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:52
+- at: 2026-11-26 03:56
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:52
+- at: 2026-11-26 03:58
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 04:00
+- at: 2026-11-26 04:01
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 04:03
+- at: 2026-11-26 04:05
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 20:34
+- at: 2026-11-26 20:35
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
 - at: 2026-11-26 20:52
   from: chaba
-  text: 'TRIAGE 2026-11-26 batch 2: DECISION NEEDED: router/physical LAN DHCP reservation for tony-omen - human
-    network access required.'
+  text: 'TRIAGE 2026-11-26 batch 2: DECISION NEEDED: target is tony-omen, currently a stale host with intermittent
+    SFTP-only shell access. Confirm runner access before dispatch; not boundable from idc02/kk-mac.'
 - at: 2026-11-26 21:00
   from: chaba
-  text: 'HUMAN CALL 2026-11-26: Tony to handle the router/DHCP reservation directly. Card stays human-owned.'
-- at: 2026-11-27 14:19
+  text: 'HUMAN CALL 2026-11-26: hold until tony-omen shell access is confirmed. No dispatch.'
+- at: 2026-11-27 12:57
   from: tony
-  text: re-spawned from report page
-- at: 2026-11-27 14:19
+  text: '[next batch 2026-11-27] Re-arm: fix the 7 empty-frame producers on tony-omen (ip_cam_65 + xiaomi c100/c201
+    variants). Verify frame.jpeg returns non-zero bytes for each.'
+- at: 2026-11-27 12:57
   from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 2.59 > 0.7)'
-- at: 2026-11-27 14:19
+  text: classified as manual (kw:camera conf 1.00)
+- at: 2026-11-27 12:57
+  from: chaba
+  text: classified as manual (kw:camera conf 1.00)
+- at: 2026-11-27 12:57
+  from: tony
+  text: 'routing edited: lane=paid_frontier, executor=devin by tony: re-arm for next batch 2026-11-27: manual lane
+    blocked dispatch; promote to paid_frontier/devin'
+- at: 2026-11-27 12:57
+  from: tony
+  text: queued for processing
+- at: 2026-11-27 12:58
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.92 > 0.7)'
+- at: 2026-11-27 12:58
   from: chaba
   text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-11-27 14:19
-  from: idc02
+- at: 2026-11-27 12:58
+  from: tony-dell
   text: claimed
-- at: 2026-11-27 14:20
+- at: 2026-11-27 12:59
   from: chaba
-  text: started devin-task-20261127-142035-configure-a-static-dhcp-reserv on idc02 (dispatch executor=devin)
-- at: 2026-11-27 14:20
+  text: started devin-task-20261127-125944-fix-the-remaining-go2rtc-camer on tony-dell (dispatch executor=devin)
+- at: 2026-11-27 12:59
   from: chaba
-  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
-    ; Units migrated idc03→tony-omen 2026-11-18 lost ALL drop-ins (stagger + gates) — ; [publish-promote-knowledge-capture-ssot-w-d34a39]
-    Phase B+ ansible session-captu; runbook docs/kb/host-hygiene-rules.md: Host Hygiene Rules — how machines stay
-    cl; runbook docs/kb/host-reboot-verification.md: Host Reboot Verification Runbook — ; runbook docs/kb/overnight-assessment-areas.md:
-    Assessment Are'
-- at: 2026-11-27 14:47
+  text: 'primer injected 8 lesson(s): [go2rtc-7-camera-producers-return-empty-f-cc9176] Cross-post from go2rtc-empty-f;
+    [go2rtc-7-camera-producers-return-empty-f-cc9176] [corroboration 2026-11-25] Sti; Check `sha256sum` of BOTH
+    `~/.local/bin/runner-agent` and `<exec checkout>/scrip; When a card says "fix X in repo Y" and chaba already
+    holds a staged drop patch f; [ansible-verify-host-software-r7] Full-fleet run 2026-11-23 (controller tony-ome;
+    [devin-session-audit-2026-10-29] AUD-0973 independent re-chec'
+- at: 2026-11-27 13:00
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-27 13:00
   from: devin
-  text: 'dispatch progress: verified live — eno1 is NM manual static 192.168.2.86 (no DHCP), ZTE F688 bindings tonyomen->.86
-    + omenwlan->.84 both present (10/10 table). Found live cast-browser.service still had MEDIA_BASE=.84 (dead IP)
-    — fixed to .86 + restarted, verified active. cast-shots-http repo synced to live 0.0.0.0 bind. SSOT registries
-    updated; runbook docs/kb/zte-f688-admin-api.md + jobs trail written.'
-- at: 2026-11-27 14:54
+  text: 'dispatch started: re-checking omen go2rtc producers + camera reachability before any config changes'
+- at: 2026-11-27 13:44
   from: devin
-  text: 'DONE: done-condition verified — tony-omen answers reliably at 192.168.2.86 (eno1 NM manual static + ZTE
-    binding tonyomen, both confirmed live; ping+:8090 200 from tony-dell). Root cause of remaining breakage found+fixed:
-    live cast-browser.service still had MEDIA_BASE=.84 — corrected to .86 and restarted. Deliverables: docs/kb/zte-f688-admin-api.md
-    (router API recipe), docs/ssot/jobs/infrastructure/2026-11-27-omen-lan-reservation.yml (trail), SSOT registry
-    updates, repo cast-shots-http synced to '
-- at: 2026-11-27 14:55
+  text: 'dispatch done — configs fixed, done-condition blocked by hardware. FINDINGS: (1) passToken in go2rtc.yaml
+    is VALID — cloud device_list API returns both cams (corrects 11-25 diagnosis; Chrome-cookie refresh path is
+    dead but token works). (2) ALL 3 cams physically OFF-L2: full ARP sweep of 192.168.2.0/24 + 192.168.0.0/24 finds
+    neither cam MAC (c100 b8:88:80:cb:7d:2c, c201 d8:3a:36:7d:10:0d); ip_cam_65 .71 ARP-INCOMPLETE. (3) Root cause
+    of recurring 0B = DHCP IP churn vs hardcoded xiaomi:// IPs (ca'
+- at: 2026-11-27 13:45
+  from: devin
+  text: 'raised request physical-check-needed-ip-cam-65-vstarcam-f8a32c: Physical check needed: ip_cam_65 (VStarcam),
+    xiaomi_c100 and xiaomi_c201 are all off the network (MACs absent from ARP o'
+- at: 2026-11-27 13:49
+  from: devin
+  text: 'DONE (blocked on hardware): root cause = cameras off-L2, not producer config. Fixed what was fixable in
+    software: (1) new job xiaomi-cam-resolve on tony-omen every 5min rewrites stale xiaomi:// IPs in go2rtc.yaml
+    via cloud device_list + ARP-MAC verify + throttled /24 sweep then /api/restart — auto-heals when cams return;
+    (2) fixed xiaomi-token-refresh.py restarting the degraded user go2rtc.service instead of go2rtc-omen.service
+    (:1984 owner); (3) marked xiaomi-token-refresh enabled:false (units '
+- at: 2026-11-27 13:56
   from: chaba
-  text: 'merge-sweep: devin-task-20261127-142035-configure-a-static-dhcp-reserv no longer active on idc02 but card
-    still says running — sweeping its branch'
-- at: 2026-11-27 14:55
+  text: 'merge-sweep: devin-task-20261127-125944-fix-the-remaining-go2rtc-camer no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-11-27 13:56
   from: chaba
-  text: 'merge-sweep: worktree dispatch-wt-20261127-142035-configure-a-static-dhcp-reserv on idc02 still dirty —
-    1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
-- at: 2026-11-27 15:06
-  from: idc02
-  text: 'finished (ok): exit=0 ve to .86 for non-Tailscale LAN clients — left as documented since the .86 literal
-    is the contract). | devin-task'
-- at: 2026-11-27 15:06
+  text: 'merge-sweep: worktree dispatch-wt-20261127-125944-fix-the-remaining-go2rtc-camer on tony-dell still dirty
+    — 1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-11-27 13:58
+  from: tony-dell
+  text: 'finished (ok): exit=0 ional DHCP reservations on the ZTE would make this durable. | devin-task-20261127-125944-fix-the-remaining-go2rtc'
+- at: 2026-11-27 13:58
   from: chaba
   text: ran under executor=devin provider=devin
-- at: 2026-11-27 15:06
+- at: 2026-11-27 13:58
   from: chaba
-  text: 'session-end checkpoint 62af49d9: 1 leftover file(s) committed'
-- at: 2026-11-27 15:06
+  text: 'checkpoint failed: commit: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-20261127-125944-fix-the-remaining-go2rtc-camer'',
+    ''commit'', ''-q'', ''-m'', ''dispatch checkpoint: 1 le'
+- at: 2026-11-27 13:58
   from: chaba
-  text: banked 1009 outcome lesson(s) → devin-handoff bank
-- at: 2026-11-27 15:06
+  text: banked 332 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-27 13:58
   from: chaba
-  text: pushed dispatch/20261127-142035-configure-a-static-dhcp-reserv to origin
-- at: 2026-11-27 15:06
+  text: pushed dispatch/20261127-125944-fix-the-remaining-go2rtc-camer to origin
+- at: 2026-11-27 13:58
   from: chaba
   text: 'auto-merge not done: merge: commit after conflict resolution failed — close will block until merged'
-- at: 2026-11-27 15:06
+- at: 2026-11-27 13:58
   from: chaba
   text: 'worktree kept: dirty — 1 uncommitted file(s)'
-- at: 2026-11-27 15:25
+- at: 2026-11-27 13:59
+  from: chaba
+  text: 'merge-sweep: no served checkout for repo ''?'' — can''t land devin-task-20261127-125944-fix-the-remaining-go2rtc'
+- at: 2026-11-27 14:21
   from: tony
-  text: queued for processing
-- at: 2026-11-27 15:25
-  from: idc02
-  text: claimed
-- at: 2026-11-27 15:25
+  text: 'answered physical-check-needed-ip-cam-65-vstarcam-f8a32c: proceed'
+- at: 2026-11-27 14:21
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-27 14:25
+  from: chaba
+  text: 'answer-sweep: executed ''proceed'' -> queued for processing'
+- at: 2026-11-27 14:26
   from: chaba
   text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
     the card stays queued for a Linux runner (executor=opencode/script serve here)'
-- at: 2026-11-27 15:26
+- at: 2026-11-27 14:26
+  from: tony-dell
+  text: claimed
+- at: 2026-11-27 14:27
   from: chaba
-  text: started devin-task-20261127-152620-configure-a-static-dhcp-reserv on idc02 (dispatch executor=devin)
-- at: 2026-11-27 15:26
+  text: started devin-task-20261127-142701-fix-the-remaining-go2rtc-camer on tony-dell (dispatch executor=devin)
+- at: 2026-11-27 14:27
   from: chaba
-  text: 'primer injected 8 lesson(s): [omen-lan-reservation] primer injected 8 lesson(s): idc02''s kanban-dispatch.serv;
-    idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; Units migrated idc03→tony-omen
-    2026-11-18 lost ALL drop-ins (stagger + gates) — ; `- ` YAML sequence items containing `: ` must be quoted or
-    they parse as mapping; [publish-promote-knowledge-capture-ssot-w-d34a39] Phase B+ ansible session-captu; runbook
-    docs/kb/host-hygiene-rules.md: Host Hygiene Rules — h'
-- at: 2026-11-27 15:29
+  text: 'primer injected 8 lesson(s): [go2rtc-7-camera-producers-return-empty-f-cc9176] Cross-post from go2rtc-empty-f;
+    [go2rtc-7-camera-producers-return-empty-f-cc9176] [corroboration 2026-11-25] Sti; [go2rtc-7-camera-producers-return-empty-f-cc9176]
+    primer injected 8 lesson(s): [; Check `sha256sum` of BOTH `~/.local/bin/runner-agent` and `<exec checkout>/scrip;
+    When a card says "fix X in repo Y" and chaba already holds a staged drop patch f; [ansible-verify-host-software-r7]
+    Full-fleet run 2026-11-23 ('
+- at: 2026-11-27 14:41
   from: devin
-  text: 'attempt 2: prior run delivered all work but auto-merge conflicted on docs/ssot/ssot.dev-system.assessment.yml
-    (generated file, last_reviewed timestamp only). Merging dispatch/20261127-142035 into this branch and resolving
-    now.'
-- at: 2026-11-27 15:44
+  text: 'attempt 2 (14:35): cameras still off-L2 — full /24 sweep on both omen subnets finds neither xiaomi MAC;
+    c100 cloud IP churned again (.81->.92, .92 is a different device). All 7 producers still 200/0B, omen_cam OK.
+    Hardening xiaomi-cam-resolve to sweep ALL local /24s (was cloud-ip /24 only) + carrying attempt-1 branch changes
+    so they can land.'
+- at: 2026-11-27 15:16
   from: devin
-  text: 'DONE (attempt 2): prior failure was auto-merge conflict on generated docs/ssot/ssot.dev-system.assessment.yml
-    — merged dispatch/20261127-142035 into this branch, resolved it, then zeroed the file delta entirely (restored
-    merge-base blob + skip-worktree) so the recurring producer regen cannot re-conflict. Branch delta vs master
-    = exactly the 7 deliverable files; git merge-tree vs origin/master clean. Re-verified live: from tony-dell ping
-    192.168.2.86 OK + http://192.168.2.86:8090/ -> 200; on omen'
-- at: 2026-11-27 15:47
-  from: idc02
-  text: 'finished (ok): exit=0 ee before finishing). Final comms posted to the card; close-out should now land the
-    merge cleanly. | devin-task-2'
-- at: 2026-11-27 15:47
+  text: 'attempt 2 DONE — software self-healing complete; done-condition still blocked by hardware. ALL 3 cams still
+    off-L2 (fresh /24 sweep both omen subnets, none of the 3 MACs present); all 7 producers still 200/0B, omen_cam
+    OK. NEW this attempt: (1) xiaomi-cam-resolve.py hardened — two-pass resolve, sweeps ALL local /24s on physical
+    ifaces only (unfiltered would hit docker/libvirt/tailnet ~2000 pings >2m timeout); verified live via timer run
+    15:15. (2) NEW ipcam65-ip.sh — runtime MAC resolver for ip_'
+- at: 2026-11-27 15:22
+  from: tony-dell
+  text: 'finished (ok): exit=0  user `go2rtc.service` left enabled as a possible failover. | devin-task-20261127-142701-fix-the-remaining-go2rtc'
+- at: 2026-11-27 15:22
   from: chaba
   text: ran under executor=devin provider=devin
-- at: 2026-11-27 15:47
+- at: 2026-11-27 15:22
   from: chaba
-  text: banked 28 outcome lesson(s) → devin-handoff bank
-- at: 2026-11-27 15:47
+  text: banked 14 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-27 15:22
   from: chaba
-  text: pushed dispatch/20261127-152620-configure-a-static-dhcp-reserv to origin
-- at: 2026-11-27 15:47
+  text: pushed dispatch/20261127-142701-fix-the-remaining-go2rtc-camer to origin
+- at: 2026-11-27 15:22
   from: chaba
   text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
     tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
     tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
     tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
     tests/board/test_wiki_extension.py tests/board/test_board_ap
-- at: 2026-11-27 15:47
+- at: 2026-11-27 15:22
   from: chaba
-  text: auto-merged 13277333 (dispatch/20261127-152620-configure-a-static-dhcp-reserv) → origin/master
-- at: 2026-11-27 15:47
+  text: auto-merged 1c2dd06e (dispatch/20261127-142701-fix-the-remaining-go2rtc-camer) → origin/master
+- at: 2026-11-27 15:22
   from: chaba
-  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261127-152620-configure-a-static-dhcp-reserv,
-    branch dispatch/20261127-152620-configure-a-static-dhcp-reserv'
-- at: 2026-11-27 15:51
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261127-142701-fix-the-remaining-go2rtc-camer,
+    branch dispatch/20261127-142701-fix-the-remaining-go2rtc-camer'
+- at: 2026-11-27 15:25
   from: chaba
-  text: 'Verified: tony-dell /etc/hosts now maps tony-omen to reachable Tailscale 100.75.102.88 (was stale 192.168.1.48,
-    which failed ping); getent + ping pass. Dispatch 20261127-152620 also documented the router reservation + multi-WAN
-    SSOT and auto-merged 13277333; action=done, worktree GC''d. Closing.'
-- at: 2026-11-27 15:51
-  from: chaba
-  text: closed by chaba
-- at: 2026-11-27 15:56
-  from: chaba
-  text: 'merge-sweep: no session/worktree found for devin-task-20261127-152620-configure-a-static-dhcp-reserv on
-    idc02 — if the work was never pushed it may be gone'
-requests:
-- id: the-card-notes-that-the-tony-o-1dbcf8
-  ask: The card notes that the tony-omen LAN IP needs a DHCP reservation or dynamic refs, but does not specify the
-    target IP address, MAC address, or whether this should be configured via the router's DHCP reservation table
-    or through local network configuration on the host.
-  options:
-  - ★ Configure a static DHCP reservation on the network router for tony-omen once the MAC address and desired IP
-    are provided by the owner.
-  - Configure dynamic host resolution or mDNS locally on tony-omen without router-level DHCP changes.
-  status: answered
-  at: 2026-10-26 07:20
-  from: backlog-spec-enrich
-  answer: ★ Configure a static DHCP reservation on the network router for tony-omen once the MAC address and desired
-    IP are provided by the owner.
-- id: the-dhcp-reservation-for-tony-4e9426
-  ask: The DHCP reservation for tony-omen requires a MAC address and desired IP address, but neither has been provided
-    in the card history or recent comms yet.
-  options:
-  - ★ Provide the MAC address and desired IP address for tony-omen so a router DHCP reservation can be configured.
-  - Postpone this card until network hardware access is available.
-  status: answered
-  at: 2026-11-17 01:20
-  from: backlog-spec-enrich
-  answer: ★ Provide the MAC address and desired IP address for tony-omen so a router DHCP reservation can be configured.
-spec: Configure a static DHCP reservation for tony-omen on the local network router or configure it to use dynamic
-  hostname references so its IP remains consistently reachable. The target host is tony-omen. The done-condition
-  is verified when tony-omen consistently resolves and responds reliably via its assigned LAN IP or dynamic reference
-  without manual intervention.
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-05 04:21
+  from: tony
+  text: archived (7d in done, verified)
+spec: Fix the remaining go2rtc camera producers on tony-omen that return empty 200/0B frames for ip_cam_65 and the
+  xiaomi_c100/c201 variants. Inspect and correct the producer configurations located in ~/.config/go2rtc/*.sh on
+  tony-omen and check xiaomi-token-refresh.py. The target host is tony-omen and the relevant repo/environment context
+  involves the local go2rtc setup. The done-condition is verified when requesting frame.jpeg for ip_cam_65, xiaomi_c100
+  (and its variants), and xiaomi_c201 (and its variants) from the omen go2rtc instance successfully returns non-empty
+  image payloads instead of 0B responses.
 action:
   type: dispatch
-  repo: chaba
-  executor: devin
-  lane: paid_frontier
   status: done
+  lane: paid_frontier
+  executor: devin
   attempts: 2
   sweep:
-    stale_running: 2026-11-27 14:55
+    stale_running: 2026-11-27 13:56
     dirty: 1
-  result: 'exit=0 ee before finishing). Final comms posted to the card; close-out should now land the merge cleanly.
-    | devin-task-20261127-152620-configure-a-static-dhcp-reserv.service: Consumed 4min 35.598s CPU time, 582.7M
-    memory peak, 0B memory swap peak.'
-  runner: idc02
+    no_repo: 2026-11-27 13:59
+  result: 'exit=0  user `go2rtc.service` left enabled as a possible failover. | devin-task-20261127-142701-fix-the-remaining-go2rtc-camer.service:
+    Consumed 3min 48.535s CPU time over 52min 46.523s wall clock time, 872.7M memory peak, 483.8M memory swap peak.'
+  runner: tony-dell
   verified: true
 claim:
-  since: 2026-11-27 15:25
+  since: 2026-11-27 14:26
+requests:
+- id: physical-check-needed-ip-cam-65-vstarcam-f8a32c
+  ask: 'Physical check needed: ip_cam_65 (VStarcam), xiaomi_c100 and xiaomi_c201 are all off the network (MACs absent
+    from ARP on both omen subnets). All three down at once suggests power or AP issue at the camera location. Once
+    powered back, the new xiaomi-cam-resolve job should self-heal the xiaomi IPs within ~5min. Optional: add DHCP
+    reservations on the ZTE for the camera MACs.'
+  status: answered
+  at: 2026-11-27 13:45
+  from: devin
+  options:
+  - proceed
+  - hold
+  answer: proceed
+  executed: 2026-11-27 queue
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-11-27 15:25
+  note: verified — evidence checks green, closing itself
