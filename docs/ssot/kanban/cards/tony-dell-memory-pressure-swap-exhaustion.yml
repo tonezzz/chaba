@@ -1,0 +1,25 @@
+id: tony-dell-memory-pressure-swap-exhaustion
+title: 'tony-dell memory pressure: swap 94% used, zram 99%, earlyoom+kernel OOM killing chrome renderers'
+column: backlog
+updated: 2026-12-04 12:50
+brief: 'Dig 2026-12-04 (ansible memory-pressure-dig.yml): 15.3GB RAM host lives at swap edge — zram0 7.9/8G + nvme
+  swap 7.1/8G. earlyoom SIGTERMs chrome renderers (mem10%/swap10% limits fire constantly since swap is always >10%
+  used); kernel global_oom also killed chrome pids Dec 3. Chrome = 5.2GB/74 procs/60 renderers, dominant consumer
+  and preferred victim (oom_score_adj 300). ollama qwen2.5:7b adds ~2.7GB transient (keep_alive ~5min, 57% GPU offload).
+  MemAvailable swings 0.6-4.2GB.'
+priority: high
+tags:
+- tony-dell
+- memory
+- ops
+spec: 'Options to evaluate: (a) reduce chrome footprint on tony-dell (tab/session discipline, --disable-features,
+  extension audit); (b) earlyoom tuning — SIGTERM at swap>10% fires nonstop when swap sits at 94%; consider -m/-s
+  threshold or --prefer targeting biggest RSS instead of oom_score only; (c) zram sizing/algorithm (9:1 vs lz4,
+  bigger zram vs disk swap priority); (d) ollama keep_alive/num_ctx reduction or unload policy; (e) accept + document
+  (box is a workstation, chrome tabs dying is the release valve). Verify with ansible/playbooks/memory-pressure-dig.yml
+  --limit tony-dell.'
+ref: MEM-1724
+comms:
+- at: 2026-12-04 12:50
+  from: tony
+  text: card captured via board-api
