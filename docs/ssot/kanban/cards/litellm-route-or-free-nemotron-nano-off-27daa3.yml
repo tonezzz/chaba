@@ -1,7 +1,7 @@
 id: litellm-route-or-free-nemotron-nano-off-27daa3
 title: 'litellm: route or-free-nemotron-nano off idc03 ollama (CPU saturation root cause)'
 column: backlog
-updated: 2026-12-04 12:37
+updated: 2026-12-04 12:40
 priority: medium
 tags:
 - idc03
@@ -34,4 +34,11 @@ comms:
 - at: 2026-12-04 12:37
   from: chaba
   text: action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-04 12:40
+  from: devin
+  text: "Refined diagnosis 2026-12-04 (queue attempt → action.type=manual, needs decision):\n\n1. PREMISE PARTIALLY
+    STALE: or-free-nemotron-nano primary already routes to OpenRouter :free (config.yaml modified 2026-12-03 14:17).
+    It reaches idc03 ollama only via the FALLBACK chain: OR :free account cap -> [summary] -> ... -> ollama-llama3.2
+    (terminal leg).\n\n2. REAL CULPRIT: three idc03-LOCAL ollama legs in litellm config serving CPU inference on
+    the saturated box:\n   - ollama-llama3.2 -> llama3.2:3b @ 100.1"
 awaiting_action: true
