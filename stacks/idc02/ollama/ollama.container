@@ -8,10 +8,20 @@ Image=docker.io/ollama/ollama:latest
 ContainerName=ollama
 PublishPort=100.123.163.11:11434:11434
 Volume=ollama-data:/root/.ollama
-# 2 slots so short calls (intent classify, llm_why) interleave with
-# multi-minute digest syntheses instead of head-of-line blocking behind
-# them — the callers' timeouts are 30-60s, a queued call never survived.
+# 2 slots so concurrent /api/embed calls interleave instead of
+# head-of-line blocking behind each other.
 Environment=OLLAMA_NUM_PARALLEL=2
+# 2026-12-02 (MEM-1576): MAX_LOADED_MODELS 1->2 + KEEP_ALIVE -1. The SYS-1082
+# clamp assumed chat models (qwen2.5:7b) co-resident; LiteLLM routing to
+# idc02 was removed and the model list is now embed-only (bge-m3 ~1.2G +
+# nomic ~0.3G). MAX_LOADED_MODELS=1 evicted bge-m3 on every nomic call and
+# KEEP_ALIVE=5m force cold-reloaded it each storm — that thrash is why the
+# embed-pool-shim dropped this host. Both models now stay resident (~1.5G
+# of 15G) so embeds never cold-load.
+# NOTE: live env is converged by ansible/playbooks/ollama-tune.yml
+# (ollama_hosts group) — keep this file in sync or let the playbook own it.
+Environment=OLLAMA_MAX_LOADED_MODELS=2
+Environment=OLLAMA_KEEP_ALIVE=-1
 
 [Service]
 Restart=on-failure

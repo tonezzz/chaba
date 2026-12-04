@@ -126,7 +126,7 @@ providers:
   gemini-paid: "gemini/* via GEMINI_API_KEY_PAID (billing project — no 20/day wall)"
   gemini-free: "gemini/* via GEMINI_API_KEY_FREE (free tier — 20 req/day/model; use only as fallback)"
   openrouter: "openrouter/<id> via OPENROUTER_API_KEY (weekly-rotated; :free variants for vision/bench)"
-  ollama: "ollama_chat/* + ollama/* @ http://100.102.134.91:11434 — llama3.2:3b, moondream, nomic-embed-text"
+  ollama: "ollama_chat/* + ollama/* @ http://100.102.134.91:11434 — llama3.2:3b, moondream, nomic-embed-text. Env converged by ansible/playbooks/ollama-tune.yml (quadlet): NUM_PARALLEL=2, KEEP_ALIVE=30m, MAX_LOADED_MODELS=3"
   ollama-kkmac: >-
     ollama_chat/* @ http://127.0.0.1:11447 on idc03 —
     kkmac-admission-shim.service, an Ada Nest admission gate in front of
@@ -161,8 +161,8 @@ providers:
     overcommitted (edge + OpenCode runner + two inference stacks).
     chat-local/qwen7b moved to ollama-tonydell; the nomic-embed LB
     leg moved to tony-dell too. idc02 ollama stays running for
-    direct/local consumers only — clamped
-    (MAX_LOADED_MODELS=1, KEEP_ALIVE=5m, NUM_PARALLEL=2).
+    direct/local consumers only — env via ansible/playbooks/ollama-tune.yml
+    (NUM_PARALLEL=2, KEEP_ALIVE=-1, MAX_LOADED_MODELS=2; MEM-1576 pin).
   ollama-tonydell: >-
     ollama_chat/* + ollama/* @ http://127.0.0.1:11446 on idc03 —
     ssh tunnel tonydell-ollama-tunnel.service -> tony-dell:11434
@@ -171,6 +171,7 @@ providers:
     nomic-embed-text (ollama-nomic-embed LB leg). 8c/14G batch host.
     Route dies when tony-dell sleeps — chat-local keeps its
     llama3.2@ollama fallback; embed leg failures surface as LB errors.
+    Env via ansible/playbooks/ollama-tune.yml: NUM_PARALLEL=2, KEEP_ALIVE=30m, MAX_LOADED_MODELS=2 (2026-12-04).
   colab: >-
     ollama_chat/gemma3:12b @ http://127.0.0.1:11434 — ephemeral Colab T4 worker,
     reverse-SSH'd onto idc03 loopback by scripts/colab/colab-serve-worker.ipynb
@@ -241,12 +242,12 @@ job_classes:
       scripts/ada/litellm_chat.py (mddb-gemini.env creds) — every adopter
       keeps a deterministic/gemini fallback so a dead lane never stalls a
       job.
-      Throughput reality (tuned 2026-10-22, host moved 2026-11-07): idc02 = 4 CPU cores, qwen7b
-      evals ~20 tok/s → full-size digest payloads ran 5-7min and every
-      caller timed out. Ollama now OLLAMA_NUM_PARALLEL=2 (short calls
-      interleave instead of head-of-line blocking; ollama.container);
-      news-digest bounds its local payload to ~8 items x 400 chars +
-      max_tokens 600 + 600s timeout (measured ~4.4min contended);
+      Throughput reality (tuned 2026-10-22, host moved 2026-11-07):
+      qwen7b evals ~20 tok/s on 4 cores -> full-size digest payloads
+      ran 5-7min and every caller timed out. OLLAMA_NUM_PARALLEL=2
+      interleaves short calls; news-digest bounds its local payload
+      to ~8 items x 400 chars + max_tokens 600 + 600s timeout
+      (measured ~4.4min contended);
       kanban-brief caps total llm_why time at KANBAN_BRIEF_LLM_BUDGET=100s
       so a jammed lane can't starve the 300s unit; classify timeout 90s.
   bench:

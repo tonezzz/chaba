@@ -62,6 +62,11 @@ Per `docs/kb/opencode-lane-model-notes.md` and `docs/ssot/infrastructure/ssot.au
 ---
 
 ### Operational Notes
+- **Fleet tune exclusion**: kk-mac is deliberately NOT in the
+  `ollama_hosts` ansible group (`ansible/playbooks/ollama-tune.yml`,
+  card ollama-fleet-tune-bench-ansible) — env changes need KK sudo for
+  the LaunchDaemon, and <0.40.17 MLX serializes anyway. Tracked as a
+  follow-up; runbook for the managed hosts: `docs/kb/ollama-tune.md`.
 - **Tunnel Resilience**: N/A while the direct tailnet bind is primary —
   the disabled tunnel flapped ~19k restarts against a sleeping member
   device. If re-enabled for rollback, expect the same flap pattern.

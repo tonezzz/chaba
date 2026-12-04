@@ -1,0 +1,606 @@
+---
+# ollama-tune.yml — converge OLLAMA_* env across the Ollama fleet and pair
+# every change with the before/after bench artifacts.
+#
+# Card: ollama-fleet-tune-bench-ansible
+# Runbook: docs/kb/ollama-tune.md
+#
+# Fleet (inventory group `ollama_hosts`; kk-mac deliberately excluded —
+# member device, KK sudo needed, <0.40.17 MLX serializes anyway):
+#   tony-dell  system unit /etc/systemd/system/ollama.service (User=ollama,
+#              loopback :11434)        -> managed drop-in 60-chaba-ollama-tune.conf
+#   tony-omen  user unit ~/.config/systemd/user/ollama.service
+#              (0.0.0.0:11434, 19-model zoo; GTX 1650 alive since
+#              OPS-1572 reboot — restart re-enumerated GPU, runners
+#              offload to CUDA0 as of 2026-12-04)
+#                                        -> managed drop-in 60-chaba-ollama-tune.conf
+#   idc02      rootless quadlet ~/.config/containers/systemd/ollama.container
+#                                        -> Environment= lines converged in place
+#   idc03      rootless quadlet, Network=host, OLLAMA_HOST=100.102.134.91:11434
+#                                        -> same; version 0.35.1 stale until
+#                                           ollama_tune_upgrade=true
+#
+# Modes (ollama_tune_mode):
+#   snapshot  read-only: capture unit env, in-server env, /api/version,
+#             /api/ps, runner RSS -> reports/model-bench/ollama-env-snapshot-*.json
+#             on the controller. No approval needed.
+#   apply     mutate: backup -> converge env -> daemon-reload -> restart ->
+#             wait-for-api. REQUIRES -e ollama_tune_approved=true
+#             -e card_id=<card> (or card_ref). Preview first with --check --diff.
+#   verify    read-only: assert desired env landed in the running server
+#             (podman exec env / systemctl show) + /api/version + /api/ps.
+#
+# Flags:
+#   ollama_tune_kv_quant=false  when true adds OLLAMA_FLASH_ATTENTION=1 +
+#                               OLLAMA_KV_CACHE_TYPE=q8_0 (halves KV RAM;
+#                               llama.cpp engine only — NOT MLX; CPU dequant
+#                               can regress decode — bench-gated per card).
+#                               When false those keys are actively removed
+#                               from quadlet files / absent from drop-ins.
+#   ollama_tune_upgrade=false   quadlet hosts only: `podman pull
+#                               docker.io/ollama/ollama:latest` before restart
+#                               (idc03 0.35.1 -> 0.40.x). Pre-pull image id is
+#                               recorded for rollback. Run --limit idc03 first.
+#
+# KNOWN PITFALL (learned 2026-12-04): for quadlet units the container env
+# lives in the generated unit's `podman run --env` args — `systemctl show
+# -p Environment` does NOT show it. Verify via `podman exec <ctr> printenv`.
+# Also systemd drop-ins under ~/.config/systemd/user/ollama.service.d/ can
+# re-impose retired env — this playbook's managed drop-in is the single
+# writer for the tune keys.
+#
+# Rollback: remove the managed Environment= lines / drop-in files listed
+# below, daemon-reload, restart ollama. Timestamped backups of every
+# touched file land in {{ backup_root }}/<ts>/ on each host; the pre-change
+# env snapshot is in reports/model-bench/ on the controller.
+#   quadlet hosts: delete the five managed Environment= lines from
+#     ~/.config/containers/systemd/ollama.container (or restore the
+#     timestamped backup), then systemctl --user daemon-reload && restart.
+#   tony-dell: rm /etc/systemd/system/ollama.service.d/60-chaba-ollama-tune.conf
+#   tony-omen: rm ~/.config/systemd/user/ollama.service.d/60-chaba-ollama-tune.conf
+#
+# Usage (run from ansible/ dir):
+#   ansible-playbook playbooks/ollama-tune.yml --check --diff
+#   ansible-playbook playbooks/ollama-tune.yml -e ollama_tune_mode=snapshot
+#   ansible-playbook playbooks/ollama-tune.yml --limit idc03 \
+#     -e ollama_tune_mode=apply -e ollama_tune_approved=true \
+#     -e card_id=ollama-fleet-tune-bench-ansible
+#   ansible-playbook playbooks/ollama-tune.yml -e ollama_tune_mode=verify
+
+- name: Converge Ollama fleet OLLAMA_* env (gated, bench-paired)
+  hosts: ollama_hosts
+  gather_facts: false
+  # ansible.cfg sets become=True globally — override here: most targets are
+  # tony-owned files and rootless podman (root's store has no ollama
+  # container). become:true is set per-task only where root is required
+  # (system drop-in on tony-dell, systemctl --machine user-manager calls).
+  become: false
+
+  vars:
+    ollama_tune_approved: false
+    ollama_tune_mode: snapshot        # snapshot | apply | verify
+    ollama_tune_kv_quant: false
+    ollama_tune_upgrade: false
+    backup_root: /home/tony/.local/share/chaba-backups/ollama-tune
+    container_file: /home/tony/.config/containers/systemd/ollama.container
+    user_systemd_dir: /home/tony/.config/systemd/user
+    # Desired env = the tuning decision record. Values are strings.
+    # tony-omen KEEP_ALIVE stays -1 (NOT the card's 30m draft): the live
+    # 10-keepalive.conf pin is load-bearing — embed pool races an 8s
+    # timeout against a ~14s+ bge-m3 cold load (pre-GPU-restart CPU era
+    # was slower; pin kept conservatively — board request pending);
+    # 30m would drop omen from embed rotation after 30min idle. Board
+    # request raised 2026-12-04; flip here if Tony decides otherwise.
+    ollama_tune_desired:
+      tony-dell:
+        kind: system                  # system unit + become drop-in
+        api: http://127.0.0.1:11434   # probed on-host (loopback-only)
+        env:
+          OLLAMA_NUM_PARALLEL: "2"
+          OLLAMA_KEEP_ALIVE: "30m"
+          OLLAMA_MAX_LOADED_MODELS: "2"
+      idc03:
+        kind: quadlet
+        api: http://100.102.134.91:11434
+        env:
+          OLLAMA_NUM_PARALLEL: "2"
+          OLLAMA_KEEP_ALIVE: "30m"
+          OLLAMA_MAX_LOADED_MODELS: "3"
+      idc02:
+        kind: quadlet
+        api: http://100.123.163.11:11434
+        env:                        # converge to live (no-op env-wise)
+          OLLAMA_NUM_PARALLEL: "2"
+          OLLAMA_KEEP_ALIVE: "-1"   # embed-lane pin — see live .container MEM-1576 note
+          OLLAMA_MAX_LOADED_MODELS: "2"
+      tony-omen:
+        kind: user                   # user unit + user drop-in
+        api: http://127.0.0.1:11434 # binds 0.0.0.0; loopback fine on-host
+        env:
+          OLLAMA_NUM_PARALLEL: "2"
+          OLLAMA_KEEP_ALIVE: "-1"   # preserve embed pin (see header note)
+          OLLAMA_MAX_LOADED_MODELS: "2"
+    ollama_tune_kv_env:
+      OLLAMA_FLASH_ATTENTION: "1"
+      OLLAMA_KV_CACHE_TYPE: q8_0
+
+  tasks:
+    - name: Compute one backup tag for this run
+      ansible.builtin.set_fact:
+        backup_tag: "{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
+      tags: [always]
+
+    - name: Validate mode and host coverage
+      ansible.builtin.assert:
+        that:
+          - ollama_tune_mode in ['snapshot', 'apply', 'verify']
+          - inventory_hostname in ollama_tune_desired
+      tags: [always]
+
+    - name: Require explicit approval and traceability for a real apply
+      ansible.builtin.assert:
+        that:
+          - ollama_tune_approved | bool
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          This is a PREP preview. Re-run apply with
+          -e ollama_tune_approved=true -e card_id=<card>. Preview first:
+          --check --diff. Rollback: {{ backup_root }}/<ts> backups plus
+          removal of the managed lines/drop-ins (see header).
+      when: ollama_tune_mode == 'apply' and not ansible_check_mode
+      tags: [always]
+
+    - name: Resolve per-host desired config
+      ansible.builtin.set_fact:
+        host_cfg: "{{ ollama_tune_desired[inventory_hostname] }}"
+        ollama_effective_env: >-
+          {{ ollama_tune_desired[inventory_hostname].env
+             | combine(ollama_tune_kv_env if ollama_tune_kv_quant else {}) }}
+      tags: [always]
+
+    # ---------- snapshot (read-only evidence) ----------
+
+    - name: Snapshot — container file Environment lines (quadlet)
+      ansible.builtin.command:
+        argv: [grep, -E, ^Environment=, "{{ container_file }}"]
+      register: snap_container_env
+      changed_when: false
+      failed_when: false
+      when:
+        - ollama_tune_mode == 'snapshot'
+        - host_cfg.kind == 'quadlet'
+      tags: [snapshot]
+
+    - name: Snapshot — unit Environment property (system + user managers)
+      ansible.builtin.command:
+        argv: >-
+          {{ ['systemctl', 'show', 'ollama.service', '-p', 'Environment', '--value']
+             if host_cfg.kind == 'system'
+             else ['systemctl', '--machine=tony@.host', '--user', 'show',
+                   'ollama.service', '-p', 'Environment', '--value'] }}
+      become: true
+      register: snap_unit_env
+      changed_when: false
+      failed_when: false
+      when: ollama_tune_mode == 'snapshot'
+      tags: [snapshot]
+
+    - name: Snapshot — drop-in files present
+      ansible.builtin.command:
+        argv: >-
+          {{ ['ls', '/etc/systemd/system/ollama.service.d/']
+             if host_cfg.kind == 'system'
+             else ['ls', user_systemd_dir + '/ollama.service.d/'] }}
+      become: "{{ host_cfg.kind == 'system' }}"
+      register: snap_dropins
+      changed_when: false
+      failed_when: false
+      when: ollama_tune_mode == 'snapshot'
+      tags: [snapshot]
+
+    - name: Snapshot — env inside the running server
+      ansible.builtin.command:
+        argv: >-
+          {{ ['podman', 'exec', 'ollama', 'env']
+             if host_cfg.kind == 'quadlet'
+             else ['sh', '-c',
+                   'pid=$(pgrep -f "ollama serve" | head -1); '
+                   '[ -n "$pid" ] && tr "\\0" "\\n" < /proc/$pid/environ '
+                   '| grep ^OLLAMA_ || true'] }}
+      register: snap_runtime_env
+      changed_when: false
+      failed_when: false
+      when: ollama_tune_mode == 'snapshot'
+      tags: [snapshot]
+
+    - name: Snapshot — API version + loaded models
+      ansible.builtin.shell: |
+        set -e
+        echo "VERSION:$(curl -s --max-time 5 '{{ host_cfg.api }}/api/version')"
+        echo "PS:$(curl -s --max-time 5 '{{ host_cfg.api }}/api/ps' | tr -d '\n' | head -c 2000)"
+      args:
+        executable: /bin/bash
+      register: snap_api
+      changed_when: false
+      failed_when: false
+      when: ollama_tune_mode == 'snapshot'
+      tags: [snapshot]
+
+    - name: Snapshot — model runner RSS (VmHWM sum, kB)
+      ansible.builtin.shell: |
+        total=0
+        for p in $(pgrep -f 'llama-server'); do
+          v=$(awk '/VmHWM/{print $2}' /proc/$p/status 2>/dev/null)
+          total=$((total + ${v:-0}))
+        done
+        echo "$total"
+      args:
+        executable: /bin/bash
+      register: snap_rss
+      changed_when: false
+      failed_when: false
+      when: ollama_tune_mode == 'snapshot'
+      tags: [snapshot]
+
+    - name: Assemble per-host snapshot record
+      ansible.builtin.set_fact:
+        ollama_snap:
+          kind: "{{ host_cfg.kind }}"
+          api_url: "{{ host_cfg.api }}"
+          desired_env: "{{ ollama_effective_env }}"
+          container_env_lines: "{{ snap_container_env.stdout_lines | default([]) }}"
+          unit_environment: "{{ snap_unit_env.stdout | default('') }}"
+          dropins: "{{ snap_dropins.stdout_lines | default([]) }}"
+          runtime_env: "{{ snap_runtime_env.stdout_lines | default([]) }}"
+          api: "{{ snap_api.stdout | default('') }}"
+          runner_rss_kb: "{{ snap_rss.stdout | default('') }}"
+      when: ollama_tune_mode == 'snapshot'
+      tags: [snapshot]
+
+    # ---------- apply ----------
+
+    - name: Create backup directory
+      ansible.builtin.file:
+        path: "{{ backup_root }}/{{ backup_tag }}"
+        state: directory
+        owner: tony
+        group: tony
+        mode: "0700"
+      when:
+        - ollama_tune_mode == 'apply'
+        - not ansible_check_mode
+      tags: [apply]
+
+    - name: Back up quadlet container file
+      ansible.builtin.copy:
+        src: "{{ container_file }}"
+        dest: "{{ backup_root }}/{{ backup_tag }}/ollama.container"
+        remote_src: true
+        mode: preserve
+      when:
+        - ollama_tune_mode == 'apply'
+        - not ansible_check_mode
+        - host_cfg.kind == 'quadlet'
+      tags: [apply]
+
+    - name: Record pre-change image id (quadlet upgrade rollback anchor)
+      ansible.builtin.command:
+        argv: [podman, image, inspect, docker.io/ollama/ollama:latest,
+               --format, "{{ '{{.Id}}' }}"]
+      register: img_before
+      changed_when: false
+      when:
+        - ollama_tune_mode == 'apply'
+        - not ansible_check_mode
+        - host_cfg.kind == 'quadlet'
+        - ollama_tune_upgrade | bool
+      tags: [apply]
+
+    - name: Pull latest ollama image (quadlet upgrade)
+      ansible.builtin.command:
+        argv: [podman, pull, docker.io/ollama/ollama:latest]
+      register: img_pull
+      when:
+        - ollama_tune_mode == 'apply'
+        - not ansible_check_mode
+        - host_cfg.kind == 'quadlet'
+        - ollama_tune_upgrade | bool
+      tags: [apply]
+
+    # -- quadlet: converge Environment= lines inside [Container] --
+
+    - name: Converge quadlet Environment= lines (desired keys present)
+      ansible.builtin.lineinfile:
+        path: "{{ container_file }}"
+        regexp: "^Environment={{ item.key }}="
+        line: "Environment={{ item.key }}={{ item.value }}"
+        insertafter: "^\\[Container\\]"
+      loop: "{{ ollama_effective_env | dict2items }}"
+      register: tune_quadlet_env
+      when:
+        - ollama_tune_mode == 'apply'
+        - host_cfg.kind == 'quadlet'
+      tags: [apply]
+
+    - name: Remove kv-quant keys when flag is off (quadlet)
+      ansible.builtin.lineinfile:
+        path: "{{ container_file }}"
+        regexp: "^Environment={{ item }}="
+        state: absent
+      loop: "{{ ollama_tune_kv_env.keys() | list if not (ollama_tune_kv_quant | bool) else [] }}"
+      register: tune_quadlet_kvremove
+      when:
+        - ollama_tune_mode == 'apply'
+        - host_cfg.kind == 'quadlet'
+      tags: [apply]
+
+    - name: Note whether quadlet ollama needs a restart
+      ansible.builtin.set_fact:
+        quadlet_needs_restart: >-
+          {{ (tune_quadlet_env is changed)
+             or (tune_quadlet_kvremove is changed)
+             or (ollama_tune_upgrade | bool) }}
+      when:
+        - ollama_tune_mode == 'apply'
+        - host_cfg.kind == 'quadlet'
+      tags: [apply]
+
+    - name: Reload user systemd + restart quadlet ollama
+      block:
+        - name: daemon-reload (user manager)
+          ansible.builtin.command:
+            argv: [systemctl, --machine=tony@.host, --user, daemon-reload]
+          become: true
+          changed_when: false
+        - name: restart ollama.service
+          ansible.builtin.command:
+            argv: [systemctl, --machine=tony@.host, --user, restart,
+                   ollama.service]
+          become: true
+          changed_when: false
+      when:
+        - ollama_tune_mode == 'apply'
+        - not ansible_check_mode
+        - host_cfg.kind == 'quadlet'
+        - quadlet_needs_restart | bool
+      tags: [apply]
+
+    # -- tony-dell: system unit drop-in (become) --
+
+    - name: Ensure system drop-in directory (tony-dell)
+      ansible.builtin.file:
+        path: /etc/systemd/system/ollama.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      become: true
+      when:
+        - ollama_tune_mode == 'apply'
+        - host_cfg.kind == 'system'
+      tags: [apply]
+
+    - name: Install managed system drop-in (tony-dell)
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/ollama.service.d/60-chaba-ollama-tune.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # Managed by chaba/ansible (ollama-tune.yml). Do not edit on host.
+          # Card: ollama-fleet-tune-bench-ansible. Rollback: delete this file,
+          # systemctl daemon-reload && systemctl restart ollama.service.
+          [Service]
+          {% for k, v in ollama_effective_env.items() %}
+          Environment={{ k }}={{ v }}
+          {% endfor %}
+      become: true
+      register: tune_system_dropin
+      when:
+        - ollama_tune_mode == 'apply'
+        - host_cfg.kind == 'system'
+      tags: [apply]
+
+    - name: daemon-reload + restart system ollama (tony-dell)
+      block:
+        - name: system daemon-reload
+          ansible.builtin.command:
+            argv: [systemctl, daemon-reload]
+          become: true
+          changed_when: false
+        - name: restart ollama.service
+          ansible.builtin.command:
+            argv: [systemctl, restart, ollama.service]
+          become: true
+          changed_when: false
+      when:
+        - ollama_tune_mode == 'apply'
+        - not ansible_check_mode
+        - host_cfg.kind == 'system'
+        - tune_system_dropin is changed
+      tags: [apply]
+
+    # -- tony-omen: user unit drop-in --
+
+    - name: Ensure user drop-in directory (tony-omen)
+      ansible.builtin.file:
+        path: "{{ user_systemd_dir }}/ollama.service.d"
+        state: directory
+        owner: tony
+        group: tony
+        mode: "0755"
+      when:
+        - ollama_tune_mode == 'apply'
+        - host_cfg.kind == 'user'
+      tags: [apply]
+
+    - name: Install managed user drop-in (tony-omen)
+      ansible.builtin.copy:
+        dest: "{{ user_systemd_dir }}/ollama.service.d/60-chaba-ollama-tune.conf"
+        owner: tony
+        group: tony
+        mode: "0644"
+        content: |
+          # Managed by chaba/ansible (ollama-tune.yml). Do not edit on host.
+          # Card: ollama-fleet-tune-bench-ansible. Rollback: delete this file,
+          # systemctl --user daemon-reload && systemctl --user restart ollama.service.
+          # NOTE: OLLAMA_KEEP_ALIVE=-1 here intentionally duplicates
+          # 10-keepalive.conf — the embed-lane pin must survive this file.
+          [Service]
+          {% for k, v in ollama_effective_env.items() %}
+          Environment={{ k }}={{ v }}
+          {% endfor %}
+      register: tune_user_dropin
+      when:
+        - ollama_tune_mode == 'apply'
+        - host_cfg.kind == 'user'
+      tags: [apply]
+
+    - name: daemon-reload + restart user ollama (tony-omen)
+      block:
+        - name: daemon-reload (user manager)
+          ansible.builtin.command:
+            argv: [systemctl, --machine=tony@.host, --user, daemon-reload]
+          become: true
+          changed_when: false
+        - name: restart ollama.service
+          ansible.builtin.command:
+            argv: [systemctl, --machine=tony@.host, --user, restart,
+                   ollama.service]
+          become: true
+          changed_when: false
+      when:
+        - ollama_tune_mode == 'apply'
+        - not ansible_check_mode
+        - host_cfg.kind == 'user'
+        - tune_user_dropin is changed
+      tags: [apply]
+
+    - name: Wait for ollama API after restart
+      ansible.builtin.shell: |
+        for i in $(seq 1 45); do
+          curl -sf --max-time 5 '{{ host_cfg.api }}/api/version' >/dev/null && exit 0
+          sleep 2
+        done
+        echo "ollama API did not come up within 90s" >&2
+        exit 1
+      args:
+        executable: /bin/bash
+      changed_when: false
+      when:
+        - ollama_tune_mode == 'apply'
+        - not ansible_check_mode
+      tags: [apply]
+
+    # ---------- verify (read-only asserts) ----------
+
+    - name: "Verify — env inside running server (quadlet: podman exec)"
+      ansible.builtin.command:
+        argv: [podman, exec, ollama, printenv, "{{ item.key }}"]
+      loop: "{{ ollama_effective_env | dict2items }}"
+      register: verify_quadlet_env
+      changed_when: false
+      failed_when: false
+      when:
+        - ollama_tune_mode == 'verify'
+        - host_cfg.kind == 'quadlet'
+      tags: [verify]
+
+    - name: Assert quadlet env landed
+      ansible.builtin.assert:
+        that:
+          - item.stdout | trim == item.item.value | string
+        fail_msg: >-
+          {{ inventory_hostname }} container env {{ item.item.key }}=
+          '{{ item.stdout | trim }}' != desired '{{ item.item.value }}'.
+      loop: "{{ verify_quadlet_env.results | default([]) }}"
+      when:
+        - ollama_tune_mode == 'verify'
+        - host_cfg.kind == 'quadlet'
+      tags: [verify]
+
+    - name: Verify — unit Environment property (system/user units)
+      ansible.builtin.command:
+        argv: >-
+          {{ ['systemctl', 'show', 'ollama.service', '-p', 'Environment', '--value']
+             if host_cfg.kind == 'system'
+             else ['systemctl', '--machine=tony@.host', '--user', 'show',
+                   'ollama.service', '-p', 'Environment', '--value'] }}
+      become: true
+      register: verify_unit_env
+      changed_when: false
+      failed_when: false
+      when:
+        - ollama_tune_mode == 'verify'
+        - host_cfg.kind != 'quadlet'
+      tags: [verify]
+
+    - name: Assert unit env landed
+      ansible.builtin.assert:
+        that:
+          - verify_unit_env.stdout is contains(item.key ~ '=' ~ item.value)
+        fail_msg: >-
+          {{ inventory_hostname }} unit env missing {{ item.key }}={{ item.value }}
+          (got: {{ verify_unit_env.stdout }}).
+      loop: "{{ ollama_effective_env | dict2items }}"
+      when:
+        - ollama_tune_mode == 'verify'
+        - host_cfg.kind != 'quadlet'
+      tags: [verify]
+
+    - name: Verify — API version + loaded models
+      ansible.builtin.shell: |
+        echo "VERSION:$(curl -s --max-time 5 '{{ host_cfg.api }}/api/version')"
+        echo "PS:$(curl -s --max-time 5 '{{ host_cfg.api }}/api/ps' | tr -d '\n' | head -c 2000)"
+      args:
+        executable: /bin/bash
+      register: verify_api
+      changed_when: false
+      failed_when: false
+      when: ollama_tune_mode == 'verify'
+      tags: [verify]
+
+    - name: Report verify state
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} {{ host_cfg.kind }}: {{ verify_api.stdout_lines | default([]) }}"
+      when: ollama_tune_mode == 'verify'
+      tags: [verify]
+
+    - name: Assert API answered
+      ansible.builtin.assert:
+        that:
+          - verify_api.stdout is search('VERSION:\{"version"')
+        fail_msg: >-
+          {{ inventory_hostname }} ollama API did not answer
+          /api/version after convergence.
+      when:
+        - ollama_tune_mode == 'verify'
+        - host_cfg.kind is defined
+      tags: [verify]
+
+    # ---------- snapshot artifact (controller-side, run once) ----------
+
+    - name: Assemble fleet snapshot from all hosts
+      ansible.builtin.set_fact:
+        fleet_snapshot: >-
+          {%- set d = {} -%}
+          {%- for h in groups['ollama_hosts'] -%}
+            {%- if hostvars[h]['ollama_snap'] is defined -%}
+              {%- set _ = d.update({h: hostvars[h]['ollama_snap']}) -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ d }}
+      run_once: true
+      delegate_to: localhost
+      when: ollama_tune_mode == 'snapshot'
+      tags: [snapshot]
+
+    - name: Write snapshot JSON under reports/model-bench
+      ansible.builtin.copy:
+        dest: "{{ playbook_dir }}/../../reports/model-bench/ollama-env-snapshot-{{ lookup('pipe', 'date +%Y%m%d-%H%M%S') }}.json"
+        content: "{{ fleet_snapshot | to_json | indent(2) }}"
+        mode: "0644"
+      run_once: true
+      delegate_to: localhost
+      when: ollama_tune_mode == 'snapshot'
+      tags: [snapshot]

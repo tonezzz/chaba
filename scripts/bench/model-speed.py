@@ -9,7 +9,10 @@ tok/s, peak server RSS (VmHWM delta where readable), warm-vs-cold delta.
 Results append as JSON under reports/model-bench/.
 
 Targets:
-  ollama       native /api/generate (precise eval_count/eval_duration)
+  ollama       native /api/generate (precise eval_count/eval_duration);
+               optional `ssh` field pipes the stream through remote curl
+               for loopback-only ollama (tony-dell), `rss_ssh` names the
+               host to probe runner VmHWM on
   openai       OpenAI-compat /v1/chat/completions, streamed (llama.cpp,
                vllm, remote ollama /v1 — anything OpenAI-shaped)
   ssh_openai   same call piped over ssh to a remote loopback endpoint
@@ -75,16 +78,49 @@ def _post_stream(url, payload, timeout):
                 continue
 
 
-def ollama_generate(base_url, model, prompt, max_tokens, timeout):
+def _ollama_stream_iter(base_url, model, prompt, max_tokens, timeout, ssh):
+    """Yield (ts, obj) for a streamed /api/generate call — direct or
+    piped through `ssh <host> curl --data-binary @-` for loopback-only
+    ollama (e.g. tony-dell's system unit on 127.0.0.1:11434)."""
+    payload = {"model": model, "prompt": prompt, "stream": True,
+               "options": {"num_predict": max_tokens, "temperature": 0}}
+    if ssh:
+        url = base_url.rstrip("/") + "/api/generate"
+        cmd = (f"ssh -o BatchMode=yes {ssh} curl -sS --max-time {int(timeout)}"
+               f" -N -X POST {url} -H Content-Type:application/json"
+               " --data-binary @-")
+        proc = subprocess.Popen(cmd, shell=True, stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, text=True)
+        proc.stdin.write(json.dumps(payload))
+        proc.stdin.close()
+
+        def _gen():
+            try:
+                for line in proc.stdout:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        yield time.monotonic(), json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+            finally:
+                try:
+                    proc.wait(timeout=15)
+                except Exception:
+                    proc.kill()
+        return _gen()
+    return _post_stream(base_url.rstrip("/") + "/api/generate",
+                        payload, timeout)
+
+
+def ollama_generate(base_url, model, prompt, max_tokens, timeout, ssh=None):
     """Native ollama generate — precise eval counts/durations."""
     t0 = time.monotonic()
     ttft = None
     last = None
-    for ts, obj in _post_stream(
-            base_url.rstrip("/") + "/api/generate",
-            {"model": model, "prompt": prompt, "stream": True,
-             "options": {"num_predict": max_tokens, "temperature": 0}},
-            timeout):
+    for ts, obj in _ollama_stream_iter(base_url, model, prompt, max_tokens,
+                                       timeout, ssh):
         if ttft is None and obj.get("response"):
             ttft = ts - t0
         last = obj
@@ -210,12 +246,22 @@ def _find_server_pid(base_url):
 
 
 def _remote_hwm_kb(ssh, pattern):
+    """Sum VmHWM (kB) across remote processes matching `pattern`.
+
+    Runs entirely on the remote side so it works for processes owned by
+    other users (e.g. tony-dell's User=ollama unit) — pgrep lists all
+    users' processes and /proc/<pid>/status is world-readable.
+    """
+    remote = (
+        "total=0; "
+        f"for p in $(pgrep -f '{pattern}'); do "
+        "v=$(awk '/VmHWM/{print $2}' /proc/$p/status 2>/dev/null); "
+        "total=$((total+${v:-0})); done; echo $total"
+    )
     try:
         out = subprocess.check_output(
-            f"ssh -o BatchMode=yes {ssh} "
-            f"\"pgrep -f '{pattern}' | head -1 | xargs -r grep VmHWM /proc/*/status 2>/dev/null "
-            f"| grep -o '[0-9]*' | head -1\"",
-            shell=True, text=True, timeout=15)
+            ["ssh", "-o", "BatchMode=yes", ssh, remote],
+            text=True, timeout=20)
         return int(out.strip()) if out.strip().isdigit() else None
     except Exception:
         return None
@@ -223,20 +269,28 @@ def _remote_hwm_kb(ssh, pattern):
 
 # ---------- runner ----------
 
-def run_target(tcfg, runs, timeout, out_dir):
+def run_target(tcfg, runs, timeout, out_dir, label=None):
     provider = tcfg["provider"]
     model = tcfg["model"]
     host_tag = tcfg.get("host_tag", "unknown")
     ssh = tcfg.get("ssh")
+    # rss_ssh: host to probe model-runner RSS on (defaults to ssh for
+    # ssh-piped providers). Set it for direct-URL remote targets too —
+    # local _find_server_pid can't see another host's (or a container's)
+    # runner. remote_proc defaults suit the provider's runner naming.
+    rss_ssh = tcfg.get("rss_ssh") or ssh
+    remote_proc = tcfg.get("remote_proc") or (
+        "llama-server" if provider == "ollama" else "llama")
     if provider == "ollama":
         base_url = tcfg["base_url"]
     else:
         port = tcfg.get("remote_port", 8114)
         base_url = tcfg.get("base_url") or f"http://127.0.0.1:{port}"
 
-    pid = _find_server_pid(base_url) if not ssh else None
-    hwm_before = _vmhwm_kb(pid) if pid else (
-        _remote_hwm_kb(ssh, tcfg.get("remote_proc", "llama")) if ssh else None)
+    pid = (_find_server_pid(base_url)
+           if not ssh and not rss_ssh else None)
+    hwm_before = (_vmhwm_kb(pid) if pid else
+                  (_remote_hwm_kb(rss_ssh, remote_proc) if rss_ssh else None))
 
     result = {"host": host_tag, "model": model, "provider": provider,
               "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -246,7 +300,7 @@ def run_target(tcfg, runs, timeout, out_dir):
             try:
                 if provider == "ollama":
                     r = ollama_generate(base_url, model, p["prompt"],
-                                        p["max_tokens"], timeout)
+                                        p["max_tokens"], timeout, ssh=ssh)
                 else:
                     r = openai_chat(base_url, model, p["prompt"],
                                     p["max_tokens"], timeout, ssh=ssh)
@@ -261,8 +315,8 @@ def run_target(tcfg, runs, timeout, out_dir):
                   f"{'' if r.get('ok') else ' ERR ' + r.get('error','')}",
                   flush=True)
 
-    hwm_after = _vmhwm_kb(pid) if pid else (
-        _remote_hwm_kb(ssh, tcfg.get("remote_proc", "llama")) if ssh else None)
+    hwm_after = (_vmhwm_kb(pid) if pid else
+                 (_remote_hwm_kb(rss_ssh, remote_proc) if rss_ssh else None))
     result["peak_rss_mb"] = round((hwm_after or 0) / 1024) if hwm_after else None
     result["rss_grew_mb"] = (round((hwm_after - hwm_before) / 1024)
                              if hwm_after and hwm_before else None)
@@ -283,7 +337,8 @@ def run_target(tcfg, runs, timeout, out_dir):
     out_dir.mkdir(parents=True, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
     safe = re.sub(r"[^A-Za-z0-9_.-]", "_", model)
-    path = out_dir / f"{host_tag}-{safe}-{ts}.json"
+    prefix = f"{label}-" if label else ""
+    path = out_dir / f"{prefix}{host_tag}-{safe}-{ts}.json"
     path.write_text(json.dumps(result, indent=2))
     print(f"  -> {path}")
     _update_meta(out_dir, result, path.name)
@@ -342,6 +397,8 @@ def main():
     ap.add_argument("--runs", type=int, default=5)
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--out", default=str(REPO_REPORTS))
+    ap.add_argument("--label", help="filename prefix for result JSONs")
+    ap.add_argument("--only", help="substring filter on host_tag")
     ap.add_argument("--push-meta",
                     help="scp meta.model-bench.yml to <host>:<dir> after the "
                          "run — remote push-back contract (ssot.reports.yml "
@@ -362,8 +419,11 @@ def main():
 
     failures = 0
     for t in targets:
+        if args.only and args.only not in str(t.get("host_tag", "")):
+            continue
         try:
-            run_target(t, args.runs, args.timeout, Path(args.out))
+            run_target(t, args.runs, args.timeout, Path(args.out),
+                       label=args.label)
         except Exception as e:
             print(f"TARGET FAILED {t}: {e}", file=sys.stderr)
             failures += 1
