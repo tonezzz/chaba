@@ -138,11 +138,22 @@ class Target:
         )
         return rc == 0 and "200" in out
 
+    def _remote_py_stdin(self, program: str, stdin_text: str,
+                         timeout: int = 30) -> bool:
+        """Run a python program on the target with stdin_text on stdin.
+
+        The program travels base64-encoded as argv so stdin stays free
+        for the payload (works identically via bash -c locally and ssh remotely).
+        """
+        import base64
+        b64 = base64.b64encode(program.encode()).decode()
+        cmd = ("python3 -c \"import base64,sys;"
+               "exec(base64.b64decode(sys.argv[1]).decode())\" " + b64)
+        return self.run(cmd, stdin=stdin_text, timeout=timeout)[0] == 0
+
     def enqueue(self, commands: List[dict]) -> bool:
         """Merge commands into commands.json atomically (tmp + rename)."""
-        payload = json.dumps(commands)
-        script = (
-            "python3 - <<'PY'\n"
+        program = (
             "import json,os,sys\n"
             "cmds=json.loads(sys.stdin.read())\n"
             "path=os.path.expanduser('" + COMMANDS_FILE + "')\n"
@@ -154,11 +165,8 @@ class Target:
             "tmp=path+'.tmp'\n"
             "json.dump(d,open(tmp,'w'))\n"
             "os.replace(tmp,path)\n"
-            "print('queued',len(cmds))\n"
-            "PY"
         )
-        rc, out = self.run(script, stdin=payload, timeout=30)
-        return rc == 0
+        return self._remote_py_stdin(program, json.dumps(commands))
 
     def pending_ids(self) -> Optional[List[str]]:
         _, data = self.http_json("GET", "/commands")
@@ -187,9 +195,7 @@ class Target:
             return path, None
 
     def write_state(self, payload: dict) -> None:
-        doc = json.dumps(payload, indent=2)
-        script = (
-            "python3 - <<'PY'\n"
+        program = (
             "import json,os,sys\n"
             "doc=sys.stdin.read()\n"
             "path=os.path.expanduser('" + STATE_FILE + "')\n"
@@ -197,9 +203,8 @@ class Target:
             "tmp=path+'.tmp'\n"
             "open(tmp,'w').write(doc+'\\n')\n"
             "os.replace(tmp,path)\n"
-            "PY"
         )
-        self.run(script, stdin=doc, timeout=30)
+        self._remote_py_stdin(program, json.dumps(payload, indent=2))
 
 
 # --- dump evaluation ------------------------------------------------------
