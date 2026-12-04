@@ -861,6 +861,13 @@ python3 scripts/notebooklm-query.py "-" "Summarize the Home Assistant setup."
 - Its MV3 service worker only wakes on `action.onClicked` + `cookies.onChanged` (`serviceworkerevents` in `Default/Preferences`); `tabs.onActivated` listeners added later aren't wake-events until the SW re-registers (reload/bump manifest version). To wake it over CDP: set a cookie on any page (`document.cookie="x=1"` or `Network.setCookie`), then connect to its `webSocketDebuggerUrl` and `Runtime.evaluate` `chrome.*` APIs (`awaitPromise:true`).
 - In the debug profile: 85 google cookies, 14 notebooklm cookies — login carried over.
 
+## AI Hub page-dump bridge + command channel (learned 2026-12-04)
+
+- `ai-hub-page-dump.service` (user unit, tony-dell) runs `~/.local/ai-hub/page-dump-bridge.mjs` (codified `stacks/web/public/apps/ai-hub-extension/page-dump-bridge.mjs` + `aihub-bridge.yml` playbook). Endpoints `/commands` (queue), `/commands/ack`, `/page-dump`, `/config`, `/health`; dumps land in `~/.local/ai-hub/page-dumps/`.
+- Extension polls `GET /commands` every 60s via `aiHubCommandTick` alarm → `navigate_capture` opens a tab, captures, acks every command with outcome. Recipes live in `~/.local/ai-hub/config.json` (codified copy in repo).
+- **SW ScriptCache staleness (the expensive lesson):** unpacked-extension service-worker scripts are served from Chrome's `Service Worker/ScriptCache`, NOT re-read on file change or browser restart. After editing extension code, reload via `chrome://extensions` → per-card reload icon or the "Update" button (dev mode) — plain restarts keep running the old script. Deleting ScriptCache entries while Chrome runs wedges the registration (`DidStartWorkerFail` loop); "Update" is the clean un-wedge.
+- `scripts/ops/aihub-credit-usage-sweep.py` (6h timer `aihub-credit-usage-sweep.timer`) enqueues the 4 credit/usage captures and exits 0/1/2/3; `ansible/playbooks/memory-pressure-dig.yml` is the read-only memory diagnostic + `mem-trend-tony-dell.timer` hourly jsonl trend.
+
 ## Samsung TV / TV-corner power flow (learned 2026-09-18)
 
 `switch.plug_tv` on tony-ha powers the TV corner's Samsung panel + TrueID box (the Tenda repeater is on a separate always-on outlet — corrected 2026-10-20). When `media_player.tv_40c5000` (or the TrueID `media_player.tony_tv`) is `unavailable`, follow this flow instead of just reporting it dead:
