@@ -1,0 +1,29 @@
+id: mddb-ops-host-logs-retention
+title: 'mddb-ops: host-logs retention — the real growth fix (MEM-1701 option b)'
+column: backlog
+updated: 2026-12-04 17:30
+priority: high
+tags:
+- mddb
+- capacity
+- idc03
+- retention
+spec: 'MEM-1701 decision was a+c (compaction done 62G->5.8G, daily restart armed). Option (b) — retention — is the
+  actual growth fix and remains open.
+
+
+  STATE: host-logs collection ~590k docs and growing ~30k/day fleet-wide; device-telemetry ~37k. deleteWhere drains
+  ~55/min (~120h backlog) — too slow alone; needs batch delete or TTL. DB regrows bloat regardless of restart cadence.
+
+
+  GOAL: declared retention policy for ops-bank collections — per-collection max-age or max-count, enforced by a
+  scheduled job (ssot.jobs.yml) calling mddb delete/batch-delete APIs, with dry-run reporting first.
+
+
+  DONE WHEN: retention policy declared in SSOT, job deployed, host-logs doc count bounded, write latency stable
+  without daily restarts.'
+ref: MEM-1741
+comms:
+- at: 2026-12-04 17:30
+  from: devin
+  text: card captured via board-api
