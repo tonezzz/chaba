@@ -1,7 +1,7 @@
 id: keywatch-or-tony-omen
 title: 'key-watch: or-tony-omen — OR key sk-or-…b810 rejected (HTTP 401) — fleet inference die'
 column: doing
-updated: 2026-12-04 18:43
+updated: 2026-12-04 19:01
 brief: 'Credential monitor flagged or-tony-omen: OR key sk-or-…b810 rejected (HTTP 401) — fleet inference dies'
 priority: high
 review_kind: triage
@@ -37,6 +37,13 @@ comms:
 - at: 2026-12-04 18:43
   from: devin
   text: dispatch picked up — probing or-tony-omen slot on tony-omen vs fleet key state
+- at: 2026-12-04 19:01
+  from: devin
+  text: 'RESOLVED 2026-12-04 ~18:55 ICT. Root cause: omen had TWO dead OR keys — openrouter.env held the deleted
+    ocb temp key sk-or-v1-e55…b810 (or-new-key from the 12-03/04 ocb incident, deleted via mgmt API), and openclaw.sqlite
+    authProfiles.store held rogue …76fb from the 11-30 SEC-1530 bypass. Synced both stores to the live fleet key
+    idc03-litellm-fleet sk-or-v1-ca7…8545 (fp 1a80999d, $5/wk) per declared ssot.secrets.yml slots — the dedicated
+    tony-omen-openclaw-free key no longer exists in the OR acc'
 action:
   type: dispatch
   status: running
