@@ -1,0 +1,109 @@
+---
+# aihub-bridge.yml — converge the AI Hub page-dump bridge on tony-dell.
+#
+# Installs the capture backend that the AI Hub Chrome extension polls:
+#   ~/.local/ai-hub/page-dump-bridge.mjs     (from stacks/web/public/apps/ai-hub-extension/)
+#   ~/.local/ai-hub/config.json              (allow_hosts + capture recipes; hot-reloaded by bridge)
+#   ~/.config/systemd/user/ai-hub-page-dump.service
+#
+# The extension itself is served from the chaba checkout
+# (stacks/web/public/apps/ai-hub-extension/) and propagates via
+# chaba-repo-sync — this playbook only converges the bridge side.
+#
+# Preflight: runs read-only preflight.yml first.
+#
+# Dry-run:
+#   cd ansible
+#   ansible-playbook playbooks/aihub-bridge.yml --check --diff --limit tony-dell
+#
+# Apply:
+#   ansible-playbook playbooks/aihub-bridge.yml --limit tony-dell
+#
+# Note: config.json is codified — local edits to ~/.local/ai-hub/config.json
+# are overwritten on converge (the bridge re-reads it per request, so a
+# restart is NOT required after config changes; the unit only needs a
+# restart when page-dump-bridge.mjs changes — the playbook handles that).
+
+- import_playbook: preflight.yml
+  vars:
+    preflight_profile: runner_pilot
+    preflight_hosts: tony-dell
+  tags: [preflight]
+
+- name: Converge AI Hub page-dump bridge
+  hosts: tony-dell
+  gather_facts: true
+  become: false
+
+  vars:
+    aihub_ext_src_dir: "{{ playbook_dir }}/../../stacks/web/public/apps/ai-hub-extension"
+    aihub_home: "{{ ansible_facts.env.HOME }}/.local/ai-hub"
+    aihub_systemd_user_dir: "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+
+  tasks:
+    - name: Verify controller source files exist
+      ansible.builtin.stat:
+        path: "{{ aihub_ext_src_dir }}/{{ item }}"
+      delegate_to: localhost
+      loop:
+        - page-dump-bridge.mjs
+        - page-dump-bridge.config.json
+        - page-dump-bridge.service
+      register: aihub_src_stat
+      tags: [always]
+
+    - name: Fail if controller sources are missing
+      ansible.builtin.assert:
+        that:
+          - (aihub_src_stat.results | map(attribute='stat') | map(attribute='exists')
+             | select('equalto', false) | list | length) == 0
+        fail_msg: "Missing AI Hub bridge sources under {{ aihub_ext_src_dir }} — run from the chaba repo checkout."
+      tags: [always]
+
+    - name: Ensure ai-hub data dir exists
+      ansible.builtin.file:
+        path: "{{ aihub_home }}"
+        state: directory
+        mode: "0755"
+
+    - name: Install page-dump bridge script
+      ansible.builtin.copy:
+        src: "{{ aihub_ext_src_dir }}/page-dump-bridge.mjs"
+        dest: "{{ aihub_home }}/page-dump-bridge.mjs"
+        mode: "0644"
+      register: aihub_bridge_script
+
+    - name: Install bridge config (allow_hosts + recipes)
+      ansible.builtin.copy:
+        src: "{{ aihub_ext_src_dir }}/page-dump-bridge.config.json"
+        dest: "{{ aihub_home }}/config.json"
+        mode: "0644"
+      register: aihub_bridge_config
+
+    - name: Install systemd user unit
+      ansible.builtin.template:
+        src: "{{ aihub_ext_src_dir }}/page-dump-bridge.service"
+        dest: "{{ aihub_systemd_user_dir }}/ai-hub-page-dump.service"
+        mode: "0644"
+      register: aihub_bridge_unit
+
+    - name: Reload systemd user units
+      ansible.builtin.command: systemctl --user daemon-reload
+      when: aihub_bridge_unit is changed
+
+    - name: Enable and start bridge service
+      ansible.builtin.command: systemctl --user enable --now ai-hub-page-dump.service
+
+    - name: Restart bridge when script or unit changed
+      ansible.builtin.command: systemctl --user restart ai-hub-page-dump.service
+      when: aihub_bridge_script is changed or aihub_bridge_unit is changed
+
+    - name: Verify bridge health endpoint
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:9876/health"
+        method: GET
+        status_code: 200
+      register: aihub_health
+      retries: 5
+      delay: 2
+      until: aihub_health.status == 200

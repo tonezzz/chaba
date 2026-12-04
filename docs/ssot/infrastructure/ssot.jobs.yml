@@ -2692,6 +2692,27 @@ jobs:
     Declare + render + install with
     render-jobs.py --host tony_dell --ids aihub-devin-usage-freshness --install.'
 
+- id: aihub-credit-usage-sweep
+  name: AI Hub credit/usage sweep (AI Studio + GCP billing/quotas + Devin usage)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 02/6:41:00'
+  persistent: true
+  timeout: 10m
+  expected_alert_exit: true
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/aihub-credit-usage-sweep.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/aihub-credit-usage-sweep.py --host tony-dell
+  note: 'Every 6h: enqueues navigate_capture commands into the tony-dell
+    AI Hub bridge for gemini_rate_limits (aistudio rate-limit + credit-depleted
+    banner), gcp_billing, gcp_quotas (>=90% usage), and devin_usage (quota %
+    + remaining balance). Waits for the extension in tony-dell chrome to
+    consume the queue (1-min alarm), reads newest page-dumps, exits
+    0/1/2/3 = ok/warn/crit/error. Requires the AI Hub extension (command
+    channel, v0.3.0+) loaded in tony-dell chrome and ai-hub-page-dump-bridge
+    running. State: ~/.local/state/aihub-sweep/latest.json. Declare + render +
+    install with render-jobs.py --host tony_dell --ids aihub-credit-usage-sweep
+    --install.'
+
 - id: runner-tools-converge
   name: Runner tools converge (pinned tools check/apply/audit)
   host: tony_dell
