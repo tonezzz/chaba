@@ -1,7 +1,7 @@
 id: mddb-ops-52gb-ops-db-bloat-host-logs-ret-188566
 title: 'mddb-ops: 52GB ops DB bloat — host-logs retention or tighter restart cadence'
 column: backlog
-updated: 2026-12-04 12:54
+updated: 2026-12-04 15:50
 priority: medium
 tags:
 - idc03
@@ -38,3 +38,15 @@ comms:
 
 
     Second restart Dec 4 ~12:55 -> /v1/add back to 1.9s. Confirms p'
+- at: 2026-12-04 15:50
+  from: devin
+  text: 'MEM-1701 decision executed (a+c, Tony 2026-12-04):
+
+
+    (a) COMPACTION DONE: mddbd -compact-db offline pass on idc03 — 62G -> 5.8G (-90%, nearly all freelist). bbolt
+    integrity check passed; all 627,266 docs verified present post-start (host-logs 589,815 / device-telemetry 37,375
+    / state collections intact). Original kept as mddb.db.precompact-20261204 (62G rollback — delete after a few
+    stable days). Downtime ~35min; shippers cursor-held, no loss.
+
+
+    (c) DAILY RESTART DEPLOYED: PR #304 merged — mddb-op'

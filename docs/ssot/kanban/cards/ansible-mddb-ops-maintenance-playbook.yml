@@ -2,7 +2,7 @@ id: ansible-mddb-ops-maintenance-playbook
 title: 'ansible: mddb-ops maintenance playbook — repair-db compaction + restart cadence + GOMEMLIMIT as declared
   state'
 column: backlog
-updated: 2026-12-04 14:04
+updated: 2026-12-04 15:50
 priority: high
 tags:
 - ansible
@@ -31,3 +31,12 @@ comms:
 - at: 2026-12-04 14:04
   from: tony
   text: card captured via board-api
+- at: 2026-12-04 15:50
+  from: devin
+  text: 'Progress 2026-12-04: MEM-1701 option (a) executed manually — mddbd -compact-db compacted mddb-ops 62G->5.8G
+    on idc03 (integrity-verified, docs intact, rollback file retained as mddb.db.precompact-20261204). Option (c)
+    landed via PR #304: daily mddb-ops restart declared in ssot.jobs.yml + timer armed 04:30.
+
+
+    What remains for THIS card: codify the compaction + restart procedure as an idempotent ansible playbook (backup
+    gate, podman-unshare file swap, health-gated rollback) so it survives rebuilds '
