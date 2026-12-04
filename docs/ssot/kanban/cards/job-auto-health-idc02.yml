@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-04 17:00
+updated: 2026-12-04 19:00
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -254,5 +254,11 @@ comms:
     consecutive-failures:3 — journal: 54 attempt(s), 20 success(es), consec-fail=3 — last error: ''idc02: 165 shipped
     (763 lines matched, 5051 dups capped, 1 failed)'''
   req: jhs-idc02-log-shipper-new-e2
+- at: 2026-12-04 19:00
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ada-ocb-eval (Ada OpenCode bridge answer-quality eval (6-hourly))
+    — consecutive-failures:3 — journal: 11 attempt(s), 5 success(es), consec-fail=3 — last error: ''FAIL     preflight-gates-readonly          1.455s  answer
+    missing ''start_check''; answer missing ''dispatch_check''; answer missing ''required_fields''; ans'''
+  req: jhs-idc02-ada-ocb-eval-new-e0
 action:
   status: done
