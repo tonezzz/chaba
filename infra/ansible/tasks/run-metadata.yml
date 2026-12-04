@@ -1,0 +1,39 @@
+---
+- name: Step 25 - Aggregate Run Metadata
+  ansible.builtin.shell: |
+    python3 -c "
+    import json, time
+    from pathlib import Path
+
+    # Gather play-level stats
+    metadata = {
+        'timestamp': time.time(),
+        'profile': '{{ profile | default(\"full\") }}',
+        'ok': {{ ansible_play_stats.ok }},
+        'changed': {{ ansible_play_stats.changed }},
+        'failed': {{ ansible_play_stats.failed }},
+        'skipped': {{ ansible_play_stats.skipped }},
+        'unreachable': {{ ansible_play_stats.unreachable }},
+        'rescued': {{ ansible_play_stats.rescued }},
+        'ignored': {{ ansible_play_stats.ignored }},
+    }
+
+    # Cache to versioned files (JSON Lines for history, latest for quick read)
+    # Using absolute path based on known directory structure
+    base_dir = Path('/home/tony/tony-projects/infra/infra/docs/ssot/infrastructure')
+    base_dir.mkdir(parents=True, exist_ok=True)
+
+    # Append as new line (JSON Lines format) for version history
+    history_file = base_dir / 'control-pane-run-metadata.jsonl'
+    with open(history_file, 'a') as f:
+        f.write(json.dumps(metadata) + '\n')
+
+    # Overwrite 'latest' for quick access without parsing history
+    latest_file = base_dir / 'control-pane-run-latest.json'
+    with open(latest_file, 'w') as f:
+        json.dump(metadata, f, indent=2)
+
+    # Print concise summary to playbook output
+    print(f'Run metadata cached: profile={metadata[\"profile\"]}, ok={metadata[\"ok\"]}, failed={metadata[\"failed\"]}, timestamp={int(metadata[\"timestamp\"])}')
+    "
+  run_once: true
