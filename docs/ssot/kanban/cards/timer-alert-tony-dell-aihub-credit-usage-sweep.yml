@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-04 14:42) of `aihub-credit-usage-sweep.service` on `tony-dell` result=exit-code — investigate
-  journal: `journalctl --user -u aihub-credit-usage-sweep.service` on the host. See CMS `timer-timeline-tony-dell`.'
+note: 'Last run (12-04 14:42) of `aihub-credit-usage-sweep.service` on `tony-dell` result=exit-code —
+  investigate journal: `journalctl --user -u aihub-credit-usage-sweep.service` on the host. See CMS `timer-timeline-tony-dell`.'
 ref: OPS-1736
 comms:
 - at: 2026-12-04 15:07
@@ -16,5 +16,16 @@ comms:
   text: card captured via board-api
 - at: 2026-12-04 15:17
   from: devin
-  text: '[still suspicious] Last run (12-04 14:42) of `aihub-credit-usage-sweep.service` on `tony-dell` result=exit-code
-    — investigate journal: `journalctl --user -u aihub-credit-usage-sweep.service` on the host. See CMS `timer-timeline-tony-dell`.'
+  text: '[still suspicious] Last run (12-04 14:42) of `aihub-credit-usage-sweep.service` on `tony-dell`
+    result=exit-code — investigate journal: `journalctl --user -u aihub-credit-usage-sweep.service` on
+    the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-04 19:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: The goal is to investigate the failing systemd user timer 'aihub-credit-usage-sweep.service' on
+  host 'tony-dell' which exited with a non-zero exit code during the 12-04 14:42 run. The runner must
+  inspect the journal using 'journalctl --user -u aihub-credit-usage-sweep.service' on the host and cross-reference
+  CMS 'timer-timeline-tony-dell' to identify the root cause of the failure. Constraints are to perform
+  read-only investigation and diagnosis without modifying system state unless explicitly authorized. The
+  verifiable done-condition is a posted diagnosis detailing the exact error cause found in the journal
+  logs.
