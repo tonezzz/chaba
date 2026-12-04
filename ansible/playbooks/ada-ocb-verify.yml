@@ -98,6 +98,7 @@
                 {'name': 'patch_present', 'status': ('ok' if (p.get('patch_present') | bool or not strict) else 'fail'), 'detail': 'actual=' ~ p.get('patch_present','?')},
                 {'name': 'startup_env_mode', 'status': ('ok' if p.get('startup_env_mode') == '600' else 'fail'), 'detail': 'actual=' ~ p.get('startup_env_mode','?')},
                 {'name': 'litellm_dropin', 'status': ('ok' if p.get('litellm_dropin') | bool else 'fail'), 'detail': 'actual=' ~ p.get('litellm_dropin','?')},
+                {'name': 'openrouter_dropin', 'status': ('ok' if (p.get('openrouter_dropin') | bool or not strict) else 'fail'), 'detail': 'actual=' ~ p.get('openrouter_dropin','?')},
                 {'name': 'edge_http', 'status': ('ok' if ocb_edge.http | default('?') == '200' else 'fail'), 'detail': 'actual=' ~ ocb_edge.http | default('?')}
               ] -%}
               {%- set deltas = checks | selectattr('status', 'in', ['drift','fail','error','missing','down']) | list -%}
