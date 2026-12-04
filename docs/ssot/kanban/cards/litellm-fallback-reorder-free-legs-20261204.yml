@@ -1,6 +1,6 @@
 id: litellm-fallback-reorder-free-legs-20261204
 title: LiteLLM fallback reorder — $0 legs before paid or-gemini in degraded chains
-column: backlog
+column: doing
 updated: 2026-12-04 12:42
 brief: Reorder router_settings.fallbacks in stacks/idc03/litellm/config.yaml so degraded-mode traffic tries $0-capable
   legs (Cloudflare Workers AI, OR :free, local ollama) before paid or-gemini-* legs where quality permits; mirror
@@ -70,9 +70,11 @@ spec: 'INCIDENT (verified 2026-12-04 ~09:42-10:50Z, card ADA-1720): gemini-3.5-f
 action:
   type: dispatch
   repo: chaba
-  status: queued
+  status: running
   lane: paid_frontier
   lane_source: kw
+  runner: idc02
+  attempts: 1
 comms:
 - at: 2026-12-04 12:42
   from: chaba
@@ -80,4 +82,9 @@ comms:
 - at: 2026-12-04 12:42
   from: devin
   text: card captured via board-api
+- at: 2026-12-04 12:42
+  from: idc02
+  text: claimed
 ref: OPS-1723
+claim:
+  since: 2026-12-04 12:42
