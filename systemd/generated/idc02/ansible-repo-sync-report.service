@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily chaba exec-checkout drift report -> board-api (job:ansible-repo-sync-report, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/repo-sync-recover.yml
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/ansible-playbook playbooks/repo-sync-recover.yml -e board_notify=true
+WorkingDirectory=%h/CascadeProjects/chaba/ansible

@@ -1,0 +1,9 @@
+[Unit]
+Description=Weekly chaba exec-checkout auto-recovery (job:ansible-repo-sync-recover, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/repo-sync-recover.yml
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/ansible-playbook playbooks/repo-sync-recover.yml -e recover=true -e board_notify=true
+WorkingDirectory=%h/CascadeProjects/chaba/ansible
