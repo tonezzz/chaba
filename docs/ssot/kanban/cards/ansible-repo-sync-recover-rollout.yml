@@ -1,0 +1,25 @@
+id: ansible-repo-sync-recover-rollout
+title: 'repo-sync-recover playbook: schedule decision + fleet findings'
+column: backlog
+updated: 2026-12-04 15:42
+spec: "Playbook ansible/playbooks/repo-sync-recover.yml is live on master (895bc6ac53b + fixes 8a5c4c9a406, c2f7e16bc50).
+  Report mode is read-only; -e recover=true rescues tracked WIP to rescue/<host>-wip-<epoch> branches (push origin,
+  bundle fallback), returns to master, git-safe-pull, verifies HEAD==origin/master. Never touches merge/rebase-in-progress,
+  index.lock, diverged, ahead-only, on-branch — those become attention_hosts board alerts.\n\nPROVEN 2026-12-04
+  fleet run from idc02: all exec checkouts now current. tony-dell recovered cleanly; idc03 needed manual finish
+  after HTTPS push hang (fixed: GIT_TERMINAL_PROMPT=0 + timeout 60); WIP preserved on rescue/* branches (GitHub)
+  or bundles in reports/ansible-benchmark/repo-sync-recover/<host>/.\n\nDECISION NEEDED — schedule:\n  A) daily
+  06:45 report-only (board card only when attention hosts) + recover=true weekly Sun 07:00  ★ recommended\n  B)
+  daily report + daily recover (rescue-branch noise on hosts with regenerating dirty files, e.g. tony-dell ssot.ui.ha.yml)\n
+  \ C) on-demand only, no timer\n\nFINDINGS folded in:\n- con01 origin = tony-dell:CascadeProjects/chaba (NON-BARE
+  checkout) — violates satellite-push rule; con01 was tracking dell mirror not GitHub. con01 got a rescue/con01-wip
+  branch pushed INTO dell's repo. Needs origin fix to git@github.com deploy key.\n- idc03 + tony-dell exec checkouts
+  have HTTPS origins without push creds — rescue push always falls to bundle fallback there (fine, but no GitHub-side
+  rescue branch). Same runner-push-cred-gap pattern."
+action:
+  type: manual
+ref: OPS-1737
+comms:
+- at: 2026-12-04 15:42
+  from: devin
+  text: card captured via board-api
