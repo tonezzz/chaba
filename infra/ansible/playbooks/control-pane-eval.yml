@@ -115,7 +115,16 @@
       ansible.builtin.include_tasks: ../tasks/messaging-notify.yml
       when: execution_profile in ['full', 'auto-heal']
 
+    # PROFILE: full or auto-heal (Run Metadata Aggregation)
     # ---------------------------------------------------------
+    - name: Step 25 - Aggregate Run Metadata
+      ansible.builtin.include_tasks: ../tasks/run-metadata.yml
+
+    # PROFILE: full or auto-heal (MDDB Knowledge Persistence)
+    # ---------------------------------------------------------
+    - name: Step 28 - Persist to MDDB
+      ansible.builtin.include_tasks: ../tasks/mddb-ingest.yml
+
     # PROFILE: full or fast-lint (Governance, Docs, & Code Quality)
     # ---------------------------------------------------------
     - name: Step 12 - Wiki Structure & Quality Standards Audit
