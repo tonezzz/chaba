@@ -1,0 +1,160 @@
+title: systemd resource governance — declared CPU/IO weights fleet-wide
+subtitle: OPS-1726 / card ansible-systemd-resource-governance — incident class 2026-12-03/04 codified
+icon: gauge
+host: fleet
+date: 2026-12-04
+status: applied-verified
+cards:
+  - ansible-systemd-resource-governance
+  - codify-cpu-io-weight-drop-ins-idc03-appl-044515  # OPS-1654 (idc03 specifics)
+refs:
+  - OPS-1726
+  - OPS-1654
+  - MEM-1701
+  - ADA-1697
+summary: >
+  Generalizes the manual 2026-12-02 idc03 CPUWeight/IOWeight drop-ins
+  (OPS-1654) into declared, SSOT-driven, converge-checked governance
+  fleet-wide. New ssot.systemd-governance.yml declares 5 service classes
+  (interactive/datastore/gateway/inference at weight 1000,
+  batch/job-fleet at 50) and per-host unit maps seeded from live audit;
+  scripts/systemd-governance.py renders the drop-in plan;
+  ansible/playbooks/systemd-governance.yml converges
+  ~/.config/systemd/user/<unit>.service.d/ (+ /etc/systemd/system for
+  system_units) and is registered in converge-check CONVERGES for all 7
+  governed hosts.
+changes:
+  - docs/ssot/infrastructure/ssot.systemd-governance.yml (new)
+  - scripts/systemd-governance.py (new renderer/validator)
+  - ansible/playbooks/systemd-governance.yml (new, apply-gated)
+  - ansible/inventory/hosts.yml (new systemd_governed group)
+  - scripts/ops/converge-check.py (7 CONVERGES pairs)
+  - scripts/ci-standard.sh (manifest --check gate)
+design:
+  weights: >
+    All four service classes share CPUWeight=IOWeight=1000 — the idc03
+    lesson encoded structurally: inference can never starve datastore or
+    gateway because they are equal, while the entire ssot.jobs.yml job
+    fleet sits at 50 (~1/20 CPU share under contention). Per-class
+    weights are declarable for future differentiation.
+  batch_derivation: >
+    job_fleet: batch derives every enabled dispatch:systemd job for the
+    host from ssot.jobs.yml — new jobs get the drop-in automatically on
+    next converge (stat-guarded to installed units only).
+  memory_boundary: >
+    MemoryMax/MemoryHigh/ManagedOOMPreference are NOT managed here —
+    owned by 60-idc03-memory.conf drop-ins, unit.control set-property
+    entries, and unit files. Renderer supports the keys; no class
+    declares them.
+  reboot_survival: >
+    Drop-ins are plain files under ~/.config/systemd/user/*.service.d/
+    (and /etc/systemd/system for system_units) — survive reboot and
+    user-manager restart; lost only on host rebuild, which the
+    SSOT+playbook restores. systemctl set-property writes to
+    user.control/ — equally persistent but equally host-local.
+audit_2026-12-04:
+  idc03: >
+    24 hand drop-ins (99-cpu-priority=1000 x24, 99-cpu-deprioritize=50
+    x39) + user.control set-property MemoryMax/CPUWeight — all live and
+    verified via systemctl --user show. Declared map covers all 24
+    priority units + ada-stt (weight 1000 via user.control) +
+    device-telemetry (batch, non-job) + full job fleet.
+  tony-omen: >
+    Zero CPU/IO weights live; MemoryMax only on open-jev/openjev-student/
+    jevos/litellm. Declared: ollama/gpu-llama-worker/open-jev/
+    openjev-student/jev-student/bge-rerank/gemini-ollama-proxy inference,
+    mddb+weaviate-* datastore, job fleet batch.
+  tony-dell: >
+    Zero weights live. ollama is a SYSTEM unit (/etc/systemd/system) —
+    only system-scope entry; declared inference via become. User:
+    mddb datastore, gemini-ollama-proxy inference, job fleet batch.
+  idc02: >
+    ollama/mddb-ops/open-jev/caddy-edge present unweighted; mddb.service
+    RETIRED (MEM-1527). Declared inference/datastore/interactive + batch.
+  con01: >
+    Audited via dell jump: ollama/mddb-follower/caddy-edge user units,
+    unweighted; sole healthy mddb follower.
+  mn01/tony-macbook: >
+    No heavyweight services; job fleet batch only.
+applied:
+  - host: idc03
+    result: >
+      ansible-playbook --limit idc03 -e systemd_governance_apply=true
+      (tony-dell controller, /tmp/govtest of this worktree) — failed=0.
+      Live verify: ollama=1000, mddb-ops=1000, job-health-sweep=50,
+      chaba-board-api=1000; 115 governance drop-ins present.
+      Post-apply --check --diff: changed=0 in 5m05s (< converge-check
+      420s timeout).
+  - host: tony-dell
+    result: >
+      applied — user mddb/gemini-ollama-proxy=1000, SYSTEM ollama=1000
+      (/etc/systemd/system drop-in, become path verified).
+  - host: tony-omen
+    result: >
+      applied — ollama/gpu-llama-worker/open-jev/openjev-student/
+      jev-student/bge-rerank/gemini-ollama-proxy/weaviate-* =1000,
+      job fleet=50. mddb.service is not-found on omen — removed from
+      declared units (verified via list-units + podman ps).
+  - host: idc02
+    result: >
+      applied — ollama (podman-generated unit)=1000, mddb-ops=1000,
+      caddy-edge=1000, job fleet=50.
+  - host: con01
+    result: >
+      applied (verified via dell jump) — ollama/mddb-follower/
+      caddy-edge=1000, job fleet=50.
+  - host: mn01
+    result: >
+      applied — 7 job units=50. Drift-detection proof: tampered
+      runner-tools-converge drop-in to CPUWeight=999 -> --check --diff
+      showed the exact diff (changed=1); restored, re-check changed=0.
+  - host: tony-macbook
+    result: >
+      applied — 4 job units=50 (host was online).
+verification_caveat: >
+  First apply round used a ~/.config/systemd/user/<unit>.service file
+  stat guard which silently skipped podman-quadlet GENERATED units
+  (idc02 ollama, dell mddb/gemini-ollama-proxy, con01 units). Replaced
+  with `systemctl list-unit-files` census + `check_mode: false` on the
+  read-only command tasks — required because ansible skips command
+  tasks under --check, which would have made converge-check's drift
+  detection vacuous (empty census -> all filtered -> false clean).
+  Second apply round converged the generated units; all spot-checked
+  weights verified live == declared.
+converge_check: >
+  7 new CONVERGES pairs (playbooks/systemd-governance.yml x
+  systemd_governance_apply). Drop-in diffs always trip the .d/
+  MANUAL_PATTERNS flag — drift is DETECTED by converge-check but
+  auto-apply stays blocked pending human review (deliberate: drop-ins
+  are exactly the class that needs eyes). Manual apply:
+  scripts/ansible-run.sh playbooks/systemd-governance.yml --limit <host>
+  -e systemd_governance_apply=true
+verify: |
+  # declared vs live, per host:
+  ansible-playbook -i inventory/hosts.yml playbooks/systemd-governance.yml \
+    --limit <host> -e systemd_governance_apply=true --check --diff   # expect changed=0
+  ssh <host> 'systemctl --user show <unit>.service -p CPUWeight,IOWeight --value'
+rollback: >
+  Delete the rendered <unit>.service.d/99-cpu-*.conf files and run
+  systemctl --user daemon-reload; units fall back to CPUWeight=100
+  defaults. No unit restarts are triggered by drop-in changes — new
+  weights take effect on next unit start / daemon-reload.
+lessons:
+  - ansible set_fact stores an empty list as the string "[]" — `| length`
+    returns 2 and map()/loop resolution crashes; inline the filter
+    expression into loop/when or guard with block-level when on the
+    raw list.
+  - playbook_dir is ansible/playbooks — repo-root paths need ../../ not
+    ../ (scripts/, docs/ live at repo root, not under ansible/).
+  - systemctl set-property writes to ~/.config/systemd/user.control/,
+    NOT <unit>.service.d/ — audit BOTH locations when codifying weights.
+  - job_fleet batch derivation from ssot.jobs.yml means new jobs get
+    governance drop-ins automatically.
+  - "ansible command/shell tasks are SKIPPED under --check — any
+    read-only census feeding --check --diff drift detection needs
+    check_mode false or converge-check reports vacuous clean."
+  - podman quadlets generate .service units under
+    /run/user/*/systemd/generator/ — a ~/.config/systemd/user file stat
+    misses them; use `systemctl list-unit-files` as the existence census.
+  - "systemctl --user list-unit-files covers generated+file+masked
+    units in one call — better census than stat for drop-in targeting."

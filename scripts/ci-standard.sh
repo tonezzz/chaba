@@ -115,6 +115,11 @@ PY2
   fi
 " || true
 
+# 3c. systemd resource governance manifest must validate
+run_check "systemd governance manifest" bash -c "
+  python3 '$ROOT/scripts/systemd-governance.py' --check || exit 1
+" || true
+
 # 4. No tracked .env / secret-looking files (allow .env.example/.sample)
 run_check "no tracked dotenv files" bash -c "
   DOTENV=$(git -C "$ROOT" ls-files | grep -E '\\.env$|\\.env\\.[^.]+$' | grep -vE '\\.env\\.(example|sample)$' || true)

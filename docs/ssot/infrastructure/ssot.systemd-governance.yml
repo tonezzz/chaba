@@ -1,0 +1,161 @@
+title: Systemd Resource Governance
+subtitle: Declared CPUWeight/IOWeight drop-ins per service class — incident 2026-12-03/04 codified (OPS-1726, OPS-1654)
+icon: gauge
+version: 1
+notes: |
+  Incident class 2026-12-03/04: idc03 CPU saturation (ollama llama-server
+  + mddbd x3 + litellm) starved mddb-ops /v1/add writes to 140-400s
+  fleet-wide. Mitigation was manual `systemctl set-property` /
+  hand-written 99-cpu-*.conf drop-ins — host-local, invisible to SSOT.
+  This file is the declaration; ansible/playbooks/systemd-governance.yml
+  renders it; scripts/systemd-governance.py is the renderer/validator.
+
+  Class model (weights verified live on idc03 2026-12-04 — codify, don't
+  invent):
+    interactive — user-facing/API/edge surfaces          -> 99-cpu-priority.conf     (1000)
+    datastore   — mddb/postgres/redis/doc stores         -> 99-cpu-priority.conf     (1000)
+    gateway     — litellm + proxy/spend hooks            -> 99-cpu-priority.conf     (1000)
+    inference   — ollama/gpu workers/embed shims         -> 99-cpu-priority.conf     (1000)
+    batch       — ssot.jobs.yml job fleet + sweeps       -> 99-cpu-deprioritize.conf (50)
+
+  The idc03 lesson is encoded structurally: every service class shares
+  weight 1000 so inference can never starve datastore/gateway behind it,
+  while the entire job fleet sits at 50 (~1/20 share). Per-class weights
+  are declarable for future differentiation — change the class block,
+  not the playbook.
+
+  MemoryMax/MemoryHigh/ManagedOOMPreference are deliberately NOT managed
+  here: memory caps already have owners (60-idc03-memory.conf drop-ins,
+  systemctl set-property user.control drop-ins, unit-file MemoryMax).
+  The renderer supports memory_max/oom_preference keys for future use;
+  no class declares them today. systemd-oomd ManagedOOMPreference is a
+  no-op where oomd isn't running.
+
+  Scope: user units -> ~/.config/systemd/user/<unit>.service.d/;
+  system_units -> /etc/systemd/system/<unit>.service.d/ (become).
+  job_fleet: batch derives every enabled dispatch:systemd job for the
+  host from ssot.jobs.yml (host key tony_dell/tony_omen/macbook maps to
+  ansible tony-dell/tony-omen/tony-macbook). Drop-ins are only written
+  for units whose .service file exists on the host.
+
+  Reboot survival: drop-ins are plain files under ~/.config/systemd/user
+  (and /etc/systemd/system) — they survive reboot AND user-manager
+  restart; they are lost only on host rebuild, which is exactly what
+  this SSOT+playbook restores. `systemctl set-property` writes to
+  user.control/ instead — those survive reboot too but are equally
+  host-local; governance owns the file drop-ins.
+
+  Apply: converge-check covers drift via --check --diff; real apply is
+  `scripts/ansible-run.sh playbooks/systemd-governance.yml --limit <host>
+  -e systemd_governance_apply=true` (auto-apply stays blocked by the
+  MANUAL_PATTERNS .d/ rule — deliberate, drop-ins get human review).
+classes:
+  interactive:
+    cpu_weight: 1000
+    io_weight: 1000
+    dropin: 99-cpu-priority.conf
+  datastore:
+    cpu_weight: 1000
+    io_weight: 1000
+    dropin: 99-cpu-priority.conf
+  gateway:
+    cpu_weight: 1000
+    io_weight: 1000
+    dropin: 99-cpu-priority.conf
+  inference:
+    cpu_weight: 1000
+    io_weight: 1000
+    dropin: 99-cpu-priority.conf
+  batch:
+    cpu_weight: 50
+    io_weight: 50
+    dropin: 99-cpu-deprioritize.conf
+hosts:
+  idc03:
+    # Verified live state 2026-12-04 (OPS-1654 applied set + ada-stt
+    # user.control CPUWeight=1000). job_fleet derives ~89 enabled
+    # ssot.jobs systemd units — the 38 already at 50 converge clean,
+    # the rest gain the batch weight on first apply.
+    job_fleet: batch
+    units:
+      # datastore — writes must never starve (incident lesson)
+      mddb: datastore
+      mddb-ops: datastore
+      mddb-cms: datastore
+      mddb-panel: datastore
+      chaba-postgres: datastore
+      chaba-redis: datastore
+      doc-archive: datastore
+      litellm-db: datastore
+      # gateway
+      litellm: gateway
+      litellm-spend-hook: gateway
+      # inference
+      ollama: inference
+      embed-pool-shim: inference
+      gemini-ollama-proxy: inference
+      # interactive / edge / api
+      caddy-edge: interactive
+      camwall-edge: interactive
+      chaba-board-api: interactive
+      chaba-cms-render: interactive
+      nest-mgr: interactive
+      trade-api: interactive
+      yomi-api: interactive
+      input-bridge: interactive
+      kk-ha: interactive
+      tony-ha: interactive
+      michael-ha-via-omen-tunnel: interactive
+      ada-stt: interactive
+      # batch extras that are services, not ssot.jobs entries
+      device-telemetry: batch
+  idc02:
+    # Audited 2026-12-04: ollama/mddb-ops/open-jev/caddy-edge present,
+    # zero weights live. mddb.service is RETIRED here (MEM-1527) —
+    # mddb-ops carries the datastore class.
+    job_fleet: batch
+    units:
+      ollama: inference
+      open-jev: inference
+      mddb-ops: datastore
+      caddy-edge: interactive
+  con01:
+    # Audited via dell jump 2026-12-04: ollama/mddb-follower/caddy-edge
+    # user units, zero weights live. Sole healthy mddb follower.
+    job_fleet: batch
+    units:
+      ollama: inference
+      mddb-follower: datastore
+      caddy-edge: interactive
+  tony-omen:
+    # Audited 2026-12-04: GPU/inference host — zero CPU/IO weights live,
+    # MemoryMax only on open-jev/openjev-student/jevos/litellm.
+    job_fleet: batch
+    units:
+      ollama: inference
+      gpu-llama-worker: inference
+      open-jev: inference
+      openjev-student: inference
+      jev-student: inference
+      bge-rerank: inference
+      gemini-ollama-proxy: inference
+      # mddb.service is not-found on omen (verified 2026-12-04) — no
+      # mddb container in podman ps; do not declare it here.
+      weaviate-embed-proxy: datastore
+      weaviate-index: datastore
+      weaviate-search: datastore
+  tony-dell:
+    # Writer host. ollama is a SYSTEM unit (/etc/systemd/system) — the
+    # only system-scope entry fleet-wide today.
+    job_fleet: batch
+    units:
+      mddb: datastore
+      gemini-ollama-proxy: inference
+    system_units:
+      ollama: inference
+  mn01:
+    # Portable node — no heavyweight services; job fleet only.
+    job_fleet: batch
+  tony-macbook:
+    # Portable node — job fleet only (4 jobs).
+    job_fleet: batch
