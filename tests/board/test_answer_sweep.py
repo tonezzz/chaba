@@ -160,6 +160,47 @@ class TriageCard(unittest.TestCase):
         self.assertEqual(c["requests"][0]["executed"], f"{REF} queue")
         self.assertFalse(swe.card_needs_triage(c))
 
+    def test_queue_at_attempt_cap_defers(self):
+        # do_action queue parity: a capped card refuses — the request
+        # stays flagged for a human do=retry instead of re-arming into
+        # claim churn
+        c = card(action={"type": "dispatch", "status": "failed",
+                         "attempts": 2},
+                 requests=[req("r1", "queue it")])
+        acted, notes = swe.triage_card(c, REF, [5])
+        self.assertEqual(acted, [])
+        self.assertEqual(c["action"]["status"], "failed")
+        self.assertTrue(any("attempt cap" in n for n in notes), notes)
+        self.assertNotIn("executed", c["requests"][0])
+
+    def test_queue_under_attempt_cap_executes(self):
+        c = card(action={"type": "dispatch", "status": "failed",
+                         "attempts": 1},
+                 requests=[req("r1", "queue it")])
+        acted, _ = swe.triage_card(c, REF, [5])
+        self.assertEqual(acted, ["r1"])
+        self.assertEqual(c["action"]["status"], "queued")
+
+    def test_retry_resets_attempts_and_clears_claim(self):
+        # do_action retry parity: fresh budget (attempts=0, not +1) and
+        # the dead claim's runner/task_id/session must not survive
+        c = card(column="done",
+                 action={"type": "dispatch", "status": "failed",
+                         "attempts": 2, "task_id": "devin-task-dead",
+                         "runner": "idc02", "result": "exit=1 boom"},
+                 claim={"session": "s1", "since": "x"},
+                 requests=[req("r1", "retry")])
+        acted, _ = swe.triage_card(c, REF, [5])
+        self.assertEqual(acted, ["r1"])
+        a = c["action"]
+        self.assertEqual(a["status"], "queued")
+        self.assertEqual(a["attempts"], 0)
+        self.assertNotIn("task_id", a)
+        self.assertNotIn("runner", a)
+        self.assertNotIn("session", c["claim"])
+        self.assertEqual(c["column"], "backlog")
+        self.assertEqual(a["last_failure"], "exit=1 boom")
+
     def test_manual_executor_or_lane_queue_defers(self):
         for action in ({"type": "dispatch", "executor": "manual"},
                        {"type": "dispatch", "lane": "manual"}):

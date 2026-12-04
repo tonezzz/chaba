@@ -30,10 +30,12 @@ An answer resolves through, in order:
 Verbs and their board-api do_action equivalents:
 
   queue|dispatch|proceed|go|run|start|build|yes|yeah|approve|continue
-      -> action.status=queued (done/review -> backlog) — a dispatch
+      -> action.status=queued (done/review/doing -> backlog) — a dispatch
          session picks the card up; the answered request on the card is
-         its marching orders
-  retry -> queue + attempts bump (do_action retry)
+         its marching orders. Attempt-capped cards refuse like
+         do_action queue — the request stays flagged for do=retry
+  retry -> queue + attempts reset (do_action retry — a fresh dispatch
+         budget; the old +1 re-armed straight back into the cap)
   close|done|resolve|retire|archive
       -> column=done, action.status=done — merge-guarded: when the card
          has live session work dispatch_repos.guard cannot clear, the
@@ -107,6 +109,19 @@ def _ensure_claim(card: dict) -> dict:
     if not isinstance(c, dict):
         card["claim"] = c = {}
     return c
+
+
+def _attempt_cap(card: dict) -> int:
+    """dr.dispatch_attempt_cap with a degraded-mode floor — dr may be
+    None (the close verb already degrades then); the action/env cap
+    still applies so a capped card can't churn claims."""
+    if dr is not None:
+        return dr.dispatch_attempt_cap(card)
+    try:
+        return max(1, int(_act(card).get("max_attempts")
+                        or os.environ.get("KANBAN_MAX_ATTEMPTS", "2")))
+    except (TypeError, ValueError):
+        return 2
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import card_io
@@ -429,11 +444,24 @@ def apply_verb(card: dict, verb: str) -> str:
                "not dispatch-claimable"
     if verb == "queue":
         a.setdefault("type", "dispatch")
+        # same attempt-cap guard as board-api do_action queue — an
+        # answered 'queue' on a capped card must not re-arm into claim
+        # churn (the 2026-11-24 fleet-wide retry storm); the request
+        # stays flagged for a human do=retry
+        att = int(a.get("attempts") or 0)
+        max_att = _attempt_cap(card)
+        if att >= max_att:
+            a["status"] = "failed"
+            reason = (f"attempt cap reached ({att}/{max_att}) — "
+                      "/action do=retry re-arms it")
+            a.setdefault("last_failure", reason)
+            return f"DEFER:{reason}"
         a["status"] = "queued"
         a.pop("runner", None)
         a.pop("task_id", None)
         a.pop("verified", None)
-        if card.get("column") in ("done", "review"):
+        _ensure_claim(card).pop("session", None)
+        if card.get("column") in ("done", "review", "doing"):
             card["column"] = "backlog"
         return "queued for processing"
     if verb == "retry":
@@ -453,8 +481,15 @@ def apply_verb(card: dict, verb: str) -> str:
         elif prev:
             a["last_failure"] = str(prev)[:300]
         a.pop("runner", None)
-        a["attempts"] = int(a.get("attempts") or 0) + 1
+        a.pop("task_id", None)  # stale unit id must not survive re-arm
+        # do_action retry parity: a human re-arm gets a fresh dispatch
+        # budget — attempts reset to 0, not +1 (the bump re-armed
+        # straight back into the cap it was escaping)
+        a["attempts"] = 0
         a.pop("verified", None)
+        _ensure_claim(card).pop("session", None)
+        if card.get("column") in ("done", "review", "doing"):
+            card["column"] = "backlog"
         return "re-queued"
     if verb == "close":
         ok, why = close_ok(card)
