@@ -1,0 +1,18 @@
+# Managed by ansible (chaba/ansible/playbooks/tony-macbook-base.yml).
+# SEC-1677 break-glass allowlist — macOS variant (no systemd).
+# NOPASSWD network-recovery primitives for when the vault become
+# password is unavailable. networksetup/ifconfig/route/ipconfig are
+# the macOS equivalents of the Linux systemctl network verbs;
+# dscacheutil -flushcache + killall -HUP mDNSResponder are the classic
+# DNS/mDNS wedge fixes. visudo -cf validates on install.
+# NOT general NOPASSWD — everything else still requires the password.
+#
+# killall is arg-pinned to mDNSResponder only — bare killall could
+# signal any process as root. zz- prefix sorts last in sudoers.d.
+tony ALL=(root) NOPASSWD: \
+    /usr/sbin/networksetup, \
+    /sbin/ifconfig, \
+    /sbin/route, \
+    /usr/sbin/ipconfig, \
+    /usr/bin/dscacheutil -flushcache, \
+    /usr/bin/killall -HUP mDNSResponder
