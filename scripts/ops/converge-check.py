@@ -107,6 +107,25 @@ CONVERGES = [
     # additionally require -e mddb_ops_compact_apply=true.
     ("playbooks/mddb-ops-maintenance.yml", "idc03",
      "mddb_ops_maintenance_apply"),
+    # systemd-governance.yml converges declared CPUWeight/IOWeight
+    # drop-ins (ssot.systemd-governance.yml via scripts/
+    # systemd-governance.py). Drop-in diffs always trip the .d/
+    # MANUAL_PATTERNS flag — drift is detected here but auto-apply
+    # stays blocked pending human review (deliberate).
+    ("playbooks/systemd-governance.yml", "idc03",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "idc02",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "con01",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "tony-omen",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "tony-dell",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "mn01",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "tony-macbook",
+     "systemd_governance_apply"),
 ]
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these
