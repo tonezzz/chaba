@@ -1,7 +1,7 @@
 id: kanban-selftest-71c594
 title: kanban-selftest
 column: doing
-updated: 2026-12-05 03:24
+updated: 2026-12-05 03:28
 priority: medium
 note: Created via user request to queue kanban-selftest
 ref: KNB-1540
@@ -728,6 +728,13 @@ comms:
     fresh (this unit active), comms round-trip ok. Prior-run tail shows a real close-out race: merge-sweep landed+GCd
     at 20:59, close_out judged ancestry on stale origin/master at 21:07 -> doomed re-merge -> push rejected non-FF.
     Fixing in dispatch_repos.close_out: freshen origin/<base> + already-landed check BEFORE push/relay/merge.'
+- at: 2026-12-05 03:28
+  from: devin
+  text: 'self-test PASS (run 8, tony-dell — first tony-dell run of this card): re-queue 03:17 -> classify -> tony-dell
+    claim -> dispatch 03:18 -> /queue heartbeat fresh -> comms round-trip ok. FIX on dispatch branch 4602b8e87c1:
+    close_out now freshens origin/<base> and checks already-landed BEFORE push/relay/merge — the 2026-12-04 21:07
+    noise (push fail on GCd worktree + patch-relay fail + post-gate push rejected on already-landed work) cannot
+    recur; landed heads return merged+noop with no branch push. R'
 action:
   type: dispatch
   status: running
