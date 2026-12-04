@@ -11,7 +11,7 @@ note: last full lane run recorded 1 failed /add(s) to MDDB (mddb add failed). Th
   line, so later lines replay next run — but until MDDB recovers they never reach host-logs or the digest.
 help: Check http://100.102.134.91:11026/v1 health and free space, then retry `log-shipper.py --self` on idc02. This
   card auto-closes when a clean state doc lands.
-updated: '2026-12-04'
+updated: 2026-12-04 20:24
 comms:
 - at: 2026-11-26 03:52
   from: chaba
@@ -51,3 +51,8 @@ comms:
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-12-04 20:24
+  from: devin
+  text: 'Fleet fix deployed 2026-12-04 ~20:2x (PR #308): mddb-ops write timeout 120s->300s + shipper client 130s->320s
+    — the add failures were timeout mismatch under idc03 CPU saturation, not poison docs. Shipper script converged
+    to all 6 hosts. Next scheduled run should show 0 failures; leaving open until this host''s state doc clears.'
