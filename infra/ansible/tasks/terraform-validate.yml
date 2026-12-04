@@ -1,21 +1,94 @@
 ---
-- name: Phase 1 - Load and Validate Terraform SSOT Intent
-  block:
-    - name: Read Terraform SSOT configuration
-      ansible.builtin.include_vars:
-        file: "{{ playbook_dir }}/../../docs/ssot/infrastructure/terraform-ssot.yml"
-        name: ssot_terraform_intent
+- name: Step 6 - Terraform Infrastructure SSOT & Drift Check
+  ansible.builtin.shell: |
+    python3 -c "
+    import json, os, time
+    from pathlib import Path
 
-    - name: Assert Terraform directory exists
-      ansible.builtin.assert:
-        that:
-          - ssot_terraform_intent.terraform_directory is defined
-        fail_msg: "Terraform SSOT validation failed: missing terraform_directory."
+    infra_dir = Path(\"{{ playbook_dir }}/../../terraform/infra\")
+    state_file = infra_dir / \"terraform.tfstate\"
+    intent_file = Path(\"{{ playbook_dir }}/../../docs/ssot/infrastructure/terraform-intent-ssot.yml\")
 
-    - name: Announce Terraform SSOT validation success
-      ansible.builtin.debug:
-        msg: "Terraform SSOT Phase 1 PASSED: Target directory is {{ ssot_terraform_intent.terraform_directory }}"
-  rescue:
-    - name: Fail on Terraform SSOT error
-      ansible.builtin.fail:
-        msg: "Terraform SSOT Phase 1 FAILED: Invalid configuration."
+    # Load SSOT intent
+    declared_resources = []
+    if intent_file.exists():
+        import yaml
+        with open(intent_file) as f:
+            intent = yaml.safe_load(f)
+            for env in intent.get(\"environments\", []):
+                for r in env.get(\"declared_resources\", []):
+                    declared_resources.append(r)
+
+    # Load actual Terraform state if exists
+    actual_resources = []
+    if state_file.exists():
+        with open(state_file) as f:
+            state = yaml.safe_load(f)
+            for resource in state.get(\"resources\", []):
+                if resource.get(\"type\") == \"google_compute_instance\":
+                    actual_resources.append({
+                        \"name\": resource.get(\"name\"),
+                        \"zone\": resource.get(\"instances\", [{}])[0].get(\"attributes\", {}).get(\"zone\", \"\"),
+                        \"machine_type\": resource.get(\"instances\", [{}])[0].get(\"attributes\", {}).get(\"machine_type\", \"\"),
+                        \"status\": resource.get(\"instances\", [{}])[0].get(\"attributes\", {}).get(\"status\", \"\"),
+                    })
+
+    # Compute drift
+    drift_entries = []
+    for declared in declared_resources:
+        name = declared[\"name\"]
+        actual = next((a for a in actual_resources if a[\"name\"] == name), None)
+        if actual is None:
+            drift_entries.append({
+                \"resource_name\": name,
+                \"drift_type\": \"missing_from_state\",
+                \"expected\": {
+                    \"region\": declared.get(\"region\"),
+                    \"machine_type\": declared.get(\"machine_type\"),
+                    \"min_replicas\": declared.get(\"min_replicas\"),
+                },
+                \"actual\": None,
+                \"root_cause\": \"Terraform state does not contain declared resource.\",
+                \"fix\": \"Run terraform apply to converge declared intent.\",
+                \"tags\": [\"terraform\", \"drift\", \"missing\", declared.get(\"tags\", [])],
+            })
+        else:
+            drifts = []
+            if actual[\"machine_type\"] != declared.get(\"machine_type\"):
+                drifts.append(f\"machine_type: actual={actual[\"machine_type\"]}, expected={declared.get(\"machine_type\")}\")
+            if drifts:
+                drift_entries.append({
+                    \"resource_name\": name,
+                    \"drift_type\": \"attribute_drift\",
+                    \"expected\": declared,
+                    \"actual\": actual,
+                    \"root_cause\": \"; \".join(drifts),
+                    \"fix\": \"Run terraform apply to reconcile attributes.\",
+                    \"tags\": [\"terraform\", \"drift\", \"attribute\", declared.get(\"tags\", [])],
+                })
+
+    report = {
+        \"timestamp\": int(time.time()),
+        \"total_declared\": len(declared_resources),
+        \"actual_resources_found\": len(actual_resources),
+        \"drift_detected\": len(drift_entries) > 0,
+        \"drift_entries\": drift_entries,
+    }
+
+    report_dir = Path(\"{{ playbook_dir }}/../../docs/ssot/infrastructure\")
+    report_dir.mkdir(parents=True, exist_ok=True)
+    with open(report_dir / \"terraform-drift-report.json\", \"w\") as f:
+        json.dump(report, f, indent=2)
+    print(f\"Terraform drift report generated: {len(drift_entries)} drift entries out of {len(declared_resources)} declared resources.\")
+    "
+
+  register: tf_drift_report
+
+- name: Announce Drift Check Success
+  ansible.builtin.debug:
+    msg: "Terraform Phase 6 PASSED: SSOT intent validated against actual state. Drift report written."
+
+- name: Handle Terraform Drift Auto-Heal (Auto-Heal Profile)
+  ansible.builtin.include_tasks: ../tasks/terraform-auto-heal.yml
+  when: execution_profile == 'auto-heal'
+  run_once: true

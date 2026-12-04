@@ -1,0 +1,28 @@
+---
+- name: Dedicated App & Page Status Check Playbook
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Read SSOT Services Configuration
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../docs/ssot/infrastructure/services.ssot.yml"
+        name: ssot_services
+
+    - name: Debug loaded SSOT services structure
+      ansible.builtin.debug:
+        var: ssot_services
+
+    - name: Probe Health & Status of All Monitored Apps/Pages
+      ansible.builtin.uri:
+        url: "{{ item.health_endpoint }}"
+        method: GET
+        return_content: true
+        timeout: 5
+      register: app_status_probes
+      loop: "{{ ssot_services.managed_services }}"
+      ignore_errors: true
+
+    - name: Display Comprehensive App & Page Status Report
+      ansible.builtin.debug:
+        msg: "{{ app_status_probes.results }}"

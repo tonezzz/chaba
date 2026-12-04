@@ -1,0 +1,224 @@
+---
+# P0 Phase 4c — sync pinned artifacts to con01 (DRAFT, CHECK-MODE)
+#
+# Status: DRAFT / REVIEWABLE. NOT EXECUTED. No spend. No promotion. No adoption.
+# Purpose: place minimal P0-required, hash-pinned artifacts on con01 for
+#          DevJev/NCM composition P0 reproduce preconditions (Phase 4c).
+#
+# Guardrails (ansible-first):
+#   - Run from controller: tony-dell:/home/tony/CascadeProjects/chaba
+#   - Inventory: -i ansible/inventory/hosts.yml
+#   - Always limit: --limit con01
+#   - Read-only preview before any write: --check --diff --limit con01
+#   - No secrets in CLI/chat/YAML. No provider calls. No spend.
+#   - Explicit approval required before any real write/run (remove --check --diff).
+#   - Do not sync .venv, __pycache__, unrelated artifacts, or secrets.
+#   - Verify remote sha256s after real sync.
+#
+# Usage (CHECK MODE / NO WRITES):
+#   cd /home/tony/CascadeProjects/chaba
+#   ansible-playbook -i ansible/inventory/hosts.yml \
+#     /home/tony/tony-projects/ncm-code-blocks/devjev/p0-phase4c-sync-con01.check.yml \
+#     --check --diff --limit con01
+#
+# Real run (ONLY after explicit approval):
+#   ansible-playbook -i ansible/inventory/hosts.yml \
+#     /home/tony/tony-projects/ncm-code-blocks/devjev/p0-phase4c-sync-con01.check.yml \
+#     --limit con01
+#
+# Open decisions before real run:
+#   - Confirm dst_root on con01 (default /home/tony/tony-projects).
+#   - Confirm exact P0 CLI/entrypoint and minimal required file set.
+#   - Confirm JevOS binary/model provenance separately (not handled here).
+#   - Confirm provider secret handling separately (not handled here).
+
+- name: P0 Phase 4c - sync pinned artifacts to con01 (check-mode draft)
+  hosts: con01
+  gather_facts: false
+  become: false
+  any_errors_fatal: true
+
+  vars:
+    src_root: /home/tony/tony-projects
+    dst_root: /home/tony/tony-projects
+
+    # Pinned files (sha256 computed locally 2026-12-03; verify before real sync)
+    pinned_files:
+      - src: ncm-code-blocks/ncm-trained/runs/rolecond/model.pt
+        sha256: "2b9f51f84a3180c345df7f9a9f1feab6a176dcef778d30a1c801c00f1a1c35b3"
+      - src: ncm-code-blocks/ncm-trained/data-pack/vocab.json
+        sha256: "2af170ed9abe3e0617cfedf59e3ca160ed5473f3158333fed31a6989e02b220e"
+      - src: ncm-code-blocks/ncm-trained/data-pack/roles.json
+        sha256: "b2e053f65bc2a88c2b48272f9b2083ad6fbece8af53520010d2471291bed7d3e"
+      - src: ncm-code-blocks/ncm-trained/composition_lane.py
+        sha256: "0da94677643fdb2c7fd7a89410dd77918c930bac6872b6ab3e0b5636dd45049e"
+      - src: ncm-code-blocks/ncm-trained/assemble_one.py
+        sha256: "187fc4dea288b838e85e5823f78c388d36d8a3ac68d3edb368ac9b6089f3d8da"
+      - src: ncm-code-blocks/bestofk.py
+        sha256: "f29eea929b7307605179b4e5d05f307f4c762c6273409bc3b9cb885efa730900"
+      - src: ncm-code-blocks/structure_content.py
+        sha256: "74a6e83783db435ff7cf9401b1ca144b85e58f5562037d9a371bb1cf7b168304"
+      - src: ncm-code-blocks/ncm-trained/packet-fair-baseline/manifest.json
+        sha256: "f1f62049208dd6f5b47ef9291586ae2ebd7c052ecf35ab6392aa06f002cf3366"
+      - src: ncm-code-blocks/ncm-trained/packet-fair-baseline/protocol.md
+        sha256: "904d236aa65f3315a7cb1fc68446821b5000a2300dd837fedc2a9f5c152c6ddd"
+
+    # Fair-baseline packs dir (108 files). Verify after real sync:
+    #   pack_list_sha256: e362a7068cb50d8aaf407784ca2b8b8f095f1ec3764759710c4f3bea8709873c  (ls -1 *.yml | sort | sha256sum)
+    #   pack_contents_sha256: 3925a492214942ea364f845b7aa9418bfbd59ec1fb5ce4aa0fa3de5e8744f2bc
+    packs_src: ncm-code-blocks/ncm-trained/packet-fair-baseline/packs
+    packs_dst: ncm-code-blocks/ncm-trained/packet-fair-baseline/packs
+    packs_list_sha256: "e362a7068cb50d8aaf407784ca2b8b8f095f1ec3764759710c4f3bea8709873c"  # ls -1 *.yml | sort | sha256sum
+    packs_contents_sha256: "3925a492214942ea364f845b7aa9418bfbd59ec1fb5ce4aa0fa3de5e8744f2bc"
+
+  tasks:
+    - name: Precheck | local pinned files exist on controller
+      ansible.builtin.stat:
+        path: "{{ src_root }}/{{ item.src }}"
+        checksum_algorithm: sha256
+      loop: "{{ pinned_files }}"
+      register: local_stats
+      delegate_to: localhost
+      check_mode: false
+      changed_when: false
+      tags: [precheck]
+
+    - name: Precheck | assert local sha256 matches pinned manifest
+      ansible.builtin.assert:
+        that:
+          - item.stat.exists
+          - item.stat.checksum == item.item.sha256
+        fail_msg: "Local file missing or sha256 mismatch: {{ item.item.src }}"
+        success_msg: "Pinned OK: {{ item.item.src }}"
+      loop: "{{ local_stats.results }}"
+      loop_control:
+        label: "{{ item.item.src }}"
+      delegate_to: localhost
+      check_mode: false
+      tags: [precheck]
+
+    - name: Precheck | local packs dir exists
+      ansible.builtin.stat:
+        path: "{{ src_root }}/{{ packs_src }}"
+      register: local_packs_dir
+      delegate_to: localhost
+      check_mode: false
+      changed_when: false
+      tags: [precheck]
+
+    - name: Precheck | assert local packs dir exists
+      ansible.builtin.assert:
+        that:
+          - local_packs_dir.stat.exists
+          - local_packs_dir.stat.isdir
+        fail_msg: "Local packs dir missing: {{ src_root }}/{{ packs_src }}"
+      delegate_to: localhost
+      check_mode: false
+      tags: [precheck]
+
+    - name: Remote | ensure destination directories exist
+      ansible.builtin.file:
+        path: "{{ dst_root }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - ncm-code-blocks
+        - ncm-code-blocks/ncm-trained
+        - ncm-code-blocks/ncm-trained/runs/rolecond
+        - ncm-code-blocks/ncm-trained/data-pack
+        - ncm-code-blocks/ncm-trained/packet-fair-baseline
+        - ncm-code-blocks/ncm-trained/packet-fair-baseline/packs
+      tags: [sync]
+
+    - name: Remote | copy pinned files (check-mode shows diff; real run requires approval)
+      ansible.builtin.copy:
+        src: "{{ src_root }}/{{ item.src }}"
+        dest: "{{ dst_root }}/{{ item.src }}"
+        mode: preserve
+      loop: "{{ pinned_files }}"
+      loop_control:
+        label: "{{ item.src }}"
+      tags: [sync]
+
+    - name: Remote | sync fair-baseline packs dir (rsync; check-mode shows diff)
+      ansible.posix.synchronize:
+        src: "{{ src_root }}/{{ packs_src }}/"
+        dest: "{{ dst_root }}/{{ packs_dst }}/"
+        archive: false
+        recursive: true
+        checksum: true
+        delete: false
+        rsync_opts:
+          - "--include=*.yml"
+          - "--exclude=*"
+      tags: [sync, packs]
+
+    - name: Verify | remote sha256 for pinned files (read-only)
+      ansible.builtin.command:
+        argv:
+          - sha256sum
+          - "{{ dst_root }}/{{ item.src }}"
+      loop: "{{ pinned_files }}"
+      loop_control:
+        label: "{{ item.src }}"
+      register: remote_sha
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      tags: [verify]
+
+    - name: Verify | report remote pinned file hashes
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.item.src }} =>
+          {{ (item.stdout.split() | first) if item.rc == 0 else 'MISSING/ERROR rc=' ~ item.rc }}
+          (expected {{ item.item.sha256 }})
+      loop: "{{ remote_sha.results }}"
+      loop_control:
+        label: "{{ item.item.src }}"
+      check_mode: false
+      tags: [verify]
+
+    - name: Verify | remote packs list hash (read-only)
+      ansible.builtin.shell: |
+        set -eu
+        cd "{{ dst_root }}/{{ packs_dst }}"
+        ls -1 *.yml | sort | sha256sum | awk '{print $1}'
+      args:
+        executable: /bin/bash
+      register: remote_packs_list
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      tags: [verify, packs]
+
+    - name: Verify | remote packs contents hash (read-only)
+      ansible.builtin.shell: |
+        set -eu
+        cd "{{ dst_root }}/{{ packs_dst }}"
+        python3 - <<'PY'
+        import hashlib, os
+        h=hashlib.sha256()
+        for p in sorted([x for x in os.listdir('.') if x.endswith('.yml')]):
+            h.update(open(p,'rb').read())
+        print(h.hexdigest())
+        PY
+      args:
+        executable: /bin/bash
+      register: remote_packs_contents
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      tags: [verify, packs]
+
+    - name: Verify | report packs hashes
+      ansible.builtin.debug:
+        msg:
+          packs_dir: "{{ dst_root }}/{{ packs_dst }}"
+          remote_pack_list_sha256: "{{ remote_packs_list.stdout | default('') | trim }}"
+          expected_pack_list_sha256: "{{ packs_list_sha256 }}"
+          remote_pack_contents_sha256: "{{ remote_packs_contents.stdout | default('') | trim }}"
+          expected_pack_contents_sha256: "{{ packs_contents_sha256 }}"
+          note: "Mismatches/missing are expected before real sync. After real sync, hashes must match."
+      check_mode: false
+      tags: [verify, packs]

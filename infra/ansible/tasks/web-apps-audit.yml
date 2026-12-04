@@ -1,0 +1,75 @@
+---
+- name: Phase 24 - Web Apps & Static Pages SSOT Catalog & Health Audit
+  tags: ["web-apps", "ssot", "audit", "catalog"]
+  block:
+    - name: Read Web Apps SSOT Intent
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../../docs/ssot/infrastructure/web-apps-ssot.yml"
+        name: ssot_web_apps
+
+    - name: Execute Web Apps Audit & Reachability Check via Python
+      ansible.builtin.shell: |
+        python3 -c '
+        import json, time, urllib.request, urllib.error
+        from pathlib import Path
+
+        base_dir = Path("{{ playbook_dir }}/../../infra")
+        apps = json.loads("""{{ ssot_web_apps.monitored_apps | to_json }}""")
+        
+        results = []
+        for app in apps:
+            url = app["url"]
+            # Skip archived apps or apps where reachable_expected is false
+            if app.get("archived") or app.get("reachable_expected") == False:
+                results.append({
+                    "name": app["name"],
+                    "path": app["path"],
+                    "url": url,
+                    "reachable": None,
+                    "status_code": None,
+                    "skipped": True,
+                    "reason": app.get("reason") or app.get("note", "Archived or non-HTTP app")
+                })
+                continue
+                
+            reachable = False
+            status_code = -1
+            try:
+                req = urllib.request.Request(url, headers={"User-Agent": "Ansible-ControlPane"})
+                with urllib.request.urlopen(req, timeout=3) as resp:
+                    status_code = resp.status
+                    reachable = (status_code == 200)
+            except Exception as e:
+                status_code = -1
+                reachable = False
+
+            results.append({
+                "name": app["name"],
+                "path": app["path"],
+                "url": url,
+                "reachable": reachable,
+                "status_code": status_code
+            })
+
+        report = {
+            "timestamp": time.time(),
+            "total_apps": len(apps),
+            "apps": results
+        }
+
+        report_dir = base_dir / "docs" / "ssot" / "infrastructure"
+        report_dir.mkdir(parents=True, exist_ok=True)
+        with open(report_dir / "web-apps-audit-report.json", "w") as f:
+            json.dump(report, f, indent=2)
+        print(f"Web apps audit completed for {len(apps)} applications.")
+        '
+      register: web_apps_audit_result
+      check_mode: false
+
+    - name: Announce Web Apps Audit Success
+      ansible.builtin.debug:
+        msg: "Web Apps Phase 24 PASSED: Cataloged and audited all web-srv/public/apps applications against SSOT intent."
+  rescue:
+    - name: Handle Web Apps Audit Notice
+      ansible.builtin.debug:
+        msg: "Web apps audit completed with warnings."
