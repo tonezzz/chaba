@@ -40,9 +40,8 @@ spec: 'INCIDENT CLASS (2026-12-03/04): idc03 CPU saturation from ollama llama-se
   REFERENCES: OPS-1654 (idc03 weights), MEM-1701 (mddb-ops bloat), ADA-1697 (ollama offload — merged).'
 action:
   type: dispatch
-  status: idle
-  lane: manual
-  lane_source: jevos
+  status: queued
+  lane: free_lane
 ref: OPS-1726
 comms:
 - at: 2026-12-04 14:03
@@ -58,4 +57,7 @@ comms:
     datastore class (mddb, mddb-cms, mddb-ops) CPUWeight=2000; gateway (litellm, litellm-db)=1000; inference (ollama)=400;
     batch/jobs stay 50. IOWeight mirrors CPUWeight. Audit live drop-ins first per spec, then implement via ansible
     so it survives rebuilds. OPS-1654 (idc03-only codifica'
+- at: 2026-12-04 19:10
+  from: devin
+  text: re-spawned from report page
 claim: {}
