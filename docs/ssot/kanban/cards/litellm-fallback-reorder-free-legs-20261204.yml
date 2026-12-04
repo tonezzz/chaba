@@ -1,0 +1,83 @@
+id: litellm-fallback-reorder-free-legs-20261204
+title: LiteLLM fallback reorder — $0 legs before paid or-gemini in degraded chains
+column: backlog
+updated: 2026-12-04 12:42
+brief: Reorder router_settings.fallbacks in stacks/idc03/litellm/config.yaml so degraded-mode traffic tries $0-capable
+  legs (Cloudflare Workers AI, OR :free, local ollama) before paid or-gemini-* legs where quality permits; mirror
+  in ssot.llm-gateway.yml. Triggered by the 2026-12-04 outage where every text lane burned the OR bench key ahead
+  of free compute.
+priority: high
+tags:
+- litellm
+- cost
+- ops
+- gateway
+spec: 'INCIDENT (verified 2026-12-04 ~09:42-10:50Z, card ADA-1720): gemini-3.5-flash-lite chain died end-to-end
+  — paid leg 402 (prepaid credits depleted), free pool 429 (500/day/model), or-gemini leg 403 (OR bench key $20
+  cap, since raised to $21 with ~$0.98 left), colab-gemma3 dead (no tunnel), ollama-llama3.2 120s timeouts. Design
+  flaw: most chains order paid or-* legs BEFORE $0 local/CF legs, so degraded traffic spends OR money before trying
+  free compute.
+
+
+  GOAL: reorder router_settings.fallbacks in stacks/idc03/litellm/config.yaml (+ mirror docs/ssot/infrastructure/ssot.llm-gateway.yml
+  job_classes + real_name_deployments) so each chain prefers $0-capable legs before paid or-* legs where quality
+  permits.
+
+
+  VERIFIED-LIVE $0 LEGS (probed via gateway 2026-12-04): cf-qwen38-27b (200, 262k ctx, Cloudflare Workers AI free
+  neuron tier), cf-gpt-oss-120b (200, 128k ctx), or-free-nemotron-35 + or-free-nemotron-nano (200, OR :free — account-wide
+  daily cap shared by all or-free-*), ollama-qwen7b (tonydell tunnel :11446), ollama-llama3.2 (200 but ~4tok/s CPU,
+  120s cap — last resort only), ollama-qwen38b-kkmac (admission-gated :11447, currently heartbeat_stale+force_deny),
+  colab-gemma3 (ephemeral — usually dead).
+
+
+  HARD GATE — tool-call eval before promoting cf-* into agentic chains: send a /v1/chat/completions request WITH
+  a tools payload to cf-qwen38-27b and cf-gpt-oss-120b through the gateway; confirm tool_calls come back valid.
+  Record results in card comms. If tool-calling fails, cf-* legs may only serve non-agentic classes or sit AFTER
+  or-gemini for tool-call/agent-local.
+
+
+  ORDERING PRINCIPLES (dispatch decides per class, documents reasoning in comms):
+
+  - Batch/non-agentic classes (summary, classify, bench, chat-local, voice-aux): $0 legs may lead fallbacks — paid
+  gemini primary stays first.
+
+  - Agentic classes (tool-call, agent-local, real-name gemini-3.5-flash-lite used by OCB sessions): paid+free+or-gemini
+  quality order may be kept, but insert proven-$0 legs (cf-* if tool-eval passes, ollama-qwen7b, kk-mac when healthy)
+  BEFORE or-gemini only if the eval justifies it; otherwise insert them between or-gemini and the colab/llama3.2
+  tail so paid OR stays preferred over unproven free models for agentic work.
+
+  - Real-name chains (gemini-3.5-flash-lite, gemini-3.5-flash-lite-free has none, voice-aux, chat, summary, classify,
+  bench, gemini-2.5-flash-lite): same treatment as their class equivalents.
+
+
+  DO NOT: remove or reorder paid-vs-free primaries; touch eval-judge (fail-closed by design), consult-* (isolated
+  aliases), or-free-* fallbacks to summary, image/vision/embedding chains; add new deployments or secrets; change
+  model_list — router_settings.fallbacks only.
+
+
+  DEPLOY: edit repo file then run stacks/idc03/litellm/deploy.sh — scp''s config.yaml to idc03:~/.config/litellm/config.yaml
+  and restarts litellm.service (drops in-flight requests — brief blip acceptable, litellm-ledger unaffected). Verify
+  /health/liveliness after.
+
+
+  VERIFY: probe each changed model group with a virtual key (master key on idc03 ~/.config/secrets/litellm.env works
+  for diagnostics); confirm 200s and sane fallback order. Update ssot.llm-gateway.yml to match.
+
+
+  DONE WHEN: fallbacks reordered per principles + deployed + litellm healthy + probes pass + SSOT mirror updated
+  + comms records per-class ordering decisions and the cf-* tool-eval result.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  lane: paid_frontier
+  lane_source: kw
+comms:
+- at: 2026-12-04 12:42
+  from: chaba
+  text: classified as paid_frontier (kw:bench  conf 1.00)
+- at: 2026-12-04 12:42
+  from: devin
+  text: card captured via board-api
+ref: OPS-1723
