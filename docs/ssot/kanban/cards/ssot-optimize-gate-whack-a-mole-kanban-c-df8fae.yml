@@ -1,0 +1,28 @@
+id: ssot-optimize-gate-whack-a-mole-kanban-c-df8fae
+title: 'ssot-optimize-gate whack-a-mole: kanban card comms growth trips bloat baseline on every PR'
+column: backlog
+updated: 2026-12-04 19:27
+priority: medium
+tags:
+- ci
+- ssot
+- kanban
+spec: 'OBSERVED 2026-12-04 (PR #307): validate job fails with "kanban/cards/<id>.yml: Bloat: NNN lines exceeds hard
+  threshold of 750" not-in-baseline. Root cause: kanban-commit on idc03 writes card comms continuously; any card
+  crossing 750 lines lands on master AFTER a PR branched, so the merge-ref warning set differs from the PR baseline.
+  Required TWO baseline refreshes on one PR (lesson-polish-run, then timer-alert-idc02-ada-ocb-smoke — the latter
+  grown by my own /card re-queue comms mid-flight). Every future PR races kanban-commit.
+
+
+  OPTIONS: (a) exclude kanban/cards/*.yml from the bloat metric — card comms are append-only operational data, not
+  SSOT prose debt; (b) auto-archive/trim comms on cards past threshold (producer-side fix); (c) gate compares only
+  warnings on files the PR touched. Recommend (a) or (c) — (b) loses audit history. NOTE: card files are already
+  union-merged by card-union driver; bloat warnings on them are noise.'
+action:
+  type: dispatch
+  lane: free_lane
+ref: KNB-1745
+comms:
+- at: 2026-12-04 19:27
+  from: devin
+  text: card captured via board-api
