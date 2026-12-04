@@ -2448,59 +2448,71 @@ jobs:
   name: Ansible disk headroom guard (fleet disk probe -> board card)
   host: tony_dell
   dispatch: systemd
+  enabled: false
   on_calendar: '*-*-* 07:25:00'
   persistent: true
   timeout: 20m
   cwd: '%h/CascadeProjects/chaba/ansible'
   condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/disk-headroom.yml'
   exec: /usr/bin/ansible-playbook playbooks/disk-headroom.yml
-  note: 'Daily read-only fleet disk guard. Probes every inventory host''s
-    root/scratch/data mounts against crit_pct/warn_pct thresholds and alerts
-    via board-api card ansible-disk-headroom-alert only when a host crosses a
-    threshold or goes unreachable (heartbeat comments suppressed otherwise).
-    Writes per-host reports to reports/ansible-benchmark/disk/. Complements
-    ansible-runner-tool-guard (07:10) and config-drift-audit (06:47) as the
-    scheduled Ansible fleet-guard lane. Requires collections from
-    ansible/requirements.yml on the controller. Declare + render + install
-    with render-jobs.py --host tony_dell --ids ansible-disk-headroom --install.'
+  note: 'RETIRED 2026-12-04 — duplicate of the idc02 ansible-audit-board
+    lane (same playbook ran twice daily after OPS-1692 overlapped the
+    Phase-2 chain; units disabled on tony-dell). Canonical fleet audit =
+    job ansible-audit-board. Original note: Daily read-only fleet disk
+    guard. Probes every inventory host''s root/scratch/data mounts
+    against crit_pct/warn_pct thresholds and alerts via board-api card
+    ansible-disk-headroom-alert only when a host crosses a threshold or
+    goes unreachable (heartbeat comments suppressed otherwise). Writes
+    per-host reports to reports/ansible-benchmark/disk/. Requires
+    collections from ansible/requirements.yml on the controller.'
 - id: ansible-fleet-services
   name: Ansible fleet service audit (ssot health diff -> board card)
   host: tony_dell
   dispatch: systemd
+  enabled: false
   on_calendar: '*-*-* 07:40:00'
   persistent: true
   timeout: 20m
   cwd: '%h/CascadeProjects/chaba/ansible'
   condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/audit-fleet-services.yml'
   exec: /usr/bin/ansible-playbook playbooks/audit-fleet-services.yml
-  note: 'Daily read-only fleet service audit. Diffs each inventory host''s
-    declared ssot.health.yml services against live systemd state and alerts
-    via board-api only on drift (no heartbeat spam). Pairs with
-    ansible-disk-headroom (07:25) so the two fleet guards run back-to-back
-    after the runner-tool guard. Declare + render + install with
-    render-jobs.py --host tony_dell --ids ansible-fleet-services --install.'
+  note: 'RETIRED 2026-12-04 — duplicate of the idc02 ansible-audit-board
+    lane (same playbook ran twice daily; units disabled on tony-dell).
+    Canonical fleet audit = job ansible-audit-board. Original note:
+    Daily read-only fleet service audit. Diffs each inventory host''s
+    declared ssot.health.yml services against live systemd state and
+    alerts via board-api only on drift (no heartbeat spam).'
 # OPS-1692: scheduled lane for the board-notify audit playbooks that were
 # orphaned (zero ssot.jobs refs, Phase-2 design 2026-11-25 never finished).
-# All read-only; board_notify=true gives each playbook's built-in
-# fingerprint-deduped card alerts. Staggered 08:10-09:50 after the morning
-# guard cluster. verify-llm-keys stays manual (idc03-scoped spike with
-# real key probes); ssh-mesh-verify is a localhost contract gate — its
-# failures surface via job-health-sweep, no board_notify needed.
+# UPDATE 2026-12-04: the seven playbook jobs this block created on
+# tony-dell (disk-headroom, fleet-services, stale-checkouts, host-software,
+# log-shipper-audit, mcp-verify, worktree-audit) were RETIRED the same day
+# they were codified — they duplicated the idc02 ansible-audit-board chain
+# (hand timer since 2026-11-25, codified 2026-12-03) which already ran all
+# eight playbooks with board_notify=true. Canonical lane = idc02.
+# Dell keeps the unique checks: config-drift-audit, ansible-converge-check,
+# ansible-ssh-mesh-verify, ansible-runner-tool-guard. verify-llm-keys stays
+# manual (idc03-scoped spike with real key probes); ssh-mesh-verify is a
+# localhost contract gate — its failures surface via job-health-sweep, no
+# board_notify needed.
 - id: ansible-stale-checkouts
   name: Ansible stale-checkout audit (exec checkout drift -> board card)
   host: tony_dell
   dispatch: systemd
+  enabled: false
   on_calendar: '*-*-* 08:10:00'
   persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba/ansible'
   condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/audit-stale-checkouts.yml'
   exec: /usr/bin/ansible-playbook playbooks/audit-stale-checkouts.yml -e board_notify=true
-  note: 'Daily read-only exec-checkout drift audit (behind/diverged/dirty/
+  note: 'RETIRED 2026-12-04 — duplicate of the idc02 ansible-audit-board
+    lane (same playbook ran twice daily; units disabled on tony-dell).
+    Canonical fleet audit = job ansible-audit-board. Original note:
+    Daily read-only exec-checkout drift audit (behind/diverged/dirty/
     locked checkouts fleet-wide). Alerts via its built-in board_notify ->
     card ansible-stale-checkouts, fingerprint-deduped. Reports to
-    reports/ansible-benchmark/stale-checkouts/. Declare + render + install
-    with render-jobs.py --host tony_dell --ids ansible-stale-checkouts --install.'
+    reports/ansible-benchmark/stale-checkouts/.'
 - id: ansible-ssh-mesh-verify
   name: Ansible SSH mesh contract gate (declared access vs live probes)
   host: tony_dell
@@ -2520,63 +2532,72 @@ jobs:
   name: Ansible host-software capability audit (ssot.host-software -> board card)
   host: tony_dell
   dispatch: systemd
+  enabled: false
   on_calendar: '*-*-* 08:50:00'
   persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba/ansible'
   condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/verify-host-software.yml'
   exec: /usr/bin/ansible-playbook playbooks/verify-host-software.yml -e board_notify=true
-  note: 'Daily read-only R7 capability audit — probes declared
+  note: 'RETIRED 2026-12-04 — duplicate of the idc02 ansible-audit-board
+    lane (same playbook ran twice daily; units disabled on tony-dell).
+    Canonical fleet audit = job ansible-audit-board. Original note:
+    Daily read-only R7 capability audit — probes declared
     ssot.host-software.yml capabilities per host, alerts via board_notify
-    -> card ansible-host-software-alert. Was in the 2026-11-25 Phase-2
-    design scope but never got a job entry. Declare + render + install
-    with render-jobs.py --host tony_dell --ids ansible-host-software --install.'
+    -> card ansible-host-software-alert.'
 - id: ansible-log-shipper-audit
   name: Ansible log-shipper audit (unit/timer/journal drift -> board card)
   host: tony_dell
   dispatch: systemd
+  enabled: false
   on_calendar: '*-*-* 09:10:00'
   persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba/ansible'
   condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/audit-log-shipper.yml'
   exec: /usr/bin/ansible-playbook playbooks/audit-log-shipper.yml -e board_notify=true
-  note: 'Daily read-only fleet log-shipper audit — compares live unit/
+  note: 'RETIRED 2026-12-04 — duplicate of the idc02 ansible-audit-board
+    lane (same playbook ran twice daily; units disabled on tony-dell).
+    Canonical fleet audit = job ansible-audit-board. Original note:
+    Daily read-only fleet log-shipper audit — compares live unit/
     timer/journal state against ssot.jobs.yml + log-digest-standard,
-    alerts via board_notify -> card ansible-log-shipper-alert.
-    Declare + render + install with render-jobs.py --host tony_dell
-    --ids ansible-log-shipper-audit --install.'
+    alerts via board_notify -> card ansible-log-shipper-alert.'
 - id: ansible-mcp-verify
   name: Ansible fleet MCP server verification (per-host probe -> board card)
   host: tony_dell
   dispatch: systemd
+  enabled: false
   on_calendar: '*-*-* 09:30:00'
   persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba/ansible'
   condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/audit-mcp-verify.yml'
   exec: /usr/bin/ansible-playbook playbooks/audit-mcp-verify.yml -e board_notify=true
-  note: 'Daily read-only fleet MCP verification — runs
+  note: 'RETIRED 2026-12-04 — duplicate of the idc02 ansible-audit-board
+    lane (same playbook ran twice daily; units disabled on tony-dell).
+    Canonical fleet audit = job ansible-audit-board. Original note:
+    Daily read-only fleet MCP verification — runs
     verify-all-mcp-servers.py per host with chaba checkout, renders
     reports, alerts via board_notify -> card ansible-mcp-verify-alert.
-    Fleet counterpart to the GH workflow that cannot reach tailnet.
-    Declare + render + install with render-jobs.py --host tony_dell
-    --ids ansible-mcp-verify --install.'
+    Fleet counterpart to the GH workflow that cannot reach tailnet.'
 - id: ansible-worktree-audit
   name: Ansible worktree/checkout hygiene audit (-> board card)
   host: tony_dell
   dispatch: systemd
+  enabled: false
   on_calendar: '*-*-* 09:50:00'
   persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba/ansible'
   condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/audit-worktrees.yml'
   exec: /usr/bin/ansible-playbook playbooks/audit-worktrees.yml -e board_notify=true
-  note: 'Daily read-only git worktree/checkout hygiene audit — discovers
+  note: 'RETIRED 2026-12-04 — duplicate of the idc02 ansible-audit-board
+    lane (same playbook ran twice daily; units disabled on tony-dell).
+    Canonical fleet audit = job ansible-audit-board. Original note:
+    Daily read-only git worktree/checkout hygiene audit — discovers
     chaba checkouts + worktrees per host, applies declarative role/dirty
     policy, alerts via board_notify -> card ansible-worktree-audit-alert.
-    Read-only; never fetches/cleans/resets. Declare + render + install
-    with render-jobs.py --host tony_dell --ids ansible-worktree-audit --install.'
+    Read-only; never fetches/cleans/resets.'
 - id: devin-fleet-update
   name: Devin CLI + Desktop fleet self-update (verify + auto-rollback)
   host: tony_dell
@@ -3338,28 +3359,28 @@ jobs:
   on_calendar: '*-*-* 06:30:00 Asia/Bangkok'
   persistent: true
   timeout: 20m
-  cwd: /home/tony/CascadeProjects/chaba/ansible
-  exec:
-  - /bin/sh -c '/usr/bin/ansible-playbook playbooks/audit-stale-checkouts.yml -e board_notify=true -e
-    board_api_base=https://idc03.taila0626a.ts.net:10000; rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
-  - /bin/sh -c '/usr/bin/ansible-playbook playbooks/audit-runner-tools.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000;
-    rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
-  - /bin/sh -c '/usr/bin/ansible-playbook playbooks/audit-fleet-services.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000;
-    rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
-  - /bin/sh -c '/usr/bin/ansible-playbook playbooks/disk-headroom.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000;
-    rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
-  - /bin/sh -c '/usr/bin/ansible-playbook playbooks/verify-host-software.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000;
-    rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
-  - /bin/sh -c '/usr/bin/ansible-playbook playbooks/audit-log-shipper.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000;
-    rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
-  - /bin/sh -c '/usr/bin/ansible-playbook playbooks/audit-mcp-verify.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000;
-    rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
-  - /bin/sh -c '/usr/bin/ansible-playbook playbooks/audit-worktrees.yml -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000;
-    rc=$?; [ $rc -eq 4 ] && exit 0; exit $rc'
-  note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
-    fleet timer in the 2026-11-27 census; spec mirrors the live unit. Eight read-only audit playbooks
-    chained as oneshot ExecStarts (exit-4 = unreachable tolerated per play). Hand unit had Nice=10 — not
-    expressible, accepted drift.
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/env bash %h/CascadeProjects/chaba/scripts/ops/ansible-audit-board.sh
+  note: 'CANONICAL fleet audit lane (2026-12-04 lane dedup). Wrapper
+    scripts/ops/ansible-audit-board.sh runs the eight read-only
+    board-notified playbooks — audit-stale-checkouts, audit-runner-tools,
+    audit-fleet-services, disk-headroom, verify-host-software,
+    audit-log-shipper, audit-mcp-verify, audit-worktrees — each
+    independently (rc=4 unreachable tolerated per play; unit fails only
+    if any playbook errors). Replaces the chained-ExecStart form after
+    2026-12-04 06:33 when a transient board-api 503 in
+    verify-host-software aborted the chain and silently skipped the last
+    three audits. Also retires the seven OPS-1692 staggered per-playbook
+    timers on tony-dell that double-probed the same playbooks daily
+    (disk-headroom, fleet-services, stale-checkouts, host-software,
+    log-shipper-audit, mcp-verify, worktree-audit — enabled:false same
+    day). Dell keeps its unique lanes: config-drift-audit,
+    ansible-converge-check, ansible-ssh-mesh-verify,
+    ansible-runner-tool-guard. Codified 2026-12-03 (card
+    adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed
+    ad-hoc fleet timer in the 2026-11-27 census; live unit on idc02 is
+    hand-managed (Nice=10 accepted drift, not expressible here); spec
+    mirrors it.'
 - id: gdrive-backup
   name: Daily GDrive backup offload (mddb dumps)
   host: idc02

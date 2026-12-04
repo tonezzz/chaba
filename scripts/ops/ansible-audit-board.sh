@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# ansible-audit-board.sh — Phase-2 consolidated read-only fleet audits.
+#
+# Runs the eight board-notified audit playbooks independently so one
+# playbook's failure cannot skip the rest. 2026-12-04: a transient
+# board-api 503 (write-lock saturation) inside verify-host-software
+# aborted the hand-installed ExecStart chain and silently skipped
+# audit-log-shipper / audit-mcp-verify / audit-worktrees for the day.
+# The unit still exits non-zero when any playbook fails, so
+# timer-sentinel / job-health alerting is preserved.
+#
+# Canonical fleet-audit lane: ssot.jobs.yml job `ansible-audit-board`
+# (idc02, daily 06:30 Asia/Bangkok). The staggered per-playbook timers
+# OPS-1692 put on tony-dell probed the same playbooks a second time
+# daily and were retired 2026-12-04. Dell keeps only its unique lanes:
+# config-drift-audit, ansible-converge-check, ansible-ssh-mesh-verify,
+# ansible-runner-tool-guard.
+#
+# Exit contract per playbook: ansible-playbook rc 0 = clean,
+# rc 4 = unreachable-host tolerated (asleep laptops), anything else =
+# failure. Script exits 1 if any playbook failed, else 0.
+#
+# Env: BOARD_API_BASE (default https://idc03.taila0626a.ts.net:10000),
+#      ANSIBLE_PLAYBOOK (default: first ansible-playbook on PATH).
+
+set -uo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ANSIBLE_DIR="$REPO_ROOT/ansible"
+BOARD_API_BASE="${BOARD_API_BASE:-https://idc03.taila0626a.ts.net:10000}"
+ANSIBLE_PLAYBOOK="${ANSIBLE_PLAYBOOK:-$(command -v ansible-playbook || true)}"
+
+if [ -z "$ANSIBLE_PLAYBOOK" ] || [ ! -x "$ANSIBLE_PLAYBOOK" ]; then
+  ANSIBLE_PLAYBOOK=/usr/bin/ansible-playbook
+fi
+
+PLAYBOOKS=(
+  audit-stale-checkouts
+  audit-runner-tools
+  audit-fleet-services
+  disk-headroom
+  verify-host-software
+  audit-log-shipper
+  audit-mcp-verify
+  audit-worktrees
+)
+
+cd "$ANSIBLE_DIR" || exit 2
+
+failed=0
+for pb in "${PLAYBOOKS[@]}"; do
+  echo "=== ansible-audit-board: $pb start $(date -Is) ==="
+  "$ANSIBLE_PLAYBOOK" "playbooks/$pb.yml" \
+    -e board_notify=true -e "board_api_base=$BOARD_API_BASE"
+  rc=$?
+  if [ "$rc" -eq 4 ]; then
+    echo "=== ansible-audit-board: $pb rc=4 unreachable tolerated ==="
+  elif [ "$rc" -ne 0 ]; then
+    echo "=== ansible-audit-board: $pb FAILED rc=$rc ==="
+    failed=1
+  else
+    echo "=== ansible-audit-board: $pb ok ==="
+  fi
+done
+
+if [ "$failed" -ne 0 ]; then
+  echo "=== ansible-audit-board: one or more playbooks failed ==="
+  exit 1
+fi
+echo "=== ansible-audit-board: all playbooks clean ==="
