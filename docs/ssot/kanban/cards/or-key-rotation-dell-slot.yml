@@ -1,0 +1,33 @@
+id: or-key-rotation-dell-slot
+title: Reconcile OR fleet-key rotation vs AUD-0054 dell strip before 2026-12-23 expiry
+column: backlog
+updated: 2026-12-04 14:07
+priority: medium
+spec: 'Found during 2026-12-04 ocb openrouter->litellm revert (card or-direct-bypass-leak-audit follow-up).
+
+
+  State: AUD-0054 stripped tony-dell''s direct OR key (tombstoned openrouter.env, ''no active consumer''), and key-watch
+  deliberately has no dell slot. BUT the fleet-key rotation machinery still treats dell as store-1: rotate-or-key
+  (deployed ~/.local/bin on tony-dell, repointed 2026-11-26) writes $HOME/.config/secrets/openrouter.env locally,
+  and ssot.secrets.yml secrets_slots still lists {host: tony-dell, openrouter.env} for the ada-safety fleet key
+  (sk-or-v1-74d...f6c, expires 2026-12-23).
+
+
+  Consequences if unaddressed: next rotation (due ~2026-12-23) silently re-creates a live fleet key on dell — harmless
+  while no unit consumes it, but it resurrects exactly the unmonitored-direct-key state AUD-0054 removed, and key-watch
+  will not probe it (no watcher slot).
+
+
+  Also stale: idc02''s deployed ~/.local/bin/rotate-or-key (Nov-30 copy) still points idc03 at mddb-gemini.env —
+  the pre-2026-11-26 path; only the tony-dell copy was repointed to litellm.env.
+
+
+  Decision needed (Tony): (a) keep dell as rotate-or-key store-1 and un-tombstone deliberately, or (b) drop store-1
+  from the rotator + remove the dell secrets slot so the fleet key lives only on omen+idc03-litellm+sqlite. Then
+  sync rotate-or-key.sh repo copy + deployed copies + ssot.secrets.yml slots + key-watch WATCHLIST comment to match.
+  Slot annotated in ssot.secrets.yml 2026-12-04 pending this decision.'
+ref: SEC-1733
+comms:
+- at: 2026-12-04 14:07
+  from: devin
+  text: card captured via board-api
