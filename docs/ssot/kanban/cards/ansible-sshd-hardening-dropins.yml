@@ -1,7 +1,7 @@
 id: ansible-sshd-hardening-dropins
 title: 'ansible: sshd_config hardening drop-ins — PasswordAuthentication, AllowUsers, MaxAuthTries per host class'
-column: doing
-updated: 2026-12-04 21:19
+column: backlog
+updated: 2026-12-04 21:21
 priority: low
 tags:
 - ansible
@@ -36,10 +36,13 @@ spec: 'GAP: ssh CLIENT config is rendered (ssh-config-render/generate playbooks)
 action:
   type: dispatch
   lane: free_lane
-  status: running
-  runner: idc03
+  status: queued
   attempts: 1
-  task_id: 20261204-205715-gap-ssh-client-config-is-rende
+  result: 20261204-205715-gap-ssh-client-config-is-rende finished (inactive) — see `devin-dispatch logs 20261204-205715-gap-ssh-client-config-is-rende`
+  verified: false
+  last_failure: 'ran under executor=devin provider=devin model=swe-2-flash-medium; session-end checkpoint 3de74a8c:
+    13 leftover file(s) committed; banked 1193 outcome lesson(s) → devin-handoff bank; pushed dispatch/20261204-205715-gap-ssh-client-config-is-rende
+    to origin; test gate failed — merge'
 ref: SEC-1729
 comms:
 - at: 2026-12-04 14:04
@@ -108,6 +111,40 @@ comms:
     Include at BOF of sshd_config on Linux hosts (stock glob Include was commented out — all dropins were dead config).
     con01 passwordauthentication flipped yes->no (its SSOT claim was stale). tony-macbook keeps PasswordAuthentication
     yes as DECLARED exception (host-hardening-residuals '
+- at: 2026-12-04 21:20
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-04 21:21
+  from: chaba
+  text: 'auto-retry queued (attempt 2/2): ran under executor=devin provider=devin model=swe-2-flash-medium; session-end
+    checkpoint 3de74a8c: 13 leftover file(s) committed; banked 1193 outcome lesson(s) → devin-handoff bank; pushed
+    dispatch/20261204-205715-gap-ssh-client-config-is-rende to origin; test gate failed — merge (column -> backlog)'
+- at: 2026-12-04 21:21
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-04 21:21
+  from: chaba
+  text: 'session-end checkpoint 3de74a8c: 13 leftover file(s) committed'
+- at: 2026-12-04 21:21
+  from: chaba
+  text: banked 1193 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-04 21:21
+  from: chaba
+  text: pushed dispatch/20261204-205715-gap-ssh-client-config-is-rende to origin
+- at: 2026-12-04 21:21
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-04 21:21
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-04 21:21
+  from: chaba
+  text: 'session end: 1 commit(s) on dispatch/20261204-205715-gap-ssh-client-config-is-rende not in origin/master
+    — close will block until merged'
+- at: 2026-12-04 21:21
+  from: local
+  text: 'pub milestone: card finish: ansible-sshd-hardening-dropins on idc03 — finished (inactive) → review — finished
+    (inactive) → review [evt-55d4fc0995dd912f]'
 claim:
   since: 2026-12-04 20:57
-  session: 20261204-205715-gap-ssh-client-config-is-rende
+review_kind: verify
