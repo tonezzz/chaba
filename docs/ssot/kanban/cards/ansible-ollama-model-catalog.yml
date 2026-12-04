@@ -1,7 +1,7 @@
 id: ansible-ollama-model-catalog
 title: 'ansible: ollama model catalog as code — per-host model inventory, pull lists, keep_alive'
-column: doing
-updated: 2026-12-04 14:29
+column: review
+updated: 2026-12-04 14:31
 priority: medium
 tags:
 - ansible
@@ -40,12 +40,15 @@ spec: 'GAP (found 2026-12-04 during ADA-1697): litellm fallback chains assume mo
   pattern on omen.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
   runner: mn01
   attempts: 1
+  result: 'exit=0 /devin-dispatch/tasks/20261204-140547-gap-found-2026-12-04-during-ad/transcript.json | devin-task-20261204-140547-gap-found-2026-12-04-during-ad.service:
+    Consumed 1min 51.022s CPU time over 23min 30.905s wall clock time, 576.9M memory peak.'
+  verified: false
 ref: OPS-1727
 comms:
 - at: 2026-12-04 14:04
@@ -106,5 +109,25 @@ comms:
     converge (uri /api/tags diff, /api/pull on apply, extras report-only, DRIFT-AUDIT), ollama-catalog-check.py
     (12 litellm legs validated, 0 dangling), 6 converge-check pairs, inventory groups, job trail doc. Verified --check
     clean on all hosts from tony-dell; drift path proven. Committed on dispatch branch, not pushed.'
+- at: 2026-12-04 14:31
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261204-140547-gap-found-2026-12-04-during-ad/transcript.json
+    | devin-task-20261204-140547'
+- at: 2026-12-04 14:31
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-04 14:31
+  from: chaba
+  text: banked 1169 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-04 14:31
+  from: chaba
+  text: pushed dispatch/20261204-140547-gap-found-2026-12-04-during-ad to origin
+- at: 2026-12-04 14:31
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-04 14:31
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-04 14:05
+review_kind: verify
