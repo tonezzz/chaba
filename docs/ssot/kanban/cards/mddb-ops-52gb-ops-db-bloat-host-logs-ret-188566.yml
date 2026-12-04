@@ -1,7 +1,7 @@
 id: mddb-ops-52gb-ops-db-bloat-host-logs-ret-188566
 title: 'mddb-ops: 52GB ops DB bloat — host-logs retention or tighter restart cadence'
 column: backlog
-updated: 2026-12-03 16:25
+updated: 2026-12-04 12:54
 priority: medium
 tags:
 - idc03
@@ -26,3 +26,15 @@ comms:
 - at: 2026-12-03 16:25
   from: tony
   text: card captured via board-api
+- at: 2026-12-04 12:54
+  from: devin
+  text: 'ESCALATED 2026-12-04 — regrowth is <24h, weekly restart insufficient.
+
+
+    Timeline: restart Dec 3 16:21 -> writes 3.0s. By Dec 4 ~10:40 /v1/add handlers at 140-400s (120s write timeout
+    exceeded; handlers finish but responses undeliverable -> shipper false-failures + retry storms). CPU was NOT
+    the cause post-ADA-1697 (load ~3, still 140-400s) — it is DB-internal: 52GB bbolt + GC thrash near GOMEMLIMIT=2000MiB
+    (RSS 1.47GB @ 18h uptime).
+
+
+    Second restart Dec 4 ~12:55 -> /v1/add back to 1.9s. Confirms p'
