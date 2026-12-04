@@ -1,0 +1,126 @@
+---
+- name: Phase 28 - Persist Curated Data to MDDB (Weaviate Vector KB)
+  ansible.builtin.shell: |
+    python3 -c "
+    import json, time
+    from pathlib import Path
+
+    # Use absolute paths based on known directory structure
+    base_dir = Path('/home/tony/tony-projects/infra/infra/docs/ssot/infrastructure')
+    base_dir.mkdir(parents=True, exist_ok=True)
+
+    # Output batch file
+    batch_file = base_dir / 'mddb-batch-entries.jsonl'
+
+    # Load the JSON Lines metadata history
+    metadata_file = base_dir / 'control-pane-run-metadata.jsonl'
+    latest_file = base_dir / 'control-pane-run-latest.json'
+
+    entries_to_index = []
+
+    # 1. Parse metadata history for profile/trend data
+    if metadata_file.exists():
+        with open(metadata_file) as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    md = json.loads(line)
+                    entries_to_index.append({
+                        'title': f'Run {md[\"profile\"]} at {int(md[\"timestamp\"])}',
+                        'summary': f'ok={md[\"ok\"]}, changed={md[\"changed\"]}, failed={md[\"failed\"]}, skipped={md[\"skipped\"]}',
+                        'root_cause': f'Profile execution: {md[\"profile\"]}',
+                        'fix': 'Review run details for specifics',
+                        'tags': ['run-metadata', md[\"profile\"], 'summary'],
+                        'type': 'run_metadata',
+                        'source_file': 'control-pane-run-metadata.jsonl',
+                        'ingested_at': time.time()
+                    })
+                except json.JSONDecodeError:
+                    continue
+
+    # 2. Load latest run metadata for immediate indexing
+    if latest_file.exists():
+        with open(latest_file) as f:
+            latest = json.load(f)
+        entries_to_index.append({
+            'title': f'Latest Run: {latest[\"profile\"]}',
+            'summary': f'ok={latest[\"ok\"]}, changed={latest[\"changed\"]}, failed={latest[\"failed\"]}, skipped={latest[\"skipped\"]}',
+            'root_cause': f'Latest control-pane execution',
+            'fix': 'Investigate any failed/changed items',
+            'tags': ['run-metadata', latest[\"profile\"], 'latest'],
+            'type': 'run_metadata',
+            'source_file': 'control-pane-run-latest.json',
+            'ingested_at': time.time()
+        })
+
+    # 3. Load web apps audit report for application health indexing
+    wa_file = base_dir / 'web-apps-audit-report.json'
+    if wa_file.exists():
+        with open(wa_file) as f:
+            wa = json.load(f)
+        reachable = sum(1 for a in wa.get('apps', []) if a.get('reachable') == True)
+        total = wa.get('total_apps', 0)
+        unreachable = total - reachable
+
+        entries_to_index.append({
+            'title': f'Web Apps Health: {reachable}/{total} reachable',
+            'summary': f'{unreachable} unreachable apps detected out of {total} total',
+            'root_cause': f'{unreachable} apps returned connection refused or were skipped (Chrome extension or archived)',
+            'fix': 'Investigate unreachable apps or update SSOT intent with archived/reachable_expected flags',
+            'tags': ['web-apps', 'catalog', 'reachability', 'health-audit'],
+            'type': 'application_health',
+            'source_file': 'web-apps-audit-report.json',
+            'ingested_at': time.time()
+        })
+
+    # 5. Load Loki→MDDB sync report for knowledge entries indexing
+    loki_file = base_dir / 'loki-mddb-sync-report.json'
+    if loki_file.exists():
+        with open(loki_file) as f:
+            loki = json.load(f)
+        for entry in loki.get('entries', []):
+            entries_to_index.append({
+                'title': entry.get('title'),
+                'summary': entry.get('summary'),
+                'root_cause': entry.get('root_cause'),
+                'fix': entry.get('fix'),
+                'tags': entry.get('tags', []) + ['loki', 'mddb', 'knowledge-sync'],
+                'type': 'operational_knowledge',
+                'source_file': 'loki-mddb-sync-report.json',
+                'loki_query_url': entry.get('loki_query_url'),
+                'ingested_at': time.time()
+            })
+
+    # 6. Load Terraform drift report for infrastructure drift indexing
+    tf_file = base_dir / 'terraform-drift-report.json'
+    if tf_file.exists():
+        with open(tf_file) as f:
+            tf = json.load(f)
+        if tf.get('drift_detected'):
+            for drift in tf.get('drift_entries', []):
+                entries_to_index.append({
+                    'title': drift.get('title', 'Terraform Drift Detected'),
+                    'summary': f'Resource: {drift.get(\"resource_name\", \"unknown\")} - {drift.get(\"drift_type\", \"unknown\")}',
+                    'root_cause': drift.get('root_cause', 'Unknown drift cause'),
+                    'fix': drift.get('fix', 'Run terraform apply'),
+                    'tags': drift.get('tags', []) + ['terraform', 'drift', 'auto-heal'],
+                    'type': 'infrastructure_drift',
+                    'source_file': 'terraform-drift-report.json',
+                    'loki_query_url': drift.get('loki_query_url'),
+                    'ingested_at': time.time()
+                })
+
+    # Write all indexed entries to a batch file for MDDB import
+    with open(batch_file, 'w') as f:
+        for entry in entries_to_index:
+            f.write(json.dumps(entry) + '\n')
+
+    # Summary output
+    print(f'MDDB batch ingestion prepared: {len(entries_to_index)} entries')
+    print(f'By type: {dict((e.get(\"type\", \"unknown\"), 1) for e in entries_to_index)}')
+    print(f'Batch file written: {batch_file}')
+    "
+  run_once: true
+  delegate_to: localhost
