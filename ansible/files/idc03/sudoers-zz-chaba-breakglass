@@ -1,0 +1,39 @@
+# Managed by ansible (chaba/ansible/playbooks/idc03-base.yml).
+# SEC-1677 break-glass allowlist — NOPASSWD recovery primitives for when
+# the vault become password is unavailable (OPS-1636 net-wedge watchdog,
+# remote-recovery deadlock). Exact/prefix matches only; visudo -cf
+# validates on install. NOT general NOPASSWD — everything else still
+# requires the password via 90-tony.
+#
+# Scope notes:
+# - ssot.jobs.yml units are USER units (systemctl --user) — tony owns
+#   them without sudo; they are intentionally absent here.
+# - nmcli connection up/down <profile> is wildcarded but can only
+#   activate/deactivate EXISTING connection profiles — no create/edit.
+# - journalctl bare = any args (incl. --vacuum-*); accepted — local
+#   journals are continuously shipped to mddb-ops anyway.
+# - isolate rescue.target drops to rescue WITHOUT networking — a remote
+#   session will disconnect; it is the console break-glass of last
+#   resort, not a remote fix. isolate multi-user.target is the remote-
+#   safe direction (recover from rescue/emergency without reboot).
+# - zz- prefix sorts last in sudoers.d so these NOPASSWD tags win over
+#   any earlier PASSWD ALL entry.
+tony ALL=(root) NOPASSWD: \
+    /usr/bin/systemctl restart NetworkManager.service, \
+    /usr/bin/systemctl restart systemd-networkd.service, \
+    /usr/bin/systemctl restart systemd-resolved.service, \
+    /usr/bin/systemctl restart NetworkManager-wait-online.service, \
+    /usr/bin/systemctl restart ssh.service, \
+    /usr/bin/systemctl restart sshd.service, \
+    /usr/bin/systemctl restart ssh.socket, \
+    /usr/bin/systemctl restart tailscaled.service, \
+    /usr/bin/systemctl restart systemd-journald.service, \
+    /usr/bin/systemctl isolate rescue.target, \
+    /usr/bin/systemctl isolate multi-user.target, \
+    /usr/bin/nmcli device status, \
+    /usr/bin/nmcli device wifi list, \
+    /usr/bin/nmcli device wifi rescan, \
+    /usr/bin/nmcli connection show, \
+    /usr/bin/nmcli connection up *, \
+    /usr/bin/nmcli connection down *, \
+    /usr/bin/journalctl
