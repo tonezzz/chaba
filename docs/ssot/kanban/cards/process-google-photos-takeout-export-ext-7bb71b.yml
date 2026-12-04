@@ -1,0 +1,41 @@
+id: process-google-photos-takeout-export-ext-7bb71b
+title: Process Google Photos Takeout export — extract 2026 gold trading slips to Drive
+column: backlog
+updated: 2026-12-04 14:07
+priority: medium
+tags:
+- photos
+- takeout
+- gold
+- gdrive
+spec: 'Follow-up from 2026-12-04 session (gold trading data hunt).
+
+
+  CONTEXT: Google Photos Library API library-wide read scopes (photoslibrary.readonly etc.) were removed by Google
+  effective 2025-03-31 — verified live: consent + token OK but albums.list/mediaItems:search return 403 insufficient
+  scopes. Takeout is the only bulk path. Tony started a Takeout export on 2026-12-04 delivered to Google Drive.
+
+
+  WHEN gdrive:Takeout/ zips appear (check via rclone on tony-macbook):
+
+  1. rclone lsl gdrive:Takeout — confirm archives landing
+
+  2. Extract .json metadata sidecars -> build 2026 date index of all photos
+
+  3. Identify gold-trading slip candidates (Dec 2025 trades documented in gdrive:Gold Trading Slips/ report + gdrive:2026/2026
+  Tony Investment.xlsx; user says MANY more slips exist from 2026)
+
+  4. Extract slip images into gdrive:Gold Trading Slips/Buy Slips (สลิปซื้อทอง)/ and Sell Slips (สลิปขายทอง)/ (currently
+  EMPTY)
+
+  5. Report counts + update the PnL xlsx/docx if new transactions found
+
+
+  NOTE: library size vs 15GB shared quota unknown — if Drive delivery fails, fallback is Takeout download-to-disk
+  then selective upload. Token ada-google-photos-token.json on tony-dell (~/.config/secrets/) is valid but useless
+  for reads (deprecated scope) — keep or delete, no action needed.'
+ref: OPS-1732
+comms:
+- at: 2026-12-04 14:07
+  from: tony
+  text: card captured via board-api
