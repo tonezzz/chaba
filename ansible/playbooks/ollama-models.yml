@@ -1,0 +1,80 @@
+---
+# ollama-models.yml — converge ollama model pulls to the declared catalog
+# (docs/ssot/infrastructure/ssot.ollama-models.yml; card
+# ansible-ollama-model-catalog, gap found during ADA-1697).
+#
+# litellm fallback legs assume specific models exist on specific hosts'
+# ollama endpoints. This playbook makes that assumption declared and
+# enforced: per host it diffs GET {endpoint}/api/tags against the
+# catalog, pulls missing declared models via POST /api/pull (apply only),
+# and reports undeclared extras — extras are NEVER auto-removed.
+#
+# On idc03 (the LiteLLM gateway host) it additionally runs
+# scripts/ops/ollama-catalog-check.py, which validates every ollama leg
+# in stacks/idc03/litellm/config.yaml resolves api_base -> host ->
+# declared model; dangling legs fold into idc03's DRIFT-AUDIT verdict.
+#
+# Drift is emitted as DRIFT-AUDIT lines for scripts/ops/converge-check.py
+# (pairs registered there 2026-12-04). Pull tasks are command-class —
+# NOT auto-appliable by converge-check phase 2; the digest card carries
+# the apply command.
+#
+# Usage (from ansible/ on the controller):
+#   ansible-playbook -i inventory/hosts.yml playbooks/ollama-models.yml
+#   ansible-playbook -i inventory/hosts.yml playbooks/ollama-models.yml \
+#     --limit tony-omen
+#   ansible-playbook -i inventory/hosts.yml playbooks/ollama-models.yml \
+#     --limit tony-omen -e ollama_models_apply=true
+# Default run is a read-only report (probes run under --check too).
+# Apply needs --limit; pulls can be GBs — /api/pull holds for hours.
+
+- name: Ollama model catalog — ssh-managed hosts
+  hosts: ollama_managed
+  gather_facts: false
+  become: false
+  vars:
+    ollama_models_apply: false
+    om_ssot_path: "{{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.ollama-models.yml"
+    om_litellm_drift: false
+    om_litellm_detail: ""
+
+  tasks:
+    - name: Validate litellm ollama legs vs catalog (gateway host only)
+      ansible.builtin.command: >-
+        python3 {{ playbook_dir }}/../../scripts/ops/ollama-catalog-check.py
+      register: om_litellm
+      changed_when: false
+      failed_when: false
+      delegate_to: localhost
+      when: inventory_hostname == 'idc03'
+
+    - name: Fold litellm leg check into facts
+      ansible.builtin.set_fact:
+        om_litellm_drift: >-
+          {{ 'verdict=drift' in (om_litellm.stdout | default('')) }}
+        om_litellm_detail: >-
+          {{ (om_litellm.stdout_lines | default([])
+              | select('match', 'OLLAMA-CATALOG DRIFT')
+              | map('regex_replace', '^OLLAMA-CATALOG DRIFT ', '')
+              | join('; '))[:400] }}
+      when: inventory_hostname == 'idc03'
+
+    - name: Converge this host's ollama catalog
+      ansible.builtin.include_tasks: tasks/ollama-models-converge.yml
+
+- name: Ollama model catalog — remote-only hosts (no ssh)
+  hosts: ollama_remote
+  gather_facts: false
+  become: false
+  vars:
+    # kk-mac is a member device with ssh disabled — audit/pull over its
+    # tailnet-bound ollama API from the controller instead.
+    ansible_connection: local
+    ollama_models_apply: false
+    om_ssot_path: "{{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.ollama-models.yml"
+    om_litellm_drift: false
+    om_litellm_detail: ""
+
+  tasks:
+    - name: Converge this host's ollama catalog
+      ansible.builtin.include_tasks: tasks/ollama-models-converge.yml

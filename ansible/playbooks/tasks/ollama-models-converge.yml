@@ -1,0 +1,175 @@
+---
+# ollama-models-converge.yml — shared tasks for playbooks/ollama-models.yml.
+# Included once per host play; all state queries go through the host's
+# declared `endpoint` in docs/ssot/infrastructure/ssot.ollama-models.yml.
+#
+# Expects vars: ollama_models_apply (bool, default false),
+#               om_litellm_drift (bool, idc03 play only),
+#               om_litellm_detail (str, optional).
+
+- name: Refuse apply without --limit scoping
+  ansible.builtin.assert:
+    that:
+      - (not (ollama_models_apply | bool))
+        or ((ansible_limit | default('')) | length > 0)
+    fail_msg: >-
+      Apply requires --limit <host> -e ollama_models_apply=true.
+      Report mode is read-only and safe unscoped.
+
+- name: Load ollama model catalog SSOT
+  ansible.builtin.set_fact:
+    om_ssot: "{{ lookup('ansible.builtin.file', om_ssot_path) | from_yaml }}"
+
+- name: Resolve this host's catalog entry
+  ansible.builtin.set_fact:
+    om_host_key: "{{ inventory_hostname }}"
+    om_host: "{{ om_ssot.hosts[inventory_hostname] | default({}) }}"
+
+- name: Refuse hosts missing from the catalog
+  ansible.builtin.assert:
+    that:
+      - om_host.endpoint is defined
+    fail_msg: >-
+      {{ inventory_hostname }} has no entry (or no endpoint) in
+      docs/ssot/infrastructure/ssot.ollama-models.yml — declare it there
+      before converging.
+
+- name: Fetch live ollama model list
+  ansible.builtin.uri:
+    url: "{{ om_host.endpoint }}/api/tags"
+    method: GET
+    return_content: yes
+    status_code: 200
+    timeout: 30
+  register: om_tags
+  check_mode: false
+  until: om_tags is succeeded
+  retries: 2
+  delay: 5
+
+- name: Compute declared/live/known sets
+  ansible.builtin.set_fact:
+    om_live_norm: >-
+      {{ om_tags.json.models | default([]) | map(attribute='name')
+         | map('regex_replace', ':latest$', '') | list }}
+    om_declared_norm: >-
+      {{ om_host.models | default([]) | map(attribute='name')
+         | map('regex_replace', ':latest$', '') | list }}
+    om_known_norm: >-
+      {{ (om_host.models | default([]) | map(attribute='name')
+          | map('regex_replace', ':latest$', '') | list)
+         + (om_host.known_extras | default([])
+            | map('regex_replace', ':latest$', '') | list) }}
+
+- name: Compute missing/extras sets
+  ansible.builtin.set_fact:
+    om_missing: >-
+      {{ om_declared_norm | difference(om_live_norm) }}
+    om_extras: >-
+      {{ om_live_norm | difference(om_known_norm) }}
+
+- name: Report catalog state
+  ansible.builtin.debug:
+    msg: >-
+      {{ inventory_hostname }}: live={{ om_live_norm | length }}
+      declared={{ om_declared_norm | length }}
+      missing={{ om_missing }} extras={{ om_extras }}
+      extras_policy={{ om_host.extras_policy | default('strict') }}
+
+- name: Pull missing declared models via ollama /api/pull
+  ansible.builtin.uri:
+    url: "{{ om_host.endpoint }}/api/pull"
+    method: POST
+    body_format: json
+    body:
+      name: "{{ item }}"
+      stream: false
+    status_code: 200
+    timeout: 3600
+  loop: "{{ om_missing }}"
+  loop_control:
+    label: "{{ item }}"
+  async: 10800
+  poll: 60
+  register: om_pull
+  when:
+    - ollama_models_apply | bool
+    - not ansible_check_mode
+    - om_missing | length > 0
+  # GB-scale pulls (30B models) — stream:false holds the request until the
+  # pull completes; async/poll keeps the task alive for hours.
+
+- name: Show pull results
+  ansible.builtin.debug:
+    msg: "pulled {{ item.item }}: {{ item.json.status | default(item.json | default('?')) }}"
+  loop: "{{ om_pull.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: om_pull is defined and om_pull.results is defined
+
+- name: Re-fetch live list after pulls (apply only)
+  ansible.builtin.uri:
+    url: "{{ om_host.endpoint }}/api/tags"
+    method: GET
+    return_content: yes
+    status_code: 200
+    timeout: 30
+  register: om_tags_after
+  check_mode: false
+  when:
+    - ollama_models_apply | bool
+    - not ansible_check_mode
+    - om_missing | length > 0
+
+- name: Recompute post-pull missing set
+  ansible.builtin.set_fact:
+    om_still_missing: >-
+      {{ om_missing | difference(
+           om_tags_after.json.models | default([])
+           | map(attribute='name')
+           | map('regex_replace', ':latest$', '') | list)
+         if (om_tags_after is defined and om_tags_after.json is defined)
+         else [] }}
+
+- name: Resolve drift flags
+  ansible.builtin.set_fact:
+    om_extras_drift: >-
+      {{ (om_extras | length > 0)
+         and (om_host.extras_policy | default('strict')) == 'strict' }}
+    om_litellm_bad: >-
+      {{ om_litellm_drift | default(false) | bool
+         if inventory_hostname == 'idc03' else false }}
+
+- name: Resolve drift verdict
+  ansible.builtin.set_fact:
+    om_drift_yes: >-
+      {{ (om_missing | length > 0) or om_extras_drift
+         or (om_litellm_bad | bool)
+         or ((om_still_missing | default([])) | length > 0) }}
+
+- name: Build drift detail string
+  ansible.builtin.set_fact:
+    om_detail: >-
+      {%- set parts = [] -%}
+      {%- if om_missing | length > 0 -%}
+      {%- set _ = parts.append((om_missing | length) ~ ' declared missing: ' ~ (om_missing | join(', '))) -%}
+      {%- endif -%}
+      {%- if om_extras | length > 0 -%}
+      {%- set _ = parts.append((om_extras | length) ~ ' undeclared extra(s)'
+          ~ (' (report-only)' if (om_host.extras_policy | default('strict')) != 'strict' else ' (strict)')
+          ~ ': ' ~ (om_extras[:10] | join(', ')) ~ (' …' if om_extras | length > 10 else '')) -%}
+      {%- endif -%}
+      {%- if om_litellm_bad | bool -%}
+      {%- set _ = parts.append('litellm dangling legs: ' ~ om_litellm_detail) -%}
+      {%- endif -%}
+      {%- if (om_still_missing | default([])) | length > 0 -%}
+      {%- set _ = parts.append('still missing after pull: ' ~ (om_still_missing | join(', '))) -%}
+      {%- endif -%}
+      {{ parts | join(' | ') }}
+
+- name: Emit drift-audit verdict
+  ansible.builtin.debug:
+    msg: >-
+      DRIFT-AUDIT playbook=ollama-models.yml host={{ inventory_hostname }}
+      drift={{ 'yes' if om_drift_yes | bool else 'no' }}
+      detail={{ om_detail if om_drift_yes | bool else 'in sync' }}
