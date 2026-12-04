@@ -2,7 +2,7 @@ id: ansible-mddb-ops-maintenance-playbook
 title: 'ansible: mddb-ops maintenance playbook — repair-db compaction + restart cadence + GOMEMLIMIT as declared
   state'
 column: backlog
-updated: 2026-12-04 15:50
+updated: 2026-12-04 17:31
 priority: high
 tags:
 - ansible
@@ -40,3 +40,23 @@ comms:
 
     What remains for THIS card: codify the compaction + restart procedure as an idempotent ansible playbook (backup
     gate, podman-unshare file swap, health-gated rollback) so it survives rebuilds '
+- at: 2026-12-04 17:31
+  from: devin
+  text: 'IMPLEMENTED 2026-12-04 — PRs #305 + #306 merged.
+
+
+    DONE WHEN assessment:
+
+    - maintenance state declared: mddb-ops quadlet canonical in ansible/files/idc03/ + converge lane in playbooks/mddb-ops-maintenance.yml;
+    cadence fully in ssot.jobs.yml (mddb-ops-daily-restart 04:30 + mddb-restart Sun 05:00 all banks — the latter
+    replaces the host-local timer, exec now health-gated repo script)
+
+    - converge-checked: playbook added to converge-check CONVERGES (idc03); live --check --diff already detected
+    real dri'
+- at: 2026-12-04 17:31
+  from: devin
+  text: queue skipped — action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-04 17:31
+  from: chaba
+  text: action.type=manual — human-owned work, not runner-dispatchable
+awaiting_action: true
