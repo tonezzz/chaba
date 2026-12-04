@@ -1,7 +1,7 @@
 id: ollama-fleet-tune-bench-ansible
 title: 'Ollama fleet tune-up: before/after benchmark harness + Ansible env convergence'
 column: doing
-updated: 2026-12-04 16:21
+updated: 2026-12-04 17:50
 brief: Tune the local Ollama fleet with measured before/after benchmarks; converge all OLLAMA_* env changes through
   a new gated Ansible playbook, not ad-hoc edits.
 priority: medium
@@ -181,6 +181,13 @@ comms:
     diff. Baseline benches running: idc02 embeds done (~300-425ms/doc bge-m3 under real embed-lane load), dell done
     (chat lane saturated — all generate probes timed out at 150s, honest signal for NUM_PARALLEL=1 head-of-line),
     idc03+omen model-speed still running (0.2-0.5 t/s decode under h'
+- at: 2026-12-04 17:50
+  from: devin
+  text: 'Gated apply COMPLETE on all 4 hosts, verify green everywhere. idc02 was a true no-op (conditional restart
+    — embed lane never bounced). idc03: +NUM_PARALLEL=2, KEEP_ALIVE 5m->30m, +MAX_LOADED_MODELS=3. tony-dell: system
+    drop-in live (-np 2 confirmed in runner args, dual-slot activity in journal). tony-omen: user drop-in, KEEP_ALIVE=-1
+    preserved pending Tony answer. After-benches running on idc03+omen now (~1-2h on contended CPU); idc02+dell
+    after-data already captured. Key before-finding: N=2 par'
 claim:
   since: 2026-12-04 15:01
 requests:
