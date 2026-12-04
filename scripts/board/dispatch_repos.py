@@ -2557,6 +2557,29 @@ def bank_outcome_lessons(card: dict, s: dict) -> dict:
         return {"ran": True, "docs": 0, "error": str(e)[:160]}
 
 
+def _landed_result(out: dict, m: dict, branch: str,
+                   base_ref: str) -> dict:
+    """close_out verdict for a head already on origin/<base>.
+
+    A head that reached base through a merge's non-first parent is
+    delivered work -> merged+noop. A head still on base's first-parent
+    chain is the tip itself or an old base commit — zero commits ahead
+    of merge-base, i.e. the session produced nothing; that is NOT
+    merged work (returning merged=True here stamped verified on empty
+    dispatches and auto-closed them —
+    dispatch-empty-closeout-verification-gap, 2026-10-25/26: 'Failed
+    with result exit-code' + head == master base still auto-closed).
+    Only a head that entered base through a merge's second parent
+    counts as landed work."""
+    if m.get("on_first_parent"):
+        out.update(noop=True, empty_session=True,
+                   skipped="session produced no commits")
+    else:
+        out.update(merged=True, noop=True,
+                   note=f"{branch or '?'} already in {base_ref}")
+    return out
+
+
 def close_out(card: dict) -> dict:
     """Dispatch close-out merge step. Consumed by close_out_notes().
 
@@ -2592,6 +2615,21 @@ def close_out(card: dict) -> dict:
         out.update(skipped="no origin default branch")
         return out
     repo, branch, base = s["repo_root"], s["branch"], s["default_branch"]
+    # Freshen origin/<base> and check for an already-landed head BEFORE
+    # the push/relay/merge steps: merge-sweep on the board host can land
+    # this head while close-out is still running (lesson banking alone
+    # can take minutes). Judging ancestry on the stale remote-tracking
+    # ref then sends the merge step into a re-merge whose post-gate push
+    # loses the non-FF race — 'auto-merge not done: push rejected' noise
+    # on work already on origin, plus push/relay failures against a
+    # worktree merge-sweep already GC'd (kanban-selftest-71c594,
+    # 2026-12-04). An already-landed head needs no branch push either.
+    if s.get("head") and base:
+        sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+           timeout=45)
+        m = merge_state(repo, s["head"], s["base_ref"])
+        if m.get("checked") and m.get("ancestor"):
+            return _landed_result(out, m, branch, s["base_ref"])
     # 2. push the branch always — strand-proof even if the merge bails.
     #    When the host can't push (fetch-only clone, wrong-repo deploy
     #    key — card runner-push-cred-gap) relay the head as a bundle so
@@ -2616,23 +2654,7 @@ def close_out(card: dict) -> dict:
         out.update(skipped=m["error"])
         return out
     if m["ancestor"]:
-        if m.get("on_first_parent"):
-            # head is ON the base's first-parent chain — the tip itself
-            # or an old base commit: zero commits ahead of merge-base,
-            # i.e. the session produced nothing (the branch push just
-            # re-recorded base). That is NOT merged work — returning
-            # merged=True here stamped verified on empty dispatches and
-            # auto-closed them (dispatch-empty-closeout-verification-
-            # gap, 2026-10-25/26: 'Failed with result exit-code' +
-            # head == master base still auto-closed). Only a head that
-            # entered base through a merge's non-first parent counts
-            # as landed work.
-            out.update(noop=True, empty_session=True,
-                       skipped="session produced no commits")
-            return out
-        out.update(merged=True, noop=True,
-                   note=f"{branch} already in {s['base_ref']}")
-        return out
+        return _landed_result(out, m, branch, s["base_ref"])
     # 4. expected_goals gate (merge precondition)
     gate = goals_gate(card, wt)
     out["gate"] = gate
