@@ -1,7 +1,7 @@
 id: mddb-ops-host-logs-retention
 title: 'mddb-ops: host-logs retention — the real growth fix (MEM-1701 option b)'
 column: doing
-updated: 2026-12-04 19:16
+updated: 2026-12-04 19:26
 priority: high
 tags:
 - mddb
@@ -54,6 +54,13 @@ comms:
 - at: 2026-12-04 19:16
   from: con01
   text: claimed
+- at: 2026-12-04 19:26
+  from: devin
+  text: 'picked up. live state: mddb-ops compacted 62G->5.8G today 15:34, host-logs=589,815 docs, metaIndex ~3M.
+    prune-old-docs.timer ran 09:30 but export failed on the pre-compact 62G DB (Remote end closed @8.8min) -> 0
+    deletes today. A drain of the Nov-30 501k-key backlog is running on idc03 but delete-batch chunks are timing
+    out under current write congestion. Plan: declare retention policy in SSOT, make sweep resilient, dry-run report,
+    keep drain bounded.'
 action:
   type: dispatch
   lane: free_lane
