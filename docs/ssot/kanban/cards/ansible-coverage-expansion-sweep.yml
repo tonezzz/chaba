@@ -1,0 +1,103 @@
+id: ansible-coverage-expansion-sweep
+title: 'Expand ansible coverage: sweep recent ad-hoc fleet mutations into playbooks + standardize run ledger'
+column: done
+updated: 2026-12-03 14:26
+brief: 'Tony 2026-12-03: ''consider recent tasks suitable for ansible, expand coverage — good for controlling flow
+  of jobs and keeping logs.'' Phase A: mine recent jobs for hand-done remote mutations that deserve playbooks. Phase
+  B: codify top candidates per the 9-step procedure. Phase C: uniform run ledger so ansible mutations get dispatch-grade
+  audit trail.'
+priority: medium
+tags:
+- ansible
+- fleet
+- coverage
+- idea-pipeline
+spec: 'Tony''s direction (2026-12-03, expand my idea): ansible is good for controlling the flow of jobs and keeping
+  logs — partially right, refine the model:
+
+
+  RIGHT: ansible is the fleet''s governed change plane — 75 playbooks, canonical scripts/ansible-run.sh (OPS-1676),
+  9-step prep->plan->apply->verify procedure (ssot.ansible-change-procedure.yml), approval-gated applies, run artifacts
+  under reports/ansible-benchmark/<playbook>/<ts>/.
+
+
+  REFINE: ansible does NOT control recurring job flow — that''s systemd timers rendered from ssot.jobs.yml. And
+  it is not the log fabric — journald -> MDDB host-logs (log-shipper) + job SSOT docs + kanban comms are. Ansible''s
+  contribution to ''flow+logs'' is per-run evidence + gates, which can be standardized further.
+
+
+  GAP (exhibit A, this session): repointing ADA_JEV_URL in omen''s ~/.config/secrets/ada-dev.env was a hand sed+restart
+  — repeatable, multi-consumer, error-prone, and invisible to converge. Next person may redo it differently.
+
+
+  PHASE A — suitability sweep (read-only): mine docs/ssot/jobs/** (last ~60d), dispatch-outcome-*.md, kanban comms
+  for ad-hoc remote mutations (ssh/sed/systemctl by hand, env-file edits, unit drop-in edits, restarts) that are
+  repeated / multi-host / error-prone. Output: ranked candidate list — which deserve playbooks vs which stay one-off.
+  Classify each: playbook-candidate | documented-procedure | leave-adhoc.
+
+
+  PHASE B — codify top candidates as playbooks following the 9-step procedure; register recurring ones in ssot.jobs.yml.
+  Seed candidates: secrets env-var repoints (ada-*.env JEV/URL keys), unit drop-in edits, service restarts with
+  health verify.
+
+
+  PHASE C — flow+log standardization (Tony''s instinct, formalized): extend scripts/ansible-run.sh (or a wrapper)
+  to emit a uniform run record — JSONL ledger (playbook, host limit, who, ts, rc, fp) + optional board-api comment
+  on gated applies — so ansible mutations carry the same audit trail as dispatch jobs. Update docs/kb/ansible-fleet-change-procedure.md.
+
+
+  Done when: Phase A candidate list filed on this card; top-N playbooks merged with --check/--diff evidence; run-ledger
+  spec implemented or carded.'
+action:
+  type: manual
+  status: done
+ref: OPS-1680
+comms:
+- at: 2026-12-03 10:20
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-03 10:38
+  from: devin
+  text: 'PHASE A sweep complete (read-only, 2026-12-03). Sources: ssot.audit.hosts.yml ad-hoc census (~60 undeclared
+    timers), docs/ssot/jobs/** last 60d, dispatch-outcome-*.md, kanban comms. Ranked candidates:
+
+
+    1) UNIT-LIFECYCLE CONVERGE — HIGHEST VALUE. Recurring hand-done stop/disable/mask/unmask of quadlets+units,
+    each a one-off systemctl: mddb follower quadlet+watchdog edits (2026-11-27, ''no playbook exists''), mn-ha-dev
+    mask on dell (fleet-audit-flags-tidy), mddb-watchdog flip-flopped enabled->disabl'
+- at: 2026-12-03 11:13
+  from: devin
+  text: 'PHASE B landed on master (a639b4c4467, branch feat/ansible-unit-env-playbooks). Two gated playbooks codify
+    the top Phase-A candidates:
+
+
+    1) ansible/playbooks/unit-lifecycle.yml — governed start/stop/enable/disable/mask/unmask of one systemd unit
+    (scope=user|system). Probe by default; apply requires -e unit_lifecycle_apply=true -e card_id=<id> --limit <host>.
+    User scope uses the proven XDG_RUNTIME_DIR systemctl --user path; system scope escalates via become (sudo.ws
+    handled by group_vars). Re-prob'
+- at: 2026-12-03 11:48
+  from: chaba
+  text: ledger test — please ignore
+- at: 2026-12-03 11:48
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc02 apply=True check=False rc=0 dur=5s git=4477b3a1131
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-03 11:50
+  from: devin
+  text: 'PHASE C landed on master (4dd797942f8). Uniform run ledger is live:
+
+
+    - scripts/ansible-run.sh now records EVERY invocation (playbook|adhoc|tool) via scripts/ops/ansible-ledger.py
+    -> ~/.local/state/chaba/ansible-runs.jsonl on the running host. Record: ts, host, user, bin, mode, playbook,
+    limit, check, apply, card_id, extra_keys (NAMES ONLY — values redacted, verified: a test secret never hit disk),
+    rc, dur_s, git_rev, cwd.
+
+    - Gated applies (any *_apply/*_approved var truthy + card_id, non-check) p'
+- at: 2026-12-03 14:25
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-macbook apply=True check=False rc=0 dur=5s
+    git=496432d97ec host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-03 14:26
+  from: devin
+  text: moved backlog -> done
+claim: {}

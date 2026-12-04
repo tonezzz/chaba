@@ -1,0 +1,226 @@
+---
+# fleet-restic role — converge the daily fleet restic backup client on a host.
+#
+# Installs (all user-level, no sudo):
+#   - ~/.local/bin/fleet-restic-backup.sh   (src: playbook var
+#     fleet_restic_script_src -> scripts/ops/fleet-restic-backup.sh)
+#   - ~/.config/systemd/user/fleet-restic-backup.{service,timer}
+#   - ~/.config/secrets/restic-fleet.env   (RESTIC_REPOSITORY +
+#     FLEET_RESTIC_FULL_HOME lines only — RESTIC_PASSWORD is NEVER
+#     templated; the file must already exist with the password or the
+#     role fails loudly)
+#
+# Default (no -e) is a read-only report of what would change.
+
+- name: Refuse to run without a repo name
+  ansible.builtin.assert:
+    that:
+      - restic_repo_name | length > 0
+    fail_msg: "restic_repo_name is empty — set it in host vars."
+
+- name: Preflight — restic binary present (PATH or ~/.local/bin)?
+  ansible.builtin.shell: |
+    set -o pipefail
+    command -v restic || { [ -x "$HOME/.local/bin/restic" ] && echo "$HOME/.local/bin/restic"; } || true
+  args:
+    executable: /bin/bash
+  register: restic_bin_check
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Preflight — restic-fleet.env exists (password must be provisioned)?
+  ansible.builtin.stat:
+    path: "{{ restic_env_file }}"
+  register: restic_env_stat
+
+- name: Preflight — RESTIC_PASSWORD present in env file?
+  ansible.builtin.command:
+    argv: [grep, -c, '^RESTIC_PASSWORD=.\+', "{{ restic_env_file }}"]
+  register: restic_pw_grep
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: restic_env_stat.stat.exists
+
+- name: Report preflight state
+  ansible.builtin.debug:
+    msg: >-
+      host={{ inventory_hostname }} repo={{ restic_repo_host }}:{{
+      restic_repo_base }}/{{ restic_repo_name }};
+      restic={{ 'present' if (restic_bin_check.stdout | trim | length > 0) else 'MISSING' }};
+      env={{ 'present' if restic_env_stat.stat.exists else 'MISSING' }};
+      password={{ 'set' if (restic_pw_grep.stdout | default('0') | int > 0)
+      else 'MISSING' }};
+      full_home={{ restic_full_home | bool }};
+      calendar={{ restic_timer_calendar }}.
+  check_mode: false
+
+- name: Fail if the env file or password is missing (provision manually first)
+  ansible.builtin.assert:
+    that:
+      - restic_env_stat.stat.exists
+      - (restic_pw_grep.stdout | default('0') | int > 0)
+    fail_msg: >-
+      {{ restic_env_file }} must exist and contain RESTIC_PASSWORD before
+      converge — provision the repo password manually (it is intentionally
+      not managed by this role), then re-run.
+  when: restic_apply | bool
+
+- name: Ensure user bin + systemd + log dirs exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ restic_bin_dir }}"
+    - "{{ restic_systemd_user_dir }}"
+    - "{{ restic_log_dir }}"
+  when: restic_apply | bool
+
+- name: Install fleet-restic-backup.sh (canonical scripts/ops copy)
+  ansible.builtin.copy:
+    src: "{{ fleet_restic_script_src }}"
+    dest: "{{ restic_script_dest }}"
+    mode: "0755"
+  when: restic_apply | bool
+  register: restic_script
+
+- name: Install fleet-restic-backup.service
+  ansible.builtin.template:
+    src: fleet-restic-backup.service.j2
+    dest: "{{ restic_systemd_user_dir }}/fleet-restic-backup.service"
+    mode: "0644"
+  when: restic_apply | bool
+  register: restic_service
+
+- name: Install fleet-restic-backup.timer
+  ansible.builtin.template:
+    src: fleet-restic-backup.timer.j2
+    dest: "{{ restic_systemd_user_dir }}/fleet-restic-backup.timer"
+    mode: "0644"
+  when: restic_apply | bool
+  register: restic_timer
+
+- name: Converge RESTIC_REPOSITORY line in restic-fleet.env
+  ansible.builtin.lineinfile:
+    path: "{{ restic_env_file }}"
+    regexp: '^RESTIC_REPOSITORY='
+    line: "RESTIC_REPOSITORY=sftp:{{ restic_repo_user }}@{{ restic_repo_host }}:{{ restic_repo_base }}/{{ restic_repo_name }}"
+    mode: "0600"
+  when: restic_apply | bool
+  register: restic_env_repo
+
+- name: Converge FLEET_RESTIC_FULL_HOME=1 when full-home backup is enabled
+  ansible.builtin.lineinfile:
+    path: "{{ restic_env_file }}"
+    regexp: '^FLEET_RESTIC_FULL_HOME='
+    line: "FLEET_RESTIC_FULL_HOME=1"
+    mode: "0600"
+  when:
+    - restic_apply | bool
+    - restic_full_home | bool
+  register: restic_env_fullhome
+
+- name: Remove FLEET_RESTIC_FULL_HOME line when full-home backup is disabled
+  ansible.builtin.lineinfile:
+    path: "{{ restic_env_file }}"
+    regexp: '^FLEET_RESTIC_FULL_HOME='
+    state: absent
+  when:
+    - restic_apply | bool
+    - not (restic_full_home | bool)
+  register: restic_env_fullhome
+
+- name: Reload user systemd when units changed
+  ansible.builtin.command: systemctl --user daemon-reload
+  when:
+    - not ansible_check_mode
+    - restic_apply | bool
+    - (restic_service is changed) or (restic_timer is changed)
+  changed_when: true
+
+- name: Enable and start fleet-restic-backup.timer
+  ansible.builtin.command: systemctl --user enable --now fleet-restic-backup.timer
+  when:
+    - not ansible_check_mode
+    - restic_apply | bool
+  register: restic_enable
+  changed_when: "'Created symlink' in (restic_enable.stdout | default('') + restic_enable.stderr | default(''))"
+  failed_when: false
+
+- name: Show timer schedule after converge
+  ansible.builtin.command: systemctl --user list-timers fleet-restic-backup.timer --no-pager
+  when:
+    - not ansible_check_mode
+    - restic_apply | bool
+  changed_when: false
+  failed_when: false
+  register: restic_listtimers
+
+- name: Report list-timers output
+  ansible.builtin.debug:
+    var: restic_listtimers.stdout_lines
+  when:
+    - not ansible_check_mode
+    - restic_apply | bool
+    - restic_listtimers is not skipped
+
+# --- /etc snapshot (system units, become) — feeds host-etc-snapshot.tar.gz
+# into the same restic repo via the backup script's PATHS check. ---
+
+- name: Ensure /var/backups exists (root)
+  ansible.builtin.file:
+    path: /var/backups
+    state: directory
+    mode: "0755"
+  become: true
+  when:
+    - restic_apply | bool
+    - restic_etc_snapshot | bool
+
+- name: Install etc-snapshot.service (system)
+  ansible.builtin.template:
+    src: etc-snapshot.service.j2
+    dest: /etc/systemd/system/etc-snapshot.service
+    mode: "0644"
+  become: true
+  when:
+    - restic_apply | bool
+    - restic_etc_snapshot | bool
+  register: restic_etc_service
+
+- name: Install etc-snapshot.timer (system)
+  ansible.builtin.template:
+    src: etc-snapshot.timer.j2
+    dest: /etc/systemd/system/etc-snapshot.timer
+    mode: "0644"
+  become: true
+  when:
+    - restic_apply | bool
+    - restic_etc_snapshot | bool
+  register: restic_etc_timer
+
+- name: Reload systemd + enable etc-snapshot.timer when units changed
+  ansible.builtin.systemd:
+    name: etc-snapshot.timer
+    state: started
+    enabled: true
+    daemon_reload: true
+  become: true
+  when:
+    - not ansible_check_mode
+    - restic_apply | bool
+    - restic_etc_snapshot | bool
+    - (restic_etc_service is changed) or (restic_etc_timer is changed)
+
+- name: Run etc-snapshot.service once so the tarball is fresh
+  ansible.builtin.systemd:
+    name: etc-snapshot.service
+    state: started
+  become: true
+  when:
+    - not ansible_check_mode
+    - restic_apply | bool
+    - restic_etc_snapshot | bool
+    - (restic_etc_service is changed) or (restic_etc_timer is changed)

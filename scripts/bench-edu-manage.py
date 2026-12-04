@@ -105,8 +105,8 @@ def load_loop_gate():
         return None
 
 CORPUS = REPO / "scripts" / "bench-edu-corpus.json"
-CURRENT_MODEL = "gemini-3.5-flash-lite"
-JUDGE_MODEL = "gemini-3.5-flash-lite"
+CURRENT_MODEL = os.environ.get("ADA_CURRENT_MODEL", "gemini-3.5-flash-lite")
+JUDGE_MODEL = os.environ.get("ADA_JUDGE_MODEL", "gemini-3.5-flash-lite")
 OR_BASE = "https://openrouter.ai/api/v1"
 OR_MODEL = "openrouter/free"  # OpenClaw's stated primary
 OR_PINNED_MODEL = "nvidia/nemotron-3.5-super-vl:free"  # OPS-0827 A/B pin
@@ -1385,6 +1385,19 @@ def aggregate(lane_name, task_scores, task_recs):
     }
 
 
+def _using_gateway() -> bool:
+    base = os.environ.get("GEMINI_BASE_URL", "").rstrip("/")
+    return bool(base) and not base.startswith(gemini_rest.DIRECT_BASE)
+
+
+def _gateway_key() -> str | None:
+    return load_secret(
+        ("LITELLM_KEY_CHABA", "LITELLM_KEY", "GEMINI_API_KEY"),
+        env_files=("~/.config/secrets/litellm-keys.env",
+                   "~/.config/secrets/litellm-ada.env",
+                   "~/.config/secrets/litellm.env"))
+
+
 def main():
     ap = argparse.ArgumentParser(
         description=__doc__,
@@ -1495,8 +1508,13 @@ def main():
     if args.limit:
         tasks = tasks[: args.limit]
 
-    gkey = load_secret(("GEMINI_API_KEY_FREE", "GEMINI_API_KEY",
-                        "GOOGLE_API_KEY"))
+    if _using_gateway():
+        # LiteLLM virtual key, not a Google key. Do not let
+        # GEMINI_API_KEY_FREE win when GEMINI_BASE_URL points at hub.
+        gkey = _gateway_key()
+    else:
+        gkey = load_secret(("GEMINI_API_KEY_FREE", "GEMINI_API_KEY",
+                            "GOOGLE_API_KEY"))
     orkey = load_secret(("OPENROUTER_API_KEY",),
                         env_files=("~/.config/secrets/openrouter.env",
                                    "~/.config/secrets/litellm-keys.env",

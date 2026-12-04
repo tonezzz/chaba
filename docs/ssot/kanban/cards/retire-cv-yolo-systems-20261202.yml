@@ -1,0 +1,64 @@
+id: retire-cv-yolo-systems-20261202
+title: Retire computer-vision YOLO systems
+column: backlog
+updated: 2026-12-03 19:29
+brief: Tony directed retirement of all computer-vision YOLO services and user-facing features for now; preserve
+  source, models, config snapshots and history so the project can be revived later. Archive all YOLO development
+  cards after live retirement is verified.
+priority: high
+program: infrastructure
+tags:
+- yolo
+- retirement
+spec: Retire YOLO detector and YOLO gesture/camera features across Omen, idc03, mn01, HA and public web surfaces.
+  Stop/disable/remove user units through Ansible after preflight and preserve exact restore configs. Retire HA REST/template
+  sensors, helper/script/automation and YAML dashboard view. Replace /apps/yolo public routes with explicit 410
+  and remove YOLO entry points from gesture, VCast, Camwall, Ada card and app catalog. Leave MediaPipe, non-YOLO
+  camera services, input-bridge, gesture-relay and open-jev/YOLO LLM alias untouched. Archive all related cards
+  through board-api; publish verified retirement summary to Wiki/Education. Do not delete source, model weights,
+  camera data or historical card YAML.
+ref: OPS-1645
+comms:
+- at: 2026-12-02 17:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-02 17:41
+  from: devin
+  text: 'Baseline: tony-omen yolo-detect/yolo-gesture active (local /detect and /pointer return 200); idc03 yolo-gesture
+    disabled/inactive; mn01 yolo-xiaomi and yolo-ipad-1/2 enabled/inactive; tony-dell has no units. Public /apps/yolo
+    page returns 200 while API returns 502. HA automation is off, but REST/template entities, script, and desktop-caster
+    Yolo view still exist. Retirement preserves source/models and unrelated MediaPipe, camera, input-bridge, gesture-relay
+    and open-jev/YOLO LLM service. code-de'
+- at: 2026-12-02 17:44
+  from: devin
+  text: 'Decision receipt: HA YAML removal will use anchored stdlib text transforms to preserve comments/style and
+    assert one exact match per item; Jev choice backend jevos chose it (confidence 0.777), but Noul gates collapsed
+    at p=0.005207 ×3 and returned gates-ood-suspect (jev-student OOD); gates are unusable, not clearance.'
+- at: 2026-12-02 17:46
+  from: devin
+  text: The board-api has no honest archive path for unfinished tasks (archive requires done+verified); adding a
+    narrowly scoped retire action is necessary to remove suspended work without falsifying completion. Jev choice
+    picked add-retire-action (0.791); Noul gates collapsed at p=0.00488 x3 (OOD-suspect), so the gate is unusable;
+    preserve existing archive behavior and reject running work.
+- at: 2026-12-02 19:12
+  from: devin
+  text: 'Design specifics for the retire action (from parallel session review of board-api archive mechanics):
+
+
+    REUSE, dont fork: /action do=archive already exists — do_archive() gate (column=done + verified + age SLA +
+    no open requests) then _archive_move() file-move to cards/archive/ + comms + cached _archive_index. Add "retire"
+    to ACTIONS (~line 346) + do_retire() gate as a SIBLING, same mover.
+
+
+    GATE: allow from backlog/doing/review; REJECT column=done (use normal archive) and action.status running/qu'
+- at: 2026-12-03 19:19
+  from: chaba
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
+- at: 2026-12-03 19:29
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
+action:
+  sweep:
+    stalled_claim: 2026-12-03 19:19

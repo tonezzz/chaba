@@ -1,0 +1,36 @@
+{
+    "artifacts": [],
+    "card_id": "timer-alert-tony-omen-cam-frame-refresh",
+    "checks": [
+        {
+            "detail": "rc=3",
+            "evidence": "systemctl --user status cam-frame-refresh.service --no-pager -l",
+            "id": "systemd_status",
+            "ok": false
+        },
+        {
+            "detail": "1 lines captured",
+            "evidence": "journalctl --user -u cam-frame-refresh.service -n 200 --no-pager",
+            "id": "journal_tail",
+            "ok": true
+        },
+        {
+            "detail": "0 timer line(s)",
+            "evidence": "systemctl --user list-timers cam-frame-refresh.service",
+            "id": "timer_info",
+            "ok": true
+        }
+    ],
+    "classification": "unknown",
+    "collected_at": "2026-12-03T15:20:42+07:00",
+    "collector": "ansible/playbooks/triage-timer-alert.yml",
+    "confidence": "low",
+    "host": "tony-omen",
+    "job_id": null,
+    "next_green_run_required": true,
+    "recommended_actions": [],
+    "schema": "chaba.card-evidence/v1",
+    "status": "failed",
+    "summary": "-- No entries --",
+    "unit": "cam-frame-refresh.service"
+}

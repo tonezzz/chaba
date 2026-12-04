@@ -199,8 +199,10 @@ class TestStalenessSweep(unittest.TestCase):
 class TestMergeProposals(unittest.TestCase):
     def _doc(self, key, status="draft", source="extract", meta=None,
              body="fact body"):
+        from datetime import date, timedelta
+        recent = (date.today() - timedelta(days=3)).isoformat()
         m = {"status": [status], "source": [source],
-             "last_verified": ["2026-11-18"], "valid_from": ["2026-11-18"]}
+             "last_verified": [recent], "valid_from": [recent]}
         if meta:
             m.update(meta)
         return {"key": key, "contentMd": body, "meta": m}

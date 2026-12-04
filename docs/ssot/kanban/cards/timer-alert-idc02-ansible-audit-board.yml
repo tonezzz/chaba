@@ -1,14 +1,14 @@
 id: timer-alert-idc02-ansible-audit-board
 title: Timer ansible-audit-board on idc02 failing
-column: done
-updated: 2026-11-26 20:37
+column: backlog
+updated: 2026-12-04 06:57
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (11-26 06:31) of `ansible-audit-board.service` on `idc02` result=exit-code — investigate journal:
-  `journalctl --user -u ansible-audit-board.service` on the host. See CMS `timer-timeline-idc02`.'
+note: 'Last run (11-26 06:31) of `ansible-audit-board.service` on `idc02` result=exit-code — investigate
+  journal: `journalctl --user -u ansible-audit-board.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: AUD-1420
 comms:
 - at: 2026-11-26 06:34
@@ -56,5 +56,24 @@ comms:
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-12-04 06:47
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-04 06:47
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-04 06:33) of `ansible-audit-board.service` on `idc02`
+    result=exit-code — investigate journal: `journalctl --user -u ansible-audit-board.service` on the
+    host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-04 06:57
+  from: devin
+  text: '[still suspicious] Last run (12-04 06:33) of `ansible-audit-board.service` on `idc02` result=exit-code
+    — investigate journal: `journalctl --user -u ansible-audit-board.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-04 07:34
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
 action:
   status: done
+spec: Investigate why `ansible-audit-board.service` failed with an exit-code on host idc02 by checking
+  the user journal via `journalctl --user -u ansible-audit-board.service`. Note that the runner-agent
+  on target hosts may need redeployment from the chaba repo if drifted. The done-condition is verified
+  when the audit service successfully completes its run without exit-code errors on idc02.

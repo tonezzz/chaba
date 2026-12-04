@@ -1,7 +1,7 @@
 id: fleet-health-check-playbook
 title: fleet-health playbook — systemd failed units, timers, disk, zram drift checks
-column: doing
-updated: 2026-12-02 17:14
+column: done
+updated: 2026-12-02 17:40
 brief: 'Extend drift-audit from config-drift to health-drift: assert failed units=0, key timers active, disk<threshold,
   zram present per host. Same report-mode + DRIFT-AUDIT pattern as wifi-profiles.yml.'
 priority: medium
@@ -18,3 +18,15 @@ comms:
 - at: 2026-12-02 17:14
   from: tony
   text: card captured via board-api
+- at: 2026-12-02 17:40
+  from: devin
+  text: 'DONE 2026-12-02 — committed 3e7bd7817ff on master. ansible/playbooks/fleet-health.yml: systemctl --failed
+    (system), / disk%, zram presence, MemAvailable — DRIFT-AUDIT verdict per host, 7 AUDITS entries in config-drift-audit.py.
+    Scope note: timers/user-jobs deliberately excluded — job-health-sweep owns those via journal (systemctl --user
+    is unreliable over ansible SSH). mn01/con01 vars.yml set health_expect_zram:false (no swap by design). First
+    run caught real drift — failed units on omen/macbook'
+- at: 2026-12-02 17:40
+  from: devin
+  text: closed by devin
+action:
+  status: done

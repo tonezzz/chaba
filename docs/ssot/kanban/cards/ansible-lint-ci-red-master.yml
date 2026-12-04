@@ -1,0 +1,35 @@
+id: ansible-lint-ci-red-master
+title: ansible-lint CI red on master — jinja[invalid] false positive on host_vars
+column: done
+updated: 2026-12-04 10:38
+priority: medium
+tags:
+- ansible
+- ci
+- lint
+spec: 'ansible-lint workflow fails on EVERY recent run (master x2 + all branches since ~2026-12-02) — the gate gives
+  false signal on every PR.
+
+
+  Root cause (reproduced locally with ansible-lint 26.11.1 + pinned collections): fatal jinja[invalid] — ansible-lint
+  parses YAML strings as Jinja, and inventory/host_vars/idc02/vars.yml embeds a markdown request doc containing
+  {{#cargo_declare}} wiki syntax -> syntax error. 3 failures total, all pre-existing, none from PR content (PR #282''s
+  playbook lints clean standalone).
+
+
+  Fix options: (a) exclude inventory/host_vars/ from lint scope in .ansible-lint exclude_paths — host_vars are data,
+  not playbooks; (b) move the embedded markdown doc out of vars.yml into a non-linted location; (c) escape the {{
+  }} in the doc. Recommend (a) — host_vars legitimately contain arbitrary text.
+
+
+  Done when: ansible-lint workflow green on master.'
+ref: OPS-1684
+comms:
+- at: 2026-12-03 11:44
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-04 10:38
+  from: devin
+  text: closed by devin
+action:
+  status: done

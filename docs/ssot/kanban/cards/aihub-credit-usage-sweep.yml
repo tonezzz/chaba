@@ -1,0 +1,44 @@
+id: aihub-credit-usage-sweep
+title: AI Hub credit/usage sweep — restore command channel, 6h captures of AI Studio/GCP/Devin billing surfaces
+column: review
+updated: 2026-12-04 12:10
+brief: Standardize the AI Studio rate-limit + credit/usage check flow through the AI Hub extension command channel
+  on tony-dell chrome, on a 6h timer.
+priority: high
+tags:
+- ai-hub
+- ops
+- tony-dell
+spec: 'Tony request 2026-12-04: ''add this to ansible as a standard procedure to check it. also other credit/usage
+  check flow.'' Chosen: fix AI Hub extension lane; all four surfaces; every 6h.
+
+
+  State found: extension command-polling code (+481 lines) sits UNCOMMITTED in tony-omen exec checkout since 2026-11-26
+  (card OPS-1653 tangle). It ran live Nov 27-30 + Dec 1-2 (dumps prove it), then repo-sync reverted dell''s copy
+  and dumps stopped 2026-12-02. Dell bridge config.json already has all recipes (gemini_rate_limits, gcp_billing,
+  gcp_quotas, devin_usage*) and allow_hosts.
+
+
+  Work: (1) commit extension files to master, (2) write scripts/ops/aihub-credit-usage-sweep.py (enqueue navigate_capture
+  x4 -> wait -> parse dumps -> exit 0/1/2/3), (3) ssot.jobs.yml entry on tony_dell 6h via render-jobs.py, (4) reload
+  extension in dell chrome (restart or chrome://extensions), (5) ansible convergence per ansible-first.'
+ref: OPS-1721
+comms:
+- at: 2026-12-04 10:50
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-04 12:10
+  from: devin
+  text: 'DONE (verified end-to-end 2026-12-04 ~12:07):
+
+
+    1. Extension command channel live on tony-dell chrome — root cause was Chrome ScriptCache serving a stale Dec-2
+    pre-command-channel SW script; fixed via chrome://extensions → Update (forced SW re-register). Polls /commands
+    every 60s, acks every command with outcome.
+
+    2. scripts/ops/aihub-credit-usage-sweep.py ran live: 4 navigate_capture cmds consumed in ~95s, exit 2 (crit)
+    — gemini_rate_limits CRIT (Tier2 Ada paid, prepay credits depleted), gcp_bill'
+- at: 2026-12-04 12:10
+  from: tony
+  text: moved backlog -> review
+review_kind: verify

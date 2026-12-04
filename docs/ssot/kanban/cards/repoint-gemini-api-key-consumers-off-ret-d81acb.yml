@@ -1,7 +1,7 @@
 id: repoint-gemini-api-key-consumers-off-ret-d81acb
 title: Repoint GEMINI_API_KEY consumers off retired key (devin-bank-distill, yt-live, bench)
-column: backlog
-updated: 2026-12-02 17:26
+column: review
+updated: 2026-12-03 11:14
 help: Pick repoint target per consumer; card stays manual until Tony chooses.
 ref: ADA-1644
 comms:
@@ -12,3 +12,40 @@ comms:
     — key required), (2) yt-live.sh subtitle-translation path (line ~576 unconditional source), (3) adobe-stock
     inbox-processor.py (graceful), (4) manual bench scripts (bench-edu-manage, micro-bench, bench-recall, voice-bench).
     DECISION NEEDED: repoint to (a)'
+- at: 2026-12-03 10:50
+  from: devin
+  text: 'DECISION-ASSIST 10:50 — researched all four consumers, recommendation below. KEY FACT: consumers split
+    into two camps. (1) distill-devin-bank.py uses scripts/ada/gemini_rest.py which natively supports GEMINI_BASE_URL
+    -> LiteLLM gateway (x-goog-api-key header auth verified live: gateway answers proper LiteLLM errors, routing
+    works). Runs on con01 weekly. (2) yt-live.sh -> yt-vtt-translate.py HARDCODES generativelanguage.googleapis.com
+    + ?key= query param — GEMINI_BASE_URL does NOT cover it; needs'
+- at: 2026-12-03 11:14
+  from: devin
+  text: 'ADA-1644 option (a) IMPLEMENTED + verified live (2026-12-03).
+
+
+    SHIPPED:
+
+    - PR #283 (4b05100): yt-vtt-translate.py honors GEMINI_BASE_URL + x-goog-api-key header auth (same convention
+    as gemini_rest.py). Deployed to ~/.local/bin on tony-omen + tony-dell; repo exec checkouts pick it up via chaba-repo-sync.
+
+    - PR #284 (3297206): ssot.jobs.yml devin-bank-distill env_file converged to litellm-chaba.env — live con01 unit
+    already used it; manifest would have reverted to the retired key on next render.
+
+    - '
+- at: 2026-12-03 11:14
+  from: chaba
+  text: classified as devin (kw:repoint conf 1.00)
+- at: 2026-12-03 11:14
+  from: devin
+  text: queued for processing
+- at: 2026-12-03 11:14
+  from: devin
+  text: moved backlog -> review
+action:
+  type: dispatch
+  status: queued
+  lane: devin
+  lane_source: kw
+claim: {}
+review_kind: verify

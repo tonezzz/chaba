@@ -1,0 +1,30 @@
+id: timer-alert-tony-dell-podman-lock-watchdog
+title: Timer podman-lock-watchdog on tony-dell disabled
+column: backlog
+updated: 2026-12-03 12:17
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`podman-lock-watchdog.timer` on `tony-dell` is disabled but expected active (audit census / critical
+  list). Deliberate? If not: `systemctl --user enable --now podman-lock-watchdog.timer`. See CMS `timer-timeline`.'
+ref: OPS-1686
+comms:
+- at: 2026-12-03 12:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-03 12:17
+  from: devin
+  text: '[still suspicious] `podman-lock-watchdog.timer` on `tony-dell` is disabled but expected active
+    (audit census / critical list). Deliberate? If not: `systemctl --user enable --now podman-lock-watchdog.timer`.
+    See CMS `timer-timeline`.'
+- at: 2026-12-03 13:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: The goal is to ensure `podman-lock-watchdog.timer` is active on `tony-dell`. The runner will target
+  host `tony-dell` to check the current status of `podman-lock-watchdog.timer`. If found to be deliberately
+  disabled per the audit census / critical list or CMS `timer-timeline`, the runner leaves it and closes
+  the card. Otherwise, the runner executes `systemctl --user enable --now podman-lock-watchdog.timer`
+  to bring it active. The done-condition is verified when `systemctl --user is-active podman-lock-watchdog.timer`
+  returns active or the state is confirmed as a deliberate exception.

@@ -1,0 +1,35 @@
+id: llm-key-residuals-omen-dell-leaked-gemin-10d1c8
+title: llm-key residuals — omen/dell leaked gemini …dRUCiA rotation + macbook fable txt probe
+column: backlog
+updated: 2026-12-03 17:08
+priority: high
+tags:
+- secrets
+- security
+- llm-keys
+spec: 'SEC-1696 residuals found by the verify_only pass on llm-key-hygiene-dead-keys-cleanup-df40a4 (2026-12-03).
+  Both need a vault-capable controller (tony-dell/idc03) — con01 dispatch cannot decrypt vaults.
+
+
+  1. LEAKED gemini free/dev key …dRUCiA still sits in omen/dell slots. PR #291 (bc807ac) rotated idc03 slots to
+  fresh …2K7CmQ but explicitly deferred omen/dell copies (ssot.secrets.yml gemini-ada note: "omen/dell copies of
+  …dRUCiA still pending rotation"). The key leaked in a 2026-09-21 transcript — live copies on two hosts are a security
+  residual. Rotate the …2K7CmQ value (or mint another) into every omen/dell slot carrying it (enumerate via secrets_vault:
+  ada-dev.env, ada-kk-dev.env, mddb-gemini.env FREE_KEYS_*, gemini-keys.env, chaba-guest.env, ada-pi-pwa.env GEMINI_API_KEY),
+  secrets-converge --limit tony-omen:tony-dell, restart consumers, then DELETE …dRUCiA in AI Studio to kill all
+  copies fleet-wide.
+
+
+  2. tony-macbook devnest-branch-code-fable-202611.txt (raw slot, consumers=[]) — same filename removed from tony-dell+tony-omen
+  in PR #291 as dead OR key …6ecbd2/…00735b; the macbook copy was never probed (raw vault slot; the 2026-12-03 fleet
+  verify covered 5 hosts). Probe via ansible-vault view + OR /api/v1/auth/key; if dead and consumer-free remove
+  slot from tony-macbook/vars.yml + vault entry + live file (same pattern as PR #291).
+
+
+  DONE WHEN: no vault slot on any host holds …dRUCiA; macbook fable slot resolved (removed or documented-live with
+  reason); verify-llm-keys.yml --limit tony-omen:tony-dell:tony-macbook clean; ssot.secrets.yml updated.'
+ref: SEC-1706
+comms:
+- at: 2026-12-03 17:08
+  from: devin
+  text: card captured via board-api

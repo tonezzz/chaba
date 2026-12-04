@@ -1,0 +1,160 @@
+id: adhoc-timer-fleet-codify
+title: Codify ~60 ad-hoc fleet timers into ssot.jobs.yml / owning playbooks (OPS-1680 leftover)
+column: done
+updated: 2026-12-03 15:11
+brief: Timer census found ~60 hand-installed systemd timers with no ssot.jobs.yml entry; fleet-duplicated ones (runner-tools-converge
+  x5, devin-watchdog x4, fleet-restic x3...) drift invisibly. Reconcile per-timer ownership, codify the fleet set,
+  install via render-jobs.py.
+priority: medium
+tags:
+- ansible
+- systemd
+- ssot-jobs
+- ops-1680
+spec: 'From OPS-1680 phase-A sweep (2026-12-03): ssot.audit.hosts.yml timer census (2026-11-27) declared ~60 ''ad-hoc
+  fleet timer'' units — systemd timers living on hosts with NO ssot.jobs.yml job entry and no owning playbook. They
+  were hand-installed per host, so schedule/content drift is invisible to render-jobs.py and converge-check.
+
+
+  Fleet-duplicated (same timer hand-installed on multiple hosts — worst drift surface): runner-tools-converge.timer
+  x5, devin-taskdir-prune.timer x4, devin-watchdog.timer x4, fleet-restic-backup.timer x3, chaba-render-memory.timer
+  x3, chaba-repo-sync.timer x3, ada-ocb-bridge-sync.timer x2, kk-mac-model-status.timer x2. Spot-verified ZERO ssot.jobs.yml
+  refs for devin-watchdog, runner-tools-converge, fleet-restic-backup, chaba-render-memory, chaba-repo-sync, ada-ocb-bridge-sync,
+  kk-mac-model-status, yomi-fetch, board-statics-sync (153 jobs exist; these aren''t among them).
+
+
+  Some already have partial install paths — reconcile before codifying: runner-tools-converge has ansible/playbooks/install-runner-tools-converge.yml;
+  runner-agent has agent-runner.yml/deploy-runner-agent.yml; chaba-repo-sync is described in AGENTS.md exec-checkout
+  sync. The question per timer is which canonical owner it SHOULD have: ssot.jobs.yml job (render-jobs.py), an ansible
+  playbook, or documented host-local exception.
+
+
+  PHASES:
+
+  1. Reconcile — for every ''ad-hoc fleet timer'' entry in ssot.audit.hosts.yml, determine true management path
+  today (job entry that should have rendered it / playbook / orphan hand-install). Output: per-timer verdict table
+  on this card.
+
+  2. Codify — add ssot.jobs.yml entries for fleet-duplicated timers that should be job-rendered (check how host:/fleet
+  scoping works in the schema first; per-host variants where schedules differ). Keep genuinely host-local timers
+  as documented exceptions in the audit file.
+
+  3. Install + retire — render-jobs.py --host <h> --ids <ids> --install per affected host; verify each new unit
+  active+enabled; disable/remove the hand-installed duplicates (unit-lifecycle.yml now exists for the disable/mask
+  step — gated, card_id=this card).
+
+  4. Close the loop — update ssot.audit.hosts.yml timer notes (ad-hoc -> job-rendered/playbook-managed) so the census
+  stops flagging them.
+
+
+  Done when: every timer in the 2026-11-27 census has a declared owner; fleet-duplicated timers render from ssot.jobs.yml;
+  zero timers exist only as undocumented hand-installs; audit file reflects reality.
+
+
+  Constraints: do NOT mass-install — phase 3 goes host-by-host with verification; timers that are intentionally
+  host-local (laptop sleep/off-net classes) stay exceptions; secrets/env contracts for each job must match what
+  the hand-installed unit actually used (diff unit files before assuming).'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: free_lane
+  lane_source: kw
+  runner: con01
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-03 14:59
+  verified: true
+comms:
+- at: 2026-12-03 14:26
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-12-03 14:26
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-03 14:26
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.95 > 0.7)'
+- at: 2026-12-03 14:26
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-03 14:26
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-03 14:26
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-03 14:27
+  from: con01
+  text: claimed
+- at: 2026-12-03 14:29
+  from: chaba
+  text: started devin-task-20261203-142856-from-ops-1680-phase-a-sweep-20 on con01 (dispatch)
+- at: 2026-12-03 14:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only,
+    c; Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but ome; kanban-sync''s schedule
+    is owned by ssot.jobs.yml via render-jobs.py — containeri; [fleet-health-check-playbook] DONE 2026-12-02 — committed
+    3e7bd7817ff on master.; [ansible-fleet-service-drift] CENSUS REFRESH LANDED + VERIFIED 2026-11-27: commi; [camwall-retire-to-wiki]
+    primer injected 8 lesson(s): no chab'
+- at: 2026-12-03 14:29
+  from: devin
+  text: dispatch started — reconciling ad-hoc fleet timers census
+- at: 2026-12-03 14:55
+  from: devin
+  text: 'DONE (phases 1,2,4 + phase-3 runbook). All 76 census timers now have declared owners: 56 new ssot.jobs.yml
+    entries (fleet set: runner-tools-converge x7, taskdir-prune +3, watchdog x3, render-memory x3, repo-sync x5,
+    kk-mac-status x2, ocb-bridge idc02 + verified single-host timers), 4 playbook-managed (fleet-restic x5 hosts
+    via fleet-restic.yml role; runner-agent via agent-runner.yml — deliberately not jobs), 8 system-scope exceptions,
+    3 unverified macbook, 1 RETIRE (dell ada-ocb-bridge-sync — Ex'
+- at: 2026-12-03 14:59
+  from: chaba
+  text: 'merge-sweep: devin-task-20261203-142856-from-ops-1680-phase-a-sweep-20 no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-03 14:59
+  from: chaba
+  text: 'merge-sweep: merged 2516521f (dispatch/20261203-142856-from-ops-1680-phase-a-sweep-20 from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261203-142856-from-ops-1680-phase-a-sweep-20.md)
+    — auto-closed'
+- at: 2026-12-03 14:59
+  from: local
+  text: 'pub milestone: card verified: adhoc-timer-fleet-codify on idc03 — merged 2516521f (dispatch/20261203-142856-from-ops-1680-phase-a-sweep-20
+    from con01) -> origin/master — verified — auto- — merged 2516521f (dispatch/20261203-142856-from-ops-1680-phase-a-sweep-20
+    from con01) -> origin/master — verified — auto-closed [evt-43992c10e216e14c]'
+- at: 2026-12-03 14:59
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261203-142856-from-ops-1680-phase-a-sweep-20,
+    branch dispatch/20261203-142856-from-ops-1680-phase-a-sweep-20 on con01'
+- at: 2026-12-03 15:11
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-03 15:11
+  from: chaba
+  text: banked 1158 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-03 15:11
+  from: chaba
+  text: 'branch push failed: fatal: cannot change to ''/home/tony/CascadeProjects/dispatch-wt-20261203-142856-from-ops-1680-phase-a-sweep-20'':
+    No such file or directory'
+- at: 2026-12-03 15:11
+  from: chaba
+  text: 'push failed AND patch-relay failed: bundle: cannot pin session head to a ref — rescue the branch by hand'
+- at: 2026-12-03 15:11
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba/.venv/bin/python -m pytest tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py tests/board/test_queue_time_classify.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_w
+- at: 2026-12-03 15:11
+  from: chaba
+  text: auto-merged a7e99a75 (dispatch/20261203-142856-from-ops-1680-phase-a-sweep-20) → origin/master
+ref: OPS-1691
+claim:
+  since: 2026-12-03 14:27
+auto_close:
+  by: merge-sweep
+  at: 2026-12-03 14:59
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261203-142856-from-ops-1680-phase-a-sweep-20.md

@@ -1,0 +1,123 @@
+id: command-lane-systemone-backoff
+title: 'command_lane: circuit-break /v1/systemone calls on failure (ada-voice)'
+column: done
+updated: 2026-12-03 16:45
+brief: ada-dev shadow-mode command_lane storms a saturated /v1/systemone backend every ~8s with no failure memory
+  — add backoff/circuit breaker.
+priority: medium
+tags:
+- ada-voice
+- jev
+- command-lane
+- retry-storm
+spec: 'Found 2026-12-02/03 during the Jev fleet assessment: ada-dev.service on tony-omen (lab instance, ADA_COMMAND_LANE
+  unset -> shadow mode) fired backend/command_lane.py systemone calls every ~8s into the saturated omen open-jev
+  4b (:8777, max-2 concurrency). Every call returned HTTP 429; journal showed ''command lane systemone call failed:
+  HTTP Error 429'' every ~8-10s for 30+ min. The lane fails soft per-call but has no failure memory, so a saturated
+  backend gets stormed indefinitely.
+
+
+  Mitigated same-day: repointed ada-dev.env ADA_JEV_URL omen:8777 -> idc02:8777 (storm stopped; ~1 timeout/2min
+  vs 429/8s) and repointed noul-gate default to idc02 (chaba db14e467343). But the code has no protection for ANY
+  backend.
+
+
+  Fix: add a circuit breaker / failure backoff around command_lane._systemone callers (classify + pick_entity):
+  after consecutive failures (429/timeout/5xx) suppress model calls for a cooldown (~60s, exponential to a cap),
+  log once per window, reset on first success. Honor Retry-After on 429 if present. Keep fail-soft semantics (return
+  None) — never raise.
+
+
+  Related: ADA_COMMAND_LANE_TIMEOUT_S default is 8s while the 4b lanes take ~19-70s+ per call; ada-kk-dev already
+  sets 30. Consider raising the default or documenting that shadow mode against the 4b needs a bigger budget — with
+  backoff this matters less.
+
+
+  Done when: a unit test shows calls suppressed for the cooldown after injected failures; a live shadow run against
+  a saturated endpoint produces <=1 call per cooldown window; no behavior change on the success path.'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  attempts: 1
+  result: 'exit=0 ers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691203-161335-found-2026-12-02-03-during-the.service:
+    Consumed 2min 29.273s CPU time over 22min 35.960s wall clock time, 1.2G memory peak, 704.4M memory swap peak.'
+  verified: true
+ref: OPS-1674
+comms:
+- at: 2026-12-03 09:53
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-03 16:11
+  from: chaba
+  text: classified as devin (fallback conf 0.16)
+- at: 2026-12-03 16:11
+  from: devin
+  text: queued for processing
+- at: 2026-12-03 16:12
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-03 16:12
+  from: tony-dell
+  text: claimed
+- at: 2026-12-03 16:12
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-03 16:13
+  from: chaba
+  text: started devin-task-25691203-161335-found-2026-12-02-03-during-the on tony-dell (dispatch)
+- at: 2026-12-03 16:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-opencode-v2-upgrade] primer injected 8 lesson(s): [chaba-exec-checkout-idc0;
+    [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: chaba-standard-; [job-auto-health-idc03] [job-health-sweep]
+    NEW failure on idc03: chaba-tony-idea; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: chaba-tony-idea;
+    [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: chaba-tony-idea; [log-shipper-mddb-heartbeat-timeout-fix]
+    FINAL: fix verified '
+- at: 2026-12-03 16:35
+  from: devin
+  text: 'DONE — per-URL circuit breaker inside command_lane._systemone: 3 consecutive counted failures (429/5xx/timeout/transport)
+    suppress calls for exponential cooldown 60s→300s cap, Retry-After honored, one half-open probe/window, success
+    resets, fail-soft None throughout. Verify: 42/42 lane tests + 2070 full suite pass; live shadow run vs always-429
+    stub at ~3Hz: 60 probes → 5 real calls, <=1/window, cooldowns 3→6→12s. Deliverables: backend/command_lane.py,
+    tests/test_command_lane.py (+10 BreakerTest'
+- at: 2026-12-03 16:41
+  from: tony-dell
+  text: 'finished (ok): exit=0 ers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691203-161335-found-2026-12-02-03-du'
+- at: 2026-12-03 16:41
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-03 16:41
+  from: chaba
+  text: 'session-end checkpoint 0fbc447c: 5 leftover file(s) committed'
+- at: 2026-12-03 16:41
+  from: chaba
+  text: banked 99 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-03 16:41
+  from: chaba
+  text: pushed dispatch/25691203-161335-found-2026-12-02-03-during-the to origin
+- at: 2026-12-03 16:41
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 234.4s)
+- at: 2026-12-03 16:41
+  from: chaba
+  text: auto-merged 65c338b7 (dispatch/25691203-161335-found-2026-12-02-03-during-the) → origin/main
+- at: 2026-12-03 16:41
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691203-161335-found-2026-12-02-03-during-the,
+    branch dispatch/25691203-161335-found-2026-12-02-03-during-the'
+- at: 2026-12-03 16:45
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-03 16:12
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-03 16:45
+  note: verified — evidence checks green, closing itself

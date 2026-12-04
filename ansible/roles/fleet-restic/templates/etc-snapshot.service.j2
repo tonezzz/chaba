@@ -1,0 +1,7 @@
+[Unit]
+Description=Snapshot /etc to /var/backups/host-etc-snapshot.tar.gz (fed into fleet restic)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/tar czf /var/backups/host-etc-snapshot.tar.gz --exclude='ssl/private' --exclude='ssl/certs/ssl-cert-snakeoil.pem' /etc
+ExecStartPost=/usr/bin/chmod 644 /var/backups/host-etc-snapshot.tar.gz

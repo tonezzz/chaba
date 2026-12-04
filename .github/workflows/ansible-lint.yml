@@ -28,5 +28,15 @@ jobs:
           pip install ansible ansible-lint
           ansible-galaxy collection install -r requirements.yml
 
+      - name: Provide vault password file for syntax-check
+        # ansible.cfg sets vault_password_file=~/.config/secrets/
+        # ansible-vault-password; ansible-playbook --syntax-check (run by
+        # ansible-lint per playbook) hard-fails when the file is absent.
+        # Content is irrelevant — syntax-check never decrypts vault vars.
+        run: |
+          mkdir -p ~/.config/secrets
+          echo "ci-placeholder" > ~/.config/secrets/ansible-vault-password
+          chmod 600 ~/.config/secrets/ansible-vault-password
+
       - name: Run ansible-lint
         run: ansible-lint

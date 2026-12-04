@@ -1,0 +1,8 @@
+[Unit]
+Description=AI Hub credit/usage sweep (AI Studio + GCP billing/quotas + Devin usage) (job:aihub-credit-usage-sweep, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/ops/aihub-credit-usage-sweep.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/aihub-credit-usage-sweep.py --host tony-dell

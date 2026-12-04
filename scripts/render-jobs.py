@@ -183,6 +183,78 @@ def timer_units(units):
     return sorted(n for n in units if n.endswith(".timer"))
 
 
+AUDIT_SSOT = REPO / "docs/ssot/infrastructure/ssot.audit.hosts.yml"
+
+
+def audit_host_key(host: str) -> str:
+    """ssot.jobs.yml host id -> ssot.audit.hosts.yml hosts: key.
+    The two manifests disagree on separators for the workstation pair
+    (tony_dell -> tony-dell, tony_omen -> tony-omen); every other key is
+    identical."""
+    return host.replace("_", "-")
+
+
+def _expected_entry(name: str, typ: str, job_id: str) -> dict:
+    return {
+        "name": name,
+        "type": typ,
+        "scope": "user",
+        "expected_state": "active",
+        "critical": False,
+        "note": f"derived from ssot.jobs.yml job {job_id}",
+    }
+
+
+def job_expected_services(man, host: str) -> list:
+    """expected_services entries derived from ssot.jobs.yml for one host.
+
+    Rendered units are user-scope: <id>.timer must be active; <id>.service
+    is a oneshot whose contract (per audit-hosts.py) is 'unit file exists,
+    not masked', not 'running'. Hosts with >=1 enabled dispatch:dispatcher
+    job get the chaba-jobs meta-units. enabled:false jobs render nothing
+    and expect nothing — stale units left behind surface as ordinary
+    unexpected-unit drift."""
+    out = []
+    has_dispatcher = False
+    for j in man["jobs"]:
+        if j["host"] != host or not j.get("enabled", True):
+            continue
+        jid = j["id"]
+        if j["dispatch"] == "systemd":
+            out.append(_expected_entry(f"{jid}.timer", "timer", jid))
+            out.append(_expected_entry(f"{jid}.service", "oneshot", jid))
+        elif j["dispatch"] == "dispatcher":
+            has_dispatcher = True
+    if has_dispatcher:
+        out.append(_expected_entry("chaba-jobs.timer", "timer", "dispatcher"))
+        out.append(_expected_entry("chaba-jobs.service", "oneshot", "dispatcher"))
+    return out
+
+
+def merge_expected_services(audit_ssot: dict, man) -> dict:
+    """Merge job-derived expected_services into an ssot.audit.hosts.yml
+    document (mutated in place, also returned for convenience).
+
+    Hand-declared entries win on name collision — they carry the notes,
+    critical flags and expected_state overrides a generated entry cannot
+    know. Generated entries only fill names nobody declared. Hosts in
+    ssot.jobs.yml with no audit block are skipped (nothing to merge
+    into); hosts with hand entries but no jobs are untouched."""
+    hosts = audit_ssot.get("hosts") or {}
+    for jhost in (man.get("config") or {}).get("repo") or {}:
+        blk = hosts.get(audit_host_key(jhost))
+        if blk is None:
+            continue
+        gen = job_expected_services(man, jhost)
+        if not gen:
+            continue
+        hand = blk.get("expected_services") or []
+        hand_names = {e.get("name") for e in hand if isinstance(e, dict)}
+        blk["expected_services"] = hand + [
+            g for g in gen if g["name"] not in hand_names]
+    return audit_ssot
+
+
 def render_host(man, host, ids=None):
     out = {}
     for j in man["jobs"]:
@@ -213,7 +285,23 @@ def main():
                     help="comma-separated job ids — render/install only these "
                          "jobs' unit pairs (dispatcher meta-units excluded)")
     ap.add_argument("--manifest", default=str(MANIFEST))
+    ap.add_argument("--merge-expected-services", action="store_true",
+                    help="write ssot.audit.hosts.yml with job-derived "
+                         "expected_services merged in (AUD-1673) — the "
+                         "consumers' view of 'declared' without hand-"
+                         "editing the audit census")
+    ap.add_argument("--audit", default=str(AUDIT_SSOT),
+                    help="ssot.audit.hosts.yml path for "
+                         "--merge-expected-services")
+    ap.add_argument("--out", default=None,
+                    help="output path for --merge-expected-services — "
+                         "REQUIRED by that mode: the merged doc is a "
+                         "consumer view, never written back over the "
+                         "commented census (yaml round-trip strips "
+                         "every comment)")
     args = ap.parse_args()
+    if args.merge_expected_services and not args.out:
+        ap.error("--merge-expected-services requires --out")
 
     man = load_manifest(args.manifest)
     errs = validate(man)
@@ -223,6 +311,22 @@ def main():
         return 2
     if args.check:
         print(f"OK {len(man['jobs'])} jobs, {len(man['config']['repo'])} hosts")
+        return 0
+
+    if args.merge_expected_services:
+        audit_path = Path(args.audit)
+        if not audit_path.exists():
+            print(f"ERR audit SSOT not found: {audit_path}")
+            return 2
+        doc = yaml.safe_load(audit_path.read_text()) or {}
+        merge_expected_services(doc, man)
+        out = Path(args.out)
+        out.write_text(yaml.safe_dump(doc, sort_keys=False,
+                                      allow_unicode=True))
+        n = sum(len((doc.get("hosts") or {}).get(k, {})
+                    .get("expected_services") or [])
+                for k in doc.get("hosts") or {})
+        print(f"wrote {out} ({n} expected_services entries)")
         return 0
 
     ids = None

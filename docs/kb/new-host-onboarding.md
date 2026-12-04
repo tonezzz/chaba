@@ -136,6 +136,45 @@ Anything **[Tony]** or **[sudo]** gated becomes a kanban `requests:` block or a
 backlog card — never a chat-only note. Then update the onboarding card's comms
 with installed/skipped/pending.
 
+## 8. Ansible codification (before the host counts as done)
+
+The fleet is codified — every host converges via `ansible/playbooks/*-base.yml`
+and is drift-audited daily by `config-drift-audit`. A host is NOT onboarded
+until this layer exists. Order matters:
+
+- [ ] `ansible/inventory/hosts.yml` — group + `ansible_host`/`ansible_user`
+      entry (wifi hosts also join `wifi_clients`).
+- [ ] `inventory/host_vars/<host>/vars.yml` — `secrets_slots`, `host_role`,
+      `health_expect_zram` (false if no swap by design), `wifi_profiles`
+      (if wifi).
+- [ ] Become password: on a controller run
+      `scripts/ops/vault-become-setup.sh <host>` — it prompts, encrypts
+      `vault-become.yml`, preflights `passwd -S`, smoke-tests `ansible -b`.
+      Locked VPS accounts (`passwd -S = L`) fail the preflight: unlock first
+      via provider panel root + `chpasswd` (see OPS-1637/idc03 incident).
+- [ ] `playbooks/<host>-base.yml` — inventory the host's REAL state first
+      (junk files in ~ and ~/.local, sudoers.d, custom units, zram). Write
+      converge tasks + a `DRIFT-AUDIT playbook=… host=… drift=…` verdict
+      line + the `--limit`/`*_apply` assert gate. Apply vars are per-playbook
+      (`<host>_base_apply=true`).
+- [ ] Sudo posture: `/etc/sudoers.d/90-tony` → `tony ALL=(ALL) ALL`
+      (password-required), NOPASSWD eliminated — the base playbook owns this
+      and hard-gates on `passwd -S` so it can't lock out a key-only VPS.
+- [ ] WiFi (if applicable): extract PSKs → `vault.yml` `wifi_psks` (NEVER
+      print values), declare `wifi_profiles` in vars.yml, add to
+      `wifi_clients`. `playbooks/wifi-profiles.yml` converges + audits.
+- [ ] `scripts/ops/config-drift-audit.py` `AUDITS` — one tuple per host.
+      The audit matches verdict `host==limit`, so group limits do NOT work;
+      emit one entry per host.
+- [ ] Gate: `scripts/ops/ansible-doctor.py --deep` from a controller —
+      all PASS (catches stale-checkout/vault-key failures, OPS-1637 class).
+- [ ] Commit via worktree → master; exec checkouts can't commit
+      (pre-commit blocks them).
+
+Reference implementations: `idc02-base.yml` (cleanest), `con01-base.yml`
+(locked-password gate), `wifi-profiles.yml` (secret converge),
+`fleet-health.yml` (read-only checks, no apply var).
+
 ---
 
 Known per-host deltas: `docs/kb/ubuntu-install-macbook-pro13-3.md` (install),

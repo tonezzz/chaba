@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-02 17:23
+updated: 2026-12-04 04:00
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -174,5 +174,65 @@ comms:
   text: 'Failing-set triage (2026-12-02 ~17:00): the 11-job batch cleared since Nov 26; only timer-health-converge
     remained — stale unit (job declared host: tony_dell only, idc02 copy was leftover). Removed idc02 unit files
     + disabled timer. idc02 sweep should go green next run.'
+- at: 2026-12-02 18:00
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-03 06:00
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-03 06:00
+  from: chaba
+  text: '[job-health-sweep] 1 job(s) failing again on idc02 — card reopened.'
+- at: 2026-12-03 06:00
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    consecutive-failures:3 — journal: 57 attempt(s), 54 success(es), consec-fail=3 — last error: ''idc02: 85 shipped
+    (349 lines matched, 5290 dups capped, 1 failed)'''
+  req: jhs-idc02-log-shipper-new-e0
+- at: 2026-12-03 16:00
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper-severe (Log shipper — severe kinds fast lane) — consecutive-failures:3
+    — journal: 53 attempt(s), 46 success(es), consec-fail=3 — last error: ''Failed with result ''timeout'''''
+  req: jhs-idc02-log-shipper-severe-new-e0
+- at: 2026-12-03 18:00
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc02-log-shipper-rec-e1
+- at: 2026-12-03 18:00
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper-severe — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc02-log-shipper-severe-rec-e1
+- at: 2026-12-03 18:00
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-03 20:00
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-03 20:00
+  from: chaba
+  text: '[job-health-sweep] 1 job(s) failing again on idc02 — card reopened.'
+- at: 2026-12-03 20:00
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: jev-lane-probe (Jev lane-classify probe — hourly jevos accuracy/drift
+    vs labeled corpus (runs on idc02, targets idc02:8017)) — units-missing:jev-lane-probe.service,jev-lane-probe.timer'
+  req: jhs-idc02-jev-lane-probe-new-e0
+- at: 2026-12-03 23:00
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: embed-lane-banks (Embed lane — MDDB bank sync into mddb-embed
+    (bge-m3)) — consecutive-failures:3 — journal: 52 attempt(s), 49 success(es), consec-fail=3 — last error: ''banks
+    ERROR: ada-ha-bank-devin-handoff: 295 add failures, 0 copied — target likely unhealthy'''
+  req: jhs-idc02-embed-lane-banks-new-e0
+- at: 2026-12-03 23:00
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    consecutive-failures:3 — journal: 51 attempt(s), 34 success(es), consec-fail=3 — last error: ''idc02: 95 shipped
+    (345 lines matched, 5310 dups capped, 1 failed)'''
+  req: jhs-idc02-log-shipper-new-e1
+- at: 2026-12-04 04:00
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper-severe (Log shipper — severe kinds fast lane) — consecutive-failures:3
+    — journal: 56 attempt(s), 44 success(es), consec-fail=3 — last error: ''idc02: 0 shipped (292 lines matched,
+    4499 dups capped, 1 failed)'''
+  req: jhs-idc02-log-shipper-severe-new-e1
 action:
   status: done

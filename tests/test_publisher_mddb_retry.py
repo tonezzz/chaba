@@ -113,7 +113,22 @@ def load(path, definitions_only=False):
     mod = Module()
     vars(mod)["__file__"] = str(path)
     vars(mod)["__name__"] = path.stem
-    exec(compile(source, str(path), "exec"), vars(mod))
+    # The exec'd source inserts the repo root on sys.path at position 0 and
+    # never removes it — pair() runs at collection time, so without cleanup
+    # the ada-voice root leaks into the whole pytest session. Once it is on
+    # sys.path, `import backend...` in tests/ada drop tests resolves to the
+    # REAL ada-voice package (regular package beats the stub's namespace
+    # package) and decision_check's `from google import genai` ImportErrors
+    # on hosts without google-genai installed (tony-omen nightly, 2026-12-02).
+    root = str(path.resolve().parent.parent)
+    before = sys.path.count(root)
+    if definitions_only:
+        sys.path.insert(0, root)
+    try:
+        exec(compile(source, str(path), "exec"), vars(mod))
+    finally:
+        while sys.path.count(root) > before:
+            sys.path.remove(root)
     mod.ROUTE_WAIT_S = 12
     mod.WRITE_TIMEOUT = 2
     mod.time = Clock()
@@ -145,9 +160,6 @@ def harness(mod, which):
 def pair():
     out = []
     if OPS_SCRIPT.exists():
-        # The script's own sys.path insertion is an executable statement that
-        # AST filtering drops, so provide its repo root here.
-        sys.path.insert(0, str(ADA_VOICE))
         out.append(("ops", load(OPS_SCRIPT, definitions_only=True)))
     return out
 

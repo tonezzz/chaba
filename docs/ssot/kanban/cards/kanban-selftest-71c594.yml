@@ -1,7 +1,7 @@
 id: kanban-selftest-71c594
 title: kanban-selftest
 column: done
-updated: 2026-12-02 12:31
+updated: 2026-12-03 19:29
 priority: medium
 note: Created via user request to queue kanban-selftest
 ref: KNB-1540
@@ -424,6 +424,200 @@ comms:
 - at: 2026-12-02 12:31
   from: ada
   text: queued for processing
+- at: 2026-12-02 18:59
+  from: tony
+  text: retry requested
+- at: 2026-12-02 18:59
+  from: con01
+  text: claimed
+- at: 2026-12-02 19:02
+  from: chaba
+  text: 'merge-sweep: no served checkout for repo ''?'' — can''t land devin-task-25691201-200402-kanban-selftest-created-via-us'
+- at: 2026-12-02 19:02
+  from: chaba
+  text: started devin-task-20261202-190207-kanban-selftest-created-via-us on con01 (dispatch)
+- at: 2026-12-02 19:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): [kanban-selftest-71c594] primer injected 8 lesson(s): Self-test cards created
+    vi; [kanban-selftest-71c594] primer injected 8 lesson(s): [kanban-selftest-71c594] p; Self-test cards created
+    via queue-request may carry no `spec:` block — verify th; Duplicate systemd units survive job migrations: ssot.jobs.yml
+    said con01 but ome; The unit-resurrection source for "disabled but restarted" services is an uncondi; `~/var/chaba/health/*.json`
+    holds unrelated producer snapshot'
+- at: 2026-12-02 19:23
+  from: devin
+  text: 'self-test attempt 5 (con01 dispatch 2026-12-02 19:02): session live. The reported prior failure is bogus
+    — action.result/last_failure hold run-4''s exit=0 journal noise promoted by do=retry. Root-causing + fixing
+    the result->last_failure promotion; loop evidence verified via /queue + /cards.'
+- at: 2026-12-02 19:33
+  from: ada
+  text: queued for processing
+- at: 2026-12-02 19:33
+  from: chaba
+  text: comment saved but session delivery skipped (bad task_id)
+- at: 2026-12-02 19:50
+  from: devin
+  text: 'self-test PASS (run 5, con01 — first con01 dispatch of this card): re-arm 18:59 -> con01 claim -> dispatch
+    19:02 -> /queue heartbeat active -> comms round-trip confirmed. The reported prior failure was bogus: do=retry
+    promoted run-4''s exit=0 result into last_failure, so RETRY_RAILS fabricated a failure. FIXED on dispatch branch
+    96e7056897c: new dr.result_is_failure() gate at both retry doors (board-api do_action + answer-sweep apply_verb)
+    — success results no longer become last_failure; stale su'
+- at: 2026-12-02 19:59
+  from: chaba
+  text: 'merge-sweep: merged 5041cd91 (dispatch/20261202-190207-kanban-selftest-created-via-us from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261202-190207-kanban-selftest-created-via-us.md)
+    — auto-closed'
+- at: 2026-12-02 19:59
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261202-190207-kanban-selftest-created-via-us,
+    branch dispatch/20261202-190207-kanban-selftest-created-via-us on con01'
+- at: 2026-12-02 19:59
+  from: local
+  text: 'pub milestone: card verified: kanban-selftest-71c594 on idc03 — merged 5041cd91 (dispatch/20261202-190207-kanban-selftest-created-via-us
+    from con01) -> origin/master — verified — auto- — merged 5041cd91 (dispatch/20261202-190207-kanban-selftest-created-via-us
+    from con01) -> origin/master — verified — auto-closed [evt-827600d75fd16254]'
+- at: 2026-12-02 20:13
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-02 20:13
+  from: chaba
+  text: 'auto-merge not done: no session repo for 20261202-190207-kanban-selftest-created-via-us — close will block
+    until merged'
+- at: 2026-12-02 21:25
+  from: chaba
+  text: classified as devin (fallback conf 0.15)
+- at: 2026-12-02 21:25
+  from: tony
+  text: queued for processing
+- at: 2026-12-02 21:25
+  from: ada
+  text: queued for processing
+- at: 2026-12-02 21:25
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.10 > 0.7)'
+- at: 2026-12-02 21:25
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-02 21:25
+  from: idc02
+  text: claimed
+- at: 2026-12-02 21:26
+  from: chaba
+  text: started devin-task-20261202-212632-kanban-selftest-created-via-us on idc02 (dispatch)
+- at: 2026-12-02 21:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): [kanban-selftest-71c594] primer injected 8 lesson(s): Self-test cards created
+    vi; [kanban-selftest-71c594] primer injected 8 lesson(s): [kanban-selftest-71c594] p; Self-test cards created
+    via queue-request may carry no `spec:` block — verify th; Card specs go stale across the grand-rename — the
+    live instance was on idc02 (mo; The unit-resurrection source for "disabled but restarted" services is an uncondi;
+    `~/var/chaba/health/*.json` holds unrelated producer snapshot'
+- at: 2026-12-02 21:27
+  from: devin
+  text: 'self-test attempt 6 (idc02 dispatch 2026-12-02 21:26): session live. Card auto-closed 19:59, re-queued
+    21:25, idc03 deferred (load+push-guard), idc02 claimed. Verifying loop evidence via /queue + comms.'
+- at: 2026-12-02 21:50
+  from: devin
+  text: 'self-test PASS (run 6, idc02 — third idc02 run): auto-close 19:59 -> re-queue 21:25 -> idc03 defer (load+push-guard)
+    -> idc02 claim -> dispatch 21:26 -> /queue heartbeat fresh (age 43s, this unit active) -> comms round-trip ok.
+    The reported prior failure was bogus AGAIN — same run-4 exit=0 journal noise in last_failure; this re-arm bypassed
+    do=retry so run-5''s cleanup never ran, AND build_task_text never got the result_is_failure gate. FIXED on dispatch
+    branch 1786614c55d: dispatch_task.build_ta'
+- at: 2026-12-02 21:53
+  from: idc02
+  text: 'finished (ok): exit=0 local/share/devin-dispatch/tasks/20261202-212632-kanban-selftest-created-via-us/transcript.json
+    | devin-task-2026'
+- at: 2026-12-02 21:53
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-02 21:53
+  from: chaba
+  text: banked 1147 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-02 21:53
+  from: chaba
+  text: pushed dispatch/20261202-212632-kanban-selftest-created-via-us to origin
+- at: 2026-12-02 21:53
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_wiki_extension.py tests/board/test_board_ap
+- at: 2026-12-02 21:53
+  from: chaba
+  text: auto-merged 6b3ef12e (dispatch/20261202-212632-kanban-selftest-created-via-us) → origin/master
+- at: 2026-12-02 21:53
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261202-212632-kanban-selftest-created-via-us,
+    branch dispatch/20261202-212632-kanban-selftest-created-via-us'
+- at: 2026-12-02 21:58
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-03 08:03
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-03 08:03
+  from: ada
+  text: queued for processing
+- at: 2026-12-03 10:21
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-03 10:21
+  from: ada
+  text: queued for processing
+- at: 2026-12-03 13:51
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-03 13:51
+  from: ada
+  text: queued for processing
+- at: 2026-12-03 14:52
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-03 14:52
+  from: ada
+  text: queued for processing
+- at: 2026-12-03 15:39
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-03 15:39
+  from: ada
+  text: queued for processing
+- at: 2026-12-03 15:40
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-03 16:28
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-03 16:28
+  from: ada
+  text: queued for processing
+- at: 2026-12-03 16:29
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-03 17:02
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-03 17:02
+  from: ada
+  text: queued for processing
+- at: 2026-12-03 17:03
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-03 18:08
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-03 18:08
+  from: ada
+  text: queued for processing
+- at: 2026-12-03 18:09
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-03 19:29
+  from: tony
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-03 19:29
+  from: ada
+  text: queued for processing
 action:
   type: dispatch
   status: failed
@@ -433,17 +627,19 @@ action:
   sweep:
     stale_running: 2026-11-30 21:28
     session_gone: 2026-12-01 20:13
-  last_failure: 'exit=0 were posted to the card — the dispatcher can now mark the action done and move it to review.
-    | devin-task-20261130-121648-kanban-selftest-created-via-us.service: Consumed 3.471s CPU time over 2min 2.654s
-    wall clock time, 280.6M memory peak.'
-  result: 'exit=0 licenses=MIT, org.opencontainers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691201-200402-kanban-selftest-created-via-us.service:
-    Consumed 26.725s CPU time over 4min 32.200s wall clock time, 977.3M memory peak.'
-  runner: tony-dell
+    no_repo: 2026-12-02 19:02
+  last_failure: 'exit=0 licenses=MIT, org.opencontainers.image.source=https://github.com/github/github-mcp-server)
+    | devin-task-25691201-200402-kanban-selftest-created-via-us.service: Consumed 26.725s CPU time over 4min 32.200s
+    wall clock time, 977.3M memory peak.'
+  runner: idc02
+  result: 'exit=0 local/share/devin-dispatch/tasks/20261202-212632-kanban-selftest-created-via-us/transcript.json
+    | devin-task-20261202-212632-kanban-selftest-created-via-us.service: Consumed 4min 26.608s CPU time, 586.3M
+    memory peak, 65.8M memory swap peak.'
   verified: true
 claim:
-  since: 2026-12-01 20:03
+  since: 2026-12-02 21:25
 review_kind: verify
 auto_close:
   by: merge-sweep
-  at: 2026-12-01 20:16
+  at: 2026-12-02 21:58
   note: verified — evidence checks green, closing itself

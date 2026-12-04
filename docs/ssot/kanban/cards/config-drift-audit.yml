@@ -1,7 +1,7 @@
 id: config-drift-audit
 title: Ansible config drift — codified host config diverged
 column: review
-updated: 2026-12-02 13:12
+updated: 2026-12-04 06:50
 brief: Automated drift sweep (scripts/ops/config-drift-audit.py) ran the codified host-config playbooks in report
   mode and found divergence. Each comment names the playbook/host and the drift detail. Converge with the playbook's
   *_apply run; the card auto-closes when green.
@@ -39,3 +39,46 @@ comms:
 
     Remaining drift: tony-macbook-net.yml @ tony-macbook iphone-usb profile — overlaps Tony''s uncommitted playbook
     edits in the exec checkout (drift-verdict tasks); left alone deliberat'
+- at: 2026-12-02 18:32
+  from: chaba
+  text: "[config-drift-audit 2026-12-02 18:27] drift signature changed:\n- tony-macbook-net.yml @ tony-macbook:
+    drift — iphone-usb profile missing or property drift\n  fix: cd ~/CascadeProjects/chaba/ansible && ansible-playbook
+    -i inventory/hosts.yml playbooks/tony-macbook-net.yml --limit tony-macbook -e tony_macbook_net_apply=true\n-
+    tony-dell-base.yml @ tony-dell: error — no DRIFT-AUDIT verdict emitted\n  fix: cd ~/CascadeProjects/chaba/ansible
+    && ansible-playbook -i inventory/hosts.yml playbooks/tony-dell"
+- at: 2026-12-02 19:05
+  from: chaba
+  text: '[config-drift-audit 2026-12-02 19:02] all audits clean — closing.'
+- at: 2026-12-02 19:05
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-02 19:07
+  from: devin
+  text: '2026-12-02 drift-audit parser fix (e8ce966e48a): ansible''s secret scrubber was mangling audit output on
+    tony-dell/idc02/idc03 — vaulted scalars like ''0'' (OPENROUTER_PRIMARY, ADA_AUDIO_ARCHIVE) and ''tony-dell''
+    (SECRETS_LOCAL_HOST) get rewritten to $REDACTED$ everywhere in task results, including recap digits (failed=0),
+    verdict hostnames, and playbook names (idc03-base.yml). 7 false ''no verdict'' errors per sweep. run_audit now
+    uses proc rc + UNREACHABLE! literal and accepts any DRIFT-AUDIT line ('
+- at: 2026-12-03 06:51
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-03 06:51
+  from: chaba
+  text: '[config-drift-audit] drift reappeared — card reopened. fleet-health.yml@tony-macbook (failed-units: apport-autoreport.service);
+    fleet-health.yml@mn01 (failed-units: dailyaidecheck.service); fleet-health.yml@idc02 (failed-units: dailyaidecheck.service)'
+- at: 2026-12-03 06:51
+  from: chaba
+  text: "[config-drift-audit 2026-12-03 06:47] drift signature changed:\n- fleet-health.yml @ tony-macbook: drift
+    — failed-units: apport-autoreport.service\n  fix: no converge playbook — investigate tony-macbook (cd ~/CascadeProjects/chaba/ansible
+    && ansible-playbook -i inventory/hosts.yml playbooks/fleet-health.yml --limit tony-macbook reproduces the check)\n-
+    fleet-health.yml @ mn01: drift — failed-units: dailyaidecheck.service\n  fix: no converge playbook — investigate
+    mn01 (cd ~/CascadeProjects/chaba/ans"
+- at: 2026-12-04 06:50
+  from: chaba
+  text: "[config-drift-audit 2026-12-04 06:47] drift signature changed:\n- fleet-health.yml @ tony-omen: drift —
+    failed-units: yomi-process.service\n  fix: no converge playbook — investigate tony-omen (cd ~/CascadeProjects/chaba
+    && scripts/ansible-run.sh playbooks/fleet-health.yml --limit tony-omen reproduces the check)\n- fleet-health.yml
+    @ mn01: drift — failed-units: dailyaidecheck.service\n  fix: no converge playbook — investigate mn01 (cd ~/CascadeProjects/chaba
+    && scripts/ansible-run.sh playbooks/fleet-"
+action:
+  status: done

@@ -1,0 +1,96 @@
+---
+# fleet-health.yml — host OS-layer invariant checks (drift-audit feed).
+#
+# OPS-1643 (2026-12-02): complements job-health-sweep — that job owns
+# DECLARED ssot.jobs.yml unit health (consecutive failures, dead timers,
+# per-host, via journal). This playbook owns the OS layer underneath:
+#
+#   * systemctl --failed (system scope) must be empty
+#   * / disk usage below health_disk_max_pct (default 85)
+#   * zram swap present where health_expect_zram (default true;
+#     mn01/con01 have no swap by design — vars.yml overrides to false)
+#   * MemAvailable above health_mem_min_avail_pct (default 10)
+#
+# Deliberately NOT checked here:
+#   * user-scope failed units — `systemctl --user` is unreliable over
+#     ansible SSH on this fleet (user-bus quirks; user@UID runs fine,
+#     the CLI path doesn't). job-health-sweep covers user-job failures
+#     via the journal on-host.
+#   * timers — job-health-sweep flags disabled/inactive declared timers.
+#   * load average — too noisy on GPU/worker hosts.
+#
+# Report-mode only — no apply path (checks are read-only anyway).
+# Emits one DRIFT-AUDIT line per host for config-drift-audit.py.
+#
+# Usage (from ansible/ on a controller with the vault key):
+#   ansible-playbook -i inventory/hosts.yml playbooks/fleet-health.yml
+#   ansible-playbook -i inventory/hosts.yml playbooks/fleet-health.yml \
+#     --limit tony-dell
+- name: fleet-health — host OS invariants
+  hosts: workstations:servers
+  gather_facts: true
+
+  tasks:
+    - name: Collect failed system units
+      ansible.builtin.command: systemctl --failed --no-legend --plain
+      register: health_failed_units
+      changed_when: false
+      check_mode: false
+      failed_when: false
+
+    - name: Check for zram swap device
+      ansible.builtin.command: awk 'NR>1 && $1 ~ /zram/ {print $1; found=1} END{exit !found}' /proc/swaps
+      register: health_zram
+      changed_when: false
+      check_mode: false
+      failed_when: false
+
+    - name: Resolve health problems
+      ansible.builtin.set_fact:
+        health_problems: >-
+          {% set ns = namespace(p=[]) %}
+          {% set failed_names = (health_failed_units.stdout_lines | default([]))
+               | map('regex_findall', '[\\w@:.-]+\\.(?:service|timer|socket|mount|automount|path|slice|scope)\\b')
+               | map('first') | unique | list %}
+          {% if failed_names | length > 0 %}
+            {% set _ = ns.p.append('failed-units: ' ~ (failed_names | join(', '))) %}
+          {% endif %}
+          {% set root_mount = (ansible_facts.mounts | default([]))
+               | selectattr('mount', 'equalto', '/') | list | first | default({}) %}
+          {% if root_mount %}
+            {% set disk_pct = ((1 - (root_mount.size_available | float)
+                 / (root_mount.size_total | float)) * 100) | round(0, 'floor') | int %}
+            {% if disk_pct > (health_disk_max_pct | default(85) | int) %}
+              {% set _ = ns.p.append('disk-/: ' ~ disk_pct ~ '% > ' ~ (health_disk_max_pct | default(85)) ~ '%') %}
+            {% endif %}
+          {% else %}
+            {% set _ = ns.p.append('disk-/: mount not found in facts') %}
+          {% endif %}
+          {% if (health_expect_zram | default(true) | bool) and (health_zram.rc | default(1)) != 0 %}
+            {% set _ = ns.p.append('zram: expected but no zram device in /proc/swaps') %}
+          {% endif %}
+          {% set mem_mb = ansible_facts.memory_mb | default({}) %}
+          {% set mem_total = (mem_mb.real.total | default(1) | float) %}
+          {% set mem_avail = (mem_mb.nocache.free | default(0) | float) %}
+          {% set mem_avail_pct = ((mem_avail / mem_total) * 100)
+               | round(0, 'floor') | int %}
+          {% if mem_avail_pct < (health_mem_min_avail_pct | default(10) | int) %}
+            {% set _ = ns.p.append('memavail: ' ~ mem_avail_pct ~ '% < ' ~ (health_mem_min_avail_pct | default(10)) ~ '%') %}
+          {% endif %}
+          {{ ns.p | to_json }}
+
+    - name: Resolve health problems (json -> list)
+      ansible.builtin.set_fact:
+        health_problem_list: "{{ health_problems | from_json }}"
+
+    - name: Show health problems
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: {{ health_problem_list | join('; ') }}"
+      when: health_problem_list | length > 0
+
+    - name: Emit drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=fleet-health.yml host={{ inventory_hostname }}
+          drift={{ 'yes' if (health_problem_list | length) > 0 else 'no' }}
+          detail={{ (health_problem_list | join('; '))[:200] if (health_problem_list | length) > 0 else 'in sync' }}

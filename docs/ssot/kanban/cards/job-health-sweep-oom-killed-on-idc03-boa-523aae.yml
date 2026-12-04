@@ -1,0 +1,45 @@
+id: job-health-sweep-oom-killed-on-idc03-boa-523aae
+title: job-health-sweep OOM-killed on idc03 — board hygiene automation degraded
+column: done
+updated: 2026-12-02 18:43
+priority: high
+tags:
+- idc03
+- memory
+- jobs
+- oom
+spec: 'FOUND 2026-12-02 ~17:30: job-health-sweep.service OOM-killed twice in one hour (16:26, 17:25), ~2min CPU
+  each, 555MB peak. Consequence: sweep has not completed since ~11:26, so job-auto-health cards carry STALE failure
+  lists — five jobs I checked (chaba-lessons-due, devin-dispatch-tg-watch, retry-storm-watch, wiki-talk-watch, wp-news-morning-brief)
+  are all actually GREEN (is-failed=inactive, successful runs this morning). Nearly carded phantom dispatches off
+  the stale note.
+
+
+  HOST STATE: idc03 15Gi RAM, 12Gi used, 391Mi free, 7.4/11Gi swap consumed. Top: node 3.2G, mddbd x3 ~3.3G, ada-voice
+  python 618M. Chronic pressure — the sweep loses the memory lottery.
+
+
+  OPTIONS: (a) lighten scripts/ops/job-health-sweep.py — stream journal reads instead of buffering, cap per-unit
+  window, drop redundant probes; (b) reduce idc03 footprint (mddb consolidation, node service audit); (c) systemd
+  MemoryMax/MemoryHigh on the unit to fail faster+cleaner, or Nice/IOWeight; (d) move sweep to a less-loaded host
+  — but it must read idc03 journals so probably stays.
+
+
+  NOTE: unit needs MemoryAccounting check — 555MB peak reported may undersell real usage under swap pressure.'
+ref: MEM-1646
+comms:
+- at: 2026-12-02 17:40
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-02 18:43
+  from: devin
+  text: '[devin] FIXED — option (a), PR https://github.com/tonezzz/chaba/pull/279 merged as 2d75dc7. journal_marker_events
+    now pulls only lifecycle/alert-marker MESSAGEs via journalctl --grep (~1000x fewer lines); failing activations
+    get a bounded [Started,Failed-to-start] window refetch for last_error. Measured on idc03 (--no-alert, same path):
+    peak RSS 8.35GiB -> 155MB, wall 5m44s -> 18s. Deployed verification: idc03 checkout synced to 2d75dc7, manual
+    unit start -> Result=success, 17.9s CPU, sweep comp'
+- at: 2026-12-02 18:43
+  from: devin
+  text: closed by devin
+action:
+  status: done

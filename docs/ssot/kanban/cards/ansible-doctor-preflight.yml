@@ -1,0 +1,33 @@
+id: ansible-doctor-preflight
+title: ansible-doctor — controller preflight check (vault key, checkout freshness, ansible.cfg)
+column: done
+updated: 2026-12-02 18:17
+brief: 'OPS-1637 showed a stale ansible checkout produces convincing-looking become failures. Small preflight script
+  run before playbook runs: verifies ansible.cfg resolves, vault password file exists AND decrypts, checkout is
+  fresh vs origin/master, ansible-playbook present. Optional --deep become smoke.'
+priority: medium
+tags:
+- ansible
+- ops
+spec: 'Tony approved 2026-12-02 (workflow improvement #4). scripts/ops/ansible-doctor.sh (or .py matching ops style):
+  checks (1) cwd/ansible.cfg + vault_password_file resolves, (2) vault file decrypts a known host_vars vault.yml,
+  (3) git checkout freshness vs origin/master + dirty ansible/ files warn, (4) ansible-playbook on PATH, (5) --deep
+  flag runs become smoke on mn01. PASS/WARN/FAIL lines, exit 1 on FAIL. Document in the script header + reference
+  from AGENTS.md or playbook headers if cheap.'
+ref: OPS-1650
+comms:
+- at: 2026-12-02 18:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-02 18:17
+  from: devin
+  text: 'DONE 2026-12-02 — committed 1a59d6d0be3 on master. scripts/ops/ansible-doctor.py: checks ansible.cfg resolution,
+    vault_password_file exists, vault decrypt probe (passes --vault-password-file explicitly — ansible-vault CLI
+    ignores ansible.cfg), git freshness vs origin/master + dirty ansible/ warn, ansible-playbook on PATH, --deep
+    become smoke on mn01. Verified: 6/6 PASS from live checkout incl. become smoke; FAIL path verified from /tmp;
+    exit codes correct.'
+- at: 2026-12-02 18:17
+  from: devin
+  text: closed by devin
+action:
+  status: done

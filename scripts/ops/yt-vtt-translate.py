@@ -69,19 +69,34 @@ def parse_vtt(path):
     return deduped
 
 
-def api_request(url, payload=None):
-    data = json.dumps(payload).encode() if payload is not None else None
-    req = urllib.request.Request(
-        url, data=data,
-        headers={"Content-Type": "application/json"} if data else {})
+DIRECT_BASE = "https://generativelanguage.googleapis.com"
+
+
+def api_base():
+    """GEMINI_BASE_URL may point at the LiteLLM gateway
+    (http://<gw>:4000/gemini or .../v1beta); /v1beta is appended when absent,
+    same convention as scripts/ada/gemini_rest.py."""
+    base = os.environ.get("GEMINI_BASE_URL", DIRECT_BASE).rstrip("/")
+    if not base.endswith("/v1beta"):
+        base += "/v1beta"
+    return base
+
+
+def api_request(url, payload=None, key=None):
+    headers = {"Content-Type": "application/json"} if payload is not None else {}
+    if key:
+        headers["x-goog-api-key"] = key
+    req = urllib.request.Request(url, data=(
+        json.dumps(payload).encode() if payload is not None else None),
+        headers=headers)
     with urllib.request.urlopen(req, timeout=90) as r:
         return json.load(r)
 
 
 def pick_models(key):
-    url = f"https://generativelanguage.googleapis.com/v1beta/models?key={key}"
+    url = f"{api_base()}/models"
     try:
-        models = api_request(url).get("models", [])
+        models = api_request(url, key=key).get("models", [])
     except Exception:
         return ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
     names = [m["name"].split("/")[-1] for m in models
@@ -108,13 +123,12 @@ def translate_batch(texts, lang_name, models, key):
                              "temperature": 0.2},
     }
     for model in models:
-        url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
-               f"{model}:generateContent?key={key}")
+        url = f"{api_base()}/models/{model}:generateContent"
         for wait in (0, 20, 40):
             if wait:
                 time.sleep(wait)
             try:
-                out = api_request(url, payload)
+                out = api_request(url, payload, key=key)
                 text = out["candidates"][0]["content"]["parts"][0]["text"]
                 arr = json.loads(text)
                 if isinstance(arr, list) and len(arr) == len(texts):
@@ -150,13 +164,12 @@ def translate_group_batch(items, lang_name, models, key):
                              "temperature": 0.3},
     }
     for model in models:
-        url = (f"https://generativelanguage.googleapis.com/v1beta/models/"
-               f"{model}:generateContent?key={key}")
+        url = f"{api_base()}/models/{model}:generateContent"
         for wait in (0, 20, 40):
             if wait:
                 time.sleep(wait)
             try:
-                out = api_request(url, payload)
+                out = api_request(url, payload, key=key)
                 arr = json.loads(out["candidates"][0]["content"]
                                  ["parts"][0]["text"])
                 if isinstance(arr, list) and len(arr) == len(items):

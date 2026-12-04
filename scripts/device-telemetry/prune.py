@@ -12,16 +12,23 @@ Nightly on idc03 via ssot.jobs.yml (job:device-telemetry-prune).
 Env:
   DEVICE_TELEMETRY_MDBB            default http://100.102.134.91:11026/v1
   DEVICE_TELEMETRY_RETENTION_DAYS  default 7 (HA logbook covers long range)
+  DEVICE_TELEMETRY_TIMEOUT_S       per-request timeout (default 120)
+  DEVICE_TELEMETRY_RETRIES         transient retries per request (default 3)
+  DEVICE_TELEMETRY_RETRY_DELAY_S   base retry delay seconds (default 10)
 """
 import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
 
 MDBB = os.environ.get("DEVICE_TELEMETRY_MDBB",
                       "http://100.102.134.91:11026/v1").rstrip("/")
 DAYS = int(os.environ.get("DEVICE_TELEMETRY_RETENTION_DAYS", "7"))
+TIMEOUT = int(os.environ.get("DEVICE_TELEMETRY_TIMEOUT_S", "120"))
+RETRIES = int(os.environ.get("DEVICE_TELEMETRY_RETRIES", "3"))
+RETRY_DELAY = float(os.environ.get("DEVICE_TELEMETRY_RETRY_DELAY_S", "10"))
 COLLECTION = "device-telemetry"
 PAGE = 5000
 # 1000-doc delete batches took >120s on mddb-ops under load (2026-11-26,
@@ -38,17 +45,31 @@ CHUNK = 100
 # predicate stays client-side on the doc key because meta filters cannot
 # express "key ends with /<old-epoch>" nor exclude */latest and _watch/*.
 MAX_PASSES = 5
+TRANSIENT = (TimeoutError, urllib.error.URLError, ConnectionError, OSError)
 
 
-def _post(path: str, body: dict, timeout: int = 300,
+def _post(path: str, body: dict, timeout: int | None = None,
           hdrs: dict | None = None) -> object:
-    req = urllib.request.Request(
-        f"{MDBB}{path}", data=json.dumps(body).encode(),
-        headers={"content-type": "application/json"}, method="POST")
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        if hdrs is not None:
-            hdrs.update(r.headers)
-        return json.loads(r.read())
+    timeout = TIMEOUT if timeout is None else timeout
+    last = None
+    for attempt in range(1, RETRIES + 1):
+        try:
+            req = urllib.request.Request(
+                f"{MDBB}{path}", data=json.dumps(body).encode(),
+                headers={"content-type": "application/json"}, method="POST")
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                if hdrs is not None:
+                    hdrs.update(r.headers)
+                return json.loads(r.read())
+        except TRANSIENT as e:
+            last = e
+            if attempt == RETRIES:
+                break
+            delay = RETRY_DELAY * attempt
+            print(f"WARN: {path} attempt {attempt}/{RETRIES} failed: {e}; "
+                  f"retrying in {delay:.0f}s", file=sys.stderr)
+            time.sleep(delay)
+    raise last
 
 
 def _expired(key: str, cutoff: int) -> bool:

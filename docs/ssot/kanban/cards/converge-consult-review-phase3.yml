@@ -1,0 +1,50 @@
+id: converge-consult-review-phase3
+title: 'converge-check phase-3: consultant verdicts on non-whitelisted drift'
+column: backlog
+updated: 2026-12-03 18:53
+priority: medium
+tags:
+- ansible
+- consultant
+- converge-check
+- ops
+spec: 'Phase-3 of OPS-1675 auto-apply. Today converge-check whitelists safe modules deterministically; everything
+  else lands on converge-digest-<host> cards for human review. Phase-3 inserts the consultant lane between whitelist
+  and human: drift items that fail classify_apply (unsafe module, unmapped task, manual-pattern, suspended, apply-failed,
+  change-cap) get serialized as consult prompts (the --emit-fixtures rows added in PR #293 already carry task text
+  + changes + fix_command) and POSTed to a consult alias (consult-flash for cheap verdicts; consult-pro/consult-claude
+  for manual-pattern-flagged items).
+
+
+  Design constraints:
+
+  - Consultant verdict is ADVISORY first: log agreement/disagreement with the deterministic policy for N runs before
+  letting it expand the apply set. The fixture rows give the bench data to measure consultant-vs-whitelist agreement
+  offline first.
+
+  - Confident-safe consult verdict may auto-apply ONLY for module classes already whitelisted-adjacent (e.g. get_url
+  with pinned checksum, service restart of a declared unit) — never for MANUAL_PATTERNS paths, secrets, NetworkManager,
+  or anything touching credentials. Those stay human.
+
+  - Every consult call needs: timeout, cost ceiling per run, kill-switch env (CONVERGE_CONSULT=0), and the verdict
+  + reasoning appended to the digest card for audit.
+
+  - Reuse consultant-bench.py prompt conventions; LiteLLM aliases consult-flash/consult-pro/consult-claude are live
+  and pinned by tests/test_litellm_consult_routes.py.
+
+
+  Depends on: PR #293 (--emit-fixtures) merged; a few days of converge-review JSONL accumulated to sanity-check
+  row quality. Recommend starting with offline bench: run consultant-bench.py against emitted rows before wiring
+  live calls.'
+ref: OPS-1712
+comms:
+- at: 2026-12-03 18:45
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-03 18:53
+  from: devin
+  text: 'Dependency landed: PR #293 merged (972fcc6) — converge-check --emit-fixtures [PATH] now appends consultant-tasks.jsonl-shaped
+    rows per drift verdict (policy-replay labels: applied→answer, actionable→escalate; evidence-only task prompts).
+    Default output reports/converge-review/converge-review-latest.jsonl (gitignored). Next step per spec: let it
+    accumulate a few days of rows, then offline-bench consultant models against them before wiring live consult
+    calls.'

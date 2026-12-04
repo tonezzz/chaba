@@ -372,6 +372,95 @@ class InstallPath(unittest.TestCase):
         self.assertEqual(written, [])
 
 
+class ExpectedServices(unittest.TestCase):
+    """AUD-1673 — job-derived expected_services: the audit census must
+    see every rendered job unit without a hand-edit in
+    ssot.audit.hosts.yml."""
+
+    def _man(self, jobs, hosts=("h1", "h2")):
+        return {"config": {"repo": {h: f"/repo/{h}" for h in hosts}},
+                "jobs": jobs}
+
+    def test_systemd_job_emits_timer_and_oneshot_service(self):
+        man = self._man([base_job("j1", host="h1")])
+        entries = mod.job_expected_services(man, "h1")
+        by_name = {e["name"]: e for e in entries}
+        self.assertEqual(set(by_name), {"j1.timer", "j1.service"})
+        self.assertEqual(by_name["j1.timer"]["type"], "timer")
+        self.assertEqual(by_name["j1.service"]["type"], "oneshot")
+        for e in entries:
+            self.assertEqual(e["scope"], "user")
+            self.assertEqual(e["expected_state"], "active")
+            self.assertFalse(e["critical"])
+
+    def test_disabled_job_expects_nothing(self):
+        man = self._man([base_job("j1", host="h1", enabled=False)])
+        self.assertEqual(mod.job_expected_services(man, "h1"), [])
+
+    def test_entries_are_host_scoped(self):
+        man = self._man([base_job("j1", host="h1"),
+                         base_job("j2", host="h2")])
+        self.assertEqual([e["name"] for e in
+                          mod.job_expected_services(man, "h1")],
+                         ["j1.timer", "j1.service"])
+
+    def test_dispatcher_host_gets_meta_units(self):
+        man = self._man([base_job("j1", host="h1",
+                                  dispatch="dispatcher", every="5m")])
+        names = [e["name"] for e in mod.job_expected_services(man, "h1")]
+        self.assertIn("chaba-jobs.timer", names)
+        self.assertIn("chaba-jobs.service", names)
+
+    def test_merge_appends_missing_and_hand_wins(self):
+        man = self._man([base_job("j1", host="tony_dell")],
+                        hosts=("tony_dell",))
+        audit = {"hosts": {"tony-dell": {"expected_services": [
+            {"name": "j1.timer", "type": "timer", "scope": "user",
+             "expected_state": "inactive", "critical": True,
+             "note": "hand override"}]}}}
+        mod.merge_expected_services(audit, man)
+        entries = audit["hosts"]["tony-dell"]["expected_services"]
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(entries[0]["expected_state"], "inactive")
+        self.assertTrue(entries[0]["critical"])
+        self.assertEqual(entries[1]["name"], "j1.service")
+
+    def test_merge_skips_jobs_host_without_audit_block(self):
+        man = self._man([base_job("j1", host="h1")])
+        audit = {"hosts": {"other": {}}}
+        mod.merge_expected_services(audit, man)
+        self.assertNotIn("expected_services", audit["hosts"]["other"])
+
+    def test_real_manifest_keys_all_resolve_in_audit_ssot(self):
+        # Every ssot.jobs.yml repo host must land on an existing
+        # ssot.audit.hosts.yml block after key normalization, or its
+        # job expectations silently merge nowhere.
+        man = manifest()
+        audit = yaml.safe_load(mod.AUDIT_SSOT.read_text())
+        missing = [h for h in man["config"]["repo"]
+                   if mod.audit_host_key(h) not in (audit.get("hosts") or {})]
+        self.assertEqual(missing, [])
+
+    def test_real_manifest_covers_every_enabled_job(self):
+        # Every enabled job's units must appear in its host's derived
+        # entries — a job that renders but expects nothing is the drift
+        # gap this feature exists to close. (A repo host with zero
+        # enabled jobs legitimately derives an empty list.)
+        man = manifest()
+        missing = []
+        for j in man["jobs"]:
+            if not j.get("enabled", True):
+                continue
+            names = {e["name"] for e in
+                     mod.job_expected_services(man, j["host"])}
+            want = {f"{j['id']}.timer", f"{j['id']}.service"} \
+                if j["dispatch"] == "systemd" else {"chaba-jobs.timer",
+                                                   "chaba-jobs.service"}
+            if not want <= names:
+                missing.append(j["id"])
+        self.assertEqual(missing, [])
+
+
 class GeneratedTree(unittest.TestCase):
     """systemd/generated/<host> must equal render(manifest) exactly —
     catches host moves / manifest edits that forget to re-render."""

@@ -1,0 +1,42 @@
+{
+    "artifacts": [],
+    "card_id": "timer-alert-idc03-device-telemetry-prune",
+    "checks": [
+        {
+            "detail": "rc=3",
+            "evidence": "systemctl --user status device-telemetry-prune.service --no-pager -l",
+            "id": "systemd_status",
+            "ok": false
+        },
+        {
+            "detail": "44 lines captured",
+            "evidence": "journalctl --user -u device-telemetry-prune.service -n 200 --no-pager",
+            "id": "journal_tail",
+            "ok": true
+        },
+        {
+            "detail": "0 timer line(s)",
+            "evidence": "systemctl --user list-timers device-telemetry-prune.service",
+            "id": "timer_info",
+            "ok": true
+        },
+        {
+            "detail": "---",
+            "evidence": "curl /healthz and /v1/search on 127.0.0.1:11023",
+            "id": "mddb_health",
+            "ok": false
+        }
+    ],
+    "classification": "dependency-timeout",
+    "collected_at": "2026-12-03T15:32:43+07:00",
+    "collector": "ansible/playbooks/triage-timer-alert.yml",
+    "confidence": "medium",
+    "host": "idc03",
+    "job_id": "device-telemetry-prune",
+    "next_green_run_required": true,
+    "recommended_actions": [],
+    "schema": "chaba.card-evidence/v1",
+    "status": "failed",
+    "summary": "Dec 03 04:25:11 idc03 python3[201831]: TimeoutError: timed out",
+    "unit": "device-telemetry-prune.service"
+}

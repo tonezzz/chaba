@@ -146,13 +146,7 @@ def user_manager_ok() -> tuple[bool, str]:
                      "initializing"), state or "no output"
 
 
-def journal_events(unit: str, since: str) -> tuple[list, str]:
-    """(events, err) — events are (ts_us, message) oldest->newest."""
-    rc, out = sh(
-        ["journalctl", "--user", "-u", unit, "--since", since,
-         "-o", "json", "--no-pager", "-q"], timeout=JOURNAL_TIMEOUT)
-    if rc != 0:
-        return [], out[:200] or f"rc={rc}"
+def _parse_json_events(out: str) -> list:
     events = []
     for line in out.splitlines():
         try:
@@ -163,7 +157,104 @@ def journal_events(unit: str, since: str) -> tuple[list, str]:
         msg = e.get("MESSAGE") or ""
         if ts and msg.strip():
             events.append((int(ts), msg.rstrip("\n")))
-    return events, ""
+    return events
+
+
+def _journal_json(args: list[str]) -> tuple[list, str]:
+    """(events, err) — events are (ts_us, message) oldest->newest."""
+    rc, out = sh(args, timeout=JOURNAL_TIMEOUT)
+    if rc != 0:
+        return [], out[:200] or f"rc={rc}"
+    return _parse_json_events(out), ""
+
+
+def journal_marker_events(unit: str, since: str) -> tuple[list, str]:
+    """Lifecycle/alert markers only.
+
+    MEM-1646: buffering each unit's full 14d JSON journal (x8 workers)
+    peaked at ~8.7GB RSS on idc03 and got the sweep OOM-killed. Every
+    MESSAGE analyze_unit / alert_exit_ok consumes is a lifecycle marker
+    or an alert-contract line, so --grep emits ~1000x fewer lines; job
+    stdout is refetched per-unit only for failing activations
+    (enrich_last_error)."""
+    u = unit.replace(".", "\\.")
+    grep = (
+        rf"^(Starting|Started|Finished|Failed to start) {u}"
+        rf"|{u}: (Deactivated successfully|Succeeded|Failed with result)"
+        r"|alert filed:|alert muted|recovered \(silent\)|ok — checks=")
+    base = ["journalctl", "--user", "-u", unit, "--since", since,
+            "-o", "json", "--no-pager", "-q"]
+    rc, out = sh(base[:4] + ["--grep", grep] + base[4:],
+                 timeout=JOURNAL_TIMEOUT)
+    if rc == 1:
+        # --grep exits 1 on an empty result set — units with no journal
+        # entries in the window (or, rarely, entries but no markers).
+        # Re-read unfettered so empty units stay green and the rare
+        # marker-less unit keeps full fidelity (its volume is bounded
+        # by having no lifecycle lines at all).
+        return _journal_json(base)
+    if rc != 0:
+        return [], out[:200] or f"rc={rc}"
+    return _parse_json_events(out), ""
+
+
+def _ts_arg(ts_us: int) -> str:
+    return datetime.fromtimestamp(ts_us / 1e6).astimezone().strftime(
+        "%Y-%m-%d %H:%M:%S.%f")
+
+
+def journal_window_events(unit: str, start_us: int,
+                          end_us: int) -> tuple[list, str]:
+    """Full-fidelity events for one activation window — last_error
+    recovery only, never the whole sweep window."""
+    return _journal_json(
+        ["journalctl", "--user", "-u", unit,
+         "--since", _ts_arg(start_us),
+         "--until", _ts_arg(end_us + 5_000_000),
+         "-o", "json", "--no-pager", "-q"])
+
+
+def _newest_failed_bounds(unit: str,
+                          events: list) -> tuple[int, int] | None:
+    """(start_us, fail_us) bounding the newest failed activation —
+    its Started/Starting marker through its 'Failed to start' marker."""
+    fidx = -1
+    for i in range(len(events) - 1, -1, -1):
+        if events[i][1].startswith(f"Failed to start {unit}"):
+            fidx = i
+            break
+    if fidx < 0:
+        return None
+    start_us = events[0][0]
+    for j in range(fidx - 1, -1, -1):
+        m = events[j][1]
+        if m.startswith(f"Starting {unit}") or \
+                m.startswith(f"Started {unit}"):
+            start_us = events[j][0]
+            break
+    return start_us, events[fidx][0]
+
+
+_ERR_LINE_RE = re.compile(
+    r"error|fail|exception|traceback|denied|timeout|refused|"
+    r"unreachable|missing|no such", re.I)
+
+
+def enrich_last_error(unit: str, marker_events: list) -> str:
+    """Best error line from the newest failed activation's full journal
+    window. Returns "" when there is nothing better than the marker
+    pass's 'Failed with result' fallback."""
+    bounds = _newest_failed_bounds(unit, marker_events)
+    if not bounds:
+        return ""
+    win, werr = journal_window_events(unit, *bounds)
+    if werr:
+        return ""
+    cands = [m for _ts, m in reversed(win) if _is_informative(m)]
+    for c in cands:
+        if _ERR_LINE_RE.search(c):
+            return c[:MAX_ERROR_LEN]
+    return cands[0][:MAX_ERROR_LEN] if cands else ""
 
 
 def _is_ok(msg: str, unit: str) -> bool:
@@ -332,10 +423,15 @@ def evaluate(jobs: list[dict], since: str,
              "unit": f"{jid}.service"}
         probs, _info = timer_problems(jid)
         v["reasons"].extend(probs)
-        events, jerr = journal_events(v["unit"], since)
+        events, jerr = journal_marker_events(v["unit"], since)
         if jerr:
             return jid, v, f"{jid}: journalctl failed: {jerr}"
         a = analyze_unit(v["unit"], events)
+        if a["consec"] >= 1:
+            # Marker pass drops job stdout — refetch just the newest
+            # failed activation for a real last_error line (MEM-1646).
+            a["last_error"] = (enrich_last_error(v["unit"], events)
+                               or a["last_error"])
         if job.get("expected_alert_exit") and \
                 alert_exit_ok(v["unit"], events):
             # Nonzero exit with the declared alert marker is a completed

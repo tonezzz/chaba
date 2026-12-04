@@ -1,0 +1,40 @@
+id: mddb-ops-52gb-ops-db-bloat-host-logs-ret-188566
+title: 'mddb-ops: 52GB ops DB bloat — host-logs retention or tighter restart cadence'
+column: backlog
+updated: 2026-12-04 12:54
+priority: medium
+tags:
+- idc03
+- mddb
+- capacity
+- logs
+spec: '2026-12-03 incident: fleet-wide log-shipper backlog traced to mddb-ops write latency degrading to ~65s idle
+  / ~160s under load. Restart fixed it instantly (/add 65.7s->3.0s) proving bbolt freelist+RSS bloat in the long-running
+  process. But the ops DB is 52GB with 639,523 host-logs docs (+30k device-telemetry) and no effective retention
+  — bloat will recur well before the weekly Sunday 05:00 restart cadence can keep up if growth continues.
+
+
+  Options: (a) retention/prune job for host-logs collection (age or count cap — shipper cursors already dedupe);
+  (b) increase mddb-restart frequency (daily? every 2d?) via ssot.jobs.yml on_calendar; (c) both. Also pending:
+  mddb 2.18.10 -> v2.19.13 upgrade (available per /v1/health) may include write-path improvements — evaluate together.
+  Evidence: /v1/stats documentCount host-logs=639523 db=52GB; journal WARN response-not-delivered elapsed 158-161s
+  vs writeTimeout 120s; restart at 2026-12-03 16:21 +07.'
+action:
+  type: manual
+ref: MEM-1701
+comms:
+- at: 2026-12-03 16:25
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-04 12:54
+  from: devin
+  text: 'ESCALATED 2026-12-04 — regrowth is <24h, weekly restart insufficient.
+
+
+    Timeline: restart Dec 3 16:21 -> writes 3.0s. By Dec 4 ~10:40 /v1/add handlers at 140-400s (120s write timeout
+    exceeded; handlers finish but responses undeliverable -> shipper false-failures + retry storms). CPU was NOT
+    the cause post-ADA-1697 (load ~3, still 140-400s) — it is DB-internal: 52GB bbolt + GC thrash near GOMEMLIMIT=2000MiB
+    (RSS 1.47GB @ 18h uptime).
+
+
+    Second restart Dec 4 ~12:55 -> /v1/add back to 1.9s. Confirms p'

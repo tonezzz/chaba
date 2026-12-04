@@ -42,6 +42,8 @@ playbook_registry:
   runner-cap.yml: "manage RUNNER_CAP / RUNNER_MAX_LOAD_PC drop-in per host"
   verify-runner-tools-sync.yml: "read-only tool-pin/diff audit"
   audit-runner-tools.yml: "read-only companion to sync-runner-tools.sh"
+  unit-lifecycle.yml: "gated start/stop/restart/enable/disable/mask/unmask of one systemd unit (user|system scope); OPS-1680"
+  env-key-set.yml: "gated surgical set/unset of one KEY= line in a ~/.config/secrets env file + optional consumer restart; for partially-managed slots prefer secrets-converge.yml; OPS-1680"
   runner-fleet-health.py: "fleet health probe (not a playbook)"
   site.yml: "baseline packages / security updates / docker check"
   ada-ocb-upgrade.yml: "approval-gated pane upgrade (ocb_change_approved=false by default)"
@@ -157,6 +159,15 @@ prep_plan_apply_verify:
     per_host_fields: [summary, checks, deltas, evidence, elapsed_s, rc]
     board_comment: "short human summary + fp=<fingerprint> + artifact path"
     bulky_logs: "never paste bulky logs into card comms; reference artifact path"
+  run_ledger:
+    status: defined
+    created: 2026-12-03
+    tracking_card: OPS-1680 (ansible-coverage-expansion-sweep, phase C)
+    door: "scripts/ansible-run.sh — every invocation (playbook|adhoc|tool) appends one record via scripts/ops/ansible-ledger.py"
+    record: "{ts, host, user, bin, mode, playbook, limit, check, apply, card_id, extra_keys(names only, values redacted), rc, dur_s, git_rev, cwd}"
+    location: "~/.local/state/chaba/ansible-runs.jsonl on the controller host (per-host; ANSIBLE_LEDGER overrides, 'off' disables)"
+    board_notify: "gated applies (any *_apply/*_approved extra var truthy + card_id) post a best-effort /comment to that card from actor 'chaba'; board_notified field records success; ANSIBLE_LEDGER_BOARD=0 disables"
+    scope_note: "direct ansible-playbook calls (tony-dell scheduled jobs: config-drift-audit.py, converge-check.py) bypass the wrapper by design — they carry their own state files and digest cards; the ledger covers the ansible-run.sh door (agent sessions, ad-hoc runs)"
   var_contract:
     common: [board_notify, board_api_base, board_from, report_dir]
     gated_apply: [card_id, card_ref, "<playbook>_approved"]

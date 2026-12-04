@@ -1,0 +1,61 @@
+id: ansible-converge-auto-apply-phase2
+title: 'ansible: converge-check phase 2 — whitelisted auto-apply after clean digest period'
+column: review
+updated: 2026-12-03 12:50
+brief: 'Phase 2 of OPS-1675 (now done): after converge-digest cards stay green ~2 weeks, whitelist trivially-safe
+  task classes for auto-apply in converge-check.py. NEVER service restarts, never secrets/manual-flagged playbooks.
+  Gated — do not start until digest period is clean.'
+priority: low
+program: chaba-ci
+tags:
+- ops
+- ansible
+- converge
+spec: 'Precondition: converge-digest-<host> cards show no drift for ~14 days AND no false-positive signatures in
+  converge-check state.
+
+
+  Scope: in scripts/ops/converge-check.py add an AUTO_APPLY allowlist — task classes safe to converge unattended:
+  copy/file/template content fixes, unit enablement, junk-file removal. Explicitly EXCLUDE: systemd state=restarted/started
+  tasks, secrets env writes, cron changes, anything matching MANUAL_PATTERNS, nmcli/wifi.
+
+
+  Implementation sketch: re-run drifted (playbook,host) pairs with *_apply=true (no --check) ONLY for tasks matching
+  the allowlist — or safer, run full apply but with a task-tag/when gate added to playbooks marking auto-safe tasks.
+  Decide per-playbook; the conservative path is a new auto_apply var distinct from *_apply.
+
+
+  Also fix first: tony-omen-services restart gating shipped (c967998854f) — verify no other unconditional restarts
+  exist in CONVERGES playbooks before enabling auto-apply for them.
+
+
+  Done when: a seeded benign drift (e.g. touch a codified file) is auto-converged and carded without human apply;
+  a seeded restart-class drift is NOT auto-applied.'
+ref: OPS-1682
+comms:
+- at: 2026-12-03 11:05
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-03 12:36
+  from: devin
+  text: '[devin] Phase 2 implemented — PR #287 (feat/converge-check-apply, commit e3528e34a7c).
+
+
+    Auto-apply gate (ALL required): status=drift from a clean --check run; every changed task maps to a whitelisted
+    module (copy/template/file/lineinfile/replace/blockinfile/assemble/sysctl; package-family minus state=latest/upgrade=dist|full;
+    systemd minus restarted|reloaded|masked); no diff path matches MANUAL_PATTERNS; <=25 changed tasks. command/shell/cron/service/user/mount/uri
+    + unmapped tasks (includes/rol'
+- at: 2026-12-03 12:50
+  from: devin
+  text: '[devin] MERGED — PR #287 squash 4b8167173b5 on master. Unit refreshed on tony-dell: TimeoutStartSec 25m->45m,
+    timer armed for Fri 07:17 (next fire ~18h). Phase-2 code reaches the exec checkout via chaba-repo-sync well
+    before then.
+
+
+    First live run tomorrow 07:17 will exercise the auto-apply path for real — watch journalctl --user -u ansible-converge-check
+    on tony-dell and the converge-digest-<host> cards for auto-apply notes. Kill-switch if needed: CONVERGE_AUTO_APPLY=0
+    in the unit env or Environ'
+- at: 2026-12-03 12:50
+  from: devin
+  text: moved backlog -> review
+review_kind: verify

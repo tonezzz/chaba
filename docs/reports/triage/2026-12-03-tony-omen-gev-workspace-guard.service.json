@@ -1,0 +1,36 @@
+{
+    "artifacts": [],
+    "card_id": "timer-alert-tony-omen-gev-workspace-guard",
+    "checks": [
+        {
+            "detail": "rc=3",
+            "evidence": "systemctl --user status gev-workspace-guard.service --no-pager -l",
+            "id": "systemd_status",
+            "ok": false
+        },
+        {
+            "detail": "200 lines captured",
+            "evidence": "journalctl --user -u gev-workspace-guard.service -n 200 --no-pager",
+            "id": "journal_tail",
+            "ok": true
+        },
+        {
+            "detail": "0 timer line(s)",
+            "evidence": "systemctl --user list-timers gev-workspace-guard.service",
+            "id": "timer_info",
+            "ok": true
+        }
+    ],
+    "classification": "unknown",
+    "collected_at": "2026-12-03T15:35:03+07:00",
+    "collector": "ansible/playbooks/triage-timer-alert.yml",
+    "confidence": "low",
+    "host": "tony-omen",
+    "job_id": null,
+    "next_green_run_required": true,
+    "recommended_actions": [],
+    "schema": "chaba.card-evidence/v1",
+    "status": "failed",
+    "summary": "Dec 02 16:32:31 tony-omen systemd[2328]: Finished gev-workspace-guard.service - GEV workspace X-session guard (start/stop gev-workspace by :0 availability).",
+    "unit": "gev-workspace-guard.service"
+}

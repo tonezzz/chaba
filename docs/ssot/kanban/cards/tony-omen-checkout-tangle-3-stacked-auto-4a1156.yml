@@ -1,0 +1,31 @@
+id: tony-omen-checkout-tangle-3-stacked-auto-4a1156
+title: tony-omen checkout tangle — 3 stacked autostashes + staged files, repo-sync failing; gev/yolo units missing
+column: backlog
+updated: 2026-12-02 18:42
+priority: high
+tags:
+- tony-omen
+- git
+- jobs
+spec: 'FOUND via audit-fleet-services 2026-12-02:
+
+  1) chaba-repo-sync.service FAILING on omen: autostash pop needs manual merge, checkout 32 commits behind. State:
+  MM docs/ssot/jobs/kanban/2026-12-02-lesson-qc.yml, staged M on scripts/home-assistant/telemetry-ha-push.py + stacks/web/public/apps/ai-hub-extension/{background.js,manifest.json,sidepanel.html,sidepanel.js}
+  (in-flight work or bad pop residue?), THREE stacked autostash entries, multiple .local-conflict-*/.local-* preserved
+  files. Needs careful untangle — inspect stash@{0..2} + staged files, determine which side is real work, complete
+  pull.
+
+  2) Expected-but-absent units: gev-workspace.service, gev-workspace-guard.{service,timer}, yolo-detect.service,
+  yolo-gesture.service — declared in ssot.audit.hosts.yml expected_services but no unit files exist on omen. Either
+  render+install (if jobs live in ssot.jobs.yml) or drop expectations. NOTE: yolo-* relates to open YOLO gesture-control
+  backlog cards.
+
+  3) Session-scope failures (probably self-heal on GUI login): xdg-desktop-portal{,-gtk}, xfce4-notifyd — omen runs
+  XFCE; failed while multi-user.target. Verify after Tony next logs in.
+
+  4) gh-radar.service/.timer exist + timer active — audit expectation semantics mismatch (see AUD-1652).'
+ref: OPS-1653
+comms:
+- at: 2026-12-02 18:42
+  from: devin
+  text: card captured via board-api

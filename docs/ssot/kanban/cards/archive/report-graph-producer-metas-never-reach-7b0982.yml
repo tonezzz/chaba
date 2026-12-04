@@ -1,0 +1,283 @@
+id: report-graph-producer-metas-never-reach-7b0982
+title: 'report-graph: producer metas never reach con01 renderer — L3 report shows ~20 false ''missing'' nodes'
+column: done
+updated: 2026-12-04 04:25
+priority: high
+tags:
+- reports
+- ops
+- con01
+spec: 'ROOT CAUSE (verified 2026-11-18): chaba-system-report renders on con01 (ssot.jobs.yml host:con01, daily 06:45
+  CET) but reports/* is gitignored and producer metas stay on producer hosts. con01''s checkout had only 12 local
+  metas -> ~20 nodes resolved ''missing'' in the served system-report.yml on idc02. Manual fix proven: rsync meta*.yml
+  from tony-dell/chaba, chaba-tony-dell, idc02, idc03 checkouts + ~/var/chaba/health/meta.yml into con01:~/CascadeProjects/chaba/reports/
+  -> missing dropped 20->1 (fleet-jobs-report, genuinely never produced), report re-rendered and shipped to idc02.
+  DURABLE FIX OPTIONS: (a) add a meta-pull step to the con01 chaba-system-report exec (rsync meta*.yml + var/chaba/health/meta.yml
+  from producer hosts before report-system.py) — smallest change, single point; (b) repoint run-and-ship.sh SERVED
+  + --push-meta targets from tony-dell:chaba-tony-dell to con01 checkout — but only covers audit producers, not
+  kanban/host-loads/nest/daily-brief which have no ship step at all; (c) move render to idc02 (freshest metas, web
+  origin, report-api already there) — but idc02 lacks tony-dell-produced metas (health-monitor, overnight-assessment,
+  daily-brief) so still needs ship-to-idc02. Recommend (a) now + audit which producers lack any ship/push-meta step.
+  SECOND ISSUE surfaced: after metas arrived, 23 nodes show genuinely STALE (last_run ~2026-10-23) — nest-lanes/*,
+  nest-brains/*, nest-bench/*, chaba-nest, daily-brief, disk-trend, kanban, audit-suite, memory-suite, fleet, systemwide-assessment
+  producers appear dead/moved for ~4 weeks. Separate investigation needed: are those timers disabled, moved, or
+  failing? Also: overnight-assessment=error since Oct 10, model-bench=error, fleet-jobs-report has no producer output
+  at all.'
+ref: OPS-0190
+comms:
+- at: 2026-11-18 15:53
+  from: tony
+  text: card captured via board-api
+- at: 2026-11-18 16:23
+  from: chaba
+  text: classified as devin (kw:host conf 1.00)
+- at: 2026-11-18 16:23
+  from: tony
+  text: queued for processing
+- at: 2026-11-18 16:23
+  from: tony-omen
+  text: claimed
+- at: 2026-11-18 16:23
+  from: chaba
+  text: started devin-task-20261118-162329-root-cause-verified-2026-11-18 on tony-omen (dispatch)
+- at: 2026-11-18 16:25
+  from: devin
+  text: '[devin] picked up — implementing option (a): meta-pull step ahead of report-system.py on con01 + producer
+    ship-step audit + stale-producer investigation'
+- at: 2026-11-18 16:46
+  from: devin
+  text: '[devin] DONE — option (a) live on con01: pull-report-metas.sh harvests meta*.yml (rsync -u newest-wins,
+    recursive) from idc03 served/exec/kanban-sync + idc02 + tony-dell + tony-omen + mn01 + idc01 checkouts + dell
+    health meta, runs before report-system.py in chaba-system-report exec. Verified end-to-end: served report on
+    idc02 now ok=14 delta=17 error=1 stale=1 untracked=1, missing=0 (was ~20 missing, ~23 stale). Also fixed en
+    route: board-janitor+fleet-jobs-report timers never installed on idc0'
+- at: 2026-11-18 16:56
+  from: chaba
+  text: 'merge-sweep: devin-task-20261118-162329-root-cause-verified-2026-11-18 no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-11-18 16:56
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261118-162329-root-cause-verified-2026-11-18 on tony-omen still dirty
+    — 7 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-11-18 16:57
+  from: tony-omen
+  text: 'finished (ok): exit=0 ome written to `dispatch-outcome-20261118-162329-root-cause-verified-2026-11-18.md`.
+    | devin-task-20261118-162329'
+- at: 2026-11-18 16:57
+  from: chaba
+  text: "checkpoint failed: commit: ⚠️  single-writer: /home/tony/CascadeProjects/dispatch-wt-20261118-162329-root-cause-verified-2026-11-18
+    is 104 commits behind origin/master —\n   run 'git pull"
+- at: 2026-11-18 16:57
+  from: chaba
+  text: banked 64 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-18 16:57
+  from: chaba
+  text: pushed dispatch/20261118-162329-root-cause-verified-2026-11-18 to origin
+- at: 2026-11-18 16:58
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-11-18 16:58
+  from: chaba
+  text: 'worktree kept: dirty — 7 uncommitted file(s)'
+- at: 2026-11-18 17:29
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 17:46
+  from: devin
+  text: 'Merged to origin/master as 7e8e30aa4ea (salvage: dispatch produced staged-but-uncommitted work + a YAML
+    syntax error in the new job doc — fixed line 70 double-key, committed on tony-omen, fetched, merged). pull-report-metas.sh
+    is live code now; con01 picks it up on next chaba-repo-sync. Verify at tomorrow 06:45 CET render — missing nodes
+    should drop to ~1 (fleet-jobs-report).'
+- at: 2026-11-18 18:11
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:14
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 21:18
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:03
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:07
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 16:55
+  from: chaba
+  text: 'merge-sweep: no served checkout for repo ''?'' — can''t land devin-task-20261118-162329'
+- at: 2026-11-19 17:04
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 18:53
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 19:08
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 20:03
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-20 18:49
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-21 17:42
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:05
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:17
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 15:12
+  from: tony
+  text: closed by tony
+- at: 2026-11-23 15:13
+  from: chaba
+  text: '[verify] Review pass 2026-11-23 (Tony): 2026-11-18 16:46 devin DONE: live on con01, missing=0 (was ~20);
+    17:46 merged to master 7e8e30aa4ea'
+- at: 2026-11-23 19:00
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:00
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 00:12
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:11
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:13
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:22
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:31
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:39
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 11:42
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 12:02
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 17:02
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 21:12
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 07:43
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:49
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:50
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:53
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:59
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:12
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:26
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:38
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:48
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:49
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:50
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:59
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 20:31
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: kw
+  runner: tony-omen
+  sweep:
+    stale_running: 2026-11-18 16:58
+    dirty: 7
+    no_repo: 2026-11-19 16:55
+  result: 'exit=0 ome written to `dispatch-outcome-20261118-162329-root-cause-verified-2026-11-18.md`. | devin-task-20261118-162329-root-cause-verified-2026-11-18.service:
+    Consumed 1min 49.624s CPU time over 23min 47.084s wall clock time, 955.6M memory peak.'
+review_kind: verify
+claim: {}

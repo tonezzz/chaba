@@ -439,7 +439,18 @@ def apply_verb(card: dict, verb: str) -> str:
     if verb == "retry":
         a["status"] = "queued"
         prev = a.pop("result", None)
-        if prev:
+        # Same contract as board-api do_action retry: only failure-
+        # looking results become last_failure — a clean 'exit=0 …'
+        # outcome must not pose as RETRY_RAILS' prior failure. dr may
+        # be unavailable (optional import) — then keep the old
+        # promote-always behavior rather than guess.
+        if dr is not None:
+            if dr.result_is_failure(prev):
+                a["last_failure"] = str(prev)[:300]
+            elif prev and not dr.result_is_failure(
+                    str(a.get("last_failure") or "")):
+                a.pop("last_failure", None)
+        elif prev:
             a["last_failure"] = str(prev)[:300]
         a.pop("runner", None)
         a["attempts"] = int(a.get("attempts") or 0) + 1

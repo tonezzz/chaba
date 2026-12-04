@@ -1,0 +1,30 @@
+id: timer-alert-tony-omen-cam-frame-refresh
+title: Timer cam-frame-refresh on tony-omen disabled
+column: backlog
+updated: 2026-12-03 12:17
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`cam-frame-refresh.timer` on `tony-omen` is disabled but expected active (audit census / critical
+  list). Deliberate? If not: `systemctl --user enable --now cam-frame-refresh.timer`. See CMS `timer-timeline`.'
+ref: MED-1687
+comms:
+- at: 2026-12-03 12:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-03 12:17
+  from: devin
+  text: '[still suspicious] `cam-frame-refresh.timer` on `tony-omen` is disabled but expected active (audit
+    census / critical list). Deliberate? If not: `systemctl --user enable --now cam-frame-refresh.timer`.
+    See CMS `timer-timeline`.'
+- at: 2026-12-03 19:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: The goal is to ensure `cam-frame-refresh.timer` on host `tony-omen` is enabled and active as required
+  by the audit census and critical list. The runner must log into `tony-omen`, check the status of `cam-frame-refresh.timer`,
+  and if disabled, execute `systemctl --user enable --now cam-frame-refresh.timer`. The constraint is
+  to verify whether the disabled state was deliberate per CMS `timer-timeline` before enabling. The testable
+  done-condition is that `systemctl --user is-active cam-frame-refresh.timer` and `systemctl --user is-enabled
+  cam-frame-refresh.timer` both return active/enabled states.

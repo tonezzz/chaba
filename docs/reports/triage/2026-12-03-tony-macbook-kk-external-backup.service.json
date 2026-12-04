@@ -1,0 +1,42 @@
+{
+    "artifacts": [],
+    "card_id": "timer-alert-tony-macbook-kk-external-backup",
+    "checks": [
+        {
+            "detail": "rc=3",
+            "evidence": "systemctl --user status kk-external-backup.service --no-pager -l",
+            "id": "systemd_status",
+            "ok": false
+        },
+        {
+            "detail": "7 lines captured",
+            "evidence": "journalctl --user -u kk-external-backup.service -n 200 --no-pager",
+            "id": "journal_tail",
+            "ok": true
+        },
+        {
+            "detail": "0 timer line(s)",
+            "evidence": "systemctl --user list-timers kk-external-backup.service",
+            "id": "timer_info",
+            "ok": true
+        },
+        {
+            "detail": "=== 2026-12-01T21:01:31+07:00 FAIL rc=1 ===",
+            "evidence": "mount + tail ~/var/log/kk-external-backup.log",
+            "id": "backup_mount_log",
+            "ok": false
+        }
+    ],
+    "classification": "hardware",
+    "collected_at": "2026-12-03T15:35:02+07:00",
+    "collector": "ansible/playbooks/triage-timer-alert.yml",
+    "confidence": "medium",
+    "host": "tony-macbook",
+    "job_id": null,
+    "next_green_run_required": true,
+    "recommended_actions": [],
+    "schema": "chaba.card-evidence/v1",
+    "status": "failed",
+    "summary": "Dec 01 21:01:31 tony-macbook systemd[1959]: Failed to start kk-external-backup.service - KK exFAT drive -> Google Drive backup (rclone copy, weekly).",
+    "unit": "kk-external-backup.service"
+}

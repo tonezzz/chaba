@@ -1,0 +1,389 @@
+id: gemini-proxy-paid-last-resort-leg
+title: 'gemini-ollama-proxy: add paid-Gemini leg between free and Ollama (bounded outage spend)'
+column: done
+updated: 2026-12-04 04:25
+priority: low
+tags:
+- mddb
+- embedding
+- resilience
+note: 'During the 2026-11-12 OR-key outage the proxy order OR -> free-Gemini -> Ollama meant a hard down when OR
+  401d AND free key 429d — while GEMINI_API_KEY_PAID in gemini-keys.env was healthy. Proposed: add a paid-Gemini
+  leg AFTER free, BEFORE Ollama (different vector space), so provider outages degrade gracefully. Spend is bounded
+  to outage windows only (embed queue was 0/4000). ~10 lines in ~/.config/containers/mddb/proxy/gemini-ollama-proxy.mjs
+  fetchBackupBatch + GEMINI_API_KEY_PAID env passthrou'
+ref: MEM-0037
+comms:
+- at: 2026-11-12 09:51
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-13 23:18
+  from: devin
+  text: 'DONE 2026-11-13: paid-Gemini leg shipped (PR #171 squash-merged). fetchBackupBatch now tries GEMINI_API_KEY_PAID
+    after free-key retries, before Ollama — in BOTH OR-primary chain (before hard-fail) and free-first path. Gotcha
+    found+fixed: paid key lived in gemini-keys.env but the service reads mddb-gemini.env — copied var over (no secret
+    exposure), restarted gemini-ollama-proxy.service on idc03. Verified: /api/embed returns 768-dim via google/gemini-embedding-2,
+    provider field will show -paid whe'
+- at: 2026-11-13 23:18
+  from: devin
+  text: 'DONE 2026-11-13: paid-Gemini leg shipped (PR #171 squash-merged). fetchBackupBatch now tries GEMINI_API_KEY_PAID
+    after free-key retries, before Ollama — in BOTH OR-primary chain (before hard-fail) and free-first path. Gotcha
+    found+fixed: paid key lived in gemini-keys.env but the service reads mddb-gemini.env — copied var over (no secret
+    exposure), restarted gemini-ollama-proxy.service on idc03. Verified: /api/embed returns 768-dim via google/gemini-embedding-2;
+    provider field shows -paid suffix '
+- at: 2026-11-13 23:20
+  from: devin
+  text: 'DONE 2026-11-13: paid-Gemini leg shipped (PRs #171+#172 merged). fetchBackupBatch tries GEMINI_API_KEY_PAID
+    after free-key retries, before Ollama — in BOTH OR-primary chain and free-first path. Env gotcha fixed: paid
+    key lived in gemini-keys.env but service reads mddb-gemini.env — var copied over (sha-verified match, no secret
+    exposure), service restarted. Verified /api/embed 768-dim OK; provider shows -paid suffix when leg engages.
+    ssot.secrets.yml updated.'
+- at: 2026-11-13 23:21
+  from: devin
+  text: 'DONE 2026-11-13: paid-Gemini leg shipped (PRs #171+#172 merged). fetchBackupBatch tries GEMINI_API_KEY_PAID
+    after free-key retries, before Ollama — in BOTH OR-primary chain and free-first path. Env gotcha fixed: paid
+    key lived in gemini-keys.env but service reads mddb-gemini.env — var copied over (sha-verified, no secret exposure),
+    service restarted. Verified /api/embed 768-dim OK; provider shows -paid suffix when leg engages. ssot.secrets.yml
+    updated.'
+- at: 2026-11-14 14:15
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-14 14:15
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:09
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:25
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:44
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:47
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 19:04
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 21:15
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 17:28
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:18
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:19
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 21:22
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:10
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:11
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 17:03
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 18:55
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 19:10
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 20:06
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-20 18:54
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-21 17:48
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:08
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:21
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 16:21
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:12
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:12
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 00:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:13
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:14
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:24
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:33
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:42
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 11:43
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 12:11
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 17:04
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 21:13
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 07:53
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:50
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:01
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:03
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:08
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:28
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:40
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:56
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:57
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:59
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:59
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:59
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:01
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:07
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 20:36
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 20:47
+  from: chaba
+  text: 'TRIAGE 2026-11-26: written bounded spec and armed for dispatch (lane=devin).'
+- at: 2026-11-26 20:47
+  from: tony
+  text: queued for processing
+- at: 2026-11-26 20:47
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-11-26 20:48
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.09 > 0.7)'
+- at: 2026-11-26 20:48
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-26 20:50
+  from: chaba
+  text: 'mn01 defers: runner at cap (1/1)'
+- at: 2026-11-26 20:55
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.00 > 1.0)'
+- at: 2026-11-26 21:01
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-26 21:03
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-11-26 21:03
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-26 21:23
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-11-26 22:39
+  from: chaba
+  text: 'kk-mac defers: installed runner-agent drifted from repo /Users/kkkakk/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-11-26 22:56
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-11-26 23:00
+  from: tony-dell
+  text: claimed
+- at: 2026-11-26 23:01
+  from: chaba
+  text: started devin-task-20261126-230122-add-a-paid-gemini-leg-after-fr on tony-dell (dispatch)
+- at: 2026-11-26 23:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gemini-proxy-paid-last-resort-leg] DONE 2026-11-13: paid-Gemini leg shipped
+    (PR; [gemini-proxy-paid-last-resort-leg] DONE 2026-11-13: paid-Gemini leg shipped (PR; [mddb-embed-free-first]
+    DONE (ab8533ba5e): gemini-ollama-proxy now honors OPENRO; [timer-alert-idc03-mddb-embed-probe] VERDICT CHANGED
+    - probe is working correctl; [llm-provider-verification-2026-11] 2026-11-23 — step 4 attempted (read-only key;
+    [timer-alert-idc03-mddb-embed-probe] TRIAGED 2026-11-26 (true'
+- at: 2026-11-26 23:25
+  from: devin
+  text: 'VERIFY pass: paid leg already live — repo master AND deployed idc03 proxy both have GEMINI_API_KEY_PAID
+    after free, before Ollama, caps 150/hr+2000/day in container env. Forced-429 probes (mock upstreams, unmodified
+    live file via fetch-intercept): free->paid->ollama ordering proven; cap-hit falls through to Ollama as last
+    resort. Found drift: live proxy runs uncommitted free-key-ring+gateway variant not in git — carding separately.'
+- at: 2026-11-26 23:35
+  from: devin
+  text: 'DONE (verify-only — leg already shipped PR #171 + caps). Live idc03: GEMINI_API_KEY_PAID in container env,
+    caps PAID_GEMINI_DAILY_CAP=2000 + HOURLY_CAP=150/hr live in /health. Forced-429 probes on UNMODIFIED deployed
+    file (fetch-rewrite preload, mocks for Gemini/Ollama/gateway): free->paid->ollama ordering proven in free-first
+    AND gateway-down paths; cap-hit falls to Ollama last resort. Vector-space caveat documented in code + docs/kb/mddb-embedding-providers.md.
+    Added tests/embed/test_gemini_pr'
+- at: 2026-11-26 23:39
+  from: chaba
+  text: 'merge-sweep: devin-task-20261126-230122-add-a-paid-gemini-leg-after-fr no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-11-26 23:39
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261126-230122-add-a-paid-gemini-leg-after-fr on tony-dell still dirty
+    — 4 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-11-26 23:48
+  from: tony-dell
+  text: 'finished (ok): exit=0 , so the unit should not be restarted until that''s reconciled. | devin-task-20261126-230122-add-a-paid-gemini-leg'
+- at: 2026-11-26 23:48
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-26 23:48
+  from: chaba
+  text: 'checkpoint failed: commit: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-20261126-230122-add-a-paid-gemini-leg-after-fr'',
+    ''commit'', ''-q'', ''-m'', ''dispatch checkpoint: 4 le'
+- at: 2026-11-26 23:48
+  from: chaba
+  text: banked 52 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-26 23:48
+  from: chaba
+  text: pushed dispatch/20261126-230122-add-a-paid-gemini-leg-after-fr to origin
+- at: 2026-11-26 23:48
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_wiki_extension.py tests/board/test_board_ap
+- at: 2026-11-26 23:48
+  from: chaba
+  text: auto-merged 76fbfcb2 (dispatch/20261126-230122-add-a-paid-gemini-leg-after-fr) → origin/master
+- at: 2026-11-26 23:48
+  from: chaba
+  text: 'worktree kept: dirty — 4 uncommitted file(s)'
+- at: 2026-11-26 23:55
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, verified)
+spec: 'Add a paid-Gemini leg AFTER free-Gemini and BEFORE Ollama in ~/.config/containers/mddb/proxy/gemini-ollama-proxy.mjs
+  (fetchBackupBatch), passing GEMINI_API_KEY_PAID through the container env. Intended for outage windows only (OR
+  401 + free key 429), never normal operation. Document the vector-space caveat (paid vs free embeddings) and a
+  daily paid-call cap. Done: proxy config and env passthrough updated, a forced free-429 probe shows paid used before
+  Ollama as last resort, and the spend cap is stated in the outcome. Host: idc03/con01 as applicable; do not rotate
+  or print any key.'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  attempts: 1
+  runner: tony-dell
+  sweep:
+    stale_running: 2026-11-26 23:39
+    dirty: 4
+  result: 'exit=0 , so the unit should not be restarted until that''s reconciled. | devin-task-20261126-230122-add-a-paid-gemini-leg-after-fr.service:
+    Consumed 6min 58.745s CPU time over 34min 5.847s wall clock time, 1.9G memory peak, 544.4M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-11-26 23:00
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-11-26 23:55
+  note: verified — evidence checks green, closing itself

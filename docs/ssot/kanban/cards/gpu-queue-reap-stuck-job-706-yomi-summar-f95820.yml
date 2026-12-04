@@ -1,7 +1,7 @@
 id: gpu-queue-reap-stuck-job-706-yomi-summar-f95820
 title: 'gpu-queue: reap stuck job 706 (yomi_summary running ~2d) + investigate yomi_summary failure rate'
 column: backlog
-updated: 2026-12-02 16:19
+updated: 2026-12-02 17:33
 priority: medium
 tags:
 - tony-dell
@@ -20,3 +20,10 @@ comms:
 - at: 2026-12-02 16:19
   from: devin
   text: card captured via board-api
+- at: 2026-12-02 17:33
+  from: devin
+  text: 'RESOLVED+DEPLOYED 2026-12-02. Root cause was worse than a stuck job: gpu-queue API loop (index.mjs) and
+    gpu-queue-processor (auto-processor.mjs) both polled getNextPendingJob() with no row lock — select-then-update
+    race let one side fail a job (timeout, completed_at set) while the other resurrected it to running. Rows 638/706/707
+    sat running for days (completed_at < started_at). Fix in chaba@033eed3c45f+b4859562054: db.claimNextJob() atomic
+    UPDATE..FOR UPDATE SKIP LOCKED used by both processors '

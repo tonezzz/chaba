@@ -1,0 +1,11 @@
+[Unit]
+Description=Hourly web-srv content sync from idc03 (job:web-srv-sync, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/usr/bin/bash -c "rsync -az --timeout=120 idc03:~/CascadeProjects/chaba-tony-dell/stacks/web/public/ %h/web-srv/public/ && rsync -az --timeout=120 idc03:~/CascadeProjects/chaba-tony-dell/docs/ %h/web-srv/docs/"
+ExecStart=/usr/bin/bash -c "rsync -az --timeout=300 tony-dell:~/GoogleDrive/chaba-media-corpus/yt-live-media/ %h/web-srv/yt-corpus/ || true"
+ExecStart=/usr/bin/bash -c "rsync -a --timeout=30 %h/CascadeProjects/chaba/stacks/web/public/apps/system-report/data/ %h/web-srv/public/apps/system-report/data/ || true"
+ExecStart=/usr/bin/rsync -az --delete --timeout=120 idc03:~/CascadeProjects/chaba-tony-dell/docs/ssot/kanban/cards/ %h/web-srv/docs/ssot/kanban/cards/
+ExecStart=-/home/tony/CascadeProjects/chaba/scripts/board/deploy-check.sh

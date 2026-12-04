@@ -1,0 +1,48 @@
+id: audit-orphan-playbooks-wire-or-retire
+title: Wire or retire 7 orphaned audit/verify playbooks (no schedule, no DRIFT-AUDIT verdict)
+column: done
+updated: 2026-12-03 14:37
+brief: 'audit-log-shipper, audit-mcp-verify, audit-stale-checkouts, audit-worktrees, verify-llm-keys, verify-host-software,
+  ssh-mesh-verify have zero scheduled invocations and emit no DRIFT-AUDIT verdict — dead unless run by hand. For
+  each: add verdict task + AUDITS entry in config-drift-audit.py, or document as manual-only/retire.'
+priority: medium
+program: chaba-ci
+tags:
+- ops
+- ansible
+- audit
+spec: 'For each orphan playbook decide: (a) worth periodic -> add DRIFT-AUDIT verdict emission + entry in config-drift-audit.py
+  AUDITS (respecting the single-playbook/single-host --limit convention and unreachable-skip for portable hosts),
+  or (b) manual/dispatch-only -> note why in playbook header, or (c) dead -> retire.
+
+
+  Candidates worth checking first: verify-llm-keys (key expiry/drift is audit material), audit-log-shipper (log
+  pipeline health), ssh-mesh-verify (connectivity). audit-stale-checkouts/audit-worktrees may belong to a different
+  cadence or host scope.
+
+
+  Done when: every playbook in ansible/playbooks/ is either scheduled+verdict-emitting, explicitly documented manual-only,
+  or removed; config-drift-audit covers the newly wired ones.'
+ref: OPS-1692
+comms:
+- at: 2026-12-03 14:27
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-03 14:37
+  from: devin
+  text: 'DONE — 023abe1b747 on master, all 6 timers armed on tony-dell (first fires tomorrow 08:10-09:50).
+
+
+    Finding: the 7 orphans split into two classes — 5 are fleet-scoped board-notify audits (built-in fingerprint-deduped
+    cards, Phase-2 design 2026-11-25 never finished), 1 is a localhost SSH contract gate, 1 is a manual spike. None
+    needed DRIFT-AUDIT verdicts — wrong model for fleet-scoped self-notifying audits.
+
+
+    Scheduled (ssot.jobs.yml + rendered units + installed):
+
+    - ansible-stale-checkouts 08:10 -'
+- at: 2026-12-03 14:37
+  from: devin
+  text: closed by devin
+action:
+  status: done

@@ -1,0 +1,60 @@
+title: Devin Desktop fleet update — all devin_desktop_hosts on 3.16.11
+subtitle: >-
+  New playbook ansible/playbooks/devin-desktop-update.yml upgraded the
+  devin-desktop .deb (plus windsurf transitional pair) from the
+  windsurf-stable apt repo across the devin_desktop_hosts group. The
+  vendor shipped 3.16.16 ~90min after the first converge; a same-day
+  re-run brought all four desktops to 3.16.16-1796313491 — installed
+  == candidate fleet-wide.
+id: 2026-12-03-devin-desktop-fleet-update
+status: done
+owner: devin-session
+project: chaba
+branch: chore/devin-cli-update-playbook
+started: "2026-12-03"
+
+playbook:
+  path: ansible/playbooks/devin-desktop-update.yml
+  group: devin_desktop_hosts   # mirrors ubuntu_desktops set; hosts with the .deb installed
+  inventory: ansible/inventory/hosts.yml (devin_desktop_hosts block)
+  package_repo: "deb https://windsurf-stable.codeiumdata.com/.../apt stable main (signed-by windsurf-stable-archive-keyring.gpg)"
+
+verified_state:
+  tony-dell:    { final: "3.16.16-1796313491", path: "3.15.14 -> 3.16.11 -> 3.16.16" }
+  tony-omen:    { final: "3.16.16-1796313491", path: "3.14.30833 -> 3.16.11 -> 3.16.16" }
+  tony-macbook: { final: "3.16.16-1796313491", path: "3.14.30833 -> 3.16.11 -> 3.16.16" }
+  mn01:         { final: "3.16.16-1796313491", path: "3.5.17 -> 3.16.11 -> 3.16.16", note: "largest jump; pulled socat as new dep" }
+  first_converge: { all: "3.16.11-1796178892" }
+
+runbook_nugget:
+  check_mode_assert_bug: >-
+    First --check run false-failed on tony-dell: apt in check mode
+    reports changed=true (the pending diff) while dpkg-query still
+    shows the old version — the "apt changed but version same" assert
+    must be gated `when: not ansible_check_mode`, and the transition
+    debug should say "check mode — apt diff above is the pending
+    change" instead of "(already latest)". Fixed in the playbook before
+    apply.
+  preflight_mem_floor: >-
+    Desktops idle at ~165-960MB mem_available under normal load;
+    override set to 256MB (dpkg/.deb upgrade is I/O-bound, transient
+    need is small). First --check still gated omen (load_high
+    25.9>24, marginal) and macbook (165<256); applied with
+    preflight_fail_fast=false — gates evaluated and reported, all
+    post_verify reports came back failed=[].
+  running_app_safe: >-
+    tony-macbook's Devin Desktop was running this very session during
+    its own upgrade — dpkg replaces files under /usr/share while the
+    Electron process keeps old inodes; session unaffected. New version
+    only takes effect on app relaunch; the playbook never restarts it.
+
+constraints_honored:
+  - "become:true via ansible.cfg + sudo_rs group_vars (sudo.ws) — dpkg needs root"
+  - "only devin-desktop + windsurf transitional pair touched; 100-261 unrelated upgradable packages left alone"
+  - "no Devin Desktop restart on any host — relaunch is the user's call"
+  - "mn01's new socat dependency installed by apt as part of the transaction"
+
+evidence:
+  - "playbook run: all 4 hosts changed=1, transitions above"
+  - "post_verify preflight: failed=[] on all 4 hosts"
+  - "dpkg-query -W devin-desktop = 3.16.11-1796178892 on all 4 (playbook verify tasks)"

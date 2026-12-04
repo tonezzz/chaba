@@ -1,7 +1,7 @@
 id: timer-alert-idc03-gemini-wallet-watch
 title: Timer gemini-wallet-watch on idc03 failing
-column: done
-updated: 2026-11-26 20:32
+column: backlog
+updated: 2026-12-03 14:27
 priority: high
 tags:
 - timer-alert
@@ -275,5 +275,40 @@ comms:
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-12-02 21:06
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-02 21:06
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-02 20:47) of `gemini-wallet-watch.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u gemini-wallet-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-02 21:16
+  from: devin
+  text: '[still suspicious] Last run (12-02 20:47) of `gemini-wallet-watch.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u gemini-wallet-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-03 13:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-03 13:48
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-03 12:47 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-03 13:48
+  from: tony
+  text: closed by tony
+- at: 2026-12-03 14:07
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-03 14:07
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-03 13:47) of `gemini-wallet-watch.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u gemini-wallet-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-03 14:27
+  from: devin
+  text: '[still suspicious] Last run (12-03 13:47) of `gemini-wallet-watch.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u gemini-wallet-watch.service` on the host. See CMS `timer-timeline-idc03`.'
 action:
   status: done
+spec: Investigate the failure of `gemini-wallet-watch.service` on host idc03 by checking the user journal (`journalctl
+  --user -u gemini-wallet-watch.service`) and the CMS `timer-timeline-idc03`. Address the root cause of the exit-code
+  failure so that subsequent runs of the timer succeed. The done-condition is verified when `gemini-wallet-watch.service`
+  completes a run with a success status on idc03.

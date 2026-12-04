@@ -1,0 +1,29 @@
+id: codify-cpu-io-weight-drop-ins-idc03-appl-044515
+title: Codify CPU/IO weight drop-ins — idc03 applied ad-hoc, needs ansible/SSOT home
+column: backlog
+updated: 2026-12-02 18:52
+priority: medium
+tags:
+- idc03
+- systemd
+- ansible
+- ssot
+spec: 'APPLIED ad-hoc 2026-12-02 ~19:00 on idc03 after board-api 502s during load-31 spike: drop-ins ~/.config/systemd/user/<unit>.service.d/99-cpu-{priority,deprioritize}.conf
+
+  - CPUWeight=1000/IOWeight=1000 on 24 latency-critical units: board-api, caddy-edge, camwall-edge, chaba-cms-render,
+  doc-archive, postgres, redis, mddb x4, litellm x3, ollama, gemini-ollama-proxy, embed-pool-shim, yomi-api, nest-mgr,
+  trade-api, input-bridge, ha mirrors
+
+  - CPUWeight=50/IOWeight=50 on 39 batch units (all ssot.jobs.yml-rendered heavy jobs: sweeps, audits, prunes, reports,
+  retention)
+
+  Verified: board-api CPUWeight=1000, job-health-sweep=50 post-daemon-reload. Takes effect on next unit start.
+
+  NEEDED: codify so it survives host rebuilds and spreads fleet-wide — either drop-in install via ansible (new playbook
+  or role) or CPUWeight support in render-jobs.py/ssot.jobs.yml. Drop-ins are host-local drift until then. Consider
+  same pattern on tony-dell (writer host) + omen.'
+ref: OPS-1654
+comms:
+- at: 2026-12-02 18:52
+  from: devin
+  text: card captured via board-api

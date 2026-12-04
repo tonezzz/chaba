@@ -6,8 +6,26 @@ column: done
 review_kind: triage
 generated: logs-kanban
 program: logs-digest
-priority: high
-note: 'Auto-recovered 2026-12-01: `idc03-severe-add-failed` condition cleared — shipper healthy again.'
+priority: medium
+note: 'Auto-recovered 2026-12-03: `idc03-severe-add-failed` condition cleared — shipper healthy again.'
 help: Check http://100.102.134.91:11026/v1 health and free space, then retry `log-shipper.py --self --cursor-tag
   severe` on idc03. This card auto-closes when a clean state doc lands.
-updated: '2026-12-01'
+updated: '2026-12-03'
+comms:
+- at: 2026-12-03 15:20
+  from: devin
+  text: '[devin] ROOT CAUSE found — fleet-wide, not per-host. MDDB ops bank (idc03:11026) /add writes measured at
+    ~100s for a single tiny doc (vs shipper 130s budget) because idc03 CPU pressure is ~93%. Drivers: litellm proxying
+    a sustained or-free-nemotron-nano generateContent stream from ada-voice pwa_server on tony-omen (~0.5 req/s,
+    live session) into idc03 local ollama (llama-server 76%% CPU, CPUWeight=1000), plus mddbd x3 (~78%% CPU) + tailscaled
+    + job fleet on 15GB. /health stays fast (reads cheap)'
+- at: 2026-12-03 16:25
+  from: devin
+  text: '[devin] FIXED — root cause was mddb-ops process bloat, not load. Restarted mddb-ops.service on idc03 at
+    16:21 (designed remedy: bounds bbolt freelist growth + RSS hygiene; unit auto-restarts weekly Sundays 05:00,
+    last was Nov 30). Write latency /add: 65.7s idle / ~160s under load -> 3.0s post-restart. Health 200 in ~15s.
+    Shipper manually triggered to verify cursor replay.
+
+
+    Structural follow-up: ops DB is 52GB with 639k host-logs docs — bloat recurs within days. Worth a card: host-logs
+    retention/'

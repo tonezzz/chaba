@@ -141,6 +141,27 @@ def rate_limit_hit(text: str) -> str:
     return (m.group(0)[:80] if m else "")
 
 
+# Dispatch result strings that report a CLEAN run. collect()
+# (runner-agent) and unit_exit_evidence format these 'exit=0 …' /
+# 'journal=success …'; lane closeouts may PREPEND a {"tokens":…} frag
+# ahead of the verdict token, so the match is unanchored. Anything
+# else — 'exit=N', 'no exit record', free-text failure notes — is
+# failure evidence.
+RESULT_OK_RE = re.compile(r"(?:^|\s)(?:exit=0|journal=success)(?=\s|$)")
+
+
+def result_is_failure(text) -> bool:
+    """True when a dispatch `action.result` string is failure evidence.
+
+    do=retry promotes result -> last_failure for RETRY_RAILS; promoting
+    an 'exit=0 …' success fabricates a 'prior failure' on re-runs of
+    cards whose last attempt actually passed (kanban-selftest-71c594
+    run-5: 'Prior failure: exit=0 licenses=MIT…' — journal noise, not a
+    failure)."""
+    s = str(text or "")
+    return bool(s.strip()) and not RESULT_OK_RE.search(s)
+
+
 # --- lane -> cheapest-executor routing (jev-pilot Phase 2, 2026-10-25) --
 # Canonical home for the lane tables + classifier so a queued card's lane
 # resolves to DISPATCH_MODEL identically whichever claimer wins the race —
@@ -186,6 +207,38 @@ DEVIN_LANE_MODELS = {
 LANE_EXECUTORS = {"codemod": "script", "manual": None,
                 "nlm_batch": "nlm_batch"}
 JEVOS = os.environ.get("JEVOS_URL", "http://100.123.163.11:8017")
+
+# The jevos lane question + state shape, shared verbatim with
+# scripts/jev/lane-classify-probe.py — the hourly drift probe replays
+# labeled cards through the SAME payload production sends, so a wording
+# change here must land in the probe too (it imports these names).
+LANE_QUESTIONS = {"lane": {"type": "choice",
+    "instructions": "Choose the cheapest lane that can complete this card's work class.",
+    "criteria": {"codemod": "deterministic pattern change, known transform, no judgment",
+                 "free_lane": "single-step chore, verification exists, no long horizon",
+                 "paid_frontier": "contained code task needing strong reasoning",
+                 "devin": "multi-step, remote diagnosis, ambiguous, or no-gate work",
+                 "manual": "needs Tony's hands (hardware, accounts, physical)"}}}
+
+
+def lane_state(card: dict) -> dict:
+    """The `state` object classify_lane sends to /v1/systemone."""
+    return {"card": card.get("id"), "title": card.get("title", ""),
+            "brief": (card.get("brief") or card.get("spec") or "")[:250]}
+
+
+def jevos_lane(state: dict, base: str = None, timeout: int = 30):
+    """One /v1/systemone lane call. Returns the raw `answers.lane` dict
+    or raises — callers own fallback policy (classify_lane -> devin,
+    lane-classify-probe -> recorded miss)."""
+    payload = {"model": "jev-latest", "state": state,
+               "questions": LANE_QUESTIONS}
+    req = urllib.request.Request(
+        (base or JEVOS) + "/v1/systemone",
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json"})
+    r = json.loads(urllib.request.urlopen(req, timeout=timeout).read().decode())
+    return (r.get("answers") or {}).get("lane") or {}
 
 # ------------------------------------------------- executor contract
 #
@@ -515,23 +568,9 @@ def classify_lane(card: dict, with_detail: bool = False):
             (k for k in kws if k in text), None)
         if kw:
             return (lane, f"kw:{kw}", 1.0) if with_detail else lane
-    state = {"card": card.get("id"), "title": card.get("title", ""),
-             "brief": (card.get("brief") or card.get("spec") or "")[:250]}
-    q = {"lane": {"type": "choice",
-                  "instructions": "Choose the cheapest lane that can complete this card's work class.",
-                  "criteria": {"codemod": "deterministic pattern change, known transform, no judgment",
-                               "free_lane": "single-step chore, verification exists, no long horizon",
-                               "paid_frontier": "contained code task needing strong reasoning",
-                               "devin": "multi-step, remote diagnosis, ambiguous, or no-gate work",
-                               "manual": "needs Tony's hands (hardware, accounts, physical)"}}}
-    payload = {"model": "jev-latest", "state": state, "questions": q}
+    state = lane_state(card)
     try:
-        req = urllib.request.Request(
-            JEVOS + "/v1/systemone",
-            data=json.dumps(payload).encode(),
-            headers={"Content-Type": "application/json"})
-        r = json.loads(urllib.request.urlopen(req, timeout=30).read().decode())
-        ans = (r.get("answers") or {}).get("lane") or {}
+        ans = jevos_lane(state)
         lane = ans.get("choice")
         conf = float(ans.get("confidence") or 0.0)
         if conf < float(os.environ.get("JEV_LANE_MIN_CONF", "0.5")):
@@ -1845,6 +1884,7 @@ REPO_TESTS = {
               "tests/board/test_wiki_extension.py "
               "tests/board/test_board_api_action_persistence.py "
               "tests/board/test_runner_tooling_contract.py "
+              "tests/board/test_stalled_claim_lifecycle.py "
               "tests/test_ssot_validate_refs.py "
               "-x -q",
               "timeout": 240},

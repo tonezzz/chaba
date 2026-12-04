@@ -1,0 +1,63 @@
+id: ansible-converge-check-digest
+title: 'ansible: scheduled converge-check digest — close detect→fix loop'
+column: review
+updated: 2026-12-03 11:48
+priority: high
+tags:
+- ansible
+- drift
+- automation
+spec: 'Con: detection != convergence. Scheduled jobs audit (config-drift-audit, fleet-health, disk-headroom) but
+  nothing runs converge playbooks on a timer — drift sits until a human runs the fix (omen text-mode lasted 3 weeks;
+  AUD-1640 was an audit blind spot).
+
+
+  Phase 1 (safe): a scheduled job runs the safe/idempotent playbook set (baseline/site.yml scope or explicit SAFE_CONVERGE
+  list) with --check --diff per host, collects the diff, files ONE digest card per host listing drift + exact converge
+  command. No auto-apply yet.
+
+
+  Phase 2 (after clean digest period): whitelist trivially-safe task classes for auto-apply (package installs, unit
+  enables, file copies of rendered units) — never service restarts, never secrets/manual-flagged playbooks.
+
+
+  Also covers ad-hoc-bypass con: drift matching known-manual artifacts (systemd drop-in dirs not rendered by jobs)
+  gets flagged ''uncodified manual change — codify or revert'' — the OPS-1654 class generalized.
+
+
+  Done when: drift on any baseline host produces a card within 24h with the fix command, without anyone running
+  an audit by hand.'
+ref: OPS-1675
+comms:
+- at: 2026-12-03 09:53
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-03 11:04
+  from: devin
+  text: 'Phase 1 DONE — c967998854f on master, timer live on tony-dell (daily 07:17, first run 2026-12-04).
+
+
+    scripts/ops/converge-check.py runs SAFE_CONVERGE (9 base/net/services playbooks + wifi-profiles x4) with *_apply=true
+    --check --diff per host -> ONE card per host (converge-digest-<host>) with would-change tasks, diff excerpts,
+    uncodified-manual annotations (systemd .d dirs, NM, wifi daemons, secrets env), and exact apply commands via
+    scripts/ansible-run.sh. board-api writes retry through lock sat'
+- at: 2026-12-03 11:04
+  from: devin
+  text: closed by devin
+- at: 2026-12-03 11:48
+  from: devin
+  text: 'STATUS: phase 1 already implemented by parallel session — commit c967998854f (today 11:04).
+
+
+    Verified live: scripts/ops/converge-check.py (434 lines) + ssot.jobs.yml declaration + rendered units committed;
+    ansible-converge-check.timer enabled on tony-dell, first scheduled run tomorrow 07:17. Smoke-tested con01-base.yml
+    --check --diff manually: clean run, DRIFT-AUDIT verdict emitted, apply path shows zero changes under --check.
+
+
+    Coverage vs spec: 13 playbook x host pairs (9 base/net/services + wi'
+- at: 2026-12-03 11:48
+  from: devin
+  text: moved done -> review
+action:
+  status: done
+review_kind: verify

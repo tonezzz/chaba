@@ -1,14 +1,14 @@
 id: timer-alert-idc03-device-telemetry-prune
 title: Timer device-telemetry-prune on idc03 failing
 column: backlog
-updated: 2026-12-02 04:56
+updated: 2026-12-04 04:47
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (11-08 04:20) of `device-telemetry-prune.service` on `idc03` result=exit-code — investigate journal:
-  `journalctl --user -u device-telemetry-prune.service` on the host. See CMS `timer-timeline-idc03`.'
+note: 'Last run (2026-12-03 04:20) of `device-telemetry-prune.service` on `idc03` result=exit-code (TimeoutError).
+  Investigate journal: `journalctl --user -u device-telemetry-prune.service` on host. See CMS `timer-timeline-idc03`.'
 ref: OPS-1150
 comms:
 - at: 2026-11-08 10:29
@@ -1382,6 +1382,79 @@ comms:
 - at: 2026-12-02 04:56
   from: devin
   text: '[still suspicious] Last run (12-02 04:28) of `device-telemetry-prune.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u device-telemetry-prune.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-03 09:10
+  from: opencode
+  text: 'Triaged 2026-12-03 04:25:12+07 failure: prune.py timed out in urllib POST /delete-batch to MDDB http://127.0.0.1:11023
+    (socket read timed out after 5m service window). MDDB service active but under backpressure at time of failure
+    (ollama embedding 504s, long stats compute, memory near high). Timer still scheduled (next 2026-12-04 04:20+07).
+    Recommend: monitor next run; if recurs, harden prune.py (smaller batches, per-request timeout/retry/backoff,
+    MDDB health precheck) and/or reduce MDDB embed pressure during prune window.'
+- at: 2026-12-03 09:34
+  from: devin
+  text: 'Dig complete (MEM-1646 follow-up): NOT a prune bug — first-ever run (declared 2026-11-30) drew a /delete-batch
+    300s client timeout while mddb-ops was CPU-saturated during host-wide contention from the ongoing embed retry
+    storm. Root cause carded as OPS-1660 (embed-pool-degraded-ollama-fleet: only 1 healthy upstream 100.75.102.88
+    ~13s/embed, kk-mac dead, 2243 shim 504s since 2026-12-01). ALSO FOUND: deployed ~/.local/share/device-telemetry/prune.py
+    was stale — repo had newer pagination fixes (sor'
+- at: 2026-12-03 09:37
+  from: devin
+  text: 'UPDATE 2026-12-03 09:35: recurred — 04:20 run failed again, same /delete-batch TimeoutError at ~300s (2nd
+    consecutive). OPS-1660 is confirmed blocker, not transient. mddb-ops alive but degraded: /search limit=1 took
+    5.4s, host load ~22 (ollama llama-server 88% CPU + mddbd 79%). Embed storm quieted last 10min but pool still
+    1 upstream. Next: harden prune.py per this card spec (retry/backoff + longer delete timeout) — unit has 1800s
+    budget, currently burns 300s on one request.'
+- at: 2026-12-03 09:40
+  from: devin
+  text: 'UPDATE 09:45: hardening already landed — parallel Devin session pushed e629341 at 09:16 (TIMEOUT_S=120
+    default, RETRIES=3 backoff, configurable via env). Was stale on host; ran install.sh prune on idc03 -> deployed
+    md5 47baa9b, py_compile OK. Tonight 04:20 is first run on hardened code. Caveat: 120s x3 attempts may still
+    lose to sustained mddb-ops saturation — OPS-1660 (embed pool) remains the root blocker; env DEVICE_TELEMETRY_TIMEOUT_S
+    can be raised in ssot.jobs.yml without code change if 120s'
+- at: 2026-12-03 12:50
+  from: devin
+  text: test evidence comment
+- at: 2026-12-03 12:51
+  from: devin
+  text: '### Card evidence: `device-telemetry-prune.service` on `idc03`
+
+    - **Status:** failed
+
+    - **Classification:** dependency-timeout (medium confidence)
+
+    - **Summary:** Dec 03 04:25:11 idc03 python3[201831]: TimeoutError: timed out
+
+    - **Checks:** 2/3 ok
+
+
+    | Check | Result | Detail |
+
+    |---|---|---|
+
+    | `systemd_status` | fail | rc=3 |
+
+    | `journal_tail` | ok | 44 lines captured |
+
+    | `timer_info` | ok | 0 timer line(s) |
+
+
+    _Next green run required before close._'
+- at: 2026-12-03 13:48
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-03 04:25 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-03 13:48
+  from: tony
+  text: closed by tony
+- at: 2026-12-04 04:37
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-04 04:37
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-04 04:27) of `device-telemetry-prune.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u device-telemetry-prune.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-04 04:47
+  from: devin
+  text: '[still suspicious] Last run (12-04 04:27) of `device-telemetry-prune.service` on `idc03` result=exit-code
     — investigate journal: `journalctl --user -u device-telemetry-prune.service` on the host. See CMS `timer-timeline-idc03`.'
 spec: Investigate the failure of device-telemetry-prune.service on idc03, which previously exited with an error
   during a high-load window. The runner must inspect the journal via journalctl --user -u device-telemetry-prune.service

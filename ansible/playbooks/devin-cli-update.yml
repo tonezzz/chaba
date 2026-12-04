@@ -1,0 +1,209 @@
+---
+# devin-cli-update.yml — fleet `devin` CLI self-update.
+#
+# Runs the vendor self-updater (`devin update`) on every host in the
+# `devin_cli_hosts` inventory group — mirrors the `devin_cli` capability
+# in docs/ssot/infrastructure/ssot.host-software.yml.
+#
+# `devin update` exits 130 without a TTY, so each host runs it under
+# util-linux `script` to allocate a PTY (non-interactive runbook:
+# docs/ssot/jobs/infrastructure/2026-11-17-devin-cli-fleet-update-verify.yml).
+# Hosts on a standalone static binary (no _versions layout) have no
+# auto-update channel — the play fails loudly there; use the official
+# installer (cli.devin.ai/install.sh) manually, per card
+# devin-cli-fleet-update-20261108.
+#
+# become:false — the CLI is a per-user install under ~/.local.
+#
+# Preflight: read-only gate (profile generic, `script` must exist).
+# Skip with --skip-tags preflight. Report-only: -e preflight_fail_fast=false
+#
+# Dry-run:
+#   cd ansible
+#   ansible-playbook playbooks/devin-cli-update.yml --check --diff --limit idc03
+#
+# Apply:
+#   ansible-playbook playbooks/devin-cli-update.yml                  # whole group
+#   ansible-playbook playbooks/devin-cli-update.yml --limit idc03    # one host
+#   ansible-playbook playbooks/devin-cli-update.yml --tags update    # skip preflight
+#
+# Portable hosts (tony-macbook, mn01) sleep/off-net is normal — an
+# unreachable host fails the run's recap; --limit the reachable set or
+# re-run for the stragglers.
+
+- import_playbook: preflight.yml
+  vars:
+    preflight_profile: generic
+    preflight_hosts: devin_cli_hosts
+    preflight_commands_must_exist: ["script"]
+    preflight_min_mem_available_mb_override: 256
+  tags: [preflight]
+
+- name: Update Devin CLI to latest on devin_cli_hosts
+  hosts: devin_cli_hosts
+  gather_facts: true
+  become: false
+
+  vars:
+    devin_bin: "{{ ansible_facts.env.HOME }}/.local/bin/devin"
+    devin_versions_dir: "{{ ansible_facts.env.HOME }}/.local/share/devin/cli/_versions"
+
+  tasks:
+    - name: Check devin binary present
+      ansible.builtin.stat:
+        path: "{{ devin_bin }}"
+      register: devin_stat
+      tags: [always]
+
+    - name: Fail if devin CLI is not installed on this host
+      ansible.builtin.assert:
+        that:
+          - devin_stat.stat.exists
+        fail_msg: >-
+          {{ devin_bin }} missing on {{ inventory_hostname }} —
+          host does not match the devin_cli capability; fix the
+          devin_cli_hosts group or install the CLI.
+      tags: [always]
+
+    - name: Get current devin version
+      ansible.builtin.command: "{{ devin_bin }} --version"
+      register: devin_version_raw
+      changed_when: false
+      check_mode: false
+      tags: [version]
+
+    - name: Set current version fact
+      ansible.builtin.set_fact:
+        devin_before: >-
+          {{ (devin_version_raw.stdout
+               | regex_search('devin [0-9][0-9.]*')
+               | default('', true)
+               | regex_replace('^devin ', '')) }}
+      tags: [version]
+
+    - name: Show version before update
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: devin {{ devin_before }} -> latest"
+      tags: [version]
+
+    # block/rescue: any failure in update or verify repoints the
+    # `_versions/current` symlink back to the pre-update version dir —
+    # `devin update` keeps old versions on disk, so rollback is a
+    # symlink flip (runbook: 2026-11-17 job file, _versions layout).
+    - name: Update devin CLI and verify
+      block:
+        - name: Run devin self-update under a PTY
+          ansible.builtin.shell: |
+            script -qec "{{ devin_bin }} update" /dev/null
+          args:
+            executable: /bin/bash
+          register: devin_update
+          changed_when: >-
+            (devin_update.stdout | default('')
+             | regex_search('(?i)updated to version|downloading|installing'))
+            is not none
+          failed_when: devin_update.rc != 0
+          tags: [update]
+
+        - name: Warn when self-update has no channel (standalone install)
+          ansible.builtin.debug:
+            msg: >-
+              {{ inventory_hostname }}: `devin update` reported no
+              auto-update channel (standalone binary?). Manual installer
+              required — see card devin-cli-fleet-update-20261108.
+          when: >-
+            (devin_update.stdout | default('')
+             | regex_search('(?i)auto-update is not available|not available for this installation'))
+            is not none
+          tags: [update]
+
+        - name: Get devin version after update
+          ansible.builtin.command: "{{ devin_bin }} --version"
+          register: devin_version_after_raw
+          changed_when: false
+          check_mode: false
+          tags: [verify]
+
+        - name: Set after version fact
+          ansible.builtin.set_fact:
+            devin_after: >-
+              {{ (devin_version_after_raw.stdout
+                   | regex_search('devin [0-9][0-9.]*')
+                   | default('', true)
+                   | regex_replace('^devin ', '')) }}
+          tags: [verify]
+
+        - name: Show version transition
+          ansible.builtin.debug:
+            msg: "{{ inventory_hostname }}: {{ devin_before }} -> {{ devin_after }}"
+          tags: [verify]
+
+        - name: Fail when version is unchanged and updater has no channel
+          ansible.builtin.assert:
+            that:
+              - >-
+                devin_after != devin_before
+                or (devin_update.stdout | default('')
+                    | regex_search('(?i)not available')
+                    | default('', true)) == ''
+            fail_msg: >-
+              {{ inventory_hostname }}: still on {{ devin_after }} and
+              `devin update` has no auto-update channel — run the official
+              installer manually (cli.devin.ai/install.sh).
+          tags: [verify]
+      rescue:
+        - name: Check pre-update version dir exists for rollback
+          ansible.builtin.stat:
+            path: "{{ devin_versions_dir }}/{{ devin_before | default('') }}"
+          register: devin_prev_dir
+          tags: [always]
+
+        - name: Roll back devin CLI to pre-update version
+          ansible.builtin.file:
+            path: "{{ devin_versions_dir }}/current"
+            src: "{{ devin_versions_dir }}/{{ devin_before }}"
+            state: link
+            force: true
+          when:
+            - devin_before | default('') | length > 0
+            - devin_prev_dir.stat.isdir | default(false)
+          tags: [always]
+
+        - name: Verify rollback restored the previous version
+          ansible.builtin.command: "{{ devin_bin }} --version"
+          register: devin_rollback_version
+          changed_when: false
+          failed_when: false
+          check_mode: false
+          tags: [always]
+
+        - name: Assert rollback version matches pre-update
+          ansible.builtin.assert:
+            that:
+              - >-
+                devin_before | default('') | length == 0
+                or devin_before in (devin_rollback_version.stdout | default(''))
+            fail_msg: >-
+              {{ inventory_hostname }}: ROLLBACK FAILED — devin still
+              reports '{{ devin_rollback_version.stdout | default('') }}',
+              expected {{ devin_before }}. Manual repair needed.
+          tags: [always]
+
+        - name: Report successful rollback
+          ansible.builtin.debug:
+            msg: >-
+              {{ inventory_hostname }}: rolled back to devin
+              {{ devin_before }} after failed update.
+          when: >-
+            devin_before | default('') | length > 0
+            and devin_before in (devin_rollback_version.stdout | default(''))
+          tags: [always]
+
+- import_playbook: preflight.yml
+  vars:
+    preflight_profile: generic
+    preflight_mode: post_verify
+    preflight_hosts: devin_cli_hosts
+    preflight_commands_must_exist: ["script"]
+    preflight_min_mem_available_mb_override: 256
+  tags: [post_verify]

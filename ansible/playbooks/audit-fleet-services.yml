@@ -116,9 +116,24 @@
       delegate_to: localhost
       run_once: true
 
+    - name: Merge job-derived expected_services into the audit SSOT
+      # AUD-1673 — ssot.jobs.yml is the declaration of record for rendered
+      # job units; render-jobs.py folds them into expected_services so the
+      # census stops drifting from what --install actually puts on hosts.
+      ansible.builtin.command: >
+        python3 {{ playbook_dir }}/../../scripts/render-jobs.py
+        --merge-expected-services
+        --audit {{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.audit.hosts.yml
+        --out {{ benchmark_out }}/ssot.audit.hosts.merged.yml
+      delegate_to: localhost
+      run_once: true
+      changed_when: false
+      check_mode: false   # writes only the merged report artifact —
+                          # the diff below must still work under --check
+
     - name: Load the audit SSOT
       ansible.builtin.include_vars:
-        file: "{{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.audit.hosts.yml"
+        file: "{{ benchmark_out }}/ssot.audit.hosts.merged.yml"
         name: audit_ssot
       delegate_to: localhost
       run_once: true

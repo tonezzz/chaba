@@ -27,7 +27,8 @@ SCRIPT = REPO / "scripts" / "devin" / "runner-tools-converge.sh"
 
 # real binaries the script legitimately needs (never ansible itself)
 REAL_TOOLS = ["bash", "env", "mkdir", "dirname", "awk", "sort", "grep",
-              "paste", "cat", "rm", "python3", "uname", "tr", "printf"]
+              "paste", "cat", "rm", "python3", "uname", "tr", "printf",
+              "chmod"]
 
 STUBS = {
     "ansible-playbook": """#!/usr/bin/env bash
@@ -152,7 +153,9 @@ def test_controller_skips_fleet_when_only_self_reachable(tmp_path):
 def test_unknown_hostname_fails_loudly(tmp_path):
     proc, calls = _run(tmp_path, "bogus-host", INVENTORY)
     assert proc.returncode == 1
-    assert "not in the ansible inventory" in proc.stdout
+    # e7db9e3c8bb reworded the failure to carry ansible-inventory's stderr
+    assert "cannot scope convergence to self" in proc.stdout
+    assert "bogus-host" in proc.stdout
     assert calls == []
 
 

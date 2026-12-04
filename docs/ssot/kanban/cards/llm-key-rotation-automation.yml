@@ -1,0 +1,45 @@
+id: llm-key-rotation-automation
+title: 'LLM key rotation: registry + auto-renewal job (OR provisioning API)'
+column: backlog
+updated: 2026-12-03 16:50
+priority: high
+tags:
+- secrets
+- ops
+- automation
+spec: 'Build the scheduled LLM-key lifecycle on top of SEC-1689 (verify-llm-keys.yml) + secrets vault/converge.
+
+
+  CONTEXT (verified 2026-12-03 via OR provisioning API GET /api/v1/keys — or-management.txt is is_provisioning_key:true):
+
+  - 9 OR inference keys live; expires_at already in use (~30d on newest). Live expiries: tony-or-devnest-fable 12-04
+  (zero consumers — tombstoned, let die), idc03-litellm-bench 12-25, ada-management 12-12, ada-ha-tony/or-mddb-gemini/ncm-code-blocks
+  12-30, or-new-key 2027-01-02, idc03-litellm-fleet NEVER expires (the gateway key — assign expiry on next cycle),
+  Ada HA text-mode 2027-02-22.
+
+  - Gemini/AI Studio keys have NO expires_at and no provisioning API — emulate via rotated: dates.
+
+
+  BUILD:
+
+  1. docs/ssot/infrastructure/ssot.llm-keys.yml registry — per key: provider, OR key name/hash-prefix, vault slot(s)+hosts,
+  consumer units, created, expires_at, auto_renew flag. Seed from provisioning API list + secrets slot map.
+
+  2. scripts/ops/llm-key-rotate.py — OR path: provisioning API create replacement (same name/limit, expires_at=+30d
+  service / +90d management) -> update vault slot(s) -> secrets-converge --limit <hosts> -> verify-llm-keys probes
+  -> revoke old via DELETE /api/v1/keys/{hash} after 24h soak. Gemini path: card at T-14 for manual AI Studio creation,
+  then same vault->converge->verify flow.
+
+  3. ssot.jobs.yml weekly job on tony_dell: scan registry, auto-renew OR keys at T-14, file card for Gemini/manual
+  keys, alert on expired-but-referenced keys.
+
+
+  DONE WHEN: registry live + seeded, rotate script dry-run clean on one OR key, job declared+rendered, first report
+  shows all keys with days-to-expiry; ada-management.txt consumers verified (expires 12-12 — renew if live).'
+action:
+  type: manual
+ref: SEC-1705
+comms:
+- at: 2026-12-03 16:50
+  from: devin
+  text: card captured via board-api

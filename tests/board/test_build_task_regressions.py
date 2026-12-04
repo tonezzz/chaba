@@ -85,6 +85,47 @@ class BuildTaskTest(unittest.TestCase):
         fresh = self._task(_card(id="fresh-card", spec="s"))
         self.assertNotIn("This is attempt", fresh)
 
+    def test_retry_rails_ignores_success_text_last_failure(self):
+        """last_failure holding a clean-exit result ('exit=0 …' journal
+        tail promoted by a pre-fix do=retry, or left by a re-arm that
+        bypassed retry) is not failure evidence — RETRY_RAILS must not
+        quote it, and with attempts=0 it must not fire at all."""
+        card = _card(id="polluted-card", spec="s",
+                     action={"type": "dispatch", "repo": "chaba",
+                             "attempts": 0,
+                             "last_failure": "exit=0 licenses=MIT, "
+                                 "org.opencontainers.image.source=x | "
+                                 "devin-task-1.service: Consumed 1s"})
+        task = self._task(card)
+        self.assertNotIn("Prior failure: exit=0", task)
+        self.assertNotIn("This is attempt", task)
+
+    def test_retry_rails_polluted_failure_with_attempts(self):
+        """attempts>0 still fires RETRY_RAILS (a real requeue signal),
+        but a success-text last_failure degrades to the no-detail
+        fallback instead of quoting journal noise as the failure."""
+        card = _card(id="polluted-retry-card", spec="s",
+                     action={"type": "dispatch", "repo": "chaba",
+                             "attempts": 2,
+                             "last_failure": "exit=0 were posted to "
+                                 "the card — dispatcher noise"})
+        task = self._task(card)
+        self.assertIn("This is attempt 3", task)
+        self.assertIn("(no detail — inspect the card comms)", task)
+        self.assertNotIn("were posted to the card", task)
+
+    def test_retry_rails_keeps_real_last_failure(self):
+        """A genuine failure record (no clean-exit token) still reaches
+        RETRY_RAILS verbatim."""
+        card = _card(id="real-fail-card", spec="s",
+                     action={"type": "dispatch", "repo": "chaba",
+                             "attempts": 1,
+                             "last_failure": "test gate failed — merge "
+                                 "held: pytest unavailable"})
+        task = self._task(card)
+        self.assertIn("This is attempt 2", task)
+        self.assertIn("test gate failed — merge held", task)
+
     def test_report_rails_on_report_linked(self):
         card = _card(id="rep-card", spec="s",
                      report="dispatch-health-scorecard")

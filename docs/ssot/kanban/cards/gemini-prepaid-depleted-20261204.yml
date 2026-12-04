@@ -1,0 +1,78 @@
+id: gemini-prepaid-depleted-20261204
+title: Gemini prepaid 402 + free-tier 429 — gemini-3.5-flash-lite chain degraded (OPS-0561 recurrence)
+column: backlog
+updated: 2026-12-04 13:15
+priority: high
+tags:
+- ops,billing,gemini,litellm
+spec: '2026-12-04 ~09:42-09:49Z: ada-ocb session ses_df783568bffelcBLgalEIuVNZv died on model group gemini-3.5-flash-lite
+  — verified live on idc03 LiteLLM + direct probes:
+
+
+  1. PAID leg (GEMINI_API_KEY_PAID): HTTP 402 ''prepayment credits are depleted'' — STILL depleted (re-probed direct
+  10:5xZ). Same billing-pool exhaustion as OPS-0561 (2026-10-13, resolved by +$20 top-up). Needs Tony top-up at
+  ai.studio/projects.
+
+
+  2. FREE leg (gemini-3.5-flash-lite-free, 4-key pool): HTTP 429 — free-tier daily quota 500 req/day/model exceeded
+  on all pooled keys. Auto-resets ~15:00Z (22:00 +07) tonight.
+
+
+  3. OR leg (or-gemini-3.5-flash-lite, OPENROUTER_BENCH_API_KEY): was 403 ''Key limit exceeded $20/$20 does not
+  reset'' at failure time. Limit since raised to $21 (~$0.98 headroom at 10:44Z) — chain NOW serves via OR (verified
+  HTTP 200 in 2.4s with ada key) but will re-cap under fleet load. NOTE: every text lane (tool-call/chat/summary/voice-aux/classify/bench)
+  falls through to this one bench key while paid+free are down.
+
+
+  4. colab-gemma3: dead — no colabtun ssh process, 127.0.0.1:11434 refused. Ephemeral Colab worker needs a fresh
+  session.
+
+
+  5. ollama-llama3.2: alive (llama3.2:3b loaded on idc03 ollama) but 120s timeouts under CPU load + cooldown parks.
+
+
+  6. Collateral: kk-mac admission denied (heartbeat_stale + force_deny) — summary/classify/bench leg-1 down too;
+  or-free-gemma31b 400s (OR BYOK Google key invalid + upstream rate-limit).
+
+
+  DONE WHEN: paid Gemini credits restored OR explicit decision to ride OR bench key + free-tier reset; OR bench
+  key limit decision (raise vs rotate vs accept); optionally restart colab worker + kk-mac lane.'
+ref: ADA-1720
+comms:
+- at: 2026-12-04 10:46
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-04 10:46
+  from: devin
+  text: 'raised request gemini-paid-credits-are-depleted-again-4-b99981: Gemini paid credits are depleted again
+    (402) and the free-tier 500/day quota is exhausted until ~22:00 +07 tonight. The '
+- at: 2026-12-04 13:15
+  from: devin
+  text: 'KEY INVENTORY + FREE-POOL EXPANSION SPEC (verified 2026-12-04 ~12:0xZ)
+
+
+    Tier verification: FREE_KEYS_09 (...2K7CmQ) = FREE-tier dev key (rotated 2026-12-03, ssot.secrets.yml); FREE_KEYS_10
+    (...VPnw) = FREE-tier michael-lane key, own project gen-lang-client-0722326417 (ssot.secrets.yml — ''michael
+    lane rides free quota''). Both return OK now = live spare free quota, but they are OTHER lanes'' keys — do NOT
+    pool them into the shared free legs or fleet traffic will eat the michael/dev lanes'' quotas (m'
+requests:
+- id: gemini-paid-credits-are-depleted-again-4-b99981
+  ask: Gemini paid credits are depleted again (402) and the free-tier 500/day quota is exhausted until ~22:00 +07
+    tonight. The whole text-lane chain currently survives only on the OpenRouter bench key, which has ~$0.98 left
+    before it re-caps. How do you want to unblock?
+  status: open
+  at: 2026-12-04 10:46
+  from: devin
+  options:
+  - top-up
+  - raise-or-key
+  - wait-free-reset
+  - combo
+  - id: top-up
+    label: Top up Gemini prepaid at ai.studio/projects (same as OPS-0561 +$20) — restores paid primary for all lanes
+  - id: raise-or-key
+    label: Raise OPENROUTER_BENCH_API_KEY limit above $21 — spend decision, buys time until free-tier reset tonight
+  - id: wait-free-reset
+    label: Do nothing — free legs recover ~22:00 +07; paid stays dead until top-up
+  - id: combo
+    label: Top up Gemini AND raise OR key — belt over both failure modes

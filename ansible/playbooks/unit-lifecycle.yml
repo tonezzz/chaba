@@ -1,0 +1,307 @@
+---
+# unit-lifecycle.yml — governed start/stop/enable/disable/mask/unmask of ONE
+# systemd unit, system or user scope. Replaces hand-done `systemctl --user`
+# one-offs (mddb-watchdog flip-flopped 4x in 24h across two sessions
+# 2026-11-30, mn-ha-dev mask on tony-dell 2026-11-30, ghostroute-watcher stop
+# 2026-11-26 — OPS-1680 phase-A sweep, ansible/playbooks/unit-lifecycle.yml).
+#
+# SAFETY:
+#   - Read-only probe by default: prints ActiveState/UnitFileState and the
+#     planned actions, changes nothing.
+#   - Mutation requires ALL of: -e unit_lifecycle_apply=true, -e card_id=<id>,
+#     and an explicit --limit scope (prep->plan->apply->verify contract,
+#     ssot.ansible-change-procedure.yml).
+#   - User scope uses the proven `XDG_RUNTIME_DIR=/run/user/<uid> systemctl
+#     --user` path (the systemd module cannot reach the user bus over SSH);
+#     system scope escalates via become (sudo.ws on sudo_rs hosts via
+#     group_vars/sudo_rs.yml).
+#   - Does NOT edit unit/quadlet files — file changes stay with the owning
+#     playbook/template. Masking a quadlet-generated unit parks the generated
+#     unit only; retire the .container/.service source separately.
+#   - Declared expected state lives in ssot.audit.hosts.yml
+#     (expected_services[].expected_state); audit-hosts.py detects residual
+#     drift — update it when a lifecycle change is meant to be permanent.
+#
+# Vars:
+#   unit_name      (required) systemd unit name, e.g. mn-ha-dev.service
+#   unit_scope     user|system                     (default: user)
+#   unit_state     started|stopped|restarted|unchanged (default: unchanged)
+#                  restarted = `systemctl restart` semantics: on an inactive
+#                  unit it STARTS it (standard systemctl behavior — do not
+#                  use it to poke parked units; stop+disable instead).
+#   unit_enabled   enabled|disabled|masked|unmasked|unchanged (default: unchanged)
+#
+# Usage (canonical wrapper; any host with ansible-playbook >= core 2.20):
+#   # probe only — safe, no apply vars, shows current vs desired:
+#   scripts/ansible-run.sh playbooks/unit-lifecycle.yml --limit idc02 \
+#     -e unit_name=mddb-watchdog.timer -e unit_scope=user \
+#     -e unit_state=stopped -e unit_enabled=disabled
+#   # gated apply:
+#   scripts/ansible-run.sh playbooks/unit-lifecycle.yml --limit idc02 \
+#     -e unit_name=mddb-watchdog.timer -e unit_scope=user \
+#     -e unit_state=stopped -e unit_enabled=disabled \
+#     -e unit_lifecycle_apply=true -e card_id=OPS-XXXX
+
+- name: Governed lifecycle change for a single systemd unit
+  hosts: all:!disabled:!macos
+  gather_facts: true
+  become: false
+
+  vars:
+    unit_lifecycle_apply: false
+    unit_scope: user
+    unit_state: unchanged
+    unit_enabled: unchanged
+
+  tasks:
+    - name: Validate lifecycle vars
+      ansible.builtin.assert:
+        that:
+          - unit_name is defined and (unit_name | length) > 0
+          - unit_scope in ['user', 'system']
+          - unit_state in ['started', 'stopped', 'restarted', 'unchanged']
+          - unit_enabled in ['enabled', 'disabled', 'masked', 'unmasked', 'unchanged']
+          - (unit_state != 'unchanged') or (unit_enabled != 'unchanged')
+        fail_msg: >-
+          unit-lifecycle needs unit_name plus at least one of unit_state
+          (started|stopped) / unit_enabled (enabled|disabled|masked|unmasked)
+          != 'unchanged'. Got unit_name={{ unit_name | default('(unset)') }}
+          scope={{ unit_scope }} state={{ unit_state }} enabled={{ unit_enabled }}.
+
+    - name: Probe current unit state (LoadState,ActiveState,SubState,UnitFileState)
+      ansible.builtin.command:
+        cmd: >-
+          {% if unit_scope == 'user' %}systemctl --user{% else %}systemctl{% endif %}
+          show {{ unit_name }} -p LoadState,ActiveState,SubState,UnitFileState --value
+      environment: >-
+        {{ {'XDG_RUNTIME_DIR': '/run/user/' ~ ansible_facts.user_uid}
+           if unit_scope == 'user' else {} }}
+      register: unit_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      become: "{{ unit_scope == 'system' }}"
+
+    - name: Refuse lifecycle on a missing unit
+      ansible.builtin.fail:
+        msg: >-
+          {{ inventory_hostname }}: unit {{ unit_name }} ({{ unit_scope }}
+          scope) is not loaded — LoadState={{ unit_probe.stdout_lines[0] | default('?') }}.
+          This playbook only changes state of existing units; installing or
+          removing unit files is out of scope.
+      when: unit_probe.rc != 0 or (unit_probe.stdout_lines[0] | default('')) == 'not-found'
+
+    - name: Parse probe output
+      ansible.builtin.set_fact:
+        unit_load_state: "{{ unit_probe.stdout_lines[0] | default('') }}"
+        unit_active_state: "{{ unit_probe.stdout_lines[1] | default('') }}"
+        unit_sub_state: "{{ unit_probe.stdout_lines[2] | default('') }}"
+        unit_file_state: "{{ unit_probe.stdout_lines[3] | default('') }}"
+
+    - name: Report current vs desired state
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} {{ unit_name }} [{{ unit_scope }}]:
+          now active={{ unit_active_state }}/{{ unit_sub_state }}
+          file={{ unit_file_state }}
+          -> desired state={{ unit_state }} enabled={{ unit_enabled }}
+          apply={{ unit_lifecycle_apply | bool }}
+
+    - name: Apply gate — approval var + card_id + explicit --limit
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - card_id is defined and (card_id | length) > 0
+        fail_msg: >-
+          unit-lifecycle apply requires -e unit_lifecycle_apply=true,
+          -e card_id=<CARD>, and an explicit --limit <host|group>.
+      when: unit_lifecycle_apply | bool
+
+    # ---- unit-file state verbs (mask/unmask/enable/disable) -------------
+    # Each verb runs only when current UnitFileState differs from target —
+    # keeps applies minimal and --check honest. systemctl enable/mask are
+    # themselves idempotent; the state gate avoids pointless "changed".
+
+    - name: Mask unit
+      ansible.builtin.command:
+        cmd: >-
+          {% if unit_scope == 'user' %}systemctl --user{% else %}systemctl{% endif %}
+          mask {{ unit_name }}
+      environment: >-
+        {{ {'XDG_RUNTIME_DIR': '/run/user/' ~ ansible_facts.user_uid}
+           if unit_scope == 'user' else {} }}
+      changed_when: true
+      become: "{{ unit_scope == 'system' }}"
+      when:
+        - unit_lifecycle_apply | bool
+        - not ansible_check_mode
+        - unit_enabled == 'masked'
+        - unit_file_state != 'masked'
+
+    - name: Unmask unit
+      ansible.builtin.command:
+        cmd: >-
+          {% if unit_scope == 'user' %}systemctl --user{% else %}systemctl{% endif %}
+          unmask {{ unit_name }}
+      environment: >-
+        {{ {'XDG_RUNTIME_DIR': '/run/user/' ~ ansible_facts.user_uid}
+           if unit_scope == 'user' else {} }}
+      changed_when: true
+      become: "{{ unit_scope == 'system' }}"
+      when:
+        - unit_lifecycle_apply | bool
+        - not ansible_check_mode
+        - unit_enabled == 'unmasked'
+        - unit_file_state == 'masked'
+
+    - name: Enable unit
+      ansible.builtin.command:
+        cmd: >-
+          {% if unit_scope == 'user' %}systemctl --user{% else %}systemctl{% endif %}
+          enable {{ unit_name }}
+      environment: >-
+        {{ {'XDG_RUNTIME_DIR': '/run/user/' ~ ansible_facts.user_uid}
+           if unit_scope == 'user' else {} }}
+      changed_when: true
+      become: "{{ unit_scope == 'system' }}"
+      when:
+        - unit_lifecycle_apply | bool
+        - not ansible_check_mode
+        - unit_enabled == 'enabled'
+        - unit_file_state != 'enabled'
+
+    - name: Disable unit
+      ansible.builtin.command:
+        cmd: >-
+          {% if unit_scope == 'user' %}systemctl --user{% else %}systemctl{% endif %}
+          disable {{ unit_name }}
+      environment: >-
+        {{ {'XDG_RUNTIME_DIR': '/run/user/' ~ ansible_facts.user_uid}
+           if unit_scope == 'user' else {} }}
+      changed_when: true
+      become: "{{ unit_scope == 'system' }}"
+      when:
+        - unit_lifecycle_apply | bool
+        - not ansible_check_mode
+        - unit_enabled == 'disabled'
+        - unit_file_state == 'enabled'
+
+    # ---- active-state verbs (start/stop) — run after file-state verbs ---
+
+    - name: Start unit
+      ansible.builtin.command:
+        cmd: >-
+          {% if unit_scope == 'user' %}systemctl --user{% else %}systemctl{% endif %}
+          start {{ unit_name }}
+      environment: >-
+        {{ {'XDG_RUNTIME_DIR': '/run/user/' ~ ansible_facts.user_uid}
+           if unit_scope == 'user' else {} }}
+      changed_when: true
+      become: "{{ unit_scope == 'system' }}"
+      when:
+        - unit_lifecycle_apply | bool
+        - not ansible_check_mode
+        - unit_state == 'started'
+        - unit_active_state != 'active'
+
+    - name: Stop unit
+      ansible.builtin.command:
+        cmd: >-
+          {% if unit_scope == 'user' %}systemctl --user{% else %}systemctl{% endif %}
+          stop {{ unit_name }}
+      environment: >-
+        {{ {'XDG_RUNTIME_DIR': '/run/user/' ~ ansible_facts.user_uid}
+           if unit_scope == 'user' else {} }}
+      changed_when: true
+      become: "{{ unit_scope == 'system' }}"
+      when:
+        - unit_lifecycle_apply | bool
+        - not ansible_check_mode
+        - unit_state == 'stopped'
+        - unit_active_state in ['active', 'activating', 'reloading', 'failed']
+
+    - name: Clear failed state after stop
+      ansible.builtin.command:
+        cmd: >-
+          {% if unit_scope == 'user' %}systemctl --user{% else %}systemctl{% endif %}
+          reset-failed {{ unit_name }}
+      environment: >-
+        {{ {'XDG_RUNTIME_DIR': '/run/user/' ~ ansible_facts.user_uid}
+           if unit_scope == 'user' else {} }}
+      changed_when: true
+      failed_when: false
+      become: "{{ unit_scope == 'system' }}"
+      when:
+        - unit_lifecycle_apply | bool
+        - not ansible_check_mode
+        - unit_state == 'stopped'
+        - unit_active_state == 'failed'
+
+    - name: Restart unit
+      ansible.builtin.command:
+        cmd: >-
+          {% if unit_scope == 'user' %}systemctl --user{% else %}systemctl{% endif %}
+          restart {{ unit_name }}
+      environment: >-
+        {{ {'XDG_RUNTIME_DIR': '/run/user/' ~ ansible_facts.user_uid}
+           if unit_scope == 'user' else {} }}
+      changed_when: true
+      become: "{{ unit_scope == 'system' }}"
+      when:
+        - unit_lifecycle_apply | bool
+        - not ansible_check_mode
+        - unit_state == 'restarted'
+
+    # ---- verify: re-probe and assert desired end state ------------------
+
+    - name: Re-probe unit state after apply
+      ansible.builtin.command:
+        cmd: >-
+          {% if unit_scope == 'user' %}systemctl --user{% else %}systemctl{% endif %}
+          show {{ unit_name }} -p LoadState,ActiveState,SubState,UnitFileState --value
+      environment: >-
+        {{ {'XDG_RUNTIME_DIR': '/run/user/' ~ ansible_facts.user_uid}
+           if unit_scope == 'user' else {} }}
+      register: unit_probe_after
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      become: "{{ unit_scope == 'system' }}"
+      when:
+        - unit_lifecycle_apply | bool
+        - not ansible_check_mode
+
+    - name: Verify active state matches desired
+      ansible.builtin.assert:
+        that:
+          - >-
+            (unit_state == 'unchanged') or
+            (unit_state == 'started' and unit_probe_after.stdout_lines[1] == 'active') or
+            (unit_state == 'restarted' and unit_probe_after.stdout_lines[1] == 'active') or
+            (unit_state == 'stopped' and unit_probe_after.stdout_lines[1] in ['inactive', 'failed'])
+        fail_msg: >-
+          {{ inventory_hostname }} {{ unit_name }}: post-apply ActiveState={{
+          unit_probe_after.stdout_lines[1] | default('?') }} does not satisfy
+          unit_state={{ unit_state }}.
+      when:
+        - unit_lifecycle_apply | bool
+        - not ansible_check_mode
+        - unit_state != 'unchanged'
+
+    - name: Verify unit-file state matches desired
+      ansible.builtin.assert:
+        that:
+          - >-
+            (unit_enabled == 'unchanged') or
+            (unit_enabled == 'enabled' and unit_probe_after.stdout_lines[3] == 'enabled') or
+            (unit_enabled == 'disabled' and unit_probe_after.stdout_lines[3] in ['disabled', 'static']) or
+            (unit_enabled == 'masked' and unit_probe_after.stdout_lines[3] == 'masked') or
+            (unit_enabled == 'unmasked' and unit_probe_after.stdout_lines[3] != 'masked')
+        fail_msg: >-
+          {{ inventory_hostname }} {{ unit_name }}: post-apply UnitFileState={{
+          unit_probe_after.stdout_lines[3] | default('?') }} does not satisfy
+          unit_enabled={{ unit_enabled }}.
+      when:
+        - unit_lifecycle_apply | bool
+        - not ansible_check_mode
+        - unit_enabled != 'unchanged'

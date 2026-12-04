@@ -1,0 +1,36 @@
+{
+    "artifacts": [],
+    "card_id": "timer-alert-idc03-log-shipper-severe",
+    "checks": [
+        {
+            "detail": "rc=3",
+            "evidence": "systemctl --user status log-shipper-severe.service --no-pager -l",
+            "id": "systemd_status",
+            "ok": false
+        },
+        {
+            "detail": "141 lines captured",
+            "evidence": "journalctl --user -u log-shipper-severe.service -n 200 --no-pager",
+            "id": "journal_tail",
+            "ok": true
+        },
+        {
+            "detail": "0 timer line(s)",
+            "evidence": "systemctl --user list-timers log-shipper-severe.service",
+            "id": "timer_info",
+            "ok": true
+        }
+    ],
+    "classification": "dependency-timeout",
+    "collected_at": "2026-12-03T15:33:25+07:00",
+    "collector": "ansible/playbooks/triage-timer-alert.yml",
+    "confidence": "medium",
+    "host": "idc03",
+    "job_id": null,
+    "next_green_run_required": true,
+    "recommended_actions": [],
+    "schema": "chaba.card-evidence/v1",
+    "status": "failed",
+    "summary": "Dec 03 15:14:14 idc03 systemd[900]: log-shipper-severe.service: State 'stop-sigterm' timed out. Killing.",
+    "unit": "log-shipper-severe.service"
+}

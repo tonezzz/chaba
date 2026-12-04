@@ -292,12 +292,28 @@ def _recent(last_us, now, hours=48):
 
 
 def expected_timers():
-    """{host: {timer_name: expected_state}} from audit census."""
+    """{host: {timer_name: expected_state}} from audit census, with
+    ssot.jobs.yml-derived job timers merged in (AUD-1673) — a declared
+    job timer that is disabled/missing is a real finding, not invisible."""
     try:
         import yaml
         doc = yaml.safe_load(
             (REPO / "docs/ssot/infrastructure/ssot.audit.hosts.yml")
             .read_text()) or {}
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location(
+                "render_jobs",
+                REPO / "scripts" / "render-jobs.py")
+            rj = importlib.util.module_from_spec(spec)
+            sys.modules["render_jobs"] = rj
+            spec.loader.exec_module(rj)
+            doc = rj.merge_expected_services(
+                doc, rj.load_manifest(
+                    REPO / "docs/ssot/infrastructure/ssot.jobs.yml"))
+        except Exception as e:
+            print(f"warn: job-derived census merge skipped ({e})",
+                  file=sys.stderr)
         out = {}
         for host, blk in (doc.get("hosts") or {}).items():
             for e in (blk.get("expected_services") or []):

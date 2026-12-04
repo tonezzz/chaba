@@ -568,6 +568,13 @@ def _load_patched_memory(patched_tree, tmp_path, monkeypatch):
     pkg = tmp_path / "backend"
     trun = pkg / "backend" / "tool_runner"
     trun.mkdir(parents=True)
+    # backend/__init__.py makes `backend` a REGULAR package rooted at the
+    # stub dir — without it `backend` is a namespace package that merges
+    # with any other sys.path entry containing backend/ (e.g. the real
+    # ada-voice checkout leaked on sys.path by test_publisher_mddb_retry's
+    # collection-time exec), and tool_runner then resolves to the real
+    # package whose common.py imports decision_check -> google.genai.
+    (pkg / "backend" / "__init__.py").write_text("")
     (trun / "__init__.py").write_text("")
     (trun / "common.py").write_text(textwrap.dedent("""\
         import asyncio, json, logging, os, re, sys, time

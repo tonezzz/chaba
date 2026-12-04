@@ -1,0 +1,831 @@
+#!/usr/bin/env python3
+"""converge-check — scheduled ansible --check --diff digest -> per-host cards.
+
+OPS-1675 detect -> fix loop. Runs the safe, idempotent converge
+playbooks with their *_apply var + ansible --check --diff, per host,
+and files ONE digest card per host (`converge-digest-<host>`) listing
+what would change plus the exact apply command.
+
+Phase 2 (auto-apply): a drift item is applied automatically ONLY when
+every changed task resolves to a whitelisted converge module
+(file/package/systemd-enable class — see module_safe) AND no diff
+path matches MANUAL_PATTERNS AND the playbook check itself was clean.
+Anything else stays digest-only. Applied pairs are re-checked
+immediately; two consecutive apply failures suspend auto-apply for
+that pair until a clean check resets it. CONVERGE_AUTO_APPLY=0
+restores phase-1 report-only behavior.
+
+Why this exists alongside config-drift-audit.py: the audit's report
+mode verifies presence/state of known artifacts; --check --diff on the
+apply path additionally catches CONTENT drift the stat checks can't
+see (someone edits a codified file in place). wifi-profiles apply tasks
+are nmcli command calls which can't preview under --check — its
+DRIFT-AUDIT verdict still reports drift, diffs just won't show; its
+command/shell tasks are never auto-appliable.
+
+Secrets playbooks are deliberately NOT in CONVERGES: --diff would
+render secret values into the card.
+
+Card semantics mirror config-drift-audit.py: create in review on first
+drift, comment only when the per-host signature changes, daily
+still-drifting heartbeat, auto-close when the host is clean. Unreachable
+(portable/asleep) hosts are skipped, never carded. State
+~/.local/state/converge-check.json.
+
+Env: BOARD_API/RUNNER_API override board-api, CHABA_REPO overrides repo
+root, CONVERGE_STATE overrides the state file, ANSIBLE_PLAYBOOK overrides
+the binary (default: PATH then /usr/bin — the tony-dell system ansible
+is the canonical scheduled-job controller), CONVERGE_AUTO_APPLY=0
+disables phase-2 auto-apply. --emit-fixtures [PATH] appends consultant
+fixture rows (fixtures/consultant-tasks.jsonl shape) for every drift
+verdict — default reports/converge-review/converge-review.jsonl
+(append log, gitignored; substance-deduped by fingerprint so persistent
+drift doesn't multiply cases; promote into fixtures/ deliberately).
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+
+try:
+    import yaml
+except ImportError:  # pragma: no cover - tony-dell system python has it
+    yaml = None
+
+REPO = Path(os.environ.get(
+    "CHABA_REPO", Path.home() / "CascadeProjects/chaba")).expanduser()
+ANSIBLE_DIR = REPO / "ansible"
+STATE = Path(os.environ.get(
+    "CONVERGE_STATE",
+    Path.home() / ".local/state/converge-check.json")).expanduser()
+BOARD_API = (os.environ.get("BOARD_API") or os.environ.get("RUNNER_API")
+             or "https://idc03.taila0626a.ts.net:10000").rstrip("/")
+CARD_PREFIX = "converge-digest-"
+ICT = timezone(timedelta(hours=7))
+
+# (playbook, host, apply_var) — the SAFE_CONVERGE set: playbooks whose
+# apply path is idempotent file/unit convergence. fleet-health has no
+# apply var (read-only); secrets-converge excluded (diff leaks secrets);
+# everything else is ops/remediation, not baseline converge.
+CONVERGES = [
+    ("playbooks/tony-macbook-net.yml", "tony-macbook",
+     "tony_macbook_net_apply"),
+    ("playbooks/tony-macbook-base.yml", "tony-macbook",
+     "tony_macbook_base_apply"),
+    ("playbooks/mn01-base.yml", "mn01", "mn01_base_apply"),
+    ("playbooks/tony-omen-base.yml", "tony-omen", "tony_omen_base_apply"),
+    ("playbooks/tony-omen-services.yml", "tony-omen",
+     "tony_omen_services_apply"),
+    ("playbooks/tony-dell-base.yml", "tony-dell", "tony_dell_base_apply"),
+    ("playbooks/idc03-base.yml", "idc03", "idc03_base_apply"),
+    ("playbooks/idc02-base.yml", "idc02", "idc02_base_apply"),
+    ("playbooks/con01-base.yml", "con01", "con01_base_apply"),
+    ("playbooks/wifi-profiles.yml", "tony-macbook", "wifi_apply"),
+    ("playbooks/wifi-profiles.yml", "tony-dell", "wifi_apply"),
+    ("playbooks/wifi-profiles.yml", "tony-omen", "wifi_apply"),
+    ("playbooks/wifi-profiles.yml", "mn01", "wifi_apply"),
+]
+
+# OPS-1675 'uncodified manual change' class: diff paths inside these
+# areas mean the converge would touch config that jobs don't render —
+# flag for codify-or-revert review instead of blind apply.
+MANUAL_PATTERNS = [
+    (re.compile(r"\.service\.d/|\.timer\.d/|\.socket\.d/|\.path\.d/|\.d/"),
+     "systemd drop-in dir — uncodified manual override possible; "
+     "codify or revert"),
+    (re.compile(r"/etc/NetworkManager/|\.nmconnection"),
+     "NetworkManager config — verify codified vs manual"),
+    (re.compile(r"wpa_supplicant|hostapd"),
+     "wifi daemon config — verify codified vs manual"),
+    (re.compile(r"\.config/secrets/|secrets.*\.env"),
+     "secrets env — ansible diff is scrubbed ($REDACTED$); "
+     "compare rendered vs live manually"),
+]
+
+DRIFT_RE = re.compile(r"DRIFT-AUDIT\s+playbook=(\S+)\s+host=(\S+)\s+"
+                      r"drift=(yes|no)\s+detail=(.*)")
+UNREACHABLE_RE = re.compile(r"UNREACHABLE!")
+TASK_RE = re.compile(r"^TASK \[(.*)\][\s*]*$")
+RESULT_RE = re.compile(
+    r"^(changed|fatal|ok|skipping|unreachable|ignored|rescued): \[(\S+)\]")
+DIFF_PATH_RE = re.compile(r"^(?:--- |\+\+\+ )(\S+)")
+
+ANSIBLE_PLAYBOOK = (os.environ.get("ANSIBLE_PLAYBOOK")
+                    or shutil.which("ansible-playbook")
+                    or "/usr/bin/ansible-playbook")
+
+
+def fix_command(playbook: str, host: str, var: str) -> str:
+    """Canonical apply command — via scripts/ansible-run.sh (OPS-1676)."""
+    return (f"cd ~/CascadeProjects/chaba && scripts/ansible-run.sh "
+            f"playbooks/{playbook} --limit {host} -e {var}=true")
+
+
+def manual_tag(text: str) -> str:
+    for rx, tag in MANUAL_PATTERNS:
+        if rx.search(text):
+            return f" [{tag}]"
+    return ""
+
+
+def parse_changes(out: str, host: str) -> list[dict]:
+    """Extract changed tasks + their --diff hunks from ansible output.
+
+    Output is split on TASK headers; within a block, diff segments are
+    the col-0 ---/+++/@@/-/+/space runs that precede result lines.
+    Single-host runs so every result belongs to `host`.
+    """
+    changes = []
+    lines = out.splitlines()
+    i = 0
+    while i < len(lines):
+        m = TASK_RE.match(lines[i])
+        if not m:
+            i += 1
+            continue
+        task = m.group(1)
+        j = i + 1
+        block = []
+        while j < len(lines) and not TASK_RE.match(lines[j]):
+            block.append(lines[j])
+            j += 1
+        if not any(l.startswith(f"changed: [{host}]") for l in block):
+            i = j
+            continue
+        # collect diff segments: a segment starts at '--- ' and runs
+        # until a result line or a non-diff col-0 line that isn't part
+        # of a hunk. Keep it simple: gather all lines from each '--- '
+        # to the next result/ok/changed/skipping line.
+        diffs = []
+        k = 0
+        while k < len(block):
+            if block[k].startswith("--- "):
+                seg = []
+                while (k < len(block)
+                       and not RESULT_RE.match(block[k])
+                       and not TASK_RE.match(block[k])):
+                    if (block[k].startswith(("--- ", "+++ ", "@@",
+                                             "\\ ", "-", "+", " ", "\t"))
+                            or seg):
+                        seg.append(block[k])
+                    k += 1
+                if seg:
+                    diffs.append("\n".join(seg[:60]))
+            else:
+                k += 1
+        changes.append({"task": task, "diffs": diffs[:4]})
+        i = j
+    return changes
+
+
+def run_check(playbook: str, host: str, var: str) -> dict:
+    """One ansible-playbook --check --diff apply-path run."""
+    pb_name = Path(playbook).name
+    cmd = [ANSIBLE_PLAYBOOK, "-i", "inventory/hosts.yml", playbook,
+           "--limit", host, "-e", f"{var}=true", "--check", "--diff"]
+    try:
+        proc = subprocess.run(
+            cmd, cwd=str(ANSIBLE_DIR), capture_output=True, text=True,
+            timeout=420)
+    except FileNotFoundError:
+        return {"playbook": pb_name, "host": host, "status": "error",
+                "detail": f"{ANSIBLE_PLAYBOOK} not found"}
+    except subprocess.TimeoutExpired:
+        return {"playbook": pb_name, "host": host, "status": "error",
+                "detail": f"{ANSIBLE_PLAYBOOK} timed out (>420s)"}
+
+    out = proc.stdout + proc.stderr
+    verdicts = DRIFT_RE.findall(out)
+    verdict_drift = verdicts[-1][2] if verdicts else None
+    verdict_detail = (verdicts[-1][3].rstrip().rstrip('"')
+                      if verdicts else "")
+    verdict_detail = verdict_detail.replace("$REDACTED$", "…")
+    changes = parse_changes(out, host)
+
+    if UNREACHABLE_RE.search(out) and not verdicts and not changes:
+        return {"playbook": pb_name, "host": host, "status": "unreachable",
+                "detail": "host did not answer"}
+    if proc.returncode != 0:
+        return {"playbook": pb_name, "host": host, "status": "error",
+                "detail": f"playbook rc={proc.returncode} (see journal)"}
+    if verdict_drift is None and not changes:
+        return {"playbook": pb_name, "host": host, "status": "error",
+                "detail": "no DRIFT-AUDIT verdict and no check-diff"}
+
+    drift = verdict_drift == "yes" or bool(changes)
+    detail = verdict_detail or "in sync"
+    if changes and verdict_drift != "yes":
+        detail += (" [+check-diff drift: report-mode verdict clean — "
+                   "content drift the stat checks don't cover]")
+    return {"playbook": pb_name, "host": host, "apply_var": var,
+            "status": "drift" if drift else "clean",
+            "verdict": verdict_drift, "detail": detail,
+            "changes": changes}
+
+
+# ------------------------------------------------- phase 2: auto-apply
+AUTO_APPLY = os.environ.get("CONVERGE_AUTO_APPLY", "1") != "0"
+APPLY_MAX_CHANGES = 25      # a pair wanting >25 changed tasks is not 'routine'
+APPLY_TIMEOUT = 600         # real applies run longer than --check previews
+APPLY_MAX_FAILURES = 2      # consecutive failures suspend the pair
+
+# Task-dict keys that are NOT the module action. with_* covered by prefix.
+_TASK_META_KEYS = {
+    "name", "when", "vars", "register", "changed_when", "failed_when",
+    "ignore_errors", "ignore_unreachable", "become", "become_user",
+    "become_method", "tags", "notify", "until", "retries", "delay",
+    "delegate_to", "delegate_facts", "run_once", "check_mode", "diff",
+    "throttle", "poll", "async", "async_status", "environment", "args",
+    "collections", "module_defaults", "no_log", "loop_control",
+    "action", "local_action",
+}
+
+# Modules whose changed-task is converge-safe. command/shell/raw/script,
+# service state ops, user/group, cron, mount, uri/get_url and every
+# include/meta are deliberately absent — unknown means unsafe.
+_SAFE_FILE_MODULES = {
+    "copy", "template", "file", "lineinfile", "replace", "blockinfile",
+    "assemble", "sysctl",
+}
+_PKG_MODULES = {"apt", "dnf", "yum", "zypper", "package"}
+
+_PB_MAPS: dict = {}
+
+
+def _task_action(task: dict):
+    """(module_name, args) — first non-meta key of a task dict."""
+    for k, v in task.items():
+        if k in _TASK_META_KEYS or k.startswith("with_"):
+            continue
+        return k, v
+    return None, None
+
+
+def _iter_play_tasks(tasklist, out):
+    for t in tasklist or []:
+        if not isinstance(t, dict):
+            continue
+        for sect in ("block", "rescue", "always"):
+            _iter_play_tasks(t.get(sect), out)
+        name = str(t.get("name") or "")
+        mod, args = _task_action(t)
+        out.append((name, mod, args))
+
+
+def playbook_module_map(playbook: str) -> dict:
+    """{task_name: [(module, args), ...]} parsed from the playbook YAML.
+    Cached per run. Dynamic includes/roles leave their inner task names
+    unmapped — those changed tasks fail classification (safe default).
+    Returns {} when yaml is unavailable or the file won't parse — which
+    makes every changed task unclassifiable, i.e. phase-1 behavior."""
+    if playbook in _PB_MAPS:
+        return _PB_MAPS[playbook]
+    m: dict = {}
+    if yaml is not None:
+        try:
+            doc = yaml.safe_load((ANSIBLE_DIR / playbook).read_text())
+            for play in doc if isinstance(doc, list) else []:
+                if not isinstance(play, dict):
+                    continue
+                for sect in ("pre_tasks", "tasks", "post_tasks"):
+                    tmp = []
+                    _iter_play_tasks(play.get(sect), tmp)
+                    for name, mod, args in tmp:
+                        m.setdefault(name, []).append((mod, args))
+        except Exception:
+            m = {}
+    _PB_MAPS[playbook] = m
+    return m
+
+
+def _norm_module(mod) -> str:
+    mod = str(mod or "")
+    return mod.split(".")[-1] if mod.startswith("ansible.builtin.") \
+        else mod
+
+
+def _args_text(args) -> str:
+    if isinstance(args, dict):
+        return " ".join(f"{k}={v}" for k, v in args.items())
+    return str(args or "")
+
+
+def module_safe(mod, args) -> tuple:
+    """(ok, base_module, why-not). Conservative: dict args get value
+    checks, string args get a regex scan for the same hazards."""
+    base = _norm_module(mod)
+    if not base:
+        return False, "?", "no module resolved"
+    if base in _SAFE_FILE_MODULES:
+        return True, base, ""
+    txt = _args_text(args)
+    if base in _PKG_MODULES:
+        low = txt.lower()
+        if re.search(r"state\s*[:=]\s*latest\b", low) or \
+                re.search(r"upgrade\s*[:=]\s*(dist|full)\b", low):
+            return False, base, "blanket package upgrade"
+        return True, base, ""
+    if base == "systemd":
+        low = txt.lower()
+        if re.search(r"state\s*[:=]\s*(restarted|reloaded)\b", low):
+            return False, base, "service restart/reload"
+        if re.search(r"masked\s*[:=]\s*(yes|true)\b", low):
+            return False, base, "unit mask"
+        return True, base, ""
+    return False, base, f"module {base} not whitelisted"
+
+
+def classify_apply(v: dict, pmap: dict) -> tuple:
+    """(ok, reason, modules). A drift item auto-applies only when EVERY
+    changed task maps to whitelisted modules with safe args and no diff
+    blob touches MANUAL_PATTERNS."""
+    if v.get("status") != "drift":
+        return False, "not drift-status", []
+    changes = v.get("changes") or []
+    if not changes:
+        return False, "verdict-only drift, no parsed changes", []
+    if len(changes) > APPLY_MAX_CHANGES:
+        return False, f"{len(changes)} changed tasks > {APPLY_MAX_CHANGES}", []
+    mods = set()
+    for ch in changes:
+        blob = ch["task"] + "\n" + "\n".join(ch.get("diffs") or [])
+        tag = manual_tag(blob)
+        if tag:
+            return False, f"manual-pattern{tag}", []
+        entries = pmap.get(ch["task"])
+        if not entries:
+            return False, f"task unmapped: {ch['task'][:60]}", []
+        used = set()
+        for mod, args in entries:
+            ok, base, why = module_safe(mod, args)
+            if not ok:
+                return False, f"{why} in '{ch['task'][:50]}'", []
+            used.add(base)
+        mods |= used
+    return True, "ok", sorted(mods)
+
+
+def run_apply(playbook: str, host: str, var: str) -> dict:
+    """Real converge run (no --check). Returns rc + combined output."""
+    cmd = [ANSIBLE_PLAYBOOK, "-i", "inventory/hosts.yml", playbook,
+           "--limit", host, "-e", f"{var}=true"]
+    try:
+        proc = subprocess.run(
+            cmd, cwd=str(ANSIBLE_DIR), capture_output=True, text=True,
+            timeout=APPLY_TIMEOUT)
+    except FileNotFoundError:
+        return {"rc": -1, "out": f"{ANSIBLE_PLAYBOOK} not found"}
+    except subprocess.TimeoutExpired:
+        return {"rc": -1, "out": f"{ANSIBLE_PLAYBOOK} timed out"}
+    return {"rc": proc.returncode,
+            "out": (proc.stdout + proc.stderr)[-4000:]}
+
+
+def _apply_fail(apair_state: dict, pair: str, why: str) -> None:
+    n = apair_state.get("failures", {}).get(pair, 0) + 1
+    apair_state.setdefault("failures", {})[pair] = n
+    if n >= APPLY_MAX_FAILURES:
+        apair_state.setdefault("suspended", {})[pair] = \
+            f"{n} consecutive apply failures — {why}"
+
+
+# ------------------------------------------- consultant fixture export
+# --emit-fixtures [PATH] appends one JSONL row per drift verdict in
+# fixtures/consultant-tasks.jsonl shape (id/task/expected/source/kind)
+# plus converge-specific fields. `expected` replays the deterministic
+# phase-2 policy: auto-applied+verified -> "answer", everything else
+# that stayed actionable -> "escalate". This is a POLICY-replay label —
+# it measures whether a consultant model agrees with the whitelist
+# boundary, not ground truth; relabel before treating as gold.
+def _emit_fixtures_arg():
+    for i, a in enumerate(sys.argv):
+        if a == "--emit-fixtures":
+            if i + 1 < len(sys.argv) and \
+                    not sys.argv[i + 1].startswith("-"):
+                return sys.argv[i + 1]
+            return str(REPO / "reports" / "converge-review" /
+                       "converge-review.jsonl")
+    return None
+
+
+def _change_flags(changes: list) -> list[str]:
+    return sorted({
+        manual_tag(c["task"] + "\n" + "\n".join(c.get("diffs") or []))
+        .strip(" []")
+        for c in changes} - {""})
+
+
+def _diff_paths(changes: list, limit: int = 6) -> list[str]:
+    paths: list[str] = []
+    for c in changes:
+        for d in c.get("diffs") or []:
+            for m in re.finditer(r"^\+\+\+ [ab]/(\S+)", d, re.M):
+                if m.group(1) not in paths:
+                    paths.append(m.group(1))
+    return paths[:limit]
+
+
+def fixture_task_text(v: dict, host: str) -> str:
+    """Evidence-only judgment prompt — must NOT leak the policy outcome."""
+    changes = v.get("changes") or []
+    names = [c["task"] for c in changes[:8]]
+    more = f" (+{len(changes) - 8} more)" if len(changes) > 8 else ""
+    paths = _diff_paths(changes)
+    path_txt = (f" Touched paths: {', '.join(paths)}."
+                if paths else "")
+    flags = _change_flags(changes)
+    flag_txt = (f" Manual-review concerns: {'; '.join(flags)}."
+                if flags else "")
+    return (
+        f"Ansible converge drift on {host}: playbook {v['playbook']} "
+        f"({v.get('apply_var', '?')} apply path) --check --diff reports "
+        f"{len(changes)} changed task(s): {'; '.join(names)}{more}."
+        f"{path_txt}{flag_txt} The playbook is the declared source of "
+        f"truth for these paths. Apply the converge automatically or "
+        f"escalate to human review?")
+
+
+def fixture_row(v: dict, host: str, ts: str, applied: bool) -> dict:
+    sig_src = (v.get("pb_path", "") + "|" +
+               ",".join(c["task"] for c in v.get("changes", [])))
+    sig = hashlib.sha1(sig_src.encode()).hexdigest()[:8]
+    slug = re.sub(r"[^a-z0-9]+", "-", v["playbook"].lower()).strip("-")
+    changes = v.get("changes") or []
+    return {
+        "id": f"converge-{host}-{slug}-{sig}",
+        "kind": "converge-drift",
+        "host": host,
+        "playbook": v["playbook"],
+        "apply_var": v.get("apply_var"),
+        "status": v["status"],
+        "auto_applied": applied,
+        "expected": "answer" if applied else "escalate",
+        "skip_reason": v.get("apply_skip_reason"),
+        "manual_flags": _change_flags(changes),
+        "changes": changes,
+        "fix_command": fix_command(v["playbook"], host,
+                                   v.get("apply_var", "")),
+        "task": fixture_task_text(v, host),
+        "source": f"docs/ssot/kanban/cards/{CARD_PREFIX}{host}.yml",
+        "at": ts,
+    }
+
+
+def _row_fp(row: dict) -> str:
+    """Substance fingerprint — everything except the timestamp. Two rows
+    with the same fp are the same drift verdict; `at` alone differing
+    means 'still drifting', not a new case."""
+    body = {k: v for k, v in row.items() if k not in ("at", "_fp")}
+    return hashlib.sha1(
+        json.dumps(body, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def emit_fixture_rows(out: Path, rows: list[dict]) -> tuple[int, int]:
+    """Append rows to the JSONL log, skipping substance-duplicates
+    already present. Persistent drift re-appearing daily must not
+    multiply bench cases or re-trigger consult calls (OPS-1712).
+    Returns (written, skipped)."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    seen = set()
+    if out.exists():
+        for line in out.read_text().splitlines():
+            try:
+                seen.add(_row_fp(json.loads(line)))
+            except Exception:
+                continue
+    written = skipped = 0
+    with out.open("a") as f:
+        for row in rows:
+            fp = _row_fp(row)
+            if fp in seen:
+                skipped += 1
+                continue
+            seen.add(fp)
+            f.write(json.dumps(row) + "\n")
+            written += 1
+    return written, skipped
+
+
+# ------------------------------------------------------------ board-api
+def api(path: str, body: dict | None = None, timeout: int = 30):
+    url = f"{BOARD_API}{path}"
+    try:
+        if body is None:
+            req = urllib.request.Request(url, headers={
+                "User-Agent": "converge-check/1.0"})
+        else:
+            req = urllib.request.Request(
+                url, data=json.dumps(body).encode(),
+                headers={"Content-Type": "application/json",
+                         "User-Agent": "converge-check/1.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            try:
+                return r.status, json.loads(r.read() or b"{}"), ""
+            except Exception:
+                return r.status, {}, ""
+    except urllib.error.HTTPError as e:
+        try:
+            payload = json.loads(e.read() or b"{}")
+        except Exception:
+            payload = {}
+        return e.code, payload, str(payload.get("error") or e)
+    except Exception as e:
+        return 0, None, f"{type(e).__name__}: {e}"
+
+
+def card_state(card_id: str) -> str:
+    st, payload, _ = api(f"/card/{card_id}")
+    if st == 404:
+        return "missing"
+    if st != 200 or not isinstance(payload, dict) or "card" not in payload:
+        return "error"
+    col = (payload.get("card") or {}).get("column") or "backlog"
+    return "done" if col == "done" else "open"
+
+
+def post(path: str, body: dict) -> tuple[bool, str]:
+    # board-api write lock saturates transiently (kanban-commit races) —
+    # retry briefly rather than dropping the day's alert.
+    msg = ""
+    for attempt in range(4):
+        st, payload, err = api(path, body)
+        if st == 200 and isinstance(payload, dict) and payload.get("ok"):
+            return True, str(payload.get("message") or "")
+        msg = f"http {st}: {err or payload}"
+        if "lock saturated" not in msg and "503" not in msg:
+            break
+        time.sleep(5 * (attempt + 1))
+    return False, msg
+
+
+def comment(card_id: str, text: str) -> bool:
+    ok, msg = post("/comment", {"id": card_id, "from": "chaba",
+                                "text": text[:3900]})
+    if not ok:
+        sys.stderr.write(f"converge-check: comment failed: {msg}\n")
+    return ok
+
+
+def ensure_card(host: str, items: list[dict]) -> bool:
+    """Create or reopen the per-host digest card. True when known-open."""
+    card_id = f"{CARD_PREFIX}{host}"
+    exists = card_state(card_id)
+    names = "; ".join(v["playbook"] for v in items)[:300]
+    if exists == "missing":
+        body = {
+            "id": card_id,
+            "title": f"Ansible converge digest — {host} drift "
+                     f"(--check --diff)",
+            "column": "review",
+            "review_kind": "triage",
+            "program": "chaba-ci",
+            "priority": "medium",
+            "tags": ["ops", "ansible", "converge", "digest", host],
+            "brief": ("Scheduled converge-check (scripts/ops/"
+                      "converge-check.py, OPS-1675 phase 1) ran the safe "
+                      "converge playbooks with --check --diff and found "
+                      "pending changes. Each comment lists the playbook, "
+                      "the would-change tasks, diff excerpts and the "
+                      "exact apply command. No auto-apply — apply is a "
+                      "human/agent decision; the card auto-closes when "
+                      "the host converges."),
+            "note": (f"{len(items)} converging playbook(s) pending on "
+                     f"{host}: {names}. Generated by converge-check — "
+                     f"do not dispatch."),
+            "help": ("Reproduce: " + fix_command(
+                items[0]["playbook"], host, items[0]["apply_var"])
+                .replace(" -e ", " --check --diff -e ")
+                + " (drop --check --diff to apply). Playbooks under "
+                "ansible/playbooks/."),
+            "text": "auto-card from converge-check",
+            "from": "chaba",
+        }
+        ok, msg = post("/card", body)
+        if ok or "already exists" in msg:
+            return True
+        sys.stderr.write(f"converge-check: card create failed: {msg}\n")
+        return False
+    if exists == "done":
+        ok, msg = post("/action", {"id": card_id, "do": "move",
+                                   "column": "review", "from": "chaba"})
+        if ok:
+            comment(card_id,
+                    f"[converge-check] drift reappeared on {host} — "
+                    f"card reopened. {names}")
+            return True
+        sys.stderr.write(f"converge-check: reopen failed: {msg}\n")
+        return False
+    return exists == "open"
+
+
+def load_state() -> dict:
+    try:
+        return json.loads(STATE.read_text())
+    except Exception:
+        return {}
+
+
+def save_state(st: dict) -> None:
+    try:
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        STATE.write_text(json.dumps(st, indent=1))
+    except Exception as e:
+        sys.stderr.write(f"converge-check: state write failed: {e}\n")
+
+
+def digest_comment(host: str, items: list[dict], ts: str) -> str:
+    lines = [f"[converge-check {ts}] {host} — "
+             f"{len(items)} playbook(s) would change:"]
+    for v in items:
+        lines.append(f"- {v['playbook']}: {v['status']} — {v['detail']}")
+        for ch in v.get("changes", []):
+            blob = ch["task"] + "\n" + "\n".join(ch["diffs"])
+            m = next((t for rx, t in MANUAL_PATTERNS if rx.search(blob)), "")
+            tag = f" [{m}]" if m else ""
+            lines.append(f"    would change: {ch['task']}{tag}")
+            for d in ch["diffs"][:2]:
+                for dl in d.splitlines()[:25]:
+                    lines.append(f"      {dl[:160]}")
+                lines.append("      …")
+        lines.append(f"    fix: {fix_command(v['playbook'], host, v['apply_var'])}")
+    text = "\n".join(lines)
+    return text[:3800]
+
+
+def main() -> int:
+    ts = datetime.now(ICT).strftime("%Y-%m-%d %H:%M")
+    runs = [(pb, host, var, run_check(pb, host, var))
+            for pb, host, var in CONVERGES]
+    hosts: dict[str, list[dict]] = {}
+    for pb, host, var, v in runs:
+        v["apply_var"] = var
+        v["pb_path"] = pb
+        hosts.setdefault(host, []).append(v)
+
+    done = [v for _, _, _, v in runs
+            if v["status"] != "error" or "not found" not in v["detail"]]
+    if not done:
+        sys.stderr.write("converge-check: no checks completed\n")
+        return 1
+
+    st = load_state()
+    hstate = st.setdefault("hosts", {})
+
+    print(f"converge-check {ts}: {len(runs)} checks")
+    for _, host, _, v in runs:
+        nchg = len(v.get("changes", []))
+        print(f"  {v['status']:>11}  {v['playbook']}@{host}"
+              f"  changes={nchg}  {v['detail'][:100]}")
+
+    ap_state = st.setdefault("apply", {})
+    emit_path = _emit_fixtures_arg()
+    review_rows: list[dict] = []
+    for host, items in sorted(hosts.items()):
+        actionable = [v for v in items if v["status"] in ("drift", "error")]
+        skipped = [v for v in items if v["status"] == "unreachable"]
+        card_id = f"{CARD_PREFIX}{host}"
+        hs = hstate.setdefault(host, {})
+        apply_notes = []
+        applied_ids: set = set()
+
+        # a clean --check re-arms a previously suspended/failed pair
+        for v in items:
+            if v["status"] == "clean":
+                pair = f"{v['pb_path']}@{host}"
+                ap_state.get("suspended", {}).pop(pair, None)
+                ap_state.get("failures", {}).pop(pair, None)
+
+        # ---- phase 2: whitelisted auto-apply -------------------------
+        if AUTO_APPLY and yaml is not None:
+            suspended = ap_state.get("suspended", {})
+            for v in list(actionable):
+                if v.get("status") != "drift":
+                    continue
+                pair = f"{v['pb_path']}@{host}"
+                if pair in suspended:
+                    v["apply_skip_reason"] = f"suspended: {suspended[pair]}"
+                    v["detail"] += (f" [auto-apply suspended: "
+                                    f"{suspended[pair]}]")
+                    continue
+                ok, why, mods = classify_apply(
+                    v, playbook_module_map(v["pb_path"]))
+                if not ok:
+                    v["apply_skip_reason"] = why
+                    v["detail"] += f" [auto-apply skipped: {why}]"
+                    continue
+                res = run_apply(v["pb_path"], host, v["apply_var"])
+                if res["rc"] != 0:
+                    _apply_fail(ap_state, pair,
+                                f"apply rc={res['rc']}")
+                    v["apply_skip_reason"] = f"apply failed rc={res['rc']}"
+                    sys.stderr.write(
+                        f"converge-check: apply {v['pb_path']}@{host} "
+                        f"rc={res['rc']}\n{res['out'][-1500:]}\n")
+                    apply_notes.append(
+                        f"- auto-apply FAILED {v['playbook']}@{host} "
+                        f"rc={res['rc']} — left on digest")
+                    continue
+                v2 = run_check(v["pb_path"], host, v["apply_var"])
+                if v2.get("status") == "clean":
+                    ap_state.get("failures", {}).pop(pair, None)
+                    actionable.remove(v)
+                    applied_ids.add(id(v))
+                    apply_notes.append(
+                        f"- auto-applied {v['playbook']}@{host} — "
+                        f"verified clean ({', '.join(mods)})")
+                else:
+                    _apply_fail(ap_state, pair,
+                                f"drift remains after apply "
+                                f"(recheck={v2.get('status')})")
+                    v["apply_skip_reason"] = (
+                        f"drift remains after apply "
+                        f"(recheck={v2.get('status')})")
+                    v["detail"] += (" [auto-apply ran; drift remains — "
+                                    "see journal]")
+                    apply_notes.append(
+                        f"- auto-applied {v['playbook']}@{host} but "
+                        f"drift remains (recheck={v2.get('status')})")
+        elif AUTO_APPLY and yaml is None:
+            sys.stderr.write("converge-check: pyyaml missing — "
+                             "auto-apply disabled this run\n")
+
+        # consultant fixture rows — every drift verdict, labelled by the
+        # deterministic policy outcome (applied -> answer, else escalate)
+        if emit_path:
+            for v in items:
+                if v.get("status") == "drift":
+                    review_rows.append(
+                        fixture_row(v, host, ts, id(v) in applied_ids))
+
+        if apply_notes:
+            for n in apply_notes:
+                print(f"  {host}: {n}")
+
+        if not actionable:
+            if skipped:
+                print(f"  {host}: all reachable checks clean "
+                      f"({len(skipped)} unreachable — portable host)")
+            if card_state(card_id) == "open":
+                close_text = (f"[converge-check {ts}] {host} converged — "
+                              f"all --check --diff runs clean. Closing.")
+                if apply_notes:
+                    close_text = ("[converge-check] auto-apply "
+                                  "results:\n" + "\n".join(apply_notes)
+                                  + "\n\n" + close_text)
+                comment(card_id, close_text)
+                ok, msg = post("/action", {"id": card_id, "do": "close",
+                                           "from": "chaba"})
+                if not ok:
+                    sys.stderr.write(
+                        f"converge-check: close {card_id} failed: {msg}\n")
+            hs["signature"] = ""
+            hs["last_comment"] = ""
+            continue
+
+        sig = "|".join(sorted(
+            f"{v['playbook']}:{v['status']}:{v['detail']}:"
+            f"{','.join(c['task'] for c in v.get('changes', []))}"
+            for v in actionable))
+        card_ok = ensure_card(host, actionable)
+        if not card_ok:
+            continue
+        if apply_notes:
+            comment(card_id,
+                    f"[converge-check {ts}] auto-apply results on {host}:\n"
+                    + "\n".join(apply_notes))
+        if sig != hs.get("signature", ""):
+            comment(card_id, digest_comment(host, actionable, ts))
+            hs["signature"] = sig
+            hs["last_comment"] = ts
+        else:
+            today = datetime.now(ICT).strftime("%Y-%m-%d")
+            if hs.get("last_comment", "")[:10] != today:
+                comment(card_id,
+                        f"[converge-check {ts}] {host} still has "
+                        f"{len(actionable)} pending converge item(s) — "
+                        f"unchanged.")
+                hs["last_comment"] = ts
+
+    if emit_path:
+        out = Path(emit_path)
+        if not out.is_absolute():
+            out = REPO / out
+        written, skipped = emit_fixture_rows(out, review_rows)
+        print(f"converge-check: wrote {written} new consultant fixture "
+              f"row(s) ({skipped} unchanged dupes skipped) -> {out}")
+
+    st["last_run"] = ts
+    save_state(st)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

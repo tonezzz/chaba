@@ -1,0 +1,9 @@
+[Unit]
+Description=Ansible worktree/checkout hygiene audit (-> board card) (job:ansible-worktree-audit, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/audit-worktrees.yml
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/ansible-playbook playbooks/audit-worktrees.yml -e board_notify=true
+WorkingDirectory=%h/CascadeProjects/chaba/ansible

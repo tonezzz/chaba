@@ -1,0 +1,337 @@
+---
+# triage-timer-alert.yml — read-only evidence capture for a systemd timer/service alert.
+#
+# Produces a normalized chaba.card-evidence/v1 JSON artifact for agent/human triage.
+# Does NOT remediate, restart services, or mutate kanban cards.
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/triage-timer-alert.yml \
+#     -e target_host=idc03 \
+#     -e unit=device-telemetry-prune.service \
+#     -e card_id=timer-alert-idc03-device-telemetry-prune \
+#     -e job_id=device-telemetry-prune
+#
+# Optional:
+#   -e systemd_scope=user          # user|system (default: user)
+#   -e journal_lines=200
+#   -e report_root=/abs/path       # default: <repo>/docs/reports/triage
+
+- name: Capture timer-alert evidence
+  hosts: "{{ target_host | default('triage_target_undefined') }}"
+  gather_facts: false
+  become: false
+  vars:
+    systemd_scope: user
+    journal_lines: 200
+    repo_root: "{{ playbook_dir }}/../.."
+    report_root: "{{ repo_root }}/docs/reports/triage"
+    post_comment: false
+    comment_from: devin
+    _systemctl_cmd: >-
+      {{ 'systemctl --user' if systemd_scope == 'user' else 'systemctl' }}
+    _journal_cmd: >-
+      {{ 'journalctl --user' if systemd_scope == 'user' else 'journalctl' }}
+  tasks:
+    - name: Assert required variables
+      ansible.builtin.assert:
+        that:
+          - target_host is defined
+          - unit is defined
+          - card_id is defined
+        fail_msg: "Required: -e target_host=... -e unit=... -e card_id=... [job_id=...]"
+
+    - name: Collect systemd status
+      ansible.builtin.shell: |
+        set -uo pipefail
+        {{ _systemctl_cmd }} status {{ unit }} --no-pager -l 2>&1 | tail -120
+      args:
+        executable: /bin/bash
+      register: svc_status
+      changed_when: false
+      failed_when: false
+
+    - name: Collect recent journal
+      ansible.builtin.shell: |
+        set -uo pipefail
+        {{ _journal_cmd }} -u {{ unit }} -n {{ journal_lines }} --no-pager 2>&1 | tail -{{ journal_lines }}
+      args:
+        executable: /bin/bash
+      register: svc_journal
+      changed_when: false
+      failed_when: false
+
+    - name: Collect timer info
+      ansible.builtin.shell: |
+        set -uo pipefail
+        timer="{{ unit | regex_replace('\\.service$', '.timer') }}"
+        {{ _systemctl_cmd }} list-timers "$timer" --no-pager 2>&1 | tail -40
+      args:
+        executable: /bin/bash
+      register: svc_timer
+      changed_when: false
+      failed_when: false
+
+    - name: Profile - pytest suite preflight
+      ansible.builtin.shell: |
+        set -uo pipefail
+        VENV_PY="${CHABA_PYTEST_PYTHON:-$HOME/.venvs/chaba-pytest/bin/python}"
+        [[ -x "$VENV_PY" ]] || VENV_PY="$(command -v python3)"
+        "$VENV_PY" - <<'PY'
+        import importlib
+        for m in ("pytest","google.genai"):
+            importlib.import_module(m)
+        print("ok")
+        PY
+      args:
+        executable: /bin/bash
+      register: profile_pytest
+      changed_when: false
+      failed_when: false
+      when: unit is search('chaba-pytest-suite')
+
+    - name: Profile - device-telemetry-prune MDDB health
+      ansible.builtin.shell: |
+        set -uo pipefail
+        curl -sS -m 10 http://127.0.0.1:11023/healthz || true
+        echo "---"
+        curl -sS -m 15 -X POST http://127.0.0.1:11023/v1/search \
+          -H 'Content-Type: application/json' \
+          -d '{"collection":"device-telemetry","query":"","limit":1}' | head -c 200
+      args:
+        executable: /bin/bash
+      register: profile_mddb
+      changed_when: false
+      failed_when: false
+      when: unit is search('device-telemetry-prune')
+
+    - name: Profile - kk-external-backup mount/log check
+      ansible.builtin.shell: |
+        set -uo pipefail
+        mount | grep -F '/mnt/kk-exfat-ro' || true
+        echo "---"
+        tail -n 40 "$HOME/var/log/kk-external-backup.log" 2>&1 | tail -n 40
+      args:
+        executable: /bin/bash
+      register: profile_backup
+      changed_when: false
+      failed_when: false
+      when: unit is search('kk-external-backup')
+
+    - name: Build profile checks
+      ansible.builtin.set_fact:
+        profile_checks: >-
+          {{
+            ([] +
+            ([{
+              'id':'pytest_preflight',
+              'ok': (profile_pytest.rc | default(1) | int) == 0,
+              'detail': (profile_pytest.stdout_lines | default(['']) | last | default('')),
+              'evidence': 'python import pytest,google.genai'
+            }] if (profile_pytest is defined and not profile_pytest.skipped|default(false)) else []) +
+            ([{
+              'id':'mddb_health',
+              'ok': (profile_mddb.rc | default(1) | int) == 0 and ('---' in (profile_mddb.stdout | default(''))),
+              'detail': (profile_mddb.stdout_lines | default(['']) | last | default(''))[:200],
+              'evidence': 'curl /healthz and /v1/search on 127.0.0.1:11023'
+            }] if (profile_mddb is defined and not profile_mddb.skipped|default(false)) else []) +
+            ([{
+              'id':'backup_mount_log',
+              'ok': (
+                (profile_backup.stdout | default('')) is search('/mnt/kk-exfat-ro')
+                and (profile_backup.stdout | default('')) is not search('input/output error')
+              ),
+              'detail': (profile_backup.stdout_lines | default(['']) | last | default(''))[:200],
+              'evidence': 'mount + tail ~/var/log/kk-external-backup.log'
+            }] if (profile_backup is defined and not profile_backup.skipped|default(false)) else []))
+          }}
+
+    - name: Compute failure context
+      ansible.builtin.set_fact:
+        _failure_lines: "{{ (svc_journal.stdout_lines | default([]))[-60:] }}"
+        evidence_status: "{{ 'failed' if (svc_status.rc | int) != 0 else 'ok' }}"
+
+    - name: Compute evidence summary
+      ansible.builtin.set_fact:
+        evidence_summary: >-
+          {{
+            (
+              (_failure_lines | default([]))
+              | reject('search', 'journal has been rotated since unit was started|Consumed .* CPU time|Deactivated successfully')
+              | reject('search', 'Starting .*\.service|Started .*\.service\b|Stopped .*\.service\b|Finished .*\.service\b')
+              | select('search', 'Traceback|[A-Za-z_]+Error:|[A-Za-z_]+Exception:|AssertionError')
+              | list | last | default('')
+            )
+            | trim
+            | default(
+                (
+                  (_failure_lines | default([]))
+                  | reject('search', 'journal has been rotated since unit was started|Consumed .* CPU time|Deactivated successfully')
+                  | reject('search', 'Starting .*\.service|Started .*\.service\b|Stopped .*\.service\b|Finished .*\.service\b')
+                  | select('search', 'input/output error|I/O error|TimeoutError|timed out|Connection refused|No route to host')
+                  | list | last | default('')
+                ),
+                true
+              )
+            | trim
+            | default(
+                (
+                  (_failure_lines | default([]))
+                  | reject('search', 'journal has been rotated since unit was started|Consumed .* CPU time|Deactivated successfully')
+                  | reject('search', 'Starting .*\.service|Started .*\.service\b|Stopped .*\.service\b|Finished .*\.service\b')
+                  | select('search', 'FAILED|Failed with result|Failed to start|exit-code|status=1/FAILURE|Main process exited')
+                  | list | last | default('')
+                ),
+                true
+              )
+            | trim
+            | default(
+                (
+                  (_failure_lines | default([]))
+                  | reject('search', 'journal has been rotated since unit was started|Consumed .* CPU time|Deactivated successfully')
+                  | reject('search', 'Starting .*\.service|Started .*\.service\b|Stopped .*\.service\b|Finished .*\.service\b')
+                  | list | last | default('')
+                ),
+                true
+              )
+            | trim
+            | default((svc_status.stdout_lines | default(['no status output']) | last), true)
+            | trim
+          }}
+
+    - name: Derive classification from evidence and profiles
+      ansible.builtin.set_fact:
+        _failure_text: "{{ (_failure_lines | default([])) | join('\n') }}"
+        _profile_blob: "{{ (profile_checks | default([])) | to_json }}"
+      # no-op task to ensure facts are set before classification
+
+    - name: Set classification and confidence
+      ansible.builtin.set_fact:
+        evidence_classification: >-
+          {{
+            'hardware' if (
+              _failure_text is search('input/output error|I/O error|Input/output error|readdirent|read-only file system')
+              or (_profile_blob is search('backup_mount_log') and _profile_blob is search('"ok": false'))
+            )
+            else 'env-drift' if (
+              _failure_text is search('ModuleNotFoundError|ImportError|No module named|command not found')
+              or (_profile_blob is search('pytest_preflight') and _profile_blob is search('"ok": false'))
+            )
+            else 'regression' if (
+              _failure_text is search('NameError:|TypeError:|ValueError:|AttributeError:|AssertionError:')
+              or _failure_text is search('SyntaxError:|KeyError:|IndentationError:|RuntimeError:|ZeroDivisionError:|FileNotFoundError:')
+            )
+            else 'dependency-timeout' if (
+              _failure_text is search('TimeoutError:|socket.timeout|timed out|504 Gateway Time-out|Connection refused')
+              or _failure_text is search('No route to host|Temporary failure in name resolution|mddb .*failed|request failed')
+              or (_profile_blob is search('mddb_health') and _profile_blob is search('"ok": false') and (svc_status.rc | int) != 0)
+            )
+            else 'config-drift' if (
+              _failure_text is search('missing from tree|content differs|drift')
+            )
+            else 'unknown'
+          }}
+        evidence_confidence: >-
+          {{
+            'high' if (
+              _failure_text is search('NameError:|ModuleNotFoundError|ImportError|input/output error|AssertionError:|SyntaxError:')
+              or (_profile_blob is search('backup_mount_log') and _profile_blob is search('input/output error'))
+            )
+            else 'medium' if (
+              _failure_text is search('TimeoutError:|socket.timeout|timed out|504|Connection refused|No route to host|missing from tree')
+              or (_profile_blob is search('"ok": false'))
+            )
+            else 'low'
+          }}
+
+    - name: Build normalized evidence artifact
+      ansible.builtin.set_fact:
+        card_evidence:
+          schema: chaba.card-evidence/v1
+          card_id: "{{ card_id | default('unknown') }}"
+          host: "{{ inventory_hostname }}"
+          unit: "{{ unit }}"
+          job_id: "{{ job_id | default(None) }}"
+          collected_at: "{{ lookup('pipe', 'date -Is') }}"
+          collector: "ansible/playbooks/triage-timer-alert.yml"
+          status: "{{ evidence_status }}"
+          classification: "{{ evidence_classification | trim }}"
+          confidence: "{{ evidence_confidence | trim }}"
+          summary: "{{ evidence_summary }}"
+          checks: >-
+            {{
+              [
+                {
+                  'id': 'systemd_status',
+                  'ok': (svc_status.rc | int) == 0,
+                  'detail': 'rc=' ~ svc_status.rc,
+                  'evidence': _systemctl_cmd ~ ' status ' ~ unit ~ ' --no-pager -l'
+                },
+                {
+                  'id': 'journal_tail',
+                  'ok': (svc_journal.rc | int) == 0,
+                  'detail': ((svc_journal.stdout_lines | default([]) | length) | string) ~ ' lines captured',
+                  'evidence': _journal_cmd ~ ' -u ' ~ unit ~ ' -n ' ~ journal_lines ~ ' --no-pager'
+                },
+                {
+                  'id': 'timer_info',
+                  'ok': true,
+                  'detail': (
+                    (svc_timer.stdout_lines | default([])
+                     | select('search', unit | regex_replace('\\.service$', '.timer'))
+                     | list | length) | string
+                  ) ~ ' timer line(s)',
+                  'evidence': _systemctl_cmd ~ ' list-timers ' ~ (unit | regex_replace('\\.service$', '.timer'))
+                }
+              ] + (profile_checks | default([]))
+            }}
+          artifacts: []
+          recommended_actions: []
+          next_green_run_required: "{{ (svc_status.rc | int) != 0 }}"
+
+    - name: Ensure report directories exist on controller  # noqa: run-once[task]
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ report_root }}"
+        - "{{ report_root }}/raw"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write raw journal on controller
+      ansible.builtin.copy:
+        dest: "{{ report_root }}/raw/{{ lookup('pipe', 'date +%F') }}-{{ inventory_hostname }}-{{ unit | regex_replace('[^A-Za-z0-9_.-]', '_') }}.log"
+        content: "{{ svc_journal.stdout | default('') }}\n"
+        mode: "0644"
+      delegate_to: localhost
+
+    - name: Write normalized JSON evidence on controller
+      ansible.builtin.copy:
+        dest: "{{ report_root }}/{{ lookup('pipe', 'date +%F') }}-{{ inventory_hostname }}-{{ unit | regex_replace('[^A-Za-z0-9_.-]', '_') }}.json"
+        content: "{{ card_evidence | to_nice_json }}\n"
+        mode: "0644"
+      delegate_to: localhost
+
+    - name: Post evidence summary to board card
+      ansible.builtin.command:
+        argv:
+          - python3
+          - "{{ repo_root }}/scripts/ops/card-evidence-summary.py"
+          - "{{ report_root }}/{{ lookup('pipe', 'date +%F') }}-{{ inventory_hostname }}-{{ unit | regex_replace('[^A-Za-z0-9_.-]', '_') }}.json"
+          - --post-comment
+          - --from
+          - "{{ comment_from }}"
+      delegate_to: localhost
+      register: post_comment_result
+      changed_when: false
+      failed_when: false
+      when: post_comment | bool
+
+    - name: Show evidence summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} {{ unit }} status={{ evidence_status }}
+          classification={{ evidence_classification | trim }}
+          confidence={{ evidence_confidence | trim }}
+          summary={{ card_evidence.summary }}

@@ -1,0 +1,85 @@
+id: jobs/bench/2026-12-03-jev-lane-probe
+title: jev-lane-probe — hourly jevos lane-classify accuracy/drift series + jev-bench cadence cut
+card: jev-bench-covers-wrong-lane
+ref: BEN-1678
+date: 2026-12-03
+host: idc02 (probe), con01 (jev-bench cadence change only)
+session: devin-dispatch 20261203-161313-found-2026-12-02-during-the-je
+status: implemented — merges with this dispatch branch; units render from
+  ssot.jobs.yml, install = render-jobs --host idc02 --ids jev-lane-probe
+  --install + con01 jev-bench timer reinstall on next jobs sync
+
+finding: >-
+  jev-bench (con01 hourly -> tony-omen:8778) scores the gemma-3-1b student
+  — a pre-filter lane production almost never routes through (card stamps:
+  kw=260, fallback=105, jevos=13; ~432 of ~480 daily :8778 calls were the
+  bench itself). The lane that actually routes cards is jevos on
+  idc02:8017 — classify_lane in scripts/board/dispatch_repos.py,
+  JEV_LANE=1 on the idc02 runner-agent — and nothing measured it hourly.
+
+decision: >-
+  Option (c) from the card: daily student bench + hourly jevos classify
+  probe. bench output already distinguishes the measured lane via
+  meta.target; the missing half was a score series for the production
+  lane, which bench/jevcls-* docs now provide.
+
+changes:
+  - scripts/board/dispatch_repos.py — extracted LANE_QUESTIONS +
+    lane_state() + jevos_lane() so the probe imports the EXACT payload
+    production sends (no copied wording to drift); classify_lane behavior
+    unchanged (77 queue-time-classify + codemod-gate tests pass).
+  - scripts/jev/lane-classify-cases.jsonl — 84 labeled cards, three
+    label_source arms (see lane-corpus-build.py) —
+      explicit         24 — human-declared action.lane (jules etc. excluded,
+                      not in the jevos choice set)
+      rule             25 — deterministic kw/codemod/timer-alert router hits
+                      (agreement-with-router, NOT ground truth)
+      jevos-baseline   35 — cards that reach the jevos stage in production;
+                      expected = jevos's own post-processed answer at build
+                      time (flip/drift tracking, not absolute accuracy)
+  - scripts/jev/lane-classify-probe.py — replays the corpus against
+    $JEVOS_URL/v1/systemone (default dispatch_repos.JEVOS =
+    http://100.123.163.11:8017), applies the same JEV_LANE_MIN_CONF=0.5
+    floor + lane-validity gate, emits bench/jevcls-<ts> docs to
+    ada-ha-scenario-reports (ops plane, idc03 :11023 leader) + appends
+    ~/.local/state/jev/lane-probe.jsonl. Exits nonzero if EVERY case errors.
+  - scripts/jev/lane-corpus-build.py — rebuilds the corpus through the real
+    classify_lane with urlopen stubbed (gate detection), stratified
+    per-lane sampling, live jevos baseline capture. --no-network for
+    offline rebuilds.
+  - docs/ssot/infrastructure/ssot.jobs.yml — jev-bench on_calendar
+    hourly -> '*-*-* 05:10:00' (daily) with rationale in note;
+    new job jev-lane-probe (idc02, hourly, timeout 20m,
+    condition_path on the probe script).
+  - systemd/generated/{con01, idc02}/ — re-rendered units.
+  - tests/jev/test_lane_classify_probe.py — 6 offline tests (post-
+    processing mirror, error path, summary splits, corpus sanity).
+
+first_run_2026-12-03: >-
+  bench/jevcls-20261203T095832Z (mn01 -> idc02, ~5.3s/case p50, 7.7min for
+  84 cases): n=84, errors=0, acc=0.5833 — acc_independent=0.2857
+  (explicit 0.375 / rule 0.2), acc_jevos_baseline=1.0, baseline_flips=0,
+  fallbacks=73, mean_conf=0.2977, min_conf=0.022.
+
+reading_the_first_run: >-
+  jevos-v5 is chronically under-confident on lane choice: 73/84 cases sit
+  below the 0.5 floor, so production's fallback routes ~87% of jevos
+  answers to devin anyway — consistent with the jevos=13 stamp rarity.
+  acc_independent 0.29 says the model also disagrees with human/rule
+  labels often, but the conf floor means those disagreements mostly never
+  reach a routing decision. The probe series now tracks whether confidence
+  recovers (fallbacks falling = jevos starting to matter) or flips appear
+  on the baseline arm (model drift). Corpus is a snapshot of the 2026-12-03
+  board; rebuild via lane-corpus-build.py when it stales (cards archive).
+
+deploy_notes: >-
+  No deploy performed (dispatch scope). After merge: idc02's
+  chaba-repo-sync lands the script, then render-jobs --host idc02
+  --ids jev-lane-probe --install enables the timer; con01's jev-bench
+  timer picks up the daily cadence on the same sync path. Until then the
+  manual run already proved the full path end-to-end (doc is live in MDDB).
+
+followups:
+  - "bench-jev-lane CMS trend page (fold bench/jevcls-* into bench-edge-cms or a sibling) if the series proves useful"
+  - "corpus refresh cadence — rebuild when board churn makes labels stale"
+  - "jevos confidence floor review — 87% fallback rate may mean JEV_LANE_MIN_CONF=0.5 is miscalibrated for jevos-v5 (separate card if the series confirms it persists)"

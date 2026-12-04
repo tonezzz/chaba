@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-02 17:23
+updated: 2026-12-04 12:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -202,5 +202,274 @@ comms:
     - nlm-queue-watch: already resolved (declare race, 2de8aaca1d9).
 
     - device-telemetry-prune TimeoutError: transient — mddb-ops :11026 '
+- at: 2026-12-02 17:40
+  from: devin
+  text: 'CORRECTION to my earlier triage comment: the 6 standing failures I listed were from a STALE card note —
+    job-health-sweep itself has been OOM-killed twice (16:26, 17:25) and has not completed since ~11:26. Verified
+    live: chaba-lessons-due, devin-dispatch-tg-watch, retry-storm-watch, wiki-talk-watch, wp-news-morning-brief
+    all is-failed=inactive with successful runs this morning — all GREEN. sweep:probes is not a systemd unit (probe-group
+    label). Real issue carded as MEM-1646 (high): job-health-swe'
+- at: 2026-12-02 18:40
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: job-health-sweep (Declared-job health sweep (journal consecutive-failures
+    + dead timers -> board card)) — consecutive-failures:3 — journal: 29 attempt(s), 24 success(es), consec-fail=3
+    — last error: ''Failed with result ''signal'''''
+  req: jhs-idc03-job-health-sweep-new-e0
+- at: 2026-12-02 19:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: job-health-sweep — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-job-health-sweep-rec-e1
+- at: 2026-12-02 23:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — consecutive-failures:3
+    — journal: 106 attempt(s), 103 success(es), consec-fail=3 — last error: ''runner-fleet-health: 1 hosts failing,
+    7 ok, 0 cards auto-closed, 0 queued cards unsatisfiable (8 hosts)'''
+  req: jhs-idc03-kanban-sync-new-e0
+- at: 2026-12-03 00:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-tony-ideas (Tony ideas/decisions harvest -> CMS tony-ideas)
+    — consecutive-failures:4 — journal: 50 attempt(s), 46 success(es), consec-fail=4 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-tony-ideas-new-e0
+- at: 2026-12-03 02:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-standard-drift (Standard-drift digest -> CMS standard-drift)
+    — consecutive-failures:3 — journal: 27 attempt(s), 24 success(es), consec-fail=3 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-standard-drift-new-e0
+- at: 2026-12-03 02:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:4), now green.'
+  req: jhs-idc03-chaba-tony-ideas-rec-e1
+- at: 2026-12-03 03:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-tony-ideas (Tony ideas/decisions harvest -> CMS tony-ideas)
+    — consecutive-failures:3 — journal: 56 attempt(s), 47 success(es), consec-fail=3 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-tony-ideas-new-e1
+- at: 2026-12-03 03:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: job-health-sweep (sweep probe errors) — probe-errors:1 unit(s)
+    unreadable — sweep blind for them: yomi-update-all: journalctl failed: TimeoutExpired: Command ''[''journalctl'',
+    ''--user'', ''-u'', ''yomi-update-all.service'', ''--grep'', ''^(Starting|Started|Finished|Failed to start)
+    yomi-update-all\\.service|yomi-update-all\\.service: (Deactiv'
+  req: jhs-idc03-sweep:probes-new-e0
+- at: 2026-12-03 07:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    consecutive-failures:4 — journal: 28 attempt(s), 24 success(es), consec-fail=4 — last error: ''Failed with result
+    ''timeout'''''
+  req: jhs-idc03-log-shipper-new-e0
+- at: 2026-12-03 07:25
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (5 job(s)):
+
+    - chaba-standard-drift: consecutive-failures:8 (consec=8, failing since 2026-12-03)
+
+    - chaba-tony-ideas: consecutive-failures:11 (consec=11, failing since 2026-12-03)
+
+    - device-telemetry-prune: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
+    2026-12-02)
+
+    - kanban-sync: consecutive-failures:35 (consec=35, failing since 2026-12-02)
+
+    - log-shipper: consecutive-failures:4 (consec=4, failing since 2026-12-'
+  req: jhs-idc03-summary-2026-12-03
+- at: 2026-12-03 08:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-chaba-tony-ideas-rec-e2
+- at: 2026-12-03 08:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-kanban-sync-rec-e1
+- at: 2026-12-03 09:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-kanban-brief (Kanban Eisenhower brief + T2 auto-close ->
+    CMS kanban-brief) — consecutive-failures:3 — journal: 56 attempt(s), 42 success(es), consec-fail=3 — last error:
+    ''Failed with result ''timeout'''''
+  req: jhs-idc03-chaba-kanban-brief-new-e0
+- at: 2026-12-03 09:28
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-tony-ideas (Tony ideas/decisions harvest -> CMS tony-ideas)
+    — consecutive-failures:3 — journal: 56 attempt(s), 36 success(es), consec-fail=3 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-tony-ideas-new-e2
+- at: 2026-12-03 10:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — consecutive-failures:5
+    — journal: 116 attempt(s), 72 success(es), consec-fail=5 — last error: ''runner-fleet-health: 1 hosts failing,
+    7 ok, 0 cards auto-closed, 0 queued cards unsatisfiable (8 hosts)'''
+  req: jhs-idc03-kanban-sync-new-e1
+- at: 2026-12-03 10:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: log-shipper-severe (Log shipper — severe kinds fast lane) — consecutive-failures:3
+    — journal: 29 attempt(s), 24 success(es), consec-fail=3 — last error: ''idc03: 0 shipped (294 lines matched,
+    460 dups capped, 1 failed)'''
+  req: jhs-idc03-log-shipper-severe-new-e0
+- at: 2026-12-03 11:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-education-report (Education consolidated maintenance report
+    (audit+drift+due+trend)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
+    0 success(es), consec-fail=1 — last error: ''subprocess.TimeoutExpired: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'',
+    ''log'', ''-1'', ''--format=%cs'', ''--'', ''scripts/models/model-cache.p'''
+  req: jhs-idc03-chaba-education-report-new-e0
+- at: 2026-12-03 11:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-kanban-brief — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-chaba-kanban-brief-rec-e1
+- at: 2026-12-03 11:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-standard-drift — was failing (consecutive-failures:3), now
+    green.'
+  req: jhs-idc03-chaba-standard-drift-rec-e1
+- at: 2026-12-03 11:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (consecutive-failures:5), now green.'
+  req: jhs-idc03-kanban-sync-rec-e2
+- at: 2026-12-03 12:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-chaba-tony-ideas-rec-e3
+- at: 2026-12-03 15:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: prune-old-docs (Daily mddb retention sweep) — zero-successes:1
+    attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1 — last error:
+    ''Traceback (most recent call last):'''
+  req: jhs-idc03-prune-old-docs-new-e0
+- at: 2026-12-03 17:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: log-shipper-severe — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-log-shipper-severe-rec-e1
+- at: 2026-12-03 21:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-tony-ideas (Tony ideas/decisions harvest -> CMS tony-ideas)
+    — consecutive-failures:3 — journal: 53 attempt(s), 18 success(es), consec-fail=3 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-tony-ideas-new-e3
+- at: 2026-12-03 21:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — consecutive-failures:6
+    — journal: 106 attempt(s), 44 success(es), consec-fail=6 — last error: ''runner-fleet-health: 1 hosts failing,
+    7 ok, 0 cards auto-closed, 0 queued cards unsatisfiable (8 hosts)'''
+  req: jhs-idc03-kanban-sync-new-e2
+- at: 2026-12-03 22:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-kanban-brief (Kanban Eisenhower brief + T2 auto-close ->
+    CMS kanban-brief) — consecutive-failures:3 — journal: 55 attempt(s), 31 success(es), consec-fail=3 — last error:
+    ''Failed with result ''timeout'''''
+  req: jhs-idc03-chaba-kanban-brief-new-e1
+- at: 2026-12-04 00:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-kanban-brief — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-chaba-kanban-brief-rec-e2
+- at: 2026-12-04 01:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-standard-drift (Standard-drift digest -> CMS standard-drift)
+    — consecutive-failures:3 — journal: 26 attempt(s), 12 success(es), consec-fail=3 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-standard-drift-new-e1
+- at: 2026-12-04 01:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: log-shipper-severe (Log shipper — severe kinds fast lane) — consecutive-failures:3
+    — journal: 25 attempt(s), 11 success(es), consec-fail=3 — last error: ''idc03: 365 shipped (445 lines matched,
+    1007 dups capped, 0 failed)'''
+  req: jhs-idc03-log-shipper-severe-new-e1
+- at: 2026-12-04 02:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-kanban-brief (Kanban Eisenhower brief + T2 auto-close ->
+    CMS kanban-brief) — consecutive-failures:3 — journal: 53 attempt(s), 24 success(es), consec-fail=3 — last error:
+    ''Failed with result ''timeout'''''
+  req: jhs-idc03-chaba-kanban-brief-new-e2
+- at: 2026-12-04 03:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: board-janitor (Board Janitor Tick (runs all kanban sweeps)) —
+    consecutive-failures:5 — journal: 109 attempt(s), 58 success(es), consec-fail=5 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-board-janitor-new-e0
+- at: 2026-12-04 03:27
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (10 job(s)):
+
+    - board-janitor: consecutive-failures:5 (consec=5, failing since 2026-12-04)
+
+    - chaba-education-report: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-03)
+
+    - chaba-kanban-brief: consecutive-failures:5 (consec=5, failing since 2026-12-04)
+
+    - chaba-standard-drift: consecutive-failures:5 (consec=5, failing since 2026-12-04)
+
+    - chaba-tony-ideas: consecutive-failures:15 (consec=15, failing since'
+  req: jhs-idc03-summary-2026-12-04
+- at: 2026-12-04 04:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: board-janitor — was failing (consecutive-failures:5), now green.'
+  req: jhs-idc03-board-janitor-rec-e1
+- at: 2026-12-04 05:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: board-invariants (Board invariants scan (every 4h)) — consecutive-failures:3
+    — journal: 7 attempt(s), 2 success(es), consec-fail=3 — last error: ''Failed with result ''timeout'''''
+  req: jhs-idc03-board-invariants-new-e0
+- at: 2026-12-04 05:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-kanban-brief — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-chaba-kanban-brief-rec-e3
+- at: 2026-12-04 05:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (consecutive-failures:6), now green.'
+  req: jhs-idc03-kanban-sync-rec-e3
+- at: 2026-12-04 06:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-chaba-tony-ideas-rec-e4
+- at: 2026-12-04 08:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-tony-ideas (Tony ideas/decisions harvest -> CMS tony-ideas)
+    — consecutive-failures:3 — journal: 55 attempt(s), 12 success(es), consec-fail=3 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-tony-ideas-new-e4
+- at: 2026-12-04 08:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-standard-drift — was failing (consecutive-failures:3), now
+    green.'
+  req: jhs-idc03-chaba-standard-drift-rec-e2
+- at: 2026-12-04 09:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-bge-education-shadow (BGE education shadow refresh (lesson
+    sync + snapshot + report)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
+    0 success(es), consec-fail=1 — last error: ''urllib.error.URLError: <urlopen error [Errno 111] Connection refused>'''
+  req: jhs-idc03-chaba-bge-education-shadow-new-e0
+- at: 2026-12-04 10:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — consecutive-failures:5
+    — journal: 106 attempt(s), 35 success(es), consec-fail=5 — last error: ''runner-fleet-health: 1 hosts failing,
+    7 ok, 0 cards auto-closed, 0 queued cards unsatisfiable (8 hosts)'''
+  req: jhs-idc03-kanban-sync-new-e3
+- at: 2026-12-04 10:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: prune-old-docs — was failing (zero-successes:1 attempt(s), 0 success(es)
+    in journal window), now green.'
+  req: jhs-idc03-prune-old-docs-rec-e1
+- at: 2026-12-04 11:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: yomi-update-all (Yomi Update All) — consecutive-failures:3 — journal:
+    27 attempt(s), 22 success(es), consec-fail=3 — last error: ''conmon 18d901a19e4bb8c0cee5 <nwarn>: Failed to
+    open cgroups file: /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/user.slice/libpod-18d901a19e4bb8c0'''
+  req: jhs-idc03-yomi-update-all-new-e2
+- at: 2026-12-04 11:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-chaba-tony-ideas-rec-e5
+- at: 2026-12-04 11:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (consecutive-failures:5), now green.'
+  req: jhs-idc03-kanban-sync-rec-e4
+- at: 2026-12-04 12:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-unattended-report (Daily unattended-run digest -> reports/
+    + Telegram milestone) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
+    0 success(es), consec-fail=1 — last error: ''telegram digest: FAILED'''
+  req: jhs-idc03-chaba-unattended-report-new-e0
 action:
   status: done

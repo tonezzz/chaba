@@ -1,0 +1,117 @@
+title: LiteLLM fallback reorder — $0 legs before paid or-* after ADA-1720 outage
+subtitle: card litellm-fallback-reorder-free-legs-20261204 — router_settings.fallbacks reordered per class, deployed + live-verified on idc03
+icon: shield
+version: 1
+
+card: litellm-fallback-reorder-free-legs-20261204
+ref: ADA-1720
+date: 2026-12-04
+dispatch: 20261204-124315-incident-verified-2026-12-04-0
+
+question: |
+  Incident ADA-1720 (verified 2026-12-04): the gemini-3.5-flash-lite
+  chain died end-to-end — paid leg 402 (prepaid credits depleted),
+  gemini free pool 429 (500/day/model), or-gemini leg 403 (OR bench key
+  $20 cap, later raised to $21 with ~$0.98 left), colab-gemma3 dead, and
+  ollama-llama3.2 hit its 120s timeout. Root design flaw: most chains
+  ordered paid or-* legs BEFORE $0 local/CF legs, so degraded traffic
+  burned OR money before trying free compute.
+
+  Reorder router_settings.fallbacks in stacks/idc03/litellm/config.yaml
+  so each chain prefers $0-capable legs before paid or-* legs where
+  quality permits; mirror in ssot.llm-gateway.yml.
+
+decision: |
+  HARD GATE first: tool_calls eval on cf-qwen38-27b and cf-gpt-oss-120b
+  through the gateway returned valid OpenAI tool_calls (finish_reason=
+  tool_calls, correct function name + JSON args) for BOTH — cf-* are
+  proven-$0 for agentic chains, not just batch.
+
+  Per-class ordering applied (details in config.yaml comment block +
+  card comms):
+
+  - Agentic (tool-call, agent-local, gemini-3.5-flash-lite real-name,
+    chat): paid/free/or-gemini quality order kept; cf-qwen38-27b +
+    cf-gpt-oss-120b inserted BEFORE the first paid or-* leg (eval
+    justified); ollama-qwen38b-kkmac + ollama-qwen7b sit between or-*
+    and the colab/llama3.2 tail (unproven-for-tools stays below paid
+    OR); or-free-* deliberately EXCLUDED from agentic chains —
+    tool-calling unproven and the OR :free daily cap is
+    account-wide/shared.
+  - Batch/non-agentic (summary, classify, bench, voice-aux): $0 leads —
+    gemini-*-free pool → cf-* → ollama-qwen7b → or-free-* (all four,
+    pinned) → paid gemini-3.5-flash-lite → or-gemini-3.5-flash-lite →
+    colab/llama3.2 tail.
+  - chat-local: $0-only by contract (free background lane) — added
+    kkmac→cf-*→or-free-* depth, NO paid legs.
+  - Real-name dead chains (gemini-2.5-flash, gemini-2.5-flash-lite):
+    same $0-first treatment so stale callers land on live legs instead
+    of guaranteed failure on retired upstreams.
+
+  Recursion safety: litellm 1.105 resolves fallbacks recursively (the
+  eval-judge comment documented this). Every leg that has its OWN
+  fallbacks entry — or-free-* (→[summary]) and gemini-3.5-flash-lite
+  (→its own chain) — is pinned with disable_fallbacks:true inside
+  other chains, same mechanism eval-judge already used, so each leg =
+  exactly one model_name's deployments and ordering stays explicit.
+  `summary` stays bare inside chat + or-free-* chains — recursion into
+  the reordered summary chain IS the intended escape hatch.
+
+  Untouched per spec: eval-judge (fail-closed verified live — returns
+  the upstream 402 to caller when paid+local legs are dead), consult-*,
+  or-free-*→[summary] entries, image/vision/embedding chains,
+  model_list, all primaries.
+
+live_state_at_deploy_2026_12_04:
+  gemini_paid: "402 prepayment credits depleted — STILL dead; every
+    'OK' probe of paid-gemini model_names was actually served by a
+    fallback leg (check x-litellm-model-group header, not just status)"
+  gemini_free_pool: "429 — 500/day/model free-tier cap on
+    gemini-3.5-flash-lite; gemini-3.5-flash-free (flash, separate
+    per-model quota) still had headroom and served `chat`"
+  or_paid_bench: "OK but ~$0.98 remaining on the $21 cap — the spend
+    this reorder exists to protect; spend logs showed or-gemini-
+    3.5-flash-lite serving steady real traffic all afternoon"
+  or_free: "all four aliases OK (account-wide daily cap, resets 00:00Z)"
+  cloudflare: "cf-qwen38-27b + cf-gpt-oss-120b OK, tool_calls PASS;
+    10k neurons/day account-wide shared across cf-* — expect it to cap
+    under heavy fallback load, after which or-gemini remains the paid
+    backstop"
+  ollama: "qwen7b@tonydell OK; qwen38b-kkmac admission force_deny
+    (heartbeat_stale — auto-recovers via shim 503 fast-fail);
+    llama3.2 OK but ~4tok/s/120s-cap = dead-last leg; colab-gemma3
+    dead (no tunnel)"
+
+verification: |
+  Deployed via stacks/idc03/litellm/deploy.sh (config.yaml md5-identical
+  repo↔live post-deploy; all unit files were already identical so the
+  restart changed nothing else). /health/liveliness 200.
+
+  Live fallback-order proof (real degraded state, paid=402 +
+  lite-free=429 + kkmac=denied):
+  - summary/classify/bench → x-litellm-model-group: cf-qwen38-27b ($0,
+    NOT paid or-*) — batch chains now survive on free compute
+  - tool-call/agent-local/gemini-3.5-flash-lite/gemini-2.5-flash-lite/
+    voice-aux → cf-qwen38-27b — agentic chains serve via tool-proven
+    $0 leg before touching the $0.98 OR balance
+  - chat → gemini-3.5-flash-free (flash free-pool quota separate from
+    capped lite pool)
+  - gemini-2.5-flash → gemini-3.5-flash-free
+  - chat-local → primary qwen2.5:7b@tonydell (healthy, no fallback)
+  - or-free-nemotron-35 → own primary (chain untouched)
+  - eval-judge → upstream 402 surfaced to caller = fail-closed intact
+
+  Journal confirms new fallbacks key set loaded (21 entries) and
+  LiteLLM_SpendLogs shows cf-*/or-free-nano/or-gemini legs serving real
+  traffic post-deploy.
+
+known_issues: |
+  - OR legs intermittently 400 "System message must be at the beginning"
+    (OpenRouter envelope) on some payloads — soft-fail, chain continues
+    to next leg; seen ~7x since restart, worth a card if it recurs.
+  - Paid Gemini 402 means gemini-*-paid legs are dead weight until
+    credits refill; chains correctly skip them via fallback, but
+    eval-judge (fail-closed, no free legs) hard-fails by design —
+    expected, not a regression.
+  - gemini-3.5-flash-lite-free 429 resets ~2h after probe (500/day);
+    gemini-3.5-flash-free has independent quota and was still serving.

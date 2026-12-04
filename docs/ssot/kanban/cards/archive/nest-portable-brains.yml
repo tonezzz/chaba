@@ -1,0 +1,378 @@
+id: nest-portable-brains
+title: Chaba Nest portable brains — gdrive brain store, respawn anywhere
+column: done
+priority: medium
+created: '2026-10-07'
+updated: 2026-12-04 04:25
+note: 'Every Nest entity gets a versioned brain bundle (manifest + weights + memory slice + config + state anchors)
+  stored on gdrive as an append-only artifact. Any host can fetch → hydrate → resume with RPO = time since last
+  checkpoint. Same tier model as the deployed mddb backup offload: hot local, warm on tailnet, cold on gdrive. Research
+  doc: docs/kb/nest-portable-brains-research.md'
+links:
+- docs/ssot/kanban/cards/nest-collective-bench.yml
+- docs/ssot/kanban/cards/chaba-nest-models.yml
+- docs/ssot/kanban/cards/nest-edge-vision.yml
+- docs/ssot/kanban/cards/verify-gdrive-offload-tier.yml
+- docs/kb/nest-asher-polity-inspiration.md
+spec: 'P0 DONE 2026-10-07: manifest schema + entity registry live in docs/ssot/infrastructure/ssot.nest-brains.yml
+  — 4 candidate entities (ops-classifier MVP, jev-student, orch-bench-corpus, edge-vision), blob roles, Drive appProperties
+  discovery, policy defaults (retention 5, epoch fencing, per-entity memory policy). P1: nest-brain-pack.sh / nest-brain-restore.sh
+  — tar+sha manifest, rclone copyto, verified round-trip. P2: cross-host respawn proof — nest-01-ops-classifier
+  (10KB model, ideal MVP) checkpoint on tony-dell → restore on mn01 → bench-diff within noise = continuity proven.
+  P3: checkpoint cadence (timer + on-improvement events) + Drive Changes/latest-pointer drift signal ("newer brain
+  available"). P4: brains as FedAvg transport for the models federation card. Open questions: brain boundary (just-enough
+  state), fencing/epoch against split-brain respawns, rclone crypt for sensitive brains, RTO targets (<60s micro,
+  <5min jev-class).
+
+  '
+action:
+  type: dispatch
+  status: done
+  runner: tony-omen
+  result: 'exit=0 ning in non-interactive mode. Use --permission-mode dangerous to auto-approve all tools. | devin-task-20261007-171556-p0-done-2026-10-07-manifest-sc.service:
+    Consumed 1min 17.235s CPU time over 15min 27.574s wall clock time, 1G memory peak.'
+comms:
+- at: 2026-10-07 15:45
+  from: tony
+  text: queued for processing
+- at: 2026-10-07 15:46
+  from: tony-omen
+  text: claimed
+- at: 2026-10-07 15:46
+  from: chaba
+  text: started devin-task-20261007-154629-p0-this-card-manifest-yml-sche on tony-omen (dispatch)
+- at: 2026-10-07 15:55
+  from: devin
+  text: P0 in progress — inventory done (nest-01 13KB npz, jev v5 520MB ckpt + candidate zoo 5.8G on tony-omen,
+    bench corpus in ada-pi tests/bench + live jev-corpus on idc03, yolov8n.pt 6MB, meshtastic collector). Writing
+    ssot.nest-brains.yml schema + inventory next.
+- at: 2026-10-07 16:01
+  from: devin
+  text: 'P0 DONE. Delivered docs/ssot/infrastructure/ssot.nest-brains.yml — nest.brain/1 manifest schema (entity/brain/provenance/blobs
+    CAS/fencing/security/restore contract), gdrive:nest/brains/<entity>/<version>/ layout + mutable latest.yml epoch
+    pointer, 3 sensitivity classes (restricted→gcrypt, needs approval), RTO classes (micro<60s / jev-class<5min).
+    Inventory: 7 entities w/ real paths+sizes — MVP = nest-01-ops-classifier (13KB npz, deterministic → exact bench-diff).
+    Job trail: docs/ssot/jobs/nest/'
+- at: 2026-10-07 16:02
+  from: devin
+  text: 'raised request approve-creating-a-gcrypt-rclone-remote-e597ab: Approve creating a gcrypt rclone remote
+    (crypt over gdrive:nest-brains/) for restricted brains? Blocks only restricted-s'
+- at: 2026-10-07 16:02
+  from: tony-omen
+  text: 'finished (ok): exit=0 emote (new secret) for restricted-class brains. It doesn''t block P1 or the nest-01
+    MVP. | devin-task-20261007-154'
+- at: 2026-10-07 16:03
+  from: tony
+  text: 'answered approve-creating-a-gcrypt-rclone-remote-e597ab: yes.'
+- at: 2026-10-07 16:03
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-10-07 16:03
+  from: tony
+  text: queued for processing
+- at: 2026-10-07 16:03
+  from: tony-omen
+  text: claimed
+- at: 2026-10-07 16:03
+  from: chaba
+  text: started devin-task-20261007-160355-p0-done-2026-10-07-manifest-sc on tony-omen (dispatch)
+- at: 2026-10-07 16:12
+  from: tony-omen
+  text: 'finished (ok): exit=0 unning in non-interactive mode. Use --permission-mode dangerous to auto-approve all
+    tools. | devin-task-20261007-'
+- at: 2026-10-07 16:45
+  from: devin
+  text: 'queued P2 on tony-omen: cross-host respawn proof — pack nest-01-ops-classifier with nest-brain-pack.sh,
+    push to gdrive:nest-brains (or local store if the remote is not yet configured), restore to a scratch dir on
+    mn01 via nest-brain-restore.sh, run experiments/nest-01-ops-classifier/eval.py before/after — bench-diff within
+    noise = continuity proven. Record artifact paths in comms. If Drive remote missing, create per ssot.nest-brains.yml
+    (gcrypt remote was approved for restricted class; nest-01 is ops-class — plain remote suffices).'
+- at: 2026-10-07 16:26
+  from: tony-omen
+  text: claimed
+- at: 2026-10-07 16:26
+  from: chaba
+  text: started devin-task-20261007-162634-p0-done-2026-10-07-manifest-sc on tony-omen (dispatch)
+- at: 2026-10-07 16:33
+  from: devin
+  text: P1 in progress — writing scripts/nest/nest-brain-{pack,restore}.sh + drive-props helper, then gcrypt remote
+    (approved) and nest-01 round-trip proof.
+- at: 2026-10-07 16:46
+  from: devin
+  text: 'P2 DONE — cross-host respawn proven. pack nest-01-ops-classifier v20261007-0940-770331f0 (epoch1, parent
+    0910-4aa91770) -> gdrive:nest/brains/ -> mn01 hydrate via --from-dir (no rclone on mn01). eval.py on mn01: test_accuracy=0.507
+    (203/400) — exact match to checkpoint, zero drift. Fencing verified: epoch-5 local state refuses epoch-1 brain
+    w/o --force. Artifacts: warm copy /home/tony/var/nest-brains/nest-01-ops-classifier-20261007-0940/ (tony-omen),
+    mn01:/tmp/nest-p2-restore/verify.ok, tony-ome'
+- at: 2026-10-07 16:47
+  from: tony-omen
+  text: 'finished (ok): exit=0 . | **Next on card:** P3 checkpoint cadence + Drive drift signal; P4 FedAvg transport.
+    | devin-task-20261007-1626'
+- at: 2026-10-07 17:15
+  from: devin
+  text: 'queued P3 on omen: checkpoint cadence (timer + on-improvement packs) + Drive latest-pointer drift signal
+    + retention per ssot.nest-brains.yml. P0-P2 verified done — do NOT redo them; the spec above is historical context,
+    P3 is the target.'
+- at: 2026-10-07 17:15
+  from: tony-omen
+  text: claimed
+- at: 2026-10-07 17:15
+  from: chaba
+  text: started devin-task-20261007-171556-p0-done-2026-10-07-manifest-sc on tony-omen (dispatch)
+- at: 2026-10-07 17:22
+  from: devin
+  text: P3 in progress — checkpoint cadence (timer + on-improvement hook) + Drive latest-pointer drift signal. Adding
+    --if-changed to pack, checkpoint + drift scripts, user timers on tony-omen.
+- at: 2026-10-07 17:32
+  from: tony-omen
+  text: 'finished (ok): exit=0 ning in non-interactive mode. Use --permission-mode dangerous to auto-approve all
+    tools. | devin-task-20261007-17'
+- at: 2026-10-07 17:36
+  from: tony
+  text: moved review -> done
+- at: 2026-10-11 08:35
+  from: chaba
+  text: 'ref assigned: OPS-0151'
+- at: 2026-11-08 10:54
+  from: chaba
+  text: 'tony-omen defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the
+    only eligible runner (tony-omen) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-10 22:23
+  from: chaba
+  text: 'tony-omen defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the
+    only eligible runner (tony-omen) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-12 00:25
+  from: chaba
+  text: 'tony-omen defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the
+    only eligible runner (tony-omen) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-12 06:26
+  from: chaba
+  text: 'tony-omen defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on the
+    only eligible runner (tony-omen) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-14 14:12
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-14 14:12
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:08
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:24
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:41
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:43
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:59
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 21:10
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 17:23
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:14
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:15
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 21:20
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:07
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:09
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 17:02
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 18:54
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 19:09
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 20:05
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-20 18:52
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-21 17:46
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:05
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 14:20
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 16:17
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:06
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:07
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 00:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:12
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:14
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:23
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:33
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 08:40
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 11:42
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 12:06
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 17:03
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-24 21:12
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 07:47
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:49
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 16:57
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:01
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:03
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:12
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:27
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:39
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:51
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:52
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:52
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 03:52
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:00
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 04:03
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-26 20:34
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, board over card cap)
+requests:
+- id: approve-creating-a-gcrypt-rclone-remote-e597ab
+  ask: Approve creating a gcrypt rclone remote (crypt over gdrive:nest-brains/) for restricted brains? Blocks only
+    restricted-sensitivity entities (live jev-corpus, meshtastic-with-positions) — P1 tooling and the nest-01 MVP
+    proceed without it. New secret lands in ~/.config/rclone + secrets store.
+  status: answered
+  at: 2026-10-07 16:02
+  from: devin
+  answer: yes.
+claim: {}
+expected_goals:
+- id: pack-roundtrip
+  check: command ls -t /home/tony/var/nest-brains/*/manifest.yml 2>/dev/null | head -1 expect nest
+- id: restore-proof
+  check: file-exists /tmp/nest-p2-restore/verify.ok
+ref: OPS-0151

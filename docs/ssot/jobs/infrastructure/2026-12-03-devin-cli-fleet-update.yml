@@ -1,0 +1,58 @@
+title: Devin CLI fleet update — all devin_cli_hosts converged on 3000.16.11
+subtitle: >-
+  New playbook ansible/playbooks/devin-cli-update.yml ran the vendor
+  self-updater under a PTY (`script -qec`, the documented exit-130
+  workaround) across the devin_cli_hosts inventory group. Three hosts
+  were on 3000.15.14; all seven now report 3000.16.11
+  (75828d707425).
+id: 2026-12-03-devin-cli-fleet-update
+status: done
+owner: devin-session
+project: chaba
+branch: chore/devin-cli-update-playbook
+started: "2026-12-03"
+
+playbook:
+  path: ansible/playbooks/devin-cli-update.yml
+  group: devin_cli_hosts        # mirrors devin_cli capability in ssot.host-software.yml
+  inventory: ansible/inventory/hosts.yml (devin_cli_hosts block)
+
+verified_state:
+  tony-dell:    { before: "3000.16.11", after: "3000.16.11", note: "already latest" }
+  tony-macbook: { before: "3000.15.14", after: "3000.16.11", note: "updated via local `script -qec devin update` before playbook run" }
+  mn01:         { before: "3000.16.11", after: "3000.16.11", note: "already latest" }
+  idc02:        { before: "3000.16.11", after: "3000.16.11", note: "already latest" }
+  con01:        { before: "3000.16.11", after: "3000.16.11", note: "already latest" }
+  tony-omen:    { before: "3000.15.14", after: "3000.16.11", note: "updated by playbook" }
+  idc03:        { before: "3000.15.14", after: "3000.16.11", note: "updated by playbook" }
+
+runbook_nugget:
+  pty_update_now_codified: >-
+    The `script -qec "$HOME/.local/bin/devin update" /dev/null` PTY
+    workaround (first proven 2026-11-17) is now a playbook — no more
+    per-host manual ssh. `devin update` self-reports "Updated to
+    version X" on success and exits 0 when already latest; hosts with a
+    standalone static binary report "Auto-update is not available" and
+    the play fails loudly (installer path per card
+    devin-cli-fleet-update-20261108).
+  preflight_gate: >-
+    First full-group --check run: 4 hosts failed preflight (tony-dell
+    swap_low, tony-omen load_high, idc02 load+mem+swap, idc03 load_high)
+    — correct behavior for a fleet converge. Only tony-omen and idc03
+    actually needed the update; re-check minutes later had omen under
+    its limit. Applied with `-e preflight_fail_fast=false` (gates still
+    evaluated and reported — idc03 load_high 12.08>8.0 recorded, not
+    hidden) because `devin update` is a ~tens-of-MB user-space download
+    and both hosts had >=1.4GB mem available. If a future run lands on a
+    genuinely memory-tight host, honor the gate and defer instead.
+
+constraints_honored:
+  - "become:false — user-space ~/.local install, no sudo"
+  - "no Devin Desktop restart on any host"
+  - "no service/timer changes; CLI binaries only (old versions remain under _versions/)"
+  - "card mutations: none needed — request completed in-session; evidence here"
+
+evidence:
+  - "playbook run: tony-omen + idc03 changed=1 each, 3000.15.14 -> 3000.16.11"
+  - "fleet verify (ansible ad-hoc, devin_cli_hosts): all 7 -> 'devin 3000.16.11 (75828d707425)'"
+  - "preflight post_verify reports captured in run output; idc03 load gate noted above"

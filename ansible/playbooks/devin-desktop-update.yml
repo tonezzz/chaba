@@ -1,0 +1,229 @@
+---
+# devin-desktop-update.yml — fleet Devin Desktop (.deb) update.
+#
+# Upgrades the `devin-desktop` package (and its `windsurf` transitional
+# pair) to the candidate in the windsurf-stable apt repo on every host
+# in the `devin_desktop_hosts` inventory group — the desktop GUI
+# counterpart of devin-cli-update.yml.
+#
+# Package upgrades are disruptive-class: run --check --diff first and
+# get explicit approval before applying (ansible-first §3). A running
+# Devin Desktop keeps its old inodes until restart — the new version
+# only takes effect after the user relaunches the app; this playbook
+# never restarts it.
+#
+# Dry-run:
+#   cd ansible
+#   ansible-playbook playbooks/devin-desktop-update.yml --check --diff
+#
+# Apply:
+#   ansible-playbook playbooks/devin-desktop-update.yml                  # whole group
+#   ansible-playbook playbooks/devin-desktop-update.yml --limit idc02    # one host
+#
+# Portable hosts (tony-macbook, mn01) sleep/off-net is normal — an
+# unreachable host fails the run's recap; --limit the reachable set or
+# re-run for the stragglers.
+
+- import_playbook: preflight.yml
+  vars:
+    preflight_profile: generic
+    preflight_hosts: devin_desktop_hosts
+    preflight_commands_must_exist: ["dpkg-query", "apt-get"]
+    # .deb upgrade is I/O-bound; 256MB available is enough headroom for
+    # dpkg + maintainer scripts (observed 2026-12-03: desktops idle at
+    # ~200-500MB available under normal load).
+    preflight_min_mem_available_mb_override: 256
+  tags: [preflight]
+
+- name: Update Devin Desktop package on devin_desktop_hosts
+  hosts: devin_desktop_hosts
+  gather_facts: true
+  become: true
+
+  vars:
+    devin_desktop_pkgs:
+      - devin-desktop
+      - windsurf
+    # Per-user rollback dir — keeps the snapshotted pre-upgrade .debs so a
+    # failed upgrade can be reverted without the vendor repo carrying the
+    # old version. Pruned to the newest 2 debs per package.
+    dd_rollback_dir: "/home/{{ ansible_user }}/.local/share/devin-desktop-rollback"
+
+  tasks:
+    - name: Get installed devin-desktop version
+      ansible.builtin.command: >-
+        dpkg-query -W -f='${Version}' devin-desktop
+      register: dd_version_raw
+      changed_when: false
+      check_mode: false
+      tags: [version]
+
+    - name: Fail if devin-desktop is not installed on this host
+      ansible.builtin.assert:
+        that:
+          - dd_version_raw.rc == 0
+        fail_msg: >-
+          devin-desktop not installed on {{ inventory_hostname }} —
+          host does not match the devin_desktop_hosts group; fix the
+          group or install the package.
+      tags: [version]
+
+    - name: Set current version fact
+      ansible.builtin.set_fact:
+        dd_before: "{{ dd_version_raw.stdout | trim }}"
+      tags: [version]
+
+    - name: Get windsurf transitional version
+      ansible.builtin.command: >-
+        dpkg-query -W -f='${Version}' windsurf
+      register: dd_windsurf_raw
+      changed_when: false
+      check_mode: false
+      tags: [version]
+
+    - name: Set windsurf version fact
+      ansible.builtin.set_fact:
+        dd_windsurf_before: "{{ dd_windsurf_raw.stdout | trim }}"
+      tags: [version]
+
+    - name: Show version before update
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: devin-desktop {{ dd_before }} -> candidate"
+      tags: [version]
+
+    # block/rescue: snapshot the installed .debs, upgrade, verify — on any
+    # failure `apt-get --allow-downgrades` reinstalls the snapshotted debs.
+    # The vendor repo only carries the latest build, so the debs in
+    # /var/cache/apt/archives (or the rollback dir) are the only offline
+    # rollback source.
+    - name: Upgrade devin-desktop and verify
+      block:
+        - name: Snapshot currently-installed debs for rollback
+          ansible.builtin.shell: |
+            set -e
+            RB="{{ dd_rollback_dir }}"
+            mkdir -p "$RB"
+            for spec in "devin-desktop:{{ dd_before }}" "windsurf:{{ dd_windsurf_before }}"; do
+              pkg="${spec%%:*}"; ver="${spec##*:}"
+              deb="/var/cache/apt/archives/${pkg}_${ver}_amd64.deb"
+              if [ -f "$deb" ]; then
+                cp --reflink=auto "$deb" "$RB/"
+                echo "BACKED_UP ${pkg}_${ver}_amd64.deb"
+              else
+                echo "MISSING ${pkg}_${ver}_amd64.deb"
+              fi
+            done
+            for pkg in devin-desktop windsurf; do
+              ls -t "$RB"/${pkg}_*_amd64.deb 2>/dev/null | tail -n +3 | xargs -r rm -f
+            done
+          register: dd_deb_backup
+          changed_when: >-
+            'BACKED_UP' in (dd_deb_backup.stdout | default(''))
+          tags: [backup]
+
+        - name: Warn when rollback debs are missing from apt cache
+          ansible.builtin.debug:
+            msg: >-
+              {{ inventory_hostname }}: no cached .deb for the installed
+              version — rollback unavailable for this run.
+              {{ dd_deb_backup.stdout | default('') }}
+          when: >-
+            'BACKED_UP' not in (dd_deb_backup.stdout | default(''))
+          tags: [backup]
+
+        - name: Upgrade devin-desktop + windsurf transitional pair
+          ansible.builtin.apt:
+            name: "{{ devin_desktop_pkgs }}"
+            state: latest
+            update_cache: true
+            cache_valid_time: 3600
+          register: dd_apt
+          tags: [upgrade]
+
+        - name: Get devin-desktop version after update
+          ansible.builtin.command: >-
+            dpkg-query -W -f='${Version}' devin-desktop
+          register: dd_version_after_raw
+          changed_when: false
+          check_mode: false
+          tags: [verify]
+
+        - name: Set after version fact
+          ansible.builtin.set_fact:
+            dd_after: "{{ dd_version_after_raw.stdout | trim }}"
+          tags: [verify]
+
+        - name: Show version transition
+          ansible.builtin.debug:
+            msg: >-
+              {{ inventory_hostname }}: {{ dd_before }} -> {{ dd_after }}
+              {%- if ansible_check_mode %} (check mode — apt diff above is the pending change)
+              {%- elif dd_after == dd_before %} (already latest)
+              {%- endif %}
+          tags: [verify]
+
+        - name: Fail when version is unchanged after apt reported a change
+          ansible.builtin.assert:
+            that:
+              - >-
+                dd_after != dd_before
+                or not (dd_apt.changed | default(false))
+            fail_msg: >-
+              {{ inventory_hostname }}: apt reported a change but
+              devin-desktop is still {{ dd_after }} — check dpkg/apt logs.
+          when: not ansible_check_mode
+          tags: [verify]
+      rescue:
+        - name: Reinstall snapshotted pre-update debs
+          ansible.builtin.shell: |
+            RB="{{ dd_rollback_dir }}"
+            DEBS=""
+            for spec in "devin-desktop:{{ dd_before }}" "windsurf:{{ dd_windsurf_before }}"; do
+              pkg="${spec%%:*}"; ver="${spec##*:}"
+              f="$RB/${pkg}_${ver}_amd64.deb"
+              if [ -f "$f" ]; then DEBS="$DEBS $f"; else echo "MISSING $f" >&2; fi
+            done
+            if [ -z "$DEBS" ]; then echo "NO_ROLLBACK_DEBS"; exit 3; fi
+            apt-get install -y --allow-downgrades $DEBS
+          register: dd_rollback
+          failed_when: dd_rollback.rc not in [0, 3]
+          tags: [always]
+
+        - name: Get devin-desktop version after rollback
+          ansible.builtin.command: >-
+            dpkg-query -W -f='${Version}' devin-desktop
+          register: dd_rollback_version
+          changed_when: false
+          failed_when: false
+          check_mode: false
+          tags: [always]
+
+        - name: Assert rollback version matches pre-update
+          ansible.builtin.assert:
+            that:
+              - >-
+                dd_before | default('') | length == 0
+                or dd_before in (dd_rollback_version.stdout | default(''))
+            fail_msg: >-
+              {{ inventory_hostname }}: ROLLBACK FAILED — devin-desktop
+              reports '{{ dd_rollback_version.stdout | default('') }}',
+              expected {{ dd_before }}. Manual repair needed.
+          tags: [always]
+
+        - name: Report rollback outcome
+          ansible.builtin.debug:
+            msg: >-
+              {{ inventory_hostname }}: rollback ->
+              {{ dd_rollback_version.stdout | default('') }}
+              {%- if dd_rollback.rc == 3 %} (no snapshotted debs — manual reinstall needed)
+              {%- else %} (restored {{ dd_before }}){% endif %}
+          tags: [always]
+
+- import_playbook: preflight.yml
+  vars:
+    preflight_profile: generic
+    preflight_mode: post_verify
+    preflight_hosts: devin_desktop_hosts
+    preflight_commands_must_exist: ["dpkg-query", "apt-get"]
+    preflight_min_mem_available_mb_override: 256
+  tags: [post_verify]

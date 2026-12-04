@@ -1,0 +1,137 @@
+id: runner-agent-stale-answer-resume-churn-a-9f9ffe
+title: 'runner-agent stale-answer resume churn: answered job-input-* request auto-resumes every needs-input park
+  forever'
+column: done
+updated: 2026-12-04 04:25
+brief: runner-agent._request_answer() returns the answer of card request job-input-<cid> whenever status==answered
+  — forever. The request is answered once (generic option echo) and _raise_input_request dedupes on the same request_id
+  so it is never re-opened. Every _enter_awaiting park therefore instantly sees a stale answer and _job_answer_tick
+  resumes the job into the same blocker — observed as 12 identical BLOCKED dispatch attempts on opencode-lane-regraduation
+  (2026-11-26/27, ~20min cadence).
+priority: medium
+program: chaba-ci
+tags:
+- devnest
+- runner-agent
+- bug
+- dispatch
+spec: 'Bug: scripts/board/runner-agent.py — _request_answer (~L2780) matches requests[] entry id==job-input-<cid>
+  with status==answered and returns its answer unconditionally; _raise_input_request (~L2818) POSTs /request with
+  stable request_id job-input-<cid> which dedupes against the already-answered entry, so a NEW needs-input question
+  never gets an open request and the OLD answer keeps resolving it. _job_answer_tick (~L2857) then resumes via start_task
+  on every finish_pass.
+
+
+  Fix options (pick one): (a) _request_answer should only return answers recorded AFTER the current job_awaiting.at
+  timestamp (compare request answered-at or comms at vs aw.at); (b) _raise_input_request should re-open/reset the
+  request (new request_id suffix per park, e.g. job-input-<cid>-<n>, or clear status when ask text changes); (c)
+  board-api /request should allow re-arming an answered request when the ask text differs.
+
+
+  Evidence: card opencode-lane-regraduation comms 2026-11-26 21:00 → 2026-11-27 02:10 (12 attempts, each ending
+  needs-input then auto-resumed by stale answer); trail doc docs/ssot/jobs/devnest/2026-11-26-opencode-lane-s1-gate-state.yml
+  attempt_13 section; dispatch-outcome-20261127-021133-*.md.
+
+
+  Verify: park a test dispatch job on needs-input twice in a row — second park must NOT auto-resume on the first
+  park''s stale answer.'
+note: 'Found during opencode-lane-regraduation attempt 13. Workaround applied on that card: /action do=hold (status=idle)
+  so finish_pass releases the claim instead of auto-resuming.'
+ref: OPS-1473
+comms:
+- at: 2026-11-27 02:25
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-27 02:31
+  from: chaba
+  text: classified as devin (fallback conf 0.33)
+- at: 2026-11-27 02:31
+  from: chaba
+  text: queued for processing
+- at: 2026-11-27 02:31
+  from: chaba
+  text: '[auto-dispatch] wave 26 (2026-11-27 02:31): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-11-27 02:31
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.65 > 0.7)'
+- at: 2026-11-27 02:31
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-27 02:31
+  from: con01
+  text: claimed
+- at: 2026-11-27 02:33
+  from: chaba
+  text: started devin-task-20261127-023321-bug-scripts-board-runner-agent on con01 (dispatch)
+- at: 2026-11-27 02:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): [answer-sweep-auto-compose-spec] primer injected 8 lesson(s): idc02''s kanban-dis;
+    The card''s answered request was the real spec — the first scope answer (2026-10-; idc02''s kanban-dispatch.service
+    was a linked unit running a stale scripts/-only ; [chaba-jobs-dispatcher-dead-fleet-wide-di-765e5b] [verify]
+    OPS-0790 close-out (T; origin/master moves fast (24 commits during this session, mostly board-api churn; [ada-capability-verb-wiring]
+    primer injected 8 lesson(s): [bo'
+- at: 2026-11-27 02:40
+  from: devin
+  text: 'investigating: confirmed all 3 answer channels can go stale — _request_answer (answered job-input-* dedupes
+    forever), _last_answer (resume writes stale answer into new taskdir answers.jsonl), _mddb_answer (answer/<cid>
+    doc persists). Plan: per-park request_id job-input-<cid>-<epoch> stored in job_awaiting + freshness-gate the
+    jsonl/mddb channels against job_awaiting.at'
+- at: 2026-11-27 02:56
+  from: devin
+  text: 'FIXED on dispatch/20261127-023321-bug-scripts-board-runner-agent (5df508399d1). All 3 stale channels fixed:
+    per-park request_id job-input-<cid>-<epoch> in job_awaiting.rid (fresh open ask every park + supersede sweep
+    of stale opens), _request_answer scoped to current rid, _last_answer/_mddb_answer freshness-gated vs job_awaiting.at
+    (300s skew grace). Tests: 22/22 lifecycle incl. new second-park-does-not-resume regression; 81 runner-agent
+    suite green. Trail: docs/ssot/jobs/devnest/2026-11-27-runn'
+- at: 2026-11-27 02:59
+  from: chaba
+  text: 'merge-sweep: devin-task-20261127-023321-bug-scripts-board-runner-agent no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-11-27 02:59
+  from: chaba
+  text: 'merge-sweep: merged fa76329c (dispatch/20261127-023321-bug-scripts-board-runner-agent from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261127-023321-bug-scripts-board-runner-agent.md)
+    — auto-closed'
+- at: 2026-11-27 02:59
+  from: local
+  text: 'pub milestone: card verified: runner-agent-stale-answer-resume-churn-a-9f9ffe on idc03 — merged fa76329c
+    (dispatch/20261127-023321-bug-scripts-board-runner-agent from con01) -> origin/master — verified — auto- — merged
+    fa76329c (dispatch/20261127-023321-bug-scripts-board-runner-agent from con01) -> origin/master — verified —
+    auto-closed [evt-f6c0f713def48baf]'
+- at: 2026-11-27 02:59
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261127-023321-bug-scripts-board-runner-agent,
+    branch dispatch/20261127-023321-bug-scripts-board-runner-agent on con01'
+- at: 2026-11-27 03:06
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-27 03:06
+  from: chaba
+  text: banked 870 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-27 03:06
+  from: chaba
+  text: 'branch push failed: fatal: cannot change to ''/home/tony/CascadeProjects/dispatch-wt-20261127-023321-bug-scripts-board-runner-agent'':
+    No such file or directory'
+- at: 2026-11-27 03:06
+  from: chaba
+  text: 'push failed AND patch-relay failed: bundle: cannot pin session head to a ref — rescue the branch by hand'
+- at: 2026-12-04 04:25
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-27 02:59
+  verified: true
+claim:
+  since: 2026-11-27 02:31
+auto_close:
+  by: merge-sweep
+  at: 2026-11-27 02:59
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261127-023321-bug-scripts-board-runner-agent.md

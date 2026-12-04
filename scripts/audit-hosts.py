@@ -92,6 +92,40 @@ ESCALATE_H = 12
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SSOT_DEFAULT = REPO_ROOT / "docs" / "ssot" / "infrastructure" / "ssot.audit.hosts.yml"
 OUTPUT_DIR_DEFAULT = REPO_ROOT / "reports" / "audit-hosts"
+JOBS_MANIFEST = REPO_ROOT / "docs" / "ssot" / "infrastructure" / "ssot.jobs.yml"
+
+_RENDER_JOBS = None
+
+
+def _render_jobs_mod():
+    """Lazy import of scripts/render-jobs.py (dash-named -> importlib).
+    Owns the job->unit mapping; audit consumes its expected_services
+    derivation so 'declared' means declared-in-ssot.jobs.yml, not
+    hand-copied into the audit census (AUD-1673)."""
+    global _RENDER_JOBS
+    if _RENDER_JOBS is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "render_jobs", REPO_ROOT / "scripts" / "render-jobs.py")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["render_jobs"] = mod
+        spec.loader.exec_module(mod)
+        _RENDER_JOBS = mod
+    return _RENDER_JOBS
+
+
+def _merge_job_expectations(ssot: dict) -> dict:
+    """Fold ssot.jobs.yml-derived expected_services into the audit doc.
+    Failure is non-fatal — a missing/broken jobs manifest must not take
+    down the whole audit; the hand census still applies."""
+    try:
+        rj = _render_jobs_mod()
+        man = rj.load_manifest(JOBS_MANIFEST)
+        return rj.merge_expected_services(ssot, man)
+    except Exception as e:
+        print(f"warn: job-derived expected_services merge skipped ({e})",
+              file=sys.stderr)
+        return ssot
 
 HOSTS = {
     "tony-dell": {"tailnet": "tony-dell", "os": "linux", "user": "tony"},
@@ -561,6 +595,7 @@ def diff_against_ssot(host: str, observed: dict, ssot_path: Path) -> list[str]:
         ssot = yaml.safe_load(ssot_path.read_text())
     except Exception as e:
         return [f"Failed to load SSOT: {e}"]
+    ssot = _merge_job_expectations(ssot)
 
     host_ssot = ssot.get("hosts", {}).get(host, {})
     if host_ssot.get("retired"):

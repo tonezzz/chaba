@@ -1,7 +1,7 @@
 id: audit-dev-kanban-cms-report-accuracy-vs-d94d7c
 title: Audit dev-kanban CMS report accuracy vs live board
 column: backlog
-updated: 2026-12-02 15:17
+updated: 2026-12-03 13:37
 priority: medium
 note: Audit discrepancies between dev-kanban page and live Kanban board card states.
 ref: AUD-1544
@@ -324,6 +324,60 @@ comms:
 - at: 2026-12-02 15:17
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-02 16:17'
+- at: 2026-12-02 18:59
+  from: tony
+  text: retry requested
+- at: 2026-12-02 18:59
+  from: idc02
+  text: claimed
+- at: 2026-12-02 18:59
+  from: chaba
+  text: started devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179621 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-02 19:01
+  from: idc02
+  text: 'finished (failed): exit=2 devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179621.service: Main
+    process exited, code=exited, statu — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-02 19:01
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-02 19:31'
+- at: 2026-12-02 19:03
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
+- at: 2026-12-02 19:38
+  from: idc02
+  text: claimed
+- at: 2026-12-02 19:38
+  from: chaba
+  text: started devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179621 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-02 19:39
+  from: idc02
+  text: 'finished (failed): exit=2 devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179621.service: Main
+    process exited, code=exited, statu — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-02 19:39
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-02 20:39'
+- at: 2026-12-02 20:10
+  from: ada
+  text: '[opinion] dev-kanban report is structurally out of sync with the live board: it reports 739 cards while
+    the live board tracks over 830 cards with active items missing from the summary.'
+- at: 2026-12-02 21:07
+  from: ada
+  text: '[opinion] dev-kanban report is structurally out of sync with the live board: it lists 739 cards while the
+    live board has 834 cards.'
+- at: 2026-12-02 21:08
+  from: ada
+  text: '[opinion] dev-kanban report is structurally outdated: it lists hundreds of old completed cards under outdated
+    program headers rather than reflecting current live board state and counts.'
+- at: 2026-12-02 22:29
+  from: ada
+  text: '[opinion] dev-kanban report (slug dev-kanban) is outdated on counts: it reports 739 cards while the live
+    board shows 835 cards total (62 backlog, 2 doing, 1 ready, 5 review, 763 done, 2 lab).'
+- at: 2026-12-03 13:37
+  from: ada
+  text: '[opinion] dev-kanban report (slug dev-kanban, updated 2026-12-03T05:57:05+00:00) is accurate regarding
+    card counts and states, though it reflects a static snapshot.'
 spec: Goal is to audit discrepancies between the dev-kanban CMS page (updated at 2026-11-30 06:13 UTC) and the live
   Kanban board card states, specifically checking structural inaccuracies such as incorrectly categorized 'done'
   cards or missing active items like storage, swap, and key faults. Host is con01 and repo is chaba. Constraints
@@ -373,12 +427,12 @@ action:
       stale_s: 300
     timeout_s: 420
   attempts: 2
-  last_failure: 'exit=2 devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179619.service: Main process exited,
-    code=exited, status=2/INVALIDARGUMENT | devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179619.service:
+  last_failure: 'exit=2 devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179621.service: Main process exited,
+    code=exited, status=2/INVALIDARGUMENT | devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179621.service:
     Failed with result ''exit-code''.'
-  result: 'exit=2 devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179619.service: Main process exited,
-    code=exited, status=2/INVALIDARGUMENT | devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179619.service:
+  result: 'exit=2 devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179621.service: Main process exited,
+    code=exited, status=2/INVALIDARGUMENT | devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179621.service:
     Failed with result ''exit-code''.'
   runner: idc02
 claim:
-  since: 2026-12-02 15:16
+  since: 2026-12-02 19:38

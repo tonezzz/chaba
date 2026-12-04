@@ -1,0 +1,42 @@
+{
+    "artifacts": [],
+    "card_id": "timer-alert-tony-omen-chaba-pytest-suite",
+    "checks": [
+        {
+            "detail": "rc=3",
+            "evidence": "systemctl --user status chaba-pytest-suite.service --no-pager -l",
+            "id": "systemd_status",
+            "ok": false
+        },
+        {
+            "detail": "200 lines captured",
+            "evidence": "journalctl --user -u chaba-pytest-suite.service -n 200 --no-pager",
+            "id": "journal_tail",
+            "ok": true
+        },
+        {
+            "detail": "0 timer line(s)",
+            "evidence": "systemctl --user list-timers chaba-pytest-suite.timer",
+            "id": "timer_info",
+            "ok": true
+        },
+        {
+            "detail": "ok",
+            "evidence": "python import pytest,google.genai",
+            "id": "pytest_preflight",
+            "ok": true
+        }
+    ],
+    "classification": "regression",
+    "collected_at": "2026-12-03T15:04:10+07:00",
+    "collector": "ansible/playbooks/triage-timer-alert.yml",
+    "confidence": "high",
+    "host": "tony-omen",
+    "job_id": null,
+    "next_green_run_required": true,
+    "recommended_actions": [],
+    "schema": "chaba.card-evidence/v1",
+    "status": "failed",
+    "summary": "Dec 03 03:59:08 tony-omen systemd[2328]: chaba-pytest-suite.service: Consumed 24min 57.529s CPU time over 29min 8.542s wall clock time, 716.1M memory peak, 385.6M memory swap peak.",
+    "unit": "chaba-pytest-suite.service"
+}

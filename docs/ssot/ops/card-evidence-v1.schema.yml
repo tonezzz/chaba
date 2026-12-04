@@ -1,0 +1,51 @@
+title: Card Evidence v1 Schema
+schema: chaba.card-evidence/v1
+version: 1
+description: >-
+  Normalized evidence artifact for timer-alert / ops card triage.
+  Produced by Ansible evidence playbooks; consumed by agents, board-api
+  comment helpers, and audit reports.
+required:
+  - schema
+  - card_id
+  - host
+  - unit
+  - collected_at
+  - status
+  - classification
+  - confidence
+  - checks
+properties:
+  schema: { const: chaba.card-evidence/v1 }
+  card_id: { type: string }
+  host: { type: string }
+  unit: { type: string }
+  job_id: { type: [string, 'null'] }
+  collected_at: { type: string, description: ISO-8601 timestamp }
+  collector: { type: string }
+  status: { enum: [ok, failed, unknown] }
+  classification:
+    enum: [regression, env-drift, dependency-timeout, flaky, stale-test, hardware, config-drift, unknown]
+  confidence: { enum: [low, medium, high] }
+  summary: { type: string }
+  checks:
+    type: array
+    items:
+      type: object
+      required: [id, ok]
+      properties:
+        id: { type: string }
+        ok: { type: boolean }
+        detail: { type: string }
+        evidence: { type: string }
+  artifacts:
+    type: array
+    items:
+      type: object
+      properties:
+        kind: { type: string }
+        path: { type: string }
+  recommended_actions:
+    type: array
+    items: { type: string }
+  next_green_run_required: { type: boolean }
