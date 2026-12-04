@@ -49,6 +49,11 @@ playbooks/cloudflare-dns-converge.yml # CF zone DNS desired-state converge (surf
                                     # never deletes — see inventory/cloudflare/)
 playbooks/audit-cloudflare-tokens.yml # read-only CF token capability audit per host
                                     # (zone_read + workers probes; dead-token alert)
+playbooks/wiki-webroot.yml      # FTP bridge to the ReadyIDC/Plesk MediaWiki
+                                # webroot (fetch/push/converge/list via
+                                # scripts/wiki/wiki-ftp.py; converge manages
+                                # LocalSettings.h3-hardening.php — runbook
+                                # docs/kb/wiki-webroot-ftp.md)
 playbooks/ubuntu_desktop.yml   # workstation provisioning (roles/*) — opt-in
 playbooks/ubuntu_server.yml    # generic server provisioning — opt-in
 playbooks/windows_setup.yml    # Windows/Chocolatey provisioning — opt-in
