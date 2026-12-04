@@ -44,6 +44,11 @@ playbooks/tasks/ada-ocb-{probe,edge-probe,assert}.yml  # shared probes + shared 
 playbooks/templates/ada-ocb-audit.j2       # audit report renderer
 playbooks/deploy-litellm-gateway.yml  # idempotent idc03 gateway config/unit convergence
 playbooks/verify-litellm-gateway.yml  # read-only OPS-1363 invariant gate
+playbooks/cloudflare-dns-converge.yml # CF zone DNS desired-state converge (surf-thailand.com;
+                                    # report-only default, cf_dns_apply+card_id to mutate,
+                                    # never deletes — see inventory/cloudflare/)
+playbooks/audit-cloudflare-tokens.yml # read-only CF token capability audit per host
+                                    # (zone_read + workers probes; dead-token alert)
 playbooks/ubuntu_desktop.yml   # workstation provisioning (roles/*) — opt-in
 playbooks/ubuntu_server.yml    # generic server provisioning — opt-in
 playbooks/windows_setup.yml    # Windows/Chocolatey provisioning — opt-in
