@@ -515,21 +515,23 @@ def _doc(r: dict) -> dict:
             "meta": meta}
 
 
-def _ingest(docs: list[dict], timeout: int = 130) -> bool | None:
+def _ingest(docs: list[dict], timeout: int = 320) -> bool | None:
     """Bulk-post one batch. True = all added; False = transport/server
     error or partial failure (caller stops — keys are deterministic, so
     replaying the batch upserts identical content); None = endpoint
     missing on this mddb (caller falls back to per-doc /add).
 
-    timeout=130 (OPS-1497, 2026-11-27): the old 60s budget sat BELOW
-    mddb-ops' own MDDB_HTTP_WRITE_TIMEOUT=120s, so the client always
-    gave up before the server could answer — every congestion-wave
-    batch false-failed as 'mddb add failed — stopping' even though
-    the handler went on to finish the write. 130s lets the client
-    see the server's verdict; handlers that blow the server's own
-    120s deadline still fail here, which is honest distress signal.
-    No retry: re-posting a timed-out batch would double-write load
-    on an already congested server."""
+    timeout=320 (2026-12-04): mddb-ops' MDDB_HTTP_WRITE_TIMEOUT was
+    raised 120s->300s after congestion waves showed handlers finishing
+    the WRITE at 181-195s — past both the old server deadline (response
+    never delivered) and this client's 130s budget. The write landed
+    server-side but the client saw failure -> cursor held -> next run
+    replayed the same docs = guaranteed duplicate-write churn exactly
+    when the box could least afford it. Client must outlive the
+    server's own deadline or the pair false-fails every wave. No
+    retry: re-posting a timed-out batch would double-write load on an
+    already congested server; a genuinely dead server fails here
+    honestly."""
     try:
         req = urllib.request.Request(
             f"{MDDB_URL}/ingest",
