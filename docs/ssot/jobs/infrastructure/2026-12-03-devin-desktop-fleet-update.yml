@@ -2,9 +2,10 @@ title: Devin Desktop fleet update — all devin_desktop_hosts on 3.16.11
 subtitle: >-
   New playbook ansible/playbooks/devin-desktop-update.yml upgraded the
   devin-desktop .deb (plus windsurf transitional pair) from the
-  windsurf-stable apt repo across the devin_desktop_hosts group. All
-  four desktops now report 3.16.11-1796178892 — same release train as
-  the devin CLI 3000.16.11 converged earlier today.
+  windsurf-stable apt repo across the devin_desktop_hosts group. The
+  vendor shipped 3.16.16 ~90min after the first converge; a same-day
+  re-run brought all four desktops to 3.16.16-1796313491 — installed
+  == candidate fleet-wide.
 id: 2026-12-03-devin-desktop-fleet-update
 status: done
 owner: devin-session
@@ -19,10 +20,11 @@ playbook:
   package_repo: "deb https://windsurf-stable.codeiumdata.com/.../apt stable main (signed-by windsurf-stable-archive-keyring.gpg)"
 
 verified_state:
-  tony-dell:    { before: "3.15.14-1795636274",   after: "3.16.11-1796178892" }
-  tony-omen:    { before: "3.14.30833-1795195328", after: "3.16.11-1796178892" }
-  tony-macbook: { before: "3.14.30833-1795195328", after: "3.16.11-1796178892" }
-  mn01:         { before: "3.5.17-1784273665",     after: "3.16.11-1796178892", note: "largest jump; pulled socat as new dep" }
+  tony-dell:    { final: "3.16.16-1796313491", path: "3.15.14 -> 3.16.11 -> 3.16.16" }
+  tony-omen:    { final: "3.16.16-1796313491", path: "3.14.30833 -> 3.16.11 -> 3.16.16" }
+  tony-macbook: { final: "3.16.16-1796313491", path: "3.14.30833 -> 3.16.11 -> 3.16.16" }
+  mn01:         { final: "3.16.16-1796313491", path: "3.5.17 -> 3.16.11 -> 3.16.16", note: "largest jump; pulled socat as new dep" }
+  first_converge: { all: "3.16.11-1796178892" }
 
 runbook_nugget:
   check_mode_assert_bug: >-
