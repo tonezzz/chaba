@@ -2,7 +2,7 @@ id: logs-auto-idc03-add-failed
 title: logs `idc03` MDDB add failed (full)
 brief: 'The log digest flagged something worth a look: logs `idc03` MDDB add failed (full). Read the note, then
   fix it or close the card.'
-column: review
+column: done
 review_kind: triage
 generated: logs-kanban
 program: logs-digest
@@ -11,7 +11,7 @@ note: last full lane run recorded 1 failed /add(s) to MDDB (mddb add failed). Th
   line, so later lines replay next run — but until MDDB recovers they never reach host-logs or the digest.
 help: Check http://100.102.134.91:11026/v1 health and free space, then retry `log-shipper.py --self` on idc03. This
   card auto-closes when a clean state doc lands.
-updated: 2026-12-04 19:21
+updated: 2026-12-04 20:24
 comms:
 - at: 2026-11-26 03:52
   from: chaba
@@ -58,3 +58,15 @@ comms:
     doc), not latency. MEM-1701 fixes are holding (writes ~seconds). Needs the failing doc identified (shipper should
     log the rejected payload/id) — likely oversized line or invalid field. Recommend folding into MEM-1741 scope
     or a shipper hardening card: log-and-skip poison docs with a '
+- at: 2026-12-04 20:24
+  from: devin
+  text: 'RESOLVED 2026-12-04 ~20:23 — root cause was timeout mismatch, not poison doc: mddb-ops write handlers finished
+    at 181-195s but server writeTimeout=120s dropped the response; shipper client gave up at 130s -> cursor held
+    -> replay churn. Fix: PR #308 (server 300s + client 320s), deployed: quadlet live on idc03, shipper script converged
+    fleet-wide via log-shipper.yml. VERIFY: manual run shipped 1820 docs 0 failed in ~90s; sys cursor advanced from
+    Dec-3-stuck to 20:23. Also fixed playbook user-bus '
+- at: 2026-12-04 20:24
+  from: devin
+  text: closed by devin
+action:
+  status: done
