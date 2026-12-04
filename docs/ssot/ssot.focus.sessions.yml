@@ -490,6 +490,27 @@ sessions:
       - docs/kb/ansible-fleet-change-procedure.md "Lessons that generalise" — shell arg-splitter rejects ${#arr[@]} and apostrophes in # comments
       - rclone+gdrive remote exists on all 11 devin hosts but binary path varies (~/.local/bin vs /usr/bin, absent from non-login PATH) — export PATH or resolve RBIN in every rclone shell task; become:true rescue paths need /home/<user>/.local/bin fallback
 
+  - date: "2026-12-04"
+    focus: ada-ocb openrouter cookie-auth fix -> LiteLLM routing (AUD-0054 spend tracking)
+    source: "Tony report - Opencode failed to send message with error: No cookie auth credentials found (ada-ocb); then I want the spend to be tracked -> chose Route via LiteLLM"
+    plan:
+      - Diagnose the ada-ocb send failure
+      - Fix auth, then make OR spend tracked
+    done:
+      - Root cause: ~/tony-projects/infra/opencode.json pinned built-in openrouter provider ("openrouter/free") + session_v2.model; no OPENROUTER_API_KEY in env (deliberate per AUD-0054)
+      - Repointed project opencode.json + session_v2.model to litellm/or-free-nemotron-ultra on idc02 (infra commit fc6bcf65); verified alias answers via gateway 100.102.134.91:4000
+      - Removed direct-key wiring on all 3 hosts: drop-ins deleted idc02+tony-dell, openrouter.env re-tombstoned (incl. idc03 which held the same dead key for ada-embed-bench), services restarted, env verified absent
+      - Deleted OR-side key or-new-key (sk-or-v1-e55...810, $1 cap, zero usage) via management API; chaba probe/assert/verify + secrets consumers + SSOT notes reverted (93d7de54303); dell slot annotated pending decision (b58b53dc69e)
+      - Card comms on or-direct-bypass-leak-audit; KB auto-kb-20261204-verified-root-cause-fix (verified, MDDB kb-development, ef4d4f73482)
+      - Carded SEC-1733 or-key-rotation-dell-slot - rotate-or-key store-1 vs AUD-0054 reconcile before fleet key expiry 2026-12-23; idc02 rotator copy also stale
+    follow_up:
+      - SEC-1733 (backlog): Tony decides whether tony-dell stays a rotate-or-key store; sync rotate-or-key.sh + deployed copies + ssot.secrets.yml + key-watch WATCHLIST to match
+    next_action: Tony answers SEC-1733; otherwise nothing pending - monitor first litellm/or-* ocb spend in SpendLogs/usage-feed
+    decisions:
+      - id: ocb-or-via-litellm
+        title: OR models on ocb panes route through LiteLLM (litellm/or-*) - direct OPENROUTER_API_KEY stays removed per AUD-0054; built-in openrouter/* failing cookie-auth is intended behavior
+    kb_items:
+      - docs/kb/auto-kb-20261204-verified-root-cause-fix-2026-12-04-card-or-direct-.md
 related_files:
   - docs/ssot/ssot.focus.current.yml
   - docs/ssot/ssot.focus.yml
