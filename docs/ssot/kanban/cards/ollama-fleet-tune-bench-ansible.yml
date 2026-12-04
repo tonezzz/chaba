@@ -150,5 +150,24 @@ comms:
     (10-keepalive.conf: embed pool 8s timeout vs ~14s cold load, GPU dead -> CPU slower); idc02 live .container
     already has all 3 env vars (repo stacks file drifted); idc03 has cpu-priority drop-in only (no env conflict);
     dell = clean system unit loopback-only. Building Phase-1 artifacts now.'
+- at: 2026-12-04 15:06
+  from: devin
+  text: 'raised request tony-omen-ollama-keep-alive-card-safe-se-4db225: tony-omen OLLAMA_KEEP_ALIVE: card safe-set
+    says 30m, but live -1 (drop-in 10-keepalive.conf) is load-bearing — embed poo'
 claim:
   since: 2026-12-04 15:01
+requests:
+- id: tony-omen-ollama-keep-alive-card-safe-se-4db225
+  ask: 'tony-omen OLLAMA_KEEP_ALIVE: card safe-set says 30m, but live -1 (drop-in 10-keepalive.conf) is load-bearing
+    — embed pool has 8s timeout vs ~14s+ bge-m3 cold load (GPU dead, now CPU = slower). Applying 30m would drop
+    omen from embed rotation after 30min idle. Keep -1 or apply 30m?'
+  status: open
+  at: 2026-12-04 15:06
+  from: devin
+  options:
+  - id: keep-pin
+    label: Keep -1 (recommended) — preserve embed lane pin
+    action: none
+  - id: apply-30m
+    label: Apply 30m per card spec
+    action: none
