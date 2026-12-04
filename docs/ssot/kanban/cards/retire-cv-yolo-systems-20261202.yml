@@ -1,7 +1,7 @@
 id: retire-cv-yolo-systems-20261202
 title: Retire computer-vision YOLO systems
 column: backlog
-updated: 2026-12-04 13:42
+updated: 2026-12-04 13:45
 brief: Tony directed retirement of all computer-vision YOLO services and user-facing features for now; preserve
   source, models, config snapshots and history so the project can be revived later. Archive all YOLO development
   cards after live retirement is verified.
@@ -63,6 +63,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/retire-cv-yolo.yml limit=tony-omen,idc03,mn01,idc02,tony-dell apply=True
     check=False rc=2 dur=74s git=14420df2ab0 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-04 13:45
+  from: devin
+  text: '2026-12-04 apply attempt was partial: YOLO units remain absent; the reappeared app mirrors were backed
+    up and removed from idc02/mn01. HA cleanup stopped at the exact-backup guard for configuration.yaml; immediate
+    read-only SHA-256 checks showed all six current files match their timestamped backups, so no HA files were edited.
+    The idc02 web container is again serving the old handlers: /apps/yolo/ returns 404 and /apps/yolo/api/ returns
+    502. The likely cause is web-srv-sync pulling from idc03 bef'
 action:
   sweep:
     stalled_claim: 2026-12-03 19:19
