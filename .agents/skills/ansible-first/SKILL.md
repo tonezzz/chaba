@@ -23,7 +23,9 @@ grep -Rni -m 30 '<topic-or-host>' ansible/playbooks ansible/inventory docs/ssot/
 ls ansible/playbooks
 ```
 
-Known entry points: `ansible/site.yml`, `ansible/playbooks/deploy-runner-agent.yml`, `ansible/playbooks/runner-cap.yml`, `ansible/playbooks/verify-runner-tools-sync.yml`, `ansible/playbooks/audit-runner-tools.yml`, `ansible/playbooks/ada-ocb-upgrade.yml`, `ansible/playbooks/session-capture.yml`, plus `ansible/templates/` and `ansible/inventory/{group_vars,host_vars}`. Also check `~/ansible` for user-level playbooks/inventory before inventing a new one. Reuse an existing playbook rather than writing `ssh <host> 'sed -i ...'`.
+Known entry points (canonical list = `ansible/README.md` layout + `ls ansible/playbooks` — it grows faster than this file): `ansible/site.yml`, `ansible/playbooks/deploy-runner-agent.yml`, `ansible/playbooks/runner-cap.yml`, `ansible/playbooks/verify-runner-tools-sync.yml`, `ansible/playbooks/audit-runner-tools.yml`, `ansible/playbooks/ada-ocb-upgrade.yml`, `ansible/playbooks/session-capture.yml`, `ansible/playbooks/secrets-converge.yml` (vault-backed `~/.config/secrets` slots), `ansible/playbooks/env-key-set.yml` (surgical single-key env edit), `ansible/playbooks/unit-lifecycle.yml` (gated unit start/stop/restart), `ansible/playbooks/cloudflare-dns-converge.yml`, `ansible/playbooks/fleet-restic.yml`, `ansible/playbooks/verify-litellm-gateway.yml`, `ansible/playbooks/wiki-webroot.yml` (FTP bridge to the Plesk wiki docroot — see below), plus `ansible/templates/` and `ansible/inventory/{group_vars,host_vars}`. Also check `~/ansible` for user-level playbooks/inventory before inventing a new one. Reuse an existing playbook rather than writing `ssh <host> 'sed -i ...'`.
+
+**Non-SSH / special transports:** some targets have no SSH ops path — the pattern is a `hosts: localhost` playbook on the controller that wraps a credential-holding script, with writes gated on an approval var + `card_id` instead of `--limit`. First instance: `playbooks/wiki-webroot.yml` + `scripts/wiki/wiki-ftp.py` for the ReadyIDC/Plesk MediaWiki docroot (FTP creds in `~/.config/secrets/wiki-h3-gizmo.env` on tony-dell; runbook `docs/kb/wiki-webroot-ftp.md`). Reuse that shape for any future non-SSH surface rather than inventing a new one.
 
 **Controller:** run Ansible from `tony-dell` (`/home/tony/CascadeProjects/chaba`) — that is where `ansible-playbook` is installed and whose converge timer already calls these playbooks. idc03 has no Ansible on PATH.
 
@@ -44,7 +46,7 @@ Known entry points: `ansible/site.yml`, `ansible/playbooks/deploy-runner-agent.y
 ## Guardrails
 
 - No Ansible for board-api-owned mutations (see triage step 2) — the door is the single writer and owns credentials.
-- No blanket fleet runs: always `--limit` or an explicit inventory group.
+- No blanket fleet runs: always `--limit` or an explicit inventory group. Exception: `hosts: localhost` plays are already maximally scoped — implicit localhost is NOT in inventory so `--limit localhost` matches nothing; those plays gate writes on an approval var + `card_id`/`card_ref` instead (see `wiki-webroot.yml`). Do NOT declare `localhost` under `all.hosts` to make `--limit` work — it would leak into every `hosts: all` playbook.
 - No direct edits to host config outside a playbook/template when a playbook exists.
 - Verify after the change with the same check that identified the problem (health tool, endpoint, service status), and file the evidence.
 
