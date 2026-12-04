@@ -1,0 +1,86 @@
+---
+id: keywatch-or-tony-omen-fix-20261204
+title: keywatch-or-tony-omen — sync dead OR keys on tony-omen to fleet key
+date: '2026-12-04'
+card: keywatch-or-tony-omen
+ref: SEC-1722
+hosts: [tony-omen, idc03]
+repo: chaba
+status: verified-live
+owner: devin-dispatch
+
+goal: >
+  key-watch flagged or-tony-omen: OPENROUTER_API_KEY in
+  ~/.config/secrets/openrouter.env rejected HTTP 401 (masked sk-or-…b810).
+  Replace the dead credential(s) and restore the declared slot state.
+
+findings:
+  - >-
+    omen openrouter.env held sk-or-v1-e55…b810 — the temporary or-new-key
+    minted for the 2026-12-03/04 ocb openrouter->litellm incident
+    (or-direct-bypass-leak-audit comms 2026-12-04 10:08) and DELETED via the
+    OR management API same day. File mtime 2026-12-03 16:17.
+  - >-
+    omen openclaw.sqlite authProfiles.store (openrouter:manual) held a second
+    dead key sk-or-…76fb (fp af070e23) — the self-created rotate-or-key key
+    from the rogue 2026-11-30 run documented in SEC-1530; same key that was
+    removed from idc03 mddb-gemini.env as unapproved.
+  - >-
+    Live fleet key confirmed via OR management /api/v1/keys: idc03-litellm-fleet
+    sk-or-v1-ca7…8545 (fp 1a80999d, $5/wk weekly, expires_at=null,
+    limit_remaining $4.999). Present only in idc03 litellm.env.
+  - >-
+    The dedicated tony-omen-openclaw-free key from the 2026-11-25 consolidation
+    no longer exists in the OR account key list — fleet key on omen is the
+    declared end-state (ssot.secrets.yml openrouter-ada-safety slots +
+    or-key-rotation-dell-slot option b).
+  - >-
+    mn01 openrouter.env holds a different VALID dedicated key
+    ("Ada HA text-mode LLM responses" …ba3d, fp eea8dade, expires 2027-02) —
+    not probed by key-watch, no action.
+
+applied:
+  - >-
+    Fetched OPENROUTER_API_KEY from idc03:~/.config/secrets/litellm.env over
+    ssh (fp asserted = 1a80999d before writing; key never in argv/disk).
+  - >-
+    tony-omen ~/.config/secrets/openrouter.env: in-place merge preserving all
+    other lines; backup openrouter.env.bak-20261204-185447 (0600).
+  - >-
+    tony-omen ~/.openclaw/state/openclaw.sqlite: json_replace on
+    config_machine_state/authProfiles.store -> profiles."openrouter:manual".key
+    (1 row); backup openclaw.sqlite.bak-20261204-185447 via sqlite3 .backup.
+  - >-
+    systemctl --user restart ghostroute-watcher.service +
+    openclaw-gateway.service on tony-omen (both env/auth-profile baked).
+
+verification:
+  - >-
+    Post-fix probe (key-watch PROBE_HEAD logic replicated): both omen slots
+    report fp 1a80999d, masked sk-or-…8545, status valid, label
+    sk-or-v1-ca7...545, limit_remaining 4.9990903.
+  - >-
+    e2e chat completion with new key returns HTTP 429 free-models-per-day
+    (account free-tier daily quota exhausted, resets ~07:00 ICT) — NOT 401;
+    auth confirmed. Same deferred state rotate-or-key.sh documents.
+  - >-
+    ghostroute-watcher state file shows post-restart rotations with reasons
+    error_404/rate-limit only — zero error_401 (pre-restart buffer showed a
+    continuous error_401 storm against the dead key).
+  - >-
+    openclaw-gateway active, listening 127.0.0.1:18789.
+
+left_open:
+  - >-
+    key-watch.timer (6h, idc03) auto-closes the card on next clean run; no
+    manual close needed.
+  - >-
+    SEC-1733 (or-key-rotation-dell-slot) still open — decide dell store-1 fate;
+    omen now holds the fleet key per declared slots pending that decision.
+  - >-
+    Timestamped backups left on omen for owner review:
+    openrouter.env.bak-20261204-185447, openclaw.sqlite.bak-20261204-185447.
+
+rollback: >
+  Restore the two .bak-20261204-185447 files on tony-omen and restart
+  ghostroute-watcher + openclaw-gateway. Do NOT re-run rotate-or-key for this.
