@@ -274,8 +274,32 @@ class TestOpsPolicy(unittest.TestCase):
     def test_ada_collections_swept_on_both_bases(self):
         self.assertEqual(prune.collection_bases("ada-ha-events-kk"),
                          [prune.ADA_OPS_MDB, prune.MDDB])
+        # host-logs: live copy on mddb-ops :11026 (3d, bulk path) plus
+        # the frozen 14d residue on the leader — declared in
+        # ssot.mddb-retention.yml (MEM-1701 option b)
         self.assertEqual(prune.collection_bases("host-logs"),
-                         [prune.OPS_MDB])
+                         [prune.OPS_MDB, prune.MDDB])
+
+    def test_ssot_policy_loads_and_covers_lane_collections(self):
+        # the declared file is authoritative — every lane ops collection
+        # must appear in the effective sweep entries, on both bases
+        entries = prune.entries()
+        self.assertTrue(entries)
+        by_coll = {}
+        for e in entries:
+            by_coll.setdefault(e["collection"], []).append(e)
+        for lane, cfg in lr.LANES.items():
+            for coll in cfg["collections"]:
+                self.assertIn(coll, by_coll, f"{lane} missing {coll}")
+                bases = {e["base"] for e in by_coll[coll]}
+                self.assertEqual(bases, {prune.ADA_OPS_MDB, prune.MDDB},
+                                 f"{coll} bases {bases}")
+        # host-logs keeps its declared split: bulk path on ops, auto on
+        # the leader residue
+        hl = {e["base"]: e for e in by_coll["host-logs"]}
+        self.assertEqual(hl[prune.OPS_MDB]["path"], "bulk")
+        self.assertEqual(hl[prune.OPS_MDB]["days"], 3)
+        self.assertEqual(hl[prune.MDDB]["days"], 14)
 
     def test_actions_not_pruned(self):
         for inst in prune.ADA_INSTANCES:

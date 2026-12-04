@@ -5,18 +5,17 @@ Deletes docs whose timestamp meta is older than the collection's retention
 window. Append-only collections grow forever otherwise — this is the
 standing rule, run inside the export-transcripts refresh chain.
 
-Retention policy (days):
-  host-logs               3   journald shipper — high-volume noise;
-                              14d ≈ 530k docs > the ~250k /v1/search
-                              paging limit, which broke enumeration and
-                              silently disabled this sweep (MEM-0871,
-                              2026-11-07). 3d ≈ 114k keeps it listable.
-  ada-ha-events-*        30   HA event bundles — superseded by newer bundles
-  ada-ha-snapshots-*     30   HA state snapshots — same
-
-Deliberately NOT pruned: ada-ha-scenario-reports and ops-digests are
-authored artifacts (each doc is a report), and every ada-ha-bank-* /
-kb-* / chaba-* / cms collection is bounded by maxRevisions instead.
+Retention policy is DECLARED in
+  docs/ssot/infrastructure/ssot.mddb-retention.yml
+and loaded at run time (MEM-1701 option b / card
+mddb-ops-host-logs-retention). The built-in POLICY below is only a
+fallback for running outside a repo checkout. Summary of the declared
+policy: host-logs 3d on mddb-ops :11026 (bulk export+delete-batch) +
+14d residue on the leader, ada-ha-events-*/snapshots-* 30d on both ops
+bases. Deliberately NOT pruned: ada-ha-scenario-reports and
+ops-digests are authored artifacts (each doc is a report), and every
+ada-ha-bank-* / kb-* / chaba-* / cms collection is bounded by
+maxRevisions instead.
 
   prune-old-docs.py             # sweep all collections in the policy
   prune-old-docs.py --dry-run   # count what would be deleted
@@ -32,6 +31,7 @@ import time
 import urllib.request
 import urllib.error
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 MDDB = "http://100.102.134.91:11023/v1"
 # ops telemetry lives on the no-embed ops DB (ssot.log-digest-standard)
@@ -103,11 +103,96 @@ for _inst in ADA_INSTANCES:
 COLLECTION_BASE = {"host-logs": OPS_MDB}
 ADA_BASES = (ADA_OPS_MDB, MDDB)
 
+# Declared retention policy — SSOT is authoritative when present.
+POLICY_FILE = (Path(__file__).resolve().parents[2]
+               / "docs" / "ssot" / "infrastructure"
+               / "ssot.mddb-retention.yml")
+# bank name (ssot.mddb-retention.yml banks:) -> resolved base URL.
+# Env overrides are already baked into the constants above.
+BANK_URLS = {"leader": MDDB, "ops": OPS_MDB, "ada_ops": ADA_OPS_MDB}
 
-def collection_bases(collection: str) -> list[str]:
+
+def _ssot_entries() -> list | None:
+    """Load declared sweeps from ssot.mddb-retention.yml.
+
+    Returns a list of {collection, base, ts_key, days, path} dicts, or
+    None when the file is missing/unreadable (caller falls back to the
+    built-in policy). `path` is 'bulk' (export+delete-batch) or 'auto'
+    (deleteWhere with /v1/search fallback)."""
+    try:
+        import yaml
+        doc = yaml.safe_load(POLICY_FILE.read_text()) or {}
+    except Exception:
+        return None
+    out = []
+    for s in doc.get("sweeps") or []:
+        coll_t = s.get("collection")
+        if not coll_t:
+            continue
+        instances = s.get("instances")
+        names = ([coll_t.replace("{instance}", str(i))
+                  for i in instances] if instances else [coll_t])
+        days = s.get("max_age_days")
+        if days is None:
+            continue
+        days = float(days)
+        if days.is_integer():
+            days = int(days)
+        ts_key = s.get("ts_key") or "ts"
+        path = s.get("path") or "auto"
+        for bank in s.get("banks") or []:
+            base = BANK_URLS.get(bank)
+            if not base:
+                print(f"prune-old-docs: unknown bank {bank!r} in "
+                      f"{POLICY_FILE} — skipped", file=sys.stderr)
+                continue
+            for name in names:
+                out.append({"collection": name, "base": base,
+                            "ts_key": ts_key, "days": days,
+                            "path": path})
+    return out or None
+
+
+def _builtin_entries() -> list:
+    """Fallback policy — mirrors the pre-SSOT hardcoded behaviour."""
+    out = []
+    for coll, (ts_key, days) in POLICY.items():
+        for base in _builtin_bases(coll):
+            out.append({"collection": coll, "base": base, "ts_key": ts_key,
+                        "days": float(days),
+                        "path": "bulk" if coll in BULK else "auto"})
+    # one-shot leader cleanup: host-logs migrated to the ops DB — the
+    # stale leader copy still ages out on its own 14d window
+    out.append({"collection": "host-logs", "base": MDDB, "ts_key": "ts",
+                "days": 14.0, "path": "auto"})
+    return out
+
+
+def _builtin_bases(collection: str) -> list:
     if collection.startswith("ada-ha-"):
         return list(ADA_BASES)
     return [COLLECTION_BASE.get(collection, MDDB)]
+
+
+_ENTRIES = None
+
+
+def entries() -> list:
+    """Effective sweep list — SSOT-declared when loadable, else built-in."""
+    global _ENTRIES
+    if _ENTRIES is None:
+        _ENTRIES = _ssot_entries() or _builtin_entries()
+    return _ENTRIES
+
+
+def collection_bases(collection: str) -> list:
+    bases = []
+    for e in entries():
+        if e["collection"] == collection and e["base"] not in bases:
+            bases.append(e["base"])
+    if bases:
+        return bases
+    return _builtin_bases(collection)
 
 
 def post(path: str, body: dict, base: str = MDDB,
@@ -202,41 +287,62 @@ def sweep_bulk(collection: str, ts_key: str, days: int, dry: bool,
     cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
     t0 = time.monotonic()
     host = base.split("//", 1)[-1].split("/", 1)[0]
+    # Export is read-only and idempotent, but the server can kill a long
+    # stream mid-flight ("Remote end closed connection" on the pre-compact
+    # 62G DB 2026-12-04; IncompleteRead under congestion). Retry the WHOLE
+    # export — each attempt rebuilds `expired` from scratch.
     expired: list[dict] = []
     n_in = 0
-    try:
-        req = urllib.request.Request(
-            f"{base}/export",
-            data=json.dumps({"collection": collection,
-                             "format": "ndjson"}).encode(),
-            headers={"content-type": "application/json"}, method="POST")
-        resp = urllib.request.urlopen(req, timeout=600)
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return None
-        return (f"{collection}: export http {e.code} — "
-                f"bulk sweep failed")
-    except Exception as e:
-        return f"{collection}: export failed — {e}"
-    with resp:
-        for raw in resp:
+    export_s = 0.0
+    last_err = "unknown"
+    for attempt in range(3):
+        expired, n_in = [], 0
+        t_export = time.monotonic()
+        try:
+            req = urllib.request.Request(
+                f"{base}/export",
+                data=json.dumps({"collection": collection,
+                                 "format": "ndjson"}).encode(),
+                headers={"content-type": "application/json"},
+                method="POST")
+            with urllib.request.urlopen(req, timeout=600) as resp:
+                for raw in resp:
+                    if (deadline is not None
+                            and time.monotonic() > deadline):
+                        return (f"{collection}: budget reached during "
+                                f"export — {n_in} docs scanned, "
+                                f"{len(expired)} expired "
+                                f"(>{days}d on {ts_key} @{host}); "
+                                f"resumes next run")
+                    line = raw.strip()
+                    if not line:
+                        continue
+                    n_in += 1
+                    try:
+                        d = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    ts = ((d.get("meta") or {}).get(ts_key) or [""])[0]
+                    if ts and ts < cutoff:
+                        expired.append({"key": d["key"],
+                                        "lang": d.get("lang", "en")})
+            export_s = time.monotonic() - t_export
+            break
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            last_err = f"http {e.code}"
+        except Exception as e:
+            last_err = str(e)
+        if attempt < 2:
             if deadline is not None and time.monotonic() > deadline:
-                return (f"{collection}: budget reached during export — "
-                        f"{n_in} docs scanned, {len(expired)} expired "
-                        f"(>{days}d on {ts_key} @{host}); resumes next run")
-            line = raw.strip()
-            if not line:
-                continue
-            n_in += 1
-            try:
-                d = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            ts = ((d.get("meta") or {}).get(ts_key) or [""])[0]
-            if ts and ts < cutoff:
-                expired.append({"key": d["key"],
-                                "lang": d.get("lang", "en")})
-    export_s = time.monotonic() - t0
+                return (f"{collection}: budget reached before export "
+                        f"completed")
+            time.sleep(min(60 * (attempt + 1), 180))
+    else:
+        return (f"{collection}: export failed — {last_err} "
+                f"(bulk sweep skipped; deleteWhere not attempted at "
+                f"this scale)")
     verb = "would delete" if dry else "deleted"
     if dry:
         return (f"{collection}: expired {len(expired)}/{n_in}, "
@@ -376,32 +482,25 @@ def main() -> int:
     # run". 0 disables the cap (the idc03 standalone timer uses this).
     deadline = time.monotonic() + budget if budget > 0 else None
     no_where: set[str] = set()   # bases already proven to lack deleteWhere
-    for coll, (ts_key, days) in POLICY.items():
+    for e in entries():
+        coll, base = e["collection"], e["base"]
         if only and only not in coll:
             continue
-        for base in collection_bases(coll):
-            host = base.split("//", 1)[-1].split("/", 1)[0]
-            if coll in BULK:
-                res = sweep_bulk(coll, ts_key, days, dry, base, deadline)
-                if res is not None:
-                    print(res)
-                    continue
-            if host not in no_where:
-                res = sweep_where(coll, ts_key, days, dry, base, deadline)
-                if res is not None:
-                    print(res)
-                    continue
-                no_where.add(host)
-            print(sweep(coll, ts_key, days, dry, base, deadline))
-    if only is None:
-        # one-shot leader cleanup: host-logs migrated to the ops DB — the
-        # stale leader copy still ages out on its own 14d window
-        host = MDDB.split("//", 1)[-1].split("/", 1)[0]
-        res = None if host in no_where else sweep_where(
-            "host-logs", "ts", 14, dry, MDDB, deadline)
-        if res is None:
-            res = sweep("host-logs", "ts", 14, dry, MDDB, deadline)
-        print(res)
+        host = base.split("//", 1)[-1].split("/", 1)[0]
+        if e["path"] == "bulk":
+            res = sweep_bulk(coll, e["ts_key"], e["days"], dry, base,
+                             deadline)
+            if res is not None:
+                print(res)
+                continue
+        if host not in no_where:
+            res = sweep_where(coll, e["ts_key"], e["days"], dry, base,
+                              deadline)
+            if res is not None:
+                print(res)
+                continue
+            no_where.add(host)
+        print(sweep(coll, e["ts_key"], e["days"], dry, base, deadline))
     return 0
 
 

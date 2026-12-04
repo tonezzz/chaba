@@ -1,0 +1,125 @@
+title: MDDB Retention Policy
+subtitle: Per-collection doc-count bounds for the MDDB banks — declared here, enforced by scripts/ada/prune-old-docs.py (job:prune-old-docs, idc03 daily 09:30)
+icon: database
+version: 1
+last_updated: "2026-12-04"
+card: mddb-ops-host-logs-retention (MEM-1741, MEM-1701 option b)
+
+purpose: |
+  Append-only MDDB collections grow forever without a declared bound.
+  This file is the SSOT declaration; scripts/ada/prune-old-docs.py loads
+  it at run time (built-in constants are only a fallback for running
+  outside a repo checkout). Change retention here, not in the script.
+
+mechanism:
+  max_age: |
+    Docs whose timestamp meta (ts_key) is older than max_age_days are
+    deleted. Enforcement path per entry:
+      bulk — stream POST /v1/export (ndjson), filter meta.ts client-side,
+             delete exact {key,lang} via POST /v1/delete-batch chunks.
+             Required at host-logs scale: /v1/documents:deleteWhere
+             re-evaluates the meta filter over the whole collection per
+             call (~55 docs/min on ~600k docs — cannot keep up with
+             inflow). Exact keys are also required because host-logs key
+             rt_us is truncated to 12 digits (~11.6d wrap), so key-range
+             deletes cannot separate expired from live docs.
+      auto — try deleteWhere (mddb >= 2.18.8), fall back to the
+             /v1/search enumeration sweep on 404/older servers.
+  max_count: |
+    Reserved — not implemented. max_age_days is the bound mechanism;
+    steady-state doc count ~= inflow/day x max_age_days.
+  max_revisions: |
+    Per-collection revision cap, orthogonal to doc retention. Fleet
+    policy = 10, applied 2026-11-29 to every collection lacking a cap
+    (docs/ssot/jobs/infrastructure/2026-11-29-mddb-fleet-retention.yml).
+    bbolt files never shrink on delete — retention stops growth;
+    byte reclaim needs mddbd -compact-db (offline) or export/import.
+
+banks:
+  leader:
+    url_env: MDDB
+    url: "http://100.102.134.91:11023/v1"
+    role: embed leader — ops collections here are frozen residue only
+  ops:
+    url_env: MDDB_OPS_URL
+    url: "http://100.102.134.91:11026/v1"
+    role: mddb-ops on idc03 — no-embed ops telemetry (host-logs, state, digests)
+  ada_ops:
+    url_env: MDDB_ADA_OPS_URL
+    url: "http://100.123.163.11:11025/v1"
+    role: mddb-ops on idc02 — ada-ha-* telemetry split off the leader
+
+sweeps:
+  - collection: host-logs
+    banks: [ops]
+    ts_key: ts
+    max_age_days: 3
+    path: bulk
+    note: >-
+      journald shipper fleet-wide (~30k docs/day growth, MEM-1741).
+      3d ~= 90k docs steady state — keeps the collection listable under
+      the /v1/search paging cap and the meta index small enough for
+      sub-second writes. Was 14d until MEM-0871 (14d ~= 530k broke
+      enumeration); tightened to 3d, then the bulk path made the tight
+      window affordable.
+  - collection: host-logs
+    banks: [leader]
+    ts_key: ts
+    max_age_days: 14
+    path: auto
+    note: >-
+      Frozen residue copy on the embed leader (collection moved to
+      mddb-ops :11026 2026-11-14). Wide window — residue only, swept by
+      the same daily run; deleteWhere is fine at this size.
+  - collection: "ada-ha-events-{instance}"
+    instances: [tony, michael, kk, chaba, dev, kk-dev, tony-dev]
+    banks: [ada_ops, leader]
+    ts_key: period_end
+    max_age_days: 30
+    path: auto
+  - collection: "ada-ha-snapshots-{instance}"
+    instances: [tony, michael, kk, chaba, dev, kk-dev, tony-dev]
+    banks: [ada_ops, leader]
+    ts_key: refreshed_at
+    max_age_days: 30
+    path: auto
+
+external_enforcement:
+  - collection: device-telemetry
+    banks: [ops]
+    max_age_days: 7
+    enforced_by: job:device-telemetry-prune
+    script: scripts/device-telemetry/prune.py
+    note: >-
+      Beacon history keys <dev>/<unix-ts> pruned nightly on idc03
+      (~/.local/share/device-telemetry/prune.py, self-contained copy);
+      <dev>/latest is never touched. Declared here so the ops-bank
+      retention picture is complete — do NOT add it to prune-old-docs
+      POLICY (different key scheme, different script).
+
+not_pruned:
+  - collection: ops-digests
+    reason: trend queries need history
+  - collection: ada-ha-scenario-reports
+    reason: authored report artifacts, bounded by maxRevisions
+  - collection: host-logs-state
+    reason: same-key state docs (~1 revision per host per run) — bounded by host count, not age
+  - collection: "ada-ha-bank-* / kb-* / chaba-* / cms collections"
+    reason: bounded by maxRevisions=10 fleet policy, not doc age
+
+enforcement:
+  job: prune-old-docs
+  schedule: "daily 09:30 +07 on idc03 (ssot.jobs.yml; hand-installed unit, TimeoutStartSec=infinity)"
+  script: scripts/ada/prune-old-docs.py
+  dry_run: "python3 scripts/ada/prune-old-docs.py --dry-run [--only <substr>] [--budget-seconds N]"
+  notes: |
+    Deletes are per-chunk commits — a budget or failure mid-sweep loses
+    nothing; the next run re-matches what remains. deleteWhere calls
+    that outrun the 120s server write timeout still commit server-side;
+    the script backs off minutes between retries so orphaned handlers
+    can drain (OPS-1502).
+
+reads:
+  standard_file: this file — prune-old-docs.py loads `sweeps:` at run
+    time; threshold changes are config, not code. Built-in constants in
+    the script are the fallback when the file is absent.
