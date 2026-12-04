@@ -201,6 +201,37 @@
         - not ansible_check_mode
       diff: false
 
+    # A read-only file bind mount keeps the old inode after Ansible atomically replaces the host path.
+    - name: Back up the Caddyfile currently mounted in idc02's web container
+      ansible.builtin.command:
+        argv:
+          - sudo
+          - -u
+          - tony
+          - env
+          - "XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }}"
+          - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus"
+          - podman
+          - cp
+          - web:/etc/caddy/Caddyfile
+          - "{{ yolo_backup_root }}/container-Caddyfile"
+        creates: "{{ yolo_backup_root }}/container-Caddyfile"
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+
+    - name: Restrict the idc02 container Caddyfile backup
+      ansible.builtin.file:
+        path: "{{ yolo_backup_root }}/container-Caddyfile"
+        owner: tony
+        group: tony
+        mode: "0600"
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+
     - name: Back up installed public app files
       ansible.builtin.copy:
         src: "{{ yolo_app_dir }}/"
@@ -251,6 +282,24 @@
           - -s
           - "{{ yolo_caddyfile }}"
           - "{{ yolo_backup_root }}/Caddyfile"
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+      changed_when: false
+
+    - name: Verify idc02 container Caddyfile backup matches the active mount
+      ansible.builtin.shell: |
+        set -o pipefail
+        container_hash=$(sudo -u tony env \
+          XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }} \
+          DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus \
+          podman exec web sha256sum /etc/caddy/Caddyfile | cut -d ' ' -f1)
+        backup_hash=$(sha256sum \
+          "{{ yolo_backup_root }}/container-Caddyfile" | cut -d ' ' -f1)
+        test "$container_hash" = "$backup_hash"
+      args:
+        executable: /bin/bash
       when:
         - inventory_hostname == "idc02"
         - yolo_retire_approved | bool
@@ -365,13 +414,26 @@
       ansible.builtin.replace:
         path: "{{ yolo_caddyfile }}"
         regexp: >-
-          (?ms)^[ \t]*handle /apps/yolo/api \{\r?\n[ \t]*redir \* /apps/yolo/api/ 308\r?\n[ \t]*\}\r?\n[ \t]*handle_path /apps/yolo/api/\* \{\r?\n[ \t]*reverse_proxy 100\.106\.196\.22:8780\r?\n[ \t]*\}\r?\n\r?\n[ \t]*handle /apps/yolo \{\r?\n[ \t]*redir \* /apps/yolo/ 308\r?\n[ \t]*\}\r?\n[ \t]*handle_path /apps/yolo/\* \{\r?\n[ \t]*root \* /srv/public/apps/yolo\r?\n[ \t]*file_server\r?\n[ \t]*\}
+          (?msx)
+          ^[ \t]*handle[ ]+/apps/yolo/api[ ]+\{\r?\n
+          [ \t]*redir[ ]+\*[ ]+/apps/yolo/api/[ ]+308\r?\n
+          [ \t]*\}\r?\n
+          [ \t]*handle_path[ ]+/apps/yolo/api/\*[ ]+\{\r?\n
+          [ \t]*reverse_proxy[ ]+100\.106\.196\.22:8780\r?\n
+          [ \t]*\}\r?\n\r?\n
+          [ \t]*handle[ ]+/apps/yolo[ ]+\{\r?\n
+          [ \t]*redir[ ]+\*[ ]+/apps/yolo/[ ]+308\r?\n
+          [ \t]*\}\r?\n
+          [ \t]*handle_path[ ]+/apps/yolo/\*[ ]+\{\r?\n
+          [ \t]*root[ ]+\*[ ]+/srv/public/apps/yolo\r?\n
+          [ \t]*file_server\r?\n
+          [ \t]*\}
         replace: "{{ yolo_caddy_new_block | indent(1, true) }}"
       when:
         - inventory_hostname == "idc02"
         - yolo_retire_approved | bool
 
-    - name: Validate idc02 edge Caddy after YOLO route retirement
+    - name: Stage the new Caddyfile in idc02's web container for validation
       ansible.builtin.command:
         argv:
           - sudo
@@ -379,6 +441,84 @@
           - tony
           - env
           - "XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }}"
+          - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus"
+          - podman
+          - cp
+          - "{{ yolo_caddyfile }}"
+          - web:/tmp/Caddyfile.yolo-retired
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+      changed_when: true
+
+    - name: Validate staged idc02 Caddyfile after YOLO route retirement
+      ansible.builtin.command:
+        argv:
+          - sudo
+          - -u
+          - tony
+          - env
+          - "XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }}"
+          - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus"
+          - podman
+          - exec
+          - web
+          - caddy
+          - validate
+          - --config
+          - /tmp/Caddyfile.yolo-retired
+      changed_when: false
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+
+    - name: Restart idc02 web service to recreate its read-only Caddyfile mount
+      ansible.builtin.command:
+        argv:
+          - sudo
+          - -u
+          - tony
+          - env
+          - "XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }}"
+          - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus"
+          - systemctl
+          - --user
+          - restart
+          - web.service
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+      changed_when: true
+
+    - name: Verify restarted idc02 web container uses the host Caddyfile
+      ansible.builtin.shell: |
+        set -o pipefail
+        host_hash=$(sha256sum "{{ yolo_caddyfile }}" | cut -d ' ' -f1)
+        container_hash=$(sudo -u tony env \
+          XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }} \
+          DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus \
+          podman exec web sha256sum /etc/caddy/Caddyfile | cut -d ' ' -f1)
+        test "$host_hash" = "$container_hash"
+      args:
+        executable: /bin/bash
+      when:
+        - inventory_hostname == "idc02"
+        - yolo_retire_approved | bool
+        - not ansible_check_mode
+      changed_when: false
+
+    - name: Validate restarted idc02 web Caddy configuration
+      ansible.builtin.command:
+        argv:
+          - sudo
+          - -u
+          - tony
+          - env
+          - "XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }}"
+          - "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{{ yolo_tony_uid }}/bus"
           - podman
           - exec
           - web
@@ -387,25 +527,6 @@
           - --config
           - /etc/caddy/Caddyfile
       changed_when: false
-      when:
-        - inventory_hostname == "idc02"
-        - yolo_retire_approved | bool
-
-    - name: Reload idc02 edge Caddy with the retired YOLO route
-      ansible.builtin.command:
-        argv:
-          - sudo
-          - -u
-          - tony
-          - env
-          - "XDG_RUNTIME_DIR=/run/user/{{ yolo_tony_uid }}"
-          - podman
-          - exec
-          - web
-          - caddy
-          - reload
-          - --config
-          - /etc/caddy/Caddyfile
       when:
         - inventory_hostname == "idc02"
         - yolo_retire_approved | bool
@@ -451,12 +572,17 @@
         - yolo_retire_approved | bool
         - not ansible_check_mode
 
-    - name: Verify local idc02 route returns 410
+    - name: Verify idc02 YOLO routes return 410
       ansible.builtin.uri:
-        url: http://127.0.0.1:8099/apps/yolo/
+        url: "http://127.0.0.1:8099{{ item }}"
         method: GET
         status_code: 410
         return_content: false
+      loop:
+        - /apps/yolo
+        - /apps/yolo/
+        - /apps/yolo/api
+        - /apps/yolo/api/
       when:
         - inventory_hostname == "idc02"
         - yolo_retire_approved | bool
