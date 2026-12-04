@@ -44,7 +44,6 @@
   become: false
   vars:
     chaba_repo_path: "/home/{{ ansible_user }}/CascadeProjects/chaba"
-    recover: "{{ recover | default(false) | bool }}"
     report_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/repo-sync-recover"
 
   tasks:
@@ -94,9 +93,13 @@
       failed_when: false
       check_mode: no
 
-    - name: Parse probe + classify
+    - name: Parse probe
       ansible.builtin.set_fact:
         checkout: "{{ checkout_probe.stdout | default('{}') | from_json }}"
+      when: checkout_probe.rc == 0
+
+    - name: Classify checkout
+      ansible.builtin.set_fact:
         recover_class: >-
           {{
             'missing' if not (checkout.exists | default(false)) else
@@ -121,7 +124,7 @@
         # dump tracked-diff patch before any mutation (evidence + fallback)
         git -C "$REPO" diff --cached --binary > "$REPORT/wip-staged-$(date +%s).patch" 2>/dev/null || true
         git -C "$REPO" diff --binary >> "$REPORT/wip-staged-$(date +%s).patch" 2>/dev/null || true
-        RESULT='{"class": "'"$CLASS"'", "actions": []}'
+        RESULT='{"class": "'"$CLASS"'", "actions": []'
         if [ "$CLASS" = "clean-behind" ] || [ "$CLASS" = "wip-behind" ]; then
           if [ "$CLASS" = "wip-behind" ]; then
             TS=$(date +%s)
@@ -164,10 +167,17 @@
         executable: /bin/bash
       register: recover_result
       when:
-        - recover | bool
+        - recover | default(false) | bool
         - (recover_class | default('')) in ['clean-behind', 'wip-behind']
       changed_when: true
       failed_when: false
+
+    - name: Ensure local report dir exists
+      ansible.builtin.file:
+        path: "{{ report_out }}"
+        state: directory
+        mode: "0755"
+      check_mode: no
 
     - name: Write per-host report
       ansible.builtin.copy:
@@ -175,7 +185,7 @@
         mode: "0644"
         content: |
           host: {{ inventory_hostname }}
-          recover: {{ recover | bool }}
+          recover: {{ recover | default(false) | bool }}
           class: {{ recover_class | default('unprobed') }}
           checkout: {{ checkout | default({}) | to_nice_json }}
           result: {{ (recover_result.stdout | default('{}') | from_json) | to_nice_json }}
@@ -192,7 +202,6 @@
     board_notify: false
     board_api_base: "https://idc03.taila0626a.ts.net:10000"
     board_from: "devin"
-    recover: "{{ recover | default(false) | bool }}"
   tasks:
     - name: Collect attention hosts
       ansible.builtin.set_fact:
@@ -245,7 +254,7 @@
           recover=true preserves WIP to rescue/* branches then pulls.
           Reports: reports/ansible-benchmark/repo-sync-recover/.
         board_comment_text: >-
-          repo-sync-recover {{ 'RECOVER' if recover | bool else 'REPORT' }}:
+          repo-sync-recover {{ 'RECOVER' if (recover | default(false) | bool) else 'REPORT' }}:
           classes fp={{ recover_fingerprint }}.
           attention(needs-decision)={{ attention_hosts | join(',') or 'none' }}.
           recovered={{ recover_actions | join(',') or 'none' }}.
