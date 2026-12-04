@@ -1,0 +1,15 @@
+id: ada-kanban-queue-phantom-comms
+title: ada-voice kanban queue emits phantom queued-for-processing comm on refused queue
+column: backlog
+updated: 2026-12-04 20:52
+priority: low
+note: 'Found during kanban-selftest-71c594 run 7 (2026-12-04). Since 2026-12-03 the capped selftest card accrues
+  hourly comm pairs: ''tony: queue refused — attempt cap reached (2/2)'' followed by ''ada: queued for processing''
+  — with NO matching action.status=queued (card stays failed; no runner claim, no parked-at-cap comm). ''queued
+  for processing'' is board-api do_action queue''s success comm — for it to appear with from=ada either (a) ada-voice''s
+  kanban tool POSTs /action do=queue without a from field (ac'
+ref: ADA-1756
+comms:
+- at: 2026-12-04 20:52
+  from: devin
+  text: card captured via board-api
