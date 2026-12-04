@@ -132,15 +132,21 @@ model_list:
   # callers timed out at 10min and retried (37 conns, load ~45, OOM).
   # Cap each attempt so a doomed request frees the slot in 2min; ollama
   # aborts in-flight work on client disconnect.
+  # 2026-12-04 (ADA-1697): repointed off idc03-local ollama
+  # (100.102.134.91:11434, CPU-only llama-server) to tony-omen ollama
+  # (100.75.102.88:11434, GTX 1650) — idc03 CPU saturation was stalling
+  # mddb-ops /v1/add writes fleet-wide. Both models already pulled on
+  # omen; moondream pulled same day. idc03 ollama stays up for direct
+  # consumers + nomic-embed legs below.
   - model_name: ollama-llama3.2
     litellm_params:
       model: ollama_chat/llama3.2:3b
-      api_base: http://100.102.134.91:11434
+      api_base: http://100.75.102.88:11434
       timeout: 120
   - model_name: ollama-moondream
     litellm_params:
       model: ollama_chat/moondream
-      api_base: http://100.102.134.91:11434
+      api_base: http://100.75.102.88:11434
       timeout: 120
 
   # idc02 ollama removed from LiteLLM routing 2026-11-07 (SYS-1082):
