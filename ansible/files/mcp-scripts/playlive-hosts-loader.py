@@ -137,7 +137,7 @@ def daemon_healthy(url: str, timeout: float = 2.0) -> bool:
 
 def self_heal(command: list[str], retry_delay: int) -> bool:
     try:
-        result = subprocess.run(command, capture_output=True, text=True)
+        result = subprocess.run(command, capture_output=True, text=True, stdin=subprocess.DEVNULL)
         if result.returncode == 0:
             time.sleep(retry_delay)
             return True

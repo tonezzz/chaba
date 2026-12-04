@@ -25,7 +25,14 @@ SSOT_FILE = REPO_ROOT / "docs" / "ssot" / "infrastructure" / "ssot.mcp.yml"
 OUTPUT_FILE = Path("/home/tony/.config/devin/mcp_config.json")
 BACKUP_DIR = Path("/home/tony/.config/devin/mcp-backups")
 MCP_SCRIPTS_DIR = Path("/home/tony/.config/devin/mcp-scripts")
-MCP_SCRIPTS_SRC = REPO_ROOT / "scripts" / "mcp-scripts"
+# Canonical wrapper sources moved 2026-12-04 (card
+# ansible-mcp-scripts-converge): ansible/files/mcp-scripts/ is the shared
+# pool, ansible/files/<host>/mcp-scripts/ holds per-host files and
+# same-name overrides. ansible/playbooks/deploy-mcp-scripts.yml is the
+# fleet converge + drift-audit path; --install-wrappers stays the manual
+# single-host convenience on top of the same tree.
+MCP_SCRIPTS_SHARED = REPO_ROOT / "ansible" / "files" / "mcp-scripts"
+MCP_SCRIPTS_HOST_ROOT = REPO_ROOT / "ansible" / "files"
 
 
 class UniqueLoader(yaml.SafeLoader):
@@ -235,19 +242,30 @@ def looks_like_executable_path(arg: str) -> bool:
     )
 
 
-def install_wrappers() -> int:
-    """Sync wrapper scripts from the repo to the runtime mcp-scripts directory."""
-    if not MCP_SCRIPTS_SRC.exists():
-        error(f"wrapper source not found: {MCP_SCRIPTS_SRC}")
+def install_wrappers(host: str) -> int:
+    """Sync wrapper scripts from the repo to the runtime mcp-scripts directory.
+
+    Sources, in order: ansible/files/mcp-scripts/ (shared pool) then
+    ansible/files/<host>/mcp-scripts/ (per-host files win on name clash).
+    Never deletes runtime files that have no canonical source — the
+    ansible playbook reports those as unmanaged instead.
+    """
+    if not MCP_SCRIPTS_SHARED.exists():
+        error(f"wrapper source not found: {MCP_SCRIPTS_SHARED}")
         return 1
+    host_dir = MCP_SCRIPTS_HOST_ROOT / host.replace("_", "-") / "mcp-scripts"
+    sources = [MCP_SCRIPTS_SHARED]
+    if host_dir.is_dir():
+        sources.append(host_dir)
     MCP_SCRIPTS_DIR.mkdir(parents=True, exist_ok=True)
-    for src in MCP_SCRIPTS_SRC.iterdir():
-        if not src.is_file() or src.name.startswith("."):
-            continue
-        dst = MCP_SCRIPTS_DIR / src.name
-        if not dst.exists() or src.read_bytes() != dst.read_bytes():
-            shutil.copy2(src, dst)
-            print(f"installed {dst}")
+    for src_dir in sources:
+        for src in sorted(src_dir.iterdir()):
+            if not src.is_file() or src.name.startswith("."):
+                continue
+            dst = MCP_SCRIPTS_DIR / src.name
+            if not dst.exists() or src.read_bytes() != dst.read_bytes():
+                shutil.copy2(src, dst)
+                print(f"installed {dst}")
     return 0
 
 
@@ -303,7 +321,7 @@ def main() -> int:
         return 1
 
     if args.install_wrappers:
-        rc = install_wrappers()
+        rc = install_wrappers(host)
         if rc != 0:
             return rc
 

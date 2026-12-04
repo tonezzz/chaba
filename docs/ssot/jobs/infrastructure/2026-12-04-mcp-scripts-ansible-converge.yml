@@ -1,0 +1,98 @@
+title: mcp-scripts ansible convergence — ~/.config/devin/mcp-scripts becomes managed per-host files
+subtitle: Card ansible-mcp-scripts-converge — canonical tree under ansible/files/, deploy playbook with drift verdicts, SYS-1718 github-mcp fix survives rebuild
+date: 2026-12-04
+host: tony-dell,tony-macbook,tony-omen,idc03,idc02
+card: ansible-mcp-scripts-converge
+
+summary: >
+  ~/.config/devin/mcp-scripts/ (run-*.sh wrappers, mcp-allowlist.py,
+  allowlist.*.json, mcp-single-instance.sh, python helpers) was hand-managed
+  on 5 hosts. The SYS-1718 GitHub MCP fix (GITHUB_TOOLSETS=default,actions +
+  4 actions allowlist tools) existed only as live edits on tony-dell and
+  tony-macbook — a rebuild or sibling-session edit would silently lose it.
+  Canonical copies now live in ansible/files/mcp-scripts/ (shared pool) with
+  per-host overrides in ansible/files/<host>/mcp-scripts/, deployed by
+  ansible/playbooks/deploy-mcp-scripts.yml and drift-audited every
+  converge-check tick.
+
+layout:
+  shared_pool: ansible/files/mcp-scripts/        # 28 files, content identical across consumers
+  host_overrides:
+    tony-omen: ansible/files/tony-omen/mcp-scripts/   # 10 files — 'chaba' exec-checkout paths + icloud/stdio-bridge/playlive allowlist variants
+    idc03: ansible/files/idc03/mcp-scripts/           # 3 files — ssh-relay allowlists (tony-dell-m2m) + allowlist trio
+  none_needed:
+    tony-dell: "all shared (chaba-tony-dell checkout is canonical there)"
+    tony-macbook: "all shared; local-exec wrappers are dormant (mcp_config uses only *-ssh.sh + allowlists)"
+    idc02: "mcp-allowlist.py + mcp-debug-ssh.sh only — opencode/eval lanes, no mcp_config.json"
+
+playbook: ansible/playbooks/deploy-mcp-scripts.yml
+  hosts: "tony-dell,tony-macbook,tony-omen,idc03,idc02 (matrix-enforced; refuses unlisted hosts)"
+  flow: >
+    per-host mcp_scripts_matrix -> resolve each name to host override else
+    shared pool (assert: every name resolves) -> sha256 live-vs-canonical
+    -> DRIFT-AUDIT verdict -> copy with validate (bash -n / ast.parse /
+    json.load) -> classify leftover live files as unmanaged|exempt|junk.
+  modes: "shell/python 0755, json 0644; dir 0755"
+  secrets: >
+    none in git — allowlists only. allowlist.alphavantage.json embeds a live
+    API key and is exempt-listed (host-local on tony-omen only).
+
+inventory_2026_12_04:
+  live_dir_hosts: "tony-dell 34 files, tony-macbook 26, tony-omen 28, idc03 4, idc02 2; mn01 none"
+  identical_everywhere: "mcp-allowlist.py sha 6d92226d36f3 (was absent from repo entirely)"
+  sys1718_drift_confirmed: >
+    run-github-mcp.sh + allowlist.github.json on dell/macbook carried
+    GITHUB_TOOLSETS=default,actions + 4 actions tools; omen + repo copy were
+    pre-fix. Canonical now carries the fixed version everywhere it is
+    deployed; idc03's ssh-relay allowlist variant gained the same 4 tools.
+
+reconciliations:
+  playlive_hosts_loader: >
+    live copies carry the stdin=subprocess.DEVNULL fix (22c235165352);
+    repo scripts/mcp-scripts copy did not (30b3fae17cdc). Canonical = live.
+  mcp_notebooklm_sh: >
+    canonical = ssh-mn01 exec version. Fixes tony-macbook live which still
+    ran a LOCAL 'podman exec notebooklm-mcp' (container lives on mn01 since
+    2026-10-26 — macbook copy was dead weight).
+  idc03_allowlist_github: >
+    idc03 live allowlist was the ssh tony-dell-m2m relay variant AND lacked
+    the actions tools. Override keeps the relay shape, adds the 4 tools.
+  generate_mcp_config: >
+    --install-wrappers now sources ansible/files/mcp-scripts/ overlaid by
+    ansible/files/<host>/mcp-scripts/ (host.replace('_','-')); never deletes
+    unmanaged runtime files. scripts/mcp-scripts/ retired (21 files, all
+    have canonical counterparts).
+
+known_loose_ends:
+  - >
+    tony-macbook chaba-tony-dell checkout is stale: lacks scripts/mcp_debug,
+    scripts/mcp_focus, mcp-servers/mcp-llama, docs/ssot/infrastructure/
+    playlive-hosts.yml. Dormant wrappers (mcp-debug.sh, mcp-focus.sh,
+    run-llama-mcp.sh, switch-profile.sh) point there and would fail IF
+    invoked — but macbook mcp_config.json references only *-ssh.sh wrappers
+    + allowlists, so nothing live breaks. converge preserves status quo.
+  - >
+    mcp-debug.sh needs <repo>/venv/bin/python; macbook has no venv in either
+    checkout — cannot be fixed by path swap alone. Left as canonical
+    chaba-tony-dell (correct on dell/idc02 where the checkout is fresh).
+  - >
+    Live junk remains on hosts (.bak-*, .disabled, .archive, editor ~
+    files) — reported as junk by the playbook, never auto-deleted.
+    Candidates for a future hygiene sweep.
+  - >
+    First real (non-check) run converges 4 files: dell+macbook
+    mcp-notebooklm.sh, omen run-github-mcp.sh, idc03 allowlist.github.json.
+
+verify: >
+  ssh tony-dell 'cd ~/CascadeProjects/chaba/ansible && ansible-playbook
+  -i inventory/hosts.yml playbooks/deploy-mcp-scripts.yml --check --diff'
+  — 2026-12-04 run from worktree copy: 5/5 hosts ok, 0 failed/unreachable,
+  DRIFT-AUDIT verdicts emitted per host, unmanaged=[] everywhere,
+  exempt=[allowlist.alphavantage.json] on omen only, junk buckets populated.
+
+drift_audit_hook: >
+  scripts/ops/converge-check.py CONVERGES gained 5 entries
+  (playbooks/deploy-mcp-scripts.yml x tony-dell|tony-macbook|tony-omen|idc03|
+  idc02, apply var mcp_scripts_apply — accepted for compatibility, playbook
+  is copy-only converge-by-default like deploy-runner-tools.yml). Each tick
+  hash-compares live vs repo and auto-applies whitelisted copy changes.

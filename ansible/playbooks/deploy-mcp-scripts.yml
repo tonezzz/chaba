@@ -1,0 +1,369 @@
+---
+# deploy-mcp-scripts.yml — converge ~/.config/devin/mcp-scripts/ onto the
+# repo on every host that runs Devin MCP wrappers.
+#
+# Canonical sources (checked in, reviewable, survive host rebuild):
+#   ansible/files/mcp-scripts/            shared pool — content identical
+#                                       on every host that carries the file
+#   ansible/files/<host>/mcp-scripts/     per-host files + same-name overrides
+#                                       (host dir wins over the shared pool)
+#
+# Deploy matrix: mcp_scripts_matrix below lists exactly which filenames each
+# host gets — hosts legitimately carry different subsets (idc02/idc03 have no
+# mcp_config.json; their copies serve opencode/eval lanes and ssh-relay
+# allowlists). A file present live but absent from the matrix is reported as
+# unmanaged, never deleted.
+#
+# History this closes (card ansible-mcp-scripts-converge): the SYS-1718
+# github MCP fix (GITHUB_TOOLSETS=default,actions + allowlist.github.json
+# +4 tools) was hand-applied on tony-dell and mirrored to macbook with zero
+# drift protection — scripts/mcp-scripts/ in the repo still held the PRE-fix
+# run-github-mcp.sh, and idc03's allowlist.github.json never got the new
+# tools at all. scripts/mcp-scripts/ is retired; generate-mcp-config.py
+# --install-wrappers now reads this same ansible/files tree.
+#
+# Validation mirrors the sudoers visudo pattern: copy validate= runs on the
+# target before the file lands — bash -n for .sh, ast.parse for .py,
+# json.load for .json. No secrets: token env vars stay in
+# ~/.config/secrets/ (run-github-mcp.sh sources github-mcp.env at runtime).
+# allowlist.alphavantage.json is deliberately UNMANAGED — it embeds a live
+# Alpha Vantage apikey in the bridge URL; secrets never enter git.
+#
+# Drift audit: remote sha256 of every deployed name is compared against the
+# controller's canonical copy BEFORE the converge copies run, and a
+# DRIFT-AUDIT verdict line is emitted for converge-check.py / config-drift
+# consumers. copy is checksum-gated so a converged host is a no-op; under
+# --check --diff the changed tasks show exactly what a hand-edit would revert.
+#
+# Usage (from ansible/ on the controller — tony-dell):
+#   ansible-playbook playbooks/deploy-mcp-scripts.yml --check --diff
+#   ansible-playbook playbooks/deploy-mcp-scripts.yml --limit tony-dell
+#   ansible-playbook playbooks/deploy-mcp-scripts.yml --limit idc03
+# converge-check runs it per host via scripts/ops/converge-check.py
+# (CONVERGES entries added 2026-12-04).
+
+- name: Converge devin mcp-scripts wrappers and allowlists
+  hosts: tony-dell,tony-macbook,tony-omen,idc03,idc02
+  gather_facts: true
+  become: false
+  serial: 1
+  any_errors_fatal: false
+
+  vars:
+    # NOTE: no '..' in these paths — ansible's fileglob lookup warns and
+    # resolves nothing when the pattern contains a parent-dir segment.
+    mcp_shared_dir: "{{ playbook_dir | dirname }}/files/mcp-scripts"
+    mcp_host_dir: "{{ playbook_dir | dirname }}/files/{{ inventory_hostname }}/mcp-scripts"
+    mcp_dest_dir: "{{ ansible_facts.user_dir }}/.config/devin/mcp-scripts"
+
+    # Live-verified 2026-12-04. Host dirs override same-named shared files.
+    mcp_scripts_matrix:
+      tony-dell:
+        - allowlist.github.json
+        - allowlist.mcp-kornia.json
+        - allowlist.playlive.json
+        - allowlist.postgres.json
+        - allowlist.yomi.json
+        - google-chrome-launcher.sh
+        - mcp-allowlist.py
+        - mcp-debug-ssh.sh
+        - mcp-debug.sh
+        - mcp-docs-ssh.sh
+        - mcp-focus-ssh.sh
+        - mcp-focus.sh
+        - mcp-github-proxy.py
+        - mcp-gpu-ssh.sh
+        - mcp-health-ssh.sh
+        - mcp-notebooklm.sh
+        - mcp-single-instance.sh
+        - mcp-workflows-podman-ssh.sh
+        - mcp-yomi.sh
+        - mddb-bridge.py
+        - playlive-hosts-loader.py
+        - run-github-mcp.sh
+        - run-llama-mcp.sh
+        - run-playlive-macbook.sh
+        - run-postgres-crud-mcp.sh
+        - run-postgres-mcp.sh
+        - switch-profile.sh
+      tony-macbook:
+        - allowlist.github.json
+        - allowlist.postgres.json
+        - allowlist.yomi.json
+        - google-chrome-launcher.sh
+        - mcp-allowlist.py
+        - mcp-debug-ssh.sh
+        - mcp-debug.sh
+        - mcp-docs-ssh.sh
+        - mcp-focus-ssh.sh
+        - mcp-focus.sh
+        - mcp-gpu-ssh.sh
+        - mcp-health-ssh.sh
+        - mcp-github-proxy.py
+        - mcp-notebooklm.sh
+        - mcp-single-instance.sh
+        - mcp-workflows-podman-ssh.sh
+        - mcp-yomi.sh
+        - mddb-bridge.py
+        - playlive-hosts-loader.py
+        - run-github-mcp.sh
+        - run-llama-mcp.sh
+        - run-playlive-macbook.sh
+        - run-postgres-crud-mcp.sh
+        - run-postgres-mcp.sh
+        - switch-profile.sh
+      tony-omen:
+        # allowlist.alphavantage.json intentionally absent — embeds a live
+        # API key, stays host-local (secrets never enter git).
+        - allowlist.mcp-kornia.json
+        - allowlist.playlive.json
+        - google-chrome-launcher.sh
+        - mcp-allowlist.py
+        - mcp-debug-ssh.sh
+        - mcp-debug.sh
+        - mcp-docs-ssh.sh
+        - mcp-focus-ssh.sh
+        - mcp-focus.sh
+        - mcp-gpu-ssh.sh
+        - mcp-health-ssh.sh
+        - mcp-icloud-ssh.sh
+        - mcp-notebooklm-ssh.sh
+        - mcp-single-instance.sh
+        - mcp-stdio-bridge.py
+        - mcp-workflows-podman-ssh.sh
+        - mcp-yomi.sh
+        - playlive-hosts-loader.py
+        - run-github-mcp.sh
+        - run-llama-mcp.sh
+        - run-playlive-macbook.sh
+        - run-postgres-crud-mcp.sh
+        - run-postgres-mcp.sh
+        - switch-profile.sh
+      idc03:
+        # Satellite host: allowlists are ssh-relay variants that exec the
+        # real wrappers on tony-dell-m2m (files/idc03/mcp-scripts/).
+        - mcp-allowlist.py
+        - allowlist.github.json
+        - allowlist.postgres.json
+        - allowlist.yomi.json
+      idc02:
+        # No mcp_config.json — these serve the opencode/eval lanes
+        # (evals/opencode-lane profiles reference mcp-allowlist.py +
+        # mcp-debug-ssh.sh directly).
+        - mcp-allowlist.py
+        - mcp-debug-ssh.sh
+
+    # Live files matching the junk regex below are reported as junk, not
+    # unmanaged drift: *.bak*, *~, *.disabled, *.archive leftovers.
+    # Live files that are legitimately host-local (never deployed, never
+    # flagged as unmanaged drift).
+    mcp_unmanaged_exempt:
+      - allowlist.alphavantage.json
+
+  tasks:
+    - name: Refuse hosts outside the deploy matrix
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname in mcp_scripts_matrix
+        fail_msg: >-
+          {{ inventory_hostname }} is not in mcp_scripts_matrix — add it
+          deliberately (with a verified live inventory) or --limit a
+          managed host.
+
+    - name: List shared-pool canonical files (controller-side)
+      ansible.builtin.set_fact:
+        # wantlist=True is REQUIRED — without it fileglob returns one
+        # comma-joined string and map('basename') iterates its characters.
+        mcp_shared_files: >-
+          {{ lookup('ansible.builtin.fileglob', mcp_shared_dir ~ '/*', wantlist=True)
+             | map('basename') | list }}
+        mcp_host_files: >-
+          {{ lookup('ansible.builtin.fileglob', mcp_host_dir ~ '/*', wantlist=True)
+             | map('basename') | list }}
+      changed_when: false
+
+    - name: Resolve deploy entries (host override wins over shared pool)
+      ansible.builtin.set_fact:
+        mcp_entries: >-
+          {%- set ns = namespace(list=[]) -%}
+          {%- for n in mcp_scripts_matrix[inventory_hostname] -%}
+            {%- if n in mcp_host_files -%}
+              {%- set _ = ns.list.append({'name': n, 'src': mcp_host_dir ~ '/' ~ n}) -%}
+            {%- elif n in mcp_shared_files -%}
+              {%- set _ = ns.list.append({'name': n, 'src': mcp_shared_dir ~ '/' ~ n}) -%}
+            {%- else -%}
+              {%- set _ = ns.list.append({'name': n, 'src': '', 'missing': true}) -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ ns.list }}
+      changed_when: false
+
+    - name: Assert every matrix entry resolves to a canonical file
+      ansible.builtin.assert:
+        that:
+          - mcp_entries | map(attribute='src') | select('equalto', '') | list | length == 0
+          - mcp_entries
+            | map(attribute='name')
+            | reject('search', '\.(sh|py|json)$')
+            | list | length == 0
+        fail_msg: >-
+          matrix names with no canonical file: {{
+            mcp_entries | selectattr('src', 'equalto', '')
+            | map(attribute='name') | list
+          }} — add the file under ansible/files/mcp-scripts/ or
+          ansible/files/{{ inventory_hostname }}/mcp-scripts/.
+
+    - name: Hash live deployed names BEFORE converge (drift evidence)
+      ansible.builtin.shell: |
+        cd "{{ mcp_dest_dir }}" 2>/dev/null || { echo "DIR_MISSING"; exit 0; }
+        for f in {{ mcp_entries | map(attribute='name') | join(' ') }}; do
+          if [ -f "$f" ]; then sha256sum "$f"; else echo "MISSING $f"; fi
+        done
+      args:
+        executable: /bin/bash
+      register: mcp_live_hash
+      changed_when: false
+      check_mode: false
+
+    - name: Hash canonical sources on the controller
+      ansible.builtin.command: "sha256sum {{ item.src }}"
+      loop: "{{ mcp_entries }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: mcp_src_hash
+      changed_when: false
+      check_mode: false
+      delegate_to: localhost
+
+    - name: Parse live + canonical hash maps
+      ansible.builtin.set_fact:
+        mcp_live_map: >-
+          {%- set ns = namespace(m={}) -%}
+          {%- for line in mcp_live_hash.stdout_lines | default([]) -%}
+            {%- set parts = line.split() -%}
+            {%- if parts[0] == 'DIR_MISSING' -%}
+              {%- set _ = ns.m.update({'__dir__': 'MISSING'}) -%}
+            {%- elif parts[0] == 'MISSING' and parts | length >= 2 -%}
+              {%- set _ = ns.m.update({parts[1]: 'MISSING'}) -%}
+            {%- elif parts | length >= 2 -%}
+              {%- set _ = ns.m.update({parts[-1]: parts[0]}) -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ ns.m }}
+        mcp_src_map: >-
+          {%- set ns = namespace(m={}) -%}
+          {%- for r in mcp_src_hash.results -%}
+            {%- set _ = ns.m.update({r.item.name: r.stdout.split()[0]}) -%}
+          {%- endfor -%}
+          {{ ns.m }}
+      changed_when: false
+
+    - name: Compute drift items from hash maps
+      ansible.builtin.set_fact:
+        mcp_drift_items: >-
+          {%- set ns = namespace(list=[]) -%}
+          {%- if mcp_live_map.get('__dir__') == 'MISSING' -%}
+            {%- set _ = ns.list.append('DIR_MISSING') -%}
+          {%- else -%}
+            {%- for e in mcp_entries -%}
+              {%- set got = mcp_live_map.get(e.name, 'MISSING') -%}
+              {%- if got != mcp_src_map[e.name] -%}
+                {%- set tag = 'missing' if got == 'MISSING' else 'content' -%}
+                {%- set _ = ns.list.append(e.name ~ ':' ~ tag) -%}
+              {%- endif -%}
+            {%- endfor -%}
+          {%- endif -%}
+          {{ ns.list }}
+      changed_when: false
+
+    - name: Emit drift-audit verdict (pre-converge state)
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=deploy-mcp-scripts.yml
+          host={{ inventory_hostname }}
+          drift={{ 'yes' if (mcp_drift_items | length) > 0 else 'no' }}
+          detail={{
+            (mcp_drift_items | length ~ ' file(s): ' ~ (mcp_drift_items | join(', ')))
+            if (mcp_drift_items | length) > 0 else 'in sync'
+          }}
+
+    - name: Ensure mcp-scripts dir exists
+      ansible.builtin.file:
+        path: "{{ mcp_dest_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Deploy shell wrappers (bash -n validated)
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ mcp_dest_dir }}/{{ item.name }}"
+        mode: "0755"
+        validate: "bash -n %s"
+      loop: "{{ mcp_entries | selectattr('name', 'search', '[.]sh$') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Deploy python helpers (ast.parse validated)
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ mcp_dest_dir }}/{{ item.name }}"
+        mode: "0755"
+        validate: "python3 -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' %s"
+      loop: "{{ mcp_entries | selectattr('name', 'search', '[.]py$') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Deploy allowlist JSON (json.load validated)
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ mcp_dest_dir }}/{{ item.name }}"
+        mode: "0644"
+        validate: "python3 -c 'import json,sys; json.load(open(sys.argv[1]))' %s"
+      loop: "{{ mcp_entries | selectattr('name', 'search', '[.]json$') | list }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: List live dir for unmanaged-file report
+      ansible.builtin.find:
+        paths: "{{ mcp_dest_dir }}"
+        file_type: file
+      register: mcp_live_dir
+      failed_when: false
+      check_mode: false
+
+    # NOTE: set_fact keys cannot reference siblings in the same task —
+    # each fact that depends on another needs its own task.
+    - name: Classify unmanaged live files (names not in deploy matrix)
+      ansible.builtin.set_fact:
+        mcp_not_deployed: >-
+          {{ (mcp_live_dir.files | default([])) | map(attribute='path') | map('basename') | list
+             | difference(mcp_entries | map(attribute='name') | list) }}
+      changed_when: false
+
+    - name: Bucket unmanaged live files (unmanaged / exempt / junk)
+      ansible.builtin.set_fact:
+        # NOTE: '[.]' not '\.' — backslash escaping through YAML+Jinja
+        # proved unreliable on ansible-core 2.20 (the pattern silently
+        # degraded and only the '~$' branch matched).
+        mcp_unmanaged: >-
+          {{ mcp_not_deployed
+             | difference(mcp_unmanaged_exempt)
+             | reject('search', '[.](bak.*|disabled|archive)$|~$')
+             | list }}
+        mcp_exempt_live: >-
+          {{ mcp_not_deployed | intersect(mcp_unmanaged_exempt) | list }}
+        mcp_junk_live: >-
+          {{ mcp_not_deployed
+             | difference(mcp_unmanaged_exempt)
+             | select('search', '[.](bak.*|disabled|archive)$|~$')
+             | list }}
+      changed_when: false
+
+    - name: Report unmanaged + exempt + junk live files
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: unmanaged={{ mcp_unmanaged }}
+          exempt={{ mcp_exempt_live }} junk={{ mcp_junk_live }}
+          (unmanaged = live files with no canonical source — triage or
+          add to the matrix; exempt = deliberately host-local;
+          junk = .bak/~/.disabled/.archive leftovers, report-only)
