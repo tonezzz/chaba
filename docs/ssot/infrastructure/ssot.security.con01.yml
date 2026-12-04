@@ -19,9 +19,9 @@ remote_access:
   sshd:
     port: 22
     bind: "0.0.0.0 + [::] — reachability tailnet-only via ufw"
-    password_auth: "no"        # sshd -T verified 2026-10-22
-    root_login: "prohibit-password"  # effective: without-password
-    dropins: ["00-no-password.conf", "20-root.conf"]  # fleet convention; overrides 50-cloud-init.conf (PasswordAuthentication yes)
+    password_auth: "no"        # sshd -T verified 2026-12-04 via 60-chaba-hardening.conf (was effectively YES 2026-10-22..12-04 — stale claim corrected)
+    root_login: "no"
+    dropins: ["60-chaba-hardening.conf"]  # ansible/playbooks/sshd-hardening.yml; literal Include at BOF of sshd_config. Legacy 00-no-password.conf/20-root.conf inert (glob Include commented out). See ssot.sshd-hardening.yml
   recovery:
     contabo_vnc: "my.contabo.com panel VNC (ip:port + VNC pw) — used for tailnet join 2026-10-22; root pw in ~/.config/secrets/con01-host-contabo.txt (macbook origin)"
 

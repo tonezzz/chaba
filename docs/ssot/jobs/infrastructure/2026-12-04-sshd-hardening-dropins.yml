@@ -1,0 +1,60 @@
+title: "sshd hardening drop-ins — fleet converge"
+subtitle: "60-chaba-hardening.conf rendered per host; sshd -T verified == declared on all 7 managed hosts"
+icon: shield
+version: 1
+last_updated: "2026-12-04"
+maintainer: devin
+card: ansible-sshd-hardening-dropins
+
+summary: >-
+  sshd daemon config was unmanaged drift (static "managed by Ansible"
+  sshd_config from the retired ansible-chaba repo; the sshd_config.d glob
+  Include commented out on every Linux host). Now converged via
+  ansible/playbooks/sshd-hardening.yml + inventory group `sshd_managed` +
+  group_vars/sshd_managed.yml, declared in
+  docs/ssot/infrastructure/ssot.sshd-hardening.yml.
+
+mechanism: >-
+  Template /etc/ssh/sshd_config.d/60-chaba-hardening.conf (0644 root:root).
+  sshd first-obtained-value-wins, so on Linux hosts the play inserts a literal
+  `Include /etc/ssh/sshd_config.d/60-chaba-hardening.conf` at BOF of
+  sshd_config (lineinfile insertafter=BOF, backup=yes). The stock
+  `Include .../*.conf` glob stays COMMENTED on purpose — stale drop-ins
+  (00-no-password, 10-hardening, 20-root, 50-cloud-init, 60-cloudimg-settings,
+  60-clientalive, tailnet-m2m) remain inert. tony-macbook already has an
+  active `Include *.conf` near the top, so only the drop-in file is installed.
+  Apply order: template/lineinfile -> `sshd -t` -> handler `systemctl reload
+  ssh` (never restart) -> `sshd -T` asserted per-directive.
+
+audit_2026_12_04:
+  method: "sshd -T via ansible ad-hoc from tony-dell controller, all 7 hosts"
+  findings:
+    - "Linux fleet was already effectively key-only via INLINE sshd_config — but unmanaged/orphaned. con01 was the real exception: passwordauthentication effectively YES (its ssot.security.con01.yml falsely claimed no since 2026-10-22)."
+    - "tony-macbook ran stock Ubuntu defaults: password yes, permitrootlogin prohibit-password, logingracetime 120, maxauthtries 6, x11forwarding yes, allowtcp/agentforwarding yes."
+    - "Tailscale SSH RunSSH=false on all 7 — sshd is the real :22."
+    - "Key auth verified pre-apply: ansible pubkey-only connect to all 7 + BatchMode ssh idc03->each host."
+
+apply:
+  ran_from: "tony-dell controller, /tmp/chaba-ansible-sshd (rsync of worktree ansible/) — idc03 has no ansible/vault password"
+  command: "ansible-playbook playbooks/sshd-hardening.yml"
+  result: "7/7 ok, changed=3/host (2 on macbook), 0 failed, 0 unreachable; idempotent re-run changed=0"
+  verify: "play asserts sshd -T == declared per host; fresh BatchMode ssh post-reload OK on con01/macbook/idc03/mn01; password-only ssh refused (publickey) on con01+idc03, still offered on macbook per exception"
+
+exceptions:
+  tony-macbook:
+    passwordauthentication: "yes"
+    why: "declared deviation pending Tony (card host-hardening-residuals); flip = set sshd_password_auth: \"no\" on the inventory host"
+  kk-mac: "not managed — ssh_enabled false (member device)"
+  idc01: "retired"
+
+lessons:
+  - "sshd_config first-obtained-value-wins: a drop-in only bites if its Include precedes the inline settings — the fleet's glob Include was commented out at line ~80, so all sshd_config.d dropins were dead config."
+  - "Play vars: beats inventory host_vars — per-host overrides must live in group_vars/host_vars, not play vars:."
+  - "Never put `---` in a rendered sshd_config.d file — sshd -t rejects unknown directives."
+  - "idc03 (dispatch runner) has no ansible and no vault password file — fleet ansible runs go through the tony-dell controller per docs/kb/ansible-fleet-change-procedure.md; rsync the worktree ansible/ dir to /tmp on the controller to run unmerged playbooks."
+
+rollback: >-
+  Remove /etc/ssh/sshd_config.d/60-chaba-hardening.conf and the BOF Include
+  line (sshd_config.pre-* backups were made by lineinfile backup=yes), then
+  `systemctl reload ssh`. Effective config returns to the previous inline
+  sshd_config values.
