@@ -1,14 +1,14 @@
 id: timer-alert-tony-macbook-kk-external-backup
 title: Timer kk-external-backup on tony-macbook failing
-column: backlog
-updated: 2026-12-03 09:10
+column: done
+updated: 2026-12-04 17:48
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-01 21:01) of `kk-external-backup.service` on `tony-macbook` result=exit-code — investigate journal: `journalctl
-  --user -u kk-external-backup.service` on the host. See CMS `timer-timeline-tony-macbook`.'
+note: 'Last run (12-01 21:01) of `kk-external-backup.service` on `tony-macbook` result=exit-code — investigate journal:
+  `journalctl --user -u kk-external-backup.service` on the host. See CMS `timer-timeline-tony-macbook`.'
 ref: SYS-1607
 comms:
 - at: 2026-12-01 21:16
@@ -16,19 +16,29 @@ comms:
   text: card captured via board-api
 - at: 2026-12-01 21:26
   from: devin
-  text: '[still suspicious] Last run (12-01 21:01) of `kk-external-backup.service` on `tony-macbook` result=exit-code — investigate
-    journal: `journalctl --user -u kk-external-backup.service` on the host. See CMS `timer-timeline-tony-macbook`.'
+  text: '[still suspicious] Last run (12-01 21:01) of `kk-external-backup.service` on `tony-macbook` result=exit-code
+    — investigate journal: `journalctl --user -u kk-external-backup.service` on the host. See CMS `timer-timeline-tony-macbook`.'
 - at: 2026-12-02 01:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
 - at: 2026-12-03 09:10
   from: opencode
-  text: 'Triaged 2026-12-01 21:01:31+07 failure (rc=1, 1h44m wall, 1.5G peak). ~/var/log/kk-external-backup.log shows many
-    rclone I/O errors reading files from /mnt/kk-exfat-ro, culminating in "failed to read directory entry: readdirent /mnt/kk-exfat-ro:
-    input/output error" across retries and 11794 errors on attempt 1. Confirms physical/enclosure/USB-exFAT degradation (see
-    kk-external-drive-gdrive-backup). Script behavior correct (copy, never sync). Action: physical check cable/enclosure/port,
-    remount ro, fsck.exfat -n before any write repair, then rerun backup; do not use sync.'
-spec: Investigate the failure of `kk-external-backup.service` on `tony-macbook` by inspecting the systemd user journal using
-  `journalctl --user -u kk-external-backup.service` and review the CMS timeline `timer-timeline-tony-macbook`. The target
-  host is `tony-macbook`. The done-condition is verified when the root cause of the exit-code failure on the 2026-12-01 21:01
-  run is identified, documented in the CMS timeline, and resolved or cleared for a successful re-run.
+  text: 'Triaged 2026-12-01 21:01:31+07 failure (rc=1, 1h44m wall, 1.5G peak). ~/var/log/kk-external-backup.log
+    shows many rclone I/O errors reading files from /mnt/kk-exfat-ro, culminating in "failed to read directory entry:
+    readdirent /mnt/kk-exfat-ro: input/output error" across retries and 11794 errors on attempt 1. Confirms physical/enclosure/USB-exFAT
+    degradation (see kk-external-drive-gdrive-backup). Script behavior correct (copy, never sync). Action: physical
+    check cable/enclosure/port, remount ro, fsck.exfat -n before any write repair, then rerun backup; do not use
+    sync.'
+- at: 2026-12-04 17:48
+  from: devin
+  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-04 17:48
+  from: tony
+  text: closed by tony
+spec: Investigate the failure of `kk-external-backup.service` on `tony-macbook` by inspecting the systemd user journal
+  using `journalctl --user -u kk-external-backup.service` and review the CMS timeline `timer-timeline-tony-macbook`.
+  The target host is `tony-macbook`. The done-condition is verified when the root cause of the exit-code failure
+  on the 2026-12-01 21:01 run is identified, documented in the CMS timeline, and resolved or cleared for a successful
+  re-run.
+action:
+  status: done
