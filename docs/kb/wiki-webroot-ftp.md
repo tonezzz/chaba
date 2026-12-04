@@ -43,23 +43,23 @@ Runs `hosts: localhost` on the controller (tony-dell). Actions via
 |-----------|-----------------------------------------------------|----------|
 | `list`    | NLST the webroot                                    | none     |
 | `fetch`   | download `wiki_remote_file` → `~/.local/state/chaba/wiki-webroot/` | none |
-| `converge`| render `LocalSettings.h3-hardening.php.j2`, push only on drift | `wiki_apply=true` + `card_id` + `--limit localhost` |
+| `converge`| render `LocalSettings.h3-hardening.php.j2`, push only on drift | `wiki_apply=true` + `card_id` (localhost-scoped play — no --limit) |
 | `push`    | upload `wiki_local_file` (default: fetched copy)    | same gate |
 
 ```bash
 # drift check on the managed include (read-only):
 scripts/ansible-run.sh playbooks/wiki-webroot.yml --check --diff \
-  --limit localhost -e wiki_action=converge
+  -e wiki_action=converge
 
 # gated apply:
-scripts/ansible-run.sh playbooks/wiki-webroot.yml --limit localhost \
+scripts/ansible-run.sh playbooks/wiki-webroot.yml \
   -e wiki_action=converge -e wiki_apply=true -e card_id=<CARD>
 
 # ad-hoc: fetch → edit → push LocalSettings.php
-scripts/ansible-run.sh playbooks/wiki-webroot.yml --limit localhost \
+scripts/ansible-run.sh playbooks/wiki-webroot.yml \
   -e wiki_action=fetch -e wiki_remote_file=LocalSettings.php
 # ...edit ~/.local/state/chaba/wiki-webroot/LocalSettings.php...
-scripts/ansible-run.sh playbooks/wiki-webroot.yml --limit localhost \
+scripts/ansible-run.sh playbooks/wiki-webroot.yml \
   -e wiki_action=push -e wiki_remote_file=LocalSettings.php \
   -e wiki_apply=true -e card_id=<CARD>
 ```

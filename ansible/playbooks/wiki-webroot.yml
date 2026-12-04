@@ -19,23 +19,26 @@
 #   list     NLST the webroot (read-only)
 #
 # SAFETY:
+#   - The play is localhost-scoped by construction (hosts: localhost on
+#     the controller); --limit is meaningless here and implicit localhost
+#     cannot be --limit'ed, so the write gate is wiki_apply + card ref.
 #   - fetch / list / converge --check are read-only, no approval needed.
-#   - push / converge writes require ALL of: -e wiki_apply=true,
-#     -e card_id=<id> (or card_ref), and an explicit --limit localhost.
+#   - push / converge writes require ALL of: -e wiki_apply=true and
+#     -e card_id=<id> (or card_ref).
 #   - After every push the remote file is fetched back and byte-compared.
 #   - LocalSettings.php contains DB creds + $wgSecretKey: fetch away, but
 #     NEVER commit it (or any webroot file) to the repo.
 #
 # Usage (canonical wrapper; controller = tony-dell):
-#   scripts/ansible-run.sh playbooks/wiki-webroot.yml --limit localhost \
+#   scripts/ansible-run.sh playbooks/wiki-webroot.yml \
 #     -e wiki_action=list
-#   scripts/ansible-run.sh playbooks/wiki-webroot.yml --limit localhost \
+#   scripts/ansible-run.sh playbooks/wiki-webroot.yml \
 #     -e wiki_action=fetch -e wiki_remote_file=LocalSettings.php
 #   # drift check on the managed file (read-only):
 #   scripts/ansible-run.sh playbooks/wiki-webroot.yml --check --diff \
-#     --limit localhost -e wiki_action=converge
+#     -e wiki_action=converge
 #   # gated apply:
-#   scripts/ansible-run.sh playbooks/wiki-webroot.yml --limit localhost \
+#   scripts/ansible-run.sh playbooks/wiki-webroot.yml \
 #     -e wiki_action=converge -e wiki_apply=true -e card_id=<CARD>
 
 - name: Wiki webroot FTP bridge (controller-local)
@@ -67,14 +70,14 @@
           wiki-webroot: bad wiki_action={{ wiki_action }} or missing
           wiki_remote_file. Actions: fetch|push|converge|list.
 
-    - name: Apply gate — approval var + card traceability + explicit limit
+    - name: Apply gate — approval var + card traceability
       ansible.builtin.assert:
         that:
-          - ansible_limit | default('') | length > 0
           - (card_id | default('') | string | length > 0) or (card_ref | default('') | string | length > 0)
         fail_msg: >-
-          wiki-webroot writes require -e wiki_apply=true, -e card_id=<CARD>
-          (or card_ref), and an explicit --limit localhost.
+          wiki-webroot writes require -e wiki_apply=true and
+          -e card_id=<CARD> (or card_ref). The play is localhost-scoped;
+          no --limit needed or possible.
       when:
         - wiki_apply | bool
         - wiki_action in ['push', 'converge']
