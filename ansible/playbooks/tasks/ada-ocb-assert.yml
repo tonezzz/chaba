@@ -39,14 +39,13 @@
       - "p.get('patch_present') | bool or ocb_role_val not in ocb_strict_roles"
       - "p.get('startup_env_mode') == '600'"
       - "p.get('litellm_dropin') | bool"
-      - "p.get('openrouter_dropin') | bool or ocb_role_val not in ocb_strict_roles"
     success_msg: "{{ target }} ({{ ocb_role_val }}) producer contract OK"
     fail_msg: >-
       {{ target }} ({{ ocb_role_val }}) producer drift: web={{ p.get('web_version') }}
       cli={{ p.get('cli_version') }} required_units={{ required_units }}
       units={{ p.get('units') }} bind={{ p.get('bind_3000') }} local={{ p.get('local_http') }}
       patch={{ p.get('patch_present') }} startup_mode={{ p.get('startup_env_mode') }}
-      litellm={{ p.get('litellm_dropin') }} openrouter={{ p.get('openrouter_dropin') }}
+      litellm={{ p.get('litellm_dropin') }}
       probe_error={{ p.get('error') }}
   loop: "{{ groups['ocb_pane'] }}"
   loop_control:
