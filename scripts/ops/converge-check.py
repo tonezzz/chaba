@@ -101,6 +101,12 @@ CONVERGES = [
     ("playbooks/deploy-mcp-scripts.yml", "tony-omen", "mcp_scripts_apply"),
     ("playbooks/deploy-mcp-scripts.yml", "idc03", "mcp_scripts_apply"),
     ("playbooks/deploy-mcp-scripts.yml", "idc02", "mcp_scripts_apply"),
+    # mddb-ops-maintenance.yml converge lane deploys the canonical quadlet
+    # (copy-only + daemon-reload/restart-on-change). The 'compact' tag is
+    # never invoked — converge-check runs untagged, and the compact tasks
+    # additionally require -e mddb_ops_compact_apply=true.
+    ("playbooks/mddb-ops-maintenance.yml", "idc03",
+     "mddb_ops_maintenance_apply"),
 ]
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these

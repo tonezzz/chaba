@@ -548,11 +548,27 @@ jobs:
   note: >-
     MEM-1701 decision (a+c, Tony 2026-12-04): the ops bank regrows write
     stalls within ~24h under host-logs/telemetry load (62G DB, GC thrash at
-    GOMEMLIMIT=2000MiB). Weekly mddb-restart.timer (Sun 05:00, all banks,
-    host-local unit) can't hold that cadence, so ops gets a scoped daily
+    GOMEMLIMIT=2000MiB). Weekly mddb-restart (Sun 05:00, all banks —
+    declared below) can't hold that cadence, so ops gets a scoped daily
     restart. Script skips while mddb-backup runs and health-gates on :11026.
     Sunday overlap is harmless — ops restart at 04:30, full-bank restart at
     05:00. Long-term fix is host-logs retention (MEM-1730 follow-up).
+- id: mddb-restart
+  name: MDDB weekly restart — all banks, bbolt freelist/RSS hygiene
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 05:00:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/mddb/restart-with-health.sh
+  note: >-
+    Codifies the host-local mddb-restart.timer/.service (Sun 05:00, all
+    four banks) that predated ssot.jobs.yml — declared 2026-12-04 under
+    MEM-1730. Exec now runs the repo script (systemctl --user restart +
+    health-gate :11023/:11026/:11027) instead of the old inline
+    'podman restart' — same banks, adds post-restart verification.
+    Skips while mddb-backup runs. Complements mddb-ops-daily-restart
+    (daily 04:30, ops bank only).
 - id: embed-lane-news
   name: Embed lane — news title vectors (nomic) refresh
   host: idc03
