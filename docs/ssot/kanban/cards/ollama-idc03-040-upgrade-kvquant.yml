@@ -1,0 +1,27 @@
+id: ollama-idc03-040-upgrade-kvquant
+title: 'Ollama follow-ups: idc03 0.35.1→0.40.x upgrade + KV-quant A/B'
+column: backlog
+updated: 2026-12-04 19:50
+brief: 'Run the two flagged-off items from BEN-1734''s report: upgrade idc03 ollama to 0.40.x via ollama_tune_upgrade,
+  then A/B OLLAMA_KV_CACHE_TYPE=q8_0 on idc03 only.'
+priority: medium
+tags:
+- ollama
+- ansible
+- infra
+spec: 'Follow-up to BEN-1734 (docs/reports/ollama-tune-2026-12-04.md). Remaining flagged items: (1) idc03 ollama
+  0.35.1→0.40.x — run `scripts/ansible-run.sh playbooks/ollama-tune.yml --limit idc03 -e ollama_tune_mode=apply
+  -e ollama_tune_upgrade=true -e ollama_tune_approved=true -e card_id=ollama-idc03-040-upgrade-kvquant` from a checkout
+  that has the merged playbook (tony-dell ~/CascadeProjects/chaba is canonical controller); the playbook records
+  the pre-change image id as rollback anchor. (2) KV-quant A/B on idc03 only: apply -e ollama_tune_kv_quant=true,
+  bench with scripts/bench/ollama-parallel-probe.py + model-speed.py llama3.2:3b vs the after-* numbers in reports/model-bench/,
+  revert flag if decode regresses (CPU dequant can cost tok/s). kk-mac upgrade (needs KK sudo, >=0.40.17 for MLX
+  parallel) and omen 19-model dedupe are Tony/KK decisions — NOT this card.'
+action:
+  type: dispatch
+  executor: devin
+ref: SYS-1749
+comms:
+- at: 2026-12-04 19:50
+  from: tony
+  text: carded from Devin session — executing directly now (small gated ansible runs, no dispatch needed)
