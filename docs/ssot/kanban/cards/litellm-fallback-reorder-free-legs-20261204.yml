@@ -1,7 +1,7 @@
 id: litellm-fallback-reorder-free-legs-20261204
 title: LiteLLM fallback reorder — $0 legs before paid or-gemini in degraded chains
 column: doing
-updated: 2026-12-04 13:15
+updated: 2026-12-04 13:17
 brief: Reorder router_settings.fallbacks in stacks/idc03/litellm/config.yaml so degraded-mode traffic tries $0-capable
   legs (Cloudflare Workers AI, OR :free, local ollama) before paid or-gemini-* legs where quality permits; mirror
   in ssot.llm-gateway.yml. Triggered by the 2026-12-04 outage where every text lane burned the OR bench key ahead
@@ -75,6 +75,8 @@ action:
   lane_source: kw
   runner: idc02
   attempts: 1
+  sweep:
+    stale_running: 2026-12-04 13:17
 comms:
 - at: 2026-12-04 12:42
   from: chaba
@@ -118,6 +120,10 @@ comms:
     or-* (HARD GATE: both returned valid tool_calls through gateway). Batch classes lead with $0 legs (google-free→cf-*→ollama-qwen7b→pinned
     or-free-*→paid gemini→or-gemini→tail). chat-local stays $0-only. eval-judge/consult-*/image/vision/embedding
     untouched. LiteLLM 1.105 recursive f'
+- at: 2026-12-04 13:17
+  from: chaba
+  text: 'merge-sweep: devin-task-20261204-124315-incident-verified-2026-12-04-0 no longer active on idc02 but card
+    still says running — sweeping its branch'
 ref: OPS-1723
 claim:
   since: 2026-12-04 12:42
