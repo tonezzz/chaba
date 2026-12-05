@@ -1,0 +1,102 @@
+job: conformance-sweep-20261205
+title: conformance-sweep — SSOT-vs-code iterative audit engine (phase 1 MVP)
+date: 2026-12-05
+domain: ops
+card: conformance-sweep-ssot-vs-code-iterative-1af31c
+ref: AUD-1766
+summary: >-
+  Built the phase-1 MVP of the SSOT-conformance sweep (Tony-approved
+  design 2026-12-05: chaba-first, card-comms+digest output, nightly
+  batch). scripts/ops/conformance-frontier.py is the frontier manager
+  (scan/next/record/sweep/sync); ssot.jobs.yml gained the nightly
+  conformance-sweep job on tony_dell 21:30; rendered units committed
+  under systemd/generated/tony_dell/.
+
+loop: >-
+  One iteration = one bounded unit: SEED (scan inventories repo units
+  x candidate SSOT rubrics) -> SLICE (next N pending) -> ANALYZE (agent
+  reads unit vs mapped ssot.*.yml) -> VERIFY (compile/lint/tests/
+  ssot-validate where applicable) -> FEED (verdict -> card comms +
+  frontier state + child units + lessons). Generalizes the converge-
+  check detect->digest->apply pattern from ansible drift to code-vs-
+  SSOT conformance.
+
+components:
+  script: scripts/ops/conformance-frontier.py
+  state: reports/conformance/frontier.json  # gitignored, per-checkout
+  verdicts: docs/reports/conformance/verdicts/<slug>.json  # committed
+  register_card: conformance-frontier  # OPS-1774, standing cv| comm sink
+  job: conformance-sweep (ssot.jobs.yml, tony_dell, 21:30 daily)
+  rendered: systemd/generated/tony_dell/conformance-sweep.{service,timer}
+  test: tests/ops/test_conformance_frontier.py (in REPO_TESTS chaba gate)
+
+inventory: >-
+  Phase 1 = chaba repo only. Roots: scripts/, ansible/playbooks,
+  ansible/roles, docs/ssot/infrastructure, systemd/, mcp-servers/,
+  tests/. Granularity: file-level, except ansible/roles/<role> and
+  mcp-servers/<name> (dir units) and systemd/<name> service+timer
+  pairs. Excluded: node_modules, .venv, fixtures, results, analytics,
+  data, backups, archive, generated/ (systemd/generated is renderer
+  output verified by tests/ops/test_render_jobs.py instead), binaries.
+  1743 units at 2026-12-05 — at 5/night the frontier guarantees
+  eventual full coverage.
+
+rubric_mapping: >-
+  Rule-based: path regex -> candidate ssot.*.yml refs + focus text
+  (RUBRIC_RULES in the script). Auto-mapping is phase 2. Wrong mappings
+  are themselves findings — verdict debt on the mapping + child unit.
+
+cross_host: >-
+  frontier.json is gitignored so each checkout has its own copy.
+  record writes locally AND posts a compact `cv|unit|verdict|ref` comm
+  (comms cap at 500 chars) to card conformance-frontier AND the agent
+  writes the full verdict JSON under docs/reports/conformance/
+  verdicts/ (committed via the dispatch merge). The job host's
+  scan/next/sweep calls sync, which replays frontier-card comms and
+  merged verdict files into the local frontier — newest `at` wins per
+  unit. Children recorded by a verdict become pending units on the
+  next sync/scan (self-expanding crawler). Convergence is eventual
+  (one repo-sync cycle), not transactional.
+
+verdict_schema: >-
+  Documented in the conformance-frontier.py header: per unit ->
+  purpose / ssot_refs / strengths / drift_or_risk / verdict
+  (conformant|drift|debt|skip) / followups[] / children[] / evidence.
+  conformant->status scanned. drift/debt MUST file a kanban card via
+  board-api POST /card; reusable knowledge -> /lesson or MDDB
+  chaba-lessons.
+
+operating: >-
+  python3 scripts/ops/conformance-frontier.py scan|next N|record|sweep
+  --n 5|sync on any chaba checkout. CONFORMANCE_REPO /
+  CONFORMANCE_FRONTIER / BOARD_API / CONFORMANCE_API=0 env knobs.
+  The nightly job runs `sweep --n 5`: sync + scan + upsert ONE dated
+  card conformance-sweep-YYYYMMDD (action dispatch, executor=devin,
+  lane=free_lane, queue=true, on_exists=queue) embedding the units +
+  the verbatim analyze contract (max 5 units/night, ~15min each).
+
+first_slice_2026_12_05: >-
+  Ran the loop live in the build session: 3 units verdicted debt —
+  ansible/playbooks/ada-ocb-{audit,plan,preflight}.yml (playbook
+  registry gap in ssot.ansible-change-procedure + dead ocb_ssot_raw
+  fact in preflight + duplicated inline check list vs
+  tasks/ada-ocb-assert.yml). Drift card: conformance-ocb-playbook-
+  registry-gap (OPS-1776). First sweep card conformance-sweep-20261205
+  created+queued (AUD-1777) with the next 5 pending units.
+
+known_limits: >-
+  - frontier.json per-checkout; cross-host convergence via comm+merge
+    lag, not transactional.
+  - Rubric mapping heuristic — phase-2 auto-mapping follow-up.
+  - next does not claim units; a night whose card never runs re-emits
+    the same slice (records dedupe by newest at).
+  - conformance-frontier card comms accumulate one line per verdict;
+    pruning is a follow-up if it grows unwieldy.
+
+followups:
+  - Phase 2 cards (other repos, paid_frontier escalation, SSOT rubric
+    auto-mapping) — explicitly out of phase-1 scope per the card spec.
+  - Install the rendered timer on tony_dell —
+    render-jobs.py --host tony_dell --ids conformance-sweep --install
+    (needs merge -> repo-sync first; render-jobs --install is local).
+  - conformance-frontier comm pruning policy once verdict volume grows.

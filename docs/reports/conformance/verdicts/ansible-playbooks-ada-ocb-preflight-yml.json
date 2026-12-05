@@ -1,0 +1,33 @@
+{
+ "unit": "ansible/playbooks/ada-ocb-preflight.yml",
+ "purpose": "Read-only prep/plan baseline for ADA-OCB (OPS-1424 1A): probes pane hosts, loads the declared contract from group_vars/ocb_pane.yml + ssot.audit.hosts.yml, cross-checks versions/units/bind/http/patch/env-mode, builds per-host benchmark reports under reports/ansible-benchmark/, and optionally posts a board-api comment gated on board_notify+card_ref.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Strict vs fallback role split matches the declared contract: only ocb_strict_roles (primary) is held to version pins + patch; fallback drift is reported not fatal — matches group_vars/ocb_pane.yml comments",
+  "Cross-checks live probe facts against SSOT pins (web/cli version, required units, bind, local http, patch_present, startup_env_mode 600, litellm dropin) — a stale pin fails loudly as designed",
+  "Board write is properly gated: board_notify=false default, requires card_ref, delegates to localhost, uses shared tasks/board-api-comment.yml",
+  "Unreachable/limit-excluded hosts are reported as unreachable evidence rows, never silently ok; ignore_unreachable on the delegate loop",
+  "benchmark-report-write.yml + board-api-comment.yml task files exist; reports land under gitignored reports/ansible-benchmark/"
+ ],
+ "drift_or_risk": [
+  "Not listed in playbook_registry of ssot.ansible-change-procedure.yml (same family gap)",
+  "Jinja-heavy set_fact templating (100+ lines inline) duplicates logic that tasks/ada-ocb-assert.yml presumably also encodes for verify — drift risk between the two check lists if one is edited without the other (verify reuses assert tasks; preflight keeps its own inline copy)",
+  "ocb_ssot_raw lookup reads ssot.audit.hosts.yml but the parsed result is not visibly consumed in the shown tasks — possible dead fact (worth a follow-up read of the full file before calling it drift)"
+ ],
+ "verdict": "debt",
+ "followups": [
+  {
+   "kind": "card",
+   "ref": "conformance-ocb-playbook-registry-gap",
+   "note": "Registry gap (shared) + check whether ocb_ssot_raw is dead and whether preflight's inline checks should reuse tasks/ada-ocb-assert.yml"
+  }
+ ],
+ "children": [],
+ "evidence": "static read of full 159-line playbook + existence checks for tasks/ada-ocb-{probe,edge-probe,assert}.yml, tasks/benchmark-report-write.yml, tasks/board-api-comment.yml, templates/ada-ocb-audit.j2, group_vars/ocb_pane.yml; no ansible on audit host",
+ "at": "2026-12-05T08:16:00+07:00",
+ "actor": "devin"
+}

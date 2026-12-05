@@ -1,0 +1,32 @@
+{
+ "unit": "ansible/playbooks/ada-ocb-audit.yml",
+ "purpose": "Read-only surface audit of the OpenChamber pane: probes ocb_pane hosts (idc02 primary + tony-dell fallback) via shared probe tasks, then renders a durable per-host report under reports/ada-ocb/ from the controller. Explicitly observability, not enforcement — ada-ocb-verify.yml is the gate.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Read-only by default per ssot.ansible-change-procedure workflow — gather_facts:false, become:false, no mutation tasks; header documents usage and --limit",
+  "Respects inventory groups: hosts: ocb_pane:!disabled, skips hosts without a usable ocb_probe instead of failing",
+  "Referential integrity verified: include_tasks tasks/ada-ocb-probe.yml + tasks/ada-ocb-edge-probe.yml and template templates/ada-ocb-audit.j2 all exist in tree",
+  "Contract source is the declared group_vars/ocb_pane.yml (mirrors ssot.audit.hosts.yml idc02 block) — SSOT-pinned versions, not hardcoded",
+  "Artifacts land in gitignored reports/ per convention; controller-side render keeps target hosts untouched"
+ ],
+ "drift_or_risk": [
+  "Not listed in playbook_registry of ssot.ansible-change-procedure.yml — only ada-ocb-upgrade.yml is registered; the audit/preflight/plan/verify companions are undiscoverable via the registry the workflow's locate step points at",
+  "Rubric auto-mapping missed the true contract sources: ansible/inventory/group_vars/ocb_pane.yml and docs/ssot/infrastructure/ssot.audit.hosts.yml carry the actual pins this playbook asserts against"
+ ],
+ "verdict": "debt",
+ "followups": [
+  {
+   "kind": "card",
+   "ref": "conformance-ocb-playbook-registry-gap",
+   "note": "Register the ada-ocb companion playbooks (audit/preflight/plan/verify, converge-ocb-services) in playbook_registry or declare the registry intentionally partial"
+  }
+ ],
+ "children": [],
+ "evidence": "static read of playbook + ls verification of all include_tasks/template/group_vars targets; no ansible-playbook on audit host (mn01) so no --syntax-check; playbook is read-only so no live run needed",
+ "at": "2026-12-05T08:16:00+07:00",
+ "actor": "devin"
+}
