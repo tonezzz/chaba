@@ -1,0 +1,44 @@
+job: timer-health-converge-service-blindspot-20261205
+title: timer-health-converge service blindspot + check-mode fix
+date: 2026-12-05
+domain: infrastructure
+card: timer-health-converge-service-blindspot
+ref: AUD-1782
+summary: >-
+  Repaired ansible/playbooks/timer-health-converge.yml so the documented
+  `--check --diff` run is no longer empty and failed `.service` units are
+  visible to the converge loop. The old probe filtered to system-scope
+  `--type=timer` only, while timer-triggered job failures land on the
+  `.service` (the `.timer` stays active); every shell task was also skipped
+  under check mode because the probe lacked `check_mode: false`.
+
+root_cause:
+  - "probe: systemctl list-units --type=timer --state=failed (system scope only) — missed user .service failures"
+  - "check mode: ansible shell tasks are skipped under --check unless check_mode: false — dry run returned 9 skipped tasks x 7 hosts, zero data"
+
+changes:
+  - "probe failed .service/.timer units in BOTH user and system scopes, with UnitFileState captured; probes use check_mode: false"
+  - "filter masked/masked-runtime/transient units and devin-task/run/app/session noise before any restart"
+  - "load ssot.audit.hosts.yml via tasks/ssot-host-context.yml and skip known_failed / expected_absent / inactive units so acknowledged failures do not churn nightly"
+  - "split restarts by scope: user units via XDG_RUNTIME_DIR=/run/user/<uid> systemctl --user, system units via become"
+  - "--check now reports the would-restart set; restart/re-probe/final-fail run only when not ansible_check_mode"
+  - "ssot.jobs.yml name/note + generated tony_dell units + ssot.audit.hosts.yml note updated from 'timers' to 'units'"
+  - "tests/ops/test_timer_health_converge.py pins the probe/check-mode/restart contract"
+
+verified_state:
+  unit_tests: "41 passed — python3 -m unittest tests.ops.test_timer_health_converge tests.ops.test_render_jobs (pytest absent on mn01)"
+  yaml_parse: "pyyaml safe_load clean for playbook + ssot.jobs.yml + ssot.audit.hosts.yml"
+  render_jobs: "render-jobs.py --check OK (332 jobs); --host tony_dell --ids timer-health-converge regenerated the two unit files"
+  probe_smoke: "embedded probe executed locally on mn01 returned JSON: system dailyaidecheck.service (static) + user update-notifier-crash.service (static); both are out-of-scope and correctly ignored"
+  not_run: "ansible-playbook is not installed on mn01 — live --check --diff must run on tony-dell after merge + repo-sync"
+
+rollback: >-
+  Revert the dispatch commit. The live timer-health-converge units only
+  changed Description text; behavior picks up the playbook from the served
+  checkout on the next repo-sync. No host mutation was performed by this
+  dispatch.
+
+followups:
+  - "post-merge on tony-dell: scripts/ansible-run.sh playbooks/timer-health-converge.yml --check --diff (fleet) or --limit idc03/idc02 first"
+  - "render-jobs.py --host tony_dell --ids timer-health-converge --install is cosmetic-only (Description); not required for behavior"
+  - "scope note: fleet_unit_re/os_timer_re still mirror audit fleet_sys_re/os_timer_re; units outside those regexes (e.g. opencode-models-sync, runner-agent) remain out of converge scope — separate card if wanted"
