@@ -1,7 +1,7 @@
 id: env-key-set-yml-restart-units-is-dead-co-1c5706
 title: env-key-set.yml restart_units is dead code — double-registered env_line_result
-column: doing
-updated: 2026-12-05 19:05
+column: done
+updated: 2026-12-05 19:17
 priority: medium
 tags:
 - ansible
@@ -66,14 +66,50 @@ comms:
   text: 'Fix applied in worktree: Unset task now registers env_unset_result (was sharing env_line_result), added
     set_fact env_file_changed OR-ing both results, restart tasks gated on env_file_changed. Setting up venv ansible-core
     on mn01 for live verify.'
+- at: 2026-12-05 19:12
+  from: devin
+  text: 'DONE + verified live. Fix in ansible/playbooks/env-key-set.yml (commit 4c18f19571c): Unset registers env_unset_result;
+    new env_file_changed set_fact ORs both; restart tasks gate on it. Verified via tony-dell controller against
+    mn01 with a scratch sleep-infinity user unit + scratch env file: set-change restarted the unit (ActiveEnterTimestamp
+    advanced), unchanged apply skipped restarts, unset-change also restarted. All scratch artifacts cleaned up.
+    Outcome doc: dispatch-outcome-20261205-190221-fo'
+- at: 2026-12-05 19:15
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-190221-found-2026-12-05-during-ada-je no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-05 19:15
+  from: chaba
+  text: 'merge-sweep: merged 4ac57383 (dispatch/20261205-190221-found-2026-12-05-during-ada-je from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-190221-found-2026-12-05-during-ada-je.md)
+    — auto-closed'
+- at: 2026-12-05 19:15
+  from: local
+  text: 'pub milestone: card verified: env-key-set-yml-restart-units-is-dead-co-1c5706 on idc03 — merged 4ac57383
+    (dispatch/20261205-190221-found-2026-12-05-during-ada-je from mn01) -> origin/master — verified — auto-c — merged
+    4ac57383 (dispatch/20261205-190221-found-2026-12-05-during-ada-je from mn01) -> origin/master — verified — auto-closed
+    [evt-91f5fd6289df4675]'
+- at: 2026-12-05 19:15
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-190221-found-2026-12-05-during-ada-je,
+    branch dispatch/20261205-190221-found-2026-12-05-during-ada-je on mn01'
+- at: 2026-12-05 19:17
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
   runner: mn01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 19:15
+  verified: true
 claim:
   since: 2026-12-05 19:01
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 19:15
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-190221-found-2026-12-05-during-ada-je.md

@@ -1,7 +1,7 @@
 id: rebuild-gesture-controls-using-yolo-190356
 title: Rebuild gesture controls using YOLO
-column: doing
-updated: 2026-12-05 19:02
+column: done
+updated: 2026-12-05 19:19
 priority: medium
 tags:
 - vision
@@ -11,9 +11,15 @@ action:
   type: dispatch
   repo: ada-voice
   executor: devin
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
+  result: 'exit=0 sks/25691205-190233-rebuild-gesture-controls-using/transcript.json | devin-task-25691205-190233-rebuild-gesture-controls-using.service:
+    Consumed 41.749s CPU time over 8min 9.978s wall clock time, 908.9M memory peak, 388.3M memory swap peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-05 19:16
+    session_gone: 2026-12-05 19:16
 note: Investigate and prototype YOLO-based hand gesture controls for desk-companion interaction
 ref: OPS-1839
 comms:
@@ -48,5 +54,58 @@ comms:
   text: 'primer injected 4 lesson(s): runbook docs/kb/gesture-ui-options.md: Gesture UI — ada_v2 complete implementati;
     lesson-347838c04ec0 computer-vision-yolo-retirement; [timer-alert-tony-dell-lesson-drift-check] [still suspicious]
     Last run (11-30 09; runbook docs/kb/retired-apps/computer-vision-yolo.md: Computer-vision YOLO — ret'
+- at: 2026-12-05 19:08
+  from: devin
+  text: 're-dispatch: desk-companion gesture controls already merged on main (d49f7d2, 2026-11-20). Verifying +
+    reviewing for latent bugs; will report.'
+- at: 2026-12-05 19:10
+  from: devin
+  text: 'done: card was already delivered on main (d49f7d2, 2026-11-20) — verified intact, no regressions. Review
+    found+fixed a latch leak: disable->enable left hold_fired latched so the first palm_hold after any toggle was
+    swallowed. Added GestureController.reset() + regression test. Gates: 22 gesture unit tests, 45 contract/scenario,
+    tool-lint clean. Deliverables: dispatch-outcome-25691205-190233-*.md + docs/ssot/jobs/ada/2026-12-05-gesture-controls-yolo-verify.yml
+    on dispatch/25691205-190233-rebuild-g'
+- at: 2026-12-05 19:15
+  from: tony-dell
+  text: 'finished (ok): exit=0 sks/25691205-190233-rebuild-gesture-controls-using/transcript.json | devin-task-25691205-190233-rebuild-gesture-c'
+- at: 2026-12-05 19:15
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 19:15
+  from: chaba
+  text: 'session-end checkpoint da581c99: 4 leftover file(s) committed'
+- at: 2026-12-05 19:15
+  from: chaba
+  text: banked 102 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 19:15
+  from: chaba
+  text: pushed dispatch/25691205-190233-rebuild-gesture-controls-using to origin
+- at: 2026-12-05 19:15
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 222.2s)
+- at: 2026-12-05 19:15
+  from: chaba
+  text: auto-merged 71056803 (dispatch/25691205-190233-rebuild-gesture-controls-using) → origin/main
+- at: 2026-12-05 19:15
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-190233-rebuild-gesture-controls-using,
+    branch dispatch/25691205-190233-rebuild-gesture-controls-using'
+- at: 2026-12-05 19:16
+  from: chaba
+  text: 'merge-sweep: devin-task-25691205-190233-rebuild-gesture-controls-using no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-05 19:16
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-25691205-190233-rebuild-gesture-controls-using on
+    tony-dell — if the work was never pushed it may be gone'
+- at: 2026-12-05 19:19
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
 claim:
   since: 2026-12-05 19:01
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 19:19
+  note: verified — evidence checks green, closing itself

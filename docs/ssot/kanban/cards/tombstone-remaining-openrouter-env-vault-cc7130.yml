@@ -1,7 +1,7 @@
 id: tombstone-remaining-openrouter-env-vault-cc7130
 title: Tombstone remaining openrouter.env vault slots (mn01, tony-macbook) + rotate-or-key store-3 stale
-column: backlog
-updated: 2026-12-05 19:03
+column: done
+updated: 2026-12-05 19:36
 brief: 'Found during or-vault-dead-key-slots-idc02-idc03 (2026-12-05): mn01 vault openrouter.env holds sk-or-v1-25cd…ba3d
   and tony-macbook holds sk-or-v1-e2ce…5528, both consumers=[] — same dormant-slot class as the idc02/idc03 …b810
   tombstones. Also rotate-or-key.sh store-3 still targets idc03 mddb-gemini.env which no longer holds OPENROUTER_API_KEY
@@ -42,9 +42,69 @@ comms:
 - at: 2026-12-05 19:03
   from: chaba
   text: 'tony-dell defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-05 19:20
+  from: mn01
+  text: claimed
+- at: 2026-12-05 19:21
+  from: chaba
+  text: started devin-task-20261205-192121-audit-live-config-secrets-open on mn01 (dispatch)
+- at: 2026-12-05 19:21
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-mcp-verify-alert] LIVE VERIFY 2026-11-27 ~15:20 (idc02 controller):
+    re-; [or-vault-dead-key-slots-idc02-idc03] primer injected 8 lesson(s): [ansible-mcp-; [runner-fleet-health-host-regex-gap]
+    [triage] Live evidence 2026-11-25: health.f; [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 ~15:20 (idc02
+    controller, rea; [gemini-live-cap-rekey] REKEY DONE 2026-12-02 (Devin): new paid-project key ente; [runner-tool-drift-fleet]
+    primer injected 8 lesson(s): [ansib'
+- at: 2026-12-05 19:26
+  from: devin
+  text: 'audit done: mn01 openrouter.env fp eea8dade == vault, key VALID on OR (200, $1 limit, $0.006 spent) but
+    consumers=[] (no units/journal/file refs); tony-macbook fp 9c0e947b == vault, key DEAD on OR (401). both tombstone
+    candidates confirmed. side-find: mn01 ada-ha-tony.env also carries the dead …5528 key (inactive unit) — noting
+    in job file. proceeding to vault+live tombstone and rotate-or-key.sh store-3 sync (repo stale vs deployed litellm.env
+    repoint).'
+- at: 2026-12-05 19:31
+  from: devin
+  text: 'DONE. Both openrouter.env vault slots tombstoned format:raw comment (mn01 + tony-macbook vault.yml + vars.yml,
+    live files replaced 0600, old files quarantined _attic-20261205/). Audit: mn01 key fp eea8dade VALID on OR but
+    consumers=[] (no units/journal/file refs) — same key still provisioned via ada-ha-tony.env slot so no revocation;
+    macbook key fp 9c0e947b DEAD (OR 401). rotate-or-key.sh store-3 resynced to deployed litellm.env repoint (repo
+    had drifted; byte-identical to ~/.local/bin/rotate-or'
+- at: 2026-12-05 19:33
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-192121-audit-live-config-secrets-open no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-05 19:34
+  from: chaba
+  text: 'merge-sweep: merged 7767b20d (dispatch/20261205-192121-audit-live-config-secrets-open from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-192121-audit-live-config-secrets-open.md)
+    — auto-closed'
+- at: 2026-12-05 19:34
+  from: local
+  text: 'pub milestone: card verified: tombstone-remaining-openrouter-env-vault-cc7130 on idc03 — merged 7767b20d
+    (dispatch/20261205-192121-audit-live-config-secrets-open from mn01) -> origin/master — verified — auto-c — merged
+    7767b20d (dispatch/20261205-192121-audit-live-config-secrets-open from mn01) -> origin/master — verified — auto-closed
+    [evt-9db7f3e7bd36b0a1]'
+- at: 2026-12-05 19:34
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-192121-audit-live-config-secrets-open,
+    branch dispatch/20261205-192121-audit-live-config-secrets-open on mn01'
+- at: 2026-12-05 19:36
+  from: chaba
+  text: ran under executor=devin provider=devin
 action:
   type: dispatch
-  status: queued
+  status: done
   lane: devin
   lane_source: fallback
-claim: {}
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-05 19:33
+  verified: true
+claim:
+  since: 2026-12-05 19:20
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 19:34
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-192121-audit-live-config-secrets-open.md

@@ -16,7 +16,7 @@ STORE_LOCAL="$HOME/.config/secrets/openrouter.env"   # store 1 (tony-dell)
 HOST_OMEN="tony-omen"                                # store 2 + sqlite
 HOST_IDC03="idc03"                                   # store 3 + proxy restart
 OMEN_ENV='~/.config/secrets/openrouter.env'
-IDC03_ENV='~/.config/secrets/mddb-gemini.env'
+IDC03_ENV='~/.config/secrets/litellm.env'
 OMEN_SQLITE='~/.openclaw/state/openclaw.sqlite'
 
 say()  { printf '%s\n' "$*"; }
@@ -66,7 +66,7 @@ say "✓ store 1: $STORE_LOCAL"
 merge_env_remote "$HOST_OMEN" "$OMEN_ENV"
 say "✓ store 2: omen $OMEN_ENV"
 
-# ── store 3: idc03 mddb-gemini.env (keeps commented line 4) ────────
+# ── store 3: idc03 litellm.env (0600; OPENROUTER_API_KEY) ───────────
 merge_env_remote "$HOST_IDC03" "$IDC03_ENV"
 say "✓ store 3: idc03 $IDC03_ENV"
 
@@ -121,7 +121,7 @@ ssh -o BatchMode=yes "$HOST_OMEN"  'systemctl --user restart ghostroute-watcher'
   && say "✓ restarted ghostroute-watcher (omen)"
 ssh -o BatchMode=yes "$HOST_IDC03" 'systemctl --user restart gemini-ollama-proxy' \
   && say "✓ restarted gemini-ollama-proxy (idc03)"
-# litellm mounts the same mddb-gemini.env for OPENROUTER_API_KEY
+# litellm.service reads litellm.env (store 3) via EnvironmentFile + --env-file
 if ssh -o BatchMode=yes "$HOST_IDC03" \
      'systemctl --user is-active --quiet litellm'; then
   ssh -o BatchMode=yes "$HOST_IDC03" 'systemctl --user restart litellm' \

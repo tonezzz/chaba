@@ -2043,6 +2043,30 @@ jobs:
   env_file: '%h/.config/secrets/litellm-keys.env'
   exec: /usr/bin/python3 scripts/litellm/daily-ledger.py --publish
   note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+- id: litellm-restart
+  name: LiteLLM weekly restart — glibc heap/swap hygiene
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 06:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  condition_path: '%h/CascadeProjects/chaba/scripts/litellm/restart-with-health.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/litellm/restart-with-health.sh
+  note: >-
+    MEM-1785 / card litellm-weekly-restart-cadence-to-reset-97c28b —
+    recommendation (b) from litellm-working-set-dig (2026-12-05). The
+    litellm.service cgroup holds ~4.0G touched anon inside a 4.2G glibc
+    [heap], ~86% parked in swap (3.8G, verified dormant — anon refaults
+    ~0). CPython never calls malloc_trim, so the heap ratchets on peak
+    demand; the idc03-memory-guard caps (MemoryHigh=1200M/Max=1600M/
+    SwapMax=3072M, OOMScoreAdjust=500) contain RSS but cannot shrink
+    dormant swap — only a restart or swapoff/swapon releases it.
+    Schedule: Sun 06:30 +07 — after the Sun 05:00 mddb-restart window,
+    Sunday has no 05:55 scenario bench (casting=Sat, cms=Tue, memory=Wed,
+    reports=Thu, research=Mon, tools=Fri), ~40min before litellm-ledger
+    (reads litellm-db via podman exec, unaffected by the proxy restart).
+    Script health-gates on :4000/health/liveliness; condition_path skips
+    cleanly if the exec checkout has not synced the script yet.
 - id: merge-sweep
   name: Kanban merge-sweep (every ~15min — fetch dispatch branches off runners that cannot reach GitHub)
   host: idc03
@@ -5040,6 +5064,29 @@ jobs:
     /tmp/pdfenv was ephemeral, do not use). No off-switch file;
     disable by removing this entry or systemctl --user stop
     chaba-bank-statement-harvest.timer.'
+- id: gold-thb-usd-lab
+  name: Gold/THB/USD causality lab — daily collect + walk-forward rescore
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 06:30:00'
+  persistent: true
+  timeout: 1h
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect.py && python3 news_sentiment.py && .venv/bin/python analyze.py > /dev/null && .venv/bin/python score_window.py > /dev/null && .venv/bin/python walkforward.py > /dev/null"
+  note: 'lab-gold-thb-causality — daily refresh of XAU(GC=F)/USDTHB/
+    USD-EUR/XAG/WTI/Brent bars via collect.py (Yahoo chart API,
+    stdlib-only, append-only dedupe), then analyze.py (returns.csv,
+    ADF/coint/Granger/VAR), score_window.py (30-day directional
+    accuracy vs >60% metric) and walkforward.py (monthly-recalibrated
+    THB->XAU threshold strategy equity). Outputs land in
+    data/{predictions.csv,scored_window.json,walkforward_results.json}
+    (gitignored, regenerable). Venv: .venv in the experiment dir
+    (pandas/numpy/scipy/statsmodels — recreate with pip install if
+    missing). xau_usd.csv history is Alpha Vantage spot through
+    2026-08-25, GC=F futures after — returns-level seam, documented
+    in collect.py header. Research-only; not a trading signal. news_sentiment.py scores
+daily gold headlines (Google News RSS -> lexicon; LLM scorer via
+NEWS_SENTIMENT_SCORER=llm once the gemini proxy is healthy) into
+data/news_sentiment.csv — signal evaluation needs ~30d of history.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

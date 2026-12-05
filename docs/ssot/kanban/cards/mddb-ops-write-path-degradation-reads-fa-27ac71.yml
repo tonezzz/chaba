@@ -1,7 +1,7 @@
 id: mddb-ops-write-path-degradation-reads-fa-27ac71
 title: mddb-ops write-path degradation — reads fast, deletes hang on :11026 (delete-batch/deleteWhere timeouts)
-column: doing
-updated: 2026-12-05 19:01
+column: done
+updated: 2026-12-05 19:21
 priority: high
 tags:
 - mddb
@@ -86,14 +86,63 @@ comms:
   from: devin
   text: 'Dispatch started: locating MDDB-ops runbooks/scripts and checking idc03 read-only diagnostics before any
     safe probe.'
+- at: 2026-12-05 19:09
+  from: devin
+  text: 'Diagnosis complete (read-only + throwaway probe). DELETE path is structurally slow on :11026, not wedged:
+    /v1/delete-batch loops one bbolt tx+freelist-sync+index cleanup PER DOC on an 18.7G DB (FREELIST_SYNC=true,
+    host-logs 330k docs/1.66M meta idx). Probe: delete-batch 31 docs = 57s on :11026 vs 9.8s :11023, 0.8s :11027,
+    0.16s :11025 — reads unaffected (~5ms). Proximal load = the 475k host-logs drain still running on idc03 (320k
+    done, ~4/s, ETA ~11h); it owns the single bbolt writer so retentio'
+- at: 2026-12-05 19:16
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-190113-mddb-ops-write-path-degradatio no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-05 19:16
+  from: chaba
+  text: 'merge-sweep: merged 9df3f572 (dispatch/20261205-190113-mddb-ops-write-path-degradatio from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-190113-mddb-ops-write-path-degradatio.md)
+    — auto-closed'
+- at: 2026-12-05 19:16
+  from: local
+  text: 'pub milestone: card verified: mddb-ops-write-path-degradation-reads-fa-27ac71 on idc03 — merged 9df3f572
+    (dispatch/20261205-190113-mddb-ops-write-path-degradatio from con01) -> origin/master — verified — auto- — merged
+    9df3f572 (dispatch/20261205-190113-mddb-ops-write-path-degradatio from con01) -> origin/master — verified —
+    auto-closed [evt-b6893351cff2ea9e]'
+- at: 2026-12-05 19:16
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-190113-mddb-ops-write-path-degradatio,
+    branch dispatch/20261205-190113-mddb-ops-write-path-degradatio on con01'
+- at: 2026-12-05 19:21
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 19:21
+  from: chaba
+  text: 'session-end checkpoint fc3e3ea4: 2 leftover file(s) committed'
+- at: 2026-12-05 19:21
+  from: chaba
+  text: banked 397 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 19:21
+  from: chaba
+  text: pushed dispatch/20261205-190113-mddb-ops-write-path-degradatio to origin
+- at: 2026-12-05 19:21
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261205-190113-mddb-ops-write-path-degradatio - not something
+    we can merge — close will block until merged'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 19:16
+  verified: true
 claim:
   since: 2026-12-05 18:59
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 19:16
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-190113-mddb-ops-write-path-degradatio.md

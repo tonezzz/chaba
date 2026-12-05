@@ -253,6 +253,9 @@ def run_source(src, render_dir, repo_root, errors, warnings):
         path = os.path.expanduser(src.get("file", ""))
         try:
             doc = load_yaml(path) or {}
+        except FileNotFoundError:
+            warnings.append(f"immediate {src.get('file')}: missing — section renders empty")
+            return []
         except Exception as e:
             errors.append(f"immediate {src.get('file')}: {e}")
             return []
@@ -296,6 +299,9 @@ def run_source(src, render_dir, repo_root, errors, warnings):
         path = os.path.expanduser(src.get("file", ""))
         try:
             doc = load_yaml(path) or {}
+        except FileNotFoundError:
+            warnings.append(f"recent-events {src.get('file')}: missing — section renders empty")
+            return []
         except Exception as e:
             errors.append(f"recent-events {src.get('file')}: {e}")
             return []

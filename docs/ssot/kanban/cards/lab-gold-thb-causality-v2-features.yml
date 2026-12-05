@@ -1,0 +1,27 @@
+id: lab-gold-thb-causality-v2-features
+title: 'Lab v2: sentiment + institutional features for gold/THB/USD model'
+brief: >-
+  Extend the rebuilt gold lab (gold-thb-usd-lab daily job, live
+  2026-12-06) with non-price features. News sentiment is already
+  collecting (data/news_sentiment.csv, lexicon scorer); still needed:
+  CFTC COT managed-money positioning (weekly, free), DXY/TIPS yields,
+  and the sentiment-vs-THB signal integration test once ~30d of
+  sentiment history exists. Also flip NEWS_SENTIMENT_SCORER=llm when
+  the gemini proxy (:4000) recovers — it timed out 2026-12-05.
+column: backlog
+lab:
+  hypothesis: >-
+    news sentiment and/or COT positioning add directional accuracy
+    beyond the THB->XAU causality signal
+  metric: >-
+    sentiment-gated or sentiment-augmented variant beats 58.2% OOS
+    baseline on score_window
+  review_by: '2027-01-15'
+note: >-
+  Parent: lab-gold-thb-causality (done). Infra landed 2026-12-05:
+  collect.py (Yahoo daily, 6 series), news_sentiment.py, .venv on
+  tony-dell, ssot.jobs gold-thb-usd-lab daily 06:30. Fresh baseline:
+  Granger THB->XAU F=33 p~0; walk-forward Sharpe 1.64 vs BH 0.57;
+  score_window last-30 56.7% (metric not met). COT source:
+  cftc.gov deafut.txt contract 088691 GOLD.
+updated: '2026-12-05'

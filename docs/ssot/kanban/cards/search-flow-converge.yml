@@ -1,0 +1,62 @@
+id: search-flow-converge
+title: Stable cross-source search flow — index convergence, freshness audit, findings cache
+column: backlog
+updated: 2026-12-05 19:36
+brief: 'Make the multi-source find flow stable: converge producer tooling via Ansible, audit index freshness read-only,
+  durable findings cache. Ansible converges plumbing; it does not run searches.'
+priority: medium
+tags:
+- ansible
+- search
+- indexes
+- info-find
+spec: 'CONTEXT (verified 2026-12-05, Noble Park Zone A find): ad-hoc finds today span MDDB collections, SSOT grep,
+  gdrive rclone, ~/hotmail-meta.jsonl (tony-dell, 77k msgs), gdrive:bank-statements/index/*.jsonl, ~/bank-harvest/pdf-index.db
+  (SQLite FTS over statement PDFs), kanban board-api. Each source has (or is getting, per gmail-statement-service/OPS-1797)
+  a durable index — but nothing verifies freshness/coverage before a search trusts them, tooling versions drift
+  per host, and query findings die in ~/.cache/devin/info-find session dirs.
+
+
+  DESIGN — three layers, Ansible only on the first two:
+
+
+  1. CONVERGE (ansible/playbooks/search-index-converge.yml, mutating, gated): declare per-host search substrate
+  — scripts/ops/{hotmail-scan,bank-harvest,bank-pdf-index,bank-alert-index,gmail-index}.py at repo-current rev,
+  ~/.config/secrets slots via secrets-converge.yml (names only), rclone gdrive: remote present, ~/bank-harvest venv.
+  --check --diff first; ansible-run.sh ledger; card_id on apply.
+
+
+  2. AUDIT (ansible/playbooks/search-index-audit.yml, READ-ONLY, schedulable): per-host probes — hotmail-meta.jsonl
+  age+rows, pdf-index.db doc count + newest path, bank-alerts JSONL growth, gdrive index/*.jsonl freshness (rclone
+  lsjson), MDDB /health + collection counts. Emits durable artifact reports/ansible-benchmark/search-index-audit/<ts>/
+  like ada-ocb-audit; nonzero exit on stale beyond SLO (proposed: meta sweep <35d, pdf-index <8d, gdrive index <8d).
+  This is the ''stable'' guarantee — detect stale index BEFORE trusting a find.
+
+
+  3. FINDINGS CACHE (NOT ansible-owned data): (a) ship info-find audit.ndjson + query log to gdrive:search-index/findings/
+  (rclone copyto in the same timer that refreshes indexes, or a tiny systemd unit rendered via ssot.jobs.yml); (b)
+  optionally an MDDB collection search-findings for semantic recall of past finds; (c) ansible''s only role = converge
+  the dirs/timer/retention GC job (e.g. 90d TTL on raw session caches, findings kept).
+
+
+  DEPENDENCIES: gmail-statement-service card (backlog) covers the Gmail lane producers — this card consumes its
+  outputs, do not duplicate. bank-pdf-index.db currently tony-dell-local; decide whether idc03 replica is wanted
+  (phase 2, needs card request to Tony if so — it holds bank PII).
+
+
+  DONE WHEN: search-index-audit.yml runs --check clean on declared hosts, one gated converge run lands tooling at
+  repo rev, and a findings-sync step puts info-find audit logs on gdrive where any host/agent can read them.'
+ref: OPS-1843
+comms:
+- at: 2026-12-05 19:33
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-05 19:36
+  from: devin
+  text: 'PLAN UPDATE 2026-12-05 (Tony ask: "use ansible to search in parallel too?") — verdict: yes, but the parallelism
+    belongs in a search orchestrator script, not in Ansible task fan-out. Revised layer 3:
+
+
+    3a. SEARCH FAN-OUT (new): scripts/search/fanout.py (or extend info-find.mjs) — one query -> concurrent probes
+    across sources: MDDB FTS/semantic (idc03 HTTP), gdrive:bank-statements/index/*.jsonl + _manifest.jsonl (rclone),
+    ~/hotmail-meta.jsonl + ~/bank-harvest/pdf-index.db (tony-dell, via ssh or pos'

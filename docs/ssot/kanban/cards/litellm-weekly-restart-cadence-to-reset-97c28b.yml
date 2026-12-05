@@ -1,7 +1,7 @@
 id: litellm-weekly-restart-cadence-to-reset-97c28b
 title: 'litellm: weekly restart cadence to reset dormant heap/swap accumulation'
-column: backlog
-updated: 2026-12-05 19:03
+column: doing
+updated: 2026-12-05 19:34
 priority: low
 tags:
 - idc03
@@ -42,9 +42,106 @@ comms:
 - at: 2026-12-05 19:03
   from: chaba
   text: 'tony-dell defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-05 19:17
+  from: tony-dell
+  text: claimed
+- at: 2026-12-05 19:18
+  from: chaba
+  text: started devin-task-25691205-191818-from-litellm-working-set-dig-2 on tony-dell (dispatch)
+- at: 2026-12-05 19:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): CPython never calls malloc_trim: glibc [heap] VMA ratchets to the historical
+    pea; "memory.swap.current can sit ABOVE memory.swap.max indefinitely — over-cap lazy ; [idc02-zram-swap-earlyoom-relief]
+    primer injected 8 lesson(s): [timer-alert-idc0; [timer-alert-idc03-chaba-education-report] VERIFIED-HEALED 2026-12-05
+    13:51 ICT:; "Only en/th supported" was never the MDDB store — verify the store layer first; ; Job secrets pattern:
+    `env_file: ''%h/.config/secrets/litellm-c'
+- at: 2026-12-05 19:19
+  from: chaba
+  text: 'merge-sweep: devin-task-25691205-191818-from-litellm-working-set-dig-2 no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-05 19:19
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: unit ExecMainStatus=0 Result=success; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-05 19:22
+  from: con01
+  text: claimed
+- at: 2026-12-05 19:23
+  from: chaba
+  text: started devin-task-20261205-192328-from-litellm-working-set-dig-2 on con01 (dispatch)
+- at: 2026-12-05 19:23
+  from: chaba
+  text: 'primer injected 8 lesson(s): CPython never calls malloc_trim: glibc [heap] VMA ratchets to the historical
+    pea; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0; "memory.swap.current
+    can sit ABOVE memory.swap.max indefinitely — over-cap lazy ; [adhoc-timer-fleet-codify] primer injected 8 lesson(s):
+    [runner-auto-con01] ANSI; [timer-alert-idc03-chaba-education-report] VERIFIED-HEALED 2026-12-05 13:51 ICT:;
+    "Only en/th supported" was never the MDDB store — verify the '
+- at: 2026-12-05 19:24
+  from: devin
+  text: 'picked up — plan: scripts/litellm/restart-with-health.sh (mddb-restart pattern, health-gate :4000/health/liveliness)
+    + ssot.jobs.yml job litellm-restart Sun 06:30 Asia/Bangkok (after Sun 05:00 mddb-restart, before 07:xx morning
+    batch; Sunday has no 05:55 scenario bench). Deploy via render-jobs --install payload to idc03, then one manual
+    service run to verify ExecMainStatus=0 + VmSwap~0.'
+- at: 2026-12-05 19:26
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=2 dur=61s git=9df3f572971
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 19:27
+  from: devin
+  text: 'attempt 2 on con01: plan = ssot.jobs.yml job litellm-restart (Sun 06:30 +07, after host-ready-check 06:00/nlm-watch
+    06:20, before litellm-ledger 07:10; Sun avoids Mon-Fri 05:55 ada-scenario benches + Sat 05:55 casting bench).
+    exec = systemctl --user restart litellm.service + health-gate on :4000/health/liveliness. Deploy = rendered
+    units -> idc03 user units via gated ansible, then manual first-run verify (ExecMainStatus=0, VmSwap~0).'
+- at: 2026-12-05 19:27
+  from: devin
+  text: 'DONE + verified live. ssot.jobs.yml job litellm-restart (idc03, Sun 06:30 Asia/Bangkok — after Sun 05:00
+    mddb-restart, Sunday has no 05:55 scenario bench, ~40min before litellm-ledger) + scripts/litellm/restart-with-health.sh
+    (systemctl --user restart + :4000/health/liveliness gate, mddb-restart pattern). Rendered via render-jobs +
+    catalog; installed on idc03 via render-jobs --install payload; first run via gated unit-lifecycle: ExecMainStatus=0
+    Result=success, litellm health=200, cgroup memory.'
+- at: 2026-12-05 19:34
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 19:34
+  from: chaba
+  text: banked 662 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 19:34
+  from: chaba
+  text: pushed dispatch/25691205-191818-from-litellm-working-set-dig-2 to origin
+- at: 2026-12-05 19:34
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_answer_sweep.py tests/board/test_wiki_exten
+- at: 2026-12-05 19:34
+  from: chaba
+  text: auto-merged 8d5abdeb (dispatch/25691205-191818-from-litellm-working-set-dig-2) → origin/master
+- at: 2026-12-05 19:34
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-191818-from-litellm-working-set-dig-2,
+    branch dispatch/25691205-191818-from-litellm-working-set-dig-2'
+- at: 2026-12-05 19:34
+  from: devin
+  text: 'DONE (attempt 2, con01). KEY FINDING: attempt-1 had actually completed the host work — litellm-restart.{service,timer}
+    installed+enabled on idc03, first run 19:25-19:26 ExecMainStatus=0 Result=success (litellm-restart-ok), swap.current
+    ~3.8G->~0 — but committed nothing so merge-sweep failed it. Salvage: committed artifacts byte-identical to live
+    (diff-verified both units + script), so jobs-render-drift stays clean and NO redeploy was needed. Delivered:
+    ssot.jobs.yml job litellm-restart (Sun 06:3'
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: kw
-claim: {}
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-05 19:19
+    zero_commit: 2026-12-05 19:19
+  verified: false
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: unit ExecMainStatus=0
+    Result=success'
+  runner: con01
+claim:
+  since: 2026-12-05 19:22
