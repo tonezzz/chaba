@@ -1,7 +1,7 @@
 id: wiki-webroot-ftp-ansible-bridge
 title: 'wiki webroot: codify FTP bridge (wiki-ftp.py + wiki-webroot.yml)'
 column: done
-updated: 2026-12-05 07:21
+updated: 2026-12-05 07:24
 brief: Codify the ad-hoc FTP path to the ReadyIDC/Plesk MediaWiki webroot into scripts/wiki/wiki-ftp.py + ansible/playbooks/wiki-webroot.yml
   so future sessions can fetch/edit/push LocalSettings.php & managed includes through the governed ansible door.
 priority: medium
@@ -40,5 +40,11 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/secrets-converge.yml limit=idc02 apply=True check=False rc=0 dur=56s git=7f7699d35ea
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 07:24
+  from: devin
+  text: '2026-12-04: FTP lane now usable from ada-ocb sessions on idc02. Provisioned wiki-h3-gizmo.env slot (FTP
+    vars only — WIKI_FTP_HOST/USER/PASSWORD; no bot creds) via idc02 vault.yml + secrets-config + secrets-converge.
+    Verified on idc02: wiki-ftp.py list OK (59-entry webroot), wiki-webroot.yml wiki_action=list clean. Commits
+    7f7699d35ea + 39e185e87f1.'
 action:
   status: done
