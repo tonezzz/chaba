@@ -1,0 +1,24 @@
+id: timer-health-converge-service-blindspot
+title: timer-health-converge probes only .timer units — job failures land on .service, invisible to it
+column: backlog
+updated: 2026-12-05 09:48
+brief: 'Found 2026-12-05 during timer-alert coverage sweep: playbook probes ''systemctl list-units --type=timer
+  --state=failed'' but timer-triggered job failures mark the .service unit failed while the .timer stays active
+  — so the converge playbook saw ZERO failures while idc02/idc03 had 15+ failed .service units (mddb-embed outage
+  fallout, kanban-commit divergence, embed-lane-banks). ALSO: --check mode skips ALL tasks (probe uses shell module
+  which doesn''t support check mode) — the documented ''--check --diff'' usage produces an empty run. Fix: probe
+  --state=failed without --type filter (or type=service,'
+priority: medium
+tags:
+- ansible
+- timers
+- monitoring
+spec: 'Evidence: ansible-playbook playbooks/timer-health-converge.yml --check --diff on tony-dell 2026-12-05 ~09:0x
+  ICT = 9 skipped tasks x 7 hosts, zero data. Direct probe ''systemctl --user list-units --state=failed'' on idc02
+  = ada-ocb-eval/embed-lane-banks/jev-retrain/wp-backup-pull.timer; idc03 = 12 units incl kanban-commit.service.
+  Root outage was mddb-embed.service dead on idc02 since Dec 03 (card SYS-1775, fixed).'
+ref: AUD-1782
+comms:
+- at: 2026-12-05 09:48
+  from: tony
+  text: card captured via board-api
