@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/ada-ocb-verify.yml",
+  "slug": "ansible-playbooks-ada-ocb-verify-yml",
+  "audited_at": "2026-12-05T08:45:00+07:00",
+  "auditor": "devin",
+  "verdict": "conformant",
+  "purpose": "Read-only contract gate for the OpenChamber pane: probes ocb_pane hosts + public edge, asserts the declared contract from inventory/group_vars/ocb_pane.yml cross-checked against ssot.audit.hosts.yml pins, and always emits benchmark evidence.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Pure read-only verify stage per prep-plan-apply-verify: nonzero exit names the failing assertion, never a silent ok.",
+    "Emits artifacts under the canonical reports/ansible-benchmark/<playbook>/<ts>/ contract (summary.yml + per-host yml via tasks/benchmark-report-write.yml) matching artifact_contract in ssot.ansible-change-procedure.yml.",
+    "board_notify defaults false; optional board-api comment path (tasks/board-api-comment.yml) follows the 'short summary + fp + artifact path, no bulky logs' rule.",
+    "Contract pins live in inventory/group_vars/ocb_pane.yml with dated provenance comments (OPS-1424, DEV-1567); strict-role gating means fallback drift is reported not fatal — matches host-roles primary/fallback semantics.",
+    "Unreachable/--limit-excluded hosts are reported as unreachable evidence rather than silently dropped.",
+    "ansible-playbook --syntax-check: clean."
+  ],
+  "drift_or_risk": "None found.",
+  "followups": [],
+  "evidence": "ansible --syntax-check pass; artifact paths tasks/benchmark-report-write.yml and tasks/board-api-comment.yml verified present under ansible/playbooks/tasks/."
+}
