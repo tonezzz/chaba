@@ -1,0 +1,74 @@
+id: jev-stack-relocation-eval
+title: Evaluate moving jev decision stack (jevos :8017 + open-jev :8777) off memory-pressured idc02
+column: backlog
+updated: 2026-12-05 15:27
+brief: 'MEM-1812 follow-up: idc03 already runs dual-active jevos — evaluate flipping consumers idc02->idc03 and
+  whether dormant open-jev (3.4G) should be retired vs relocated. Read-only; output = recommendation + migration
+  plan.'
+priority: medium
+tags:
+- idc02
+- jev
+- capacity
+- dispatch
+spec: 'Goal: evaluate relocating the jev decision stack off idc02 (memory-pressure follow-up to MEM-1812, whose
+  report is merged at docs/ssot/jobs/infrastructure/2026-12-05-idc02-memory-pressure.yml). READ-ONLY analysis +
+  written recommendation — no service moves, no restarts, no config changes. The actual migration becomes a separate
+  gated card after Tony picks a host.
+
+
+  Topology (verified 2026-12-05, confirm before relying):
+
+  - jevos.service on idc02 — /v1/systemone decision service on tailnet :8017, 2G memcg ceiling, ~1.95G RSS, kernel-OOM-killed
+  once 10:39. This is the PRODUCTION lane classifier: scripts/board/dispatch_repos.py JEVOS default = http://100.123.163.11:8017,
+  JEV_LANE=1 on idc02 runner-agent, job jev-lane-probe (ssot.jobs.yml) probes idc02:8017 hourly, scripts/jev/lane-classify-probe.py
+  + card-triage.py consume it.
+
+  - CRITICAL: ssot.audit.hosts.yml notes a SECOND jevos already RUNNING on idc03 :8017 since 2026-12-05 04:30 (dual-active,
+  OPS-1511 swap target) — verify it''s actually healthy and serving before treating idc03 as the move target.
+
+  - open-jev.service on idc02 — gemma-3-4b-it torch CPU, ~3.4G RSS + ~1G swap, up since Nov-27, ''dormant'' per
+  ssot.model-routing.yml. Serves :8777 per ssot.host-capacity.yml (confirm the port/consumer map — ssot may have
+  drifted).
+
+  - jev-student :8778 is a SEPARATE lane already on tony-omen (gemma-3-1b) — not part of this move unless evidence
+  says otherwise.
+
+
+  Investigate:
+
+  1. Consumer map: grep the repo + live units/env for :8017 and :8777 references (dispatch_repos.JEVOS_URL, JEV_LANE
+  env, systemd unit Environment=, scripts/jev/*, ssot.jobs.yml exec lines, board-api env). List every consumer and
+  whether it pins idc02 by IP or uses env override.
+
+  2. open-jev demand: is :8777 actually called by anything (jevos internals, orch-bench, probes)? If zero consumers
+  -> recommend RETIRE not move (declared-or-dead). Check ssot.model-routing.yml ''dormant'' claim against live connection
+  logs if available.
+
+  3. idc03 capacity check for absorbing jevos permanently: current load/mem (it already runs the same unit — the
+  marginal cost may be ~zero), plus whether ''near-saturated, do not grow'' guidance still holds.
+
+  4. If open-jev must be preserved: rank targets — con01 (8c/23G, 6.3G avail, DR-absorber role conflict, ~189ms
+  EU latency — fine for queue-time calls?), tony-omen (12c/31G but ~5G avail, GTX1650 4GB GPU could offload gemma-3-4b
+  to VRAM — check CUDA/ROCm reality for torch build), idc03 (already dual jevos but near-saturated). tony-dell is
+  failover reserve — exclude unless nothing else fits.
+
+  5. Failure-mode note: jevos flapping = lane classification falls back to ''devin'' default per classify_lane —
+  quantify blast radius if the lane is down during a move.
+
+
+  Deliverable: card comms verdict + docs/ssot/jobs/infrastructure/<date>-jev-relocation-eval.yml with consumer table,
+  retire-vs-move verdict for open-jev, recommended target host with reasoning, and a stepwise migration plan (dual-run
+  -> flip JEVOS_URL -> verify -> stop idc02 copy) for the follow-up card. board-api is the only card write door;
+  no host mutations.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+ref: OPS-1825
+comms:
+- at: 2026-12-05 15:27
+  from: devin
+  text: card captured via board-api
