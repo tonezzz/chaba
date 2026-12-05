@@ -1,7 +1,7 @@
 id: wiki-webroot-ftp-ansible-bridge
 title: 'wiki webroot: codify FTP bridge (wiki-ftp.py + wiki-webroot.yml)'
 column: done
-updated: 2026-12-05 07:24
+updated: 2026-12-05 09:51
 brief: Codify the ad-hoc FTP path to the ReadyIDC/Plesk MediaWiki webroot into scripts/wiki/wiki-ftp.py + ansible/playbooks/wiki-webroot.yml
   so future sessions can fetch/edit/push LocalSettings.php & managed includes through the governed ansible door.
 priority: medium
@@ -46,5 +46,12 @@ comms:
     vars only — WIKI_FTP_HOST/USER/PASSWORD; no bot creds) via idc02 vault.yml + secrets-config + secrets-converge.
     Verified on idc02: wiki-ftp.py list OK (59-entry webroot), wiki-webroot.yml wiki_action=list clean. Commits
     7f7699d35ea + 39e185e87f1.'
+- at: 2026-12-05 09:51
+  from: devin
+  text: '2026-12-05 follow-through: (1) SECURITY — remote .bak.* files in webroot were publicly downloadable (DB
+    creds + wgSecretKey exposed ~8d); all 20 fetched local + deleted, push backups now controller-local only (be14c708d59).
+    Rotation tracked in SEC-1778. (2) FULL migration — all custom config moved into LocalSettings.h3-hardening.php.j2;
+    live LocalSettings.php is now a 175-line secrets+boilerplate skeleton (ee86800374f). Verified: api.php 200,
+    all 7 namespaces, 20 extensions, OIDC login button re'
 action:
   status: done
