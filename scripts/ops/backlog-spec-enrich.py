@@ -56,6 +56,7 @@ import yaml  # noqa: E402
 import gemini_rest  # noqa: E402
 import litellm_chat  # noqa: E402
 import card_io  # noqa: E402
+import dispatch_repos  # noqa: E402
 
 CARD_DIR = Path(os.environ.get(
     "CARD_DIR",
@@ -72,6 +73,28 @@ SECRET_FILES = [os.path.expanduser("~/.config/secrets/mddb-gemini.env"),
                 os.path.expanduser("~/.config/secrets/gemini-keys.env")]
 PRIOR = {"high": 0, "medium": 1, "low": 2}
 
+HOSTS = ("tony-dell", "idc02", "idc03", "tony-omen", "tony-macbook",
+         "mn01", "con01")
+
+
+def repo_directory() -> str:
+    """Repo pick-list for the spec prompt — built from
+    dispatch_repos.repo_domains() so the whitelist, domains, and
+    keyword hints can never drift from the dispatch layer. Each line:
+    `name — domain (keywords: ...)`."""
+    lines = []
+    domains = dispatch_repos.repo_domains()
+    for name in sorted(domains):
+        d = domains[name]
+        dom = d.get("domain") or "unclassified"
+        kws = ", ".join(d.get("keywords") or [])
+        line = f"  {name} — {dom}"
+        if kws:
+            line += f"  [keywords: {kws}]"
+        lines.append(line)
+    return "\n".join(lines) if lines else "  (none registered)"
+
+
 PROMPT = """You are writing a dispatch spec for a kanban card in a personal
 infra system (Chaba board). Cards dispatch to agents; a good spec lets a
 runner produce a verifiable done-condition without conversation context.
@@ -86,11 +109,14 @@ Card:
 
 Decide ONE:
 - "spec"  — you can draft a concrete spec now. Write: goal, host/repo
-  (hosts: tony-dell, idc02, idc03, tony-omen, tony-macbook, mn01, con01;
-  repos: chaba, ada-voice, sunsynk-card, mddb-fork, gods-eye-view),
+  (hosts: {hosts}; pick the repo whose domain/keywords match the card —
+  the directory below is the COMPLETE whitelist, do not invent repos),
   constraints, and a testable done-condition. 3-6 sentences of plain
   text. Only assert facts present in the card/context — never invent
-  hostnames, paths, or decisions.
+  hostnames, paths, or decisions. If no repo clearly matches, say so in
+  the spec instead of asking which repo to use.
+  Repo directory:
+{repos}
 - "ask"   — a materially different direction needs the owner. Write a
   short ask (one paragraph, current-state context) plus 2-4 options with
   a ★ on the recommended one. Options must be ACTIONABLE OUTCOMES the
@@ -239,7 +265,8 @@ def main() -> int:
         prompt = PROMPT.format(
             cid=cid, title=c.get("title") or "", note=c.get("note") or "",
             tags=", ".join(str(t) for t in (c.get("tags") or [])),
-            comms=comms or "  (none)")
+            comms=comms or "  (none)",
+            hosts=", ".join(HOSTS), repos=repo_directory())
         try:
             res = _enrich_json(prompt, cid, key)
         except Exception as e:

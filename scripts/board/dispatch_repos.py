@@ -98,6 +98,102 @@ def canon_repo(name: str) -> str:
     return REPO_ALIASES.get(name or "", name or "")
 
 
+# --- repo domain registry (dispatch-repos-ownership-and-routing-ssot) --
+# One-line domain + keyword routing hints per whitelisted repo so spec
+# writers (backlog-spec-enrich) and humans pick the right repo instead
+# of asking "which repo?". Keys cover BUILTIN_REPOS + the canonical
+# scripts/devin/dispatch-repos.conf names — tests assert the three stay
+# in sync. Human/SSOT mirror: docs/ssot/infrastructure/ssot.repos.yml.
+# REPO_TESTS stays the merge-gate table; REPO_ALIASES the name-alias
+# table — this registry is routing metadata only, it grants nothing.
+REPO_META = {
+    "chaba": {
+        "domain": "fleet ops — kanban board, dispatch runners, SSOT "
+                  "docs, ansible, dashboards, host services, scripts",
+        "keywords": ["kanban", "card", "board", "dispatch", "runner",
+                     "ssot", "host", "service", "timer", "ansible",
+                     "deploy", "dashboard", "caddy", "tailscale",
+                     "systemd", "journal", "log shipper", "backup",
+                     "worktree", "merge", "job", "cron", "mn01",
+                     "idc02", "idc03", "tony-dell", "tony-omen"],
+        "description": "Chaba — the personal infra repo: kanban cards "
+                       "and board-api, dispatch/runner tooling, SSOT "
+                       "registry, ansible fleet config, web apps.",
+    },
+    "ada-voice": {
+        "domain": "Ada voice assistant — realtime voice backend, PWA, "
+                  "tools, memory banks, voice benchmarks",
+        "keywords": ["ada", "voice", "pwa", "realtime", "gemini live",
+                     "transcript", "tool call", "backend", "wake word",
+                     "tts", "stt", "session", "ada-cms", "lesson",
+                     "education", "bench"],
+        "description": "ada-voice — Ada's voice assistant: realtime "
+                       "speech backend, browser PWA, tool surface, "
+                       "session/transcript pipeline.",
+    },
+    "mddb-fork": {
+        "domain": "MDDB — memory/document database fork powering "
+                  "collections, search, CMS content plane",
+        "keywords": ["mddb", "memory", "collection", "embed",
+                     "vector", "search", "cms page", "report",
+                     "chaba-lessons", "devin-handoff", "ingest",
+                     "corpus"],
+        "description": "mddb-fork — the MDDB fork: document/memory "
+                       "store with collections and /v1/search that "
+                       "backs ada-cms-pages, chaba-lessons, and the "
+                       "lesson/handoff mirrors.",
+    },
+    "sunsynk-card": {
+        "domain": "Home Assistant — Sunsynk inverter power-flow "
+                  "Lovelace card",
+        "keywords": ["sunsynk", "inverter", "solar", "power flow",
+                     "home assistant", "lovelace", "ha card", "pv",
+                     "battery", "grid"],
+        "description": "sunsynk-card — Home Assistant custom card "
+                       "rendering Sunsynk inverter power-flow data.",
+    },
+    "gods-eye-view": {
+        "domain": "GEV — globe/map visualization app (map, voice, "
+                  "tours lanes)",
+        "keywords": ["gev", "gods-eye", "globe", "map", "3d",
+                     "visualization", "tour", "flyover", "cesium",
+                     "leaflet", "layers"],
+        "description": "gods-eye-view — the GEV map/globe app; work "
+                       "lands in gev-map/gev-voice/gev-tours lanes.",
+    },
+}
+
+
+def repo_domain(name: str) -> dict:
+    """Routing metadata for one repo ({} when unregistered)."""
+    return REPO_META.get(canon_repo(name) or "", {})
+
+
+def repo_domains() -> dict:
+    """name -> {path, default_branch, domain, keywords, description}
+    for every repo the dispatch layer knows — repos.conf ∪ BUILTIN_REPOS
+    ∪ REPO_META. The clean repo-domain map spec writers route on."""
+    out = {}
+    for name, ent in repos().items():
+        meta = REPO_META.get(canon_repo(name) or "", {})
+        out[name] = {
+            "path": str(ent.get("path") or ""),
+            "default_branch": ent.get("default_branch") or "",
+            "domain": meta.get("domain", ""),
+            "keywords": list(meta.get("keywords") or []),
+            "description": meta.get("description", ""),
+        }
+    for name, meta in REPO_META.items():
+        out.setdefault(name, {
+            "path": "",
+            "default_branch": "",
+            "domain": meta.get("domain", ""),
+            "keywords": list(meta.get("keywords") or []),
+            "description": meta.get("description", ""),
+        })
+    return out
+
+
 def canon_host(name) -> str:
     """Canonical host key — SSOT/card pins use `tony_omen` while
     nodename/RUNNER_HOST use `tony-omen`; compare in one form."""
@@ -1887,6 +1983,8 @@ REPO_TESTS = {
               "tests/board/test_runner_tooling_contract.py "
               "tests/board/test_stalled_claim_lifecycle.py "
               "tests/ops/test_conformance_frontier.py "
+              "tests/board/test_dispatch_repos_registry.py "
+              "tests/ops/test_backlog_spec_enrich.py "
               "tests/test_ssot_validate_refs.py "
               "-x -q",
               "timeout": 240},
