@@ -1,8 +1,8 @@
 id: emergency-watchdog-autonomous-local-thre-941ad9
 title: 'emergency-watchdog: autonomous local threshold responder per host (load/mem/disk/mddb-stall -> local brake
   + alert)'
-column: backlog
-updated: 2026-12-05 13:16
+column: doing
+updated: 2026-12-05 13:19
 priority: high
 tags:
 - emergency
@@ -64,7 +64,9 @@ spec: 'AUTONOMOUS emergency response — the piece emergency-brake (OPS-1796) ca
 action:
   type: dispatch
   lane: free_lane
-  status: queued
+  status: running
+  runner: con01
+  attempts: 1
 ref: OPS-1798
 comms:
 - at: 2026-12-05 13:07
@@ -93,4 +95,8 @@ comms:
 - at: 2026-12-05 13:16
   from: chaba
   text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
-claim: {}
+- at: 2026-12-05 13:19
+  from: con01
+  text: claimed
+claim:
+  since: 2026-12-05 13:19
