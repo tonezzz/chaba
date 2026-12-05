@@ -1,0 +1,71 @@
+title: Exclude kanban cards from SSOT bloat checks entirely
+card: ssot-optimize-gate-whack-a-mole-kanban-c-df8fae
+date: 2026-12-05
+decision: option (a) — validator-level exclusion for all card bloat checks
+
+context:
+  problem: >-
+    PR #307's validate job failed on "kanban/cards/<id>.yml: Bloat: NNN lines
+    exceeds hard threshold of 750" warnings that were absent from the PR
+    baseline. kanban-commit on idc03 keeps appending card comms, so any card
+    crossing 750 lines after a PR branched becomes fresh debt in the merge
+    ref. The 2026-11-25 fix removed review-threshold card warnings but left
+    the hard threshold as a gate; append-only comms made that threshold race
+    every PR.
+  options_considered:
+    a: >-
+      CHOSEN — exclude kanban/cards/*.yml from all bloat checks in
+      scripts/ssot-validate-all.mjs. Card YAML is board data mutated by
+      board-api, not SSOT prose debt; comms are append-only audit history.
+    b: >-
+      rejected — auto-archive or trim comms past the threshold. Loses audit
+      history and conflicts with card-union merge semantics.
+    c: >-
+      rejected — compare only warnings on PR-touched files. More CI plumbing,
+      still leaves local/pre-commit semantics ambiguous, and does not remove
+      the underlying signal/noise mismatch for board data.
+
+change:
+  scripts/ssot-validate-all.mjs: >-
+    `is_kanban_card` is computed before both threshold blocks, and both the
+    750-line hard checks and 350-line review checks are skipped for
+    `kanban/cards/`. Non-bloat card warnings (Kanban request/review nudges,
+    data-isolation scans) are unchanged.
+  docs/ssot/ssot.file-optimization.yml: >-
+    Updated exemption comments to say bloat checks no longer apply to
+    kanban/cards; retained per-card review_threshold entries for the record.
+  docs/ssot/ssot.file-control.yml: >-
+    Added the kanban/cards bloat exemption to the canonical file-control
+    policy so the threshold docs match validator behavior.
+  tests/test_ssot_validate_all.mjs: >-
+    New node:test regression creates oversized card and non-card SSOT probes,
+    asserting cards emit no Bloat warning while ordinary SSOT files still hit
+    the 750-line hard threshold.
+  .github/workflows/ssot.yml: >-
+    Runs the new validator regression and includes it in workflow path
+    filters.
+
+verification:
+  - "node --test tests/test_ssot_validate_all.mjs — pass"
+  - "node scripts/ssot-validate-all.mjs docs/ssot/kanban/cards/timer-alert-idc03-log-shipper.yml — 4370-line card, 0 warnings"
+  - "node scripts/ssot-validate-all.mjs — full run, 12296 files, 0 errors, 81 warnings"
+  - "python3 scripts/ssot-validate-refs.py — 12302 files, no broken refs"
+  - "node scripts/ssot-optimize.mjs — regenerated warnings contain 0 kanban/cards bloat entries (22 bloat warnings remain, all non-card)"
+  - "node scripts/ssot-validate-all.mjs docs/ssot/ssot.file-control.yml docs/ssot/ssot.file-optimization.yml docs/ssot/jobs/kanban/2026-12-05-ssot-card-bloat-gate-race.yml — pass"
+
+residual_risks:
+  - >-
+    Cards no longer have any line-count backstop. That is intentional for
+    comms growth, but a pathological card could grow without an SSOT bloat
+    warning; board archive/SLA jobs remain the lifecycle control.
+  - >-
+    Existing committed reports/SSOT_OPTIMIZATION_WARNINGS.json may still
+    contain stale card bloat entries until the next full optimize run;
+    extra baseline entries are harmless because the gate only fails on
+    current warnings absent from baseline.
+  - >-
+    Non-bloat kanban warnings remain gated. A post-branch board write can
+    still add a fresh Kanban request-shape/review nudge or data-isolation
+    warning and trip the same baseline race; observed three such warnings
+    during verification. They were left untouched because they signal card
+    hygiene rather than append-only size drift.

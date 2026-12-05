@@ -12,6 +12,7 @@ on:
       - "stacks/con01/cline-kanban/**"
       - "scripts/colab/packs/cline-kanban-nest-bridge/**"
       - "tests/test_cline_kanban_proxy.mjs"
+      - "tests/test_ssot_validate_all.mjs"
       - "tests/ada/test_cline_kanban_nest_bridge.py"
   pull_request:
     branches: [master, main]
@@ -23,6 +24,7 @@ on:
       - "stacks/con01/cline-kanban/**"
       - "scripts/colab/packs/cline-kanban-nest-bridge/**"
       - "tests/test_cline_kanban_proxy.mjs"
+      - "tests/test_ssot_validate_all.mjs"
       - "tests/ada/test_cline_kanban_nest_bridge.py"
 
 jobs:
@@ -42,6 +44,8 @@ jobs:
         run: |
           node --test tests/test_cline_kanban_proxy.mjs
           python3 -m unittest tests.ada.test_cline_kanban_nest_bridge
+      - name: Test SSOT validator bloat exemptions
+        run: node --test tests/test_ssot_validate_all.mjs
       - name: Smoke test mcp-debug server wiring
         run: |
           pip install pyyaml

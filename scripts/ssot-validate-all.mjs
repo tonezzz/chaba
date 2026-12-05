@@ -186,19 +186,18 @@ def validate_one(file_path):
                             errors.append(f'Section {idx}: Duplicate item label: {item["label"]}')
                         item_labels.add(item.get('label', ''))
 
+        # kanban/cards are board data mutated by board-api on every card
+        # write — comms growth is normal traffic, not debt, so bloat checks
+        # don't apply (2026-12-05, ssot-optimize-gate-whack-a-mole-kanban-c-df8fae).
+        is_kanban_card = rel.startswith('kanban/cards/')
         # Bloat thresholds (respect grandfathered exemptions)
-        if rel not in HARD_EXEMPT:
+        if not is_kanban_card and rel not in HARD_EXEMPT:
             if metrics['lines'] > HARD_LINES:
                 warnings.append(f'Bloat: {metrics["lines"]} lines exceeds hard threshold of {HARD_LINES}')
             if metrics['sections'] > HARD_SECTIONS:
                 warnings.append(f'Bloat: {metrics["sections"]} sections exceeds hard threshold of {HARD_SECTIONS}')
             if metrics['items'] > HARD_ITEMS:
                 warnings.append(f'Bloat: {metrics["items"]} items exceeds hard threshold of {HARD_ITEMS}')
-        # kanban/cards are board data mutated by board-api on every card
-        # write — comms growth is normal traffic, not debt, so the advisory
-        # review thresholds don't apply. The 750-line hard threshold above
-        # remains the real gate (2026-11-25, ssot-baseline-board-drift-race).
-        is_kanban_card = rel.startswith('kanban/cards/')
         if not is_kanban_card and rel not in REVIEW_EXEMPT and rel not in HARD_EXEMPT:
             if metrics['lines'] > REVIEW_LINES:
                 warnings.append(f'Bloat: {metrics["lines"]} lines exceeds review threshold of {REVIEW_LINES}')
