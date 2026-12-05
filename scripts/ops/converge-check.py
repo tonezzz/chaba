@@ -175,6 +175,25 @@ CONVERGES = [
      "systemd_governance_apply"),
     ("playbooks/systemd-governance.yml", "tony-macbook",
      "systemd_governance_apply"),
+    # emergency-watchdog.yml converges the per-host autonomous watchdog
+    # (scripts/ops/emergency-watchdog.py + user timer, apply-gated on
+    # emergency_watchdog_apply). Safety infra that can STOP services —
+    # listed in DIGEST_ONLY_PLAYBOOKS so drift is detected + consult-
+    # advised but never auto-applied by this loop.
+    ("playbooks/emergency-watchdog.yml", "idc03",
+     "emergency_watchdog_apply"),
+    ("playbooks/emergency-watchdog.yml", "idc02",
+     "emergency_watchdog_apply"),
+    ("playbooks/emergency-watchdog.yml", "con01",
+     "emergency_watchdog_apply"),
+    ("playbooks/emergency-watchdog.yml", "tony-omen",
+     "emergency_watchdog_apply"),
+    ("playbooks/emergency-watchdog.yml", "tony-dell",
+     "emergency_watchdog_apply"),
+    ("playbooks/emergency-watchdog.yml", "mn01",
+     "emergency_watchdog_apply"),
+    ("playbooks/emergency-watchdog.yml", "tony-macbook",
+     "emergency_watchdog_apply"),
     # deploy-runner-tools.yml converges ~/.local/bin pinned runner tools
     # from scripts/devin/runner-tooling.manifest.json (sha256 pins — the
     # DEV-1728 helper-script surface; copy-only, no apply gate, the copy
@@ -209,6 +228,9 @@ CONVERGES = [
 # reject); the playbook's own guarded converge path owns repair.
 DIGEST_ONLY_PLAYBOOKS = frozenset({
     "playbooks/deploy-runner-tools.yml",
+    # emergency-watchdog can stop service units when its triggers trip —
+    # installing/changing it must never be an unattended auto-apply.
+    "playbooks/emergency-watchdog.yml",
 })
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these

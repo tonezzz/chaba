@@ -23,6 +23,13 @@ Item shape:
 Only cpu_weight/io_weight (+ optional memory_max/oom_preference when a
 class declares them) are rendered — memory caps stay owned by the
 existing 60-idc03-memory.conf / unit.control mechanisms.
+
+`--class-units --host <h>` emits the same plan aggregated for consumers
+that need unit NAMES per class instead of drop-in contents (the
+emergency-watchdog brake lists):
+  {"user":   {"batch": ["a.service", ...], "inference": [...]},
+   "system": {"inference": [...]}}
+Only classes actually declared for the host appear.
 """
 import argparse
 import json
@@ -137,6 +144,18 @@ def plan_host(gov: dict, host_cfg: dict, man=None) -> list:
     return items
 
 
+def class_units(gov: dict, host_cfg: dict, man=None) -> dict:
+    """Aggregate plan_host output into {scope: {class: [units]}}."""
+    out: dict = {}
+    for item in plan_host(gov, host_cfg, man):
+        scope = out.setdefault(item["scope"], {})
+        scope.setdefault(item["class"], []).append(item["unit"])
+    for scope in out.values():
+        for units in scope.values():
+            units.sort()
+    return out
+
+
 def validate(gov: dict, man=None) -> list:
     errs = []
     classes = gov.get("classes") or {}
@@ -175,6 +194,9 @@ def main():
     ap.add_argument("--host", help="ansible inventory hostname")
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--class-units", action="store_true",
+                    help="with --host: emit {scope:{class:[units]}} "
+                         "instead of drop-in items")
     ap.add_argument("--gov", default=str(GOV_SSOT))
     ap.add_argument("--jobs", default=str(JOBS_SSOT))
     args = ap.parse_args()
@@ -198,11 +220,14 @@ def main():
     if args.host:
         cfg = hosts.get(args.host)
         if cfg is None:
-            print("[]")
+            print("{}" if args.class_units else "[]")
             return 0
         cfg = dict(cfg)
         cfg["_ansible_host"] = args.host
-        print(json.dumps(plan_host(gov, cfg, man)))
+        if args.class_units:
+            print(json.dumps(class_units(gov, cfg, man)))
+        else:
+            print(json.dumps(plan_host(gov, cfg, man)))
         return 0
 
     if args.all:

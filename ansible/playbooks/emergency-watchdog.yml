@@ -1,0 +1,203 @@
+---
+# emergency-watchdog.yml — deploy the per-host autonomous emergency
+# watchdog (script + systemd --user timer, every 2 min).
+#
+# Covers the piece emergency-brake (OPS-1796,
+# playbooks/emergency-brake.yml) cannot: the host responds to ITSELF when
+# SSH/ansible is unreachable, load is too high to answer, or nobody is
+# watching. Card emergency-watchdog-autonomous-local-thre-941ad9; builds
+# on OPS-1726 governance classes + OPS-1636 net-wedge watchdog.
+#
+# What lands on each host (all user-scope, no become):
+#   ~/.local/bin/emergency-watchdog.py            the watchdog script
+#   ~/.config/chaba/emergency-watchdog-units.json governance class map
+#     ({user:{batch:[...],inference:[...]}} rendered on the controller
+#     by scripts/systemd-governance.py --class-units --host <h>)
+#   ~/.config/systemd/user/emergency-watchdog.service
+#   ~/.config/systemd/user/emergency-watchdog.timer   (every 2 min)
+#
+# The watchdog NEVER stops datastore/gateway/interactive class units,
+# never rm's files, never restarts the network (net-wedge watchdog's
+# lane). Brake-stopped units STAY STOPPED until their timer refires or
+# `systemctl --user start` — that is deliberate (brake = shed load, not
+# flap) and is stated in every board event it emits.
+# KNOWN GAP v1: system-scope units (tony-dell's ollama.service) are NOT
+# reachable from a user timer — tony-dell's inference brake covers only
+# user units until a become-capable variant exists.
+#
+# Report vs apply: default run renders only (read-only). Mutations need
+# -e emergency_watchdog_apply=true; converge-check runs --check --diff
+# with the var set. The playbook is DIGEST_ONLY in converge-check —
+# safety infra that can stop services is never auto-applied; drift gets
+# carded + consult-advised for human review.
+#
+# Usage (from ansible/, controller = tony-dell):
+#   ansible-playbook playbooks/emergency-watchdog.yml --check --diff \
+#     --limit idc03 -e emergency_watchdog_apply=true
+#   scripts/ansible-run.sh playbooks/emergency-watchdog.yml \
+#     --limit idc03 -e emergency_watchdog_apply=true
+# Manual dry-run on a host (no state/board writes):
+#   ~/.local/bin/emergency-watchdog.py --dry-run
+#
+# Rollback: `systemctl --user disable --now emergency-watchdog.timer`,
+# delete the four deployed paths, `systemctl --user daemon-reload`.
+
+- name: Deploy emergency watchdog (local autonomous host response)
+  hosts: systemd_governed
+  gather_facts: false
+  become: false
+
+  vars:
+    emergency_watchdog_apply: false
+    ew_home: "/home/{{ ansible_user }}"
+    ew_script_src: "{{ playbook_dir }}/../../scripts/ops/emergency-watchdog.py"
+    ew_units_src: >-
+      {{ lookup('pipe', 'python3 ' ~ playbook_dir ~
+         '/../../scripts/systemd-governance.py --class-units --host ' ~
+         inventory_hostname) | from_json }}
+
+  tasks:
+    - name: Skip hosts with no governance declaration
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: not in ssot.systemd-governance.yml —
+          watchdog still deploys but brake lists will be empty
+      when: ew_units_src | length == 0
+
+    - name: Ensure chaba config directory exists
+      ansible.builtin.file:
+        path: "{{ ew_home }}/.config/chaba"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0700"
+      when: emergency_watchdog_apply | bool
+      tags: [dirs]
+
+    - name: Ensure user bin directory exists
+      ansible.builtin.file:
+        path: "{{ ew_home }}/.local/bin"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0755"
+      when: emergency_watchdog_apply | bool
+      tags: [dirs]
+
+    - name: Ensure log directory exists
+      ansible.builtin.file:
+        path: "{{ ew_home }}/var/log"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0755"
+      when: emergency_watchdog_apply | bool
+      tags: [dirs]
+
+    - name: Install emergency-watchdog script
+      ansible.builtin.copy:
+        src: "{{ ew_script_src }}"
+        dest: "{{ ew_home }}/.local/bin/emergency-watchdog.py"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0755"
+      when: emergency_watchdog_apply | bool
+      tags: [script]
+
+    - name: Install governance class map for brake lists
+      ansible.builtin.copy:
+        content: "{{ ew_units_src | to_nice_json }}\n"
+        dest: "{{ ew_home }}/.config/chaba/emergency-watchdog-units.json"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0644"
+      when: emergency_watchdog_apply | bool
+      tags: [units]
+
+    - name: Install emergency-watchdog user service
+      ansible.builtin.copy:
+        dest: "{{ ew_home }}/.config/systemd/user/emergency-watchdog.service"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0644"
+        content: |
+          # Managed by chaba/ansible (playbooks/emergency-watchdog.yml).
+          # Do not edit on host.
+          [Unit]
+          Description=Chaba emergency watchdog — autonomous host self-response
+          After=default.target
+
+          [Service]
+          Type=oneshot
+          ExecStart=%h/.local/bin/emergency-watchdog.py
+          Nice=10
+      when: emergency_watchdog_apply | bool
+      tags: [systemd]
+      register: ew_service_unit
+
+    - name: Install emergency-watchdog user timer (every 2 min)
+      ansible.builtin.copy:
+        dest: "{{ ew_home }}/.config/systemd/user/emergency-watchdog.timer"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0644"
+        content: |
+          # Managed by chaba/ansible (playbooks/emergency-watchdog.yml).
+          # Do not edit on host.
+          [Unit]
+          Description=Run chaba emergency watchdog every 2 minutes
+
+          [Timer]
+          OnBootSec=3min
+          OnUnitActiveSec=2min
+          Persistent=true
+          Unit=emergency-watchdog.service
+
+          [Install]
+          WantedBy=timers.target
+      when: emergency_watchdog_apply | bool
+      tags: [systemd]
+      register: ew_timer_unit
+
+    - name: Reload user systemd when units changed
+      ansible.builtin.command: >-
+        XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user daemon-reload
+      when:
+        - not ansible_check_mode
+        - emergency_watchdog_apply | bool
+        - (ew_service_unit is changed) or (ew_timer_unit is changed)
+      changed_when: true
+      tags: [systemd]
+
+    - name: Enable and start emergency-watchdog timer
+      ansible.builtin.command: >-
+        XDG_RUNTIME_DIR=/run/user/$(id -u)
+        systemctl --user enable --now emergency-watchdog.timer
+      when:
+        - not ansible_check_mode
+        - emergency_watchdog_apply | bool
+      register: ew_timer_enable
+      changed_when: >-
+        'Created symlink' in
+        ((ew_timer_enable.stdout | default('')) +
+         (ew_timer_enable.stderr | default('')))
+      failed_when: false
+      tags: [systemd]
+
+    - name: Report watchdog timer status (read-only)
+      ansible.builtin.command: >-
+        XDG_RUNTIME_DIR=/run/user/$(id -u)
+        systemctl --user is-active emergency-watchdog.timer
+      check_mode: false
+      register: ew_timer_status
+      changed_when: false
+      failed_when: false
+      tags: [status, post_verify]
+
+    - name: Report install status
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: emergency-watchdog.timer
+          {{ ew_timer_status.stdout | default('n/a') }}
+          (apply={{ emergency_watchdog_apply | bool }})
+      tags: [status, post_verify]
