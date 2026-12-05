@@ -1,0 +1,123 @@
+id: 2026-12-05-net-wedge-watchdog
+title: Network wedge watchdog — LAN-dead/tailscale-alive NetworkManager self-heal
+card: net-wedge-watchdog-auto-restart-networkm-35a510
+ref: OPS-1636
+date: 2026-12-05
+host: tony-dell   # controller — the job runs here, never on the wedged host
+dispatch: dispatch-wt-20261205-074544-incident-2026-12-02-mn01-physi
+
+summary: >
+  Scheduled watchdog for the 2026-12-02 mn01 incident class: physical LAN
+  (enp1s0 + wlx8811, same /24) wedged — gateway ping, DNS and TCP to
+  internet all dead, ARP chaos, likely suspend/resume — while tailscale0
+  kept working, so hourly chaba-repo-sync failed until a manual
+  `ansible mn01 -m service -a "name=NetworkManager state=restarted"
+  --become`. The fix was fully remote-capable thanks to the vaulted
+  ansible_become_password in inventory/host_vars/mn01/vault.yml — no
+  sudoers change, no physical access. This job automates detect ->
+  confirm-signature -> restart -> verify on a 15-minute cadence.
+
+incident:
+  date: 2026-12-02
+  host: mn01
+  signature: >
+    LAN+WAN+DNS dead on BOTH physical interfaces (enp1s0 ethernet +
+    wlx8811 wifi, same 192.168.2.0/24, ARP chaos), tailscale0 alive,
+    ssh over tailnet fine. Manual fix: ansible service restart of
+    NetworkManager via vaulted become password.
+
+components:
+  script: scripts/ops/net-wedge-watchdog.py
+  job: docs/ssot/infrastructure/ssot.jobs.yml#net-wedge-watchdog
+  units: systemd/generated/tony_dell/net-wedge-watchdog.{service,timer}
+  alert_card: net-wedge-watchdog   # board-api card, created on first event
+  state: ~/.local/state/net-wedge-watchdog/state.json   # NET_WEDGE_STATE
+
+how_it_works:
+  probe: >
+    One ssh call per host over tailscale (MagicDNS 100.x — the same
+    address ansible uses). Remote sh snippet reports gw:/dns:/tcp: —
+    default-gateway ping, getent hosts example.com, curl (python
+    socket fallback) to https://1.1.1.1.
+  wedge_signature: >
+    ALL THREE physical probes fail (gw fail or no default route) WHILE
+    the ssh probe itself succeeds. ssh answering over the 100.x tailnet
+    address is the proof that tailscale0 is alive — that is what
+    separates a host wedge from a host that is simply off/asleep
+    (ssh-unreachable hosts are skipped, never remediated).
+  site_guards: >
+    Two suppressors keep a fleet/site outage from triggering NM bounces:
+    (a) the same LAN probe runs locally on the controller first — the
+    controller (tony-dell) shares mn01's home LAN, so a dead controller
+    LAN means site/power/ISP event, not a host wedge
+    (NET_WEDGE_LOCAL_CHECK=0 disables); (b) if EVERY reachable monitor
+    wedges in the same run it is treated as a site event. ISP-only
+    outages don't even reach the wedge signature because the gateway
+    still pings.
+  remediate: >
+    scripts/ansible-run.sh ad <host> -m service -a
+    "name=NetworkManager state=restarted" --become — the repo's
+    canonical ansible entrypoint (pins ansible.cfg, vault password file,
+    appends to the ansible run ledger). Zero new secrets, zero host
+    changes; reuses inventory/host_vars/<host>/vault.yml
+    ansible_become_password.
+  verify: >
+    Re-probes every 6s for up to 60s after the restart; recovery and
+    still-wedged outcomes are both commented to the alert card.
+
+rate_limit:
+  cap: 2 restarts per host per day (NET_WEDGE_MAX_RESTARTS)
+  overflow: >
+    On the 3rd+ wedge detection in a day the script comments on the
+    alert card instead of restarting — a host that wedges daily needs
+    hardware/driver investigation (suspend/resume quirks, dual-NIC
+    same-/24 ARP chaos), not endless NM bounces.
+
+fleet_scope:
+  now: mn01 only — the suspend-prone laptop that actually wedged.
+  extend: >
+    NET_WEDGE_HOSTS="mn01,tony-omen" env on the job, or --hosts on a
+    manual run. Linux + NetworkManager hosts ONLY — the remediation
+    hardcodes the NetworkManager unit; do not add macOS or non-NM
+    systems. VPS hosts (idc02/idc03/con01) gain nothing: their LAN is
+    the datacenter fabric and a wedge there is a different failure
+    class.
+
+controller_choice:
+  host: tony-dell
+  why: >
+    Canonical scheduled-job ansible controller (ansible-run.sh comment,
+    OPS-1676): system ansible-core 2.20.1 at /usr/bin, vault password
+    file ~/.config/secrets/ansible-vault-password present, ssh to mn01
+    verified 2026-12-05. idc02 also qualifies (ansible-core 2.21.6 +
+    vault file) as a fallback; idc03 has neither ansible nor the vault
+    file. The job must NOT live on a monitored host — a wedged host
+    cannot restart itself.
+
+failure_modes:
+  - ssh unreachable -> host skipped (asleep/off-net/tailnet down — no
+    remediation path exists anyway)
+  - partial probe failure (e.g. gw ok, dns fail) -> logged as degraded,
+    NO restart — only the full wedge signature triggers
+  - ansible restart fails or host still wedged after restart -> card
+    comment; next runs keep probing and the daily cap bounds retries
+  - board-api unreachable -> remediation still runs (ensure_card gates
+    it — no card, no restart; conservative, journal shows the wedge)
+
+deploy:
+  status: declared, not yet installed (dispatch worktree — no deploy)
+  install: >
+    After merge to master and the exec-checkout sync lands the script:
+    on tony-dell run `scripts/render-jobs.py --host tony_dell --ids
+    net-wedge-watchdog --install`, then `systemctl --user start
+    net-wedge-watchdog.service` once to smoke it (mn01 healthy -> one
+    journal line, no card).
+  verify: >
+    `journalctl --user -u net-wedge-watchdog.service` shows the probe
+    verdicts; state file ~/.local/state/net-wedge-watchdog/state.json
+    records last probes per host.
+
+manual_repro:
+  probe: ssh mn01 'sh -s' < scripts/ops/net-wedge-watchdog.py::PROBE_SH
+  heal: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh ad mn01 \
+    -m service -a 'name=NetworkManager state=restarted' --become
