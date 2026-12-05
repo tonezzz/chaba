@@ -1,8 +1,9 @@
 [Unit]
-Description=Ansible converge-check digest (--check --diff per host -> per-host board cards, whitelisted auto-apply) (job:ansible-converge-check, rendered from ssot.jobs.yml — do not edit)
+Description=Ansible converge-check digest (--check --diff per host -> per-host board cards, whitelisted auto-apply, advisory consultant lane) (job:ansible-converge-check, rendered from ssot.jobs.yml — do not edit)
 
 [Service]
 Type=oneshot
 TimeoutStartSec=2700
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/converge-check.py --emit-fixtures
 WorkingDirectory=%h/CascadeProjects/chaba
+EnvironmentFile=%h/.config/secrets/litellm-ada.env
