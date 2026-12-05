@@ -10,7 +10,10 @@ The media publisher is covered upstream by tests/ada/test_media_inbox_mddb_gate.
 (commit 9098c165719, shared mddb_http retry + /v1/health gate).
 
 Runs under the system python; httpx is stubbed and the ops script's
-import-time health probes are excluded by AST filtering.
+import-time health probes are excluded by AST filtering. The ops script
+is materialized from ada-voice's origin/main (tests/ada/_checkout) —
+never the live checkout's working tree, which suite hosts park on stale
+branches.
 
     python3 -m pytest tests/test_publisher_mddb_retry.py -q
 """
@@ -18,12 +21,16 @@ import ast
 import http.client
 import io
 import os
+import subprocess
 import sys
+import tempfile
 import types
 import urllib.error
 from pathlib import Path
 
 import pytest
+
+from tests.ada._checkout import materialize_main, materialize_ref
 
 # The ops script imports backend.mddb_client, which imports httpx. Only
 # is_cms_collection() is used here; stub httpx when running under the system
@@ -34,11 +41,76 @@ except ImportError:
     sys.modules.setdefault("httpx", types.ModuleType("httpx"))
 
 REPO = Path(__file__).resolve().parents[1]
-ADA_VOICE = Path(os.environ.get(
-    "ADA_VOICE_ROOT", REPO.parent / "ada-voice"))
+ADA_PI = Path(os.environ.get("ADA_PI")
+              or os.environ.get("ADA_VOICE_ROOT")
+              or Path.home() / "CascadeProjects" / "ada-voice")
 
 MEDIA_SCRIPT = REPO / "scripts/ada/media-inbox-update.py"
-OPS_SCRIPT = ADA_VOICE / "scripts/ops-health-report.py"
+
+# The MEM-1507 gate this file tests landed in ada-voice@04aa253. Suite hosts
+# park the checkout on stale branches carrying dirty hotfixes (tony-omen
+# feat/ada-ocb-ssot-search held an uncommitted copy of the same fix,
+# 2026-12-05) and their origin/main can lag too — so the script is
+# materialized from a ref via tests/ada/_checkout, never read from the
+# working tree.
+_MEM1507_FIX = "04aa253"
+
+
+def _git(*args, timeout=30):
+    """git -C ADA_PI ... — None on any failure (offline, locked, prompt)."""
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    try:
+        return subprocess.run(
+            ["git", "-C", str(ADA_PI), *args],
+            capture_output=True, timeout=timeout, env=env)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def _ok(proc):
+    return proc is not None and proc.returncode == 0
+
+
+def _is_ancestor(anc, desc):
+    return _ok(_git("merge-base", "--is-ancestor", anc, desc))
+
+
+def _materialize_ops_script():
+    """Path to ops-health-report.py materialized from ada-voice main.
+
+    Prefers origin/main; when the remote-tracking ref predates the
+    MEM-1507 fix, one bounded fetch refreshes it and the pinned fix commit
+    is the last resort. Returns None when no usable ref is reachable —
+    the ops pair is then skipped like a missing checkout.
+    """
+    if not (ADA_PI / ".git").exists():
+        return None
+    ref = None
+    if _ok(_git("rev-parse", "--verify", "--quiet", "origin/main")):
+        if not _is_ancestor(_MEM1507_FIX, "origin/main"):
+            # Stale remote-tracking ref — one bounded fetch, then re-check.
+            _git("fetch", "--quiet", "origin",
+                 "+refs/heads/main:refs/remotes/origin/main", timeout=60)
+        if _is_ancestor(_MEM1507_FIX, "origin/main"):
+            ref = "origin/main"
+    if ref is None and _ok(_git("cat-file", "-e",
+                                f"{_MEM1507_FIX}^{{commit}}")):
+        ref = _MEM1507_FIX
+    if ref is None:
+        return None
+    dst = Path(tempfile.mkdtemp(prefix="ada-voice-ops-"))
+    try:
+        if ref == "origin/main":
+            materialize_main(dst, ADA_PI)
+        else:
+            materialize_ref(dst, ADA_PI, ref)
+    except Exception:
+        return None
+    script = dst / "scripts" / "ops-health-report.py"
+    return script if script.exists() else None
+
+
+OPS_SCRIPT = _materialize_ops_script()
 
 
 class Clock:
@@ -122,6 +194,15 @@ def load(path, definitions_only=False):
     # on hosts without google-genai installed (tony-omen nightly, 2026-12-02).
     root = str(path.resolve().parent.parent)
     before = sys.path.count(root)
+    # The script's `from backend...` must bind THIS tree's backend package,
+    # not a `backend*` module cached in sys.modules by an earlier test —
+    # evict for the exec, then restore so the session sees no change.
+    saved_backend = {
+        name: sys.modules[name]
+        for name in list(sys.modules)
+        if name == "backend" or name.startswith("backend.")}
+    for name in saved_backend:
+        del sys.modules[name]
     if definitions_only:
         sys.path.insert(0, root)
     try:
@@ -129,6 +210,10 @@ def load(path, definitions_only=False):
     finally:
         while sys.path.count(root) > before:
             sys.path.remove(root)
+        for name in [n for n in sys.modules
+                     if n == "backend" or n.startswith("backend.")]:
+            del sys.modules[name]
+        sys.modules.update(saved_backend)
     mod.ROUTE_WAIT_S = 12
     mod.WRITE_TIMEOUT = 2
     mod.time = Clock()
@@ -159,7 +244,7 @@ def harness(mod, which):
 
 def pair():
     out = []
-    if OPS_SCRIPT.exists():
+    if OPS_SCRIPT is not None and OPS_SCRIPT.exists():
         out.append(("ops", load(OPS_SCRIPT, definitions_only=True)))
     return out
 
