@@ -16,6 +16,8 @@
 #   converge render templates/LocalSettings.h3-hardening.php.j2 and push it
 #            to the webroot ONLY when it differs — the managed lane for the
 #            hardening include (its own header declares this)
+#   delete   DELE wiki_remote_file — irreversible, no backup exists for a
+#            deletion; script requires --yes, play requires the write gate
 #   list     NLST the webroot (read-only)
 #
 # SAFETY:
@@ -23,8 +25,8 @@
 #     the controller); --limit is meaningless here and implicit localhost
 #     cannot be --limit'ed, so the write gate is wiki_apply + card ref.
 #   - fetch / list / converge --check are read-only, no approval needed.
-#   - push / converge writes require ALL of: -e wiki_apply=true and
-#     -e card_id=<id> (or card_ref).
+#   - push / converge / delete writes require ALL of: -e wiki_apply=true
+#     and -e card_id=<id> (or card_ref).
 #   - After every push the remote file is fetched back and byte-compared.
 #   - LocalSettings.php contains DB creds + $wgSecretKey: fetch away, but
 #     NEVER commit it (or any webroot file) to the repo.
@@ -62,13 +64,13 @@
     - name: Validate action and required vars
       ansible.builtin.assert:
         that:
-          - wiki_action in ['fetch', 'push', 'converge', 'list']
+          - wiki_action in ['fetch', 'push', 'converge', 'list', 'delete']
           - >-
-            wiki_action not in ['fetch', 'push']
+            wiki_action not in ['fetch', 'push', 'delete']
             or (wiki_remote_file | length) > 0
         fail_msg: >-
           wiki-webroot: bad wiki_action={{ wiki_action }} or missing
-          wiki_remote_file. Actions: fetch|push|converge|list.
+          wiki_remote_file. Actions: fetch|push|converge|list|delete.
 
     - name: Apply gate — approval var + card traceability
       ansible.builtin.assert:
@@ -80,7 +82,7 @@
           no --limit needed or possible.
       when:
         - wiki_apply | bool
-        - wiki_action in ['push', 'converge']
+        - wiki_action in ['push', 'converge', 'delete']
 
     - name: Ensure local work dir exists
       ansible.builtin.file:
@@ -236,6 +238,36 @@
       when:
         - wiki_action == 'push'
         - not (wiki_apply | bool and not ansible_check_mode)
+
+    # ---- delete (irreversible) ----------------------------------------------
+
+    - name: Delete remote file (no backup exists for a deletion)
+      ansible.builtin.command:
+        cmd: >-
+          python3 {{ wiki_ftp_py }} --env-file {{ wiki_env_file }}
+          delete {{ wiki_remote_file }} --yes
+      register: wiki_delete
+      changed_when: true
+      when:
+        - wiki_action == 'delete'
+        - wiki_apply | bool
+        - not ansible_check_mode
+
+    - name: Unapproved / check-mode notice for delete
+      ansible.builtin.debug:
+        msg: >-
+          {% if ansible_check_mode %}CHECK MODE: no deletion performed.
+          {% else %}NOT APPROVED: wiki_apply=false — nothing deleted.
+          Re-run with -e wiki_apply=true -e card_id=<CARD>.{% endif %}
+      when:
+        - wiki_action == 'delete'
+        - not (wiki_apply | bool and not ansible_check_mode)
+
+    - name: Delete summary
+      ansible.builtin.debug:
+        msg: >-
+          delete {{ wiki_remote_file }}: done={{ wiki_delete.changed | default(false) }}
+      when: wiki_action == 'delete' and wiki_apply | bool and not ansible_check_mode
 
     # ---- post-write verification (producer + consumer proof) ---------------
 

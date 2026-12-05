@@ -8,9 +8,14 @@ how LocalSettings.php and friends have been edited since 2026-11-06. The
 always use the h3 name / origin IP stored in WIKI_FTP_HOST.
 
 Credentials: WIKI_FTP_HOST / WIKI_FTP_USER / WIKI_FTP_PASSWORD from
-~/.config/secrets/wiki-h3-gizmo.env (currently populated on tony-dell only;
-the ansible controller). Override with --env-file. Secret values are never
-printed.
+~/.config/secrets/wiki-h3-gizmo.env (populated on tony-dell and idc02;
+the ansible controllers). Override with --env-file. Secret values are
+never printed.
+
+TLS: explicit FTPS (AUTH TLS, port 21) is the default — the ProFTPD
+server supports it (verified 2026-12-05) and plain FTP would send
+credentials in cleartext. Implicit FTPS (990) is NOT supported by the
+server. Use --no-tls only if AUTH TLS breaks.
 
 Remote paths are relative to the FTP login dir (= the MediaWiki webroot).
 A leading '/' is accepted and stripped. '..' components are rejected.
@@ -22,6 +27,8 @@ Usage:
                                                    # remote renamed to
                                                    # <remote>.bak.YYYYMMDD-HHMMSS
                                                    # first (skipped if absent)
+  wiki-ftp.py delete <remote> [--yes] [--dry-run]  # DELE; irreversible —
+                                                   # requires --yes to execute
   wiki-ftp.py stat <remote>                        # SIZE + MDTM
 
 Exit codes: 0 ok, 2 usage, 3 connection/auth, 4 remote file missing,
@@ -77,13 +84,19 @@ def norm_remote(path: str) -> str:
     return "/".join(parts)
 
 
-def connect(env: dict) -> ftplib.FTP:
+def connect(env: dict, use_tls: bool = True) -> ftplib.FTP:
     host = env["WIKI_FTP_HOST"]
     port = int(env.get("WIKI_FTP_PORT") or 21)
     try:
-        ftp = ftplib.FTP()
-        ftp.connect(host, port, timeout=30)
-        ftp.login(env["WIKI_FTP_USER"], env["WIKI_FTP_PASSWORD"])
+        if use_tls:
+            ftp = ftplib.FTP_TLS(timeout=30)
+            ftp.connect(host, port)
+            ftp.login(env["WIKI_FTP_USER"], env["WIKI_FTP_PASSWORD"])
+            ftp.prot_p()  # encrypt the data channel too
+        else:
+            ftp = ftplib.FTP()
+            ftp.connect(host, port, timeout=30)
+            ftp.login(env["WIKI_FTP_USER"], env["WIKI_FTP_PASSWORD"])
     except ftplib.error_temp as exc:
         die(3, f"FTP login failed on {host}:{port}: {exc}")
     except OSError as exc:
@@ -177,11 +190,31 @@ def cmd_stat(ftp: ftplib.FTP, args) -> int:
     return 0
 
 
+def cmd_delete(ftp: ftplib.FTP, args) -> int:
+    remote = norm_remote(args.remote)
+    if args.dry_run:
+        print(f"DRY-RUN delete {remote}")
+        return 0
+    if not args.yes:
+        die(2, f"delete is irreversible — re-run with --yes: {remote}")
+    if not remote_exists(ftp, remote):
+        die(4, f"remote file not found: {remote}")
+    try:
+        ftp.delete(remote)
+    except ftplib.error_perm as exc:
+        die(5, f"DELE {remote}: {exc}")
+    print(f"OK delete {remote}")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--env-file", default=DEFAULT_ENV,
                     help=f"env file with WIKI_FTP_* (default {DEFAULT_ENV})")
+    ap.add_argument("--tls", action=argparse.BooleanOptionalAction, default=True,
+                    help="explicit FTPS via AUTH TLS (default; server supports it). "
+                         "Use --no-tls only if AUTH TLS breaks")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("list", help="NLST a remote dir (default webroot)")
@@ -205,9 +238,16 @@ def main() -> int:
     p.add_argument("remote")
     p.set_defaults(fn=cmd_stat)
 
+    p = sub.add_parser("delete", help="DELE a remote file (irreversible)")
+    p.add_argument("remote")
+    p.add_argument("--yes", action="store_true",
+                   help="required to actually delete (irreversible)")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(fn=cmd_delete)
+
     args = ap.parse_args()
     env = load_env(args.env_file)
-    ftp = connect(env)
+    ftp = connect(env, use_tls=args.tls)
     try:
         return args.fn(ftp, args)
     finally:
