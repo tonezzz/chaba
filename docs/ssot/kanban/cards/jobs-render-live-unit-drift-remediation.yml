@@ -1,0 +1,35 @@
+id: jobs-render-live-unit-drift-remediation
+title: Remediate live installed-unit drift found by jobs-render-drift gate (15 FAILs)
+column: backlog
+updated: 2026-12-05 14:53
+spec: 'First run of scripts/ops/jobs-render-drift.py (wired phase-1 of ansible-audit-board.sh by card jobs-render-drift-gate-wiring)
+  found real drift between ssot.jobs.yml renders and installed ~/.config/systemd/user units. Until remediated the
+  daily audit lane fails at phase-1.
+
+
+  FAILs (verify with: python3 scripts/ops/jobs-render-drift.py):
+
+  - idc03: orphan chaba-jobs.service + chaba-jobs.timer — dispatcher fully migrated (zero dispatch:dispatcher jobs
+  in manifest); delete unit files + daemon-reload.
+
+  - tony_omen: orphan devin-cli-summaries-prune.{service,timer} and flood-alert.{service,timer} — jobs removed/disabled
+  but unit files remain; delete + daemon-reload.
+
+  - tony_omen: devin-summaries-sync.service ExecStart drift — installed has extra --max-writes 5 --write-delay 2
+  vs manifest; re-install rendered unit (or update manifest if the args are intended).
+
+  - tony_omen + mn01 + macbook: devin-taskdir-prune.service carries ConditionPathExists=%h/CascadeProjects/chaba/scripts/devin/taskdir-prune.py
+  that the manifest does not declare (idc03/tony_dell installs do NOT have it — inconsistent); either add condition_path:
+  to the three manifest entries or re-install rendered units.
+
+  - tony_omen + tony_dell: opencode-models-verify.service Description uses ASCII hyphen where renderer emits em-dash
+  — cosmetic but stale install; re-install rendered unit.
+
+
+  Remediation = render-jobs.py --host <h> --install (or targeted rm for orphans) per host — host mutations, needs
+  the normal apply gates. Evidence: docs/ssot/jobs/infrastructure/2026-12-05-jobs-render-drift-gate.yml'
+ref: MED-1816
+comms:
+- at: 2026-12-05 14:53
+  from: devin
+  text: card captured via board-api
