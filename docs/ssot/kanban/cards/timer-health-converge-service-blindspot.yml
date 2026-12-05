@@ -1,7 +1,7 @@
 id: timer-health-converge-service-blindspot
 title: timer-health-converge probes only .timer units — job failures land on .service, invisible to it
 column: doing
-updated: 2026-12-05 16:23
+updated: 2026-12-05 16:30
 brief: 'Found 2026-12-05 during timer-alert coverage sweep: playbook probes ''systemctl list-units --type=timer
   --state=failed'' but timer-triggered job failures mark the .service unit failed while the .timer stays active
   — so the converge playbook saw ZERO failures while idc02/idc03 had 15+ failed .service units (mddb-embed outage
@@ -75,6 +75,10 @@ comms:
     noise and ssot.audit.hosts known_failed/expected_absent/inactive; restarts split user (XDG_RUNTIME_DIR systemctl
     --user) vs system (become). ssot.jobs/audit.hosts notes + generated tony_dell units updated; 41 new unit tests
     green; job record at docs/ssot/jo
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-161325-evidence-ansible-playbook-play no longer active on mn01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -83,5 +87,7 @@ action:
   model: swe-2-flash-medium
   runner: mn01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 16:30
 claim:
   since: 2026-12-05 16:12
