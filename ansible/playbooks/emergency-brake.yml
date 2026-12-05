@@ -1,0 +1,397 @@
+---
+# emergency-brake.yml — MANUAL-ONLY panic lever for saturated/wedged hosts.
+#
+# NEVER scheduled, NEVER in converge-check CONVERGES, never auto-applied.
+# Runs only on explicit:
+#   ansible-playbook playbooks/emergency-brake.yml --limit <host> \
+#     -e brake_mode=<mode> [-e brake_apply=true]
+#
+# Incident class: 2026-12-03/04 idc03 CPU/IO saturation starved mddb-ops
+# writes; mitigation was hand-picked `systemctl --user stop` calls. This
+# playbook codifies that lever. It acts on the ssot.systemd-governance.yml
+# classes (OPS-1726) — batch = job_fleet + declared batch units,
+# inference = ollama-class, datastore = mddb*/chaba-*/weaviate — not on
+# hand-picked unit names, so new jobs/units inherit the right class.
+#
+# MODES (brake_mode var; a matching --tags <mode> also selects it):
+#   brake-batch     (default, safest) — stop batch-class units only.
+#                    Frees CPU/IO for interactive/datastore without
+#                    touching services. Units driven by timers stay
+#                    stopped only until the next timer fire or a manual
+#                    `systemctl --user start` — the brake does NOT mask
+#                    or disable timers.
+#   brake-inference — batch + inference-class units (ollama, embed
+#                    pools, jev). Reach for this on mddb-starvation /
+#                    GPU-contention events like 2026-12-03/04 where the
+#                    inference fleet is the load.
+#   brake-full      — every declared non-datastore class (batch,
+#                    inference, gateway, interactive). Last resort
+#                    before reboot: board-api, caddy-edge, HA bridges
+#                    all stop. datastore class is NEVER stopped unless
+#                    you also pass -e brake_include_datastore=true
+#                    (explicit second key — mddb*/chaba-*/weaviate die
+#                    only with both).
+#   cleanup         — non-destructive reclaim, no unit stops:
+#                    `podman image prune -f` (unused images only),
+#                    `journalctl --user --vacuum-size=200M`,
+#                    `uv cache clean` / `pip3 cache purge` when the
+#                    tool exists, and a LIST of PPID=1 orphaned user
+#                    processes older than brake_orphan_min_age_s
+#                    (default 1h). Orphans are killed ONLY with both
+#                    -e brake_apply=true and -e brake_kill_orphans=true.
+#                    Nothing outside caches is removed — no rm.
+#
+# DRY-RUN IS THE DEFAULT: every mode prints the exact unit/action list
+# BEFORE acting and mutates only with -e brake_apply=true. --check
+# --diff previews the same lists plus systemd-module diffs. Every run
+# brackets the action with a status snapshot (uptime/loadavg/free -g/
+# df -hT) printed in the recap.
+#
+# Rollback: stopped units are runtime state, not config — restart with
+#   ssh <host> 'systemctl --user start <unit>.service'  (or start the
+#   job's timer to let it re-fire). systemd-governance drop-ins are
+#   untouched, so no drift is created. For cleanup, caches simply
+#   re-warm on next use.
+#
+# Usage (controller = tony-dell):
+#   ansible-playbook playbooks/emergency-brake.yml --limit idc03 \
+#     -e brake_mode=brake-batch                      # dry-run, lists only
+#   ansible-playbook playbooks/emergency-brake.yml --limit idc03 \
+#     -e brake_mode=brake-batch -e brake_apply=true  # real stop
+#   ansible-playbook playbooks/emergency-brake.yml --limit idc03 \
+#     --check --diff -e brake_mode=brake-inference -e brake_apply=true
+#
+# tony-macbook has no systemd — probes degrade to empty lists, cleanup
+# still runs its cache lanes.
+
+- name: Emergency brake — manual per-host panic lever
+  hosts: systemd_governed
+  gather_facts: true
+  become: false
+
+  vars:
+    brake_mode: brake-batch            # brake-batch|brake-inference|brake-full|cleanup
+    brake_apply: false                 # MUST be true to mutate anything
+    brake_include_datastore: false     # second key required to touch datastore class
+    brake_kill_orphans: false          # second key required to kill PPID=1 orphans
+    brake_orphan_min_age_s: 3600
+    brake_valid_modes:
+      - brake-batch
+      - brake-inference
+      - brake-full
+      - cleanup
+    gov_renderer: "{{ playbook_dir }}/../../scripts/systemd-governance.py"
+    brake_user_bus_env:
+      XDG_RUNTIME_DIR: "/run/user/{{ ansible_user_uid }}"
+
+  tasks:
+    # ── status snapshot (before) — always runs, even under --check ──
+    - name: Pre-brake status snapshot
+      ansible.builtin.shell: |
+        echo "== uptime =="; uptime
+        echo "== loadavg =="; cat /proc/loadavg
+        echo "== free -g =="; free -g
+        echo "== df -hT / $HOME =="; df -hT / "$HOME"
+      args:
+        executable: /bin/bash
+      register: brake_status_before
+      changed_when: false
+      check_mode: false
+      tags: [always]
+
+    # ── mode resolution: a matching mode tag beats the var ──
+    - name: Resolve effective brake mode
+      ansible.builtin.set_fact:
+        brake_mode_effective: >-
+          {{ (ansible_run_tags | default([])
+              | select('in', brake_valid_modes)
+              | list | first)
+             | default(brake_mode | default('brake-batch'), true) }}
+      tags: [always]
+
+    - name: Assert brake mode is valid
+      ansible.builtin.assert:
+        that:
+          - brake_mode_effective in brake_valid_modes
+        fail_msg: >-
+          brake_mode '{{ brake_mode_effective }}' not in
+          {{ brake_valid_modes }} — refusing to guess a panic mode
+      tags: [always]
+
+    # ── class-derived unit plan (reuses OPS-1726 renderer) ──
+    - name: Render governance plan for this host
+      ansible.builtin.set_fact:
+        brake_gov_plan: >-
+          {{ lookup('pipe', 'python3 ' ~ gov_renderer ~ ' --host '
+             ~ inventory_hostname) | from_json }}
+      tags: [always]
+
+    - name: Nothing declared for this host
+      ansible.builtin.meta: end_host
+      when: brake_gov_plan | length == 0
+      tags: [always]
+
+    - name: Derive declared classes
+      ansible.builtin.set_fact:
+        brake_declared_classes: "{{ brake_gov_plan | map(attribute='class') | unique | list }}"
+      tags: [always]
+
+    - name: Derive brake classes
+      ansible.builtin.set_fact:
+        brake_classes: >-
+          {{ [] if brake_mode_effective == 'cleanup'
+             else ((['batch'] | intersect(brake_declared_classes))
+                   if brake_mode_effective == 'brake-batch'
+                   else ((['batch', 'inference'] | intersect(brake_declared_classes))
+                         if brake_mode_effective == 'brake-inference'
+                         else (brake_declared_classes
+                               if (brake_include_datastore | bool)
+                               else (brake_declared_classes
+                                     | difference(['datastore']))))) }}
+      tags: [always]
+
+    - name: Filter plan to brake classes
+      ansible.builtin.set_fact:
+        brake_scoped_units: >-
+          {{ brake_gov_plan
+             | selectattr('class', 'in', brake_classes)
+             | list }}
+      tags: [always]
+
+    - name: Split targets by systemd scope
+      ansible.builtin.set_fact:
+        brake_user_units_all: >-
+          {{ brake_scoped_units | selectattr('scope', 'equalto', 'user')
+             | map(attribute='unit') | list }}
+        brake_system_units_all: >-
+          {{ brake_scoped_units | selectattr('scope', 'equalto', 'system')
+             | map(attribute='unit') | list }}
+      tags: [always]
+
+    # ── active-unit census (read-only; runs under --check too) ──
+    - name: Census running user units  # noqa command-instead-of-module — no user-scope systemd module exists
+      ansible.builtin.command: >-
+        systemctl --user list-units --type=service --state=running
+        --no-legend --plain
+      environment: "{{ brake_user_bus_env }}"
+      register: brake_user_running
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [always]
+
+    - name: Census running system units  # noqa command-instead-of-module — no user-scope systemd module exists
+      ansible.builtin.command: >-
+        systemctl list-units --type=service --state=running
+        --no-legend --plain
+      register: brake_system_running
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [always]
+
+    - name: Parse running unit names
+      ansible.builtin.set_fact:
+        brake_user_running_names: >-
+          {{ brake_user_running.stdout_lines | default([])
+             | map('regex_search', '[A-Za-z0-9_@%+=:.,-]+[.]service')
+             | select('string') | list }}
+        brake_system_running_names: >-
+          {{ brake_system_running.stdout_lines | default([])
+             | map('regex_search', '[A-Za-z0-9_@%+=:.,-]+[.]service')
+             | select('string') | list }}
+      tags: [always]
+
+    - name: Intersect targets with running units
+      ansible.builtin.set_fact:
+        brake_user_stop: >-
+          {{ brake_user_units_all
+             | intersect(brake_user_running_names) }}
+        brake_system_stop: >-
+          {{ brake_system_units_all
+             | intersect(brake_system_running_names) }}
+      tags: [always]
+
+    # ── PRINT the exact list BEFORE anything can act ──
+    - name: Print brake plan (before acting)
+      ansible.builtin.debug:
+        msg: |
+          ============================================================
+          EMERGENCY BRAKE — {{ inventory_hostname }}
+          mode={{ brake_mode_effective }}  apply={{ brake_apply | bool }}
+          declared classes: {{ brake_declared_classes }}
+          target classes:  {{ brake_classes }}
+          datastore protected: {{ not (brake_include_datastore | bool) and ('datastore' not in brake_classes) }}
+          ------------------------------------------------------------
+          class units (user, {{ brake_user_units_all | length }}):
+            {{ brake_user_units_all | join(', ') or '(none)' }}
+          class units (system, {{ brake_system_units_all | length }}):
+            {{ brake_system_units_all | join(', ') or '(none)' }}
+          ACTIVE -> will stop (user, {{ brake_user_stop | length }}):
+            {{ brake_user_stop | join(', ') or '(none)' }}
+          ACTIVE -> will stop (system, {{ brake_system_stop | length }}):
+            {{ brake_system_stop | join(', ') or '(none)' }}
+          {{ '*** brake_apply=false — DRY RUN, nothing will be stopped ***' if not (brake_apply | bool) else '' }}
+          ============================================================
+      tags: [always]
+
+    # ── brake lanes: stop class-derived active units ──
+    - name: Stop active user-scope units  # noqa command-instead-of-module — no user-scope systemd module exists
+      ansible.builtin.command: >-
+        systemctl --user stop {{ brake_user_stop | join(' ') }}
+      environment: "{{ brake_user_bus_env }}"
+      when:
+        - brake_mode_effective != 'cleanup'
+        - brake_apply | bool
+        - brake_user_stop | length > 0
+      register: brake_user_stop_result
+      changed_when: true
+      tags: [brake, brake-batch, brake-inference, brake-full]
+
+    - name: Stop active system-scope units
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        state: stopped
+      become: true
+      loop: "{{ brake_system_stop }}"
+      when:
+        - brake_mode_effective != 'cleanup'
+        - brake_apply | bool
+      tags: [brake, brake-batch, brake-inference, brake-full]
+
+    # ── cleanup lane: non-destructive reclaim ──
+    - name: Probe podman
+      ansible.builtin.command: command -v podman
+      register: brake_podman
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [cleanup]
+
+    - name: podman image prune (unused only)
+      ansible.builtin.command: podman image prune -f
+      when:
+        - brake_mode_effective == 'cleanup'
+        - brake_apply | bool
+        - brake_podman.rc == 0
+      register: brake_podman_prune
+      changed_when: true
+      tags: [cleanup]
+
+    - name: journalctl --user vacuum to 200M
+      ansible.builtin.command: >-
+        journalctl --user --vacuum-size=200M
+      environment: "{{ brake_user_bus_env }}"
+      when:
+        - brake_mode_effective == 'cleanup'
+        - brake_apply | bool
+      register: brake_journal_vacuum
+      changed_when: true
+      tags: [cleanup]
+
+    - name: Probe uv
+      ansible.builtin.command: command -v uv
+      register: brake_uv
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [cleanup]
+
+    - name: uv cache clean
+      ansible.builtin.command: uv cache clean
+      when:
+        - brake_mode_effective == 'cleanup'
+        - brake_apply | bool
+        - brake_uv.rc == 0
+      changed_when: true
+      tags: [cleanup]
+
+    - name: Probe pip3
+      ansible.builtin.command: command -v pip3
+      register: brake_pip3
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [cleanup]
+
+    - name: pip3 cache purge
+      ansible.builtin.command: pip3 cache purge
+      when:
+        - brake_mode_effective == 'cleanup'
+        - brake_apply | bool
+        - brake_pip3.rc == 0
+      changed_when: true
+      tags: [cleanup]
+
+    # PPID=1 orphans older than brake_orphan_min_age_s — list first,
+    # kill only with brake_apply AND brake_kill_orphans.
+    - name: List orphaned user processes (PPID=1, older than threshold)
+      ansible.builtin.shell: |
+        set -o pipefail
+        ps -u "{{ ansible_user_id }}" -o pid=,ppid=,etimes=,comm= \
+          | awk -v min="{{ brake_orphan_min_age_s }}" \
+            '$2==1 && $3>=min && $4 !~ /(systemd|sd-pam|dbus|pipewire|wireplumber|keyring|ssh-agent|gpg-agent|at-spi)/ {print $1"\t"$4}'
+      args:
+        executable: /bin/bash
+      register: brake_orphans_raw
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [cleanup]
+
+    - name: Parse orphan list
+      ansible.builtin.set_fact:
+        brake_orphan_pids: >-
+          {{ brake_orphans_raw.stdout_lines | default([])
+             | map('regex_search', '^[0-9]+') | select('string') | list }}
+      tags: [cleanup]
+
+    - name: Print orphan list (before any kill)
+      ansible.builtin.debug:
+        msg: >-
+          orphaned user procs (PPID=1, >={{ brake_orphan_min_age_s }}s):
+          {{ brake_orphan_pids | length }}
+          {{ brake_orphans_raw.stdout | default('(none)') | trim }}
+          {{ '— KILL requires brake_apply=true AND brake_kill_orphans=true'
+             if not (brake_kill_orphans | bool) else '' }}
+      tags: [cleanup]
+
+    - name: Kill orphaned user processes
+      ansible.builtin.command: kill {{ brake_orphan_pids | join(' ') }}
+      when:
+        - brake_mode_effective == 'cleanup'
+        - brake_apply | bool
+        - brake_kill_orphans | bool
+        - brake_orphan_pids | length > 0
+      register: brake_orphan_kill
+      changed_when: true
+      failed_when: false
+      tags: [cleanup]
+
+    # ── status snapshot (after) + recap — always runs ──
+    - name: Post-brake status snapshot
+      ansible.builtin.shell: |
+        echo "== uptime =="; uptime
+        echo "== loadavg =="; cat /proc/loadavg
+        echo "== free -g =="; free -g
+        echo "== df -hT / $HOME =="; df -hT / "$HOME"
+      args:
+        executable: /bin/bash
+      register: brake_status_after
+      changed_when: false
+      check_mode: false
+      tags: [always]
+
+    - name: Recap — before/after status
+      ansible.builtin.debug:
+        msg: |
+          ==================== {{ inventory_hostname }} RECAP ====================
+          mode={{ brake_mode_effective }}  apply={{ brake_apply | bool }}
+          datastore_included={{ brake_include_datastore | bool }}
+          ---------------------------------------------------------------------
+          BEFORE:
+          {{ brake_status_before.stdout }}
+          AFTER:
+          {{ brake_status_after.stdout }}
+          ====================================================================
+      tags: [always]

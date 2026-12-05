@@ -54,6 +54,12 @@ playbooks/wiki-webroot.yml      # FTP bridge to the ReadyIDC/Plesk MediaWiki
                                 # scripts/wiki/wiki-ftp.py; converge manages
                                 # LocalSettings.h3-hardening.php — runbook
                                 # docs/kb/wiki-webroot-ftp.md)
+playbooks/emergency-brake.yml   # MANUAL-ONLY panic lever (never scheduled,
+                                # never in converge-check): stops units by
+                                # ssot.systemd-governance.yml class —
+                                # brake-batch|brake-inference|brake-full|
+                                # cleanup via -e brake_mode; dry-run default,
+                                # -e brake_apply=true to mutate
 playbooks/ubuntu_desktop.yml   # workstation provisioning (roles/*) — opt-in
 playbooks/ubuntu_server.yml    # generic server provisioning — opt-in
 playbooks/windows_setup.yml    # Windows/Chocolatey provisioning — opt-in
