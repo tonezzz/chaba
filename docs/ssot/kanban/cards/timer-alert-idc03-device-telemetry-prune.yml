@@ -1,7 +1,7 @@
 id: timer-alert-idc03-device-telemetry-prune
 title: Timer device-telemetry-prune on idc03 failing
 column: backlog
-updated: 2026-12-05 05:17
+updated: 2026-12-05 10:36
 priority: high
 tags:
 - timer-alert
@@ -1473,6 +1473,30 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-05 04:50) of `device-telemetry-prune.service` on `idc03` result=timeout
     — investigate journal: `journalctl --user -u device-telemetry-prune.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-05 10:36
+  from: devin
+  text: '### Card evidence: `device-telemetry-prune.service` on `idc03`
+
+    - **Status:** failed
+
+    - **Classification:** dependency-timeout (medium confidence)
+
+    - **Summary:** Dec 04 04:27:13 idc03 python3[3941295]: TimeoutError: timed out
+
+    - **Checks:** 2/5 ok
+
+
+    | Check | Result | Detail |
+
+    |---|---|---|
+
+    | `systemd_status` | fail | rc=3 |
+
+    | `journal_tail` | ok | 54 lines captured |
+
+    | `timer_info` | ok | 0 timer line(s) |
+
+    | `systemd_show` | fail | ActiveState=failed SubState=failed Result=timeout ExecMainStatus=15'
 spec: Investigate the failure of device-telemetry-prune.service on idc03, which previously exited with an error
   during a high-load window. The runner must inspect the journal via journalctl --user -u device-telemetry-prune.service
   on idc03 to verify if subsequent runs recovered successfully. Constraints are to inspect the specified host and
