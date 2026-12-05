@@ -1,0 +1,43 @@
+id: ada-ocb-eval-fixture-rot-repoint-cases-y-07e0f5
+title: 'ada-ocb-eval fixture rot: repoint cases.yml off archived ADA-1110'
+column: backlog
+updated: 2026-12-05 16:47
+priority: high
+tags:
+- ada-ocb
+- eval
+- fixture-rot
+- idc02
+spec: 'ada-ocb-eval.service on idc02 fails score=7/10 every 6h since 2026-12-04 06:20. Root cause (confirmed twice,
+  see timer-alert-idc02-ada-ocb-eval comms + dispatch-outcome-20261205-141617): tests/eval_ocb/cases.yml probes
+  fixture card ADA-1110 (ada-smoke-regressions-20261107), which was archived out of /cards on 2026-12-04 by the
+  archive-done cap sweep. Bridge find_card() exact-matches live /cards only; token fallback fuzzy-matches ~135 cards
+  -> ambiguity -> ok=false -> FAIL on card-status-real-ref, card-context-pack, preflight-gates-readonly.
+
+
+  Fix: repoint the 3 cases in tests/eval_ocb/cases.yml (on idc02 ~/CascadeProjects/ada-voice, and upstream ada-voice
+  repo) to a fixture card that cannot be archived — e.g. create a dedicated permanent card (keep column != done,
+  or leave an open request so archive-done skips it) and update prompt + answer_contains + args.card_reference accordingly.
+  Also consider loosening assertions so a card''s lifecycle can''t silently rot the eval again.
+
+
+  Verify: run scripts/ocb-eval.py on idc02 (or wait for the 6-hourly timer) and confirm score=10/10 and Result=success;
+  benchmark report written to ada-ha-scenario-reports/benchmark/. This is the THIRD fixture-rot recurrence (ADA-0172/ADA-0174
+  Nov-27, ADA-1110 Dec-04) — prefer the un-archivable fixture over another live-card repoint.'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: queued
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-05 16:47
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-05 16:47
+  from: devin
+  text: card captured via board-api
+note: Filed from dispatch 20261205-164549 (timer-alert-idc02-ada-ocb-eval re-dispatch). Prior dispatch diagnosed
+  but its merge was docs-only — this card is the actual code fix.
+ref: ADA-1836
