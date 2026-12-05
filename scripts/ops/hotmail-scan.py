@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """hotmail-scan — Graph API metadata sweep of Hotmail mailbox -> JSONL.
 
-Standalone replica of hotmail-mail.py auth (that file is under active
+Standalone replica of hotmail-graph.py auth (that file is under active
 development elsewhere — do NOT import it). Reads ~/.config/secrets/
-hotmail-mail.env, refreshes token, WRITES BACK rotated refresh token
-(same contract as hotmail-mail.py so both tools stay valid).
+hotmail-graph.env (renamed from hotmail-mail.env 2026-10-2x), refreshes
+token, WRITES BACK rotated refresh token (same contract as
+hotmail-graph.py so both tools stay valid — shared env file, sibling
+tokens tolerated).
 
 Usage:
   hotmail-scan.py stats                      # folder counts
@@ -15,7 +17,7 @@ Usage:
 import argparse, json, os, sys, time, urllib.parse, urllib.request
 from pathlib import Path
 
-ENV_FILE = Path(os.path.expanduser("~/.config/secrets/hotmail-mail.env"))
+ENV_FILE = Path(os.path.expanduser("~/.config/secrets/hotmail-graph.env"))
 GRAPH = "https://graph.microsoft.com/v1.0"
 TOKEN_URL = "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token"
 SCOPES = ("https://graph.microsoft.com/Mail.Read offline_access")
