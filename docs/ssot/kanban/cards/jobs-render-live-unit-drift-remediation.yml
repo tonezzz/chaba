@@ -1,7 +1,7 @@
 id: jobs-render-live-unit-drift-remediation
 title: Remediate live installed-unit drift found by jobs-render-drift gate (15 FAILs)
 column: review
-updated: 2026-12-05 16:16
+updated: 2026-12-05 19:23
 spec: 'First run of scripts/ops/jobs-render-drift.py (wired phase-1 of ansible-audit-board.sh by card jobs-render-drift-gate-wiring)
   found real drift between ssot.jobs.yml renders and installed ~/.config/systemd/user units. Until remediated the
   daily audit lane fails at phase-1.
@@ -112,6 +112,12 @@ comms:
 - at: 2026-12-05 16:16
   from: chaba
   text: 'merge-sweep: verified — held in review (open request(s) [''opencode-models-verify-timers-''] block close)'
+- at: 2026-12-05 19:23
+  from: tony
+  text: 'answered opencode-models-verify-timers-the-job-ap-d2a932: proceed'
+- at: 2026-12-05 19:23
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 action:
   type: dispatch
   status: done
@@ -133,10 +139,12 @@ requests:
     them via render-jobs --ids during this remediation) and carry an unparseable OnCalendar on idc02/idc03 (dead
     since deploy ~07:42; manifest already fixed to *-*-* *:MM:00). Revive idc02+idc03 timers too (render-jobs --ids
     opencode-models-verify --install), or leave them dead pending review of the auto-toggle behavior?'
-  status: open
+  status: answered
   at: 2026-12-05 16:03
   from: devin
   options:
   - proceed
   - hold
+  answer: proceed
 review_kind: verify
+awaiting_action: true
