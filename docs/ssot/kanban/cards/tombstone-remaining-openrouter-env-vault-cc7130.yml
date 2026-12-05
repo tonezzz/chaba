@@ -1,7 +1,7 @@
 id: tombstone-remaining-openrouter-env-vault-cc7130
 title: Tombstone remaining openrouter.env vault slots (mn01, tony-macbook) + rotate-or-key store-3 stale
 column: doing
-updated: 2026-12-05 19:21
+updated: 2026-12-05 19:26
 brief: 'Found during or-vault-dead-key-slots-idc02-idc03 (2026-12-05): mn01 vault openrouter.env holds sk-or-v1-25cd…ba3d
   and tony-macbook holds sk-or-v1-e2ce…5528, both consumers=[] — same dormant-slot class as the idc02/idc03 …b810
   tombstones. Also rotate-or-key.sh store-3 still targets idc03 mddb-gemini.env which no longer holds OPENROUTER_API_KEY
@@ -55,6 +55,13 @@ comms:
     [triage] Live evidence 2026-11-25: health.f; [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 ~15:20 (idc02
     controller, rea; [gemini-live-cap-rekey] REKEY DONE 2026-12-02 (Devin): new paid-project key ente; [runner-tool-drift-fleet]
     primer injected 8 lesson(s): [ansib'
+- at: 2026-12-05 19:26
+  from: devin
+  text: 'audit done: mn01 openrouter.env fp eea8dade == vault, key VALID on OR (200, $1 limit, $0.006 spent) but
+    consumers=[] (no units/journal/file refs); tony-macbook fp 9c0e947b == vault, key DEAD on OR (401). both tombstone
+    candidates confirmed. side-find: mn01 ada-ha-tony.env also carries the dead …5528 key (inactive unit) — noting
+    in job file. proceeding to vault+live tombstone and rotate-or-key.sh store-3 sync (repo stale vs deployed litellm.env
+    repoint).'
 action:
   type: dispatch
   status: running
