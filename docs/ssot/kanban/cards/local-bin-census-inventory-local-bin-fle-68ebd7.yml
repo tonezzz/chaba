@@ -2,7 +2,7 @@ id: local-bin-census-inventory-local-bin-fle-68ebd7
 title: 'local-bin census: inventory ~/.local/bin fleet-wide, classify managed-vs-host-local, codify stragglers (OPS-1788
   pattern)'
 column: doing
-updated: 2026-12-05 13:58
+updated: 2026-12-05 14:00
 priority: medium
 tags:
 - ansible
@@ -51,6 +51,8 @@ action:
   model: swe-2-flash-medium
   runner: mn01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 14:00
 comms:
 - at: 2026-12-05 13:16
   from: chaba
@@ -104,6 +106,10 @@ comms:
     over ~/.config/systemd/user + /etc/systemd/system) intersected with declared expected_services — closes the
     sidecar-collector.service class (declared in ssot.audit.hosts.yml, no ssot.jobs/services ExecStart trail). Verified:
     parser unit-tested, idc03 live probe emits refs, audit --host mn01/idc03 clean of local-bin findings.'
+- at: 2026-12-05 14:00
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-133041-local-bin-census-codify-extend no longer active on mn01 but card
+    still says running — sweeping its branch'
 ref: AUD-1799
 claim:
   since: 2026-12-05 13:29
