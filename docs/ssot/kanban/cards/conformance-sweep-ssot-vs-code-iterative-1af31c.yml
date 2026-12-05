@@ -1,0 +1,43 @@
+id: conformance-sweep-ssot-vs-code-iterative-1af31c
+title: 'conformance-sweep: SSOT-vs-code iterative audit engine — phase 1 (frontier + nightly dispatch)'
+column: backlog
+updated: 2026-12-05 07:45
+priority: high
+tags:
+- ssot
+- audit
+- dispatch
+- ci
+spec: "SSOT-CONFORMANCE SWEEP — iterative codebase audit engine (Tony-approved design 2026-12-05, decisions delegated:
+  chaba-first, card-comms+digest output, nightly batch).\n\nGOAL: continuously compare actual code against declared
+  SSOT — file/module/app by file/module/app — producing structured pros/cons verdicts and follow-up cards, in bounded
+  time slices, forever. Generalizes the converge-check detect->digest->apply pattern from ansible drift to code-vs-SSOT
+  conformance.\n\nTHE LOOP (one iteration = one bounded unit):\nSEED (inventory from SSOT domains x repo) -> SLICE
+  (next unscanned unit, ~10-20min agent budget) -> ANALYZE (agent reads unit, checks vs mapped ssot.*.yml) -> VERIFY
+  (compile/lint/tests/ssot-validate where applicable) -> FEED (verdict -> card comms + frontier state + optional
+  child targets + lessons).\n\nPHASE 1 SCOPE (this card — build the MVP):\n1. scripts/ops/conformance-frontier.py
+  — frontier manager:\n   - `scan`: inventory chaba repo units (scripts/, ansible/playbooks+roles, docs/ssot/infrastructure,
+  systemd/, mcp-servers/, tests/) each mapped to candidate SSOT rubric files; persists reports/conformance/frontier.json
+  {unit: {status: pending|scanned|drift|debt|skipped, verdict_ref, at}}\n   - `next N`: emit next N pending units
+  as JSON (unit path, mapped ssot refs, suggested rubric focus)\n   - `record <unit> <verdict> <ref>`: agent writes
+  verdict back; verdicts that name NEW units append them as pending (self-expanding crawler)\n   - idempotent, gitignored
+  reports/ output (same pattern as converge-review.jsonl)\n2. docs/ssot/infrastructure/ssot.jobs.yml — nightly job
+  `conformance-sweep` on the exec host: runs `next 5`, creates/updates ONE dispatch card `conformance-sweep-YYYYMMDD`
+  (or reuses a standing card) embedding the units + analyze instructions; dispatch lane free_lane.\n3. Verdict schema
+  (document in the script header): per unit -> purpose / ssot_refs / strengths / drift_or_risk / verdict(conformant|drift|debt|skip)
+  / followups[]. Drift/debt verdicts MUST create a kanban card via board-api /card; reusable knowledge -> /lesson
+  or MDDB chaba-lessons.\n4. Rendered units via scripts/render-jobs.py + commit systemd/generated/.\n\nANALYZE PROMPT
+  CONTRACT (put verbatim in the generated card spec): agent gets unit list; for each: read code, load mapped SSOT,
+  write verdict via frontier --record, file drift cards, append child units discovered. Budget: max 5 units/night,
+  ~15min each — quality over coverage; frontier guarantees eventual full coverage.\n\nDONE WHEN: frontier.py scan+next+record
+  work on chaba; nightly job declared+rendered; first sweep card dispatched and at least 3 units verdicted with
+  evidence; drift findings carded. Phase 2 (other repos, paid_frontier escalation, SSOT rubric auto-mapping) is
+  follow-up cards, not this one."
+action:
+  type: dispatch
+  lane: free_lane
+ref: AUD-1766
+comms:
+- at: 2026-12-05 07:45
+  from: devin
+  text: card captured via board-api
