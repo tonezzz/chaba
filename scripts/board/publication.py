@@ -77,6 +77,14 @@ DEFAULT_ROUTES = {
 
 TITLE_MAX = 240
 BODY_MAX = 20000
+# lesson/report/news carry page-sized document payloads (lesson HTML,
+# report dossier, news article) — the silent 20k cut lost lesson tails
+# on re-file (card lesson-body-max-20000-silent-truncation-190549).
+# They get the /wiki/page door's 200KB bound and a loud PubError past
+# it; the notification kinds keep the quiet truncate — their bodies are
+# advisory comms lines, never the payload.
+DOC_KINDS = ("lesson", "report", "news")
+DOC_BODY_MAX = 200000
 LIST_MAX = 20
 LINK_MAX = 500
 
@@ -208,9 +216,15 @@ def validate_event(body: dict) -> dict:
         raise PubError("title required")
     ev["title"] = title[:TITLE_MAX]
     body_text = str(body.get("body") or "").strip()
-    if kind in ("lesson", "report", "news") and not body_text:
-        raise PubError(f"body required for kind {kind}")
-    ev["body"] = body_text[:BODY_MAX]
+    if kind in DOC_KINDS:
+        if not body_text:
+            raise PubError(f"body required for kind {kind}")
+        if len(body_text) > DOC_BODY_MAX:
+            raise PubError(
+                f"body exceeds {DOC_BODY_MAX} chars for kind {kind}")
+        ev["body"] = body_text
+    else:
+        ev["body"] = body_text[:BODY_MAX]
     source = str(body.get("source") or body.get("from") or "").strip()
     if not SOURCE_RE.match(source):
         raise PubError("source required (producer name, "
