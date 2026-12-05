@@ -1,7 +1,7 @@
 id: ansible-ssot-parity-loader-gates
 title: 'Ansible-SSOT efficiency: inventory/SSOT parity gate + shared host-context loader + group-capability verify'
 column: doing
-updated: 2026-12-05 13:30
+updated: 2026-12-05 13:39
 brief: 'P1-P3 of the 2026-12-05 SSOT/Ansible efficiency policy: parity gate, shared ssot_key_map loader, group<->capability
   verify. Read-only vs hosts; evidence in docs/ssot/jobs/.'
 priority: medium
@@ -84,5 +84,11 @@ comms:
     no ansible-playbook; tony-dell is the working controller ; [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27
     ~15:20 (idc02 controller, rea; ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the
     bo; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc'
+- at: 2026-12-05 13:39
+  from: devin
+  text: 'Exploration done. Plan: (1) scripts/ansible/ssot-inventory-parity.py — inventory<->SSOT host parity + key-map
+    resolution + purpose-group checks, wired into scripts/ops/ansible-audit-board.sh (canonical daily audit lane
+    on idc02); (2) canonical ssot_key_map/sw_key_map moved to inventory/group_vars/all.yml + shared tasks/ssot-host-context.yml
+    include; (3) migrate 6 playbooks, verify --check --diff on tony-dell; (4) evidence job doc.'
 claim:
   since: 2026-12-05 13:29
