@@ -364,6 +364,16 @@ def cmd_mail_mark_read(args):
             {"marked_read" if is_read else "marked_unread": marked}, indent=2))
 
 
+def cmd_mail_delete(args):
+    env = load_env()
+    for mid in args.message_id:
+        graph_write(env, "DELETE", "me/messages/" + urllib.parse.quote(mid))
+        if not args.json:
+            print("deleted: " + mid[:40] + "...")
+    if args.json:
+        print(json.dumps({"deleted": args.message_id}, indent=2))
+
+
 def cmd_mail_move(args):
     env = load_env()
     dest = _folder_id(env, args.folder)
@@ -553,6 +563,11 @@ def main():
                     help="mark unread instead of read")
     mr.add_argument("--json", action="store_true", help="raw JSON output")
     mr.set_defaults(fn=cmd_mail_mark_read)
+
+    md = sub.add_parser("mail-delete", help="delete messages (to Deleted Items)")
+    md.add_argument("message_id", nargs="+")
+    md.add_argument("--json", action="store_true", help="raw JSON output")
+    md.set_defaults(fn=cmd_mail_delete)
 
     mm = sub.add_parser("mail-move", help="move a message to a folder")
     mm.add_argument("message_id")
