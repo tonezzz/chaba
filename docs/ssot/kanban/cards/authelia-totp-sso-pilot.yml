@@ -58,3 +58,26 @@ comms:
 - at: 2026-12-05 13:48
   from: tony
   text: card captured via board-api
+- at: 2026-12-05 13:48
+  from: devin
+  text: 'raised request which-surface-should-the-authelia-totp-p-4723d7: Which surface should the Authelia TOTP
+    pilot protect first? Authelia deploys near the edge that serves it; tailnet-dell '
+requests:
+- id: which-surface-should-the-authelia-totp-p-4723d7
+  ask: Which surface should the Authelia TOTP pilot protect first? Authelia deploys near the edge that serves it;
+    tailnet-dell is lowest-risk (no DNS/CF changes, instant rollback via removing forward_auth). cf-edge proves
+    the real win (TOTP where CF Access only offers email OTP) but needs idc02-side deploy + origin changes. dedicated-test
+    avoids gating any production app during the pilot.
+  status: open
+  at: 2026-12-05 13:48
+  from: devin
+  options:
+  - id: tailnet-dell
+    label: ★ tony-dell Caddy edge, one tailnet route (e.g. board2 or a test path) — lowest risk, proves TOTP mechanics
+    action: none
+  - id: cf-edge
+    label: A CF-fronted hostname at origin (idc02) — real-world win vs email-OTP-only CF Access
+    action: none
+  - id: dedicated-test
+    label: Stand up a throwaway pilot hostname/route first, gate nothing real until verified
+    action: none
