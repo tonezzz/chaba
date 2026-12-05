@@ -76,7 +76,7 @@ names=$( { systemctl --user list-unit-files '*.timer' --no-legend --plain 2>/dev
 for n in $names; do
   echo "T|$n"
   systemctl --user show "$n.timer" -p UnitFileState,NextElapseUSecRealtime,LastTriggerUSec,ActiveState 2>/dev/null
-  systemctl --user show "$n.service" -p Result,ExecMainStatus,ActiveState,ExecMainExitTimestamp 2>/dev/null | sed 's/^/SVC_/'
+  systemctl --user show "$n.service" -p Result,ExecMainStatus,ActiveState,ExecMainExitTimestamp,ExecMainExitTimestampMonotonic 2>/dev/null | sed 's/^/SVC_/'
 done
 echo "@@FAILED@@"
 systemctl --user list-units --type=service --state=failed --no-legend --plain 2>/dev/null | awk '{print $1}'
@@ -186,6 +186,11 @@ def collect_host(host, local=False):
         d["exit"] = d.pop("SVC_ExecMainStatus", "-") or "-"
         d["svc_active"] = d.pop("SVC_ActiveState", "-") or "-"
         exit_ts = d.pop("SVC_ExecMainExitTimestamp", "")
+        # monotonic (usec since boot) — nonzero proves the service
+        # actually exited THIS boot; 0 = never ran since reboot even
+        # when Result reports the per-boot default "success" (OPS-1761)
+        d["exit_mono"] = _usec(d.pop("SVC_ExecMainExitTimestampMonotonic",
+                                     0))
         # wall-clock "last service exit" e.g. "Tue 2026-10-13 07:55:00 +07"
         m = re.search(r"(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})", exit_ts)
         if m:
@@ -386,7 +391,8 @@ def main():
                           "failed_now": t.get("failed_now"),
                           "last": t.get("last"), "next": t.get("next"),
                           "last_us": t.get("last_us"),
-                          "next_us": t.get("next_us")}
+                          "next_us": t.get("next_us"),
+                          "exit_mono": t.get("exit_mono")}
                        for n, t in d["timers"].items()}
                    for h, d in sweep["hosts"].items()},
         "host_ok": {h: d["ok"] for h, d in sweep["hosts"].items()},

@@ -245,10 +245,22 @@ def _heal_reason(cid, sweep, sweep_age_min):
         if not t:
             return None
         enabled = str(t.get("enabled") or "")
-        if (t.get("result") == "success" and not t.get("failed_now")
+        if not (t.get("result") == "success" and not t.get("failed_now")
                 and enabled not in ("disabled", "masked", "missing")):
-            return f"last run result=success at {t.get('last') or '?'}"
-        return None
+            return None
+        # OPS-1761: Result=success is per-boot runtime state — a oneshot
+        # that has not run since the last reboot reports the default
+        # "success". Only trust it when the collector saw a real service
+        # exit this boot (ExecMainExitTimestampMonotonic > 0). Missing
+        # field = state.json from a pre-exit_mono collector — unverifiable,
+        # stay open rather than risk a false auto-close.
+        try:
+            exit_mono = int(t.get("exit_mono") or 0)
+        except (TypeError, ValueError):
+            exit_mono = 0
+        if "exit_mono" not in t or exit_mono <= 0:
+            return None
+        return f"last run result=success at {t.get('last') or '?'}"
     return None
 
 
