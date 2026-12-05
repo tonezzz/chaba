@@ -351,10 +351,17 @@ def _folder_id(env, name):
 def cmd_mail_mark_read(args):
     env = load_env()
     is_read = not args.unread
+    marked = []
     for mid in args.message_id:
         graph_write(env, "PATCH", "me/messages/" + urllib.parse.quote(mid),
                     {"isRead": is_read})
-        print(("marked read: " if is_read else "marked unread: ") + mid[:40] + "...")
+        marked.append(mid)
+        if not args.json:
+            print(("marked read: " if is_read else "marked unread: ")
+                  + mid[:40] + "...")
+    if args.json:
+        print(json.dumps(
+            {"marked_read" if is_read else "marked_unread": marked}, indent=2))
 
 
 def cmd_mail_move(args):
@@ -544,6 +551,7 @@ def main():
     mr.add_argument("message_id", nargs="+")
     mr.add_argument("--unread", action="store_true",
                     help="mark unread instead of read")
+    mr.add_argument("--json", action="store_true", help="raw JSON output")
     mr.set_defaults(fn=cmd_mail_mark_read)
 
     mm = sub.add_parser("mail-move", help="move a message to a folder")
