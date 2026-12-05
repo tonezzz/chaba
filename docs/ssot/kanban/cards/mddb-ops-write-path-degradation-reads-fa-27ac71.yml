@@ -1,7 +1,7 @@
 id: mddb-ops-write-path-degradation-reads-fa-27ac71
 title: mddb-ops write-path degradation — reads fast, deletes hang on :11026 (delete-batch/deleteWhere timeouts)
 column: doing
-updated: 2026-12-05 19:09
+updated: 2026-12-05 19:16
 priority: high
 tags:
 - mddb
@@ -93,6 +93,10 @@ comms:
     host-logs 330k docs/1.66M meta idx). Probe: delete-batch 31 docs = 57s on :11026 vs 9.8s :11023, 0.8s :11027,
     0.16s :11025 — reads unaffected (~5ms). Proximal load = the 475k host-logs drain still running on idc03 (320k
     done, ~4/s, ETA ~11h); it owns the single bbolt writer so retentio'
+- at: 2026-12-05 19:16
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-190113-mddb-ops-write-path-degradatio no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -102,5 +106,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 19:16
 claim:
   since: 2026-12-05 18:59
