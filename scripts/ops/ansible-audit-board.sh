@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # ansible-audit-board.sh — Phase-2 consolidated read-only fleet audits.
 #
-# Runs the eight board-notified audit playbooks independently so one
-# playbook's failure cannot skip the rest. 2026-12-04: a transient
+# Runs a repo-vs-repo inventory<->SSOT parity gate
+# (scripts/ansible/ssot-inventory-parity.py, card
+# ansible-ssot-parity-loader-gates) and then the eight board-notified
+# audit playbooks independently so one playbook's failure cannot skip
+# the rest. 2026-12-04: a transient
 # board-api 503 (write-lock saturation) inside verify-host-software
 # aborted the hand-installed ExecStart chain and silently skipped
 # audit-log-shipper / audit-mcp-verify / audit-worktrees for the day.
@@ -47,7 +50,22 @@ PLAYBOOKS=(
 
 cd "$ANSIBLE_DIR" || exit 2
 
-failed=0
+# Phase-0 parity gate (card ansible-ssot-parity-loader-gates): inventory <-
+# >SSOT host/key-map drift check. Pure repo-vs-repo, no host probes; a
+# nonzero rc marks the unit failed like a playbook failure but does not
+# skip the audits.
+parity_failed=0
+echo "=== ansible-audit-board: ssot-inventory-parity start $(date -Is) ==="
+/usr/bin/python3 "$REPO_ROOT/scripts/ansible/ssot-inventory-parity.py"
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  echo "=== ansible-audit-board: ssot-inventory-parity FAILED rc=$rc ==="
+  parity_failed=1
+else
+  echo "=== ansible-audit-board: ssot-inventory-parity ok ==="
+fi
+
+failed=$parity_failed
 for pb in "${PLAYBOOKS[@]}"; do
   echo "=== ansible-audit-board: $pb start $(date -Is) ==="
   "$ANSIBLE_PLAYBOOK" "playbooks/$pb.yml" \

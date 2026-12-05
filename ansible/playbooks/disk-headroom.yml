@@ -90,8 +90,8 @@
       {{ lookup('ansible.builtin.file',
                 playbook_dir ~ '/../../docs/ssot/infrastructure/ssot.audit.hosts.yml')
          | from_yaml }}
-    ssot_key_map:
-      tony-macbook: macbook
+    # inventory name -> ssot.audit.hosts.yml key where they differ —
+    # canonical map lives in inventory/group_vars/all.yml `ssot_key_map`.
     crit_pct: 90          # disk-trend CRIT_PCT — flat fleet crit
     min_free_gib: 15      # mddb guard MDDB_BACKUP_MIN_FREE_GB floor on /
     underused_pct: 50     # informational: mount <50% used is underused
