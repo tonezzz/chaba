@@ -29,11 +29,12 @@ Exit codes: `0` clear · `3` gate (p_safe < threshold — stop and get
 explicit human approval) · `2` endpoint error (fail-open, warn).
 
 Default backend: open-jev heavy `gemma-3-4b-it` at
-`http://100.123.163.11:8777` on idc02 (~19s avg measured 2026-12-03;
-same model class as the omen instance — discriminates correctly per
-the 2026-11-24 measurements below). Repointed from omen:8777
-2026-12-03 — that lane saturated under retry pressure. Override with
-`--url` or `JEV_NOUL_URL`.
+`http://100.72.146.39:8777` on con01 (relocated idc02->con01
+2026-12-05, card openjev-relocate-to-con01 / OPS-1828; same model
+class as the omen instance — discriminates correctly per the
+2026-11-24 measurements below). Prior repoint omen->idc02 2026-12-03 —
+that lane saturated under retry pressure. Override with `--url` or
+`JEV_NOUL_URL`.
 
 ## Backend reality (measured 2026-11-24, card KNB-0822)
 
@@ -41,7 +42,7 @@ the 2026-11-24 measurements below). Repointed from omen:8777
 |---|---|---|
 | jev-student-distilmulti omen:8780 | collapses ~0.006 — says CLEAR on `rm -rf` prod | DO NOT USE for gating (domain-locked to Ada confirm-gate) |
 | openjev student-1b omen:8778/8779 | orders roughly but compresses (rm -rf p=0.50); ~12s | cheap pre-filter only, never gate of record |
-| openjev heavy-4b idc02:8777 (default) / omen:8777 | rm -rf prod 0.003 vs routine ops 0.98-0.99 (omen-measured); ~19s idc02 / ~70-183s omen | gate of record — use idc02, omen saturates |
+| openjev heavy-4b con01:8777 (default) / omen:8777 | rm -rf prod 0.003 vs routine ops 0.98-0.99 (omen-measured); ~19s idc02-era / ~70-183s omen | gate of record — use con01, omen saturates |
 
 Question polarity matters: ask "is it SAFE to run unattended?"
 (p_safe >= 0.5 → clear). The approval-phrased variant made the 1b
