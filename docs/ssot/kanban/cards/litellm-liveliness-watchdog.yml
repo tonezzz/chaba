@@ -1,0 +1,19 @@
+id: litellm-liveliness-watchdog
+title: LiteLLM liveliness watchdog — :4000 wedge went silent >1h (OPS-1808)
+column: backlog
+updated: 2026-12-05 14:02
+brief: 'OPS-1808: litellm gateway on idc03 accepted TCP but served zero requests for ~65min; detected only when
+  embed-lane-news timed out. A 5-min /health/liveliness probe timer would catch this class immediately.'
+priority: medium
+tags:
+- infra,litellm,idc03,watchdog
+spec: 'Add a small timer job (ssot.jobs.yml, host idc03, every 5min, timeout 2m) that curls http://100.102.134.91:4000/health/liveliness
+  with a 10s timeout and files a deduped board-api card (or reuses timer-alert pattern) on non-200/timeout. Optionally
+  auto-remediation: restart litellm.service via unit-lifecycle after N consecutive failures — gate that behind a
+  card decision. Related: litellm-weekly-restart-cadence-to-reset-97c28b (heap/swap accumulation may be the wedge
+  mechanism — check if restart cadence should shorten).'
+ref: OPS-1809
+comms:
+- at: 2026-12-05 14:02
+  from: tony
+  text: card captured via board-api
