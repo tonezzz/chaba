@@ -1,0 +1,40 @@
+id: idc02-ocb-bench-memory-cap
+title: 'Cap or relocate ocb-hosted batch ansible benches on idc02 (MEM-1812 recommendation #1)'
+column: backlog
+updated: 2026-12-05 16:20
+brief: MEM-1812 found bench-edu-manage ran 3.5h inside the openchamber cgroup on idc02 contributing ~2.4G swap during
+  the pressure event. Uncarded recommendation — bound ocb-hosted batch work or route long benches off idc02.
+priority: medium
+tags:
+- idc02
+- memory
+- ansible
+- dispatch
+spec: 'From MEM-1812 (docs/ssot/jobs/infrastructure/2026-12-05-idc02-memory-pressure.yml): during the 2026-12-05
+  pressure event, ansible bench jobs running INSIDE the openchamber cgroup on idc02 (bench-edu-manage active 3.5h)
+  contributed ~2.4G swap alongside open-jev 3.4G + mddb-embed 1.8G. Recommendation #1: gate/cap ocb-hosted batch
+  ansible work.
+
+
+  Task (investigate-then-fix, card the fix in comms if scope grows): (1) identify which units/jobs run batch ansible
+  inside the ocb cgroup on idc02 (openchamber-* units, bench-* jobs in ssot.jobs.yml with host idc02), (2) check
+  whether systemd MemoryMax/MemoryHigh drop-ins or the existing ansible-systemd-resource-governance pattern can
+  bound them — prefer the codified governance path over ad-hoc edits, (3) if capping is wrong tool (batch benches
+  NEED the memory), evaluate routing long benches to tony-omen or con01 instead, (4) implement the smallest correct
+  fix via ansible (ansible-first: check existing playbooks — host-load-guard.yml, idc02-jev-services.yml patterns,
+  systemd resource governance role), --check --diff first, gated apply with card_id, (5) verify + evidence file.
+
+
+  Note: idc02 jev relocation (OPS-1826/1827/1828) will reclaim ~6G independently — this card is about preventing
+  the NEXT pressure event from ocb-hosted batch work, not duplicating that win. If investigation shows the ocb cgroup
+  already has bounds that just weren''t hit, document that and close.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+ref: MEM-1833
+comms:
+- at: 2026-12-05 16:20
+  from: devin
+  text: card captured via board-api

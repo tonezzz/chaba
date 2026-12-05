@@ -1,0 +1,40 @@
+id: dispatch-auto-merge-fetch-retry
+title: 'Dispatch auto-merge: fetch+rebase+retry on push rejection instead of stranding on master race'
+column: backlog
+updated: 2026-12-05 16:20
+brief: 3 dispatches hit the same merge race today (OPS-1803, MEM-1812, OPS-1825) — auto-merge failed on non-ff push
+  and relied on merge-sweep/manual rescue. Make close-out fetch origin/master, rebase the dispatch branch, retry
+  push.
+priority: medium
+tags:
+- dispatch
+- kanban
+- bugfix
+spec: 'Observed 2026-12-05: three dispatch close-outs failed auto-merge with push rejection (dispatch branch based
+  on stale master while kanban-commit/other merges landed): OPS-1803 needed manual verification, MEM-1812 and OPS-1825
+  were rescued by merge-sweep/manual merge. The failure mode is benign but noisy — cards sit ''done'' with unmerged
+  branches until sweep catches them.
+
+
+  Task: find the dispatch close-out/auto-merge code (likely scripts/board/ or devin runner tooling — grep for ''auto-merge'',
+  ''not something we can merge'', merge-tree/push logic used by kanban-dispatch close-out) and make the merge step
+  resilient: on push rejection, `git fetch origin master`, rebase the dispatch branch onto origin/master (or merge
+  origin/master into it), retry push up to N times (2-3) with the existing card-union merge driver handling card
+  YAML. If rebase conflicts are non-trivial, fall back to current behavior (leave for merge-sweep) but log the reason
+  clearly in card comms. Keep it idempotent — a second close-out attempt must not double-merge.
+
+
+  Constraints: repo chaba; the change is in dispatch tooling not playbooks; add/adjust tests if the module has them;
+  evidence under docs/ssot/jobs/infrastructure/; do NOT change merge-card-yaml.py union semantics — only the fetch/rebase/retry
+  orchestration.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+ref: OPS-1832
+comms:
+- at: 2026-12-05 16:20
+  from: devin
+  text: card captured via board-api
