@@ -8,6 +8,22 @@ Per (host x model): N timed runs of a fixed 3-prompt suite
 tok/s, peak server RSS (VmHWM delta where readable), warm-vs-cold delta.
 Results append as JSON under reports/model-bench/.
 
+Server-side observability (added for bench-hardening-model-speed):
+  * summary.server_mem / per-run server_mem_mb — the model server's
+    cgroup memory.current sampled ~1/s during the run (peak/last/swap +
+    memory.peak high-water), resolved via `systemctl [--user] show
+    <unit> -p ControlGroup`. Per-target keys: mem_unit (default
+    ollama.service for provider=ollama, else none), mem_cgroup (explicit
+    cgroupfs path), mem_ssh (host to probe; defaults rss_ssh -> ssh ->
+    host_tag for remote base_urls -> localhost). Global --mem-cgroup
+    overrides all targets lacking their own. Unresolvable -> nulls,
+    never fails the bench.
+  * summary.contention — server-host loadavg(1/5/15) + MemAvailable +
+    swap-used sampled once at run start.
+  * --max-load N refuses the whole run (exit 3) when any target's
+    server-host 1-min loadavg exceeds N; --allow-contended downgrades
+    to a warning and stamps every run "contention_exceeded": true.
+
 Targets:
   ollama       native /api/generate (precise eval_count/eval_duration);
                optional `ssh` field pipes the stream through remote curl
@@ -30,8 +46,10 @@ import argparse
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
+import threading
 import time
 import urllib.request
 from datetime import datetime, timezone
@@ -267,9 +285,253 @@ def _remote_hwm_kb(ssh, pattern):
         return None
 
 
+# ---------- server-host probe + cgroup memory sampler ----------
+
+def _target_base_url(tcfg):
+    if tcfg["provider"] == "ollama":
+        return tcfg["base_url"]
+    return tcfg.get("base_url") or \
+        f"http://127.0.0.1:{tcfg.get('remote_port', 8114)}"
+
+
+def _server_ssh(tcfg, base_url):
+    """SSH target that reaches the host running the model server.
+
+    None means localhost. Order: mem_ssh > rss_ssh > ssh (the transport
+    fields already name the server host) > host_tag, but only when the
+    base_url is non-loopback — host_tag is the fleet tailscale name in
+    practice and a failed ssh just disables the probe (nulls, never a
+    bench failure).
+    """
+    host = (tcfg.get("mem_ssh") or tcfg.get("rss_ssh")
+            or tcfg.get("ssh"))
+    if host:
+        return host
+    netloc = re.sub(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", "",
+                    base_url or "").split("/")[0].split(":")[0]
+    if netloc in ("", "localhost", "127.0.0.1", "::1"):
+        return None
+    return tcfg.get("host_tag") or None
+
+
+def _probe_load_mem(ssh):
+    """loadavg(1/5/15) + MemAvailable/swap-used from the server host.
+
+    Returns a dict or None — observability must never fail the bench.
+    """
+    cmd = ("cat /proc/loadavg; "
+           "awk '/^MemAvailable:/{print \"MemAvailable:\"$2} "
+           "/^SwapTotal:/{print \"SwapTotal:\"$2} "
+           "/^SwapFree:/{print \"SwapFree:\"$2}' /proc/meminfo")
+    try:
+        if ssh:
+            out = subprocess.check_output(
+                ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
+                 ssh, cmd], text=True, timeout=25,
+                stderr=subprocess.DEVNULL)
+        else:
+            out = subprocess.check_output(["sh", "-c", cmd], text=True,
+                                          timeout=15,
+                                          stderr=subprocess.DEVNULL)
+    except Exception:
+        return None
+    lines = out.splitlines()
+    if not lines:
+        return None
+    try:
+        la = [float(x) for x in lines[0].split()[:3]]
+    except Exception:
+        return None
+    info = {}
+    for ln in lines[1:]:
+        if ":" in ln:
+            k, v = ln.split(":", 1)
+            try:
+                info[k.strip()] = int(v.strip())
+            except ValueError:
+                pass
+    mem_avail = info.get("MemAvailable")
+    swap_used = (info["SwapTotal"] - info["SwapFree"]
+                 if "SwapTotal" in info and "SwapFree" in info else None)
+    return {"load1": la[0], "load5": la[1], "load15": la[2],
+            "mem_available_mb": (round(mem_avail / 1024)
+                                 if mem_avail is not None else None),
+            "swap_used_mb": (round(swap_used / 1024)
+                             if swap_used is not None else None)}
+
+
+# Resolve a systemd unit's cgroup to an absolute cgroupfs path.
+# Tries the user manager first (rootless quadlets / user units), then
+# the system manager. ControlGroup is normally the full unified path;
+# the /proc/self/cgroup fallback covers relative returns.
+_CGROUP_RESOLVE_SH = r'''
+unit="__UNIT__"
+cg=""
+for mgr in "--user" ""; do
+  cg=$(XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl $mgr show "$unit" \
+       -p ControlGroup --value 2>/dev/null)
+  [ -n "$cg" ] && break
+done
+[ -z "$cg" ] && exit 0
+p="/sys/fs/cgroup$cg"
+if [ ! -f "$p/memory.current" ]; then
+  root=$(cut -d: -f3 /proc/self/cgroup)
+  p="/sys/fs/cgroup$root$cg"
+fi
+[ -f "$p/memory.current" ] && echo "$p"
+'''
+
+# ~1 Hz sampler: "<memory.current> <memory.swap.current> <memory.peak>"
+# per line (bytes). Exits when the cgroup disappears.
+_MEM_SAMPLER_SH = r'''
+p="__CGROUP__"
+while :; do
+  c=$(cat "$p/memory.current" 2>/dev/null) || exit 0
+  s=$(cat "$p/memory.swap.current" 2>/dev/null || echo 0)
+  k=$(cat "$p/memory.peak" 2>/dev/null || echo 0)
+  echo "$c $s $k"
+  sleep 1
+done
+'''
+
+
+def _normalize_cgroup(path):
+    """Accept an absolute cgroupfs path or one relative to it."""
+    if path.startswith("/sys/fs/cgroup"):
+        return path
+    if path.startswith("/"):
+        return "/sys/fs/cgroup" + path
+    return "/sys/fs/cgroup/" + path
+
+
+class ServerMemSampler:
+    """Background ~1 Hz sampler for a unit's cgroup memory files.
+
+    Runs the sampler loop locally (`sh -s`) or on the server host over
+    ssh (`ssh <host> sh -s`). Every failure mode degrades to zero
+    samples — callers record nulls, the bench never fails for this.
+    """
+
+    def __init__(self, ssh=None, cgroup=None, unit="ollama.service"):
+        self.ssh = ssh
+        self.cgroup = _normalize_cgroup(cgroup) if cgroup else None
+        self.unit = unit
+        self.path = None
+        self.samples = []          # (mono_ts, current_B, swap_B, peak_B)
+        self._proc = None
+        self._thread = None
+
+    def _popen_sh_s(self):
+        if self.ssh:
+            return subprocess.Popen(
+                ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
+                 self.ssh, "sh", "-s"],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, text=True)
+        return subprocess.Popen(["sh", "-s"], stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, text=True)
+
+    def _sh_once(self, script, timeout=25):
+        try:
+            proc = subprocess.run(
+                (["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
+                  self.ssh, "sh", "-s"] if self.ssh else ["sh", "-s"]),
+                input=script, capture_output=True, text=True,
+                timeout=timeout)
+            return proc.stdout
+        except Exception:
+            return ""
+
+    def start(self):
+        try:
+            path = self.cgroup
+            if not path:
+                out = self._sh_once(
+                    _CGROUP_RESOLVE_SH.replace("__UNIT__", self.unit))
+                lines = [l.strip() for l in out.splitlines() if l.strip()]
+                path = lines[-1] if lines else ""
+            if not path:
+                return False
+            self.path = path
+            self._proc = self._popen_sh_s()
+            self._proc.stdin.write(
+                _MEM_SAMPLER_SH.replace("__CGROUP__", shlex.quote(path)))
+            self._proc.stdin.close()
+            self._thread = threading.Thread(target=self._reader,
+                                            daemon=True)
+            self._thread.start()
+            return True
+        except Exception:
+            return False
+
+    def _reader(self):
+        try:
+            for line in self._proc.stdout:
+                parts = line.split()
+                if len(parts) < 3:
+                    continue
+                try:
+                    self.samples.append(
+                        (time.monotonic(), int(parts[0]),
+                         int(parts[1]), int(parts[2])))
+                except ValueError:
+                    continue
+        except Exception:
+            pass
+
+    def stop(self):
+        try:
+            if self._proc:
+                self._proc.terminate()
+                try:
+                    self._proc.wait(timeout=5)
+                except Exception:
+                    self._proc.kill()
+        except Exception:
+            pass
+        if self._thread:
+            self._thread.join(timeout=5)
+
+    def mark(self):
+        return len(self.samples)
+
+    def _window_stats(self, mark):
+        wins = self.samples[mark:]
+        if not wins:
+            return None
+        cur = [s[1] for s in wins]
+        swp = [s[2] for s in wins]
+        pk = [s[3] for s in wins]
+        mb = 1048576
+        return {"peak_current_mb": round(max(cur) / mb),
+                "last_current_mb": round(wins[-1][1] / mb),
+                "peak_file_mb": round(max(pk) / mb),
+                "swap_peak_mb": round(max(swp) / mb),
+                "samples": len(wins)}
+
+    def window_peak_mb(self, mark):
+        st = self._window_stats(mark)
+        if st:
+            return st["peak_current_mb"]
+        # Leg shorter than the sample interval — the latest sample is
+        # still ~accurate (cgroup memory doesn't move in <1s).
+        return (round(self.samples[-1][1] / 1048576)
+                if self.samples else None)
+
+    def stats(self):
+        st = self._window_stats(0)
+        if st is None:
+            return {"peak_current_mb": None, "last_current_mb": None,
+                    "peak_file_mb": None, "swap_peak_mb": None,
+                    "samples": 0}
+        return st
+
+
 # ---------- runner ----------
 
-def run_target(tcfg, runs, timeout, out_dir, label=None):
+def run_target(tcfg, runs, timeout, out_dir, label=None,
+               contention=None, contended=False):
     provider = tcfg["provider"]
     model = tcfg["model"]
     host_tag = tcfg.get("host_tag", "unknown")
@@ -281,11 +543,19 @@ def run_target(tcfg, runs, timeout, out_dir, label=None):
     rss_ssh = tcfg.get("rss_ssh") or ssh
     remote_proc = tcfg.get("remote_proc") or (
         "llama-server" if provider == "ollama" else "llama")
-    if provider == "ollama":
-        base_url = tcfg["base_url"]
-    else:
-        port = tcfg.get("remote_port", 8114)
-        base_url = tcfg.get("base_url") or f"http://127.0.0.1:{port}"
+    base_url = _target_base_url(tcfg)
+
+    # Server-host observability: loadavg/meminfo stamp + cgroup memory
+    # sampler. Both degrade to nulls — never fail the bench for them.
+    probe_ssh = _server_ssh(tcfg, base_url)
+    if contention is None:
+        contention = _probe_load_mem(probe_ssh)
+    mem_unit = tcfg.get("mem_unit") or (
+        "ollama.service" if provider == "ollama" else None)
+    sampler = ServerMemSampler(ssh=probe_ssh,
+                               cgroup=tcfg.get("mem_cgroup"),
+                               unit=mem_unit or "")
+    sampler.start()
 
     pid = (_find_server_pid(base_url)
            if not ssh and not rss_ssh else None)
@@ -295,25 +565,39 @@ def run_target(tcfg, runs, timeout, out_dir, label=None):
     result = {"host": host_tag, "model": model, "provider": provider,
               "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
               "runs": []}
-    for i in range(runs):
-        for p in SUITE:
-            try:
-                if provider == "ollama":
-                    r = ollama_generate(base_url, model, p["prompt"],
+    try:
+        for i in range(runs):
+            for p in SUITE:
+                mark = sampler.mark()
+                try:
+                    if provider == "ollama":
+                        r = ollama_generate(base_url, model, p["prompt"],
+                                            p["max_tokens"], timeout,
+                                            ssh=ssh)
+                    else:
+                        r = openai_chat(base_url, model, p["prompt"],
                                         p["max_tokens"], timeout, ssh=ssh)
-                else:
-                    r = openai_chat(base_url, model, p["prompt"],
-                                    p["max_tokens"], timeout, ssh=ssh)
-                r.update({"run": i, "prompt": p["id"], "ok": True,
-                          "warm": i > 0})
-            except Exception as e:
-                r = {"run": i, "prompt": p["id"], "ok": False,
-                     "error": str(e)[:200]}
-            result["runs"].append(r)
-            print(f"  [{host_tag}/{model}] run{i} {p['id']}: "
-                  f"{r.get('decode_toks')} tok/s ttft={r.get('ttft_ms')}ms"
-                  f"{'' if r.get('ok') else ' ERR ' + r.get('error','')}",
-                  flush=True)
+                    r.update({"run": i, "prompt": p["id"], "ok": True,
+                              "warm": i > 0})
+                except Exception as e:
+                    r = {"run": i, "prompt": p["id"], "ok": False,
+                         "error": str(e)[:200]}
+                r["server_mem_mb"] = sampler.window_peak_mb(mark)
+                if contended:
+                    r["contention_exceeded"] = True
+                result["runs"].append(r)
+                print(f"  [{host_tag}/{model}] run{i} {p['id']}: "
+                      f"{r.get('decode_toks')} tok/s ttft={r.get('ttft_ms')}ms"
+                      f"{'' if r.get('ok') else ' ERR ' + r.get('error','')}",
+                      flush=True)
+    finally:
+        sampler.stop()
+
+    result["server_mem"] = {
+        "probe_host": probe_ssh or "localhost",
+        "unit": mem_unit,
+        "cgroup": sampler.path,
+        **sampler.stats()}
 
     hwm_after = (_vmhwm_kb(pid) if pid else
                  (_remote_hwm_kb(rss_ssh, remote_proc) if rss_ssh else None))
@@ -322,17 +606,21 @@ def run_target(tcfg, runs, timeout, out_dir, label=None):
                              if hwm_after and hwm_before else None)
 
     ok = [r for r in result["runs"] if r.get("ok") and r.get("decode_toks")]
+    result["summary"] = {
+        "contention": contention,
+        "server_mem_peak_mb": result["server_mem"]["peak_current_mb"],
+    }
     if ok:
         cold = [r for r in ok if not r["warm"]]
         warm = [r for r in ok if r["warm"]]
-        result["summary"] = {
+        result["summary"].update({
             "decode_toks_median": sorted(r["decode_toks"] for r in ok)[len(ok) // 2],
             "decode_toks_warm": (round(sum(r["decode_toks"] for r in warm) / len(warm), 2)
                                   if warm else None),
             "decode_toks_cold": (round(sum(r["decode_toks"] for r in cold) / len(cold), 2)
                                   if cold else None),
             "ttft_ms_median": sorted(r["ttft_ms"] for r in ok)[len(ok) // 2],
-        }
+        })
 
     out_dir.mkdir(parents=True, exist_ok=True)
     ts = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -399,6 +687,18 @@ def main():
     ap.add_argument("--out", default=str(REPO_REPORTS))
     ap.add_argument("--label", help="filename prefix for result JSONs")
     ap.add_argument("--only", help="substring filter on host_tag")
+    ap.add_argument("--max-load", type=float, default=None,
+                    help="refuse the run (exit 3) when any target's "
+                         "server-host 1-min loadavg exceeds N; a contended "
+                         "A/B is worse than no A/B")
+    ap.add_argument("--allow-contended", action="store_true",
+                    help="with --max-load: don't refuse — run anyway and "
+                         "stamp every run 'contention_exceeded': true")
+    ap.add_argument("--mem-cgroup",
+                    help="override the server cgroup for memory sampling "
+                         "(absolute cgroupfs path or path relative to "
+                         "/sys/fs/cgroup); applies to targets without "
+                         "their own mem_cgroup")
     ap.add_argument("--push-meta",
                     help="scp meta.model-bench.yml to <host>:<dir> after the "
                          "run — remote push-back contract (ssot.reports.yml "
@@ -417,13 +717,49 @@ def main():
     else:
         ap.error("need --targets or --provider + --model")
 
-    failures = 0
+    # Pre-flight: apply the global mem override, resolve each target's
+    # server host once, and probe contention — the --max-load gate must
+    # refuse BEFORE any bench work starts, not mid-run.
+    planned = []
+    probe_cache = {}
     for t in targets:
         if args.only and args.only not in str(t.get("host_tag", "")):
             continue
+        tt = dict(t)
+        if args.mem_cgroup and "mem_cgroup" not in tt:
+            tt["mem_cgroup"] = args.mem_cgroup
+        burl = _target_base_url(tt)
+        ph = _server_ssh(tt, burl)
+        if ph not in probe_cache:
+            probe_cache[ph] = _probe_load_mem(ph)
+        planned.append((tt, probe_cache[ph]))
+
+    if args.max_load is not None and not args.allow_contended:
+        refused = [(t.get("host_tag", "?"), c["load1"])
+                   for t, c in planned
+                   if c and c["load1"] > args.max_load]
+        if refused:
+            for tag, l1 in refused:
+                print(f"REFUSING {tag}: server-host 1-min loadavg {l1} "
+                      f"> --max-load {args.max_load}", file=sys.stderr)
+            print("Re-run with --allow-contended to bench anyway "
+                  "(runs get stamped contention_exceeded).",
+                  file=sys.stderr)
+            return 3
+
+    failures = 0
+    for t, contention in planned:
+        contended = bool(args.max_load is not None and contention
+                         and contention["load1"] > args.max_load)
+        if contended:
+            print(f"  !! {t.get('host_tag', '?')}: server-host 1-min "
+                  f"loadavg {contention['load1']} > --max-load "
+                  f"{args.max_load} — running contended "
+                  f"(--allow-contended)", flush=True)
         try:
             run_target(t, args.runs, args.timeout, Path(args.out),
-                       label=args.label)
+                       label=args.label, contention=contention,
+                       contended=contended)
         except Exception as e:
             print(f"TARGET FAILED {t}: {e}", file=sys.stderr)
             failures += 1
