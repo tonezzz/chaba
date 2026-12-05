@@ -1,7 +1,7 @@
 id: fs-catalog-phase-2-system-dirs-var-opt-e-0ca2c0
 title: 'fs-catalog phase-2: system dirs (/var /opt /etc) + depth-3 .config/.cache whales + data-tier tagging'
-column: doing
-updated: 2026-12-05 13:48
+column: done
+updated: 2026-12-05 13:50
 priority: medium
 tags:
 - ansible
@@ -45,7 +45,7 @@ spec: 'FS-CATALOG PHASE-2 — extend home-catalog (AUD-1787, done) beyond /home/
   job stays weekly alongside home-catalog (same timer OK if collector merges).'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
@@ -53,6 +53,7 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-05 13:48
+  verified: true
 comms:
 - at: 2026-12-05 13:19
   from: chaba
@@ -111,6 +112,15 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261205-133530-fs-catalog-phase-2-extend-home no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-05 13:50
+  from: chaba
+  text: 'merge-sweep: merged de9927da (dispatch/20261205-133530-fs-catalog-phase-2-extend-home from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-133530-fs-catalog-phase-2-extend-home.md)
+    — auto-closed'
 ref: AUD-1800
 claim:
   since: 2026-12-05 13:34
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 13:50
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-133530-fs-catalog-phase-2-extend-home.md
