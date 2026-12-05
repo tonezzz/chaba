@@ -1,0 +1,23 @@
+id: idc02-retire-broken-user-units
+title: Retire crash-looping user netdata.service + node-exporter.service on idc02 (system netdata already runs)
+column: backlog
+updated: 2026-12-05 15:23
+brief: 'Follow-up to MEM-1812 side-finding: two broken user-scope units restart-loop every ~10s on idc02 (netdata
+  status=203/EXEC docker-in-user-session, node-exporter status=125 podman). System netdata is the working instance.
+  Retire = stop+mask via unit-lifecycle.yml.'
+priority: medium
+tags:
+- idc02
+- cleanup
+- ansible
+spec: 'Retire idc02 user-scope netdata.service and node-exporter.service (broken duplicates — system netdata.service
+  is the working one since 2026-12-04). Use ansible/playbooks/unit-lifecycle.yml via scripts/ansible-run.sh: probe
+  first (no apply vars), then apply unit_state=stopped + unit_enabled=masked with -e unit_lifecycle_apply=true -e
+  card_id=<this card> --limit idc02. Verify: systemctl --user is-enabled shows masked, crash-loop journal entries
+  stop, system netdata unaffected. Not declared in ssot.audit.hosts.yml expected_services — no SSOT update needed
+  unless audit flags them under allowed_running/known_failed afterward.'
+ref: OPS-1823
+comms:
+- at: 2026-12-05 15:23
+  from: devin
+  text: card captured via board-api
