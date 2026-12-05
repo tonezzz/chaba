@@ -2,7 +2,7 @@ id: local-bin-census-inventory-local-bin-fle-68ebd7
 title: 'local-bin census: inventory ~/.local/bin fleet-wide, classify managed-vs-host-local, codify stragglers (OPS-1788
   pattern)'
 column: doing
-updated: 2026-12-05 13:30
+updated: 2026-12-05 13:56
 priority: medium
 tags:
 - ansible
@@ -91,6 +91,13 @@ comms:
     SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only, c; Dispatch host mn01 has no ansible-playbook; tony-dell
     is the working controller ; `ansible/files/tony-dell/local-bin/` feeds BOTH `/usr/local/bin` (root) and `~/.;
     `secrets-converge --check -e secrets_apply=true --diff` is th'
+- at: 2026-12-05 13:56
+  from: devin
+  text: 'Phase 1-3 done in dispatch worktree. Census: 435 entries across 6 hosts (con01 unreachable), classified
+    managed_by + referenced_by -> reports/local-bin/latest.json + digest-2026-12-05.md. Codified 11 host-local referenced
+    scripts into ansible/files/<host>/local-bin/ + *-base.yml deploy tasks (OPS-1788 shape); tony-macbook watchdog
+    deployed from scripts/devin/ (live copy was stale). Phase-3 guard added to audit-hosts.py (Unmanaged local-bin
+    script referenced by declared unit) — verified zero find'
 ref: AUD-1799
 claim:
   since: 2026-12-05 13:29
