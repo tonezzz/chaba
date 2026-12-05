@@ -1,7 +1,7 @@
 id: jevos-authority-flip-idc03-prep
 title: Make idc03 jevos tailnet-reachable + verified (dual-run soak start) — jev relocation phase 0-1
 column: doing
-updated: 2026-12-05 16:16
+updated: 2026-12-05 16:19
 brief: Rebind idc03 jevos.service to tailnet IP, verify parity vs idc02, start 24h soak. No consumer flips.
 priority: high
 tags:
@@ -86,5 +86,11 @@ comms:
     hand-installed or leftover from archived jevos-migrate.yml). Per host-hygiene declared-or-dead + ansible-first:
     bring it under management IN THIS CARD — add ansible/files/idc03/user-units/jevos.service (mirror idc02''s file
     with the new --host 100.102.134.91 ExecStart) + wire '
+- at: 2026-12-05 16:19
+  from: devin
+  text: 'Phase 0-1 in progress. Found: idc03 jevos.service header claims ansible/playbooks/jevos-service.yml manages
+    it, but that playbook never landed on master — unit was live-only drift. Recreated ansible/playbooks/jevos-service.yml
+    + files/idc03/user-units/jevos.service with tailnet ExecStart (100.102.134.91:8017 --threads 2, idc02 parity),
+    registered in converge-check.py. Running --check --diff next, then gated apply + unit-lifecycle restart.'
 claim:
   since: 2026-12-05 16:14
