@@ -1,7 +1,7 @@
 id: ollama-kvquant-fleet-rollout
 title: Roll OLLAMA_FLASH_ATTENTION + KV_CACHE_TYPE=q8_0 to idc02, tony-dell, tony-omen
 column: doing
-updated: 2026-12-05 10:48
+updated: 2026-12-05 10:52
 brief: KV-quant A/B on idc03 verdict KEEP (memory win, no decode regression). Extend the same env pair to the other
   three ollama_hosts via ollama-tune.yml's gated apply, bench-gated per host.
 priority: medium
@@ -95,5 +95,14 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/ollama-tune.yml limit=tony-dell apply=True check=False rc=0 dur=7s git=ee86800374f
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 10:52
+  from: devin
+  text: 'KV-quant rollout COMPLETE — KEEP on all 3 hosts. Playbook revert-path bug found+fixed first (see below).
+
+
+    REVERT-PATH BUG (fixed this card): `-e ollama_tune_kv_quant=false` passes string "false" (Jinja-truthy); `ollama_effective_env`
+    tested the flag WITHOUT `| bool` → revert apply would re-render drop-ins STILL containing kv keys = silent no-op.
+    Quadlet hosts escaped via remove-task''s own `| bool`. Fixed + verified via --check --diff on idc03 (live keys):
+    revert strips exactly the 2 lines + trig'
 claim:
   since: 2026-12-05 09:48
