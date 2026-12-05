@@ -1,7 +1,7 @@
 id: ada-jev-url-dead-port-hygiene
 title: Fix dead ADA_JEV_URL=http://100.102.134.91:8778 in ada-ha-tony.env (nothing listens on idc03:8778)
-column: doing
-updated: 2026-12-05 18:44
+column: done
+updated: 2026-12-05 18:45
 brief: 'Side finding from OPS-1825 eval: ada-ha-tony.env on idc03 sets ADA_JEV_URL to idc03:8778 — dead port (jev-student
   parked to omen). Repoint to live student lane or remove the var.'
 priority: low
@@ -87,9 +87,19 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691205-182648-found-during-jev-stack-relocat no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-05 18:45
+  from: chaba
+  text: 'merge-sweep: merged 608c0e65 (dispatch/25691205-182648-found-during-jev-stack-relocat from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691205-182648-found-during-jev-stack-relocat.md)
+    — auto-closed'
+- at: 2026-12-05 18:45
+  from: local
+  text: 'pub milestone: card verified: ada-jev-url-dead-port-hygiene on idc03 — merged 608c0e65 (dispatch/25691205-182648-found-during-jev-stack-relocat
+    from tony-dell) -> origin/master — verified — a — merged 608c0e65 (dispatch/25691205-182648-found-during-jev-stack-relocat
+    from tony-dell) -> origin/master — verified — auto-closed [evt-469052ad07318a44]'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: kw
   runner: tony-dell
@@ -97,5 +107,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-05 18:44
+  verified: true
 claim:
   since: 2026-12-05 18:26
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 18:45
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691205-182648-found-during-jev-stack-relocat.md
