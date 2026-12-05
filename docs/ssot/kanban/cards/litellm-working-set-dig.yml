@@ -1,7 +1,7 @@
 id: litellm-working-set-dig
 title: 'Dig: is litellm''s ~1.2G RSS + 3.6G swap legit working set or leak/bloat?'
 column: doing
-updated: 2026-12-05 10:10
+updated: 2026-12-05 10:18
 brief: idc03 swap is 91% used; litellm held 4.4G swap pre-MEM-1763, now capped at 3G swap.max with 3.6G current
   draining lazily. Determine whether that's a real working set or accumulated bloat — decides if the 16G host is
   undersized or litellm is oversized.
@@ -83,5 +83,20 @@ comms:
 - at: 2026-12-05 10:10
   from: devin
   text: dig started on idc03 — gathering smaps/status, swap composition, memory.events, and growth trend; read-only
+- at: 2026-12-05 10:18
+  from: devin
+  text: 'FINDINGS (read-only dig on idc03, litellm 1.105.0/py3.13.16, uptime 20.5h since Dec-04 13:39 caps):
+
+
+    VERDICT: dormant accumulation via allocator retention — leak-shaped ratchet, NOT a live-object leak, and NOT
+    legit working set either.
+
+
+    EVIDENCE:
+
+    - smaps: [heap] brk VMA 4.2GB vsize = 559M RSS + 3,461M swap (~4.0G touched, 86% parked). 154 anon-mmaps ~700M
+    touched (pymalloc arenas + giant reserved pools to ~117GB vsize, small RSS). File-backed ~0.
+
+    - Dormancy proof: cgroup workingset_refault_anon '
 claim:
   since: 2026-12-05 10:06
