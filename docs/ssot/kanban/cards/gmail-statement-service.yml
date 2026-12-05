@@ -1,7 +1,7 @@
 id: gmail-statement-service
 title: Gmail bank-statement service — metadata index + targeted PDF fetch (all banks)
 column: backlog
-updated: 2026-12-05 14:54
+updated: 2026-12-05 15:21
 brief: 'Durable Gmail read service: ada-gmail-token (gmail.readonly, minted 2026-12-05 on tony-dell), stdlib-only
   scanner proven on Kasikorn pilot (573 msgs indexed). Codify into repo scripts + ssot.secrets slot + ssot.jobs
   timers; extend to all banks.'
@@ -93,3 +93,10 @@ comms:
     exhausted, parked pending Tony); (2) REAL BUG found via non-PDF audit: pypdf PdfWriter.add_page rewrite failed
     on bank PDFs even when password decrypted OK — Kasikorn CREDIT CARD statements (KBGC_*) were silently skipped,
     ~422 msgs affected. Fixed with PdfWriter.append(); BACKFIL'
+- at: 2026-12-05 15:21
+  from: devin
+  text: 'Citi decision (Tony): eStatement PDFs are expired/undecryptable — noted, ignored for now. Locked originals
+    still preserved in gdrive:bank-statements/citi/ (enc=locked) for possible future re-issue. ALSO: cryptography
+    lib was missing from pdfenv — AES-encrypted bank PDFs (Kasikorn STM/KBTC card statements, KTC) were failing
+    at rewrite stage not password stage; installed cryptography 51.0.1, harvest restarted, decrypted count jumped
+    63->111+. BACKFILL watcher armed on tony-dell (run-backfill.sh wa'
