@@ -1,7 +1,7 @@
 id: timer-sentinel-postreboot-false-heal
 title: timer-sentinel auto-closes timer-alert cards on post-reboot Result=success default
 column: backlog
-updated: 2026-12-05 14:36
+updated: 2026-12-05 15:48
 priority: high
 tags:
 - timer-sentinel
@@ -32,9 +32,21 @@ comms:
   text: 'New instance 2026-12-05 14:15: OPS-1150 (device-telemetry-prune idc03) moved to done at 14:15 while the
     service FAILED with Result=timeout at 14:15:27 (MDDB /delete-batch timeouts). Same pattern as the 13:37 auto-closes
     — sentinel is verifying timer-alert cards against stale/scheduled state, not live Result.'
+- at: 2026-12-05 15:48
+  from: chaba
+  text: classified as free_lane (kw:testable conf 1.00)
+- at: 2026-12-05 15:48
+  from: devin
+  text: queued for processing
 spec: 'Goal: Fix timer-sentinel.py to prevent treating a post-reboot Result=success default as a healed timer failure.
   Host/repo: tony-macbook (implied by observed alert) or repo ada (scripts/ada/timer-sentinel.py). Constraints:
   Modify _heal_reason so that a oneshot service that has not run yet post-reboot does not trigger a false auto-close
   based on stale or default success state. Testable done-condition: timer-sentinel correctly distinguishes between
   actual successful runs and post-reboot unrun default states, preventing premature auto-closure of timer-alert
   cards.'
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+claim: {}
