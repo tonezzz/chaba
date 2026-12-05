@@ -1,7 +1,7 @@
 id: litellm-weekly-restart-cadence-to-reset-97c28b
 title: 'litellm: weekly restart cadence to reset dormant heap/swap accumulation'
 column: doing
-updated: 2026-12-05 19:19
+updated: 2026-12-05 19:22
 priority: low
 tags:
 - idc03
@@ -59,15 +59,26 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691205-191818-from-litellm-working-set-dig-2 no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-05 19:19
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: unit ExecMainStatus=0 Result=success; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-05 19:22
+  from: con01
+  text: claimed
 action:
   type: dispatch
   status: running
   lane: devin
   lane_source: kw
-  runner: tony-dell
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-05 19:19
+    zero_commit: 2026-12-05 19:19
+  verified: false
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: unit ExecMainStatus=0
+    Result=success'
+  runner: con01
 claim:
-  since: 2026-12-05 19:17
+  since: 2026-12-05 19:22
