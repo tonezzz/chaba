@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-chaba-pytest-suite
 title: Timer chaba-pytest-suite on tony-omen failing
-column: backlog
-updated: 2026-12-05 10:36
+column: done
+updated: 2026-12-05 14:05
 priority: high
 tags:
 - timer-alert
@@ -512,6 +512,16 @@ comms:
     | `timer_info` | ok | 0 timer line(s) |
 
     | `systemd_show` | fail | ActiveState=failed SubState=failed Result=exit-'
+- at: 2026-12-05 14:05
+  from: devin
+  text: 'FIXED 2026-12-05 ~14:1x ICT: nightly failed on 2 tests. (1) consultant_fixture source-path — already fixed
+    upstream before this sweep (6/6 pass on current master; nightly ran a stale checkout). (2) test_render_jobs
+    GeneratedTree drift — ssot.jobs.yml gained free-models-feed (idc02) + timer-catalog-audit (idc03) without committing
+    rendered units; both timers ARE installed+scheduled on-host. Ran render-jobs.py, committed 4 unit files (44267a4bf0c);
+    35/35 render_jobs tests pass locally. Next nightl'
+- at: 2026-12-05 14:05
+  from: devin
+  text: closed by devin
 spec: Investigate the failure of the chaba-pytest-suite.service systemd user timer on the tony-omen host, where
   the last run at 03:57 on 11-21 exited with an error code. Access the host systemd journal using `journalctl --user
   -u chaba-pytest-suite.service` and review the timer-timeline-tony-omen CMS entry to identify the root cause of
