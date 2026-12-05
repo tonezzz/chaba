@@ -280,7 +280,7 @@ def cmd_mail_list(args):
     params = {
         "$top": str(args.n),
         "$orderby": "receivedDateTime desc",
-        "$select": "id,subject,from,receivedDateTime,isRead",
+        "$select": "id,subject,from,receivedDateTime,isRead,hasAttachments",
     }
     if args.unread:
         params["$filter"] = "isRead eq false"
@@ -372,6 +372,16 @@ def cmd_mail_delete(args):
             print("deleted: " + mid[:40] + "...")
     if args.json:
         print(json.dumps({"deleted": args.message_id}, indent=2))
+
+
+def cmd_mail_folder_create(args):
+    env = load_env()
+    folder = graph_write(env, "POST", "me/mailFolders",
+                         {"displayName": args.name})
+    if args.json and folder[1]:
+        print(json.dumps(folder[1], indent=2))
+    else:
+        print(f"created folder: {args.name}")
 
 
 def cmd_mail_move(args):
@@ -568,6 +578,11 @@ def main():
     md.add_argument("message_id", nargs="+")
     md.add_argument("--json", action="store_true", help="raw JSON output")
     md.set_defaults(fn=cmd_mail_delete)
+
+    fc = sub.add_parser("mail-folder-create", help="create a mail folder")
+    fc.add_argument("name")
+    fc.add_argument("--json", action="store_true", help="raw JSON output")
+    fc.set_defaults(fn=cmd_mail_folder_create)
 
     mm = sub.add_parser("mail-move", help="move a message to a folder")
     mm.add_argument("message_id")

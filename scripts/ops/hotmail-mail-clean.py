@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
-"""hotmail-mail-clean — bulk-delete automated/report mail from the inbox.
+"""hotmail-mail-clean — triage automated/report mail in the unread inbox.
 
-One-off cleanup tool (card hotmail-mailbox-consumer follow-up): fetches
-unread inbox messages via hotmail-graph.py --json, keeps only messages
-whose sender is on the AUTOMATED_SENDERS allowlist, and deletes them via
-mail-delete (Graph DELETE -> Deleted Items folder, recoverable ~14 days
-in Outlook — NOT a permanent purge).
+Two-way cleanup (card hotmail-mailbox-consumer follow-up, Tony-approved
+2026-12-05):
 
-Explicit allowlist — anything not listed survives, including banks,
-security notices, invoices/receipts, personal mail. Extend the set
-deliberately; never wildcard it.
+  DELETE    pure-noise automated senders (GitHub notifications,
+            newsletters/marketing) -> mail-delete (Deleted Items,
+            recoverable ~14 days in Outlook)
+  REVIEW    automated senders that may carry real information
+            (hosting notices) OR any automated mail with attachments
+            -> moved to the "Auto-Review" folder for human review
+            BEFORE any delete decision
+  KEEP      everything else — banks, security, invoices/receipts,
+            monitoring, personal mail — untouched
+
+Explicit sender lists — no wildcards; anything unlisted is KEPT.
 
 Usage:
-  hotmail-mail-clean.py            # dry-run: prints what WOULD be deleted
-  hotmail-mail-clean.py --apply    # actually delete
+  hotmail-mail-clean.py            # dry-run triage report
+  hotmail-mail-clean.py --apply    # delete + move for real
 
-Env: CHABA_REPO, HOTMAIL_GRAPH_PY (same as hotmail-mail-watch.py).
+Env: CHABA_REPO, HOTMAIL_GRAPH_PY, HOTMAIL_MAIL_CLEAN_FETCH_N,
+     HOTMAIL_MAIL_CLEAN_REVIEW_FOLDER (default "Auto-Review").
 """
 from __future__ import annotations
 
@@ -31,19 +37,16 @@ REPO = Path(os.environ.get("CHABA_REPO", HOME / "CascadeProjects/chaba"))
 GRAPH_PY = Path(os.environ.get(
     "HOTMAIL_GRAPH_PY", REPO / "scripts" / "hotmail-graph.py"))
 FETCH_N = int(os.environ.get("HOTMAIL_MAIL_CLEAN_FETCH_N", "1000"))
-DELETE_CHUNK = 25          # ids per mail-delete invocation
+REVIEW_FOLDER = os.environ.get("HOTMAIL_MAIL_CLEAN_REVIEW_FOLDER",
+                               "Auto-Review")
+DELETE_CHUNK = 25
+MOVE_CHUNK = 25
 SUBPROCESS_TIMEOUT = 300
 
-# Automated/report senders cleared for deletion 2026-12-05 (Tony-approved
-# "everything automated" scope). Deliberately explicit — no wildcards.
-AUTOMATED_SENDERS = {
-    # GitHub notification flood (CI reports, PR/issue traffic)
+# Pure-noise automated senders — deleted on --apply.
+DELETE_SENDERS = {
     "notifications@github.com",
     "noreply@github.com",
-    # hosting provider notices
-    "admin@readyidc.com",
-    "info@readyidc.com",
-    # marketing / newsletters / product updates
     "updates@ultralytics.com",
     "update@grafana.com",
     "robert@melapress.com",
@@ -54,14 +57,23 @@ AUTOMATED_SENDERS = {
     "linda@star-board.com",
 }
 
-# Explicitly protected — documented so a future edit can't sweep them in:
-#   banks/e-bills: krungthai.com, kasikornbank.com, ttbwealth.co.th,
-#     ylgcorporation.co.th, mea.or.th
-#   security: accountprotection.microsoft.com, accounts.google.com,
-#     website@huggingface.co (login alerts)
-#   money docs: invoicing@aws.com, secureserver.net, mwa.co.th
-#   monitoring: noreply@mxtoolbox.com (blacklist alerts)
-#   self: tonezzz@hotmail.com
+# Automated senders that may carry real information — moved to
+# Auto-Review instead of deleted. Attachments from ANY sender also
+# route here when the sender is automated-looking... (see classify:
+# hasAttachments only upgrades DELETE->REVIEW, never touches KEEP).
+REVIEW_SENDERS = {
+    "admin@readyidc.com",
+    "info@readyidc.com",
+}
+
+# Automated-looking sender domains whose mail is NEVER touched even if
+# it has attachments (financial/security/monitoring stay in inbox).
+PROTECTED_SUBSTR = (
+    "krungthai", "kasikornbank", "ttbwealth", "ylggoldwallet",
+    "mea.or.th", "accountprotection.microsoft.com",
+    "accounts.google.com", "huggingface.co", "invoicing@aws.com",
+    "secureserver.net", "mwa.co.th", "mxtoolbox.com",
+)
 
 
 def run_graph(args, timeout=SUBPROCESS_TIMEOUT):
@@ -79,10 +91,32 @@ def sender_of(m):
             .get("address") or "?").lower()
 
 
+def is_protected(sender):
+    return any(p in sender for p in PROTECTED_SUBSTR)
+
+
+def classify(m):
+    """-> 'delete' | 'review' | 'keep'."""
+    sender = sender_of(m)
+    if is_protected(sender):
+        return "keep"
+    if sender in DELETE_SENDERS:
+        # attachments upgrade noise -> review (might carry real data)
+        return "review" if m.get("hasAttachments") else "delete"
+    if sender in REVIEW_SENDERS:
+        return "review"
+    return "keep"
+
+
+def chunks(ids, n):
+    for i in range(0, len(ids), n):
+        yield ids[i:i + n]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--apply", action="store_true",
-                    help="actually delete (default is dry-run)")
+                    help="actually delete/move (default is dry-run)")
     args = ap.parse_args()
 
     if not GRAPH_PY.is_file():
@@ -90,37 +124,62 @@ def main():
 
     msgs = json.loads(run_graph(
         ["mail-list", "--unread", "-n", str(FETCH_N), "--json"]))
-    targets = [m for m in msgs if sender_of(m) in AUTOMATED_SENDERS]
-    spared = len(msgs) - len(targets)
+    buckets = {"delete": [], "review": [], "keep": []}
+    for m in msgs:
+        buckets[classify(m)].append(m)
 
-    print(f"unread fetched: {len(msgs)} | delete targets: {len(targets)} "
-          f"| spared: {spared}")
-    by_sender = {}
-    for m in targets:
-        by_sender[sender_of(m)] = by_sender.get(sender_of(m), 0) + 1
-    for s, c in sorted(by_sender.items(), key=lambda x: -x[1]):
-        print(f"  {c:4} {s}")
+    print(f"unread fetched: {len(msgs)}")
+    print(f"  delete : {len(buckets['delete'])}")
+    print(f"  review : {len(buckets['review'])}  -> folder '{REVIEW_FOLDER}'")
+    print(f"  keep   : {len(buckets['keep'])}")
+    for label in ("delete", "review"):
+        by_sender = {}
+        for m in buckets[label]:
+            s = sender_of(m)
+            by_sender[s] = by_sender.get(s, 0) + 1
+        for s, c in sorted(by_sender.items(), key=lambda x: -x[1])[:12]:
+            print(f"    {label:6} {c:4} {s}")
 
     if not args.apply:
-        print("\nDRY-RUN — rerun with --apply to delete "
-              "(moves to Deleted Items, recoverable ~14 days).")
+        print("\nDRY-RUN — rerun with --apply to execute "
+              "(delete -> Deleted Items ~14d; review -> moved, reversible).")
         return 0
 
-    ids = [m["id"] for m in targets if m.get("id")]
+    # ensure review folder exists (create is idempotent-ish: 409 -> reuse)
+    try:
+        run_graph(["mail-folder-create", REVIEW_FOLDER])
+    except RuntimeError as e:
+        if "ErrorFolderExists" not in str(e) and "already exists" not in str(e).lower():
+            print(f"  ! folder create failed: {e}", file=sys.stderr)
+
+    d_ids = [m["id"] for m in buckets["delete"] if m.get("id")]
     done = failed = 0
-    for i in range(0, len(ids), DELETE_CHUNK):
-        chunk = ids[i:i + DELETE_CHUNK]
+    for chunk in chunks(d_ids, DELETE_CHUNK):
         try:
             run_graph(["mail-delete", *chunk], timeout=120)
             done += len(chunk)
         except Exception as e:
             failed += len(chunk)
-            print(f"  ! chunk {i // DELETE_CHUNK} failed: {e}",
-                  file=sys.stderr)
-        if (i // DELETE_CHUNK) % 4 == 0:
-            print(f"  progress: {done + failed}/{len(ids)}")
+            print(f"  ! delete chunk failed: {e}", file=sys.stderr)
+        if (done + failed) % 100 < DELETE_CHUNK:
+            print(f"  delete progress: {done + failed}/{len(d_ids)}")
     print(f"deleted: {done} | failed: {failed}")
-    return 1 if failed else 0
+
+    r_ids = [m["id"] for m in buckets["review"] if m.get("id")]
+    moved = mfailed = 0
+    for chunk in chunks(r_ids, MOVE_CHUNK):
+        for mid in chunk:
+            try:
+                run_graph(["mail-move", mid, "--folder", REVIEW_FOLDER],
+                          timeout=60)
+                moved += 1
+            except Exception as e:
+                mfailed += 1
+                print(f"  ! move failed {mid[:30]}: {e}", file=sys.stderr)
+        if (moved + mfailed) % 50 < MOVE_CHUNK:
+            print(f"  move progress: {moved + mfailed}/{len(r_ids)}")
+    print(f"moved to {REVIEW_FOLDER}: {moved} | failed: {mfailed}")
+    return 1 if (failed or mfailed) else 0
 
 
 if __name__ == "__main__":
