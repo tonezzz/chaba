@@ -1,7 +1,7 @@
 id: idc03-earlyoom-parity
 title: Install/configure earlyoom on idc03 (parity with idc02/tony-dell)
 column: doing
-updated: 2026-12-05 10:09
+updated: 2026-12-05 10:15
 brief: idc03 has no earlyoom — kernel OOM-killer only, while idc02 and tony-dell run it. After MEM-1763 swap bounds,
   add the userspace pressure valve for parity.
 priority: medium
@@ -36,6 +36,8 @@ action:
   status: running
   runner: mn01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 10:15
 ref: OPS-1782
 comms:
 - at: 2026-12-05 09:49
@@ -83,5 +85,9 @@ comms:
     tony-dell controller: --check --diff clean (changed=2), real run ok=15 changed=3 failed=0, re-check idempotent
     changed=0. Verified: systemctl active+enabled, argv `/usr/bin/earlyoom -r 3600`, journal armed (mem avail 21.43%/swap
     10.25% report). Prefs documented: NO --prefer/--avoid —'
+- at: 2026-12-05 10:15
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-100129-context-sys-1749-memory-dig-fo no longer active on mn01 but card
+    still says running — sweeping its branch'
 claim:
   since: 2026-12-05 10:00
