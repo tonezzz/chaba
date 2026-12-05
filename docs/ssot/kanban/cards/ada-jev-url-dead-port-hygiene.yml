@@ -1,0 +1,28 @@
+id: ada-jev-url-dead-port-hygiene
+title: Fix dead ADA_JEV_URL=http://100.102.134.91:8778 in ada-ha-tony.env (nothing listens on idc03:8778)
+column: backlog
+updated: 2026-12-05 16:13
+brief: 'Side finding from OPS-1825 eval: ada-ha-tony.env on idc03 sets ADA_JEV_URL to idc03:8778 — dead port (jev-student
+  parked to omen). Repoint to live student lane or remove the var.'
+priority: low
+tags:
+- hygiene
+- secrets
+- ada
+spec: 'Found during jev-stack-relocation-eval (docs/ssot/jobs/infrastructure/2026-12-05-jev-relocation-eval.yml
+  side_findings): idc03 secrets ada-ha-tony.env has ADA_JEV_URL=http://100.102.134.91:8778 — nothing listens on
+  idc03:8778 (jev-student was parked to omen).
+
+
+  Task: determine what consumes ADA_JEV_URL (grep ada-voice + chaba scripts), find the correct live endpoint for
+  whatever it was meant to reach (jev-student/openjev-student lanes — check ssot.model-routing.yml + nest-overview.py
+  LANES for current student endpoints), then fix via the governed secrets path (vault slot update + secrets-conge
+  converge, or env-key-set.yml) + restart only the consuming unit. If the var is unused dead config, remove it instead.
+
+
+  Verify: consumer works or var gone; no dangling references.'
+ref: SEC-1829
+comms:
+- at: 2026-12-05 16:13
+  from: devin
+  text: card captured via board-api
