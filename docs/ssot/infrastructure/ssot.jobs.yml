@@ -2260,6 +2260,206 @@ jobs:
   exec: '%h/.local/bin/devin-dispatch-watch'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
     mn01 variant carries HA_URL + EVENT_SSH env overrides.'
+- id: ada-embed-bench
+  name: Embedding benchmark — Gemini vs OpenRouter (weekly)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Sat *-*-* 06:00:00'
+  persistent: true
+  timeout: 15m
+  after: 'network-online.target mddb.service'
+  cwd: '%h/CascadeProjects/chaba'
+  env_file:
+    - '%h/.config/secrets/mddb-gemini.env'
+    - '%h/.config/secrets/openrouter.env'
+  exec: /usr/bin/python3 scripts/ada/embed-bench.py --publish
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-3) — live had two
+    EnvironmentFile lines; env_file now accepts a list. --publish writes
+    the report page to ada-cms-pages.'
+- id: ada-live-canary
+  name: Free-tier Gemini Live canary — one minimal connect/hour to map real quota ceiling
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* *:17:00'
+  persistent: true
+  exec: '%h/CascadeProjects/ada-voice/.venv/bin/python3 %h/CascadeProjects/chaba/scripts/ada/gemini-live-canary.py --env-file %h/.config/secrets/gemini-keys.env --key-var GEMINI_API_KEY_FREE'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-3).'
+- id: ada-memory-distill
+  name: Ada memory distill backstop (session summaries -> draft memory candidates)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 09:45:00'
+  persistent: true
+  timeout: 10m
+  env_file: '%h/.config/secrets/tony-ha/backend.env'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-vault/scripts/ada/memory-distill.py --emit
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-3) — live had
+    TimeoutStartSec=infinity, capped at 10m.'
+- id: ada-memory-drift
+  name: Ada bank-recall drift report (journal scores -> chaba-events on tripwire)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 09:00:00'
+  persistent: true
+  timeout: 10m
+  exec: "/usr/bin/python3 %h/CascadeProjects/chaba-vault/scripts/ada/recall-drift-report.py --since '7 days ago' --emit"
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-3) — live comment
+    says runs on mn01 but the unit lives on idc03; codified as found.'
+- id: ada-memory-gaps
+  name: Ada recall-miss gap report (journal misses -> draft gap notes)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 09:30:00'
+  persistent: true
+  timeout: 10m
+  exec: '/usr/bin/python3 %h/CascadeProjects/chaba-vault/scripts/ada/memory-gap-report.py --since "7 days ago" --emit'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-3).'
+- id: ada-memory-sync
+  name: Ada memory vault <-> MDDB sync (export voice inbox, push vault, voice conflicts auto-resolve)
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* *:17:00'
+  persistent: true
+  timeout: 10m
+  exec:
+    - /usr/bin/python3 %h/CascadeProjects/chaba-vault/scripts/ada/sync-ada-memory-to-mddb.py --vault %h/CascadeProjects/chaba-vault/docs/ada-memory --export-inbox
+    - /usr/bin/python3 %h/CascadeProjects/chaba-vault/scripts/ada/sync-ada-memory-to-mddb.py --vault %h/CascadeProjects/chaba-vault/docs/ada-memory --resolve-voice
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-3) — two-step
+    ExecStart chain preserved via exec list; :17 off-:00 dodges the
+    Sun 05:00 mddb-restart window (MEM-1253).'
+- id: ada-recall-canary
+  name: Weekly Ada memory-bank recall canary (known-answer questions)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 04:30:00'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  env:
+    ADA_MEMORY_BANKS_FILE: '%h/.config/ada/memory-banks.json'
+    ADA_INSTANCE_ID: 'tony'
+  exec: /usr/bin/python3 scripts/ada/recall-canary.py
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-3).'
+- id: ada-scenario-casting
+  name: Ada live-scenario benchmark — casting suite (weekly + daily via ada-bench-casting OnSuccess)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Sat *-*-* 05:55:00'
+  persistent: true
+  timeout: 9000s
+  after: 'network-online.target mddb.service ada-ha-tony.service'
+  cwd: '%h/CascadeProjects/ada-voice'
+  env_file: '%h/.config/secrets/ada-ha-tony.env'
+  env:
+    MDDB_BASE_URL: 'http://100.102.134.91:11023/v1'
+    ADA_LIVE_URL: 'ws://127.0.0.1:8002/ws'
+    PYTHONUNBUFFERED: '1'
+    BENCH_BUDGET_S: '8400'
+  exec_condition: >-
+    /bin/sh -c 'G=%h/CascadeProjects/chaba/scripts/ada/scenario-provider-gate.py; [ -f "$G" ] || exit 1; exec /usr/bin/python3 "$G" --unit ada-ha-tony --env-file %h/.config/secrets/ada-ha-tony.env --tier casting --paid-allow-file %h/.local/share/ada-scenario-runner/prod-allow-casting'
+  exec: '%h/.local/share/ada-scenario-runner/scenario-suite-run.sh casting'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-3) — prod lane,
+    paid-allow sentinel gate fails CLOSED; BENCH_BUDGET_S=8400 stops new
+    scenarios ~10min before the 9000s cap (card ada-scenario-casting-hang).'
+- id: ada-scenario-cms
+  name: Ada live-scenario benchmark — cms suite (weekly Tue, dev lane)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Tue *-*-* 05:55:00'
+  persistent: true
+  timeout: 5400s
+  after: 'network-online.target mddb.service ada-dev.service'
+  cwd: '%h/CascadeProjects/ada-voice'
+  env_file: '%h/.config/secrets/ada-dev.env'
+  env:
+    MDDB_BASE_URL: 'http://100.102.134.91:11023/v1'
+    ADA_LIVE_URL: 'ws://100.75.102.88:8005/ws'
+    ADA_KEYS_FILE: '%h/.config/secrets/ada-ha-dev-keys.json'
+    PYTHONUNBUFFERED: '1'
+  exec_condition: >-
+    /bin/sh -c 'G=%h/.local/share/ada-scenario-runner/scenario-provider-gate.py; [ -f "$G" ] || exit 0; exec /usr/bin/python3 "$G" --unit ada-dev --env-file %h/.config/secrets/ada-dev.env --live-url http://100.75.102.88:8005 --tier cms'
+  exec: '%h/.local/share/ada-scenario-runner/scenario-suite-run.sh cms'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-3) — dev lane
+    (ada-dev :8005 FREE key); gate fails OPEN (exit 0) on missing script
+    so checkout drift cannot disable the suite (BEN-0573).'
+- id: ada-scenario-memory
+  name: Ada live-scenario benchmark — memory suite (weekly Wed, prod lane)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Wed *-*-* 05:55:00'
+  persistent: true
+  timeout: 5400s
+  after: 'network-online.target mddb.service ada-ha-tony.service'
+  cwd: '%h/CascadeProjects/ada-voice'
+  env_file: '%h/.config/secrets/ada-ha-tony.env'
+  env:
+    MDDB_BASE_URL: 'http://100.102.134.91:11023/v1'
+    ADA_LIVE_URL: 'ws://127.0.0.1:8002/ws'
+    PYTHONUNBUFFERED: '1'
+  exec_condition: >-
+    /bin/sh -c 'G=%h/CascadeProjects/chaba/scripts/ada/scenario-provider-gate.py; [ -f "$G" ] || exit 1; exec /usr/bin/python3 "$G" --unit ada-ha-tony --env-file %h/.config/secrets/ada-ha-tony.env --tier memory --paid-allow-file %h/.local/share/ada-scenario-runner/prod-allow-memory'
+  exec: '%h/.local/share/ada-scenario-runner/scenario-suite-run.sh memory'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-3) — prod lane,
+    paid-allow sentinel gate fails CLOSED (BEN-0573).'
+- id: ada-scenario-reports
+  name: Ada live-scenario benchmark — reports suite (weekly Thu, dev lane)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Thu *-*-* 05:55:00'
+  persistent: true
+  timeout: 5400s
+  after: 'network-online.target mddb.service ada-dev.service'
+  cwd: '%h/CascadeProjects/ada-voice'
+  env_file: '%h/.config/secrets/ada-dev.env'
+  env:
+    MDDB_BASE_URL: 'http://100.102.134.91:11023/v1'
+    ADA_LIVE_URL: 'ws://100.75.102.88:8005/ws'
+    ADA_KEYS_FILE: '%h/.config/secrets/ada-ha-dev-keys.json'
+    PYTHONUNBUFFERED: '1'
+  exec_condition: >-
+    /bin/sh -c 'G=%h/.local/share/ada-scenario-runner/scenario-provider-gate.py; [ -f "$G" ] || exit 0; exec /usr/bin/python3 "$G" --unit ada-dev --env-file %h/.config/secrets/ada-dev.env --live-url http://100.75.102.88:8005 --tier reports'
+  exec: '%h/.local/share/ada-scenario-runner/scenario-suite-run.sh reports'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-3) — dev lane,
+    gate fails OPEN (BEN-0573).'
+- id: ada-scenario-research
+  name: Ada live-scenario benchmark — research suite (weekly Mon, dev lane)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Mon *-*-* 05:55:00'
+  persistent: true
+  timeout: 5400s
+  after: 'network-online.target mddb.service ada-dev.service'
+  cwd: '%h/CascadeProjects/ada-voice'
+  env_file: '%h/.config/secrets/ada-dev.env'
+  env:
+    MDDB_BASE_URL: 'http://100.102.134.91:11023/v1'
+    ADA_LIVE_URL: 'ws://100.75.102.88:8005/ws'
+    ADA_KEYS_FILE: '%h/.config/secrets/ada-ha-dev-keys.json'
+    PYTHONUNBUFFERED: '1'
+  exec_condition: >-
+    /bin/sh -c 'G=%h/.local/share/ada-scenario-runner/scenario-provider-gate.py; [ -f "$G" ] || exit 0; exec /usr/bin/python3 "$G" --unit ada-dev --env-file %h/.config/secrets/ada-dev.env --live-url http://100.75.102.88:8005 --tier research'
+  exec: '%h/.local/share/ada-scenario-runner/scenario-suite-run.sh research'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-3) — dev lane,
+    gate fails OPEN (BEN-0573).'
+- id: ada-scenario-tools
+  name: Ada live-scenario benchmark — tools suite (weekly Fri, prod lane)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Fri *-*-* 05:55:00'
+  persistent: true
+  timeout: 5400s
+  after: 'network-online.target mddb.service ada-ha-tony.service'
+  cwd: '%h/CascadeProjects/ada-voice'
+  env_file: '%h/.config/secrets/ada-ha-tony.env'
+  env:
+    MDDB_BASE_URL: 'http://100.102.134.91:11023/v1'
+    ADA_LIVE_URL: 'ws://127.0.0.1:8002/ws'
+    PYTHONUNBUFFERED: '1'
+  exec_condition: >-
+    /bin/sh -c 'G=%h/CascadeProjects/chaba/scripts/ada/scenario-provider-gate.py; [ -f "$G" ] || exit 1; exec /usr/bin/python3 "$G" --unit ada-ha-tony --env-file %h/.config/secrets/ada-ha-tony.env --tier tools --paid-allow-file %h/.local/share/ada-scenario-runner/prod-allow-tools'
+  exec: '%h/.local/share/ada-scenario-runner/scenario-suite-run.sh tools'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-3) — prod lane,
+    paid-allow sentinel gate fails CLOSED (BEN-0573).'
 - id: chaba-lessons-due
   name: Education due-review queue + index -> wiki Education:Due/Index + WP page
   host: idc03

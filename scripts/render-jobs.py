@@ -116,6 +116,8 @@ def render_service(j, man):
     ]
     if j.get("nice") is not None:
         lines.append(f"Nice={j['nice']}")
+    if j.get("exec_condition"):
+        lines.append(f"ExecCondition={esc(j['exec_condition'])}")
     # podman stale-name preclean — parity with job-dispatcher.run_job: a
     # timeout-killed `podman run` can orphan the named container and every
     # later run then exits 125 on the name conflict (OPS-0531). The '-'
@@ -131,8 +133,9 @@ def render_service(j, man):
     cwd = j.get("cwd")
     if cwd:
         lines.append(f"WorkingDirectory={cwd}")
-    if j.get("env_file"):
-        lines.append(f"EnvironmentFile={esc(j['env_file'])}")
+    ef = j.get("env_file")
+    for f in (ef if isinstance(ef, list) else [ef] if ef else []):
+        lines.append(f"EnvironmentFile={esc(f)}")
     for k, v in (j.get("env") or {}).items():
         lines.append(f'Environment="{k}={v}"')
     return "\n".join(lines) + "\n"
