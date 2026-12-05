@@ -301,7 +301,10 @@
               and (_show_sub | default('')) in ['dead', 'failed', 'auto-restart']
               and (_show_result | default('')) in ['success', '0', '']
               and (_show_exec_status | default('0') | string) in ['0', '']
-              and not (_failure_text is search('[A-Za-z_]+Error:|Traceback|input/output error|timed out|Connection refused|No route to host|Failed with result|Main process exited|status=[1-9]'))
+              and not (
+                _failure_text is search('[A-Za-z_]+Error:|Traceback|input/output error|timed out')
+                or _failure_text is search('Connection refused|No route to host|Failed with result|Main process exited|status=[1-9]')
+              )
             )
             else 'unknown'
           }}
@@ -329,14 +332,36 @@
               (svc_journal.stdout_lines | default([]) | length) <= 1
               and (evidence_summary | default('')) is search('ActiveState=')
             )
-            else evidence_summary
+            else (
+              (
+                evidence_summary ~
+                ' | systemd: Result=' ~ (_show_result | default('')) ~
+                ' ExecMainStatus=' ~ (_show_exec_status | default('')) ~
+                ' ExecMainCode=' ~ (_show_exec_code | default('')) ~
+                '; no strong error pattern matched in journal'
+              )
+              if (
+                (evidence_status | trim) == 'failed'
+                and (_show_result | default('')) in ['exit-code', 'signal', 'core-dump', 'timeout', 'start-limit-hit', 'watchdog']
+                and (evidence_classification | trim) in ['unknown', 'dependency-timeout', 'regression']
+                and not (evidence_summary | default('')) is search('ExecMainStatus=')
+                and (
+                  (evidence_summary | default('')) is search('Failed to start|Failed with result|Main process exited|Consumed .* CPU time')
+                  or (evidence_classification | trim) == 'unknown'
+                )
+              )
+              else evidence_summary
+            )
           }}
         evidence_recommended_actions: >-
           {{
             ['inspect systemd show + enable persistent journal for this unit; confirm if stop was intentional']
             if (evidence_classification | trim) == 'stale'
             else (
-              ['inspect journal around failure window; add unit-specific profile probe']
+              [
+                'inspect journal around failure window; add unit-specific profile probe',
+                'review systemd Result/ExecMainStatus and add matching classification rule if recurring'
+              ]
               if (evidence_classification | trim) == 'unknown' and (evidence_status | trim) == 'failed'
               else []
             )
