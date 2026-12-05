@@ -1,7 +1,7 @@
 id: ada-jev-url-dead-port-hygiene
 title: Fix dead ADA_JEV_URL=http://100.102.134.91:8778 in ada-ha-tony.env (nothing listens on idc03:8778)
 column: doing
-updated: 2026-12-05 18:36
+updated: 2026-12-05 18:38
 brief: 'Side finding from OPS-1825 eval: ada-ha-tony.env on idc03 sets ADA_JEV_URL to idc03:8778 — dead port (jev-student
   parked to omen). Repoint to live student lane or remove the var.'
 priority: low
@@ -76,6 +76,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc02 apply=True check=False rc=0 dur=5s git=d59f522a0ed
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 18:38
+  from: devin
+  text: 'DONE. Consumers: ADA_JEV_URL feeds ada-voice realtime_provider._jev_confirm_probe (advisory /v1/systemone
+    noul probe) + command_lane.llm_url fallback — no chaba script uses it. Dead refs fixed live via env-key-set.yml
+    + vault.yml updated (converge-managed slots): idc03 ada-ha-tony.env + tony-ha/backend.env idc03:8778->omen:8780
+    (jev-student prod gate, /v1/systemone verified), idc02 ada-lab.env idc01:8778->omen:8780. Also aligned vault
+    ADA_COMMAND_LLM_URL->con01:8777 x6 slots to match OPS-1828 li'
 action:
   type: dispatch
   status: running
