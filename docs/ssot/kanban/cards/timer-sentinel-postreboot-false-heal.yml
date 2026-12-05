@@ -1,7 +1,7 @@
 id: timer-sentinel-postreboot-false-heal
 title: timer-sentinel auto-closes timer-alert cards on post-reboot Result=success default
-column: doing
-updated: 2026-12-05 15:53
+column: review
+updated: 2026-12-05 15:56
 priority: high
 tags:
 - timer-sentinel
@@ -76,6 +76,38 @@ comms:
     us-since-boot) before trusting Result=success; collector persists the new field. Post-reboot default success
     and pre-fix state.json both stay open. Tests: tests/ops/test_timer_sentinel_heal.py 6/6 pass. Trail: docs/ssot/jobs/ada/2026-12-05-timer-sentinel-postreboot-heal.yml.
     Outcome: dispatch-outcome-20261205-155117-goal-fix-timer-sentinel-py-to-.md'
+- at: 2026-12-05 15:56
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261205-155117-goal-fix-timer-sentinel-py-to-/transcript.json
+    | devin-task-20261205-'
+- at: 2026-12-05 15:56
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 15:56
+  from: chaba
+  text: 'session-end checkpoint 6cd46668: 5 leftover file(s) committed'
+- at: 2026-12-05 15:56
+  from: chaba
+  text: banked 33 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 15:56
+  from: chaba
+  text: pushed dispatch/20261205-155117-goal-fix-timer-sentinel-py-to- to origin
+- at: 2026-12-05 15:56
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD e73f32faffd)
+
+    Updating files:   2% (494/23768)
+
+    Updating files:   3% (714/23768)
+
+    Updating files:   4% (951/23768)
+
+    Updating files:   5% (1189/23768)
+
+    Updating files:   6% — close will block until merged'
+- at: 2026-12-05 15:56
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 spec: 'Goal: Fix timer-sentinel.py to prevent treating a post-reboot Result=success default as a healed timer failure.
   Host/repo: tony-macbook (implied by observed alert) or repo ada (scripts/ada/timer-sentinel.py). Constraints:
   Modify _heal_reason so that a oneshot service that has not run yet post-reboot does not trigger a false auto-close
@@ -84,11 +116,14 @@ spec: 'Goal: Fix timer-sentinel.py to prevent treating a post-reboot Result=succ
   cards.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
   runner: mn01
   attempts: 1
+  result: 'exit=0 /share/devin-dispatch/tasks/20261205-155117-goal-fix-timer-sentinel-py-to-/transcript.json | devin-task-20261205-155117-goal-fix-timer-sentinel-py-to-.service:
+    Consumed 10.255s CPU time over 1min 56.858s wall clock time, 337.8M memory peak.'
 claim:
   since: 2026-12-05 15:50
+review_kind: verify
