@@ -1,40 +1,40 @@
 id: kk-external-drive-gdrive-backup
 title: KK external drive (DATA_KK KAK) → gdrive backup — initial copy in flight
 column: backlog
-updated: 2026-12-03 09:10
-brief: KK's 1TB exFAT drive on tony-macbook is being backed up to gdrive:KK-External-Backup by an opencode session on idc02.
-  Dry-run phase, nothing uploaded yet.
+updated: 2026-12-05 07:05
+brief: KK's 1TB exFAT drive on tony-macbook is being backed up to gdrive:KK-External-Backup by an opencode session
+  on idc02. Dry-run phase, nothing uploaded yet.
 priority: high
 tags:
 - backup,gdrive,tony-macbook,kk,external-d
-spec: 'Drive: /dev/sda1 ''DATA_KK KAK'', 1TB exFAT, 331G used, on tony-macbook. Mounted READ-ONLY at /mnt/kk-exfat-ro (manual
-  mount 2026-11-30 19:24 +07, not in fstab/udev/systemd; kernel warned ''volume was not properly unmounted'', fsck.exfat -n
-  run first). Drive health: Buffer I/O errors + UAS abort storm 19:24-19:26, USB reset recovered, clean reads since; exFAT
-  has no journal so unclean state may warrant real fsck later.
+spec: 'Drive: /dev/sda1 ''DATA_KK KAK'', 1TB exFAT, 331G used, on tony-macbook. Mounted READ-ONLY at /mnt/kk-exfat-ro
+  (manual mount 2026-11-30 19:24 +07, not in fstab/udev/systemd; kernel warned ''volume was not properly unmounted'',
+  fsck.exfat -n run first). Drive health: Buffer I/O errors + UAS abort storm 19:24-19:26, USB reset recovered,
+  clean reads since; exFAT has no journal so unclean state may warrant real fsck later.
 
 
   Driver: OpenChamber/opencode session on idc02 (~/tony-projects/infra, session curious-knight / ses_dd5271c11ffewmDkUUHAozLXpr),
   SSH to tony-macbook. rclone remote ''gdrive:'' on macbook.
 
 
-  Status @2026-11-30 ~20:50: corrected manifest /tmp/kk-irreplaceable-manifest.txt = 20,726 files / 262.2 GB (first dry-run
-  was broken — find %P stripped top-level dirs, only 1,233 paths resolved; fixed + 20-file test passed). Full dry-run running,
-  log /tmp/kk-dryrun2.log on macbook, 0 errors so far, ~1h elapsed. Destination gdrive:KK-External-Backup does NOT exist yet
-  — NO upload has happened.
+  Status @2026-11-30 ~20:50: corrected manifest /tmp/kk-irreplaceable-manifest.txt = 20,726 files / 262.2 GB (first
+  dry-run was broken — find %P stripped top-level dirs, only 1,233 paths resolved; fixed + 20-file test passed).
+  Full dry-run running, log /tmp/kk-dryrun2.log on macbook, 0 errors so far, ~1h elapsed. Destination gdrive:KK-External-Backup
+  does NOT exist yet — NO upload has happened.
 
 
-  Scope: only tier 01_Irreplaceable staged. hf-cache (82G) deliberately excluded from priority set. Rest of drive (~69G+)
-  has no manifest yet.
+  Scope: only tier 01_Irreplaceable staged. hf-cache (82G) deliberately excluded from priority set. Rest of drive
+  (~69G+) has no manifest yet.
 
 
-  Deferred by Tony in-session: recurring backup — agreed design is ''rclone copy --update'' + dated --backup-dir, fresh find-manifest
-  each run, mount guard, weekly timer via Ansible playbook (--check --limit tony-macbook); NEVER ''sync'' (damaged dir entries
-  could make files look missing). Recurring stays deferred until initial copy is verified.
+  Deferred by Tony in-session: recurring backup — agreed design is ''rclone copy --update'' + dated --backup-dir,
+  fresh find-manifest each run, mount guard, weekly timer via Ansible playbook (--check --limit tony-macbook); NEVER
+  ''sync'' (damaged dir entries could make files look missing). Recurring stays deferred until initial copy is verified.
 
 
-  Open: (1) dry-run must finish clean before real copy starts; (2) decide coverage for non-irreplaceable tiers; (3) after
-  verification, card/playbook the recurring backup; (4) all working files (manifest/meta/logs) live in /tmp on tony-macbook
-  — ephemeral, lost on reboot.'
+  Open: (1) dry-run must finish clean before real copy starts; (2) decide coverage for non-irreplaceable tiers;
+  (3) after verification, card/playbook the recurring backup; (4) all working files (manifest/meta/logs) live in
+  /tmp on tony-macbook — ephemeral, lost on reboot.'
 ref: OPS-1554
 comms:
 - at: 2026-11-30 20:53
@@ -42,50 +42,64 @@ comms:
   text: card captured via board-api
 - at: 2026-11-30 21:12
   from: devin
-  text: 'PARALLEL COPY STARTED 2026-11-30 ~21:11 per Tony: KK needs latest files for work now. On tony-macbook, real rclone
-    copy (NOT dry-run) launched detached: phase1 = 88 newest Bird-CMS files (mtime>=2026-11-29, ~3.4GiB) -> gdrive:KK-External-Backup/2026-11-30/01_Irreplaceable/,
-    then phase2 = remaining 715-file Bird-CMS set (~32GiB total, junk ._*/.DS_Store excluded). Same dest tree as the manifest
-    plan so the later full-manifest copy dedups by size+modtime. Logs: /tmp/kk-birdcms-copy.log, manifests '
+  text: 'PARALLEL COPY STARTED 2026-11-30 ~21:11 per Tony: KK needs latest files for work now. On tony-macbook,
+    real rclone copy (NOT dry-run) launched detached: phase1 = 88 newest Bird-CMS files (mtime>=2026-11-29, ~3.4GiB)
+    -> gdrive:KK-External-Backup/2026-11-30/01_Irreplaceable/, then phase2 = remaining 715-file Bird-CMS set (~32GiB
+    total, junk ._*/.DS_Store excluded). Same dest tree as the manifest plan so the later full-manifest copy dedups
+    by size+modtime. Logs: /tmp/kk-birdcms-copy.log, manifests '
 - at: 2026-12-01 08:28
   from: devin
-  text: 'Real copy LAUNCHED on tony-macbook (detached via setsid, log /tmp/kk-real-copy.log): rclone copy --files-from /tmp/kk-irreplaceable-manifest.txt
-    --no-traverse --checkers 16 --transfers 4 /mnt/kk-exfat-ro gdrive:KK-External-Backup/2026-11-30/01_Irreplaceable. Dry-run
-    completed clean: 20,726 files / 244 GiB, 0 errors. Bird-CMS recency-first subset already in Drive (715 files / 34.8 GiB)
-    — rclone dedups by size+modtime. opencode session curious-knight on idc02 stalled on provider free-limit (429) a'
+  text: 'Real copy LAUNCHED on tony-macbook (detached via setsid, log /tmp/kk-real-copy.log): rclone copy --files-from
+    /tmp/kk-irreplaceable-manifest.txt --no-traverse --checkers 16 --transfers 4 /mnt/kk-exfat-ro gdrive:KK-External-Backup/2026-11-30/01_Irreplaceable.
+    Dry-run completed clean: 20,726 files / 244 GiB, 0 errors. Bird-CMS recency-first subset already in Drive (715
+    files / 34.8 GiB) — rclone dedups by size+modtime. opencode session curious-knight on idc02 stalled on provider
+    free-limit (429) a'
 - at: 2026-12-01 08:41
   from: devin
   text: 'Recurring backup job DEPLOYED 2026-12-01: scripts/ops/kk-external-backup.sh + ansible/playbooks/kk-external-backup.yml
     (commit aeac968a103 on master). User timer kk-external-backup.timer on tony-macbook: weekly Sun 06:00 +07, Persistent=true,
-    next run 2026-12-06. Script: rclone copy --update (NEVER sync), dest gdrive:KK-External-Backup/current, excludes hf-cache
-    + fs junk, auto-mounts via udisksctl if needed, absent drive = skip rc=0, logs ~/var/log/kk-external-backup.log. Ansible
-    --check clean,'
+    next run 2026-12-06. Script: rclone copy --update (NEVER sync), dest gdrive:KK-External-Backup/current, excludes
+    hf-cache + fs junk, auto-mounts via udisksctl if needed, absent drive = skip rc=0, logs ~/var/log/kk-external-backup.log.
+    Ansible --check clean,'
 - at: 2026-12-01 10:07
   from: devin
-  text: 'HARDWARE ISSUE 2026-12-01 ~09:51-10:05: KK exFAT drive (Ugreen enclosure, USB VID 174c:225c) dropped off bus mid-copy
-    — UAS reset FAILED, DID_TIME_OUT, re-enumerated full-speed then high-speed, now fails enumeration entirely (error -62/-110).
-    3,749 files errored with I/O errors (all read-side; Drive uploads unaffected, rclone dedups on retry). Drive is currently
-    UNPLUGGED/dead on the bus. Likely cable/enclosure/port fault — UASP marginal-link symptom. rclone jobs stopped. Next:
-    Tony replugs with'
+  text: 'HARDWARE ISSUE 2026-12-01 ~09:51-10:05: KK exFAT drive (Ugreen enclosure, USB VID 174c:225c) dropped off
+    bus mid-copy — UAS reset FAILED, DID_TIME_OUT, re-enumerated full-speed then high-speed, now fails enumeration
+    entirely (error -62/-110). 3,749 files errored with I/O errors (all read-side; Drive uploads unaffected, rclone
+    dedups on retry). Drive is currently UNPLUGGED/dead on the bus. Likely cable/enclosure/port fault — UASP marginal-link
+    symptom. rclone jobs stopped. Next: Tony replugs with'
 - at: 2026-12-02 10:13
   from: chaba
-  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still untouched
-    (doing means a live claim exists)'
+  text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
+    untouched (doing means a live claim exists)'
 - at: 2026-12-02 10:16
   from: chaba
   text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
     — doing means a live claim exists'
 - at: 2026-12-02 13:29
   from: devin
-  text: '2026-12-02 update: yesterday''s ''19,391 failed files'' was a misdiagnosis — the enclosure dropped off USB at 12:25:36
-    (bridge re-enumerated but disk never spun up), so rclone burned through the remaining manifest against a dead mount. Real
-    pre-drop error count was ~0. Drive reconnected today 13:25 as /dev/sda1 via UAS, mounted ro at /mnt/kk-exfat-ro, copy
-    restarted (dedup resumes). Drive tally in gdrive:KK-External-Backup = 1,404 files / 51.9 GB. Root cause is the enclosure/USB
-    link (4th disconnec'
+  text: '2026-12-02 update: yesterday''s ''19,391 failed files'' was a misdiagnosis — the enclosure dropped off
+    USB at 12:25:36 (bridge re-enumerated but disk never spun up), so rclone burned through the remaining manifest
+    against a dead mount. Real pre-drop error count was ~0. Drive reconnected today 13:25 as /dev/sda1 via UAS,
+    mounted ro at /mnt/kk-exfat-ro, copy restarted (dedup resumes). Drive tally in gdrive:KK-External-Backup = 1,404
+    files / 51.9 GB. Root cause is the enclosure/USB link (4th disconnec'
 - at: 2026-12-03 09:10
   from: opencode
-  text: '2026-12-03 triage: kk-external-backup.service failed 2026-12-01 with exFAT I/O errors escalating to unreadable root
-    dir (readdirent I/O error, 11794 file errors). Drive likely needs physical attention (cable/enclosure/USB port/power)
-    and read-only fsck before next backup attempt. Keep rclone copy --update (never sync).'
+  text: '2026-12-03 triage: kk-external-backup.service failed 2026-12-01 with exFAT I/O errors escalating to unreadable
+    root dir (readdirent I/O error, 11794 file errors). Drive likely needs physical attention (cable/enclosure/USB
+    port/power) and read-only fsck before next backup attempt. Keep rclone copy --update (never sync).'
+- at: 2026-12-05 07:05
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-05 07:05
+  from: chaba
+  text: queued for processing
 action:
   sweep:
     stalled_claim: 2026-12-02 10:13
+  type: dispatch
+  status: queued
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+claim: {}
