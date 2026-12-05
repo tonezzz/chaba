@@ -97,6 +97,10 @@ comms:
     alert threshold, deduped board-api card litellm-liveliness-alert via net-wedge pattern, state counter for future
     remediation), added ssot.jobs.yml entry (idc03, every 5min, timeout 2m) + rendered systemd/generated/idc03 units.
     Live probe verified 200/0.4s. Auto-remediation gated — raising board request next.'
+- at: 2026-12-05 16:20
+  from: devin
+  text: 'raised request watchdog-is-built-5-min-liveliness-probe-56c5ae: Watchdog is built (5-min liveliness probe
+    -> deduped alert card). Two decisions: (1) AUTO-REMEDIATION — enable litellm.s'
 action:
   type: dispatch
   status: running
@@ -116,3 +120,18 @@ action:
     no_repo: 2026-12-05 16:18
 claim:
   since: 2026-12-05 16:16
+requests:
+- id: watchdog-is-built-5-min-liveliness-probe-56c5ae
+  ask: 'Watchdog is built (5-min liveliness probe -> deduped alert card). Two decisions: (1) AUTO-REMEDIATION —
+    enable litellm.service restart after N consecutive failures? Options: (a) no auto-restart, card-only alert [recommended
+    for now — wedge cause unknown, restart may mask it; watchdog already cuts detection to ~10min]; (b) auto-restart
+    via ansible unit-lifecycle after 6 consecutive failures (~30min wedged), max 2/day then card-only; (c) auto-restart
+    after 3 failures (~15min), max 2/day. (2) RESTART CADENCE — related card litellm-weekly-restart-cadence-to-reset-97c28b
+    (weekly, backlog/low) covers heap/swap ratchet; does the 2026-12-05 wedge change your view — shorten to daily,
+    keep weekly, or investigate wedge mechanism first?'
+  status: open
+  at: 2026-12-05 16:20
+  from: devin
+  options:
+  - proceed
+  - hold
