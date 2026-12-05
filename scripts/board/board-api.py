@@ -124,10 +124,14 @@ Endpoints (after prefix strip):
       `pipeline: ci` opt-in; pipeline:{...} merges a full status block
       (stages deep-merged); stage+status records one stage result.
   POST /lesson   {topic, content, level?, source?, next_review?, status?,
-                  no_th?} — WP lesson CPT upsert by topic slug (re-asked
-                  topics update in place); {op:"topics"} returns the
-                  existing topic list for store-aware classifiers
-                  topics update in place) + auto-Thai section. The remote
+                  no_th?, format?} — lesson upsert by topic slug
+                  (re-asked topics update in place) + auto-Thai section;
+                  {op:"topics"} returns the existing topic list for
+                  store-aware classifiers. format=html (default)
+                  converts lesson HTML; format=wikitext stores the body
+                  verbatim on the Education: page (wiki-primary mode).
+                  Document bodies up to 200KB — over-cap is a loud 400,
+                  never silent truncation. The remote
                   write half of the lesson-capture duty; lesson-add.py is
                   now a thin CLI client of this endpoint. Every write also
                   mirrors into the MDDB chaba-lessons collection — the
@@ -4626,8 +4630,10 @@ def _wiki_lesson_sink(env: dict):
 
 
 def _lesson_event(topic: str, level: str, source: str, content: str,
-                  meta: dict) -> dict:
-    """The canonical lesson event both wiki write paths share."""
+                  meta: dict, fmt: str = "html") -> dict:
+    """The canonical lesson event both wiki write paths share. fmt is
+    'html' (default — WikiLessonSink converts) or 'wikitext' (verbatim
+    passthrough, card lesson-body-max-20000-silent-truncation-190549)."""
     return pub.validate_event({
         "kind": "lesson", "title": topic, "body": content,
         "source": "lesson-door", "visibility": "private",
@@ -4639,7 +4645,7 @@ def _lesson_event(topic: str, level: str, source: str, content: str,
             "status": meta.get("status", "open"),
             "updated": meta.get("updated", ""),
             "no_th": bool(meta.get("no_th")),
-            "format": "html"}})
+            "format": fmt}})
 
 
 def lesson_mddb_doc(slug: str, topic: str, level: str, source: str,
@@ -4676,17 +4682,21 @@ def lesson_mddb_doc(slug: str, topic: str, level: str, source: str,
 
 def _lesson_mddb_write(slug: str, topic: str, level: str, source: str,
                        content: str, meta: dict, wiki_title: str = "",
-                       post_id=None, url: str = "", store: str = "wiki"):
+                       post_id=None, url: str = "", store: str = "wiki",
+                       fmt: str = "html"):
     """chaba-lessons mirror — every /lesson write lands here as well as
     its primary store, so agents retrieve filed lessons through MDDB
     search (card assessments-to-education-split-ssot-keep-113ca4). The
     mirror is a retrieval index, NOT the store, so a failure degrades to
-    a receipt instead of a 502 (a mirror miss is visible, not fatal)."""
+    a receipt instead of a 502 (a mirror miss is visible, not fatal).
+    fmt='wikitext' content is already wikitext — stored verbatim."""
     try:
-        doc = lesson_mddb_doc(slug, topic, level, source,
-                              pub.html_to_wikitext(content), meta,
-                              wiki_title=wiki_title, store=store,
-                              post_id=post_id, url=url)
+        doc = lesson_mddb_doc(
+            slug, topic, level, source,
+            content if fmt == "wikitext"
+            else pub.html_to_wikitext(content), meta,
+            wiki_title=wiki_title, store=store,
+            post_id=post_id, url=url)
         _mddb_post("add", doc, timeout=30)
         return {"status": "delivered", "collection": MDDB_LESSONS,
                 "key": slug}
@@ -4706,7 +4716,7 @@ def _lesson_mddb_delete(slug: str):
 
 
 def _lesson_wiki_write(topic: str, level: str, source: str,
-                       content: str, meta: dict):
+                       content: str, meta: dict, fmt: str = "html"):
     """Education: dual-write behind WIKI_EDUCATION_WRITE=dual in the wiki
     env file (card wiki-member-knowledge-surface-migrate-wp-3a1cf2).
     A wiki failure never fails the WP write: the WP lesson ledger is
@@ -4719,7 +4729,7 @@ def _lesson_wiki_write(topic: str, level: str, source: str,
         return {"status": "skipped", "reason": "wiki creds incomplete"}
     try:
         r = sink.publish(_lesson_event(topic, level, source,
-                                       content, meta))
+                                       content, meta, fmt))
         return {"status": "delivered", **r}
     except Exception as e:
         return {"status": "failed", "reason": str(e)[:300]}
@@ -4747,7 +4757,7 @@ def _wiki_page(api_url: str, opener, title: str):
 def _lesson_wiki_primary(body: dict, frm: str, slug: str, topic: str,
                          level: str, source: str, content: str,
                          meta: dict, th_ok: bool, thai_free: bool,
-                         env: dict) -> dict:
+                         env: dict, fmt: str = "html") -> dict:
     """WIKI_EDUCATION_WRITE=wiki — Education: is the ONLY store; the WP
     CPT is never touched. Same semantics as the WP path: upsert by
     wiki_title (the slug-equivalent — a re-asked topic resolves to the
@@ -4780,7 +4790,8 @@ def _lesson_wiki_primary(body: dict, frm: str, slug: str, topic: str,
                 meta[k] = old_meta[k]
         if thai_free and old_meta.get("no_th"):
             meta["no_th"] = True
-    r = sink.publish(_lesson_event(topic, level, source, content, meta))
+    r = sink.publish(_lesson_event(topic, level, source, content, meta,
+                                   fmt))
     return {"message": f"{action} {slug} ({wiki_title})",
             "slug": slug, "wiki_title": wiki_title,
             "url": _wiki_page_url(env, wiki_title),
@@ -4788,7 +4799,7 @@ def _lesson_wiki_primary(body: dict, frm: str, slug: str, topic: str,
             "mddb": _lesson_mddb_write(
                 slug, topic, level, source, content, meta,
                 wiki_title=wiki_title,
-                url=_wiki_page_url(env, wiki_title)),
+                url=_wiki_page_url(env, wiki_title), fmt=fmt),
             "action": action, "th": th_ok, "store": "wiki"}
 
 
@@ -4808,7 +4819,12 @@ def do_lesson(body: dict, frm: str) -> dict:
     op:"touch" — bump the WP modified timestamp of every lesson (or the
     slugs given) without touching content, so admin sort-by-last-modified
     reflects re-files (Tony 2026-10-24; WP only auto-bumps modified when
-    content bytes change)."""
+    content bytes change).
+
+    format:"wikitext" — content is already wikitext (e.g. op:get
+    source=wiki output re-filed verbatim): the Education: sink stores
+    it as-is and the MDDB mirror skips html_to_wikitext. Default 'html'
+    is the lesson-add contract."""
     if body.get("op") in ("touch", "list", "get", "delete"):
         if body.get("op") == "touch":
             return _touch_lessons(body, frm)
@@ -4830,13 +4846,26 @@ def do_lesson(body: dict, frm: str) -> dict:
     content = str(body.get("content") or "").strip()
     if not content:
         raise ValueError("content required")
+    # format=wikitext: content is already wikitext (e.g. a lesson read
+    # back via op:get source=wiki) — the wiki sink stores it verbatim
+    # and the MDDB mirror skips html_to_wikitext. Default 'html' is the
+    # lesson-add contract. The WP CPT leg has no wikitext renderer, so
+    # in dual/off modes a wikitext body lands there raw (wiki-primary
+    # mode never touches WP).
+    fmt = str(body.get("format") or "html").strip().lower()
+    if fmt not in ("html", "wikitext"):
+        raise ValueError("format must be 'html' or 'wikitext'")
     slug = "lesson-" + hashlib.md5(
         topic.lower().encode()).hexdigest()[:12]
     th_ok = False
     if not body.get("no_th"):
         th = _gemini_thai(content)
         if th:
-            content += "\n<hr>\n<h3>ไทย</h3>\n" + th
+            if fmt == "wikitext":
+                content += ("\n----\n=== ไทย ===\n"
+                            + pub.html_to_wikitext(th))
+            else:
+                content += "\n<hr>\n<h3>ไทย</h3>\n" + th
             th_ok = True
     today = str(date.today())
     meta = {"topic": topic[:160], "level": level, "source": source,
@@ -4862,7 +4891,7 @@ def do_lesson(body: dict, frm: str) -> dict:
         # Rollback = flag back to dual.
         return _lesson_wiki_primary(body, frm, slug, topic, level,
                                     source, content, meta, th_ok,
-                                    thai_free, wenv)
+                                    thai_free, wenv, fmt=fmt)
     payload = {"title": f"Education — {topic}"[:160], "slug": slug,
                "status": "private", "content": content, "meta": meta}
     hits = wp_api(f"/wp/v2/lesson&slug={slug}&status=private")
@@ -4901,8 +4930,8 @@ def do_lesson(body: dict, frm: str) -> dict:
     result["mddb"] = _lesson_mddb_write(
         slug, topic, level, source, content, meta,
         wiki_title=pub.lesson_wiki_title(topic),
-        post_id=r.get("id"), store="wp")
-    wiki = _lesson_wiki_write(topic, level, source, content, meta)
+        post_id=r.get("id"), store="wp", fmt=fmt)
+    wiki = _lesson_wiki_write(topic, level, source, content, meta, fmt)
     if wiki is not None:
         result["wiki"] = wiki
     return result
@@ -5508,6 +5537,8 @@ def _pub_lesson_send(ev: dict, frm: str) -> dict:
         body["source"] = str(meta["lesson_source"])
     if meta.get("no_th"):
         body["no_th"] = True
+    if str(meta.get("format") or "").strip().lower() == "wikitext":
+        body["format"] = "wikitext"
     r = do_lesson(body, frm)
     return {"ref": f"lesson:{r['slug']}", "post_id": r.get("post_id"),
             "wiki_title": r.get("wiki_title"), "action": r["action"],

@@ -152,6 +152,34 @@ class EventSchemaTest(PubTestBase):
         self.rejects(lambda: pub.validate_event(
             ev(sinks=[])), "sinks must be a non-empty list")
 
+    def test_document_kinds_keep_page_sized_bodies(self):
+        # card lesson-body-max-20000-silent-truncation-190549: lesson/
+        # report/news bodies are document payloads — the old silent
+        # BODY_MAX cut lost lesson tails on re-file.
+        big = "<p>" + "x" * (pub.BODY_MAX + 5000) + "</p>"
+        for k in ("lesson", "report", "news"):
+            e = pub.validate_event(ev(
+                kind=k, body=big,
+                evidence=["https://x"] if k == "news" else []))
+            self.assertEqual(e["body"], big.strip())
+
+    def test_document_body_hard_cap_is_loud(self):
+        # past DOC_BODY_MAX the write fails loudly (400) instead of
+        # silently keeping a truncated payload
+        big = "x" * (pub.DOC_BODY_MAX + 1)
+        for k in ("lesson", "report", "news"):
+            self.rejects(lambda: pub.validate_event(
+                ev(kind=k, body=big,
+                   evidence=["https://x"] if k == "news" else [])),
+                "exceeds")
+
+    def test_notification_kinds_still_truncate(self):
+        # progress/milestone/alert bodies are advisory comms lines —
+        # the quiet 20k bound stays for them
+        big = "x" * (pub.BODY_MAX + 100)
+        e = pub.validate_event(ev(kind="progress", body=big))
+        self.assertEqual(len(e["body"]), pub.BODY_MAX)
+
 
 class RoutingTest(PubTestBase):
     def test_default_routes(self):
@@ -1162,6 +1190,98 @@ class BoardApiWiringTest(PubTestBase):
             self.assertIn("no fallback store", str(e))
         else:
             raise AssertionError("expected UpstreamError")
+
+    def _wiki_primary_capture(self, sent, page_wikitext=None):
+        """wiki-primary rig + mddb capture. Returns (restore, mddb_docs)."""
+        real = self.ba.pub.WikiLessonSink
+        self._wiki_primary_rig(sent, page_wikitext)
+        mddb_docs = []
+        real_mddb = self.ba._mddb_post
+        self.ba._mddb_post = lambda p, payload, timeout=30: \
+            mddb_docs.append(payload) or {}
+
+        def restore():
+            self.ba.pub.WikiLessonSink = real
+            self.ba._mddb_post = real_mddb
+        return restore, mddb_docs
+
+    def test_do_lesson_wiki_primary_large_body_not_truncated(self):
+        # regression for lesson-body-max-20000-silent-truncation-190549:
+        # lesson bodies over publication.BODY_MAX were silently cut by
+        # validate_event before the wiki write — permanent tail loss.
+        self._wiki_env("WIKI_EDUCATION_WRITE=wiki\n")
+        self.ba.wp_api = lambda *a, **kw: []
+        self.ba._gemini_thai = lambda c: None
+        sent = []
+        restore, mddb_docs = self._wiki_primary_capture(sent)
+        try:
+            big = "<p>" + ("lesson body " * 4000) + "tail-marker</p>"
+            self.ba.do_lesson(
+                {"topic": "big lesson body", "content": big,
+                 "no_th": True}, "devin")
+        finally:
+            restore()
+        self.assertGreater(len(big), pub.BODY_MAX)
+        ev = sent[-1]
+        self.assertEqual(ev["body"], big.strip())
+        self.assertTrue(ev["body"].endswith("tail-marker</p>"))
+        # the MDDB mirror leg got the full body too (it always did —
+        # it reads `content`, not the validated event)
+        self.assertGreater(len(mddb_docs[-1]["contentMd"]),
+                           pub.BODY_MAX)
+
+    def test_do_lesson_wiki_primary_wikitext_format(self):
+        # format=wikitext: op:get source=wiki output re-files verbatim —
+        # no html round-trip, Thai section lands as wiki markup.
+        self._wiki_env("WIKI_EDUCATION_WRITE=wiki\n")
+        self.ba.wp_api = lambda *a, **kw: []
+        self.ba._gemini_thai = lambda c: "<p>แปล</p>"
+        sent = []
+        restore, mddb_docs = self._wiki_primary_capture(sent)
+        wt = "== Heading ==\n\nSome [[link]] and ''italic'' text.\n"
+        try:
+            self.ba.do_lesson(
+                {"topic": "wt lesson", "content": wt,
+                 "format": "wikitext"}, "devin")
+        finally:
+            restore()
+        ev = sent[-1]
+        self.assertEqual(ev["meta"]["format"], "wikitext")
+        self.assertTrue(ev["body"].startswith("== Heading =="))
+        self.assertIn("=== ไทย ===", ev["body"])
+        self.assertNotIn("<h3>", ev["body"])
+        # mirror stores wikitext verbatim — no html_to_wikitext pass
+        cmd = mddb_docs[-1]["contentMd"]
+        self.assertIn("== Heading ==", cmd)
+        self.assertIn("แปล", cmd)
+        self.assertNotIn("<p>แปล</p>", cmd)
+
+    def test_do_lesson_wikitext_thai_free_keeps_body(self):
+        # Thai-free wikitext re-file with no_th: body stays byte-exact
+        self._wiki_env("WIKI_EDUCATION_WRITE=wiki\n")
+        self.ba.wp_api = lambda *a, **kw: []
+        self.ba._gemini_thai = lambda c: "<p>SHOULD-NOT-RUN</p>"
+        sent = []
+        restore, _docs = self._wiki_primary_capture(sent)
+        wt = "first\n\n\nsecond  \nthird\n"
+        try:
+            self.ba.do_lesson(
+                {"topic": "wt exact", "content": wt,
+                 "format": "wikitext", "no_th": True}, "devin")
+        finally:
+            restore()
+        self.assertEqual(sent[-1]["body"], wt.strip())
+
+    def test_do_lesson_bad_format_rejected(self):
+        # format validates before the Thai leg — no upstream calls
+        try:
+            self.ba.do_lesson(
+                {"topic": "t", "content": "<p>x</p>",
+                 "format": "markdown"}, "devin")
+        except ValueError as e:
+            self.assertIn("format", str(e))
+        else:
+            raise AssertionError("expected format ValueError")
 
     def test_lesson_read_default_follows_write_mode(self):
         # flag=wiki -> bare op=list reads Education:, not the WP archive

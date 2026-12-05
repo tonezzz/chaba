@@ -38,11 +38,17 @@ def main():
     ap.add_argument("--status", default="open")
     ap.add_argument("--no-th", action="store_true",
                     help="skip Thai translation section")
+    ap.add_argument("--format", default="html",
+                    choices=["html", "wikitext"],
+                    help="content format — wikitext stores verbatim on "
+                         "the Education: page (e.g. op:get source=wiki "
+                         "output re-filed as-is)")
     a = ap.parse_args()
 
     body = {"topic": a.topic, "level": a.level, "source": a.source,
             "content": Path(a.content_file).read_text(),
-            "status": a.status, "no_th": a.no_th, "from": "devin"}
+            "status": a.status, "no_th": a.no_th, "from": "devin",
+            "format": a.format}
     if a.next_review:
         body["next_review"] = a.next_review
     req = urllib.request.Request(

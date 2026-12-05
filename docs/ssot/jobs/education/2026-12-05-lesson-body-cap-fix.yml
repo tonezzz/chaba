@@ -1,0 +1,108 @@
+title: lesson BODY_MAX silent-truncation fix + latent-victim lesson restore
+subtitle: >
+  publication.BODY_MAX=20000 applied to kind=lesson events — document
+  kinds now get a 200KB loud bound and /lesson gains a format=wikitext
+  passthrough; lesson-34d534c1f525 (the known un-hit victim) restored
+  from wiki revision history
+icon: education
+version: 1
+
+card: lesson-body-max-20000-silent-truncation-190549
+date: 2026-12-05
+dispatch: 20261205-070657-bug-scripts-board-publication-
+
+summary: |
+  Root cause (confirmed): validate_event() in scripts/board/publication.py
+  truncated ev["body"] to BODY_MAX=20000 for EVERY kind. /lesson sends
+  html.escape(content), so any lesson whose escaped body exceeds 20000
+  chars was silently cut before html_to_wikitext + the wiki edit — the
+  write returned success. The same cap also bit /publish kind=lesson
+  meta.format=wikitext events, which is how the latent victim was hit
+  (bodies truncated at EXACTLY 20000 wikitext chars).
+
+  Fix (card options a+b combined):
+  - publication.py: DOC_KINDS = (lesson, report, news) get
+    DOC_BODY_MAX=200000 — bodies pass through up to 200KB, over that a
+    PubError -> HTTP 400 (loud, no silent loss). progress/milestone/
+    alert keep the quiet 20k truncate.
+  - board-api.py /lesson: new meta.format = "html" (default, unchanged)
+    | "wikitext" — wikitext bodies skip html.escape/html_to_wikitext,
+    are stored verbatim in the MDDB mirror, and append the Thai section
+    as wikitext (---- / === ไทย ===). Bad format -> 400. Threaded
+    through _lesson_event/_lesson_mddb_write/_lesson_wiki_write/
+    _lesson_wiki_primary/_pub_lesson_send.
+  - lesson-add.py: --format {html,wikitext} flag.
+  - Deploys automatically: kanban-commit pulls + try-restarts
+    chaba-board-api.service when board-api.py changes post-merge.
+
+latent_victim_repair: |
+  lesson-34d534c1f525 (gemini-developer-capabilities, wiki
+  Education:Gemini-Developer-Capabilities-2026-11-26) was found STILL
+  truncated: body exactly 20000 chars ending mid-token
+  ("# '''DONE:''' <code>gem"), truncated by the 2026-11-30 rev6
+  (revid 853) and again by the 2026-12-02 rev7 (revid 886) /publish
+  format=wikitext writes. No MDDB mirror doc existed (the lesson was
+  only ever /publish'd, never /lesson'd) and no WP copy.
+
+  Recovery: rev 809 (2026-11-27, revid size 19611) was the last COMPLETE
+  revision — fetched via MediaWiki api.php revisions on idc03 with the
+  wiki-h3-gizmo bot creds (read-only). The rev6/rev7 additions
+  ("=== Later gate evaluations ===" + "=== Out-of-sample
+  false-negative check ===" sections) were already inside the intact
+  first 20000 chars; only the recommendations tail was lost.
+
+  Tail reconstruction: item 4 (gemini-decision-1 gate) condensed from
+  the gate-eval findings already in the body; items 5-7, section 4
+  (free-tier sweep) and the evidence list restored BYTE-VERBATIM from
+  revid 809 wikitext. The original rev6/rev7 payloads are unrecoverable
+  (never committed; events.jsonl logs post-validation = truncated;
+  session transcripts not on any reachable host) — item 4 wording is a
+  faithful condensation, not byte-exact. An HTML comment in the page
+  records the restore.
+
+  Writes: POST /wiki/page raw wikitext -> revid 1098 (body 26852
+  chars), template updated=2026-12-05, next_review=2026-12-10 kept.
+  MDDB chaba-lessons mirror created via lesson-mddb-backfill.py
+  --only --source wiki (26944 chars, store=wiki). Verified via
+  op:get source=wiki AND source=mddb.
+
+mddb_resync_finding: |
+  The card's claim that the 6 polish-pass lessons' MDDB mirrors "still
+  hold truncated revisions" is WRONG: _lesson_mddb_write stores the
+  UNTRUNCATED content (mirror writes happen before/independent of the
+  wiki-side cap for the html path, and the 12-03 repairs' mirrors were
+  verified complete on 2026-12-05). No resync was needed for those 6;
+  only the latent victim lacked a mirror entirely.
+
+verification: |
+  - pytest tests/board: 91 pass incl. 7 new (doc-kinds passthrough,
+    loud 200KB cap, notification truncate retained, large-body
+    no-truncation regression, wikitext format plumbing, Thai-free
+    wikitext byte-exact, bad format -> 400). board-api --selftest ok.
+  - Card verify step "re-file a >20k-escaped lesson" is now safe by
+    construction: kind=lesson bodies pass to 200KB and wikitext
+    format round-trips verbatim; over-cap is a loud 400.
+  - lesson-34d534c1f525 op:get wiki -> 26852 chars, proper tail;
+    op:get mddb -> 26944 chars.
+  - Fleet-wide truncation audit (2026-12-05): scanned
+    ~/.local/state/board-api-publish/events.jsonl on idc03 (478 events,
+    the /publish audit-of-record) for doc-kind bodies >=19900 chars —
+    exactly 15 hits, ALL already-repaired: the six 2026-11-06
+    format=wikitext publishes (KK-Mac, Sacred Father, AI
+    documentary, ada-nest-hardware, vps-fleet, NCM — repaired
+    2026-12-03) and the gemini gate-evals rev6 retries + rev7
+    (repaired today). No other truncated publishes in the ledger
+    window (ledger starts 2026-11-06).
+  - Wiki-side audit: op:list source=wiki content=1 over all 243
+    lessons — ZERO bodies at exactly 20000 chars; the six 12-03
+    repairs and the restored victim all read >20000.
+
+followups: |
+  - Residual (unverifiable from here): report/news-kind pages published
+    via /publish in the same window could also be truncated — the
+    ledger shows no report/news body >=19900, but pages written via
+    legacy endpoints before the ledger aren't covered. A wiki-side
+    Reports:/News enumeration would close this; low likelihood.
+  - lesson-polish passes should treat body length == exactly 20000 as
+    a truncation signature in audits (this victim looked "normal"
+    because the cap-truncated length is a round number).
