@@ -1,0 +1,59 @@
+id: jobs/infrastructure/2026-12-05-ollama-kvquant-fleet-rollout
+title: ollama-kvquant fleet rollout — FLASH_ATTENTION + KV_CACHE_TYPE=q8_0 to idc02, tony-dell, tony-omen (bench-gated KEEP x3)
+card: ollama-kvquant-fleet-rollout
+ref: OPS-1781
+date: 2026-12-05
+host: tony-dell (ansible controller), idc02, tony-dell, tony-omen (targets)
+session: devin-dispatch 25691205-094939-context-sys-1749-a-b-on-idc03-
+status: implemented — merges with this dispatch branch
+
+finding: >-
+  SYS-1749 proved KV-quant on idc03 (memory win, decode within noise)
+  and flagged the playbook's kv-quant REMOVE/revert path as unverified.
+  Audit confirmed it WAS broken for drop-in hosts: `-e
+  ollama_tune_kv_quant=false` arrives as the string "false" (truthy in
+  Jinja) and `ollama_effective_env` tested the flag without `| bool`, so
+  a revert apply would re-render 60-chaba-ollama-tune.conf still
+  containing the kv keys — silent no-op, no restart. Quadlet hosts
+  escaped via the remove-task's own `| bool`. Also found live: tony-dell's
+  ollama was wedged by an 18h runaway qwen2.5 llama-server
+  (--context-shift endless generation) on a swap-100% box — every
+  generate AND embed timed out; a governed unit-lifecycle restart
+  cleared it (~5x embed recovery, swap 0->7GB free).
+
+decision: >-
+  KEEP kv-quant on all three hosts. omen decode improved ~60% warm
+  (28.8->46.7 tok/s median — q8_0 KV halves KV memory traffic on the
+  bandwidth-bound GTX 1650; contention caveat noted); dell decode flat
+  within noise (median +2%, worst cell -9%); idc02 embed-only, embed
+  smoke improved. Embed smokes pass everywhere (0 errors). Playbook
+  fixed: `combine(... if (ollama_tune_kv_quant | bool) else {})` so
+  string-false extra-vars can't resurrect the kv keys on revert.
+
+artifacts:
+  - ansible/playbooks/ollama-tune.yml — one-line `| bool` fix in
+    ollama_effective_env; revert path now verified by --check --diff
+    against idc03 (live kv keys) + drop-in single-writer audit.
+  - docs/reports/ollama-kvquant-rollout-fleet-2026-12-05.md — full
+    before/after tables, incident note, verdicts.
+  - docs/reports/ollama-kvquant-bench-2026-12-05/ — 12 durable bench
+    JSONs (model-speed + parallel-probe, before/after per host).
+  - Live env verified: podman exec printenv (idc02), systemctl show
+    -p Environment + drop-in file (dell system / omen user),
+    /api/version sane on all; playbook verify mode green fleet-wide
+    changed=0.
+
+measured: >-
+  Decode tok/s before->after: omen llama3.2:3b warm median 28.82->46.71
+  (+62%, GPU); dell llama3.2:3b median 7.48->7.65 (+2%, noise); idc02
+  n/a (embed-only by design). Embed 8-doc batch walls all improved or
+  flat post-change; zero request errors on any host. KV cache memory
+  halved per slot fleet-wide (same mechanism as idc03 KEEP).
+
+followups:
+  - tony-dell runaway-generation guard: a consumer request with
+    --context-shift and no num_predict ran 18h at 138% CPU and wedged
+    the lane under swap pressure. Find the caller (LiteLLM leg / Ada
+    path) or cap num_predict server-side; restart cleared it this time.
+  - BEN-1780 (--max-load gate for benches) still not landed — loadavg
+    was recorded manually this run.

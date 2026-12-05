@@ -157,7 +157,7 @@
         host_cfg: "{{ ollama_tune_desired[inventory_hostname] }}"
         ollama_effective_env: >-
           {{ ollama_tune_desired[inventory_hostname].env
-             | combine(ollama_tune_kv_env if ollama_tune_kv_quant else {}) }}
+             | combine(ollama_tune_kv_env if (ollama_tune_kv_quant | bool) else {}) }}
       tags: [always]
 
     # Verify asserts run in verify mode AND at the tail of a real apply

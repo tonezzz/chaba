@@ -89,8 +89,13 @@ llama3.2:3b@ollama, embed LB → other leg, mcp-llama → LiteLLM chain).
 
 KV-quant (bench-gated, off by default): add
 `-e ollama_tune_kv_quant=true` to apply. When the flag is off the two
-keys are actively removed from quadlet files — convergence works both
-ways. Suggested gate: bench on ONE host (`--limit idc03`) first; only
+keys are actively removed from quadlet files and dropped from the
+drop-in render — convergence works both ways (revert verified
+2026-12-05, OPS-1781: `-e` passes strings, so every flag test in the
+playbook must use `| bool`; a bare truthiness check silently kept the
+kv keys in drop-in reverts). Fleet verdict KEEP on idc02/tony-dell/
+tony-omen — see docs/reports/ollama-kvquant-rollout-fleet-2026-12-05.md.
+Suggested gate: bench on ONE host (`--limit idc03`) first; only
 fleet-apply if decode tok/s does not regress.
 
 idc03 image upgrade (0.35.1 → 0.40.x): `-e ollama_tune_upgrade=true`
