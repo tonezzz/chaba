@@ -1,7 +1,7 @@
 id: audit-gap-boot-target-display-manager-dr-2d2274
 title: 'Audit gap: boot target / display-manager drift on workstation hosts'
 column: doing
-updated: 2026-12-05 07:14
+updated: 2026-12-05 07:18
 priority: medium
 tags:
 - ansible
@@ -59,6 +59,13 @@ comms:
     + both engines: audit-hosts.py daily and audit-fleet-services.yml ansible port). Verified live state first:
     all seat hosts graphical.target+DM active; idc02/03/con01 run graphical.target with NO display-manager unit
     (will declare multi-user.target per card model — expect drift deltas until converged or amended).'
+- at: 2026-12-05 07:18
+  from: devin
+  text: 'DONE on dispatch branch (commit 9e177a453d8, not pushed). Implemented in the audit layer — ssot.audit.hosts.yml
+    per-host expected_boot_target + expected_display_manager, enforced by BOTH engines: scripts/audit-hosts.py (daily,
+    auto-files audit-auto cards) and ansible audit-fleet-services.yml + service-audit-deltas.j2 (1:1 delta-string
+    parity verified — same-host runs produce identical delta lists). Seat hosts (dell/omen/macbook/mn01) declare
+    graphical.target+DM active; VPS (idc02/03/con01) decla'
 action:
   type: dispatch
   status: running
