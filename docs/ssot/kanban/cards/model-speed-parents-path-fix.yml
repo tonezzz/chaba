@@ -1,7 +1,7 @@
 id: model-speed-parents-path-fix
 title: Fix model-speed.py parents[2] path fragility
 column: doing
-updated: 2026-12-05 10:15
+updated: 2026-12-05 10:18
 brief: scripts/bench/model-speed.py crashes with IndexError outside repo checkouts >=3 parents deep — path resolution
   assumes a fixed directory depth. Small fix, discovered during SYS-1749 bench runs.
 priority: low
@@ -23,6 +23,8 @@ action:
   status: running
   runner: tony-dell
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 10:18
 ref: BEN-1784
 comms:
 - at: 2026-12-05 09:49
@@ -56,5 +58,9 @@ comms:
     bug). Verified: repo root + nested subdir resolve identically; shallow copies without .git (lone file, scripts/bench
     layout, reports/-marker) all resolve to a writable reports/model-bench — no IndexError. Commits 8ec4b4e + outcome
     doc on dispatch/25691205-101302-scripts-bench-mo'
+- at: 2026-12-05 10:18
+  from: chaba
+  text: 'merge-sweep: devin-task-25691205-101302-scripts-bench-model-speed-py-r no longer active on tony-dell but
+    card still says running — sweeping its branch'
 claim:
   since: 2026-12-05 10:11
