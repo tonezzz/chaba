@@ -1,0 +1,9 @@
+[Unit]
+Description=Weekly fleet filesystem catalog (phase 2) -> reports/fs-catalog + board report (job:fs-catalog, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/fs-catalog.yml
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/ansible-playbook playbooks/fs-catalog.yml -e board_notify=true
+WorkingDirectory=%h/CascadeProjects/chaba/ansible

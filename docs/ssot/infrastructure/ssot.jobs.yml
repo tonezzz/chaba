@@ -3698,6 +3698,48 @@ jobs:
     writes limited to a tmp script copy. Declare + render only —
     install with render-jobs.py --host idc02 --ids home-catalog
     --install after merge + repo-sync.'
+- id: fs-catalog
+  name: Weekly fleet filesystem catalog (phase 2) -> reports/fs-catalog + board report
+  host: idc02
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 07:15:00 Asia/Bangkok'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/fs-catalog.yml'
+  exec: /usr/bin/ansible-playbook playbooks/fs-catalog.yml -e board_notify=true
+  note: 'Weekly read-only filesystem catalog on every managed host
+    (card fs-catalog-phase-2-system-dirs-var-opt-e-0ca2c0, Tony request
+    2026-12-05; sibling of home-catalog + process-catalog). Phase 2
+    extends the survey beyond /home/tony depth-2:
+    scripts/ops/fs-catalog.py emits per-host depth-1 children of
+    /etc /var /opt /srv /usr/local /root + every /home/<user>,
+    depth-2 children of /var/{lib,log,cache,tmp} and /opt
+    grandchildren, depth-3 children of ~/.config/{containers,systemd,
+    secrets,dell-lane-configs,mn-ha-dev} + ~/.cache top-10 per home
+    user (all from ONE du -d3 pass per home — no extra traversals),
+    an age histogram for /var/tmp, df -B1 -PT usage, and a tier guess
+    per entry (declared-data|cache|app-data|residue-candidate|
+    unknown). The playbook gathers raw/<host>.json then runs
+    scripts/ops/fs-catalog-report.py once on the controller: it
+    upgrades tiers against data paths DECLARED in repo SSOT
+    (ssot.storage.yml / ssot.cleanup.yml / ssot.gdrive-roots.yml —
+    repo declarations beat name heuristics, so idc03''s 86G
+    .config/containers podman storage stays never-touch), computes
+    per-host stats + week-over-week deltas (per-path growth, disk-%
+    drift — omen hit 83% before anyone noticed), writes
+    reports/fs-catalog/{latest.json,<host>-<date>.json,
+    digest-<date>.md} + appends stats.jsonl, and upserts the
+    ada-cms-pages report `fs-catalog` via board-api /report. Collector
+    task escalates via become (fs_become, default true) for /root +
+    restricted /var/lib — du/find/df are read-only; play stays
+    become:false so report tasks never escalate. macOS paths skip
+    gracefully (play excludes the macos group anyway). Runs on idc02
+    with the canonical ansible-audit-board lane, Sun 07:15 after
+    home-catalog (06:00) and clear of the daily process-catalog
+    (06:30). Declare + render only — install with
+    render-jobs.py --host idc02 --ids fs-catalog --install after
+    merge + repo-sync.'
 - id: process-catalog
   name: Daily fleet process census -> reports/process-catalog + board report
   host: idc02
