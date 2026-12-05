@@ -1,0 +1,50 @@
+id: codify-tony-dell-external-drive-backup-s-f9c102
+title: codify tony-dell external-drive backup scripts + /dell-backup fstab mount into ansible
+column: backlog
+updated: 2026-12-05 11:11
+priority: medium
+tags:
+- ansible
+- backup
+- restic
+- tony-dell
+spec: 'Close the ansible-management gap for tony-dell''s external-drive backup (verified 2026-12-05).
+
+
+  CURRENT STATE (all verified live):
+
+  - sdb 931.5G HGST USB, label dell-backup, mounted /dell-backup via fstab (UUID=88d73722-7d55-4c22-bce8-18dad157caa5,
+  nofail, x-systemd.device-timeout=5). 295G/916G used.
+
+  - Jobs DECLARED in ssot.jobs.yml (~line 3316-3347): dell-restic-critical (daily 03:30, last run today SUCCESS),
+  dell-restic-home (Sun 02:00, last Nov 29 success), dell-restic-offsite (Sun 06:00, last Nov 29 success). Units
+  rendered in systemd/generated/tony_dell/.
+
+  - Fleet client side managed: ansible/roles/fleet-restic/ + playbooks/fleet-restic.yml + scripts/ops/fleet-restic-backup.sh.
+
+
+  GAPS (host-local, unmanaged):
+
+  1. ~/.local/bin/dell-restic-backup.sh (1644B, Nov 16) and ~/.local/bin/dell-restic-offsite-copy.sh (1753B, Nov
+  18) — NOT in ansible/files/tony-dell/local-bin/ (which only has nvme-hdd-clone, sync-and-shutdown, sync-now, wan-failover).
+  tony-dell-base.yml ~line 266 deploys local-bin/{{ item }} — add the two scripts there.
+
+  2. /etc/fstab line for /dell-backup — no ansible task manages fstab on tony-dell. Add an idempotent mount/fstab
+  task to tony-dell-base.yml (or a small dedicated playbook) keyed on the UUID above; keep nofail+x-systemd.device-timeout=5
+  options (USB drive may be absent at boot).
+
+  3. Check whether the scripts reference env/secrets files — those stay host-local per secrets rules; only templatize
+  non-secret lines if the scripts embed paths/repos.
+
+
+  DONE WHEN: both scripts in ansible/files/tony-dell/local-bin/ + loop updated; fstab managed idempotently; ansible-lint
+  green; --check --diff against tony-dell shows no unexpected drift; converge-check pair still clean; card comment
+  with evidence. Do NOT change backup schedules, repo passwords, or restic flags.'
+action:
+  type: dispatch
+  lane: free_lane
+ref: OPS-1788
+comms:
+- at: 2026-12-05 11:11
+  from: devin
+  text: card captured via board-api
