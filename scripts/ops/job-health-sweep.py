@@ -34,7 +34,7 @@ when the sweep completes; exit 1 only when the sweep itself cannot run
 unit's own journal signal for the next tick.
 
 Env: BOARD_API / RUNNER_API override the board-api base URL,
-     JOB_SWEEP_STATE, JOB_SWEEP_WINDOW (default '14 days ago'),
+     JOB_SWEEP_STATE, JOB_SWEEP_WINDOW (default '7 days ago'),
      JOB_SWEEP_NO_ALERT=1 (evaluate + print, no board writes).
 """
 from __future__ import annotations
@@ -71,7 +71,9 @@ BOARD_API = (os.environ.get("BOARD_API") or os.environ.get("RUNNER_API")
 # lines) blew the old 60s probe timeout and left the sweep blind. Narrow
 # the default scan so journalctl emits far fewer lines; the failure
 # thresholds are unchanged and still catch streaks/zero-success windows.
-WINDOW = os.environ.get("JOB_SWEEP_WINDOW", "14 days ago")
+# Follow-up: 14d still scanned too much on large/busy journals; 7d keeps
+# consecutive-fail/zero-success detection intact while cutting scan volume.
+WINDOW = os.environ.get("JOB_SWEEP_WINDOW", "7 days ago")
 
 CONSEC_MIN = 3
 # Some watch jobs (retry-storm-watch, netdata-nodes-watch) deliberately
@@ -85,6 +87,7 @@ ALERT_EXIT_MARKERS = (
 SUMMARY_EVERY_S = 20 * 3600      # still-failing digest cadence (~daily)
 # OPS-1529: 60s was too tight for large per-unit JSON journals; a timeout
 # here is sweep-level blindness, not a job failure. Bounded headroom only.
+# Narrow window (above) is the primary guard; timeout stays generous.
 JOURNAL_TIMEOUT = 240
 CTL_TIMEOUT = 15
 MAX_ERROR_LEN = 160
@@ -833,7 +836,7 @@ def main() -> int:
     ap.add_argument("--host", default=detect_host())
     ap.add_argument("--manifest", default=str(MANIFEST))
     ap.add_argument("--window", default=WINDOW,
-                    help="journalctl --since window (default '14 days ago')")
+                    help="journalctl --since window (default '7 days ago')")
     ap.add_argument("--no-alert", action="store_true")
     ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()
