@@ -1,7 +1,7 @@
 id: authelia-totp-sso-pilot
 title: Pilot Authelia TOTP SSO in front of Caddy edge (authenticator-app 2FA)
 column: doing
-updated: 2026-12-05 14:28
+updated: 2026-12-05 14:29
 brief: 'Evaluate + pilot Authelia forward-auth so apps can require authenticator-app (TOTP) login. Motivation: Tony
   asked how to use Authenticator-app auth for apps/services; full options analysis in lesson-6e946950d8a9. Pilot
   ONE route only — not fleet rollout.'
@@ -129,6 +129,10 @@ comms:
     403; correct TOTP -> auth_level 2 -> 200 page; logout -> 302 again. Deliverables: runbook docs/kb/authelia-forward-auth.md,
     job record docs/ssot/jobs/security/2026-12-05-authelia-forward-auth-pilot.yml, SSOT updated (routes/security/audit),
     ansible/playbooks/authelia-deploy.yml gated apply, audit-hosts.py clean for authelia.service (report reports/audit-hosts/tony-dell-20261205-142327.yml).'
+- at: 2026-12-05 14:29
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-135252-goal-pilot-authelia-as-a-forwa no longer active on con01 but card
+    still says running — sweeping its branch'
 requests:
 - id: which-surface-should-the-authelia-totp-p-4723d7
   ask: Which surface should the Authelia TOTP pilot protect first? Authelia deploys near the edge that serves it;
@@ -158,5 +162,7 @@ action:
   lane_source: kw
   runner: con01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 14:29
 claim:
   since: 2026-12-05 13:51
