@@ -1,7 +1,7 @@
 id: idc02-retire-broken-user-units
 title: Retire crash-looping user netdata.service + node-exporter.service on idc02 (system netdata already runs)
 column: backlog
-updated: 2026-12-05 15:23
+updated: 2026-12-05 15:25
 brief: 'Follow-up to MEM-1812 side-finding: two broken user-scope units restart-loop every ~10s on idc02 (netdata
   status=203/EXEC docker-in-user-session, node-exporter status=125 podman). System netdata is the working instance.
   Retire = stop+mask via unit-lifecycle.yml.'
@@ -21,3 +21,11 @@ comms:
 - at: 2026-12-05 15:23
   from: devin
   text: card captured via board-api
+- at: 2026-12-05 15:25
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc02 apply=True check=False rc=0 dur=5s git=c1b85a32dd1
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 15:25
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc02 apply=True check=False rc=2 dur=7s git=c1b85a32dd1
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
