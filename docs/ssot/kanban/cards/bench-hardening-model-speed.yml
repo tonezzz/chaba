@@ -1,7 +1,7 @@
 id: bench-hardening-model-speed
 title: 'Bench hardening: server-side memory metrics + load-gate + apply-verify (BEN-1734 follow-up)'
 column: doing
-updated: 2026-12-05 09:55
+updated: 2026-12-05 10:03
 brief: 'Three gaps exposed by the SYS-1749 KV-quant A/B: bench JSONs record client RSS (useless), runs are contention-dominated
   with no load signal, and ollama-tune.yml skips verify in apply mode. Fix all three so the next A/B produces signal.'
 priority: medium
@@ -91,5 +91,10 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/ollama-tune.yml limit=tony-dell,tony-omen apply=True check=False rc=0 dur=9s
     git=ee86800374f host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 10:03
+  from: devin
+  text: "DONE — PR #316 merged (squash c81a0c7). All three changes landed + verified.\n\nBEFORE (SYS-1749 kvqon-idc03
+    JSON): {\"peak_rss_mb\":3, \"summary\":{\"decode_toks_median\":0.49,\"decode_toks_cold\":0.41,\"ttft_ms_median\":6136}}
+    — client RSS, zero contention signal.\nAFTER (this card's run, same host/model llama3.2:3b):\n  \"server_mem\":{\"probe_host\":\"idc03\",\"unit\":\"ollama.service\",\"cgroup\":\"/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/ollama.service\",\"peak_current_mb\":2069,\"last_curre"
 claim:
   since: 2026-12-05 09:48
