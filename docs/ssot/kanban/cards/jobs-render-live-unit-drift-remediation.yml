@@ -1,7 +1,7 @@
 id: jobs-render-live-unit-drift-remediation
 title: Remediate live installed-unit drift found by jobs-render-drift gate (15 FAILs)
-column: doing
-updated: 2026-12-05 16:04
+column: review
+updated: 2026-12-05 16:11
 spec: 'First run of scripts/ops/jobs-render-drift.py (wired phase-1 of ansible-audit-board.sh by card jobs-render-drift-gate-wiring)
   found real drift between ssot.jobs.yml renders and installed ~/.config/systemd/user units. Until remediated the
   daily audit lane fails at phase-1.
@@ -83,13 +83,42 @@ comms:
     orphans deleted; omen summaries-prune+flood-alert orphans deleted (prune timer was ACTIVE — disabled first;
     NOTE its script scripts/devin/cli-summaries-prune.py is untracked-only on omen, never committed — needs a codify
     card if wanted); summaries-sync throttle + taskdir-'
+- at: 2026-12-05 16:11
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691205-155047-first-run-of-scripts-ops-jobs-/transcript.json | devin-task-25691205-155047-first-run-of-scripts'
+- at: 2026-12-05 16:11
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 16:11
+  from: chaba
+  text: banked 11 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 16:11
+  from: chaba
+  text: pushed dispatch/25691205-155047-first-run-of-scripts-ops-jobs- to origin
+- at: 2026-12-05 16:11
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_answer_sweep.py tests/board/test_wiki_exten
+- at: 2026-12-05 16:11
+  from: chaba
+  text: auto-merged c77c1c23 (dispatch/25691205-155047-first-run-of-scripts-ops-jobs-) → origin/master
+- at: 2026-12-05 16:11
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-155047-first-run-of-scripts-ops-jobs-,
+    branch dispatch/25691205-155047-first-run-of-scripts-ops-jobs-'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: codemod
   lane_source: kw
   runner: tony-dell
   attempts: 1
+  result: 'exit=0 /25691205-155047-first-run-of-scripts-ops-jobs-/transcript.json | devin-task-25691205-155047-first-run-of-scripts-ops-jobs-.service:
+    Consumed 2min 29.655s CPU time over 13min 50.527s wall clock time, 1G memory peak, 383.5M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-05 15:50
 requests:
@@ -105,3 +134,4 @@ requests:
   options:
   - proceed
   - hold
+review_kind: verify
