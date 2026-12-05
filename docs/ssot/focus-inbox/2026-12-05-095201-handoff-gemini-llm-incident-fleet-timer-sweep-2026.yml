@@ -1,0 +1,79 @@
+title: 'handoff: gemini-llm incident + fleet timer sweep (2026-12-05)'
+subtitle: Focus inbox item
+icon: inbox
+focus:
+  label: 'handoff: gemini-llm incident + fleet timer sweep (2026-12-05)'
+  text: 'SESSION HANDOFF PACKET — ada-ocb LLM outage + fleet timer coverage sweep.
+
+
+    OBJECTIVE: restore ada-ocb.surf-thailand.com session after LiteLLM gemini-3.5-flash-lite chain collapse (paid
+    402 + free 429 + capped OR + dead local legs).
+
+
+    AS_OF: 2026-12-05 ~09:45 ICT.
+
+
+    CURRENT_STATE (done):
+
+    - OPS-1723 fallback reorder merged+live (cf-* legs before paid or-*; batch chains $0-first)
+
+    - FREE_KEYS_09/10 pooled into all 3 free groups (commit 86aae155a77, deployed, verified serving)
+
+    - mddb-embed.service on idc02 restarted via unit-lifecycle (card SYS-1775) — was dead since Dec 03 18:53, root
+    cause of embed-lane-banks/ada-embed-bench/device-telemetry-prune/bge-shadow failures; embed-lane-banks verified
+    syncing
+
+    - kanban-commit verified healthy (self-recovered from divergence; manual tick Result=success, checkout converged)
+
+    - Coverage-gap carded: AUD-1782 (timer-health-converge probes .timer only, misses .service failures; --check
+    skips all shell tasks)
+
+    - Lesson filed: lesson-4f734b836f36 Fleet-Timer-Failure-Triage
+
+
+    OPEN_ASKS / NEXT_ACTIONS (all routed):
+
+    1. Tony: top up GEMINI ...B7MQ project ~$20 at ai.studio -> paid primary (ADA-1720 request open) — or accept
+    free+OR until keys mint
+
+    2. Tony: mint free keys in remaining AI Studio projects -> fill GEMINI_FREE_KEYS_05..08 in mddb-gemini.env on
+    idc03 (spec on ADA-1720 comm; ~+2000/day free)
+
+    3. Tony decision: rm /run/user/1000/kkmac-admission-shim.deny on idc03 — stale since Nov 30, restores free kk-mac
+    lane (reversible)
+
+    4. Tony: fresh Colab session for colab-gemma3 leg (ephemeral by design)
+
+    5. SYS-1775 follow-up: add [Install] WantedBy=default.target to mddb-embed.container or watchdog coverage —
+    else recurs on stop/reboot
+
+    6. Watch: embed-lane-banks catch-up pass bad=500 doc failures; verify next hourly run clean
+
+    7. Watch: Gemini free keys still 429 — reset ~15:00-16:00Z today; verify pool serves all 6 keys after
+
+    8. Minor: kanban-commit pull phase ~80s holding board lock each tick (repo size + upstream churn) — self-heals,
+    optimize if board-api writes lag
+
+
+    WHERE_FILELED: ADA-1720 (incident+key spec), OPS-1723 (done), SYS-1775 (mddb-embed fix), AUD-1782 (probe gap),
+    lesson-4f734b836f36, this inbox entry.'
+  priority: high
+  status: draft
+  tags:
+  - handoff
+  - gemini
+  - litellm
+  - infra
+  missing_info: []
+  safe_to_parallel:
+    value: false
+    reason: ''
+  subtasks: []
+ownership:
+  owner: tony
+  session: ''
+  locked: false
+  lock_reason: ''
+source:
+  session: devin-chaba-20261204
+  date: '2026-12-05'
