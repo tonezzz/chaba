@@ -1,7 +1,7 @@
 id: timer-alert-idc03-wp-news-digest
 title: Timer wp-news-digest on idc03 failing
 column: backlog
-updated: 2026-12-05 17:47
+updated: 2026-12-05 18:24
 priority: high
 tags:
 - timer-alert
@@ -55,5 +55,11 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-05 17:25) of `wp-news-digest.service` on `idc03` result=timeout — investigate
     journal: `journalctl --user -u wp-news-digest.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-05 18:24
+  from: devin
+  text: '17:47 re-alert triage: 17:20 run timed out because LiteLLM :4000 was silently wedged again (same OPS-1809
+    pattern — TCP accept, zero responses; embeddings call hung 60s+, chat-local 20s timeout). Restarted litellm.service
+    via unit-lifecycle 18:22; liveliness 200/2.5ms + embeddings endpoint answering. This is the SECOND wedge today
+    (first ~12:55-13:00) — OPS-1809 watchdog is now clearly warranted, not optional. Next :20 run should pass.'
 action:
   status: done
