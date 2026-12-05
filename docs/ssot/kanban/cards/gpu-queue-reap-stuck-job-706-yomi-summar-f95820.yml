@@ -1,7 +1,7 @@
 id: gpu-queue-reap-stuck-job-706-yomi-summar-f95820
 title: 'gpu-queue: reap stuck job 706 (yomi_summary running ~2d) + investigate yomi_summary failure rate'
 column: backlog
-updated: 2026-12-02 17:33
+updated: 2026-12-05 07:05
 priority: medium
 tags:
 - tony-dell
@@ -27,3 +27,16 @@ comms:
     race let one side fail a job (timeout, completed_at set) while the other resurrected it to running. Rows 638/706/707
     sat running for days (completed_at < started_at). Fix in chaba@033eed3c45f+b4859562054: db.claimNextJob() atomic
     UPDATE..FOR UPDATE SKIP LOCKED used by both processors '
+- at: 2026-12-05 07:05
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-05 07:05
+  from: chaba
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+claim: {}
