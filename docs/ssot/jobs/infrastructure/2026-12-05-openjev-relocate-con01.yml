@@ -71,35 +71,36 @@ consumer_flips:
     Files are declared secrets slots; ADA_COMMAND_LLM_URL was added to
     host_vars secrets-config.yml (plaintext URL per SEC-1658) so future
     secrets-converge keeps it.
-  - host: idc03
-    file: ada-chaba.env
-    restart: "ada-chaba.service restarted 16:43:52 +07, active, startup complete 16:44:25, tools loaded 36 — healthy"
-  - host: idc03
-    file: ada-ha-tony.env
-    restart: "none needed — live consumers are inactive timer oneshots (ada-scenario-{casting,memory,tools}, ada-spend-ledger); they read env at next run. ada-ha-tony.service itself does NOT consume this file (uses tony-ha/backend.env)."
-  - host: idc03
-    file: ada-kk-dev.env
-    restart: "none — ada-kk-dev.service inactive on idc03 (live kk-dev lane is on tony-omen)"
-  - host: tony-omen
-    file: ada-kk-dev.env
-    restart: "ada-kk-dev.service restarted 16:45:23 +07, active, uvicorn on :8009 startup complete (pre-existing HOME_ASSISTANT_TOKEN warning unchanged)"
+  flips:
+    - host: idc03
+      file: ada-chaba.env
+      restart: "ada-chaba.service restarted 16:43:52 +07, active, startup complete 16:44:25, tools loaded 36 — healthy"
+    - host: idc03
+      file: ada-ha-tony.env
+      restart: "none needed — live consumers are inactive timer oneshots (ada-scenario-{casting,memory,tools}, ada-spend-ledger); they read env at next run. ada-ha-tony.service itself does NOT consume this file (uses tony-ha/backend.env)."
+    - host: idc03
+      file: ada-kk-dev.env
+      restart: "none — ada-kk-dev.service inactive on idc03 (live kk-dev lane is on tony-omen)"
+    - host: tony-omen
+      file: ada-kk-dev.env
+      restart: "ada-kk-dev.service restarted 16:45:23 +07, active, uvicorn on :8009 startup complete (pre-existing HOME_ASSISTANT_TOKEN warning unchanged)"
   non_consumers_verified:
     - "mn01 ada-ha-tony.env has no ADA_COMMAND_LLM_URL; unit inactive (standby)"
     - "tony-dell only archived unit; idc02/con01 no env hits"
     - "ADA_JEV_URL=*:*:8777 entries point at omen open-jev — untouched per spec"
 
 repo_changes:
-  - scripts/jev/noul-gate.py: DEFAULT_URL + docstring -> con01
-  - scripts/ada/nest-overview.py: LANES heavy-a idc02->con01 + LANE_IP con01=100.72.146.39
-  - .devin/skills/noul-gate/SKILL.md: endpoint table + default backend -> con01
-  - docs/ssot/infrastructure/ssot.model-routing.yml: 'dormant' label corrected — open-jev is live prod advisory
-  - docs/ssot/infrastructure/ssot.host-capacity.yml: con01 note records relocation
-  - docs/ssot/infrastructure/ssot.reports.yml: nest-lanes/heavy-a purpose -> con01:8777
-  - docs/ssot/infrastructure/ssot.audit.hosts.yml: con01 expected_services + open-jev.service
-  - docs/ssot/infrastructure/ssot.systemd-governance.yml: con01 units + open-jev: inference
-  - ansible/files/con01/user-units/open-jev.service (new)
-  - ansible/playbooks/con01-jev-services.yml (new) + converge-check.py CONVERGES
-  - ansible/inventory/host_vars/{idc03,tony-omen}/secrets-config.yml: ADA_COMMAND_LLM_URL declared
+  - "scripts/jev/noul-gate.py: DEFAULT_URL + docstring -> con01"
+  - "scripts/ada/nest-overview.py: LANES heavy-a idc02->con01 + LANE_IP con01=100.72.146.39"
+  - ".devin/skills/noul-gate/SKILL.md: endpoint table + default backend -> con01"
+  - "docs/ssot/infrastructure/ssot.model-routing.yml: dormant label corrected — open-jev is live prod advisory"
+  - "docs/ssot/infrastructure/ssot.host-capacity.yml: con01 note records relocation"
+  - "docs/ssot/infrastructure/ssot.reports.yml: nest-lanes/heavy-a purpose -> con01:8777"
+  - "docs/ssot/infrastructure/ssot.audit.hosts.yml: con01 expected_services + open-jev.service"
+  - "docs/ssot/infrastructure/ssot.systemd-governance.yml: con01 units + open-jev inference class"
+  - "ansible/files/con01/user-units/open-jev.service (new)"
+  - "ansible/playbooks/con01-jev-services.yml (new) + converge-check.py CONVERGES"
+  - "ansible/inventory/host_vars/{idc03,tony-omen}/secrets-config.yml: ADA_COMMAND_LLM_URL declared"
 
 consumer_proof:
   - "con01 journal: POST /v1/systemone 200s from tony-dell (noul probes) at 16:42-16:43"
