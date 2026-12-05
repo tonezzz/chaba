@@ -1,6 +1,6 @@
 id: model-speed-parents-path-fix
 title: Fix model-speed.py parents[2] path fragility
-column: doing
+column: review
 updated: 2026-12-05 10:18
 brief: scripts/bench/model-speed.py crashes with IndexError outside repo checkouts >=3 parents deep — path resolution
   assumes a fixed directory depth. Small fix, discovered during SYS-1749 bench runs.
@@ -20,11 +20,14 @@ spec: 'scripts/bench/model-speed.py resolves repo paths via a parents[N] index t
 action:
   type: dispatch
   executor: devin
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
   sweep:
     stale_running: 2026-12-05 10:18
+  result: 'exit=0 tainers.image.licenses=MIT, org.opencontainers.image.version=1.11.0) | devin-task-25691205-101302-scripts-bench-model-speed-py-r.service:
+    Consumed 35.252s CPU time over 3min 3.142s wall clock time, 886.9M memory peak, 8.2M memory swap peak.'
+  verified: true
 ref: BEN-1784
 comms:
 - at: 2026-12-05 09:49
@@ -62,5 +65,29 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691205-101302-scripts-bench-model-speed-py-r no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-05 10:18
+  from: tony-dell
+  text: 'finished (ok): exit=0 tainers.image.licenses=MIT, org.opencontainers.image.version=1.11.0) | devin-task-25691205-101302-scripts-bench-m'
+- at: 2026-12-05 10:18
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 10:18
+  from: chaba
+  text: pushed dispatch/25691205-101302-scripts-bench-model-speed-py-r to origin
+- at: 2026-12-05 10:18
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_answer_sweep.py tests/board/test_wiki_exten
+- at: 2026-12-05 10:18
+  from: chaba
+  text: auto-merged 759e8142 (dispatch/25691205-101302-scripts-bench-model-speed-py-r) → origin/master
+- at: 2026-12-05 10:18
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-101302-scripts-bench-model-speed-py-r,
+    branch dispatch/25691205-101302-scripts-bench-model-speed-py-r'
 claim:
   since: 2026-12-05 10:11
+review_kind: verify
