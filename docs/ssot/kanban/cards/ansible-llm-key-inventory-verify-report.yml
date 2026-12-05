@@ -1,7 +1,7 @@
 id: ansible-llm-key-inventory-verify-report
 title: Ansible-managed LLM key inventory, verification & usage reporting
 column: review
-updated: 2026-12-05 07:44
+updated: 2026-12-05 07:48
 priority: high
 spec: 'P1: codify LLM key files into ansible secrets-config/vault per host (gemini-keys.env, litellm-keys.env, mddb-gemini.env,
   gemini-api-key.env, chaba-paid.env, litellm-chaba.env, ada-*.env raw stores) so secrets-converge.yml --check becomes
@@ -114,6 +114,14 @@ comms:
 - at: 2026-12-05 07:44
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-05 07:48
+  from: chaba
+  text: 'merge-sweep: dispatch/20261205-070738-p1-codify-llm-key-files-into-a conflicts with origin/master: ansible/inventory/host_vars/idc02/vault.yml,
+    ansible/inventory/host_vars/idc03/vault.yml — merge aborted, card stays for human resolution'
+- at: 2026-12-05 07:48
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261205-070738-p1-codify-llm-key-files-into-a:
+    1 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: done
@@ -125,6 +133,28 @@ action:
     | devin-task-20261205-070738-p1-codify-llm-key-files-into-a.service: Consumed 2min 2.625s CPU time, 487.8M memory
     peak, 0B memory swap peak.'
   verified: false
+  sweep:
+    conflict_sig: 502482166c66|ansible/inventory/host_vars/idc02/vault.yml, ansible/inventory/host_vars/idc03/vault.yml
 claim:
   since: 2026-12-05 07:06
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261205-070738-p1-codify-llm-key-files-into-a: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: ansible/inventory/host_vars/idc02/vault.yml, ansible/inventory/host_vars/idc03/vault.yml.
+    Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261205-070738-p1-codify-llm-key-files-into-a by hand, or
+    retry/abandon the card.'
+  status: open
+  at: 2026-12-05 07:48
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
