@@ -11,8 +11,11 @@
 # ACTIONS (wiki_action):
 #   fetch    download wiki_remote_file into wiki_work_dir (read-only)
 #   push     upload wiki_local_file (default: the fetched copy in
-#            wiki_work_dir) to wiki_remote_file; the script renames the
-#            remote to <remote>.bak.YYYYMMDD-HHMMSS before STOR
+#            wiki_work_dir) to wiki_remote_file; the script downloads the
+#            existing remote into the local backup dir
+#            (~/.local/state/chaba/wiki-webroot/backups/) BEFORE STOR —
+#            remote .bak siblings are never created (webroot is public;
+#            extensionless .bak leaked LocalSettings.php source 2026-12-05)
 #   converge render templates/LocalSettings.h3-hardening.php.j2 and push it
 #            to the webroot ONLY when it differs — the managed lane for the
 #            hardening include (its own header declares this)
@@ -29,7 +32,8 @@
 #     and -e card_id=<id> (or card_ref).
 #   - After every push the remote file is fetched back and byte-compared.
 #   - LocalSettings.php contains DB creds + $wgSecretKey: fetch away, but
-#     NEVER commit it (or any webroot file) to the repo.
+#     NEVER commit it (or any webroot file) to the repo. Backups stay
+#     controller-local — the webroot is publicly served.
 #
 # Usage (canonical wrapper; controller = tony-dell):
 #   scripts/ansible-run.sh playbooks/wiki-webroot.yml \
@@ -322,8 +326,8 @@
         fail_msg: >-
           wiki-webroot: post-push verify FAILED — remote bytes differ from
           local source for {{ wiki_verify_remote }}.
-          Roll back: re-push the newest {{ wiki_work_dir }} copy or the
-          remote .bak.* file via wiki_action=push.
+          Roll back: re-push the newest ~/.local/state/chaba/wiki-webroot/
+          backups/ snapshot or workdir copy via wiki_action=push.
       when:
         - wiki_verify_src is defined
         - wiki_verify_fetch.rc | default(1) == 0

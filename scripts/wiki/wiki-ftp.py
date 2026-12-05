@@ -24,9 +24,22 @@ Usage:
   wiki-ftp.py list [remote_dir]                    # NLST (default: webroot)
   wiki-ftp.py fetch <remote> [-o local_path]       # download (default: ./basename)
   wiki-ftp.py push <local> <remote> [--no-backup]  # upload; backup ON by default:
-                                                   # remote renamed to
+                                                   # existing remote is downloaded
+                                                   # to --backup-dir (default
+                                                   # ~/.local/state/chaba/wiki-
+                                                   # webroot/backups/) as
                                                    # <remote>.bak.YYYYMMDD-HHMMSS
-                                                   # first (skipped if absent)
+                                                   # BEFORE STOR. Remote .bak
+                                                   # siblings are NEVER created
+                                                   # by default — the webroot is
+                                                   # publicly served and
+                                                   # extensionless .bak files
+                                                   # leaked LocalSettings.php
+                                                   # source (fixed 2026-12-05).
+                                                   # --remote-backup opts back
+                                                   # into the old on-host
+                                                   # .bak rename for
+                                                   # non-secret files only.
   wiki-ftp.py delete <remote> [--yes] [--dry-run]  # DELE; irreversible —
                                                    # requires --yes to execute
   wiki-ftp.py stat <remote>                        # SIZE + MDTM
@@ -43,6 +56,8 @@ import sys
 import time
 
 DEFAULT_ENV = os.path.expanduser("~/.config/secrets/wiki-h3-gizmo.env")
+DEFAULT_BACKUP_DIR = os.path.expanduser(
+    "~/.local/state/chaba/wiki-webroot/backups")
 REQUIRED_VARS = ("WIKI_FTP_HOST", "WIKI_FTP_USER", "WIKI_FTP_PASSWORD")
 
 
@@ -150,11 +165,24 @@ def cmd_push(ftp: ftplib.FTP, args) -> int:
     if not args.no_backup and remote_exists(ftp, remote):
         stamp = time.strftime("%Y%m%d-%H%M%S")
         backup = f"{remote}.bak.{stamp}"
-        try:
-            ftp.rename(remote, backup)
-        except ftplib.error_perm as exc:
-            die(5, f"backup rename {remote} -> {backup}: {exc}")
-        print(f"backup {remote} -> {backup}")
+        if args.remote_backup:
+            # legacy on-host backup — web-accessible; non-secret files only
+            try:
+                ftp.rename(remote, backup)
+            except ftplib.error_perm as exc:
+                die(5, f"backup rename {remote} -> {backup}: {exc}")
+            print(f"backup {remote} -> {backup} (REMOTE — web-visible)")
+        else:
+            bdir = args.backup_dir or DEFAULT_BACKUP_DIR
+            os.makedirs(bdir, exist_ok=True)
+            local_bak = os.path.join(bdir, os.path.basename(backup))
+            try:
+                with open(local_bak, "wb") as fh:
+                    ftp.retrbinary(f"RETR {remote}", fh.write, blocksize=65536)
+            except (ftplib.error_perm, OSError) as exc:
+                die(5, f"local backup of {remote}: {exc}")
+            os.chmod(local_bak, 0o600)
+            print(f"backup {remote} -> {local_bak} ({os.path.getsize(local_bak)} bytes)")
 
     parent = os.path.dirname(remote)
     if parent:
@@ -226,11 +254,16 @@ def main() -> int:
     p.add_argument("-o", "--out", default=None, help="local path (default ./basename)")
     p.set_defaults(fn=cmd_fetch)
 
-    p = sub.add_parser("push", help="upload a local file (backs up remote first)")
+    p = sub.add_parser("push", help="upload a local file (local backup first)")
     p.add_argument("local")
     p.add_argument("remote")
     p.add_argument("--no-backup", action="store_true",
-                   help="skip the timestamped remote backup (NOT recommended)")
+                   help="skip the pre-upload backup (NOT recommended)")
+    p.add_argument("--remote-backup", action="store_true",
+                   help="legacy: rename remote to <remote>.bak.<ts> on-host "
+                        "(web-visible — non-secret files ONLY)")
+    p.add_argument("--backup-dir", default=None,
+                   help=f"local backup dir (default {DEFAULT_BACKUP_DIR})")
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(fn=cmd_push)
 

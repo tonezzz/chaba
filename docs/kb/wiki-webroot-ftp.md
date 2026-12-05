@@ -35,10 +35,15 @@ python3 scripts/wiki/wiki-ftp.py stat LocalSettings.php
 verified 2026-12-05; implicit :990 is filtered). Credentials no longer
 cross the wire plaintext. `--no-tls` is the escape hatch only.
 
-`push` **backs up by default**: the remote is renamed to
-`<remote>.bak.YYYYMMDD-HHMMSS` before upload (the `.devin-backup-*` /
-`.bak.*` trail in the webroot is this convention). `--no-backup` exists
-but is not recommended; `--dry-run` previews. `delete` has NO backup —
+`push` **backs up by default to the CONTROLLER**, not the webroot: the
+existing remote is downloaded to
+`~/.local/state/chaba/wiki-webroot/backups/<remote>.bak.YYYYMMDD-HHMMSS`
+(mode 600) before STOR. **Never create remote `.bak` siblings** — the
+webroot is publicly served and extensionless `.bak` files leaked
+`LocalSettings.php` source (DB creds + `$wgSecretKey`) until cleaned up
+2026-12-05; `--remote-backup` exists only for non-secret files.
+`--no-backup` exists but is not recommended; `--dry-run` previews.
+Rollback = `push` the newest local backup back. `delete` has NO backup —
 it requires `--yes` (and `--dry-run` previews).
 
 ### `ansible/playbooks/wiki-webroot.yml` — governed wrapper
@@ -81,8 +86,12 @@ the newest `.bak.*` / workdir copy back.
 
 ## Conventions (learned 2026-11-06 → 2026-11-30)
 
-- **Backup first, always.** Timestamped `.bak.` / `.devin-backup-*` sibling
-  on the host before any edit; rollback is re-uploading it.
+- **Backup first, always — controller-side.** Pre-upload snapshot lands in
+  `~/.local/state/chaba/wiki-webroot/backups/` (mode 600/700), never in
+  the webroot: anything in the docroot is publicly fetchable and
+  non-`.php` names serve as plain text. (2026-12-05 incident: 20
+  `LocalSettings.php.bak.*`/`.devin-backup-*` files were publicly
+  downloadable — fetched to idc02 `backups-20261205/`, then deleted.)
 - **`LocalSettings.php` is never committed** — DB creds + `$wgSecretKey`.
 - **Verify PHP by HTTP behavior, not lint** — no `php -l` on the host.
 - **Managed config lives in the include file.** `LocalSettings.php` ends
