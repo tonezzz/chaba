@@ -1,7 +1,7 @@
 id: hotmail-mailbox-consumer
 title: Hotmail mailbox consumer — mail-watch digest or Ada tool on hotmail-mail.env
 column: backlog
-updated: 2026-12-05 15:11
+updated: 2026-12-05 15:34
 brief: 'hotmail-mail.env is live on tony-dell+idc03 (Graph OAuth2, Mail.Read/ReadWrite/Send) with scripts/hotmail-mail.py
   (whoami/list/search/read). Nothing consumes it yet. Candidate jobs: (a) mail-watch timer — poll unread, push important
   mail (GitHub CI failures, Microsoft security notices) to focus-inbox/Telegram; (b) Ada voice tool for mailbox
@@ -26,3 +26,10 @@ comms:
     --json, classifies flagged mail (GitHub CI failures, Microsoft security notices, configurable rules), dedups
     by message-id state, pushes one TG digest per tick via board_notify to ada-ha group (-5410424865) only when
     NEW flagged mail arrives. ssot.jobs.yml job on idc03, eve'
+- at: 2026-12-05 15:34
+  from: devin
+  text: 'BOTH CONSUMERS LIVE 2026-12-05. (a) mail-watch: scripts/ops/hotmail-mail-watch.py + ssot.jobs.yml job hotmail-mail-watch
+    on idc03 (every 15m, TG->ada-ha group via board_notify). Flagged=CI failures+MS security; dedup by seen-id state;
+    first tick pushed 47-item backlog digest ok, second tick quiet — dedup verified. Off switch ~/.config/hotmail-mail-watch.off.
+    chaba commits f6e199f (+--json on all hotmail-graph read subcommands). (b) Ada tool: backend/tools.d/hotmail_mail.py
+    in ada-voice (owner_on'
