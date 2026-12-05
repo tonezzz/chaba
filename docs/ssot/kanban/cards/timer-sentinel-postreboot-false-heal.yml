@@ -1,7 +1,7 @@
 id: timer-sentinel-postreboot-false-heal
 title: timer-sentinel auto-closes timer-alert cards on post-reboot Result=success default
 column: doing
-updated: 2026-12-05 15:52
+updated: 2026-12-05 15:53
 priority: high
 tags:
 - timer-sentinel
@@ -70,6 +70,12 @@ comms:
   text: 'progress: fix implemented in worktree — collector now captures ExecMainExitTimestampMonotonic (exit_mono,
     us-since-boot) per service; _heal_reason only auto-closes when exit_mono>0 (real exit this boot). Post-reboot
     default Result=success and missing-field (old collector) both stay open. 6 unit tests added, all pass.'
+- at: 2026-12-05 15:53
+  from: devin
+  text: 'DONE in dispatch worktree (not pushed). _heal_reason now requires exit_mono>0 (ExecMainExitTimestampMonotonic,
+    us-since-boot) before trusting Result=success; collector persists the new field. Post-reboot default success
+    and pre-fix state.json both stay open. Tests: tests/ops/test_timer_sentinel_heal.py 6/6 pass. Trail: docs/ssot/jobs/ada/2026-12-05-timer-sentinel-postreboot-heal.yml.
+    Outcome: dispatch-outcome-20261205-155117-goal-fix-timer-sentinel-py-to-.md'
 spec: 'Goal: Fix timer-sentinel.py to prevent treating a post-reboot Result=success default as a healed timer failure.
   Host/repo: tony-macbook (implied by observed alert) or repo ada (scripts/ada/timer-sentinel.py). Constraints:
   Modify _heal_reason so that a oneshot service that has not run yet post-reboot does not trigger a false auto-close
