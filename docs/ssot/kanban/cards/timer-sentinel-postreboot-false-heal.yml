@@ -8,12 +8,21 @@ tags:
 - bug
 - auto
 note: 'Found 2026-12-05 during kk-external-drive-gdrive-backup verify. _heal_reason (scripts/ada/timer-sentinel.py
-  ~L248) treats SVC_Result==success as healed, but Result is per-boot runtime state: after a host reboot a oneshot
-  that has not run yet reports Result=success. Observed: timer-alert-tony-macbook-kk-external-backup auto-closed
-  2026-12-04 17:48 ("[auto-resolved] last run result=success at -") ~6min after the macbook reboot; the service
-  last REAL run was still the 2026-12-01 21:01 exit-code fai'
+  ~L248) treats SVC_Result==success as healed, but Result is per-boot runtime state: after a host reboot
+  a oneshot that has not run yet reports Result=success. Observed: timer-alert-tony-macbook-kk-external-backup
+  auto-closed 2026-12-04 17:48 ("[auto-resolved] last run result=success at -") ~6min after the macbook
+  reboot; the service last REAL run was still the 2026-12-01 21:01 exit-code fai'
 ref: OPS-1761
 comms:
 - at: 2026-12-05 07:11
   from: devin
   text: card captured via board-api
+- at: 2026-12-05 07:23
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: 'Goal: Fix timer-sentinel.py to prevent treating a post-reboot Result=success default as a healed
+  timer failure. Host/repo: tony-macbook (implied by observed alert) or repo ada (scripts/ada/timer-sentinel.py).
+  Constraints: Modify _heal_reason so that a oneshot service that has not run yet post-reboot does not
+  trigger a false auto-close based on stale or default success state. Testable done-condition: timer-sentinel
+  correctly distinguishes between actual successful runs and post-reboot unrun default states, preventing
+  premature auto-closure of timer-alert cards.'
