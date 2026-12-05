@@ -924,15 +924,15 @@ Job SSOT: `docs/ssot/jobs/workflow/2026-09-26-dispatch-console.yml`
 Rule of thumb, project-wide: **Ansible = mechanism, SSOT = catalog, kanban
 = work, Drive/MDDB = data.**
 
-- Secret VALUES live only in ansible-vault () and
-  distribute via  + secrets-converge. Never commit values
+- Secret VALUES live only in ansible-vault (`host_vars/*/vault.yml`) and
+  distribute via `secrets_slots` + secrets-converge. Never commit values
   to SSOT, docs, cards, or chat.
--  catalogs credentials (id, sensitivity, slots,
+- `ssot.secrets.yml` catalogs credentials (id, sensitivity, slots,
   consumers, rotate steps) — metadata only, never values.
--  declares jobs;  catalogs services;
-   holds durable knowledge docs; kanban cards hold work specs.
+- `ssot.jobs.yml` declares jobs; `ssot.apps.*` catalogs services;
+  `docs/kb/` holds durable knowledge docs; kanban cards hold work specs.
 - Personal account/service context (banks, brokers, apps Tony uses) goes
-  to  + the matching  MDDB doc — NOT
+  to `docs/kb/` + the matching `ada-ha-bank-personal-*` MDDB doc — NOT
   into secrets or jobs files.
 - When cataloging something new, pick exactly one layer and cross-link;
   do not duplicate the same fact in two layers.
