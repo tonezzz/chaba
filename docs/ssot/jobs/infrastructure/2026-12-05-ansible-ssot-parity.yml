@@ -1,0 +1,111 @@
+title: Ansible inventory <-> SSOT parity gate + shared SSOT host-context loader
+subtitle: Card ansible-ssot-parity-loader-gates — removes the manual-mirror drift class between ansible/inventory/hosts.yml and docs/ssot host declarations
+card: ansible-ssot-parity-loader-gates
+date: 2026-12-05
+host: tony-dell
+status: done
+
+summary: >
+  Three deliverables. (1) New read-only gate
+  scripts/ansible/ssot-inventory-parity.py asserts inventory<->SSOT host
+  parity (non-disabled inventory hosts resolve to ssot.audit.hosts.yml
+  blocks via the canonical key map; every non-retired audit host appears
+  in inventory modulo declared exemptions; every *_key_map value resolves
+  to a real SSOT hosts: key) plus phase-3 purpose-group<->declaration
+  checks (WARN-only — groups carry intent comments). Wired as phase-0 of
+  scripts/ops/ansible-audit-board.sh, the canonical daily audit lane
+  (ssot.jobs.yml job ansible-audit-board on idc02) — a nonzero parity rc
+  fails the unit like a playbook failure without skipping the audits.
+  (2) The copy-pasted per-playbook ssot_key_map/sw_key_map literals are
+  gone: the canonical maps now live once in
+  ansible/inventory/group_vars/all.yml, and the new shared loader
+  ansible/playbooks/tasks/ssot-host-context.yml resolves
+  host_ssot_doc / host_ssot_key / host_ssot per host from one SSOT file.
+  (3) All six playbooks that carried local maps migrated; the five report
+  templates keep working unchanged against the group_vars maps.
+
+what_changed:
+  files_added:
+    - scripts/ansible/ssot-inventory-parity.py
+    - ansible/playbooks/tasks/ssot-host-context.yml
+    - tests/test_ssot_inventory_parity.py
+  files_modified:
+    - ansible/inventory/group_vars/all.yml            # + ssot_key_map, sw_key_map (canonical)
+    - ansible/playbooks/converge-ocb-services.yml     # local map + 2 set_facts -> include_tasks
+    - ansible/playbooks/verify-host-software.yml      # local sw_ssot/sw_key_map -> include_tasks (sw_key_map)
+    - ansible/playbooks/audit-fleet-services.yml      # local map deleted (group_vars supplies it)
+    - ansible/playbooks/audit-log-shipper.yml         # same
+    - ansible/playbooks/audit-worktrees.yml           # same
+    - ansible/playbooks/disk-headroom.yml             # same
+    - ansible/playbooks/templates/host-software-verify.j2  # prefers host_ssot_* facts, map fallback
+    - scripts/ops/ansible-audit-board.sh              # + parity gate phase-0
+  not_touched:
+    - docs/ssot/infrastructure/ssot.ansible-change-procedure.yml (sibling card owns policy docs)
+    - ansible/README.md, .agents/skills/ (same)
+    - docs/ssot/infrastructure/ssot.jobs.yml — the ansible-audit-board job
+      note still says "runs the eight read-only board-notified playbooks",
+      which remains literally true; the parity step is documented in the
+      wrapper header + this evidence instead of editing jobs SSOT.
+
+key_map_bindings:
+  ssot_key_map: "inventory name -> ssot.audit.hosts.yml hosts: key (tony-macbook -> macbook)"
+  sw_key_map: "inventory name -> ssot.host-software.yml hosts: key (tony-macbook -> kk-macbook)"
+  note: >
+    Names kept from the playbook-local vars they replace (the card's own
+    example uses `ssot_key_map`); group_vars/all.yml comments bind each map
+    to exactly one SSOT file, and the parity gate fails on drift or on a
+    map value that does not resolve.
+
+parity_check:
+  script: scripts/ansible/ssot-inventory-parity.py
+  checks:
+    a_inv_to_audit: "every non-disabled inventory host -> ssot.audit.hosts.yml hosts: block (via ssot_key_map) + host-roles keys stay inside inventory"
+    b_audit_to_inv: "every non-retired ssot.audit.hosts.yml host appears in inventory; INVENTORY_EXEMPT={'michael-ha': 'HAOS appliance — not ansible-managed'}; retired:true blocks skipped (idc01)"
+    c_key_maps: "every *_key_map in group_vars/playbooks resolves values to real keys in its bound SSOT file (name->file binding table in script)"
+    purpose_groups: "WARN-only: opencode/devin_cli caps vs ssot.host-software.yml, devin_desktop vs ubuntu_desktops mirror, openchamber/restic_backup vs audit expected_services, systemd_governed/sshd_managed/ollama_*/wifi_clients vs their SSOT declarations; --strict-purpose promotes to FAIL"
+  exemptions:
+    - "michael-ha: HAOS appliance, no ansible inventory stanza (audited via HA MCP)"
+    - "idc01: retired:true in ssot.audit.hosts.yml (also inventory disabled group)"
+  current_state: "41 ok, 0 warn, 0 fail on this branch (was 45 ok pre-migration — fewer because 6 duplicate playbook-local maps collapsed into 2 canonical ones)"
+  wiring: >
+    Phase-0 step in scripts/ops/ansible-audit-board.sh (canonical daily
+    lane, idc02, job ansible-audit-board 06:30 Asia/Bangkok). Chosen over a
+    new ssot.jobs.yml entry because the card scoped work to ansible/ +
+    scripts/ + job evidence; the wrapper already isolates per-step
+    failures. Manual run: python3 scripts/ansible/ssot-inventory-parity.py
+
+verification:
+  parity_gate: "python3 scripts/ansible/ssot-inventory-parity.py -> 41 ok, 0 warn, 0 fail, rc=0"
+  pytest: "python3 -m pytest tests/test_ssot_inventory_parity.py -> 2 passed"
+  ansible_syntax: "ansible-playbook --syntax-check clean on all 6 migrated playbooks"
+  check_diff_runs:
+    - playbook: verify-host-software.yml
+      cmd: "ansible-playbook playbooks/verify-host-software.yml --check --diff --limit tony-dell"
+      result: "ok=14 changed=2 failed=0 unreachable=0 — 'tony-dell: ok (6/6 capabilities pass)'; shared loader + host_ssot facts + updated template verified end-to-end"
+    - playbook: audit-log-shipper.yml
+      cmd: "--check --diff --limit tony-dell"
+      result: "ok=11 changed=2 failed=0 unreachable=0"
+    - playbook: audit-worktrees.yml
+      cmd: "--check --diff --limit tony-dell"
+      result: "ok=9 changed=2 failed=0 unreachable=0"
+    - playbook: disk-headroom.yml
+      cmd: "--check --diff --limit tony-dell"
+      result: "ok=9 changed=3 failed=0 unreachable=0"
+    - playbook: audit-fleet-services.yml
+      cmd: "--check --diff --limit tony-dell"
+      result: "ok=6 changed=1 failed=0 unreachable=0 (after one real probe-only run to seed reports/ — see findings)"
+    - playbook: converge-ocb-services.yml
+      cmd: "--check --diff --limit tony-dell"
+      result: "shared loader verified (all 4 include tasks ok); play fails later at 'Render the per-host convergence script' — PRE-EXISTING: template ocb-converge.sh.j2 does not exist anywhere in the repo on master either (playbook broken since introduction, unrelated to this change)"
+
+findings_report_only:
+  - "converge-ocb-services.yml references templates/ocb-converge.sh.j2 which was never committed — playbook cannot complete on master; candidate card to restore the template or retire the playbook"
+  - "audit-fleet-services.yml --check on a fresh checkout fails in 'Show deltas per host' because the report-dir file task only previews under --check while render-jobs.py (check_mode:false) needs the dir — pre-existing ordering quirk; real lane unaffected (reports/ persists on the served checkout)"
+  - "purpose-group checks currently all-clean (0 warn) — group membership matches SSOT declarations today; the gate now keeps it that way"
+
+rollback: "git revert of this branch's commits; the parity gate and shared loader are additive — reverting restores per-playbook local maps with no state to unwind"
+
+lessons:
+  - "ansible/inventory/hosts.yml declares purpose groups INLINE under all.children, not as top-level keys — YAML parsers must fold all.children entries into the group table or group checks silently see empty sets"
+  - "audit playbooks' --check --diff on a FRESH worktree fails on missing reports/ansible-benchmark/* artifacts (file task previews, lookups read) — seed with one real probe-only run or run from a checkout that has run the audit before"
+  - "converge-ocb-services.yml has been broken on master since introduction — its ocb-converge.sh.j2 template was never committed; --check fails at the template task regardless of SSOT changes"

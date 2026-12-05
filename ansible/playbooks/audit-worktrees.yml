@@ -64,8 +64,8 @@
       {{ lookup('ansible.builtin.file',
                 repo_root ~ '/docs/ssot/infrastructure/ssot.audit.hosts.yml')
          | from_yaml }}
-    ssot_key_map:
-      tony-macbook: macbook
+    # inventory name -> ssot.audit.hosts.yml key where they differ —
+    # canonical map lives in inventory/group_vars/all.yml `ssot_key_map`.
     benchmark_out: "{{ repo_root }}/reports/ansible-benchmark/worktrees"
     probe_ts: "{{ now(utc=True).isoformat(timespec='seconds') }}"
     board_notify: false

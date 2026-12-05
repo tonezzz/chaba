@@ -1,8 +1,13 @@
 {# host-software-verify.j2 — per-host R7 capability verdict.
-   Context: target, hostvars, sw_ssot, sw_key_map. #}
+   Context: target, hostvars, sw_key_map (canonical group_vars map).
+   Prefers the shared-loader facts host_ssot_key / host_ssot /
+   host_ssot_doc set by tasks/ssot-host-context.yml on each probed host;
+   falls back to the map + doc for hosts without facts. #}
 {%- set hv = hostvars[target] -%}
-{%- set sw_host_key = sw_key_map.get(target, target) -%}
-{%- set hs = (sw_ssot['hosts'] | default({})).get(sw_host_key) or {} -%}
+{%- set sw_host_key = hv.host_ssot_key | default(sw_key_map.get(target, target)) -%}
+{%- set hs = hv.host_ssot | default(
+      (((hv.host_ssot_doc | default({}))['hosts'] | default({})).get(sw_host_key))
+      or {}) -%}
 {%- set declared = hs.get('capabilities') | default([]) -%}
 {%- set probed = hv.sw_probe is defined -%}
 {%- set unreachable = probed and (hv.sw_probe.unreachable | default(false)) -%}

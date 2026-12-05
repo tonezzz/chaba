@@ -74,3 +74,16 @@ common_ubuntu_packages:
   - ca-certificates
   - apt-transport-https
   - software-properties-common
+
+# --- Canonical SSOT host-key maps (card ansible-ssot-parity-loader-gates) ---
+# inventory_hostname -> key in the target SSOT file's `hosts:` map.
+# ONE map per SSOT `hosts:` document — the single canonical place; playbooks
+# and report templates consume these and must NOT redefine them locally
+# (the shared loader is playbooks/tasks/ssot-host-context.yml). Drift gate:
+# scripts/ansible/ssot-inventory-parity.py check (c).
+ssot_key_map:
+  # -> docs/ssot/infrastructure/ssot.audit.hosts.yml `hosts:` keys
+  tony-macbook: macbook
+sw_key_map:
+  # -> docs/ssot/infrastructure/ssot.host-software.yml `hosts:` keys
+  tony-macbook: kk-macbook

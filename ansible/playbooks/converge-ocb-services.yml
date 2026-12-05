@@ -19,23 +19,13 @@
   gather_facts: true
   become: false
   vars:
-    ssot_key_map:
-      tony-macbook: macbook
     apply_flag: "{{ apply | default('false') }}"
   tasks:
-    - name: Load audit SSOT (via controller lookup)
-      ansible.builtin.set_fact:
-        ssot: >-
-          {{ lookup('ansible.builtin.file',
-                    playbook_dir ~ '/../../docs/ssot/infrastructure/ssot.audit.hosts.yml')
-             | from_yaml }}
-
-    - name: Resolve this host's SSOT block
-      ansible.builtin.set_fact:
-        host_ssot_key: "{{ ssot_key_map.get(inventory_hostname, inventory_hostname) }}"
-        host_ssot: >-
-          {{ (ssot['hosts'] | default({}))
-             .get(ssot_key_map.get(inventory_hostname, inventory_hostname), {}) }}
+    - name: Load audit SSOT host context (shared loader)
+      ansible.builtin.include_tasks: tasks/ssot-host-context.yml
+      vars:
+        ssot_ctx_file: docs/ssot/infrastructure/ssot.audit.hosts.yml
+        ssot_ctx_map: ssot_key_map
 
     - name: Render the per-host convergence script
       ansible.builtin.template:
