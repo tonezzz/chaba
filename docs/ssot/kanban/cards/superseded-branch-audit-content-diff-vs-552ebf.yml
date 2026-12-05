@@ -1,7 +1,7 @@
 id: superseded-branch-audit-content-diff-vs-552ebf
 title: superseded-branch audit — content-diff vs master, not just rev-count (dispatch-merged-branch-prune gap)
 column: doing
-updated: 2026-12-05 14:54
+updated: 2026-12-05 15:00
 priority: low
 tags:
 - git
@@ -38,6 +38,9 @@ action:
   executor_source: queue
   runner: mn01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 15:00
+    dirty: 1
 comms:
 - at: 2026-12-05 13:29
   from: chaba
@@ -95,6 +98,14 @@ comms:
     per-commit patch-id map (git cherry too slow — >10min vs ~2min fleet audit). Live mn01 run: 493 refs, 21 superseded-by-content
     w/ PR evidence, digest at reports/branch-audit/latest.md (gitignored). Weekly Sun 06:30 declared on 7 dispatch
     hosts via ssot.jobs.yml + rendered units. Ph'
+- at: 2026-12-05 15:00
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-142932-superseded-branch-audit-close- no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-05 15:00
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261205-142932-superseded-branch-audit-close- on mn01 still dirty —
+    1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
 ref: AUD-1806
 claim:
   since: 2026-12-05 14:28
