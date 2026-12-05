@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/agent-runner.yml",
+  "slug": "ansible-playbooks-agent-runner-yml",
+  "audited_at": "2026-12-05T08:45:00+07:00",
+  "auditor": "devin",
+  "verdict": "debt",
+  "purpose": "Draft/safe converge of kanban runner-agent installs to opt-in `agent_runners` hosts: deploys ~/.local/bin/runner-agent from the controller repo, writes a version stamp, optionally manages base systemd user service+timer.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Conservative defaults are correct in spirit: systemd unit management off unless runner_agent_manage_units=true; host-specific drop-ins preserved by design.",
+    "Preflight gate wired (preflight.yml, runner_pilot profile); controller source existence asserted before use; version stamp carries git SHA.",
+    "ansible-playbook --syntax-check: clean (with expected warning, see below).",
+    "scripts/board/runner-agent.py source exists."
+  ],
+  "drift_or_risk": "Playbook is a silent no-op in this repo. `hosts: agent_runners` matches NO group — 'agent_runners' appears nowhere in ansible/inventory/hosts.yml, group_vars, host_vars, or SSOT (verified by grep + ansible --syntax-check warning 'Could not match supplied host pattern, ignoring: agent_runners'). Additionally ~10 vars it consumes are undefined anywhere in the repo: runner_agent_install_path, runner_agent_version_path, runner_agent_api, runner_agent_cap, runner_agent_max_load_pc, runner_agent_labels, runner_agent_extra_env, runner_agent_timer_name, runner_agent_service_name, runner_agent_timer_on_boot_sec, runner_agent_timer_on_unit_active_sec, runner_agent_manage_units — if the group were ever added the play would fail on first undefined var. It is also absent from ssot.ansible-change-procedure.yml playbook_registry, and its scope duplicates the canonical, scheduled deploy-runner-agent.yml (runner-agent-converge.timer nightly). Card comms show it originated in a different checkout (ada-ocb) and was merged here without its inventory/vars context. Net effect: a playbook that looks runnable but does nothing — exactly the 'declared-or-dead' violation class host-hygiene rules target.",
+  "followups": [
+    "Either finish the draft (declare agent_runners group + vars files, register in playbook_registry, reconcile vs deploy-runner-agent.yml) or retire it in favor of deploy-runner-agent.yml — card filed."
+  ],
+  "evidence": "grep -rn 'agent_runners' ansible/ docs/ssot/ -> only self-references in this playbook + card comms; ansible-playbook --syntax-check emits 'Could not match supplied host pattern, ignoring: agent_runners'; no runner_agent_* var definitions outside the playbook."
+}
