@@ -184,6 +184,20 @@ CASES = [
               for i in range(30)],
              "30 changed tasks > 25"),
      "escalate"),
+    # Digest-only surface (OPS-1731): deploy-runner-tools drift is
+    # whitelisted-module-clean (copy/file) yet can NEVER auto-apply —
+    # the restart-runner-agent handler would kill in-flight dispatches.
+    # Policy labels escalate; the digest_only row flag carries why.
+    ("cd-13-runner-tools-digest-only",
+     verdict("deploy-runner-tools.yml", "idc03",
+             "runner_tools_apply",
+             [ch("Deploy pinned tool only if it drifted",
+                 "--- a/home/tony/.local/bin/runner-agent\n"
+                 "+++ b/home/tony/.local/bin/runner-agent",
+                 "@@ -1 +1 @@", "-pin:aaaa", "+pin:bbbb")],
+             "digest-only playbook — apply path has side effects "
+             "outside the module whitelist"),
+     "escalate"),
 ]
 
 

@@ -1,0 +1,115 @@
+job: converge-check-coverage-expansion-20261205
+title: converge-check coverage expansion — deploy-runner-tools surface + DIGEST_ONLY_PLAYBOOKS lane
+date: 2026-12-05
+domain: ops
+card: converge-check-coverage-expansion
+ref: OPS-1731
+summary: >-
+  Audited the five candidate drift surfaces against the card's rule
+  (SSOT source + --check-only probe + whitelisted-only auto-apply).
+  One new surface qualified and was added; four were already covered
+  or lack SSOT backing. The generalization delivered is a per-playbook
+  DIGEST_ONLY_PLAYBOOKS lane: surfaces whose apply path has side
+  effects the per-task module whitelist cannot see (notified handler
+  restarts) are detected, carded and consult-advised but never
+  auto-applied — not even via the phase-3 consult-apply expansion.
+
+surface_audit:
+  systemd_dropins_ops1726: >-
+    ALREADY COVERED — ansible/playbooks/systemd-governance.yml x7
+    hosts in CONVERGES, declared in ssot.systemd-governance.yml,
+    rendered by scripts/systemd-governance.py. No new pair needed.
+  cron_vs_ssot: >-
+    NO NEW PAIRS — only tony-omen has a codified crontab
+    (tony-omen-services.yml, already paired; its cron/shell tasks can
+    never auto-apply). tony-dell-base.yml documents its user crontab
+    as "carded, not codified yet"; no other host declares cron.
+    Adding pairs here would recreate the manual-drift problem.
+  logrotate: >-
+    SKIPPED — no declared desired-state source and no render playbook;
+    only stock-timer name regexes in audit-fleet-services /
+    timer-health-converge.
+  sysctl: >-
+    SKIPPED — ssot.security.idc01/idc02 mention sysctl.d files in
+    prose only; no playbook renders sysctl config and no machine-
+    readable declared source exists.
+  devin_config_local_bin_dev1728: >-
+    PARTIALLY COVERED + ONE NEW SURFACE — ~/.config/devin/mcp-scripts
+    already paired via deploy-mcp-scripts.yml x5 (DEV-1728 done).
+    ~/.local/bin pinned runner tools had NO converge-check coverage:
+    deploy-runner-tools.yml converges all 7 manifest tools from
+    scripts/devin/runner-tooling.manifest.json (sha256-pinned) on
+    all:!macos:!disabled — added x7 hosts as DIGEST_ONLY.
+
+changes:
+  - scripts/ops/converge-check.py — 7 CONVERGES pairs for
+    deploy-runner-tools.yml (runner_tools_apply compat var); new
+    DIGEST_ONLY_PLAYBOOKS frozenset; classify_apply + consult_apply_safe
+    reject digest-only playbooks; fixture_row emits conditional
+    digest_only:true flag (absent on normal rows so existing fixture
+    fingerprints stay stable); docstring updated.
+  - ansible/playbooks/deploy-runner-tools.yml — register bin_dir on
+    the ~/.local/bin file task; new set_fact + debug tasks emitting
+    the DRIFT-AUDIT verdict line converge-check's run_check requires
+    (without it every clean host would report "no DRIFT-AUDIT verdict
+    and no check-diff" -> daily false cards). Drift is derived from
+    the copy loop's changed flags — under --check they ARE the drift,
+    under real apply they report what was repaired.
+  - scripts/ops/converge-drift-fixture-seed.py — case
+    cd-13-runner-tools-digest-only (expected=escalate, row carries
+    digest_only:true).
+  - fixtures/converge-drift-tasks.jsonl — regenerated, 13 rows.
+  - tests/ops/test_converge_check.py — DigestOnlySurfaceTests (6
+    tests): pair registration, every CONVERGES playbook exists on
+    disk, classify_apply + consult_apply_safe blocks, fixture_row
+    flag on/off, seeded case emits the flag.
+  - docs/ssot/infrastructure/ssot.jobs.yml — ansible-converge-check
+    note refreshed (was stale at "9 base + wifi x4") with the full
+    surface list + digest-only explanation; timeout 45m -> 60m for
+    the 32 -> 39 pair growth.
+  - systemd/generated/tony_dell/ansible-converge-check.service —
+    regenerated (TimeoutStartSec 2700 -> 3600). Live unit picks it up
+    on the next render-jobs --install after merge + repo-sync —
+    NOT installed by this dispatch.
+
+why_digest_only: >-
+  deploy-runner-tools.yml's copy tasks are whitelisted-safe, so
+  classify_apply would auto-apply drift — but the notified
+  restart-runner-agent handler then restarts the host's dispatch
+  agent, killing in-flight devin-task-* units. runner-tools-converge.sh
+  documents this exact hazard and carries the busy-host guard
+  (systemctl --user list-units devin-task-*) that converge-check
+  lacks. Repair already runs safely every 2h via the
+  runner-tools-converge timer; converge-check's job on this surface
+  is detect -> card -> consult-advice. If unattended apply is ever
+  wanted, port the busy-guard into converge-check first.
+
+verified_state:
+  unit_tests: "44 passed (tests/ops/test_converge_check.py)"
+  playbook_syntax: "ansible-playbook --syntax-check clean"
+  live_check_con01: >-
+    --check --diff --limit con01: DRIFT-AUDIT ... drift=no detail=in
+    sync emitted correctly; ok=6 changed=0.
+  live_check_idc03: >-
+    --check --diff --limit idc03: DRIFT-AUDIT ... drift=no detail=in
+    sync; ok=6 changed=0. (Fleet is converged — the 2h
+    runner-tools-converge timer keeps pins installed; drift=yes path
+    verified via jinja map-chain unit probe producing dest names.)
+  jinja_chain: >-
+    selectattr('changed')|map(item)|map(value)|map(dest) verified
+    against mock result structure -> ['runner-agent'].
+
+followups:
+  - ansible-converge-check.service on tony-dell still runs the old
+    45m timeout until render-jobs.py --host tony_dell --ids
+    ansible-converge-check --install runs post-merge (exec checkout
+    syncs hourly; the job itself is unaffected — timeout is headroom).
+  - cron desired-state for tony-dell (and any other host) is still
+    uncodified — tony-dell-base.yml flags it "carded, not codified".
+    Codify first, then a cron surface becomes addable.
+  - ssot.jobs.yml rendered user units have no content-drift probe
+    (job-health-sweep flags undeclared units only; render-jobs.py
+    --install is local-only). A render-vs-live diff surface is the
+    natural next expansion if wanted.
+  - logrotate/sysctl need a declared SSOT + render playbook before
+    they can join CONVERGES.

@@ -2832,13 +2832,15 @@ jobs:
   dispatch: systemd
   on_calendar: '*-*-* 07:17:00'
   persistent: true
-  timeout: 45m
+  timeout: 60m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/converge-check.py --emit-fixtures
   env_file: '%h/.config/secrets/litellm-ada.env'
-  note: 'OPS-1675 — runs the SAFE_CONVERGE playbooks (9 base/net/
-    services + wifi-profiles x4) with *_apply=true --check --diff per
-    host. Catches content drift the report-mode stat checks miss;
+  note: 'OPS-1675 — runs the SAFE_CONVERGE playbook×host pairs (per-host
+    base/net/services, wifi-profiles x4, deploy-mcp-scripts,
+    mddb-ops-maintenance, ollama-models, systemd-governance,
+    deploy-runner-tools — OPS-1731) with *_apply=true --check --diff
+    per host. Catches content drift the report-mode stat checks miss;
     files ONE card per host (converge-digest-<host>) with would-change
     tasks, diff excerpts and the exact apply command (via
     scripts/ansible-run.sh). Phase 2 auto-apply (default on,
@@ -2852,7 +2854,11 @@ jobs:
     clean check. command/shell/cron/service/user/mount/uri and unmapped
     tasks always stay digest-only — wifi-profiles nmcli and
     tony-omen-services crontab/shell tasks can never auto-apply.
-    secrets-converge and fleet-health excluded by design.
+    DIGEST_ONLY_PLAYBOOKS (OPS-1731, deploy-runner-tools.yml) never
+    auto-apply at all — apply fires a restart-runner-agent handler
+    that kills in-flight devin-task-* dispatches; the guarded
+    runner-tools-converge 2h timer owns repair. secrets-converge and
+    fleet-health excluded by design.
     Unreachable portable hosts skipped. State
     ~/.local/state/converge-check.json. --emit-fixtures appends
     consultant-task rows per drift verdict to
