@@ -1,7 +1,7 @@
 id: ansible-systemd-resource-governance
 title: 'ansible: systemd resource governance as code — CPUWeight/MemoryMax/IOWeight drop-ins per service class'
 column: done
-updated: 2026-12-05 07:16
+updated: 2026-12-05 07:22
 priority: high
 tags:
 - ansible
@@ -223,6 +223,23 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-070117-incident-class-2026-12-03-04-i,
     branch dispatch/20261205-070117-incident-class-2026-12-03-04-i on idc03'
+- at: 2026-12-05 07:22
+  from: devin
+  text: 'LANDED PR #311 (squash 325408738). NOTE: dispatch encoded live-state-verbatim weights (all-1000) but the
+    approved decision on this card was differentiated — corrected before merge: datastore 2000 / interactive+gateway
+    1000 / inference 400 / batch 50 (IOWeight mirrors). Also trimmed the prose-smell-flagged notes block. Verified:
+    systemd-governance.py --check OK (7 hosts, 5 classes, 260 drop-ins), 24/24 converge tests, all CI green. APPLY
+    still manual-gated by design (MANUAL_PATTERNS .d/ rule) — n'
+- at: 2026-12-05 07:22
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261205-070117-incident-class-2026-12-03-04-i — nothing to
+    verify'
+- at: 2026-12-05 07:22
+  from: devin
+  text: closed by devin
+- at: 2026-12-05 07:22
+  from: chaba
+  text: session learned-banjo… hidden
 claim:
   since: 2026-12-05 07:01
 review_kind: verify
