@@ -1,0 +1,60 @@
+id: authelia-totp-sso-pilot
+title: Pilot Authelia TOTP SSO in front of Caddy edge (authenticator-app 2FA)
+column: backlog
+updated: 2026-12-05 13:48
+brief: 'Evaluate + pilot Authelia forward-auth so apps can require authenticator-app (TOTP) login. Motivation: Tony
+  asked how to use Authenticator-app auth for apps/services; full options analysis in lesson-6e946950d8a9. Pilot
+  ONE route only — not fleet rollout.'
+priority: medium
+tags:
+- security
+- auth
+- infra
+- authelia
+spec: 'Goal: pilot Authelia as a forward-auth SSO layer so apps/services can require authenticator-app (TOTP) login
+  as a second factor. Motivation: Tony asked how to use Authenticator-app auth for apps/services (2026-12-05 session);
+  lesson filed: lesson-6e946950d8a9 (Education: Authenticator-App-Totp-Chaba-Services) — read it first, it has the
+  per-layer options analysis.
+
+
+  Verified auth state (2026-12-05):
+
+  - Tailnet web apps: Caddy edge on tony-dell :443 via tailscale serve, gated by Tailscale-User-Login header checks
+  in stacks/web/Caddyfile.
+
+  - CF-fronted *.surf-thailand.com via idc02 edge: Cloudflare Access with email OTP — CF Access has NO native TOTP.
+
+  - Home Assistant: password-only, tailnet-only (no native TOTP; do NOT put forward-auth in front — breaks websocket/auth
+  refresh).
+
+  - SSH/sudo: key-only. board-api writes: Tailscale-User-Login + trusted XFF.
+
+  - Caddy has no TOTP module; Authelia is the lightest forward-auth provider with TOTP + WebAuthn + backup codes.
+
+
+  Pilot scope (NOT fleet rollout):
+
+  1. Deploy Authelia as a podman quadlet on the host for the chosen surface; secrets via ~/.config/secrets/ EnvironmentFile
+  only; declared data tier per docs/kb/host-hygiene-rules.yml; audit with scripts/audit-hosts.py --host <h> after.
+
+  2. Configure TOTP factor; verify QR enrollment with a real authenticator app (Aegis / Google Authenticator / Bitwarden).
+
+  3. Wire exactly ONE Caddy route with forward_auth; verify: unauthenticated request redirects to portal; after
+  login the app loads; wrong TOTP rejected; logout works.
+
+  4. Write runbook docs/kb/authelia-forward-auth.md + update the host''s ssot.security.*.yml expected_exposure/auth
+  notes.
+
+
+  DONE WHEN: the pilot route requires Authelia+TOTP login, evidence (curl -i transcript or screenshot) in card comms,
+  security SSOT updated, rollback documented (removing forward_auth = instant revert).
+
+
+  Constraints: ansible-first for repeatable config (check ansible/playbooks before ad-hoc); quadlets-only containers;
+  worktree per session — never edit live checkout; deploy lock applies to deploy-card.sh; secrets never in repo;
+  keep Authelia pinned to a released version >=7 days old.'
+ref: SEC-1807
+comms:
+- at: 2026-12-05 13:48
+  from: tony
+  text: card captured via board-api

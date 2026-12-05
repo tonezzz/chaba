@@ -1,7 +1,7 @@
 id: timer-alert-idc03-opencode-models-verify
 title: Timer opencode-models-verify on idc03 failing
 column: backlog
-updated: 2026-12-05 13:47
+updated: 2026-12-05 13:48
 priority: high
 tags:
 - timer-alert
@@ -31,5 +31,12 @@ comms:
   from: devin
   text: '[reopened — condition recurred] Last run (12-05 13:32) of `opencode-models-verify.service` on `idc03` result=exit-code
     — investigate journal: `journalctl --user -u opencode-models-verify.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-05 13:48
+  from: devin
+  text: 'ROOT-CAUSE FOUND + FIX SHIPPED (2026-12-05 ~13:5x ICT sweep): every fleet run since 11:27 failed with NameError
+    — verify-opencode-models.py v2 (24ea9563ff7) calls lit_key_global() but the helper is litellm_key_global().
+    Fixed on master: commit df6f98e552d, merge 4a9e3917ad1. Hosts pick it up via chaba-repo-sync (15min idc03/dell,
+    hourly idc02/omen); manual re-run via ansible unit-lifecycle queued for verification. NOTE: timer-sentinel auto-closed
+    the dell/idc03/idc02 cards at 13:37 claiming ''las'
 action:
   status: done
