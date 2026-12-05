@@ -1675,7 +1675,9 @@ def main():
             key = litellm_key
             if model == OR_MODEL:
                 model = LITELLM_FREE_MODEL
-        lanes["clawbot"] = AgentLane("clawbot", base, key, model, 90,
+        clawbot_timeout = args.ollama_timeout if args.clawbot_ollama else 90
+        lanes["clawbot"] = AgentLane("clawbot", base, key, model,
+                                     clawbot_timeout,
                                      extra_system=agent_prompt)
     if "hermes" in args.lanes:
         lname = ("hermes" if args.ollama_model == HERMES_MODEL
