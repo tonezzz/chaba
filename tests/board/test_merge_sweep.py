@@ -633,6 +633,81 @@ class Case(unittest.TestCase):
         self.assertTrue((c["action"].get("sweep") or {})
                         .get("session_gone"))
 
+    # ------------------------------------------- repo resolution
+    # merge-sweep-repo-field-unknown-no-land (the AUD-1799 strand):
+    # dispatch defaults action.repo to chaba but never wrote it back,
+    # so a card with no action.repo AND no meta.repo resolved to '' —
+    # 'no served checkout for repo ?' — and the pushed branch sat
+    # unmerged until a human landed it by hand.
+
+    def test_repo_less_card_lands_via_probe_repo_name(self):
+        # meta.repo AND action.repo both absent — the probe maps
+        # repo_root back through repos.conf, the branch still lands,
+        # and action.repo is repaired on the card.
+        commit(self.wt, "feature.py", "print('hi')\n", "work")
+        meta = json.loads((self.task_dir / "meta.json").read_text())
+        meta.pop("repo", None)
+        (self.task_dir / "meta.json").write_text(json.dumps(meta))
+        (self.tmp / "dispatch" / "repos.conf").write_text(
+            f"chaba {self.runner_repo} master\n")
+        card = self.write_card(
+            action={"type": "dispatch", "status": "done",
+                    "task_id": TID})
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        self.assertTrue(self.remote_has("master", "feature.py"))
+        c = self.read_card()
+        self.assertEqual(c["action"].get("repo"), "chaba")
+        self.assertIs(c["action"].get("verified"), True)
+        self.assertTrue(any("action.repo" in m.get("text", "")
+                            for m in c.get("comms") or []), c["comms"])
+
+    def test_unreachable_runner_lands_via_origin_branch(self):
+        # the AUD-1799 shape: the session probe returns nothing and the
+        # card names no repo — the session branch on origin identifies
+        # the repo, lands through the normal verify gate, and repairs
+        # action.repo.
+        commit(self.wt, "feature.py", "print('hi')\n", "work")
+        r = git(self.runner_repo, "push", "-q", "origin",
+                f"dispatch/{TID}")
+        assert r.returncode == 0, r.stderr
+        self._kill_session()
+        card = self.write_card(
+            action={"type": "dispatch", "status": "done",
+                    "task_id": TID})
+        # repos() -> {} keeps _merge_candidates to SERVED only — the
+        # builtin entries would ls-remote real checkouts (network)
+        with mock.patch.object(ms, "session_probe", return_value={}), \
+                mock.patch.object(ms.dr, "repos", return_value={}):
+            self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        self.assertTrue(self.remote_has("master", "feature.py"))
+        c = self.read_card()
+        self.assertEqual(c["action"].get("repo"), "chaba")
+        self.assertIs(c["action"].get("verified"), True)
+
+    def test_branch_repo_ambiguity_holds_for_human(self):
+        # two known repos' origins carry the same branch ref — the
+        # sweep must NOT guess which repo to land into.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        r = git(self.runner_repo, "push", "-q", "origin",
+                f"dispatch/{TID}")
+        assert r.returncode == 0, r.stderr
+        other = self.tmp / "other-repo"
+        subprocess.run(["git", "clone", "-q", str(self.origin),
+                        str(other)], capture_output=True)
+        card = self.write_card(
+            action={"type": "dispatch", "status": "done",
+                    "task_id": TID})
+        fake_repos = {"other": {"path": other,
+                                "default_branch": "master"}}
+        with mock.patch.object(ms, "session_probe", return_value={}), \
+                mock.patch.object(ms.dr, "repos",
+                                  return_value=fake_repos):
+            ms.sweep_card(card, {}, dry=False)
+        c = self.read_card()
+        self.assertFalse(self.remote_has("master", "feature.py"))
+        self.assertNotIn("repo", c["action"])
+        self.assertTrue((c["action"].get("sweep") or {}).get("no_repo"))
+
     def test_head_absent_from_origin_is_not_verified(self):
         # the card's headline regression: a merge reported 'landed' but
         # the head is provably NOT on origin (push creds dead) — the

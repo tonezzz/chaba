@@ -1,0 +1,62 @@
+title: merge-sweep repo resolution — repo-less dispatch cards land again
+subtitle: action.repo is stamped at claim time; the sweep resolves the landing repo from session meta, the repos.conf probe mapping, or the branch on origin, and repairs action.repo on the card
+icon: git-merge
+date: 2026-12-05
+card: merge-sweep-repo-field-unknown-no-land
+status: done
+project: chaba
+program: chaba-ci
+ref: OPS-1817
+
+summary:
+  - |
+    Incident (card merge-sweep-repo-field-unknown-no-land): dispatched
+    branches sat pushed-but-unmerged because merge-sweep resolved the
+    landing repo as
+    `meta.repo or action.repo or ""` — and nothing ever wrote
+    `action.repo` back to the card. kanban-dispatch's start path
+    defaults repo to chaba for the session build but leaves the card
+    field empty, so a card whose session meta was gone (or whose probe
+    couldn't reach the runner) resolved to '' and every pass logged
+    "no served checkout for repo '?'" — the '?' being the empty-name
+    display fallback, not a literal value. The AUD-1799 branch needed
+    a manual merge.
+
+  - |
+    Fix, three layers:
+
+    - Claim-time stamping (the durable half): board-api do_claim and
+      kanban-dispatch mark_start now write `action.repo = "chaba"`
+      when a dispatch-type action has no repo, atomically with the
+      claim. kanban-dispatch start_pending also hardens its repo read
+      to `str(a.get("repo") or "chaba")` so a null repo can't reach
+      argv as None.
+
+    - Probe evidence: REMOTE_SESSION_PROBE and the local
+      session_probe now emit `repo_name` — meta.repo first, else the
+      repo_root mapped back through the builtin repo table +
+      $DISPATCH_DIR/repos.conf (remote) or dr.repos() realpaths
+      (local), plus a hit_name when the worktree is pruned but the
+      branch survives in a repo clone.
+
+    - Sweep-side resolution: resolve_repo() picks the landing repo by
+      precedence session meta.repo -> probe.repo_name -> action.repo ->
+      the dispatch branch on origin (branch_repo ls-remotes
+      refs/heads/<branch> across SERVED + repos-table candidates;
+      0 or >1 hits holds for a human — a re-dispatched branch name
+      must never guess its landing repo). Any resolution repairs
+      action.repo via locked_edit(touch=False) + one comms line.
+      When the probe carries no usable session evidence but the
+      branch is on origin, a synthetic probe (ls-remote sha, preserved
+      exit_code/unit/journal evidence, fetch_path/fetch_ref popped)
+      feeds the normal verify gate after inbox_relay gets first shot
+      at a relayed bundle.
+
+  - |
+    Tests: tests/board/test_merge_sweep.py gains a repo-resolution
+    section — repo-less card lands via probe repo_name and repairs
+    action.repo, unreachable runner lands via the origin branch,
+    two-repo branch ambiguity holds with sweep.no_repo. tests/board/
+    test_stalled_claim_lifecycle.py covers do_claim stamping the
+    default repo and keeping a declared one. 48 + 46 + 112 related
+    board tests pass.

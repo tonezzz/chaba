@@ -2039,6 +2039,15 @@ def do_claim(card: dict, body: dict) -> str:
             raise ValueError("invalid action target_host")
         a["target_host"] = th
     a["runner"] = host
+    # action.repo is merge-sweep's landing key — the dispatch lanes
+    # default it to chaba but never wrote it back, so a repo-less
+    # card's finished branch stranded behind 'no served checkout for
+    # repo ?' until a human merged by hand
+    # (merge-sweep-repo-field-unknown-no-land). Persist the resolved
+    # repo atomically with the claim.
+    if (a.get("type") or "dispatch") == "dispatch" \
+            and not str(a.get("repo") or "").strip():
+        a["repo"] = "chaba"
     a["status"] = "running"  # claimed = running from the board's view;
     # the runner's finish call (or a sweeper) is the only way out
     a["attempts"] = int(a.get("attempts") or 0) + 1

@@ -273,7 +273,7 @@ def sh(cmd: list, timeout: int = 60,
 # for the branch), and the fetch spec (<path>, <ref>) for this host's
 # repo clone. Prints one JSON object.
 REMOTE_SESSION_PROBE = r'''
-import json, re, subprocess, sys
+import json, os, re, subprocess, sys
 from pathlib import Path
 tid = sys.argv[1]
 home = Path.home()
@@ -292,6 +292,23 @@ def g(cwd, *a):
 out = {"meta": meta, "task_dir": tdir.is_dir()}
 branch = meta.get("branch") or f"dispatch/{tid}"
 out["branch"] = branch
+# name -> checkout path on THIS host (builtin table + repos.conf):
+# maps a resolved repo_root back to a repo name when meta.json is
+# gone or never carried 'repo' (card
+# merge-sweep-repo-field-unknown-no-land).
+table = {"chaba": str(home / "CascadeProjects/chaba"),
+         "ada-voice": str(home / "CascadeProjects/ada-voice"),
+         "sunsynk-card":
+             str(home / "CascadeProjects/sunsynk-power-flow-card"),
+         "mddb-fork": str(home / "CascadeProjects/mddb-fork"),
+         "gods-eye-view": str(home / "gods-eye-view")}
+conf = home / ".local/share/devin-dispatch/repos.conf"
+if conf.exists():
+    for ln in conf.read_text().splitlines():
+        ln = ln.split("#", 1)[0].strip()
+        if ln:
+            p = ln.split()
+            table[p[0]] = str(Path(p[1]).expanduser())
 wt = Path(meta.get("worktree") or home / f"CascadeProjects/dispatch-wt-{tid}")
 out["worktree"] = str(wt)
 out["wt_exists"] = wt.is_dir()
@@ -304,17 +321,10 @@ if out["wt_exists"]:
     rc, s = g(wt, "rev-parse", "--path-format=absolute", "--git-common-dir")
     out["repo_root"] = str(Path(s).parent) if rc == 0 and s else None
     out["fetch_path"], out["fetch_ref"] = str(wt), "HEAD"
+hit_name = ""
 if not out.get("repo_root"):
     # worktree pruned — the session branch may still live in the
     # runner's repo clone; resolve via its own dispatch repos.conf.
-    conf = home / ".local/share/devin-dispatch/repos.conf"
-    table = {}
-    if conf.exists():
-        for ln in conf.read_text().splitlines():
-            ln = ln.split("#", 1)[0].strip()
-            if ln:
-                p = ln.split()
-                table[p[0]] = str(Path(p[1]).expanduser())
     cands = ([table.get(meta.get("repo") or "")] +
              [v for v in table.values()])
     for c in cands:
@@ -324,7 +334,17 @@ if not out.get("repo_root"):
             if rc == 0 and s:
                 out.update(repo_root=c, head=s, fetch_path=c,
                            fetch_ref=f"refs/heads/{branch}")
+                hit_name = next(
+                    (nm for nm, p in table.items()
+                     if os.path.realpath(p) == os.path.realpath(c)), "")
                 break
+out["repo_name"] = meta.get("repo") or hit_name or ""
+if not out["repo_name"] and out.get("repo_root"):
+    rr = os.path.realpath(out["repo_root"])
+    for nm, p in table.items():
+        if os.path.realpath(p) == rr:
+            out["repo_name"] = nm
+            break
 # exit evidence for the verified gate: the dispatch wrapper's exit_code
 # survives systemd --collect GC; the unit's Result only exists while it
 # is still loaded; journal Succeeded/Failed lines outlive both.
@@ -560,9 +580,10 @@ def session_probe(host: str, tid: str) -> dict:
             root = dr._repo_root(wt)
             out["repo_root"] = str(root) if root else None
             out["fetch_path"], out["fetch_ref"] = str(wt), "HEAD"
+        hit_name = ""
         if not out.get("repo_root"):
             # worktree gone — the branch may live in a whitelisted repo
-            for ent in dr.repos().values():
+            for nm, ent in dr.repos().items():
                 p = ent["path"]
                 if p.is_dir() and dr._rev_parse(
                         p, f"refs/heads/{out['branch']}"):
@@ -570,6 +591,18 @@ def session_probe(host: str, tid: str) -> dict:
                                head=dr._rev_parse(p, out["branch"]),
                                fetch_path=str(p),
                                fetch_ref=f"refs/heads/{out['branch']}")
+                    hit_name = nm
+                    break
+        # repo name for the served-checkout lookup: meta.repo wins;
+        # otherwise map repo_root back through the dispatch repos table
+        # so a meta-less session still names its repo
+        # (merge-sweep-repo-field-unknown-no-land)
+        out["repo_name"] = meta.get("repo") or hit_name or ""
+        if not out["repo_name"] and out.get("repo_root"):
+            rr = os.path.realpath(out["repo_root"])
+            for nm, ent in dr.repos().items():
+                if os.path.realpath(str(ent["path"])) == rr:
+                    out["repo_name"] = nm
                     break
         _local_exit_evidence(tid, out)
         return out
@@ -1013,6 +1046,7 @@ def fail_attempt(card: dict, why: str, dry: bool,
 # ------------------------------------------------------------- git ops
 def served_repo(repo_name: str) -> Path | None:
     """The checkout merges land in for repo_name."""
+    repo_name = dr.canon_repo(str(repo_name or ""))
     p = SERVED.get(repo_name)
     if p:
         p = Path(p).expanduser()
@@ -1021,6 +1055,139 @@ def served_repo(repo_name: str) -> Path | None:
     if ent and (ent["path"] / ".git").exists():
         return ent["path"]
     return None
+
+
+def _merge_candidates() -> list:
+    """[(name, Path)] — checkouts a dispatch branch could land in:
+    SERVED targets first (the merge destinations), then the dispatch
+    repos table; existing checkouts only, deduped by NAME — e.g. chaba's
+    served tree and exec tree are two checkouts of one origin, and
+    scanning both would double-count every branch."""
+    out, seen = [], set()
+    pairs = list(SERVED.items()) + [
+        (k, str(v["path"])) for k, v in dr.repos().items()
+        if k not in SERVED]
+    for name, p in pairs:
+        pp = Path(p).expanduser()
+        if name in seen or not ((pp / ".git").exists()
+                                or (pp / "HEAD").exists()):
+            continue
+        seen.add(name)
+        out.append((dr.canon_repo(name), pp))
+    return out
+
+
+def branch_repo(branch: str) -> tuple:
+    """(name, Path, sha) of the known repo whose origin carries
+    refs/heads/<branch> — ("", None, "") when absent or ambiguous. A
+    dispatch/<tid> branch is unique per task, so >1 hit means a
+    re-dispatch crossed repos and guessing the landing repo is worse
+    than holding (card merge-sweep-repo-field-unknown-no-land)."""
+    if not branch or ".." in branch or branch.startswith("-"):
+        return "", None, ""
+    want = f"refs/heads/{branch}"
+    hits = []
+    for name, path in _merge_candidates():
+        r = sh(["git", "-C", str(path), "ls-remote", "origin", want],
+               timeout=30)
+        if r.returncode != 0:
+            continue
+        for ln in (r.stdout or "").splitlines():
+            p = ln.split()
+            if len(p) >= 2 and p[-1] == want:
+                hits.append((name, path, p[0]))
+                break
+    return hits[0] if len(hits) == 1 else ("", None, "")
+
+
+def _repair_action_repo(card: dict, name: str, evidence: str,
+                        tid: str, dry: bool) -> None:
+    """Stamp action.repo when the card doesn't already canon-match the
+    resolved repo — bookkeeping write (no `updated` bump, same rule as
+    sweep stamps) plus one comms line. This is the durable half of the
+    merge-sweep-repo-field-unknown-no-land fix: once repaired, every
+    later consumer (session(), QC, render) sees the truth."""
+    cur = str(_act(card).get("repo") or "").strip()
+    if cur and dr.canon_repo(cur) == dr.canon_repo(name):
+        return
+    cid = str(card.get("id") or "")
+
+    def fix(c):
+        if terminal(c):
+            return False
+        a = _ensure_act(c)
+        cur = str(a.get("repo") or "").strip()
+        if cur and dr.canon_repo(cur) == dr.canon_repo(name):
+            return False
+        a["repo"] = name
+    if not dry:
+        locked_edit(cid, fix, touch=False)
+    flag_once(
+        card, "repo_repaired",
+        f"merge-sweep: action.repo "
+        + (f"'{cur}'" if cur else "unset")
+        + f" -> '{name}' ({evidence}) for devin-task-{tid}",
+        dry)
+
+
+def resolve_repo(card: dict, probe: dict, tid: str,
+                 dry: bool) -> tuple:
+    """(repo_name, served Path|None, synth_probe|None) — the landing
+    checkout for this card's dispatch branch.
+
+    Name order: meta.repo -> probe.repo_name (the repos.conf mapping of
+    the live repo_root) -> action.repo -> the session branch on origin.
+    The probe sources beat the card pin because they describe where the
+    work actually ran; action.repo is the author-intent fallback. Any
+    resolution repairs action.repo when the card doesn't already name
+    it — the merge-sweep-repo-field-unknown-no-land strand: dispatch
+    defaults repo to chaba but never wrote it back, so a card with no
+    action.repo AND a meta-less/dead probe resolved to '' and every
+    pass reported 'no served checkout for repo ?' (the '?' is the
+    empty-name display fallback, not a literal value).
+
+    When the probe carries no usable session evidence (runner
+    unreachable, or worktree+meta pruned) but the session branch is on
+    origin, returns a synthetic probe preserving whatever the probe DID
+    collect plus the ls-remote sha — inbox_relay still gets first shot
+    at a relayed bundle, then the normal path fetches
+    refs/heads/<branch> from origin and runs the same verified gate."""
+    probe = probe or {}
+    src = ""
+    val = ""
+    for src, val in (("session meta.repo",
+                      (probe.get("meta") or {}).get("repo")),
+                     ("probe repo_name", probe.get("repo_name")),
+                     ("action.repo", _act(card).get("repo"))):
+        if str(val or "").strip():
+            break
+    else:
+        src = ""
+    name = dr.canon_repo(str(val or ""))
+    repo = served_repo(name) if name else None
+    evidence = src or "session meta"
+    synth = None
+    if repo is None:
+        branch = str(probe.get("branch") or "") or f"dispatch/{tid}"
+        oname, repo, sha = branch_repo(branch)
+        if repo is not None:
+            name, evidence = dr.canon_repo(oname), f"origin {branch}"
+            if not probe.get("head") and not probe.get("wt_exists"):
+                # no usable session evidence (runner unreachable or
+                # session pruned) — synthesize a probe from the origin
+                # branch, preserving whatever the probe DID collect
+                # (exit_code/unit/journal feed the verified gate).
+                # inbox_relay still gets first shot at a relayed bundle.
+                synth = dict(probe)
+                synth.update({"head": sha, "branch": branch,
+                              "worktree": "", "wt_exists": False,
+                              "dirty": 0, "repo_root": str(repo)})
+                synth.pop("fetch_path", None)
+                synth.pop("fetch_ref", None)
+    if repo is None or not name:
+        return name, None, None
+    _repair_action_repo(card, name, evidence, tid, dry)
+    return name, repo, synth
 
 
 def fetch_session(repo: Path, host: str, probe: dict) -> str:
@@ -1381,9 +1548,7 @@ def sweep_card(card: dict, active: dict, dry: bool,
         return False
 
     probe = session_probe(runner, tid)
-    repo_name = (((probe or {}).get("meta") or {}).get("repo")
-                 or a.get("repo") or "")
-    repo = served_repo(repo_name)
+    repo_name, repo, synth = resolve_repo(card, probe, tid, dry)
     if repo is None:
         if verified:
             return drain_verified(card, dry)
@@ -1394,8 +1559,12 @@ def sweep_card(card: dict, active: dict, dry: bool,
         return False
     if not probe or (not probe.get("head") and not probe.get("wt_exists")):
         # the runner's session is unreachable/gone — the close-out
-        # patch relay (runner-push-cred-gap) may still carry its head
+        # patch relay (runner-push-cred-gap) may still carry its head;
+        # failing that, a probe synthesized from the branch on origin
+        # (resolve_repo) is the deliverable
         probe = inbox_relay(repo, card)
+        if not probe.get("head") and synth is not None:
+            probe = synth
         if not probe.get("head"):
             if verified:
                 # verified means the work provably landed — a gone
