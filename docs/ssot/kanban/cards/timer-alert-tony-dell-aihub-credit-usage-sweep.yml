@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-aihub-credit-usage-sweep
 title: Timer aihub-credit-usage-sweep on tony-dell failing
 column: backlog
-updated: 2026-12-05 13:00
+updated: 2026-12-05 14:03
 priority: high
 tags:
 - timer-alert
@@ -87,6 +87,12 @@ comms:
     Hub credit/usage sweep (AI Studio + GCP billing/quotas + Devin usage) (job:aihub-credit-usage-sweep, rendered
     from ssot.jobs.yml — do not edit). | systemd: Result=exit-code ExecMainStatus=2 ExecMainCode=1; no strong error
     pattern matched in journal |'
+- at: 2026-12-05 14:03
+  from: devin
+  text: 'DIAGNOSED 2026-12-05 sweep: service RUNS and completes — exits status=2/INVALIDARGUMENT when the sweep
+    verdict is ''crit'' (capture_wait 60s, billing surfaces degraded). This is the alert doing its job, not a crash.
+    Root issues tracked on OPS-1721 (review — restore command channel) and gemini-prepaid-depleted-20261204 (wallet
+    depleted). Next run 14:41 today.'
 spec: The goal is to investigate the failing systemd user timer 'aihub-credit-usage-sweep.service' on host 'tony-dell'
   which exited with a non-zero exit code during the 12-04 14:42 run. The runner must inspect the journal using 'journalctl
   --user -u aihub-credit-usage-sweep.service' on the host and cross-reference CMS 'timer-timeline-tony-dell' to
