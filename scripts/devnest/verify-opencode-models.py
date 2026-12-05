@@ -1,0 +1,381 @@
+#!/usr/bin/env python3
+"""verify-opencode-models.py — live-probe every model in the local
+opencode configs and auto-disable/enable picker entries by status
+(OPS model-health, 2026-12-05).
+
+The hourly sync-opencode-models.py reconciles route *registration*
+(config.yaml <-> provider maps <-> profile allowlists) but never probes
+whether a route actually answers — a model can be registered, enabled
+in the picker, and dead upstream (402 billing, 410 deprecation, dead
+worker) with zero drift findings. This job closes that gap:
+
+  probe    POST a 4-token chat completion to every model entry in
+           ~/.config/opencode/opencode.json (when present) and
+           ~/.config/opencode-serve/opencode.json, through the same
+           OpenAI-compatible endpoint opencode itself uses.
+  toggle   hysteresis state in ~/var/chaba/opencode-models-verify.json:
+           DISABLE_FAIL consecutive failures -> "disabled": true;
+           ENABLE_OK consecutive successes -> "disabled": false.
+           Only entries THIS job disabled are re-enabled — manually
+           disabled entries are reported but never resurrected.
+  report   JSON summary on stdout (job-log contract) + an MDDB doc in
+           collection ocb-model-verify keyed by hostname.
+  publish  --publish reads the latest per-host docs and upserts the
+           ada-cms-pages wiki page `ocb-models-status` via board-api
+           /report (daily 06:30 job on idc02).
+
+Provider handling:
+  litellm/*      -> {baseURL}/chat/completions, Bearer LITELLM_KEY
+                    discovered from env files (serve.env first — the
+                    picker key — then the secrets litellm-*.env slots).
+                    403 model-access-denied is classed key_denied, not
+                    down: virtual keys have per-key route views.
+  other provider blocks with options/settings.baseURL (omen-llamacpp,
+                    kk-mac, ...) -> same probe, no auth.
+  opencode/* and other built-in providers -> status "skip": probing
+                    needs provider-native auth we don't hold; they are
+                    counted in the report, never toggled.
+
+Env:
+  VERIFY_DISABLE_FAIL   consecutive failures before auto-disable (3)
+  VERIFY_ENABLE_OK      consecutive successes before auto-enable (2)
+  VERIFY_TIMEOUT_S      per-probe timeout seconds (45)
+  MDDB_URL              default http://100.102.134.91:11023/v1
+  CHABA_BOARD_API       default https://idc03.taila0626a.ts.net:10000
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import datetime as dt
+import json
+import os
+import sys
+import urllib.request
+from pathlib import Path
+
+HOME = Path.home()
+CONFIGS = [HOME / ".config/opencode/opencode.json",
+           HOME / ".config/opencode-serve/opencode.json"]
+STATE = Path(os.environ.get(
+    "VERIFY_STATE",
+    "~/var/chaba/opencode-models-verify.json")).expanduser()
+MDDB_URL = os.environ.get(
+    "MDDB_URL", "http://100.102.134.91:11023/v1").rstrip("/")
+BOARD_API = os.environ.get(
+    "CHABA_BOARD_API", "https://idc03.taila0626a.ts.net:10000").rstrip("/")
+COLLECTION = "ocb-model-verify"
+PAGE_SLUG = "ocb-models-status"
+
+DISABLE_FAIL = int(os.environ.get("VERIFY_DISABLE_FAIL", "3"))
+ENABLE_OK = int(os.environ.get("VERIFY_ENABLE_OK", "2"))
+TIMEOUT = int(os.environ.get("VERIFY_TIMEOUT_S", "45"))
+
+KEY_FILES = [HOME / ".config/opencode-serve.env",
+             HOME / ".config/secrets/litellm-ocb.env",
+             HOME / ".config/secrets/litellm-ada.env",
+             HOME / ".config/secrets/litellm-chaba.env",
+             HOME / ".config/secrets/litellm-keys.env"]
+
+
+def load_env_file(path: Path) -> dict:
+    out = {}
+    try:
+        for line in path.read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                out[k.strip()] = v.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return out
+
+
+def litellm_creds() -> tuple[str, str]:
+    """(base_url, key) — first env file carrying both wins."""
+    for f in KEY_FILES:
+        env = load_env_file(f)
+        key = env.get("LITELLM_KEY") or env.get("LITELLM_MASTER_KEY") or ""
+        base = (env.get("LITELLM_URL") or "").rstrip("/")
+        if key:
+            if not base:
+                base = "http://100.102.134.91:4000/v1"
+            if not base.endswith("/v1"):
+                base += "/v1"
+            return base, key
+    return "http://100.102.134.91:4000/v1", ""
+
+
+def probe_openai(base: str, model: str, key: str = "",
+                 timeout: int = TIMEOUT) -> tuple[str, str]:
+    """-> (status, detail). status: ok|fail|key_denied|skip."""
+    url = base.rstrip("/") + "/chat/completions"
+    body = json.dumps({"model": model,
+                       "messages": [{"role": "user", "content": "hi"}],
+                       "max_tokens": 4}).encode()
+    headers = {"Content-Type": "application/json"}
+    if key:
+        headers["Authorization"] = "Bearer " + key
+    req = urllib.request.Request(url, data=body, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            if r.status == 200:
+                return "ok", ""
+            return "fail", f"HTTP {r.status}"
+    except urllib.error.HTTPError as e:
+        detail = e.read()[:140].decode(errors="replace").replace("\n", " ")
+        if e.code in (401, 403):
+            return "key_denied", f"HTTP {e.code}"
+        return "fail", f"HTTP {e.code} {detail[:100]}"
+    except Exception as e:
+        return "fail", f"{type(e).__name__}"
+
+
+def provider_blocks(cfg: dict):
+    """Yield (provider_id, provider_dict) across both config schemas."""
+    for sect in ("provider", "providers"):
+        prov = cfg.get(sect)
+        if isinstance(prov, dict):
+            for pid, p in prov.items():
+                if isinstance(p, dict) and isinstance(p.get("models"), dict):
+                    yield pid, p
+
+
+def provider_base(p: dict) -> str:
+    opts = p.get("options") or p.get("settings") or {}
+    return str(opts.get("baseURL") or opts.get("base_url") or "")
+
+
+def collect_models() -> list[dict]:
+    """All model entries across local configs -> probe descriptors."""
+    lit_base, lit_key = litellm_creds()
+    out = []
+    for path in CONFIGS:
+        if not path.exists():
+            continue
+        try:
+            cfg = json.loads(path.read_text())
+        except Exception:
+            continue
+        for pid, p in provider_blocks(cfg):
+            models = p.get("models") or {}
+            for mid, m in models.items():
+                if not isinstance(m, dict):
+                    m = {}
+                ref = f"{pid}/{mid}"
+                if pid == "litellm":
+                    out.append({"ref": ref, "path": str(path), "pid": pid,
+                                "mid": mid, "base": lit_base,
+                                "key": lit_key,
+                                "disabled": bool(m.get("disabled"))})
+                elif provider_base(p):
+                    out.append({"ref": ref, "path": str(path), "pid": pid,
+                                "mid": mid, "base": provider_base(p),
+                                "key": "", "disabled": bool(m.get("disabled"))})
+                else:
+                    out.append({"ref": ref, "path": str(path), "pid": pid,
+                                "mid": mid, "base": "", "key": "",
+                                "disabled": bool(m.get("disabled")),
+                                "skip": "no-probe-endpoint"})
+    return out
+
+
+def load_state() -> dict:
+    try:
+        return json.loads(STATE.read_text())
+    except Exception:
+        return {}
+
+
+def save_state(st: dict) -> None:
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(st, indent=1, sort_keys=True))
+
+
+def set_disabled(path: str, pid: str, mid: str, disabled: bool) -> bool:
+    """Flip models[mid].disabled inside the provider block; True if written."""
+    p = Path(path)
+    try:
+        cfg = json.loads(p.read_text())
+    except Exception:
+        return False
+    touched = False
+    for sect in ("provider", "providers"):
+        prov = cfg.get(sect)
+        if isinstance(prov, dict) and isinstance(prov.get(pid), dict):
+            models = prov[pid].setdefault("models", {})
+            if isinstance(models.get(mid), dict):
+                if bool(models[mid].get("disabled")) != disabled:
+                    models[mid]["disabled"] = disabled
+                    touched = True
+    if not touched:
+        return False
+    tmp = p.with_suffix(".tmp-verify")
+    tmp.write_text(json.dumps(cfg, indent=2) + "\n")
+    tmp.replace(p)
+    return True
+
+
+def run_verify() -> dict:
+    models = collect_models()
+    st = load_state()
+    results = []
+
+    def one(m):
+        if m.get("skip"):
+            return m["ref"], "skip", m["skip"], None
+        if m["pid"] == "litellm":
+            status, detail = probe_openai(m["base"], m["mid"], m["key"])
+        else:
+            status, detail = probe_openai(m["base"], m["mid"], "",
+                                          timeout=30)
+        return m["ref"], status, detail, m
+
+    with concurrent.futures.ThreadPoolExecutor(8) as ex:
+        for ref, status, detail, m in ex.map(one, models):
+            rec = st.setdefault(ref, {"fails": 0, "oks": 0,
+                                      "auto_disabled": False})
+            rec["last"] = dt.datetime.now(dt.timezone.utc).isoformat()
+            rec["detail"] = detail or ""
+            if status == "ok":
+                rec["oks"] += 1
+                rec["fails"] = 0
+            elif status == "fail":
+                rec["fails"] += 1
+                rec["oks"] = 0
+            # key_denied/skip: neutral — neither counts toward toggles
+            entry = {"ref": ref, "status": status, "detail": detail,
+                     "was_disabled": m["disabled"] if m else None,
+                     "path": m["path"] if m else ""}
+            # auto-disable: enabled entry that keeps failing
+            if (m and not m["disabled"] and status == "fail"
+                    and rec["fails"] >= DISABLE_FAIL
+                    and not rec["auto_disabled"]):
+                if set_disabled(m["path"], m["pid"], m["mid"], True):
+                    rec["auto_disabled"] = True
+                    entry["toggled"] = "disabled"
+            # auto-enable: only what we disabled, after sustained success
+            elif (m and m["disabled"] and rec["auto_disabled"]
+                    and status == "ok" and rec["oks"] >= ENABLE_OK):
+                if set_disabled(m["path"], m["pid"], m["mid"], False):
+                    rec["auto_disabled"] = False
+                    entry["toggled"] = "enabled"
+                    entry["was_disabled"] = True
+            results.append(entry)
+
+    counts = {"ok": 0, "fail": 0, "key_denied": 0, "skip": 0}
+    for r in results:
+        counts[r["status"]] = counts.get(r["status"], 0) + 1
+    toggled = [r for r in results if r.get("toggled")]
+    report = {"host": os.uname().nodename.split(".")[0],
+              "ts": dt.datetime.now(dt.timezone.utc).isoformat(),
+              "counts": counts, "toggled": toggled, "results": results}
+    save_state(st)
+    mddb_post_doc(report)
+    return report
+
+
+def mddb_post_doc(report: dict) -> None:
+    lines = [f"# OpenCode model verify — {report['host']}", "",
+             f"Run {report['ts']} — ok {report['counts'].get('ok',0)} · "
+             f"fail {report['counts'].get('fail',0)} · "
+             f"key_denied {report['counts'].get('key_denied',0)} · "
+             f"skip {report['counts'].get('skip',0)}", ""]
+    if report["toggled"]:
+        lines.append("## Toggled this run")
+        for t in report["toggled"]:
+            lines.append(f"- `{t['ref']}` -> {t['toggled']}")
+        lines.append("")
+    lines.append("| model | status | detail |")
+    lines.append("|---|---|---|")
+    for r in sorted(report["results"], key=lambda x: x["ref"]):
+        det = (r.get("detail") or "")[:80].replace("|", "\\|")
+        lines.append(f"| `{r['ref']}` | {r['status']} | {det} |")
+    doc = {"collection": COLLECTION, "key": report["host"], "lang": "en",
+           "contentMd": "\n".join(lines) + "\n",
+           "meta": {"host": [report["host"]], "kind": ["page"],
+                    "generated_by": ["verify-opencode-models.py"],
+                    "updated": [report["ts"][:10]],
+                    "ok": [str(report["counts"].get("ok", 0))],
+                    "fail": [str(report["counts"].get("fail", 0))]}}
+    try:
+        req = urllib.request.Request(
+            MDDB_URL + "/add", data=json.dumps(doc).encode(),
+            headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=30).read()
+    except Exception as e:
+        sys.stderr.write(f"mddb post failed: {e}\n")
+
+
+def run_publish() -> dict:
+    """Aggregate latest per-host docs -> upsert the wiki page."""
+    payload = json.dumps({"collection": COLLECTION, "limit": 50}).encode()
+    req = urllib.request.Request(MDDB_URL + "/search", data=payload,
+                                 headers={"Content-Type": "application/json"})
+    docs = json.loads(urllib.request.urlopen(req, timeout=30).read())
+    if isinstance(docs, dict):
+        docs = docs.get("documents") or docs.get("results") or []
+    by_host = {}
+    for d in docs:
+        host = ((d.get("meta") or {}).get("host") or [d.get("key", "?")])[0]
+        if host not in by_host or (d.get("updated_at") or "") > \
+                (by_host[host].get("updated_at") or ""):
+            by_host[host] = d
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    lines = ["# OCB model status", "",
+             f"Fresh verification per host (verify-opencode-models.py). "
+             f"Published {now}.", ""]
+    total_ok = total_fail = 0
+    for host in sorted(by_host):
+        d = by_host[host]
+        body = d.get("content_md") or d.get("contentMd") or ""
+        lines += [f"## {host}", "", body.strip(), ""]
+        meta = d.get("meta") or {}
+        try:
+            total_ok += int((meta.get("ok") or ["0"])[0])
+            total_fail += int((meta.get("fail") or ["0"])[0])
+        except Exception:
+            pass
+    lines.insert(3, f"**Fleet: {total_ok} ok · {total_fail} failing**\n")
+    page = {"slug": PAGE_SLUG,
+            "title": "OCB models status",
+            "content_md": "\n".join(lines),
+            "meta": {"generated_by": ["verify-opencode-models.py --publish"],
+                     "kind": ["page"], "domain": ["ops"],
+                     "fresh_for": ["1d"]}}
+    req = urllib.request.Request(
+        BOARD_API + "/report", data=json.dumps(page).encode(),
+        headers={"Content-Type": "application/json"})
+    resp = json.loads(urllib.request.urlopen(req, timeout=30).read())
+    return {"published": PAGE_SLUG, "hosts": sorted(by_host),
+            "response": resp}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--publish", action="store_true",
+                    help="aggregate MDDB docs -> wiki page (daily job)")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="probe + report, no config toggles, no MDDB")
+    args = ap.parse_args()
+    if args.publish:
+        print(json.dumps(run_publish(), indent=1))
+        return 0
+    if args.dry_run:
+        models = collect_models()
+        for m in models:
+            if m.get("skip"):
+                print(f"SKIP {m['ref']} ({m['skip']})")
+                continue
+            st, det = probe_openai(m["base"], m["mid"], m["key"],
+                                   timeout=30)
+            print(f"{st:10} {m['ref']:44} {det[:70]}")
+        return 0
+    report = run_verify()
+    print(json.dumps({k: report[k] for k in
+                      ("host", "ts", "counts", "toggled")}, indent=1))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
