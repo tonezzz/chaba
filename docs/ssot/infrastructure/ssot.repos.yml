@@ -1,0 +1,106 @@
+title: Dispatch Repo Registry — domains, ownership, routing hints
+subtitle: Canonical repo-domain map for dispatch whitelist + spec writers
+icon: git-branch
+version: 1
+last_updated: "2026-12-01"
+card: dispatch-repos-ownership-and-routing-ssot
+
+purpose: >
+  Eliminate ambiguous "which repo to use?" decision requests from
+  backlog-spec-enrich. The executable truth lives in
+  scripts/board/dispatch_repos.py (BUILTIN_REPOS + REPO_META +
+  repo_domains()); this file is the human/SSOT mirror and records the
+  whitelist audit. tests/board/test_dispatch_repos_registry.py asserts
+  the three stay in sync.
+
+whitelist_audit_2026_12_01:
+  # Tony's ~/CascadeProjects audit on tony-dell (card comms 2026-12-01
+  # 21:03) + repo state checks.
+  not_git_repos_cannot_whitelist:
+    - ada-ocb        # directory, not a git repo
+    - open-jev       # tony-dell copy not a git repo; the real repo
+                     # lives on idc02 — see open_jev below
+    - tony-projects  # directory, not a git repo
+    - trade          # directory, not a git repo
+    - notebook-server, helm, chaba-raceman, tony-chaba-dell  # ditto
+  candidates:
+    ans-fleet:
+      verdict: do_not_add
+      reason: >
+        Consolidated into chaba/ansible/ 2026-12-01 (card
+        consolidate-ans-fleet-repo-into-chaba-an-5fdce5, commit
+        1187e14f433, column done). ans-fleet work now lands in the
+        chaba repo — whitelisting it would split the fleet.
+    devin-kb:
+      verdict: do_not_add
+      reason: >
+        tonezzz/devin-kb.git (main, last commit 2026-11-19) is a
+        knowledge-base repo, not dispatch work — no runner demand.
+    open-jev:
+      verdict: defer_per_host
+      reason: >
+        Real repo lives on idc02 only; tony-dell's copy is not git.
+        If a card ever targets open-jev, add a per-host repos.conf
+        line on idc02 (repos.conf is per-host by design — canonical
+        conf is the full-set template, sync-runner-tools.sh audits
+        drift as notes only). No current dispatch demand.
+  conclusion: >
+    Keep the 5 whitelisted repos (chaba, ada-voice, sunsynk-card,
+    mddb-fork, gods-eye-view). No additions to
+    scripts/devin/dispatch-repos.conf.
+
+repos:
+  chaba:
+    path: "~/CascadeProjects/chaba"
+    default_branch: master
+    domain: "fleet ops — kanban board, dispatch runners, SSOT docs, ansible, dashboards, host services, scripts"
+    keywords: [kanban, card, board, dispatch, runner, ssot, host, service, timer, ansible, deploy, dashboard, caddy, tailscale, systemd, journal, "log shipper", backup, worktree, merge, job, cron, mn01, idc02, idc03, tony-dell, tony-omen]
+    description: "Chaba — the personal infra repo: kanban cards and board-api, dispatch/runner tooling, SSOT registry, ansible fleet config, web apps."
+    owner: tony
+    sensitivity: internal
+  ada-voice:
+    path: "~/CascadeProjects/ada-voice"
+    default_branch: main
+    aliases: [ada-pi]
+    domain: "Ada voice assistant — realtime voice backend, PWA, tools, memory banks, voice benchmarks"
+    keywords: [ada, voice, pwa, realtime, "gemini live", transcript, "tool call", backend, "wake word", tts, stt, session, ada-cms, lesson, education, bench]
+    description: "ada-voice — Ada's voice assistant: realtime speech backend, browser PWA, tool surface, session/transcript pipeline."
+    owner: tony
+    sensitivity: internal
+  sunsynk-card:
+    path: "~/CascadeProjects/sunsynk-power-flow-card"
+    default_branch: main
+    domain: "Home Assistant — Sunsynk inverter power-flow Lovelace card"
+    keywords: [sunsynk, inverter, solar, "power flow", "home assistant", lovelace, "ha card", pv, battery, grid]
+    description: "sunsynk-card — Home Assistant custom card rendering Sunsynk inverter power-flow data."
+    owner: tony
+    sensitivity: internal
+  mddb-fork:
+    path: "~/CascadeProjects/mddb-fork"
+    default_branch: main
+    domain: "MDDB — memory/document database fork powering collections, search, CMS content plane"
+    keywords: [mddb, memory, collection, embed, vector, search, "cms page", report, chaba-lessons, devin-handoff, ingest, corpus]
+    description: "mddb-fork — the MDDB fork: document/memory store with collections and /v1/search that backs ada-cms-pages, chaba-lessons, and the lesson/handoff mirrors."
+    owner: tony
+    sensitivity: internal
+  gods-eye-view:
+    path: "~/gods-eye-view"
+    default_branch: main
+    domain: "GEV — globe/map visualization app (map, voice, tours lanes)"
+    keywords: [gev, gods-eye, globe, map, 3d, visualization, tour, flyover, cesium, leaflet, layers]
+    description: "gods-eye-view — the GEV map/globe app; work lands in gev-map/gev-voice/gev-tours lanes."
+    owner: tony
+    sensitivity: internal
+
+sync:
+  canonical_conf: scripts/devin/dispatch-repos.conf
+  builtin_table: scripts/board/dispatch_repos.py BUILTIN_REPOS
+  meta_table: scripts/board/dispatch_repos.py REPO_META
+  consumers:
+    - scripts/ops/backlog-spec-enrich.py  # repo_directory() -> spec prompt
+    - scripts/devin/devin-dispatch.sh     # reads $DISPATCH_DIR/repos.conf
+    - scripts/board/runner-fleet-health.py # per-host conf drift audit
+  per_host_note: >
+    repos.conf is per-host by design (kk-mac ships chaba-only);
+    sync-runner-tools.sh reports name/branch diffs as notes, never
+    rewrites. Canonical conf is the template for full-set hosts.
