@@ -1,7 +1,7 @@
 id: idc03-swapmax-governance
 title: 'idc03: bound memory.swap.max per service — OPS-1726 capped RAM but not swap'
 column: backlog
-updated: 2026-12-05 07:28
+updated: 2026-12-05 07:50
 brief: 'OPS-1726 (landed PR #311, 2026-12-05) deployed MemoryHigh/MemoryMax/CPUWeight/OOMScoreAdjust drop-ins on
   idc03 — but memory.swap.max=''max'' on every unit. Swap is 91% exhausted (11.4/12.5GB, ~1.1GB free) and litellm
   alone holds 4.4GB swap, jev 1.6GB, mddb 1.2GB. RAM caps without swap caps leave the box free to swap-thrash into
@@ -25,3 +25,7 @@ comms:
 - at: 2026-12-05 07:28
   from: tony
   text: carded from Devin session — SYS-1749 memory dig finding
+- at: 2026-12-05 07:50
+  from: chaba
+  text: ansible-run playbook playbooks/idc03-memory-guard.yml limit=idc03 apply=True check=False rc=0 dur=31s git=bb68c489049
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
