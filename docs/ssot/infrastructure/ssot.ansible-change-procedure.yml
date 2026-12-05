@@ -89,7 +89,7 @@ workflow:
     gate: "consumer proof required — e.g. queue eligibility restored / card claimed, not just matching hashes"
   - step: 9
     name: file_evidence
-    action: "write a job SSOT under docs/ssot/jobs/<area>/ with hashes, check output, consumer proof, rollback path and lessons; mirror the lesson to KB/MDDB where Ada acts on it. Declare-verify symmetry: a change that alters EXPECTED state (new/changed service, port, unit, host or group membership) must update the declaring SSOT file (ssot.audit.hosts.yml / ssot.jobs.yml / ssot.host-software.yml / the inventory group that mirrors it) in the SAME job — otherwise the next audit re-flags the change as drift"
+    action: "write a job SSOT under docs/ssot/jobs/<area>/ with hashes, check output, consumer proof, rollback path and lessons; mirror the lesson to KB/MDDB where Ada acts on it. Declare-verify symmetry: a change that alters EXPECTED state (new/changed service, port, unit, host or group membership) must update the declaring SSOT file (ssot.audit.hosts.yml / ssot.jobs.yml / ssot.host-software.yml / the inventory group that mirrors it) in the SAME job — otherwise the next audit re-flags the change as drift. Managed-coverage symmetry (gate scripts/ops/managed-coverage.py, phase-2 of ansible-audit-board.sh): a new expected_services entry should also land an owning artifact in the same job — a ssot.jobs.yml job, an ansible/files|stacks unit/quadlet deployed by a playbook, or an explicit managed:false/unmanaged_reason marker for intentionally hand-managed units — otherwise the coverage gate warns on it"
     gate: "unverified changes are not closed"
 
 verification_standard:
