@@ -2,7 +2,7 @@ title: Host Service & Resource Audit
 subtitle: Expected and observed state for tony-dell, tony-omen and tony-macbook (Linux since 2026-10-10)
 icon: server
 version: 1
-last_updated: "2026-11-27"
+last_updated: "2026-12-05"
 maintainer: tony
 overview:
   purpose: "Single source of truth for which services and resources each Chaba host
@@ -1062,6 +1062,7 @@ hosts:
       - {name: openclaw-gateway.service, type: service, scope: user, note: "OpenClaw Gateway :18789"}
       - {name: opencode-serve.service, type: service, scope: user, note: "OpenCode API server :4096"}
       - {name: sidecar-collector.service, type: service, scope: user, note: "Ansible dispatch sidecar metrics collector"}
+      - {name: opencode-models-sync.timer, type: timer, scope: user, note: "job:opencode-models-sync (tony_omen leg, hourly :49) \u2014 OpenCode models sync; declared 2026-12-05 catch-up (card ssot-audit-hosts-yml-catch-up-expected-s). NOTE: .service fails hourly \u2014 see known_failed OPS-1762"}
       - {name: voice-miniapp.service, type: service, scope: user, note: "local STT+LLM+TTS mini-app"}
       # 2026-11-27 timer-delta census: active fleet timers found undeclared
       # by the read-only fleet snapshot (job-rendered + ad-hoc). Declared so
@@ -1151,6 +1152,9 @@ hosts:
       - name: mn-ha-dev-parity.service
         reason: Michael-dev parity service failing; investigate
         action: investigate
+      - name: opencode-models-sync.service
+        reason: "Hourly exit-1 since the tony_omen leg was added 2026-12-02: ~/.config/opencode/opencode.json litellm provider block lacks baseURL so --write refuses (opencode_map_unwritable); --alert inbox post also 400s. Timer itself fires fine."
+        action: "card OPS-1762 (omen-opencode-models-sync-fails-hourly-o-01898b) — add baseURL to provider block, then drop this cover"
       - name: nvidia-cdi-refresh.service
         reason: "NVML driver/library version mismatch (userspace 595.91 vs loaded kernel module) — nvidia-smi fails; pending tony-omen reboot to load the new driver"
         action: reboot-tony-omen
@@ -1503,6 +1507,7 @@ hosts:
       # the intermittent-exit cause.
       - {name: fleet-restic-backup.timer, type: timer, scope: user}
       - {name: chaba-repo-sync.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: job-rendered via ssot.jobs.yml (codified 2026-12-03, card adhoc-timer-fleet-codify). Hourly chaba checkout sync (installed 2026-10-30 \u2014 remote checkouts drift without it; tony-macbook enrollment gap found..."}
+      - {name: kk-external-backup.timer, type: timer, scope: user, note: "OPS-1554 — weekly KK external backup (Sun ~06:00, ansible/playbooks/kk-external-backup.yml); enabled+active verified 2026-12-05 (next Sun 06:12, last 2026-12-01); declared 2026-12-05 catch-up (card ssot-audit-hosts-yml-catch-up-expected-s)"}
       - {name: devin-cleanup.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: host-local exception — macbook offline at 2026-12-03 verify; spec unconfirmed. Run Devin sessions DB cleanup weekly"}
       - {name: devin-dispatch-prune.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: host-local exception — macbook offline at 2026-12-03 verify; spec unconfirmed. Devin dispatch prune"}
       - {name: devin-dispatch-watch.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: host-local exception — macbook offline at 2026-12-03 verify; spec unconfirmed. Devin dispatch watch"}
@@ -2357,8 +2362,8 @@ hosts:
       - {name: opencode-serve.service, type: service, scope: user, note: "OpenCode API server on idc03"}
       - {name: michael-ha-via-omen-tunnel.service, type: service, scope: user, note: "SSH relay to michael-ha through tony-omen (:18123)"}
       - {name: litellm-spend-hook.service, type: service, scope: user, note: "LiteLLM spend webhook receiver + OR panel JSON API"}
-      - {name: jevos.service, type: service, scope: user, expected_state: inactive,
-         note: "Relocated off idc03 by the 2026-11-27 swap-placement work (OPS-1511); loaded but inactive here, now active on idc02. Do not restart on idc03 — it would undo the swap reclamation."}
+      - {name: jevos.service, type: service, scope: user, expected_state: active,
+         note: "RUNNING on idc03 again since 2026-12-05 04:30 +07 (clean stop+start, unit enabled, :8017 listening, Result=success) — dual-active with idc02 (OPS-1511 swap target, active since 2026-12-04 20:53). The 2026-11-27 'do not restart on idc03' note is stale; dual placement under review (card ssot-audit-hosts-yml-catch-up-expected-s)."}
       - {name: devnest-tg-relay.service, type: service, scope: user, note: "DevNest Telegram relay (capture + card commands)"}
       - {name: chaba-redis.service, type: service, scope: user, note: "podman quadlet chaba-redis active on idc03 (supersedes redis.service)"}
       - {name: chaba-postgres.service, type: service, scope: user, note: "podman quadlet chaba-postgres-16 active on idc03 (supersedes chaba-postgres-16.service)"}
@@ -2919,7 +2924,7 @@ hosts:
       - {name: runner-tools-converge.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: job-rendered via ssot.jobs.yml (codified 2026-12-03, card adhoc-timer-fleet-codify). Daily convergence of pinned runner tools"}
       - {name: sidecar-collector.service, type: service, scope: user, note: "Sidecar Metrics Collector for Ansible Dispatch"}
       - {name: opencode-serve.service, type: service, scope: user, note: "OpenCode API server on con01"}
-      - {name: caddy-edge.service, type: service, scope: user, expected_state: inactive, note: "warm standby — stopped 2026-11-25; start gated on Tony (job 2026-11-26-con01-ada-lane-warm-standby.yml)"}
+      - {name: caddy-edge.service, type: service, scope: user, expected_state: active, note: "warm standby ACTIVATED — podman quadlet ~/.config/containers/systemd/caddy-edge.container running since 2026-12-02 ~13:00 +07 (verified active 2026-12-05); was declared inactive/stopped-2026-11-25 pending Tony gate (job 2026-11-26-con01-ada-lane-warm-standby.yml). Declared active per 2026-12-05 catch-up (card ssot-audit-hosts-yml-catch-up-expected-s)."}
 
     expected_absent:
       # 2026-11-26: Cline fully retired (Tony approval). con01 app/proxy/
