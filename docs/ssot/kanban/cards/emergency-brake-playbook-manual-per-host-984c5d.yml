@@ -1,7 +1,7 @@
 id: emergency-brake-playbook-manual-per-host-984c5d
 title: 'emergency-brake playbook: manual per-host stop/cleanup lever for saturated hosts'
-column: backlog
-updated: 2026-12-05 13:07
+column: doing
+updated: 2026-12-05 13:08
 priority: high
 tags:
 - ansible
@@ -51,7 +51,10 @@ spec: 'Build ansible/playbooks/emergency-brake.yml — a MANUAL-ONLY panic lever
 action:
   type: dispatch
   lane: free_lane
-  status: queued
+  status: running
+  model: swe-2-flash-medium
+  runner: mn01
+  attempts: 1
 ref: OPS-1796
 comms:
 - at: 2026-12-05 13:03
@@ -84,4 +87,8 @@ comms:
     list-then-kill, brake_apply gate); (2) brake-disk: disk-pressure cleanup — journalctl --vacuum-size, podman
     image prune, uv/pip cache purge, report df before/after. Both reuse the same dry-run/apply gate and class-derivation
     pattern.'
-claim: {}
+- at: 2026-12-05 13:08
+  from: mn01
+  text: claimed
+claim:
+  since: 2026-12-05 13:08
