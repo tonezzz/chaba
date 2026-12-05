@@ -3681,6 +3681,34 @@ jobs:
     writes limited to a tmp script copy. Declare + render only —
     install with render-jobs.py --host idc02 --ids home-catalog
     --install after merge + repo-sync.'
+- id: process-catalog
+  name: Daily fleet process census -> reports/process-catalog + board report
+  host: idc02
+  dispatch: systemd
+  on_calendar: '*-*-* 06:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/process-catalog.yml'
+  exec: /usr/bin/ansible-playbook playbooks/process-catalog.yml -e board_notify=true
+  note: 'Daily read-only process census on every managed host (card
+    process-catalog-fleet-process-census-via-c05e70, Tony request
+    2026-12-05; sibling of home-catalog). scripts/ops/process-catalog.py
+    emits per-host {procs with pid/ppid/unit/cgroup/cpu_pct(interval)/
+    rss_mb/cmdline_hash/args_redacted, listeners, host-local anomalies
+    ORPHAN|NO-UNIT|LONG-RUNNING|RESOURCE-OUTLIER}; raw cmdlines never
+    leave the host. The playbook gathers raw/<host>.json then runs
+    scripts/ops/process-catalog-report.py once on the controller: it
+    adds UNDECLARED-LISTENER anomalies vs the declared-port set
+    extracted from repo SSOT, computes deltas vs previous latest.json
+    (new/resolved anomalies, port drift, unit-count drift), writes
+    reports/process-catalog/{latest.json,<host>-<date>.json,
+    digest-<date>.md} + appends stats.jsonl, and upserts the
+    ada-cms-pages report `process-catalog` via board-api /report.
+    become:false; remote writes limited to a tmp script copy. Runs on
+    idc02 with the canonical ansible-audit-board lane. Declare + render
+    only — install with render-jobs.py --host idc02 --ids process-catalog
+    --install after merge + repo-sync.'
 - id: gdrive-backup
   name: Daily GDrive backup offload (mddb dumps)
   host: idc02

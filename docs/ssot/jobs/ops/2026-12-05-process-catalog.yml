@@ -1,0 +1,119 @@
+job: process-catalog-20261205
+title: Fleet process census — collector + playbook + daily job + board digest
+date: 2026-12-05
+domain: ops
+card: process-catalog-fleet-process-census-via-c05e70
+summary: >-
+  Tony request 2026-12-05 — fleet-wide running-process census via ansible
+  for anomaly detection + capacity statistics. Sibling of home-catalog
+  (AUD-1787): same collector -> playbook -> ssot.jobs.yml -> reports/
+  pattern. Proof of value: manual ps audit had found orphaned
+  `opencode serve --service` (PPID=1, no systemd unit, ~4d on idc03) +
+  duplicate serve instances; the first live census found the same class
+  fleet-wide. Built scripts/ops/process-catalog.py (per-host /proc
+  collector: procs with pid/ppid/unit/cgroup/cpu_pct interval sample/
+  rss_mb/cmdline_hash/args_redacted + ss listeners + host-local
+  anomalies ORPHAN|NO-UNIT|LONG-RUNNING|RESOURCE-OUTLIER),
+  scripts/ops/process-catalog-report.py (controller-side: declared-port
+  set from repo SSOT text -> UNDECLARED-LISTENER, delta vs previous
+  latest.json, stats.jsonl, digest, board /report upsert),
+  ansible/playbooks/process-catalog.yml (all:!macos:!disabled, become:false,
+  controller self-detect like home-catalog), and ssot.jobs.yml daily job
+  `process-catalog` (idc02, *-*-* 06:30 Asia/Bangkok, board_notify=true).
+
+artifacts:
+  collector: scripts/ops/process-catalog.py
+  reporter: scripts/ops/process-catalog-report.py
+  playbook: ansible/playbooks/process-catalog.yml
+  job: docs/ssot/infrastructure/ssot.jobs.yml id=process-catalog
+    (host idc02, daily 06:30 Asia/Bangkok, board_notify=true, timeout 15m)
+  units: systemd/generated/idc02/process-catalog.{service,timer}
+  reports: reports/process-catalog/{latest.json,stats.jsonl,
+    digest-2026-12-05.md,<host>-2026-12-05.json,raw/<host>.json}
+    (controller-side, reports/* is gitignored)
+  board_report: ada-cms-pages/process-catalog
+
+anomaly_rules:
+  ORPHAN: >-
+    uid!=0, PPID=1, no managed .service/.scope component anywhere in the
+    cgroup (managed_units() scans ALL components — container
+    sub-cgroups like foo.service/libpod-* count). Exempts systemd --user
+    (init.scope); session-N.scope counts as unattributable.
+  NO-UNIT: >-
+    cgroup under user@<uid>.service/app.slice with no .service/.scope
+    leaf below app.slice — nohup/setsid leftovers.
+  LONG-RUNNING: >-
+    uid!=0, etimes>30d, not unit-attributable; init.scope residents
+    skipped; session-*.scope members collapse to ONE anomaly per scope.
+  RESOURCE-OUTLIER: cpu_pct>50 (interval sample) or rss_mb>4096.
+  UNDECLARED-LISTENER: >-
+    listening TCP/UDP port not in the repo-extracted declared set
+    (388 ports first run) + baseline {22,53,123,5353,631}; classified
+    controller-side because the declared set is repo knowledge.
+
+verified_state:
+  live_run: >-
+    ansible-playbook playbooks/process-catalog.yml -e board_notify=true
+    from tony-dell /tmp/pc-tree — 7/7 hosts ok, 0 failed, 0 unreachable,
+    ~90s. Per-host: con01 223p/9a, idc02 360p/12a, idc03 307p/16a,
+    mn01 444p/8a, tony-dell 657p/33a, tony-macbook 432p/22a,
+    tony-omen 677p/26a (procs/anomalies).
+  board_report: >-
+    POST /report -> 200 created/updated ada-cms-pages/process-catalog
+    (mode:create upserts by slug — repeat runs update in place).
+  stats_jsonl: seeded, 1 line (canonical copy on controller; reports/
+    is gitignored).
+  render_check: python3 scripts/render-jobs.py --host idc02 --check -> OK.
+  check_mode: >-
+    --check --diff --limit mn01 verified — collector runs, per-host raw
+    writes show as diffs, consolidation task skipped (no check_mode:no).
+  install_pending: >-
+    render-jobs.py --host idc02 --ids process-catalog --install after
+    merge + repo-sync (declare+render only in this dispatch).
+
+findings_first_census:
+  - >-
+    ORPHAN opencode.exe PPID=1: idc02 pid 3517051 (~5h, session-133937),
+    tony-dell pid 3943125 (~4d, session-24830) — same class as the
+    manual find. idc03's original orphan appears gone; opencode-serve
+    is now a proper .service on idc02/idc03/tony-dell.
+  - >-
+    ORPHAN bash PPID=1 in session scopes: idc02 10d, idc03 16h,
+    tony-omen 18h; chrome_crashpad orphans on dell/omen; transient ssh
+    ControlMaster orphans on dell (~15s — likely noise, watch delta).
+  - 'NO-UNIT: zero hits fleet-wide — rule works, nothing to find yet.'
+  - >-
+    UNDECLARED-LISTENER ~95 fleet-wide: recurring infra noise (4317
+    OTel, 19938, udp/323 chrony, ephemeral tailnet 38-59k ports,
+    dev-tool localhost ports, SSDP/WSD/mDNS) + candidates worth a look
+    (idc03 python:8198, query-engine-de:34343, mn01 node:3939).
+    Delta tracking is the intended consumption path.
+
+followups_separate_cards:
+  - alert thresholds on delta anomalies (NEW ORPHAN / NEW
+    UNDECLARED-LISTENER on non-loopback)
+  - auto-remediation of orphans after Tony review
+  - per-unit history / structured declared-port registry
+    (ssot.services.yml is the natural SSOT home; text-scan is v1)
+  - UNDECLARED-LISTENER noise tuning (ephemeral dev ports >32768 on
+    loopback flap daily — suppress or exempt after N stable days)
+
+lessons:
+  - >-
+    rsync multi-source without trailing structure flattens nested paths
+    — `rsync docs/ssot dest/` lands as dest/ssot. First live run scanned
+    a partial repo (216 vs 388 declared ports); verify artifact counts,
+    not just task success.
+  - >-
+    cgroup unit attribution must scan ALL path components, not the leaf
+    — container sub-cgroups (unit.service/libpod-*) have no suffix and
+    caused false ORPHAN/LONG-RUNNING hits.
+  - >-
+    systemd escapes '-' as \x2d in cgroup paths; template instances
+    nest under app-*.slice between app.slice and the unit leaf.
+  - >-
+    ss prints scoped v6 binds as [addr%iface]:port AND [addr]%iface:port
+    — strip brackets then split on %, don't regex-anchor the parse.
+  - >-
+    argparse help strings can't contain bare '%' — 'cpu%' crashed
+    argparse's % formatting.
