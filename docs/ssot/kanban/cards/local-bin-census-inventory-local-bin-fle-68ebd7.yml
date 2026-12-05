@@ -1,8 +1,8 @@
 id: local-bin-census-inventory-local-bin-fle-68ebd7
 title: 'local-bin census: inventory ~/.local/bin fleet-wide, classify managed-vs-host-local, codify stragglers (OPS-1788
   pattern)'
-column: doing
-updated: 2026-12-05 14:00
+column: review
+updated: 2026-12-05 14:10
 priority: medium
 tags:
 - ansible
@@ -45,7 +45,7 @@ spec: 'LOCAL-BIN CENSUS + CODIFY — extend the OPS-1788 pattern (dell-restic sc
   + card comms.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
@@ -54,6 +54,8 @@ action:
   sweep:
     stale_running: 2026-12-05 14:00
     dirty: 22
+  result: 'exit=0 /devin-dispatch/tasks/20261205-133041-local-bin-census-codify-extend/transcript.json | devin-task-20261205-133041-local-bin-census-codify-extend.service:
+    Consumed 2min 30.724s CPU time over 28min 31.851s wall clock time, 394.1M memory peak.'
 comms:
 - at: 2026-12-05 13:16
   from: chaba
@@ -115,6 +117,17 @@ comms:
   from: chaba
   text: 'merge-sweep: worktree dispatch-wt-20261205-133041-local-bin-census-codify-extend on mn01 still dirty —
     22 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-05 14:10
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261205-133041-local-bin-census-codify-extend/transcript.json
+    | devin-task-20261205-133041'
+- at: 2026-12-05 14:10
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 14:10
+  from: chaba
+  text: 'session-end checkpoint 6a27c5ba: 22 leftover file(s) committed'
 ref: AUD-1799
 claim:
   since: 2026-12-05 13:29
+review_kind: verify
