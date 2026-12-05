@@ -1,7 +1,7 @@
 id: conformance-frontier
 title: 'conformance-frontier: SSOT-vs-code verdict register (comm sink)'
-column: doing
-updated: 2026-12-05 21:45
+column: backlog
+updated: 2026-12-05 21:46
 brief: Standing register for the conformance-sweep engine. NOT dispatchable — no action. Agents record unit verdicts
   as cv|unit|verdict|ref comms here; the nightly job syncs them into reports/conformance/frontier.json on the exec
   host.
@@ -65,9 +65,13 @@ comms:
 - at: 2026-12-05 21:45
   from: chaba
   text: started devin-task-conformance-frontier-1796481913 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-05 21:46
+  from: idc02
+  text: 'finished (failed): exit=2 rmance-frontier staged read-only profile. | devin-task-conformance-frontier-1796481913.service:
+    Main process exit — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -109,10 +113,12 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  result: 'exit=2 rmance-frontier staged read-only profile. | devin-task-conformance-frontier-1796480047.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-conformance-frontier-1796480047.service:
+  result: 'exit=2 rmance-frontier staged read-only profile. | devin-task-conformance-frontier-1796481913.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-conformance-frontier-1796481913.service:
     Failed with result ''exit-code''.'
-  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2'
+  last_failure: 'exit=2 rmance-frontier staged read-only profile. | devin-task-conformance-frontier-1796481913.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-conformance-frontier-1796481913.service:
+    Failed with result ''exit-code''.'
   sweep:
     stale_running: 2026-12-05 21:15
     zero_commit: 2026-12-05 21:15
