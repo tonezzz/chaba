@@ -1,7 +1,7 @@
 id: litellm-liveliness-watchdog
 title: LiteLLM liveliness watchdog — :4000 wedge went silent >1h (OPS-1808)
-column: doing
-updated: 2026-12-05 15:59
+column: backlog
+updated: 2026-12-05 16:08
 brief: 'OPS-1808: litellm gateway on idc03 accepted TCP but served zero requests for ~65min; detected only when
   embed-lane-news timed out. A 5-min /health/liveliness probe timer would catch this class immediately.'
 priority: medium
@@ -61,13 +61,22 @@ comms:
   text: dispatch started — writing scripts/litellm/liveliness-watchdog.py + ssot.jobs.yml entry (idc03, 5min, timeout
     2m); will re-render systemd/generated + jobs catalog; auto-remediation will be raised as a board request, not
     implemented
+- at: 2026-12-05 16:08
+  from: mn01
+  text: 'finished (failed): exit=137 sk-20261205-155825-add-a-small-timer-job-ssot-job.service: Failed with result
+    ''exit-code''. | devin-task-2026120 — auto-retry queued (attempt 2/2) (column -> backlog)'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
-  runner: mn01
   attempts: 1
+  result: 'exit=137 sk-20261205-155825-add-a-small-timer-job-ssot-job.service: Failed with result ''exit-code''.
+    | devin-task-20261205-155825-add-a-small-timer-job-ssot-job.service: Consumed 15.887s CPU time over 8min 37.871s
+    wall clock time, 354.2M memory peak.'
+  last_failure: 'exit=137 sk-20261205-155825-add-a-small-timer-job-ssot-job.service: Failed with result ''exit-code''.
+    | devin-task-20261205-155825-add-a-small-timer-job-ssot-job.service: Consumed 15.887s CPU time over 8min 37.871s
+    wall clock time, 354.2M memory peak.'
 claim:
   since: 2026-12-05 15:57
