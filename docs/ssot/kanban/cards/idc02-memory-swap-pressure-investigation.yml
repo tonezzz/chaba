@@ -1,0 +1,64 @@
+id: idc02-memory-swap-pressure-investigation
+title: 'Investigate idc02 memory/swap pressure: swap ~99% used, load ~10 sustained (read-only)'
+column: backlog
+updated: 2026-12-05 14:46
+brief: idc02 zram swap 8.1/8.2GB used, load ~10 sustained. Find top consumers, earlyoom verdict, root cause, recommendation.
+  No mutations.
+priority: high
+tags:
+- idc02
+- memory
+- ops
+- dispatch
+spec: 'Goal: explain and bound idc02''s sustained memory pressure. READ-ONLY investigation — no restarts, no service
+  changes, no sysctl writes. Any fix becomes a separate gated card.
+
+
+  Observed 2026-12-05 ~14:30 +07 (verify it''s still true first — state may have moved):
+
+  - uptime load ~8.8/10.4/12.1 (1/5/15min) — sustained, not a spike
+
+  - Mem: 16 GB total, ~10.6 GB used, ~5.3 GB "available" (mostly reclaimable cache)
+
+  - Swap: 8,191 MB zram total, ~8,182 MB used (~99%) — the zram pool deployed 2026-11-27 (OPS-1519) is nearly exhausted
+
+  - ~56 user units running; idc02 hosts the ada-ocb pane (ocb_pane primary), litellm gateway is idc03 not idc02,
+  plus rendered ssot.jobs.yml timers
+
+
+  Investigate:
+
+  1. Top memory consumers: `ps aux --sort=-rss | head -30`, cgroup memory.current for the big ones (systemd-cgtop
+  or /sys/fs/cgroup/user.slice), podman containers if any.
+
+  2. Is earlyoom firing? `journalctl -u earlyoom --since today` (system + user), dmesg/oom-kill lines, earlyoom
+  logs — is it protecting or thrashing?
+
+  3. What changed: correlate with recent deploys (openchamber/ocb upgrades, new jobs in ssot.jobs.yml, restic snapshots).
+  Swap was deployed for the 2026-11-27 incident — has the workload grown past 8 GB zram since?
+
+  4. Dispatch/lane pressure: are queued dispatch sessions or runner-agent jobs piling up on idc02?
+
+
+  Deliverable: card comms summary + optional docs/ssot/jobs/infrastructure/<date>-idc02-memory-pressure.yml with:
+  resident-set table, earlyoom verdict, root-cause hypothesis (ranked), and a concrete recommendation (e.g. zram
+  resize via playbooks/zram-swap-deploy.yml, move a service off idc02, tune earlyoom, or ''transient — monitor'').
+  Do NOT implement the fix.
+
+
+  Constraints: ssh BatchMode read-only commands only; no ansible mutation; secrets never in output; board-api (https://idc03.taila0626a.ts.net:10000)
+  is the only card write door.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+ref: MEM-1812
+comms:
+- at: 2026-12-05 14:46
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-05 14:46
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.18 > 1.5)'
