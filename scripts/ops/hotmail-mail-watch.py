@@ -3,18 +3,22 @@
 
 Polls unread inbox messages via scripts/hotmail-graph.py (Graph OAuth2,
 ~/.config/secrets/hotmail-graph.env), classifies them into buckets, and
-pushes ONE board_notify digest per tick — only when flagged mail
-appears that hasn't been reported before (state = seen message ids).
+pushes ONE board_notify digest per PUSH_INTERVAL_S window — flagged mail
+is reported once (seen-id state) and then marked read via
+mail-mark-read, so the unread list stays meaningful instead of growing
+forever. A failed push leaves ids unseen+unread and retries next tick.
 
 Flagged buckets (v1 rules, extend FLAG_RULES as needed):
   ci-failures  sender *@github.com + subject ~ fail|error|❌
   security     sender microsoft.* / subject ~ security|sign-in|verify|code|alert
-Everything else unread is counted but never pushed.
+Everything else unread is counted but never pushed or marked.
 
-State: ~/.local/state/hotmail-mail-watch.json  {"seen": [...ids], "last_run": ts}
+State: ~/.local/state/hotmail-mail-watch.json  {"seen": [...], "last_push": ts, "last_run": ts}
 Off switch: touch ~/.config/hotmail-mail-watch.off  (each tick exits silently)
 
 Env overrides: HOTMAIL_MAIL_WATCH_STATE, HOTMAIL_MAIL_WATCH_OFF_FILE,
+HOTMAIL_MAIL_WATCH_INTERVAL_S (digest min spacing, default 3600),
+HOTMAIL_MAIL_WATCH_FETCH_N (unread fetch cap, default 200),
 HOTMAIL_GRAPH_PY (script path), CHABA_REPO (repo root for hotmail-graph.py).
 Board notify env (BOARD_NOTIFY_CHANNEL=tg, BOARD_NOTIFY_TG_CHAT_ID, ...)
 comes from the systemd unit — see ssot.jobs.yml hotmail-mail-watch.
@@ -41,7 +45,8 @@ STATE = Path(os.environ.get(
 OFF_FILE = Path(os.environ.get(
     "HOTMAIL_MAIL_WATCH_OFF_FILE",
     HOME / ".config/hotmail-mail-watch.off"))
-FETCH_N = int(os.environ.get("HOTMAIL_MAIL_WATCH_FETCH_N", "50"))
+FETCH_N = int(os.environ.get("HOTMAIL_MAIL_WATCH_FETCH_N", "200"))
+PUSH_INTERVAL_S = int(os.environ.get("HOTMAIL_MAIL_WATCH_INTERVAL_S", "3600"))
 MAX_SEEN = 500
 MAX_LINES_PER_BUCKET = 5
 SUBPROCESS_TIMEOUT = 90
@@ -90,6 +95,24 @@ def fetch_unread():
             f"hotmail-graph.py rc={r.returncode}: "
             f"{(r.stderr or r.stdout).strip()[-300:]}")
     return json.loads(r.stdout)
+
+
+def mark_read(ids):
+    """PATCH isRead=true on delivered flagged messages. Best-effort."""
+    if not ids:
+        return True
+    try:
+        r = subprocess.run(
+            [sys.executable, str(GRAPH_PY), "mail-mark-read", *ids],
+            capture_output=True, text=True, timeout=SUBPROCESS_TIMEOUT)
+        if r.returncode != 0:
+            print(f"hotmail-mail-watch: mark-read failed: "
+                  f"{(r.stderr or r.stdout).strip()[-200:]}", file=sys.stderr)
+            return False
+        return True
+    except Exception as e:
+        print(f"hotmail-mail-watch: mark-read error: {e}", file=sys.stderr)
+        return False
 
 
 def load_state():
@@ -146,6 +169,7 @@ def main():
 
     state = load_state()
     seen = set(state.get("seen") or [])
+    last_push = float(state.get("last_push") or 0)
 
     flagged, flagged_new = [], []
     for m in msgs:
@@ -156,24 +180,40 @@ def main():
         if m.get("id") not in seen:
             flagged_new.append((label, m))
 
-    # Every currently-flagged id is now "seen" — report once, ever.
-    state["seen"] = sorted(
-        (seen | {m.get("id") for _, m in flagged if m.get("id")})
-        )[-MAX_SEEN:]
+    pushed = False
+    if flagged_new:
+        now = time.time()
+        if now - last_push >= PUSH_INTERVAL_S:
+            ok = board_notify.send(
+                digest_title(flagged_new),
+                digest_body(flagged_new, len(msgs)))
+            if ok:
+                pushed = True
+                state["last_push"] = now
+                seen |= {m.get("id") for _, m in flagged_new if m.get("id")}
+            else:
+                print("hotmail-mail-watch: push failed — ids stay "
+                      "unseen/unread, retry next tick", file=sys.stderr)
+        else:
+            wait = int(PUSH_INTERVAL_S - (now - last_push))
+            print(f"hotmail-mail-watch: deferred {len(flagged_new)} new "
+                  f"flagged, next digest in ~{wait}s")
+
+    # Every flagged message already delivered (in seen) gets marked read —
+    # reported-once mail leaves the unread list. Undelivered flagged_new
+    # (push failed or deferred) stays unread for the next tick.
+    to_mark = [m.get("id") for _, m in flagged
+               if m.get("id") in seen]
+    if to_mark:
+        mark_read(to_mark)
+
+    state["seen"] = sorted(seen)[-MAX_SEEN:]
     state["last_run"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     save_state(state)
 
-    if flagged_new:
-        ok = board_notify.send(
-            digest_title(flagged_new),
-            digest_body(flagged_new, len(msgs)))
-        print(f"hotmail-mail-watch: pushed digest "
-              f"({len(flagged_new)} new flagged of {len(flagged)} flagged, "
-              f"{len(msgs)} unread) -> {'ok' if ok else 'channel failed'}")
-        return 0 if ok else 1
-
-    print(f"hotmail-mail-watch: quiet "
-          f"({len(flagged)} flagged, none new; {len(msgs)} unread)")
+    print(f"hotmail-mail-watch: {'pushed' if pushed else 'no-push'} "
+          f"({len(flagged_new)} new flagged of {len(flagged)} flagged, "
+          f"{len(msgs)} unread, {len(to_mark)} marked read)")
     return 0
 
 

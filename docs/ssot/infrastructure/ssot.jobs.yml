@@ -3001,15 +3001,17 @@ jobs:
   note: 'Card hotmail-mailbox-consumer (ADA-1802) consumer (a). Polls
     unread inbox via scripts/hotmail-graph.py mail-list --json (Graph
     OAuth2, ~/.config/secrets/hotmail-graph.env on idc03 — rotating_vars
-    slot, SEC-1801 safe) and pushes ONE board_notify tg digest per tick
-    to the ada-ha group, only when flagged mail appears that has not
-    been reported before (seen-id state at
-    ~/.local/state/hotmail-mail-watch.json). Flagged = CI failures
-    (github.com sender + fail/error subject) and Microsoft security
-    notices; all other unread is counted in the digest header but never
-    pushed. First tick reports the current flagged backlog once, then
-    quiet until new flagged mail arrives. OFF SWITCH:
-    `touch ~/.config/hotmail-mail-watch.off` (each tick exits silently).'
+    slot, SEC-1801 safe; paginates past the 50-item page cap) and pushes
+    ONE board_notify tg digest per hour (HOTMAIL_MAIL_WATCH_INTERVAL_S,
+    default 3600) to the ada-ha group — flagged mail accumulates until
+    the window elapses. Flagged = CI failures (github.com sender +
+    fail/error subject) and Microsoft security notices; all other
+    unread is counted in the digest header but never pushed. Reported
+    flagged mail is marked read via mail-mark-read so the unread list
+    stays meaningful; a failed/deferred push leaves ids unseen+unread
+    and retries. First tick reports the current flagged backlog once.
+    OFF SWITCH: `touch ~/.config/hotmail-mail-watch.off` (each tick
+    exits silently).'
 - id: adobe-stock-reindex-sync
   name: Adobe Stock index rebuild + idc02 workspace sync
   host: tony_dell

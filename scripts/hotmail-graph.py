@@ -182,38 +182,85 @@ def _store_tokens(env, resp, scopes):
         save_env({"HOTMAIL_REFRESH_TOKEN": resp["refresh_token"]})
 
 
-def get_access_token(env):
-    """Return a valid access token, refreshing (and persisting rotation)
-    when the cache is cold."""
+def _cached_access_token():
     try:
         cache = json.loads(TOKEN_CACHE.read_text())
         if cache.get("access_token") and cache.get("expires_at", 0) > time.time():
             return cache["access_token"]
     except Exception:
         pass
+    return None
+
+
+def get_access_token(env):
+    """Return a valid access token, refreshing (and persisting rotation)
+    when the cache is cold. The refresh runs under an flock so concurrent
+    callers can't redeem the same refresh token twice."""
+    tok = _cached_access_token()
+    if tok:
+        return tok
     client_id = env_get(env, "HOTMAIL_CLIENT_ID")
     refresh = env_get(env, "HOTMAIL_REFRESH_TOKEN")
     if not client_id or not refresh:
         raise SystemExit(
             "missing HOTMAIL_CLIENT_ID/HOTMAIL_REFRESH_TOKEN — "
             "run `hotmail-graph.py auth` first")
-    tenant = env_get(env, "HOTMAIL_TENANT", DEFAULT_TENANT)
-    resp = _post(TOKEN_URL.format(tenant=tenant), {
-        "grant_type": "refresh_token",
-        "client_id": client_id,
-        "refresh_token": refresh,
-        "scope": env_get(env, "HOTMAIL_SCOPES", DEFAULT_SCOPES),
-    })
-    if "access_token" not in resp:
-        raise SystemExit(f"refresh failed: {resp}")
-    _store_tokens(env, resp, env_get(env, "HOTMAIL_SCOPES", DEFAULT_SCOPES))
-    return resp["access_token"]
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    import fcntl
+    with open(STATE_DIR / "refresh.lock", "w") as lf:
+        fcntl.flock(lf, fcntl.LOCK_EX)
+        tok = _cached_access_token()  # another caller may have refreshed
+        if tok:
+            return tok
+        tenant = env_get(env, "HOTMAIL_TENANT", DEFAULT_TENANT)
+        resp = _post(TOKEN_URL.format(tenant=tenant), {
+            "grant_type": "refresh_token",
+            "client_id": client_id,
+            "refresh_token": refresh,
+            "scope": env_get(env, "HOTMAIL_SCOPES", DEFAULT_SCOPES),
+        })
+        if "access_token" not in resp:
+            raise SystemExit(f"refresh failed: {resp}")
+        _store_tokens(env, resp, env_get(env, "HOTMAIL_SCOPES", DEFAULT_SCOPES))
+        return resp["access_token"]
 
 
 def graph(env, path, headers=None):
     base = env_get(env, "HOTMAIL_GRAPH_BASE", GRAPH_BASE).rstrip("/")
     token = get_access_token(env)
     return _get_json(f"{base}/{path.lstrip('/')}", token, headers)
+
+
+def graph_list(env, path, limit):
+    """GET a Graph collection following @odata.nextLink up to `limit` items."""
+    base = env_get(env, "HOTMAIL_GRAPH_BASE", GRAPH_BASE).rstrip("/")
+    token = get_access_token(env)
+    url = f"{base}/{path.lstrip('/')}"
+    out = []
+    while url and len(out) < limit:
+        data = _get_json(url, token)
+        out.extend(data.get("value", []))
+        url = data.get("@odata.nextLink")
+    return out[:limit]
+
+
+def graph_write(env, method, path, payload=None):
+    """PATCH/POST a Graph resource. Returns (status, parsed-body-or-None)."""
+    base = env_get(env, "HOTMAIL_GRAPH_BASE", GRAPH_BASE).rstrip("/")
+    token = get_access_token(env)
+    url = f"{base}/{path.lstrip('/')}"
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers={
+        "Authorization": f"Bearer {token}", "User-Agent": UA,
+        "Content-Type": "application/json",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            body = r.read()
+            return r.status, (json.loads(body) if body else None)
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode(errors="replace")[:400]
+        raise SystemExit(f"Graph {method} {path} HTTP {e.code}: {detail}")
 
 
 def _fmt_msg(m):
@@ -239,7 +286,7 @@ def cmd_mail_list(args):
         params["$filter"] = "isRead eq false"
     path = "me/mailFolders/" + urllib.parse.quote(args.folder) + "/messages?" \
         + urllib.parse.urlencode(params)
-    msgs = graph(env, path).get("value", [])
+    msgs = graph_list(env, path, args.n)
     if args.json:
         print(json.dumps(msgs, indent=2))
         return
@@ -253,7 +300,7 @@ def cmd_mail_search(args):
     path = ("me/messages?$search=" + q +
             "&$top=" + str(args.n) +
             "&$select=id,subject,from,receivedDateTime,isRead")
-    msgs = graph(env, path).get("value", [])
+    msgs = graph_list(env, path, args.n)
     if args.json:
         print(json.dumps(msgs, indent=2))
         return
@@ -283,6 +330,72 @@ def cmd_mail_read(args):
         print(text[:args.chars])
     else:
         print(msg.get("bodyPreview", ""))
+
+
+# ---- mail writes (Mail.ReadWrite / Mail.Send consented) -----------------
+
+def _folder_id(env, name):
+    """Resolve a mail folder name to its Graph id (well-known names pass through)."""
+    well_known = {"inbox", "drafts", "sentitems", "deleteditems",
+                  "junkemail", "outbox", "archive"}
+    if name.lower() in well_known:
+        return name.lower()
+    q = urllib.parse.quote(f"displayName eq '{name}'")
+    data = graph(env, f"me/mailFolders?$filter={q}&$top=1&$select=id,displayName")
+    folders = data.get("value", [])
+    if not folders:
+        raise SystemExit(f"mail folder not found: {name}")
+    return folders[0]["id"]
+
+
+def cmd_mail_mark_read(args):
+    env = load_env()
+    is_read = not args.unread
+    for mid in args.message_id:
+        graph_write(env, "PATCH", "me/messages/" + urllib.parse.quote(mid),
+                    {"isRead": is_read})
+        print(("marked read: " if is_read else "marked unread: ") + mid[:40] + "...")
+
+
+def cmd_mail_move(args):
+    env = load_env()
+    dest = _folder_id(env, args.folder)
+    msg = graph_write(env, "POST",
+                      "me/messages/" + urllib.parse.quote(args.message_id) + "/move",
+                      {"destinationId": dest})
+    if args.json and msg[1]:
+        print(json.dumps(msg[1], indent=2))
+    else:
+        print(f"moved -> {args.folder}")
+
+
+def cmd_mail_send(args):
+    env = load_env()
+    body = args.body
+    if args.body_file:
+        body = Path(args.body_file).read_text()
+    if not body:
+        raise SystemExit("mail-send needs --body or --body-file")
+    to = [{"emailAddress": {"address": a.strip()}}
+          for a in args.to.split(",") if a.strip()]
+    if not to:
+        raise SystemExit("mail-send needs --to")
+    message = {
+        "subject": args.subject or "",
+        "body": {"contentType": "Text", "content": body},
+        "toRecipients": to,
+    }
+    if args.cc:
+        message["ccRecipients"] = [
+            {"emailAddress": {"address": a.strip()}}
+            for a in args.cc.split(",") if a.strip()]
+    if args.bcc:
+        message["bccRecipients"] = [
+            {"emailAddress": {"address": a.strip()}}
+            for a in args.bcc.split(",") if a.strip()]
+    graph_write(env, "POST", "me/sendMail",
+                {"message": message, "saveToSentItems": True})
+    print(f"sent to {', '.join(a['emailAddress']['address'] for a in to)}")
 
 
 # ---- shared -------------------------------------------------------------
@@ -426,6 +539,27 @@ def main():
     r.add_argument("--chars", type=int, default=4000)
     r.add_argument("--json", action="store_true", help="raw JSON output")
     r.set_defaults(fn=cmd_mail_read)
+
+    mr = sub.add_parser("mail-mark-read", help="mark messages read/unread")
+    mr.add_argument("message_id", nargs="+")
+    mr.add_argument("--unread", action="store_true",
+                    help="mark unread instead of read")
+    mr.set_defaults(fn=cmd_mail_mark_read)
+
+    mm = sub.add_parser("mail-move", help="move a message to a folder")
+    mm.add_argument("message_id")
+    mm.add_argument("--folder", required=True)
+    mm.add_argument("--json", action="store_true", help="raw JSON output")
+    mm.set_defaults(fn=cmd_mail_move)
+
+    ms = sub.add_parser("mail-send", help="send an email")
+    ms.add_argument("--to", required=True, help="comma-separated recipients")
+    ms.add_argument("--cc")
+    ms.add_argument("--bcc")
+    ms.add_argument("--subject", default="")
+    ms.add_argument("--body")
+    ms.add_argument("--body-file")
+    ms.set_defaults(fn=cmd_mail_send)
 
     c = sub.add_parser("calendar", help="upcoming events")
     c.add_argument("--days", type=int, default=14)
