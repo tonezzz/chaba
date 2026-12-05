@@ -289,5 +289,12 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=2 dur=6s git=9b7c9a7347a
     host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 14:06
+  from: devin
+  text: 'VERIFIED FIXED 2026-12-05 14:06 ICT: root cause was render-memory.py treating absent rolling-log sources
+    (~/.local/share/ada-review/*, chaba/events.md etc. — producers don''t run on idc03) as hard errors every 15min.
+    Fixed on master (867f820811d — FileNotFoundError now warns, section renders empty). Served checkout pulled it;
+    unit now Result=success on timer AND manual re-run. This card was previously auto-closed during a false-heal
+    window — verified for real this time.'
 action:
   status: done
