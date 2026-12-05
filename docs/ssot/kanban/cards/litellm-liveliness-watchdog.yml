@@ -1,7 +1,7 @@
 id: litellm-liveliness-watchdog
 title: LiteLLM liveliness watchdog — :4000 wedge went silent >1h (OPS-1808)
 column: review
-updated: 2026-12-05 19:09
+updated: 2026-12-05 19:11
 brief: 'OPS-1808: litellm gateway on idc03 accepted TCP but served zero requests for ~65min; detected only when
   embed-lane-news timed out. A 5-min /health/liveliness probe timer would catch this class immediately.'
 priority: medium
@@ -136,6 +136,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=0 dur=34s git=b07c7c185c8
     host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 19:11
+  from: devin
+  text: 'RECURRENCE EVIDENCE 2026-12-05: third silent wedge today. Timeline: wedge ~12:55-13:0x (fixed), wedge ~17:2x-18:2x
+    (caused wp-news-digest timeout; restarted 18:22), wedge again ~19:0x (liveliness 20s timeout, accept backlog
+    154; restarted 19:1x, healthy 200/0.5s). Lifetime after restart ~40-60min under idc03 load ~8. Suspect root
+    cause in journal: ''Attempting Prisma DB reconnect. reason=db_health_watchdog_connection_error'' at 18:40 —
+    litellm-db (Postgres spend ledger) connection drop may stall t'
 action:
   type: dispatch
   status: done
