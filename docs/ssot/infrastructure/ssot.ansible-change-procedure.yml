@@ -37,6 +37,12 @@ controller:
 inventory: ansible/inventory/hosts.yml
 target_policy: "always --limit or an explicit inventory group; never a blanket all: run"
 
+# Query routing for SSOT questions (policy decided 2026-12-05):
+query_routing:
+  exact_lookup: "an exact key/path/field question is answered by grep or the ssot-search skill on the local checkout — the checkout is always current for itself"
+  fuzzy_lookup: "a fuzzy/topic question goes to the MDDB infrastructure-ssot collection (fed by scripts/sync-ssot-to-mddb.py from the served checkout); hits are hints only — ALWAYS confirm against the YAML file before acting because the mirror lags merges"
+  controller_freshness: "before any fleet run, confirm the controller checkout is fresh (chaba-repo-sync.timer on tony-dell, ~hourly) — playbooks read SSOT from disk at playbook_dir"
+
 playbook_registry:
   deploy-runner-agent.yml: "converge installed ~/.local/bin/runner-agent to repo copy (checksum-gated, restart handler)"
   runner-cap.yml: "manage RUNNER_CAP / RUNNER_MAX_LOAD_PC drop-in per host"
@@ -83,7 +89,7 @@ workflow:
     gate: "consumer proof required — e.g. queue eligibility restored / card claimed, not just matching hashes"
   - step: 9
     name: file_evidence
-    action: "write a job SSOT under docs/ssot/jobs/<area>/ with hashes, check output, consumer proof, rollback path and lessons; mirror the lesson to KB/MDDB where Ada acts on it"
+    action: "write a job SSOT under docs/ssot/jobs/<area>/ with hashes, check output, consumer proof, rollback path and lessons; mirror the lesson to KB/MDDB where Ada acts on it. Declare-verify symmetry: a change that alters EXPECTED state (new/changed service, port, unit, host or group membership) must update the declaring SSOT file (ssot.audit.hosts.yml / ssot.jobs.yml / ssot.host-software.yml / the inventory group that mirrors it) in the SAME job — otherwise the next audit re-flags the change as drift"
     gate: "unverified changes are not closed"
 
 verification_standard:
@@ -164,6 +170,7 @@ prep_plan_apply_verify:
     created: 2026-12-03
     tracking_card: OPS-1680 (ansible-coverage-expansion-sweep, phase C)
     door: "scripts/ansible-run.sh — every invocation (playbook|adhoc|tool) appends one record via scripts/ops/ansible-ledger.py"
+    mandate: "every mutating or approval-gated ansible run MUST go through scripts/ansible-run.sh (pins ansible.cfg, enforces core>=2.20, appends the run ledger, posts a board-api comment on gated applies); bare ansible-playbook is acceptable only for read-only --check/--diff/probe runs (policy decided 2026-12-05)"
     record: "{ts, host, user, bin, mode, playbook, limit, check, apply, card_id, extra_keys(names only, values redacted), rc, dur_s, git_rev, cwd}"
     location: "~/.local/state/chaba/ansible-runs.jsonl on the controller host (per-host; ANSIBLE_LEDGER overrides, 'off' disables)"
     board_notify: "gated applies (any *_apply/*_approved extra var truthy + card_id) post a best-effort /comment to that card from actor 'chaba'; board_notified field records success; ANSIBLE_LEDGER_BOARD=0 disables"

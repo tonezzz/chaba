@@ -336,6 +336,12 @@ ansible-playbook playbooks/ubuntu_desktop.yml --limit tony-omen
 - New host → add to `inventory/hosts.yml` + a `inventory/host_vars/<host>.yml`, and
   update `ssot.host-roles.yml` / `ssot.audit.hosts.yml` so the audit
   contract and the playbook stay in sync.
+- Mutating/approval-gated runs go through `scripts/ansible-run.sh`; bare
+  `ansible-playbook` is only for read-only `--check`/`--diff`/probe runs.
+- A change that alters expected state updates the declaring SSOT file
+  (`ssot.audit.hosts.yml` / `ssot.jobs.yml` / `ssot.host-software.yml`) and
+  the mirrored inventory group in the same commit, or the next audit
+  re-flags it as drift.
 - After running, `python3 scripts/audit-hosts.py --host <h>` should show
   no unexpected drift.
 
