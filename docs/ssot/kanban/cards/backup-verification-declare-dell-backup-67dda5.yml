@@ -1,0 +1,170 @@
+id: backup-verification-declare-dell-backup-67dda5
+title: 'backup-verification: declare /dell-backup/models, monthly restic check job, kk-external failure diagnosis'
+column: review
+updated: 2026-12-05 12:18
+priority: medium
+tags:
+- backup
+- restic
+- ansible
+- tony-dell
+- tony-macbook
+spec: 'Backup-verification closeout for tony-dell external-drive backup (follow-up to OPS-1788). Three items:
+
+
+  1. DECLARE /dell-backup/models/ — undeclared content on the backup drive (sdb1, label dell-backup, mounted /dell-backup).
+  Inspect it (du -d1, file dates), determine purpose, then declare it in the appropriate SSOT data-tier doc (docs/kb/host-hygiene-rules.md
+  referenced tiers or ssot host-storage doc — find the canonical place) so catalog/audit jobs don''t flag it as
+  mystery residue. If it turns out to be stale/unknown, report findings on the card instead of deleting.
+
+
+  2. RESTIC CHECK JOB — repos on /dell-backup can corrupt silently. Add a monthly verification job: `restic check
+  --read-data-subset=10%` (or repo-appropriate subset) against /dell-backup/restic and each /dell-backup/restic-fleet/<host>
+  repo, via ssot.jobs.yml + scripts/ops/ + render-jobs.py + systemd/generated/. Passwords come from existing ~/.config/secrets/restic-*.env
+  files (never template secrets). Job should be nice/ionice''d, read-only, and failure must surface via the standard
+  timer-alert path. Pick a sensible monthly slot that doesn''t collide with existing jobs (check ssot.jobs.yml for
+  the calendar first).
+
+
+  3. KK-EXTERNAL-BACKUP FAILURE INVESTIGATION — kk-external-backup.service on tony-macbook FAILED 2026-12-01 after
+  1h44m (exit 1); next scheduled run Sun 2026-12-06 06:12. Read journalctl --user -u kk-external-backup.service
+  around Dec 01 19:01-21:01 on tony-macbook + the script ~/.local/bin/kk-external-backup.sh, identify the failure
+  cause, and either fix it (if trivial/config-level) or document the root cause + recommended fix on this card.
+  Do NOT run the backup manually — let the timer fire; just diagnose.
+
+
+  DONE WHEN: models/ declared in SSOT (or findings reported); restic-check job declared+rendered+CI green; kk-external
+  root cause documented on card. All changes via PR; ansible-lint/ssot-validate green.'
+action:
+  type: dispatch
+  lane: free_lane
+  status: done
+  model: swe-2-flash-medium
+  runner: mn01
+  attempts: 1
+  result: 'exit=0 e/devin-dispatch/tasks/20261205-115820-backup-verification-closeout-f/transcript.json | devin-task-20261205-115820-backup-verification-closeout-f.service:
+    Consumed 2min 10.455s CPU time over 7min 42.417s wall clock time, 427.1M memory peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-05 12:18
+ref: OPS-1789
+comms:
+- at: 2026-12-05 11:31
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-05 11:31
+  from: devin
+  text: queued for processing
+- at: 2026-12-05 11:31
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 11:31
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 11:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 4.82 > 1.5)'
+- at: 2026-12-05 11:32
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 11:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.64 > 0.7)'
+- at: 2026-12-05 11:34
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 11:57
+  from: mn01
+  text: claimed
+- at: 2026-12-05 11:58
+  from: chaba
+  text: started devin-task-20261205-115820-backup-verification-closeout-f on mn01 (dispatch)
+- at: 2026-12-05 11:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): editing `ssot.jobs.yml` requires re-running `scripts/render-jobs.py --host
+    <h>` ; systemd drop-ins override quadlet Environment= — check `systemctl --user show -p; Duplicate systemd units
+    survive job migrations: ssot.jobs.yml said con01 but ome; Job secrets pattern: `env_file: ''%h/.config/secrets/litellm-chaba.env''`
+    supplies; render-jobs.py --install is LOCAL-ONLY (writes ~/.config/systemd/user of the hos; Rendered units (ssot.jobs.yml
+    -> systemd user) need BOTH the '
+- at: 2026-12-05 11:58
+  from: devin
+  text: 'started: inspecting worktree, locating tier doc + jobs calendar'
+- at: 2026-12-05 12:05
+  from: devin
+  text: 'DONE all 3 items. (1) /dell-backup/models = 33G deliberate overflow from the 2026-11/12 disk-pressure rebalance
+    (model-bench-dl GGUF 17G + model-archive ltx-video.tar.zst 17G; ~/model-bench-dl + ~/model-archive symlink in).
+    Declared in ssot.disaster-recovery.yml Disk Layout + dedicated item — archive tier, single copy, NOT in restic
+    (re-downloadable). (2) New job dell-restic-check: monthly *-*-01 01:30 tony_dell, scripts/ops/dell-restic-check.sh
+    runs restic check --read-data-subset=10% over /del'
+- at: 2026-12-05 12:05
+  from: devin
+  text: 'raised request kk-exfat-drive-data-kk-kak-threw-11-8k-r-9aa2ec: KK exFAT drive (DATA_KK KAK) threw ~11.8k
+    read I/O errors during the Dec-01 kk-external-backup run and is currently unmo'
+- at: 2026-12-05 12:06
+  from: devin
+  text: 'committed on dispatch/20261205-115820-backup-verification-closeout-f (9b09bf4d6a7, not pushed). Trail:
+    docs/ssot/jobs/ops/2026-12-05-dell-backup-verification-closeout.yml. Awaiting Tony on KK drive re-seat/fsck
+    (request raised).'
+- at: 2026-12-05 12:07
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261205-115820-backup-verification-closeout-f/transcript.json
+    | devin-task-20261205-11582'
+- at: 2026-12-05 12:07
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 12:07
+  from: chaba
+  text: banked 20 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 12:07
+  from: chaba
+  text: pushed dispatch/20261205-115820-backup-verification-closeout-f to origin
+- at: 2026-12-05 12:07
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 28b7e7fcc56)
+
+    Updating files:   8% (1895/23414)
+
+    Updating files:   9% (2108/23414)
+
+    Updating files:  10% (2342/23414)
+
+    Updating files:  11% (2576/23414)
+
+    Updating files:   — close will block until merged'
+- at: 2026-12-05 12:07
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-05 12:15
+  from: chaba
+  text: 'merge-sweep: merged 3822a04a (dispatch/20261205-115820-backup-verification-closeout-f from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-115820-backup-verification-closeout-f.md)
+    — held in review (open request(s) [''kk-exfat-drive-data-kk-kak-thr''] block close)'
+- at: 2026-12-05 12:15
+  from: local
+  text: 'pub milestone: card verified: backup-verification-declare-dell-backup-67dda5 on idc03 — merged 3822a04a
+    (dispatch/20261205-115820-backup-verification-closeout-f from mn01) -> origin/master — verified — held i — merged
+    3822a04a (dispatch/20261205-115820-backup-verification-closeout-f from mn01) -> origin/master — verified — held
+    in review (open request(s) [''kk-exfat-dri [evt-5efe09cfc0a25cd7]'
+- at: 2026-12-05 12:15
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-115820-backup-verification-closeout-f,
+    branch dispatch/20261205-115820-backup-verification-closeout-f on mn01'
+- at: 2026-12-05 12:18
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''kk-exfat-drive-data-kk-kak-thr''] block close)'
+claim:
+  since: 2026-12-05 11:57
+requests:
+- id: kk-exfat-drive-data-kk-kak-threw-11-8k-r-9aa2ec
+  ask: 'KK exFAT drive (DATA_KK KAK) threw ~11.8k read I/O errors during the Dec-01 kk-external-backup run and is
+    currently unmounted on tony-macbook. Needs hands: re-seat/inspect the drive, run fsck.exfat before trusting
+    it. OK to leave for next physical access, or want a card for drive-health monitoring?'
+  status: open
+  at: 2026-12-05 12:05
+  from: devin
+  options:
+  - proceed
+  - hold
+review_kind: verify

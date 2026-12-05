@@ -1,0 +1,125 @@
+id: process-catalog-fleet-process-census-via-c05e70
+title: 'process-catalog: fleet process census via ansible — orphan/undeclared-listener anomaly detection + resource
+  stats'
+column: doing
+updated: 2026-12-05 12:24
+priority: medium
+tags:
+- ansible
+- audit
+- monitoring
+- dispatch
+spec: 'PROCESS CATALOG — fleet-wide running-process census via ansible, for anomaly detection + capacity statistics
+  (Tony request 2026-12-05). Sibling of home-catalog (AUD-1787, just landed): same collector->playbook->ssot.jobs.yml->reports/
+  pattern — REUSE that structure.
+
+
+  PROOF OF VALUE (today): manual ps audit found orphaned `opencode serve --service` (PPID=1, no systemd unit, 4d
+  old on idc03) + duplicate serve instances. A census automates exactly this.
+
+
+  PHASE 1 — COLLECTOR (scripts/ops/process-catalog.py):
+
+  Per host emit JSON {host, at, procs:[{pid,ppid,unit,user,etime,cpu_pct,mem_pct,rss_mb,cgroup,comm,cmdline_hash,args_redacted}],
+  listeners:[{port,bind,proc_comm,pid}], anomalies:[...]}. Rules:
+
+  - ORPHAN: user-owned process with PPID=1 not attributable to a systemd unit cgroup (map /proc/PID/cgroup -> unit
+  name)
+
+  - NO-UNIT: process whose cgroup is user@1000.service/app.slice but no matching .service unit file (manual nohup/setsid
+  leftovers)
+
+  - UNDECLARED-LISTENER: listening TCP/UDP socket whose port isn''t in ssot-declared services (cross-ref ssot.jobs.yml/services
+  docs — where feasible; else flag all listeners and let digest rank)
+
+  - LONG-RUNNING: etime >30d user processes (stale-session candidates)
+
+  - RESOURCE-OUTLIER: cpu_pct>50 or rss>4G (feeds OPS-1726 governance stats)
+
+  SECURITY: cmdline may contain tokens — store comm + sha256(cmdline) + redacted args (strip anything matching key|token|pass|secret
+  patterns), NEVER raw args in reports/.
+
+  macOS (tony-macbook): ps flags differ — handle or skip with note.
+
+
+  PHASE 2 — ANSIBLE + JOB:
+
+  - ansible/playbooks/process-catalog.yml (read-only, gather to reports/process-catalog/<host>-<date>.json + latest.json
+  consolidated on controller)
+
+  - ssot.jobs.yml daily job (e.g. 06:30, after home-catalog) + render-jobs.py + systemd/generated/ + converge-check
+  pair if it fits the CONVERGES pattern (probably report-only, no converge pair needed)
+
+  - Digest: top anomalies + stats (proc count, unique units, total RSS, listeners count) into board report /report
+  or card comm — trend vs previous snapshot (delta anomalies = the useful statistic: NEW orphans, NEW listeners,
+  unit count drift)
+
+
+  STATISTICS DELIVERABLE: reports/process-catalog/stats.jsonl append per run — enables "which host accumulates orphans",
+  "listener growth over time", per-class RSS trends for governance tuning.
+
+
+  DONE WHEN: collector+playbook+job merged; one live run covers 7 hosts; anomalies list reviewed (expected: the
+  known opencode --service orphans on idc02, possibly others); digest filed; stats.jsonl seeded. Follow-ups (alert
+  thresholds, auto-remediation of orphans, per-unit history) are separate cards.'
+action:
+  type: dispatch
+  lane: free_lane
+  status: running
+  model: swe-2-flash-medium
+  runner: mn01
+  attempts: 1
+ref: AUD-1790
+comms:
+- at: 2026-12-05 11:37
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-05 11:37
+  from: devin
+  text: queued for processing
+- at: 2026-12-05 11:37
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 11:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.29 > 0.7)'
+- at: 2026-12-05 11:37
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 11:38
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 11:38
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 4.68 > 1.5)'
+- at: 2026-12-05 11:39
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 12:08
+  from: mn01
+  text: claimed
+- at: 2026-12-05 12:09
+  from: chaba
+  text: started devin-task-20261205-120903-process-catalog-fleet-wide-run on mn01 (dispatch)
+- at: 2026-12-05 12:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-mcp-scripts-converge] primer injected 8 lesson(s): [ansible-worktree-au;
+    [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [ansible-worktree-audit-alert]
+    RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, rea; Duplicate systemd units survive job migrations: ssot.jobs.yml
+    said con01 but ome; The five "audit alert" cards are fed by `ansible-audit-board.timer` on idc02 (da; [ansible-fleet-service-drift]
+    CENSUS REFRESH LANDED + VERIFIE'
+- at: 2026-12-05 12:13
+  from: devin
+  text: 'started: reusing home-catalog collector->playbook->jobs pattern; collector + controller report script +
+    playbook + ssot.jobs entry, then live run via tony-dell like the sibling'
+- at: 2026-12-05 12:24
+  from: devin
+  text: 'DONE (dispatch branch, commit 0a43e607bb2, not pushed). Collector scripts/ops/process-catalog.py + controller
+    reporter process-catalog-report.py + playbooks/process-catalog.yml + ssot.jobs.yml daily job idc02 06:30 + rendered
+    units. Live run from tony-dell: 7/7 hosts ok. First census found the expected class: ORPHAN opencode.exe PPID=1
+    on idc02 (~5h) + tony-dell (~4d), bash orphans idc02/idc03/tony-omen, ~95 UNDECLARED-LISTENERs (mostly infra
+    noise + a few candidates), 0 NO-UNIT. Digest filed as'
+claim:
+  since: 2026-12-05 12:08

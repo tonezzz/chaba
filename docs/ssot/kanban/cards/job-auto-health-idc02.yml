@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-05 10:00
+updated: 2026-12-05 12:00
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -298,5 +298,20 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc02: jev-lane-probe — was failing (units-missing:jev-lane-probe.service,jev-lane-probe.timer),
     now green.'
   req: jhs-idc02-jev-lane-probe-rec-e1
+- at: 2026-12-05 12:00
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: home-catalog (Weekly /home/tony catalog -> reports/home-catalog
+    + board report) — units-missing:home-catalog.service,home-catalog.timer'
+  req: jhs-idc02-home-catalog-new-e0
+- at: 2026-12-05 12:00
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc02 (3 job(s)):
+
+    - ada-ocb-eval: consecutive-failures:5 (consec=5, failing since 2026-12-04)
+
+    - embed-lane-banks: consecutive-failures:42 (consec=42, failing since 2026-12-03)
+
+    - home-catalog: units-missing:home-catalog.service,home-catalog.timer (consec=0, failing since 2026-12-05)'
+  req: jhs-idc02-summary-2026-12-05
 action:
   status: done
