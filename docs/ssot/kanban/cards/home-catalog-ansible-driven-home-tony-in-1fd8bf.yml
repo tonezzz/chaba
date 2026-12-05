@@ -1,7 +1,7 @@
 id: home-catalog-ansible-driven-home-tony-in-1fd8bf
 title: 'home-catalog: ansible-driven /home/tony inventory + tidy-up pipeline (phase 1: catalog)'
-column: doing
-updated: 2026-12-05 11:29
+column: done
+updated: 2026-12-05 11:30
 priority: medium
 tags:
 - ansible
@@ -67,12 +67,13 @@ spec: 'HOME-DIR CATALOG + TIDY-UP (Tony request 2026-12-05: "use ansible to cata
 action:
   type: dispatch
   lane: free_lane
-  status: running
+  status: done
   model: swe-2-flash-medium
   runner: mn01
   attempts: 1
   sweep:
     stale_running: 2026-12-05 11:29
+  verified: true
 ref: AUD-1787
 comms:
 - at: 2026-12-05 10:56
@@ -118,5 +119,20 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261205-110311-home-dir-catalog-tidy-up-tony- no longer active on mn01 but card
     still says running — sweeping its branch'
+- at: 2026-12-05 11:30
+  from: chaba
+  text: 'merge-sweep: merged c15b95f6 (dispatch/20261205-110311-home-dir-catalog-tidy-up-tony- from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-110311-home-dir-catalog-tidy-up-tony-.md)
+    — auto-closed'
+- at: 2026-12-05 11:30
+  from: local
+  text: 'pub milestone: card verified: home-catalog-ansible-driven-home-tony-in-1fd8bf on idc03 — merged c15b95f6
+    (dispatch/20261205-110311-home-dir-catalog-tidy-up-tony- from mn01) -> origin/master — verified — auto-c — merged
+    c15b95f6 (dispatch/20261205-110311-home-dir-catalog-tidy-up-tony- from mn01) -> origin/master — verified — auto-closed
+    [evt-58ffd8c99b89106e]'
 claim:
   since: 2026-12-05 11:02
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 11:30
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-110311-home-dir-catalog-tidy-up-tony-.md
