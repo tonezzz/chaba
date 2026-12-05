@@ -178,12 +178,14 @@ _load_repos() {
     REPOS=(
       [chaba]="$HOME/CascadeProjects/chaba"
       [ada-voice]="$HOME/CascadeProjects/ada-voice"
+      [ada-pi]="$HOME/CascadeProjects/ada-voice"
       [sunsynk-card]="$HOME/CascadeProjects/sunsynk-power-flow-card"
       [mddb-fork]="$HOME/CascadeProjects/mddb-fork"
+      [gods-eye-view]="$HOME/gods-eye-view"
     )
     REPO_DEFAULT_BRANCH=(
-      [chaba]="master" [ada-voice]="main"
-      [sunsynk-card]="main" [mddb-fork]="main"
+      [chaba]="master" [ada-voice]="main" [ada-pi]="main"
+      [sunsynk-card]="main" [mddb-fork]="main" [gods-eye-view]="main"
     )
   fi
 }

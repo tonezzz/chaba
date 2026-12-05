@@ -39,14 +39,19 @@ class RepoMetaCoverageTest(unittest.TestCase):
         self.assertEqual(set(dr.REPO_META), set(dr.BUILTIN_REPOS))
 
     def test_meta_covers_canonical_conf(self):
+        # conf may carry alias lines (ada-pi -> ada-voice); compare on
+        # canonical names so aliases don't count as extra repos.
         conf = _conf_entries(CANON_CONF)
-        self.assertEqual(set(conf), set(dr.REPO_META))
+        self.assertEqual({dr.canon_repo(n) for n in conf},
+                         set(dr.REPO_META))
 
     def test_builtin_matches_canonical_conf(self):
         """repos.conf sync: builtin fallback table and the versioned
-        conf must declare the same name->branch set."""
+        conf must declare the same canonical name->branch set."""
         builtin = {k: v[1] for k, v in dr.BUILTIN_REPOS.items()}
-        self.assertEqual(builtin, _conf_entries(CANON_CONF))
+        conf = {dr.canon_repo(k): v
+                for k, v in _conf_entries(CANON_CONF).items()}
+        self.assertEqual(builtin, conf)
 
     def test_every_meta_entry_has_domain_keywords_description(self):
         for name, meta in dr.REPO_META.items():
