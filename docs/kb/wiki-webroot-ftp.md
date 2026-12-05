@@ -94,18 +94,18 @@ the newest `.bak.*` / workdir copy back.
   downloadable — fetched to idc02 `backups-20261205/`, then deleted.)
 - **`LocalSettings.php` is never committed** — DB creds + `$wgSecretKey`.
 - **Verify PHP by HTTP behavior, not lint** — no `php -l` on the host.
-- **Managed config lives in the include file.** `LocalSettings.php` ends
-  with `require_once __DIR__ . '/LocalSettings.h3-hardening.php';` —
-  Chaba-owned settings (CDN proxies, anon-edit lockdown, extension loads,
-  AbuseFilter/TitleBlacklist/Captcha) belong in that file, which is
-  template-managed by `wiki_action=converge`
+- **ALL custom config lives in the include.** `LocalSettings.php` is a
+  ~175-line skeleton: install boilerplate + secrets (DB creds,
+  `$wgSecretKey`, `$wgUpgradeKey`, cache paths) + host detection + the
+  `require_once __DIR__ . '/LocalSettings.h3-hardening.php';`. Everything
+  else — PluggableAuth/OpenIDConnect + OIDC secret-file load, all
+  extension loads, every namespace + Lockdown permission block,
+  inhouse/members groups, CSP frame-ancestors, the SEC-1035 edge
+  guard/auth-hook/Home-Ops-Draft — is in the include, template-managed
+  by `wiki_action=converge`
   (`ansible/playbooks/templates/LocalSettings.h3-hardening.php.j2`).
-  Hand-edits to it will be flagged as drift and reverted on next converge.
-- The SEC-1035 blocks (edge guard, auth hook, Home/Ops/Draft ns
-  3008-3013) were migrated **into the include** on 2026-12-05 (SYS-1747)
-  — they now converge like the rest of the managed file. Remaining
-  inline blocks (OIDC/PluggableAuth config, other namespaces, extension
-  loads) are still hand-managed in `LocalSettings.php`.
+  Hand-edits to the include are drift and get reverted on converge;
+  skeleton edits should be rare (secret rotation = fetch→edit→push).
 - `WIKI_FTP_HOST` must stay the **h3/origin name**, not a surf-thailand
   name — CF proxying breaks FTP.
 
@@ -121,3 +121,8 @@ the newest `.bak.*` / workdir copy back.
 - 2026-12-05: FTPS default-on (AUTH TLS), `delete` subcommand + gated
   playbook action, SEC-1035 blocks migrated into managed include;
   `wiki-h3-gizmo.env` provisioned on idc02 for ada-ocb sessions.
+- 2026-12-05 (later): **public secret exposure found + fixed** — remote
+  `.bak.*` files were downloadable; 20 backups pulled local + deleted,
+  push backups now controller-local only (SEC-1778 tracks rotation).
+  Then ALL custom config migrated into the include — `LocalSettings.php`
+  is now a 175-line secrets+boilerplate skeleton.
