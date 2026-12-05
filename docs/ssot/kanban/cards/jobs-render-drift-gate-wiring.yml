@@ -1,7 +1,7 @@
 id: jobs-render-drift-gate-wiring
 title: Wire ssot.jobs.yml->units drift check into audit path (verify gap first; may already be covered)
-column: doing
-updated: 2026-12-05 14:59
+column: done
+updated: 2026-12-05 15:00
 brief: 'Follow-up to OPS-1803: check whether render-jobs/unit drift is already audited (audit-fleet-services AUD-1673
   merge may cover it); wire a phase-N check only if a real gap exists.'
 priority: medium
@@ -41,11 +41,12 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   runner: con01
   attempts: 1
   sweep:
     stale_running: 2026-12-05 14:59
+  verified: true
 ref: OPS-1813
 comms:
 - at: 2026-12-05 14:46
@@ -87,5 +88,19 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261205-144814-goal-close-the-remaining-ssot- no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-05 15:00
+  from: chaba
+  text: 'merge-sweep: merged 74a982e2 (dispatch/20261205-144814-goal-close-the-remaining-ssot- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-144814-goal-close-the-remaining-ssot-.md)
+    — auto-closed'
+- at: 2026-12-05 15:00
+  from: local
+  text: 'pub milestone: card verified: jobs-render-drift-gate-wiring on idc03 — merged 74a982e2 (dispatch/20261205-144814-goal-close-the-remaining-ssot-
+    from con01) -> origin/master — verified — auto- — merged 74a982e2 (dispatch/20261205-144814-goal-close-the-remaining-ssot-
+    from con01) -> origin/master — verified — auto-closed [evt-9803ec1051ed42f3]'
 claim:
   since: 2026-12-05 14:47
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 15:00
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-144814-goal-close-the-remaining-ssot-.md
