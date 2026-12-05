@@ -1,14 +1,14 @@
 id: timer-alert-tony-omen-gev-workspace-guard
 title: Timer gev-workspace-guard on tony-omen disabled
 column: backlog
-updated: 2026-12-02 16:56
+updated: 2026-12-05 13:48
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: '`gev-workspace-guard.timer` on `tony-omen` is disabled but expected active (audit census / critical
-  list). Deliberate? If not: `systemctl --user enable --now gev-workspace-guard.timer`. See CMS `timer-timeline`.'
+note: '`gev-workspace-guard.timer` on `tony-omen` is disabled but expected active (audit census / critical list).
+  Deliberate? If not: `systemctl --user enable --now gev-workspace-guard.timer`. See CMS `timer-timeline`.'
 ref: MED-1641
 comms:
 - at: 2026-12-02 16:46
@@ -16,14 +16,37 @@ comms:
   text: card captured via board-api
 - at: 2026-12-02 16:56
   from: devin
-  text: '[still suspicious] `gev-workspace-guard.timer` on `tony-omen` is disabled but expected active
-    (audit census / critical list). Deliberate? If not: `systemctl --user enable --now gev-workspace-guard.timer`.
-    See CMS `timer-timeline`.'
+  text: '[still suspicious] `gev-workspace-guard.timer` on `tony-omen` is disabled but expected active (audit census
+    / critical list). Deliberate? If not: `systemctl --user enable --now gev-workspace-guard.timer`. See CMS `timer-timeline`.'
 - at: 2026-12-02 19:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: The goal is to ensure `gev-workspace-guard.timer` on `tony-omen` is enabled and active if the disabled
-  state was not deliberate. Connect to host `tony-omen` and verify the current status of the timer via
-  systemd. If it is disabled and unintentional, execute `systemctl --user enable --now gev-workspace-guard.timer`.
-  The verifiable done-condition is that `systemctl --user is-active --quiet gev-workspace-guard.timer`
-  returns active and enabled status.
+- at: 2026-12-05 13:48
+  from: devin
+  text: 'raised request gev-workspace-guard-timer-on-tony-omen-h-321f45: gev-workspace-guard.timer on tony-omen
+    has been disabled since before 2026-12-02 (ssot.audit.hosts.yml tracks the enable'
+spec: The goal is to ensure `gev-workspace-guard.timer` on `tony-omen` is enabled and active if the disabled state
+  was not deliberate. Connect to host `tony-omen` and verify the current status of the timer via systemd. If it
+  is disabled and unintentional, execute `systemctl --user enable --now gev-workspace-guard.timer`. The verifiable
+  done-condition is that `systemctl --user is-active --quiet gev-workspace-guard.timer` returns active and enabled
+  status.
+requests:
+- id: gev-workspace-guard-timer-on-tony-omen-h-321f45
+  ask: gev-workspace-guard.timer on tony-omen has been disabled since before 2026-12-02 (ssot.audit.hosts.yml tracks
+    the enable/disable decision on this card). The guard starts gev-workspace (Gods Eye View Chromium cast source,
+    workspace 4) only while local X :0 exists and stops it at the greeter — it exists to stop a 22k-restart Chromium
+    crash-loop. If you are not actively using GEV casting on omen, disabled is a fine end-state and this card can
+    close as won't-fix. If you want the cast source available on demand, re-enable via ansible unit-lifecycle.
+  status: open
+  at: 2026-12-05 13:48
+  from: devin
+  options:
+  - keep-disabled-close
+  - re-enable-now
+  - investigate-first
+  - id: keep-disabled-close
+    label: Keep disabled, close card (GEV cast not in use)
+  - id: re-enable-now
+    label: Re-enable guard via ansible
+  - id: investigate-first
+    label: Check gev-workspace usage before deciding
