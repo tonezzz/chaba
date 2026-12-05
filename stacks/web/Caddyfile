@@ -543,6 +543,27 @@ http://127.0.0.1:8080 {
 		file_server
 	}
 
+	# Authelia forward-auth pilot (card authelia-totp-sso-pilot, 2026-12-05):
+	# password + TOTP required before the static pilot page is served.
+	# Rollback = delete this block (instant revert, no other route touched).
+	# Portal: https://tony-dell.taila0626a.ts.net:8446 (tailscale serve -> :9091)
+	handle /apps/authelia-pilot {
+		redir * /apps/authelia-pilot/ 308
+	}
+	# NOTE: `handle` (not handle_path) so {uri} keeps the full path for
+	# X-Forwarded-Uri; header_up pins the edge-visible scheme/host because
+	# the :80->:8080 hop rewrites Host and reports scheme http.
+	handle /apps/authelia-pilot/* {
+		forward_auth 127.0.0.1:9091 {
+			uri /api/authz/forward-auth
+			copy_headers Remote-User Remote-Groups Remote-Email Remote-Name
+			header_up X-Forwarded-Proto "https"
+			header_up X-Forwarded-Host "tony-dell.taila0626a.ts.net"
+		}
+		root * /srv/public
+		file_server
+	}
+
 	# Pretty URLs: /cameras -> /cameras.json
 	rewrite /cameras /cameras.json
 	file_server

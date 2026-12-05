@@ -1,0 +1,68 @@
+# Authelia configuration — tony-dell forward-auth pilot
+# Card: authelia-totp-sso-pilot — runbook: docs/kb/authelia-forward-auth.md
+#
+# Secrets are NOT in this file. The quadlet EnvironmentFile
+# (~/.config/secrets/authelia.env) provides:
+#   AUTHELIA_SESSION_SECRET            -> session.secret
+#   AUTHELIA_STORAGE_ENCRYPTION_KEY    -> storage.encryption_key
+# users_database.yml (password hash) is rendered on-host by
+# ansible/playbooks/authelia-deploy.yml — never committed.
+
+theme: dark
+
+server:
+  address: 'tcp://0.0.0.0:9091'
+  endpoints:
+    authz:
+      forward-auth:
+        implementation: 'ForwardAuth'
+
+log:
+  level: info
+
+totp:
+  issuer: 'Chaba'
+
+authentication_backend:
+  file:
+    path: /config/users_database.yml
+    watch: true
+    password:
+      algorithm: argon2
+      argon2:
+        variant: argon2id
+        iterations: 3
+        memory: 65536
+        parallelism: 4
+        key_length: 32
+        salt_length: 16
+
+access_control:
+  default_policy: deny
+  rules:
+    # Only the pilot route is gated. The portal/API paths are Authelia's own
+    # endpoints and are not subject to ACL evaluation.
+    - domain: 'tony-dell.taila0626a.ts.net'
+      resources: ['^/apps/authelia-pilot([/?].*)?$']
+      policy: two_factor
+
+session:
+  cookies:
+    - domain: 'tony-dell.taila0626a.ts.net'
+      authelia_url: 'https://tony-dell.taila0626a.ts.net:8446'
+      default_redirection_url: 'https://tony-dell.taila0626a.ts.net/apps/authelia-pilot/'
+
+storage:
+  local:
+    path: /config/db.sqlite3
+
+notifier:
+  filesystem:
+    filename: /config/notifications.log
+
+# reset_password stays enabled-but-unused; jwt_secret comes from
+# AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET in the env file.
+identity_validation:
+  reset_password:
+    jwt_lifespan: 5m
+    jwt_algorithm: 'HS256'

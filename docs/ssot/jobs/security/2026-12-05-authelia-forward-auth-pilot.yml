@@ -1,0 +1,52 @@
+icon: shield
+title: Authelia forward-auth SSO pilot on tony-dell (password + TOTP)
+card: authelia-totp-sso-pilot
+date: 2026-12-05
+context: >-
+  Tony asked how to get authenticator-app (TOTP) second factor for
+  apps/services (2026-12-05 session); lesson lesson-6e946950d8a9 analyzed
+  per-layer options and recommended Authelia for Caddy-fronted apps (HA
+  excluded — forward-auth breaks websocket/auth refresh). Card scoped a
+  PILOT on tony-dell: one quadlet, one tailscale-serve portal mount, one
+  Caddy route gated by forward_auth. Tony answered the surface request:
+  tailnet-dell, low-risk test route.
+method: >-
+  Repo artifacts first (worktree, never live checkout): quadlet +
+  configuration.yml + users_database.yml.j2 under stacks/tony-dell/authelia/,
+  static pilot page under stacks/web/public/apps/authelia-pilot/, gated
+  ansible/playbooks/authelia-deploy.yml (authelia_apply=true --limit
+  tony-dell; generates secrets env + argon2id hash + login creds ON-TARGET
+  via openssl/podman, values never leave the host), CUSTOM_BLOCKS entry in
+  scripts/render-routes.py + hand-maintained stacks/web/Caddyfile block.
+  Deploy: quadlet -> ~/.config/containers/systemd/, authelia.service on
+  127.0.0.1:9091, tailscale serve --https=8446 -> :9091, Caddy block applied
+  to live mirror + reload.
+changes:
+  - "stacks/tony-dell/authelia/{authelia.container,configuration.yml,users_database.yml.j2} — new; authelia/authelia:4.39.28 pinned (released 2026-09-17, >7d); file backend argon2id, sqlite storage, filesystem notifier, session cookie domain tony-dell.taila0626a.ts.net, access_control two_factor on ^/apps/authelia-pilot."
+  - "stacks/web/public/apps/authelia-pilot/index.html — trivial static pilot page."
+  - "ansible/playbooks/authelia-deploy.yml — gated apply; on-target secret generation only."
+  - "scripts/render-routes.py CUSTOM_BLOCKS + stacks/web/Caddyfile — /apps/authelia-pilot/* handle block with forward_auth."
+  - "docs/ssot/infrastructure/ssot.routes.yml — route authelia-pilot (auth: authelia-totp), services.authelia, edges.tony-dell-serve mount :8446."
+  - "docs/ssot/infrastructure/ssot.security.tony-dell.yml — expected_exposure ts-serve:8446 tailnet-only + tailscale.serve :8446."
+  - "docs/ssot/infrastructure/ssot.audit.hosts.yml — authelia.service expected (user scope)."
+  - "docs/kb/authelia-forward-auth.md — runbook: architecture, verified flow, Caddy gotchas, API cheat sheet, rollback, extension recipe."
+key_findings:
+  - "Caddy forward_auth on THIS edge needs explicit header_up X-Forwarded-Proto https + X-Forwarded-Host — the tailscale-serve:443 -> :80 -> :8080 double proxy rewrites Host to 127.0.0.1:8080 and reports scheme http; Authelia 400s on http target URLs and missing host. header_up inside the forward_auth block is the working mechanism (reverse_proxy subdirectives pass through); request_header does NOT propagate to the auth subrequest."
+  - "Use `handle` not `handle_path` for gated blocks — handle_path strips {uri} to / and corrupts X-Forwarded-Uri."
+  - "Caddyfile is mirror-synced hourly; podman exec caddy reload can serve a stale inode after the mirror replaces the file — restart web.service when in doubt."
+  - "Authelia TOTP registration via API: PUT /api/secondfactor/totp/register -> {base32_secret, otpauth_url}, POST same path {token} commits; session elevation required first (POST /api/user/session/elevation -> OTC lands in filesystem notifier log -> PUT /api/user/session/elevation {otc}). POST /api/secondfactor/totp takes flow as STRING."
+verification:
+  - "authelia.service active; GET http://127.0.0.1:9091/api/health -> {\"status\":\"OK\"}; portal https://tony-dell.taila0626a.ts.net:8446/ -> 200."
+  - "Unauth GET https://tony-dell.taila0626a.ts.net/apps/authelia-pilot/ -> 302 to portal ?rd=...&rm=GET."
+  - "Password+TOTP login via API -> /api/state authentication_level 2 -> GET pilot -> 200 page."
+  - "Wrong TOTP -> 403 'Authentication failed'; POST /api/logout -> pilot 302s again (session destroyed)."
+  - "caddy validate clean on live Caddyfile; evidence transcript posted to card comms."
+rollback: >-
+  Per-route instant revert: delete the handle /apps/authelia-pilot* block
+  from the live Caddyfile + reload. Full removal: disable authelia.service,
+  tailscale serve --https=8446 off, remove quadlet + ~/.config/authelia
+  data dir. See docs/kb/authelia-forward-auth.md.
+followups:
+  - "Tony to enroll his own authenticator app on the portal (QR at :8446) — API-verified TOTP works but a real-device scan is the remaining human step; backup codes shown once."
+  - "If pilot graduates: copy the handle+forward_auth block per route, extend access_control resources regex, declare in ssot.routes.yml. HA must stay excluded."
+  - "audit-hosts.py --host tony-dell run post-deploy (see dispatch outcome)."
