@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ada-ocb-eval
 title: Timer ada-ocb-eval on idc02 failing
 column: doing
-updated: 2026-12-05 14:16
+updated: 2026-12-05 14:18
 priority: high
 tags:
 - timer-alert
@@ -337,6 +337,13 @@ comms:
   from: devin
   text: dispatch picked up — scp runner-agent.py to idc02:~/.local/bin/runner-agent, then journalctl --user -u ada-ocb-eval.service
     investigation
+- at: 2026-12-05 14:18
+  from: devin
+  text: 'DONE: runner-agent.py scp''d to idc02:~/.local/bin/runner-agent (md5 a7c9923b verified both sides — remote
+    already matched, drift flag stale). Journal investigated: ada-ocb-eval fails 7/10 every 6h since Dec-04 06:20
+    — ROOT CAUSE = fixture rot again. All 3 failing cases probe ADA-1110 (ada-smoke-regressions-20261107) which
+    was ARCHIVED out of /cards on Dec-04 04:25 (docs/ssot/kanban/cards/archive/). Bridge find_card() exact-match
+    misses, token fallback fuzzy-matches 135 cards → ambiguity error → '
 requests:
 - id: multiple-runner-agents-across-fa4249
   ask: Multiple runner-agents across hosts (tony-dell, tony-omen, mn01) are deferring execution because the installed
