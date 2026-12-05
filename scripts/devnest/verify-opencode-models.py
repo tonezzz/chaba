@@ -335,7 +335,7 @@ def run_verify(probe_all: bool = False) -> dict:
             results.append(entry)
 
     if probe_all:
-        models += unregistered_routes(models, lit_base, lit_key_global())
+        models += unregistered_routes(models, lit_base, litellm_key_global())
 
     counts = {"ok": 0, "fail": 0, "key_denied": 0, "skip": 0, "off": 0}
     for r in results:
