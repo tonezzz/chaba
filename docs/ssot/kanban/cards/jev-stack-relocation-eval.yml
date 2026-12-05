@@ -1,7 +1,7 @@
 id: jev-stack-relocation-eval
 title: Evaluate moving jev decision stack (jevos :8017 + open-jev :8777) off memory-pressured idc02
 column: doing
-updated: 2026-12-05 15:28
+updated: 2026-12-05 15:31
 brief: 'MEM-1812 follow-up: idc03 already runs dual-active jevos — evaluate flipping consumers idc02->idc03 and
   whether dormant open-jev (3.4G) should be retired vs relocated. Read-only; output = recommendation + migration
   plan.'
@@ -91,5 +91,12 @@ comms:
   from: devin
   text: Dispatch started — read-only eval of jevos/open-jev relocation off idc02. Mapping consumers of :8017/:8777
     now.
+- at: 2026-12-05 15:31
+  from: devin
+  text: 'Tony input (2026-12-05): con01 is APPROVED as relocation target. Clarified scope — two distinct services
+    on idc02: (1) jevos.service :8017 ~2G = production card-lane classifier, already dual-active on idc03; (2) open-jev.service
+    :8777 ~4.4G touched = noul-gate heavy decision backend (gemma-3-4b-it, MemoryMax=12G) — NOT dormant: ~142 POST
+    /v1/systemone in 72h, mostly from idc03 (100.102.134.91) ~every 15min. Identify that caller. open-jev also exists
+    on tony-omen:8777 (saturates, ~183s/call — nou'
 claim:
   since: 2026-12-05 15:27
