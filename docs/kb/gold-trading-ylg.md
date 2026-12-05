@@ -9,13 +9,27 @@ twin at `ada-ha-bank-personal-tony` key `gold/ylg-wallet`.
 - **Broker:** YLG Gold Wallet — YLG Corporation (บริษัทรรวนทอง YLG),
   653/19 Suanplu, Sathorn, Bangkok. App-based trading.
 - **Member ID:** `00231489` ( appears in every confirmation email )
-- **Products seen:** `YLGBGUSD` — 96.5% gold, unit บาททอง (BG / baht
-  weight = 15.244 g). Registry also defines `YLGOZUSD` (oz) and
-  `YLGKGUSD` (kg) — all currently 0 balance.
+- **Products seen:** `YLGBGUSD` — **96.5% gold**, unit บาททอง (BG /
+  baht weight = 15.244 g total → **14.710 g pure**). Registry also
+  defines `YLGOZUSD` (oz) and `YLGKGUSD` (kg) — all currently 0 balance.
 - **Payment rail:** **เป๋าตัง (Paotang)** e-wallet. Gold spends never
   appear as bank transfers — only the small KTB→PaotangPay top-ups
   (5k–10k THB bills payments) hit bank alerts. Reconcile gold activity
   from YLG emails, not bank feeds.
+
+## Purity & pricing convention (corrected 2026-12-05)
+
+YLG BG prices are **per baht-weight unit of 96.5% gold**, so spot
+conversions MUST use the 96.5% factor — the earlier 100%-purity factor
+(0.490) overstated spot-equivalent by ~3.5%:
+
+- pure gold per BG = 15.244 × 0.965 = 14.710 g = 0.4729 troy oz
+- **spot USD/BG = XAU_USD/oz × 0.4729**
+- **spot THB/BG = XAU × USDTHB × 0.4729**
+- Example 2026-12-04: $3,783.3/oz × 33.81 × 0.4729 = **฿60,504/BG**
+  (= $1,790/BG)
+
+Full methodology + corrected P&L: `gdrive:takeout-nest/classified/gold-ledger-notes.md`
 
 ## Authoritative records (better than slip photos)
 
@@ -38,6 +52,8 @@ missed the 2026-12-02 trade entirely — email covers everything.
 ## Data locations
 
 - Trade ledger (normalized): `gdrive:takeout-nest/classified/gold-ledger.csv`
+  (34 rows; Dec-02 buy sourced from YLG email, `file=email:*`)
+- Methodology notes: `gdrive:takeout-nest/classified/gold-ledger-notes.md`
 - Photo register (partial): `gdrive:takeout-nest/classified/gold-slip-register.json`
 - Harvested PDFs/statements: `gdrive:bank-statements/` (bank side)
 - KTB statement decrypt password: `~/.config/secrets/ktb.txt`
@@ -49,6 +65,8 @@ missed the 2026-12-02 trade entirely — email covers everything.
 Dec-03 buys 5+5). Dec-2025 "pending" sell orders in the photo register
 never executed — trust monthly statements over photo statuses.
 
+Executed buys in window: **20 BG, $35,264.90** (Oct 2025 → Dec 2026).
+
 | Date | Order ID | BG | USD/BG | USD total |
 |---|---|---|---|---|
 | 2026-11-16 | B-20261116-3532 | 5 | 1,837.74 | 9,188.70 |
@@ -56,8 +74,9 @@ never executed — trust monthly statements over photo statuses.
 | 2026-12-02 | B-20261202-13166 | 5 | 1,717.18 | 8,585.90 |
 | 2026-12-03 | B-20261203-21772 | 5 | 1,766.37 | 8,831.85 |
 
-Spot reference used: XAU $3,795.15/oz ≈ $1,860.02/BG
-(15.244 g/BG ÷ 31.1035 g/oz), USD/THB 33.99.
+Last-3-buys P&L at 96.5% spot ($1,794.69/BG, corrected):
+spot **+$844**; realistic −2% buy-back **+$306**.
+(Pre-correction figures using $1,860/BG were ~2× overstated.)
 
 ## Maintenance
 
