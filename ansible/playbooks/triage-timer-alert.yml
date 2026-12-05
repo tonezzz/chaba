@@ -130,6 +130,64 @@
       failed_when: false
       when: unit is search('kk-external-backup')
 
+    - name: Profile - aihub credit usage sweep state
+      ansible.builtin.shell: |
+        set -uo pipefail
+        f="$HOME/.local/state/aihub-sweep/latest.json"
+        if [ -f "$f" ]; then
+          python3 - <<'PY2'
+        import json, os
+        p=os.path.expanduser('~/.local/state/aihub-sweep/latest.json')
+        d=json.load(open(p))
+        print('status=', d.get('status'))
+        print('finished_at=', d.get('finished_at'))
+        for c in d.get('checks',[]):
+            name = c.get('name') or c.get('slug') or c.get('id') or '?'
+            print('-', name, c.get('status'), str(c.get('summary',''))[:160])
+        PY2
+        else
+          echo "missing $f"
+        fi
+      args:
+        executable: /bin/bash
+      register: profile_aihub
+      changed_when: false
+      failed_when: false
+      when: unit is search('aihub-credit-usage-sweep')
+
+    - name: Profile - jev-retrain journal persistence and unit info
+      ansible.builtin.shell: |
+        set -uo pipefail
+        echo "== journal persistence =="
+        if [ -d /var/log/journal ]; then echo present:/var/log/journal; else echo missing:/var/log/journal; fi
+        echo "== unit show =="
+        systemctl --user show {{ unit }} --no-pager -p ExecStart -p WorkingDirectory -p StandardOutput -p StandardError 2>&1 | tail -20
+      args:
+        executable: /bin/bash
+      register: profile_jev
+      changed_when: false
+      failed_when: false
+      when: unit is search('jev-retrain')
+
+    - name: Profile - gemini/embedding key env files presence
+      ansible.builtin.shell: |
+        set -uo pipefail
+        for f in "$HOME/.config/secrets/mddb-gemini.env" "$HOME/.config/secrets/gemini.env"; do
+          if [ -f "$f" ]; then
+            echo "present $f"
+            # show variable names only, never values
+            grep -Eo '^[A-Za-z_][A-Za-z0-9_]*=' "$f" | sed 's/=$//' | sort -u | head -20
+          else
+            echo "missing $f"
+          fi
+        done
+      args:
+        executable: /bin/bash
+      register: profile_gemini_env
+      changed_when: false
+      failed_when: false
+      when: unit is search('gemini-wallet-watch|ada-embed-bench')
+
     - name: Build profile checks
       ansible.builtin.set_fact:
         profile_checks: >-
@@ -155,7 +213,25 @@
               ),
               'detail': (profile_backup.stdout_lines | default(['']) | last | default(''))[:200],
               'evidence': 'mount + tail ~/var/log/kk-external-backup.log'
-            }] if (profile_backup is defined and not profile_backup.skipped|default(false)) else []))
+            }] if (profile_backup is defined and not profile_backup.skipped|default(false)) else []) +
+            ([{
+              'id':'aihub_sweep_state',
+              'ok': (profile_aihub.rc | default(1) | int) == 0 and (profile_aihub.stdout | default('')) is search('status='),
+              'detail': ((profile_aihub.stdout_lines | default(['']) | select('search', '^status=|^- ') | list | join(' | ')) | default(''))[:200],
+              'evidence': '~/.local/state/aihub-sweep/latest.json'
+            }] if (profile_aihub is defined and not profile_aihub.skipped|default(false)) else []) +
+            ([{
+              'id':'jev_journal_persistence',
+              'ok': (profile_jev.stdout | default('')) is search('present:/var/log/journal'),
+              'detail': ((profile_jev.stdout_lines | default(['']) | reject('equalto','') | list | join(' | ')) | default(''))[:200],
+              'evidence': '/var/log/journal + systemctl show ExecStart/WorkingDirectory'
+            }] if (profile_jev is defined and not profile_jev.skipped|default(false)) else []) +
+            ([{
+              'id':'gemini_env_presence',
+              'ok': (profile_gemini_env.stdout | default('')) is search('present '),
+              'detail': ((profile_gemini_env.stdout_lines | default(['']) | reject('equalto','') | list | join(' | ')) | default(''))[:200],
+              'evidence': 'presence/keys of ~/.config/secrets/mddb-gemini.env (names only)'
+            }] if (profile_gemini_env is defined and not profile_gemini_env.skipped|default(false)) else []))
           }}
 
     - name: Compute failure context
@@ -283,6 +359,7 @@
               _failure_text is search('ModuleNotFoundError|ImportError|No module named|command not found')
               or _failure_text is search('need [A-Z0-9_]+_KEY|missing .*KEY|API key not set|No API key')
               or (_profile_blob is search('pytest_preflight') and _profile_blob is search('"ok": false'))
+              or (_profile_blob is search('gemini_env_presence') and _profile_blob is search('"ok": false'))
             )
             else 'regression' if (
               _failure_text is search('NameError:|TypeError:|ValueError:|AttributeError:|AssertionError:')
@@ -369,6 +446,22 @@
               if (evidence_classification | trim) == 'unknown' and (evidence_status | trim) == 'failed'
               else []
             )
+          }}
+
+    - name: Append profile context to summary
+      ansible.builtin.set_fact:
+        evidence_summary_final: >-
+          {{
+            (evidence_summary_final ~ ' | aihub: ' ~ (
+              (profile_checks | default([]))
+              | selectattr('id','equalto','aihub_sweep_state')
+              | map(attribute='detail') | list | first | default('')
+            ))
+            if (
+              (profile_checks | default([]) | selectattr('id','equalto','aihub_sweep_state') | list | length) > 0
+              and not (evidence_summary_final | default('')) is search('aihub:')
+            )
+            else evidence_summary_final
           }}
 
     - name: Build normalized evidence artifact
