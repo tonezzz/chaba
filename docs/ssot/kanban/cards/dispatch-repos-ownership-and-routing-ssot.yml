@@ -1,7 +1,7 @@
 id: dispatch-repos-ownership-and-routing-ssot
 title: Add repo ownership/domain metadata to dispatch-repos.conf / dispatch_repos.py for backlog-spec-enrich
 column: review
-updated: 2026-12-05 16:44
+updated: 2026-12-05 16:45
 priority: medium
 spec: 'Goal: Eliminate ambiguous ''which repo to use?'' decision requests from backlog-spec-enrich by adding repo
   ownership/domain descriptions and keyword routing hints for all whitelisted dispatch repos (chaba, ada-voice,
@@ -22,6 +22,7 @@ action:
     repo_repaired: 2026-12-05 16:30
     zero_commit: 2026-12-05 16:30
     session_gone: 2026-12-05 16:33
+    conflict_sig: 47b8cf8a45ee|scripts/devin/runner-tooling.manifest.json
   result: 'exit=0 ice: No such file or directory | devin-task-20261205-163343-goal-eliminate-ambiguous-which.service:
     Failed to open /run/user/1001/systemd/transient/devin-task-20261205-163343-goal-eliminate-ambiguous-which.service:
     No such file or directory'
@@ -195,7 +196,34 @@ comms:
 - at: 2026-12-05 16:44
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'merge-sweep: dispatch/20261205-163343-goal-eliminate-ambiguous-which conflicts with origin/master: scripts/devin/runner-tooling.manifest.json
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261205-163343-goal-eliminate-ambiguous-which:
+    1 commit(s) conflict with origin/master '
 ref: KNB-1606
 claim:
   since: 2026-12-05 16:32
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261205-163343-goal-eliminate-ambiguous-which: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: scripts/devin/runner-tooling.manifest.json. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261205-163343-goal-eliminate-ambiguous-which
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-05 16:45
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
