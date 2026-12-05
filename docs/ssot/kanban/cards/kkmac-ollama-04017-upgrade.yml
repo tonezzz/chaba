@@ -1,7 +1,7 @@
 id: kkmac-ollama-04017-upgrade
 title: kk-mac Ollama upgrade to >=0.40.17 (MLX auto-parallel) — needs KK sudo
 column: doing
-updated: 2026-12-05 08:34
+updated: 2026-12-05 13:01
 brief: 'kk-mac runs ollama 0.40.8 via /Library/LaunchDaemons/net.adanest.ollama.plist. >=0.40.17 makes the MLX engine
   auto-pick 1/2/4/8 parallel slots from free memory; <0.40.17 MLX serializes requests regardless of OLLAMA_NUM_PARALLEL
   (upstream ollama/ollama#17280, PR #17317 still open for full continuous batching).'
@@ -105,18 +105,28 @@ comms:
   from: chaba
   text: 'merge-sweep: worktree dispatch-wt-20261205-082414-blocked-on-kk-member-device-ne on con01 still dirty —
     1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-05 13:00
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=0; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-05 13:01
+  from: con01
+  text: claimed
 action:
   type: dispatch
   status: running
   lane: free_lane
   lane_source: kw
-  runner: con01
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-05 08:34
     dirty: 1
+    zero_commit: 2026-12-05 13:00
+  verified: false
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=0'
+  runner: con01
 claim:
-  since: 2026-12-05 08:22
+  since: 2026-12-05 13:01
 requests:
 - id: job-input-kkmac-ollama-04017-upgrade-1796433935
   ask: 'Job needs your input: kk-mac is offline and needs KK at the machine with sudo — can KK run the upgrade when
