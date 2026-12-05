@@ -23,17 +23,23 @@ host. Codified 2026-12-04 (was ad-hoc FTP since 2026-11-06).
 ### `scripts/wiki/wiki-ftp.py` — generic client (stdlib ftplib)
 
 ```bash
-# on tony-dell (or anywhere the env file exists)
+# on tony-dell or idc02 (env file exists on both)
 python3 scripts/wiki/wiki-ftp.py list                      # NLST webroot
 python3 scripts/wiki/wiki-ftp.py fetch LocalSettings.php -o /tmp/ls.php
 python3 scripts/wiki/wiki-ftp.py push /tmp/ls.php LocalSettings.php
+python3 scripts/wiki/wiki-ftp.py delete stale.bak --yes    # DELE, irreversible
 python3 scripts/wiki/wiki-ftp.py stat LocalSettings.php
 ```
+
+**FTPS is the default** (explicit `AUTH TLS` on :21 — ProFTPD supports it,
+verified 2026-12-05; implicit :990 is filtered). Credentials no longer
+cross the wire plaintext. `--no-tls` is the escape hatch only.
 
 `push` **backs up by default**: the remote is renamed to
 `<remote>.bak.YYYYMMDD-HHMMSS` before upload (the `.devin-backup-*` /
 `.bak.*` trail in the webroot is this convention). `--no-backup` exists
-but is not recommended; `--dry-run` previews.
+but is not recommended; `--dry-run` previews. `delete` has NO backup —
+it requires `--yes` (and `--dry-run` previews).
 
 ### `ansible/playbooks/wiki-webroot.yml` — governed wrapper
 
@@ -49,6 +55,7 @@ playbooks/wiki-webroot.yml -e wiki_action=...`). Actions via
 | `fetch`   | download `wiki_remote_file` → `~/.local/state/chaba/wiki-webroot/` | none |
 | `converge`| render `LocalSettings.h3-hardening.php.j2`, push only on drift | `wiki_apply=true` + `card_id` (localhost-scoped play — no --limit) |
 | `push`    | upload `wiki_local_file` (default: fetched copy)    | same gate |
+| `delete`  | DELE `wiki_remote_file` — irreversible, no backup | same gate + script `--yes` |
 
 ```bash
 # drift check on the managed include (read-only):
@@ -85,9 +92,11 @@ the newest `.bak.*` / workdir copy back.
   template-managed by `wiki_action=converge`
   (`ansible/playbooks/templates/LocalSettings.h3-hardening.php.j2`).
   Hand-edits to it will be flagged as drift and reverted on next converge.
-- The namespace/Lockdown/edge-guard/auth-hook blocks added 2026-11-30
-  (SEC-1035) still live **inline** in `LocalSettings.php` — migrating them
-  into the include is a possible follow-up, not yet done.
+- The SEC-1035 blocks (edge guard, auth hook, Home/Ops/Draft ns
+  3008-3013) were migrated **into the include** on 2026-12-05 (SYS-1747)
+  — they now converge like the rest of the managed file. Remaining
+  inline blocks (OIDC/PluggableAuth config, other namespaces, extension
+  loads) are still hand-managed in `LocalSettings.php`.
 - `WIKI_FTP_HOST` must stay the **h3/origin name**, not a surf-thailand
   name — CF proxying breaks FTP.
 
@@ -100,3 +109,6 @@ the newest `.bak.*` / workdir copy back.
 - 2026-11-30: SEC-1035 private-SSO boundary — edge guard, auth hook,
   Home/Ops/Draft namespaces (backup `.bak.20261130194228-sec1035-pre`).
 - 2026-12-04: this bridge codified — `wiki-ftp.py` + `wiki-webroot.yml`.
+- 2026-12-05: FTPS default-on (AUTH TLS), `delete` subcommand + gated
+  playbook action, SEC-1035 blocks migrated into managed include;
+  `wiki-h3-gizmo.env` provisioned on idc02 for ada-ocb sessions.
