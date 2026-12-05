@@ -1,58 +1,74 @@
 #!/usr/bin/env python3
-"""hotmail-mail — read Tony's Hotmail/Outlook.com mailbox via Microsoft Graph.
+"""hotmail-graph — Tony's Hotmail/Outlook.com account via Microsoft Graph.
 
 Basic-auth IMAP is dead for consumer MSA accounts (Microsoft removed it
 2024-09-16); this client uses OAuth2 against
 login.microsoftonline.com/{tenant} and calls Graph REST. Stdlib only —
 no msal/requests dependency, runs on any managed host.
 
-Credentials: ~/.config/secrets/hotmail-mail.env (0600, ansible secrets
-slot `hotmail-mail.env` on tony-dell + idc03):
+One Entra app registration (`chaba-hotmail`, public client) + one refresh
+token covers every delegated scope consented on it: Mail.*, Calendars,
+Tasks (To Do), Contacts, Files (OneDrive), User.Read.
+
+Credentials: ~/.config/secrets/hotmail-graph.env (0600, ansible secrets
+slot `hotmail-graph.env` on tony-dell + idc03):
   HOTMAIL_CLIENT_ID     Entra app registration (public client)
-  HOTMAIL_TENANT        `consumers` for personal MSA
+  HOTMAIL_TENANT        `common` for this MSA-backed tenant
   HOTMAIL_REFRESH_TOKEN vault-backed refresh token (the durable secret)
   HOTMAIL_USER          account email (informational)
-  HOTMAIL_TOKEN_URL / HOTMAIL_GRAPH_BASE / HOTMAIL_SCOPES optional overrides
+  HOTMAIL_SCOPES        optional scope-string override
+  HOTMAIL_GRAPH_BASE    optional Graph base override
 
 Subcommands:
   auth                    one-time device-code flow; writes refresh token
   whoami                  GET /me (proves token works)
-  list [--unread] [-n N]  recent messages (id, from, subject, date)
-  search <text>           Graph $search over subject/body/sender
-  read <message-id>       headers + body preview of one message
+  mail-list [--unread] [-n N] [--folder F]   recent messages
+  mail-search <text> [-n N]                  Graph $search
+  mail-read <message-id> [--full]            headers + body preview
+  calendar [--days N]    upcoming events (Asia/Bangkok display)
+  tasks                  To Do task lists + open tasks
+  contacts [query] [-n N]                     contacts list/search
+  files [--path /]       OneDrive folder listing
 
 Refresh tokens rotate on use: a rotated HOTMAIL_REFRESH_TOKEN is written
 back to the env file (0600 preserved). Re-vault periodically so the
-vault copy doesn't go stale (secrets-vault refresh is a manual step).
+vault copy doesn't go stale (secrets-vault refresh is a manual step —
+tracked on card hotmail-refresh-token-vault-drift).
 """
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-ENV_FILE = Path(os.path.expanduser("~/.config/secrets/hotmail-mail.env"))
-STATE_DIR = Path(os.path.expanduser("~/.local/state/hotmail-mail"))
+ENV_FILE = Path(os.path.expanduser("~/.config/secrets/hotmail-graph.env"))
+STATE_DIR = Path(os.path.expanduser("~/.local/state/hotmail-graph"))
 TOKEN_CACHE = STATE_DIR / "token.json"
 
-DEFAULT_TENANT = "consumers"
+DEFAULT_TENANT = "common"
 DEFAULT_SCOPES = (
     "https://graph.microsoft.com/Mail.Read "
     "https://graph.microsoft.com/Mail.ReadWrite "
     "https://graph.microsoft.com/Mail.Send "
+    "https://graph.microsoft.com/Calendars.ReadWrite "
+    "https://graph.microsoft.com/Tasks.ReadWrite "
+    "https://graph.microsoft.com/Contacts.ReadWrite "
+    "https://graph.microsoft.com/Files.ReadWrite "
     "https://graph.microsoft.com/User.Read "
     "offline_access"
 )
 DEVICECODE_URL = "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/devicecode"
 TOKEN_URL = "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token"
 GRAPH_BASE = "https://graph.microsoft.com/v1.0"
-GRAPH_SCOPE_PREFIX = "https://graph.microsoft.com/"
+BANGKOK = timezone(timedelta(hours=7), "ICT")
 
-UA = "chaba-hotmail-mail/1.0"
+UA = "chaba-hotmail-graph/1.0"
 
 
 def load_env(path=ENV_FILE):
@@ -100,8 +116,11 @@ def _post(url, data):
             raise SystemExit(f"token endpoint HTTP {e.code}: {detail[:400]}")
 
 
-def _get_json(url, token):
-    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}", "User-Agent": UA})
+def _get_json(url, token, headers=None):
+    h = {"Authorization": f"Bearer {token}", "User-Agent": UA}
+    if headers:
+        h.update(headers)
+    req = urllib.request.Request(url, headers=h)
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             return json.loads(r.read())
@@ -124,6 +143,8 @@ def cmd_auth(args):
 
     dc = _post(DEVICECODE_URL.format(tenant=tenant),
                {"client_id": client_id, "scope": scopes})
+    if "device_code" not in dc:
+        raise SystemExit(f"devicecode request failed: {dc}")
     print(f"Open {dc['verification_uri']} and enter code: {dc['user_code']}",
           flush=True)
     deadline = time.time() + dc.get("expires_in", 900)
@@ -175,7 +196,7 @@ def get_access_token(env):
     if not client_id or not refresh:
         raise SystemExit(
             "missing HOTMAIL_CLIENT_ID/HOTMAIL_REFRESH_TOKEN — "
-            "run `hotmail-mail.py auth` first")
+            "run `hotmail-graph.py auth` first")
     tenant = env_get(env, "HOTMAIL_TENANT", DEFAULT_TENANT)
     resp = _post(TOKEN_URL.format(tenant=tenant), {
         "grant_type": "refresh_token",
@@ -189,10 +210,10 @@ def get_access_token(env):
     return resp["access_token"]
 
 
-def graph(env, path):
+def graph(env, path, headers=None):
     base = env_get(env, "HOTMAIL_GRAPH_BASE", GRAPH_BASE).rstrip("/")
     token = get_access_token(env)
-    return _get_json(f"{base}/{path.lstrip('/')}", token)
+    return _get_json(f"{base}/{path.lstrip('/')}", token, headers)
 
 
 def _fmt_msg(m):
@@ -205,12 +226,9 @@ def _fmt_msg(m):
             f"      id={m.get('id', '')}")
 
 
-def cmd_whoami(args):
-    me = graph(load_env(), "me?$select=id,displayName,mail,userPrincipalName")
-    print(json.dumps(me, indent=2))
+# ---- mail ---------------------------------------------------------------
 
-
-def cmd_list(args):
+def cmd_mail_list(args):
     env = load_env()
     params = {
         "$top": str(args.n),
@@ -221,23 +239,21 @@ def cmd_list(args):
         params["$filter"] = "isRead eq false"
     path = "me/mailFolders/" + urllib.parse.quote(args.folder) + "/messages?" \
         + urllib.parse.urlencode(params)
-    data = graph(env, path)
-    for m in data.get("value", []):
+    for m in graph(env, path).get("value", []):
         print(_fmt_msg(m))
 
 
-def cmd_search(args):
+def cmd_mail_search(args):
     env = load_env()
     q = urllib.parse.quote(f'"{args.query}"')
     path = ("me/messages?$search=" + q +
             "&$top=" + str(args.n) +
             "&$select=id,subject,from,receivedDateTime,isRead")
-    data = graph(env, path)
-    for m in data.get("value", []):
+    for m in graph(env, path).get("value", []):
         print(_fmt_msg(m))
 
 
-def cmd_read(args):
+def cmd_mail_read(args):
     env = load_env()
     msg = graph(env, "me/messages/" + urllib.parse.quote(args.message_id) +
                 "?$select=id,subject,from,toRecipients,ccRecipients,"
@@ -251,13 +267,103 @@ def cmd_read(args):
     print(f"Id:      {msg.get('id')}")
     print("-" * 60)
     if args.full:
-        # strip tags crudely for text bodies; HTML stays raw-ish
-        import re
         text = re.sub(r"<[^>]+>", " ", body)
         text = re.sub(r"\s+", " ", text)
         print(text[:args.chars])
     else:
         print(msg.get("bodyPreview", ""))
+
+
+# ---- shared -------------------------------------------------------------
+
+def cmd_whoami(args):
+    me = graph(load_env(), "me?$select=id,displayName,mail,userPrincipalName")
+    print(json.dumps(me, indent=2))
+
+
+def _dt_bkk(node):
+    """Graph dateTimeTimeZone node -> 'YYYY-MM-DD HH:MM ICT' (or raw if unparseable)."""
+    try:
+        dt = datetime.fromisoformat(node["dateTime"].replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(BANGKOK).strftime("%Y-%m-%d %H:%M")
+    except Exception:
+        return node.get("dateTime", "?")
+
+
+# ---- calendar -----------------------------------------------------------
+
+def cmd_calendar(args):
+    env = load_env()
+    now = datetime.now(timezone.utc)
+    start = now.strftime("%Y-%m-%dT%H:%M:%SZ")
+    end = (now + timedelta(days=args.days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    params = urllib.parse.urlencode({
+        "startDateTime": start,
+        "endDateTime": end,
+        "$orderby": "start/dateTime",
+        "$top": str(args.n),
+        "$select": "subject,start,end,location,isAllDay,webLink",
+    })
+    data = graph(env, "me/calendarView?" + params)
+    for ev in data.get("value", []):
+        s, e = ev.get("start", {}), ev.get("end", {})
+        when = (f"{_dt_bkk(s)}" if ev.get("isAllDay")
+                else f"{_dt_bkk(s)} -> {_dt_bkk(e)}")
+        loc = f"  @ {ev['location']['displayName']}" if ev.get("location", {}).get("displayName") else ""
+        print(f"{when}  {ev.get('subject', '(no subject)')}{loc}")
+
+
+# ---- tasks (To Do) ------------------------------------------------------
+
+def cmd_tasks(args):
+    env = load_env()
+    lists = graph(env, "me/todo/lists?$top=25").get("value", [])
+    for tl in lists:
+        tasks = graph(env,
+            f"me/todo/lists/{tl['id']}/tasks?$top=100"
+        ).get("value", [])
+        open_tasks = [t for t in tasks if t.get("status") != "completed"]
+        print(f"== {tl.get('displayName', '?')} ({len(open_tasks)} open / {len(tasks)})")
+        for t in open_tasks:
+            due = t.get("dueDateTime")
+            due_s = f"  due {_dt_bkk(due)}" if due else ""
+            print(f"   [{t.get('status', '?'):<11}] {t.get('title', '?')}{due_s}")
+
+
+# ---- contacts -----------------------------------------------------------
+
+def cmd_contacts(args):
+    env = load_env()
+    params = {"$top": str(args.n),
+              "$select": "displayName,emailAddresses,mobilePhone,homePhones,businessPhones"}
+    if args.query:
+        params["$search"] = f'"{args.query}"'
+    path = "me/contacts?" + urllib.parse.urlencode(params)
+    for c in graph(env, path).get("value", []):
+        emails = ", ".join(e.get("address", "") for e in c.get("emailAddresses", []))
+        phones = ", ".join(p for p in (c.get("mobilePhone"), c.get("homePhones"), c.get("businessPhones")) if p)
+        extra = "  " + "; ".join(x for x in [emails, phones] if x)
+        print(f"{c.get('displayName', '?')}{extra}")
+
+
+# ---- files (OneDrive) ---------------------------------------------------
+
+def cmd_files(args):
+    env = load_env()
+    path = args.path.strip("/")
+    base = "me/drive/root" + (f"/{urllib.parse.quote(path)}" if path else "") + "/children"
+    params = urllib.parse.urlencode({
+        "$top": str(args.n),
+        "$select": "name,size,lastModifiedDateTime,folder,file",
+        "$orderby": "name",
+    })
+    for item in graph(env, base + "?" + params).get("value", []):
+        kind = "dir " if "folder" in item else "file"
+        size = item.get("size", 0)
+        size_s = f"{size/1024:.0f}K" if size < 1024*1024 else f"{size/1024/1024:.1f}M"
+        print(f"{kind} {item.get('name', '?'):<50} {size_s:>8}  {item.get('lastModifiedDateTime', '')[:10]}")
 
 
 def main():
@@ -270,22 +376,39 @@ def main():
 
     sub.add_parser("whoami", help="GET /me").set_defaults(fn=cmd_whoami)
 
-    l = sub.add_parser("list", help="list messages")
+    l = sub.add_parser("mail-list", help="list messages")
     l.add_argument("--unread", action="store_true")
     l.add_argument("-n", type=int, default=10)
     l.add_argument("--folder", default="inbox")
-    l.set_defaults(fn=cmd_list)
+    l.set_defaults(fn=cmd_mail_list)
 
-    s = sub.add_parser("search", help="full-text search")
+    s = sub.add_parser("mail-search", help="full-text search")
     s.add_argument("query")
     s.add_argument("-n", type=int, default=10)
-    s.set_defaults(fn=cmd_search)
+    s.set_defaults(fn=cmd_mail_search)
 
-    r = sub.add_parser("read", help="read one message")
+    r = sub.add_parser("mail-read", help="read one message")
     r.add_argument("message_id")
     r.add_argument("--full", action="store_true", help="body text, not just preview")
     r.add_argument("--chars", type=int, default=4000)
-    r.set_defaults(fn=cmd_read)
+    r.set_defaults(fn=cmd_mail_read)
+
+    c = sub.add_parser("calendar", help="upcoming events")
+    c.add_argument("--days", type=int, default=14)
+    c.add_argument("-n", type=int, default=25)
+    c.set_defaults(fn=cmd_calendar)
+
+    sub.add_parser("tasks", help="To Do lists + open tasks").set_defaults(fn=cmd_tasks)
+
+    ct = sub.add_parser("contacts", help="list/search contacts")
+    ct.add_argument("query", nargs="?")
+    ct.add_argument("-n", type=int, default=25)
+    ct.set_defaults(fn=cmd_contacts)
+
+    f = sub.add_parser("files", help="OneDrive folder listing")
+    f.add_argument("--path", default="/")
+    f.add_argument("-n", type=int, default=50)
+    f.set_defaults(fn=cmd_files)
 
     args = p.parse_args()
     args.fn(args)
