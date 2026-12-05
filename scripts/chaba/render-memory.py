@@ -185,7 +185,7 @@ def run_query(q, repo_root, errors, warnings):
     return lines
 
 
-def run_source(src, render_dir, repo_root, errors):
+def run_source(src, render_dir, repo_root, errors, warnings):
     kind = src.get("kind")
     if kind == "inline":
         return [l for l in src.get("text", "").splitlines() if l.strip()]
@@ -193,6 +193,9 @@ def run_source(src, render_dir, repo_root, errors):
         path = os.path.expanduser(src.get("file", ""))
         try:
             text = open(path, "r", encoding="utf-8", errors="replace").read()
+        except FileNotFoundError:
+            warnings.append(f"rolling-log {src.get('file')}: missing — section renders empty")
+            return []
         except OSError as e:
             errors.append(f"rolling-log {src.get('file')}: {e}")
             return []
@@ -348,7 +351,7 @@ def render_profile(cfg, profile_name, profile, repo_root, render_dir, report):
         if isinstance(sources, dict):
             sources = [sources]
         for src in sources or []:
-            lines.extend(run_source(src, render_dir, repo_root, report["errors"]))
+            lines.extend(run_source(src, render_dir, repo_root, report["errors"], report["warnings"]))
         lines = [resolve_ssot_refs(l, repo_root, _cache, report["errors"]) for l in lines]
         lim = s.get("limits", {})
         kept, truncated = apply_budget(lines, lim.get("soft"), lim.get("hard"))
