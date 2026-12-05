@@ -1,7 +1,7 @@
 id: ollama-kvquant-fleet-rollout
 title: Roll OLLAMA_FLASH_ATTENTION + KV_CACHE_TYPE=q8_0 to idc02, tony-dell, tony-omen
 column: doing
-updated: 2026-12-05 09:49
+updated: 2026-12-05 09:54
 brief: KV-quant A/B on idc03 verdict KEEP (memory win, no decode regression). Extend the same env pair to the other
   three ollama_hosts via ollama-tune.yml's gated apply, bench-gated per host.
 priority: medium
@@ -75,5 +75,9 @@ comms:
     primer injected 8 lesson(s): systemd drop-ins ; [fleet-health-check-playbook] DONE 2026-12-02 — committed 3e7bd7817ff
     on master.; `systemctl show -p Environment` does NOT reflect quadlet container env — verify ; systemd drop-ins
     override quadlet Environment= — check `syste'
+- at: 2026-12-05 09:54
+  from: devin
+  text: 'dispatch started on tony-dell. Plan: (1) verify kv-quant revert path before any apply, (2) baseline model-speed+embed
+    per host, (3) gated apply per host, (4) after-bench + keep/revert per host. kk-mac excluded per card.'
 claim:
   since: 2026-12-05 09:48
