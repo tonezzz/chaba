@@ -1,0 +1,46 @@
+id: superseded-branch-audit-content-diff-vs-552ebf
+title: superseded-branch audit — content-diff vs master, not just rev-count (dispatch-merged-branch-prune gap)
+column: backlog
+updated: 2026-12-05 13:29
+priority: low
+tags:
+- git
+- hygiene
+- audit
+- dispatch
+spec: 'SUPERSEDED-BRANCH AUDIT — close the gap in dispatch-merged-branch-prune (scheduled, done).
+
+
+  GAP (verified 2026-12-05): the prune keys on MERGED status (rev-count / branch --merged). A branch like chaba-wt-nemotron-offload
+  was ahead=1 unmerged BUT its only commit''s content was already in master via a different PR (PR #297) — rev-count
+  says ''unmerged'', content-diff says ''superseded''. Such branches slip through every prune cycle forever. ~17
+  unmerged branches exist on dell alone, mostly old experiments.
+
+
+  SCOPE: scripts/ops/superseded-branch-audit.py (or extend existing prune script) — per repo per host: for each
+  unmerged branch/worktree, compute content-diff vs master (git cherry / patch-id equivalence or diff of merge-base..branch
+  vs master). Classify: merged | superseded-by-content | genuinely-unmerged | dirty-worktree. Report-only first:
+  reports/branch-audit/latest.json + digest listing superseded candidates with evidence (which PR/commit superseded).
+
+
+  PHASE 2 (separate approval): extend dispatch-wt-clean / prune jobs to auto-remove superseded-clean branches —
+  same gates as existing prune (clean tree, 0 unmerged commits by CONTENT not rev-count, not protected, not referenced
+  by running process).
+
+
+  CONSTRAINTS: read-only phase 1; never touch branches with uncommitted changes or running-process references; macOS
+  paths handled; weekly cadence alongside dispatch-merged-branch-prune.'
+action:
+  type: dispatch
+  status: queued
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-05 13:29
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-05 13:29
+  from: devin
+  text: card captured via board-api
+ref: AUD-1806

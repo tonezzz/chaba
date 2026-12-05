@@ -1,0 +1,26 @@
+id: nest-worker-cache-ttl-policy-121g-across-8ae42b
+title: nest-worker cache TTL policy — 121G across con01+omen needs retention decision
+column: backlog
+updated: 2026-12-05 13:29
+priority: medium
+tags:
+- capacity
+- decision
+- nest-worker
+spec: "NEST-WORKER CACHE TTL — DECISION NEEDED (surfaced by AUD-1787 home-catalog depth-2, 2026-12-05).\n\nDATA:
+  ~/.cache/nest-worker = 71G on con01 + 50G on omen = 121G combined. Breakdown: img-gen-bench 31G, devnest-qwen3-8b-hf-prestage
+  28G, scratch-cls-Photos 12G, takeout staging dirs. These are job workspaces left behind by completed nest/devnest
+  jobs — no TTL exists today.\n\nDECISION (Tony's call — options with recommendation):\n  a) TTL sweep job — nightly/weekly
+  job deletes nest-worker entries older than N days (recommend N=14d, jobs rarely re-read old workspaces; verify
+  no running job holds the dir first via process-catalog cross-ref)\n  b) Size cap — keep newest X GB, evict LRU
+  beyond cap\n  c) Manual-only — leave as-is, rely on home-catalog reports to watch growth\n  d) Per-job-type policy
+  — bench/staging dirs short TTL, model prestage dirs longer\n\nRECOMMENDATION: (a) 14d TTL + exclude dirs referenced
+  by running processes — simplest, matches dispatch-wt-clean's retain-7d precedent. Deliverable once decided: ansible
+  task or ssot.jobs.yml job + report of what WOULD be deleted (--check first).\n\nCONTEXT: pairs with AUD-1800 fs-catalog
+  phase-2 (data-tier tagging will classify nest-worker cache entries); MEM-1795 shows the gated-delete precedent
+  (time-gate + pre-flight + emergency clause)."
+ref: OPS-1805
+comms:
+- at: 2026-12-05 13:29
+  from: devin
+  text: card captured via board-api
