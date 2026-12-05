@@ -71,6 +71,19 @@
       changed_when: false
       failed_when: false
 
+    - name: Collect systemd show properties
+      ansible.builtin.shell: |
+        set -uo pipefail
+        {{ _systemctl_cmd }} show {{ unit }} --no-pager \
+          -p Id -p ActiveState -p SubState -p Result -p ExecMainStatus \
+          -p ExecMainCode -p ExecStart -p MainPID -p NRestarts -p UnitFileState \
+          -p LoadState -p FragmentPath -p ExecMainStartTimestamp -p ExecMainExitTimestamp 2>&1 | tail -60
+      args:
+        executable: /bin/bash
+      register: svc_show
+      changed_when: false
+      failed_when: false
+
     - name: Profile - pytest suite preflight
       ansible.builtin.shell: |
         set -uo pipefail
@@ -149,6 +162,42 @@
       ansible.builtin.set_fact:
         _failure_lines: "{{ (svc_journal.stdout_lines | default([]))[-60:] }}"
         evidence_status: "{{ 'failed' if (svc_status.rc | int) != 0 else 'ok' }}"
+        _show_text: "{{ svc_show.stdout | default('') }}"
+        _show_result: >-
+          {{
+            (svc_show.stdout_lines | default([])
+             | select('match', '^Result=')
+             | list | last | default('Result=unknown'))
+            | regex_replace('^Result=', '')
+          }}
+        _show_exec_status: >-
+          {{
+            (svc_show.stdout_lines | default([])
+             | select('match', '^ExecMainStatus=')
+             | list | last | default('ExecMainStatus='))
+            | regex_replace('^ExecMainStatus=', '')
+          }}
+        _show_exec_code: >-
+          {{
+            (svc_show.stdout_lines | default([])
+             | select('match', '^ExecMainCode=')
+             | list | last | default('ExecMainCode='))
+            | regex_replace('^ExecMainCode=', '')
+          }}
+        _show_active: >-
+          {{
+            (svc_show.stdout_lines | default([])
+             | select('match', '^ActiveState=')
+             | list | last | default('ActiveState='))
+            | regex_replace('^ActiveState=', '')
+          }}
+        _show_sub: >-
+          {{
+            (svc_show.stdout_lines | default([])
+             | select('match', '^SubState=')
+             | list | last | default('SubState='))
+            | regex_replace('^SubState=', '')
+          }}
 
     - name: Compute evidence summary
       ansible.builtin.set_fact:
@@ -156,7 +205,8 @@
           {{
             (
               (_failure_lines | default([]))
-              | reject('search', 'journal has been rotated since unit was started|Consumed .* CPU time|Deactivated successfully')
+              | reject('search', 'journal has been rotated since unit was started|No entries')
+              | reject('search', 'No journal files were found|Consumed .* CPU time|Deactivated successfully')
               | reject('search', 'Starting .*\.service|Started .*\.service\b|Stopped .*\.service\b|Finished .*\.service\b')
               | select('search', 'Traceback|[A-Za-z_]+Error:|[A-Za-z_]+Exception:|AssertionError')
               | list | last | default('')
@@ -165,7 +215,8 @@
             | default(
                 (
                   (_failure_lines | default([]))
-                  | reject('search', 'journal has been rotated since unit was started|Consumed .* CPU time|Deactivated successfully')
+                  | reject('search', 'journal has been rotated since unit was started|No entries')
+              | reject('search', 'No journal files were found|Consumed .* CPU time|Deactivated successfully')
                   | reject('search', 'Starting .*\.service|Started .*\.service\b|Stopped .*\.service\b|Finished .*\.service\b')
                   | select('search', 'input/output error|I/O error|TimeoutError|timed out|Connection refused|No route to host')
                   | list | last | default('')
@@ -176,7 +227,8 @@
             | default(
                 (
                   (_failure_lines | default([]))
-                  | reject('search', 'journal has been rotated since unit was started|Consumed .* CPU time|Deactivated successfully')
+                  | reject('search', 'journal has been rotated since unit was started|No entries')
+              | reject('search', 'No journal files were found|Consumed .* CPU time|Deactivated successfully')
                   | reject('search', 'Starting .*\.service|Started .*\.service\b|Stopped .*\.service\b|Finished .*\.service\b')
                   | select('search', 'FAILED|Failed with result|Failed to start|exit-code|status=1/FAILURE|Main process exited')
                   | list | last | default('')
@@ -187,14 +239,29 @@
             | default(
                 (
                   (_failure_lines | default([]))
-                  | reject('search', 'journal has been rotated since unit was started|Consumed .* CPU time|Deactivated successfully')
+                  | reject('search', 'journal has been rotated since unit was started|No entries')
+              | reject('search', 'No journal files were found|Consumed .* CPU time|Deactivated successfully')
                   | reject('search', 'Starting .*\.service|Started .*\.service\b|Stopped .*\.service\b|Finished .*\.service\b')
                   | list | last | default('')
                 ),
                 true
               )
             | trim
-            | default((svc_status.stdout_lines | default(['no status output']) | last), true)
+            | default(
+                (
+                  'systemd: ActiveState=' ~ (_show_active | default('')) ~
+                  ' SubState=' ~ (_show_sub | default('')) ~
+                  ' Result=' ~ (_show_result | default('')) ~
+                  ' ExecMainStatus=' ~ (_show_exec_status | default('')) ~
+                  ' ExecMainCode=' ~ (_show_exec_code | default(''))
+                ) if ((_show_result | default('')) not in ['', 'success', 'unknown'] or (_show_active | default('')) in ['failed', 'inactive'])
+                else (
+                  svc_status.stdout_lines | default(['no status output'])
+                  | reject('search', '^\s*$|-- No entries --')
+                  | list | last | default('no status output')
+                ),
+                true
+              )
             | trim
           }}
 
@@ -224,6 +291,7 @@
               _failure_text is search('TimeoutError:|socket.timeout|timed out|504 Gateway Time-out|Connection refused')
               or _failure_text is search('No route to host|Temporary failure in name resolution|mddb .*failed|request failed')
               or (_profile_blob is search('mddb_health') and _profile_blob is search('"ok": false') and (svc_status.rc | int) != 0)
+              or (_show_result | default('')) in ['timeout', 'start-limit-hit', 'watchdog']
             )
             else 'config-drift' if (
               _failure_text is search('missing from tree|content differs|drift')
@@ -239,6 +307,7 @@
             else 'medium' if (
               _failure_text is search('TimeoutError:|socket.timeout|timed out|504|Connection refused|No route to host|missing from tree')
               or (_profile_blob is search('"ok": false'))
+              or (_show_result | default('')) in ['timeout', 'start-limit-hit', 'watchdog', 'exit-code', 'signal', 'core-dump']
             )
             else 'low'
           }}
@@ -281,6 +350,18 @@
                      | list | length) | string
                   ) ~ ' timer line(s)',
                   'evidence': _systemctl_cmd ~ ' list-timers ' ~ (unit | regex_replace('\\.service$', '.timer'))
+                },
+                {
+                  'id': 'systemd_show',
+                  'ok': (_show_result | default('unknown')) in ['success', '0', ''],
+                  'detail': (
+                    'ActiveState=' ~ (_show_active | default('')) ~
+                    ' SubState=' ~ (_show_sub | default('')) ~
+                    ' Result=' ~ (_show_result | default('')) ~
+                    ' ExecMainStatus=' ~ (_show_exec_status | default('')) ~
+                    ' ExecMainCode=' ~ (_show_exec_code | default(''))
+                  ),
+                  'evidence': _systemctl_cmd ~ ' show ' ~ unit ~ ' -p Result,ExecMainStatus,...'
                 }
               ] + (profile_checks | default([]))
             }}
