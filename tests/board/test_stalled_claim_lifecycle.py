@@ -305,6 +305,27 @@ class BoardApiLifecycleTest(unittest.TestCase):
         self.assertEqual(c["action"]["status"], "queued")
         self.assertEqual(c["action"]["attempts"], 0)
 
+    def test_queue_on_verified_card_gets_fresh_budget(self):
+        # A verified card's attempts belong to the cycle that already
+        # delivered — re-queueing it is new work and must not inherit
+        # the spent budget. Without the reset every re-queue of an
+        # auto-closed card parked at cap until a manual do=retry
+        # (kanban-selftest-71c594: ~20 refused re-queues
+        # 2026-12-03→05 on a merge-sweep-verified card).
+        c = {"id": "lc-q-verified", "column": "done", "comms": [],
+             "action": {"type": "dispatch", "status": "done",
+                        "attempts": 2, "verified": True,
+                        "runner": "tony-dell", "task_id": "t-1"},
+             "auto_close": {"by": "merge-sweep",
+                            "at": "2026-12-05 03:30"}}
+        msg = self.api.do_action(c, "queue", "tony")
+        a = c["action"]
+        self.assertEqual(a["status"], "queued")
+        self.assertEqual(a["attempts"], 0)
+        self.assertNotIn("verified", a)
+        self.assertEqual(c["column"], "backlog")
+        self.assertNotIn("parked at attempt cap", msg)
+
 
 class DispatchLifecycleTest(unittest.TestCase):
     @classmethod
