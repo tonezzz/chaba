@@ -1,7 +1,7 @@
 id: kanban-selftest-71c594
 title: kanban-selftest
-column: doing
-updated: 2026-12-05 16:22
+column: done
+updated: 2026-12-05 16:45
 priority: medium
 note: Created via user request to queue kanban-selftest
 ref: KNB-1540
@@ -843,9 +843,52 @@ comms:
 - at: 2026-12-05 16:22
   from: tony-dell
   text: claimed
+- at: 2026-12-05 16:32
+  from: devin
+  text: 'self-test attempt 10 progress: loop evidence verified (claim 16:22, /queue heartbeat fresh, comms round-trip).
+    Found+fixing residual in close_out: run 9 reported "no session repo" AFTER merge-sweep had already landed+GCd
+    the branch — close_out now checks durable landed evidence (outcome doc / tid-branch commit on origin/<base>)
+    before declaring unmerged; clean-exit-but-nothing-landed gets an explicit warning. 4 new tests in test_dispatch_close_out.py;
+    smoke gate running.'
+- at: 2026-12-05 16:36
+  from: devin
+  text: 'self-test PASS (run 10, tony-dell): re-queue 16:17 -> classify -> tony-dell claim 16:22 (idc02/mn01/con01
+    deferred) -> dispatch 16:23 -> /queue heartbeat fresh -> comms round-trip ok. FIX on dispatch branch 44597db7d80:
+    close_out no longer reports "no session repo" when merge-sweep already landed+GCd the session — new _gc_landed_verdict
+    checks origin/<base> for the outcome doc / branch-named merge commit; clean-exit-but-unlanded now warns explicitly.
+    4 new tests; 432 smoke-gate tests pass. Deliv'
+- at: 2026-12-05 16:41
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691205-162303-kanban-selftest-created-via-us/transcript.json | devin-task-25691205-162303-kanban-selftest-crea'
+- at: 2026-12-05 16:41
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 16:41
+  from: chaba
+  text: banked 2 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 16:41
+  from: chaba
+  text: pushed dispatch/25691205-162303-kanban-selftest-created-via-us to origin
+- at: 2026-12-05 16:41
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_answer_sweep.py tests/board/test_wiki_exten
+- at: 2026-12-05 16:41
+  from: chaba
+  text: auto-merged 93d6019a (dispatch/25691205-162303-kanban-selftest-created-via-us) → origin/master
+- at: 2026-12-05 16:41
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-162303-kanban-selftest-created-via-us,
+    branch dispatch/25691205-162303-kanban-selftest-created-via-us'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   attempts: 2
@@ -854,13 +897,14 @@ action:
     session_gone: 2026-12-01 20:13
     no_repo: 2026-12-02 19:02
   last_failure: attempt cap reached (2/2) — /action do=retry re-arms it
-  result: 'exit=0 ntainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691205-135209-kanban-selftest-created-via-us.service:
-    Consumed 4min 18.582s CPU time over 11min 53.736s wall clock time, 1.2G memory peak, 661M memory swap peak.'
+  result: 'exit=0 /25691205-162303-kanban-selftest-created-via-us/transcript.json | devin-task-25691205-162303-kanban-selftest-created-via-us.service:
+    Consumed 3min 15.715s CPU time over 14min 24.708s wall clock time, 1G memory peak, 484.2M memory swap peak.'
   runner: tony-dell
+  verified: true
 claim:
   since: 2026-12-05 16:22
 review_kind: verify
 auto_close:
   by: merge-sweep
-  at: 2026-12-05 03:30
-  note: verified — exit_code=0; outcome doc dispatch-outcome-25691205-031854-kanban-selftest-created-via-us.md
+  at: 2026-12-05 16:45
+  note: verified — evidence checks green, closing itself

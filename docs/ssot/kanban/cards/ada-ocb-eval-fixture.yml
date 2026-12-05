@@ -1,0 +1,49 @@
+id: ada-ocb-eval-fixture
+title: OCB eval fixture — permanent board-card probe target (never archive)
+column: done
+updated: 2026-12-05 16:52
+brief: Permanent fixture card for the ada-ocb answer-quality eval (tests/eval_ocb/cases.yml probes ada_status /
+  ada_card_context / ada_preflight against it every 6h on idc02). It sits in done with one deliberately-unanswered
+  request — that open request is the archive-done cap-sweep exemption. Do not answer the request or move the card;
+  the eval fails if it leaves /cards. Third fixture-rot incident 2026-12-05 (ADA-0172/ADA-0174, ADA-1110) — this
+  card is the un-archivable replacement.
+priority: low
+tags:
+- ada-ocb
+- eval
+- fixture
+spec: 'Fixture card for scripts/ocb-eval.py (ada-ocb-eval.service on idc02, 6-hourly). tests/eval_ocb/cases.yml
+  card-status-real-ref, card-context-pack and preflight-gates-readonly resolve this card through bridge find_card()
+  and assert on its status/context-pack/preflight output.
+
+
+  Archive-immunity contract: column=done keeps it out of dispatch lanes; action.verified is unset so the verified
+  archive pass skips it; the permanently-open request below keeps the cap pass and board-api do_archive(cap=true)
+  skipping it. If this card is ever archived or its request answered, the eval fixture rots again — repoint cases.yml
+  to a new permanent fixture in the same commit.'
+action:
+  type: manual
+ref: ADA-1837
+comms:
+- at: 2026-12-05 16:52
+  from: devin
+  text: created as the permanent un-archivable eval fixture (card ada-ocb-eval-fixture-rot-repoint-cases-y-07e0f5
+    / ADA-1836)
+- at: 2026-12-05 16:52
+  from: devin
+  text: 'raised request archive-guard-keep-open: PERMANENT FIXTURE — do not answer. This unanswered request is the
+    archive-done cap-sweep exemption: cap archive skips ca'
+requests:
+- id: archive-guard-keep-open
+  ask: 'PERMANENT FIXTURE — do not answer. This unanswered request is the archive-done cap-sweep exemption: cap
+    archive skips cards with unanswered requests, and action.verified is unset so the verified pass skips it too.
+    Answering this request removes the exemption — the next over-cap sweep archives the card and ada-ocb-eval fails
+    on card-status-real-ref / card-context-pack / preflight-gates-readonly (third fixture-rot incident, 2026-12-05).
+    Only retire together with tests/eval_ocb/cases.yml.'
+  status: open
+  at: 2026-12-05 16:52
+  from: devin
+  to: devin
+  options:
+  - keep-open — fixture stays as-is
+  - retire — remove fixture and repoint eval cases

@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-runner-tools-converge
 title: Timer runner-tools-converge on tony-dell failing
 column: backlog
-updated: 2026-12-05 16:17
+updated: 2026-12-05 16:38
 priority: high
 tags:
 - timer-alert
@@ -57,6 +57,16 @@ comms:
   text: '[reopened — condition recurred] Last run (12-05 16:07) of `runner-tools-converge.service` on `tony-dell`
     result=exit-code — investigate journal: `journalctl --user -u runner-tools-converge.service` on the host. See
     CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-05 16:27
+  from: devin
+  text: '[still suspicious] Last run (12-05 16:07) of `runner-tools-converge.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u runner-tools-converge.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-05 16:38
+  from: devin
+  text: '16:40 triage: first fleet check after OPS-1431 re-arm (16:07). Check mode found drift on >=1 host — exit
+    1 is the drift detector working, not a script failure. fleet-check.txt already tmp-cleaned so per-host diff
+    is gone; next converge pass re-detects. mn01 was correctly excluded (active dispatch). No action needed unless
+    drift persists across runs — then it''s a real runner-tools drift to fix.'
 spec: Investigate the failure of `runner-tools-converge.service` on host `tony-dell` which resulted in an exit-code
   on 11-27 00:02. Inspect the systemd user journal using `journalctl --user -u runner-tools-converge.service` on
   `tony-dell` and reference the CMS card `timer-timeline-tony-dell`. Resolve the underlying error causing the non-zero

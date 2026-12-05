@@ -2592,6 +2592,67 @@ def _landed_result(out: dict, m: dict, branch: str,
     return out
 
 
+def _gc_landed_verdict(s: dict) -> tuple:
+    """(verdict, base_ref) — did a ref-GC'd session's work reach
+    origin/<base>? Returns 'merged' | 'unlanded' | 'unknown'.
+
+    merge-sweep can land the branch and collect worktree+branch before
+    close-out runs (kanban-selftest-71c594 run 9, 2026-12-05: exit=0,
+    'no session repo … close will block until merged', yet the merge
+    was already on origin/master). session() then resolves no
+    repo_root, so the durable landed signals that survive ref GC are
+    checked instead: the per-session outcome doc on base, or a base
+    commit whose message names the task id (every merge path embeds
+    the branch name, which contains the tid).
+
+    'unlanded' requires the unit's exit_code == 0 — a clean exit with
+    no landed evidence means the work is genuinely gone. A missing
+    exit_code (killed unit, non-devin executor) stays 'unknown' so the
+    caller keeps the old benign skip rather than crying wolf."""
+    tid = s.get("task_id") or ""
+    if not tid:
+        return "unknown", None
+    meta = task_meta(tid)
+    repo_name = s.get("repo_name") or str(meta.get("repo") or "")
+    ent = repos().get(canon_repo(repo_name))
+    cands = [ent["path"]] if ent else [e["path"] for e in repos().values()]
+    default = (s.get("default_branch") or meta.get("default_branch")
+               or (ent or {}).get("default_branch") or "master")
+    doc = f"dispatch-outcome-{tid}.md"
+    branch = s.get("branch") or f"dispatch/{tid}"
+    saw_base = None
+    for cand in cands:
+        root = Path(cand)
+        if not root.is_dir():
+            continue
+        base_ref = f"origin/{default}"
+        # freshen — merge-sweep lands on origin and the local
+        # remote-tracking ref can lag the repo-sync cadence
+        f = sh(["git", "-C", str(root), "fetch", "-q", "origin", default],
+               timeout=45)
+        if f.returncode != 0 or not _rev_parse(root, base_ref):
+            continue
+        saw_base = base_ref
+        if _rev_parse(root, f"{base_ref}:{doc}"):
+            return "merged", base_ref
+        # merge commits embed the branch name ("Merge branch
+        # 'dispatch/<tid>'") — grep the full branch, never the bare
+        # tid: a short/absent tid like 'gone' substring-matches
+        # unrelated history
+        r = sh(["git", "-C", str(root), "log", "-1", "--format=%H",
+                f"--grep={branch}", base_ref], timeout=30)
+        if r.returncode == 0 and r.stdout.strip():
+            return "merged", base_ref
+    if saw_base is None:
+        return "unknown", None
+    try:
+        exited_zero = (dispatch_dir() / "tasks" / tid / "exit_code") \
+            .read_text().strip() == "0"
+    except Exception:
+        exited_zero = False
+    return ("unlanded" if exited_zero else "unknown"), saw_base
+
+
 def close_out(card: dict) -> dict:
     """Dispatch close-out merge step. Consumed by close_out_notes().
 
@@ -2615,7 +2676,19 @@ def close_out(card: dict) -> dict:
     # reachable — repo-agnostic corpus, best-effort, never gates.
     out["lesson_bank"] = bank_outcome_lessons(card, s)
     if not s.get("repo_root"):
-        out.update(skipped=f"no session repo for {s['task_id'] or '?'}")
+        # refs may be GC'd because merge-sweep already landed the work —
+        # check origin/<base> evidence before declaring it unmerged
+        verdict, vbase = _gc_landed_verdict(s)
+        if verdict == "merged":
+            out.update(merged=True, noop=True,
+                       note=f"session refs GC'd — landed work already on "
+                            f"{vbase}")
+        elif verdict == "unlanded":
+            out.update(skipped="session refs gone (worktree+branch) and "
+                                f"no merge/outcome-doc evidence on {vbase}"
+                                " — exited 0 but work may be unmerged")
+        else:
+            out.update(skipped=f"no session repo for {s['task_id'] or '?'}")
         return out
     # 1. checkpoint — enforce the session-end commit sessions half-do
     wt = s["worktree"]

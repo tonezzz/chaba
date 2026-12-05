@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-embed-bench
 title: Timer ada-embed-bench on idc03 failing
 column: backlog
-updated: 2026-12-05 16:04
+updated: 2026-12-05 16:39
 priority: high
 tags:
 - timer-alert
@@ -344,6 +344,10 @@ comms:
     still requires GEMINI_API_KEY + OPENROUTER_API_KEY; mddb-gemini.env provides GEMINI_API_KEY_PAID (renamed) +
     LITELLM_KEY/LITELLM_URL. The OR leg was retired post-LiteLLM-revert — job needs spec update (gateway leg via
     LITELLM_* or retire) not just env repa'
+- at: 2026-12-05 16:39
+  from: devin
+  text: '16:45 triage: the cited failure predates the merged HEAD-check fix. Unit currently Result=success ExecMainStatus=0;
+    no run since 15:00. Next scheduled timer run is the real verify — leaving open.'
 spec: Investigate the failure of `ada-embed-bench.service` on host `idc03` following the mddb-embed runaway window.
   The runner must check the journal logs via `journalctl --user -u ada-embed-bench.service` on idc03 and verify
   the status of the next scheduled run. The done-condition is confirmed recovery of the timer service on idc03 based

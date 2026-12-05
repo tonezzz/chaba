@@ -321,6 +321,109 @@ class Case(unittest.TestCase):
         notes = dr.close_out_notes(res)
         self.assertTrue(any("push rejected" in n for n in notes), notes)
 
+    # ------------------------------------------- GC'd-after-merge verdict
+    # kanban-selftest-71c594 run 9 (2026-12-05): merge-sweep landed the
+    # branch and collected worktree+branch BEFORE close-out ran —
+    # session() resolved no repo_root and close_out reported 'no
+    # session repo … close will block until merged' even though the
+    # merge was already on origin/master. _gc_landed_verdict checks the
+    # durable evidence that survives ref GC: the per-session outcome
+    # doc on base, or a base commit naming the task id.
+
+    def _gc_session_refs(self) -> None:
+        """Simulate merge-sweep GC: worktree + branch gone; repos.conf
+        maps 'chaba' -> self.main so session()/verdict resolve it."""
+        r = git(self.main, "worktree", "remove", "--force", str(self.wt))
+        assert r.returncode == 0, r.stderr
+        r = git(self.main, "branch", "-D", f"dispatch/{TID}")
+        assert r.returncode == 0, r.stderr
+        (self.tmp / "dispatch" / "repos.conf").write_text(
+            f"chaba {self.main} master\n")
+
+    def _sweep_merge(self, with_doc: bool = True) -> None:
+        """A board-host clone lands the session head on origin/master,
+        like merge-sweep does — self.main's origin/master stays stale
+        until the verdict's freshen fetch."""
+        if with_doc:
+            commit(self.wt, f"dispatch-outcome-{TID}.md",
+                   "outcome\n", "outcome doc")
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        sweep = self.tmp / "sweep"
+        r = subprocess.run(["git", "clone", "-q", str(self.origin),
+                            str(sweep)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        r = git(sweep, "fetch", "-q", str(self.wt), "HEAD")
+        assert r.returncode == 0, r.stderr
+        r = git(sweep, "merge", "--no-ff", "-m",
+                f"Merge branch 'dispatch/{TID}'", "FETCH_HEAD")
+        assert r.returncode == 0, r.stderr
+        r = git(sweep, "push", "-q", "origin", "master")
+        assert r.returncode == 0, r.stderr
+        # sanity: self.main really is stale
+        r = git(self.main, "merge-base", "--is-ancestor",
+                git(self.wt, "rev-parse", "HEAD").stdout.strip(),
+                "origin/master")
+        self.assertNotEqual(r.returncode, 0)
+
+    def test_gc_after_merge_reports_merged(self):
+        self._sweep_merge(with_doc=True)
+        (self.tmp / "dispatch" / "tasks" / TID / "exit_code") \
+            .write_text("0\n")
+        self._gc_session_refs()
+
+        res = dr.close_out(self.card)
+
+        self.assertTrue(res.get("merged"), res)
+        self.assertTrue(res.get("noop"), res)
+        self.assertIn("GC'd", res.get("note") or "")
+        notes = dr.close_out_notes(res)
+        self.assertFalse(any("auto-merge not done" in n
+                             for n in notes), notes)
+
+    def test_gc_merged_via_tid_commit_grep_no_doc(self):
+        # no outcome doc on base — the log --grep on the tid inside the
+        # merge message is the surviving evidence
+        self._sweep_merge(with_doc=False)
+        (self.tmp / "dispatch" / "tasks" / TID / "exit_code") \
+            .write_text("0\n")
+        self._gc_session_refs()
+
+        res = dr.close_out(self.card)
+
+        self.assertTrue(res.get("merged"), res)
+        self.assertTrue(res.get("noop"), res)
+
+    def test_gc_unlanded_clean_exit_warns(self):
+        # exited 0 but nothing reached origin — refs gone means the
+        # work is genuinely lost; say so instead of the benign skip
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        (self.tmp / "dispatch" / "tasks" / TID / "exit_code") \
+            .write_text("0\n")
+        self._gc_session_refs()
+
+        res = dr.close_out(self.card)
+
+        self.assertFalse(res.get("merged"), res)
+        self.assertIn("may be unmerged", res.get("skipped") or "")
+        notes = dr.close_out_notes(res)
+        self.assertTrue(any("auto-merge not done" in n
+                            and "may be unmerged" in n
+                            for n in notes), notes)
+
+    def test_gc_no_exit_code_stays_unknown(self):
+        # killed unit — no exit_code means we can't distinguish lost
+        # work from a session that never produced any; keep the old
+        # benign skip rather than false-alarm
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        self._gc_session_refs()
+
+        res = dr.close_out(self.card)
+
+        self.assertFalse(res.get("merged"), res)
+        self.assertTrue(
+            (res.get("skipped") or "").startswith("no session repo"),
+            res)
+
     def test_real_conflict_reports_paths(self):
         commit(self.wt, "file.txt", "session\n", "session change")
         commit(self.main, "file.txt", "upstream\n", "upstream change")

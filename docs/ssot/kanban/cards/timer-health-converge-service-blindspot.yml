@@ -1,7 +1,7 @@
 id: timer-health-converge-service-blindspot
 title: timer-health-converge probes only .timer units — job failures land on .service, invisible to it
-column: doing
-updated: 2026-12-05 16:14
+column: done
+updated: 2026-12-05 16:30
 brief: 'Found 2026-12-05 during timer-alert coverage sweep: playbook probes ''systemctl list-units --type=timer
   --state=failed'' but timer-triggered job failures mark the .service unit failed while the .timer stays active
   — so the converge playbook saw ZERO failures while idc02/idc03 had 15+ failed .service units (mddb-embed outage
@@ -68,13 +68,82 @@ comms:
   from: devin
   text: Investigating on mn01 worktree. Found playbook still probes only system-scope --type=timer and relies on
     shell tasks that check mode skips; I will patch probe/check-mode and document the fix here.
+- at: 2026-12-05 16:23
+  from: devin
+  text: Fixed on dispatch branch (6c2c1e6 + deaebcd). Playbook now probes failed .service/.timer in BOTH user+system
+    scopes with check_mode:false — --check --diff will emit real data instead of 9 skipped x 7 hosts. Filters masked/transient/devin-task
+    noise and ssot.audit.hosts known_failed/expected_absent/inactive; restarts split user (XDG_RUNTIME_DIR systemctl
+    --user) vs system (become). ssot.jobs/audit.hosts notes + generated tony_dell units updated; 41 new unit tests
+    green; job record at docs/ssot/jo
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-161325-evidence-ansible-playbook-play no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'merge-sweep: action.repo unset -> ''chaba'' (session meta.repo) for devin-task-20261205-161325-evidence-ansible-playbook-play'
+- at: 2026-12-05 16:30
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261205-161325-evidence-ansible-playbook-play/transcript.json
+    | devin-task-20261205-1'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 16:30
+  from: chaba
+  text: banked 15 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 16:30
+  from: chaba
+  text: pushed dispatch/20261205-161325-evidence-ansible-playbook-play to origin
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD e3329ffc0e1)
+
+    Updating files:   3% (803/23802)
+
+    Updating files:   4% (953/23802)
+
+    Updating files:   5% (1191/23802)
+
+    Updating files:   6% (1429/23802)
+
+    Updating files:   7 — close will block until merged'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'merge-sweep: merged a738b96a (dispatch/20261205-161325-evidence-ansible-playbook-play from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-161325-evidence-ansible-playbook-play.md)
+    — auto-closed'
+- at: 2026-12-05 16:30
+  from: local
+  text: 'pub milestone: card verified: timer-health-converge-service-blindspot on idc03 — merged a738b96a (dispatch/20261205-161325-evidence-ansible-playbook-play
+    from mn01) -> origin/master — verified — auto-c — merged a738b96a (dispatch/20261205-161325-evidence-ansible-playbook-play
+    from mn01) -> origin/master — verified — auto-closed [evt-edbbeb7dd31e943f]'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-161325-evidence-ansible-playbook-play,
+    branch dispatch/20261205-161325-evidence-ansible-playbook-play on mn01'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
   runner: mn01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 16:30
+    repo_repaired: 2026-12-05 16:30
+  repo: chaba
+  result: 'exit=0 share/devin-dispatch/tasks/20261205-161325-evidence-ansible-playbook-play/transcript.json | devin-task-20261205-161325-evidence-ansible-playbook-play.service:
+    Consumed 54.117s CPU time over 10min 23.531s wall clock time, 446.2M memory peak.'
+  verified: true
 claim:
   since: 2026-12-05 16:12
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 16:30
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-161325-evidence-ansible-playbook-play.md

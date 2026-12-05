@@ -1,7 +1,7 @@
 id: audit-managed-coverage-verify
 title: Verify every expected_service has an owning ansible/SSOT artifact (managed-coverage gate)
-column: backlog
-updated: 2026-12-05 16:21
+column: done
+updated: 2026-12-05 16:45
 brief: Today's cataloguing audit found idc03 jevos.service declared in ssot.audit.hosts.yml but with NO ansible
   unit file or owning playbook — audit verifies presence but nothing converges config. Extend the parity-gate pattern
   to catch this class fleet-wide.
@@ -36,7 +36,12 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: queued
+  status: done
+  runner: tony-dell
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-05 16:44
+  verified: true
 ref: AUD-1831
 comms:
 - at: 2026-12-05 16:20
@@ -51,3 +56,60 @@ comms:
 - at: 2026-12-05 16:21
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 2.70 > 0.7)'
+- at: 2026-12-05 16:24
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 16:27
+  from: tony-dell
+  text: claimed
+- at: 2026-12-05 16:27
+  from: chaba
+  text: started devin-task-25691205-162755-origin-2026-12-05-jev-relocati on tony-dell (dispatch executor=devin)
+- at: 2026-12-05 16:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-ssot-parity-loader-gates] DONE (commit 2520d39 on dispatch branch,
+    not ; Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but ome; [timer-alert-idc03-chaba-jobs]
+    FALSE-POSITIVE close (2026-12-05 sweep): chaba-jo; [ansible-ssot-parity-loader-gates] primer injected 8 lesson(s):
+    [runner-auto-con; [jobs-render-drift-gate-wiring] primer injected 8 lesson(s): [ansible-ssot-parit; Dispatcher
+    migration is complete: zero `dispatch: dispatcher`'
+- at: 2026-12-05 16:42
+  from: devin
+  text: 'DONE (dispatch branch, not pushed): scripts/ops/managed-coverage.py — every expected_services entry must
+    resolve to a ssot.jobs.yml render, an ansible/files|systemd|templates|roles|stacks artifact referenced by playbooks,
+    a playbook dest/path target, or managed:false/unmanaged_reason marker. Wired phase-2 of ansible-audit-board.sh;
+    WARN-only (428 ok / 234 warn / 0 fail on live tree), --strict flips to FAIL. Seed cases verified: idc03 jevos
+    OK via OPS-1825 artifact, tony-omen jev units OK. Eviden'
+- at: 2026-12-05 16:44
+  from: chaba
+  text: 'merge-sweep: devin-task-25691205-162755-origin-2026-12-05-jev-relocati no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'merge-sweep: merged 25f3d3c0 (dispatch/25691205-162755-origin-2026-12-05-jev-relocati from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691205-162755-origin-2026-12-05-jev-relocati.md)
+    — auto-closed'
+- at: 2026-12-05 16:45
+  from: local
+  text: 'pub milestone: card verified: audit-managed-coverage-verify on idc03 — merged 25f3d3c0 (dispatch/25691205-162755-origin-2026-12-05-jev-relocati
+    from tony-dell) -> origin/master — verified — a — merged 25f3d3c0 (dispatch/25691205-162755-origin-2026-12-05-jev-relocati
+    from tony-dell) -> origin/master — verified — auto-closed [evt-db9170a9102f2031]'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-162755-origin-2026-12-05-jev-relocati,
+    branch dispatch/25691205-162755-origin-2026-12-05-jev-relocati on tony-dell'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 16:45
+  from: chaba
+  text: pushed dispatch/25691205-162755-origin-2026-12-05-jev-relocati to origin
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/25691205-162755-origin-2026-12-05-jev-relocati - not something
+    we can merge — close will block until merged'
+claim:
+  since: 2026-12-05 16:27
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 16:45
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691205-162755-origin-2026-12-05-jev-relocati.md

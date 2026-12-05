@@ -70,6 +70,11 @@ without warning; re-check tailnet reachability
 before scheduling. SSH key seeding for `kkkakk@kk-mac` is also pending
 KK sign-off.
 
+Recheck log: 2026-12-05 08:30 offline (attempt 1), 13:10 offline
+(attempt 2), 16:50 offline — tailscale "last seen 19h ago", ping 100%
+loss, :11434 silent (attempt 3, mn01). No remote path exists until KK
+signs off SSH seeding AND the Mac is awake.
+
 When KK is at the machine (all prep is committed — nothing to write):
 
 ```bash

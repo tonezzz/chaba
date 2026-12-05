@@ -1,7 +1,7 @@
 id: openjev-relocate-to-con01
 title: Relocate open-jev gemma-3-4b :8777 from idc02 to con01 + repoint noul-gate/ADA_COMMAND_LLM_URL consumers
 column: doing
-updated: 2026-12-05 16:19
+updated: 2026-12-05 16:59
 brief: Tony-approved option 1. Provision con01 (~8G model), dual-run verify, flip 3 Ada-lane secrets envs + noul-gate
   + nest-overview, retire idc02 copy. Biggest MEM-1812 win (~4.4G).
 priority: high
@@ -108,5 +108,51 @@ comms:
     idc03 ada-ha-tony.env + ada-kk-dev.env (inactive units/oneshots), omen ada-kk-dev.env (live). rsync idc02->con01
     in flight (~0.9G/8.2G). Repo-side edits done: noul-gate default->con01, nest-overview heavy-a->con01, SKILL.md,
     model-routing dormant fix, host-capacity, ansible unit+playbook con01-jev-services.yml + converge-check registration.'
+- at: 2026-12-05 16:41
+  from: chaba
+  text: ansible-run playbook playbooks/con01-jev-services.yml limit=con01 apply=True check=False rc=0 dur=31s git=733694b397c
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 16:43
+  from: chaba
+  text: ansible-run playbook playbooks/env-key-set.yml limit=idc03 apply=True check=False rc=0 dur=8s git=733694b397c
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 16:44
+  from: chaba
+  text: ansible-run playbook playbooks/env-key-set.yml limit=idc03 apply=True check=False rc=0 dur=7s git=733694b397c
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 16:45
+  from: chaba
+  text: ansible-run playbook playbooks/env-key-set.yml limit=tony-omen apply=True check=False rc=0 dur=11s git=733694b397c
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 16:50
+  from: devin
+  text: 'Phase complete: con01 provisioned (rsync 9.3G incl .venv, torch 2.15.0+cpu), unit converged via new ansible/playbooks/con01-jev-services.yml,
+    /health 200, noul probes verified (git status p=0.9914 clear / rm -rf prod p=0.0005 gate). All 4 ADA_COMMAND_LLM_URL
+    env files flipped to con01:8777; live lanes restarted+healthy (idc03 ada-chaba, omen ada-kk-dev). idc03 ada-ha-tony.env
+    + ada-kk-dev.env flipped but units inactive — pick up on next run. Repo+SSOT+ansible changes committed on dispatch
+    branch'
+- at: 2026-12-05 16:57
+  from: chaba
+  text: ansible-run playbook playbooks/env-key-set.yml limit=idc03 apply=True check=False rc=2 dur=3s git=5942891ddac
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 16:57
+  from: chaba
+  text: ansible-run playbook playbooks/env-key-set.yml limit=idc03 apply=True check=False rc=2 dur=2s git=5942891ddac
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 16:57
+  from: chaba
+  text: ansible-run playbook playbooks/env-key-set.yml limit=idc03 apply=True check=False rc=0 dur=7s git=5942891ddac
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 16:57
+  from: chaba
+  text: ansible-run playbook playbooks/env-key-set.yml limit=idc03 apply=True check=False rc=0 dur=6s git=5942891ddac
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 16:59
+  from: devin
+  text: 'Consumer-map correction: eval missed 2 LIVE lanes — idc03 ada-ha-tony.service reads ~/.config/secrets/tony-ha/backend.env
+    and ada-kk.service reads kk-ha/backend.env (subdir env files; top-level *.env grep misses them). Both flipped
+    to con01:8777 via env-key-set + restarted, /proc environ verified. Also flipped ada-tg-relay-kk (same env file).
+    Total live consumers now: ada-chaba, ada-ha-tony, ada-kk, ada-tg-relay-kk (idc03) + ada-kk-dev (omen). ADA_COMMAND_LLM_URL
+    declared in secrets-config for a'
 claim:
   since: 2026-12-05 16:15

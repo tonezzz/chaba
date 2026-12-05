@@ -1,7 +1,7 @@
 id: jevos-authority-flip-idc03-prep
 title: Make idc03 jevos tailnet-reachable + verified (dual-run soak start) — jev relocation phase 0-1
-column: doing
-updated: 2026-12-05 16:20
+column: done
+updated: 2026-12-05 16:30
 brief: Rebind idc03 jevos.service to tailnet IP, verify parity vs idc02, start 24h soak. No consumer flips.
 priority: high
 tags:
@@ -49,9 +49,12 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
+  result: 'exit=0 /25691205-161537-goal-make-idc03-s-jevos-servic/transcript.json | devin-task-25691205-161537-goal-make-idc03-s-jevos-servic.service:
+    Consumed 3min 8.088s CPU time over 8min 16.498s wall clock time, 1.7G memory peak, 354.4M memory swap peak.'
+  verified: true
 ref: OPS-1826
 comms:
 - at: 2026-12-05 16:13
@@ -107,5 +110,46 @@ comms:
     the soak window, check MemoryCurrent peaks vs the 1.6G cap; if it flaps, raise MemoryMax (idc03 has headroom
     debate — it''s near-saturated, so weigh vs staying on idc02) BEFORE the consumer-flip card proceeds. Note this
     in evidence.'
+- at: 2026-12-05 16:23
+  from: devin
+  text: 'DONE — idc03 jevos.service now tailnet-reachable, dual-run soak started. ExecStart rebound to 100.102.134.91:8017
+    --threads 2 via recreated ansible/playbooks/jevos-service.yml (the playbook the unit header always claimed was
+    lost — never merged from the 2026-11-26 dispatch) + governed unit-lifecycle restart. Verified: /health 200 ready
+    from tony-dell; real /v1/systemone POST byte-identical on idc02+idc03 (free_lane conf 0.4332); 5-case probe
+    parity acc/mean_conf equal, idc03 p50 7.2s vs idc02 13'
+- at: 2026-12-05 16:27
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691205-161537-goal-make-idc03-s-jevos-servic/transcript.json | devin-task-25691205-161537-goal-make-idc03-s-je'
+- at: 2026-12-05 16:27
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 16:27
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 16:27
+  from: chaba
+  text: pushed dispatch/25691205-161537-goal-make-idc03-s-jevos-servic to origin
+- at: 2026-12-05 16:27
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_answer_sweep.py tests/board/test_wiki_exten
+- at: 2026-12-05 16:27
+  from: chaba
+  text: auto-merged e3329ffc (dispatch/25691205-161537-goal-make-idc03-s-jevos-servic) → origin/master
+- at: 2026-12-05 16:27
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-161537-goal-make-idc03-s-jevos-servic,
+    branch dispatch/25691205-161537-goal-make-idc03-s-jevos-servic'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
 claim:
   since: 2026-12-05 16:14
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 16:30
+  note: verified — evidence checks green, closing itself

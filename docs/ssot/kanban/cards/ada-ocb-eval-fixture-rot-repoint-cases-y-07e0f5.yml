@@ -1,0 +1,117 @@
+id: ada-ocb-eval-fixture-rot-repoint-cases-y-07e0f5
+title: 'ada-ocb-eval fixture rot: repoint cases.yml off archived ADA-1110'
+column: done
+updated: 2026-12-05 17:02
+priority: high
+tags:
+- ada-ocb
+- eval
+- fixture-rot
+- idc02
+spec: 'ada-ocb-eval.service on idc02 fails score=7/10 every 6h since 2026-12-04 06:20. Root cause (confirmed twice,
+  see timer-alert-idc02-ada-ocb-eval comms + dispatch-outcome-20261205-141617): tests/eval_ocb/cases.yml probes
+  fixture card ADA-1110 (ada-smoke-regressions-20261107), which was archived out of /cards on 2026-12-04 by the
+  archive-done cap sweep. Bridge find_card() exact-matches live /cards only; token fallback fuzzy-matches ~135 cards
+  -> ambiguity -> ok=false -> FAIL on card-status-real-ref, card-context-pack, preflight-gates-readonly.
+
+
+  Fix: repoint the 3 cases in tests/eval_ocb/cases.yml (on idc02 ~/CascadeProjects/ada-voice, and upstream ada-voice
+  repo) to a fixture card that cannot be archived — e.g. create a dedicated permanent card (keep column != done,
+  or leave an open request so archive-done skips it) and update prompt + answer_contains + args.card_reference accordingly.
+  Also consider loosening assertions so a card''s lifecycle can''t silently rot the eval again.
+
+
+  Verify: run scripts/ocb-eval.py on idc02 (or wait for the 6-hourly timer) and confirm score=10/10 and Result=success;
+  benchmark report written to ada-ha-scenario-reports/benchmark/. This is the THIRD fixture-rot recurrence (ADA-0172/ADA-0174
+  Nov-27, ADA-1110 Dec-04) — prefer the un-archivable fixture over another live-card repoint.'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: tony-dell
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-05 16:59
+  verified: true
+comms:
+- at: 2026-12-05 16:47
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-05 16:47
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-05 16:47
+  from: tony-dell
+  text: claimed
+- at: 2026-12-05 16:47
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-05 16:50
+  from: chaba
+  text: started devin-task-25691205-164826-ada-ocb-eval-service-on-idc02- on tony-dell (dispatch executor=claude)
+- at: 2026-12-05 16:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc02-ada-ocb-eval] eval cases.yml fixture refs rot the same
+    way sm; [timer-alert-idc02-ada-ocb-smoke] RESOLVED 2026-12-04 19:2x +07 (attempt 2). Roo; [timer-alert-idc02-ada-ocb-smoke]
+    RESOLVED 2026-11-27 08:50 +07. Root cause: smo; [merge-sweep-repo-field-unknown-no-land] done — merge-sweep
+    repo resolution fixe; [merge-sweep-repo-field-unknown-no-land] investigating: root cause confirmed — a; ada-ocb-eval
+    fixture cards must be un-archivable or the eval '
+- at: 2026-12-05 16:52
+  from: devin
+  text: 'investigating — root cause confirmed in worktree: cases.yml pins ADA-1110 (archived 12-04). Plan: create
+    permanent fixture card (column=done + permanently-open guard request = archive-done cap-sweep exemption by design),
+    repoint 3 cases, verify on idc02.'
+- at: 2026-12-05 16:57
+  from: devin
+  text: 'DONE + verified on idc02. Created permanent fixture card ada-ocb-eval-fixture (ADA-1837): column=done,
+    action.type=manual, verified unset, + permanently-open request archive-guard-keep-open (to=devin, 2 options)
+    = archive-done cap-sweep exemption by design (cap pass skips unanswered requests; verified pass needs action.verified).
+    cases.yml repointed ADA-1110->ADA-1837 on all 3 card cases, assertions now identity-based (id+ref) not content
+    words. Commits 7ad5b9e (fix) + fe35b86 (outcome/job-trail'
+- at: 2026-12-05 16:59
+  from: chaba
+  text: 'merge-sweep: devin-task-25691205-164826-ada-ocb-eval-service-on-idc02- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-05 16:59
+  from: chaba
+  text: 'merge-sweep: merged 9b5d44cf (dispatch/25691205-164826-ada-ocb-eval-service-on-idc02- from tony-dell) ->
+    origin/main — marked verified (exit_code=0; outcome doc dispatch-outcome-25691205-164826-ada-ocb-eval-service-on-idc02-.md)
+    — auto-closed'
+- at: 2026-12-05 16:59
+  from: local
+  text: 'pub milestone: card verified: ada-ocb-eval-fixture-rot-repoint-cases-y-07e0f5 on idc03 — merged 9b5d44cf
+    (dispatch/25691205-164826-ada-ocb-eval-service-on-idc02- from tony-dell) -> origin/main — verified — aut — merged
+    9b5d44cf (dispatch/25691205-164826-ada-ocb-eval-service-on-idc02- from tony-dell) -> origin/main — verified
+    — auto-closed [evt-2427ff3d3cc6686b]'
+- at: 2026-12-05 16:59
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-164826-ada-ocb-eval-service-on-idc02-,
+    branch dispatch/25691205-164826-ada-ocb-eval-service-on-idc02- on tony-dell'
+- at: 2026-12-05 17:02
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 17:02
+  from: chaba
+  text: banked 23 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 17:02
+  from: chaba
+  text: pushed dispatch/25691205-164826-ada-ocb-eval-service-on-idc02- to origin
+- at: 2026-12-05 17:02
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 242.5s)
+- at: 2026-12-05 17:02
+  from: chaba
+  text: auto-merged a2f89597 (dispatch/25691205-164826-ada-ocb-eval-service-on-idc02-) → origin/main
+note: Filed from dispatch 20261205-164549 (timer-alert-idc02-ada-ocb-eval re-dispatch). Prior dispatch diagnosed
+  but its merge was docs-only — this card is the actual code fix.
+ref: ADA-1836
+claim:
+  since: 2026-12-05 16:47
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 16:59
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691205-164826-ada-ocb-eval-service-on-idc02-.md

@@ -1,7 +1,7 @@
 id: dispatch-repos-ownership-and-routing-ssot
 title: Add repo ownership/domain metadata to dispatch-repos.conf / dispatch_repos.py for backlog-spec-enrich
 column: review
-updated: 2026-12-01 21:43
+updated: 2026-12-05 16:45
 priority: medium
 spec: 'Goal: Eliminate ambiguous ''which repo to use?'' decision requests from backlog-spec-enrich by adding repo
   ownership/domain descriptions and keyword routing hints for all whitelisted dispatch repos (chaba, ada-voice,
@@ -15,14 +15,21 @@ action:
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
-  runner: mn01
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-01 21:43
     dirty: 6
-  result: 'exit=0 h-outcome-20261201-213353-goal-eliminate-ambiguous-which.md`; final comms posted to the card.
-    | devin-task-20261201-213353-goal-eliminate-ambiguous-which.service: Consumed 24.194s CPU time over 8min 1.799s
-    wall clock time, 542M memory peak.'
+    repo_repaired: 2026-12-05 16:30
+    zero_commit: 2026-12-05 16:30
+    session_gone: 2026-12-05 16:33
+    conflict_sig: 47b8cf8a45ee|scripts/devin/runner-tooling.manifest.json
+  result: 'exit=0 ice: No such file or directory | devin-task-20261205-163343-goal-eliminate-ambiguous-which.service:
+    Failed to open /run/user/1001/systemd/transient/devin-task-20261205-163343-goal-eliminate-ambiguous-which.service:
+    No such file or directory'
+  repo: chaba
+  verified: false
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=0'
+  runner: con01
 comms:
 - at: 2026-12-01 21:00
   from: chaba
@@ -117,7 +124,106 @@ comms:
 - at: 2026-12-01 21:43
   from: chaba
   text: 'worktree kept: dirty — 6 uncommitted file(s)'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'merge-sweep: action.repo unset -> ''chaba'' (session meta.repo) for devin-task-20261201-213353-goal-eliminate-ambiguous-which'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=0; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.35 > 1.5)'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.22 > 0.7)'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.07 > 1.0)'
+- at: 2026-12-05 16:31
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 16:32
+  from: con01
+  text: claimed
+- at: 2026-12-05 16:32
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 16:33
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261201-213353-goal-eliminate-ambiguous-which on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-12-05 16:33
+  from: chaba
+  text: started devin-task-20261205-163343-goal-eliminate-ambiguous-which on con01 (dispatch)
+- at: 2026-12-05 16:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): [dispatch-repos-ownership-and-routing-ssot] primer injected 8 lesson(s): The
+    cha; The chaba merge test gate runs a FIXED file list in dispatch_repos.py REPO_TESTS; [dispatch-repos-ownership-and-routing-ssot]
+    checkpoint failed: commit: ⚠️ pytest; [conformance-sweep-ssot-vs-code-iterative-1af31c] primer injected 8 lesson(s):
+    [; [dispatch-repos-ownership-and-routing-ssot] banked 23 outcome lesson(s) → devin-; [dispatch-repos-ownership-and-routing-ssot]
+    session produced '
+- at: 2026-12-05 16:35
+  from: devin
+  text: 'attempt 2 on con01: prior run left changes uncommitted on mn01 (nothing pushed) + runner-tooling pin mismatch.
+    Redoing in this worktree: REPO_META+repo_domains() in dispatch_repos.py, dynamic repo pick-list in backlog-spec-enrich,
+    ssot.repos.yml, tests + manifest pin bumps, repos.conf ada-pi sync.'
+- at: 2026-12-05 16:43
+  from: devin
+  text: 'Done (attempt 2, con01): committed 47b8cf8a45e on dispatch/20261205-163343-goal-eliminate-ambiguous-which.
+    REPO_META+repo_domains() in dispatch_repos.py; backlog-spec-enrich renders the domain map into its prompt and
+    forbids repo-choice asks; new ssot.repos.yml mirrors registry + whitelist audit (ada-ocb/open-jev/tony-projects/trade
+    not git repos — not added; ans-fleet consolidated; devin-kb n/a); ada-pi alias synced into canonical dispatch-repos.conf
+    + devin-dispatch.sh fallback; runner-tooling'
+- at: 2026-12-05 16:44
+  from: con01
+  text: 'finished (ok): exit=0 ice: No such file or directory | devin-task-20261205-163343-goal-eliminate-ambiguous-which.service:
+    Failed to ope'
+- at: 2026-12-05 16:44
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 16:44
+  from: chaba
+  text: pushed dispatch/20261205-163343-goal-eliminate-ambiguous-which to origin
+- at: 2026-12-05 16:44
+  from: chaba
+  text: 'auto-merge conflicts: scripts/devin/runner-tooling.manifest.json — card stays in review for manual resolution'
+- at: 2026-12-05 16:44
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'merge-sweep: dispatch/20261205-163343-goal-eliminate-ambiguous-which conflicts with origin/master: scripts/devin/runner-tooling.manifest.json
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261205-163343-goal-eliminate-ambiguous-which:
+    1 commit(s) conflict with origin/master '
 ref: KNB-1606
 claim:
-  since: 2026-12-01 21:32
+  since: 2026-12-05 16:32
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261205-163343-goal-eliminate-ambiguous-which: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: scripts/devin/runner-tooling.manifest.json. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261205-163343-goal-eliminate-ambiguous-which
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-05 16:45
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★

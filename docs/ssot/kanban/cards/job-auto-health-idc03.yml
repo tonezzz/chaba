@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-05 15:23
+updated: 2026-12-05 17:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -570,5 +570,17 @@ comms:
     — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1
     — last error: ''need GEMINI_API_KEY + OPENROUTER_API_KEY (mddb-gemini.env)'''
   req: jhs-idc03-ada-embed-bench-new-e0
+- at: 2026-12-05 17:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: embed-lane-news (Embed lane — news title vectors (nomic) refresh)
+    — consecutive-failures:3 — journal: 31 attempt(s), 22 success(es), consec-fail=3 — last error: ''  store news-nomic.jsonl:
+    4929 present, 18 to embed'''
+  req: jhs-idc03-embed-lane-news-new-e0
+- at: 2026-12-05 17:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: prune-old-docs (Daily mddb retention sweep) — zero-successes:1
+    attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1 — last error:
+    ''Failed with result ''timeout'''''
+  req: jhs-idc03-prune-old-docs-new-e1
 action:
   status: done

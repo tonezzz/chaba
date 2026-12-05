@@ -1,7 +1,7 @@
 id: dispatch-auto-merge-fetch-retry
 title: 'Dispatch auto-merge: fetch+rebase+retry on push rejection instead of stranding on master race'
-column: backlog
-updated: 2026-12-05 16:21
+column: review
+updated: 2026-12-05 16:45
 brief: 3 dispatches hit the same merge race today (OPS-1803, MEM-1812, OPS-1825) — auto-merge failed on non-ff push
   and relied on merge-sweep/manual rescue. Make close-out fetch origin/master, rebase the dispatch branch, retry
   push.
@@ -32,7 +32,14 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: queued
+  status: done
+  runner: mn01
+  attempts: 1
+  result: 'exit=0 e/devin-dispatch/tasks/20261205-163206-observed-2026-12-05-three-disp/transcript.json | devin-task-20261205-163206-observed-2026-12-05-three-disp.service:
+    Consumed 1min 37.381s CPU time over 6min 51.957s wall clock time, 626.1M memory peak.'
+  sweep:
+    stale_running: 2026-12-05 16:45
+    conflict_sig: 5a83ffbb7961|scripts/devin/runner-tooling.manifest.json, tests/board/test_dispatch_close_out.py
 ref: OPS-1832
 comms:
 - at: 2026-12-05 16:20
@@ -47,3 +54,94 @@ comms:
 - at: 2026-12-05 16:21
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 2.70 > 0.7)'
+- at: 2026-12-05 16:24
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 16:31
+  from: mn01
+  text: claimed
+- at: 2026-12-05 16:32
+  from: devin
+  text: started — locating dispatch close-out merge code
+- at: 2026-12-05 16:32
+  from: chaba
+  text: started devin-task-20261205-163206-observed-2026-12-05-three-disp on mn01 (dispatch executor=devin)
+- at: 2026-12-05 16:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): The unmerged-evidence carry chain is now 8 branches deep on local-only dispatch
+    ; The carry-forward chain is now 6 branches deep with zero merges to master; until; The unmerged-evidence carry
+    chain is now 10 branches deep on local-only dispatch; The unmerged-evidence carry chain is now 11 branches deep
+    on local-only dispatch; The unmerged-evidence carry chain is now 12 branches deep on local-only dispatch; The
+    unmerged-evidence carry chain is now 9 branches deep on l'
+- at: 2026-12-05 16:33
+  from: devin
+  text: 'found it: close_out() merge step in scripts/board/dispatch_repos.py — already has a single fetch+resync
+    retry on push rejection; generalizing to N attempts with clear comms fallback'
+- at: 2026-12-05 16:39
+  from: devin
+  text: 'done — close_out() merge step in scripts/board/dispatch_repos.py now retries fetch+merge+gate+push up to
+    KANBAN_MERGE_PUSH_ATTEMPTS (default 3) on non-FF push rejection, rebuilding on the fresh origin tip each time
+    (card-union driver untouched); exhaustion/conflicts still fall back to merge-sweep with reason in comms. +2
+    deterministic race tests; 56 close-out + 125 adjacent tests green; pin manifest bumped. Evidence: docs/ssot/jobs/infrastructure/2026-12-05-dispatch-auto-merge-fetch-retry.yml;
+    o'
+- at: 2026-12-05 16:45
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261205-163206-observed-2026-12-05-three-disp/transcript.json
+    | devin-task-20261205-16320'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 16:45
+  from: chaba
+  text: pushed dispatch/20261205-163206-observed-2026-12-05-three-disp to origin
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 93d6019a0bc)
+
+    Updating files:   2% (582/23808)
+
+    Updating files:   3% (715/23808)
+
+    Updating files:   4% (953/23808)
+
+    Updating files:   5% (1191/23808)
+
+    Updating files:   6% — close will block until merged'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-163206-observed-2026-12-05-three-disp no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'merge-sweep: dispatch/20261205-163206-observed-2026-12-05-three-disp conflicts with origin/master: scripts/devin/runner-tooling.manifest.json,
+    tests/board/test_dispatch_close_out.py — merge aborted, card stays for human resolution'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261205-163206-observed-2026-12-05-three-disp:
+    1 commit(s) conflict with origin/master '
+claim:
+  since: 2026-12-05 16:31
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261205-163206-observed-2026-12-05-three-disp: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: scripts/devin/runner-tooling.manifest.json, tests/board/test_dispatch_close_out.py.
+    Merge mn01:/home/tony/CascadeProjects/dispatch-wt-20261205-163206-observed-2026-12-05-three-disp by hand, or
+    retry/abandon the card.'
+  status: open
+  at: 2026-12-05 16:45
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
