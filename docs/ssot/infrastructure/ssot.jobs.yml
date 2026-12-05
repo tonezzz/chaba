@@ -2132,6 +2132,134 @@ jobs:
   env_file: '%h/.config/secrets/tony-ha/backend.env'
   exec: /usr/bin/python3 scripts/ada/memory-standard.py --notify
   note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+- id: dispatch-wt-clean
+  name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
+  host: idc02
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 04:30:00'
+  persistent: true
+  exec: '%h/bin/git-worktree-gc.sh'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
+    identical unit on all 5 job hosts.'
+- id: dispatch-wt-clean
+  name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 04:30:00'
+  persistent: true
+  exec: '%h/bin/git-worktree-gc.sh'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
+    identical unit on all 5 job hosts.'
+- id: dispatch-wt-clean
+  name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 04:30:00'
+  persistent: true
+  exec: '%h/bin/git-worktree-gc.sh'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
+    identical unit on all 5 job hosts.'
+- id: dispatch-wt-clean
+  name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 04:30:00'
+  persistent: true
+  exec: '%h/bin/git-worktree-gc.sh'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
+    identical unit on all 5 job hosts.'
+- id: dispatch-wt-clean
+  name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
+  host: mn01
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 04:30:00'
+  persistent: true
+  exec: '%h/bin/git-worktree-gc.sh'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
+    identical unit on all 5 job hosts.'
+- id: fleet-restic-backup
+  name: Daily fleet restic backup to tony-dell sdb (rebuild set)
+  host: idc02
+  dispatch: systemd
+  on_calendar: '*-*-* 04:45:00'
+  persistent: true
+  timeout: 30m
+  exec: '%h/.local/bin/fleet-restic-backup.sh'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
+    — staggered per host to avoid hammering the dell sdb target;
+    live had TimeoutStartSec=infinity, capped at 30m.'
+- id: fleet-restic-backup
+  name: Daily fleet restic backup to tony-dell sdb (rebuild set)
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 04:30:00'
+  persistent: true
+  timeout: 30m
+  exec: '%h/.local/bin/fleet-restic-backup.sh'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
+    — staggered per host to avoid hammering the dell sdb target;
+    live had TimeoutStartSec=infinity, capped at 30m.'
+- id: fleet-restic-backup
+  name: Daily fleet restic backup to tony-dell sdb (rebuild set)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 05:00:00'
+  persistent: true
+  timeout: 30m
+  exec: '%h/.local/bin/fleet-restic-backup.sh'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
+    — staggered per host to avoid hammering the dell sdb target;
+    live had TimeoutStartSec=infinity, capped at 30m.'
+- id: fleet-restic-backup
+  name: Daily fleet restic backup to tony-dell sdb (rebuild set)
+  host: mn01
+  dispatch: systemd
+  on_calendar: '*-*-* 05:30:00'
+  persistent: true
+  timeout: 30m
+  exec: '%h/.local/bin/fleet-restic-backup.sh'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
+    — staggered per host to avoid hammering the dell sdb target;
+    live had TimeoutStartSec=infinity, capped at 30m.'
+- id: staleness-sentinel
+  name: Staleness sentinel sweep every 10 min
+  host: tony_dell
+  dispatch: systemd
+  every: 10min
+  timeout: 2m
+  exec: '%h/.local/bin/staleness-sentinel.sh'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
+    live had OnBootSec=2min + redundant Unit= line; rendered gives
+    OnBootSec=1min.'
+- id: staleness-sentinel
+  name: Staleness sentinel sweep every 10 min
+  host: tony_omen
+  dispatch: systemd
+  every: 10min
+  timeout: 2m
+  exec: '%h/CascadeProjects/chaba/scripts/ops/staleness-sentinel.sh'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
+    omen runs the repo script path, not ~/.local/bin.'
+- id: devin-dispatch-watch
+  name: Poll devin-dispatch task registry for finished sessions
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*:0/5'
+  persistent: true
+  exec: '%h/.local/bin/devin-dispatch-watch'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared).'
+- id: devin-dispatch-watch
+  name: Poll devin-dispatch task registry for finished sessions
+  host: mn01
+  dispatch: systemd
+  on_calendar: '*:0/5'
+  persistent: true
+  env:
+    HA_URL: 'https://tony-omen.taila0626a.ts.net:8123'
+    EVENT_SSH: 'tony-dell-lan'
+  exec: '%h/.local/bin/devin-dispatch-watch'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
+    mn01 variant carries HA_URL + EVENT_SSH env overrides.'
 - id: chaba-lessons-due
   name: Education due-review queue + index -> wiki Education:Due/Index + WP page
   host: idc03
