@@ -49,6 +49,11 @@
       - open-jev-leash.timer
       - open-jev-reclaim.service
       - open-jev-reclaim.timer
+      # socket-activated weaviate embed proxy (127.0.0.1:5000 -> idc02:5000)
+      # — codified 2026-12-05 timer-catalog batch-2 follow-up; service is
+      # activated BY the socket, never enabled directly.
+      - weaviate-embed-proxy.socket
+      - weaviate-embed-proxy.service
     omen_user_containers:
       - gemini-ollama-proxy.container
       - openjev-student.container
@@ -66,11 +71,14 @@
       - open-jev.service
       - open-jev-student.service
       - open-jev-reclaim.timer
+      - weaviate-embed-proxy.socket
       - gemini-ollama-proxy.service
     omen_user_report: "{{
       omen_user_unit_files
       + ['gemini-ollama-proxy.service', 'openjev-student.service']
       }}"
+    # weaviate-embed-proxy.service is socket-activated — report covers it
+    # via omen_user_unit_files; only the .socket is enable-able.
 
   tasks:
     - name: Scope guard — apply requires --limit tony-omen

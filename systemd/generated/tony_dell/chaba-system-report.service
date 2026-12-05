@@ -1,0 +1,10 @@
+[Unit]
+Description=Chaba layered reporting chain (daily 06:45) (job:chaba-system-report, rendered from ssot.jobs.yml — do not edit)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/bin/bash -c 'cd /home/tony/CascadeProjects/chaba-tony-dell && /usr/bin/python3 scripts/audit-hosts.py --all --cards || true; /usr/bin/python3 scripts/audit-hosts.py --consolidate; /usr/bin/python3 scripts/home-assistant/command-truth.py --cards || true; /usr/bin/python3 scripts/report-system.py' >> /home/tony/CascadeProjects/chaba-tony-dell/logs/system-report.log 2>&1
+WorkingDirectory=/home/tony/CascadeProjects/chaba-tony-dell

@@ -1,0 +1,9 @@
+[Unit]
+Description=Chaba KB quality and categorization audit (Sun 04:00) (job:chaba-kb-audit, rendered from ssot.jobs.yml — do not edit)
+After=network.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=infinity
+ExecStart=/bin/bash -c 'cd /home/tony/CascadeProjects/chaba && node scripts/auto-kb-quality-audit.mjs --json && node scripts/kb-categorize-audit.mjs && node scripts/audits/kb-modularity-audit.mjs' >> /home/tony/CascadeProjects/chaba/logs/kb-audit.log 2>&1
+WorkingDirectory=/home/tony/CascadeProjects/chaba

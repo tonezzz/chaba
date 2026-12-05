@@ -1,0 +1,8 @@
+[Unit]
+Description=CMS report reflector (hourly — CMS-published reports keep meta fresh) (job:chaba-cms-reflect, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=infinity
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/cms-report-reflect.py --slug chaba-systemwide-assessment --node systemwide-assessment
+ExecStart=/usr/bin/scp -q %h/CascadeProjects/chaba-tony-dell/reports/meta.systemwide-assessment.yml idc02:/home/tony/CascadeProjects/chaba/reports/
