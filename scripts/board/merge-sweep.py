@@ -1154,12 +1154,15 @@ def resolve_repo(card: dict, probe: dict, tid: str,
     refs/heads/<branch> from origin and runs the same verified gate."""
     probe = probe or {}
     src = ""
-    for key, val in (((probe.get("meta") or {}).get("repo"), "meta.repo"),
-                     (probe.get("repo_name"), "probe repo_name"),
-                     (_act(card).get("repo"), "action.repo")):
+    val = ""
+    for src, val in (("session meta.repo",
+                      (probe.get("meta") or {}).get("repo")),
+                     ("probe repo_name", probe.get("repo_name")),
+                     ("action.repo", _act(card).get("repo"))):
         if str(val or "").strip():
-            src = key
             break
+    else:
+        src = ""
     name = dr.canon_repo(str(val or ""))
     repo = served_repo(name) if name else None
     evidence = src or "session meta"
