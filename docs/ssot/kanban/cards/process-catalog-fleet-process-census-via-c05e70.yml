@@ -1,0 +1,72 @@
+id: process-catalog-fleet-process-census-via-c05e70
+title: 'process-catalog: fleet process census via ansible — orphan/undeclared-listener anomaly detection + resource
+  stats'
+column: backlog
+updated: 2026-12-05 11:37
+priority: medium
+tags:
+- ansible
+- audit
+- monitoring
+- dispatch
+spec: 'PROCESS CATALOG — fleet-wide running-process census via ansible, for anomaly detection + capacity statistics
+  (Tony request 2026-12-05). Sibling of home-catalog (AUD-1787, just landed): same collector->playbook->ssot.jobs.yml->reports/
+  pattern — REUSE that structure.
+
+
+  PROOF OF VALUE (today): manual ps audit found orphaned `opencode serve --service` (PPID=1, no systemd unit, 4d
+  old on idc03) + duplicate serve instances. A census automates exactly this.
+
+
+  PHASE 1 — COLLECTOR (scripts/ops/process-catalog.py):
+
+  Per host emit JSON {host, at, procs:[{pid,ppid,unit,user,etime,cpu_pct,mem_pct,rss_mb,cgroup,comm,cmdline_hash,args_redacted}],
+  listeners:[{port,bind,proc_comm,pid}], anomalies:[...]}. Rules:
+
+  - ORPHAN: user-owned process with PPID=1 not attributable to a systemd unit cgroup (map /proc/PID/cgroup -> unit
+  name)
+
+  - NO-UNIT: process whose cgroup is user@1000.service/app.slice but no matching .service unit file (manual nohup/setsid
+  leftovers)
+
+  - UNDECLARED-LISTENER: listening TCP/UDP socket whose port isn''t in ssot-declared services (cross-ref ssot.jobs.yml/services
+  docs — where feasible; else flag all listeners and let digest rank)
+
+  - LONG-RUNNING: etime >30d user processes (stale-session candidates)
+
+  - RESOURCE-OUTLIER: cpu_pct>50 or rss>4G (feeds OPS-1726 governance stats)
+
+  SECURITY: cmdline may contain tokens — store comm + sha256(cmdline) + redacted args (strip anything matching key|token|pass|secret
+  patterns), NEVER raw args in reports/.
+
+  macOS (tony-macbook): ps flags differ — handle or skip with note.
+
+
+  PHASE 2 — ANSIBLE + JOB:
+
+  - ansible/playbooks/process-catalog.yml (read-only, gather to reports/process-catalog/<host>-<date>.json + latest.json
+  consolidated on controller)
+
+  - ssot.jobs.yml daily job (e.g. 06:30, after home-catalog) + render-jobs.py + systemd/generated/ + converge-check
+  pair if it fits the CONVERGES pattern (probably report-only, no converge pair needed)
+
+  - Digest: top anomalies + stats (proc count, unique units, total RSS, listeners count) into board report /report
+  or card comm — trend vs previous snapshot (delta anomalies = the useful statistic: NEW orphans, NEW listeners,
+  unit count drift)
+
+
+  STATISTICS DELIVERABLE: reports/process-catalog/stats.jsonl append per run — enables "which host accumulates orphans",
+  "listener growth over time", per-class RSS trends for governance tuning.
+
+
+  DONE WHEN: collector+playbook+job merged; one live run covers 7 hosts; anomalies list reviewed (expected: the
+  known opencode --service orphans on idc02, possibly others); digest filed; stats.jsonl seeded. Follow-ups (alert
+  thresholds, auto-remediation of orphans, per-unit history) are separate cards.'
+action:
+  type: dispatch
+  lane: free_lane
+ref: AUD-1790
+comms:
+- at: 2026-12-05 11:37
+  from: devin
+  text: card captured via board-api
