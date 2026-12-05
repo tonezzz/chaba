@@ -1,6 +1,6 @@
 id: idc02-retire-broken-user-units
 title: Retire crash-looping user netdata.service + node-exporter.service on idc02 (system netdata already runs)
-column: done
+column: review
 updated: 2026-12-05 15:26
 brief: 'Follow-up to MEM-1812 side-finding: two broken user-scope units restart-loop every ~10s on idc02 (netdata
   status=203/EXEC docker-in-user-session, node-exporter status=125 podman). System netdata is the working instance.
@@ -43,5 +43,16 @@ comms:
 - at: 2026-12-05 15:26
   from: devin
   text: closed by devin
+- at: 2026-12-05 15:26
+  from: devin
+  text: 'DONE + verified. netdata.service user unit was already inactive/dead+disabled (restart-limit had parked
+    it); masked attempt failed because the real file existed, so retired by attic-ing sources instead: ~/.config/systemd/user/netdata.service
+    -> _attic-20261205/, ~/.config/containers/systemd/{netdata,node-exporter}.container -> ~/.config/containers/systemd-attic-20261205/
+    (podman-user-generator scans the systemd dir recursively — attic had to live outside it). daemon-reload done;
+    list-units + gen'
+- at: 2026-12-05 15:26
+  from: devin
+  text: moved done -> review
 action:
   status: done
+review_kind: verify
