@@ -1,0 +1,274 @@
+---
+# gemini-context-cache-proof.yml — run Gemini context-cache proof/A-B with an
+# approved key, redacted artifacts, and quota preflight. No secrets printed.
+#
+# What it does (on target host, default idc03):
+#   1) Reads key from key_env_file (raw or env format), no_log.
+#   2) Preflight: tiny generateContent probe to detect 402/invalid/404 before
+#      spending more calls; fails clearly on 402 RESOURCE_EXHAUSTED.
+#   3) Ensures google-genai is importable (installs to /tmp/opencode/ggenai if
+#      missing; check_mode skips install).
+#   4) Copies proof/A-B scripts from controller repo to /tmp/opencode on target.
+#   5) Runs proof script, then optional A-B script. JSON reports written to out_dir.
+#   6) Prints redacted summary only (status, hit rates, errors).
+#
+# SAFETY:
+#   - Requires explicit --limit.
+#   - No billing/key/gateway edits. No key values logged.
+#   - Quota depletion (402) is reported as failure; do not retry blindly.
+#   - Scripts are synthetic/read-only; they create/delete only their own explicit
+#     cache (TTL 300s, deleted in finally).
+#
+# Usage:
+#   ansible-playbook playbooks/gemini-context-cache-proof.yml --limit idc03 \
+#     -e key_env_file=~/.config/secrets/ada-paid.env -e key_format=raw
+#
+#   # skip A-B:
+#   ansible-playbook playbooks/gemini-context-cache-proof.yml --limit idc03 \
+#     -e run_ab=false
+
+- name: Gemini context-cache proof/A-B (approved key, redacted)
+  hosts: all
+  gather_facts: false
+  become: false
+  vars:
+    key_env_file: "~/.config/secrets/ada-paid.env"
+    key_format: "raw"          # raw | env
+    key_var: "GEMINI_API_KEY"
+    out_dir: "/tmp/opencode"
+    proof_out: "{{ out_dir }}/g4-context-cache-proof.json"
+    ab_out: "{{ out_dir }}/g4-context-cache-ab.json"
+    run_ab: true
+    probe_model: "gemini-3.5-flash-lite"
+    controller_repo: "{{ playbook_dir }}/../.."
+    proof_script_src: "{{ controller_repo }}/scripts/voice-bench/g4-context-cache-proof.py"
+    ab_script_src: "{{ controller_repo }}/scripts/voice-bench/g4-context-cache-ab.py"
+    ggenai_target: "/tmp/opencode/ggenai"
+
+  tasks:
+    - name: Require explicit limit
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+        fail_msg: "gemini-context-cache-proof requires explicit --limit <host|group>."
+
+    - name: Validate vars
+      ansible.builtin.assert:
+        that:
+          - key_format in ['raw', 'env']
+        fail_msg: "key_format must be raw or env."
+
+    - name: Check key file exists
+      ansible.builtin.stat:
+        path: "{{ key_env_file }}"
+      register: key_stat
+
+    - name: Fail if key file missing
+      ansible.builtin.fail:
+        msg: "Key file missing: {{ key_env_file }}"
+      when: not key_stat.stat.exists
+
+    - name: Read key (no_log)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import os, pathlib, re, sys
+        p = os.path.expanduser({{ key_env_file | to_json }})
+        fmt = {{ key_format | to_json }}
+        var = {{ key_var | to_json }}
+        s = pathlib.Path(p).read_text(encoding='utf-8', errors='replace')
+        if fmt == 'raw':
+            key = s.strip()
+        else:
+            key = ''
+            for line in s.splitlines():
+                m = re.match(r'^' + re.escape(var) + r'=(.*)$', line)
+                if m:
+                    key = m.group(1).strip().strip('"').strip("'")
+                    break
+        if not key:
+            print('MISSING', file=sys.stderr); sys.exit(2)
+        print(key)
+        PY
+      args:
+        executable: /bin/bash
+      register: key_read
+      no_log: true
+      changed_when: false
+      check_mode: false
+
+    - name: Ensure output dir exists
+      ansible.builtin.file:
+        path: "{{ out_dir }}"
+        state: directory
+        mode: "0755"
+
+    - name: Check google-genai importability
+      ansible.builtin.shell: |
+        set -euo pipefail
+        PYTHONPATH={{ ggenai_target | quote }} python3 -c "from google import genai; print('ok')"
+      args:
+        executable: /bin/bash
+      register: ggenai_check
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    - name: Install google-genai to temp target when missing
+      ansible.builtin.shell: |
+        set -euo pipefail
+        python3 -m pip install --quiet --target {{ ggenai_target | quote }} google-genai
+      args:
+        executable: /bin/bash
+      when:
+        - ggenai_check.rc != 0
+        - not ansible_check_mode
+      changed_when: true
+
+    - name: Copy context-cache proof script
+      ansible.builtin.copy:
+        src: "{{ proof_script_src }}"
+        dest: "{{ out_dir }}/g4-context-cache-proof.py"
+        mode: "0755"
+
+    - name: Copy context-cache A-B script
+      ansible.builtin.copy:
+        src: "{{ ab_script_src }}"
+        dest: "{{ out_dir }}/g4-context-cache-ab.py"
+        mode: "0755"
+      when: run_ab | bool
+
+    - name: Quota preflight probe (tiny generateContent, no_log)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import json, os, urllib.request, urllib.error
+        key = {{ key_read.stdout | trim | to_json }}
+        model = {{ probe_model | to_json }}
+        url = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent'
+        body = json.dumps({"contents":[{"parts":[{"text":"Reply with exactly: OK"}]}],"generationConfig":{"temperature":0,"maxOutputTokens":4}}).encode()
+        req = urllib.request.Request(url, data=body, headers={'Content-Type':'application/json','x-goog-api-key':key})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                status, raw = r.status, r.read().decode('utf-8', errors='replace')
+        except urllib.error.HTTPError as e:
+            status, raw = e.code, e.read().decode('utf-8', errors='replace')
+        except Exception as e:
+            status, raw = None, str(e)
+        # redacted summary only
+        err = ''
+        try:
+            err = (json.loads(raw).get('error') or {}).get('status', '')
+        except Exception:
+            pass
+        print(json.dumps({'status': status, 'error_status': err}))
+        if status == 402:
+            raise SystemExit(42)
+        PY
+      args:
+        executable: /bin/bash
+      register: preflight
+      no_log: true
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Fail on quota depletion preflight
+      ansible.builtin.fail:
+        msg: >-
+          Gemini preflight returned 402 RESOURCE_EXHAUSTED for {{ key_env_file }}
+          on {{ probe_model }}. No billing/key/gateway changes made; obtain an
+          approved key with available quota before rerunning.
+      when: preflight.rc == 42
+
+    - name: Fail on invalid key preflight
+      ansible.builtin.fail:
+        msg: >-
+          Gemini preflight returned {{ (preflight.stdout | default('{}') | from_json).get('status') }}
+          ({{ (preflight.stdout | default('{}') | from_json).get('error_status') }})
+          for {{ key_env_file }} on {{ probe_model }}. Key is invalid or unauthorized;
+          use an approved key with available quota.
+      when:
+        - preflight.rc != 42
+        - (preflight.stdout | default('{}') | from_json).get('status') in [400, 401, 403]
+
+    - name: Show preflight summary (no secrets)
+      ansible.builtin.debug:
+        msg: "preflight={{ preflight.stdout | default('') }}"
+
+    - name: Run context-cache proof (no_log)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        export GEMINI_API_KEY={{ key_read.stdout | trim | quote }}
+        export OUT={{ proof_out | quote }}
+        export PYTHONPATH={{ ggenai_target | quote }}
+        python3 {{ (out_dir ~ '/g4-context-cache-proof.py') | quote }}
+      args:
+        executable: /bin/bash
+      register: proof_run
+      no_log: true
+      changed_when: false
+      failed_when: false
+
+    - name: Run context-cache A-B (no_log)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        export GEMINI_API_KEY={{ key_read.stdout | trim | quote }}
+        export OUT={{ ab_out | quote }}
+        export PYTHONPATH={{ ggenai_target | quote }}
+        python3 {{ (out_dir ~ '/g4-context-cache-ab.py') | quote }}
+      args:
+        executable: /bin/bash
+      register: ab_run
+      no_log: true
+      changed_when: false
+      failed_when: false
+      when: run_ab | bool
+
+    - name: Read redacted reports (no_log)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import json, os
+        import re
+        def redact(x):
+            s = x if isinstance(x, str) else json.dumps(x)
+            s = re.sub(r'AIza[0-9A-Za-z_\-]{20,}', '[REDACTED_KEY]', s)
+            s = re.sub(r'sk-[0-9A-Za-z_\-]{10,}', '[REDACTED_KEY]', s)
+            s = re.sub(r'AQ\.[0-9A-Za-z_\-]{10,}', '[REDACTED_KEY]', s)
+            s = re.sub(r'GEMINI_API_KEY=[^\\n\'"]+', 'GEMINI_API_KEY=[REDACTED]', s)
+            return s
+        def summarize(path):
+            if not os.path.exists(path):
+                return {'path': path, 'missing': True}
+            d = json.load(open(path))
+            out = {'path': path, 'schema': d.get('schema'), 'date': d.get('date')}
+            if 'implicit' in d:
+                imp = d.get('implicit') or {}
+                exp = d.get('explicit') or {}
+                out['implicit_ok'] = imp.get('ok')
+                out['implicit_error'] = redact(imp.get('error') or '')[:160]
+                out['implicit_hit_rates'] = [c.get('cache_hit_rate') for c in (imp.get('calls') or [])]
+                out['explicit_ok'] = exp.get('ok')
+                out['explicit_error'] = redact(exp.get('error') or '')[:160]
+                out['explicit_hit_rates'] = [c.get('cache_hit_rate') for c in (exp.get('calls') or [])]
+            if 'uncached' in d:
+                for arm in ('uncached','explicit'):
+                    rows = d.get(arm) or []
+                    out[arm+'_cached_tokens'] = [r.get('usage',{}).get('cached_content_token_count') for r in rows]
+                    errs = [redact(r.get('error',''))[:120] for r in rows if r.get('error')]
+                    if errs: out[arm+'_errors'] = errs
+            return out
+        paths = {{ ([proof_out] + ([ab_out] if (run_ab | bool) else [])) | to_json }}
+        print(json.dumps([summarize(p) for p in paths], indent=2))
+        PY
+      args:
+        executable: /bin/bash
+      register: report_summary
+      no_log: true
+      changed_when: false
+      check_mode: false
+
+    - name: Show redacted summary
+      ansible.builtin.debug:
+        var: report_summary.stdout
