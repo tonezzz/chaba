@@ -16,9 +16,9 @@
 #            (~/.local/state/chaba/wiki-webroot/backups/) BEFORE STOR —
 #            remote .bak siblings are never created (webroot is public;
 #            extensionless .bak leaked LocalSettings.php source 2026-12-05)
-#   converge render templates/LocalSettings.h3-hardening.php.j2 and push it
-#            to the webroot ONLY when it differs — the managed lane for the
-#            hardening include (its own header declares this)
+#   converge render every template in wiki_managed_files and push each to
+#            the webroot ONLY when it differs (play 2 loops
+#            tasks/wiki-webroot-converge.yml per file)
 #   delete   DELE wiki_remote_file — irreversible, no backup exists for a
 #            deletion; script requires --yes, play requires the write gate
 #   list     NLST the webroot (read-only)
@@ -35,12 +35,12 @@
 #     NEVER commit it (or any webroot file) to the repo. Backups stay
 #     controller-local — the webroot is publicly served.
 #
-# Usage (canonical wrapper; controller = tony-dell):
+# Usage (canonical wrapper; controller = tony-dell or idc02):
 #   scripts/ansible-run.sh playbooks/wiki-webroot.yml \
 #     -e wiki_action=list
 #   scripts/ansible-run.sh playbooks/wiki-webroot.yml \
 #     -e wiki_action=fetch -e wiki_remote_file=LocalSettings.php
-#   # drift check on the managed file (read-only):
+#   # drift check on all managed files (read-only):
 #   scripts/ansible-run.sh playbooks/wiki-webroot.yml --check --diff \
 #     -e wiki_action=converge
 #   # gated apply:
@@ -60,8 +60,6 @@
     wiki_apply: false
     wiki_remote_file: ""
     wiki_local_file: ""
-    wiki_managed_remote: LocalSettings.h3-hardening.php
-    wiki_managed_template: "{{ playbook_dir }}/templates/LocalSettings.h3-hardening.php.j2"
     wiki_verify_url: "https://wiki.h3.gizmo-thailand.com/api.php?action=query&meta=siteinfo&format=json"
 
   tasks:
@@ -126,77 +124,6 @@
         msg: "{{ wiki_fetch.stdout }}"
       when: wiki_action == 'fetch'
 
-    # ---- converge (managed include file) ----------------------------------
-
-    - name: Render managed hardening template locally
-      ansible.builtin.template:
-        src: "{{ wiki_managed_template }}"
-        dest: "{{ wiki_work_dir }}/{{ wiki_managed_remote }}"
-        mode: "0644"
-      register: wiki_render
-      check_mode: false
-      when: wiki_action == 'converge'
-
-    - name: Fetch current remote managed file
-      ansible.builtin.command:
-        cmd: >-
-          python3 {{ wiki_ftp_py }} --env-file {{ wiki_env_file }}
-          fetch {{ wiki_managed_remote }}
-          -o {{ wiki_work_dir }}/.remote-{{ wiki_managed_remote }}
-      register: wiki_remote_fetch
-      changed_when: false
-      check_mode: false
-      failed_when: wiki_remote_fetch.rc not in [0, 4]
-      when: wiki_action == 'converge'
-
-    - name: Detect remote-managed-file drift
-      ansible.builtin.command:
-        cmd: >-
-          bash -c 'test -f "{{ wiki_work_dir }}/.remote-{{ wiki_managed_remote }}"
-          && cmp -s "{{ wiki_work_dir }}/{{ wiki_managed_remote }}"
-          "{{ wiki_work_dir }}/.remote-{{ wiki_managed_remote }}"'
-      register: wiki_cmp
-      changed_when: false
-      failed_when: false
-      check_mode: false
-      when: wiki_action == 'converge'
-
-    - name: Report converge drift
-      ansible.builtin.debug:
-        msg: >-
-          converge {{ wiki_managed_remote }}:
-          {% if wiki_remote_fetch.rc == 4 %}remote file ABSENT — would create
-          {% elif wiki_cmp.rc == 0 %}in sync (changed=0)
-          {% else %}DRIFT — rendered template differs from webroot
-          {% endif %}
-          apply={{ wiki_apply | bool }} check_mode={{ ansible_check_mode }}
-      when: wiki_action == 'converge'
-
-    - name: Push managed file when drifted and approved
-      ansible.builtin.command:
-        cmd: >-
-          python3 {{ wiki_ftp_py }} --env-file {{ wiki_env_file }}
-          push {{ wiki_work_dir }}/{{ wiki_managed_remote }}
-          {{ wiki_managed_remote }}
-      register: wiki_converge_push
-      changed_when: true
-      when:
-        - wiki_action == 'converge'
-        - wiki_apply | bool
-        - not ansible_check_mode
-        - (wiki_remote_fetch.rc == 4) or (wiki_cmp.rc != 0)
-
-    - name: Unapproved / check-mode notice for converge
-      ansible.builtin.debug:
-        msg: >-
-          {% if ansible_check_mode %}CHECK MODE: drift computed, no upload.
-          {% else %}NOT APPROVED: wiki_apply=false — nothing written.
-          Re-run with -e wiki_apply=true -e card_id=<CARD>.{% endif %}
-      when:
-        - wiki_action == 'converge'
-        - not ((wiki_apply | bool) and not ansible_check_mode)
-        - (wiki_remote_fetch.rc == 4) or (wiki_cmp.rc != 0)
-
     # ---- push (ad-hoc file) -------------------------------------------------
 
     - name: Resolve effective local file for push
@@ -221,7 +148,7 @@
         - wiki_action == 'push'
         - not wiki_local_stat.stat.exists
 
-    - name: Upload local file to webroot (remote backup first)
+    - name: Upload local file to webroot (local backup first)
       ansible.builtin.command:
         cmd: >-
           python3 {{ wiki_ftp_py }} --env-file {{ wiki_env_file }}
@@ -273,26 +200,33 @@
           delete {{ wiki_remote_file }}: done={{ wiki_delete.changed | default(false) }}
       when: wiki_action == 'delete' and wiki_apply | bool and not ansible_check_mode
 
-    # ---- post-write verification (producer + consumer proof) ---------------
+    - name: Consumer proof — deleted file is gone (stat expects rc=4)
+      ansible.builtin.command:
+        cmd: >-
+          python3 {{ wiki_ftp_py }} --env-file {{ wiki_env_file }}
+          stat {{ wiki_remote_file }}
+      register: wiki_delete_verify
+      changed_when: false
+      check_mode: false
+      failed_when: wiki_delete_verify.rc != 4
+      when:
+        - wiki_action == 'delete'
+        - wiki_apply | bool
+        - not ansible_check_mode
+        - wiki_delete.changed | default(false)
+
+    # ---- post-write verification for ad-hoc push -----------------------------
 
     - name: Resolve verify paths when a push happened
       ansible.builtin.set_fact:
-        wiki_verify_remote: >-
-          {{ wiki_managed_remote if wiki_action == 'converge' else wiki_remote_file }}
-        wiki_verify_src: >-
-          {{ (wiki_work_dir ~ '/' ~ wiki_managed_remote)
-             if wiki_action == 'converge' else wiki_effective_local }}
-        wiki_verify_name: >-
-          {{ (wiki_managed_remote if wiki_action == 'converge'
-              else wiki_remote_file).split('/')[-1] }}
+        wiki_verify_remote: "{{ wiki_remote_file }}"
+        wiki_verify_src: "{{ wiki_effective_local }}"
+        wiki_verify_name: "{{ wiki_remote_file.split('/')[-1] }}"
       when:
-        - wiki_action in ['push', 'converge']
+        - wiki_action == 'push'
         - wiki_apply | bool
         - not ansible_check_mode
-        - >-
-          (wiki_action == 'push' and (wiki_push.changed | default(false)))
-          or (wiki_action == 'converge'
-              and (wiki_converge_push.changed | default(false)))
+        - wiki_push.changed | default(false)
 
     - name: Fetch pushed file back for byte-compare
       ansible.builtin.command:
@@ -332,24 +266,47 @@
         - wiki_verify_src is defined
         - wiki_verify_fetch.rc | default(1) == 0
 
-    - name: Consumer proof — public api.php still serves
-      ansible.builtin.uri:
-        url: "{{ wiki_verify_url }}"
-        method: GET
-        status_code: 200
-        return_content: false
-        timeout: 20
-      register: wiki_http
+- name: Wiki webroot converge — managed files (controller-local)
+  hosts: localhost
+  gather_facts: false
+  become: false
+  vars:
+    wiki_ftp_py: "{{ playbook_dir }}/../../scripts/wiki/wiki-ftp.py"
+    wiki_env_file: "{{ lookup('env', 'HOME') }}/.config/secrets/wiki-h3-gizmo.env"
+    wiki_work_dir: "{{ lookup('env', 'HOME') }}/.local/state/chaba/wiki-webroot"
+    wiki_action: fetch
+    wiki_apply: false
+    wiki_verify_url: "https://wiki.h3.gizmo-thailand.com/api.php?action=query&meta=siteinfo&format=json"
+    wiki_managed_files:
+      - remote: LocalSettings.h3-hardening.php
+        template: "{{ playbook_dir }}/templates/LocalSettings.h3-hardening.php.j2"
+      - remote: .htaccess
+        template: "{{ playbook_dir }}/templates/dot-htaccess.j2"
+
+  tasks:
+    - name: Converge gate — approval var + card traceability
+      ansible.builtin.assert:
+        that:
+          - (card_id | default('') | string | length > 0) or (card_ref | default('') | string | length > 0)
+        fail_msg: >-
+          wiki-webroot converge writes require -e wiki_apply=true and
+          -e card_id=<CARD> (or card_ref).
       when:
-        - wiki_action == 'converge'
         - wiki_apply | bool
         - not ansible_check_mode
-        - wiki_converge_push is defined and wiki_converge_push.changed | default(false)
+        - wiki_action == 'converge'
 
-    - name: Converge summary
-      ansible.builtin.debug:
-        msg: >-
-          converge {{ wiki_managed_remote }}: pushed={{ wiki_converge_push.changed | default(false) }}
-          byte-verify={{ wiki_verify_cmp.rc | default('n/a') }}
-          api={{ wiki_http.status | default('skipped') }}
+    - name: Ensure local work dir exists
+      ansible.builtin.file:
+        path: "{{ wiki_work_dir }}"
+        state: directory
+        mode: "0700"
+      check_mode: false
+
+    - name: Converge each managed file
+      ansible.builtin.include_tasks: tasks/wiki-webroot-converge.yml
+      loop: "{{ wiki_managed_files }}"
+      loop_control:
+        loop_var: mf
+        label: "{{ mf.remote }}"
       when: wiki_action == 'converge'

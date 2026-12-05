@@ -1,0 +1,8 @@
+# Managed by chaba ansible/playbooks/wiki-webroot.yml (converge).
+# The MediaWiki docroot is publicly served — deny web access to backup,
+# dotfile, editor-junk, dump and config patterns. Added 2026-12-05 after
+# LocalSettings.php.bak.* files leaked DB creds + $wgSecretKey as plain
+# text downloads. FilesMatch applies to this dir and all subdirs.
+<FilesMatch "(^\.|\.bak|\.devin-backup|\.orig$|\.save$|\.old$|\.sql$|\.log$|\.ini$|\.env$|\.swp$|\.tmp$|~$)">
+    Require all denied
+</FilesMatch>

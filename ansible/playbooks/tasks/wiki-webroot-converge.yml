@@ -1,0 +1,152 @@
+# Per-managed-file converge tasks — included once per entry of
+# wiki_managed_files by wiki-webroot.yml play 2 (loop_var: mf).
+# mf.remote   — path relative to the FTP webroot
+# mf.template — local J2 template rendered to the work dir
+#
+# Needs play vars: wiki_ftp_py, wiki_env_file, wiki_work_dir,
+# wiki_apply, wiki_verify_url, ansible_check_mode.
+#
+# NOTE: registered vars persist across include_tasks loop iterations —
+# fetch/cmp/render always run (fresh), but push/verify gate on the
+# drift condition directly, never on a stale register.
+
+- name: "Render managed template for {{ mf.remote }}"
+  ansible.builtin.template:
+    src: "{{ mf.template }}"
+    dest: "{{ wiki_work_dir }}/{{ mf.remote | basename }}"
+    mode: "0644"
+  register: wiki_render
+  check_mode: false
+  when: wiki_action == 'converge'
+
+- name: "Fetch current remote {{ mf.remote }}"
+  ansible.builtin.command:
+    cmd: >-
+      python3 {{ wiki_ftp_py }} --env-file {{ wiki_env_file }}
+      fetch {{ mf.remote }}
+      -o {{ wiki_work_dir }}/.remote-{{ mf.remote | basename }}
+  register: wiki_remote_fetch
+  changed_when: false
+  check_mode: false
+  failed_when: wiki_remote_fetch.rc not in [0, 4]
+  when: wiki_action == 'converge'
+
+- name: "Detect drift for {{ mf.remote }}"
+  ansible.builtin.command:
+    cmd: >-
+      bash -c 'test -f "{{ wiki_work_dir }}/.remote-{{ mf.remote | basename }}"
+      && cmp -s "{{ wiki_work_dir }}/{{ mf.remote | basename }}"
+      "{{ wiki_work_dir }}/.remote-{{ mf.remote | basename }}"'
+  register: wiki_cmp
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: wiki_action == 'converge'
+
+- name: "Report converge drift for {{ mf.remote }}"
+  ansible.builtin.debug:
+    msg: >-
+      converge {{ mf.remote }}:
+      {% if wiki_remote_fetch.rc == 4 %}remote file ABSENT — would create
+      {% elif wiki_cmp.rc == 0 %}in sync (changed=0)
+      {% else %}DRIFT — rendered template differs from webroot
+      {% endif %}
+      apply={{ wiki_apply | bool }} check_mode={{ ansible_check_mode }}
+  when: wiki_action == 'converge'
+
+- name: "Push managed {{ mf.remote }} when drifted and approved"
+  ansible.builtin.command:
+    cmd: >-
+      python3 {{ wiki_ftp_py }} --env-file {{ wiki_env_file }}
+      push {{ wiki_work_dir }}/{{ mf.remote | basename }} {{ mf.remote }}
+  register: wiki_converge_push
+  changed_when: true
+  when:
+    - wiki_action == 'converge'
+    - wiki_apply | bool
+    - not ansible_check_mode
+    - (wiki_remote_fetch.rc == 4) or (wiki_cmp.rc != 0)
+
+- name: "Unapproved / check-mode notice for {{ mf.remote }}"
+  ansible.builtin.debug:
+    msg: >-
+      {% if ansible_check_mode %}CHECK MODE: drift computed, no upload.
+      {% else %}NOT APPROVED: wiki_apply=false — nothing written.
+      Re-run with -e wiki_apply=true -e card_id=<CARD>.{% endif %}
+  when:
+    - wiki_action == 'converge'
+    - not ((wiki_apply | bool) and not ansible_check_mode)
+    - (wiki_remote_fetch.rc == 4) or (wiki_cmp.rc != 0)
+
+# ---- post-write verification (only when this file was actually pushed) ----
+
+- name: "Fetch pushed {{ mf.remote }} back for byte-compare"
+  ansible.builtin.command:
+    cmd: >-
+      python3 {{ wiki_ftp_py }} --env-file {{ wiki_env_file }}
+      fetch {{ mf.remote }}
+      -o {{ wiki_work_dir }}/.verify-{{ mf.remote | basename }}
+  register: wiki_verify_fetch
+  changed_when: false
+  check_mode: false
+  when:
+    - wiki_action == 'converge'
+    - wiki_apply | bool
+    - not ansible_check_mode
+    - (wiki_remote_fetch.rc == 4) or (wiki_cmp.rc != 0)
+
+- name: "Byte-compare uploaded {{ mf.remote }} against local source"
+  ansible.builtin.command:
+    cmd: >-
+      bash -c 'cmp -s "{{ wiki_work_dir }}/{{ mf.remote | basename }}"
+      "{{ wiki_work_dir }}/.verify-{{ mf.remote | basename }}"'
+  register: wiki_verify_cmp
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - wiki_action == 'converge'
+    - wiki_apply | bool
+    - not ansible_check_mode
+    - (wiki_remote_fetch.rc == 4) or (wiki_cmp.rc != 0)
+    - wiki_verify_fetch.rc | default(1) == 0
+
+- name: "Assert uploaded {{ mf.remote }} bytes match source"
+  ansible.builtin.assert:
+    that:
+      - wiki_verify_cmp.rc == 0
+    fail_msg: >-
+      wiki-webroot: post-push verify FAILED — remote bytes differ from
+      local source for {{ mf.remote }}.
+      Roll back: re-push the newest ~/.local/state/chaba/wiki-webroot/
+      backups/ snapshot or workdir copy via wiki_action=push.
+  when:
+    - wiki_action == 'converge'
+    - wiki_apply | bool
+    - not ansible_check_mode
+    - (wiki_remote_fetch.rc == 4) or (wiki_cmp.rc != 0)
+    - wiki_verify_fetch.rc | default(1) == 0
+
+- name: "Consumer proof — public api.php still serves"
+  ansible.builtin.uri:
+    url: "{{ wiki_verify_url }}"
+    method: GET
+    status_code: 200
+    return_content: false
+    timeout: 20
+  register: wiki_http
+  when:
+    - wiki_action == 'converge'
+    - wiki_apply | bool
+    - not ansible_check_mode
+    - (wiki_remote_fetch.rc == 4) or (wiki_cmp.rc != 0)
+
+- name: "Converge summary for {{ mf.remote }}"
+  ansible.builtin.debug:
+    msg: >-
+      converge {{ mf.remote }}:
+      drifted={{ (wiki_remote_fetch.rc == 4) or (wiki_cmp.rc != 0) }}
+      pushed={{ ((wiki_remote_fetch.rc == 4) or (wiki_cmp.rc != 0)) and wiki_apply | bool and not ansible_check_mode }}
+      byte-verify={{ wiki_verify_cmp.rc | default('n/a') }}
+      api={{ wiki_http.status | default('skipped') }}
+  when: wiki_action == 'converge'
