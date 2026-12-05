@@ -1,7 +1,7 @@
 id: link-dev-kanban-report-to-kanban-card-95e9fe
 title: Link dev-kanban report to kanban card
 column: doing
-updated: 2026-12-05 15:58
+updated: 2026-12-05 16:00
 priority: medium
 note: Report-opinion link missing for dev-kanban page
 ref: KNB-1629
@@ -74,6 +74,10 @@ comms:
     and every card title deep-links to board2 #card=<id>; publish() now republishes unchanged content once/hour
     (FRESH_FOR=3600) so meta updated stays fresh. Verified via --check render (619 cards) + pytest 9 passed. Live
     page updates on next kanban-sync tick after merge'
+- at: 2026-12-05 16:00
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-155148-goal-repair-the-broken-kanban- no longer active on con01 but card
+    still says running — sweeping its branch'
 spec: 'Goal: Repair the broken kanban link and update stale timeline metadata in the dev-kanban report to match
   current card movements and live board state. Host: tony-dell. Repo: chaba. Constraints: Only modify the dev-kanban
   report file within the repository to add the missing direct board card link and refresh the update timestamp.
@@ -86,5 +90,7 @@ action:
   lane_source: kw
   runner: con01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 16:00
 claim:
   since: 2026-12-05 15:50
