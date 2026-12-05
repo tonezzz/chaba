@@ -1,7 +1,7 @@
 id: gpu-queue-reap-stuck-job-706-yomi-summar-f95820
 title: 'gpu-queue: reap stuck job 706 (yomi_summary running ~2d) + investigate yomi_summary failure rate'
-column: doing
-updated: 2026-12-05 07:42
+column: review
+updated: 2026-12-05 07:44
 priority: medium
 tags:
 - tony-dell
@@ -79,13 +79,33 @@ comms:
     runs at startup + every 5min in both gpu-queue and gpu-queue-processor on tony-dell — no new reaper needed.
     Failure triage: ~94% of the 292 lifetime yomi_summary failures are Llama API timeout after 90s. Live probes:
     real 2k-char prompt via omen:8008 -> ph'
+- at: 2026-12-05 07:44
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261205-072027-on-tony-dell-gpu-queue-contain/transcript.json
+    | devin-task-20261205-0'
+- at: 2026-12-05 07:44
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 07:44
+  from: chaba
+  text: pushed dispatch/20261205-072027-on-tony-dell-gpu-queue-contain to origin
+- at: 2026-12-05 07:44
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-05 07:44
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: report_triage
   executor: claude
   executor_source: queue
   runner: mn01
   attempts: 1
+  result: 'exit=0 share/devin-dispatch/tasks/20261205-072027-on-tony-dell-gpu-queue-contain/transcript.json | devin-task-20261205-072027-on-tony-dell-gpu-queue-contain.service:
+    Consumed 23.048s CPU time over 22min 17.458s wall clock time, 366.9M memory peak.'
+  verified: false
 claim:
   since: 2026-12-05 07:19
+review_kind: verify
