@@ -1,0 +1,49 @@
+id: iphone-slip-ingest-immich
+title: iPhone slip ingest — Immich album-scoped auto-backup → classify → Drive filing
+column: backlog
+updated: 2026-12-05 10:54
+brief: 'Automatic background capture of bank/gold slips received on iPhone: self-hosted Immich with selective album
+  backup, watcher polls Immich API, classify.py verdict, file into gdrive:Gold Trading Slips/Buy|Sell Slips. Follows
+  OPS-1732/OPS-1783.'
+priority: medium
+tags:
+- photos,iphone,immich,gold,gdrive
+spec: 'CONTEXT: Slips arrive on Tony''s iPhone (screenshots/photos in bank apps). Google Photos auto-backup already
+  captures them but Library API reads are dead — Takeout is the only bulk path (OPS-1783 covers periodic delta imports).
+  For AUTOMATIC near-real-time ingest, add a second auto-upload target we control.
+
+
+  RECOMMENDED DESIGN (Immich — github.com/immich-app/immich):
+
+  1. Deploy Immich on idc02 or con01 (~100GB free; album-scoped sync needs only a few GB/yr). Postgres+redis+server
+  containers per quadlets-only container rule; declare units in ssot.jobs.yml, data tier in SSOT.
+
+  2. iPhone: Immich app, enable backup for a dedicated ''Slips'' album only (selective album backup supported; dedup
+  built-in). Background App Refresh required — iOS manages cadence, not realtime but typically minutes-hours.
+
+  3. Watcher service (systemd timer, ~10min): poll Immich GET /api/assets (or activity endpoint) for new assets
+  in the Slips album -> download -> run takeout-nest tools/classify.py verdict (Gemini via LiteLLM proxy, already
+  on workers).
+
+  4. On slip verdict: file into gdrive:Gold Trading Slips/Buy Slips|Sell Slips/ using the date_side_status_weight_price
+  naming convention established 2026-12-05; append row to catalog (OPS-1783 catalog-build.py) and/or PnL sheet.
+
+  5. Dedup: content-hash against takeout-nest catalog so photos already archived via Takeout are not double-counted.
+
+
+  ALTERNATIVE (lighter, less strategic): PhotoSync iOS app -> Cloudflare R2/B2 bucket (10GB free tier) or own WebDAV
+  -> poll bucket -> same classify/file pipeline. ~1h setup but no search/dedup UI; Immich is the strategic exit
+  from Google Photos dependency.
+
+
+  REJECTED: Dropbox/OneDrive camera upload (whole-roll upload, storage fees); iOS Shortcut share-sheet (manual,
+  not automatic — no screenshot trigger exists); FolderSync (no iOS app).
+
+
+  DONE WHEN: a test slip image lands in the Slips album on iPhone and appears classified+filed in gdrive:Gold Trading
+  Slips/ without manual steps.'
+ref: OPS-1786
+comms:
+- at: 2026-12-05 10:54
+  from: tony
+  text: card captured via board-api
