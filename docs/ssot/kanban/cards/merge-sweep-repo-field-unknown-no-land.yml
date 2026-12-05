@@ -1,7 +1,7 @@
 id: merge-sweep-repo-field-unknown-no-land
 title: merge-sweep cannot land dispatch branches when action.repo is '?'
-column: doing
-updated: 2026-12-05 16:06
+column: review
+updated: 2026-12-05 16:14
 brief: 'Found 2026-12-05 on AUD-1799 (local-bin census): dispatch finished ok, branch pushed to origin, but merge-sweep
   logged ''no served checkout for repo ?'' and kept the worktree unmerged. Card sat in review with real work stranded
   until manual merge (5ba079cb07c). Root cause: card action.repo was ''?'' instead of ''chaba'' — dispatch created
@@ -55,12 +55,42 @@ comms:
     empty and stranded behind no served checkout for repo ?. Fix: claim-time repo stamping (board-api do_claim +
     kanban-dispatch mark_start), probe repo_name via repos.conf/repo_root mapping, resolve_repo precedence meta.repo->probe.repo_name->action.repo->origin
     branch with ambiguity hold '
+- at: 2026-12-05 16:14
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691205-155208-merge-sweep-cannot-land-dispat/transcript.json | devin-task-25691205-155208-merge-sweep-cannot-l'
+- at: 2026-12-05 16:14
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 16:14
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 16:14
+  from: chaba
+  text: pushed dispatch/25691205-155208-merge-sweep-cannot-land-dispat to origin
+- at: 2026-12-05 16:14
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_answer_sweep.py tests/board/test_wiki_exten
+- at: 2026-12-05 16:14
+  from: chaba
+  text: auto-merged 12e74a35 (dispatch/25691205-155208-merge-sweep-cannot-land-dispat) → origin/master
+- at: 2026-12-05 16:14
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-155208-merge-sweep-cannot-land-dispat,
+    branch dispatch/25691205-155208-merge-sweep-cannot-land-dispat'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: tony-dell
   attempts: 1
+  result: 'exit=0 /25691205-155208-merge-sweep-cannot-land-dispat/transcript.json | devin-task-25691205-155208-merge-sweep-cannot-land-dispat.service:
+    Consumed 1min 59.078s CPU time over 15min 19.632s wall clock time, 1G memory peak, 562.7M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-05 15:51
+review_kind: verify
