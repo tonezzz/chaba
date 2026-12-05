@@ -1,0 +1,57 @@
+id: jevos-authority-flip-idc03-prep
+title: Make idc03 jevos tailnet-reachable + verified (dual-run soak start) — jev relocation phase 0-1
+column: backlog
+updated: 2026-12-05 16:13
+brief: Rebind idc03 jevos.service to tailnet IP, verify parity vs idc02, start 24h soak. No consumer flips.
+priority: high
+tags:
+- jev
+- idc03
+- dispatch
+spec: 'Goal: make idc03''s jevos.service tailnet-reachable and verified, starting the dual-run soak. Phase 0-1 of
+  the approved jev relocation (card jev-stack-relocation-eval / OPS-1825 evidence: docs/ssot/jobs/infrastructure/2026-12-05-jev-relocation-eval.yml
+  — READ IT FIRST, it has the full consumer map and migration plan).
+
+
+  Current state (verified 2026-12-05): idc03 runs jevos.service active/enabled since 04:30, healthy (NRestarts=0),
+  MemoryMax=1.6G — BUT ExecStart is `jev serve` with NO --host, so it binds 127.0.0.1 ONLY. idc02''s jevos (:8017,
+  2G memcg, NRestarts=3 — flapping) is the only tailnet-reachable instance and the hardcoded default in dispatch_repos.py
+  JEVOS + 4 scripts.
+
+
+  Do exactly this:
+
+  1. On idc03, edit the jevos.service ExecStart to bind the tailnet IP, mirroring idc02''s flags: `jev serve --host
+  100.102.134.91 --port 8017 --threads 2` (check the idc03 unit file first for --threads parity / drop-ins before
+  editing — the unit may be ansible-managed; if so use the owning playbook/template path, NOT a hand edit that converge
+  will stomp. Check ansible/playbooks + converge-check.py jev references).
+
+  2. daemon-reload + restart jevos.service on idc03 (gated: this is a service restart — run via scripts/ansible-run.sh
+  unit-lifecycle.yml or the owning playbook with card_id=<this card>; idc03 is the writer host — be careful).
+
+  3. Verify producer proof: `curl http://100.102.134.91:8017/health` from tony-dell -> 200 ready; then POST one
+  lane_state payload (reuse scripts/jev/lane-classify-probe.py''s payload shape) to BOTH idc02:8017 and idc03:8017
+  and compare choice/conf — same model jevos-v5, answers should agree.
+
+  4. File evidence docs/ssot/jobs/infrastructure/<date>-jevos-idc03-authority-prep.yml + card comms. Leave BOTH
+  instances serving — idc02 remains authoritative; this card does NOT flip consumers (that is the gated follow-up
+  card jevos-consumer-flip-idc03, which starts after >=24h soak).
+
+
+  Rollback: revert ExecStart to `jev serve`, daemon-reload, restart — localhost binding restored, zero consumer
+  impact (nothing tailnet-reaches idc03:8017 yet).
+
+
+  Constraints: no consumer/env/code changes in this card; read scripts/jev/lane-classify-probe.py for the payload
+  shape; board-api is the only card write door.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+ref: OPS-1826
+comms:
+- at: 2026-12-05 16:13
+  from: devin
+  text: card captured via board-api

@@ -1,7 +1,7 @@
 id: timer-health-converge-service-blindspot
 title: timer-health-converge probes only .timer units — job failures land on .service, invisible to it
 column: doing
-updated: 2026-12-05 16:12
+updated: 2026-12-05 16:13
 brief: 'Found 2026-12-05 during timer-alert coverage sweep: playbook probes ''systemctl list-units --type=timer
   --state=failed'' but timer-triggered job failures mark the .service unit failed while the .timer stays active
   — so the converge playbook saw ZERO failures while idc02/idc03 had 15+ failed .service units (mddb-embed outage
@@ -54,6 +54,16 @@ comms:
 - at: 2026-12-05 16:12
   from: mn01
   text: claimed
+- at: 2026-12-05 16:13
+  from: chaba
+  text: started devin-task-20261205-161325-evidence-ansible-playbook-play on mn01 (dispatch)
+- at: 2026-12-05 16:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): `systemctl list-units` (no --all) shows only active+failed units; `list-units
+    --; ansible command/shell tasks are SKIPPED in --check mode unless the task sets che; [ansible-fleet-service-drift]
+    RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27
+    16:50 +07 (read-only, c; ansible `command` tasks skip in --check mode; read-only probes need `check_mode:; ansible
+    `command`/`shell` tasks are SKIPPED in --check mode u'
 action:
   type: dispatch
   status: running

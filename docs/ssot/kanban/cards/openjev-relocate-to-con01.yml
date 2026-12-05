@@ -1,0 +1,73 @@
+id: openjev-relocate-to-con01
+title: Relocate open-jev gemma-3-4b :8777 from idc02 to con01 + repoint noul-gate/ADA_COMMAND_LLM_URL consumers
+column: backlog
+updated: 2026-12-05 16:13
+brief: Tony-approved option 1. Provision con01 (~8G model), dual-run verify, flip 3 Ada-lane secrets envs + noul-gate
+  + nest-overview, retire idc02 copy. Biggest MEM-1812 win (~4.4G).
+priority: high
+tags:
+- jev
+- con01
+- idc02
+- dispatch
+spec: 'Goal: relocate open-jev.service (gemma-3-4b-it /v1/systemone :8777, ~4.4G touched) from memory-pressured
+  idc02 to con01 — Tony approved con01 2026-12-05 (option 1). Full consumer map + plan: docs/ssot/jobs/infrastructure/2026-12-05-jev-relocation-eval.yml
+  sections openjev_phase_later + consumer_map_8777_idc02 — READ FIRST.
+
+
+  Consumers to repoint (from eval):
+
+  - ADA_COMMAND_LLM_URL=http://100.123.163.11:8777 in secrets env files: idc03 ~/.config/secrets/ada-chaba.env +
+  ada-ha-tony.env; tony-omen ~/.config/secrets/ada-kk-dev.env — PRODUCTION command-lane advisory for 3 Ada lanes
+  (~15min POST cadence). Change via the governed secrets path (vault-backed slots -> secrets-converge, or env-key-set.yml
+  surgical edit) then restart ONLY the consuming ada units (ada-chaba, ada-ha-tony on idc03; ada-kk-dev on omen).
+  These are live voice lanes — restart one at a time, verify health after each.
+
+  - scripts/jev/noul-gate.py DEFAULT_URL + JEV_NOUL_URL docs -> con01 IP; .devin/skills/noul-gate/SKILL.md endpoint
+  table update.
+
+  - scripts/ada/nest-overview.py LANES heavy-a -> con01:8777 (name->IP map in script).
+
+  - ssot.model-routing.yml ''dormant'' label is WRONG — fix it; ssot.host-capacity.yml lane table; ssot.audit.hosts.yml
+  expected_services for con01 (add open-jev.service) and idc02 (remove/mark standby).
+
+
+  Steps:
+
+  1. Provision con01: open-jev checkout (~/CascadeProjects/open-jev — separate repo, see how idc02/omen got it;
+  uv or .venv per host convention) + models/gemma-3-4b-it weights (~8G — copy from idc02 over tailnet or re-download;
+  idc02''s copy is at ~/CascadeProjects/open-jev/models/). con01 has 18.7G avail, 8 vCPU, EU ~189ms (fine for advisory
+  calls).
+
+  2. Create user unit mirroring idc02''s open-jev.service with --host <con01 tailnet IP> --port 8777 (check idc02
+  unit for MemoryMax/flags parity; torch CPU backend). If the unit is ansible-managed, add con01 to the owning playbook''s
+  scope rather than hand-installing.
+
+  3. Dual-run verify: con01 /health 200 + noul-gate.py --url http://<con01>:8777 sanity probes (rm -rf prod should
+  gate ~0.00x, git status should clear ~0.98) BEFORE flipping any consumer.
+
+  4. Flip consumers per the list above, one lane at a time with health verification. Watch journal POSTs land on
+  con01.
+
+  5. After a verification window (aim >=4h of clean con01 serving; document actual soak in comms): stop+disable
+  idc02 open-jev.service — KEEP unit file + checkout + model as warm rollback 7d. This reclaims ~3.4G RSS + ~1G
+  swap — the single biggest MEM-1812 win.
+
+  6. Evidence docs/ssot/jobs/infrastructure/<date>-openjev-relocate-con01.yml per ssot.ansible-change-procedure.yml.
+
+
+  Constraints: con01 is dr-absorber — keep the unit lean (MemoryMax sane, no extra services); do NOT touch jevos
+  (separate card); do NOT touch omen''s open-jev (stays as-is); board-api is the only card write door; if con01
+  provisioning hits a blocker (missing dep, model download failure), comment and stop rather than improvising production
+  changes.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+ref: OPS-1828
+comms:
+- at: 2026-12-05 16:13
+  from: devin
+  text: card captured via board-api

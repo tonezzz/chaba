@@ -1,0 +1,48 @@
+id: jevos-consumer-flip-idc03
+title: Flip jevos consumers idc02->idc03 + retire idc02 jevos after soak — jev relocation phase 2-4
+column: backlog
+updated: 2026-12-05 16:13
+brief: GATED on jevos-authority-flip-idc03-prep merge + >=24h soak. Flip JEVOS_URL consumers + code defaults, retarget
+  lane-probe, retire idc02 jevos.
+priority: medium
+tags:
+- jev
+- idc03
+- dispatch
+spec: 'Goal: flip all jevos :8017 consumers from idc02 to idc03 and retire idc02''s flapping copy. GATED — do NOT
+  start until card jevos-authority-flip-idc03-prep is merged AND >=24h of clean dual-run soak is confirmed (check
+  that card''s comms + the soak evidence; if soak is incomplete, comment on this card and stop — do not flip early).
+
+
+  Full plan is in docs/ssot/jobs/infrastructure/2026-12-05-jev-relocation-eval.yml section migration_plan_followup_card
+  phases 2-4 — follow it. Summary:
+
+  1. Consumers to flip: JEVOS_URL env drop-ins on runner-agent units (idc03, idc02, tony-omen, tony-dell, mn01 —
+  con01 has no JEV_LANE) OR the durable code-default change in scripts/board/dispatch_repos.py + scripts/jev/{code-decision.py,code-decision-eval.py,loop-gate.py}
+  + scripts/ops/{decision-arena.py,lane-corpus-build.py} — eval recommends env drop-ins for speed PLUS the code
+  default change in the same card so future checkouts inherit it.
+
+  2. Retarget job jev-lane-probe in ssot.jobs.yml (host idc02->idc03 or JEVOS_URL env), re-render via render-jobs.py
+  --install.
+
+  3. SSOT declare-verify symmetry: update ssot.devnest-lanes.yml JEVOS_URL note, ssot.audit.hosts.yml jevos notes
+  (idc03=primary, idc02=standby), ssot.host-capacity.yml if it references the lane.
+
+  4. Verify by surface: dispatch a test card or watch lane stamps — jevos-sourced lanes must continue, fallback=
+  must not spike; lane-probe stats stay at baseline.
+
+  5. After verification: systemctl --user disable --now jevos.service on idc02 — KEEP the unit file + ~/jev-bench
+  checkout as warm rollback for 7 days. Reclaims ~2G on the pressured host.
+
+
+  Rollback: stateless service — re-enable idc02 unit and/or flip JEVOS_URL back; no data migration.
+
+
+  Constraints: secrets/env edits only via the governed secrets path (vault + secrets-converge or env-key-set.yml),
+  never hand-edited env files that converge will stomp; ada units are NOT touched by this card (that''s the openjev
+  card); board-api is the only card write door.'
+ref: OPS-1827
+comms:
+- at: 2026-12-05 16:13
+  from: devin
+  text: card captured via board-api
