@@ -5071,7 +5071,7 @@ jobs:
   on_calendar: '*-*-* 06:30:00'
   persistent: true
   timeout: 1h
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect.py && .venv/bin/python analyze.py > /dev/null && .venv/bin/python score_window.py > /dev/null && .venv/bin/python walkforward.py > /dev/null"
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect.py && python3 news_sentiment.py && .venv/bin/python analyze.py > /dev/null && .venv/bin/python score_window.py > /dev/null && .venv/bin/python walkforward.py > /dev/null"
   note: 'lab-gold-thb-causality — daily refresh of XAU(GC=F)/USDTHB/
     USD-EUR/XAG/WTI/Brent bars via collect.py (Yahoo chart API,
     stdlib-only, append-only dedupe), then analyze.py (returns.csv,
@@ -5083,7 +5083,10 @@ jobs:
     (pandas/numpy/scipy/statsmodels — recreate with pip install if
     missing). xau_usd.csv history is Alpha Vantage spot through
     2026-08-25, GC=F futures after — returns-level seam, documented
-    in collect.py header. Research-only; not a trading signal.'
+    in collect.py header. Research-only; not a trading signal. news_sentiment.py scores
+daily gold headlines (Google News RSS -> lexicon; LLM scorer via
+NEWS_SENTIMENT_SCORER=llm once the gemini proxy is healthy) into
+data/news_sentiment.csv — signal evaluation needs ~30d of history.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
