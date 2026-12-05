@@ -445,10 +445,13 @@ tony-dell:
       container_unit: ~/.config/containers/systemd/ollama.container
       service_unit: ~/.config/systemd/user/ollama.service
       repo: stacks/idc03/ollama/ollama.container
-    models: [nomic-embed-text, phi3-gguf, llama3.2:3b]
+    models: [bge-m3, llama3.2:3b, moondream, nomic-embed-text]
     consumers:
-      - mcp-llama (LLAMA_URL → idc03.taila0626a.ts.net:11434, repointed 2026-09-28 → idc03 2026-10-06)
-      - gemini-ollama-proxy OLLAMA_FALLBACK_BASE (when uncommented)
+      - gemini-ollama-proxy OLLAMA_FALLBACK_BASE (nomic-embed-text fallback)
+      - litellm ollama legs repointed to tony-omen 2026-12-04 (ADA-1697);
+        idc03 ollama stays for direct/embed consumers
+      - mcp-llama RETIRED to LiteLLM 2026-10-31 (OPS-0890) — phi3-gguf no
+        longer pulled or needed here
     note: "Bound to tailscale IP only — reachable from tailnet hosts; never exposed on the public interface."
     status: running on idc03 — embedding fallback for mddb
       (open-notebook consumer retired 2026-10-04; idc01 ollama masked warm-standby)
@@ -734,13 +737,20 @@ tony-omen:
     container: ollama
     image: ollama/ollama:latest
     mode: server
-    models:
-      - nomic-embed-text:latest
-      - phi3-gguf:latest (imported from Phi-3-mini-4k-instruct-Q4_K_M.gguf)
-    port: 100.75.102.88:11434 (tailnet-only), 11434 (internal)
-    network: web_default
-    routing:
-      - /v1/chat/completions → phi3-gguf (local fallback only)
+    runtime: user-space binary ~/ollama/bin/ollama serve (user unit
+      ~/.config/systemd/user/ollama.service; OLLAMA_MODELS=/data/ollama-models)
+    models: >-
+      see docs/ssot/infrastructure/ssot.ollama-models.yml tony-omen entry —
+      8-model keep-set after 2026-12-05 dedupe (was 19/~60GB):
+      llama3.2:3b, moondream, bge-m3, nomic-embed-text, hermes3:8b,
+      llama3.2:1b, qwen3:0.6b, phi3:latest. phi3-gguf deleted (mcp-llama
+      retired to LiteLLM 2026-10-31).
+    port: 100.75.102.88:11434 (tailnet), 127.0.0.1:11434, :8008 gpu-llama-worker shim
+    consumers:
+      - litellm ollama-llama3.2 + ollama-moondream legs (idc03 gateway)
+      - embed-pool-shim primary upstream (bge-m3)
+      - voice-miniapp (hermes3:8b), gh-radar + gpu-llama-worker (llama3.2:3b)
+      - model-bench weekly cheap-tier targets
     status: slimmed 2026-09-28 — tailnet-only bind (was 0.0.0.0 LAN-exposed); no production consumers (ONB embeddings + mcp-llama moved to the VPS ollama, now idc03:11434); keep for GPU/local use when laptop is home
   openclaw-gateway:
     service: OpenClaw agent gateway (travel-mode agent)

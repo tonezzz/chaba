@@ -72,20 +72,38 @@ hosts:
     tailnet_ip: 100.75.102.88
     endpoint: http://127.0.0.1:11434   # binds *:11434; loopback on-host
     extras_policy: report              # experiment host — Tony hand-pulls
-    gpu: "RTX-class GPU present; 30B q4 models partially offload"
+    gpu: "GTX 1650 4GB — only <=4B Q4 models fully offload; larger spill to 12 CPU cores"
+    # 2026-12-05 zoo dedupe (card omen-ollama-model-zoo-dedupe): 19 models
+    # (~60GB) -> 8 models (13.9GB). Deleted: qwen3:30b-a3b-instruct-2507-q4_K_M,
+    # qwen3-30b-a3b-iq3, gpt-oss:20b, gemma3:12b, gemma3:4b, qwen3:8b,
+    # qwen3:4b, qwen2.5:7b, qwen2.5-coder:7b, lfm2.5:8b-a1b-q4_K_M,
+    # phi3-gguf:latest. Modelfile backups: omen ~/ollama-model-backup-2026-12-05/.
     models:
       - name: llama3.2:3b
         role: fallback
-        used_by: [ollama-llama3.2]     # last-resort leg in most chains
+        used_by: [ollama-llama3.2, gh-radar, gpu-llama-worker]  # litellm chain tail + local lanes
       - name: moondream:latest
         role: vision
         used_by: [ollama-moondream]    # `vision` fallback chain
       - name: bge-m3:latest
         role: embed
         note: embed-pool primary upstream (100.75.102.88:11434)
-      - name: qwen3:8b
+      - name: nomic-embed-text:latest
+        role: embed
+        note: embed fallback / gemini-ollama-proxy OLLAMA_FALLBACK_MODEL name
+      - name: hermes3:8b
+        role: chat
+        used_by: [voice-miniapp]       # ~/voice-miniapp/server.py LLM=
+      - name: llama3.2:1b
+        role: experiment
+        note: model-bench weekly target (scripts/bench/targets.weekly.yml)
+      - name: qwen3:0.6b
+        role: experiment
+        note: model-bench weekly target (scripts/bench/targets.weekly.yml)
+      - name: phi3:latest
         role: spare
-        note: pulled for local experiments; no litellm leg points here
+        used_by: [gpu-llama-worker]    # Phi-3-mini-4k-instruct-q4 alias target
+        note: also the base for recreating phi3-gguf via `ollama create` if needed
 
   tony-dell:
     tailnet_ip: 100.68.142.13

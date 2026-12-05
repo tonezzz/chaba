@@ -24,15 +24,13 @@ services:
     category: gpu
     profiles:
       - home
-    note: "Ollama server for MCP text generation (mcp-llama, embeddings). Model: phi3-gguf"
+    note: "Ollama server (user-space, ~/ollama) — litellm legs llama3.2:3b+moondream, embed-pool bge-m3, voice-miniapp hermes3:8b. Model catalog: ssot.ollama-models.yml (8-model keep-set after 2026-12-05 dedupe)"
     recovery_actions:
-      - "Check container: docker ps | grep ollama"
-      - "Start container: cd /home/tony/CascadeProjects/chaba-tony-dell/stacks/web/mddb && docker
-        compose up -d ollama"
-      - "Check container logs: cd /home/tony/CascadeProjects/chaba-tony-dell/stacks/web/mddb &&
-        docker compose logs ollama"
+      - "Check user unit: systemctl --user status ollama.service (on tony-omen)"
+      - "Start: systemctl --user start ollama.service"
+      - "Check logs: journalctl --user -u ollama.service -n 100"
       - "Verify port 11434: curl -s http://100.75.102.88:11434/api/tags"
-      - "Check models: curl -s http://100.75.102.88:11434/api/tags | grep phi3-gguf"
+      - "Check models: curl -s http://100.75.102.88:11434/api/tags | python3 -m json.tool | grep '\"name\"'"
     host: tony_omen
   - id: imagen2
     name: Imagen2

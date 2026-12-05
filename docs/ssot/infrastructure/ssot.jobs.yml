@@ -212,17 +212,19 @@ jobs:
   timeout: 30m
   exec: '%h/CascadeProjects/gh-radar/bin/gh-radar.py --summarize --notify'
   env:
-    OLLAMA_MODEL: qwen3:8b
+    OLLAMA_MODEL: llama3.2:3b
     MDDB_URL: http://100.102.134.91:11023/v1
     BOARD_API: https://idc03.taila0626a.ts.net:10000
   note: standalone project %h/CascadeProjects/gh-radar (own git repo —
     NOT a chaba checkout; exec path is absolute, not chaba-relative).
-    gh api releases -> reports/<date>.md + local ollama qwen3:8b
+    gh api releases -> reports/<date>.md + local ollama llama3.2:3b
     (think:false) TL;DR + HA mobile_app_tony_ip push + MDDB
     ada-ha-bank-devin-tony bank doc gh-radar/<date> + rolling
     ada-cms-pages wiki page 'gh-radar' via board-api /report. Free
     lane only — no paid APIs. Watchlist watchlist.yml groups->repos.
-    Landed 2026-11-12 (card gh-radar / SYS-0067).
+    Landed 2026-11-12 (card gh-radar / SYS-0067). OLLAMA_MODEL repointed
+    qwen3:8b -> llama3.2:3b 2026-12-05 (omen zoo dedupe removed qwen3:8b;
+    llama3.2:3b is the surviving GPU-fast chat model).
 - id: chaba-audit
   name: Chaba Audit Suite (weekly)
   host: con01
