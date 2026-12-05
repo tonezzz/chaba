@@ -2,8 +2,36 @@ title: Scheduled jobs — tony_omen
 generated: true  # DO NOT EDIT — rendered by scripts/render-jobs-catalog.py from ssot.jobs.yml
 source: docs/ssot/infrastructure/ssot.jobs.yml
 jobs:
+  - id: ada-gh-runs-watch
+    schedule: "every 15m"
+    dispatch: "systemd"
+    persistent: true
   - id: ada-market-report
     schedule: "*-*-* 06:45:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ada-memory-backup
+    schedule: "*-*-* 04:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ada-memory-backup-mirror
+    schedule: "Sun *-*-* 05:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ada-memory-health
+    schedule: "*-*-* *:45:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ada-memory-rollup
+    schedule: "*-*-* 03:45:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ada-memory-staleness
+    schedule: "Sun *-*-* 10:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ada-memory-staleness-apply
+    schedule: "*-*-* 08:30:00"
     dispatch: "systemd"
     persistent: true
   - id: ada-nest-heartbeat-tony-omen
@@ -13,13 +41,36 @@ jobs:
     schedule: "Mon *-*-* 04:30"
     dispatch: "systemd"
     persistent: true
+  - id: ada-review-refresh
+    schedule: "*-*-* 08:45:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: apps-health-sync
+    schedule: "daily"
+    dispatch: "systemd"
+    persistent: true
   - id: arp-inventory-scan
     schedule: "*-*-* 04:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: audit-cast
+    schedule: "every 5m"
     dispatch: "systemd"
     persistent: true
   - id: cam-frame-refresh
     schedule: "every 5s"
     dispatch: "systemd"
+  - id: cast-ha-panel
+    schedule: "every 1m"
+    dispatch: "systemd"
+  - id: chaba-kb-audit
+    schedule: "Sun *-*-* 04:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: chaba-mn01-sync
+    schedule: "*-*-* 02:30:00"
+    dispatch: "systemd"
+    persistent: true
   - id: chaba-pytest-suite
     schedule: "*-*-* 03:30:00"
     dispatch: "systemd"
@@ -32,8 +83,16 @@ jobs:
     schedule: "hourly"
     dispatch: "systemd"
     persistent: true
+  - id: chaba-report-feed
+    schedule: "hourly"
+    dispatch: "systemd"
+    persistent: true
   - id: device-telemetry
     schedule: "*:0/5"
+    dispatch: "systemd"
+    persistent: true
+  - id: devin-cleanup
+    schedule: "Sun *-*-* 04:00:00"
     dispatch: "systemd"
     persistent: true
   - id: devin-dispatch-watch
@@ -64,12 +123,24 @@ jobs:
     schedule: "*-*-* 05:00:00"
     dispatch: "systemd"
     persistent: true
+  - id: focus-dispatcher
+    schedule: "*-*-* *:00/30"
+    dispatch: "systemd"
+    persistent: true
+  - id: focus-dispatcher-overnight
+    schedule: "*-*-* 03:00:00"
+    dispatch: "systemd"
+    persistent: true
   - id: gh-radar
     schedule: "*-*-* 07:20:00"
     dispatch: "systemd"
     persistent: true
   - id: ha-config-backup
     schedule: "*-*-* 03:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ha-fabric-cms
+    schedule: "weekly"
     dispatch: "systemd"
     persistent: true
   - id: log-shipper
@@ -80,8 +151,20 @@ jobs:
     schedule: "*-*-* *:22:00"
     dispatch: "systemd"
     persistent: true
+  - id: mcp-health-snapshot
+    schedule: "every 15m"
+    dispatch: "systemd"
+    persistent: true
+  - id: mn-ha-dev-parity
+    schedule: "*-*-* 06:15"
+    dispatch: "systemd"
+    persistent: true
   - id: model-bench
     schedule: "Sun *-*-* 05:15"
+    dispatch: "systemd"
+    persistent: true
+  - id: notebooklm-kb-sync
+    schedule: "daily"
     dispatch: "systemd"
     persistent: true
   - id: open-jev-reclaim
@@ -93,7 +176,11 @@ jobs:
     dispatch: "systemd"
     persistent: true
   - id: opencode-models-verify
-    schedule: "*:*:36:00"
+    schedule: "*-*-* *:36:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: report-ai-edge
+    schedule: "Mon *-*-* 06:00"
     dispatch: "systemd"
     persistent: true
   - id: retry-storm-watch
@@ -104,8 +191,23 @@ jobs:
     schedule: "0/2:05:00"
     dispatch: "systemd"
     persistent: true
+  - id: secrets-collect
+    schedule: "Sun 04:00"
+    dispatch: "systemd"
+    persistent: true
   - id: session-audit
     schedule: "*-*-* 05:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ssh-canary
+    schedule: "every 1m"
+    dispatch: "systemd"
+  - id: ssh-mesh-sync
+    schedule: "weekly"
+    dispatch: "systemd"
+    persistent: true
+  - id: ssot-mddb-sync
+    schedule: "daily"
     dispatch: "systemd"
     persistent: true
   - id: staleness-sentinel
@@ -125,6 +227,24 @@ jobs:
     persistent: true
   - id: timer-timeline-update
     schedule: "every 15min"
+    dispatch: "systemd"
+    persistent: true
+  - id: update-cam-frame
+    schedule: "every 5s"
+    dispatch: "systemd"
+  - id: wake-screens
+    schedule: "every 20s"
+    dispatch: "systemd"
+  - id: wayback-save-gta
+    schedule: "*-*-* 16:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: weaviate-index
+    schedule: "*-*-* 02:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: weekly-digest
+    schedule: "Mon *-*-* 07:00:00"
     dispatch: "systemd"
     persistent: true
   - id: xiaomi-cam-resolve
