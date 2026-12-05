@@ -1,7 +1,7 @@
 id: search-flow-converge
 title: Stable cross-source search flow — index convergence, freshness audit, findings cache
 column: backlog
-updated: 2026-12-05 19:33
+updated: 2026-12-05 19:36
 brief: 'Make the multi-source find flow stable: converge producer tooling via Ansible, audit index freshness read-only,
   durable findings cache. Ansible converges plumbing; it does not run searches.'
 priority: medium
@@ -51,3 +51,12 @@ comms:
 - at: 2026-12-05 19:33
   from: tony
   text: card captured via board-api
+- at: 2026-12-05 19:36
+  from: devin
+  text: 'PLAN UPDATE 2026-12-05 (Tony ask: "use ansible to search in parallel too?") — verdict: yes, but the parallelism
+    belongs in a search orchestrator script, not in Ansible task fan-out. Revised layer 3:
+
+
+    3a. SEARCH FAN-OUT (new): scripts/search/fanout.py (or extend info-find.mjs) — one query -> concurrent probes
+    across sources: MDDB FTS/semantic (idc03 HTTP), gdrive:bank-statements/index/*.jsonl + _manifest.jsonl (rclone),
+    ~/hotmail-meta.jsonl + ~/bank-harvest/pdf-index.db (tony-dell, via ssh or pos'
