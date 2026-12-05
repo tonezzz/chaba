@@ -2432,7 +2432,7 @@ hosts:
       - {name: michael-ha-via-omen-tunnel.service, type: service, scope: user, note: "SSH relay to michael-ha through tony-omen (:18123)"}
       - {name: litellm-spend-hook.service, type: service, scope: user, note: "LiteLLM spend webhook receiver + OR panel JSON API"}
       - {name: jevos.service, type: service, scope: user, expected_state: active,
-         note: "RUNNING on idc03 again since 2026-12-05 04:30 +07 (clean stop+start, unit enabled, :8017 listening, Result=success) — dual-active with idc02 (OPS-1511 swap target, active since 2026-12-04 20:53). The 2026-11-27 'do not restart on idc03' note is stale; dual placement under review (card ssot-audit-hosts-yml-catch-up-expected-s)."}
+         note: "RUNNING on idc03 again since 2026-12-05 04:30 +07 (clean stop+start, unit enabled, :8017 listening, Result=success) — dual-active with idc02 (OPS-1511 swap target, active since 2026-12-04 20:53). Rebound to tailnet 100.102.134.91:8017 --threads 2 on 2026-12-05 (card jevos-authority-flip-idc03-prep, phase 0-1 of OPS-1825 relocation) — genuinely tailnet-reachable now; unit file codified in ansible/playbooks/jevos-service.yml. idc02 remains authoritative until the gated consumer flip."}
       - {name: devnest-tg-relay.service, type: service, scope: user, note: "DevNest Telegram relay (capture + card commands)"}
       - {name: chaba-redis.service, type: service, scope: user, note: "podman quadlet chaba-redis active on idc03 (supersedes redis.service)"}
       - {name: chaba-postgres.service, type: service, scope: user, note: "podman quadlet chaba-postgres-16 active on idc03 (supersedes chaba-postgres-16.service)"}

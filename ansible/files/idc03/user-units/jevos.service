@@ -1,0 +1,18 @@
+# Managed by chaba/ansible (jevos-service.yml). Do not edit on host.
+# JevOS v5 OpenVINO /v1/systemone decision lane on idc03 — binds the
+# tailnet IP so every chaba host can reach it via JEVOS_URL, not just
+# localhost (card jevos-authority-flip-idc03-prep / OPS-1825 phase 0-1;
+# flags mirror idc02's jevos.service).
+[Unit]
+Description=JevOS v5 OpenVINO /v1/systemone decision lane
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/tony/jev-bench/jev
+ExecStart=/home/tony/jev-bench/jev/jev serve --host 100.102.134.91 --port 8017 --threads 2
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
