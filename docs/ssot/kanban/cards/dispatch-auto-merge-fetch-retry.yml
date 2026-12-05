@@ -39,6 +39,7 @@ action:
     Consumed 1min 37.381s CPU time over 6min 51.957s wall clock time, 626.1M memory peak.'
   sweep:
     stale_running: 2026-12-05 16:45
+    conflict_sig: 5a83ffbb7961|scripts/devin/runner-tooling.manifest.json, tests/board/test_dispatch_close_out.py
 ref: OPS-1832
 comms:
 - at: 2026-12-05 16:20
@@ -113,6 +114,34 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261205-163206-observed-2026-12-05-three-disp no longer active on mn01 but card
     still says running — sweeping its branch'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'merge-sweep: dispatch/20261205-163206-observed-2026-12-05-three-disp conflicts with origin/master: scripts/devin/runner-tooling.manifest.json,
+    tests/board/test_dispatch_close_out.py — merge aborted, card stays for human resolution'
+- at: 2026-12-05 16:45
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261205-163206-observed-2026-12-05-three-disp:
+    1 commit(s) conflict with origin/master '
 claim:
   since: 2026-12-05 16:31
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261205-163206-observed-2026-12-05-three-disp: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: scripts/devin/runner-tooling.manifest.json, tests/board/test_dispatch_close_out.py.
+    Merge mn01:/home/tony/CascadeProjects/dispatch-wt-20261205-163206-observed-2026-12-05-three-disp by hand, or
+    retry/abandon the card.'
+  status: open
+  at: 2026-12-05 16:45
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
