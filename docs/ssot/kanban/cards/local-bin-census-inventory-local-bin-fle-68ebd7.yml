@@ -1,0 +1,58 @@
+id: local-bin-census-inventory-local-bin-fle-68ebd7
+title: 'local-bin census: inventory ~/.local/bin fleet-wide, classify managed-vs-host-local, codify stragglers (OPS-1788
+  pattern)'
+column: backlog
+updated: 2026-12-05 13:16
+priority: medium
+tags:
+- ansible
+- audit
+- dispatch
+spec: 'LOCAL-BIN CENSUS + CODIFY — extend the OPS-1788 pattern (dell-restic scripts -> ansible/files/tony-dell/local-bin/)
+  fleet-wide.
+
+
+  CONTEXT (verified 2026-12-05): units are broadly SSOT-declared, but the SCRIPTS they call are not. idc03 ~/.local/bin
+  has ~29 entries; ansible-managed ones are only: runner-agent + devin-dispatch* + dispatch-queue (verify-runner-tools-sync/audit-runner-tools
+  playbooks), fleet-restic-backup (fleet-restic role), chaba-session-capture (session-capture.yml). Host-local stragglers
+  on idc03 include: mddb-backup-offload.sh, mddb-restart-with-health.sh, yomi-backup.sh, gemini-tier, ada-start-stagger.sh,
+  deploy-ada.sh, claude-dispatch, rika-hmi-watch.sh, rika-wx-alert.py, line-chat-timeline.py, wp-heartbeat.py, sidecar-collector,
+  run-cpu-job.sh, jevos-swap-reclaim.sh, dispatch_repos.py. All regular files, no symlinks. Other hosts likely similar
+  — census decides.
+
+
+  PHASE 1 — CENSUS: scripts/ops/local-bin-census.py — per host emit {host, at, entries:[{name,size,mtime,sha256,managed_by,referenced_by}]}.
+  managed_by classification: ansible-files (exists under ansible/files/<host>/), playbook-ref (name appears in ansible/
+  tree), repo-sync (lives in a git checkout the host syncs), tool-installed (known binaries: py-spy, rclone, devin,
+  uv, etc.), host-local (none of the above). referenced_by: grep ssot.jobs.yml rendered units'' ExecStart + ssot.services
+  for the name. Output reports/local-bin/<host>-<date>.json + latest.json consolidated; fold into home-catalog.yml
+  run OR its own weekly job in ssot.jobs.yml — pick whichever matches existing structure better.
+
+
+  PHASE 2 — CODIFY (only for host-local entries referenced_by a declared unit/job): canonical copy -> ansible/files/<host>/local-bin/,
+  deploy task (copy mode=0755) in that host''s *-base.yml playbook — exact OPS-1788 shape. Scripts living in a git
+  repo (dispatch_repos.py etc.) are documented as repo-synced, NOT duplicated into ansible/files. Tool binaries
+  get a packages note, not file copies. Orphan scripts (no referencing unit) are NOT adopted — they belong to process-catalog''s
+  orphan rules; list them in the report only.
+
+
+  PHASE 3 — GUARD: add drift rule (converge-check.py or audit-hosts.py — whichever fits): a ~/.local/bin script
+  referenced by a declared unit but absent from ansible/files and not repo-synced/tool-installed => finding.
+
+
+  CONSTRAINTS: census is read-only; codify changes deploy on next base-playbook converge (do NOT mass-restart anything);
+  no secrets in scripts (paths ok); per-host --check --diff verified before apply; report via board-api /report
+  + card comms.'
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+comms:
+- at: 2026-12-05 13:16
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-12-05 13:16
+  from: devin
+  text: card captured via board-api
+ref: AUD-1799
