@@ -2,7 +2,7 @@ id: local-bin-census-inventory-local-bin-fle-68ebd7
 title: 'local-bin census: inventory ~/.local/bin fleet-wide, classify managed-vs-host-local, codify stragglers (OPS-1788
   pattern)'
 column: doing
-updated: 2026-12-05 13:56
+updated: 2026-12-05 13:58
 priority: medium
 tags:
 - ansible
@@ -98,6 +98,12 @@ comms:
     scripts into ansible/files/<host>/local-bin/ + *-base.yml deploy tasks (OPS-1788 shape); tony-macbook watchdog
     deployed from scripts/devin/ (live copy was stale). Phase-3 guard added to audit-hosts.py (Unmanaged local-bin
     script referenced by declared unit) — verified zero find'
+- at: 2026-12-05 13:58
+  from: devin
+  text: 'Guard strengthened post-check: audit-hosts.py probe now also emits live unit->script refs (R|script|unit
+    over ~/.config/systemd/user + /etc/systemd/system) intersected with declared expected_services — closes the
+    sidecar-collector.service class (declared in ssot.audit.hosts.yml, no ssot.jobs/services ExecStart trail). Verified:
+    parser unit-tested, idc03 live probe emits refs, audit --host mn01/idc03 clean of local-bin findings.'
 ref: AUD-1799
 claim:
   since: 2026-12-05 13:29
