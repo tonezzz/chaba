@@ -1,7 +1,7 @@
 id: idc02-ocb-bench-memory-cap
 title: 'Cap or relocate ocb-hosted batch ansible benches on idc02 (MEM-1812 recommendation #1)'
 column: doing
-updated: 2026-12-05 18:26
+updated: 2026-12-05 18:28
 brief: MEM-1812 found bench-edu-manage ran 3.5h inside the openchamber cgroup on idc02 contributing ~2.4G swap during
   the pressure event. Uncarded recommendation — bound ocb-hosted batch work or route long benches off idc02.
 priority: medium
@@ -63,5 +63,12 @@ comms:
     primer injected 8 lesson(s): [ansible-ssot-parit; [generalize-desktop-session-repair-displa-66a5a4] primer injected
     8 lesson(s): D; [jobs-render-drift-gate-wiring] primer injected 8 lesson(s): [ansible-ssot-parit; Duplicate
     systemd units survive job migrations: ssot.jobs.yml'
+- at: 2026-12-05 18:28
+  from: devin
+  text: 'Investigation done: the batch ansible (bench-edu-manage, security-plan, archive-pack) runs as children
+    of openchamber.service — agent-pane spawned, NOT ssot.jobs units (idc02 jobs ansible jobs are small read-only
+    audits in their own units). openchamber.service is unbounded (MemoryMax=infinity); live now 2.6G mem/2.3G swap,
+    peak since restart 6.0G/2.6G. Fix: new gated playbook ansible/playbooks/idc02-ocb-memory-guard.yml (idc03-memory-guard
+    pattern — systemd-governance.yml owns CPU/IO only, memor'
 claim:
   since: 2026-12-05 18:25
