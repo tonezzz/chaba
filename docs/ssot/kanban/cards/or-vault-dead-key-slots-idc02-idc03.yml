@@ -1,7 +1,7 @@
 id: or-vault-dead-key-slots-idc02-idc03
 title: 'OR vault drift: idc03+idc02 openrouter.env slots hold deleted key …b810'
-column: doing
-updated: 2026-12-05 07:41
+column: review
+updated: 2026-12-05 07:46
 brief: 'Found during keywatch-or-tony-omen (SEC-1722) vault↔live fp audit 2026-12-04: host_vars vault openrouter.env
   slots on idc03 and idc02 still hold deleted OR key sk-or-v1-e55…b810 (fp 7c41d550). A secrets-converge apply would
   resurrect it live.'
@@ -69,12 +69,41 @@ comms:
     dead-key file (resurrected by parallel converge 07:20) replaced w/ tombstone + quarantined to _attic-20261205;
     idc03 comment file synced. Verified: secrets-converge --check --limit idc02,idc03 clean. embed-bench does NOT
     need OR key post-LiteLLM-revert (prod=LiteLLM gateway embedding '
+- at: 2026-12-05 07:46
+  from: tony-dell
+  text: 'finished (ok): exit=0 s/25691205-073426-idc03-live-config-secrets-open/transcript.json | devin-task-25691205-073426-idc03-live-config-s'
+- at: 2026-12-05 07:46
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 07:46
+  from: chaba
+  text: banked 436 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 07:46
+  from: chaba
+  text: pushed dispatch/25691205-073426-idc03-live-config-secrets-open to origin
+- at: 2026-12-05 07:46
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_answer_sweep.py tests/board/test_wiki_exten
+- at: 2026-12-05 07:46
+  from: chaba
+  text: auto-merged bb68c489 (dispatch/25691205-073426-idc03-live-config-secrets-open) → origin/master
+- at: 2026-12-05 07:46
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-073426-idc03-live-config-secrets-open,
+    branch dispatch/25691205-073426-idc03-live-config-secrets-open'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: codemod
   lane_source: kw
   runner: tony-dell
   attempts: 1
+  result: 'exit=0 s/25691205-073426-idc03-live-config-secrets-open/transcript.json | devin-task-25691205-073426-idc03-live-config-secrets-open.service:
+    Consumed 1min 5.435s CPU time over 7min 5.900s wall clock time, 1.1G memory peak, 125.7M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-05 07:33
