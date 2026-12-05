@@ -1,7 +1,7 @@
 id: bench-hardening-model-speed
 title: 'Bench hardening: server-side memory metrics + load-gate + apply-verify (BEN-1734 follow-up)'
 column: doing
-updated: 2026-12-05 09:52
+updated: 2026-12-05 09:55
 brief: 'Three gaps exposed by the SYS-1749 KV-quant A/B: bench JSONs record client RSS (useless), runs are contention-dominated
   with no load signal, and ollama-tune.yml skips verify in apply mode. Fix all three so the next A/B produces signal.'
 priority: medium
@@ -83,5 +83,9 @@ comms:
     model-speed.py resolved via systemctl ControlGroup (per-target mem_cgroup/mem_unit/mem_ssh overrides, host_tag
     ssh fallback), (2) loadavg+meminfo contention stamp + --max-load refuse/--allow-contended, (3) ollama-tune.yml
     verify asserts enabled in apply mode. idc03 currently load~11 — will demo the gate live.'
+- at: 2026-12-05 09:55
+  from: chaba
+  text: ansible-run playbook playbooks/ollama-tune.yml limit=idc02 apply=True check=False rc=0 dur=12s git=ee86800374f
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 claim:
   since: 2026-12-05 09:48
