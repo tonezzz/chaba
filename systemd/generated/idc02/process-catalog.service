@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily fleet process census -> reports/process-catalog + board report (job:process-catalog, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/process-catalog.yml
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/ansible-playbook playbooks/process-catalog.yml -e board_notify=true
+WorkingDirectory=%h/CascadeProjects/chaba/ansible
