@@ -1,7 +1,7 @@
 id: litellm-weekly-restart-cadence-to-reset-97c28b
 title: 'litellm: weekly restart cadence to reset dormant heap/swap accumulation'
 column: doing
-updated: 2026-12-05 19:26
+updated: 2026-12-05 19:27
 priority: low
 tags:
 - idc03
@@ -86,6 +86,12 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=2 dur=61s git=9df3f572971
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 19:27
+  from: devin
+  text: 'attempt 2 on con01: plan = ssot.jobs.yml job litellm-restart (Sun 06:30 +07, after host-ready-check 06:00/nlm-watch
+    06:20, before litellm-ledger 07:10; Sun avoids Mon-Fri 05:55 ada-scenario benches + Sat 05:55 casting bench).
+    exec = systemctl --user restart litellm.service + health-gate on :4000/health/liveliness. Deploy = rendered
+    units -> idc03 user units via gated ansible, then manual first-run verify (ExecMainStatus=0, VmSwap~0).'
 action:
   type: dispatch
   status: running
