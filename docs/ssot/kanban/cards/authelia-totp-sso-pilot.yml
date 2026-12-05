@@ -69,13 +69,26 @@ comms:
     gate pattern to mirror). Prefer a low-risk pilot route — a dedicated test path/upstream or board2 — NOT a production-critical
     app; promotion to real routes is a follow-up card after the pilot verifies. TOTP enrollment is inherently interactive:
     deploy + configure first, post the '
+- at: 2026-12-05 13:50
+  from: devin
+  text: 'answered which-surface-should-the-authelia-totp-p-4723d7: tailnet-dell — Tony picked the tony-dell Caddy
+    edge pilot (one tailnet route). Answered in Devin session 2026-12-05; guidance comment added.'
+- at: 2026-12-05 13:50
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-05 13:50
+  from: chaba
+  text: classified as free_lane (kw:evaluate conf 1.00)
+- at: 2026-12-05 13:50
+  from: devin
+  text: queued for processing
 requests:
 - id: which-surface-should-the-authelia-totp-p-4723d7
   ask: Which surface should the Authelia TOTP pilot protect first? Authelia deploys near the edge that serves it;
     tailnet-dell is lowest-risk (no DNS/CF changes, instant rollback via removing forward_auth). cf-edge proves
     the real win (TOTP where CF Access only offers email OTP) but needs idc02-side deploy + origin changes. dedicated-test
     avoids gating any production app during the pilot.
-  status: open
+  status: answered
   at: 2026-12-05 13:48
   from: devin
   options:
@@ -88,3 +101,11 @@ requests:
   - id: dedicated-test
     label: Stand up a throwaway pilot hostname/route first, gate nothing real until verified
     action: none
+  answer: tailnet-dell — Tony picked the tony-dell Caddy edge pilot (one tailnet route). Answered in Devin session
+    2026-12-05; guidance comment added.
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+claim: {}
