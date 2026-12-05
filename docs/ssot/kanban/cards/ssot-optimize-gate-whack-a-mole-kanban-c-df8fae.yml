@@ -1,7 +1,7 @@
 id: ssot-optimize-gate-whack-a-mole-kanban-c-df8fae
 title: 'ssot-optimize-gate whack-a-mole: kanban card comms growth trips bloat baseline on every PR'
-column: doing
-updated: 2026-12-05 08:35
+column: review
+updated: 2026-12-05 08:36
 priority: medium
 tags:
 - ci
@@ -21,10 +21,13 @@ spec: 'OBSERVED 2026-12-04 (PR #307): validate job fails with "kanban/cards/<id>
 action:
   type: dispatch
   lane: free_lane
-  status: running
+  status: done
   model: swe-2-flash-medium
   runner: mn01
   attempts: 1
+  result: 'exit=0 e/devin-dispatch/tasks/20261205-082521-observed-2026-12-04-pr-307-val/transcript.json | devin-task-20261205-082521-observed-2026-12-04-pr-307-val.service:
+    Consumed 3min 34.687s CPU time over 9min 56.537s wall clock time, 525.8M memory peak.'
+  verified: false
 ref: KNB-1745
 comms:
 - at: 2026-12-04 19:27
@@ -83,5 +86,25 @@ comms:
     + SSOT CI step, policy updates, and trail docs/ssot/jobs/kanban/2026-12-05-ssot-card-bloat-gate-race.yml. Verified:
     node --test pass; full ssot-validate-all 12296 files/0 errors; refs clean; optimize regen had 0 kanban/cards
     bloat entries. Committed fa417645b2d on dispatch bra'
+- at: 2026-12-05 08:36
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261205-082521-observed-2026-12-04-pr-307-val/transcript.json
+    | devin-task-20261205-08252'
+- at: 2026-12-05 08:36
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 08:36
+  from: chaba
+  text: banked 16 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 08:36
+  from: chaba
+  text: pushed dispatch/20261205-082521-observed-2026-12-04-pr-307-val to origin
+- at: 2026-12-05 08:36
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-05 08:36
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-05 08:24
+review_kind: verify
