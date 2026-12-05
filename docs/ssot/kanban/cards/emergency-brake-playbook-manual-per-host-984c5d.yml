@@ -1,7 +1,7 @@
 id: emergency-brake-playbook-manual-per-host-984c5d
 title: 'emergency-brake playbook: manual per-host stop/cleanup lever for saturated hosts'
 column: doing
-updated: 2026-12-05 13:09
+updated: 2026-12-05 13:21
 priority: high
 tags:
 - ansible
@@ -100,5 +100,12 @@ comms:
     was a linked unit running a stale scripts/-only ; Duplicate systemd units survive job migrations: ssot.jobs.yml
     said con01 but ome; The correct output of a duplicate dispatch is itself a demonstration of the stan; systemd_service
     tasks and notified handlers both fail in --ch'
+- at: 2026-12-05 13:21
+  from: devin
+  text: 'DONE — ansible/playbooks/emergency-brake.yml landed on dispatch branch (commit 6d1cecea0b7). Manual-only
+    panic lever, class-driven off ssot.systemd-governance.yml via scripts/systemd-governance.py --host. Modes: brake-batch
+    (default) / brake-inference / brake-full (datastore excluded unless brake_include_datastore=true) / cleanup
+    (podman prune, journal vacuum, uv/pip cache, gated PPID=1 orphan kill). Dry-run default: brake_apply=true required;
+    every mode prints exact unit lists + before/after up'
 claim:
   since: 2026-12-05 13:08
