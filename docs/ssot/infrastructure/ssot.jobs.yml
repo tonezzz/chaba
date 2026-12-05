@@ -5040,6 +5040,26 @@ jobs:
     /tmp/pdfenv was ephemeral, do not use). No off-switch file;
     disable by removing this entry or systemctl --user stop
     chaba-bank-statement-harvest.timer.'
+- id: gold-thb-usd-lab
+  name: Gold/THB/USD causality lab — daily collect + walk-forward rescore
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 06:30:00'
+  persistent: true
+  timeout: 1h
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect.py && .venv/bin/python analyze.py > /dev/null && .venv/bin/python score_window.py > /dev/null && .venv/bin/python walkforward.py > /dev/null"
+  note: 'lab-gold-thb-causality — daily refresh of XAU(GC=F)/USDTHB/
+    USD-EUR/XAG/WTI/Brent bars via collect.py (Yahoo chart API,
+    stdlib-only, append-only dedupe), then analyze.py (returns.csv,
+    ADF/coint/Granger/VAR), score_window.py (30-day directional
+    accuracy vs >60% metric) and walkforward.py (monthly-recalibrated
+    THB->XAU threshold strategy equity). Outputs land in
+    data/{predictions.csv,scored_window.json,walkforward_results.json}
+    (gitignored, regenerable). Venv: .venv in the experiment dir
+    (pandas/numpy/scipy/statsmodels — recreate with pip install if
+    missing). xau_usd.csv history is Alpha Vantage spot through
+    2026-08-25, GC=F futures after — returns-level seam, documented
+    in collect.py header. Research-only; not a trading signal.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
