@@ -1,7 +1,7 @@
 id: litellm-working-set-dig
 title: 'Dig: is litellm''s ~1.2G RSS + 3.6G swap legit working set or leak/bloat?'
-column: doing
-updated: 2026-12-05 10:18
+column: review
+updated: 2026-12-05 10:22
 brief: idc03 swap is 91% used; litellm held 4.4G swap pre-MEM-1763, now capped at 3G swap.max with 3.6G current
   draining lazily. Determine whether that's a real working set or accumulated bloat — decides if the 16G host is
   undersized or litellm is oversized.
@@ -41,9 +41,12 @@ spec: 'Context: SYS-1749 dig + MEM-1763 (PR #313). On idc03 (16G), litellm.servi
 action:
   type: dispatch
   executor: devin
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
+  result: 'exit=0 s/25691205-100734-context-sys-1749-dig-mem-1763-/transcript.json | devin-task-25691205-100734-context-sys-1749-dig-mem-1763-.service:
+    Consumed 30.479s CPU time over 11min 55.620s wall clock time, 1001.7M memory peak, 40.5M memory swap peak.'
+  verified: true
 ref: MEM-1783
 comms:
 - at: 2026-12-05 09:49
@@ -98,5 +101,32 @@ comms:
     touched (pymalloc arenas + giant reserved pools to ~117GB vsize, small RSS). File-backed ~0.
 
     - Dormancy proof: cgroup workingset_refault_anon '
+- at: 2026-12-05 10:22
+  from: tony-dell
+  text: 'finished (ok): exit=0 s/25691205-100734-context-sys-1749-dig-mem-1763-/transcript.json | devin-task-25691205-100734-context-sys-1749-di'
+- at: 2026-12-05 10:22
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 10:22
+  from: chaba
+  text: banked 27 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 10:22
+  from: chaba
+  text: pushed dispatch/25691205-100734-context-sys-1749-dig-mem-1763- to origin
+- at: 2026-12-05 10:22
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_answer_sweep.py tests/board/test_wiki_exten
+- at: 2026-12-05 10:22
+  from: chaba
+  text: auto-merged 39b05164 (dispatch/25691205-100734-context-sys-1749-dig-mem-1763-) → origin/master
+- at: 2026-12-05 10:22
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-100734-context-sys-1749-dig-mem-1763-,
+    branch dispatch/25691205-100734-context-sys-1749-dig-mem-1763-'
 claim:
   since: 2026-12-05 10:06
+review_kind: verify
