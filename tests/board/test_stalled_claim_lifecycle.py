@@ -119,6 +119,22 @@ class BoardApiLifecycleTest(unittest.TestCase):
         self.assertEqual(c["column"], "doing")
         self.assertTrue((c.get("claim") or {}).get("since"))
 
+    def test_claim_stamps_default_repo(self):
+        # merge-sweep-repo-field-unknown-no-land: dispatch defaults
+        # action.repo to chaba — the claim persists it so merge-sweep
+        # never sees a repo-less card.
+        c = {"id": "lc-repo", "column": "backlog", "comms": [],
+             "action": {"type": "dispatch", "status": "queued"}}
+        self.api.do_claim(c, {"host": "mn01"})
+        self.assertEqual(c["action"]["repo"], "chaba")
+
+    def test_claim_keeps_declared_repo(self):
+        c = {"id": "lc-repo2", "column": "backlog", "comms": [],
+             "action": {"type": "dispatch", "status": "queued",
+                        "repo": "ada-voice"}}
+        self.api.do_claim(c, {"host": "mn01"})
+        self.assertEqual(c["action"]["repo"], "ada-voice")
+
     def test_claim_from_review_moves_doing(self):
         c = {"id": "lc-claim2", "column": "review", "comms": [],
              "action": {"type": "dispatch", "status": "queued"}}

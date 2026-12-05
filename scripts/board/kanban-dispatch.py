@@ -584,6 +584,12 @@ def mark_start(path: Path, card: dict) -> None:
     card.pop("awaiting_action", None)  # being dispatched = triaged
     a["status"] = "starting"
     a["runner"] = HOST
+    # action.repo is merge-sweep's landing key — dispatch defaults it to
+    # chaba but never wrote it back, stranding repo-less cards' branches
+    # behind 'no served checkout for repo ?'
+    # (merge-sweep-repo-field-unknown-no-land). Persist with the claim.
+    if not str(a.get("repo") or "").strip():
+        a["repo"] = "chaba"
     a["attempts"] = int(a.get("attempts") or 0) + 1
     _ensure_claim(card)["since"] = now()
     # honest columns: a live claim means doing — this dispatcher's claims
@@ -873,7 +879,7 @@ def start_pending(path: Path) -> str:
     """Phase B: devin-dispatch start (slow, no lock), then write back."""
     card = load_card(path)  # read-only peek for spec/task build
     a = _ensure_act(card)
-    repo = a.get("repo", "chaba")
+    repo = str(a.get("repo") or "chaba")
     task = build_task(card)
     ex = str(a.get("executor") or "").strip()
     lane = str(a.get("lane") or "")
