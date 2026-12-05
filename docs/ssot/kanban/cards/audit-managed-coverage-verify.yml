@@ -1,7 +1,7 @@
 id: audit-managed-coverage-verify
 title: Verify every expected_service has an owning ansible/SSOT artifact (managed-coverage gate)
-column: backlog
-updated: 2026-12-05 16:24
+column: doing
+updated: 2026-12-05 16:27
 brief: Today's cataloguing audit found idc03 jevos.service declared in ssot.audit.hosts.yml but with NO ansible
   unit file or owning playbook — audit verifies presence but nothing converges config. Extend the parity-gate pattern
   to catch this class fleet-wide.
@@ -36,7 +36,9 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: queued
+  status: running
+  runner: tony-dell
+  attempts: 1
 ref: AUD-1831
 comms:
 - at: 2026-12-05 16:20
@@ -54,3 +56,8 @@ comms:
 - at: 2026-12-05 16:24
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 16:27
+  from: tony-dell
+  text: claimed
+claim:
+  since: 2026-12-05 16:27
