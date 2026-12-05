@@ -1,0 +1,78 @@
+id: jobs-render-drift-gate-wiring
+title: Wire ssot.jobs.yml->units drift check into audit path (verify gap first; may already be covered)
+column: doing
+updated: 2026-12-05 14:51
+brief: 'Follow-up to OPS-1803: check whether render-jobs/unit drift is already audited (audit-fleet-services AUD-1673
+  merge may cover it); wire a phase-N check only if a real gap exists.'
+priority: medium
+tags:
+- ansible
+- ssot
+- jobs
+- dispatch
+spec: 'Goal: close the remaining SSOT->artifact drift gap surfaced by card ansible-ssot-parity-loader-gates (OPS-1803).
+  That card wired scripts/ansible/ssot-inventory-parity.py as phase-0 of scripts/ops/ansible-audit-board.sh and
+  deduplicated ssot_key_map into inventory/group_vars/all.yml + playbooks/tasks/ssot-host-context.yml. This card
+  covers the NEXT mirror: ssot.jobs.yml -> rendered systemd units.
+
+
+  First VERIFY the gap exists before building anything:
+
+  - scripts/render-jobs.py --check validates the manifest; check whether anything scheduled actually runs it or
+  diffs generated docs/ssot/generated/jobs.<host>.yml + installed units against live `systemctl --user list-units`
+  state. Look at ssot.jobs.yml declarations, systemd timers (chaba-repo-sync, converge-check, audit lanes), scripts/ops/ansible-audit-board.sh,
+  and audit-fleet-services.yml (AUD-1673 merged jobs-derived units into ssot.audit.hosts.merged.yml — that may already
+  cover service-state drift; determine precisely what it does NOT cover: e.g. timer calendar drift, missing generated
+  file, ExecStart drift).
+
+  - ~/.ssh/config vs inventory is ALREADY gated by playbooks/ssh-mesh-verify.yml — do not rebuild it.
+
+
+  If a real gap exists: wire the check the same way the parity gate was wired (phase-N of ansible-audit-board.sh
+  or the appropriate declared job lane in ssot.jobs.yml), read-only, nonzero exit on drift. If audit-fleet-services
+  already covers it, document that verdict in the job evidence and close — do not build a duplicate gate.
+
+
+  Done when: either (a) a scheduled/read-only check covers ssot.jobs.yml->units drift with evidence, or (b) evidence
+  proves existing coverage is sufficient and names exactly which check covers which drift class. Evidence per docs/ssot/infrastructure/ssot.ansible-change-procedure.yml
+  step 9; board-api is the only card write door; no host mutations.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: running
+  runner: con01
+  attempts: 1
+ref: OPS-1813
+comms:
+- at: 2026-12-05 14:46
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-05 14:46
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.18 > 1.5)'
+- at: 2026-12-05 14:46
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.02 > 0.7)'
+- at: 2026-12-05 14:47
+  from: con01
+  text: claimed
+- at: 2026-12-05 14:48
+  from: chaba
+  text: started devin-task-20261205-144814-goal-close-the-remaining-ssot- on con01 (dispatch executor=devin)
+- at: 2026-12-05 14:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-ssot-parity-loader-gates] DONE (commit 2520d39 on dispatch branch,
+    not ; Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but ome; render-jobs.py --install
+    is LOCAL-ONLY (writes ~/.config/systemd/user of the hos; Rendered units (ssot.jobs.yml -> systemd user) need
+    BOTH the SSOT job removed an; [adhoc-timer-fleet-codify] primer injected 8 lesson(s): [runner-auto-con01] ANSI;
+    idc02''s kanban-dispatch.service was a linked unit running a s'
+- at: 2026-12-05 14:51
+  from: devin
+  text: 'gap verified: ci-standard.sh gate.jobs-render is manual-only (not scheduled); audit-fleet-services/AUD-1673
+    covers presence+active-state of job-derived expected_services but NOT unit content (OnCalendar/ExecStart), orphan
+    rendered files, or docs/ssot/generated catalog freshness. building scripts/ops/jobs-render-drift.py as phase-1
+    of ansible-audit-board.sh'
+claim:
+  since: 2026-12-05 14:47
