@@ -1,0 +1,12 @@
+[Unit]
+Description=Ops health report every 15min (job:ops-health-report, rendered from ssot.jobs.yml — do not edit)
+After=network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=120
+ExecStart=%h/CascadeProjects/ada-voice/.venv/bin/python scripts/ops-health-report.py
+WorkingDirectory=%h/CascadeProjects/ada-voice
+EnvironmentFile=%h/.config/secrets/tony-ha/backend.env
+Environment="MDDB_BASE_URL=http://100.102.134.91:11023/v1"
+Environment="MDDB_CMS_URL=http://100.102.134.91:11027/v1"

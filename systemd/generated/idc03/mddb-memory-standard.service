@@ -1,0 +1,10 @@
+[Unit]
+Description=Ada memory standard check — every 6h (job:mddb-memory-standard, rendered from ssot.jobs.yml — do not edit)
+After=network-online.target mddb.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=180
+ExecStart=/usr/bin/python3 scripts/ada/memory-standard.py --notify
+WorkingDirectory=%h/CascadeProjects/chaba
+EnvironmentFile=%h/.config/secrets/tony-ha/backend.env

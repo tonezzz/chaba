@@ -1,0 +1,9 @@
+[Unit]
+Description=Git worktree prune audit (dispatch-wt / linked worktrees, dry-run) (job:worktree-prune-audit, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/prune-worktrees.yml
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1200
+ExecStart=/usr/bin/ansible-playbook --check --diff playbooks/prune-worktrees.yml
+WorkingDirectory=%h/CascadeProjects/chaba/ansible
