@@ -1,0 +1,40 @@
+id: idc03-earlyoom-parity
+title: Install/configure earlyoom on idc03 (parity with idc02/tony-dell)
+column: backlog
+updated: 2026-12-05 09:49
+brief: idc03 has no earlyoom — kernel OOM-killer only, while idc02 and tony-dell run it. After MEM-1763 swap bounds,
+  add the userspace pressure valve for parity.
+priority: medium
+tags:
+- memory
+- idc03
+- infra
+- earlyoom
+spec: 'Context: SYS-1749 memory dig found earlyoom INACTIVE on idc03 (idc02 + tony-dell have it). idc03 saw 19-20
+  kernel OOM kills on 2026-12-04 during CPU saturation; OOMScoreAdjust steers victims correctly but there''s no
+  userspace earlyoom safety net. MEM-1763 added MemorySwapMax bounds (litellm 3072M etc.) — watch item: litellm
+  cgroup may OOM under legit load.
+
+
+  TASK: install + configure earlyoom on idc03 matching fleet parity. FIRST check existing playbooks — ansible-first:
+  look for earlyoom-avoid-*.yml / host-provision playbooks that already manage earlyoom on idc02/tony-dell and reuse/extend
+  rather than ad-hoc install (host-hygiene rules: declared units, repo+restart changes, stated rollback). Prefer
+  an ansible playbook change over hand-install.
+
+
+  VERIFY: systemctl status earlyoom active; journal shows it armed; SIGTERM-before-SIGKILL behavior defaults sane
+  for a host where mddb carries OOMScoreAdjust=-500 (protected) and jev/litellm are sacrificial — confirm earlyoom''s
+  victim selection doesn''t fight the cgroup design (it should prefer the same sacrificial services; adjust -m/-s
+  prefs only if needed, document choice).
+
+
+  DONE WHEN: earlyoom active on idc03 via repo-declared config (playbook or unit file committed), prefs documented
+  in card comment, PR merged if playbook changed.'
+action:
+  type: dispatch
+  executor: devin
+ref: OPS-1782
+comms:
+- at: 2026-12-05 09:49
+  from: tony
+  text: carded from Devin session — Tony approved dispatch (structural batch)

@@ -1,0 +1,27 @@
+id: model-speed-parents-path-fix
+title: Fix model-speed.py parents[2] path fragility
+column: backlog
+updated: 2026-12-05 09:49
+brief: scripts/bench/model-speed.py crashes with IndexError outside repo checkouts >=3 parents deep — path resolution
+  assumes a fixed directory depth. Small fix, discovered during SYS-1749 bench runs.
+priority: low
+tags:
+- bench
+- tooling
+spec: 'scripts/bench/model-speed.py resolves repo paths via a parents[N] index that crashes (parents[2] IndexError)
+  when run from a checkout shallower than expected — hit during SYS-1749 when the bench ran from a worktree. Fix
+  path resolution to not depend on fixed depth: walk up to find the repo root (e.g. look for a marker file/dir like
+  pyproject.toml, .git, or the reports/ dir) or resolve relative to __file__ where possible. Keep behavior identical
+  for existing callers.
+
+
+  DONE WHEN: script runs successfully from (a) repo root, (b) a nested subdir, (c) a shallow copy without .git —
+  or fails with a clear error message instead of IndexError; PR merged; card comment notes the fix.'
+action:
+  type: dispatch
+  executor: devin
+ref: BEN-1784
+comms:
+- at: 2026-12-05 09:49
+  from: tony
+  text: carded from Devin session — Tony approved dispatch (structural batch)

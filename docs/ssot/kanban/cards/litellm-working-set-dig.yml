@@ -1,0 +1,48 @@
+id: litellm-working-set-dig
+title: 'Dig: is litellm''s ~1.2G RSS + 3.6G swap legit working set or leak/bloat?'
+column: backlog
+updated: 2026-12-05 09:49
+brief: idc03 swap is 91% used; litellm held 4.4G swap pre-MEM-1763, now capped at 3G swap.max with 3.6G current
+  draining lazily. Determine whether that's a real working set or accumulated bloat — decides if the 16G host is
+  undersized or litellm is oversized.
+priority: medium
+tags:
+- memory
+- idc03
+- litellm
+- dig
+spec: 'Context: SYS-1749 dig + MEM-1763 (PR #313). On idc03 (16G), litellm.service shows memory.current ~1.2G, memory.swap.current
+  ~3.6G vs memory.swap.max 3G (over-cap drains lazily — new swap charges blocked). Global swap 91% used. Question:
+  is litellm''s footprint legitimate (routing table, connection pools, cached responses, Python heap) or leak/dormant-page
+  accumulation?
+
+
+  READ-ONLY DIG (no restarts, no config changes):
+
+  1. RSS/smap breakdown: /proc/<litellm-pid>/smaps_rollup or status — anon vs file-backed, heap vs mmap. Check for
+  python allocator arenas (pymalloc arenas hold freed memory).
+
+  2. Swap composition: which mappings are swapped (smaps swap fields per mapping — heap? anon mmap? llama/model
+  files?).
+
+  3. Growth trend: journal/metrics over days — does RSS climb monotonically (leak) or plateau (working set)? Check
+  litellm''s own metrics endpoint if exposed, cgroup memory.events (pgmajfault, oom_kill counters).
+
+  4. Compare with idc02''s litellm if present — same config, different pressure?
+
+  5. Estimate legit floor: litellm proxy with N model routes typically idles 300-600MB; 1.2G RSS + multi-GB swap
+  smells like accumulation.
+
+
+  DELIVERABLE: findings comment on card — verdict (working-set vs leak vs config-bloat), evidence, and recommendation:
+  (a) right-size MemoryMax/MemorySwapMax, (b) scheduled restart cadence via existing timer pattern if leak, (c)
+  config trims (cache TTLs, connection limits), or (d) host is genuinely undersized → capacity card. Do NOT implement
+  the fix in this card — recommend only; fix gets its own card if warranted.'
+action:
+  type: dispatch
+  executor: devin
+ref: MEM-1783
+comms:
+- at: 2026-12-05 09:49
+  from: tony
+  text: carded from Devin session — Tony approved dispatch (structural batch)
