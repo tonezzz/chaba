@@ -1,7 +1,7 @@
 id: codify-tony-dell-external-drive-backup-s-f9c102
 title: codify tony-dell external-drive backup scripts + /dell-backup fstab mount into ansible
 column: doing
-updated: 2026-12-05 11:47
+updated: 2026-12-05 11:54
 priority: medium
 tags:
 - ansible
@@ -94,5 +94,12 @@ comms:
     tony-dell-base.yml gained dell_userbin_scripts -> ~/.local/bin task + ansible.posix.mount fstab task (state:present).
     --check --diff vs live tony-dell: only expected mode diff 0775->0755 on the two scripts; fstab ok; DRIFT-AUDIT=no.
     ansible-lint install in progress.'
+- at: 2026-12-05 11:54
+  from: devin
+  text: DONE (commit 0392c9bbfb8 on dispatch branch, unpushed). ansible/files/tony-dell/local-bin/ gained dell-restic-backup.sh
+    + dell-restic-offsite-copy.sh (md5-identical to live ~/.local/bin copies); tony-dell-base.yml gained dell_userbin_scripts
+    -> ~/.local/bin (tony:tony 0755, apply-gated) and ansible.posix.mount state:present fstab task for /dell-backup
+    (UUID 88d73722, nofail+device-timeout=5 preserved; state:mounted avoided since USB drive may be absent). Secrets
+    untouched — scripts only referenc
 claim:
   since: 2026-12-05 11:33
