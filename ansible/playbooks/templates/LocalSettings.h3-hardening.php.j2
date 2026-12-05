@@ -87,3 +87,125 @@ $wgTitleBlacklistUsernameSources = '*';
 $wgBlacklistSettings = [ 'spam' => [ 'files' => [] ] ];
 
 $wgApplyIpBlocksToXff = true; // only safe with correct UseCdn/CdnServersNoPurge
+
+/* ==========================================================================
+ * SEC-1035 private-SSO boundary blocks — migrated from LocalSettings.php
+ * inline on 2026-12-05 (card SYS-1747). These run at include time (end of
+ * LocalSettings.php) — still before MediaWiki serves any request.
+ * ======================================================================== */
+
+# ---------------------------------------------------------------------------
+# Private-surface edge guard (SEC-1035, 2026-11-30)
+# wiki-internal.* is the Cloudflare-Access-gated private surface. Legitimate
+# traffic always arrives from a Cloudflare edge IP; direct-to-origin requests
+# (which bypass Access) carry a non-Cloudflare REMOTE_ADDR and are denied
+# before MediaWiki serves anything. REMOTE_ADDR is the TCP peer seen by
+# nginx/php-fpm and cannot be forged with headers.
+# NOTE: depends on $requestHost, defined earlier in LocalSettings.php —
+# require_once shares the caller's variable scope.
+# ---------------------------------------------------------------------------
+$wgPrivateWikiEdgeGuard = (
+    PHP_SAPI !== 'cli' &&
+    strpos( $requestHost, 'wiki-internal.' ) === 0
+);
+if ( $wgPrivateWikiEdgeGuard ) {
+    $h3cfCidrs = [
+        '173.245.48.0/20','103.21.244.0/22','103.22.200.0/22','103.31.4.0/22',
+        '141.101.64.0/18','108.162.192.0/18','190.93.240.0/20','188.114.96.0/20',
+        '197.234.240.0/22','198.41.128.0/17','162.158.0.0/15','104.16.0.0/13',
+        '104.24.0.0/14','172.64.0.0/13','131.0.72.0/22',
+        '2400:cb00::/32','2606:4700::/32','2803:f800::/32','2405:b500::/32',
+        '2405:8100::/32','2a06:98c0::/29','2c0f:f248::/32',
+    ];
+    $h3cfIpBin = @inet_pton( $_SERVER['REMOTE_ADDR'] ?? '' );
+    $h3cfPeerOk = false;
+    if ( $h3cfIpBin !== false ) {
+        foreach ( $h3cfCidrs as $h3cidr ) {
+            [ $h3sub, $h3bits ] = explode( '/', $h3cidr );
+            $h3subBin = @inet_pton( $h3sub );
+            if ( $h3subBin === false || strlen( $h3subBin ) !== strlen( $h3cfIpBin ) ) {
+                continue;
+            }
+            $h3nbytes = intdiv( (int)$h3bits, 8 );
+            $h3rem = (int)$h3bits % 8;
+            if ( $h3nbytes > 0 &&
+                 substr( $h3cfIpBin, 0, $h3nbytes ) !== substr( $h3subBin, 0, $h3nbytes ) ) {
+                continue;
+            }
+            if ( $h3rem === 0 ||
+                 ( ord( $h3cfIpBin[$h3nbytes] ) & ( 0xFF << ( 8 - $h3rem ) & 0xFF ) ) ===
+                 ( ord( $h3subBin[$h3nbytes] ) & ( 0xFF << ( 8 - $h3rem ) & 0xFF ) ) ) {
+                $h3cfPeerOk = true;
+                break;
+            }
+        }
+    }
+    if ( !$h3cfPeerOk ) {
+        http_response_code( 403 );
+        header( 'Content-Type: text/plain; charset=utf-8' );
+        echo 'Forbidden';
+        exit;
+    }
+}
+
+# Auto-provision/map verified Google identities to the 'inhouse' group on every
+# OIDC login (SEC-1035). PluggableAuth 7.5 'mapped' groupsync cannot consume
+# scalar claims (MapGroups expects array attributes), so the mapping is done
+# here on the PluggableAuthUserAuthorization hook which fires for both new and
+# existing OIDC-authenticated users. Add-only: it never strips groups, so
+# local accounts (Ada bot) and 'members' (KK/Nhong) are unaffected.
+$wgHooks['PluggableAuthUserAuthorization'][] = function ( $user, &$authorized ) {
+    static $inhouseEmails = [
+        'tonezzz@hotmail.com',
+        'tonezzzz@gmail.com',
+    ];
+    if ( $user instanceof \User ) {
+        $email = strtolower( (string)$user->getEmail() );
+        if ( $email !== '' && in_array( $email, $inhouseEmails, true ) &&
+             !in_array( 'inhouse',
+                 \MediaWiki\MediaWikiServices::getInstance()
+                     ->getUserGroupManager()->getUserGroups( $user ), true ) ) {
+            \MediaWiki\MediaWikiServices::getInstance()
+                ->getUserGroupManager()->addUserToGroup( $user, 'inhouse' );
+        }
+    }
+    return true;
+};
+
+# ---------------------------------------------------------------------------
+# Home / Ops / Draft private namespaces (SEC-1035, 2026-11-30)
+# Same Lockdown posture as Infrastructure: inhouse + sysop read/edit only.
+# ---------------------------------------------------------------------------
+
+define( 'NS_HOME', 3008 );
+define( 'NS_HOME_TALK', 3009 );
+define( 'NS_OPS', 3010 );
+define( 'NS_OPS_TALK', 3011 );
+define( 'NS_DRAFT', 3012 );
+define( 'NS_DRAFT_TALK', 3013 );
+
+$wgExtraNamespaces[NS_HOME] = 'Home';
+$wgExtraNamespaces[NS_HOME_TALK] = 'Home_talk';
+$wgExtraNamespaces[NS_OPS] = 'Ops';
+$wgExtraNamespaces[NS_OPS_TALK] = 'Ops_talk';
+$wgExtraNamespaces[NS_DRAFT] = 'Draft';
+$wgExtraNamespaces[NS_DRAFT_TALK] = 'Draft_talk';
+
+$wgNamespacesWithSubpages[NS_HOME] = true;
+$wgNamespacesWithSubpages[NS_HOME_TALK] = true;
+$wgNamespacesWithSubpages[NS_OPS] = true;
+$wgNamespacesWithSubpages[NS_OPS_TALK] = true;
+$wgNamespacesWithSubpages[NS_DRAFT] = true;
+$wgNamespacesWithSubpages[NS_DRAFT_TALK] = true;
+
+$wgNonincludableNamespaces[] = NS_HOME;
+$wgNonincludableNamespaces[] = NS_HOME_TALK;
+$wgNonincludableNamespaces[] = NS_OPS;
+$wgNonincludableNamespaces[] = NS_OPS_TALK;
+$wgNonincludableNamespaces[] = NS_DRAFT;
+$wgNonincludableNamespaces[] = NS_DRAFT_TALK;
+
+foreach ( [ NS_HOME, NS_HOME_TALK, NS_OPS, NS_OPS_TALK, NS_DRAFT, NS_DRAFT_TALK ] as $h3ns ) {
+    $wgNamespacePermissionLockdown[$h3ns]['read'] = [ 'inhouse', 'sysop' ];
+    $wgNamespacePermissionLockdown[$h3ns]['edit'] = [ 'inhouse', 'sysop' ];
+}
