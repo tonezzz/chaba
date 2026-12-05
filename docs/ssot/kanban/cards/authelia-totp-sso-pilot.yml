@@ -1,7 +1,7 @@
 id: authelia-totp-sso-pilot
 title: Pilot Authelia TOTP SSO in front of Caddy edge (authenticator-app 2FA)
 column: doing
-updated: 2026-12-05 14:00
+updated: 2026-12-05 14:21
 brief: 'Evaluate + pilot Authelia forward-auth so apps can require authenticator-app (TOTP) login. Motivation: Tony
   asked how to use Authenticator-app auth for apps/services; full options analysis in lesson-6e946950d8a9. Pilot
   ONE route only — not fleet rollout.'
@@ -116,6 +116,13 @@ comms:
   from: chaba
   text: 'answer-sweep: ''tailnet-dell — Tony picked the tony-dell Caddy edge pilot (o'' resolves which-surface-should-the-authelia-totp-p-4723d7
     — no board action (option ''tailnet-dell'' action=none)'
+- at: 2026-12-05 14:21
+  from: devin
+  text: 'forward_auth FIXED + full TOTP loop verified on tony-dell. Root cause: (1) handle_path stripped {uri} to
+    / so X-Forwarded-Uri was wrong; (2) :80->:8080 hop rewrites Host to 127.0.0.1:8080 and reports scheme http —
+    fixed by header_up X-Forwarded-Proto https + X-Forwarded-Host inside the forward_auth block (reverse_proxy subdirectives
+    pass through). Verified: unauth GET /apps/authelia-pilot/ -> 302 to portal :8446; wrong TOTP 403 rejected; correct
+    TOTP -> authentication_level 2 -> GET pilot = 200 '
 requests:
 - id: which-surface-should-the-authelia-totp-p-4723d7
   ask: Which surface should the Authelia TOTP pilot protect first? Authelia deploys near the edge that serves it;
