@@ -20,6 +20,18 @@ config.yaml model_name entries), then:
             (OPS-1565): map entries with no LiteLLM route are breaking
             findings pruned by --write; routes absent from the map are
             never auto-added — the serve map IS the picker allowlist.
+  --config-seed PATH
+            canonical opencode.json seed (OPS-1815,
+            stacks/services/opencode/opencode.json.seed): fill-missing
+            merge of the stable block (providers.<id> name/env/package/
+            settings, agent pins). Host values always win — the seed is
+            a floor, never an override — and nothing is deleted, so
+            per-host extras (mcp servers, legacy provider.* blocks,
+            host settings keys, the models map itself) survive. Under
+            --write an absent file is created from the seed so a wiped
+            or rebuilt host self-heals on the next tick; without
+            --write the drift is only reported (config_seed_drift /
+            config_seed_pending_create).
 
 Breaking classes (fail --check):
   profile_route_missing    model.allowed / model.default names a route
@@ -51,6 +63,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import copy
 import datetime as dt
 import json
 import os
@@ -178,6 +191,25 @@ def write_provider_map(ocfg: dict, provider: str, mmap: dict,
         ocfg["provider"][provider]["models"] = mmap
 
 
+def merge_fill(dst: dict, src: dict, path: str = "") -> list[str]:
+    """Fill-missing deep merge for --config-seed (OPS-1815).
+
+    Copies src keys absent from dst, recursing into dicts present in
+    both. Existing dst values always win and nothing is deleted, so
+    per-host extras survive. Returns the dotted paths applied — used
+    for both the --write applied-list and the --check drift preview.
+    """
+    applied = []
+    for k, v in src.items():
+        p = f"{path}{k}"
+        if k not in dst:
+            dst[k] = copy.deepcopy(v)
+            applied.append(p)
+        elif isinstance(v, dict) and isinstance(dst[k], dict):
+            applied += merge_fill(dst[k], v, p + ".")
+    return applied
+
+
 def file_alert(breaking: list[str]) -> None:
     """One deduped board-api /inbox entry per REPEAT_H window."""
     try:
@@ -289,6 +321,11 @@ def main() -> int:
                          "config to reconcile (repeatable); entries "
                          "with no LiteLLM route are pruned by --write, "
                          "unmapped routes are never auto-added")
+    ap.add_argument("--config-seed", type=Path, default=None,
+                    metavar="PATH",
+                    help="canonical opencode.json seed — fill-missing "
+                         "merge of stable keys; creates the file when "
+                         "absent under --write")
     ap.add_argument("--profiles-root", type=Path,
                     default=Path("evals/opencode-lane/profiles"))
     ap.add_argument("--provider", default="litellm",
@@ -326,6 +363,40 @@ def main() -> int:
     route_set = set(routes)
 
     ocfg, oc_err = load_opencode(args.opencode)
+    breaking, notes = [], []
+
+    # --config-seed (OPS-1815): ensure the stable block exists before
+    # the map reconcile — a missing providers.<id>.settings.baseURL is
+    # exactly the "lost litellm block" failure this repairs. Runs
+    # before provider_map() so a just-seeded block counts as ready.
+    if args.config_seed is not None:
+        seed, seed_err = load_opencode(args.config_seed)
+        if seed_err:
+            breaking.append(f"config_seed_{seed_err}: "
+                            f"{args.config_seed}")
+        elif oc_err == "absent":
+            if args.write:
+                ocfg = {}
+                applied = merge_fill(ocfg, seed)
+                oc_err = None
+                notes.append("config_seed_created: " + json.dumps(
+                    {"path": str(args.opencode),
+                     "applied": applied}))
+            else:
+                notes.append("config_seed_pending_create: "
+                             + str(args.opencode))
+        elif oc_err is None:
+            if args.write:
+                applied = merge_fill(ocfg, seed)
+                if applied:
+                    notes.append("config_seed_applied: "
+                                 + json.dumps(applied))
+            else:
+                drift = merge_fill(copy.deepcopy(ocfg), seed)
+                if drift:
+                    notes.append("config_seed_drift: "
+                                 + json.dumps(drift))
+
     mmap, prov_ready, prov_v2 = {}, False, False
     if oc_err == "absent":
         pass
@@ -333,8 +404,6 @@ def main() -> int:
         oc_err = f"unreadable:{oc_err}"
     else:
         mmap, prov_ready, prov_v2 = provider_map(ocfg, args.provider)
-
-    breaking, notes = [], []
 
     # profile refs under the synced provider must exist as real routes
     profiles = load_profiles(args.profiles_root) \
@@ -435,6 +504,8 @@ def main() -> int:
         "routes": len(routes),
         "profiles": len(profiles),
         "opencode": str(args.opencode),
+        "config_seed": str(args.config_seed)
+                        if args.config_seed else None,
         "serve_configs": [str(p) for p in args.serve_config],
         "breaking": breaking,
         "notes": notes,
