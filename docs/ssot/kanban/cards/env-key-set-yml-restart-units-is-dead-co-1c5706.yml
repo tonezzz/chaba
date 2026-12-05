@@ -1,7 +1,7 @@
 id: env-key-set-yml-restart-units-is-dead-co-1c5706
 title: env-key-set.yml restart_units is dead code — double-registered env_line_result
 column: doing
-updated: 2026-12-05 19:05
+updated: 2026-12-05 19:12
 priority: medium
 tags:
 - ansible
@@ -66,6 +66,13 @@ comms:
   text: 'Fix applied in worktree: Unset task now registers env_unset_result (was sharing env_line_result), added
     set_fact env_file_changed OR-ing both results, restart tasks gated on env_file_changed. Setting up venv ansible-core
     on mn01 for live verify.'
+- at: 2026-12-05 19:12
+  from: devin
+  text: 'DONE + verified live. Fix in ansible/playbooks/env-key-set.yml (commit 4c18f19571c): Unset registers env_unset_result;
+    new env_file_changed set_fact ORs both; restart tasks gate on it. Verified via tony-dell controller against
+    mn01 with a scratch sleep-infinity user unit + scratch env file: set-change restarted the unit (ActiveEnterTimestamp
+    advanced), unchanged apply skipped restarts, unset-change also restarted. All scratch artifacts cleaned up.
+    Outcome doc: dispatch-outcome-20261205-190221-fo'
 action:
   type: dispatch
   status: running
