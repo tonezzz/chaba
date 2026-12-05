@@ -216,10 +216,70 @@ def set_disabled(path: str, pid: str, mid: str, disabled: bool) -> bool:
     return True
 
 
-def run_verify() -> dict:
+NON_CHAT = {"embedding", "image"}
+
+
+def is_non_chat(mid: str) -> bool:
+    return mid in NON_CHAT or "embed" in mid
+
+
+def gateway_health(base: str) -> tuple[bool, str]:
+    """GET {base}/health/liveliness (base minus /v1). -> (ok, detail)."""
+    root = base[:-3] if base.endswith("/v1") else base
+    url = root.rstrip("/") + "/health/liveliness"
+    try:
+        with urllib.request.urlopen(url, timeout=10) as r:
+            return r.status == 200, f"HTTP {r.status}"
+    except urllib.error.HTTPError as e:
+        return False, f"HTTP {e.code}"
+    except Exception as e:
+        return False, f"{type(e).__name__}"
+
+
+def file_gateway_alert(detail: str, st: dict) -> None:
+    """Deduped board-api /inbox alert when the LiteLLM gateway itself
+    is unreachable — every model probe fails together and the only
+    other signal is a journal full of timeouts (2026-12-05 wedge)."""
+    now = dt.datetime.now(dt.timezone.utc)
+    last = st.get("_gateway_alert")
+    if last:
+        try:
+            if (now - dt.datetime.fromisoformat(last)).total_seconds() \
+                    < 4 * 3600:
+                return
+        except ValueError:
+            pass
+    body = {"text": "opencode-models-verify: LiteLLM gateway "
+                    f"health/liveliness failing ({detail}) — all "
+                    "litellm/* model probes will fail fleet-wide. "
+                    "Check litellm.service on idc03 (accept-queue "
+                    "wedge = memory/CPU starvation).",
+            "label": "LiteLLM gateway down",
+            "priority": "high",
+            "tags": ["ops", "litellm", "gateway-down"],
+            "owner": "tony"}
+    try:
+        req = urllib.request.Request(
+            BOARD_API + "/inbox", data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            if 200 <= resp.status < 300:
+                st["_gateway_alert"] = now.isoformat()
+    except Exception as e:
+        sys.stderr.write(f"gateway alert post failed: {e}\n")
+
+
+def run_verify(probe_all: bool = False) -> dict:
     models = collect_models()
     st = load_state()
     results = []
+
+    # Gateway gate: one cheap health probe up front; alert on failure
+    # but still run the model probes — their failures are the evidence.
+    lit_base, _ = litellm_creds()
+    gw_ok, gw_detail = gateway_health(lit_base)
+    if not gw_ok:
+        file_gateway_alert(gw_detail, st)
 
     def one(m):
         if m.get("skip"):
@@ -228,9 +288,13 @@ def run_verify() -> dict:
         # ada lanes like tool-call/consult-*/embedding that were never
         # picker models) are not probed — a bare "hi" chat call is
         # meaningless for them and the fail noise drowns real signal.
-        # Only auto-disabled entries keep being probed, for re-enable.
-        if m["disabled"] and not st.get(m["ref"], {}).get("auto_disabled"):
+        # --probe-all-routes overrides for report-only backend-lane
+        # coverage; toggling is still impossible for these entries.
+        if (m["disabled"] and not st.get(m["ref"], {}).get("auto_disabled")
+                and not probe_all):
             return m["ref"], "off", "disabled in config", m
+        if is_non_chat(m["mid"]):
+            return m["ref"], "skip", "non-chat route", m
         if m["pid"] == "litellm":
             status, detail = probe_openai(m["base"], m["mid"], m["key"])
         else:
@@ -270,20 +334,51 @@ def run_verify() -> dict:
                     entry["was_disabled"] = True
             results.append(entry)
 
-    counts = {"ok": 0, "fail": 0, "key_denied": 0, "skip": 0}
+    if probe_all:
+        models += unregistered_routes(models, lit_base, lit_key_global())
+
+    counts = {"ok": 0, "fail": 0, "key_denied": 0, "skip": 0, "off": 0}
     for r in results:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
     toggled = [r for r in results if r.get("toggled")]
     report = {"host": os.uname().nodename.split(".")[0],
               "ts": dt.datetime.now(dt.timezone.utc).isoformat(),
+              "gateway_ok": gw_ok,
               "counts": counts, "toggled": toggled, "results": results}
     save_state(st)
     mddb_post_doc(report)
     return report
 
 
+def litellm_key_global() -> str:
+    return litellm_creds()[1]
+
+
+def unregistered_routes(models: list, base: str,
+                        key: str) -> list[dict]:
+    """LiteLLM routes in repo config.yaml absent from every local map —
+    report-only probe descriptors (path='')."""
+    conf = Path.home() / "CascadeProjects/chaba/stacks/idc03/litellm/config.yaml"
+    have = {m["mid"] for m in models if m["pid"] == "litellm"}
+    out = []
+    try:
+        import yaml
+        data = yaml.safe_load(conf.read_text()) or {}
+    except Exception:
+        return out
+    for m in data.get("model_list") or []:
+        name = (m.get("model_name") or "").strip()
+        if name and name not in have:
+            out.append({"ref": f"litellm/{name}", "path": "",
+                        "pid": "litellm", "mid": name, "base": base,
+                        "key": key, "disabled": True,
+                        "unregistered": True})
+    return out
+
+
 def mddb_post_doc(report: dict) -> None:
     lines = [f"# OpenCode model verify — {report['host']}", "",
+             f"Gateway health: {'OK' if report.get('gateway_ok') else 'FAIL'} · "
              f"Run {report['ts']} — ok {report['counts'].get('ok',0)} · "
              f"fail {report['counts'].get('fail',0)} · "
              f"key_denied {report['counts'].get('key_denied',0)} · "
@@ -364,6 +459,10 @@ def main() -> int:
                     help="aggregate MDDB docs -> wiki page (daily job)")
     ap.add_argument("--dry-run", action="store_true",
                     help="probe + report, no config toggles, no MDDB")
+    ap.add_argument("--probe-all-routes", action="store_true",
+                    help="also probe intentionally-disabled map entries "
+                         "and config.yaml routes absent from maps "
+                         "(report-only backend-lane coverage)")
     args = ap.parse_args()
     if args.publish:
         print(json.dumps(run_publish(), indent=1))
@@ -374,13 +473,17 @@ def main() -> int:
             if m.get("skip"):
                 print(f"SKIP {m['ref']} ({m['skip']})")
                 continue
+            if is_non_chat(m["mid"]):
+                print(f"SKIP {m['ref']} (non-chat route)")
+                continue
             st, det = probe_openai(m["base"], m["mid"], m["key"],
                                    timeout=30)
             print(f"{st:10} {m['ref']:44} {det[:70]}")
         return 0
-    report = run_verify()
+    report = run_verify(probe_all=args.probe_all_routes)
     print(json.dumps({k: report[k] for k in
-                      ("host", "ts", "counts", "toggled")}, indent=1))
+                      ("host", "ts", "gateway_ok", "counts", "toggled")},
+                     indent=1))
     return 0
 
 
