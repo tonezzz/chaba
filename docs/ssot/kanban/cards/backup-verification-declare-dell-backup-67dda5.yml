@@ -1,7 +1,7 @@
 id: backup-verification-declare-dell-backup-67dda5
 title: 'backup-verification: declare /dell-backup/models, monthly restic check job, kk-external failure diagnosis'
 column: doing
-updated: 2026-12-05 11:58
+updated: 2026-12-05 12:05
 priority: medium
 tags:
 - backup
@@ -86,5 +86,12 @@ comms:
 - at: 2026-12-05 11:58
   from: devin
   text: 'started: inspecting worktree, locating tier doc + jobs calendar'
+- at: 2026-12-05 12:05
+  from: devin
+  text: 'DONE all 3 items. (1) /dell-backup/models = 33G deliberate overflow from the 2026-11/12 disk-pressure rebalance
+    (model-bench-dl GGUF 17G + model-archive ltx-video.tar.zst 17G; ~/model-bench-dl + ~/model-archive symlink in).
+    Declared in ssot.disaster-recovery.yml Disk Layout + dedicated item — archive tier, single copy, NOT in restic
+    (re-downloadable). (2) New job dell-restic-check: monthly *-*-01 01:30 tony_dell, scripts/ops/dell-restic-check.sh
+    runs restic check --read-data-subset=10% over /del'
 claim:
   since: 2026-12-05 11:57
