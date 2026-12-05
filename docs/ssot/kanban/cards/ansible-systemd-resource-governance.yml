@@ -1,7 +1,7 @@
 id: ansible-systemd-resource-governance
 title: 'ansible: systemd resource governance as code — CPUWeight/MemoryMax/IOWeight drop-ins per service class'
-column: doing
-updated: 2026-12-05 07:06
+column: review
+updated: 2026-12-05 07:10
 priority: high
 tags:
 - ansible
@@ -40,16 +40,16 @@ spec: 'INCIDENT CLASS (2026-12-03/04): idc03 CPU saturation from ollama llama-se
   REFERENCES: OPS-1654 (idc03 weights), MEM-1701 (mddb-ops bloat), ADA-1697 (ollama offload — merged).'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   model: swe-2-flash-medium
   attempts: 2
-  result: 'exit=0 are/devin-dispatch/tasks/20261204-191214-incident-class-2026-12-03-04-i/transcript.json | devin-task-20261204-191214-incident-class-2026-12-03-04-i.service:
-    Consumed 51.160s CPU time over 1h 57min 2.988s wall clock time, 378.9M memory peak.'
+  result: 20261205-070117-incident-class-2026-12-03-04-i finished (inactive) — see `devin-dispatch logs 20261205-070117-incident-class-2026-12-03-04-i`
   sweep:
     conflict_sig: 8de8a29d4a1b|docs/ssot/ssot.index.yml, scripts/ops/converge-check.py
   runner: idc03
   task_id: 20261205-070117-incident-class-2026-12-03-04-i
+  verified: false
 ref: OPS-1726
 comms:
 - at: 2026-12-04 14:03
@@ -179,9 +179,34 @@ comms:
     converge pairs landed on master meanwhile) — resolved keeping BOTH sides. Rebased onto origin/master@98c7da48e2e;
     final diff = the same clean 9-file +828 governance payload, verified: systemd-governance.py --check OK (7 hosts/5
     cl'
+- at: 2026-12-05 07:08
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-05 07:10
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 07:10
+  from: chaba
+  text: banked 1209 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 07:10
+  from: chaba
+  text: pushed dispatch/20261205-070117-incident-class-2026-12-03-04-i to origin
+- at: 2026-12-05 07:10
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-05 07:10
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-05 07:10
+  from: chaba
+  text: 'session end: 2 commit(s) on dispatch/20261205-070117-incident-class-2026-12-03-04-i not in origin/master
+    — close will block until merged'
+- at: 2026-12-05 07:10
+  from: local
+  text: 'pub milestone: card finish: ansible-systemd-resource-governance on idc03 — finished (inactive) → review
+    — finished (inactive) → review [evt-a1fdd4337a9370d4]'
 claim:
   since: 2026-12-05 07:01
-  session: 20261205-070117-incident-class-2026-12-03-04-i
 review_kind: verify
 requests:
 - id: merge-conflict
