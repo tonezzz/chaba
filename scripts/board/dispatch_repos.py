@@ -1886,6 +1886,7 @@ REPO_TESTS = {
               "tests/board/test_board_api_action_persistence.py "
               "tests/board/test_runner_tooling_contract.py "
               "tests/board/test_stalled_claim_lifecycle.py "
+              "tests/ops/test_conformance_frontier.py "
               "tests/test_ssot_validate_refs.py "
               "-x -q",
               "timeout": 240},
