@@ -1,7 +1,7 @@
 id: litellm-liveliness-watchdog
 title: LiteLLM liveliness watchdog — :4000 wedge went silent >1h (OPS-1808)
 column: review
-updated: 2026-12-05 19:11
+updated: 2026-12-05 19:39
 brief: 'OPS-1808: litellm gateway on idc03 accepted TCP but served zero requests for ~65min; detected only when
   embed-lane-news timed out. A 5-min /health/liveliness probe timer would catch this class immediately.'
 priority: medium
@@ -143,6 +143,13 @@ comms:
     154; restarted 19:1x, healthy 200/0.5s). Lifetime after restart ~40-60min under idc03 load ~8. Suspect root
     cause in journal: ''Attempting Prisma DB reconnect. reason=db_health_watchdog_connection_error'' at 18:40 —
     litellm-db (Postgres spend ledger) connection drop may stall t'
+- at: 2026-12-05 19:39
+  from: devin
+  text: 'OVERNIGHT STOPGAP deployed 19:34 ICT (Tony asleep, asked for smooth overnight): hand-installed litellm-liveliness-guard.timer
+    on idc03 — probes :4000/health/liveliness every 5min, restarts litellm.service after 2 consecutive failures,
+    max 3 auto-restarts/day then alert-only (journal). First probe OK. This is option ~(c) from the open request
+    applied temporarily — NOT the permanent watchdog; remove with: systemctl --user disable --now litellm-liveliness-guard.timer.
+    Evidence for decision: 3 wedge'
 action:
   type: dispatch
   status: done
