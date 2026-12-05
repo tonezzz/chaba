@@ -1,0 +1,68 @@
+id: ansible-ssot-parity-loader-gates
+title: 'Ansible-SSOT efficiency: inventory/SSOT parity gate + shared host-context loader + group-capability verify'
+column: backlog
+updated: 2026-12-05 13:29
+brief: 'P1-P3 of the 2026-12-05 SSOT/Ansible efficiency policy: parity gate, shared ssot_key_map loader, group<->capability
+  verify. Read-only vs hosts; evidence in docs/ssot/jobs/.'
+priority: medium
+tags:
+- ansible
+- ssot
+- efficiency
+- dispatch
+spec: "Goal: remove the manual-mirror drift class between ansible/inventory/hosts.yml and docs/ssot host declarations,
+  and deduplicate the per-playbook SSOT key mapping. Repo: chaba. Work stays in ansible/ + scripts/ + docs/ssot/jobs
+  evidence. Do NOT edit docs/ssot/infrastructure/ssot.ansible-change-procedure.yml, .agents/skills/, or ansible/README.md
+  (sibling card ansible-ssot-policy-docs owns the policy docs).\n\nContext (verified 2026-12-05): SSOT declared
+  truth lives in docs/ssot/**/*.yml; ansible/inventory/hosts.yml is the hand-maintained transport layer (tailnet
+  IPs, ansible_user, intent groups) and is NOT generated from SSOT. Playbooks bridge them at runtime via lookup('ansible.builtin.file',
+  ...) | from_yaml plus a per-playbook `ssot_key_map`/`sw_key_map` (inventory_hostname -> SSOT host key, e.g. tony-macbook
+  -> macbook). The map is copy-pasted in at least: playbooks/audit-fleet-services.yml, audit-log-shipper.yml, audit-worktrees.yml,
+  converge-ocb-services.yml, verify-host-software.yml (sw_key_map), disk-headroom.yml, and templates/*.j2 — grep
+  `ssot_key_map|sw_key_map` for the full list. Purpose groups in hosts.yml (opencode_hosts, devin_cli_hosts, devin_desktop_hosts,
+  openchamber_hosts, systemd_governed, sshd_managed, ollama_hosts, ollama_managed, restic_backup, wifi_clients,
+  sudo_rs, session_capture, ocb_pane, ubuntu_desktops) hand-mirror declarations in ssot.host-software.yml / ssot.systemd-governance.yml
+  / ssot.sshd-hardening.yml / ssot.ollama-models.yml / ssot.jobs.yml. No parity gate exists between the inventory
+  host set and the SSOT host sets today.\n\nPhase 1 — inventory<->SSOT parity gate (new, read-only):\n- Add a check
+  (prefer scripts/ansible/ssot-inventory-parity.py; or ansible/playbooks/verify-inventory-ssot.yml if ansible facts
+  are needed — follow conventions in scripts/audit-hosts.py and playbooks/verify-host-software.yml) asserting:\n
+  \ a) every non-disabled host in ansible/inventory/hosts.yml resolves to a host block in docs/ssot/infrastructure/ssot.audit.hosts.yml
+  `hosts:` (using the same key mapping the playbooks use) AND to ssot.host-roles.yml where a block exists;\n  b)
+  every host in ssot.audit.hosts.yml `hosts:` that is not retired/offline-only appears in inventory (explicit exemptions
+  allowed but must be listed in the script with a reason);\n  c) every ssot_key_map/sw_key_map value used by playbooks
+  resolves to a real key in its target SSOT file.\n- Per-host verdict output; exit nonzero on drift. If trivially
+  stale comments/values are found, fix them and note it; otherwise report only — do NOT rewrite SSOT expectations.\n-
+  Wire it where it will actually run: check docs/ssot/infrastructure/ssot.jobs.yml and the converge-check/audit
+  schedules for the right declaration; if scheduling is ambiguous, leave it manual and say so in evidence.\n\nPhase
+  2 — shared SSOT host-context loader:\n- Create ansible/playbooks/tasks/ssot-host-context.yml (include_tasks) that
+  loads the needed SSOT file(s) via ansible.builtin.file lookup + from_yaml ONCE and resolves host_ssot_key + host_ssot
+  for inventory_hostname from a single canonical key map.\n- Move the canonical inventory-name->SSOT-key map into
+  inventory/group_vars/all.yml (e.g. `ssot_key_map`). Maps that point at DIFFERENT SSOT files (sw_key_map->ssot.host-software.yml,
+  jobs host ids->ssot.jobs.yml) become named per-file maps in group_vars/all.yml — one canonical place per SSOT
+  file, not one map total.\n- Migrate the playbooks/templates listed above to the shared include/vars; delete their
+  local copies. Templates keep working — pass the canonical map down or update them to use the fact.\n- Verify each
+  migrated READ-ONLY playbook with `ansible-playbook --check --diff --limit <one host>` from the tony-dell controller
+  (the only ansible controller; idc03 has no ansible). 0 failed required. NO mutating runs, no blanket fleet runs.\n\nPhase
+  3 — purpose-group <-> capability verify:\n- Extend the Phase-1 check (or a sibling check) asserting purpose-group
+  membership matches declarations: opencode_hosts/devin_cli_hosts/devin_desktop_hosts/openchamber_hosts vs the matching
+  capabilities in ssot.host-software.yml `hosts.<h>.capabilities`; systemd_governed vs ssot.systemd-governance.yml;
+  sshd_managed vs ssot.sshd-hardening.yml; ollama_hosts/ollama_managed vs ssot.ollama-models.yml; wifi_clients vs
+  host_vars wifi_profiles; restic_backup vs its SSOT declaration. Report-only findings — do NOT auto-edit group
+  membership (groups carry intent comments).\n\nDone when: the parity check exists and exits 0 on current master
+  OR every finding is itemized in the job evidence; all migrated playbooks pass --check --diff --limit on tony-dell;
+  evidence filed at docs/ssot/jobs/infrastructure/<date>-ansible-ssot-parity.yml per ssot.ansible-change-procedure.yml
+  step 9 (commands, outputs, rollback = git revert); repo validation/tests green.\n\nConstraints: read-only against
+  hosts (--check/--diff or probe-only plays); never exercise approval/apply vars; secrets stay in vault/env files;
+  board-api (https://idc03.taila0626a.ts.net:10000) is the only card write door — never edit docs/ssot/kanban/cards/*
+  directly."
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+ref: OPS-1803
+comms:
+- at: 2026-12-05 13:29
+  from: devin
+  text: card captured via board-api
