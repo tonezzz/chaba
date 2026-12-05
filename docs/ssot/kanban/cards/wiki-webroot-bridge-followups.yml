@@ -1,7 +1,7 @@
 id: wiki-webroot-bridge-followups
 title: 'wiki webroot bridge follow-ups: delete cmd, FTPS probe, SEC-1035 include migration'
-column: backlog
-updated: 2026-12-05 08:12
+column: done
+updated: 2026-12-05 08:13
 brief: 'Follow-ups from SYS-1743 (wiki-webroot-ftp-ansible-bridge, done 2026-12-04). Three independent items on
   the FTP bridge: (1) add a delete subcommand to scripts/wiki/wiki-ftp.py — webroot cleanup (probe files, stale
   .bak) currently impossible through the governed path; (2) probe FTPS — test AUTH TLS on WIKI_FTP_HOST (h3.gizmo-thailand.com),
@@ -64,9 +64,19 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/wiki-webroot.yml limit=— apply=True check=False rc=0 dur=7s git=4f236a97c11
     host=idc02 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 08:13
+  from: devin
+  text: '2026-12-05 DONE inline (all 3 items, verified live from idc02): (1) delete subcommand added to wiki-ftp.py
+    (DELE, --yes required, --dry-run) + gated wiki_action=delete in playbook — push→delete→stat roundtrip tested,
+    remote confirmed gone (rc=4). (2) FTPS probe: AUTH TLS works on :21 (ProFTPD), implicit :990 filtered — TLS
+    now DEFAULT in wiki-ftp.py (--no-tls escape); list/fetch/push all verified over TLS. (3) SEC-1035 migration
+    DONE: edge guard + PluggableAuthUserAuthorization hook + Home/Ops/D'
+- at: 2026-12-05 08:13
+  from: tony
+  text: closed by tony
 action:
   type: dispatch
-  status: queued
+  status: done
   lane: free_lane
   lane_source: kw
 claim: {}
