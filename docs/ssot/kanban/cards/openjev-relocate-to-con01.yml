@@ -1,7 +1,7 @@
 id: openjev-relocate-to-con01
 title: Relocate open-jev gemma-3-4b :8777 from idc02 to con01 + repoint noul-gate/ADA_COMMAND_LLM_URL consumers
 column: doing
-updated: 2026-12-05 16:15
+updated: 2026-12-05 16:16
 brief: Tony-approved option 1. Provision con01 (~8G model), dual-run verify, flip 3 Ada-lane secrets envs + noul-gate
   + nest-overview, retire idc02 copy. Biggest MEM-1812 win (~4.4G).
 priority: high
@@ -85,5 +85,12 @@ comms:
 - at: 2026-12-05 16:15
   from: tony-dell
   text: claimed
+- at: 2026-12-05 16:16
+  from: devin
+  text: 'Cataloguing requirement (2026-12-05): con01 currently has ZERO jev entries in ssot.audit.hosts.yml expected_services
+    and no ansible/files/con01/user-units/. The migration must leave the new deployment fully declared+managed,
+    matching how idc02/omen are covered: (1) ansible/files/con01/user-units/open-jev.service unit file, (2) playbook
+    coverage — extend ansible/playbooks/idc02-jev-services.yml pattern or create the con01-equivalent so the unit
+    converges from repo, (3) ssot.audit.hosts.yml con01 '
 claim:
   since: 2026-12-05 16:15

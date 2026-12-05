@@ -1,7 +1,7 @@
 id: jevos-authority-flip-idc03-prep
 title: Make idc03 jevos tailnet-reachable + verified (dual-run soak start) — jev relocation phase 0-1
 column: doing
-updated: 2026-12-05 16:15
+updated: 2026-12-05 16:16
 brief: Rebind idc03 jevos.service to tailnet IP, verify parity vs idc02, start 24h soak. No consumer flips.
 priority: high
 tags:
@@ -79,5 +79,12 @@ comms:
     but is set in NO unit/drop-in — the hardcoded `100; ansible-run.sh ledger is per-host — a gated apply from tony-macbook
     posts the bo; ssot "dual-active" claims need a tailnet-curl check, not just `systemctl is-acti; [ansible-ssot-parity-loader-gates]
     primer injected 8 lesson(s'
+- at: 2026-12-05 16:16
+  from: devin
+  text: 'Cataloguing gap found (2026-12-05): idc03''s jevos.service is declared in ssot.audit.hosts.yml (expected_state:
+    active) but is NOT ansible-managed — no ansible/files/idc03/user-units/jevos.service, no owning playbook (likely
+    hand-installed or leftover from archived jevos-migrate.yml). Per host-hygiene declared-or-dead + ansible-first:
+    bring it under management IN THIS CARD — add ansible/files/idc03/user-units/jevos.service (mirror idc02''s file
+    with the new --host 100.102.134.91 ExecStart) + wire '
 claim:
   since: 2026-12-05 16:14
