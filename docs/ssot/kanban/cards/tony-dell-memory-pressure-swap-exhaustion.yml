@@ -1,7 +1,7 @@
 id: tony-dell-memory-pressure-swap-exhaustion
 title: 'tony-dell memory pressure: swap 94% used, zram 99%, earlyoom+kernel OOM killing chrome renderers'
 column: doing
-updated: 2026-12-05 07:07
+updated: 2026-12-05 07:13
 brief: 'Dig 2026-12-04 (ansible memory-pressure-dig.yml): 15.3GB RAM host lives at swap edge — zram0 7.9/8G + nvme
   swap 7.1/8G. earlyoom SIGTERMs chrome renderers (mem10%/swap10% limits fire constantly since swap is always >10%
   used); kernel global_oom also killed chrome pids Dec 3. Chrome = 5.2GB/74 procs/60 renderers, dominant consumer
@@ -62,6 +62,13 @@ comms:
 - at: 2026-12-05 07:07
   from: chaba
   text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 07:13
+  from: devin
+  text: 'Options (a)-(e) evaluated + verified via memory-pressure-dig --limit tony-dell (2026-12-05 00:08Z). Full
+    report: docs/reports/tony-dell-memory-pressure-options-eval-2026-12-05.md, job record: docs/ssot/jobs/infrastructure/2026-12-05-tony-dell-memory-options-eval.yml
+    (commit ea103cb3d14 on dispatch branch, not pushed). Verdicts: (a) chrome = hygiene only, it is the designed
+    valve; (b) earlyoom NO CHANGE — swap arm permanently true so mem<10% is already sole gate, ~8 SIGTERM/day all
+    chrome is by d'
 action:
   type: dispatch
   status: running
