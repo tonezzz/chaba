@@ -65,7 +65,25 @@ SUITE = [
      "prompt": "อธิบายวิธีทำต้มยำกุ้งแบบสั้น ๆ"},
 ]
 
-REPO_REPORTS = Path(__file__).resolve().parents[2] / "reports" / "model-bench"
+def _repo_root():
+    """Repo root for report output — no fixed-depth parents[N] index.
+
+    Walks up from this file for checkout markers (.git is a file in
+    linked worktrees; reports/ and docs/ssot cover .git-less copies),
+    then falls back to the canonical <root>/scripts/bench layout, then
+    cwd — a shallow copy gets a writable reports dir, not IndexError.
+    """
+    here = Path(__file__).resolve().parent
+    for d in (here, *here.parents):
+        if ((d / ".git").exists() or (d / "reports").is_dir()
+                or (d / "docs" / "ssot").is_dir()):
+            return d
+    if here.name == "bench" and here.parent.name == "scripts":
+        return here.parent.parent
+    return Path.cwd()
+
+
+REPO_REPORTS = _repo_root() / "reports" / "model-bench"
 
 
 # ---------- transports ----------
