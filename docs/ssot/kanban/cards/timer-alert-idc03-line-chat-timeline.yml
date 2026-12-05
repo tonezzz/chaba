@@ -1,7 +1,7 @@
 id: timer-alert-idc03-line-chat-timeline
 title: Timer line-chat-timeline on idc03 failing
 column: backlog
-updated: 2026-12-05 15:17
+updated: 2026-12-05 15:19
 priority: high
 tags:
 - timer-alert
@@ -18,3 +18,10 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-05 15:12) of `line-chat-timeline.service` on `idc03` result=exit-code —
     investigate journal: `journalctl --user -u line-chat-timeline.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-05 15:19
+  from: devin
+  text: 'Root cause found + fixed 15:25: NOT missing secrets — the 14:49 fleet secrets-converge wrote every env
+    file with leading whitespace on the first KEY= line (secrets role Jinja indent leak; ~94 files on idc03/tony-dell/tony-macbook).
+    line-chat-timeline.py splits on = without stripping keys -> KeyError WP_APP_PASSWORD. Live files repaired (sed
+    strip); role template fixed on master cfc232fc194. Next 5-min run should go green; other naive env parsers fleet-wide
+    were equally exposed — watch for simila'
