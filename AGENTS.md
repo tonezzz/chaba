@@ -918,3 +918,21 @@ One Devin session can act as a console: Tony chats, work is dispatched to worker
 - **Trail convention**: dispatch prompts instruct workers to write `docs/ssot/jobs/…` or `reports/…` when work produces decisions/runbooks/infra — every job leaves a paper trail.
 
 Job SSOT: `docs/ssot/jobs/workflow/2026-09-26-dispatch-console.yml`
+
+## Secrets & catalog boundary (added 2026-12-05)
+
+Rule of thumb, project-wide: **Ansible = mechanism, SSOT = catalog, kanban
+= work, Drive/MDDB = data.**
+
+- Secret VALUES live only in ansible-vault () and
+  distribute via  + secrets-converge. Never commit values
+  to SSOT, docs, cards, or chat.
+-  catalogs credentials (id, sensitivity, slots,
+  consumers, rotate steps) — metadata only, never values.
+-  declares jobs;  catalogs services;
+   holds durable knowledge docs; kanban cards hold work specs.
+- Personal account/service context (banks, brokers, apps Tony uses) goes
+  to  + the matching  MDDB doc — NOT
+  into secrets or jobs files.
+- When cataloging something new, pick exactly one layer and cross-link;
+  do not duplicate the same fact in two layers.
