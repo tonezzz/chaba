@@ -1,7 +1,7 @@
 id: authelia-totp-sso-pilot
 title: Pilot Authelia TOTP SSO in front of Caddy edge (authenticator-app 2FA)
 column: doing
-updated: 2026-12-05 14:21
+updated: 2026-12-05 14:28
 brief: 'Evaluate + pilot Authelia forward-auth so apps can require authenticator-app (TOTP) login. Motivation: Tony
   asked how to use Authenticator-app auth for apps/services; full options analysis in lesson-6e946950d8a9. Pilot
   ONE route only — not fleet rollout.'
@@ -123,6 +123,12 @@ comms:
     fixed by header_up X-Forwarded-Proto https + X-Forwarded-Host inside the forward_auth block (reverse_proxy subdirectives
     pass through). Verified: unauth GET /apps/authelia-pilot/ -> 302 to portal :8446; wrong TOTP 403 rejected; correct
     TOTP -> authentication_level 2 -> GET pilot = 200 '
+- at: 2026-12-05 14:28
+  from: devin
+  text: 'DONE. Pilot verified end-to-end on tony-dell: unauth /apps/authelia-pilot/ -> 302 portal :8446; wrong TOTP
+    403; correct TOTP -> auth_level 2 -> 200 page; logout -> 302 again. Deliverables: runbook docs/kb/authelia-forward-auth.md,
+    job record docs/ssot/jobs/security/2026-12-05-authelia-forward-auth-pilot.yml, SSOT updated (routes/security/audit),
+    ansible/playbooks/authelia-deploy.yml gated apply, audit-hosts.py clean for authelia.service (report reports/audit-hosts/tony-dell-20261205-142327.yml).'
 requests:
 - id: which-surface-should-the-authelia-totp-p-4723d7
   ask: Which surface should the Authelia TOTP pilot protect first? Authelia deploys near the edge that serves it;
