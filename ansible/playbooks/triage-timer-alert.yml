@@ -296,6 +296,13 @@
             else 'config-drift' if (
               _failure_text is search('missing from tree|content differs|drift')
             )
+            else 'stale' if (
+              (_show_active | default('')) in ['inactive', 'failed']
+              and (_show_sub | default('')) in ['dead', 'failed', 'auto-restart']
+              and (_show_result | default('')) in ['success', '0', '']
+              and (_show_exec_status | default('0') | string) in ['0', '']
+              and not (_failure_text is search('[A-Za-z_]+Error:|Traceback|input/output error|timed out|Connection refused|No route to host|Failed with result|Main process exited|status=[1-9]'))
+            )
             else 'unknown'
           }}
         evidence_confidence: >-
@@ -308,8 +315,31 @@
               _failure_text is search('TimeoutError:|socket.timeout|timed out|504|Connection refused|No route to host|missing from tree')
               or (_profile_blob is search('"ok": false'))
               or (_show_result | default('')) in ['timeout', 'start-limit-hit', 'watchdog', 'exit-code', 'signal', 'core-dump']
+              or ((_show_active | default('')) in ['inactive', 'failed'] and (_show_sub | default('')) in ['dead', 'failed'])
             )
             else 'low'
+          }}
+
+    - name: Finalize evidence fields
+      ansible.builtin.set_fact:
+        evidence_summary_final: >-
+          {{
+            ('journal missing/no useful entries; ' ~ evidence_summary)
+            if (
+              (svc_journal.stdout_lines | default([]) | length) <= 1
+              and (evidence_summary | default('')) is search('ActiveState=')
+            )
+            else evidence_summary
+          }}
+        evidence_recommended_actions: >-
+          {{
+            ['inspect systemd show + enable persistent journal for this unit; confirm if stop was intentional']
+            if (evidence_classification | trim) == 'stale'
+            else (
+              ['inspect journal around failure window; add unit-specific profile probe']
+              if (evidence_classification | trim) == 'unknown' and (evidence_status | trim) == 'failed'
+              else []
+            )
           }}
 
     - name: Build normalized evidence artifact
@@ -325,7 +355,7 @@
           status: "{{ evidence_status }}"
           classification: "{{ evidence_classification | trim }}"
           confidence: "{{ evidence_confidence | trim }}"
-          summary: "{{ evidence_summary }}"
+          summary: "{{ evidence_summary_final | default(evidence_summary) }}"
           checks: >-
             {{
               [
@@ -366,7 +396,7 @@
               ] + (profile_checks | default([]))
             }}
           artifacts: []
-          recommended_actions: []
+          recommended_actions: "{{ evidence_recommended_actions | default([]) }}"
           next_green_run_required: "{{ (svc_status.rc | int) != 0 }}"
 
     - name: Ensure report directories exist on controller  # noqa: run-once[task]
