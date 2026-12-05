@@ -1,7 +1,7 @@
 id: ollama-kvquant-fleet-rollout
 title: Roll OLLAMA_FLASH_ATTENTION + KV_CACHE_TYPE=q8_0 to idc02, tony-dell, tony-omen
 column: doing
-updated: 2026-12-05 10:52
+updated: 2026-12-05 10:59
 brief: KV-quant A/B on idc03 verdict KEEP (memory win, no decode regression). Extend the same env pair to the other
   three ollama_hosts via ollama-tune.yml's gated apply, bench-gated per host.
 priority: medium
@@ -45,6 +45,8 @@ action:
   status: running
   runner: tony-dell
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 10:59
 ref: OPS-1781
 comms:
 - at: 2026-12-05 09:46
@@ -104,5 +106,9 @@ comms:
     tested the flag WITHOUT `| bool` → revert apply would re-render drop-ins STILL containing kv keys = silent no-op.
     Quadlet hosts escaped via remove-task''s own `| bool`. Fixed + verified via --check --diff on idc03 (live keys):
     revert strips exactly the 2 lines + trig'
+- at: 2026-12-05 10:59
+  from: chaba
+  text: 'merge-sweep: devin-task-25691205-094939-context-sys-1749-a-b-on-idc03- no longer active on tony-dell but
+    card still says running — sweeping its branch'
 claim:
   since: 2026-12-05 09:48
