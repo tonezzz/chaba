@@ -1,7 +1,7 @@
 id: ollama-kvquant-fleet-rollout
 title: Roll OLLAMA_FLASH_ATTENTION + KV_CACHE_TYPE=q8_0 to idc02, tony-dell, tony-omen
-column: doing
-updated: 2026-12-05 10:59
+column: done
+updated: 2026-12-05 11:00
 brief: KV-quant A/B on idc03 verdict KEEP (memory win, no decode regression). Extend the same env pair to the other
   three ollama_hosts via ollama-tune.yml's gated apply, bench-gated per host.
 priority: medium
@@ -42,11 +42,12 @@ spec: 'Context: SYS-1749 A/B on idc03 kept OLLAMA_FLASH_ATTENTION=1 + OLLAMA_KV_
 action:
   type: dispatch
   executor: devin
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
   sweep:
     stale_running: 2026-12-05 10:59
+  verified: true
 ref: OPS-1781
 comms:
 - at: 2026-12-05 09:46
@@ -110,5 +111,19 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691205-094939-context-sys-1749-a-b-on-idc03- no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-05 11:00
+  from: chaba
+  text: 'merge-sweep: merged da77bbed (dispatch/25691205-094939-context-sys-1749-a-b-on-idc03- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691205-094939-context-sys-1749-a-b-on-idc03-.md)
+    — auto-closed'
+- at: 2026-12-05 11:00
+  from: local
+  text: 'pub milestone: card verified: ollama-kvquant-fleet-rollout on idc03 — merged da77bbed (dispatch/25691205-094939-context-sys-1749-a-b-on-idc03-
+    from tony-dell) -> origin/master — verified — a — merged da77bbed (dispatch/25691205-094939-context-sys-1749-a-b-on-idc03-
+    from tony-dell) -> origin/master — verified — auto-closed [evt-66846a5218db9381]'
 claim:
   since: 2026-12-05 09:48
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 11:00
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691205-094939-context-sys-1749-a-b-on-idc03-.md
