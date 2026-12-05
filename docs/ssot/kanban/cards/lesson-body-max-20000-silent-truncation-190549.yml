@@ -1,7 +1,7 @@
 id: lesson-body-max-20000-silent-truncation-190549
 title: lesson BODY_MAX=20000 silent truncation — /lesson re-file loses lesson tails
 column: done
-updated: 2026-12-05 08:20
+updated: 2026-12-05 08:36
 brief: 'board-api validate_event truncates ev.body to publication.BODY_MAX=20000; /lesson sends content html-escaped
   so any lesson whose escaped body >20000 chars is silently cut before the wiki write — permanent tail loss. Found
   2026-12-03: 6 large lessons truncated during a 165-lesson polish re-file; all restored via /wiki/page raw wikitext.
@@ -114,6 +114,13 @@ comms:
   text: attempt 2 picked up — fix 946b1be56db confirmed merged on origin/master (0a5eb9b7); card already done/verified.
     Investigating the 07:54 test-gate timeout (suite 240s) — will run tests/board locally + verify live board-api
     picked up the deploy.
+- at: 2026-12-05 08:36
+  from: devin
+  text: 'attempt 2 findings: (1) 07:54 test-gate timeout was load flake — gate smoke set re-run locally: 411 passed
+    in 213s (240s cap, ~27s margin). (2) REAL residual found: fix merged 07:51 but kanban-commit pull-race failed
+    3+ ticks so chaba-board-api kept serving pre-merge code ~45min — manually try-restart 08:34:48, /health ok.
+    (3) Live verify PASSED: 22569-char format=wikitext lesson -> op:get returns full body byte-identical; 200124-char
+    body -> loud HTTP 400; probe cleaned up via op:delete. Detail'
 action:
   type: dispatch
   status: done
