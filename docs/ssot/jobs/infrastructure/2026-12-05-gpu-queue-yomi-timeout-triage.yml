@@ -1,0 +1,57 @@
+id: gpu-queue-yomi-timeout-triage-2026-12-05
+date: 2026-12-05
+domain: infrastructure
+title: gpu-queue yomi_summary timeout triage — job 706 reaped, reaper verified live, 90s ceiling was inside the latency band
+card: gpu-queue-reap-stuck-job-706-yomi-summar-f95820
+ref: OPS-1639
+
+verified:
+  job_706: >-
+    gpu_queue_jobs 638/706/707 all status=failed, completed_at=2026-12-02
+    10:30:20Z, error "[reaped: stale running job]" — the 2026-12-02 deploy
+    (chaba@033eed3c45f + b4859562054) worked. Queue now: 0 pending, 0 running.
+  reaper: >-
+    db.reapStaleRunningJobs() (GPU_QUEUE_STALE_SECONDS, default 1800s) is
+    deployed in tony-dell's runtime copy and runs at startup + every 5 min in
+    BOTH gpu-queue (index.mjs) and gpu-queue-processor (auto-processor.mjs).
+    No additional reaper needed.
+  live_endpoints:
+    - http://100.68.142.13:3001/health — ok, running_job=null
+    - tony-omen gpu-llama-worker :8008 — ok (shim -> ollama 127.0.0.1:11434)
+
+failure_triage:
+  lifetime: "yomi_summary completed=391 failed=292 cancelled=2 (was 248/191 on 2026-12-02)"
+  last_4d_errors:
+    "Llama API timeout after 90s": 143
+    "Job failed after 3 retries: Llama API timeout after 90s": 37
+    other: "502 Bad Gateway x4, reaped x3"
+  conclusion: >-
+    ~94% of failures are the 90s AbortController in orchestrator.mjs firing
+    while the omen ollama backend is still generating. Not a queue bug.
+  evidence:
+    - "failed jobs avg prompt 3104 chars vs completed 2199; but ~33% of <2500-char prompts also fail — latency, not just size"
+    - "completed p50=38s p90=76s max=90s; failed p50=90s (the abort itself)"
+    - "live probe 2026-12-05 ~07:25 +07: real 2174-char prompt via :8008 -> phi3:latest OK in 115.3s (over old 90s ceiling, under worker 120s upstream); 'Say OK' took 85.5s"
+    - "qwen2.5:7b-instruct alias probe timed out at 120s worker upstream; tony-dell local ollama also >150s (2.8 tok/s prompt processing, 7G swap peak) — fallback path is saturated too"
+  root_cause_chain:
+    - "omen GPU is a GTX 1650 (4GB VRAM); qwen3:8b etc. hold it, ~1.1GiB free — yomi models offload only a few layers -> mostly CPU"
+    - "nvidia-smi broken: kernel module 595.99.02 vs NVML lib 595.112 -> 'GPU discovery watchdog timed out' in ollama logs; likely needs reboot"
+    - "model cold-load alone ~47s; host load avg ~10 on 12 threads"
+    - "phi3:latest IS warm-resident but still ~85s for a trivial prompt under current load"
+
+change_made:
+  file: scripts/gpu-queue/orchestrator.mjs
+  what: >-
+    yomi_summary + yomi_daily_batch abort ceiling 90s -> 110s, env-tunable via
+    GPU_QUEUE_LLM_TIMEOUT_MS. Still under the gpu-llama-worker 120s upstream
+    timeout. Error strings now report the configured ms.
+  why: >-
+    measured live latency puts normal jobs at 85-115s; the 90s default sat
+    inside the latency band. Expect a meaningful drop in the ~43%/day failure
+    rate, not elimination — capacity is the deeper problem.
+
+open_items:
+  - "tony-omen driver mismatch (595.99 kernel vs 595.112 userspace) — reboot omen to reload kernel module; NOT done unattended (host runs ada-dev/ollama consumers)"
+  - "omen VRAM contention: consider unloading idle models or accepting CPU inference; yomi-process.service on omen is dead anyway (missing ~/.config/secrets/yomi-process.env — unit fails 'Failed to load environment files' every timer tick; likely obsolete since producer moved to idc03 yomi-update-all)"
+  - "if failure rate stays high after the timeout bump: repoint GPU_LLAMA_URL to a faster backend or shrink yomi_summary prompt cap (manageContextLength MAX_CONTEXT_LENGTH=6000)"
+  - "producer waitForJob timeout is 120s and includes queue wait — jobs answering at ~110s may still lose the race to the direct-API fallback; acceptable (fallback exists) but noted"
