@@ -1,0 +1,44 @@
+id: takeout-nest-future-import-hardening
+title: Takeout-nest future-import hardening — stage-packs, catalog, dedup, durable workers
+column: backlog
+updated: 2026-12-05 09:49
+brief: 'Make the takeout-nest pipeline repeatable for future Google Photos Takeout exports: auto-stage packs for
+  new zips, build the SQLite catalog as dedup ledger, add hash-skip to extraction, and declare permanent nest workers
+  in SSOT.'
+priority: medium
+tags:
+- photos,takeout,gdrive
+spec: 'Follow-up to OPS-1732 (process-google-photos-takeout-export-ext-7bb71b, done 2026-12-05). The takeout-nest
+  pipeline is proven: 136 zips -> idx+med extraction (9,5xx files / 46GB into gdrive:takeout-nest/extracted/photos/),
+  Gemini classification (classified/index/*.jsonl + hits/), and per-album stream bundles (bundles/photos/<Album>/*.zip).
+  Google Photos Library API reads are dead (2025-03-31) so Takeout remains the only bulk path; exports are always
+  FULL snapshots, so future imports need dedup.
+
+
+  FOUR PIECES:
+
+  1. tools/stage-packs.py — scan gdrive:Takeout/ for zips absent from takeout-nest manifest/, emit idx+med packs
+  + updated barrier requires. (Pack-gen was inline in the 2026-12-04 session.)
+
+  2. tools/catalog-build.py — build gdrive:takeout-nest/catalog/photos.db (SQLite): photos(content_hash PK from
+  -hash8 filename suffix, album, taken_ts, lat/lon, source_zip, slip_* fields joined from classified shards), albums
+  rollup, slips view conf>=0.7. The content_hash set doubles as the dedup skip-list.
+
+  3. extract.py --skip-known mode — med pass reads catalog hash set, skips already-extracted photos (still writes
+  manifest rows for coverage).
+
+  4. Durable workers — declare takeout-nest-worker jobs in docs/ssot/infrastructure/ssot.jobs.yml -> rendered systemd
+  units on rclone+gdrive hosts (idc02,idc03,con01,tony-dell,tony-omen verified), replacing transient systemd-run
+  kicks.
+
+
+  ALSO OWED: SSOT data-tier declaration for takeout-nest/ layout; host-hygiene audit after worker units land.
+
+
+  Cadence suggestion: quarterly Takeout -> delta-sync -> catalog stays current; per-import cost mostly bandwidth,
+  near-zero Gemini (only new images classify).'
+ref: OPS-1783
+comms:
+- at: 2026-12-05 09:49
+  from: tony
+  text: card captured via board-api
