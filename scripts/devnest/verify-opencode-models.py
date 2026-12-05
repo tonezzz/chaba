@@ -224,6 +224,13 @@ def run_verify() -> dict:
     def one(m):
         if m.get("skip"):
             return m["ref"], "skip", m["skip"], None
+        # Intentionally-disabled entries (manual curation, internal
+        # ada lanes like tool-call/consult-*/embedding that were never
+        # picker models) are not probed — a bare "hi" chat call is
+        # meaningless for them and the fail noise drowns real signal.
+        # Only auto-disabled entries keep being probed, for re-enable.
+        if m["disabled"] and not st.get(m["ref"], {}).get("auto_disabled"):
+            return m["ref"], "off", "disabled in config", m
         if m["pid"] == "litellm":
             status, detail = probe_openai(m["base"], m["mid"], m["key"])
         else:
