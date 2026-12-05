@@ -1,7 +1,7 @@
 id: timer-alert-idc03-kanban-commit
 title: Timer kanban-commit on idc03 failing
 column: backlog
-updated: 2026-12-05 08:27
+updated: 2026-12-05 08:36
 priority: high
 tags:
 - timer-alert
@@ -350,5 +350,12 @@ comms:
   from: devin
   text: '[reopened — condition recurred] Last run (12-05 08:04) of `kanban-commit.service` on `idc03` result=exit-code
     — investigate journal: `journalctl --user -u kanban-commit.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-05 08:36
+  from: devin
+  text: 'diagnosis from lesson-body-cap dispatch: git-safe-pull loses the upstream race — pull --rebase takes 100-224s
+    on the loaded host while origin/master keeps advancing (board-api comment commits land every few min), so post-rebase
+    "upstream not in HEAD" fails 3+ consecutive ticks (07:48 last success, fails 08:04/08:22/08:33). Side effect
+    found: the board-api.py self-restart check (kanban-commit.sh:448-455) sits AFTER the pull inside the retry loop,
+    so a pull-streak means merged service code never a'
 action:
   status: done
