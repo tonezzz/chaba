@@ -1,7 +1,7 @@
 id: superseded-branch-audit-content-diff-vs-552ebf
 title: superseded-branch audit — content-diff vs master, not just rev-count (dispatch-merged-branch-prune gap)
-column: doing
-updated: 2026-12-05 15:00
+column: review
+updated: 2026-12-05 15:05
 priority: low
 tags:
 - git
@@ -32,7 +32,7 @@ spec: 'SUPERSEDED-BRANCH AUDIT — close the gap in dispatch-merged-branch-prune
   paths handled; weekly cadence alongside dispatch-merged-branch-prune.'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
@@ -41,6 +41,8 @@ action:
   sweep:
     stale_running: 2026-12-05 15:00
     dirty: 1
+  result: 'exit=0 /devin-dispatch/tasks/20261205-142932-superseded-branch-audit-close-/transcript.json | devin-task-20261205-142932-superseded-branch-audit-close-.service:
+    Consumed 12min 29.540s CPU time over 25min 2.053s wall clock time, 593.9M memory peak.'
 comms:
 - at: 2026-12-05 13:29
   from: chaba
@@ -106,6 +108,17 @@ comms:
   from: chaba
   text: 'merge-sweep: worktree dispatch-wt-20261205-142932-superseded-branch-audit-close- on mn01 still dirty —
     1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-05 15:05
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261205-142932-superseded-branch-audit-close-/transcript.json
+    | devin-task-20261205-142932'
+- at: 2026-12-05 15:05
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 15:05
+  from: chaba
+  text: 'session-end checkpoint ba4a331b: 1 leftover file(s) committed'
 ref: AUD-1806
 claim:
   since: 2026-12-05 14:28
+review_kind: verify
