@@ -1,0 +1,74 @@
+id: jobs/bench/2026-12-05-ollama-idc03-kvquant
+title: ollama idc03 KV-quant A/B — OLLAMA_KV_CACHE_TYPE=q8_0 + FLASH_ATTENTION on 0.40.21
+card: ollama-idc03-040-upgrade-kvquant
+ref: BEN-1734 follow-up
+date: 2026-12-05
+host: idc03 (target), tony-dell (controller), tony-macbook (apply runner)
+session: devin-dispatch 25691205-073516-follow-up-to-ben-1734-docs-rep
+status: done — verdict KEEP, flag left applied on idc03
+
+finding: >-
+  Follow-up to BEN-1734's two flagged items. Item 1 (idc03 ollama
+  0.35.1 -> 0.40.x) was already done 2026-12-04 ~20:20 (0.40.21,
+  re-verified this session). Item 2 is the KV-quant A/B on idc03 only.
+
+  CONCURRENCY EVENT: the gated apply
+  (-e ollama_tune_kv_quant=true, card_id=ollama-idc03-040-upgrade-kvquant)
+  was executed at 08:46-47 +07 from tony-macbook (ansible-run ledger
+  comm on the card, git 2656acc6e61, rc=0, 15s) while this dispatch's
+  kv-OFF baseline bench was mid-run — model-speed run2 was lost to the
+  restart. A second unexplained clean restart at 09:24 +07 (ssh session
+  from tony-dell, no ansible-run comm) killed kv-on model-speed run1+2
+  and parallel-probe N=1 run0. KV env survived both (playbook verify
+  mode green). Backup anchor on idc03:
+  ~/.local/share/chaba-backups/ollama-tune/20261205T084636/.
+
+decision: >-
+  KEEP ollama_tune_kv_quant on idc03. Same-version (0.40.21) decode
+  tok/s under kv-on (0.45-0.55, five parallel-probe samples) is
+  equal-to-better vs kv-off (0.27-0.52, five model-speed gen500
+  samples) — no regression within contention noise. N=2 parallel
+  scaling intact (~2x vs N=1; slots engaged). q8_0 KV halves KV RAM —
+  directly relevant to idc03's swap-critical posture. The apparent
+  slowdown vs 12-04 after-* numbers is confounded by the 0.35.1->0.40.21
+  llama.cpp bump and a worse contention window, not by kv-quant.
+  Residual risk: long-context (1-8k tok litellm prompts) untested;
+  rollback path in docs/reports/ollama-kvquant-2026-12-05.md.
+
+artifacts:
+  - docs/reports/ollama-kvquant-2026-12-05.md — full A/B report +
+    rollback steps.
+  - docs/reports/ollama-kvquant-2026-12-05/*.json — durable bench
+    copies (live: reports/model-bench/ on tony-dell):
+    kvqoff-idc03-llama3.2_3b-20261205-084645.json (partial control),
+    kvqon-idc03-llama3.2_3b-20261205-092428.json (partial treatment),
+    kvqon-ollama-parallel-idc03-llama3.2_3b-20261205-100007.json,
+    ollama-env-snapshot-25691205-073753.json (kv-off env).
+  - ansible/playbooks/ollama-tune.yml — unchanged; flag path already
+    existed, this card only exercised it on idc03.
+
+measured: >-
+  Decode tok/s llama3.2:3b idc03 (CPU, load 13-29/4c, swap ~full):
+  kv-off 0.40.21 gen500 0.52/0.27 (partial); kv-on 0.40.21 parallel
+  N=1 0.51, N=2 per-req 0.45-0.55 agg ~1.0. Reference after-* on
+  0.35.1: N=1 agg 0.77, N=2 agg 1.44. Verdict: no same-version
+  regression; keep. Full table in the report.
+
+pitfalls: >-
+  - ansible-run.sh ledger is per-host (~/.local/state/chaba/
+    ansible-runs.jsonl) — a gated apply from tony-macbook posts the
+    board-api comm but does NOT appear in tony-dell's ledger. Check the
+    card comms for "ansible-run playbook" lines before assuming a run
+    didn't happen.
+  - A gated apply or manual restart mid-bench kills in-flight requests
+    (connection refused) and silently truncates the control arm —
+    bench windows and apply/restart windows must not overlap; check
+    card comms for concurrent actors before starting a long bench.
+  - idc03 load hit ~29/4 cores during the bench window (llama-server +
+    mddbd x2 + rclone takeout-restore + doc-archive + jev) — decode
+    tok/s is contention-bound; only same-window A/B deltas are
+    meaningful, cross-day comparisons are not.
+  - First probe request after an ollama restart pays cold model load
+    (~2.7GB under swap pressure) inside the 600s timeout — N=1 run0
+    "timed out" was load, not decode failure; warm-run numbers are the
+    usable ones.

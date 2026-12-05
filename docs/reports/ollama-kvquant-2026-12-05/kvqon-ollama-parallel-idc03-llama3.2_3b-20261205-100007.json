@@ -1,0 +1,134 @@
+{
+  "mode": "generate",
+  "model": "llama3.2:3b",
+  "levels": {
+    "1": {
+      "parallel": 1,
+      "runs": [
+        {
+          "run": 0,
+          "batch_wall_ms": 600120,
+          "requests": [
+            {
+              "ok": false,
+              "wall_ms": 600118,
+              "error": "timed out"
+            }
+          ],
+          "aggregate_decode_toks": 0.0,
+          "slowest_wall_ms": 600118,
+          "errors": 1
+        },
+        {
+          "run": 1,
+          "batch_wall_ms": 402921,
+          "requests": [
+            {
+              "ok": true,
+              "wall_ms": 402919,
+              "server_total_ms": 402771,
+              "client_overhead_ms": 147,
+              "eval_tokens": 200,
+              "decode_toks": 0.51,
+              "prefill_toks": 6.97,
+              "load_ms": 231
+            }
+          ],
+          "aggregate_decode_toks": 0.5,
+          "slowest_wall_ms": 402919,
+          "errors": 0
+        }
+      ],
+      "ttft": {
+        "ok": true,
+        "ttft_ms": 2733
+      }
+    },
+    "2": {
+      "parallel": 2,
+      "runs": [
+        {
+          "run": 0,
+          "batch_wall_ms": 444505,
+          "requests": [
+            {
+              "ok": true,
+              "wall_ms": 444499,
+              "server_total_ms": 444470,
+              "client_overhead_ms": 29,
+              "eval_tokens": 200,
+              "decode_toks": 0.45,
+              "prefill_toks": 13.18,
+              "load_ms": 32
+            },
+            {
+              "ok": true,
+              "wall_ms": 444499,
+              "server_total_ms": 444470,
+              "client_overhead_ms": 29,
+              "eval_tokens": 200,
+              "decode_toks": 0.45,
+              "prefill_toks": 13.18,
+              "load_ms": 34
+            }
+          ],
+          "aggregate_decode_toks": 0.9,
+          "slowest_wall_ms": 444499,
+          "errors": 0
+        },
+        {
+          "run": 1,
+          "batch_wall_ms": 363670,
+          "requests": [
+            {
+              "ok": true,
+              "wall_ms": 363668,
+              "server_total_ms": 363645,
+              "client_overhead_ms": 23,
+              "eval_tokens": 200,
+              "decode_toks": 0.55,
+              "prefill_toks": 32.81,
+              "load_ms": 6
+            },
+            {
+              "ok": true,
+              "wall_ms": 363668,
+              "server_total_ms": 363648,
+              "client_overhead_ms": 20,
+              "eval_tokens": 200,
+              "decode_toks": 0.55,
+              "prefill_toks": 32.81,
+              "load_ms": 8
+            }
+          ],
+          "aggregate_decode_toks": 1.1,
+          "slowest_wall_ms": 363668,
+          "errors": 0
+        }
+      ],
+      "ttft": {
+        "ok": true,
+        "ttft_ms": 14187
+      }
+    }
+  },
+  "verdict": {
+    "baseline_agg_toks": 0.25,
+    "levels": {
+      "1": {
+        "mean_agg_toks": 0.25,
+        "scaling_vs_n1": 1.0,
+        "verdict": "serialized"
+      },
+      "2": {
+        "mean_agg_toks": 1.0,
+        "scaling_vs_n1": 4.03,
+        "verdict": "parallel"
+      }
+    }
+  },
+  "host": "idc03",
+  "base_url": "http://100.102.134.91:11434",
+  "ssh": null,
+  "at": "2026-12-05T03:00:07+00:00"
+}
