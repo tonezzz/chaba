@@ -1,7 +1,7 @@
 id: agent-runner-yml-is-a-silent-no-op-agent-b62e7b
 title: 'agent-runner.yml is a silent no-op: agent_runners group + runner_agent_* vars undeclared'
 column: doing
-updated: 2026-12-05 16:10
+updated: 2026-12-05 16:15
 priority: medium
 tags:
 - ansible
@@ -92,6 +92,10 @@ comms:
     Rationale: this file''s untracked ada-ocb twin already caused the 2026-11-26 fleet-wide drift incident — a second
     converge path would recreate it. Commits acb5e2a792b + outcome doc on dispatch branch. No live references to
     agent_runners'
+- at: 2026-12-05 16:15
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-160934-found-by-ssot-conformance-swee no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -99,5 +103,7 @@ action:
   lane_source: kw
   runner: con01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 16:15
 claim:
   since: 2026-12-05 16:08
