@@ -1,7 +1,7 @@
 id: litellm-liveliness-watchdog
 title: LiteLLM liveliness watchdog — :4000 wedge went silent >1h (OPS-1808)
 column: doing
-updated: 2026-12-05 16:20
+updated: 2026-12-05 16:21
 brief: 'OPS-1808: litellm gateway on idc03 accepted TCP but served zero requests for ~65min; detected only when
   embed-lane-news timed out. A 5-min /health/liveliness probe timer would catch this class immediately.'
 priority: medium
@@ -101,6 +101,13 @@ comms:
   from: devin
   text: 'raised request watchdog-is-built-5-min-liveliness-probe-56c5ae: Watchdog is built (5-min liveliness probe
     -> deduped alert card). Two decisions: (1) AUTO-REMEDIATION — enable litellm.s'
+- at: 2026-12-05 16:21
+  from: devin
+  text: 'DONE (attempt 2, prior run OOM-killed at exit=137 before writing files — nothing was lost, worktree was
+    clean). Delivered on branch dispatch/20261205-161822-add-a-small-timer-job-ssot-job (commit 7cbccc7): scripts/litellm/liveliness-watchdog.py,
+    ssot.jobs.yml job litellm-liveliness-watchdog (idc03, every 5min, timeout 2m), rendered systemd/generated/idc03
+    units, runbook docs/ssot/jobs/infrastructure/2026-12-05-litellm-liveliness-watchdog.yml. Verified: live probe
+    200/0.4s, failure path tested ag'
 action:
   type: dispatch
   status: running
