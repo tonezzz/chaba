@@ -1,7 +1,7 @@
 id: gmail-statement-service
 title: Gmail bank-statement service — metadata index + targeted PDF fetch (all banks)
 column: backlog
-updated: 2026-12-05 14:25
+updated: 2026-12-05 14:54
 brief: 'Durable Gmail read service: ada-gmail-token (gmail.readonly, minted 2026-12-05 on tony-dell), stdlib-only
   scanner proven on Kasikorn pilot (573 msgs indexed). Codify into repo scripts + ssot.secrets slot + ssot.jobs
   timers; extend to all banks.'
@@ -86,3 +86,10 @@ comms:
     current_state: IN PROGRESS — 300/1544 msgs done, 162 PDFs in manifest, 0 errors. Script ~/bank-harvest/bank-harvest.py
     (PID via pgrep -f bank-harvest.py), log ~/bank-harvest/harvest.log, state ~/bank-harvest/state.json, manifest
     ~/bank-harvest/manifest.jsonl, me'
+- at: 2026-12-05 14:54
+  from: devin
+  text: 'Harvest progress ~50% (750/1544). Key fixes this round: (1) locked-PDF preservation — decrypt failures
+    now upload original with enc=locked instead of skipping (Citi eStatements need barcode-card password — 89 candidates
+    exhausted, parked pending Tony); (2) REAL BUG found via non-PDF audit: pypdf PdfWriter.add_page rewrite failed
+    on bank PDFs even when password decrypted OK — Kasikorn CREDIT CARD statements (KBGC_*) were silently skipped,
+    ~422 msgs affected. Fixed with PdfWriter.append(); BACKFIL'
