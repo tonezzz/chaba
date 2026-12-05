@@ -14,8 +14,9 @@ host. Codified 2026-12-04 (was ad-hoc FTP since 2026-11-06).
   No PHP CLI, no `/etc`, no `/var/www` — webroot files only.
 - Credentials: `~/.config/secrets/wiki-h3-gizmo.env` →
   `WIKI_FTP_HOST` / `WIKI_FTP_USER` (`ada-ocb`) / `WIKI_FTP_PASSWORD`.
-  Populated on **tony-dell only** (the ansible controller). Plain-FTP,
-  passive mode.
+  Populated on **tony-dell** (full slot incl. `WIKI_*` bot/SSH vars) and
+  **idc02** (FTP vars only — for the ada-ocb/OpenChamber session; slot
+  declared 2026-12-04). Plain-FTP, passive mode.
 
 ## Tools
 
@@ -36,7 +37,10 @@ but is not recommended; `--dry-run` previews.
 
 ### `ansible/playbooks/wiki-webroot.yml` — governed wrapper
 
-Runs `hosts: localhost` on the controller (tony-dell). Actions via
+Runs `hosts: localhost` on whichever controller has the env file —
+tony-dell or idc02 (the ada-ocb pane runs it locally:
+`cd ~/CascadeProjects/chaba && scripts/ansible-run.sh
+playbooks/wiki-webroot.yml -e wiki_action=...`). Actions via
 `-e wiki_action=`:
 
 | action    | what it does                                        | approval |
