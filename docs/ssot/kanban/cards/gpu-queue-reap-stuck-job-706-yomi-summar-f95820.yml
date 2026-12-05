@@ -1,7 +1,7 @@
 id: gpu-queue-reap-stuck-job-706-yomi-summar-f95820
 title: 'gpu-queue: reap stuck job 706 (yomi_summary running ~2d) + investigate yomi_summary failure rate'
 column: doing
-updated: 2026-12-05 07:20
+updated: 2026-12-05 07:42
 priority: medium
 tags:
 - tony-dell
@@ -72,6 +72,13 @@ comms:
     [job-health-sweep] NEW failure on idc03: board-invariant; [job-auto-health-idc03] [job-health-sweep] NEW failure
     on idc03: chaba-standard-; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: chaba-standard-;
     [job-auto-health-idc03] [job-health-sweep] NEW failure on idc'
+- at: 2026-12-05 07:42
+  from: devin
+  text: 'VERIFY+TRIAGE done 2026-12-05 (dispatch). Job 706 confirmed reaped -> failed 2026-12-02 10:30Z along with
+    638/707; queue healthy (0 running/0 pending). Stuck-job reaper EXISTS and is live: db.reapStaleRunningJobs (GPU_QUEUE_STALE_SECONDS=1800)
+    runs at startup + every 5min in both gpu-queue and gpu-queue-processor on tony-dell — no new reaper needed.
+    Failure triage: ~94% of the 292 lifetime yomi_summary failures are Llama API timeout after 90s. Live probes:
+    real 2k-char prompt via omen:8008 -> ph'
 action:
   type: dispatch
   status: running
