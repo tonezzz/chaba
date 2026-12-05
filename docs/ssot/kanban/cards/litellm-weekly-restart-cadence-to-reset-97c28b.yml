@@ -1,7 +1,7 @@
 id: litellm-weekly-restart-cadence-to-reset-97c28b
 title: 'litellm: weekly restart cadence to reset dormant heap/swap accumulation'
 column: doing
-updated: 2026-12-05 19:24
+updated: 2026-12-05 19:26
 priority: low
 tags:
 - idc03
@@ -82,6 +82,10 @@ comms:
     + ssot.jobs.yml job litellm-restart Sun 06:30 Asia/Bangkok (after Sun 05:00 mddb-restart, before 07:xx morning
     batch; Sunday has no 05:55 scenario bench). Deploy via render-jobs --install payload to idc03, then one manual
     service run to verify ExecMainStatus=0 + VmSwap~0.'
+- at: 2026-12-05 19:26
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=2 dur=61s git=9df3f572971
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 action:
   type: dispatch
   status: running
