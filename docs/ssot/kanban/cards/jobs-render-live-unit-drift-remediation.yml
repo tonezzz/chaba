@@ -1,7 +1,7 @@
 id: jobs-render-live-unit-drift-remediation
 title: Remediate live installed-unit drift found by jobs-render-drift gate (15 FAILs)
 column: doing
-updated: 2026-12-05 16:03
+updated: 2026-12-05 16:04
 spec: 'First run of scripts/ops/jobs-render-drift.py (wired phase-1 of ansible-audit-board.sh by card jobs-render-drift-gate-wiring)
   found real drift between ssot.jobs.yml renders and installed ~/.config/systemd/user units. Until remediated the
   daily audit lane fails at phase-1.
@@ -76,6 +76,13 @@ comms:
     orphans removed (prune timer was ACTIVE — disabled first; its script is untracked on omen checkout, flagged);
     selective installs on idc03/omen/dell/con01. CORRECTION to my request: opencode-models-verify.timer was NOT
     absent-and-dead on dell/omen/con01 — ghost timer'
+- at: 2026-12-05 16:04
+  from: devin
+  text: 'DONE pending one decision. Drift 27 FAIL -> 2 FAIL (jobs-render-drift.py re-run). Commits on dispatch branch:
+    d46c56fc1b4 (manifest codify + re-render) + 5761752e6e3 (job doc). All card-listed FAILs remediated: idc03 chaba-jobs
+    orphans deleted; omen summaries-prune+flood-alert orphans deleted (prune timer was ACTIVE — disabled first;
+    NOTE its script scripts/devin/cli-summaries-prune.py is untracked-only on omen, never committed — needs a codify
+    card if wanted); summaries-sync throttle + taskdir-'
 action:
   type: dispatch
   status: running
