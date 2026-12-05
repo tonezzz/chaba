@@ -1,0 +1,123 @@
+title: "opencode.json stable block codified — repo seed + --config-seed ensure in opencode-models-sync"
+date: 2026-12-05
+card: opencode-json-provider-block-not-codified
+ref: OPS-1815
+session: "dispatch-wt-25691205-160425-opencode-json-provider-block-t"
+status: "implemented in worktree — merge pending dispatch close-out"
+
+context: >-
+  Card spec (brief truncated at "Options: (a) ansible template for the
+  stable block per host, (b) repo…"): ~/.config/opencode/opencode.json
+  was only partially managed — opencode-models-sync wrote
+  providers.litellm.models but the rest of the file (providers.litellm
+  name/env/package/settings.baseURL, agent pins, mcp, themes) was
+  hand-maintained per host. The litellm block was lost on tony-omen in
+  the Dec-2 migration and restored by hand; nothing recreated it on
+  rebuild. Ansible manages opencode-serve.service + opencode-upgrade
+  but no opencode.json template/seed.
+
+option_chosen: >-
+  (b) repo seed — NOT the ansible template. Rationale: the file is
+  already written hourly by sync-opencode-models.py on exactly the
+  hosts that carry it; a whole-file ansible template would fight that
+  writer (models map, per-host mcp/skills/legacy provider.* blocks are
+  not templatable fleet-wide). Fill-missing merge inside the existing
+  job is atomic with the map reconcile, needs no new unit, and turns
+  the "lost block" failure into self-healing on the next tick.
+
+fleet_state_verified_2026-12-05:
+  runner_map_present: [tony-dell, tony-omen, idc02]
+  runner_map_absent_by_design: [idc03, con01, mn01]
+    # serve-only / no runner lane — job notes already record
+    # opencode_map_absent as non-breaking there
+  common_stable_block: >-
+    providers.litellm {name:"LiteLLM Proxy",
+    env:[LITELLM_KEY],
+    package:@opencode/ai/providers/openai-compatible,
+    settings.baseURL:http://100.102.134.91:4000/v1} — identical on all
+    3 runner hosts; idc02 adds settings.apiKey/timeout/headerTimeout
+    (host extras, preserved by fill-missing)
+  agent_pins: >-
+    agent.{title,summary,compaction,general}.model =
+    litellm/gemini-3.5-flash-lite — identical on tony-dell + idc02,
+    absent on tony-omen (likely lost in the same Dec-2 rebuild);
+    codified in the seed — omen gains the pins on the next --write
+    tick, converging it to the dell/idc02 standard
+  deliberately_not_seeded: >-
+    mcp.* (per-host server sets — idc02 has 7, dell 1, omen 0),
+    skills (idc02 only), legacy provider.* blocks (omen-llamacpp,
+    kk-mac, openrouter — per-host), top-level model (omen only:
+    openrouter/free), themes (absent fleet-wide today)
+
+what_changed:
+  seed: >-
+    stacks/services/opencode/opencode.json.seed — canonical baseline:
+    $schema + providers.litellm stable block (NO models key — the map
+    stays sync-owned) + agent pins. Fill-missing contract: it is a
+    floor, never an override.
+  script: >-
+    scripts/devnest/sync-opencode-models.py --config-seed PATH:
+    merge_fill() deep-merges seed keys absent from the live file
+    (existing values always win, nothing deleted, per-host extras
+    survive); runs BEFORE provider_map() so a just-seeded
+    settings.baseURL counts as ready and --write lands the models map
+    instead of hitting opencode_map_unwritable. Absent file + --write
+    creates it from seed (config_seed_created); absent + check-mode
+    reports config_seed_pending_create; present-file drift reports
+    config_seed_drift (check) / config_seed_applied (write);
+    unreadable/missing seed is a breaking config_seed_* finding.
+  jobs: >-
+    ssot.jobs.yml opencode-models-sync exec lines for idc02 (*:37),
+    tony_dell (*:41), tony_omen (*:49) gained
+    --config-seed %h/CascadeProjects/chaba/stacks/services/opencode/
+    opencode.json.seed. idc03/con01 entries unchanged — they have no
+    runner map by design; adding the flag there would provision a
+    config they never had (one-line change if ever wanted).
+  generated: >-
+    systemd/generated/{idc02,tony_dell,tony_omen}/opencode-models-sync
+    .service re-rendered; docs/ssot/generated/jobs.*.yml catalog
+    re-rendered (also picked up pre-existing drift: hotmail-mail-watch,
+    ada-standby-sync, ada-gh-runs-watch, ada-memory-*, on_calendar
+    format normalization — generated==source convergence, no hand
+    edits).
+  tests: >-
+    tests/devnest/test_sync_opencode_models.py +6 cases: seed creates
+    absent file on --write, check-mode reports without writing,
+    fill-missing never overwrites host values/extras, check-mode drift
+    report, unreadable seed is breaking, v2 seed wins over legacy
+    provider.* block while preserving it.
+
+verify:
+  - "pytest tests/devnest/test_sync_opencode_models.py -> 19 passed"
+  - "sync-opencode-models.py --from-config stacks/idc03/litellm/
+    config.yaml --opencode /tmp/oc-dell-copy.json --config-seed
+    stacks/services/opencode/opencode.json.seed --check -> ok:true,
+    zero config_seed_drift (tony-dell file already converged)"
+  - "degraded-copy drill (providers.litellm stripped to models-only +
+    agent removed, mcp/legacy provider kept): --write --config-seed
+    restored name/env/package/settings.baseURL + all 4 agent pins,
+    preserved mcp.ada-control + provider.omen-llamacpp + 52 models —
+    the exact tony-omen Dec-2 loss class"
+  - "absent-file drill: --write --config-seed creates full config
+    (stable block + agent pins + complete models map)"
+  - "python3 scripts/render-jobs.py --check -> OK 332 jobs, 8 hosts"
+
+rollout_note: >-
+  Units on idc02/tony_dell/tony_omen still run the OLD exec line until
+  render-jobs.py --host <h> --ids opencode-models-sync --install is run
+  per host (dispatch does not install). The new flag is backward
+  compatible: even before install, the repo script simply ignores the
+  absent flag; after merge+repo-sync the --config-seed path resolves.
+  Expected first-tick effect: tony-omen gains agent.* pins (convergence,
+  flagged here for review); idc02/tony-dell report no drift.
+
+known_remaining:
+  - "~/.config/opencode-serve/opencode.json has the same unmanaged
+    providers.litellm stable block on 5 serve hosts — same seed
+    pattern applies but needs its own seed (permission/model/curated
+    models differ); follow-up card if wanted"
+  - "mcp/skills/legacy provider.*/top-level model remain per-host
+    hand-managed — genuinely divergent, not seedable fleet-wide"
+  - "ansible still has no opencode.json template — deliberately:
+    repo-seed + hourly ensure covers rebuild; revisit only if a host
+    needs the file BEFORE first sync tick"

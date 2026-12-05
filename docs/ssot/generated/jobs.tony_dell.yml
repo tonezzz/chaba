@@ -61,19 +61,54 @@ jobs:
     schedule: "*-*-* 05:40:00"
     dispatch: "systemd"
     persistent: true
+  - id: bank-statement-harvest
+    schedule: "*-*-05 04:00:00"
+    dispatch: "systemd"
+    persistent: true
   - id: board-statics-sync
     schedule: "every 2min"
     dispatch: "systemd"
+  - id: chaba-cms-reflect
+    schedule: "every 1h"
+    dispatch: "systemd"
+    persistent: true
+  - id: chaba-dell-health-agent
+    schedule: "every 5m"
+    dispatch: "systemd"
+  - id: chaba-nag
+    schedule: "*:0/30"
+    dispatch: "systemd"
+    persistent: true
   - id: chaba-render-memory
     schedule: "*:0/15"
+    dispatch: "systemd"
+    persistent: true
+  - id: chaba-report-watch
+    schedule: "every 30m"
+    dispatch: "systemd"
+    persistent: true
+  - id: chaba-route-health
+    schedule: "every 5m"
     dispatch: "systemd"
     persistent: true
   - id: chaba-served-mirror-sync
     schedule: "hourly"
     dispatch: "systemd"
     persistent: true
+  - id: chaba-services-regen
+    schedule: "Sun *-*-* 05:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: chaba-system-report
+    schedule: "*-*-* 06:45:00"
+    dispatch: "systemd"
+    persistent: true
   - id: check-serve-config
     schedule: "*-*-* *:23:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: cms-h3-publish
+    schedule: "*-*-* *:23/15:00"
     dispatch: "systemd"
     persistent: true
   - id: config-drift-audit
@@ -100,6 +135,10 @@ jobs:
     schedule: "Sun *-*-* 06:00:00"
     dispatch: "systemd"
     persistent: true
+  - id: devin-dispatch-prune
+    schedule: "Sun *-*-* 05:30:00"
+    dispatch: "systemd"
+    persistent: true
   - id: devin-fleet-update
     schedule: "*-*-* 05:40:00"
     dispatch: "systemd"
@@ -123,6 +162,10 @@ jobs:
     dispatch: "systemd"
     persistent: true
   - id: flood-alert
+    schedule: "every 15m"
+    dispatch: "systemd"
+    persistent: true
+  - id: ha-auth-watch
     schedule: "every 15m"
     dispatch: "systemd"
     persistent: true
@@ -179,9 +222,12 @@ jobs:
     dispatch: "systemd"
     persistent: true
   - id: opencode-models-verify
-    schedule: "*:*:24:00"
+    schedule: "*-*-* *:24:00"
     dispatch: "systemd"
     persistent: true
+  - id: ops-percussion
+    schedule: "every 1m"
+    dispatch: "systemd"
   - id: podman-lock-watchdog
     schedule: "every 2min"
     dispatch: "systemd"
@@ -221,6 +267,12 @@ jobs:
     persistent: true
   - id: tony-dell-health-snapshot
     schedule: "every 5m"
+    dispatch: "systemd"
+  - id: tony-dell-mcp-health
+    schedule: "every 5m"
+    dispatch: "systemd"
+  - id: tony-dell-monitor
+    schedule: "every 2m"
     dispatch: "systemd"
   - id: worktree-prune-audit
     schedule: "*-*-* 07:10:00"
