@@ -1078,6 +1078,30 @@ jobs:
     runs `podman system renumber`, re-probes, and alerts chaba-admin +
     LINE on both recovery and failure-to-recover. Monitors the local
     rootless podman — must stay on tony_dell.'
+- id: net-wedge-watchdog
+  name: Network wedge watchdog (LAN-dead/tailscale-alive NM self-heal)
+  host: tony_dell
+  dispatch: systemd
+  every: 15min
+  timeout: 6m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/net-wedge-watchdog.py
+  note: 'card net-wedge-watchdog-auto-restart-networkm-35a510 (incident
+    2026-12-02 mn01: LAN+WAN+DNS wedged while tailscale0 lived; hourly
+    chaba-repo-sync failed until a manual NM restart). Controller-side on
+    tony_dell — the canonical scheduled-job ansible controller (system
+    ansible-core 2.20 + vaulted become password + ssh to mn01 over
+    tailscale all verified 2026-12-05). Per host: probes gw-ping/DNS/TCP
+    over tailscale ssh; wedge = ALL physical probes fail while ssh
+    answers; remediates via `ansible-run.sh ad <host> -m service -a
+    name=NetworkManager state=restarted --become`, re-probes to verify,
+    logs to board-api card net-wedge-watchdog. Guards: 2 restarts/host/day
+    cap then card-only; controller-local LAN check + all-monitors-wedged
+    check suppress site outages; ssh-unreachable hosts skipped. Scope:
+    mn01 only (suspend-prone laptop) — extend NET_WEDGE_HOSTS or --hosts
+    for more NM hosts. Runbook docs/ssot/jobs/infrastructure/
+    2026-12-05-net-wedge-watchdog.yml. Install after merge:
+    scripts/render-jobs.py --host tony_dell --ids net-wedge-watchdog
+    --install.'
 - id: kraut-rain-watch
   name: Kraut rain-event watch (mn-ha)
   host: idc03
