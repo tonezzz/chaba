@@ -1,0 +1,25 @@
+id: omen-opencode-models-sync-fails-hourly-o-01898b
+title: omen opencode-models-sync fails hourly — opencode.json litellm provider block lacks baseURL
+column: backlog
+updated: 2026-12-05 07:24
+priority: medium
+tags:
+- ops
+- omen
+- opencode
+spec: "Found during ssot-audit-hosts-yml catch-up dispatch (card ssot-audit-hosts-yml-catch-up-expected-s-8826b4),
+  verified live on tony-omen 2026-12-05 ~07:20 +07.\n\nopencode-models-sync.timer is enabled+active on omen (hourly
+  :49, job:opencode-models-sync tony_omen leg declared 2026-12-02 OPS-1565 follow-up) but opencode-models-sync.service
+  exits 1 every run:\n\n  breaking: opencode_map_unwritable: neither providers.litellm.settings.baseURL nor provider.litellm.options.baseURL
+  — configure the provider block once by hand, then rerun --write\n  notes: provider_block_absent (map checks skipped);
+  foreign_provider_refs_skipped: 11\n  also: inbox post failed: HTTP Error 400 (the --alert path could not file
+  its deduped board-api /inbox alert)\n\nFix: add options.baseURL (or providers.litellm.settings.baseURL) to ~/.config/opencode/opencode.json
+  litellm provider block on omen — the sync script refuses --write without it so the map would be dead config. Then
+  verify next hourly run exits 0 and remove the known_failed cover in ssot.audit.hosts.yml omen block.\n\nEvidence:
+  journalctl --user -u opencode-models-sync.service on tony-omen; reports/ansible-benchmark/services/tony-omen.yml
+  delta Unexpected failed user service."
+ref: OPS-1762
+comms:
+- at: 2026-12-05 07:24
+  from: devin
+  text: card captured via board-api
