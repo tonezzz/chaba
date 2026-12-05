@@ -1,0 +1,152 @@
+---
+# idc02-ocb-memory-guard.yml — bound the OpenChamber pane cgroup on idc02.
+#
+# MEM-1812 / card idc02-ocb-bench-memory-cap (2026-12-05): during the
+# idc02 memory-pressure event, batch ansible work spawned INSIDE the
+# openchamber.service cgroup (bench-edu-manage ~3.5h, security-plan.yml,
+# archive-pack.yml — all children of agent panes, not ssot.jobs units)
+# contributed ~2.4G swap on top of open-jev 3.4G + mddb-embed 1.8G and
+# helped drain the 8G zram pool to 99%. openchamber.service had
+# MemoryMax/MemorySwapMax = infinity — agent panes can eat the box.
+#
+# The pane is interactive (Ada OCB sessions) AND a batch launcher, so a
+# hard low cap would kill legit sessions; the bound is set above the
+# observed interactive peak but below "consume the host":
+#   * observed since 2026-12-05 08:17 restart: MemoryPeak=6.0G,
+#     MemorySwapPeak=2.6G; idle baseline ~2.5G mem / ~2.3G swap
+#   * MemoryHigh=4096M  — reclaim/throttle pressure above 4G
+#   * MemoryMax=8192M   — hard ceiling; above the observed 6G peak so a
+#     heavy-but-legit session survives, but a runaway batch cannot
+#     push the cgroup past 8G of the host's 16G
+#   * MemorySwapMax=2048M — the incident-specific bound: pane-spawned
+#     batch cannot drain zram again; kernel reclaims cold pages instead
+#   * no OOMScoreAdjust — the pane is not a preferred OOM victim; on
+#     cgroup OOM the kernel picks the largest child (typically the
+#     batch job), which is the desired outcome
+#
+# ssot.jobs.yml idc02 ansible jobs (ansible-audit-board, catalogs) are
+# separate systemd units with small footprints — NOT in scope; they do
+# not run inside the ocb cgroup.
+#
+# Governance note: systemd-governance.yml deliberately owns only
+# CPUWeight/IOWeight; memory caps follow the idc03-memory-guard.yml
+# pattern (drop-in + live set-property, no restart).
+#
+# Usage (controller = tony-dell; ALWAYS --limit):
+#   ansible-playbook playbooks/idc02-ocb-memory-guard.yml --check --diff --limit idc02
+#   ansible-playbook playbooks/idc02-ocb-memory-guard.yml --limit idc02 \
+#     -e idc02_ocb_memory_guard_approved=true \
+#     -e card_id=idc02-ocb-bench-memory-cap
+#
+# Disruption: none expected — set-property applies to the live cgroup
+# without restarting openchamber.service. If current usage already
+# exceeds a bound, the kernel reclaims/throttles immediately (that IS
+# the fix). Rollback: delete
+# ~/.config/systemd/user/openchamber.service.d/60-memory-guard.conf,
+# daemon-reload, and `systemctl --user set-property openchamber.service
+# MemoryHigh= MemoryMax= MemorySwapMax=infinity`.
+
+- name: Bound openchamber.service memory on idc02
+  hosts: idc02
+  gather_facts: false
+  become: false
+
+  vars:
+    idc02_ocb_memory_guard_approved: false
+    user_systemd_dir: /home/tony/.config/systemd/user
+    ocb_dropin_dir: "{{ user_systemd_dir }}/openchamber.service.d"
+    ocb_dropin: "{{ ocb_dropin_dir }}/60-memory-guard.conf"
+    ocb_unit: openchamber.service
+    ocb_high_mib: 4096
+    ocb_max_mib: 8192
+    ocb_swap_max_mib: 2048
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - idc02_ocb_memory_guard_approved | bool
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          This is a PREP preview. Re-run with -e idc02_ocb_memory_guard_approved=true
+          and -e card_id=<card> (or card_ref). Rollback path: delete
+          {{ ocb_dropin }}, daemon-reload, reset properties to infinity.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Ensure the openchamber drop-in directory exists
+      ansible.builtin.file:
+        path: "{{ ocb_dropin_dir }}"
+        state: directory
+        owner: tony
+        group: tony
+        mode: "0755"
+      tags: [guard]
+
+    - name: Install the memory-guard drop-in (persistent across restarts)
+      ansible.builtin.copy:
+        dest: "{{ ocb_dropin }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+        content: |
+          # Managed by chaba/ansible (idc02-ocb-memory-guard.yml). Do not edit on host.
+          # Bounds the whole pane cgroup — node server + every agent-spawned
+          # child (ansible-playbook, benches, MCP helpers). MEM-1812 /
+          # card idc02-ocb-bench-memory-cap.
+          [Service]
+          MemoryHigh={{ ocb_high_mib }}M
+          MemoryMax={{ ocb_max_mib }}M
+          MemorySwapMax={{ ocb_swap_max_mib }}M
+      tags: [guard]
+
+    - name: Reload the user systemd manager
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [guard]
+
+    - name: Apply the caps live (no restart)
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - set-property
+          - "{{ ocb_unit }}"
+          - "MemoryHigh={{ ocb_high_mib }}M"
+          - "MemoryMax={{ ocb_max_mib }}M"
+          - "MemorySwapMax={{ ocb_swap_max_mib }}M"
+      changed_when: false
+      when: not ansible_check_mode
+      tags: [guard]
+
+    - name: Read effective cgroup properties after convergence
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --user
+          - show
+          - "{{ ocb_unit }}"
+          - -p
+          - MemoryHigh
+          - -p
+          - MemoryMax
+          - -p
+          - MemorySwapMax
+          - --value
+      changed_when: false
+      register: ocb_effective
+      when: not ansible_check_mode
+      tags: [verify]
+
+    - name: Assert effective memory caps match the guard
+      ansible.builtin.assert:
+        that:
+          - ocb_effective.stdout_lines[0] | int == ocb_high_mib * 1048576
+          - ocb_effective.stdout_lines[1] | int == ocb_max_mib * 1048576
+          - ocb_effective.stdout_lines[2] | int == ocb_swap_max_mib * 1048576
+        fail_msg: >-
+          Effective properties {{ ocb_effective.stdout_lines }} do not
+          match the guard ({{ ocb_high_mib }}/{{ ocb_max_mib }}/{{ ocb_swap_max_mib }} MiB).
+      when: not ansible_check_mode
+      tags: [verify]
