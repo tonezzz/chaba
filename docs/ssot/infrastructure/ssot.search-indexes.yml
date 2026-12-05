@@ -1,0 +1,236 @@
+# Search-index registry — the declared contract for cross-source finds.
+#
+# Every durable index an agent/search flow can query lives HERE: where it
+# is, what refreshes it, how fresh it must be, and how to query it. The
+# read-only audit playbook ansible/playbooks/search-index-audit.yml
+# evaluates `check:` blocks against this file; a find flow should treat a
+# stale/missing index as "do not trust results from this source".
+#
+# Created 2026-12-05 (card OPS-1843) after the Noble Park Zone A bank
+# statement find exposed the flow: MDDB -> SSOT/repo -> gdrive ->
+# hotmail-meta -> gmail index -> pdf-index.db -> board-api.
+#
+# check.type values understood by search-index-audit.yml:
+#   stat        — file exists; age vs slo_hours (remote host)
+#   sqlite      — sqlite3 queries on a db file (remote host)
+#   dir_glob    — aggregate files matching glob in a dir (remote host)
+#   gdrive      — rclone size/lsjson/lsf on a gdrive: path (controller)
+#   http_health — HTTP GET expecting 200 (controller)
+#   git_state   — repo checkout freshness vs origin (remote host)
+#
+# status: active | pilot | manual — manual = no declared producer timer;
+# the audit still tracks freshness but the gap is expected until scheduled.
+version: 1
+title: Search index registry
+indexes:
+
+  # ---- knowledge / document plane -------------------------------------
+
+  - id: mddb
+    title: MDDB document store (all collections)
+    kind: http-api
+    host: idc03
+    location: "http://100.102.134.91:11023"
+    contains: >-
+      ada-cms-pages reports, ada-ha-bank-* memory banks, yomi-digest LINE
+      digests, kb-*, chaba-lessons, device-telemetry, scenario reports —
+      ~78 collections, 245k docs (2026-12-05)
+    producer: continuous app writes (ada-voice, yomi, cms pipelines)
+    query: >-
+      MCP mddb search_documents/full_text_search/semantic_search, or
+      HTTP /v1/search; collections are the partition key
+    check:
+      type: http_health
+      url: "http://100.102.134.91:11023/health"
+      expect_json_status: healthy
+    slo_hours: null
+    status: active
+
+  - id: board-api
+    title: Kanban/cards write+read door
+    kind: http-api
+    host: idc03
+    location: "https://idc03.taila0626a.ts.net:10000"
+    contains: >-
+      live card state (column/comms/requests), focus-inbox entries,
+      lessons, nest_job CPTs, ada-cms-pages reports — the mutation SSOT
+    producer: board-api service + kanban-commit.timer ~15min on idc03
+    query: >-
+      GET /health, GET /card/<id>, GET /cards?<filters>&fields=,
+      scripts/board/board-cli.py
+    check:
+      type: http_health
+      url: "https://idc03.taila0626a.ts.net:10000/health"
+      expect_json_ok: true
+    slo_hours: null
+    status: active
+
+  - id: ssot-repo
+    title: Chaba git checkouts (SSOT YAML, cards, docs, scripts)
+    kind: git
+    host: per-host
+    location: "~/CascadeProjects/chaba* on every managed host"
+    contains: >-
+      docs/ssot/** (incl. kanban cards, focus-inbox), docs/reports,
+      docs/ada-memory bank mirrors, scripts/, ansible/ — grep/glob surface
+    producer: chaba-repo-sync.timer hourly per host; idc03 served checkout
+      also auto-commits via kanban-commit.timer
+    query: "grep/glob/ripgrep on any current checkout"
+    check:
+      type: git_state
+      path: "~/CascadeProjects/chaba"
+      max_behind: 30
+    slo_hours: null
+    status: active
+
+  # ---- mail / bank-statement plane (producers on tony-dell) ------------
+
+  - id: hotmail-meta
+    title: Hotmail mailbox metadata index
+    kind: file-jsonl
+    host: tony-dell
+    location: "~/hotmail-meta.jsonl"
+    contains: >-
+      Graph metadata sweep of tonezzz@hotmail.com — ~77k msgs
+      (id/from/from_name/subject/date/isRead/hasAttach); bank mail lives
+      here, not Gmail (OPS-1797 finding)
+    producer: >-
+      bank-statement-harvest.timer monthly (5th 04:00) — hotmail-scan.py
+      sweep --out ~/hotmail-meta.jsonl (ssot.jobs.yml)
+    query: "grep/jq/python on the file; ssh tony-dell cat"
+    check:
+      type: stat
+      path: "~/hotmail-meta.jsonl"
+      count_lines: true
+    slo_hours: 840
+    status: active
+
+  - id: bank-manifest
+    title: Bank-statement harvest manifest
+    kind: gdrive-jsonl
+    host: tony-dell
+    location: "gdrive:bank-statements/_manifest.jsonl"
+    contains: >-
+      one row per harvested attachment — msgid/from/subject/date/
+      drive_path/bytes/enc (~2.5k rows, 2026-12-05)
+    producer: bank-harvest.py inside bank-statement-harvest.timer (monthly)
+    query: "rclone cat gdrive:bank-statements/_manifest.jsonl | jq/grep"
+    check:
+      type: gdrive
+      path: "gdrive:bank-statements/_manifest.jsonl"
+      mode: lsl
+    slo_hours: 840
+    status: active
+
+  - id: bank-statement-pdfs
+    title: Bank statement PDFs on Drive
+    kind: gdrive-pdfs
+    host: tony-dell
+    location: "gdrive:bank-statements/<bank>/<yyyymm>-<name>.pdf"
+    contains: >-
+      decrypted bank e-statement PDFs per bank folder (kasikorn, citi,
+      ktc, kkp, krungthai, bangkokbank, thanachartsec, thanachart-sec);
+      enc=locked rows preserved undecryptable
+    producer: bank-harvest.py inside bank-statement-harvest.timer (monthly)
+    query: >-
+      bank-pdf-index.db FTS (preferred), or rclone lsf + fetch
+    check:
+      type: gdrive
+      path: "gdrive:bank-statements/"
+      mode: size
+    slo_hours: null
+    status: active
+
+  - id: bank-pdf-index
+    title: Statement-PDF full-text index (SQLite FTS5)
+    kind: sqlite-fts
+    host: tony-dell
+    location: "~/bank-harvest/pdf-index.db"
+    contains: >-
+      pdftotext of every gdrive:bank-statements PDF — docs(path PK,
+      bank, status ok|locked) + fts; 892 docs / 576 ok / 316 locked
+      (2026-12-05), paths span 2014→2021
+    producer: >-
+      scripts/ops/bank-pdf-index.py — MANUAL, no timer declared
+      (run 2026-12-05 during OPS-1797 work)
+    query: "sqlite3 ~/bank-harvest/pdf-index.db \"SELECT ... FROM fts WHERE fts MATCH ?\""
+    check:
+      type: sqlite
+      path: "~/bank-harvest/pdf-index.db"
+      queries:
+        doc_count: "SELECT COUNT(*) FROM docs"
+        ok_count: "SELECT COUNT(*) FROM docs WHERE status='ok'"
+        locked_count: "SELECT COUNT(*) FROM docs WHERE status='locked'"
+        newest_path: "SELECT MAX(path) FROM docs"
+    slo_hours: 192
+    status: manual
+
+  - id: bank-alerts
+    title: Bank transaction-alert body index
+    kind: dir-jsonl
+    host: tony-dell
+    location: "~/bank-alerts/*.jsonl + gdrive:bank-alerts/*.jsonl"
+    contains: >-
+      message BODIES of alert senders (kplus, cyberbanking, ktc, ktb,
+      ttb, bbl, set, thanachartsec, kkp, citi, etoro, paypal) —
+      per-domain JSONL, 13 domains, state.json done=6486 (2026-12-05)
+    producer: >-
+      scripts/ops/bank-alert-index.py — MANUAL, no timer declared
+      (run 2026-12-05 during OPS-1797 work); output mirrored to
+      gdrive:bank-alerts/
+    query: "grep/jq per-domain JSONL (local or rclone cat gdrive:bank-alerts/)"
+    check:
+      type: dir_glob
+      path: "~/bank-alerts"
+      pattern: "*.jsonl"
+    slo_hours: 192
+    status: manual
+
+  - id: gmail-index
+    title: Gmail bank-mail metadata index
+    kind: gdrive-jsonl
+    host: tony-dell
+    location: "gdrive:bank-statements/index/*.jsonl"
+    contains: >-
+      gmail-index.py scans of tonezzzz@gmail.com bank senders —
+      gmail-bank.jsonl ~3.1k rows / 1.9MB pilot (Kasikorn 2008-2020);
+      per-bank files grow as scans run
+    producer: >-
+      scripts/ops/gmail-index.py — PILOT; daily timer planned under
+      card gmail-statement-service (backlog)
+    query: "rclone cat gdrive:bank-statements/index/<bank>.jsonl | jq/grep"
+    check:
+      type: gdrive
+      path: "gdrive:bank-statements/index/"
+      mode: lsl
+    slo_hours: 192
+    status: pilot
+
+  # ---- agent/session plane ----------------------------------------------
+
+  - id: info-find-cache
+    title: info-find session cache + audit log
+    kind: dir-cache
+    host: per-host
+    location: "~/.cache/devin/info-find/<project>/sessions/<id>/"
+    contains: >-
+      per-session query cache (web JSON) + audit.ndjson with resolved
+      verdicts — the raw material for a future findings cache
+      (gdrive:search-index/findings/, OPS-1843 phase C)
+    producer: .devin/skills/info-find/info-find.mjs per session
+    query: "grep audit.ndjson across session dirs"
+    check: null   # per-host ephemeral — v1 audit does not probe it
+    slo_hours: null
+    status: active
+
+notes:
+  - >-
+    Producer gaps flagged 2026-12-05: bank-pdf-index and bank-alert-index
+    have no declared timer (manual runs only); gmail-index is pilot pending
+    card gmail-statement-service. The audit's slo_hours on those entries is
+    the target cadence once scheduled.
+  - >-
+    Noble Park Zone A files are NOT in any mail index — they live in
+    gdrive:_Noble Park A/ (property docs, outside the bank-statements
+    tree). Document searches for project files go through rclone gdrive
+    listing or MDDB ada-cms-pages, not the bank plane.

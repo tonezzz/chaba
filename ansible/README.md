@@ -49,6 +49,12 @@ playbooks/cloudflare-dns-converge.yml # CF zone DNS desired-state converge (surf
                                     # never deletes — see inventory/cloudflare/)
 playbooks/audit-cloudflare-tokens.yml # read-only CF token capability audit per host
                                     # (zone_read + workers probes; dead-token alert)
+playbooks/search-index-audit.yml   # read-only freshness audit of every declared
+                                    # search index (docs/ssot/infrastructure/
+                                    # ssot.search-indexes.yml) — tony-dell file
+                                    # plane + controller http/gdrive probes,
+                                    # artifact reports/ansible-benchmark/
+                                    # search-index-audit/<ts>/, nonzero on stale
 playbooks/wiki-webroot.yml      # FTP bridge to the ReadyIDC/Plesk MediaWiki
                                 # webroot (fetch/push/converge/list via
                                 # scripts/wiki/wiki-ftp.py; converge manages

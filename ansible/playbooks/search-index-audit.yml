@@ -1,0 +1,347 @@
+---
+# search-index-audit.yml — read-only freshness/coverage audit of every
+# declared search index (docs/ssot/infrastructure/ssot.search-indexes.yml).
+#
+# Two probe planes:
+#   - tony-dell (file plane): stat / sqlite / dir_glob / git_state checks,
+#     one python round-trip via tasks/search-index-probe.yml — covers
+#     hotmail-meta.jsonl, pdf-index.db, bank-alerts/, repo checkout state.
+#   - localhost/controller: http_health (MDDB, board-api) + gdrive
+#     (rclone lsl/size on bank-statements tree) checks.
+#
+# Evaluation (SLOs, ok/stale/missing/drift) runs in one python block;
+# the rendered artifact lands under
+# reports/ansible-benchmark/search-index-audit/<utc-ts>/summary.yml
+# (reports/* is gitignored — evidence is referenced by path, not committed).
+#
+# Nothing is written on any target host; --check still produces real
+# evidence (probes carry check_mode: no). This is observability, not
+# enforcement — a stale index means "don't trust finds from that source",
+# not an automatic fix.
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/search-index-audit.yml
+#   ansible-playbook playbooks/search-index-audit.yml --limit tony-dell
+#
+# tony-dell hosts every file-plane index today; when indexes spread to
+# other hosts, extend the probe play's `hosts:` (or add a group in
+# inventory/hosts.yml) — the registry's per-index `host:` field is the
+# declared owner.
+
+- name: Probe file-based search indexes on the index host
+  hosts: tony-dell
+  gather_facts: false
+  become: false
+
+  tasks:
+    - name: Load the search-index registry
+      ansible.builtin.include_vars: >-
+        {{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.search-indexes.yml
+
+    - name: Select indexes probed on the remote host
+      ansible.builtin.set_fact:
+        remote_checks: >-
+          {{ indexes
+             | selectattr('check.type', 'defined')
+             | selectattr('check.type', 'in',
+                          ['stat', 'sqlite', 'dir_glob', 'git_state'])
+             | list }}
+
+    - name: Include the shared index probe
+      ansible.builtin.include_tasks: tasks/search-index-probe.yml
+
+- name: Audit search indexes (controller-side evaluation + report)
+  hosts: localhost
+  gather_facts: false
+  become: false
+  vars:
+    audit_out: >-
+      {{ playbook_dir }}/../../reports/ansible-benchmark/search-index-audit
+
+  tasks:
+    - name: Load the search-index registry
+      ansible.builtin.include_vars: >-
+        {{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.search-indexes.yml
+
+    - name: Probe HTTP health endpoints
+      ansible.builtin.uri:
+        url: "{{ item.check.url }}"
+        method: GET
+        return_content: true
+        status_code: 200
+        timeout: 15
+      loop: >-
+        {{ indexes
+           | selectattr('check.type', 'defined')
+           | selectattr('check.type', 'equalto', 'http_health')
+           | list }}
+      register: http_probe_raw
+      failed_when: false
+      changed_when: false
+      check_mode: no
+
+    - name: Probe gdrive index objects
+      ansible.builtin.command: >-
+        rclone
+        {{ {'size': 'size --json', 'lsl': 'lsjson', 'lsf': 'lsf'}[item.check.mode] }}
+        {{ item.check.path }}
+      loop: >-
+        {{ indexes
+           | selectattr('check.type', 'defined')
+           | selectattr('check.type', 'equalto', 'gdrive')
+           | list }}
+      register: gdrive_probe_raw
+      environment:
+        PATH: "{{ lookup('env', 'PATH') }}:/opt/homebrew/bin:/usr/local/bin"
+      failed_when: false
+      changed_when: false
+      check_mode: no
+
+    - name: Evaluate registry against all probe results
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import datetime, json, os, re, subprocess, sys, time
+
+        # payload arrives via env — a `python3 - <<EOF` heredoc owns
+        # stdin, so args.stdin can never reach sys.stdin here.
+        data = json.loads(os.environ["AUDIT_EVAL_INPUT"])
+        now = time.time()
+        indexes = data.get("indexes") or []
+        remote = data.get("remote") or {}
+        remote_now = data.get("remote_now")
+        remote_error = data.get("remote_error")
+        http_results = data.get("http") or []
+        gdrive_results = data.get("gdrive") or []
+
+        REMOTE_TYPES = {"stat", "sqlite", "dir_glob", "git_state"}
+
+        def age_h(ts):
+            return round((now - ts) / 3600.0, 1) if ts else None
+
+        def slo_status(age, slo):
+            if slo is None:
+                return "ok"
+            return "stale" if (age is not None and age > slo) else "ok"
+
+        def find_http(cid):
+            for r in http_results:
+                it = r.get("item") or {}
+                if it.get("id") == cid:
+                    return r
+            return None
+
+        def find_gdrive(cid):
+            for r in gdrive_results:
+                it = r.get("item") or {}
+                if it.get("id") == cid:
+                    return r
+            return None
+
+        def eval_remote(idx, cid, chk):
+            if remote_error or not remote_now:
+                return "unprobed", {"detail": remote_error or "no probe"}, {}
+            m = remote.get(cid)
+            if m is None:
+                return "unprobed", {"detail": "not in probe spec"}, {}
+            if m.get("error"):
+                return "error", {"detail": m["error"]}, m
+            if m.get("exists") is False:
+                return "missing", {}, m
+            typ = chk.get("type")
+            metrics = {}
+            slo = idx.get("slo_hours")
+            if typ == "stat":
+                metrics = {"age_hours": age_h(m.get("mtime")),
+                           "size": m.get("size"), "lines": m.get("lines")}
+                return slo_status(metrics["age_hours"], slo), {}, metrics | m
+            if typ == "sqlite":
+                metrics = {"db_age_hours": age_h(m.get("mtime")),
+                           "size": m.get("size"),
+                           "queries": m.get("queries") or {}}
+                return slo_status(metrics["db_age_hours"], slo), {}, metrics | m
+            if typ == "dir_glob":
+                metrics = {"files": m.get("files"), "bytes": m.get("bytes"),
+                           "newest_age_hours": age_h(m.get("newest_mtime"))}
+                return slo_status(metrics["newest_age_hours"], slo), \
+                    {}, metrics | m
+            if typ == "git_state":
+                metrics = {"last_commit_age_hours": age_h(m.get("last_commit_epoch")),
+                           "behind_upstream": m.get("behind_upstream")}
+                max_behind = (chk.get("max_behind") or 0)
+                if (m.get("behind_upstream") is not None
+                        and m["behind_upstream"] > max_behind):
+                    return "drift", {"detail": "behind upstream"}, metrics | m
+                return "ok", {}, metrics | m
+            return "unprobed", {"detail": "unknown remote type"}, m
+
+        def eval_http(idx, cid, chk):
+            r = find_http(cid)
+            if r is None:
+                return "unprobed", {"detail": "no http result"}, {}
+            status = r.get("status")
+            body = r.get("json") or {}
+            metrics = {"http_status": status}
+            ok_body = True
+            if chk.get("expect_json_ok") is True:
+                ok_body = bool(body.get("ok"))
+                metrics["body_ok"] = ok_body
+            elif chk.get("expect_json_status"):
+                ok_body = (body.get("status")
+                           == chk["expect_json_status"])
+                metrics["body_status"] = body.get("status")
+                metrics["body_ok"] = ok_body
+            if status == 200 and ok_body:
+                return "ok", {}, metrics
+            return "error", {"detail": "http=%s body_ok=%s" % (status, ok_body)}, metrics
+
+        def eval_gdrive(idx, cid, chk):
+            r = find_gdrive(cid)
+            if r is None:
+                return "unprobed", {"detail": "no gdrive result"}, {}
+            mode = chk.get("mode")
+            out = (r.get("stdout") or "").strip()
+            metrics = {"rc": r.get("rc")}
+            if r.get("rc") not in (0, None):
+                return "error", {"detail": (r.get("stderr") or "")[:160]}, metrics
+            if mode == "size":
+                try:
+                    j = json.loads(out)
+                    metrics.update({"objects": j.get("count"),
+                                    "bytes": j.get("bytes")})
+                    return "ok", {}, metrics
+                except Exception:
+                    return "error", {"detail": "bad size json"}, metrics
+            if mode in ("lsl", "lsf"):
+                if mode == "lsl":
+                    # rclone lsjson — RFC3339 ModTime carries its own
+                    # timezone, so epoch math is unambiguous.
+                    try:
+                        objs = json.loads(out)
+                    except Exception:
+                        return "error", {"detail": "bad lsjson output"}, metrics
+                    files = [o for o in objs
+                             if isinstance(o, dict) and not o.get("IsDir")]
+                    metrics["entries"] = len(files)
+                    total = 0
+                    newest = 0
+                    for o in files:
+                        try:
+                            total += int(o.get("Size") or 0)
+                        except (TypeError, ValueError):
+                            pass
+                        mt = o.get("ModTime")
+                        if mt:
+                            try:
+                                ts = datetime.datetime.fromisoformat(
+                                    mt.replace("Z", "+00:00")).timestamp()
+                                newest = max(newest, ts)
+                            except (TypeError, ValueError):
+                                pass
+                    metrics["bytes"] = total
+                    metrics["newest_age_hours"] = (age_h(newest)
+                                                   if newest else None)
+                    slo = idx.get("slo_hours")
+                    return slo_status(metrics["newest_age_hours"], slo), \
+                        {}, metrics
+                # lsf — names only, no mtimes: presence/count check.
+                metrics["entries"] = len([l for l in out.splitlines()
+                                          if l.strip()])
+                return "ok", {}, metrics
+            return "unprobed", {"detail": "unknown gdrive mode"}, metrics
+
+        results = []
+        counts = {}
+        for idx in indexes:
+            cid = idx.get("id", "?")
+            chk = idx.get("check") or {}
+            typ = chk.get("type")
+            entry = {"id": cid, "title": idx.get("title"),
+                     "kind": idx.get("kind"), "host": idx.get("host"),
+                     "status": idx.get("status"), "slo_hours": idx.get("slo_hours")}
+            if not typ:
+                entry["audit_status"] = "unprobed"
+                entry["detail"] = "no check declared"
+                entry["metrics"] = {}
+            elif typ in REMOTE_TYPES:
+                st, det, met = eval_remote(idx, cid, chk)
+                entry["audit_status"] = st
+                entry["detail"] = det.get("detail", "")
+                entry["metrics"] = met
+            elif typ == "http_health":
+                st, det, met = eval_http(idx, cid, chk)
+                entry["audit_status"] = st
+                entry["detail"] = det.get("detail", "")
+                entry["metrics"] = met
+            elif typ == "gdrive":
+                st, det, met = eval_gdrive(idx, cid, chk)
+                entry["audit_status"] = st
+                entry["detail"] = det.get("detail", "")
+                entry["metrics"] = met
+            else:
+                entry["audit_status"] = "unprobed"
+                entry["detail"] = "unknown check type %s" % typ
+                entry["metrics"] = {}
+            counts[entry["audit_status"]] = counts.get(entry["audit_status"], 0) + 1
+            results.append(entry)
+
+        print(json.dumps({
+            "generated_epoch": now,
+            "registry_indexes": len(indexes),
+            "remote_host": "tony-dell",
+            "remote_probe_ok": bool(remote_now) and not remote_error,
+            "counts": counts,
+            "results": results}))
+        PYEOF
+      environment:
+        AUDIT_EVAL_INPUT: >-
+          {{ {'indexes': indexes,
+              'remote': (hostvars['tony-dell'].search_probe.results | default({})),
+              'remote_now': (hostvars['tony-dell'].search_probe.now | default(none)),
+              'remote_error': (hostvars['tony-dell'].search_probe.error | default(none)),
+              'http': (http_probe_raw.results | default([])),
+              'gdrive': (gdrive_probe_raw.results | default([]))} | to_json }}
+      register: audit_eval_raw
+      changed_when: false
+      check_mode: no
+
+    - name: Store the evaluation as a fact
+      ansible.builtin.set_fact:
+        search_audit: "{{ audit_eval_raw.stdout | trim | from_json }}"
+
+    - name: Ensure the report directory exists
+      ansible.builtin.file:
+        path: "{{ audit_out }}/{{ lookup('pipe', 'date -u +%Y%m%d-%H%M%S') }}"
+        state: directory
+        mode: "0755"
+      register: audit_dir
+
+    - name: Render the audit summary
+      ansible.builtin.template:
+        src: search-index-audit.j2
+        dest: "{{ audit_dir.path }}/summary.yml"
+        mode: "0644"
+
+    - name: Show the one-line verdict per index
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.id }}: {{ item.audit_status }}
+          {%- if item.detail %} ({{ item.detail }}){% endif %}
+      loop: "{{ search_audit.results }}"
+
+    # Nonzero exit on actionable findings so timers/CI/dispatches can gate
+    # on freshness. 'unprobed' entries (declared check: null) do not fail —
+    # but a dead index host (remote_probe_ok: false) does, since every
+    # file-plane check silently loses coverage.
+    - name: Fail when the audit finds stale/missing/error/drift indexes
+      ansible.builtin.fail:
+        msg: >-
+          search-index audit failed: {{ search_audit.counts }}
+          {%- if not search_audit.remote_probe_ok %} — remote probe on
+          {{ search_audit.remote_host }} did not return data{% endif %}
+          — see {{ audit_dir.path }}/summary.yml
+      when: >-
+        (search_audit.counts.stale | default(0)) > 0
+        or (search_audit.counts.missing | default(0)) > 0
+        or (search_audit.counts.error | default(0)) > 0
+        or (search_audit.counts.drift | default(0)) > 0
+        or search_audit.remote_probe_ok == false
