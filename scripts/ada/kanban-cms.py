@@ -26,6 +26,12 @@ import yaml
 
 MDDB = os.environ.get("MDDB_BASE_URL", "http://100.102.134.91:11027/v1").rstrip("/")
 COLLECTION = "ada-cms-pages"
+# board2 deep-links cards via #card=<id>; tony-ha edge is the verified
+# public surface (HA dashboard iframes /apps/board2/, CF-Access gated).
+BOARD_URL = os.environ.get(
+    "KANBAN_CMS_BOARD_URL",
+    "https://tony-ha.surf-thailand.com/apps/board2/")
+FRESH_FOR = 3600  # meta `updated` may lag content by at most this many seconds
 REPO = Path(os.environ.get(
     "CHABA_REPO",
     str(Path(__file__).resolve().parents[2])))
@@ -60,11 +66,17 @@ def load_cards() -> list[dict]:
     return cards
 
 
+def card_link(c: dict) -> str:
+    cid = c.get("id") or c.get("_file") or ""
+    title = c.get("title") or cid
+    return f"[{title}]({BOARD_URL}#card={cid})"
+
+
 def row(c: dict) -> str:
     prio = f" · {c['priority']}" if c.get("priority") else ""
     upd = f" · {c['updated']}" if c.get("updated") else ""
     note = _truncate(c.get("note") or "")
-    return f"| {c.get('title') or c['id']} | {note} |{prio}{upd} |"
+    return f"| {card_link(c)} | {note} |{prio}{upd} |"
 
 
 def render(cards: list[dict]) -> str:
@@ -77,7 +89,8 @@ def render(cards: list[dict]) -> str:
            "",
            ("Live board rendered from `docs/ssot/kanban/cards/*.yml` "
             f"({len(cards)} cards). Health cards auto-open when a CMS "
-            "automation goes stale and auto-close when it recovers."),
+            "automation goes stale and auto-close when it recovers. "
+            f"[Open the board]({BOARD_URL})."),
            ""]
     if auto:
         open_auto = [c for c in auto if c.get("column") != "done"]
@@ -103,7 +116,7 @@ def render(cards: list[dict]) -> str:
         kids.sort(key=lambda c: COLUMN_ORDER.index(c["column"])
                   if c.get("column") in COLUMN_ORDER else len(COLUMN_ORDER))
         for c in kids:
-            out.append(f"| {c.get('title') or c['id']} | "
+            out.append(f"| {card_link(c)} | "
                        f"{c.get('column') or '?'} | "
                        f"{_truncate(c.get('metric') or c.get('note') or '')} |")
         out.append("")
@@ -131,8 +144,16 @@ def publish(md: str, title: str, lang: str = "en") -> bool:
         pub = {}
     h = hashlib.sha256(md.encode()).hexdigest()[:16]
     hkey = f"dev-kanban:{lang}"
+    at_key = f"{hkey}:at"
     if pub.get(hkey) == h:
-        return True
+        # Content unchanged — skip the MDDB write, but only while the
+        # last publish is younger than FRESH_FOR; past that, republish
+        # the same body so meta `updated`/`last_verified` stay honest.
+        try:
+            if time.time() - float(pub.get(at_key) or 0) < FRESH_FOR:
+                return True
+        except (TypeError, ValueError):
+            pass
     # Merge existing meta so memory-schema fields set by
     # cms-normalize-meta.py (and the original valid_from) survive.
     old_meta = {}
@@ -176,6 +197,7 @@ def publish(md: str, title: str, lang: str = "en") -> bool:
         with urllib.request.urlopen(req, timeout=120) as r:
             if r.status < 300:
                 pub[hkey] = h
+                pub[at_key] = time.time()
                 try:
                     HASH_FILE.write_text(json.dumps(pub))
                 except Exception:
