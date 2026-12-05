@@ -1,7 +1,7 @@
 id: idc03-earlyoom-parity
 title: Install/configure earlyoom on idc03 (parity with idc02/tony-dell)
-column: backlog
-updated: 2026-12-05 09:50
+column: doing
+updated: 2026-12-05 10:00
 brief: idc03 has no earlyoom — kernel OOM-killer only, while idc02 and tony-dell run it. After MEM-1763 swap bounds,
   add the userspace pressure valve for parity.
 priority: medium
@@ -33,7 +33,9 @@ spec: 'Context: SYS-1749 memory dig found earlyoom INACTIVE on idc03 (idc02 + to
 action:
   type: dispatch
   executor: devin
-  status: queued
+  status: running
+  runner: mn01
+  attempts: 1
 ref: OPS-1782
 comms:
 - at: 2026-12-05 09:49
@@ -54,4 +56,8 @@ comms:
 - at: 2026-12-05 09:50
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 2.51 > 1.5)'
-claim: {}
+- at: 2026-12-05 10:00
+  from: mn01
+  text: claimed
+claim:
+  since: 2026-12-05 10:00
