@@ -1,14 +1,14 @@
 id: timer-alert-tony-dell-wp-cam-snapshot
 title: Timer wp-cam-snapshot on tony-dell disabled
-column: backlog
-updated: 2026-12-04 04:37
+column: done
+updated: 2026-12-05 13:48
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: '`wp-cam-snapshot.timer` on `tony-dell` is disabled but expected active (audit census / critical
-  list). Deliberate? If not: `systemctl --user enable --now wp-cam-snapshot.timer`. See CMS `timer-timeline`.'
+note: '`wp-cam-snapshot.timer` on `tony-dell` is disabled but expected active (audit census / critical list). Deliberate?
+  If not: `systemctl --user enable --now wp-cam-snapshot.timer`. See CMS `timer-timeline`.'
 ref: MED-1713
 comms:
 - at: 2026-12-04 04:27
@@ -16,13 +16,22 @@ comms:
   text: card captured via board-api
 - at: 2026-12-04 04:37
   from: devin
-  text: '[still suspicious] `wp-cam-snapshot.timer` on `tony-dell` is disabled but expected active (audit
-    census / critical list). Deliberate? If not: `systemctl --user enable --now wp-cam-snapshot.timer`.
-    See CMS `timer-timeline`.'
+  text: '[still suspicious] `wp-cam-snapshot.timer` on `tony-dell` is disabled but expected active (audit census
+    / critical list). Deliberate? If not: `systemctl --user enable --now wp-cam-snapshot.timer`. See CMS `timer-timeline`.'
 - at: 2026-12-04 07:31
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: The goal is to ensure `wp-cam-snapshot.timer` on `tony-dell` is active if disabled unintentionally.
-  The host is `tony-dell` with no specific repo mentioned. The constraint is to check if the disabled
-  state is deliberate before taking action. The testable done-condition is that `systemctl --user is-active
-  --quiet wp-cam-snapshot.timer` returns true or the disabled state is explicitly confirmed as deliberate.
+- at: 2026-12-05 13:48
+  from: devin
+  text: 'FALSE-POSITIVE close (2026-12-05 sweep): wp-cam-snapshot.timer masked fleet-wide 2026-11-24 after 8/8 FAIL
+    (job go2rtc-empty-frames-dell-omen-diagnosis); ssot.audit.hosts.yml: ''no host runs it''. Disabled/masked is
+    the declared end-state. Alert was stale-result noise.'
+- at: 2026-12-05 13:48
+  from: devin
+  text: closed by devin
+spec: The goal is to ensure `wp-cam-snapshot.timer` on `tony-dell` is active if disabled unintentionally. The host
+  is `tony-dell` with no specific repo mentioned. The constraint is to check if the disabled state is deliberate
+  before taking action. The testable done-condition is that `systemctl --user is-active --quiet wp-cam-snapshot.timer`
+  returns true or the disabled state is explicitly confirmed as deliberate.
+action:
+  status: done
