@@ -1,7 +1,7 @@
 id: converge-check-coverage-expansion
 title: 'converge-check: expand coverage — drop-ins, cron, logrotate, sysctl drift surfaces'
 column: doing
-updated: 2026-12-05 08:23
+updated: 2026-12-05 08:34
 priority: low
 tags:
 - ansible
@@ -93,5 +93,12 @@ comms:
     render-from-SSOT playbook/probe -> skipping per spec. Real new surface: deploy-runner-tools.yml (~/.local/bin
     pinned tools vs runner-tooling.manifest.json, DEV-1728) x7 hosts — adding as DIGEST-ONLY pairs because apply
     fires restart-runner-agent handler that kills in-flight devin-'
+- at: 2026-12-05 08:34
+  from: devin
+  text: 'DONE (commit 6889140bb9c on dispatch branch). Surface audit: systemd drop-ins already covered x7 (OPS-1726);
+    cron codified only for tony-omen (already paired) — tony-dell crontab still uncodified, no SSOT elsewhere; logrotate+sysctl
+    have no render-from-SSOT source -> skipped per spec. ADDED: deploy-runner-tools.yml x7 hosts (~/.local/bin pinned
+    tools vs runner-tooling.manifest.json, DEV-1728) as new DIGEST_ONLY_PLAYBOOKS lane — apply fires restart-runner-agent
+    handler that kills in-flight devin-'
 claim:
   since: 2026-12-05 08:15
