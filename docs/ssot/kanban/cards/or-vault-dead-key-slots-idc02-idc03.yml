@@ -1,7 +1,7 @@
 id: or-vault-dead-key-slots-idc02-idc03
 title: 'OR vault drift: idc03+idc02 openrouter.env slots hold deleted key …b810'
 column: doing
-updated: 2026-12-05 07:38
+updated: 2026-12-05 07:41
 brief: 'Found during keywatch-or-tony-omen (SEC-1722) vault↔live fp audit 2026-12-04: host_vars vault openrouter.env
   slots on idc03 and idc02 still hold deleted OR key sk-or-v1-e55…b810 (fp 7c41d550). A secrets-converge apply would
   resurrect it live.'
@@ -62,6 +62,13 @@ comms:
   text: 'investigating: vault idc02+idc03 openrouter.env both hold deleted …b810; idc03 live=file comment-only (embed-bench
     EnvFile), idc02 live=dead key written by converge 07:20 today; fleet key lives in idc03 litellm.env (fp 1a80999d);
     tony-dell tombstone pattern found — planning vault tombstone not re-key'
+- at: 2026-12-05 07:41
+  from: devin
+  text: 'DONE — tombstoned, not re-keyed. vault openrouter.env slots on idc02+idc03 now format:raw comment (dead
+    …b810 purged); vars.yml format:raw; ssot.secrets.yml notes; commit f2b266fbff7 on dispatch branch. Live: idc02
+    dead-key file (resurrected by parallel converge 07:20) replaced w/ tombstone + quarantined to _attic-20261205;
+    idc03 comment file synced. Verified: secrets-converge --check --limit idc02,idc03 clean. embed-bench does NOT
+    need OR key post-LiteLLM-revert (prod=LiteLLM gateway embedding '
 action:
   type: dispatch
   status: running
