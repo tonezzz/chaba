@@ -1,7 +1,7 @@
 id: kanban-selftest-71c594
 title: kanban-selftest
 column: doing
-updated: 2026-12-05 16:32
+updated: 2026-12-05 16:36
 priority: medium
 note: Created via user request to queue kanban-selftest
 ref: KNB-1540
@@ -850,6 +850,13 @@ comms:
     the branch — close_out now checks durable landed evidence (outcome doc / tid-branch commit on origin/<base>)
     before declaring unmerged; clean-exit-but-nothing-landed gets an explicit warning. 4 new tests in test_dispatch_close_out.py;
     smoke gate running.'
+- at: 2026-12-05 16:36
+  from: devin
+  text: 'self-test PASS (run 10, tony-dell): re-queue 16:17 -> classify -> tony-dell claim 16:22 (idc02/mn01/con01
+    deferred) -> dispatch 16:23 -> /queue heartbeat fresh -> comms round-trip ok. FIX on dispatch branch 44597db7d80:
+    close_out no longer reports "no session repo" when merge-sweep already landed+GCd the session — new _gc_landed_verdict
+    checks origin/<base> for the outcome doc / branch-named merge commit; clean-exit-but-unlanded now warns explicitly.
+    4 new tests; 432 smoke-gate tests pass. Deliv'
 action:
   type: dispatch
   status: running
