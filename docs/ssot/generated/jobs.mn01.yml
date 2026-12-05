@@ -2,17 +2,43 @@ title: Scheduled jobs — mn01
 generated: true  # DO NOT EDIT — rendered by scripts/render-jobs-catalog.py from ssot.jobs.yml
 source: docs/ssot/infrastructure/ssot.jobs.yml
 jobs:
-  - id: job-health-sweep
+  - id: chaba-repo-sync
     schedule: "hourly"
     dispatch: "systemd"
     persistent: true
+  - id: devin-dispatch-watch
+    schedule: "*:0/5"
+    dispatch: "systemd"
+    persistent: true
+  - id: devin-taskdir-prune
+    schedule: "*-*-* 04:40:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: dispatch-wt-clean
+    schedule: "Sun *-*-* 04:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: fleet-restic-backup
+    schedule: "*-*-* 05:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: job-health-sweep
+    schedule: "*-*-* *:23:00"
+    dispatch: "systemd"
+    persistent: true
   - id: log-shipper
-    schedule: "every 1h"
+    schedule: "*-*-* *:45:00"
     dispatch: "systemd"
+    persistent: true
   - id: log-shipper-severe
-    schedule: "every 1h"
+    schedule: "*-*-* *:52:00"
     dispatch: "systemd"
+    persistent: true
   - id: retry-storm-watch
     schedule: "every 10min"
+    dispatch: "systemd"
+    persistent: true
+  - id: runner-tools-converge
+    schedule: "0/2:05:00"
     dispatch: "systemd"
     persistent: true

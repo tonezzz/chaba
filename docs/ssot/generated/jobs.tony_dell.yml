@@ -9,16 +9,107 @@ jobs:
     schedule: "every 1h"
     dispatch: "systemd"
     persistent: true
+  - id: aihub-credit-usage-sweep
+    schedule: "*-*-* 02/6:41:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: aihub-devin-usage-freshness
+    schedule: "*-*-* 00/6:17:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ansible-converge-check
+    schedule: "*-*-* 07:17:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ansible-disk-headroom
+    schedule: "*-*-* 07:25:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ansible-fleet-services
+    schedule: "*-*-* 07:40:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ansible-host-software
+    schedule: "*-*-* 08:50:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ansible-log-shipper-audit
+    schedule: "*-*-* 09:10:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ansible-mcp-verify
+    schedule: "*-*-* 09:30:00"
+    dispatch: "systemd"
+    persistent: true
   - id: ansible-runner-tool-guard
     schedule: "*-*-* 07:10:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ansible-ssh-mesh-verify
+    schedule: "*-*-* 08:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ansible-stale-checkouts
+    schedule: "*-*-* 08:10:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ansible-worktree-audit
+    schedule: "*-*-* 09:50:00"
     dispatch: "systemd"
     persistent: true
   - id: bank-inspect
     schedule: "*-*-* 05:40:00"
     dispatch: "systemd"
     persistent: true
+  - id: board-statics-sync
+    schedule: "every 2min"
+    dispatch: "systemd"
+  - id: chaba-render-memory
+    schedule: "*:0/15"
+    dispatch: "systemd"
+    persistent: true
+  - id: chaba-served-mirror-sync
+    schedule: "hourly"
+    dispatch: "systemd"
+    persistent: true
   - id: check-serve-config
     schedule: "*-*-* *:23:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: config-drift-audit
+    schedule: "*-*-* 06:47:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: conformance-sweep
+    schedule: "*-*-* 21:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: dell-restic-check
+    schedule: "*-*-01 01:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: dell-restic-critical
+    schedule: "*-*-* 03:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: dell-restic-home
+    schedule: "Sun *-*-* 02:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: dell-restic-offsite
+    schedule: "Sun *-*-* 06:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: devin-fleet-update
+    schedule: "*-*-* 05:40:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: devin-taskdir-prune
+    schedule: "*-*-* 04:40:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: devin-watchdog
+    schedule: "*:0/10"
     dispatch: "systemd"
     persistent: true
   - id: devnest-capacity-broker
@@ -27,6 +118,10 @@ jobs:
   - id: devnest-report-feed
     schedule: "every 15m"
     dispatch: "systemd"
+  - id: dispatch-wt-clean
+    schedule: "Sun *-*-* 04:30:00"
+    dispatch: "systemd"
+    persistent: true
   - id: flood-alert
     schedule: "every 15m"
     dispatch: "systemd"
@@ -38,35 +133,53 @@ jobs:
     schedule: "every 5m"
     dispatch: "systemd"
   - id: job-health-sweep
-    schedule: "hourly"
+    schedule: "*-*-* *:23:00"
     dispatch: "systemd"
     persistent: true
+  - id: kk-mac-model-status
+    schedule: "every 1min"
+    dispatch: "systemd"
   - id: lesson-drift-check
     schedule: "every 1d"
     dispatch: "systemd"
   - id: log-shipper
-    schedule: "every 1h"
+    schedule: "*-*-* *:05:00"
     dispatch: "systemd"
+    persistent: true
   - id: log-shipper-mha
-    schedule: "every 1h"
+    schedule: "*-*-* *:08:00"
     dispatch: "systemd"
+    persistent: true
   - id: log-shipper-severe
-    schedule: "every 1h"
+    schedule: "*-*-* *:12:00"
     dispatch: "systemd"
+    persistent: true
   - id: log-shipper-severe-mha
-    schedule: "every 1h"
+    schedule: "*-*-* *:19:00"
     dispatch: "systemd"
+    persistent: true
   - id: mcp-debug-h3-sync
     schedule: "every 10m"
     dispatch: "systemd"
+  - id: mem-trend-tony-dell
+    schedule: "*-*-* *:17:00"
+    dispatch: "systemd"
+    persistent: true
   - id: nest-queue-health
     schedule: "every 2m"
+    dispatch: "systemd"
+  - id: net-wedge-watchdog
+    schedule: "every 15min"
     dispatch: "systemd"
   - id: network-scan-tony
     schedule: "every 15m"
     dispatch: "systemd"
   - id: opencode-models-sync
     schedule: "*-*-* *:41:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: opencode-models-verify
+    schedule: "*:*:24:00"
     dispatch: "systemd"
     persistent: true
   - id: podman-lock-watchdog
@@ -79,13 +192,40 @@ jobs:
     schedule: "every 10min"
     dispatch: "systemd"
     persistent: true
+  - id: runner-agent-converge
+    schedule: "*-*-* 03:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: runner-tools-converge
+    schedule: "0/2:05:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: screen-blank-seat
+    schedule: "every 15min"
+    dispatch: "systemd"
+    persistent: true
+  - id: secrets-vault-sync
+    schedule: "hourly"
+    dispatch: "systemd"
+    persistent: true
+  - id: staleness-sentinel
+    schedule: "every 10min"
+    dispatch: "systemd"
   - id: system-report-watchdog
     schedule: "hourly"
+    dispatch: "systemd"
+    persistent: true
+  - id: timer-health-converge
+    schedule: "*-*-* 07:30:00"
     dispatch: "systemd"
     persistent: true
   - id: tony-dell-health-snapshot
     schedule: "every 5m"
     dispatch: "systemd"
+  - id: worktree-prune-audit
+    schedule: "*-*-* 07:10:00"
+    dispatch: "systemd"
+    persistent: true
   - id: wp-cam-snapshot
     schedule: "*-*-* *:2/15:00"
     dispatch: "systemd"

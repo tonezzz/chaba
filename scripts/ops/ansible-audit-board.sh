@@ -3,7 +3,9 @@
 #
 # Runs a repo-vs-repo inventory<->SSOT parity gate
 # (scripts/ansible/ssot-inventory-parity.py, card
-# ansible-ssot-parity-loader-gates) and then the eight board-notified
+# ansible-ssot-parity-loader-gates), a ssot.jobs.yml->rendered-units
+# drift gate (scripts/ops/jobs-render-drift.py, card
+# jobs-render-drift-gate-wiring), and then the eight board-notified
 # audit playbooks independently so one playbook's failure cannot skip
 # the rest. 2026-12-04: a transient
 # board-api 503 (write-lock saturation) inside verify-host-software
@@ -65,7 +67,25 @@ else
   echo "=== ansible-audit-board: ssot-inventory-parity ok ==="
 fi
 
-failed=$parity_failed
+# Phase-1 jobs-render drift gate (card jobs-render-drift-gate-wiring):
+# ssot.jobs.yml -> systemd units. Repo side diffs committed
+# systemd/generated/ + docs/ssot/generated/ catalogs against a fresh
+# render; host side compares installed ~/.config/systemd/user unit bytes
+# (read-only BatchMode ssh) and flags orphan rendered units. audit-
+# fleet-services covers presence/active-state only — this gate covers
+# content fidelity. Same failure contract as phase-0.
+jobsrender_failed=0
+echo "=== ansible-audit-board: jobs-render-drift start $(date -Is) ==="
+/usr/bin/python3 "$REPO_ROOT/scripts/ops/jobs-render-drift.py"
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  echo "=== ansible-audit-board: jobs-render-drift FAILED rc=$rc ==="
+  jobsrender_failed=1
+else
+  echo "=== ansible-audit-board: jobs-render-drift ok ==="
+fi
+
+failed=$((parity_failed | jobsrender_failed))
 for pb in "${PLAYBOOKS[@]}"; do
   echo "=== ansible-audit-board: $pb start $(date -Is) ==="
   "$ANSIBLE_PLAYBOOK" "playbooks/$pb.yml" \

@@ -22,6 +22,10 @@ jobs:
     schedule: "Sun *-*-* 04:00:00"
     dispatch: "systemd"
     persistent: true
+  - id: chaba-repo-sync
+    schedule: "hourly"
+    dispatch: "systemd"
+    persistent: true
   - id: chaba-system-report
     schedule: "*-*-* 06:45:00"
     dispatch: "systemd"
@@ -35,21 +39,31 @@ jobs:
     dispatch: "systemd"
     persistent: true
   - id: jev-bench
-    schedule: "hourly"
+    schedule: "*-*-* 05:10:00"
     dispatch: "systemd"
     persistent: true
   - id: job-health-sweep
-    schedule: "hourly"
+    schedule: "*-*-* *:23:00"
     dispatch: "systemd"
     persistent: true
   - id: log-shipper
-    schedule: "every 1h"
+    schedule: "*-*-* *:55:00"
     dispatch: "systemd"
+    persistent: true
   - id: log-shipper-severe
-    schedule: "every 1h"
+    schedule: "*-*-* *:02:00"
     dispatch: "systemd"
+    persistent: true
   - id: mddb-vector-reindex
     schedule: "*-*-* 05:40:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: opencode-models-sync
+    schedule: "*-*-* *:47:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: opencode-models-verify
+    schedule: "*:*:32:00"
     dispatch: "systemd"
     persistent: true
   - id: report-distill
@@ -58,6 +72,10 @@ jobs:
     persistent: true
   - id: retry-storm-watch
     schedule: "every 10min"
+    dispatch: "systemd"
+    persistent: true
+  - id: runner-tools-converge
+    schedule: "0/2:05:00"
     dispatch: "systemd"
     persistent: true
   - id: ssot-optimization-snapshot
