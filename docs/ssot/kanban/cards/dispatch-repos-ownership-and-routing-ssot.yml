@@ -1,6 +1,6 @@
 id: dispatch-repos-ownership-and-routing-ssot
 title: Add repo ownership/domain metadata to dispatch-repos.conf / dispatch_repos.py for backlog-spec-enrich
-column: review
+column: backlog
 updated: 2026-12-05 16:30
 priority: medium
 spec: 'Goal: Eliminate ambiguous ''which repo to use?'' decision requests from backlog-spec-enrich by adding repo
@@ -11,20 +11,22 @@ spec: 'Goal: Eliminate ambiguous ''which repo to use?'' decision requests from b
   repo-domain map with unit tests passing via pytest, and repos.conf sync is verified.'
 action:
   type: dispatch
-  status: done
+  status: queued
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
-  runner: mn01
   attempts: 1
   sweep:
     stale_running: 2026-12-01 21:43
     dirty: 6
     repo_repaired: 2026-12-05 16:30
+    zero_commit: 2026-12-05 16:30
   result: 'exit=0 h-outcome-20261201-213353-goal-eliminate-ambiguous-which.md`; final comms posted to the card.
     | devin-task-20261201-213353-goal-eliminate-ambiguous-which.service: Consumed 24.194s CPU time over 8min 1.799s
     wall clock time, 542M memory peak.'
   repo: chaba
+  verified: false
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=0'
 comms:
 - at: 2026-12-01 21:00
   from: chaba
@@ -122,6 +124,13 @@ comms:
 - at: 2026-12-05 16:30
   from: chaba
   text: 'merge-sweep: action.repo unset -> ''chaba'' (session meta.repo) for devin-task-20261201-213353-goal-eliminate-ambiguous-which'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=0; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-05 16:30
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.35 > 1.5)'
 ref: KNB-1606
 claim:
   since: 2026-12-01 21:32
