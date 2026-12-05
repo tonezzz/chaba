@@ -188,6 +188,30 @@ class BoardApiQueueWarnTest(unittest.TestCase):
             self.assertTrue(any("human-owned" in c["text"]
                                 for c in saved["comms"]))
 
+    def test_create_requeue_verified_card_resets_delivered_cycle(self):
+        """on_exists:'queue' parity with do=queue: a verified card's
+        delivered-cycle stamp/budget must not survive into the new run —
+        a stale verified reads to merge-sweep as a regressed delivered
+        card (verified+running -> close decision, not the merge lane)."""
+        import yaml
+        with tempfile.TemporaryDirectory() as td:
+            self.mod.CARD_DIR = Path(td)
+            _write_card(Path(td), "c-v", column="done",
+                        action={"type": "dispatch", "status": "done",
+                                "attempts": 2, "verified": True},
+                        claim={"session": "s1", "since": "x"})
+            res = self.mod.do_create(
+                {"id": "c-v", "title": "v", "on_exists": "queue"},
+                "tony")
+            self.assertEqual(res["status"], "queued")
+            saved = yaml.safe_load((Path(td) / "c-v.yml").read_text())
+            a = saved["action"]
+            self.assertEqual(a["status"], "queued")
+            self.assertEqual(a["attempts"], 0)
+            self.assertNotIn("verified", a)
+            self.assertNotIn("session", saved.get("claim") or {})
+            self.assertEqual(saved["column"], "backlog")
+
     def test_requeue_updates_approved_executor_envelope(self):
         with tempfile.TemporaryDirectory() as td:
             self.mod.CARD_DIR = Path(td)

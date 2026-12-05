@@ -447,7 +447,11 @@ def apply_verb(card: dict, verb: str) -> str:
         # same attempt-cap guard as board-api do_action queue — an
         # answered 'queue' on a capped card must not re-arm into claim
         # churn (the 2026-11-24 fleet-wide retry storm); the request
-        # stays flagged for a human do=retry
+        # stays flagged for a human do=retry. Parity exception: a
+        # verified card's attempts belong to the delivered cycle —
+        # re-queue starts a fresh budget like do=retry.
+        if a.get("verified") is True:
+            a["attempts"] = 0
         att = int(a.get("attempts") or 0)
         max_att = _attempt_cap(card)
         if att >= max_att:

@@ -173,6 +173,21 @@ class TriageCard(unittest.TestCase):
         self.assertTrue(any("attempt cap" in n for n in notes), notes)
         self.assertNotIn("executed", c["requests"][0])
 
+    def test_queue_on_verified_card_resets_attempts(self):
+        # do_action queue parity: a verified card's spent budget
+        # belongs to the delivered cycle — re-queue starts fresh
+        # instead of parking at cap until a human do=retry
+        c = card(column="done",
+                 action={"type": "dispatch", "status": "done",
+                         "attempts": 2, "verified": True},
+                 requests=[req("r1", "queue it")])
+        acted, notes = swe.triage_card(c, REF, [5])
+        self.assertEqual(acted, ["r1"])
+        a = c["action"]
+        self.assertEqual(a["status"], "queued")
+        self.assertEqual(a["attempts"], 0)
+        self.assertNotIn("verified", a)
+
     def test_queue_under_attempt_cap_executes(self):
         c = card(action={"type": "dispatch", "status": "failed",
                          "attempts": 1},

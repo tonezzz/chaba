@@ -1666,6 +1666,14 @@ def do_action(card: dict, verb: str, frm: str) -> str:
         # park it and point the operator at do=retry (which resets
         # attempts to 0). This closes the second path that left capped
         # cards claimable-but-unclaimable.
+        # Exception: a verified card's attempts belong to the cycle that
+        # already delivered — re-queueing it is new work and gets a
+        # fresh budget, same as do=retry. Without this every re-queue of
+        # an auto-closed card parked at cap until a manual do=retry
+        # (kanban-selftest-71c594: ~20 refused re-queues
+        # 2026-12-03→05 on a merge-sweep-verified card).
+        if a.get("verified") is True:
+            a["attempts"] = 0
         att = int(a.get("attempts") or 0)
         max_att = dr.dispatch_attempt_cap(card)
         if att >= max_att:
@@ -3017,6 +3025,15 @@ def do_create(body: dict, frm: str) -> dict:
         a["status"] = "queued"
         a.pop("runner", None)   # same re-arm semantics as /action do=queue
         a.pop("task_id", None)
+        # delivered-cycle reset, same as do=queue: a verified card's
+        # attempts/stamp belong to the run that already landed — a stale
+        # verified surviving into the new dispatch reads to merge-sweep
+        # as a regressed delivered card (verified+running -> close
+        # decision instead of the merge lane)
+        if a.get("verified") is True:
+            a["attempts"] = 0
+        a.pop("verified", None)
+        _ensure_claim(card).pop("session", None)
         cmsg = _apply_classify_at_queue(card, a)
         if card.get("column") in ("done", "review"):
             card["column"] = "backlog"
