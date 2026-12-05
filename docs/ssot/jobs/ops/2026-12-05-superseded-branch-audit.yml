@@ -1,0 +1,91 @@
+job: superseded-branch-audit-20261205
+title: Superseded-branch audit — content-diff vs master (dispatch-merged-branch-prune gap)
+date: 2026-12-05
+domain: ops
+card: superseded-branch-audit-content-diff-vs-552ebf
+ref: AUD-1806
+summary: >-
+  Phase 1 (report-only) of the superseded-branch audit. The weekly
+  devin-dispatch-prune keys on rev-count ancestry (merge-base
+  --is-ancestor), so branches whose content already landed via a
+  different PR — squash, rebase, cherry-pick, e.g. chaba-wt-nemotron-
+  offload superseded by PR #297 — report "unmerged" forever and slip
+  through every prune cycle. scripts/ops/superseded-branch-audit.py
+  audits every non-ancestor local branch, refs/remotes/origin/* head and
+  detached dispatch-wt-* worktree per whitelisted repo and classifies
+  merged | superseded-by-content | genuinely-unmerged | dirty-worktree,
+  with evidence (which upstream commit/PR superseded it). Declared as a
+  weekly ssot.jobs.yml systemd job on the seven dispatch hosts, Sun
+  06:30 — after the 05:30 dispatch prune + jitter.
+
+artifacts:
+  script: scripts/ops/superseded-branch-audit.py
+  tests: tests/ops/test_superseded_branch_audit.py (7 tests, synthetic
+    bare-origin fixture covering all four classes + PR evidence)
+  jobs: docs/ssot/infrastructure/ssot.jobs.yml id=superseded-branch-audit
+    (tony_dell, tony_omen, mn01, idc02, idc03, con01, macbook —
+    Sun *-*-* 06:30, timeout 30m, persistent)
+  units: systemd/generated/<host>/superseded-branch-audit.{service,timer}
+  reports: reports/branch-audit/latest.{json,md} per host checkout
+    (reports/* is gitignored — generated output, not committed)
+
+classification:
+  merged: ancestor of origin/<default> (rev-count agrees)
+  superseded-by-content:
+    tree-merge: >-
+      `git merge-tree --write-tree origin/<default> <ref>` produces a
+      tree identical to origin/<default>^{tree} — every change the ref
+      introduces is already in base. Covers squash/rebase where
+      individual patch-ids differ. Writes only unreachable objects to
+      the odb; no refs or worktrees touched.
+    patch-id: >-
+      every diff-bearing ahead commit (max --max-patch-commits=200,
+      merges/empty commits neutral) has a patch-id present in the
+      shared upstream map — the newest --upstream-scan=2000 commits of
+      base, built ONCE per repo. Bounded re-implementation of
+      `git cherry`: cherry recomputes upstream patch-ids per ref and
+      does not finish on long-diverged branches (verified: >10min on
+      chaba vs ~2min for the whole audit).
+  genuinely-unmerged: content not in base, or merge conflicts
+  dirty-worktree: >-
+    overrides the content class — the ref is checked out in a worktree
+    with uncommitted changes (or unreadable status). Phase 2 must treat
+    dirty-worktree, in_use, and worktree_locked as hard gates.
+
+evidence:
+  - "per-ref commits (sha + subject, cap 50)"
+  - "superseded_by[] lists upstream {sha, subject, pr} resolved via
+    combined-patch-id (squash landings) or per-commit patch-id
+    (cherry-pick/rebase landings); PR number extracted from the
+    (#NNN) subject suffix"
+  - "refs whose landing commit is older than the scan cap report
+    'content already in base' without a resolved upstream sha — the
+    tree-merge proof stands on its own"
+
+safety:
+  - "read-only phase 1: no branch/worktree/ref mutation; the only writes
+    are gitignored report files and (via merge-tree) unreachable odb
+    objects plus git fetch of the default branch"
+  - "in_use flag marks worktree paths bound to an active devin-task-*
+    unit (systemctl --user on Linux, launchctl gui/<uid> on macOS —
+    same probes as dispatch-wt-sweep.py)"
+  - "phase 2 (auto-remove superseded-clean) is a SEPARATE approval:
+    same gates as the existing prune — clean tree, 0 unmerged commits
+    by CONTENT not rev-count, not protected, not referenced by a
+    running process"
+
+first_run:
+  host: mn01
+  date: 2026-12-05
+  result: >-
+    493 refs across chaba + ada-voice (sunsynk/mddb/gods-eye paths
+    absent on mn01, skipped): 133 merged, 21 superseded-by-content,
+    337 genuinely-unmerged (mostly stale origin/* heads), 2
+    dirty-worktree. Verified live: dispatch/20261205-113427-* classified
+    superseded-by-content with merge-tree tree equality confirmed
+    manually; own dispatch worktree correctly flagged dirty-worktree +
+    in_use.
+verify: >-
+  python3 -m unittest tests.ops.test_superseded_branch_audit
+  python3 scripts/ops/superseded-branch-audit.py --repo chaba -v
+  inspect reports/branch-audit/latest.md
