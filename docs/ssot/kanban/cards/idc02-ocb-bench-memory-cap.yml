@@ -70,5 +70,12 @@ comms:
     audits in their own units). openchamber.service is unbounded (MemoryMax=infinity); live now 2.6G mem/2.3G swap,
     peak since restart 6.0G/2.6G. Fix: new gated playbook ansible/playbooks/idc02-ocb-memory-guard.yml (idc03-memory-guard
     pattern — systemd-governance.yml owns CPU/IO only, memor'
+- at: 2026-12-05 18:28
+  from: devin
+  text: 'DONE. Root cause confirmed: the batch ansible ran as children of openchamber.service (agent-pane spawned,
+    not ssot.jobs units — those are small read-only audits in their own units). Fix applied+verified: new gated
+    playbook ansible/playbooks/idc02-ocb-memory-guard.yml installs openchamber.service.d/60-memory-guard.conf (MemoryHigh=4G/Max=8G/SwapMax=2G)
+    + live set-property, no restart. Verified: cgroup files + systemctl show match, service stayed active. Evidence:
+    docs/ssot/jobs/infrastructure/202'
 claim:
   since: 2026-12-05 18:25
