@@ -1,0 +1,13 @@
+[Unit]
+Description=Ollama local model server (user-space install, Ada Nest lane)
+After=network-online.target
+
+[Service]
+ExecStart=%h/ollama/bin/ollama serve
+Environment=OLLAMA_HOST=0.0.0.0:11434
+Environment=HOME=%h
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,16 @@
+[Unit]
+Description=OpenCode API server on omen
+After=network-online.target
+
+[Service]
+Type=simple
+Environment=HOME=/home/tony
+Environment=OPENCODE_CONFIG=/home/tony/.config/opencode-serve/opencode.json
+EnvironmentFile=/home/tony/.config/opencode-serve.env
+ExecStart=/home/tony/.npm-global/bin/opencode serve --hostname 100.75.102.88 --port 4096
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

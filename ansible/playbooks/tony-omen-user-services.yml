@@ -1,0 +1,107 @@
+---
+# tony-omen-user-services.yml — codify the user-level LLM service layer on
+# tony-omen (card opencode-models-verify follow-up, 2026-12-05).
+#
+# These units were live-only drift: ollama, the gpu-llama-worker shim,
+# voice-miniapp, ha-live, opencode-serve, and the gemini-ollama-proxy
+# quadlet. gpu-llama-worker was originally installed by the now-archived
+# tony-omen-gpu-llama-worker.yml one-shot; this play makes the whole set
+# declarative and idempotent instead.
+#
+# Unit files live in ansible/files/tony-omen/user-units/; the podman
+# quadlet in ansible/files/tony-omen/containers/ (quadlets-only rule —
+# the .service for gemini-ollama-proxy is generator output, never copied).
+#
+# Default run is a read-only report (check mode safe). Converge needs:
+#   ansible-playbook playbooks/tony-omen-user-services.yml --limit tony-omen \
+#     -e tony_omen_user_services_apply=true -e card_id=<card>
+# Enablement only — running services are NOT restarted on converge.
+
+- name: tony-omen user LLM services — converge unit files + quadlet
+  hosts: tony-omen
+  gather_facts: false
+  become: false
+
+  vars:
+    tony_omen_user_services_apply: false
+    omen_user_units_src: "{{ playbook_dir }}/../files/tony-omen/user-units"
+    omen_user_containers_src: "{{ playbook_dir }}/../files/tony-omen/containers"
+    omen_user_unit_dest: /home/tony/.config/systemd/user
+    omen_user_container_dest: /home/tony/.config/containers/systemd
+    omen_user_units:
+      - ollama.service
+      - gpu-llama-worker.service
+      - voice-miniapp.service
+      - ha-live.service
+      - opencode-serve.service
+    omen_user_containers:
+      - gemini-ollama-proxy.container
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - tony_omen_user_services_apply | bool
+          - card_id is defined and card_id | length > 0
+        fail_msg: >-
+          PREVIEW only. Re-run with -e tony_omen_user_services_apply=true
+          and -e card_id=<card> to install unit files and enable units.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Install user unit files
+      ansible.builtin.copy:
+        src: "{{ omen_user_units_src }}/{{ item }}"
+        dest: "{{ omen_user_unit_dest }}/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      loop: "{{ omen_user_units }}"
+      register: omen_unit_copies
+      tags: [units]
+
+    - name: Install podman quadlet(s)
+      ansible.builtin.copy:
+        src: "{{ omen_user_containers_src }}/{{ item }}"
+        dest: "{{ omen_user_container_dest }}/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      loop: "{{ omen_user_containers }}"
+      register: omen_container_copies
+      tags: [containers]
+
+    - name: Reload user systemd when files changed
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: >-
+        (omen_unit_copies.results | default([]) | selectattr('changed')
+         | list | length > 0) or
+        (omen_container_copies.results | default([]) | selectattr('changed')
+         | list | length > 0)
+      tags: [units, containers]
+
+    - name: Enable user units (apply only — never restart)
+      ansible.builtin.command: >-
+        systemctl --user enable {{ item }}
+      loop: "{{ omen_user_units + ['gemini-ollama-proxy.service'] }}"
+      changed_when: true
+      failed_when: false
+      when: tony_omen_user_services_apply | bool
+      tags: [enable]
+
+    - name: Report unit state (read-only)
+      ansible.builtin.shell: |
+        systemctl --user is-enabled {{ item }} 2>/dev/null | tr -d '\n'
+        printf ' / '
+        systemctl --user is-active {{ item }} 2>/dev/null
+      loop: "{{ omen_user_units + ['gemini-ollama-proxy.service'] }}"
+      register: omen_unit_state
+      changed_when: false
+      failed_when: false
+      tags: [report]
+
+    - name: Show unit state
+      ansible.builtin.debug:
+        msg: "{{ item.item }}: {{ item.stdout_lines | default([]) | join('') }}"
+      loop: "{{ omen_unit_state.results | default([]) }}"
+      tags: [report]
