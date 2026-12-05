@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-embed-bench
 title: Timer ada-embed-bench on idc03 failing
 column: backlog
-updated: 2026-12-05 14:03
+updated: 2026-12-05 16:04
 priority: high
 tags:
 - timer-alert
@@ -337,6 +337,13 @@ comms:
     — the env file on idc03 lacks usable keys. Blocked on the Gemini key situation: prepaid depleted (gemini-prepaid-depleted-20261204,
     high) + repoint work ADA-1644 sitting in review. Cannot fix until keys are resolved — this card is a symptom.
     Will keep failing weekly until then.'
+- at: 2026-12-05 16:04
+  from: devin
+  text: 'DIAGNOSIS 2026-12-05: NOT transient — structural. openrouter.env was deliberately emptied 2026-12-05 (or-vault-dead-key-slots:
+    dead ocb temp key removed, fleet key moved to litellm.env) but stays as non-optional EnvironmentFile. embed-bench.py
+    still requires GEMINI_API_KEY + OPENROUTER_API_KEY; mddb-gemini.env provides GEMINI_API_KEY_PAID (renamed) +
+    LITELLM_KEY/LITELLM_URL. The OR leg was retired post-LiteLLM-revert — job needs spec update (gateway leg via
+    LITELLM_* or retire) not just env repa'
 spec: Investigate the failure of `ada-embed-bench.service` on host `idc03` following the mddb-embed runaway window.
   The runner must check the journal logs via `journalctl --user -u ada-embed-bench.service` on idc03 and verify
   the status of the next scheduled run. The done-condition is confirmed recovery of the timer service on idc03 based
