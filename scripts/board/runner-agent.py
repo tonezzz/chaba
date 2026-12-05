@@ -3795,7 +3795,8 @@ def launch_profile_dispatch(card, env, taskdir, worktree, tid):
                 verifier_sha256=hashlib.sha256(verifier.read_bytes()).hexdigest())
     meta_path.write_text(json.dumps(meta, indent=1))
     alias = str((_act(card)).get("llm_key_alias") or "ada").strip().upper()
-    if alias not in ("ADA", "CHABA", "BENCH", "KK", "MICHAEL", "CLINE"):
+    if alias not in ("ADA", "CHABA", "BENCH", "KK", "MICHAEL", "CLINE",
+                     "DEVNEST", "OCB"):
         return "", "", "unknown profile credential alias"
     key_expr = "${LITELLM_KEY_" + alias + ":-}"
     shell = (

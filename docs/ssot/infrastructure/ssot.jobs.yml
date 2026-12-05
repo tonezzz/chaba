@@ -2076,6 +2076,28 @@ jobs:
     Script live-smoked on idc03 2026-10-28 (verdict alert: bench at cap,
     chaba 99%); timer installed 2026-11-25. Hourly cadence — psql read is
     one query; LINE noise bounded by the resend gap.'
+- id: llm-usage-digest
+  name: LLM usage digest — LiteLLM spend/budgets/probes -> board-api /report
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 07:20:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/litellm/usage-digest.py --days 1
+  cwd: '%h/CascadeProjects/chaba'
+  env_file: '%h/.config/secrets/litellm.env'
+  condition_path: '%h/CascadeProjects/chaba/scripts/litellm/usage-digest.py'
+  note: 'SEC-1689 P3 / card ansible-llm-key-inventory-verify-report.
+    Daily digest of LiteLLM_SpendLogs (joined to
+    LiteLLM_VerificationToken for key_alias attribution — the P2
+    devnest/ocb lane keys get their own spend lines), per-key budgets
+    from LiteLLM_VerificationToken + proxy-wide cap, and read-only
+    GET /v1/models probes per LITELLM_KEY_* in litellm-keys.env
+    (fingerprints only). Posts one markdown note per run to board-api
+    /report slug llm-usage-digest (ada-cms-pages dossier — pull-model,
+    no ansible at report time). psql via `podman exec litellm-db`;
+    LITELLM_MASTER_KEY from env_file covers the off-host API fallback.
+    Script self-tested + live dry-run on idc03 2026-12-05.'
 - id: consumer-canary
   name: Consumer canary — retired-hostname audit of live surfaces
   host: idc03

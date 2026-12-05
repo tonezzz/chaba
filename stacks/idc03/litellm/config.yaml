@@ -6,6 +6,22 @@
 #   OPENROUTER_API_KEY                          (mddb-gemini.env)
 #   OPENROUTER_BENCH_API_KEY                   (litellm.env — bench/eval or-* chat routes)
 #   LITELLM_MASTER_KEY / DATABASE_URL           (litellm.env)
+#
+# Virtual-key lanes (SEC-1689 P2, minted 2026-12-05 via
+# scripts/litellm/mint-key.sh — keys live in LiteLLM_VerificationToken,
+# NOT in this file; budgets are proxy-side and gated by
+# ssot.llm-gateway.yml budgets.key_contract via
+# ansible/playbooks/verify-litellm-gateway.yml):
+#   devnest  LITELLM_KEY_DEVNEST  $20/30d  — DevNest dispatch lanes
+#           (runner-agent action.llm_key_alias=devnest; litellm-keys.env
+#           on idc02/tony-dell/idc03)
+#   ocb      LITELLM_KEY_OCB      $10/30d  — OpenChamber pane
+#           (openchamber.service drop-in -> litellm-ocb.env on idc02
+#           primary + tony-dell soak)
+#   ada      LITELLM_KEY_ADA      $30/30d  — interactive opencode +
+#           opencode-serve (shared interactive/eval role, unchanged)
+# Per-key spend attribution: LiteLLM_SpendLogs.api_key — rolled up by
+# scripts/litellm/usage-digest.py (job llm-usage-digest, ssot.jobs.yml).
 
 model_list:
   # ── real Gemini names ────────────────────────────────────────────

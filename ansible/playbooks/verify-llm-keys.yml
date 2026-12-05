@@ -24,8 +24,12 @@
 #
 # Secrets discipline: values live only in no_log vars; the report prints
 # slot:var ids, last-6 fingerprints and HTTP classes — never a key.
-# Optional assertions: set llm_expect = {"<slot:var>": "<class>"} per host to
-# fail the run on status drift (e.g. a key that must stay 'ok' going 402).
+# Expected-status assertions come from docs/ssot/infrastructure/
+# ssot.secrets.yml `llm_probe_expect` (the drift SSOT): {'*': {...},
+# '<host>': {"<slot>:<var>": "<class>"}} — '*' applies fleet-wide, a host
+# key overrides per-host, and the llm_expect hostvar still wins last for
+# ad-hoc runs. Classes: ok, invalid, billing-dead, denied, capped,
+# no-route, bad-request, upstream-error, unreachable.
 #
 # Usage:
 #   ansible-playbook ansible/playbooks/verify-llm-keys.yml --limit idc03
@@ -45,7 +49,8 @@
     groq_base: "https://api.groq.com/openai/v1"
     gen_model: "gemini-3.5-flash-lite"             # current-gen probe; 2.5-* 404s on
                                                    # keys whose projects only serve 3.5
-    llm_expect: {}                                 # {probe_id: expected_class}
+    llm_expect: {}                                 # {probe_id: expected_class} — ad-hoc override, wins over ssot
+    secrets_ssot: "{{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.secrets.yml"
     key_name_re: "^(LITELLM_KEY[A-Z0-9_]*|GEMINI_API_KEY[A-Z0-9_]*|GEMINI_FREE_KEYS_[0-9]+|GEMINI_KEY[A-Z0-9_]*|OPENROUTER_API_KEY|OPENROUTER_BENCH_API_KEY)$"
 
   tasks:
@@ -305,6 +310,21 @@
           {% endfor %}
       when: cipher_slots | length > 0
 
+    # --------------------------------- expected statuses (ssot.secrets.yml)
+    - name: Load llm_probe_expect from ssot.secrets.yml
+      ansible.builtin.set_fact:
+        ssot_probe_expect: >-
+          {{- (lookup('file', secrets_ssot)
+              | from_yaml).get('llm_probe_expect', {}) -}}
+      run_once: true
+
+    - name: Merge expected probe statuses ('*' -> host -> llm_expect override)
+      ansible.builtin.set_fact:
+        llm_expect_effective: >-
+          {{ ((ssot_probe_expect | default({})).get('*', {})
+              | combine((ssot_probe_expect | default({})).get(inventory_hostname, {}))
+              | combine(llm_expect | default({}))) }}
+
     # ------------------------------------------------- expectations
     - name: Build result map for assertions
       ansible.builtin.set_fact:
@@ -332,7 +352,7 @@
           - "(probe_results.split(',') | select('match', item.key ~ '\\|.*') | first | default('') | regex_replace('.*\\|', '')) == item.value"
         fail_msg: "llm_expect mismatch on {{ item.key }}: expected '{{ item.value }}'"
         success_msg: "{{ item.key }} = {{ item.value }} (expected)"
-      loop: "{{ llm_expect | dict2items }}"
+      loop: "{{ llm_expect_effective | dict2items }}"
       loop_control:
         label: "{{ item.key }}"
-      when: llm_expect | length > 0
+      when: llm_expect_effective | length > 0
