@@ -1,7 +1,7 @@
 id: timer-alert-idc03-device-telemetry-prune
 title: Timer device-telemetry-prune on idc03 failing
 column: backlog
-updated: 2026-12-05 10:36
+updated: 2026-12-05 14:06
 priority: high
 tags:
 - timer-alert
@@ -1497,6 +1497,13 @@ comms:
     | `timer_info` | ok | 0 timer line(s) |
 
     | `systemd_show` | fail | ActiveState=failed SubState=failed Result=timeout ExecMainStatus=15'
+- at: 2026-12-05 14:06
+  from: devin
+  text: 'DIAGNOSED 2026-12-05 sweep: NOT litellm-related — the job''s /delete-batch calls to MDDB on idc03 time
+    out repeatedly (attempt 1/3 at 13:47, 13:52, 13:56, 14:03, 14:05 — each ~5min timeout). Manual re-run still
+    in progress, likely to hit the 30min unit timeout again. MDDB delete path is unhealthy independent of the LiteLLM
+    wedge (OPS-1808 fixed+verified). Needs MDDB-side investigation: check mddb/mddb-cms container load on idc03,
+    whether delete-batch is queued behind embed/compaction work, or bat'
 spec: Investigate the failure of device-telemetry-prune.service on idc03, which previously exited with an error
   during a high-load window. The runner must inspect the journal via journalctl --user -u device-telemetry-prune.service
   on idc03 to verify if subsequent runs recovered successfully. Constraints are to inspect the specified host and
