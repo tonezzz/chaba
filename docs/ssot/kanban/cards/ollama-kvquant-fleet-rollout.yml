@@ -1,7 +1,7 @@
 id: ollama-kvquant-fleet-rollout
 title: Roll OLLAMA_FLASH_ATTENTION + KV_CACHE_TYPE=q8_0 to idc02, tony-dell, tony-omen
 column: done
-updated: 2026-12-05 11:02
+updated: 2026-12-05 11:15
 brief: KV-quant A/B on idc03 verdict KEEP (memory win, no decode regression). Extend the same env pair to the other
   three ollama_hosts via ollama-tune.yml's gated apply, bench-gated per host.
 priority: medium
@@ -139,6 +139,11 @@ comms:
   text: "auto-merge not done: push: To github.com:tonezzz/chaba.git\n ! [rejected]                HEAD -> master
     (non-fast-forward)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint: Updates were rejected
     because a p — close will block until merged"
+- at: 2026-12-05 11:15
+  from: devin
+  text: 'attempt-2 dispatch: no work remaining — attempt 1 fully merged (da77bbed in origin/master), card auto-closed
+    verified 11:00. Re-verified live env read-only: kv keys present on idc02 (podman exec printenv), tony-dell +
+    tony-omen (systemctl show + drop-ins), APIs healthy (0.40.4/0.40.8/0.40.3). KEEP x3 stands. Outcome doc: dispatch-outcome-25691205-111405-context-sys-1749-a-b-on-idc03-.md'
 claim:
   since: 2026-12-05 09:48
 auto_close:
