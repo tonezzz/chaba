@@ -1,7 +1,7 @@
 id: agent-runner-yml-is-a-silent-no-op-agent-b62e7b
 title: 'agent-runner.yml is a silent no-op: agent_runners group + runner_agent_* vars undeclared'
 column: doing
-updated: 2026-12-05 16:09
+updated: 2026-12-05 16:10
 priority: medium
 tags:
 - ansible
@@ -79,6 +79,12 @@ comms:
     checkouts (agent-runner.yml came from ada-ocb) can; [idle-qa-and-backups-idc] primer injected 8 lesson(s): no
     chaba-audit.service/ch; Dispatch host mn01 has no ansible-playbook; tony-dell is the working controller ; Dispatch
     host mn01 has no ansible-playbook; tony-dell is the '
+- at: 2026-12-05 16:10
+  from: devin
+  text: 'Dispatch running. Decision: Option A (retire). Rationale — this exact playbook already caused a production
+    incident (untracked ada-ocb copy overwrote canonical runner-agent install on idc02, 216/GROUP, 2026-11-26);
+    finishing it would create a second converge path against the scheduled checksum-gated deploy-runner-agent.yml.
+    Deleting file + updating live SSOT owner notes.'
 action:
   type: dispatch
   status: running
