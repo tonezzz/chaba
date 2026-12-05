@@ -1,0 +1,59 @@
+id: fs-catalog-phase-2-system-dirs-var-opt-e-0ca2c0
+title: 'fs-catalog phase-2: system dirs (/var /opt /etc) + depth-3 .config/.cache whales + data-tier tagging'
+column: backlog
+updated: 2026-12-05 13:19
+priority: medium
+tags:
+- ansible
+- audit
+- dispatch
+spec: 'FS-CATALOG PHASE-2 — extend home-catalog (AUD-1787, done) beyond /home/tony depth-2. Same collector->playbook->ssot.jobs.yml->reports/
+  pattern; MODIFY scripts/ops/home-catalog.py (or sibling fs-catalog.py if cleaner) rather than a parallel system.
+
+
+  VERIFIED GAPS (2026-12-05 survey):
+
+  - idc03 ~/.config = 90G but depth-2 shows it as ONE blob; actual: .config/containers = 86G of podman quadlet storage
+  (mddb-ops 74G incl. the 62G precompact file pending MEM-1795, mddb 11G, mddb-cms 1.9G). These are DECLARED DATA
+  TIERS, not residue — catalog must tag them never-touch or phase-2 tidy will flag 86G of ''config''.
+
+  - tony-omen /var = 17G: snapd 4.3G, waydroid 3.2G, /var/log 4.2G, /var/tmp 3.4G (persistent tmp!), kdump 449M.
+  /var/tmp 3.4G is suspicious — catalog + age-profile it.
+
+  - idc03 /var/log = 3.8G of 4.4G total /var — journal/logrotate drift check worth a stat.
+
+  - omen /opt = 533M, /etc tiny everywhere (<20M), /root near-empty — catalog confirms rather than assumes.
+
+
+  SCOPE:
+
+  1. System dirs per host: /etc /var /opt /srv /usr/local /root + /home/* (all users) at depth-1, depth-2 for /var/{lib,log,cache,tmp}
+  and /opt.
+
+  2. Depth-3 for the known whales only: ~/.config/{containers,systemd,secrets,dell-lane-configs,mn-ha-dev} and ~/.cache
+  top-10 — NOT full-depth recursion (cost).
+
+  3. Data-tier tagging: classify each top entry against ssot data-tier declarations + known patterns (mddb-backups*,
+  restic*, media-corpus, models/, .config/containers/mddb*, checkouts/) => tier: declared-data|cache|app-data|residue-candidate.
+  The tidy phase keys off this.
+
+  4. Stats: per-host totals + growth tracking — append stats.jsonl like process-catalog so week-over-week deltas
+  surface (omen disk was 83% full; catch the next one early).
+
+
+  CONSTRAINTS: read-only; no deletion; macOS paths differ (skip /var/lib/snapd etc gracefully); report via board-api;
+  job stays weekly alongside home-catalog (same timer OK if collector merges).'
+action:
+  type: dispatch
+  status: queued
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-05 13:19
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-05 13:19
+  from: devin
+  text: card captured via board-api
+ref: AUD-1800
