@@ -1,7 +1,7 @@
 id: ssot-audit-hosts-yml-catch-up-expected-s-8826b4
 title: ssot.audit.hosts.yml catch-up — expected_services drift both directions (fleet audit 2026-12-02)
 column: doing
-updated: 2026-12-05 07:09
+updated: 2026-12-05 07:18
 priority: medium
 tags:
 - ansible
@@ -61,6 +61,13 @@ comms:
 - at: 2026-12-05 07:09
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-05 07:18
+  from: devin
+  text: 'progress: verified all deltas live. gh-radar already fixed by d6abdfb1b40 (type:oneshot, 12-04) — no change
+    needed. Editing ssot.audit.hosts.yml now: remove idc02 timer-health-converge + idc03 chaba-review-digest expectations,
+    add legit timers (dell x3 active + 2 retired->absent, idc03 nlm-queue-watch+opencode-models-sync, con01 opencode-models-sync,
+    macbook kk-external-backup). Host drift found: idc03 jevos.service crash-looping (OOM, Restart=on-failure, enabled
+    — consumers all target idc02:801'
 action:
   type: dispatch
   status: running
