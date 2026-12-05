@@ -122,6 +122,13 @@ CONVERGES = [
     # daemon-reload + enable — never restarts. Codified 2026-12-05.
     ("playbooks/idc02-jev-services.yml", "idc02",
      "idc02_jev_services_apply"),
+    # jevos-service.yml converges jevos.service on idc03 (the unit whose
+    # header always claimed this playbook managed it — the original was
+    # never committed). Copy + daemon-reload + enable — never restarts.
+    # Recreated 2026-12-05 with the tailnet-IP ExecStart (card
+    # jevos-authority-flip-idc03-prep).
+    ("playbooks/jevos-service.yml", "idc03",
+     "jevos_service_apply"),
     ("playbooks/tony-dell-base.yml", "tony-dell", "tony_dell_base_apply"),
     ("playbooks/idc03-base.yml", "idc03", "idc03_base_apply"),
     ("playbooks/idc02-base.yml", "idc02", "idc02_base_apply"),
