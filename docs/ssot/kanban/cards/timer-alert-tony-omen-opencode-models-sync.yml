@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-opencode-models-sync
 title: Timer opencode-models-sync on tony-omen failing
-column: backlog
-updated: 2026-12-05 13:58
+column: done
+updated: 2026-12-05 14:02
 priority: high
 tags:
 - timer-alert
@@ -47,8 +47,19 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-omen apply=True check=False rc=2 dur=10s git=72730a7f3bb
     host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 14:02
+  from: devin
+  text: 'FIXED + VERIFIED 2026-12-05 13:58 ICT: omen''s ~/.config/opencode/opencode.json lost its providers.litellm
+    block in the 2026-12-02 migration (v1 provider.litellm -> v2 providers.litellm). Restored the block verbatim
+    from omen''s own opencode-serve config (backup opencode.json.bak-litellm-block-20261205-135751); sync re-run
+    Result=success, map_written clean. Closing.'
+- at: 2026-12-05 14:02
+  from: devin
+  text: closed by devin
 spec: Investigate the failure of the `opencode-models-sync.service` timer on the `tony-omen` host, which exited
   with an error code during its last run on 12-03 17:49. Access the host `tony-omen` and run `journalctl --user
   -u opencode-models-sync.service` to inspect the logs, identify the root cause of the failure, and resolve the
   underlying issue. The done-condition is verified when `opencode-models-sync.service` successfully executes without
   error and reports a clean run status in the system journal.
+action:
+  status: done
