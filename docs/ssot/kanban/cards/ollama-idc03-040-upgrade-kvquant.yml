@@ -1,7 +1,7 @@
 id: ollama-idc03-040-upgrade-kvquant
 title: 'Ollama follow-ups: idc03 0.35.1→0.40.x upgrade + KV-quant A/B'
 column: doing
-updated: 2026-12-05 07:35
+updated: 2026-12-05 07:37
 brief: 'Run the two flagged-off items from BEN-1734''s report: upgrade idc03 ollama to 0.40.x via ollama_tune_upgrade,
   then A/B OLLAMA_KV_CACHE_TYPE=q8_0 on idc03 only.'
 priority: medium
@@ -90,5 +90,12 @@ comms:
     RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, rea; [ollama-fleet-tune-bench-ansible] Gated apply COMPLETE on
     all 4 hosts, verify gr; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [ansible-mcp-verify-alert]
     LIVE VERIFY 2026-11-27 ~15:20 (idc'
+- at: 2026-12-05 07:37
+  from: devin
+  text: 'Dispatch picked up (2026-12-05 ~07:40). Verified item 1 already done: idc03 /api/version=0.40.21, env NUM_PARALLEL=2/KEEP_ALIVE=30m/MAX_LOADED_MODELS=3
+    live in container, no KV keys. Starting item 2 KV-quant A/B. Plan: bench kv-OFF on 0.40.21 first (this is also
+    the post-upgrade bench that was aborted 12-04), then apply -e ollama_tune_kv_quant=true, re-bench, keep or revert
+    on decode delta. Note: idc03 load/core ~1.9, swap ~full — numbers will be contention-bound like 12-04; A/B is
+    same-window c'
 claim:
   since: 2026-12-05 07:34
