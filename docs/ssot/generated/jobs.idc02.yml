@@ -5,6 +5,26 @@ jobs:
   - id: ada-nest-heartbeat-idc02
     schedule: "every 5m"
     dispatch: "systemd"
+  - id: ada-ocb-bridge-sync
+    schedule: "*-*-* *:0/15:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ada-ocb-eval
+    schedule: "*-*-* 0/6:20:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: ansible-audit-board
+    schedule: "*-*-* 06:30:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
+  - id: ansible-repo-sync-recover
+    schedule: "Sun *-*-* 07:00:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
+  - id: ansible-repo-sync-report
+    schedule: "*-*-* 06:45:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: chaba-capture-harvest
     schedule: "*-*-* 05:30:00"
     dispatch: "systemd"
@@ -12,24 +32,85 @@ jobs:
   - id: chaba-host-loads
     schedule: "every 5min"
     dispatch: "systemd"
-  - id: embed-lane-banks
-    schedule: "every 1d"
-    dispatch: "systemd"
-  - id: job-health-sweep
+  - id: chaba-repo-sync
     schedule: "hourly"
     dispatch: "systemd"
     persistent: true
+  - id: dispatch-wt-clean
+    schedule: "Sun *-*-* 04:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: embed-lane-banks
+    schedule: "every 1h"
+    dispatch: "systemd"
+  - id: fleet-restic-backup
+    schedule: "*-*-* 04:45:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: free-models-feed
+    schedule: "*-*-* 07:50:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
+  - id: fs-catalog
+    schedule: "Sun *-*-* 07:15:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
+  - id: gdrive-backup
+    schedule: "*-*-* 04:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: home-catalog
+    schedule: "Sun *-*-* 06:00:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
+  - id: jev-lane-probe
+    schedule: "hourly"
+    dispatch: "systemd"
+    persistent: true
+  - id: job-health-sweep
+    schedule: "*-*-* *:23:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: kk-mac-model-status
+    schedule: "every 1min"
+    dispatch: "systemd"
   - id: log-shipper
-    schedule: "every 1h"
+    schedule: "*-*-* *:25:00"
     dispatch: "systemd"
+    persistent: true
   - id: log-shipper-severe
-    schedule: "every 1h"
+    schedule: "*-*-* *:32:00"
     dispatch: "systemd"
+    persistent: true
   - id: opencode-models-sync
     schedule: "*-*-* *:37:00"
     dispatch: "systemd"
     persistent: true
+  - id: opencode-models-verify
+    schedule: "*:*:20:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: opencode-models-verify-publish
+    schedule: "*-*-* 06:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: process-catalog
+    schedule: "*-*-* 06:30:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: retry-storm-watch
     schedule: "every 10min"
+    dispatch: "systemd"
+    persistent: true
+  - id: runner-tools-converge
+    schedule: "0/2:05:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: web-srv-sync
+    schedule: "*:0/15:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: wp-watch
+    schedule: "every 5min"
     dispatch: "systemd"
     persistent: true

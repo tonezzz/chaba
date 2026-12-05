@@ -1,0 +1,78 @@
+title: ssot.jobs.yml -> rendered systemd units drift gate
+subtitle: Card jobs-render-drift-gate-wiring / OPS-1813 — closes the last uncovered SSOT->artifact mirror after the inventory-parity gate
+card: jobs-render-drift-gate-wiring
+date: 2026-12-05
+host: fleet
+status: done-gate-live-drift-open
+refs:
+  - OPS-1813
+  - OPS-1803 (parent — ansible-ssot-parity-loader-gates)
+  - AUD-1673 (jobs-derived expected_services merge)
+
+summary: >
+  Gap verified real, then closed. What already covered what:
+  audit-fleet-services.yml (AUD-1673 merged expected_services) gates
+  PRESENCE/STATE — expected timers active, oneshot unit files exist and
+  unmasked, unexpected running units, failed units — but never reads
+  unit bytes, so OnCalendar/ExecStart drift inside an installed unit is
+  invisible. gate.jobs-render inside scripts/ci-standard.sh diffs
+  committed systemd/generated/ vs a fresh render, but ci-standard is a
+  manual pre-push gate — nothing scheduled ran it. ssot.quality.yml
+  audit.jobs-drift was declared with runner: "TODO —
+  standardization-audit". New scripts/ops/jobs-render-drift.py is wired
+  as phase-1 of scripts/ops/ansible-audit-board.sh (the canonical daily
+  lane, ssot.jobs.yml job ansible-audit-board on idc02 06:30
+  Asia/Bangkok) — read-only, nonzero exit on FAIL like phase-0.
+
+coverage_map: >
+  manifest validity — render-jobs.py --check semantics (this gate,
+  daily) + ci-standard gate.jobs-render (manual pre-push).
+  committed systemd/generated/<host>/ file-set+bytes — this gate (daily)
+  + ci-standard 3b (manual).
+  committed docs/ssot/generated/jobs.<host>.yml catalog — this gate
+  (daily); previously ungated entirely.
+  installed unit PRESENCE/ACTIVE-STATE vs expected_services —
+  audit-fleet-services (AUD-1673), unchanged; this gate reports missing
+  files as WARN to avoid double-failing.
+  installed unit CONTENT (ExecStart/OnCalendar/Description bytes) —
+  this gate only (daily, BatchMode ssh probe of
+  ~/.config/systemd/user, marker-matched rendered units + chaba-jobs.*).
+  orphan rendered unit files (job removed/disabled/host-moved, file
+  left behind) — this gate only.
+  ~/.ssh/config vs inventory — playbooks/ssh-mesh-verify.yml (already
+  gated, untouched).
+
+first_run_findings_2026-12-05: >
+  Repo side caught live drift on master: commit d5ded958c34 (timer-
+  catalog batch-3) added 13 idc03 ada-* jobs without re-rendering —
+  fixed in this branch by re-running render-jobs.py +
+  render-jobs-catalog.py (32 new systemd/generated/idc03 units,
+  jobs.macbook.yml catalog added, 6 catalogs refreshed). Host side found
+  15 genuine FAILs needing host mutation (out of scope here, carded
+  separately): orphan chaba-jobs.{service,timer} on idc03 (dispatcher
+  fully migrated — zero dispatch:dispatcher jobs remain in the
+  manifest); orphan devin-cli-summaries-prune + flood-alert units on
+  tony_omen; content drift on devin-summaries-sync.service (omen —
+  installed ExecStart carries extra --max-writes/--write-delay args),
+  devin-taskdir-prune.service (omen/mn01/macbook — installed units carry
+  a ConditionPathExists the manifest does not declare), and
+  opencode-models-verify.service (omen+dell — installed Description uses
+  ASCII '-' where the renderer emits '—'). 69 WARNs are declared-but-
+  not-installed units already gated by audit-fleet-services, plus
+  unreachable idc01 (retired) and con01-self-ssh (works from the idc02
+  controller — verified).
+
+changes:
+  - scripts/ops/jobs-render-drift.py (new — repo artifact diff + per-host installed-unit byte diff)
+  - scripts/ops/ansible-audit-board.sh (phase-1 wiring)
+  - docs/ssot/infrastructure/ssot.quality.yml (audit.jobs-drift runner TODO -> live lane)
+  - docs/ssot/infrastructure/ssot.jobs.yml (ansible-audit-board note documents phase-0/1)
+  - systemd/generated/idc03/* (32 units — drift repair for batch-3 jobs)
+  - docs/ssot/generated/jobs.*.yml (catalog refresh + jobs.macbook.yml)
+
+verify: >
+  python3 scripts/ops/jobs-render-drift.py --repo-only  (expect 0 fail)
+  python3 scripts/ops/jobs-render-drift.py               (host probes;
+    FAIL = real installed-unit drift until the remediation card lands)
+  bash scripts/ops/ansible-audit-board.sh                (phase-1 runs
+    between parity and the playbook loop; nonzero fails the unit)

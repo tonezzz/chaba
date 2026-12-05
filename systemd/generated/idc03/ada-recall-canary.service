@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly Ada memory-bank recall canary (known-answer questions) (job:ada-recall-canary, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 scripts/ada/recall-canary.py
+WorkingDirectory=%h/CascadeProjects/chaba
+Environment="ADA_MEMORY_BANKS_FILE=%h/.config/ada/memory-banks.json"
+Environment="ADA_INSTANCE_ID=tony"

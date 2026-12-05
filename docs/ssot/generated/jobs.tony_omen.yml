@@ -2,11 +2,19 @@ title: Scheduled jobs — tony_omen
 generated: true  # DO NOT EDIT — rendered by scripts/render-jobs-catalog.py from ssot.jobs.yml
 source: docs/ssot/infrastructure/ssot.jobs.yml
 jobs:
+  - id: ada-market-report
+    schedule: "*-*-* 06:45:00"
+    dispatch: "systemd"
+    persistent: true
   - id: ada-nest-heartbeat-tony-omen
     schedule: "every 5m"
     dispatch: "systemd"
   - id: ada-pi-orch-bench
     schedule: "Mon *-*-* 04:30"
+    dispatch: "systemd"
+    persistent: true
+  - id: arp-inventory-scan
+    schedule: "*-*-* 04:00:00"
     dispatch: "systemd"
     persistent: true
   - id: cam-frame-refresh
@@ -16,7 +24,19 @@ jobs:
     schedule: "*-*-* 03:30:00"
     dispatch: "systemd"
     persistent: true
+  - id: chaba-render-memory
+    schedule: "*:0/15"
+    dispatch: "systemd"
+    persistent: true
+  - id: chaba-repo-sync
+    schedule: "hourly"
+    dispatch: "systemd"
+    persistent: true
   - id: device-telemetry
+    schedule: "*:0/5"
+    dispatch: "systemd"
+    persistent: true
+  - id: devin-dispatch-watch
     schedule: "*:0/5"
     dispatch: "systemd"
     persistent: true
@@ -28,28 +48,69 @@ jobs:
     schedule: "*-*-* *:45:00"
     dispatch: "systemd"
     persistent: true
+  - id: devin-taskdir-prune
+    schedule: "*-*-* 04:40:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: devin-watchdog
+    schedule: "*:0/10"
+    dispatch: "systemd"
+    persistent: true
+  - id: dispatch-wt-clean
+    schedule: "Sun *-*-* 04:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: fleet-restic-backup
+    schedule: "*-*-* 05:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: gh-radar
+    schedule: "*-*-* 07:20:00"
+    dispatch: "systemd"
+    persistent: true
   - id: ha-config-backup
     schedule: "*-*-* 03:30:00"
     dispatch: "systemd"
     persistent: true
   - id: log-shipper
-    schedule: "every 1h"
+    schedule: "*-*-* *:15:00"
     dispatch: "systemd"
+    persistent: true
   - id: log-shipper-severe
-    schedule: "every 1h"
+    schedule: "*-*-* *:22:00"
     dispatch: "systemd"
+    persistent: true
   - id: model-bench
     schedule: "Sun *-*-* 05:15"
+    dispatch: "systemd"
+    persistent: true
+  - id: open-jev-reclaim
+    schedule: "*-*-* 04:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: opencode-models-sync
+    schedule: "*-*-* *:49:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: opencode-models-verify
+    schedule: "*:*:36:00"
     dispatch: "systemd"
     persistent: true
   - id: retry-storm-watch
     schedule: "every 10min"
     dispatch: "systemd"
     persistent: true
+  - id: runner-tools-converge
+    schedule: "0/2:05:00"
+    dispatch: "systemd"
+    persistent: true
   - id: session-audit
     schedule: "*-*-* 05:30:00"
     dispatch: "systemd"
     persistent: true
+  - id: staleness-sentinel
+    schedule: "every 10min"
+    dispatch: "systemd"
   - id: telemetry-ha-push
     schedule: "*:0/5"
     dispatch: "systemd"

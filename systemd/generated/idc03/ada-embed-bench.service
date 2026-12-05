@@ -1,0 +1,11 @@
+[Unit]
+Description=Embedding benchmark — Gemini vs OpenRouter (weekly) (job:ada-embed-bench, rendered from ssot.jobs.yml — do not edit)
+After=network-online.target mddb.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/python3 scripts/ada/embed-bench.py --publish
+WorkingDirectory=%h/CascadeProjects/chaba
+EnvironmentFile=%h/.config/secrets/mddb-gemini.env
+EnvironmentFile=%h/.config/secrets/openrouter.env
