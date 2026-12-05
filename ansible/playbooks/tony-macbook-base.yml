@@ -24,6 +24,11 @@
 #   ~/.local/bin/macbook-day-awake.sh            -> copy of
 #     scripts/ops/macbook-day-awake.sh (verified identical 2026-12-01)
 #   ~/.config/autostart/macbook-day-awake.desktop-> XFCE autostart entry
+#   ~/.local/bin/{devin-desktop-watchdog.sh,lid-blank-watch,
+#     sidecar-collector} -> local-bin census codify set 2026-12-05 (card
+#     local-bin-census-inventory-local-bin-fle-68ebd7); watchdog deploys
+#     from scripts/devin/ (repo-canonical), the other two from
+#     files/tony-macbook/local-bin/.
 #
 # Deliberately NOT touched:
 #   * systemd-logind is never restarted — a drop-in only takes effect on
@@ -59,6 +64,16 @@
       - /etc/sudoers.d/ansible-reboot
       - /etc/systemd/logind.conf.d/headless-crd.conf
       - /etc/systemd/logind.conf.d/hibernate.conf
+    # tony-owned ~/.local/bin scripts referenced by declared units —
+    # local-bin census codify set 2026-12-05 (card
+    # local-bin-census-inventory-local-bin-fle-68ebd7):
+    # lid-blank-watch + sidecar-collector are declared in
+    # ssot.audit.hosts.yml expected_services. devin-desktop-watchdog.sh
+    # deploys from scripts/devin/ below (repo-canonical — the live
+    # macbook copy had drifted stale vs tony-dell/tony-omen).
+    mb_userbin_scripts:
+      - lid-blank-watch
+      - sidecar-collector
 
   tasks:
     - name: Refuse unscoped or unexpected-host runs
@@ -164,6 +179,27 @@
         owner: tony
         group: tony
         mode: "0755"
+      when: tony_macbook_base_apply | bool
+
+    - name: Deploy devin-desktop-watchdog script (repo-canonical source)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../scripts/devin/devin-desktop-watchdog.sh"
+        dest: /home/tony/.local/bin/devin-desktop-watchdog.sh
+        owner: tony
+        group: tony
+        mode: "0755"
+      when: tony_macbook_base_apply | bool
+
+    - name: Deploy tony-owned ~/.local/bin census scripts
+      ansible.builtin.copy:
+        src: "{{ mb_files }}/local-bin/{{ item }}"
+        dest: "/home/tony/.local/bin/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0755"
+      loop: "{{ mb_userbin_scripts }}"
+      loop_control:
+        label: "{{ item }}"
       when: tony_macbook_base_apply | bool
 
     - name: Deploy macbook-day-awake XFCE autostart entry

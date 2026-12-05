@@ -216,6 +216,38 @@ def linux_services(host: str, ssh: bool) -> dict:
     oom_sys, _err_oom_sys, _ = run(
         "journalctl --since '-24 hours ago' --no-pager -o cat 2>/dev/null | grep -ciE 'oom-kill|OOM killer|Out of memory'"
     )
+    # ~/.local/bin census probe (local-bin drift guard, card
+    # local-bin-census-inventory-local-bin-fle-68ebd7): type + sha256
+    # (<=64MiB) + size + shebang for the unmanaged-script check in
+    # diff_against_ssot. Symlinks emit their target, never followed.
+    local_bin, _err_lb, _ = run(
+        "cd ~/.local/bin 2>/dev/null && for f in *; do "
+        "[ -e \"$f\" ] || [ -L \"$f\" ] || continue; "
+        "if [ -L \"$f\" ]; then printf 'L|%s|%s\\n' \"$f\" \"$(readlink \"$f\")\"; "
+        "elif [ -f \"$f\" ]; then "
+        "sz=$(stat -c%s \"$f\"); "
+        "if [ \"$sz\" -lt 67108864 ]; then h=$(sha256sum \"$f\" | cut -d' ' -f1); "
+        "else h=-; fi; "
+        "if [ \"$(head -c2 \"$f\" 2>/dev/null)\" = '#!' ]; then "
+        "sb=$(head -1 \"$f\" | cut -c1-200); else sb=-; fi; "
+        "printf 'F|%s|%s|%s|%s\\n' \"$f\" \"$h\" \"$sz\" \"$sb\"; fi; done"
+    )
+    # Unit->script refs: which ~/.local/bin basenames each on-disk unit
+    # file (user + system) points at. The drift guard intersects these
+    # with the host's declared expected_services — catches scripts like
+    # sidecar-collector whose unit is declared in ssot.audit.hosts.yml
+    # but has no ssot.jobs/services ExecStart trail.
+    local_bin_refs, _err_lbr, _ = run(
+        "for d in ~/.config/systemd/user /etc/systemd/system; do "
+        "[ -d \"$d\" ] || continue; "
+        "for u in \"$d\"/*.service \"$d\"/*.timer \"$d\"/*.path; do "
+        "[ -f \"$u\" ] || continue; "
+        "un=$(basename \"$u\"); "
+        "grep -oE '/\\.local/bin/[^ ]+' \"$u\" 2>/dev/null | "
+        "while read -r p; do printf 'R|%s|%s\\n' "
+        "\"$(basename \"$p\")\" \"$un\"; done; "
+        "done; done | sort -u"
+    )
 
     return {
         "active_user_services": _parse_kv(active),
@@ -230,7 +262,59 @@ def linux_services(host: str, ssh: bool) -> dict:
         "load": _parse_uptime(uptime),
         "uptime": _raw_uptime(uptime),
         "top_processes": _parse_ps(ps),
+        "local_bin": _parse_local_bin(local_bin),
+        "local_bin_unit_refs": _parse_local_bin_refs(local_bin_refs),
     }
+
+
+def _parse_local_bin(text: str) -> dict:
+    """Parse the ~/.local/bin probe dump -> {name: entry}.
+
+    Lines: 'L|name|target' for symlinks, 'F|name|sha256|size|shebang'
+    for regular files (sha256 is '-' when the file exceeded the 64MiB
+    probe cap). shebang keeps everything after the 4th '|' verbatim.
+    """
+    out = {}
+    for line in (text or "").splitlines():
+        if line.startswith("L|"):
+            parts = line.split("|", 2)
+            if len(parts) == 3 and parts[1]:
+                out[parts[1]] = {"type": "link",
+                                 "link_target": parts[2],
+                                 "size": None, "sha256": None,
+                                 "shebang": None}
+        elif line.startswith("F|"):
+            parts = line.split("|", 4)
+            if len(parts) < 5:
+                continue
+            _, name, sha, size, sb = parts
+            try:
+                sz = int(size)
+            except ValueError:
+                sz = None
+            out[name] = {"type": "file",
+                         "sha256": None if sha in ("-", "") else sha,
+                         "size": sz,
+                         "shebang": sb if sb.startswith("#!") else None}
+    return out
+
+
+def _parse_local_bin_refs(text: str) -> dict:
+    """Parse the unit->script probe -> {script_name: [unit_name, ...]}.
+
+    Lines: 'R|script|unit' (one per unit file / script basename pair,
+    already deduped by sort -u on the remote side).
+    """
+    out = {}
+    for line in (text or "").splitlines():
+        if not line.startswith("R|"):
+            continue
+        parts = line.split("|", 2)
+        if len(parts) == 3 and parts[1] and parts[2]:
+            units = out.setdefault(parts[1], [])
+            if parts[2] not in units:
+                units.append(parts[2])
+    return out
 
 
 # One remote pass that enumerates the launchd surface an unprivileged
@@ -823,7 +907,89 @@ def diff_against_ssot(host: str, observed: dict, ssot_path: Path) -> list[str]:
             f"(user={oom_user_n}, system={oom_sys_n}, tolerance={oom_tolerance})"
         )
 
+    # local-bin drift guard (card local-bin-census-...-68ebd7, phase 3):
+    # a ~/.local/bin script referenced by a declared unit/job but absent
+    # from ansible/files, not repo-synced and not tool-installed is an
+    # unmanaged straggler — the OPS-1788 class this census exists to kill.
+    if HOSTS.get(host, {}).get("os") == "linux" and \
+            observed.get("local_bin"):
+        deltas.extend(_local_bin_drift(
+            host, observed["local_bin"],
+            observed.get("local_bin_unit_refs") or {},
+            expected_names))
+
     return deltas
+
+
+_LOCAL_BIN_MOD = None
+
+
+def _local_bin_report_mod():
+    """Lazy import of scripts/ops/local-bin-census-report.py (dash-named
+    -> importlib, same pattern as _render_jobs_mod). Owns the
+    managed_by/referenced_by classification so audit and the weekly
+    census agree on what 'unmanaged' means."""
+    global _LOCAL_BIN_MOD
+    if _LOCAL_BIN_MOD is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "local_bin_census_report",
+            REPO_ROOT / "scripts" / "ops" / "local-bin-census-report.py")
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["local_bin_census_report"] = mod
+        spec.loader.exec_module(mod)
+        _LOCAL_BIN_MOD = mod
+    return _LOCAL_BIN_MOD
+
+
+_LOCAL_BIN_CTX = None
+
+
+def _local_bin_ctx():
+    """Shared RepoContext — the repo indexes are built once per audit
+    run, not once per host."""
+    global _LOCAL_BIN_CTX
+    if _LOCAL_BIN_CTX is None:
+        _LOCAL_BIN_CTX = _local_bin_report_mod().RepoContext(REPO_ROOT)
+    return _LOCAL_BIN_CTX
+
+
+def _local_bin_drift(host: str, local_bin: dict, unit_refs: dict,
+                     declared_units: set) -> list[str]:
+    try:
+        lbr = _local_bin_report_mod()
+        ctx = _local_bin_ctx()
+    except Exception as e:
+        return [f"local-bin drift check skipped ({e})"]
+    out = []
+    for name, e in sorted(local_bin.items()):
+        entry = {"name": name, "type": e.get("type") or "file",
+                 "size": e.get("size"), "mtime": None, "mode": None,
+                 "sha256": e.get("sha256"),
+                 "link_target": e.get("link_target"),
+                 "shebang": e.get("shebang")}
+        refs = lbr.referenced_by(ctx, host, name)
+        # Live unit evidence: on-disk unit files naming this script,
+        # intersected with the host's declared expected_services. Covers
+        # declared user units that have no ssot.jobs/services ExecStart
+        # trail (e.g. sidecar-collector.service).
+        live_declared = sorted(
+            u for u in (unit_refs.get(name) or []) if u in declared_units)
+        refs = refs + [f"unit:{u}" for u in live_declared]
+        if not refs:
+            continue
+        try:
+            managed = lbr.classify(ctx, host, dict(entry))["managed_by"]
+        except Exception:
+            managed = "host-local"
+        if managed == "host-local":
+            out.append(
+                f"Unmanaged local-bin script referenced by declared "
+                f"unit: ~/.local/bin/{name} ({', '.join(refs[:3])}) — "
+                "not in ansible/files, not repo-synced, not "
+                "tool-installed; codify into ansible/files/<host>/"
+                "local-bin/ + *-base.yml deploy or document the owner")
+    return out
 
 
 # ---------------------------------------------------------- kanban cards

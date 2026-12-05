@@ -1,0 +1,189 @@
+---
+# local-bin-census.yml — weekly read-only fleet ~/.local/bin census.
+#
+# Card local-bin-census-inventory-local-bin-fle-68ebd7 (OPS-1788 pattern
+# extension, Tony request via dispatch 2026-12-05). Sibling of
+# home-catalog.yml / process-catalog.yml — same collector -> playbook ->
+# reports/ pattern.
+#
+# Per host, scripts/ops/local-bin-census.py emits JSON: every entry in
+# ~/.local/bin {name, type (file|link|dir|other), size, mtime, mode,
+# sha256 (<=64MiB files), link_target, shebang} plus unit_refs — which
+# systemd unit files reference each script (live evidence only; raw
+# cmdlines never leave the host).
+#
+# The play gathers per-host JSON to reports/local-bin/raw/<host>.json on
+# the controller, then runs scripts/ops/local-bin-census-report.py ONCE
+# (delegate_to:localhost): it classifies managed_by (ansible-files |
+# playbook-ref | repo-sync | tool-installed | host-local) and
+# referenced_by (ssot.jobs.yml exec, systemd/generated ExecStart,
+# ssot.services.yml) against the repo SSOT, writes latest.json +
+# <host>-<date>.json + digest-<date>.md + stats.jsonl, and
+# (board_notify=true) upserts the ada-cms-pages report
+# `local-bin-census` via board-api /report.
+#
+# Read-only audit: `--check --diff` still runs the collector but skips
+# the report writes, same contract as process-catalog.yml.
+# Unreachable hosts are recorded as {unreachable: true}, not failed.
+# become:false — every target scans its own $HOME as ansible_user.
+#
+# Controller self-detect copied from process-catalog.yml: the playbook
+# matches the machine it runs on against the inventory and gives that
+# host ansible_connection=local — ssh-to-self over the tailnet IP has
+# no key path (OPS-0019). Override with -e self_host=<name>.
+#
+#   ansible-playbook playbooks/local-bin-census.yml
+#   ansible-playbook playbooks/local-bin-census.yml --check --diff
+#   ansible-playbook playbooks/local-bin-census.yml --limit idc03
+#   ansible-playbook playbooks/local-bin-census.yml -e board_notify=true
+#
+# Artifacts: reports/local-bin/{latest.json,stats.jsonl,
+#            digest-<date>.md,<host>-<date>.json,raw/<host>.json}
+#
+# Layout: ONE play, like process-catalog — a dedicated `hosts: localhost`
+# play would be filtered out by --limit, so controller-side writes are
+# delegate_to:localhost + run_once tasks at the end.
+
+- name: Local-bin census — read-only fleet ~/.local/bin survey
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+
+  vars:
+    audited_hosts: >-
+      {{ groups['all']
+         | difference(groups['macos'] | default([]))
+         | difference(groups['disabled'] | default([]))
+         | sort }}
+    # Controller identity candidates: all local IPs + host names. Lookups
+    # run on the controller (not the target), need no facts, and survive
+    # missing commands on non-Linux controllers.
+    controller_idents: >-
+      {{ (lookup('ansible.builtin.pipe', 'hostname -I', errors='ignore')
+          | default('')).split()
+         + [lookup('ansible.builtin.pipe', 'hostname', errors='ignore')
+            | default(''),
+            lookup('ansible.builtin.pipe', 'hostname -f', errors='ignore')
+            | default('')]
+         | select('truthy') | unique | list }}
+    controller_self: >-
+      {{ self_host | default(
+          ((hostvars | dict2items
+            | selectattr('key', 'in', audited_hosts)
+            | selectattr('value.ansible_host', 'defined')
+            | selectattr('value.ansible_host', 'in', controller_idents)
+            | map(attribute='key') | list)
+           + (audited_hosts | select('in', controller_idents) | list))
+          | unique | sort | first | default(''), true) }}
+    catalog_out: "{{ playbook_dir }}/../../reports/local-bin"
+    catalog_script: "{{ playbook_dir }}/../../scripts/ops/local-bin-census.py"
+    report_script: "{{ playbook_dir }}/../../scripts/ops/local-bin-census-report.py"
+    repo_root: "{{ playbook_dir }}/../.."
+    run_date: "{{ now().strftime('%Y-%m-%d') }}"
+    board_notify: false
+
+  pre_tasks:
+    - name: Report controller detection
+      ansible.builtin.debug:
+        msg: >-
+          controller_self={{ controller_self or 'none' }}
+          {%- if controller_self %} (probes itself locally)
+          {%- else %} (controller not in inventory — all hosts use ssh)
+          {%- endif %}
+      run_once: true
+
+    - name: Probe the controller locally — ssh to its own tailnet IP has no key path
+      ansible.builtin.set_fact:
+        ansible_connection: local
+      when: inventory_hostname == controller_self
+
+  tasks:
+    - name: Stage the collector on the remote (tmp only; cleaned by ansible)
+      ansible.builtin.copy:
+        src: "{{ catalog_script }}"
+        dest: "/tmp/local-bin-census-{{ inventory_hostname }}.py"
+        mode: "0755"
+      check_mode: no
+      ignore_unreachable: true
+
+    - name: Run local-bin-census collector (read-only; also runs under --check)
+      ansible.builtin.shell: |
+        python3 "/tmp/local-bin-census-{{ inventory_hostname }}.py"
+      register: local_bin_census_raw
+      changed_when: false
+      failed_when: false
+      check_mode: no
+      ignore_unreachable: true
+
+    - name: Parse collector output
+      ansible.builtin.set_fact:
+        local_bin_census: >-
+          {{ (local_bin_census_raw.stdout | default('') | from_json)
+             if (local_bin_census_raw.stdout | default('') | length > 0)
+             else {'host': inventory_hostname, 'error':
+                   (local_bin_census_raw.stderr | default('no output'))[:400]} }}
+      when: local_bin_census_raw is defined
+      ignore_unreachable: true
+
+    # --- controller-side consolidation: runs once, delegated to localhost
+    # so --limit can't filter it out (same pattern as process-catalog) ---
+
+    - name: Ensure the report dirs exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ catalog_out }}"
+        - "{{ catalog_out }}/raw"
+      check_mode: no
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write expected-host list for the report script
+      ansible.builtin.copy:
+        dest: "{{ catalog_out }}/raw/_hosts.txt"
+        mode: "0644"
+        content: "{{ audited_hosts | join('\n') }}\n"
+      check_mode: no
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write per-host raw collector JSON
+      ansible.builtin.copy:
+        dest: "{{ catalog_out }}/raw/{{ item }}.json"
+        mode: "0644"
+        content: "{{ hostvars[item].local_bin_census | default({'host': item, 'unreachable': true}) | to_nice_json }}"
+      loop: "{{ audited_hosts }}"
+      loop_control:
+        label: "{{ item }}"
+      delegate_to: localhost
+      run_once: true
+
+    # No check_mode:no here — under --check this task is skipped entirely
+    # (shell has no check support), which is what we want: the collector
+    # still runs and per-host raw writes show as diffs, but consolidation
+    # (latest.json/digest/stats.jsonl/board post) only happens for real.
+    - name: Consolidate + classify + digest + stats.jsonl
+      ansible.builtin.shell: |
+        python3 "{{ report_script }}" --dir "{{ catalog_out }}" --repo "{{ repo_root }}" {{ '--board' if board_notify | bool else '' }}
+      register: local_bin_census_report
+      changed_when: false
+      failed_when: false
+      delegate_to: localhost
+      run_once: true
+
+    - name: Show report-script output
+      ansible.builtin.debug:
+        msg: "{{ '(consolidation skipped — check mode)' if local_bin_census_report is skipped else local_bin_census_report.stdout_lines }}"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Fail on report-script error
+      ansible.builtin.fail:
+        msg: "local-bin-census-report.py failed: {{ local_bin_census_report.stderr | default('') }}"
+      when:
+        - local_bin_census_report is defined
+        - local_bin_census_report.rc | default(0) != 0
+      delegate_to: localhost
+      run_once: true

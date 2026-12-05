@@ -17,6 +17,10 @@
 #     tony-omen, tony-dell 2026-12-01. Apply gated on vault
 #     ansible_become_password in host_vars/idc03/vault.yml.)
 #   /etc/sudoers.d/tony -> RETIRED (duplicate of 90-tony)
+#   ~/.local/bin/{rika-hmi-watch.sh,wp-heartbeat.py,yomi-backup.sh,
+#     sidecar-collector} -> tony-owned scripts referenced by declared
+#     units/jobs (local-bin census codify set 2026-12-05, card
+#     local-bin-census-inventory-local-bin-fle-68ebd7).
 #   ~/.local/bin + ~/.config/systemd/user junk sweep (*.bak* / *~)
 #
 # INCIDENT NOTE (2026-12-02): tony@idc03 was provisioned key-only with a
@@ -70,6 +74,16 @@
     idc03_junk_dirs:
       - /home/tony/.local/bin
       - /home/tony/.config/systemd/user
+    # tony-owned ~/.local/bin scripts referenced by declared units —
+    # local-bin census codify set 2026-12-05 (card
+    # local-bin-census-inventory-local-bin-fle-68ebd7): rika-hmi-watch.sh,
+    # wp-heartbeat.py, yomi-backup.sh are ssot.jobs.yml exec targets;
+    # sidecar-collector is invoked by the declared sidecar-collector.service.
+    idc03_userbin_scripts:
+      - rika-hmi-watch.sh
+      - wp-heartbeat.py
+      - yomi-backup.sh
+      - sidecar-collector
     idc03_unit_enable:
       mn-ha-quarantine.service: true
 
@@ -183,6 +197,18 @@
       loop: "{{ idc03_unit_enable | dict2items }}"
       loop_control:
         label: "{{ item.key }}"
+      when: idc03_base_apply | bool
+
+    - name: Deploy tony-owned ~/.local/bin scripts
+      ansible.builtin.copy:
+        src: "{{ idc03_files }}/local-bin/{{ item }}"
+        dest: "/home/tony/.local/bin/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0755"
+      loop: "{{ idc03_userbin_scripts }}"
+      loop_control:
+        label: "{{ item }}"
       when: idc03_base_apply | bool
 
     - name: Find leftover .bak/~ junk in user config dirs

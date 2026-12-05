@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Add a local file to a NotebookLM notebook, storing the original in Google Drive."""
+import argparse
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+
+import yaml
+
+RCLONE_REMOTE = os.environ.get("NOTEBOOKLM_RCLONE_REMOTE", "gdrive")
+DRIVE_NOTEBOOKS_ROOT = os.environ.get(
+    "NOTEBOOKLM_DRIVE_ROOT", f"{RCLONE_REMOTE}:notebooklm/chaba/notebooks"
+)
+LOCAL_NOTEBOOKS_DIR = pathlib.Path.home() / ".local" / "share" / "notebooklm" / "notebooks"
+
+
+def run(cmd, **kwargs):
+    return subprocess.run(cmd, text=True, capture_output=True, check=True, **kwargs)
+
+
+def rclone_lsjson(path):
+    out = run(["rclone", "lsjson", path, "--files-only"]).stdout
+    return json.loads(out) if out else []
+
+
+def upload_to_drive(notebook_id, local_path, title):
+    local_path = pathlib.Path(local_path).expanduser().resolve()
+    ext = local_path.suffix.lower().lstrip(".")
+    drive_files_dir = f"{DRIVE_NOTEBOOKS_ROOT}/{notebook_id}/files"
+
+    run(["rclone", "mkdir", f"{DRIVE_NOTEBOOKS_ROOT}/{notebook_id}"])
+    run(["rclone", "mkdir", drive_files_dir])
+
+    if ext in ("docx", "pdf"):
+        drive_name = local_path.name
+        run(["rclone", "copyto", str(local_path), f"{drive_files_dir}/{drive_name}"])
+    else:
+        # Convert text-like files to .docx via Google Drive import
+        base = local_path.stem
+        with tempfile.NamedTemporaryFile(
+            suffix=".txt", prefix=f"{base}_", delete=False
+        ) as tmp:
+            tmp.write(local_path.read_bytes())
+            tmp_path = tmp.name
+        try:
+            drive_name = f"{base}.txt"
+            run([
+                "rclone", "copyto", tmp_path,
+                f"{drive_files_dir}/{drive_name}",
+                "--drive-import-formats", "txt",
+                "--drive-allow-import-name-change",
+            ])
+        finally:
+            os.unlink(tmp_path)
+        # rclone converts .txt to .docx with same basename
+        drive_name = f"{base}.docx"
+
+    for _ in range(5):
+        rows = rclone_lsjson(drive_files_dir)
+        for row in rows:
+            if row["Name"] == drive_name:
+                return row["ID"], drive_name
+        import time
+        time.sleep(2)
+    raise RuntimeError(f"Could not find uploaded {drive_name} in {drive_files_dir}")
+
+
+def nlm_drive_type(filename):
+    ext = pathlib.Path(filename).suffix.lower().lstrip(".")
+    return {"pdf": "pdf", "docx": "doc", "pptx": "slides", "xlsx": "sheets"}.get(ext, "doc")
+
+
+def add_to_notebook(notebook_id, file_id, title, doc_type):
+    cmd = [
+        "nlm", "source", "add", notebook_id,
+        "--drive", file_id,
+        "--title", title,
+        "--type", doc_type,
+        "--wait",
+    ]
+    out = run(cmd, timeout=600).stdout
+    m = re.search(r"Source ID:\s*(\S+)", out)
+    if not m:
+        raise RuntimeError(f"Could not parse source ID from nlm output:\n{out}")
+    return m.group(1)
+
+
+def write_manifest(notebook_id, title, source_id, drive_id, drive_name, original_path):
+    local_dir = LOCAL_NOTEBOOKS_DIR / notebook_id
+    local_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = local_dir / "manifest.yml"
+
+    manifest = {"notebook_id": notebook_id, "sources": []}
+    if manifest_path.exists():
+        with open(manifest_path) as f:
+            manifest = yaml.safe_load(f) or manifest
+
+    # de-duplicate by source_id
+    manifest["sources"] = [
+        s for s in manifest["sources"] if s.get("source_id") != source_id
+    ]
+    manifest["sources"].append({
+        "source_id": source_id,
+        "title": title,
+        "drive_id": drive_id,
+        "drive_filename": drive_name,
+        "original_path": str(original_path),
+        "nlm_type": nlm_drive_type(drive_name),
+        "added_at": datetime.now(timezone.utc).isoformat(),
+    })
+
+    with open(manifest_path, "w") as f:
+        yaml.safe_dump(manifest, f, sort_keys=False, allow_unicode=True)
+
+    # mirror manifest to the notebook's Drive folder
+    run(["rclone", "copyto", str(manifest_path),
+         f"{DRIVE_NOTEBOOKS_ROOT}/{notebook_id}/manifest.yml"])
+    return manifest_path
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Add a local file to a NotebookLM notebook via Google Drive storage.")
+    parser.add_argument("notebook_id")
+    parser.add_argument("local_file")
+    parser.add_argument("--title", "-t", default=None)
+    args = parser.parse_args()
+
+    local_path = pathlib.Path(args.local_file).expanduser().resolve()
+    title = args.title or local_path.name
+
+    print(f"[nlm-add] Uploading {local_path} to Drive for notebook {args.notebook_id}...")
+    drive_id, drive_name = upload_to_drive(args.notebook_id, local_path, title)
+    print(f"[nlm-add]   Drive file: {drive_name} ({drive_id})")
+
+    doc_type = nlm_drive_type(drive_name)
+    print(f"[nlm-add] Adding to NotebookLM as type '{doc_type}'...")
+    source_id = add_to_notebook(args.notebook_id, drive_id, title, doc_type)
+    print(f"[nlm-add]   NLM source: {source_id}")
+
+    manifest_path = write_manifest(
+        args.notebook_id, title, source_id, drive_id, drive_name, local_path
+    )
+    print(f"[nlm-add]   Manifest: {manifest_path}")
+
+
+if __name__ == "__main__":
+    main()
