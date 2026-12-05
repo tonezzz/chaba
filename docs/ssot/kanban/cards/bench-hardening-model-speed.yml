@@ -1,7 +1,7 @@
 id: bench-hardening-model-speed
 title: 'Bench hardening: server-side memory metrics + load-gate + apply-verify (BEN-1734 follow-up)'
 column: doing
-updated: 2026-12-05 09:48
+updated: 2026-12-05 09:52
 brief: 'Three gaps exposed by the SYS-1749 KV-quant A/B: bench JSONs record client RSS (useless), runs are contention-dominated
   with no load signal, and ollama-tune.yml skips verify in apply mode. Fix all three so the next A/B produces signal.'
 priority: medium
@@ -77,5 +77,11 @@ comms:
     primer injected 8 lesson(s): systemd drop-ins ; [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50
     +07 (read-only, c; `systemctl show -p Environment` does NOT reflect quadlet container env — verify ; line-chat-timeline''s
     live unit runs `~/.local/bin/` copy, not'
+- at: 2026-12-05 09:52
+  from: devin
+  text: 'dispatch started on tony-dell worktree. Plan: (1) cgroup memory.current/.peak/.swap.current sampler in
+    model-speed.py resolved via systemctl ControlGroup (per-target mem_cgroup/mem_unit/mem_ssh overrides, host_tag
+    ssh fallback), (2) loadavg+meminfo contention stamp + --max-load refuse/--allow-contended, (3) ollama-tune.yml
+    verify asserts enabled in apply mode. idc03 currently load~11 — will demo the gate live.'
 claim:
   since: 2026-12-05 09:48
