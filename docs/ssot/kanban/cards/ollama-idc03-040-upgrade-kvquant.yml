@@ -1,7 +1,7 @@
 id: ollama-idc03-040-upgrade-kvquant
 title: 'Ollama follow-ups: idc03 0.35.1→0.40.x upgrade + KV-quant A/B'
 column: backlog
-updated: 2026-12-05 07:25
+updated: 2026-12-05 07:28
 brief: 'Run the two flagged-off items from BEN-1734''s report: upgrade idc03 ollama to 0.40.x via ollama_tune_upgrade,
   then A/B OLLAMA_KV_CACHE_TYPE=q8_0 on idc03 only.'
 priority: medium
@@ -60,4 +60,19 @@ comms:
 - at: 2026-12-05 07:25
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 3.92 > 1.5)'
+- at: 2026-12-05 07:28
+  from: devin
+  text: 'MEMORY DIG (Devin session, 2026-12-05 ~07:30) — requested by Tony on this card.
+
+
+    VERDICT: the pressure is structural + now governed; the dangerous gap is unbounded SWAP, not RAM.
+
+
+    EVIDENCE:
+
+    - 16GB RAM / 12.5GB swap (8G zram prio100 + 4G file). Committed_AS 33.8GB. Swap 11.4/12.5GB used, ~1.1GB free
+    and shrinking.
+
+    - Dec-04 was an OOM-storm day: 20 kernel OOM kills 01:32-09:37 during the documented CPU-saturation incident
+    (OPS-1726 class). Victims were jev x2 + litellm — i.e. the DESIGNED preferen'
 claim: {}
