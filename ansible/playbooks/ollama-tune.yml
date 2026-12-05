@@ -25,7 +25,9 @@
 #             /api/ps, runner RSS -> reports/model-bench/ollama-env-snapshot-*.json
 #             on the controller. No approval needed.
 #   apply     mutate: backup -> converge env -> daemon-reload -> restart ->
-#             wait-for-api. REQUIRES -e ollama_tune_approved=true
+#             wait-for-api -> the same verify asserts as verify mode
+#             (post-change env proof; skipped under --check).
+#             REQUIRES -e ollama_tune_approved=true
 #             -e card_id=<card> (or card_ref). Preview first with --check --diff.
 #   verify    read-only: assert desired env landed in the running server
 #             (podman exec env / systemctl show) + /api/version + /api/ps.
@@ -156,6 +158,17 @@
         ollama_effective_env: >-
           {{ ollama_tune_desired[inventory_hostname].env
              | combine(ollama_tune_kv_env if ollama_tune_kv_quant else {}) }}
+      tags: [always]
+
+    # Verify asserts run in verify mode AND at the tail of a real apply
+    # (post-restart env proof — added for bench-hardening-model-speed;
+    # before this, apply ended at wait-for-api and env had to be checked
+    # by hand). Skipped under --check so apply previews stay clean.
+    - name: Gate post-change verification
+      ansible.builtin.set_fact:
+        ollama_run_verify: >-
+          {{ ollama_tune_mode == 'verify'
+             or (ollama_tune_mode == 'apply' and not ansible_check_mode) }}
       tags: [always]
 
     # ---------- snapshot (read-only evidence) ----------
@@ -502,7 +515,7 @@
       changed_when: false
       failed_when: false
       when:
-        - ollama_tune_mode == 'verify'
+        - ollama_run_verify | bool
         - host_cfg.kind == 'quadlet'
       tags: [verify]
 
@@ -515,7 +528,7 @@
           '{{ item.stdout | trim }}' != desired '{{ item.item.value }}'.
       loop: "{{ verify_quadlet_env.results | default([]) }}"
       when:
-        - ollama_tune_mode == 'verify'
+        - ollama_run_verify | bool
         - host_cfg.kind == 'quadlet'
       tags: [verify]
 
@@ -531,7 +544,7 @@
       changed_when: false
       failed_when: false
       when:
-        - ollama_tune_mode == 'verify'
+        - ollama_run_verify | bool
         - host_cfg.kind != 'quadlet'
       tags: [verify]
 
@@ -544,7 +557,7 @@
           (got: {{ verify_unit_env.stdout }}).
       loop: "{{ ollama_effective_env | dict2items }}"
       when:
-        - ollama_tune_mode == 'verify'
+        - ollama_run_verify | bool
         - host_cfg.kind != 'quadlet'
       tags: [verify]
 
@@ -557,13 +570,13 @@
       register: verify_api
       changed_when: false
       failed_when: false
-      when: ollama_tune_mode == 'verify'
+      when: ollama_run_verify | bool
       tags: [verify]
 
     - name: Report verify state
       ansible.builtin.debug:
         msg: "{{ inventory_hostname }} {{ host_cfg.kind }}: {{ verify_api.stdout_lines | default([]) }}"
-      when: ollama_tune_mode == 'verify'
+      when: ollama_run_verify | bool
       tags: [verify]
 
     - name: Assert API answered
@@ -574,7 +587,7 @@
           {{ inventory_hostname }} ollama API did not answer
           /api/version after convergence.
       when:
-        - ollama_tune_mode == 'verify'
+        - ollama_run_verify | bool
         - host_cfg.kind is defined
       tags: [verify]
 

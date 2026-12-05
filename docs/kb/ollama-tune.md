@@ -75,6 +75,9 @@ ansible-playbook playbooks/ollama-tune.yml -e ollama_tune_mode=snapshot
 ansible-playbook playbooks/ollama-tune.yml --limit idc03 \
   -e ollama_tune_mode=apply -e ollama_tune_approved=true \
   -e card_id=ollama-fleet-tune-bench-ansible
+# apply runs the verify asserts itself at the tail (post-restart env
+# proof, skipped under --check). ollama_tune_mode=verify stays for
+# ad-hoc re-checks without mutating:
 ansible-playbook playbooks/ollama-tune.yml --limit idc03 \
   -e ollama_tune_mode=verify
 # 5. repeat benches, write the before/after report
@@ -106,6 +109,18 @@ All artifacts land in `reports/model-bench/` (repo-relative).
 python3 scripts/bench/model-speed.py \
   --targets scripts/bench/targets.ollama-tune.yml --runs 3 \
   --label before        # then --label after
+
+# Every result JSON now carries server-side observability:
+#   summary.contention      — server-host loadavg(1/5/15) + MemAvailable
+#                             + swap-used sampled at run start
+#   runs[].server_mem_mb    — peak cgroup memory.current during that leg
+#   result.server_mem       — cgroup path + peak/last/swap/high-water
+# Gate contended boxes: --max-load N refuses (exit 3) when the
+# server-host 1-min loadavg exceeds N; --allow-contended runs anyway
+# and stamps every run "contention_exceeded": true. Per-target yaml
+# keys mem_unit / mem_cgroup / mem_ssh override the auto-resolution
+# (systemctl [--user] show <unit> -p ControlGroup; host =
+# mem_ssh > rss_ssh > ssh > host_tag for remote base_urls).
 
 # concurrency sweep N=1,2,4 + TTFT, per host/model:
 python3 scripts/bench/ollama-parallel-probe.py \
