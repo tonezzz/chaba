@@ -1,7 +1,7 @@
 id: ollama-kvquant-fleet-rollout
 title: Roll OLLAMA_FLASH_ATTENTION + KV_CACHE_TYPE=q8_0 to idc02, tony-dell, tony-omen
 column: doing
-updated: 2026-12-05 10:17
+updated: 2026-12-05 10:20
 brief: KV-quant A/B on idc03 verdict KEEP (memory win, no decode regression). Extend the same env pair to the other
   three ollama_hosts via ollama-tune.yml's gated apply, bench-gated per host.
 priority: medium
@@ -82,6 +82,10 @@ comms:
 - at: 2026-12-05 10:17
   from: chaba
   text: ansible-run playbook playbooks/ollama-tune.yml limit=idc02 apply=True check=False rc=0 dur=10s git=ee86800374f
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 10:20
+  from: chaba
+  text: ansible-run playbook playbooks/ollama-tune.yml limit=tony-omen apply=True check=False rc=0 dur=80s git=ee86800374f
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 claim:
   since: 2026-12-05 09:48
