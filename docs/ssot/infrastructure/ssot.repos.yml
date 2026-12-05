@@ -1,0 +1,144 @@
+title: Dispatch Repo Registry — Ownership, Domains, Routing
+subtitle: Canonical repo-domain map for dispatch whitelist + spec-enrich routing
+icon: git-branch
+version: 1
+
+config:
+  version: 1
+  last_updated: "2026-12-05"
+  maintainer: devin
+  status: active
+  origin: >
+    Card dispatch-repos-ownership-and-routing-ssot (2026-12-01, retry
+    2026-12-05): backlog-spec-enrich kept raising ambiguous "which repo?"
+    asks because its prompt listed bare repo names with no domain
+    context. This file mirrors the machine-readable registry in
+    scripts/board/dispatch_repos.py (REPO_META + repo_domains()); the
+    code is canonical, this YAML is the human/audit surface.
+
+canonical_sources:
+  whitelist: scripts/devin/dispatch-repos.conf  # installed to
+    # $DISPATCH_DIR/repos.conf per dispatch host
+  domain_map: scripts/board/dispatch_repos.py   # REPO_META +
+    # repo_domains() — consumed by scripts/ops/backlog-spec-enrich.py
+  bash_fallback: scripts/devin/devin-dispatch.sh # _load_repos else-branch
+    # (only used when repos.conf is absent — keep names in sync)
+
+repos:
+  chaba:
+    domain: infra-ops
+    path: ~/CascadeProjects/chaba
+    default_branch: master
+    description: >
+      Chaba personal-infra SSOT — kanban board, dispatch runners,
+      ansible, systemd jobs/timers, HA dashboard stack, docs/ssot,
+      scripts/.
+    keywords: [kanban, board-api, dispatch, runner-agent, merge-sweep,
+      ansible, systemd, timer, quadlet, ssot, host hygiene, fleet,
+      home assistant, frigate, caddy, tailscale, journal, worktree,
+      backlog, card schema]
+  ada-voice:
+    domain: voice-assistant
+    path: ~/CascadeProjects/ada-voice
+    default_branch: main
+    aliases: [ada-pi]
+    description: >
+      Ada voice assistant (legacy name ada-pi / ada-pi-pwa) — Gemini
+      Live realtime backend, voice PWA, Home Assistant voice control,
+      ada-* MDDB memory banks.
+    keywords: [voice assistant, gemini live, realtime, barge-in, pwa,
+      stt, tts, wake word, transcript, habit coach, ada-pi, ada-voice,
+      voice session, scenario bench]
+    note: >
+      bare "ada" is deliberately NOT a keyword — nearly every chaba
+      card mentions Ada; only voice-specific terms route here.
+  sunsynk-card:
+    domain: home-assistant
+    path: ~/CascadeProjects/sunsynk-power-flow-card
+    default_branch: main
+    description: >
+      Sunsynk Power Flow Card — Home Assistant custom card rendering
+      inverter/solar power-flow (sunsynk, deye, solis, lux, foxess,
+      goodwe, huawei).
+    keywords: [sunsynk, power flow card, inverter, solar, hacs,
+      lovelace card, deye, solis, goodwe, home assistant card]
+  mddb-fork:
+    domain: data-memory
+    path: ~/CascadeProjects/mddb-fork
+    default_branch: main
+    description: >
+      MDDB fork — AI-native document database: vector search, RAG,
+      MCP server, the ada-cms-pages / chaba-lessons / memory-bank
+      collections behind Ada and Chaba knowledge.
+    keywords: [mddb, vector search, embedding, rag, memory bank,
+      cms page, knowledge base, document db, chaba-lessons,
+      ada-cms-pages, mcp collection, semantic search]
+  gods-eye-view:
+    domain: geospatial-viz
+    path: ~/gods-eye-view
+    default_branch: main
+    description: >
+      God's Eye View (gev) — browser spy-satellite simulator globe
+      with live public feeds (aircraft, ships, satellites,
+      earthquakes, cameras) and realtime voice control.
+    keywords: [gods-eye-view, gev, globe, satellite, aircraft tracker,
+      ship tracker, earthquake, spatial data, 3d globe, map viz]
+
+whitelist_audit:
+  date: "2026-12-05"
+  card: dispatch-repos-ownership-and-routing-ssot
+  method: >
+    Tony's 2026-12-01 ~/CascadeProjects audit on tony-dell (card comms)
+    + ssot.jobs.yml repo survey + installed repos.conf diff on con01.
+  candidates:
+    ada-ocb:
+      verdict: not-added
+      reason: >
+        ~/CascadeProjects/ada-ocb on tony-dell is NOT a git repo (4K
+        data dir). ada-ocb-bridge-sync / ada-ocb-eval are scheduled
+        jobs in ssot.jobs.yml, not dispatch work.
+    open-jev:
+      verdict: not-added
+      reason: >
+        open-jev is a model-serving lane on idc02 (ssot.jobs.yml
+        open-jev-reclaim + ExecStartPre health-waits), not a repo.
+        If a real open-jev repo appears, whitelist per-host then.
+    tony-projects:
+      verdict: not-added
+      reason: >
+        ~/CascadeProjects/tony-projects on tony-dell is NOT a git
+        repo (699M scratch dir; only referenced as a claude binary
+        path in claude-dispatch.sh).
+    trade:
+      verdict: not-added
+      reason: >
+        ~/CascadeProjects/trade on tony-dell is NOT a git repo (55M);
+        consumed by scheduled scripts (wayback_save_gta.sh) and the
+        lesson-drift job, not dispatch work.
+    ans-fleet:
+      verdict: not-added
+      reason: >
+        Real git repo on tony-dell (tonezzz/ans-fleet.git) but its
+        content was consolidated into chaba/ansible — a second ansible
+        root would split the SSOT. Revisit only if it diverges again.
+    devin-kb:
+      verdict: not-added
+      reason: >
+        Real git repo on tony-dell (tonezzz/devin-kb.git, last commit
+        2026-11-19) — knowledge base, not dispatch work.
+  sync_check:
+    date: "2026-12-05"
+    host: con01
+    finding: >
+      Installed ~/.local/share/devin-dispatch/repos.conf carried the
+      legacy `ada-pi` alias line while the repo copy
+      scripts/devin/dispatch-repos.conf did not — drift fixed by
+      adding the alias line to the canonical file. devin-dispatch.sh
+      bash fallback also gained gods-eye-view + ada-pi (it was missing
+      both). Other hosts' installed copies should be diffed on next
+      runner-tools converge.
+
+consumers:
+  - scripts/ops/backlog-spec-enrich.py  # repo_pick_list() -> prompt
+  - scripts/board/dispatch_repos.py     # repo_domains() API
+  - future: lane/claim repo hints

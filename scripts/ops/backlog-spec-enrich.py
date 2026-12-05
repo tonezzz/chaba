@@ -56,6 +56,10 @@ import yaml  # noqa: E402
 import gemini_rest  # noqa: E402
 import litellm_chat  # noqa: E402
 import card_io  # noqa: E402
+try:
+    import dispatch_repos as _dr  # scripts/board — repo domain map
+except Exception:  # registry optional — prompt falls back to names only
+    _dr = None
 
 CARD_DIR = Path(os.environ.get(
     "CARD_DIR",
@@ -87,22 +91,50 @@ Card:
 Decide ONE:
 - "spec"  — you can draft a concrete spec now. Write: goal, host/repo
   (hosts: tony-dell, idc02, idc03, tony-omen, tony-macbook, mn01, con01;
-  repos: chaba, ada-voice, sunsynk-card, mddb-fork, gods-eye-view),
+  pick the repo yourself from this domain map — never ask which repo):
+{repo_list}
   constraints, and a testable done-condition. 3-6 sentences of plain
   text. Only assert facts present in the card/context — never invent
   hostnames, paths, or decisions.
 - "ask"   — a materially different direction needs the owner. Write a
   short ask (one paragraph, current-state context) plus 2-4 options with
   a ★ on the recommended one. Options must be ACTIONABLE OUTCOMES the
-  owner picks between ("use repo X on host Y", "postpone", "split per
-  member") — never meta-requests like "clarify the repo" or "specify
-  the host": an option that just re-asks the question is a failed ask
-  (observed 2026-10-23: 4 cards got circular answers this way).
+  owner picks between ("use host Y", "postpone", "split per member") —
+  never meta-requests like "clarify the repo" or "specify the host":
+  an option that just re-asks the question is a failed ask (observed
+  2026-10-23: 4 cards got circular answers this way). Repo choice is
+  NOT a valid ask — the domain map above resolves it; if no repo
+  fits, say so in the spec and pick the closest domain.
 - "skip"  — the card looks obsolete, already-done, or a duplicate.
   Give one sentence why.
 
 Reply JSON only: {{"decision":"spec|ask|skip","spec":"...",
 "ask":"...","options":["..."],"why":"..."}}"""
+
+
+def repo_pick_list() -> str:
+    """Prompt-ready repo domain map from dispatch_repos.repo_domains()
+    (card dispatch-repos-ownership-and-routing-ssot). Falls back to the
+    bare whitelisted names when the registry can't be imported."""
+    if _dr is None:
+        return ("  (repo registry unavailable — whitelisted repos: "
+                "chaba, ada-voice, sunsynk-card, mddb-fork, "
+                "gods-eye-view)")
+    try:
+        domains = _dr.repo_domains()
+    except Exception as e:
+        print(f"warn: repo_domains() failed ({e}) — name-only fallback")
+        return ("  (repo registry unavailable — whitelisted repos: "
+                "chaba, ada-voice, sunsynk-card, mddb-fork, "
+                "gods-eye-view)")
+    lines = []
+    for name in sorted(domains):
+        d = domains[name]
+        desc = d.get("description") or "unclassified repo"
+        kw = ", ".join(d.get("keywords") or [])
+        lines.append(f"  {name} [{d.get('domain') or '?'}] — {desc}"
+                     + (f"  keywords: {kw}" if kw else ""))
+    return "\n".join(lines) or "  (empty repo registry)"
 
 
 def _load_env(path: str) -> dict:
@@ -239,7 +271,8 @@ def main() -> int:
         prompt = PROMPT.format(
             cid=cid, title=c.get("title") or "", note=c.get("note") or "",
             tags=", ".join(str(t) for t in (c.get("tags") or [])),
-            comms=comms or "  (none)")
+            comms=comms or "  (none)",
+            repo_list=repo_pick_list())
         try:
             res = _enrich_json(prompt, cid, key)
         except Exception as e:

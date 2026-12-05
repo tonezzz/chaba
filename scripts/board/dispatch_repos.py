@@ -104,6 +104,97 @@ def canon_host(name) -> str:
     return str(name or "").strip().lower().replace("-", "_")
 
 
+# Repo domain registry (card dispatch-repos-ownership-and-routing-ssot):
+# canonical name -> {domain, description, keywords}. This is the single
+# map every "which repo does this task belong to?" surface reads —
+# backlog-spec-enrich's prompt pick-list today, lane/claim hints later.
+# `keywords` are word-boundary hints (matched via _kw_hit) for routing
+# card text that never names a repo outright; keep them distinctive —
+# a generic word ('search', 'card', 'report') misroutes fleet-wide.
+# Aliased names (REPO_ALIASES) inherit their canonical repo's entry.
+# Mirror: docs/ssot/infrastructure/ssot.repos.yml.
+REPO_META = {
+    "chaba": {
+        "domain": "infra-ops",
+        "description": "Chaba personal-infra SSOT repo — kanban board, "
+                       "dispatch runners, ansible playbooks, systemd "
+                       "jobs/timers, Home Assistant dashboard stack, "
+                       "docs/ssot, scripts/",
+        "keywords": ["kanban", "board-api", "dispatch", "runner-agent",
+                     "merge-sweep", "ansible", "systemd", "timer",
+                     "quadlet", "ssot", "host hygiene", "fleet",
+                     "home assistant", "frigate", "caddy", "tailscale",
+                     "journal", "worktree", "backlog", "card schema"],
+    },
+    "ada-voice": {
+        "domain": "voice-assistant",
+        "description": "Ada voice assistant (repo dir ada-voice, legacy "
+                       "name ada-pi / ada-pi-pwa) — Gemini Live realtime "
+                       "backend, voice PWA, Home Assistant voice "
+                       "control, ada-* MDDB memory banks",
+        # bare "ada" deliberately absent — nearly every chaba card
+        # mentions Ada; only ada-voice-specific terms route here.
+        "keywords": ["voice assistant", "gemini live", "realtime",
+                     "barge-in", "pwa", "stt", "tts", "wake word",
+                     "transcript", "habit coach", "ada-pi", "ada-voice",
+                     "voice session", "scenario bench"],
+    },
+    "sunsynk-card": {
+        "domain": "home-assistant",
+        "description": "Sunsynk Power Flow Card — Home Assistant custom "
+                       "card rendering inverter/solar power-flow "
+                       "(sunsynk, deye, solis, lux, foxess, goodwe, "
+                       "huawei inverters)",
+        "keywords": ["sunsynk", "power flow card", "inverter", "solar",
+                     "hacs", "lovelace card", "deye", "solis", "goodwe",
+                     "home assistant card"],
+    },
+    "mddb-fork": {
+        "domain": "data-memory",
+        "description": "MDDB fork — AI-native document database: vector "
+                       "search, RAG pipelines, MCP server, the "
+                       "ada-cms-pages / chaba-lessons / memory-bank "
+                       "collections behind Ada and Chaba knowledge",
+        "keywords": ["mddb", "vector search", "embedding", "rag",
+                     "memory bank", "cms page", "knowledge base",
+                     "document db", "chaba-lessons", "ada-cms-pages",
+                     "mcp collection", "semantic search"],
+    },
+    "gods-eye-view": {
+        "domain": "geospatial-viz",
+        "description": "God's Eye View (gev) — browser spy-satellite "
+                       "simulator globe with live public feeds "
+                       "(aircraft, ships, satellites, earthquakes, "
+                       "cameras) and realtime voice control",
+        "keywords": ["gods-eye-view", "gev", "globe", "satellite",
+                     "aircraft tracker", "ship tracker", "earthquake",
+                     "spatial data", "3d globe", "map viz"],
+    },
+}
+
+
+def repo_domains() -> dict:
+    """{name: {domain, description, keywords, path, default_branch}} —
+    the clean repo-domain map. Covers every name in repos() plus
+    REPO_ALIASES/BUILTIN_REPOS keys so a card naming an alias still
+    resolves; names with no REPO_META entry report domain
+    'unclassified' rather than disappearing."""
+    table = repos()
+    out = {}
+    for name in sorted(set(table) | set(BUILTIN_REPOS) | set(REPO_ALIASES)):
+        ent = table.get(name) or table.get(canon_repo(name)) or {}
+        meta = (REPO_META.get(canon_repo(name))
+                or REPO_META.get(name) or {})
+        out[name] = {
+            "domain": meta.get("domain") or "unclassified",
+            "description": meta.get("description") or "",
+            "keywords": list(meta.get("keywords") or []),
+            "path": str(ent.get("path") or ""),
+            "default_branch": ent.get("default_branch") or "",
+        }
+    return out
+
+
 DEFAULT_BOARD_API = "https://idc03.taila0626a.ts.net:10000"
 
 
@@ -1886,6 +1977,7 @@ REPO_TESTS = {
               "tests/board/test_board_api_action_persistence.py "
               "tests/board/test_runner_tooling_contract.py "
               "tests/board/test_stalled_claim_lifecycle.py "
+              "tests/board/test_dispatch_repo_domains.py "
               "tests/ops/test_conformance_frontier.py "
               "tests/test_ssot_validate_refs.py "
               "-x -q",
