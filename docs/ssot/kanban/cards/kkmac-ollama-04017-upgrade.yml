@@ -1,7 +1,7 @@
 id: kkmac-ollama-04017-upgrade
 title: kk-mac Ollama upgrade to >=0.40.17 (MLX auto-parallel) — needs KK sudo
 column: doing
-updated: 2026-12-05 08:24
+updated: 2026-12-05 08:25
 brief: 'kk-mac runs ollama 0.40.8 via /Library/LaunchDaemons/net.adanest.ollama.plist. >=0.40.17 makes the MLX engine
   auto-pick 1/2/4/8 parallel slots from free memory; <0.40.17 MLX serializes requests regardless of OLLAMA_NUM_PARALLEL
   (upstream ollama/ollama#17280, PR #17317 still open for full continuous batching).'
@@ -90,6 +90,10 @@ comms:
     remote path. All prep is done: scripts/ops/kk-mac-ollama-upgrade.sh committed (66129610a) — preflight/upgrade/plist-env/restart/verify/parallel-env
     steps; only `restart` needs KK sudo. When KK is at the machine: `ssh -t kkkakk@kk-mac ''bash -s'' < scripts/ops/kk-mac-ollama-upgrade.sh
     resta'
+- at: 2026-12-05 08:25
+  from: chaba
+  text: 'raised request job-input-kkmac-ollama-04017-upgrade-1796433935: Job needs your input: kk-mac is offline
+    and needs KK at the machine with sudo — can KK run the upgrade when available?'
 action:
   type: dispatch
   status: running
@@ -99,3 +103,17 @@ action:
   attempts: 1
 claim:
   since: 2026-12-05 08:22
+requests:
+- id: job-input-kkmac-ollama-04017-upgrade-1796433935
+  ask: 'Job needs your input: kk-mac is offline and needs KK at the machine with sudo — can KK run the upgrade when
+    available?'
+  status: open
+  at: 2026-12-05 08:25
+  from: chaba
+  options:
+  - id: answer
+    label: Answer — reply in chat
+    action: none
+  - id: hold
+    label: Hold — leave blocked
+    action: hold
