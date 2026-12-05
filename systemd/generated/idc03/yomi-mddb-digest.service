@@ -1,0 +1,8 @@
+[Unit]
+Description=Mirror Yomi digests to MDDB (15min after hourly export) (job:yomi-mddb-digest, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStartPre=-/usr/bin/podman rm -f yomi-mddb-digest
+ExecStart=/usr/bin/podman run --rm --name yomi-mddb-digest -v /home/tony/CascadeProjects/chaba-tony-dell:/home/tony/CascadeProjects/chaba-tony-dell:Z -w /home/tony/CascadeProjects/chaba-tony-dell/scripts/yomi --network host --add-host postgre:100.102.134.91 --env-file /home/tony/.config/yomi/yomi-update-all.env docker.io/library/node:22-slim node digest-to-mddb.mjs
