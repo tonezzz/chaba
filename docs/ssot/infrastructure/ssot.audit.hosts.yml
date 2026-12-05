@@ -2596,10 +2596,14 @@ hosts:
       - name: open-jev.service
         type: service
         scope: user
-        expected_state: active
+        expected_state: inactive
         critical: false
-        note: Second /v1/systemone decision service on tailnet :8777 —
-          coexists with the omen instance (verified healthy 2026-09-30)
+        note: "RETIRED to warm standby 2026-12-05 (card
+          openjev-relocate-to-con01 / OPS-1828, MEM-1812) — serving moved
+          to con01:8777 after ~4.3h clean soak. Unit file + checkout +
+          gemma-3-4b-it weights kept on-host as rollback for 7d
+          (through ~2026-12-12); re-enable only for rollback. Expected
+          inactive — a running state is rollback-in-progress or drift."
       - name: mddb-embed.service
         type: service
         scope: user
