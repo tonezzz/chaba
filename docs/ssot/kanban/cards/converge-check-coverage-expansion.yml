@@ -1,7 +1,7 @@
 id: converge-check-coverage-expansion
 title: 'converge-check: expand coverage — drop-ins, cron, logrotate, sysctl drift surfaces'
-column: doing
-updated: 2026-12-05 08:34
+column: review
+updated: 2026-12-05 08:38
 priority: low
 tags:
 - ansible
@@ -32,12 +32,15 @@ spec: 'converge-check.py currently runs 13 playbook×host --check --diff pairs. 
   DONE WHEN: each added surface has SSOT source + check probe + tests; fixture emission covers new verdict types.'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: report_triage
   executor: claude
   executor_source: queue
   runner: tony-dell
   attempts: 1
+  result: 'exit=0 91205-081644-converge-check-py-currently-ru/transcript.json | devin-task-25691205-081644-converge-check-py-currently-ru.service:
+    Consumed 1min 16.845s CPU time over 17min 44.113s wall clock time, 974.7M memory peak, 320.9M memory swap peak.'
+  verified: true
 ref: OPS-1731
 comms:
 - at: 2026-12-04 14:04
@@ -100,5 +103,29 @@ comms:
     have no render-from-SSOT source -> skipped per spec. ADDED: deploy-runner-tools.yml x7 hosts (~/.local/bin pinned
     tools vs runner-tooling.manifest.json, DEV-1728) as new DIGEST_ONLY_PLAYBOOKS lane — apply fires restart-runner-agent
     handler that kills in-flight devin-'
+- at: 2026-12-05 08:38
+  from: tony-dell
+  text: 'finished (ok): exit=0 91205-081644-converge-check-py-currently-ru/transcript.json | devin-task-25691205-081644-converge-check-py-curren'
+- at: 2026-12-05 08:38
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 08:38
+  from: chaba
+  text: pushed dispatch/25691205-081644-converge-check-py-currently-ru to origin
+- at: 2026-12-05 08:38
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_answer_sweep.py tests/board/test_wiki_exten
+- at: 2026-12-05 08:38
+  from: chaba
+  text: auto-merged 6870211b (dispatch/25691205-081644-converge-check-py-currently-ru) → origin/master
+- at: 2026-12-05 08:38
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-081644-converge-check-py-currently-ru,
+    branch dispatch/25691205-081644-converge-check-py-currently-ru'
 claim:
   since: 2026-12-05 08:15
+review_kind: verify
