@@ -1,7 +1,7 @@
 id: conformance-frontier
 title: 'conformance-frontier: SSOT-vs-code verdict register (comm sink)'
-column: doing
-updated: 2026-12-05 21:14
+column: backlog
+updated: 2026-12-05 21:15
 brief: Standing register for the conformance-sweep engine. NOT dispatchable — no action. Agents record unit verdicts
   as cv|unit|verdict|ref comms here; the nightly job syncs them into reports/conformance/frontier.json on the exec
   host.
@@ -44,9 +44,16 @@ comms:
 - at: 2026-12-05 21:14
   from: chaba
   text: started devin-task-conformance-frontier-1796480047 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-05 21:15
+  from: idc02
+  text: 'finished (failed): exit=2 rmance-frontier staged read-only profile. | devin-task-conformance-frontier-1796480047.service:
+    Main process exit — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-05 21:15
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-05 21:45'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -86,8 +93,13 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  runner: idc02
   repo: chaba
   attempts: 1
+  result: 'exit=2 rmance-frontier staged read-only profile. | devin-task-conformance-frontier-1796480047.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-conformance-frontier-1796480047.service:
+    Failed with result ''exit-code''.'
+  last_failure: 'exit=2 rmance-frontier staged read-only profile. | devin-task-conformance-frontier-1796480047.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-conformance-frontier-1796480047.service:
+    Failed with result ''exit-code''.'
 claim:
   since: 2026-12-05 21:14
