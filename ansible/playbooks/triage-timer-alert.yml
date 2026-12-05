@@ -439,16 +439,41 @@
             ['inspect systemd show + enable persistent journal for this unit; confirm if stop was intentional']
             if (evidence_classification | trim) == 'stale'
             else (
-              [
-                'inspect journal around failure window; add unit-specific profile probe',
-                'review systemd Result/ExecMainStatus and add matching classification rule if recurring'
-              ]
-              if (evidence_classification | trim) == 'unknown' and (evidence_status | trim) == 'failed'
-              else []
+              ['review aihub sweep latest.json; treat crit nonzero exit as alert signal unless sweep errored']
+              if (
+                (profile_checks | default([]) | selectattr('id','equalto','aihub_sweep_state') | list | length) > 0
+                and ((profile_checks | default([]) | selectattr('id','equalto','aihub_sweep_state') | map(attribute='detail') | list | first | default('')) is search('status= crit'))
+              )
+              else (
+                [
+                  'inspect journal around failure window; add unit-specific profile probe',
+                  'review systemd Result/ExecMainStatus and add matching classification rule if recurring'
+                ]
+                if (evidence_classification | trim) == 'unknown' and (evidence_status | trim) == 'failed'
+                else []
+              )
             )
           }}
 
     - name: Append profile context to summary
+      ansible.builtin.set_fact:
+        evidence_summary_final: >-
+          {{
+            (
+              ('operational alert (sweep crit) — ' ~ evidence_summary_final)
+              if (
+                (
+                  (profile_checks | default([]))
+                  | selectattr('id','equalto','aihub_sweep_state')
+                  | map(attribute='detail') | list | first | default('')
+                ) is search('status= crit')
+                and not (evidence_summary_final | default('')) is search('operational alert')
+              )
+              else evidence_summary_final
+            )
+          }}
+
+    - name: Append aihub state detail
       ansible.builtin.set_fact:
         evidence_summary_final: >-
           {{
