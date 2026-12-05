@@ -1,0 +1,52 @@
+id: mddb-ops-write-path-degradation-reads-fa-27ac71
+title: mddb-ops write-path degradation — reads fast, deletes hang on :11026 (delete-batch/deleteWhere timeouts)
+column: backlog
+updated: 2026-12-05 18:24
+priority: high
+tags:
+- mddb
+- investigation
+- idc03
+spec: 'MDDB-OPS WRITE-PATH DEGRADATION — diagnosed 2026-12-05 from timer-alert failures on idc03.
+
+
+  SYMPTOM: reads are fast and healthy (all banks /health 200, 1-340ms) but WRITE-class ops hang: device-telemetry-prune
+  POST /delete-batch to http://100.102.134.91:11026/v1 got ''Remote end closed connection without response'' then
+  4x timeouts; prune-old-docs completed host-logs leg then hung on a later deleteWhere leg (timeout-killed). mddb-ops
+  = telemetry store, DB regrown to ~13G post-compaction (~6G/day growth noted earlier).
+
+
+  INVESTIGATE (read-only first):
+
+  1. mddb-ops/mddbd logs around the failure windows (journalctl --user -u mddb-ops.service, podman logs mddb-ops)
+  — look for bbolt lock waits, freelist exhaustion, tx timeouts, ''timeout'' errors on delete-batch/deleteWhere
+  handlers.
+
+  2. Whether delete ops take a different lock/path than reads (batch delete = many txs? single huge tx?).
+
+  3. Correlate with load (~11) + the 04:30 daily restart + compaction schedule — does degradation cluster post-restart
+  or during heavy ingest?
+
+  4. disk IO: iostat during a manual delete-batch probe; DB file fragmentation post-compaction.
+
+  5. Compare mddb bank :11023/:11025/:11027 write latency — is it mddb-ops-specific or all banks?
+
+
+  SAFE PROBE: a single small delete-batch against a THROWAWAY collection on :11026 times the write path without
+  touching real data.
+
+
+  LIKELY FIXES (decide after evidence): batch-size cap on delete-batch, write-timeout bump on mddbd (the 300s fix
+  covered HTTP layer — check if handler-internal timeouts remain), retention job chunking (deleteWhere in batches
+  with sleeps), or IOWeight/CPUWeight check (mddb-ops has governance weight 2000 — verify it''s actually winning
+  CPU under load).
+
+
+  CONTEXT: same congestion class as Dec-3/4 shipper incident and OPS-1726 weights — but on the DELETE path specifically.
+  Evidence comments already on timer-alert-idc03-device-telemetry-prune + timer-alert-idc03-prune-old-docs cards.
+  MEM-1741 retention delivered but regrowth continues — this may be why deletes matter more now.'
+ref: MEM-1840
+comms:
+- at: 2026-12-05 18:24
+  from: devin
+  text: card captured via board-api
