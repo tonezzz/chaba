@@ -1,0 +1,92 @@
+title: emergency-brake playbook — manual per-host panic lever
+subtitle: card emergency-brake-playbook-manual-per-host-984c5d — class-driven unit stop + cleanup
+icon: octagon
+host: fleet
+date: 2026-12-05
+status: verified-dry-run
+cards:
+  - emergency-brake-playbook-manual-per-host-984c5d
+refs:
+  - OPS-1726
+  - OPS-1654
+decision: 2026-12-03/04 idc03 saturation incident — the manual
+  `systemctl --user stop` scramble becomes a declared, class-driven,
+  dry-run-default playbook. Acts on ssot.systemd-governance.yml classes
+  (batch = job_fleet + declared batch; inference; gateway; interactive;
+  datastore) via scripts/systemd-governance.py --host — never on
+  hand-picked unit names, so new jobs/units inherit the right class.
+summary: >
+  ansible/playbooks/emergency-brake.yml is a MANUAL-ONLY panic lever —
+  never scheduled, never in converge-check CONVERGES. Four modes via
+  -e brake_mode (or a matching --tags <mode>): brake-batch (default,
+  batch class only), brake-inference (+inference class — the
+  mddb-starvation profile), brake-full (all non-datastore classes,
+  last resort before reboot), cleanup (podman image prune -f,
+  journalctl --user --vacuum-size=200M, uv/pip cache purge when the
+  tool exists, PPID=1 orphan listing + gated kill). Datastore class is
+  never stopped unless -e brake_include_datastore=true is ALSO passed.
+  Every mode prints the exact class-derived unit list (and the
+  active-only subset that would actually be stopped) BEFORE acting;
+  mutation requires -e brake_apply=true (orphans additionally need
+  brake_kill_orphans=true). Runs are bracketed by an
+  uptime/loadavg/free -g/df -hT snapshot printed in the recap.
+changes:
+  - ansible/playbooks/emergency-brake.yml (new)
+  - ansible/README.md (playbook index entry)
+verification:
+  - >-
+    ansible-lint playbooks/emergency-brake.yml on tony-dell
+    (~/.local/bin/ansible-lint): 0 failures, 0 warnings, production
+    profile (3 command-instead-of-module hits noqa'd — no user-scope
+    systemd module exists).
+  - >-
+    --check --diff dry-runs against idc03 (controller tony-dell,
+    /tmp/emg-brake scratch copy): brake-batch -> 91 batch units
+    derived, 0 active (job fleet are timer-fired oneshots, inactive
+    between runs — correct); brake-inference -> 94 units, ACTIVE stop
+    list = ollama/embed-pool-shim/gemini-ollama-proxy.service;
+    brake-full -> 108 units (all non-datastore), 17 active incl.
+    litellm/caddy-edge/board-api/HA bridges, datastore units absent;
+    brake-full + brake_include_datastore=true -> datastore units
+    (mddb*, chaba-postgres, litellm-db) correctly added;
+    --tags brake-inference alone resolves mode via ansible_run_tags;
+    cleanup -> empty class lists, cache lanes probed, mutation tasks
+    skipped, orphan list printed (kill gated).
+  - >-
+    tony-dell brake-inference --check --diff -e brake_apply=true:
+    system-scope ollama.service (the fleet's only system unit)
+    previews `changed` via the systemd module + become path.
+  - >-
+    NOTHING was stopped anywhere — all evidence is dry-run; no host
+    was mutated.
+drift_note: >-
+  systemd-governance validator/converge-check is NOT affected: it
+  validates drop-in FILES (99-cpu-*.conf), and stopping a unit never
+  removes drop-ins — brake-created stopped units are runtime state,
+  not config drift. job-health-sweep checks .timer units, which the
+  brake never touches (documented: timer-driven units re-fire on
+  schedule; the brake does not mask/disable timers).
+usage: >-
+  ansible-playbook playbooks/emergency-brake.yml --limit <host>
+  -e brake_mode=<mode>            # dry-run, prints lists
+  ansible-playbook playbooks/emergency-brake.yml --limit <host>
+  -e brake_mode=<mode> -e brake_apply=true   # real run
+rollback: >-
+  Stopped units are runtime state: `systemctl --user start
+  <unit>.service` (user scope) or `sudo systemctl start <unit>`
+  (system scope), or let the unit's timer re-fire. Governance
+  drop-ins are untouched. Cleanup caches re-warm on next use.
+lessons:
+  - >-
+    Jinja regex inside a YAML folded `>-` scalar: `\\.` reaches the
+    template unprocessed and silently matches nothing — use a `[.]`
+    character class instead. Cost one dry-run cycle of "0 active
+    units" false negatives.
+  - >-
+    set_fact cannot reference sibling keys in the same dict — each
+    dependent derivation needs its own task (hit 3x while building
+    the class->scope->active chain).
+  - >-
+    ansible_run_tags is a plain list of the --tags values (['all']
+    when untagged) — a mode-tag override for -e vars works, but only
+    if every task that must run carries the mode tag or `always`.
