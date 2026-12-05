@@ -130,7 +130,11 @@ def main() -> int:
         return 0
 
     if new_candidates or expiring:
-        body = {"from": "free-models-feed", "text": text[:3500]}
+        body = {"text": text[:3500],
+                "label": "free-models-feed",
+                "priority": "low",
+                "tags": ["ops", "models", "free-tier"],
+                "owner": "tony"}
         req = urllib.request.Request(
             BOARD_API + "/inbox", data=json.dumps(body).encode(),
             headers={"Content-Type": "application/json"},
