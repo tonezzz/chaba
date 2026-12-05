@@ -1,7 +1,7 @@
 id: ansible-ssot-parity-loader-gates
 title: 'Ansible-SSOT efficiency: inventory/SSOT parity gate + shared host-context loader + group-capability verify'
 column: doing
-updated: 2026-12-05 13:39
+updated: 2026-12-05 13:44
 brief: 'P1-P3 of the 2026-12-05 SSOT/Ansible efficiency policy: parity gate, shared ssot_key_map loader, group<->capability
   verify. Read-only vs hosts; evidence in docs/ssot/jobs/.'
 priority: medium
@@ -90,5 +90,12 @@ comms:
     resolution + purpose-group checks, wired into scripts/ops/ansible-audit-board.sh (canonical daily audit lane
     on idc02); (2) canonical ssot_key_map/sw_key_map moved to inventory/group_vars/all.yml + shared tasks/ssot-host-context.yml
     include; (3) migrate 6 playbooks, verify --check --diff on tony-dell; (4) evidence job doc.'
+- at: 2026-12-05 13:44
+  from: devin
+  text: 'DONE (commit 2520d39 on dispatch branch, not pushed). Parity gate scripts/ansible/ssot-inventory-parity.py:
+    41 ok / 0 warn / 0 fail, wired phase-0 into scripts/ops/ansible-audit-board.sh (canonical idc02 daily lane).
+    Canonical ssot_key_map+sw_key_map in group_vars/all.yml; shared loader playbooks/tasks/ssot-host-context.yml;
+    all 6 playbooks migrated, --check --diff --limit tony-dell 0 failed (converge-ocb blocked by PRE-EXISTING missing
+    ocb-converge.sh.j2 on master — itemized). Evidence: docs/ss'
 claim:
   since: 2026-12-05 13:29
