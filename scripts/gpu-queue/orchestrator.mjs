@@ -9,6 +9,14 @@ import * as db from "./db.mjs";
 const LLAMA_URL = process.env.GPU_LLAMA_URL || "http://tony-omen:8008/v1/chat/completions";
 const IMAGEN2_URL = process.env.GPU_IMAGEN2_URL || "http://tony-omen:8000";
 const TXT2VID_URL = process.env.GPU_TXT2VID_URL || "http://tony-omen:8002";
+// Chat-completion abort ceiling. Must stay under the gpu-llama-worker's
+// 120s upstream timeout (GPU_WORKER_TIMEOUT on tony-omen) so the worker can
+// still finish and return a result the client would otherwise have aborted.
+// 110s default: measured 2026-12-05 — warm phi3 on omen took 115s for a
+// typical 2k-char yomi prompt and 85s for "Say OK" under host load ~10;
+// the old 90s ceiling sat inside the normal latency band (~43% of
+// yomi_summary jobs failed on it).
+const LLAMA_TIMEOUT_MS = Number(process.env.GPU_QUEUE_LLM_TIMEOUT_MS || 110000);
 
 async function processNextJob() {
   // Atomically claim next pending job (already marked 'running')
@@ -268,11 +276,7 @@ async function processYomiSummaryJob(job) {
     console.log(`Calling Llama API for chat ${params.chatId}`);
 
     const controller = new AbortController();
-    // 90s ceiling: matches idc03's LLAMA_REQUEST_TIMEOUT=90000 and stays under
-    // the gpu-llama-worker's 120s upstream timeout. Was 30s, which aborted
-    // ordinary ~600-char Thai summaries before the CPU-offloaded runner could
-    // finish prefill (measured 30.6s on tony-omen).
-    const timeout = setTimeout(() => controller.abort(), 90000); // 90 second timeout for summaries
+    const timeout = setTimeout(() => controller.abort(), LLAMA_TIMEOUT_MS);
 
     try {
       const response = await fetch(llamaUrl, {
@@ -305,7 +309,7 @@ async function processYomiSummaryJob(job) {
     } catch (error) {
       clearTimeout(timeout);
       if (error.name === "AbortError") {
-        throw new Error("Llama API timeout after 90s");
+        throw new Error(`Llama API timeout after ${LLAMA_TIMEOUT_MS}ms`);
       }
       throw error;
     }
@@ -424,7 +428,7 @@ async function processYomiDailyBatchJob(job) {
     );
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 90000); // 90 second timeout for batch summaries
+    const timeout = setTimeout(() => controller.abort(), LLAMA_TIMEOUT_MS); // batch summaries share the summary ceiling
 
     try {
       const response = await fetch(llamaUrl, {
@@ -471,7 +475,7 @@ async function processYomiDailyBatchJob(job) {
     } catch (error) {
       clearTimeout(timeout);
       if (error.name === "AbortError") {
-        throw new Error("Llama API timeout after 90s");
+        throw new Error(`Llama API timeout after ${LLAMA_TIMEOUT_MS}ms`);
       }
       throw error;
     }
