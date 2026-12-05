@@ -1,7 +1,7 @@
 id: timer-health-converge-service-blindspot
 title: timer-health-converge probes only .timer units — job failures land on .service, invisible to it
 column: doing
-updated: 2026-12-05 16:14
+updated: 2026-12-05 16:23
 brief: 'Found 2026-12-05 during timer-alert coverage sweep: playbook probes ''systemctl list-units --type=timer
   --state=failed'' but timer-triggered job failures mark the .service unit failed while the .timer stays active
   — so the converge playbook saw ZERO failures while idc02/idc03 had 15+ failed .service units (mddb-embed outage
@@ -68,6 +68,13 @@ comms:
   from: devin
   text: Investigating on mn01 worktree. Found playbook still probes only system-scope --type=timer and relies on
     shell tasks that check mode skips; I will patch probe/check-mode and document the fix here.
+- at: 2026-12-05 16:23
+  from: devin
+  text: Fixed on dispatch branch (6c2c1e6 + deaebcd). Playbook now probes failed .service/.timer in BOTH user+system
+    scopes with check_mode:false — --check --diff will emit real data instead of 9 skipped x 7 hosts. Filters masked/transient/devin-task
+    noise and ssot.audit.hosts known_failed/expected_absent/inactive; restarts split user (XDG_RUNTIME_DIR systemctl
+    --user) vs system (become). ssot.jobs/audit.hosts notes + generated tony_dell units updated; 41 new unit tests
+    green; job record at docs/ssot/jo
 action:
   type: dispatch
   status: running
