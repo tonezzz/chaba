@@ -1,7 +1,7 @@
 id: wiki-webroot-ftp-ansible-bridge
 title: 'wiki webroot: codify FTP bridge (wiki-ftp.py + wiki-webroot.yml)'
 column: done
-updated: 2026-12-05 10:45
+updated: 2026-12-05 10:47
 brief: Codify the ad-hoc FTP path to the ReadyIDC/Plesk MediaWiki webroot into scripts/wiki/wiki-ftp.py + ansible/playbooks/wiki-webroot.yml
   so future sessions can fetch/edit/push LocalSettings.php & managed includes through the governed ansible door.
 priority: medium
@@ -57,5 +57,12 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/wiki-webroot.yml limit=— apply=True check=False rc=0 dur=17s git=9ac78d7dff6
     host=idc02 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 10:47
+  from: devin
+  text: 'Polish round complete (dispatch-wt-20261205-wiki-polish): (1) .htaccess is now a second converge-managed
+    file (templates/dot-htaccess.j2) — Apache FilesMatch denies *.bak*/dotfiles/dumps; live probe: .bak file + .htaccess
+    itself both 403 on wiki.h3 + wiki.surf-thailand.com, api.php still 200. (2) converge is multi-file via tasks/wiki-webroot-converge.yml
+    loop over wiki_managed_files. (3) delete action got post-verify (stat must return rc=4). (4) ansible-first SKILL.md
+    notes the lane runs on idc0'
 action:
   status: done
