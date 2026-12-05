@@ -1,7 +1,7 @@
 id: wiki-webroot-ftp-ansible-bridge
 title: 'wiki webroot: codify FTP bridge (wiki-ftp.py + wiki-webroot.yml)'
 column: done
-updated: 2026-12-05 09:51
+updated: 2026-12-05 10:45
 brief: Codify the ad-hoc FTP path to the ReadyIDC/Plesk MediaWiki webroot into scripts/wiki/wiki-ftp.py + ansible/playbooks/wiki-webroot.yml
   so future sessions can fetch/edit/push LocalSettings.php & managed includes through the governed ansible door.
 priority: medium
@@ -53,5 +53,9 @@ comms:
     Rotation tracked in SEC-1778. (2) FULL migration — all custom config moved into LocalSettings.h3-hardening.php.j2;
     live LocalSettings.php is now a 175-line secrets+boilerplate skeleton (ee86800374f). Verified: api.php 200,
     all 7 namespaces, 20 extensions, OIDC login button re'
+- at: 2026-12-05 10:45
+  from: chaba
+  text: ansible-run playbook playbooks/wiki-webroot.yml limit=— apply=True check=False rc=0 dur=17s git=9ac78d7dff6
+    host=idc02 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 action:
   status: done
