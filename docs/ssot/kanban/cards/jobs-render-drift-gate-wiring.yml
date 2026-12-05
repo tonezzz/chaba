@@ -1,7 +1,7 @@
 id: jobs-render-drift-gate-wiring
 title: Wire ssot.jobs.yml->units drift check into audit path (verify gap first; may already be covered)
 column: doing
-updated: 2026-12-05 14:51
+updated: 2026-12-05 14:54
 brief: 'Follow-up to OPS-1803: check whether render-jobs/unit drift is already audited (audit-fleet-services AUD-1673
   merge may cover it); wire a phase-N check only if a real gap exists.'
 priority: medium
@@ -74,5 +74,12 @@ comms:
     covers presence+active-state of job-derived expected_services but NOT unit content (OnCalendar/ExecStart), orphan
     rendered files, or docs/ssot/generated catalog freshness. building scripts/ops/jobs-render-drift.py as phase-1
     of ansible-audit-board.sh'
+- at: 2026-12-05 14:54
+  from: devin
+  text: 'DONE (branch dispatch/20261205-144814, commit 175998f2e7c, not pushed). Gap verified real: audit-fleet-services
+    covers presence/state only; ci-standard jobs-render gate is manual-only; audit.jobs-drift was runner:TODO. Built
+    scripts/ops/jobs-render-drift.py (repo artifact diff + per-host installed-unit byte diff via BatchMode ssh)
+    wired as phase-1 of ansible-audit-board.sh; ssot.quality.yml + job note updated; evidence at docs/ssot/jobs/infrastructure/2026-12-05-jobs-render-drift-gate.yml.
+    First'
 claim:
   since: 2026-12-05 14:47
