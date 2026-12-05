@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-bge-education-shadow
 title: Timer chaba-bge-education-shadow on idc03 failing
-column: backlog
-updated: 2026-12-05 14:02
+column: done
+updated: 2026-12-05 14:05
 priority: high
 tags:
 - timer-alert
@@ -50,7 +50,17 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=2 dur=1056s git=9b7c9a7347a
     host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 14:05
+  from: devin
+  text: 'VERIFIED-HEALED 2026-12-05 14:02 ICT: re-run via ansible unit-lifecycle Result=success — lesson sync 246
+    docs, bge-hybrid snapshot 6192 docs 0 errors, due_lessons=0. The 07:01 conn-refused was the mddb-embed/LiteLLM
+    outage window (SYS-1775 + OPS-1808). Closing.'
+- at: 2026-12-05 14:05
+  from: devin
+  text: closed by devin
 spec: Investigate the failure of the systemd user service `chaba-bge-education-shadow.service` on host `idc03`,
   which exited with a non-zero code on 12-04 07:01. The runner must inspect the logs using `journalctl --user -u
   chaba-bge-education-shadow.service` on `idc03` and reference the CMS `timer-timeline-idc03`. The done-condition
   is met when the root cause of the exit-code failure is identified and documented in the card notes or comms.
+action:
+  status: done
