@@ -321,6 +321,8 @@ hosts:
       - {name: picker-server.service, scope: user, note: "Adobe Stock mask-picker HTTP server (chaba/scripts/adobe-stock/picker-server.py) on :8777; unitized 2026-11-27"}
       - {name: redis.service, type: service, scope: user, note: "User redis.service active/running on tony-dell at the 2026-11-30 census (the system redis-server.service alias is a separate unit). Moved from expected_absent 2026-11-30 because the unit is genuinely running; the chaba Redis presence on idc03 is the separate chaba-redis.service quadlet"}
 
+      - {name: dispatch-wt-clean.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job dispatch-wt-clean"}
+      - {name: staleness-sentinel.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job staleness-sentinel"}
     expected_absent:   # migrated/retired in OPS-0725 drain — must NOT run on dell
       # 2026-11-08 move to tony-omen (ssot.jobs.yml): collector + sentinel
       # were ad-hoc units here reading a stale local state.json; removed
@@ -1102,6 +1104,10 @@ hosts:
       - {name: gev-workspace-guard.timer, type: timer, scope: user, note: "5min guard — starts gev-workspace only while local X :0 exists; stops it cleanly at the greeter so the Chromium launch stops crash-looping (22k restarts, 2026-12-01). DISABLED on omen since before 2026-12-02 — enable/disable decision tracked on card timer-alert-tony-omen-gev-workspace-guard (MED-1641)"}
       - {name: gev-workspace-guard.service, type: oneshot, scope: user, note: "oneshot guard driven by gev-workspace-guard.timer — xdpyinfo :0 gate, start/stop gev-workspace accordingly"}
 
+      - {name: dispatch-wt-clean.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job dispatch-wt-clean"}
+      - {name: fleet-restic-backup.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job fleet-restic-backup"}
+      - {name: staleness-sentinel.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job staleness-sentinel"}
+      - {name: devin-dispatch-watch.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job devin-dispatch-watch"}
     expected_absent:
       - name: raceman-php.service
         scope: user
@@ -1622,6 +1628,9 @@ hosts:
       - {name: runner-tools-converge.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: job-rendered via ssot.jobs.yml (codified 2026-12-03, card adhoc-timer-fleet-codify). Daily convergence of pinned runner tools"}
       - {name: vms-snap.service, type: service, scope: user, expected_state: inactive, note: "enabled but inactive(dead) after a clean stop; camwall snapshot shim still cited for Ada snapshots"}
 
+      - {name: dispatch-wt-clean.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job dispatch-wt-clean"}
+      - {name: fleet-restic-backup.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job fleet-restic-backup"}
+      - {name: devin-dispatch-watch.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job devin-dispatch-watch"}
     expected_absent:
       - name: vcast-real-macbook.service
         scope: user
@@ -2406,6 +2415,8 @@ hosts:
       - {name: yomi-mddb-digest.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job yomi-mddb-digest"}
       - {name: mddb-backup.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job mddb-backup"}
       - {name: mddb-memory-standard.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job mddb-memory-standard"}
+      - {name: dispatch-wt-clean.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job dispatch-wt-clean"}
+      - {name: fleet-restic-backup.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job fleet-restic-backup"}
     expected_absent:
       - name: ada-pi-pwa.service
         scope: user
@@ -2731,6 +2742,8 @@ hosts:
       - {name: gpu-dispatch-webui.service, type: service, scope: user, note: "active+enabled — GPU dispatch web UI (job 2026-11-25-gpu-dispatch-webui.yml)"}
       - {name: dispatch-scheduler.service, type: service, scope: user, note: "active+enabled — Ansible dispatch scheduler (jobs 2026-11-25/26)"}
 
+      - {name: dispatch-wt-clean.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job dispatch-wt-clean"}
+      - {name: fleet-restic-backup.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job fleet-restic-backup"}
     expected_absent:
       - name: chaba-audit.timer
         scope: user
