@@ -1,7 +1,7 @@
 id: openjev-relocate-to-con01
 title: Relocate open-jev gemma-3-4b :8777 from idc02 to con01 + repoint noul-gate/ADA_COMMAND_LLM_URL consumers
 column: doing
-updated: 2026-12-05 16:45
+updated: 2026-12-05 16:50
 brief: Tony-approved option 1. Provision con01 (~8G model), dual-run verify, flip 3 Ada-lane secrets envs + noul-gate
   + nest-overview, retire idc02 copy. Biggest MEM-1812 win (~4.4G).
 priority: high
@@ -124,5 +124,12 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/env-key-set.yml limit=tony-omen apply=True check=False rc=0 dur=11s git=733694b397c
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 16:50
+  from: devin
+  text: 'Phase complete: con01 provisioned (rsync 9.3G incl .venv, torch 2.15.0+cpu), unit converged via new ansible/playbooks/con01-jev-services.yml,
+    /health 200, noul probes verified (git status p=0.9914 clear / rm -rf prod p=0.0005 gate). All 4 ADA_COMMAND_LLM_URL
+    env files flipped to con01:8777; live lanes restarted+healthy (idc03 ada-chaba, omen ada-kk-dev). idc03 ada-ha-tony.env
+    + ada-kk-dev.env flipped but units inactive — pick up on next run. Repo+SSOT+ansible changes committed on dispatch
+    branch'
 claim:
   since: 2026-12-05 16:15
