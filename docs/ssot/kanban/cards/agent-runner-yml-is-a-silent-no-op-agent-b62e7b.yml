@@ -1,0 +1,43 @@
+id: agent-runner-yml-is-a-silent-no-op-agent-b62e7b
+title: 'agent-runner.yml is a silent no-op: agent_runners group + runner_agent_* vars undeclared'
+column: backlog
+updated: 2026-12-05 08:30
+priority: medium
+tags:
+- ansible
+- conformance
+- debt
+spec: 'Found by SSOT-conformance sweep 2026-12-05 (card conformance-sweep-20261205, verdict docs/reports/conformance/verdicts/ansible-playbooks-agent-runner-yml.json).
+
+
+  ansible/playbooks/agent-runner.yml targets `hosts: agent_runners` — a group that does not exist in ansible/inventory/hosts.yml,
+  group_vars, host_vars, or any SSOT file. ansible-playbook --syntax-check warns "Could not match supplied host
+  pattern, ignoring: agent_runners" and both plays skip silently.
+
+
+  Additionally ~12 vars it consumes are undefined anywhere in the repo: runner_agent_install_path, runner_agent_version_path,
+  runner_agent_api, runner_agent_cap, runner_agent_max_load_pc, runner_agent_labels, runner_agent_extra_env, runner_agent_timer_name,
+  runner_agent_service_name, runner_agent_timer_on_boot_sec, runner_agent_timer_on_unit_active_sec, runner_agent_manage_units.
+  If the group were ever added the play would fail on the first undefined var.
+
+
+  The playbook is also absent from playbook_registry in ssot.ansible-change-procedure.yml and its scope duplicates
+  the canonical scheduled deploy-runner-agent.yml (runner-agent-converge.timer, nightly). Card comms indicate it
+  originated in the ada-ocb checkout and was merged here without its inventory/vars context.
+
+
+  DECISION NEEDED (pick one):
+
+  A) Retire: delete agent-runner.yml, point any references at deploy-runner-agent.yml (recommended — one converge
+  path, already scheduled + checksum-gated).
+
+  B) Finish: declare agent_runners group in inventory/hosts.yml + a vars file (ansible/playbooks/vars/ or group_vars)
+  defining all runner_agent_* vars, register in playbook_registry, and document how it differs from deploy-runner-agent.yml.
+
+
+  Either way the silent-no-op state should not survive — it violates the declared-or-dead rule.'
+ref: OPS-1779
+comms:
+- at: 2026-12-05 08:30
+  from: devin
+  text: card captured via board-api
