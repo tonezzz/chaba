@@ -1,7 +1,7 @@
 id: ollama-idc03-040-upgrade-kvquant
 title: 'Ollama follow-ups: idc03 0.35.1→0.40.x upgrade + KV-quant A/B'
 column: done
-updated: 2026-12-05 09:36
+updated: 2026-12-05 10:01
 brief: 'Run the two flagged-off items from BEN-1734''s report: upgrade idc03 ollama to 0.40.x via ollama_tune_upgrade,
   then A/B OLLAMA_KV_CACHE_TYPE=q8_0 on idc03 only.'
 priority: medium
@@ -138,5 +138,12 @@ comms:
 - at: 2026-12-05 09:36
   from: devin
   text: moved doing -> done
+- at: 2026-12-05 10:01
+  from: devin
+  text: 'DONE (10:05). VERDICT: KEEP ollama_tune_kv_quant on idc03 — left applied. Same-version (0.40.21) decode
+    under kv-on 0.45-0.55 tok/s vs kv-off 0.27-0.52 — no regression within contention noise; N=2 parallel scaling
+    intact (~2x, slots engaged); q8_0 halves KV RAM which matters on this swap-critical host. Apparent slowdown
+    vs 12-04 after-* is confounded by the 0.35.1->0.40.21 bump + worse contention window. Caveat: control arms are
+    partial — the 08:46 macbook apply and an unexplained 09:24 restart '
 claim:
   since: 2026-12-05 07:34
