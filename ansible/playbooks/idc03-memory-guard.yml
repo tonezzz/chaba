@@ -15,7 +15,9 @@
 #
 # This play retunes those drop-ins for a 15 GiB host, bounds the other
 # unbounded co-tenants, and biases OOM preference toward transient/secondary
-# units instead of MDDB. Runtime cgroup memory caps are applied with
+# units instead of MDDB. MEM-1763 (2026-12-05) adds MemorySwapMax per unit —
+# MemoryMax caps RAM only; swap was unbounded (litellm 4.4G, box 91% through
+# 12.5G swap). Runtime cgroup memory caps are applied with
 # systemctl set-property (NO service restart); drop-ins make them persistent.
 # OOMScoreAdjust and GOMEMLIMIT are exec-time settings, so they take effect at
 # each unit's next natural restart — deliberately not forced here.
@@ -53,13 +55,18 @@
       - /home/tony/.config/systemd/user/runner-agent.service.d
     # Observed peaks on 2026-11-27: mddb 3.5G, cms 7.6G, ops 4.3G,
     # litellm 0.97G, jevos 2.3G, runner-agent 0.11G. Caps leave headroom.
+    # swap_max_mib (MEM-1763, 2026-12-05): MemoryMax caps RAM only — swap grew
+    # unbounded (litellm held 4.4G swap, jev 1.6G, box 91% through 12.5G swap).
+    # Bounds are ceilings above the observed hot set, not targets; litellm's
+    # 3072 is deliberately below its bloated 4.4G cold-page accumulation so
+    # the kernel reclaims dormant pages under pressure instead of swap-thrashing.
     guard_units:
-      - {name: mddb.service, high_mib: 3800, max_mib: 4500, oom: -500}
-      - {name: mddb-cms.service, high_mib: 2048, max_mib: 2500, oom: -400}
-      - {name: mddb-ops.service, high_mib: 1536, max_mib: 2048, oom: -400}
-      - {name: litellm.service, high_mib: 1200, max_mib: 1600, oom: 500}
-      - {name: jevos.service, high_mib: 1200, max_mib: 1600, oom: 500}
-      - {name: runner-agent.service, high_mib: 400, max_mib: 600, oom: 500}
+      - {name: mddb.service, high_mib: 3800, max_mib: 4500, swap_max_mib: 2048, oom: -500}
+      - {name: mddb-cms.service, high_mib: 2048, max_mib: 2500, swap_max_mib: 1024, oom: -400}
+      - {name: mddb-ops.service, high_mib: 1536, max_mib: 2048, swap_max_mib: 512, oom: -400}
+      - {name: litellm.service, high_mib: 1200, max_mib: 1600, swap_max_mib: 3072, oom: 500}
+      - {name: jevos.service, high_mib: 1200, max_mib: 1600, swap_max_mib: 2048, oom: 500}
+      - {name: runner-agent.service, high_mib: 400, max_mib: 600, swap_max_mib: 512, oom: 500}
 
   tasks:
     - name: Compute one backup tag for this run
@@ -140,6 +147,7 @@
           Environment=GEMINI_OLLAMA_PROXY_URL=http://127.0.0.1:11435
           MemoryHigh=3800M
           MemoryMax=4500M
+          MemorySwapMax=2048M
           OOMScoreAdjust=-500
           RestartSec=30
       tags: [guard]
@@ -156,6 +164,7 @@
           [Service]
           MemoryHigh=2048M
           MemoryMax=2500M
+          MemorySwapMax=1024M
           OOMScoreAdjust=-400
       tags: [guard]
 
@@ -170,6 +179,7 @@
           [Service]
           MemoryHigh=1536M
           MemoryMax=2048M
+          MemorySwapMax=512M
           OOMScoreAdjust=-400
       tags: [guard]
 
@@ -183,9 +193,12 @@
           # Managed by chaba/ansible (idc03-memory-guard.yml). Do not edit on host.
           # Secondary lane: preferred OOM victim ahead of MDDB. Raised 2026-11-27
           # from 900M/1200M after repeated cgroup kills at ~958M anon RSS.
+          # MemorySwapMax=3072M (MEM-1763): held 4.4G dormant swap — cap forces
+          # cold-page reclaim under pressure.
           [Service]
           MemoryHigh=1200M
           MemoryMax=1600M
+          MemorySwapMax=3072M
           OOMScoreAdjust=500
       tags: [guard]
 
@@ -200,6 +213,7 @@
           [Service]
           MemoryHigh=1200M
           MemoryMax=1600M
+          MemorySwapMax=2048M
           OOMScoreAdjust=500
       tags: [guard]
 
@@ -215,6 +229,7 @@
           [Service]
           MemoryHigh=400M
           MemoryMax=600M
+          MemorySwapMax=512M
           OOMScoreAdjust=500
       tags: [guard]
 
@@ -246,6 +261,7 @@
           - "{{ item.name }}"
           - "MemoryHigh={{ item.high_mib }}M"
           - "MemoryMax={{ item.max_mib }}M"
+          - "MemorySwapMax={{ item.swap_max_mib }}M"
       become: true
       changed_when: false
       loop: "{{ guard_units }}"
@@ -265,6 +281,8 @@
           - -p
           - MemoryMax
           - -p
+          - MemorySwapMax
+          - -p
           - OOMScoreAdjust
           - --value
       become: true
@@ -279,16 +297,18 @@
         that:
           - item.stdout_lines[0] | int == item.item.high_mib * 1048576
           - item.stdout_lines[1] | int == item.item.max_mib * 1048576
+          - item.stdout_lines[2] | int == item.item.swap_max_mib * 1048576
         fail_msg: >-
           {{ item.item.name }} effective limits {{ item.stdout_lines }} do not
-          match the guard ({{ item.item.high_mib }}M / {{ item.item.max_mib }}M).
+          match the guard ({{ item.item.high_mib }}M / {{ item.item.max_mib }}M /
+          swap {{ item.item.swap_max_mib }}M).
       loop: "{{ effective_limits.results }}"
       when: not ansible_check_mode
       tags: [verify]
 
     - name: Report effective OOM preference (may need a restart to change)
       ansible.builtin.debug:
-        msg: "{{ item.item.name }} OOMScoreAdjust={{ item.stdout_lines[2] }}"
+        msg: "{{ item.item.name }} OOMScoreAdjust={{ item.stdout_lines[3] }}"
       loop: "{{ effective_limits.results }}"
       when: not ansible_check_mode
       tags: [verify]
