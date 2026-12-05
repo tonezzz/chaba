@@ -1,7 +1,7 @@
 id: model-speed-parents-path-fix
 title: Fix model-speed.py parents[2] path fragility
-column: backlog
-updated: 2026-12-05 10:01
+column: doing
+updated: 2026-12-05 10:11
 brief: scripts/bench/model-speed.py crashes with IndexError outside repo checkouts >=3 parents deep — path resolution
   assumes a fixed directory depth. Small fix, discovered during SYS-1749 bench runs.
 priority: low
@@ -20,7 +20,9 @@ spec: 'scripts/bench/model-speed.py resolves repo paths via a parents[N] index t
 action:
   type: dispatch
   executor: devin
-  status: queued
+  status: running
+  runner: tony-dell
+  attempts: 1
 ref: BEN-1784
 comms:
 - at: 2026-12-05 09:49
@@ -44,4 +46,8 @@ comms:
 - at: 2026-12-05 10:01
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
-claim: {}
+- at: 2026-12-05 10:11
+  from: tony-dell
+  text: claimed
+claim:
+  since: 2026-12-05 10:11
