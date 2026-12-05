@@ -1,7 +1,7 @@
 id: jevos-consumer-flip-idc03
 title: Flip jevos consumers idc02->idc03 + retire idc02 jevos after soak — jev relocation phase 2-4
 column: doing
-updated: 2026-12-05 18:27
+updated: 2026-12-05 18:30
 brief: GATED on jevos-authority-flip-idc03-prep merge + >=24h soak. Flip JEVOS_URL consumers + code defaults, retarget
   lane-probe, retire idc02 jevos.
 priority: medium
@@ -78,6 +78,10 @@ comms:
     both /health 200 ready, same jevos-v5 fingerprint d6c9958f. BUT soak started ~16:20 +07 today — only ~2h elapsed
     vs the required >=24h clean dual-run. Per spec, stopping without changes. Earliest eligible flip: 2026-12-06
     ~16:20 +07, gated on 24h of both instances h'
+- at: 2026-12-05 18:30
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-182653-goal-flip-all-jevos-8017-consu no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -86,5 +90,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 18:30
 claim:
   since: 2026-12-05 18:25
