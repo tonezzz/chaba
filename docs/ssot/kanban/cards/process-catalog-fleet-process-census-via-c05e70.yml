@@ -1,8 +1,8 @@
 id: process-catalog-fleet-process-census-via-c05e70
 title: 'process-catalog: fleet process census via ansible — orphan/undeclared-listener anomaly detection + resource
   stats'
-column: backlog
-updated: 2026-12-05 11:39
+column: doing
+updated: 2026-12-05 12:24
 priority: medium
 tags:
 - ansible
@@ -65,7 +65,10 @@ spec: 'PROCESS CATALOG — fleet-wide running-process census via ansible, for an
 action:
   type: dispatch
   lane: free_lane
-  status: queued
+  status: running
+  model: swe-2-flash-medium
+  runner: mn01
+  attempts: 1
 ref: AUD-1790
 comms:
 - at: 2026-12-05 11:37
@@ -94,4 +97,29 @@ comms:
 - at: 2026-12-05 11:39
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
-claim: {}
+- at: 2026-12-05 12:08
+  from: mn01
+  text: claimed
+- at: 2026-12-05 12:09
+  from: chaba
+  text: started devin-task-20261205-120903-process-catalog-fleet-wide-run on mn01 (dispatch)
+- at: 2026-12-05 12:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-mcp-scripts-converge] primer injected 8 lesson(s): [ansible-worktree-au;
+    [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [ansible-worktree-audit-alert]
+    RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, rea; Duplicate systemd units survive job migrations: ssot.jobs.yml
+    said con01 but ome; The five "audit alert" cards are fed by `ansible-audit-board.timer` on idc02 (da; [ansible-fleet-service-drift]
+    CENSUS REFRESH LANDED + VERIFIE'
+- at: 2026-12-05 12:13
+  from: devin
+  text: 'started: reusing home-catalog collector->playbook->jobs pattern; collector + controller report script +
+    playbook + ssot.jobs entry, then live run via tony-dell like the sibling'
+- at: 2026-12-05 12:24
+  from: devin
+  text: 'DONE (dispatch branch, commit 0a43e607bb2, not pushed). Collector scripts/ops/process-catalog.py + controller
+    reporter process-catalog-report.py + playbooks/process-catalog.yml + ssot.jobs.yml daily job idc02 06:30 + rendered
+    units. Live run from tony-dell: 7/7 hosts ok. First census found the expected class: ORPHAN opencode.exe PPID=1
+    on idc02 (~5h) + tony-dell (~4d), bash orphans idc02/idc03/tony-omen, ~95 UNDECLARED-LISTENERs (mostly infra
+    noise + a few candidates), 0 NO-UNIT. Digest filed as'
+claim:
+  since: 2026-12-05 12:08

@@ -3348,6 +3348,23 @@ jobs:
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Dell-local restic backup leg; env
     contract preserved (restic-dell.env optional env_file on critical/home).
+- id: dell-restic-check
+  name: Monthly restic integrity check (all /dell-backup repos)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-01 01:30:00'
+  persistent: true
+  timeout: 6h
+  exec: /usr/bin/env bash %h/CascadeProjects/chaba/scripts/ops/dell-restic-check.sh
+  note: 'Monthly read-only `restic check --read-data-subset=10%` over
+    /dell-backup/restic + every /dell-backup/restic-fleet/<host> repo
+    (card backup-verification-declare-dell-backup-67dda5, follow-up to
+    OPS-1788). Script sources each repo''s own
+    ~/.config/secrets/restic-*.env for RESTIC_PASSWORD and checks via the
+    repos'' LOCAL paths (no sftp loopback); ionice -c3 nice -n10.
+    Slot *-*-01 01:30 is clear of the tony_dell calendar (nearest weekly
+    legs Sun 02:00/06:00, daily ansible block 07:10-09:50). Read-only;
+    failure surfaces via timer-sentinel timer-alert-* cards.'
 - id: screen-blank-seat
   name: Reapply 900s screen blank on physical seat :1
   host: tony_dell
