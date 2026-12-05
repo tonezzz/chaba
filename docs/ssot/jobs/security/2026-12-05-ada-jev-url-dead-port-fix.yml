@@ -1,0 +1,115 @@
+id: jobs/security/2026-12-05-ada-jev-url-dead-port-fix
+title: ADA_JEV_URL dead-port hygiene — repoint idc03:8778/idc01:8778 refs to jev-student omen:8780
+card: ada-jev-url-dead-port-hygiene
+date: 2026-12-05
+runner: tony-dell (dispatch worktree; fleet changes via ansible-run.sh from worktree)
+status: done
+status_ref: SEC-1829
+
+# ---------------------------------------------------------------------------
+# Side finding from OPS-1825 (jev-stack-relocation-eval): ada-ha-tony.env on
+# idc03 carried ADA_JEV_URL=http://100.102.134.91:8778 — nothing listens on
+# idc03:8778 since jev-student migrated to tony-omen 2026-11-18. Audit found
+# the same dead value in a second live file the card didn't name, plus a
+# third dead ref on idc02 pointing at retired idc01.
+# ---------------------------------------------------------------------------
+
+consumer_map:
+  code: >-
+    ada-voice backend/realtime_provider.py `_jev_confirm_probe` — advisory
+    noul probe POST {ADA_JEV_URL}/v1/systemone on confirm-gate decisions
+    (regex still enforces; dead URL = silent 'jev advisory probe failed'
+    info log). backend/command_lane.py `llm_url()` falls back to
+    ADA_JEV_URL when ADA_COMMAND_LLM_URL is unset. No chaba script consumes
+    the var.
+  live_files_with_dead_value:
+    - "idc03 ~/.config/secrets/ada-ha-tony.env — consumers: ada-spend-ledger,
+       ada-scenario-{casting,memory,tools} (all oneshot/timer units)"
+    - "idc03 ~/.config/secrets/tony-ha/backend.env — consumers: ada-ha-tony.service
+       (PROD voice), ada-line-relay, ada-tg-relay + oneshot batch units"
+    - "idc02 ~/.config/secrets/ada-lab.env — consumer: ada-lab.service (lab,
+       port 8012) — pointed at RETIRED idc01:8778 (100.74.146.0)"
+  correct_target: >-
+    http://100.75.102.88:8780 — jev-student-distilmulti on tony-omen, the
+    'prod gate' confirm student (nest-overview LANES slug jev-student).
+    Verified live: GET /health 200 + POST /v1/systemone noul answered
+    (noul=0.005, ~1.2s). Same value ada-chaba.env already carried — the
+    2026-11-18 migration repointed ada-chaba.env but missed the other files.
+
+changes:
+  vault:
+    - "idc03 vault.yml: ada-ha-tony.env + tony-ha/backend.env ADA_JEV_URL
+       idc03:8778 -> omen:8780"
+    - "idc02 vault.yml: ada-lab.env ADA_JEV_URL idc01:8778 -> omen:8780"
+    - "ALSO aligned ADA_COMMAND_LLM_URL idc02:8777 -> con01:8777
+       (100.72.146.39:8777) in idc03 vault slots ada-chaba.env,
+       ada-ha-tony.env, ada-kk-dev.env, kk-ha/backend.env,
+       tony-ha/backend.env + tony-omen ada-kk-dev.env — live files were
+       already hand-flipped by OPS-1828 (open-jev relocate, unmerged
+       dispatch/25691205-161620) but vault still held idc02; secrets role
+       merges config|combine(vault) with VAULT winning, so the stale vault
+       value would have silently reverted the repoint on next converge.
+       Vault now matches live reality."
+  live_apply:
+    path: env-key-set.yml (surgical) — NOT secrets-converge, see findings
+    runs:
+      - "env-key-set --limit idc03 env_file=ada-ha-tony.env (backup+set+verify)"
+      - "env-key-set --limit idc03 env_file=backend.env
+         env_path=~/.config/secrets/tony-ha/backend.env"
+      - "env-key-set --limit idc02 env_file=ada-lab.env"
+    restarts:
+      - "unit-lifecycle --limit idc03 unit_name=ada-ha-tony.service
+         unit_state=restarted (active_sessions was 0)"
+      - "unit-lifecycle --limit idc02 unit_name=ada-lab.service restarted"
+      - "ada-ha-tony.env consumers are all oneshot/timer units — env is
+         re-read per run, no restart needed. line/tg relays share
+         backend.env but have no ADA_JEV_URL code path — not restarted."
+
+verification:
+  - "Live grep: ADA_JEV_URL=http://100.75.102.88:8780 in all three files"
+  - "Fleet sweep (6 hosts, live files excl .bak/_attic): zero remaining
+     refs to 100.102.134.91:8778 or 100.74.146.0:8778"
+  - "ada-ha-tony.service + ada-lab.service active/running, NRestarts=0,
+     /api/health ok=true post-restart"
+  - "/proc/<pid>/environ of both services carries the new ADA_JEV_URL —
+     consumer proof, not just file proof"
+  - "omen:8780 /v1/systemone POST returns noul answer — endpoint live"
+
+findings_flagged:
+  env_key_set_restart_bug: >-
+    ansible/playbooks/env-key-set.yml registers env_line_result on BOTH the
+    Set and Unset tasks; the always-skipped Unset task overwrites the
+    result (changed=false), so the restart_units block can never fire.
+    restart_units is dead code — consumers were restarted via
+    unit-lifecycle.yml instead. Carded separately.
+  converge_not_clean: >-
+    Pre-apply drift audit (live vs vault+config render) shows
+    secrets-converge apply is NOT currently a safe no-op:
+    idc03 gemini-api-key.env GEMINI_API_KEY differs live-vs-vault,
+    idc02 chaba-paid.env GEMINI_API_KEY differs,
+    idc02 litellm-keys.env has undeclared live keys
+    (LITELLM_KEY_DEVNEST, LITELLM_KEY_OCB — would be DROPPED),
+    idc03 ktb.txt declared but live file missing (would be created),
+    idc02 plesk-cargo-maintenance-request.md raw slot content drift.
+    hotmail-graph HOTMAIL_REFRESH_TOKEN diff is expected — declared
+    rotating_vars are preserved live by the role (SEC-1801). Carded
+    separately; until resolved, prefer env-key-set for surgical repoints.
+
+rollback: >-
+  env-key-set backups at ~/.config/secrets/<file>.bak-<epoch> on each host;
+  vault revert = git revert of the vault.yml hunks (whole-file ciphertext
+  re-encrypts, so revert by re-edit, not patch).
+
+lessons:
+  - "ADA_JEV_URL feeds TWO code paths in ada-voice: the confirm-gate advisory
+     probe (realtime_provider) AND command_lane.llm_url() fallback — a dead
+     value silently degrades both; it is not just bench config."
+  - "secrets role merge order is config|combine(vault) — VAULT WINS on key
+     collision. Hand-flipping a live env file without updating vault.yml
+     means the next secrets-converge silently reverts it (OPS-1828 hit this
+     on ADA_COMMAND_LLM_URL; fixed here)."
+  - "env-key-set.yml restart_units is dead code (double-registered
+     env_line_result) — always restart consumers via unit-lifecycle.yml."
+  - "Card scoped one file; the same dead value lived in tony-ha/backend.env
+     (the file the PROD service actually loads) — grep the whole secrets
+     dir recursively incl. subdir slots before declaring a secrets fix done."
