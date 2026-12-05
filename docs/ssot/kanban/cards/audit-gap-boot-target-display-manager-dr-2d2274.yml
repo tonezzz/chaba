@@ -1,7 +1,7 @@
 id: audit-gap-boot-target-display-manager-dr-2d2274
 title: 'Audit gap: boot target / display-manager drift on workstation hosts'
 column: doing
-updated: 2026-12-05 07:08
+updated: 2026-12-05 07:14
 priority: medium
 tags:
 - ansible
@@ -53,6 +53,12 @@ comms:
     liveness probes must be runtime-aware: systemd-only checks; no chaba-audit.service/chaba-audit-full.service
     entries exist in ssot.audit.host; [config-drift-audit] 2026-12-02 drift-audit parser fix (e8ce966e48a): ansible''s
     ; [idle-qa-and-backups-idc] primer injected 8 lesson(s): no cha'
+- at: 2026-12-05 07:14
+  from: devin
+  text: 'picked up — implementing the check in the audit layer (ssot.audit.hosts.yml per-host expected_boot_target/expected_display_manager
+    + both engines: audit-hosts.py daily and audit-fleet-services.yml ansible port). Verified live state first:
+    all seat hosts graphical.target+DM active; idc02/03/con01 run graphical.target with NO display-manager unit
+    (will declare multi-user.target per card model — expect drift deltas until converged or amended).'
 action:
   type: dispatch
   status: running
