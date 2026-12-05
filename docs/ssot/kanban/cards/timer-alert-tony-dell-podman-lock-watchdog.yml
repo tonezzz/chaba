@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-podman-lock-watchdog
 title: Timer podman-lock-watchdog on tony-dell disabled
-column: backlog
-updated: 2026-12-05 13:47
+column: done
+updated: 2026-12-05 14:03
 priority: high
 tags:
 - timer-alert
@@ -25,9 +25,19 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=tony-dell apply=True check=False rc=0 dur=7s git=cee08c09782
     host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 14:03
+  from: devin
+  text: 'FIXED 2026-12-05 ~13:5x ICT: job is declared in ssot.jobs.yml (every 2min, no enabled:false) and podman
+    runs live containers on tony-dell, but the timer was disabled with zero runs ever. Enabled+started via ansible
+    unit-lifecycle (apply, card_id=this) — verified active. Closing.'
+- at: 2026-12-05 14:03
+  from: devin
+  text: closed by devin
 spec: The goal is to ensure `podman-lock-watchdog.timer` is active on `tony-dell`. The runner will target host `tony-dell`
   to check the current status of `podman-lock-watchdog.timer`. If found to be deliberately disabled per the audit
   census / critical list or CMS `timer-timeline`, the runner leaves it and closes the card. Otherwise, the runner
   executes `systemctl --user enable --now podman-lock-watchdog.timer` to bring it active. The done-condition is
   verified when `systemctl --user is-active podman-lock-watchdog.timer` returns active or the state is confirmed
   as a deliberate exception.
+action:
+  status: done
