@@ -3,68 +3,44 @@ subtitle: Declared CPUWeight/IOWeight drop-ins per service class — incident 20
 icon: gauge
 version: 1
 notes: |
-  Incident class 2026-12-03/04: idc03 CPU saturation (ollama llama-server
-  + mddbd x3 + litellm) starved mddb-ops /v1/add writes to 140-400s
-  fleet-wide. Mitigation was manual `systemctl set-property` /
-  hand-written 99-cpu-*.conf drop-ins — host-local, invisible to SSOT.
-  This file is the declaration; ansible/playbooks/systemd-governance.yml
-  renders it; scripts/systemd-governance.py is the renderer/validator.
+  Incident class 2026-12-03/04: idc03 CPU saturation starved mddb-ops
+  writes; mitigation was host-local drop-ins. This file declares the
+  classes; ansible/playbooks/systemd-governance.yml renders them;
+  scripts/systemd-governance.py validates/drifts.
 
-  Class model (weights verified live on idc03 2026-12-04 — codify, don't
-  invent):
-    interactive — user-facing/API/edge surfaces          -> 99-cpu-priority.conf     (1000)
-    datastore   — mddb/postgres/redis/doc stores         -> 99-cpu-priority.conf     (1000)
-    gateway     — litellm + proxy/spend hooks            -> 99-cpu-priority.conf     (1000)
-    inference   — ollama/gpu workers/embed shims         -> 99-cpu-priority.conf     (1000)
-    batch       — ssot.jobs.yml job fleet + sweeps       -> 99-cpu-deprioritize.conf (50)
+  Classes (approved weight table 2026-12-04, Tony-delegated via card
+  comms — NOT live-state-verbatim; the all-1000 live state was the
+  incident bug): datastore -> 2000, interactive/gateway -> 1000,
+  inference -> 400, batch (job fleet) -> 50. Under contention mddb
+  gets ~2x inference's share instead of parity; per-class weights
+  stay declarable for future tuning.
+  MemoryMax/OOMPreference deliberately unmanaged here — owned by
+  60-idc03-memory.conf and unit drop-ins.
 
-  The idc03 lesson is encoded structurally: every service class shares
-  weight 1000 so inference can never starve datastore/gateway behind it,
-  while the entire job fleet sits at 50 (~1/20 share). Per-class weights
-  are declarable for future differentiation — change the class block,
-  not the playbook.
+  Drop-ins are plain files (~/.config/systemd/user + /etc/systemd/
+  system) — survive reboot, lost only on rebuild (this restores them).
+  Apply: converge-check --check --diff for drift; real apply via
+  playbooks/systemd-governance.yml -e systemd_governance_apply=true
+  (MANUAL_PATTERNS .d/ rule keeps auto-apply blocked — deliberate).
+  Detail: docs/ssot/jobs/infrastructure/2026-12-04-systemd-resource-
+  governance.yml.
 
-  MemoryMax/MemoryHigh/ManagedOOMPreference are deliberately NOT managed
-  here: memory caps already have owners (60-idc03-memory.conf drop-ins,
-  systemctl set-property user.control drop-ins, unit-file MemoryMax).
-  The renderer supports memory_max/oom_preference keys for future use;
-  no class declares them today. systemd-oomd ManagedOOMPreference is a
-  no-op where oomd isn't running.
-
-  Scope: user units -> ~/.config/systemd/user/<unit>.service.d/;
-  system_units -> /etc/systemd/system/<unit>.service.d/ (become).
-  job_fleet: batch derives every enabled dispatch:systemd job for the
-  host from ssot.jobs.yml (host key tony_dell/tony_omen/macbook maps to
-  ansible tony-dell/tony-omen/tony-macbook). Drop-ins are only written
-  for units whose .service file exists on the host.
-
-  Reboot survival: drop-ins are plain files under ~/.config/systemd/user
-  (and /etc/systemd/system) — they survive reboot AND user-manager
-  restart; they are lost only on host rebuild, which is exactly what
-  this SSOT+playbook restores. `systemctl set-property` writes to
-  user.control/ instead — those survive reboot too but are equally
-  host-local; governance owns the file drop-ins.
-
-  Apply: converge-check covers drift via --check --diff; real apply is
-  `scripts/ansible-run.sh playbooks/systemd-governance.yml --limit <host>
-  -e systemd_governance_apply=true` (auto-apply stays blocked by the
-  MANUAL_PATTERNS .d/ rule — deliberate, drop-ins get human review).
 classes:
   interactive:
     cpu_weight: 1000
     io_weight: 1000
     dropin: 99-cpu-priority.conf
   datastore:
-    cpu_weight: 1000
-    io_weight: 1000
+    cpu_weight: 2000
+    io_weight: 2000
     dropin: 99-cpu-priority.conf
   gateway:
     cpu_weight: 1000
     io_weight: 1000
     dropin: 99-cpu-priority.conf
   inference:
-    cpu_weight: 1000
-    io_weight: 1000
+    cpu_weight: 400
+    io_weight: 400
     dropin: 99-cpu-priority.conf
   batch:
     cpu_weight: 50
