@@ -2043,6 +2043,35 @@ jobs:
   env_file: '%h/.config/secrets/litellm-keys.env'
   exec: /usr/bin/python3 scripts/litellm/daily-ledger.py --publish
   note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+- id: litellm-restart
+  name: LiteLLM weekly restart — glibc heap/swap hygiene
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 06:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  condition_path: '%h/CascadeProjects/chaba/scripts/litellm/restart-with-health.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/litellm/restart-with-health.sh
+  note: >-
+    Card litellm-weekly-restart-cadence-to-reset-97c28b (2026-12-05;
+    findings from litellm-working-set-dig, MEM-1783): litellm's CPython
+    never calls malloc_trim, so the glibc [heap] VMA ratchets to peak
+    demand — ~4.0G touched anon sat 86% parked in swap, verified dormant
+    (anon refaults ~0). The cgroup caps (MemoryHigh 1200M / MemoryMax
+    1600M / SwapMax 3072M) contain RSS but cannot shrink dormant swap;
+    only a restart or swapoff/swapon cycle releases it. Weekly Sunday
+    06:30 +07 (Asia/Bangkok pinned): clears the 04:00-06:20 idc03
+    maintenance cluster (mddb-restart 05:00, transcript-archive 05:15,
+    host-ready-check 06:00, nlm-queue-watch 06:20) and lands before
+    litellm-ledger 07:10 + the 07:30-08:30 education/brief cluster;
+    Sunday avoids the Mon-Fri 05:55 ada-scenario benches and the Sat
+    05:55 casting bench. Restart is user-scope (quadlet-generated
+    litellm.service) via the user manager, same path as
+    scripts/mddb/restart-with-health.sh; the script health-gates on
+    :4000/health/liveliness so a wedged restart fails the oneshot.
+    condition_path skips the run if the exec-checkout script is absent
+    (pre-merge window). First run verified 2026-12-05 19:26 +07:
+    litellm-restart-ok, ExecMainStatus=0, swap.current ~3.8G -> ~0.4G.
 - id: merge-sweep
   name: Kanban merge-sweep (every ~15min — fetch dispatch branches off runners that cannot reach GitHub)
   host: idc03

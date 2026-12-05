@@ -1,0 +1,92 @@
+# litellm-weekly-restart — SSOT job + live deploy trail (2026-12-05)
+
+Card: `litellm-weekly-restart-cadence-to-reset-97c28b` (ref MEM-1785).
+Parent findings: `litellm-working-set-dig` (MEM-1783) — CPython never
+calls malloc_trim; litellm.service's glibc [heap] ratcheted to ~4.0G
+touched anon, ~86% parked in swap, verified dormant. Caps contain RSS
+but cannot shrink dormant swap — restart is the reset.
+
+## What shipped
+
+- `docs/ssot/infrastructure/ssot.jobs.yml` — new job `litellm-restart`
+  (host idc03, dispatch systemd, `on_calendar: 'Sun *-*-* 06:30:00
+  Asia/Bangkok'`, persistent, timeout 10m,
+  `condition_path: %h/CascadeProjects/chaba/scripts/litellm/restart-with-health.sh`,
+  exec = that script via `/usr/bin/bash`).
+- `scripts/litellm/restart-with-health.sh` — `systemctl --user restart
+  litellm.service` + health-gate loop on
+  `http://100.102.134.91:4000/health/liveliness` (40 x ~8s worst case),
+  exits non-zero if the gateway does not come back.
+- `systemd/generated/idc03/litellm-restart.{service,timer}` — rendered
+  via `scripts/render-jobs.py`; `docs/ssot/generated/jobs.idc03.yml`
+  regenerated via `render-jobs-catalog.py`.
+
+## Schedule rationale (off-peak, no Ada/voice impact)
+
+Sunday 06:30 +07 on idc03:
+
+- After the Sun 04:00–06:20 maintenance cluster: ada-retention-* 04:00–
+  04:45, dispatch-wt-clean/ada-recall-canary 04:30, mddb-restart 05:00,
+  chaba-archive-digest 05:10, ada-transcript-archive 05:15,
+  chaba-host-ready-check 06:00, nlm-queue-watch 06:20.
+- Before litellm-ledger 07:10 (which has `After=litellm.service` and
+  reads litellm-db — unaffected, but no reason to stack restarts) and
+  the 07:30–08:30 education/brief cluster.
+- Sunday avoids the Mon–Fri 05:55 `ada-scenario-*` bench chain and the
+  Sat 05:55 `ada-scenario-casting` bench — the heaviest litellm
+  consumers. Hourly `ada-live-canary` (:17) and `embed-lane-news`
+  (hourly) may catch the ~30–60s restart window once a week; both are
+  retry-safe.
+- `persistent: true` — a host-down miss fires on next boot.
+
+## Deploy + verify (attempt-2 session, con01)
+
+Attempt 1 (tony-dell) deployed the identical artifacts to idc03 —
+units installed, timer enabled, first run executed — but committed
+nothing, so merge-sweep failed it. Attempt 2 discovered the live state,
+verified the rendered output is **byte-identical** to the installed
+units (`diff` clean both files), committed the SSOT + script +
+generated units, and re-verified runtime state. No redeploy was needed;
+jobs-render-drift stays clean because installed == rendered.
+
+Live evidence on idc03 (2026-12-05 ~20:30 +07):
+
+- `systemctl --user list-timers litellm-restart.timer` → next
+  `Sun 2026-12-06 06:30:00 +07`, timer active.
+- `litellm-restart.service`: `Result=success`, `ExecMainStatus=0`,
+  finished 19:26:15 after `litellm-restart-ok` (journal).
+- `litellm.service`: `ActiveEnterTimestamp=19:25:32` (the restart),
+  `/health/liveliness` → HTTP 200, `MemoryCurrent` ~1.26G (at
+  MemoryHigh), `MemorySwapCurrent` regrowing (see below).
+- Swap reset confirmed: pre-restart ~3.8G parked → ~0 at start.
+
+## Follow-up observation (not a blocker)
+
+`memory.swap.current` on the fresh litellm.service regrew to ~1.5G
+within ~1h of the 19:25 restart under Saturday-evening load — much
+faster than the dig's ~20h-to-3.8G accumulation suggested. Likely
+MemoryHigh=1200M throttling + active demand pushing cold anon to swap
+aggressively while global swap has room. If this rate holds, weekly
+cadence may not keep `SwapMax=3072M` from being hit mid-week; consider
+a daily cadence or a MemoryHigh review as a follow-up card if swap
+pressure becomes a problem again. The weekly timer is still correct as
+the baseline reset.
+
+## Untracked-file note
+
+`~/CascadeProjects/chaba/scripts/litellm/restart-with-health.sh` on
+idc03's exec checkout was left **untracked** by attempt 1. This commit
+adds the byte-identical file; `git-safe-pull.sh`'s untracked-collision
+resolver (`_resolve_untracked_collisions`) compares content and `rm`s
+identical untracked blockers — the next repo-sync pull converges
+cleanly. Other untracked files in that dir (`or-credits-poll.py`,
+`spend-hook.py`) are unrelated leftovers, not touched.
+
+## Verify commands
+
+```bash
+python3 scripts/render-jobs.py --check           # OK 333 jobs, 8 hosts
+ssh idc03 'systemctl --user list-timers litellm-restart.timer'
+ssh idc03 'systemctl --user show litellm-restart.service -p ExecMainStatus,Result'
+ssh idc03 'cat /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/litellm.service/memory.swap.current'
+```
