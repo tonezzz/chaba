@@ -1,7 +1,7 @@
 id: idc02-ocb-bench-memory-cap
 title: 'Cap or relocate ocb-hosted batch ansible benches on idc02 (MEM-1812 recommendation #1)'
-column: doing
-updated: 2026-12-05 18:30
+column: done
+updated: 2026-12-05 18:34
 brief: MEM-1812 found bench-edu-manage ran 3.5h inside the openchamber cgroup on idc02 contributing ~2.4G swap during
   the pressure event. Uncarded recommendation — bound ocb-hosted batch work or route long benches off idc02.
 priority: medium
@@ -33,12 +33,13 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
   sweep:
     stale_running: 2026-12-05 18:30
     dirty: 1
+  verified: true
 ref: MEM-1833
 comms:
 - at: 2026-12-05 16:20
@@ -88,5 +89,19 @@ comms:
   from: chaba
   text: 'merge-sweep: worktree dispatch-wt-25691205-182603-from-mem-1812-docs-ssot-jobs-i on tony-dell still dirty
     — 1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-05 18:34
+  from: chaba
+  text: 'merge-sweep: merged f2ad4c97 (dispatch/25691205-182603-from-mem-1812-docs-ssot-jobs-i from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691205-182603-from-mem-1812-docs-ssot-jobs-i.md)
+    — auto-closed'
+- at: 2026-12-05 18:34
+  from: local
+  text: 'pub milestone: card verified: idc02-ocb-bench-memory-cap on idc03 — merged f2ad4c97 (dispatch/25691205-182603-from-mem-1812-docs-ssot-jobs-i
+    from tony-dell) -> origin/master — verified — a — merged f2ad4c97 (dispatch/25691205-182603-from-mem-1812-docs-ssot-jobs-i
+    from tony-dell) -> origin/master — verified — auto-closed [evt-1731a508814cce78]'
 claim:
   since: 2026-12-05 18:25
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 18:34
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691205-182603-from-mem-1812-docs-ssot-jobs-i.md
