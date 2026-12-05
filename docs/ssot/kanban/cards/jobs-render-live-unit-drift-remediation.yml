@@ -1,7 +1,7 @@
 id: jobs-render-live-unit-drift-remediation
 title: Remediate live installed-unit drift found by jobs-render-drift gate (15 FAILs)
 column: doing
-updated: 2026-12-05 15:50
+updated: 2026-12-05 15:51
 spec: 'First run of scripts/ops/jobs-render-drift.py (wired phase-1 of ansible-audit-board.sh by card jobs-render-drift-gate-wiring)
   found real drift between ssot.jobs.yml renders and installed ~/.config/systemd/user units. Until remediated the
   daily audit lane fails at phase-1.
@@ -58,6 +58,10 @@ comms:
     2026-11-18 lost ALL drop-ins (stagger + gates) — ; idc02''s kanban-dispatch.service was a linked unit running
     a stale scripts/-only ; Rendered units (ssot.jobs.yml -> systemd user) need BOTH the SSOT job removed an; [job-auto-health-idc03]
     nlm-queue-watch resolved — was a decl'
+- at: 2026-12-05 15:51
+  from: devin
+  text: dispatch started — verifying drift state, then remediating per-host via render-jobs --install + targeted
+    orphan removal
 action:
   type: dispatch
   status: running
