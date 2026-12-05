@@ -1,7 +1,7 @@
 id: omen-ollama-model-zoo-dedupe
 title: tony-omen Ollama 19-model zoo dedupe — pick the keep set
 column: doing
-updated: 2026-12-05 07:49
+updated: 2026-12-05 07:50
 brief: 'tony-omen ollama holds 19 models (~60GB). MAX_LOADED_MODELS=2 now caps residency, but the zoo invites eviction
   churn and confusion about which model is canonical. Candidates for dedupe: qwen3:30b-a3b-instruct-2507-q4_K_M
   (18.6GB) vs qwen3-30b-a3b-iq3 (12.2GB) near-duplicates; gpt-oss:20b (13.8GB); phi3 + phi3-gguf duplicates; llama3.2
@@ -72,6 +72,17 @@ comms:
     (80%↔30%) as external consumers load/unload models; LiteLLM virtual keys return per-key-filtered /v1/models
     — config.yaml model_list; embed-pool-shim :11436 504s on 1500-char batches when upstreams are cold/degrade;
     Local-Ollama BYOK timeouts can be environmental: check ollama'
+- at: 2026-12-05 07:50
+  from: devin
+  text: 'DELETED (Tony approved 2026-12-05 ~07:50). All 11 zero-use models removed via /api/delete — HTTP 200 each.
+
+
+    REMAINING ZOO (8 models, ~13.9GB): moondream 1.7, bge-m3 1.2, hermes3:8b 4.7, nomic-embed-text 0.3, llama3.2:3b
+    2.0, llama3.2:1b 1.3, qwen3:0.6b 0.5, phi3:latest 2.2. /data now 203G free.
+
+
+    RECOVERY PATH: all 11 modelfiles+params backed up to tony-omen:~/ollama-model-backup-2026-12-05/*.json before
+    delete. GGUF sources still on box: /data/gguf/Phi-3-mini-4k-instruct-q4.gguf (phi3-gguf), /da'
 action:
   type: dispatch
   status: running
