@@ -1,0 +1,56 @@
+job: ada-voice-checkout-drift-tony-omen-20261205
+title: tony-omen ada-voice drift reconcile + hermetic publisher-mddb test
+date: 2026-12-05
+domain: ops
+card: ada-voice-checkout-drift-on-tony-omen-st-60fe6d
+ref: ADA-1648
+summary: >-
+  tony-omen's ~/CascadeProjects/ada-voice sat on stale branch
+  feat/ada-ocb-ssot-search ([gone] upstream) with an uncommitted copy of
+  the MEM-1507 ops-health fix that is already upstream as 04aa253, and
+  chaba's test_publisher_mddb_retry.py exec'd whatever the sibling
+  checkout had checked out — green on tony-omen only because of the
+  dirty file, red on any checkout predating 04aa253. Reconciled the
+  checkout to main and made the test materialize ada-voice main via
+  tests/ada/_checkout instead of reading the working tree.
+changes:
+  - tony-omen ~/CascadeProjects/ada-voice — snapshotted the dirty
+    scripts/ops-health-report.py + .bak-20261129 to
+    /tmp/ada-voice-drift-snapshot-20261205/, verified the dirty file is
+    byte-identical to origin/main's copy (diff -q clean), restored it,
+    switched feat/ada-ocb-ssot-search -> main, ff'd aa31f29..1c9e208
+    (114 commits). Tree clean on main == origin/main. Local branch
+    feat/ada-ocb-ssot-search left in place — NOT merged into main, kept
+    as recovery path.
+  - tests/test_publisher_mddb_retry.py — ops script now materialized
+    from ada-voice origin/main into a tmp dir via
+    tests/ada/_checkout.materialize_main/materialize_ref; never reads
+    the checkout working tree. Resolution order — origin/main when it
+    contains 04aa253 (merge-base --is-ancestor) -> one bounded
+    `git fetch origin +refs/heads/main:refs/remotes/origin/main`
+    (60s, GIT_TERMINAL_PROMPT=0) when the remote-tracking ref is stale
+    -> pinned 04aa253 when the object exists locally -> skip the ops
+    pair when nothing usable is reachable. backend* evicted from
+    sys.modules around the exec so the script's `from backend...`
+    binds the materialized tree, not a package cached by an earlier
+    test (restored afterwards).
+verified:
+  - python3 -m pytest tests/test_publisher_mddb_retry.py -q on
+    tony-dell -> 5 passed. tony-dell's checkout is on
+    ada-consult-pr12-edit whose ops-health-report.py has zero
+    ROUTE_WAIT_S//v1/stats hits (predates the fix) — pass proves the
+    materialized tree, not the working tree, was exercised.
+  - Stale-ref fixture (/tmp clone, origin/main pinned to pre-04aa253
+    c95a5c1) — unreachable origin gave the pinned 04aa253 fallback and
+    a gated script; reachable origin let fetch refresh origin/main to
+    1c9e208 and the materialize_main path was used.
+  - ADA_PI=/nonexistent -> 5 skipped (same degradation as a missing
+    checkout before).
+notes:
+  - tony-omen's origin/main was already refreshed to 1c9e208 (contains
+    04aa253) by the time this ran — the card's "stale at eaf4eba"
+    observation predated a later fetch. The fetch/fallback logic is
+    still required for hosts whose remote-tracking ref lags.
+  - materialize_main's HEAD fallback was deliberately bypassed for the
+    pinned path — HEAD is exactly the drifted-branch case this card is
+    about.
