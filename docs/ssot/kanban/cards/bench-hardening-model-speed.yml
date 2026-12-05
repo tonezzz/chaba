@@ -1,7 +1,7 @@
 id: bench-hardening-model-speed
 title: 'Bench hardening: server-side memory metrics + load-gate + apply-verify (BEN-1734 follow-up)'
-column: doing
-updated: 2026-12-05 10:03
+column: review
+updated: 2026-12-05 10:11
 brief: 'Three gaps exposed by the SYS-1749 KV-quant A/B: bench JSONs record client RSS (useless), runs are contention-dominated
   with no load signal, and ollama-tune.yml skips verify in apply mode. Fix all three so the next A/B produces signal.'
 priority: medium
@@ -44,9 +44,12 @@ spec: 'Follow-up to BEN-1734 + SYS-1749 (report: docs/reports/ollama-tune-2026-1
 action:
   type: dispatch
   executor: devin
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
+  result: 'exit=0 691205-094853-follow-up-to-ben-1734-sys-1749/transcript.json | devin-task-25691205-094853-follow-up-to-ben-1734-sys-1749.service:
+    Consumed 3min 24.211s CPU time over 18min 12.199s wall clock time, 955.5M memory peak, 89.7M memory swap peak.'
+  verified: true
 ref: BEN-1780
 comms:
 - at: 2026-12-05 09:46
@@ -96,5 +99,35 @@ comms:
   text: "DONE — PR #316 merged (squash c81a0c7). All three changes landed + verified.\n\nBEFORE (SYS-1749 kvqon-idc03
     JSON): {\"peak_rss_mb\":3, \"summary\":{\"decode_toks_median\":0.49,\"decode_toks_cold\":0.41,\"ttft_ms_median\":6136}}
     — client RSS, zero contention signal.\nAFTER (this card's run, same host/model llama3.2:3b):\n  \"server_mem\":{\"probe_host\":\"idc03\",\"unit\":\"ollama.service\",\"cgroup\":\"/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/ollama.service\",\"peak_current_mb\":2069,\"last_curre"
+- at: 2026-12-05 10:11
+  from: tony-dell
+  text: 'finished (ok): exit=0 691205-094853-follow-up-to-ben-1734-sys-1749/transcript.json | devin-task-25691205-094853-follow-up-to-ben-1734-s'
+- at: 2026-12-05 10:11
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 10:11
+  from: chaba
+  text: 'session-end checkpoint 2a2aef3d: 1 leftover file(s) committed'
+- at: 2026-12-05 10:11
+  from: chaba
+  text: banked 229 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 10:11
+  from: chaba
+  text: pushed dispatch/25691205-094853-follow-up-to-ben-1734-sys-1749 to origin
+- at: 2026-12-05 10:11
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_answer_sweep.py tests/board/test_wiki_exten
+- at: 2026-12-05 10:11
+  from: chaba
+  text: auto-merged 93aa4601 (dispatch/25691205-094853-follow-up-to-ben-1734-sys-1749) → origin/master
+- at: 2026-12-05 10:11
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-094853-follow-up-to-ben-1734-sys-1749,
+    branch dispatch/25691205-094853-follow-up-to-ben-1734-sys-1749'
 claim:
   since: 2026-12-05 09:48
+review_kind: verify
