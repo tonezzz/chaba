@@ -1,0 +1,101 @@
+job: kk-external-backup-verify-20261205
+title: KK exFAT → gdrive backup — state verification (drive absent, partial current/)
+date: 2026-12-05
+domain: ops
+card: kk-external-drive-gdrive-backup
+ref: OPS-1554
+summary: >-
+  verify_only dispatch on the KK external-drive backup card. Verified live
+  on tony-macbook + gdrive: the DATA_KK KAK drive is physically absent (no
+  block device, no USB storage in lsusb, no exfat mount) after repeated
+  enclosure dropouts and a ~2026-12-04 17:42 reboot. The Drive destination
+  consolidated to a single tree gdrive:KK-External-Backup/current/
+  (4,367 objects / 90.957 GiB — partial, ~37% of ~249 GiB expected); the
+  2026-11-30 dated tree was found empty and purged. Weekly user timer
+  kk-external-backup.timer is armed (next Sun 2026-12-06 06:12:51+07) and
+  its absent-drive skip path is proven (rc=0 on 2026-12-01 19:01).
+
+verified_state:
+  drive: >-
+    ABSENT. lsblk shows only nvme0n1 + zram + snap loops; lsusb shows root
+    hubs, an Apple Mobile Device [Recovery Mode] entry, and a Realtek USB
+    LAN — no Ugreen enclosure (VID 174c:225c). /mnt/kk-exfat-ro not mounted.
+    Physical replug/cable/enclosure check needed (board request raised).
+  dest: >-
+    gdrive:KK-External-Backup/ contains only .speedtest/, .speedtest-manifest/
+    (rclone speedtest junk from 2026-12-01) and current/. current/ holds the
+    drive's top-level dirs (Bird-CMS, desktop_office, อักษร, P_AEY, …),
+    4,367 objects / 90.957 GiB. The 2026-11-30/01_Irreplaceable manifest copy
+    was consolidated into current/ by an unrecorded actor (not the archived
+    opencode curious-knight session — archived 2026-12-01 18:37); empty
+    2026-11-30 dir purged via `rclone purge` (verified 0 objects first).
+  timer: >-
+    kk-external-backup.timer (user): OnCalendar Sun 06:00 +07, Persistent,
+    RandomizedDelaySec=1800; NEXT 2026-12-06 06:12:51. Service last real run
+    FAILED 2026-12-01 21:01 rc=1 (11,794 file errors, readdirent I/O error as
+    the drive died). No runs since — macbook rebooted ~2026-12-04 17:42.
+  script: >-
+    scripts/ops/kk-external-backup.sh — rclone copy --update (NEVER sync),
+    fresh traversal, excludes hf-cache/** + AppleDouble/.DS_Store/disk-arbitration
+    junk; dest gdrive:KK-External-Backup/current; mount guard finds
+    /mnt/kk-exfat-ro or udisks mount, absent drive => DIAGNOSIS + exit 0.
+    Deployed on tony-macbook via ansible/playbooks/kk-external-backup.yml
+    (commit aeac968a103).
+
+premise_corrections:
+  - >-
+    Card open item (2) "decide coverage for non-irreplaceable tiers" is
+    answered by the deployed design: the weekly job copies the WHOLE drive
+    minus hf-cache (~82G, re-downloadable) and filesystem junk — broader
+    than the 01_Irreplaceable manifest. One clean run completes the backup.
+  - >-
+    Card open item (4) "/tmp working files ephemeral" is moot: the macbook
+    rebooted and /tmp/kk-* (manifest, logs) is gone, but the weekly script
+    traverses the live filesystem — no manifest needed anymore.
+  - >-
+    timer-alert-tony-macbook-kk-external-backup was auto-closed
+    2026-12-04 17:48 as "[auto-resolved] last run result=success" — FALSE
+    POSITIVE: post-reboot Result=success is the never-run default, not a
+    real run. Real last run is still the 2026-12-01 failure. Sentinel bug
+    filed as OPS-1761 (timer-sentinel-postreboot-false-heal).
+
+changes:
+  - >-
+    ansible/playbooks/kk-external-backup.yml — replaced stale "moveto
+    2026-11-30/01_Irreplaceable → current/" reminder (consolidation already
+    happened) with verified dest-tree state note.
+  - >-
+    gdrive:KK-External-Backup/2026-11-30 purged (verified empty; zero data
+    loss — folder marker only).
+
+followups:
+  - >-
+    BLOCKER (hands): replug/inspect KK drive on tony-macbook — enclosure
+    has dropped off USB 4+ times; check cable, USB port, enclosure power.
+    Board request raised on the card.
+  - >-
+    When drive returns: next timer run (or manual
+    `systemctl --user start kk-external-backup.service`) resumes the
+    remaining ~160 GiB via copy --update dedup. Verify a green run before
+    declaring the initial backup complete; then decide whether hf-cache
+    exclusion stands (it does — re-downloadable).
+  - >-
+    exFAT was not cleanly unmounted and fsck.exfat -n was read-only — a real
+    fsck still needs a write-capable window, best done AFTER the Drive copy
+    verifies (Drive becomes the recovery path first).
+  - >-
+    .speedtest/ + .speedtest-manifest/ junk dirs remain at the backup root —
+    cosmetic, left in place (contain only speedtest.bin artifacts).
+
+lessons:
+  - >-
+    timer-sentinel _heal_reason trusts per-boot Result=success — after any
+    reboot, never-run units look healed. Check ExecMainExitTimestamp/
+    last-trigger recency before auto-closing (OPS-1761).
+  - >-
+    rclone moveto of a dated tree into an existing current/ leaves the
+    parent dated dir as an empty shell — verify with `rclone size` (0
+    objects) before purging.
+  - >-
+    "tony-macbook" runs Ubuntu (snap, systemd --user, udisksctl), not macOS —
+    no system_profiler/ioreg; use lsusb/lsblk/findmnt.
