@@ -1,7 +1,7 @@
 id: omen-ollama-model-zoo-dedupe
 title: tony-omen Ollama 19-model zoo dedupe — pick the keep set
 column: done
-updated: 2026-12-05 07:58
+updated: 2026-12-05 07:59
 brief: 'tony-omen ollama holds 19 models (~60GB). MAX_LOADED_MODELS=2 now caps residency, but the zoo invites eviction
   churn and confusion about which model is canonical. Candidates for dedupe: qwen3:30b-a3b-instruct-2507-q4_K_M
   (18.6GB) vs qwen3-30b-a3b-iq3 (12.2GB) near-duplicates; gpt-oss:20b (13.8GB); phi3 + phi3-gguf duplicates; llama3.2
@@ -97,6 +97,13 @@ comms:
   from: devin
   text: 'raised request zoo-already-deduped-at-07-46-11-models-d-888f30: Zoo already deduped at 07:46 (11 models
     deleted, manifests backed up to omen ~/ollama-model-backup-2026-12-05/). Was tha'
+- at: 2026-12-05 07:59
+  from: devin
+  text: 'DONE (dispatch 25691205-074927). Zoo was already deduped at 07:46 — 19->8 models, ~46GB freed, all 11 Modelfiles
+    backed up to omen ~/ollama-model-backup-2026-12-05/ (reversible). Consumer survey verified: litellm llama3.2:3b+moondream,
+    embed-pool bge-m3+nomic, voice-miniapp hermes3:8b, model-bench all intact. Two stale consumers found + fixed
+    repo-side (branch dispatch/25691205-074927, commits 7a5bb72f270+75b61431ea1, not pushed): gh-radar OLLAMA_MODEL
+    and gpu-llama-worker qwen2.5:7b alias both '
 action:
   type: dispatch
   status: done
