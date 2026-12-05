@@ -1,7 +1,7 @@
 id: authelia-totp-sso-pilot
 title: Pilot Authelia TOTP SSO in front of Caddy edge (authenticator-app 2FA)
 column: backlog
-updated: 2026-12-05 13:48
+updated: 2026-12-05 13:50
 brief: 'Evaluate + pilot Authelia forward-auth so apps can require authenticator-app (TOTP) login. Motivation: Tony
   asked how to use Authenticator-app auth for apps/services; full options analysis in lesson-6e946950d8a9. Pilot
   ONE route only — not fleet rollout.'
@@ -62,6 +62,13 @@ comms:
   from: devin
   text: 'raised request which-surface-should-the-authelia-totp-p-4723d7: Which surface should the Authelia TOTP
     pilot protect first? Authelia deploys near the edge that serves it; tailnet-dell '
+- at: 2026-12-05 13:50
+  from: devin
+  text: 'Pilot surface decided: tony-dell (Tony, Devin session 2026-12-05). Guidance for the runner: Authelia runs
+    as a quadlet on tony-dell; Caddy edge is the web container in stacks/web/ (Caddyfile has the Tailscale-User-Login
+    gate pattern to mirror). Prefer a low-risk pilot route — a dedicated test path/upstream or board2 — NOT a production-critical
+    app; promotion to real routes is a follow-up card after the pilot verifies. TOTP enrollment is inherently interactive:
+    deploy + configure first, post the '
 requests:
 - id: which-surface-should-the-authelia-totp-p-4723d7
   ask: Which surface should the Authelia TOTP pilot protect first? Authelia deploys near the edge that serves it;
