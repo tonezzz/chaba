@@ -1,7 +1,7 @@
 id: model-speed-parents-path-fix
 title: Fix model-speed.py parents[2] path fragility
 column: doing
-updated: 2026-12-05 10:11
+updated: 2026-12-05 10:15
 brief: scripts/bench/model-speed.py crashes with IndexError outside repo checkouts >=3 parents deep — path resolution
   assumes a fixed directory depth. Small fix, discovered during SYS-1749 bench runs.
 priority: low
@@ -49,5 +49,12 @@ comms:
 - at: 2026-12-05 10:11
   from: tony-dell
   text: claimed
+- at: 2026-12-05 10:15
+  from: devin
+  text: 'fixed: REPO_REPORTS no longer uses parents[2] — new _repo_root() walks up for markers (.git/reports//docs/ssot),
+    falls back to scripts/bench layout then cwd. Same fix applied to ollama-parallel-probe.py (identical latent
+    bug). Verified: repo root + nested subdir resolve identically; shallow copies without .git (lone file, scripts/bench
+    layout, reports/-marker) all resolve to a writable reports/model-bench — no IndexError. Commits 8ec4b4e + outcome
+    doc on dispatch/25691205-101302-scripts-bench-mo'
 claim:
   since: 2026-12-05 10:11
