@@ -1,6 +1,6 @@
 id: mddb-ops-write-path-degradation-reads-fa-27ac71
 title: mddb-ops write-path degradation — reads fast, deletes hang on :11026 (delete-batch/deleteWhere timeouts)
-column: backlog
+column: doing
 updated: 2026-12-05 18:59
 priority: high
 tags:
@@ -66,10 +66,20 @@ comms:
   from: chaba
   text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
     the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 18:59
+  from: con01
+  text: claimed
+- at: 2026-12-05 18:59
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 action:
   type: dispatch
-  status: queued
+  status: running
   task_class: verify_only
   executor: claude
   executor_source: queue
-claim: {}
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-05 18:59
