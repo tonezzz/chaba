@@ -1,7 +1,7 @@
 id: ansible-stale-checkouts
 title: 'Ansible audit: stale chaba exec checkouts detected'
 column: done
-updated: 2026-12-05 13:50
+updated: 2026-12-06 06:31
 spec: 'Read-only audit detected stale/dirty/diverged chaba exec checkouts. Hosts: idc02. Report dir: reports/ansible-benchmark/stale-checkouts/.
   No remediation performed; decide stash-u-ff / commit-wip / leave / abandon per host.'
 action:
@@ -560,6 +560,15 @@ comms:
   from: tony
   text: 'answered tony-omen-chaba-exec-checkout-is-stale-d-c25537: stash-u-ff — git stash -u (tracked+untracked)
     then pull/rebase to origin/master; stash left for owner (recommended, reversible)'
+- at: 2026-12-06 06:31
+  from: devin
+  text: 'ansible audit-stale-checkouts: 6 stale host(s): idc02, idc03, mn01, tony-dell, tony-macbook, tony-omen.
+    fp=idc02:dirty|idc03:dirty|mn01:dirty|tony-dell:dirty|tony-macbook:dirty|tony-omen:dirty. Reasons per host in
+    reports/ansible-benchmark/stale-checkouts/. Read-only; no host writes.'
+- at: 2026-12-06 06:31
+  from: devin
+  text: 'raised request idc02-chaba-exec-checkout-is-stale-dirty-b67d90: idc02 chaba exec checkout is stale/dirty
+    (dirty; behind=12, ahead=0, dirty=100). How should it be brought current? No wo'
 requests:
 - id: idc02-chaba-exec-checkout-is-stale-dirty-02eca1
   ask: idc02 chaba exec checkout is stale/dirty (dirty; behind=29, ahead=0, dirty=18). How should it be brought
@@ -1391,4 +1400,18 @@ requests:
   suggested: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
     (recommended, reversible)
   answer: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
+    (recommended, reversible)
+- id: idc02-chaba-exec-checkout-is-stale-dirty-b67d90
+  ask: idc02 chaba exec checkout is stale/dirty (dirty; behind=12, ahead=0, dirty=100). How should it be brought
+    current? No work will be destroyed.
+  status: open
+  at: 2026-12-06 06:31
+  from: devin
+  options:
+  - stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner (recommended,
+    reversible)
+  - commit-wip — commit dirty work on a branch, then bring checkout current; preserves work in history
+  - leave — accept stale checkout on this host for now; exclude from stale audit until resolved
+  - abandon — discard dirty work and hard-reset to origin/master (destructive, explicit approval required)
+  suggested: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
     (recommended, reversible)
