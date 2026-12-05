@@ -3125,6 +3125,29 @@ jobs:
     Runbook docs/ssot/jobs/ops/2026-12-05-conformance-sweep.yml.
     Declare + render + install with render-jobs.py --host tony_dell
     --ids conformance-sweep --install.'
+- id: worktree-prune-audit
+  name: Git worktree prune audit (dispatch-wt / linked worktrees, dry-run)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 07:10:00'
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/prune-worktrees.yml'
+  exec: /usr/bin/ansible-playbook --check --diff playbooks/prune-worktrees.yml
+  note: 'Daily dry-run audit for linked git worktrees across the fleet
+    (chaba, ada-voice, mddb-fork). Uses ansible/playbooks/prune-worktrees.yml
+    + scripts/prune_worktrees_host.py (safe by default): reports only candidates
+    that are clean, have 0 unmerged commits, are not protected paths, and are
+    not referenced by running processes. No mutations in this job (--check and
+    no prune_worktrees_approved). Apply is manual/approval-gated:
+    ansible-playbook --check --diff playbooks/prune-worktrees.yml --limit <host>
+    then ansible-playbook playbooks/prune-worktrees.yml --limit <host>
+    -e prune_worktrees_approved=true. Dirty/unmerged/active worktrees are
+    intentionally skipped and must be salvaged/reviewed before removal.
+    Declare + render + install with
+    render-jobs.py --host tony_dell --ids worktree-prune-audit --install.'
+
 - id: timer-health-converge
   name: Declared-timer health converge (failed fleet timers -> restart)
   host: tony_dell
