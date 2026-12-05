@@ -1,7 +1,7 @@
 id: timer-alert-idc02-jev-retrain
 title: Timer jev-retrain on idc02 failing
 column: backlog
-updated: 2026-12-05 14:03
+updated: 2026-12-05 14:36
 priority: high
 tags:
 - timer-alert
@@ -76,6 +76,12 @@ comms:
   text: 'DIAGNOSED 2026-12-05 sweep: jev-retrain.timer is healthy — next run Sun 2026-12-06 05:00 ICT. Service last
     failed 2026-11-29 (journal rotated, exit 255). Weekly cadence means the alert reflects a 6-day-old failure;
     nothing actionable until Sunday''s run. If it fails again, investigate then.'
+- at: 2026-12-05 14:36
+  from: devin
+  text: 'Checked 14:35: failure is stale — unit failed Sun 2026-11-29 05:20 (status=255), journal rotated so root
+    cause is gone. Script ~/CascadeProjects/ada-voice/scripts/jev-retrain.sh exists, checkout fresh (a509df4). Timer
+    is weekly (Sun 05:00) and retries naturally; deferred manual run — idc02 load ~9-10 and retrain is heavy. If
+    Sunday run fails, fresh journal will have the cause.'
 spec: Investigate the failure of `jev-retrain.service` on host `idc02` which exited with an error code on 2026-11-29
   at 05:20. Access the host `idc02` and run `journalctl --user -u jev-retrain.service` to diagnose the root cause
   of the failure. Cross-reference the timeline using CMS `timer-timeline-idc02` as noted in the card. The done-condition
