@@ -1,7 +1,7 @@
 id: idc03-earlyoom-parity
 title: Install/configure earlyoom on idc03 (parity with idc02/tony-dell)
 column: doing
-updated: 2026-12-05 10:05
+updated: 2026-12-05 10:09
 brief: idc03 has no earlyoom — kernel OOM-killer only, while idc02 and tony-dell run it. After MEM-1763 swap bounds,
   add the userspace pressure valve for parity.
 priority: medium
@@ -76,5 +76,12 @@ comms:
     default hosts=idc03, fleet args -r 3600, refuses to strip idc02/tony-dell exemptions. Victim selection needs
     no --prefer: idc03-memory-guard OOMScoreAdjust already makes litellm/jevos/runner-agent (+500) the top badness
     and mddb* (-400/-500) protected — earlyoom reads oom_score so'
+- at: 2026-12-05 10:09
+  from: devin
+  text: 'DONE — earlyoom live on idc03 via repo-declared config. New ansible/playbooks/earlyoom-deploy.yml (gated,
+    hosts=idc03 default, fleet args -r 3600, guard refuses to strip idc02/tony-dell --avoid exemptions). Ran from
+    tony-dell controller: --check --diff clean (changed=2), real run ok=15 changed=3 failed=0, re-check idempotent
+    changed=0. Verified: systemctl active+enabled, argv `/usr/bin/earlyoom -r 3600`, journal armed (mem avail 21.43%/swap
+    10.25% report). Prefs documented: NO --prefer/--avoid —'
 claim:
   since: 2026-12-05 10:00
