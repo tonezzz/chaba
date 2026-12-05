@@ -1,8 +1,8 @@
 id: process-catalog-fleet-process-census-via-c05e70
 title: 'process-catalog: fleet process census via ansible — orphan/undeclared-listener anomaly detection + resource
   stats'
-column: doing
-updated: 2026-12-05 12:24
+column: review
+updated: 2026-12-05 12:28
 priority: medium
 tags:
 - ansible
@@ -65,10 +65,12 @@ spec: 'PROCESS CATALOG — fleet-wide running-process census via ansible, for an
 action:
   type: dispatch
   lane: free_lane
-  status: running
+  status: done
   model: swe-2-flash-medium
   runner: mn01
   attempts: 1
+  result: 'exit=0 e/devin-dispatch/tasks/20261205-120903-process-catalog-fleet-wide-run/transcript.json | devin-task-20261205-120903-process-catalog-fleet-wide-run.service:
+    Consumed 1min 16.810s CPU time over 18min 6.469s wall clock time, 424.7M memory peak.'
 ref: AUD-1790
 comms:
 - at: 2026-12-05 11:37
@@ -121,5 +123,38 @@ comms:
     units. Live run from tony-dell: 7/7 hosts ok. First census found the expected class: ORPHAN opencode.exe PPID=1
     on idc02 (~5h) + tony-dell (~4d), bash orphans idc02/idc03/tony-omen, ~95 UNDECLARED-LISTENERs (mostly infra
     noise + a few candidates), 0 NO-UNIT. Digest filed as'
+- at: 2026-12-05 12:28
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261205-120903-process-catalog-fleet-wide-run/transcript.json
+    | devin-task-20261205-12090'
+- at: 2026-12-05 12:28
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 12:28
+  from: chaba
+  text: 'session-end checkpoint ab2ccc4e: 1 leftover file(s) committed'
+- at: 2026-12-05 12:28
+  from: chaba
+  text: banked 34 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 12:28
+  from: chaba
+  text: pushed dispatch/20261205-120903-process-catalog-fleet-wide-run to origin
+- at: 2026-12-05 12:28
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 223e0b59e26)
+
+    Updating files:  15% (3608/23415)
+
+    Updating files:  16% (3747/23415)
+
+    Updating files:  17% (3981/23415)
+
+    Updating files:  18% (4215/23415)
+
+    Updating files:   — close will block until merged'
+- at: 2026-12-05 12:28
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-05 12:08
+review_kind: verify
