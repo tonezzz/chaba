@@ -1,7 +1,7 @@
 id: timer-alert-idc03-chaba-standard-drift
 title: Timer chaba-standard-drift on idc03 failing
 column: done
-updated: 2026-12-05 10:17
+updated: 2026-12-05 10:36
 priority: high
 tags:
 - timer-alert
@@ -437,6 +437,31 @@ comms:
 - at: 2026-12-05 10:17
   from: tony
   text: closed by tony
+- at: 2026-12-05 10:36
+  from: devin
+  text: '### Card evidence: `chaba-standard-drift.service` on `idc03`
+
+    - **Status:** failed
+
+    - **Classification:** dependency-timeout (medium confidence)
+
+    - **Summary:** Dec 05 09:12:00 idc03 systemd[900]: chaba-standard-drift.service: start operation timed out.
+    Terminating.
+
+    - **Checks:** 3/4 ok
+
+
+    | Check | Result | Detail |
+
+    |---|---|---|
+
+    | `systemd_status` | fail | rc=3 |
+
+    | `journal_tail` | ok | 116 lines captured |
+
+    | `timer_info` | ok | 0 timer line(s) |
+
+    | `systemd_show` | ok | ActiveState=inactive SubStat'
 action:
   status: done
 spec: Investigate why the user systemd timer `chaba-standard-drift.service` on `idc03` exited with an error during
