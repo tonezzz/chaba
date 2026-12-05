@@ -4999,6 +4999,27 @@ jobs:
   exec: /usr/bin/bash -c "git -C %h/CascadeProjects/ada-voice diff --quiet && git -C %h/CascadeProjects/ada-voice pull --ff-only origin main"
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
 
+- id: bank-statement-harvest
+  name: Bank statement PDF harvest — monthly Graph sweep + decrypt -> gdrive (OPS-1797)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-05 04:00:00'
+  persistent: true
+  timeout: 4h
+  exec: /usr/bin/bash -c "python3 %h/CascadeProjects/chaba/scripts/ops/hotmail-scan.py sweep --out %h/hotmail-meta.jsonl && %h/bank-harvest/venv/bin/python %h/CascadeProjects/chaba/scripts/ops/bank-harvest.py"
+  note: 'OPS-1797 — monthly incremental bank-statement harvest. hotmail-scan
+    sweep refreshes ~/hotmail-meta.jsonl (Graph metadata via
+    ~/.config/secrets/hotmail-mail.env rotating slot), then
+    bank-harvest.py fetches statement-grade PDFs for its sender
+    allowlist, decrypts bank-password PDFs (dob.txt convention),
+    uploads to gdrive:bank-statements/<bank>/<yyyymm>-<name>.pdf and
+    syncs manifest -> gdrive:bank-statements/_manifest.jsonl.
+    Resumable via ~/bank-harvest/{state.json,manifest.jsonl}; locked
+    PDFs upload as enc=locked and BACKFILL=1 re-decrypts after
+    password fixes. Venv: ~/bank-harvest/venv (pypdf+cryptography —
+    /tmp/pdfenv was ephemeral, do not use). No off-switch file;
+    disable by removing this entry or systemctl --user stop
+    chaba-bank-statement-harvest.timer.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
