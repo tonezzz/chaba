@@ -1,7 +1,7 @@
 id: converge-check-coverage-expansion
 title: 'converge-check: expand coverage — drop-ins, cron, logrotate, sysctl drift surfaces'
 column: backlog
-updated: 2026-12-04 14:04
+updated: 2026-12-05 07:20
 priority: low
 tags:
 - ansible
@@ -32,8 +32,19 @@ spec: 'converge-check.py currently runs 13 playbook×host --check --diff pairs. 
   DONE WHEN: each added surface has SSOT source + check probe + tests; fixture emission covers new verdict types.'
 action:
   type: dispatch
+  status: queued
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
 ref: OPS-1731
 comms:
 - at: 2026-12-04 14:04
   from: tony
   text: card captured via board-api
+- at: 2026-12-05 07:20
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-05 07:20
+  from: chaba
+  text: queued for processing
+claim: {}
