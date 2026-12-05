@@ -1,7 +1,7 @@
 id: fs-catalog-phase-2-system-dirs-var-opt-e-0ca2c0
 title: 'fs-catalog phase-2: system dirs (/var /opt /etc) + depth-3 .config/.cache whales + data-tier tagging'
 column: doing
-updated: 2026-12-05 13:44
+updated: 2026-12-05 13:48
 priority: medium
 tags:
 - ansible
@@ -51,6 +51,8 @@ action:
   executor_source: queue
   runner: con01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 13:48
 comms:
 - at: 2026-12-05 13:19
   from: chaba
@@ -105,6 +107,10 @@ comms:
     + all /home/*, depth-2 /var/{lib,log,cache,tmp}+/opt, depth-3 config/cache whales from ONE du -d3 pass/home,
     /var/tmp age histogram, df usage, tier tagging refined controller-side vs SSOT declared paths (86G idc03 containers
     stays never-touch), stats.jsonl growth deltas. Ve
+- at: 2026-12-05 13:48
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-133530-fs-catalog-phase-2-extend-home no longer active on con01 but card
+    still says running — sweeping its branch'
 ref: AUD-1800
 claim:
   since: 2026-12-05 13:34
