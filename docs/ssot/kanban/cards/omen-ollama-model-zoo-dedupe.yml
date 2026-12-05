@@ -1,7 +1,7 @@
 id: omen-ollama-model-zoo-dedupe
 title: tony-omen Ollama 19-model zoo dedupe — pick the keep set
 column: done
-updated: 2026-12-05 07:57
+updated: 2026-12-05 07:58
 brief: 'tony-omen ollama holds 19 models (~60GB). MAX_LOADED_MODELS=2 now caps residency, but the zoo invites eviction
   churn and confusion about which model is canonical. Candidates for dedupe: qwen3:30b-a3b-instruct-2507-q4_K_M
   (18.6GB) vs qwen3-30b-a3b-iq3 (12.2GB) near-duplicates; gpt-oss:20b (13.8GB); phi3 + phi3-gguf duplicates; llama3.2
@@ -93,6 +93,10 @@ comms:
     hermes3:8b OK, model-bench OK. BREAKAGE: gh-radar OLLAMA_MODEL=qwen3:8b gone (graceful—summaries skip); gpu-llama-worker
     alias qwen2.5:7b-instruct->qwen2.5:7b gone (yomi_summary lane, idle since Dec-04). Preparing repo-side fixes:
     repoint both to llama3.2:3b + catal'
+- at: 2026-12-05 07:58
+  from: devin
+  text: 'raised request zoo-already-deduped-at-07-46-11-models-d-888f30: Zoo already deduped at 07:46 (11 models
+    deleted, manifests backed up to omen ~/ollama-model-backup-2026-12-05/). Was tha'
 action:
   type: dispatch
   status: done
@@ -102,3 +106,16 @@ action:
   attempts: 1
 claim:
   since: 2026-12-05 07:48
+requests:
+- id: zoo-already-deduped-at-07-46-11-models-d-888f30
+  ask: 'Zoo already deduped at 07:46 (11 models deleted, manifests backed up to omen ~/ollama-model-backup-2026-12-05/).
+    Was that you/approved? Two consumer fixes are prepared repo-side (gh-radar + gpu-llama-worker repointed to llama3.2:3b,
+    catalog declares the 8-model keep-set) — approve live apply on omen? Options: A) approve apply as prepared ★
+    B] re-pull qwen3:8b+qwen2.5:7b instead C) also delete phi3:latest spare (2.2GB) D) revert — restore deleted
+    models from backup'
+  status: open
+  at: 2026-12-05 07:58
+  from: devin
+  options:
+  - proceed
+  - hold
