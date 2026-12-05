@@ -1,0 +1,207 @@
+---
+# authelia-deploy.yml — converge the Authelia forward-auth SSO pilot on
+# tony-dell (card authelia-totp-sso-pilot, 2026-12-05).
+#
+# Deploys the podman quadlet from stacks/tony-dell/authelia/, renders
+# users_database.yml on-host (password hash — never committed), bootstraps
+# ~/.config/secrets/authelia.env (session secret + storage key + portal
+# password), starts the unit and waits for /api/health.
+#
+# The Caddy forward_auth route and the tailscale-serve :8446 portal mount
+# are NOT managed here: routes flow through ssot.routes.yml -> mirror sync,
+# and `tailscale serve` state is host-local (declared in ssot.routes.yml
+# tony-dell-serve mounts; check-serve-config.py watches it).
+#
+# SAFETY:
+#   - tony-dell only; refuses any other inventory host.
+#   - defaults to --check-safe: pass -e authelia_apply=true to mutate.
+#   - secrets are generated ON the target with openssl and never leave it
+#     (no slurp of secret values; only existence checks).
+#   - rollback: systemctl --user disable --now authelia.service, remove the
+#     Caddyfile forward_auth block, `tailscale serve --https=8446 off`.
+#
+# Usage:
+#   scripts/ansible-run.sh playbooks/authelia-deploy.yml --check --diff --limit tony-dell
+#   scripts/ansible-run.sh playbooks/authelia-deploy.yml --limit tony-dell -e authelia_apply=true
+
+- name: Converge Authelia forward-auth pilot on tony-dell
+  hosts: tony-dell
+  gather_facts: true
+  become: false
+
+  vars:
+    authelia_apply: false
+    authelia_src_dir: "{{ playbook_dir }}/../../stacks/tony-dell/authelia"
+    authelia_conf_dir: "{{ ansible_facts['user_dir'] }}/.config/authelia"
+    authelia_quadlet_dir: "{{ ansible_facts['user_dir'] }}/.config/containers/systemd"
+    authelia_secrets_dir: "{{ ansible_facts['user_dir'] }}/.config/secrets"
+    authelia_env_file: "{{ authelia_secrets_dir }}/authelia.env"
+    authelia_login_file: "{{ authelia_secrets_dir }}/authelia-login.env"
+    authelia_image: "docker.io/authelia/authelia:4.39.28"
+
+  tasks:
+    - name: Refuse to run outside tony-dell
+      ansible.builtin.assert:
+        that: inventory_hostname == 'tony-dell'
+        fail_msg: "authelia-deploy is tony-dell-only; use --limit tony-dell"
+
+    - name: Create config and quadlet directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ authelia_conf_dir }}"
+        - "{{ authelia_quadlet_dir }}"
+      when: authelia_apply | bool
+
+    - name: Check secrets env file existence
+      ansible.builtin.stat:
+        path: "{{ authelia_env_file }}"
+      register: authelia_env_stat
+
+    - name: Bootstrap secrets env file (generated on-target, never leaves host)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        umask 077
+        {
+          echo "AUTHELIA_SESSION_SECRET=$(openssl rand -hex 32)"
+          echo "AUTHELIA_STORAGE_ENCRYPTION_KEY=$(openssl rand -hex 32)"
+          echo "AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET=$(openssl rand -hex 32)"
+        } > "{{ authelia_env_file }}"
+        chmod 600 "{{ authelia_env_file }}"
+      when:
+        - authelia_apply | bool
+        - not authelia_env_stat.stat.exists
+
+    - name: Ensure reset-password JWT secret key exists in env file
+      ansible.builtin.shell: |
+        set -euo pipefail
+        grep -q '^AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET=' "{{ authelia_env_file }}" || \
+          echo "AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET=$(openssl rand -hex 32)" >> "{{ authelia_env_file }}"
+      register: authelia_env_jwt
+      changed_when: "'AUTHELIA_IDENTITY' in authelia_env_jwt.stdout"
+      failed_when: false
+      when:
+        - authelia_apply | bool
+        - authelia_env_stat.stat.exists
+
+    - name: Check login credentials file existence
+      ansible.builtin.stat:
+        path: "{{ authelia_login_file }}"
+      register: authelia_login_stat
+
+    - name: Bootstrap portal login credentials file (generated on-target)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        umask 077
+        {
+          echo "# Authelia portal credentials — card authelia-totp-sso-pilot"
+          echo "# user 'tony' first factor; TOTP device registered via portal QR"
+          echo "AUTHELIA_TONY_USERNAME=tony"
+          echo "AUTHELIA_TONY_PASSWORD=$(openssl rand -base64 24 | tr -d '=+/')"
+        } > "{{ authelia_login_file }}"
+        chmod 600 "{{ authelia_login_file }}"
+      when:
+        - authelia_apply | bool
+        - not authelia_login_stat.stat.exists
+
+    - name: Pull pinned Authelia image
+      ansible.builtin.command: "podman pull {{ authelia_image }}"
+      register: authelia_pull
+      changed_when: "'Copying blob' in authelia_pull.stdout or 'Writing manifest' in authelia_pull.stdout or 'Storing signatures' in authelia_pull.stdout"
+      when: authelia_apply | bool
+
+    - name: Read container uid for /config ownership
+      ansible.builtin.command: "podman image inspect --format '{{ '{{' }}.Config.User{{ '}}' }}' {{ authelia_image }}"
+      register: authelia_image_user
+      changed_when: false
+      failed_when: false
+      when: authelia_apply | bool
+
+    - name: Fix /config ownership for the container user (rootless subuid)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        uid="{{ authelia_image_user.stdout | trim }}"
+        # Empty/root container user maps to the host login user in rootless
+        # podman — the config dir must stay owned by that user so ansible and
+        # the container can both write. A numeric non-root uid maps to a
+        # subuid and needs podman unshare chown instead.
+        case "$uid" in
+          ""|0|root) chown -R "$(id -u):$(id -g)" "{{ authelia_conf_dir }}" ;;
+          *) podman unshare chown -R "${uid}:${uid}" "{{ authelia_conf_dir }}" ;;
+        esac
+      when:
+        - authelia_apply | bool
+        - authelia_image_user.rc | default(1) == 0
+
+    - name: Generate argon2id password hash via the Authelia image
+      ansible.builtin.shell: |
+        set -euo pipefail
+        set -a; . "{{ authelia_login_file }}"; set +a
+        podman run --rm --entrypoint /app/authelia {{ authelia_image }} \
+          crypto hash generate argon2 --variant argon2id \
+          --password "$AUTHELIA_TONY_PASSWORD" --no-confirm | awk '{print $2}'
+      register: authelia_hash
+      changed_when: false
+      when: authelia_apply | bool
+
+    - name: Render users_database.yml on-host (hash never enters the repo)
+      ansible.builtin.template:
+        src: "{{ authelia_src_dir }}/users_database.yml.j2"
+        dest: "{{ authelia_conf_dir }}/users_database.yml"
+        mode: "0600"
+      vars:
+        authelia_password_hash: "{{ authelia_hash.stdout | trim }}"
+      register: authelia_users_db
+      when:
+        - authelia_apply | bool
+        - authelia_hash is defined and authelia_hash.rc | default(1) == 0
+
+    - name: Install configuration.yml
+      ansible.builtin.copy:
+        src: "{{ authelia_src_dir }}/configuration.yml"
+        dest: "{{ authelia_conf_dir }}/configuration.yml"
+        mode: "0644"
+      register: authelia_config
+      when: authelia_apply | bool
+
+    - name: Install authelia quadlet
+      ansible.builtin.copy:
+        src: "{{ authelia_src_dir }}/authelia.container"
+        dest: "{{ authelia_quadlet_dir }}/authelia.container"
+        mode: "0644"
+      register: authelia_quadlet
+      when: authelia_apply | bool
+
+    - name: Reload systemd user units for quadlet changes
+      ansible.builtin.command: systemctl --user daemon-reload
+      when:
+        - authelia_apply | bool
+        - authelia_quadlet is defined and authelia_quadlet is changed
+
+    - name: Enable and start authelia.service
+      ansible.builtin.command: systemctl --user enable --now authelia.service
+      register: authelia_start
+      changed_when: "'Created symlink' in authelia_start.stdout"
+      failed_when: false
+      when: authelia_apply | bool
+
+    - name: Restart authelia.service on config change
+      ansible.builtin.command: systemctl --user restart authelia.service
+      when:
+        - authelia_apply | bool
+        - >-
+          (authelia_config is defined and authelia_config is changed)
+          or (authelia_users_db is defined and authelia_users_db is changed)
+          or (authelia_env_jwt is defined and authelia_env_jwt is changed)
+
+    - name: Wait for Authelia health endpoint
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:9091/api/health"
+        status_code: 200
+      register: authelia_health
+      retries: 15
+      delay: 4
+      until: authelia_health.status == 200
+      when: authelia_apply | bool

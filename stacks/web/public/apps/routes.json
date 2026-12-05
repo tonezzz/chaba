@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-02 18:10 +07",
+  "generated": "2026-12-05 13:59 +07",
   "schema": 1,
   "edges": {
     "tony-dell-web": {
@@ -36,7 +36,8 @@
     "tony-dell-serve": {
       "kind": "tailscale-serve",
       "mounts": {
-        "/": "http://127.0.0.1:80"
+        "/": "http://127.0.0.1:80",
+        ":8446": "http://127.0.0.1:9091"
       }
     },
     "idc03-serve": {
@@ -201,6 +202,12 @@
       "host": "idc03",
       "listen": "0.0.0.0:3010",
       "tailnet": "http://100.102.134.91:3010"
+    },
+    "authelia": {
+      "host": "tony-dell",
+      "listen": "127.0.0.1:9091",
+      "tailnet": "https://tony-dell.taila0626a.ts.net:8446",
+      "note": "Authelia forward-auth SSO pilot (password+TOTP) — podman quadlet stacks/tony-dell/authelia/, portal via tailscale serve :8446; card authelia-totp-sso-pilot, runbook docs/kb/authelia-forward-auth.md"
     },
     "cms-render": {
       "host": "idc03",
@@ -529,6 +536,11 @@
     "sw": {
       "kind": "static",
       "path": "/apps/sw.js",
+      "owner": "chaba"
+    },
+    "authelia-pilot": {
+      "kind": "static",
+      "path": "/apps/authelia-pilot",
       "owner": "chaba"
     }
   }

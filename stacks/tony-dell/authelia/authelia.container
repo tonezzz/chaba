@@ -1,0 +1,32 @@
+# Quadlet Container Unit - authelia
+# Authelia forward-auth SSO pilot (TOTP second factor) — card authelia-totp-sso-pilot
+# Managed by ansible/playbooks/authelia-deploy.yml — DO NOT EDIT DIRECTLY
+# Pinned: v4.39.28 (released 2026-09-17, >7d old at deploy 2026-12-05)
+
+[Unit]
+Description=Authelia forward-auth SSO (TOTP pilot, tony-dell)
+Documentation=https://www.authelia.com/
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/authelia/authelia:4.39.28
+ContainerName=authelia
+# Portal + authz API listen on loopback only; browsers reach the portal via
+# `tailscale serve --https=8446 -> 127.0.0.1:9091` and Caddy forward_auth
+# hits 127.0.0.1:9091 directly. No LAN/public bind.
+Environment=AUTHELIA_CONFIG=/config/configuration.yml
+EnvironmentFile=/home/tony/.config/secrets/authelia.env
+Volume=/home/tony/.config/authelia:/config:Z
+PublishPort=127.0.0.1:9091:9091
+AutoUpdate=local
+Pull=missing
+Label=managed-by=ansible
+Label=project=chaba
+Label=host=tony-dell
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

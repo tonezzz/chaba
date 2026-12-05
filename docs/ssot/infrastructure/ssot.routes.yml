@@ -36,6 +36,7 @@ edges:
     kind: tailscale-serve          # tailnet TLS edge in front of the web caddy
     mounts:
       /: http://127.0.0.1:80                      # web container (all /apps/* routes)
+      ":8446": http://127.0.0.1:9091              # authelia portal (forward-auth SSO pilot, card authelia-totp-sso-pilot)
       # Retired (OPS-0754, 2026-10-20 — serve config was wiped; census found
       # nothing local left to proxy):
       #   :8123 tony-ha     -> tony-omen tailscale serve :8123
@@ -139,6 +140,7 @@ services:
   gpu-queue:      {host: idc02, listen: "100.123.163.11:3001", tailnet: "http://100.123.163.11:3001", note: "migrated 2026-10-19"}
   trade-api:      {host: idc03, listen: "100.102.134.91:9002", tailnet: "http://100.102.134.91:9002", note: "migrated from tony-dell 2026-10-19 (constellation move w/ pg+redis+yomi); tailnet-only bind"}
   input-bridge:   {host: idc03, listen: "0.0.0.0:3010", tailnet: "http://100.102.134.91:3010"}
+  authelia:       {host: tony-dell, listen: "127.0.0.1:9091", tailnet: "https://tony-dell.taila0626a.ts.net:8446", note: "Authelia forward-auth SSO pilot (password+TOTP) — podman quadlet stacks/tony-dell/authelia/, portal via tailscale serve :8446; card authelia-totp-sso-pilot, runbook docs/kb/authelia-forward-auth.md"}
   cms-render:     {host: idc03, listen: "100.102.134.91:8010", tailnet: "http://100.102.134.91:8010", note: "chaba-cms-render FastAPI (apps/cms-render) — live MDDB->HTML; public as cms.surf-thailand.com via idc02 caddy-edge behind CF Access"}
   netdata:        {host: tony-omen, listen: "0.0.0.0:19999", tailnet: "http://100.75.102.88:19999", public: "https://netdata.surf-thailand.com", auth: "Cloudflare Access", note: "fleet parent — 8 hosts streaming (children -> :19999 over tailnet); docker netdata/netdata:stable in stacks/web, state persisted at ~/netdata/{etc,lib,cache}; edge block added idc02 caddy 2026-11-18"}
   frigate:        {host: tony-dell, listen: "docker-net:5000", tailnet: "frigate:5000"}
@@ -225,6 +227,7 @@ routes:
   #     web-srv-sync.timer rsyncs the served checkout (tightened to :00/15/30/45).
 
   - {id: sw,               kind: static, path: /apps/sw.js,            owner: chaba, note: "shared service worker"}
+  - {id: authelia-pilot,   kind: static, path: /apps/authelia-pilot/*, owner: chaba, custom: true, auth: authelia-totp, note: "Authelia forward_auth gate (password+TOTP) in front of a trivial static page — pilot only, card authelia-totp-sso-pilot; hand block in render-routes.py CUSTOM_BLOCKS + live Caddyfile"}
 
 consumers:
   # app code that resolves endpoints from routes.json instead of
