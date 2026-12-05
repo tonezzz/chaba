@@ -14,7 +14,7 @@ writer for the tune keys; drift shows up as `--check --diff` changes.
 | tony-dell | system `ollama.service` (`User=ollama`) | `127.0.0.1:11434` loopback | 0.40.8 | chat-local lane: qwen2.5:7b-instruct + nomic-embed |
 | idc03 | rootless quadlet `~/.config/containers/systemd/ollama.container` (`Network=host`) | `100.102.134.91:11434` | **0.35.1 stale** | llama3.2:3b, moondream, bge-m3, nomic; LiteLLM ollama legs, mcp-llama, gemini-ollama-proxy fallback |
 | idc02 | rootless quadlet | `100.123.163.11:11434` | 0.40.4 | embed-only: bge-m3 + nomic-embed-text |
-| tony-omen | user `~/.config/systemd/user/ollama.service` | `0.0.0.0:11434` | 0.40.3 | 19-model zoo; GTX 1650 GPU live since OPS-1572 reboot (runners offload to CUDA0 after 2026-12-04 restart — KEEP_ALIVE=-1 had pinned pre-reboot CPU runners); bge-m3 embed primary + mcp-llama phi3 |
+| tony-omen | user `~/.config/systemd/user/ollama.service` | `0.0.0.0:11434` | 0.40.3 | 8-model keep-set after 2026-12-05 zoo dedupe (was 19/~60GB — see ssot.ollama-models.yml); GTX 1650 GPU live since OPS-1572 reboot (runners offload to CUDA0 after 2026-12-04 restart — KEEP_ALIVE=-1 had pinned pre-reboot CPU runners); bge-m3 embed primary + litellm llama3.2:3b/moondream legs + voice-miniapp hermes3:8b |
 | kk-mac | LaunchDaemon (KK sudo) | tailnet `100.108.217.17:11434` | 0.40.8 | **excluded** — member device; <0.40.17 MLX serializes (follow-up card) |
 
 Unit-kind → managed surface:
