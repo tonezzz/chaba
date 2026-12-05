@@ -1,7 +1,7 @@
 id: timer-sentinel-postreboot-false-heal
 title: timer-sentinel auto-closes timer-alert cards on post-reboot Result=success default
 column: backlog
-updated: 2026-12-05 15:48
+updated: 2026-12-05 15:49
 priority: high
 tags:
 - timer-sentinel
@@ -45,6 +45,10 @@ comms:
   from: chaba
   text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
     the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-05 15:49
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
 spec: 'Goal: Fix timer-sentinel.py to prevent treating a post-reboot Result=success default as a healed timer failure.
   Host/repo: tony-macbook (implied by observed alert) or repo ada (scripts/ada/timer-sentinel.py). Constraints:
   Modify _heal_reason so that a oneshot service that has not run yet post-reboot does not trigger a false auto-close
