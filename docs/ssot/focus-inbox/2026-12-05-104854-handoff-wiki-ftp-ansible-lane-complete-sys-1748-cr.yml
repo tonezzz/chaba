@@ -1,0 +1,64 @@
+title: 'handoff: wiki FTP/Ansible lane complete — SYS-1748 creds + SEC-1778 rotation pending'
+subtitle: Focus inbox item
+icon: inbox
+focus:
+  label: 'handoff: wiki FTP/Ansible lane complete — SYS-1748 creds + SEC-1778 rotation pending'
+  text: 'Session handoff (devin, tony-macbook, 2026-12-05).
+
+
+    OBJECTIVE: codify MediaWiki webroot FTP edits as an Ansible-governed lane usable from any session incl. ada-ocb
+    on idc02.
+
+
+    STATE (done, evidence on card wiki-webroot-ftp-ansible-bridge):
+
+    - scripts/wiki/wiki-ftp.py (list/fetch/push/delete; FTPS default, --no-tls escape) + ansible/playbooks/wiki-webroot.yml
+    (two plays; writes gated wiki_apply+card_id).
+
+    - converge manages TWO webroot files: LocalSettings.h3-hardening.php.j2 (ALL custom MediaWiki config; LocalSettings.php
+    itself is now a 175-line secrets skeleton) + dot-htaccess.j2 (denies *.bak*/dotfiles — verified 403 live).
+
+    - Backups are controller-local only (~/.local/state/chaba/wiki-webroot/backups/, mode 600/700) after the 2026-12-05
+    public-.bak exposure incident.
+
+    - Lane provisioned on BOTH tony-dell and idc02 (wiki-h3-gizmo.env secrets slot; FTP-only scope).
+
+    - Commits on master through 1c832d7c61c; runbook docs/kb/wiki-webroot-ftp.md; job trail docs/ssot/jobs/infrastructure/2026-12-04-wiki-webroot-ftp-bridge.yml.
+
+
+    OPEN ASKS (both durable, no chat-only state):
+
+    - SYS-1748 readyidc-plesk-ops-path-ssh: needs Tony to supply working Plesk panel or ReadyIDC client-area login
+    (requests: on card). Unblocks real ops path + DB password rotation.
+
+    - SEC-1778 wiki-secret-rotation-post-exposure: Tony answered wait-for-panel — rotate wgSecretKey + DB password
+    together when SYS-1748 lands. Card in backlog, executed: hold.
+
+
+    NEXT ACTION: none for agents until Tony provides panel creds. If the lane breaks: docs/kb/wiki-webroot-ftp.md
+    runbook; verify with wiki_action=list then converge --check.
+
+
+    WHERE_FILED: lane docs/runbook -> docs/kb/wiki-webroot-ftp.md; audit trail -> card wiki-webroot-ftp-ansible-bridge
+    comms; job record -> docs/ssot/jobs/infrastructure/2026-12-04-wiki-webroot-ftp-bridge.yml; open asks -> cards
+    SYS-1748 + wiki-secret-rotation-post-exposure requests/answers.'
+  priority: low
+  status: draft
+  tags:
+  - handoff
+  - wiki
+  - ansible
+  - ftp
+  missing_info: []
+  safe_to_parallel:
+    value: false
+    reason: ''
+  subtasks: []
+ownership:
+  owner: tony
+  session: ''
+  locked: false
+  lock_reason: ''
+source:
+  session: devin-tm-20261205-wiki-polish
+  date: '2026-12-05'
