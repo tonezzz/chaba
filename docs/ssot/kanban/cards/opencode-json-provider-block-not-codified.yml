@@ -1,7 +1,7 @@
 id: opencode-json-provider-block-not-codified
 title: opencode.json provider block + top-level config has no ansible/SSOT source
 column: doing
-updated: 2026-12-05 16:04
+updated: 2026-12-05 16:18
 brief: 'Found during 2026-12-05 fleet sweep: ~/.config/opencode/opencode.json is only partially managed — opencode-models-sync
   job (ssot.jobs.yml) writes providers.litellm.models map, but the rest of the file (providers.litellm name/env/package/settings.baseURL,
   agents, mcp, themes) is hand-maintained per host. The litellm block was lost on tony-omen in the Dec-2 migration
@@ -51,6 +51,13 @@ comms:
     patterns that match no inventory group fail SILENTLY (syntax-ch; identical fleet-wide config mtimes + "Managed
     by Ansible" comment but no managin; mn01 has no ansible-playbook; fleet ansible runs go through the tony-dell
     contro; render-jobs --install only writes locally — for remote hosts '
+- at: 2026-12-05 16:18
+  from: devin
+  text: 'implemented option (b) repo-seed: stacks/services/opencode/opencode.json.seed (providers.litellm stable
+    block + agent pins, no models — sync-owned) + sync-opencode-models.py --config-seed fill-missing ensure wired
+    into the 3 runner-host jobs (idc02/tony_dell/tony_omen). Chose repo-seed over ansible template: file is already
+    hourly-written by the sync job on exactly the hosts that carry it; whole-file templating would fight the models-map
+    writer. 19/19 sync tests + 448 devnest tests pass; degrade'
 action:
   type: dispatch
   status: running
