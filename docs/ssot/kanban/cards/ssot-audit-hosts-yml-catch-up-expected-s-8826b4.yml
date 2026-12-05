@@ -1,7 +1,7 @@
 id: ssot-audit-hosts-yml-catch-up-expected-s-8826b4
 title: ssot.audit.hosts.yml catch-up — expected_services drift both directions (fleet audit 2026-12-02)
 column: doing
-updated: 2026-12-05 07:25
+updated: 2026-12-05 07:30
 priority: medium
 tags:
 - ansible
@@ -75,6 +75,10 @@ comms:
     from expected_services (both now expected_absent with retirement notes). ADDED: dell timer-health-converge/config-drift-audit/opencode-models-sync
     timers; idc03 nlm-queue-watch + opencode-models-sync; con01 opencode-models-sync; macbook kk-external-backup
     (all ssh-verified active); PLUS'
+- at: 2026-12-05 07:30
+  from: chaba
+  text: 'merge-sweep: devin-task-25691205-070848-verify-host-software-audit-fle no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -83,5 +87,7 @@ action:
   executor_source: queue
   runner: tony-dell
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 07:30
 claim:
   since: 2026-12-05 07:08
