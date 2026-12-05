@@ -1,7 +1,7 @@
 id: emergency-brake-playbook-manual-per-host-984c5d
 title: 'emergency-brake playbook: manual per-host stop/cleanup lever for saturated hosts'
-column: doing
-updated: 2026-12-05 13:21
+column: review
+updated: 2026-12-05 13:26
 priority: high
 tags:
 - ansible
@@ -51,10 +51,12 @@ spec: 'Build ansible/playbooks/emergency-brake.yml — a MANUAL-ONLY panic lever
 action:
   type: dispatch
   lane: free_lane
-  status: running
+  status: done
   model: swe-2-flash-medium
   runner: mn01
   attempts: 1
+  result: 'exit=0 /share/devin-dispatch/tasks/20261205-130856-build-ansible-playbooks-emerge/transcript.json | devin-task-20261205-130856-build-ansible-playbooks-emerge.service:
+    Consumed 23.989s CPU time over 13min 3.458s wall clock time, 352.7M memory peak.'
 ref: OPS-1796
 comms:
 - at: 2026-12-05 13:03
@@ -107,5 +109,16 @@ comms:
     (default) / brake-inference / brake-full (datastore excluded unless brake_include_datastore=true) / cleanup
     (podman prune, journal vacuum, uv/pip cache, gated PPID=1 orphan kill). Dry-run default: brake_apply=true required;
     every mode prints exact unit lists + before/after up'
+- at: 2026-12-05 13:26
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261205-130856-build-ansible-playbooks-emerge/transcript.json
+    | devin-task-20261205-'
+- at: 2026-12-05 13:26
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 13:26
+  from: chaba
+  text: banked 74 outcome lesson(s) → devin-handoff bank
 claim:
   since: 2026-12-05 13:08
+review_kind: verify
