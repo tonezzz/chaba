@@ -1,6 +1,6 @@
 id: ansible-systemd-resource-governance
 title: 'ansible: systemd resource governance as code — CPUWeight/MemoryMax/IOWeight drop-ins per service class'
-column: backlog
+column: doing
 updated: 2026-12-05 07:00
 priority: high
 tags:
@@ -40,14 +40,15 @@ spec: 'INCIDENT CLASS (2026-12-03/04): idc03 CPU saturation from ollama llama-se
   REFERENCES: OPS-1654 (idc03 weights), MEM-1701 (mddb-ops bloat), ADA-1697 (ollama offload — merged).'
 action:
   type: dispatch
-  status: queued
+  status: starting
   lane: free_lane
   model: swe-2-flash-medium
-  attempts: 1
+  attempts: 2
   result: 'exit=0 are/devin-dispatch/tasks/20261204-191214-incident-class-2026-12-03-04-i/transcript.json | devin-task-20261204-191214-incident-class-2026-12-03-04-i.service:
     Consumed 51.160s CPU time over 1h 57min 2.988s wall clock time, 378.9M memory peak.'
   sweep:
     conflict_sig: 8de8a29d4a1b|docs/ssot/ssot.index.yml, scripts/ops/converge-check.py
+  runner: idc03
 ref: OPS-1726
 comms:
 - at: 2026-12-04 14:03
@@ -157,7 +158,7 @@ comms:
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 0.93 > 0.7)'
 claim:
-  since: 2026-12-04 19:11
+  since: 2026-12-05 07:00
 review_kind: verify
 requests:
 - id: merge-conflict
