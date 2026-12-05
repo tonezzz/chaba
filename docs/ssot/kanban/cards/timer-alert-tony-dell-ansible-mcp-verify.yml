@@ -1,14 +1,14 @@
 id: timer-alert-tony-dell-ansible-mcp-verify
 title: Timer ansible-mcp-verify on tony-dell failing
 column: backlog
-updated: 2026-12-04 09:57
+updated: 2026-12-05 10:36
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-04 09:34) of `ansible-mcp-verify.service` on `tony-dell` result=exit-code — investigate
-  journal: `journalctl --user -u ansible-mcp-verify.service` on the host. See CMS `timer-timeline-tony-dell`.'
+note: 'Last run (12-04 09:34) of `ansible-mcp-verify.service` on `tony-dell` result=exit-code — investigate journal:
+  `journalctl --user -u ansible-mcp-verify.service` on the host. See CMS `timer-timeline-tony-dell`.'
 ref: OPS-1719
 comms:
 - at: 2026-12-04 09:47
@@ -21,8 +21,18 @@ comms:
 - at: 2026-12-04 13:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: Investigate the failure of ansible-mcp-verify.service on host tony-dell by examining its systemd
-  journal via `journalctl --user -u ansible-mcp-verify.service` and checking CMS timer-timeline-tony-dell.
-  The target host is tony-dell. Constraints are to rely strictly on the journal logs and CMS timeline
-  referenced in the card. The verifiable done-condition is a documented diagnosis of the exit-code failure
-  in the card's comment history.
+- at: 2026-12-05 10:36
+  from: devin
+  text: '### Card evidence: `ansible-mcp-verify.service` on `tony-dell`
+
+    - **Status:** failed
+
+    - **Classification:** dependency-timeout (medium confidence)
+
+    - **Summary:** Dec 04 09:34:56 tony-dell ansible-playbook[353395]: fatal: [tony-macbook -> localhost]: FAILED!
+    => {"changed": false, "content": "", "elapsed": 67, "msg": "Status code was -1 and not [200, 404]: Connection
+    failure: The read operation timed out", "redirected": false, "status": -1, "url": "https://idc03.taila0626a.ts.net:10000/card/ansible-'
+spec: Investigate the failure of ansible-mcp-verify.service on host tony-dell by examining its systemd journal via
+  `journalctl --user -u ansible-mcp-verify.service` and checking CMS timer-timeline-tony-dell. The target host is
+  tony-dell. Constraints are to rely strictly on the journal logs and CMS timeline referenced in the card. The verifiable
+  done-condition is a documented diagnosis of the exit-code failure in the card's comment history.
