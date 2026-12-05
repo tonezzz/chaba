@@ -13,7 +13,11 @@ path matches MANUAL_PATTERNS AND the playbook check itself was clean.
 Anything else stays digest-only. Applied pairs are re-checked
 immediately; two consecutive apply failures suspend auto-apply for
 that pair until a clean check resets it. CONVERGE_AUTO_APPLY=0
-restores phase-1 report-only behavior.
+restores phase-1 report-only behavior. Playbooks in
+DIGEST_ONLY_PLAYBOOKS (apply paths with side effects the module
+whitelist cannot see — e.g. notified handler restarts) are detected,
+carded and consult-advised but never auto-applied, not even via the
+consult-apply expansion; their own guarded converge path owns repair.
 
 Phase 3 (consult lane, OPS-1712): drift items that fail classify_apply
 (unsafe module, unmapped task, manual-pattern, suspended, apply-failed,
@@ -159,7 +163,41 @@ CONVERGES = [
      "systemd_governance_apply"),
     ("playbooks/systemd-governance.yml", "tony-macbook",
      "systemd_governance_apply"),
+    # deploy-runner-tools.yml converges ~/.local/bin pinned runner tools
+    # from scripts/devin/runner-tooling.manifest.json (sha256 pins — the
+    # DEV-1728 helper-script surface; copy-only, no apply gate, the copy
+    # IS the converge). DIGEST-ONLY: a real apply fires the
+    # restart-runner-agent handler which kills in-flight devin-task-*
+    # dispatches on that host — runner-tools-converge.sh carries the
+    # busy-host guard this loop lacks, so repair stays on its 2h timer
+    # and these pairs only detect -> card -> consult. The apply var is
+    # accepted for converge-check compatibility; the playbook ignores it.
+    ("playbooks/deploy-runner-tools.yml", "tony-dell",
+     "runner_tools_apply"),
+    ("playbooks/deploy-runner-tools.yml", "tony-omen",
+     "runner_tools_apply"),
+    ("playbooks/deploy-runner-tools.yml", "tony-macbook",
+     "runner_tools_apply"),
+    ("playbooks/deploy-runner-tools.yml", "mn01",
+     "runner_tools_apply"),
+    ("playbooks/deploy-runner-tools.yml", "idc03",
+     "runner_tools_apply"),
+    ("playbooks/deploy-runner-tools.yml", "idc02",
+     "runner_tools_apply"),
+    ("playbooks/deploy-runner-tools.yml", "con01",
+     "runner_tools_apply"),
 ]
+
+# Playbooks whose apply path carries side effects the per-task module
+# whitelist cannot see: notified handlers (service restarts) fire on a
+# real apply but never appear as changed tasks in --check output, so
+# classify_apply would green-light an unsafe apply. Drift on these
+# surfaces is still detected, carded and consult-advised — it is NEVER
+# auto-applied by this loop (classify_apply and consult_apply_safe both
+# reject); the playbook's own guarded converge path owns repair.
+DIGEST_ONLY_PLAYBOOKS = frozenset({
+    "playbooks/deploy-runner-tools.yml",
+})
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these
 # areas mean the converge would touch config that jobs don't render —
@@ -416,6 +454,9 @@ def classify_apply(v: dict, pmap: dict) -> tuple:
     blob touches MANUAL_PATTERNS."""
     if v.get("status") != "drift":
         return False, "not drift-status", []
+    if v.get("pb_path") in DIGEST_ONLY_PLAYBOOKS:
+        return False, ("digest-only playbook — apply path has side "
+                       "effects outside the module whitelist"), []
     changes = v.get("changes") or []
     if not changes:
         return False, "verdict-only drift, no parsed changes", []
@@ -568,7 +609,7 @@ def fixture_row(v: dict, host: str, ts: str, applied: bool) -> dict:
     sig = hashlib.sha1(sig_src.encode()).hexdigest()[:8]
     slug = re.sub(r"[^a-z0-9]+", "-", v["playbook"].lower()).strip("-")
     changes = v.get("changes") or []
-    return {
+    row = {
         "id": f"converge-{host}-{slug}-{sig}",
         "kind": "converge-drift",
         "host": host,
@@ -586,6 +627,12 @@ def fixture_row(v: dict, host: str, ts: str, applied: bool) -> dict:
         "source": f"docs/ssot/kanban/cards/{CARD_PREFIX}{host}.yml",
         "at": ts,
     }
+    # conditional key: digest-only surfaces carry the flag so bench rows
+    # can tell 'policy escalates because unsafe' from 'policy escalates
+    # because this loop never applies this playbook at all'.
+    if v.get("pb_path") in DIGEST_ONLY_PLAYBOOKS:
+        row["digest_only"] = True
+    return row
 
 
 def _row_fp(row: dict) -> str:
@@ -766,6 +813,8 @@ def consult_apply_safe(v: dict, pmap: dict) -> tuple:
     breaker (suspended / apply-failed / drift-remains)."""
     if v.get("status") != "drift":
         return False, "not drift-status"
+    if v.get("pb_path") in DIGEST_ONLY_PLAYBOOKS:
+        return False, "digest-only playbook — no consult-apply"
     if _change_flags(v.get("changes") or []):
         return False, "manual-pattern flags present"
     skip = str(v.get("apply_skip_reason") or "")

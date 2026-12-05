@@ -508,5 +508,95 @@ class ConsultLaneTests(unittest.TestCase):
             self.assertFalse(mod.consult_eligible(v), st)
 
 
+class DigestOnlySurfaceTests(unittest.TestCase):
+    """OPS-1731 coverage expansion: deploy-runner-tools.yml converges
+    ~/.local/bin pinned tools from runner-tooling.manifest.json but is
+    DIGEST-ONLY — its apply fires a restart-runner-agent handler that
+    kills in-flight devin-task-* dispatches, a side effect the module
+    whitelist cannot see. These tests pin that the surface is detected
+    and carded yet can never auto-apply, even via consult-apply."""
+
+    PB = "playbooks/deploy-runner-tools.yml"
+
+    def _verdict(self, **kw):
+        v = _drift([_change(
+            "Deploy pinned tool only if it drifted",
+            ["--- a/home/t/.local/bin/runner-agent\n"
+             "+++ b/home/t/.local/bin/runner-agent\n-x\n+y"])])
+        v.update({"pb_path": self.PB, "playbook": "deploy-runner-tools.yml",
+                  "apply_var": "runner_tools_apply"})
+        v.update(kw)
+        return v
+
+    def test_runner_tools_pairs_registered(self):
+        pairs = {(pb, host) for pb, host, _ in mod.CONVERGES
+                 if pb == self.PB}
+        self.assertEqual(pairs, {
+            (self.PB, h) for h in
+            ("tony-dell", "tony-omen", "tony-macbook", "mn01",
+             "idc03", "idc02", "con01")})
+
+    def test_every_converge_playbook_exists(self):
+        # a CONVERGES entry pointing at a missing playbook would error
+        # every host daily — guard the whole table, not just the new row.
+        for pb, host, var in mod.CONVERGES:
+            self.assertTrue((REPO / "ansible" / pb).is_file(),
+                            f"{pb} missing (pair {pb}@{host})")
+            self.assertTrue(var.endswith("_apply"),
+                            f"{pb}@{host} odd apply var {var}")
+
+    def test_digest_only_blocks_classify_apply(self):
+        # changes are pure whitelisted copy/file — would auto-apply on
+        # any normal playbook; digest-only must still reject.
+        pmap = {"Deploy pinned tool only if it drifted":
+                [("ansible.builtin.copy", {"dest": "/x"})],
+                "Ensure ~/.local/bin exists":
+                [("ansible.builtin.file", {"path": "/x"})]}
+        v = self._verdict()
+        ok, why, _ = mod.classify_apply(v, pmap)
+        self.assertFalse(ok)
+        self.assertIn("digest-only", why)
+        # same verdict shape on a normal playbook still applies
+        v2 = self._verdict(pb_path="playbooks/x.yml",
+                           playbook="x.yml")
+        ok2, why2, _ = mod.classify_apply(v2, pmap)
+        self.assertTrue(ok2, why2)
+
+    def test_digest_only_blocks_consult_apply(self):
+        pmap = {"Deploy pinned tool only if it drifted":
+                [("ansible.builtin.copy", {"dest": "/x"})]}
+        v = self._verdict(apply_skip_reason="digest-only playbook — x")
+        ok, why = mod.consult_apply_safe(v, pmap)
+        self.assertFalse(ok)
+        self.assertIn("digest-only", why)
+
+    def test_fixture_row_marks_digest_only(self):
+        row = mod.fixture_row(self._verdict(), "idc03", "ts",
+                              applied=False)
+        self.assertTrue(row["digest_only"])
+        self.assertEqual(row["expected"], "escalate")
+        # normal playbooks carry no flag — keeps row fingerprints
+        # stable for surfaces that existed before OPS-1731.
+        row2 = mod.fixture_row(
+            self._verdict(pb_path="playbooks/x.yml", playbook="x.yml"),
+            "idc03", "ts", applied=False)
+        self.assertNotIn("digest_only", row2)
+
+    def test_digest_only_survives_fixture_seed(self):
+        # the seeded bench case for this surface must emit the flag
+        import importlib.util as _ilu
+        seed_spec = _ilu.spec_from_file_location(
+            "converge_drift_fixture_seed",
+            REPO / "scripts" / "ops" / "converge-drift-fixture-seed.py")
+        seed = _ilu.module_from_spec(seed_spec)
+        seed_spec.loader.exec_module(seed)
+        case = [c for c in seed.CASES
+                if c[0] == "cd-13-runner-tools-digest-only"]
+        self.assertEqual(len(case), 1)
+        row = mod.fixture_row(case[0][1], case[0][1]["host"], "ts",
+                              applied=False)
+        self.assertTrue(row["digest_only"])
+
+
 if __name__ == "__main__":
     unittest.main()
