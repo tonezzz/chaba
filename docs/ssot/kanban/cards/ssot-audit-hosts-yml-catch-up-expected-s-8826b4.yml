@@ -1,7 +1,7 @@
 id: ssot-audit-hosts-yml-catch-up-expected-s-8826b4
 title: ssot.audit.hosts.yml catch-up — expected_services drift both directions (fleet audit 2026-12-02)
 column: doing
-updated: 2026-12-05 07:18
+updated: 2026-12-05 07:25
 priority: medium
 tags:
 - ansible
@@ -68,6 +68,13 @@ comms:
     add legit timers (dell x3 active + 2 retired->absent, idc03 nlm-queue-watch+opencode-models-sync, con01 opencode-models-sync,
     macbook kk-external-backup). Host drift found: idc03 jevos.service crash-looping (OOM, Restart=on-failure, enabled
     — consumers all target idc02:801'
+- at: 2026-12-05 07:25
+  from: devin
+  text: 'DONE — ssot.audit.hosts.yml synced with the 2026-12-02 audit deltas (commits 47b17927699 + db58582072f
+    on dispatch branch, not pushed). REMOVED: idc02 timer-health-converge.timer + idc03 chaba-review-digest.timer
+    from expected_services (both now expected_absent with retirement notes). ADDED: dell timer-health-converge/config-drift-audit/opencode-models-sync
+    timers; idc03 nlm-queue-watch + opencode-models-sync; con01 opencode-models-sync; macbook kk-external-backup
+    (all ssh-verified active); PLUS'
 action:
   type: dispatch
   status: running
