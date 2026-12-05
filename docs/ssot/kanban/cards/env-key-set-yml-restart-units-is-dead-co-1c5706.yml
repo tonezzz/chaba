@@ -1,0 +1,31 @@
+id: env-key-set-yml-restart-units-is-dead-co-1c5706
+title: env-key-set.yml restart_units is dead code — double-registered env_line_result
+column: backlog
+updated: 2026-12-05 18:38
+priority: medium
+tags:
+- ansible
+- secrets
+- bug
+spec: 'Found 2026-12-05 during ada-jev-url-dead-port-hygiene (SEC-1829). ansible/playbooks/env-key-set.yml registers
+  env_line_result on BOTH the Set env key task and the Unset env key task. When env_unset=false the Unset task is
+  skipped but still overwrites env_line_result with a skipped/changed=false result — so the restart_units block
+  (gated on env_line_result.changed) can NEVER fire. restart_units is dead code; every env-key-set apply silently
+  skips consumer restarts.
+
+
+  Evidence: apply run for tony-ha/backend.env with -e restart_units=ada-ha-tony.service logged "Check which consumer
+  user units are active — skipping (item=ada-ha-tony.service)" despite Set env key reporting changed.
+
+
+  Fix options: (a) register the unset task to a different var (env_unset_result) and gate restarts on the set result
+  only; (b) compute a combined changed flag. Also add a test or a comment-warning. Until fixed, restart consumers
+  via unit-lifecycle.yml after env-key-set applies (precedent: SEC-1829 used it for ada-ha-tony.service + ada-lab.service).
+
+
+  Verify: env-key-set apply with restart_units=<unit> actually restarts an active consumer.'
+ref: SEC-1841
+comms:
+- at: 2026-12-05 18:38
+  from: devin
+  text: card captured via board-api
