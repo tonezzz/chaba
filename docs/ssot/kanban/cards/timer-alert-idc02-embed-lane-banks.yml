@@ -1,7 +1,7 @@
 id: timer-alert-idc02-embed-lane-banks
 title: Timer embed-lane-banks on idc02 failing
 column: backlog
-updated: 2026-12-05 00:47
+updated: 2026-12-05 11:31
 priority: high
 tags:
 - timer-alert
@@ -441,6 +441,22 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-05 00:14) of `embed-lane-banks.service` on `idc02` result=exit-code — investigate
     journal: `journalctl --user -u embed-lane-banks.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-05 11:31
+  from: devin
+  text: '### Card evidence: `embed-lane-banks.service` on `idc02`
+
+    - **Status:** failed
+
+    - **Classification:** dependency-timeout (medium confidence)
+
+    - **Summary:** Dec 05 11:19:56 idc02 systemd[968]: Failed to start embed-lane-banks.service - Embed lane — MDDB
+    bank sync into mddb-embed (bge-m3) (job:embed-lane-banks, rendered from ssot.jobs.yml — do not edit). | systemd:
+    Result=exit-code ExecMainStatus=1 ExecMainCode=1; no strong error pattern matched in journal
+
+    - **Checks:** 2/4 ok
+
+
+    | Check | Result | De'
 spec: Investigate the timeout failure of `embed-lane-banks.service` on `idc02` by inspecting the systemd user journal
   via `journalctl --user -u embed-lane-banks.service` and reviewing the CMS entry `timer-timeline-idc02`. Target
   host is `idc02`. The done-condition is verified when the root cause of the 11-26 10:06 timeout is identified and
