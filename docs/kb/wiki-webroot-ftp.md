@@ -58,9 +58,18 @@ playbooks/wiki-webroot.yml -e wiki_action=...`). Actions via
 |-----------|-----------------------------------------------------|----------|
 | `list`    | NLST the webroot                                    | none     |
 | `fetch`   | download `wiki_remote_file` → `~/.local/state/chaba/wiki-webroot/` | none |
-| `converge`| render `LocalSettings.h3-hardening.php.j2`, push only on drift | `wiki_apply=true` + `card_id` (localhost-scoped play — no --limit) |
+| `converge`| render every file in `wiki_managed_files`, push each only on drift | `wiki_apply=true` + `card_id` (localhost-scoped play — no --limit) |
 | `push`    | upload `wiki_local_file` (default: fetched copy)    | same gate |
-| `delete`  | DELE `wiki_remote_file` — irreversible, no backup | same gate + script `--yes` |
+| `delete`  | DELE `wiki_remote_file` — irreversible, no backup | same gate + script `--yes`; post-delete `stat` must return rc=4 |
+
+`converge` manages **two** webroot files (play 2 loops
+`tasks/wiki-webroot-converge.yml` per entry of `wiki_managed_files`):
+
+- `LocalSettings.h3-hardening.php` ← `templates/LocalSettings.h3-hardening.php.j2`
+  (ALL custom MediaWiki config — see below)
+- `.htaccess` ← `templates/dot-htaccess.j2` — Apache `FilesMatch` deny for
+  backup/dotfile/dump patterns; verified 403 on `*.bak.*` probes
+  (2026-12-05). Defense-in-depth behind the controller-local backup rule.
 
 ```bash
 # drift check on the managed include (read-only):
@@ -81,8 +90,9 @@ scripts/ansible-run.sh playbooks/wiki-webroot.yml \
 ```
 
 Every push is verified: the remote file is fetched back and byte-compared,
-then (converge) `api.php` is probed for consumer proof. Rollback = push
-the newest `.bak.*` / workdir copy back.
+then (converge) `api.php` is probed for consumer proof; `delete` is
+verified by `stat` returning rc=4. Rollback = push the newest local
+`backups/` snapshot back.
 
 ## Conventions (learned 2026-11-06 → 2026-11-30)
 
@@ -125,4 +135,5 @@ the newest `.bak.*` / workdir copy back.
   `.bak.*` files were downloadable; 20 backups pulled local + deleted,
   push backups now controller-local only (SEC-1778 tracks rotation).
   Then ALL custom config migrated into the include — `LocalSettings.php`
-  is now a 175-line secrets+boilerplate skeleton.
+  is now a 175-line secrets+boilerplate skeleton. `.htaccess` deny rules
+  added as a second converge-managed file; converge is now multi-file.
