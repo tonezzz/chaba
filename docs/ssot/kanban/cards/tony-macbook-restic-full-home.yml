@@ -1,7 +1,7 @@
 id: tony-macbook-restic-full-home
 title: 'tony-macbook: extend fleet-restic to full home backup'
-column: doing
-updated: 2026-12-05 07:17
+column: done
+updated: 2026-12-05 07:18
 brief: Back up all of /home/tony (~65G) on tony-macbook via fleet-restic; previously only the rebuild set (secrets/keys/configs)
   was covered.
 priority: high
@@ -75,15 +75,33 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261205-070748-tony-decision-2026-12-02-back- no longer active on idc02 but card
     still says running — sweeping its branch'
+- at: 2026-12-05 07:18
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261205-070748-tony-decision-2026-12-02-back-,
+    branch dispatch/20261205-070748-tony-decision-2026-12-02-back- on idc02'
+- at: 2026-12-05 07:18
+  from: chaba
+  text: 'merge-sweep: dispatch/20261205-070748-tony-decision-2026-12-02-back- already in origin/master — marked
+    verified (exit_code=0; 21 file(s) changed vs base) — auto-closed'
+- at: 2026-12-05 07:18
+  from: local
+  text: 'pub milestone: card verified: tony-macbook-restic-full-home on idc03 — dispatch/20261205-070748-tony-decision-2026-12-02-back-
+    already in origin/master — verified — auto-closed — dispatch/20261205-070748-tony-decision-2026-12-02-back-
+    already in origin/master — verified — auto-closed [evt-2101c2832ebcf267]'
 action:
   sweep:
     stalled_claim: 2026-12-03 17:47
-    stale_running: 2026-12-05 07:17
+    stale_running: 2026-12-05 07:18
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: idc02
   attempts: 1
+  verified: true
 claim:
   since: 2026-12-05 07:07
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 07:18
+  note: verified — exit_code=0; 21 file(s) changed vs base
