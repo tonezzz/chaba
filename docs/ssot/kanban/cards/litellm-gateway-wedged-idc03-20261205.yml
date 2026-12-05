@@ -1,7 +1,7 @@
 id: litellm-gateway-wedged-idc03-20261205
 title: LiteLLM gateway wedged on idc03 — :4000 accepts but never responds (embed lane + all LLM traffic hung)
-column: doing
-updated: 2026-12-05 13:57
+column: done
+updated: 2026-12-05 14:02
 brief: 'Found during 2026-12-05 timer-alert sweep: litellm container on idc03 serves zero requests since ~12:55
   ICT — /health/liveliness hangs >60s, /v1/models and /v1/embeddings time out, TCP backlog 1633. Root cause of embed-lane-news/-lessons
   timeouts and likely other litellm-routed job failures.'
@@ -24,3 +24,15 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=0 dur=32s git=72730a7f3bb
     host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 14:02
+  from: devin
+  text: 'RESOLVED 2026-12-05 ~14:0x ICT: restarted litellm.service via ansible unit-lifecycle (apply, card_id=this).
+    Verified consumer-side: /health/liveliness 200 in 8ms, /v1/embeddings ollama-nomic-embed 200 in 3.6s with real
+    vectors, embed-lane-news re-run embedded 13/13 in 13s (Result=success). Container had served zero requests for
+    ~65min before restart (last log 12:55:06, backlog 1633). FOLLOW-UP worth a card: no liveliness watchdog existed
+    — wedge was silent for >1h until the embed lane timed out.'
+- at: 2026-12-05 14:02
+  from: devin
+  text: closed by devin
+action:
+  status: done
