@@ -2,7 +2,7 @@ id: emergency-watchdog-autonomous-local-thre-941ad9
 title: 'emergency-watchdog: autonomous local threshold responder per host (load/mem/disk/mddb-stall -> local brake
   + alert)'
 column: doing
-updated: 2026-12-05 13:31
+updated: 2026-12-05 13:33
 priority: high
 tags:
 - emergency
@@ -67,6 +67,8 @@ action:
   status: running
   runner: con01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 13:33
 ref: OPS-1798
 comms:
 - at: 2026-12-05 13:07
@@ -119,5 +121,9 @@ comms:
     30m cooldown, --dry-run/--status); systemd-governance.py --class-units mode; ansible/playbooks/emergency-watchdog.yml
     (user timer 2min, apply-gated emergency_watchdog_apply, targets systemd_governed=7 Linux hosts); converge-check
     7 pairs + DIGEST_ONLY (never auto-'
+- at: 2026-12-05 13:33
+  from: chaba
+  text: 'merge-sweep: devin-task-20261205-132037-autonomous-emergency-response- no longer active on con01 but card
+    still says running — sweeping its branch'
 claim:
   since: 2026-12-05 13:19
