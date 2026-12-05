@@ -1,7 +1,7 @@
 id: timer-alert-idc03-prune-old-docs
 title: Timer prune-old-docs on idc03 failing
-column: backlog
-updated: 2026-12-05 16:04
+column: done
+updated: 2026-12-05 18:38
 priority: high
 tags:
 - timer-alert
@@ -48,6 +48,12 @@ comms:
   text: 'DIAGNOSIS 2026-12-05: host-logs leg completed clean (expired 0, 1 call, 0s) then the run hung on a later
     deleteWhere leg and was timeout-killed. Same mddb write/delete-path degradation class as device-telemetry-prune
     (:11026 mddb-ops). Reads stay fast; deletes hang.'
+- at: 2026-12-05 18:38
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-05 13:52 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-05 18:38
+  from: tony
+  text: closed by tony
 spec: Investigate the failure of `prune-old-docs.service` on host `idc03` by checking the user journal using `journalctl
   --user -u prune-old-docs.service` as referenced in CMS `timer-timeline-idc03`. Fix the underlying issue causing
   the exit-code failure. The done-condition is verified when `systemctl --user status prune-old-docs.service` reports
