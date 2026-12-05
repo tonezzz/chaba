@@ -1,7 +1,7 @@
 id: timer-health-converge-service-blindspot
 title: timer-health-converge probes only .timer units — job failures land on .service, invisible to it
 column: backlog
-updated: 2026-12-05 09:48
+updated: 2026-12-05 15:48
 brief: 'Found 2026-12-05 during timer-alert coverage sweep: playbook probes ''systemctl list-units --type=timer
   --state=failed'' but timer-triggered job failures mark the .service unit failed while the .timer stays active
   — so the converge playbook saw ZERO failures while idc02/idc03 had 15+ failed .service units (mddb-embed outage
@@ -22,3 +22,15 @@ comms:
 - at: 2026-12-05 09:48
   from: tony
   text: card captured via board-api
+- at: 2026-12-05 15:48
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-12-05 15:48
+  from: devin
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+claim: {}
