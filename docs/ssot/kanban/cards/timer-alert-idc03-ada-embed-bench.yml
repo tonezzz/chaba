@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-embed-bench
 title: Timer ada-embed-bench on idc03 failing
 column: backlog
-updated: 2026-12-05 07:41
+updated: 2026-12-05 11:31
 priority: high
 tags:
 - timer-alert
@@ -306,6 +306,31 @@ comms:
     11-26 when fleet key moved to litellm.env). Post-LiteLLM-revert the OR-direct embedding route is retired — production
     goes gemini-ollama-proxy -> LiteLLM gateway class embedding (OPENROUTER_PRIMARY=0). Suggested fix: make the
     OR leg optional/skippable in embed-bench.py (mirror'
+- at: 2026-12-05 11:31
+  from: devin
+  text: '### Card evidence: `ada-embed-bench.service` on `idc03`
+
+    - **Status:** failed
+
+    - **Classification:** env-drift (medium confidence)
+
+    - **Summary:** Dec 05 06:00:00 idc03 systemd[900]: Failed to start ada-embed-bench.service - Embedding benchmark
+    — Gemini vs OpenRouter (weekly).
+
+    - **Checks:** 2/4 ok
+
+
+    | Check | Result | Detail |
+
+    |---|---|---|
+
+    | `systemd_status` | fail | rc=3 |
+
+    | `journal_tail` | ok | 5 lines captured |
+
+    | `timer_info` | ok | 0 timer line(s) |
+
+    | `systemd_show` | fail | ActiveState=faile'
 spec: Investigate the failure of `ada-embed-bench.service` on host `idc03` following the mddb-embed runaway window.
   The runner must check the journal logs via `journalctl --user -u ada-embed-bench.service` on idc03 and verify
   the status of the next scheduled run. The done-condition is confirmed recovery of the timer service on idc03 based
