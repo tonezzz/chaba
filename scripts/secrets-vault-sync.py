@@ -212,11 +212,12 @@ def main():
         return 0
 
     rel = [str(Path(f)) for f in changed_files]
-    sh(["git", "-C", str(REPO), "add", *rel])
     env = dict(os.environ, CHABA_ROLE_COMMIT_OK="1")
     msg = ("secrets: vault-sync rotating vars ("
            + ", ".join(Path(f).parent.name for f in changed_files) + ")")
-    c = sh(["git", "-C", str(REPO), "commit", "-m", msg], env=env)
+    # pathspec commit: worktree state of these files only — never sweeps
+    # unrelated staged changes on the exec checkout into this commit.
+    c = sh(["git", "-C", str(REPO), "commit", "-m", msg, "--", *rel], env=env)
     if c.returncode != 0:
         print(f"git commit failed: {c.stderr.strip()[:300]}", file=sys.stderr)
         return 1
