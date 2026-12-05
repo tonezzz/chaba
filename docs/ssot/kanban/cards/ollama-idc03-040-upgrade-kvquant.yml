@@ -1,7 +1,7 @@
 id: ollama-idc03-040-upgrade-kvquant
 title: 'Ollama follow-ups: idc03 0.35.1→0.40.x upgrade + KV-quant A/B'
 column: doing
-updated: 2026-12-05 08:41
+updated: 2026-12-05 08:47
 brief: 'Run the two flagged-off items from BEN-1734''s report: upgrade idc03 ollama to 0.40.x via ollama_tune_upgrade,
   then A/B OLLAMA_KV_CACHE_TYPE=q8_0 on idc03 only.'
 priority: medium
@@ -101,5 +101,9 @@ comms:
   from: chaba
   text: 'stagnation gate: warn (noul p=0.5044913797475238 choice=continue backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-12-05 08:47
+  from: chaba
+  text: ansible-run playbook playbooks/ollama-tune.yml limit=idc03 apply=True check=False rc=0 dur=15s git=2656acc6e61
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 claim:
   since: 2026-12-05 07:34
