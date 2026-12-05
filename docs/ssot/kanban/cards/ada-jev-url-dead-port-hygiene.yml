@@ -1,7 +1,7 @@
 id: ada-jev-url-dead-port-hygiene
 title: Fix dead ADA_JEV_URL=http://100.102.134.91:8778 in ada-ha-tony.env (nothing listens on idc03:8778)
 column: doing
-updated: 2026-12-05 18:38
+updated: 2026-12-05 18:44
 brief: 'Side finding from OPS-1825 eval: ada-ha-tony.env on idc03 sets ADA_JEV_URL to idc03:8778 — dead port (jev-student
   parked to omen). Repoint to live student lane or remove the var.'
 priority: low
@@ -83,6 +83,10 @@ comms:
     + vault.yml updated (converge-managed slots): idc03 ada-ha-tony.env + tony-ha/backend.env idc03:8778->omen:8780
     (jev-student prod gate, /v1/systemone verified), idc02 ada-lab.env idc01:8778->omen:8780. Also aligned vault
     ADA_COMMAND_LLM_URL->con01:8777 x6 slots to match OPS-1828 li'
+- at: 2026-12-05 18:44
+  from: chaba
+  text: 'merge-sweep: devin-task-25691205-182648-found-during-jev-stack-relocat no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -91,5 +95,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 18:44
 claim:
   since: 2026-12-05 18:26
