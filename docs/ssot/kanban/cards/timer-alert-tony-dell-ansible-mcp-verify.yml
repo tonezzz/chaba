@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-ansible-mcp-verify
 title: Timer ansible-mcp-verify on tony-dell failing
 column: backlog
-updated: 2026-12-05 10:36
+updated: 2026-12-05 13:47
 priority: high
 tags:
 - timer-alert
@@ -32,6 +32,12 @@ comms:
     - **Summary:** Dec 04 09:34:56 tony-dell ansible-playbook[353395]: fatal: [tony-macbook -> localhost]: FAILED!
     => {"changed": false, "content": "", "elapsed": 67, "msg": "Status code was -1 and not [200, 404]: Connection
     failure: The read operation timed out", "redirected": false, "status": -1, "url": "https://idc03.taila0626a.ts.net:10000/card/ansible-'
+- at: 2026-12-05 13:47
+  from: devin
+  text: 'FALSE-POSITIVE close (2026-12-05 sweep): job ansible-mcp-verify is enabled:false — RETIRED 2026-12-04 as
+    duplicate of the idc02 ansible-audit-board lane (same playbook ran twice daily; units disabled on tony-dell).
+    Unit file now absent (not-found) = correct end-state. Last real run Dec 04 exit-2 was the final run before retirement.
+    Nothing to fix; sentinel alert was stale-result noise.'
 spec: Investigate the failure of ansible-mcp-verify.service on host tony-dell by examining its systemd journal via
   `journalctl --user -u ansible-mcp-verify.service` and checking CMS timer-timeline-tony-dell. The target host is
   tony-dell. Constraints are to rely strictly on the journal logs and CMS timeline referenced in the card. The verifiable
