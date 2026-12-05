@@ -1,7 +1,7 @@
 id: hotmail-refresh-token-vault-drift
 title: hotmail-mail.env refresh token rotates on use — vault copy drifts stale
 column: done
-updated: 2026-12-05 14:18
+updated: 2026-12-05 14:59
 brief: 'scripts/hotmail-mail.py writes rotated HOTMAIL_REFRESH_TOKEN back to ~/.config/secrets/hotmail-mail.env
   on every refresh, but secrets_vault in host_vars/{tony-dell,idc03}/vault.yml holds the mint-time token. A secrets_apply
   converge would restore the stale token and eventually break auth. Needs a re-vault path: either a periodic job
@@ -28,5 +28,12 @@ comms:
 - at: 2026-12-05 14:18
   from: devin
   text: closed by devin
+- at: 2026-12-05 14:59
+  from: devin
+  text: 'Hardening follow-up (commit 447e105): (1) rotating-var restore race closed — live values are now merged
+    into the rendered env content (single write) instead of write-then-lineinfile-patch; a mid-converge refresh
+    can no longer be clobbered by a stale snapshot. Verified: real secrets_apply converge on all 3 hosts, RT md5
+    identical before/after on each. (2) secrets-vault-sync now uses pathspec commit (git commit -- <vault paths>)
+    so unrelated staged changes on the exec checkout can''t be swept into '
 action:
   status: done
