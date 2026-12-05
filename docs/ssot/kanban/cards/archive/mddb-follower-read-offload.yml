@@ -1,24 +1,23 @@
-id: mddb-embed-stale-freebytes-metric-20g-vs-1b600f
-title: 'mddb-embed: stale freeBytes metric (20G vs actual ~75G)'
+id: mddb-follower-read-offload
+title: Point read-only mddb consumers at idc02 follower
 column: done
-updated: 2026-11-26 20:35
-brief: /v1/health freeBytes on :11028 is cached from a much earlier disk state; other instances report live values.
-  Minor but could mask a real full-disk.
-ref: MEM-0027
+updated: 2026-12-06 04:20
+spec: idc02 already runs the replicating follower. Audit which consumers use read-only query endpoints on the leader
+  (:11023) and repoint eligible ones at the follower — takes read load off the hot idc03 box. Needs consumer inventory
+  first (probe vector-search callers).
+ref: MEM-0058
 comms:
-- at: 2026-11-11 21:40
+- at: 2026-11-12 14:13
   from: devin
   text: card captured via board-api
-- at: 2026-11-11 23:46
+- at: 2026-11-12 14:52
   from: devin
-  text: 'Root cause found: persistence.freeBytes is sampled ONCE at process start (statfs at open), never refreshed.
-    Evidence: embed reported 20.5G (frozen from the Nov disk-full period); mddb-ops restarted 2026-11-11 reports
-    45.8G = actual; restarting mddb-embed refreshed it to 45.7G = actual. Workaround = restart refreshes; real fix
-    needs upstream periodic statfs — track under MEM-0024 (v2.18.x rebuild).'
-- at: 2026-11-11 23:46
-  from: tony
-  text: closed by tony
-- at: 2026-11-11 23:51
+  text: "Audit done 2026-11-12 — verdict: low ROI, not worth the repoint risk now.\nFollower verified live: idc02
+    :11023, vector index 26,056 docs loaded, replicating.\nConsumer inventory (ssot.jobs.yml): 22 job-instances
+    point at leader :11023 —\n  • 14 are log-shipper/log-shipper-severe WRITERS (host-logs appends) — cannot move.\n
+    \ • Rest are benches/audits/scenario jobs — intermittent, and most write results\n    back (read-own-write on
+    a replica races replication lag).\nUnit-file sweep on idc03/omen/dell f"
+- at: 2026-11-12 14:53
   from: tony
   text: closed by tony
 - at: 2026-11-14 14:14
@@ -225,5 +224,8 @@ comms:
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-12-06 04:20
+  from: tony
+  text: archived (9d in done, board over card cap)
 action:
   status: done
