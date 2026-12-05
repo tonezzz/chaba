@@ -29,6 +29,14 @@
 #     sync-and-shutdown}.sh -> root-owned scripts, previously no repo copy
 #     (wan-failover.sh repo copy updated 2026-12-01 to match deployed —
 #     deployed was NEWER: dongle WiFi w/ Naris primary + TONY-IP alt)
+#   ~/.local/bin/{dell-restic-backup,dell-restic-offsite-copy}.sh
+#     -> tony-owned scripts invoked by the dell-restic-* user units
+#        (rendered from ssot.jobs.yml); secrets stay in
+#        ~/.config/secrets/restic-*.env — scripts only reference paths.
+#        Codified 2026-12-05 (card codify-tony-dell-external-drive-backup).
+#   /etc/fstab /dell-backup entry -> ansible.posix.mount, state:present
+#     (fstab line only — state:mounted would fail when the USB drive is
+#     absent at boot; nofail+x-systemd.device-timeout=5 stay as live).
 #   ~/.local/bin + ~/.config/systemd/user junk sweep (*.bak* / *~)
 #
 # sync-to-hdd RESOLVED 2026-12-01 (card OPS-1587): retargeted from dead
@@ -77,6 +85,7 @@
       - /etc/systemd/system/tony-dell-wan-failover.service
       - /etc/systemd/system/tony-dell-wan-failover.timer
       - /etc/systemd/system/xorg-seat.service
+      - /etc/fstab
       - /usr/local/bin/tony-dell-wan-failover.sh
       - /usr/local/bin/nvme-hdd-clone.sh
       - /usr/local/bin/sync-now.sh
@@ -96,6 +105,21 @@
       - nvme-hdd-clone.sh
       - sync-now.sh
       - sync-and-shutdown.sh
+    # tony-owned user scripts — ExecStart=%h/.local/bin/... in the
+    # dell-restic-* user units rendered from ssot.jobs.yml.
+    dell_userbin_scripts:
+      - dell-restic-backup.sh
+      - dell-restic-offsite-copy.sh
+    # /dell-backup = sdb HGST USB (label dell-backup) — restic repos at
+    # fs root plus nvme-root-clone subdir. nofail + device-timeout keep
+    # boot working when the drive is unplugged.
+    dell_backup_mount:
+      path: /dell-backup
+      src: UUID=88d73722-7d55-4c22-bce8-18dad157caa5
+      fstype: ext4
+      opts: defaults,nofail,x-systemd.device-timeout=5
+      dump: "0"
+      passno: "2"
 
   tasks:
     - name: Refuse unscoped or unexpected-host runs
@@ -272,6 +296,32 @@
       loop: "{{ dell_localbin_scripts }}"
       loop_control:
         label: "{{ item }}"
+      when: tony_dell_base_apply | bool
+
+    - name: Deploy tony-owned ~/.local/bin scripts
+      ansible.builtin.copy:
+        src: "{{ dell_files }}/local-bin/{{ item }}"
+        dest: "/home/tony/.local/bin/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0755"
+      loop: "{{ dell_userbin_scripts }}"
+      loop_control:
+        label: "{{ item }}"
+      when: tony_dell_base_apply | bool
+
+    - name: Ensure /dell-backup fstab entry (USB drive may be absent at boot)
+      # state:present manages the fstab line only — state:mounted would
+      # fail when the drive is unplugged, which is a supported state.
+      ansible.posix.mount:
+        path: "{{ dell_backup_mount.path }}"
+        src: "{{ dell_backup_mount.src }}"
+        fstype: "{{ dell_backup_mount.fstype }}"
+        opts: "{{ dell_backup_mount.opts }}"
+        dump: "{{ dell_backup_mount.dump }}"
+        passno: "{{ dell_backup_mount.passno }}"
+        state: present
+      become: true
       when: tony_dell_base_apply | bool
 
     - name: Find leftover .bak/~ junk in user config dirs
