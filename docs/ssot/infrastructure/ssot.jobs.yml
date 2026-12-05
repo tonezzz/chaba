@@ -3507,7 +3507,7 @@ jobs:
     render-jobs.py --host tony_dell --ids worktree-prune-audit --install.'
 
 - id: timer-health-converge
-  name: Declared-timer health converge (failed fleet timers -> restart)
+  name: Declared-timer health converge (failed fleet units -> restart)
   host: tony_dell
   dispatch: systemd
   on_calendar: '*-*-* 07:30:00'
@@ -3520,11 +3520,12 @@ jobs:
     the 2026-11-30 system report (fleet-jobs-report: 10 failing timers across
     10 hosts; kanban / overnight-assessment / daily-brief rollups stale behind
     them). Converge half of the loop; playbooks/audit-fleet-services.yml stays
-    the read-only probe + board-drift reporter. Policy: restart ONLY in-scope
-    (fleet_timer_re / os_timer_re) units currently in failed state, never
-    preemptively; skip under --check; ignore_unreachable for off-net hosts; fail
-    the run if in-scope failures remain post-restart (retry-friendly). Declare +
-    render + install with
+    the read-only probe + board-drift reporter. Policy (AUD-1782, 2026-12-05):
+    probe failed .service/.timer units in user+system scopes, restart ONLY
+    in-scope (fleet_unit_re / os_timer_re) units currently failed and not
+    acknowledged in ssot.audit.hosts.yml (known_failed/expected_absent/
+    inactive); probes run under --check but restart/re-probe/fail do not;
+    ignore_unreachable for off-net hosts. Declare + render + install with
     render-jobs.py --host tony_dell --ids timer-health-converge --install.'
 - id: nlm-queue-watch
   name: NotebookLM deep-tier watch (dead-queue growth + RPC 502 rate)
