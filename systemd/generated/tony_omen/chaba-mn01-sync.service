@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily rsync of chaba repo to mn01 audit checkout (job:chaba-mn01-sync, rendered from ssot.jobs.yml — do not edit)
+After=network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=infinity
+ExecStart=/usr/bin/rsync -az --delete --exclude '.git' --exclude 'node_modules' --exclude 'venv' --exclude '.venv' --exclude '__pycache__' --exclude 'reports' --exclude 'logs' --exclude '*.pyc' /home/tony/CascadeProjects/chaba/ mn01:/home/tony/checkouts/chaba/ >> /home/tony/CascadeProjects/chaba/logs/chaba-mn01-sync.log 2>&1

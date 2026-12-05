@@ -112,7 +112,14 @@ def render_service(j, man):
         "",
         "[Service]",
         "Type=oneshot",
-        f"TimeoutStartSec={dur_s(j.get('timeout', '5m'))}",
+        # timeout: infinity preserves hand units that set no
+        # TimeoutStartSec (user-manager default = infinity) — earlier
+        # batches capped these at catalog standards; verbatim wins.
+        "TimeoutStartSec=" + (
+            "infinity"
+            if str(j.get("timeout", "5m")).strip() == "infinity"
+            else str(dur_s(j.get("timeout", "5m")))
+        ),
     ]
     if j.get("nice") is not None:
         lines.append(f"Nice={j['nice']}")

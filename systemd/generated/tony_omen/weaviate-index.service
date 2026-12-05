@@ -1,0 +1,12 @@
+[Unit]
+Description=Weaviate Automatic Indexer (daily 02:00) (job:weaviate-index, rendered from ssot.jobs.yml — do not edit)
+After=network.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=10800
+ExecStart=/usr/bin/node /home/tony/CascadeProjects/chaba/scripts/weaviate/auto-index.mjs
+WorkingDirectory=/home/tony/CascadeProjects/chaba
+Environment="NODE_ENV=production"
+Environment="WEAVIATE_URL=http://100.123.163.11:8084"
+Environment="NODE_OPTIONS=--max-old-space-size=12288"

@@ -1807,7 +1807,7 @@ jobs:
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: idc02
   dispatch: systemd
-  on_calendar: '*:*:20:00'
+  on_calendar: '*-*-* *:20:00'
   persistent: true
   timeout: 10m
   cwd: '%h/CascadeProjects/chaba'
@@ -1828,7 +1828,7 @@ jobs:
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: tony_dell
   dispatch: systemd
-  on_calendar: '*:*:24:00'
+  on_calendar: '*-*-* *:24:00'
   persistent: true
   timeout: 10m
   cwd: '%h/CascadeProjects/chaba'
@@ -1849,7 +1849,7 @@ jobs:
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: idc03
   dispatch: systemd
-  on_calendar: '*:*:28:00'
+  on_calendar: '*-*-* *:28:00'
   persistent: true
   timeout: 10m
   cwd: '%h/CascadeProjects/chaba'
@@ -1870,7 +1870,7 @@ jobs:
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: con01
   dispatch: systemd
-  on_calendar: '*:*:32:00'
+  on_calendar: '*-*-* *:32:00'
   persistent: true
   timeout: 10m
   cwd: '%h/CascadeProjects/chaba'
@@ -1891,7 +1891,7 @@ jobs:
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: tony_omen
   dispatch: systemd
-  on_calendar: '*:*:36:00'
+  on_calendar: '*-*-* *:36:00'
   persistent: true
   timeout: 10m
   cwd: '%h/CascadeProjects/chaba'
@@ -4460,6 +4460,542 @@ jobs:
     no ansible). secrets-converge.yml preserves live rotating vars on apply,
     so the vault copy is a provisioning seed + disaster-recovery snapshot;
     this job keeps the seed fresh. Never logs secret values.'
+
+# --- timer-catalog batch-2 follow-up (2026-12-05) ---
+# Remaining UNKNOWN user timers fleet-wide codified verbatim from live
+# `systemctl --user cat` output. timeout: infinity = live unit had no
+# TimeoutStartSec (user-manager default is infinity, NOT the 90s system
+# default). ExecStartPost folded into exec[1] (oneshot: later ExecStart
+# runs only on predecessor success — same contract). StandardOutput=
+# append:<log> preserved via systemd ExecStart `>>` redirection.
+# Render-jobs expressiveness gaps documented per-note: OnBootSec is
+# always rendered 1min for every:-jobs (live values 2-10min collapse to
+# it); OnActiveSec/AccuracySec/RandomizedDelaySec have no renderer
+# equivalent; drop-ins (.d/) are left in place and still apply.
+
+- id: ada-gh-runs-watch
+  name: Poll GitHub Actions for CI failures (focus-inbox alerts)
+  host: tony_omen
+  dispatch: systemd
+  every: 15m
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/audits/gh-runs-watch.py --git
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    OnBootSec=10min collapses to rendered 1min.'
+- id: ada-memory-backup
+  name: Nightly Ada memory bank MDDB backup
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 04:30:00'
+  persistent: true
+  timeout: infinity
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/backup-mddb-banks.py --git
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: ada-memory-backup-mirror
+  name: Weekly mirror of MDDB bank backups to mn01
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 05:00:00'
+  persistent: true
+  timeout: infinity
+  exec: '%h/CascadeProjects/chaba/scripts/ada/mirror-mddb-backups.sh'
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: ada-memory-health
+  name: Hourly Ada memory health checks (NLM auth, inbox age)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* *:45:00'
+  persistent: true
+  timeout: infinity
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/memory-health-check.py
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: ada-memory-rollup
+  name: Nightly Ada memory rollup (session -> daily/weekly/monthly)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 03:45:00'
+  persistent: true
+  timeout: infinity
+  env_file: '%h/.config/secrets/ada-pi-pwa.env'
+  exec: '%h/CascadeProjects/ada-voice/.venv/bin/python %h/CascadeProjects/chaba/scripts/ada/rollup-summaries.py'
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: ada-memory-staleness
+  name: Weekly Ada memory staleness sweep
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 10:00:00'
+  persistent: true
+  timeout: infinity
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/memory-staleness-sweep.py
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: ada-memory-staleness-apply
+  name: Daily consume of pending Ada staleness verdicts
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 08:30:00'
+  persistent: true
+  timeout: infinity
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/memory-staleness-sweep.py --apply
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: ada-review-refresh
+  name: Daily refresh of the ada-review corpus + digest
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 08:45:00'
+  persistent: true
+  on_failure: 'ada-report-fail@%p.service'
+  timeout: 40m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/export-transcripts.py
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: apps-health-sync
+  name: Regenerate app health checks from apps.yml (daily)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: daily
+  persistent: true
+  timeout: infinity
+  cwd: /home/tony/CascadeProjects/chaba
+  exec: python3 /home/tony/CascadeProjects/chaba/scripts/apps-health-sync.py
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: audit-cast
+  name: Host-side cast pipeline audit (runaway guard)
+  host: tony_omen
+  dispatch: systemd
+  every: 5m
+  persistent: true
+  timeout: infinity
+  exec: '%h/.local/bin/audit-cast.sh'
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    OnBootSec=5min collapses to rendered 1min.'
+- id: cast-ha-panel
+  name: Quasi-live tony-ha panel cast to TONY-TV (every 60s)
+  host: tony_omen
+  dispatch: systemd
+  every: 1m
+  timeout: infinity
+  exec: '%h/.local/bin/cast-ha-selected.sh'
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    timer used OnActiveSec=2min + OnUnitActiveSec=60s + AccuracySec=10s
+    (no OnBootSec/Persistent) — renderer emits OnBootSec=1min +
+    OnUnitActiveSec=1min; OnActiveSec/AccuracySec have no equivalent.
+    Steady-state cadence identical.'
+- id: chaba-kb-audit
+  name: Chaba KB quality and categorization audit (Sun 04:00)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 04:00:00'
+  persistent: true
+  timeout: infinity
+  after: network.target
+  cwd: /home/tony/CascadeProjects/chaba
+  exec: "/bin/bash -c 'cd /home/tony/CascadeProjects/chaba && node scripts/auto-kb-quality-audit.mjs --json && node scripts/kb-categorize-audit.mjs && node scripts/audits/kb-modularity-audit.mjs' >> /home/tony/CascadeProjects/chaba/logs/kb-audit.log 2>&1"
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).
+    StandardOutput=/StandardError=append:logs/kb-audit.log preserved via
+    systemd ExecStart >> redirect (live User=tony dropped — user unit).'
+- id: chaba-mn01-sync
+  name: Daily rsync of chaba repo to mn01 audit checkout
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 02:30:00'
+  persistent: true
+  timeout: infinity
+  after: network-online.target
+  exec: "/usr/bin/rsync -az --delete --exclude '.git' --exclude 'node_modules' --exclude 'venv' --exclude '.venv' --exclude '__pycache__' --exclude 'reports' --exclude 'logs' --exclude '*.pyc' /home/tony/CascadeProjects/chaba/ mn01:/home/tony/checkouts/chaba/ >> /home/tony/CascadeProjects/chaba/logs/chaba-mn01-sync.log 2>&1"
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).
+    StandardOutput=/StandardError=append: preserved via ExecStart >>.'
+- id: chaba-report-feed
+  name: Hourly refresh of the chaba-home Report feed
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: hourly
+  persistent: true
+  timeout: 2m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/render-report-feed.py --output /tmp/chaba-report.json --host tony-dell
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: devin-cleanup
+  name: Devin sessions DB cleanup (weekly, skips while Devin runs)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 04:00:00'
+  persistent: true
+  timeout: infinity
+  condition_path: '!/home/tony/.config/Devin/code.lock'
+  exec: /home/tony/.local/bin/devin-cleanup.sh
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: focus-dispatcher
+  name: Focus dispatcher for chaba (every 30min)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* *:00/30'
+  persistent: true
+  timeout: infinity
+  after: network.target
+  cwd: /home/tony/CascadeProjects/chaba
+  env:
+    FOCUS_DISPATCHER_COMMIT: '1'
+    FOCUS_DISPATCHER_PUSH: '1'
+  exec: /home/tony/CascadeProjects/chaba/scripts/focus-dispatcher.py
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). SSOT
+    ssot.focus-dispatcher.yml names tony_dell the canonical runner, but
+    this omen copy is live + monitored (timer-alert-tony-omen-focus-
+    dispatcher) — preserved verbatim; possible intended dual-run or
+    migration leftover, flagged for review not changed.'
+- id: focus-dispatcher-overnight
+  name: Overnight focus review for chaba
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 03:00:00'
+  persistent: true
+  timeout: 20m
+  after: network.target
+  cwd: /home/tony/CascadeProjects/chaba
+  env:
+    FOCUS_DISPATCHER_COMMIT: '1'
+    FOCUS_DISPATCHER_PUSH: '1'
+  exec: /home/tony/CascadeProjects/chaba/scripts/overnight-focus-review.py
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Same id
+    as the idc03 job (duplicate ids across hosts are precedented) —
+    omen copy is live + monitored. Live unit carries .d/20m-timeout.conf
+    (TimeoutStartSec=1200) over base 300s; codified timeout:20m makes
+    rendered base match the effective value, drop-in becomes a no-op.
+    Same possible-dual-run caveat as focus-dispatcher.'
+- id: ha-fabric-cms
+  name: Weekly HA fabric CMS report refresh
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: weekly
+  persistent: true
+  timeout: infinity
+  exec: /usr/bin/python3 /home/tony/CascadeProjects/chaba/scripts/ada/ha-fabric-cms.py
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: mcp-health-snapshot
+  name: Periodic mcp-health snapshot (no desktop notifications)
+  host: tony_omen
+  dispatch: systemd
+  every: 15m
+  persistent: true
+  timeout: infinity
+  after: network-online.target
+  cwd: /home/tony/CascadeProjects/chaba
+  exec: /usr/bin/node /home/tony/CascadeProjects/chaba/scripts/mcp-health-snapshot.mjs
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    OnBootSec=5min collapses to rendered 1min.'
+- id: mn-ha-dev-parity
+  name: Daily mn-ha-dev entity parity audit
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 06:15'
+  persistent: true
+  timeout: infinity
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 scripts/home-assistant/mirror-sweep.py --fail-on-missing
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    StandardOutput=journal is the user-manager default — dropped.'
+- id: notebooklm-kb-sync
+  name: Sync Chaba KB into the NotebookLM notebook (daily)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: daily
+  persistent: true
+  timeout: infinity
+  cwd: /home/tony/CascadeProjects/chaba
+  exec: python3 /home/tony/CascadeProjects/chaba/scripts/notebooklm-kb-sync.py
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: report-ai-edge
+  name: Weekly AI edge feed -> CMS ai-edge-report page (Mon 06:00)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: 'Mon *-*-* 06:00'
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/report-ai-edge.py
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: secrets-collect
+  name: Weekly per-host secrets sweep (Sun 04:00)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: 'Sun 04:00'
+  persistent: true
+  timeout: infinity
+  exec: /home/tony/CascadeProjects/chaba/scripts/ops/secrets-collect.sh
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: ssh-canary
+  name: SSH reachability canary for tony-dell (LAN + tailnet)
+  host: tony_omen
+  dispatch: systemd
+  every: 1m
+  timeout: 90s
+  exec: '%h/CascadeProjects/chaba/scripts/ops/ssh-canary.sh'
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live had
+    no Persistent — not codified.'
+- id: ssh-mesh-sync
+  name: SSH mesh sync — pubkey + hostkey distribution (weekly)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: weekly
+  persistent: true
+  timeout: infinity
+  exec: /home/tony/CascadeProjects/chaba/scripts/ops/ssh-mesh-sync.sh
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: ssot-mddb-sync
+  name: Sync Chaba SSOT into MDDB (daily)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: daily
+  persistent: true
+  timeout: infinity
+  after: network.target
+  cwd: /home/tony/CascadeProjects/chaba
+  exec: python3 /home/tony/CascadeProjects/chaba/scripts/sync-ssot-to-mddb.py
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: update-cam-frame
+  name: Save last ip_cam_65 frame every 5 seconds
+  host: tony_omen
+  dispatch: systemd
+  every: 5s
+  timeout: infinity
+  exec: /bin/bash /home/tony/.config/home-assistant/update-cam-frame.sh
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    OnBootSec=5s collapses to rendered OnBootSec=1min (first frame ~55s
+    later after boot); AccuracySec=1s has no renderer equivalent —
+    systemd default accuracy applies.'
+- id: wake-screens
+  name: Wake remote screens when local activity resumes (tony-omen)
+  host: tony_omen
+  dispatch: systemd
+  every: 20s
+  timeout: 20s
+  exec: '%h/.local/bin/wake-screens-on-activity.sh'
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    OnBootSec=2min collapses to rendered 1min; live had no Persistent.'
+- id: wayback-save-gta
+  name: Daily GTA page snapshot into Wayback Machine (16:00 +07)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 16:00:00'
+  persistent: true
+  timeout: infinity
+  exec: /home/tony/CascadeProjects/trade/scripts/wayback_save_gta.sh
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: weaviate-index
+  name: Weaviate Automatic Indexer (daily 02:00)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 02:00:00'
+  persistent: true
+  timeout: 3h
+  after: network.target
+  cwd: /home/tony/CascadeProjects/chaba
+  env:
+    NODE_ENV: production
+    WEAVIATE_URL: 'http://100.123.163.11:8084'
+    NODE_OPTIONS: --max-old-space-size=12288
+  exec: /usr/bin/node /home/tony/CascadeProjects/chaba/scripts/weaviate/auto-index.mjs
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    effective TimeoutStartSec=10800s came from .d/timeout.conf over a
+    3600s base — codified timeout:3h matches the effective value;
+    .d/99-cpu-priority.conf (ansible systemd-governance) and
+    .d/timeout.conf are left in place and still apply. User=tony
+    dropped (user unit).'
+- id: weekly-digest
+  name: Weekly digest-of-digests -> CMS page digest-weekly (Mon 07:00)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: 'Mon *-*-* 07:00:00'
+  persistent: true
+  timeout: infinity
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/weekly-digest.py
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+
+- id: chaba-cms-reflect
+  name: CMS report reflector (hourly — CMS-published reports keep meta fresh)
+  host: tony_dell
+  dispatch: systemd
+  every: 1h
+  persistent: true
+  timeout: infinity
+  exec:
+    - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/cms-report-reflect.py --slug chaba-systemwide-assessment --node systemwide-assessment
+    - /usr/bin/scp -q %h/CascadeProjects/chaba-tony-dell/reports/meta.systemwide-assessment.yml idc02:/home/tony/CascadeProjects/chaba/reports/
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    ExecStartPost=scp folded into exec[1] (runs only on ExecStart
+    success — same contract); OnBootSec=10min collapses to 1min.'
+- id: chaba-dell-health-agent
+  name: Chaba tony-dell health agent snapshot (every 5min)
+  host: tony_dell
+  dispatch: systemd
+  every: 5m
+  timeout: infinity
+  exec: /home/tony/.local/bin/chaba-dell-health-agent.py
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    OnBootSec=1min + OnUnitActiveSec=5min, no Persistent — rendered
+    every:5m is byte-equivalent.'
+- id: chaba-nag
+  name: Chaba nag — push pending decisions to LINE until cleared (30min)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*:0/30'
+  persistent: true
+  timeout: infinity
+  exec: /usr/bin/python3 /home/tony/CascadeProjects/chaba-tony-dell/scripts/chaba-nag.py
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: chaba-report-watch
+  name: Report-graph watcher — flags error/missing/sustained-delta nodes (30min)
+  host: tony_dell
+  dispatch: systemd
+  every: 30m
+  persistent: true
+  timeout: infinity
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/report/report-watch.py --quiet
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    OnBootSec=5min collapses to rendered 1min.'
+- id: chaba-route-health
+  name: Chaba edge route health probe (every 5min — dead-upstream tripwire)
+  host: tony_dell
+  dispatch: systemd
+  every: 5m
+  persistent: true
+  timeout: infinity
+  exec:
+    - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/report/run-node.py route-health/tony-dell-web
+    - /usr/bin/scp -q %h/CascadeProjects/chaba-tony-dell/reports/route-health/meta.tony-dell-web.yml idc02:/home/tony/CascadeProjects/chaba/reports/route-health/
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    ExecStartPost=scp folded into exec[1]; OnBootSec=2min collapses
+    to rendered 1min.'
+- id: chaba-services-regen
+  name: Weekly regen of services-by-host CMS pages (Sun 05:30)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 05:30:00'
+  persistent: true
+  on_failure: chaba-services-regen-fail.service
+  timeout: infinity
+  exec: /bin/bash -c 'out=$(/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/host-services-cms.py 2>&1); rc=$?; echo "$out"; [ $rc -ne 0 ] && exit $rc; ! grep -q "PUBLISH FAIL" <<<"$out"'
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    OnFailure=chaba-services-regen-fail.service preserved via
+    on_failure (unit must exist on host — verify).'
+- id: chaba-system-report
+  name: Chaba layered reporting chain (daily 06:45)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 06:45:00'
+  persistent: true
+  timeout: 15m
+  after: network-online.target
+  wants: network-online.target
+  cwd: /home/tony/CascadeProjects/chaba-tony-dell
+  exec: "/bin/bash -c 'cd /home/tony/CascadeProjects/chaba-tony-dell && /usr/bin/python3 scripts/audit-hosts.py --all --cards || true; /usr/bin/python3 scripts/audit-hosts.py --consolidate; /usr/bin/python3 scripts/home-assistant/command-truth.py --cards || true; /usr/bin/python3 scripts/report-system.py' >> /home/tony/CascadeProjects/chaba-tony-dell/logs/system-report.log 2>&1"
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).
+    StandardOutput=/StandardError=append:logs/system-report.log
+    preserved via ExecStart >>; live User=tony dropped (user unit);
+    multi-line bash -c collapsed to one logical line.'
+- id: cms-h3-publish
+  name: Publish public CMS pages to chaba.h3 every 15min
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* *:23/15:00'
+  persistent: true
+  timeout: infinity
+  exec: /home/tony/.local/bin/cms-h3-publish.sh
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+- id: devin-dispatch-prune
+  name: Weekly prune of merged dispatch/* branches + worktrees (Sun 05:30)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 05:30:00'
+  persistent: true
+  timeout: infinity
+  exec: '%h/.local/bin/devin-dispatch-prune'
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    RandomizedDelaySec=30min has no renderer equivalent — codified
+    without it (fires at exactly 05:30 + Persistent catch-up).'
+- id: ha-auth-watch
+  name: HA invalid-auth watch (every 15min)
+  host: tony_dell
+  dispatch: systemd
+  every: 15m
+  persistent: true
+  timeout: 3m
+  after: network-online.target
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/audits/ha-auth-watch.py --git
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    OnBootSec=5min collapses to rendered 1min.'
+- id: ops-percussion
+  name: Ops percussion state feed (every minute)
+  host: tony_dell
+  dispatch: systemd
+  every: 1m
+  timeout: infinity
+  cwd: /home/tony/CascadeProjects/chaba-tony-dell
+  exec: /usr/bin/python3 scripts/ops-percussion-sync.py
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    OnBootSec=1min + OnUnitActiveSec=1min, no Persistent — rendered
+    every:1m is byte-equivalent.'
+- id: tony-dell-mcp-health
+  name: Query tony-omen mcp-health critical score (every 5min)
+  host: tony_dell
+  dispatch: systemd
+  every: 5m
+  timeout: 1m
+  exec: /home/tony/.local/bin/tony-dell-mcp-health.sh
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    OnBootSec=3min collapses to rendered 1min; live Unit= line was
+    redundant (same-name default) — dropped; no Persistent live.'
+- id: tony-dell-monitor
+  name: Tony Dell 24/7 cross-host monitor (every 2min, observe-only)
+  host: tony_dell
+  dispatch: systemd
+  every: 2m
+  timeout: 1m
+  exec: /home/tony/.local/bin/tony-dell-monitor.sh
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    OnBootSec=2min collapses to rendered 1min; redundant Unit= line
+    dropped; no Persistent live.'
+
+- id: cam-wall-pull-vps
+  name: cam-wall thumbnail refresh — VPS lane (every 30s)
+  host: idc02
+  dispatch: systemd
+  on_calendar: '*-*-* *:*:00/30'
+  persistent: true
+  timeout: 10m
+  env_file: '%h/.config/camwall.env'
+  exec: '%h/.venvs/camwall/bin/python3 %h/CascadeProjects/chaba/scripts/cam-wall/cam-wall-pull.py'
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Same id
+    as the idc03 job — idc02 is the VPS lane, separate live timer.'
+- id: cms-publish-site
+  name: CMS -> www static publish (every 15min)
+  host: idc02
+  dispatch: systemd
+  every: 15m
+  timeout: infinity
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/cms-publish-site.py --all
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
+    OnBootSec=3min collapses to rendered 1min; no Persistent live.'
+- id: mddb-backup
+  name: MDDB nightly backup on idc02 (native /v1/backup -> ~/mddb-backups)
+  host: idc02
+  dispatch: systemd
+  on_calendar: '*-*-* 03:30:00'
+  persistent: true
+  timeout: infinity
+  exec: '%h/mddb-backup.sh'
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Same id
+    as the idc03 job — idc02 backs up its own mddb instance.'
+
+- id: ada-standby-sync
+  name: Daily ada-pi standby refresh on mn01 (03:15, 15min before canary)
+  host: mn01
+  dispatch: systemd
+  on_calendar: '*-*-* 03:15:00'
+  persistent: true
+  timeout: infinity
+  exec: /usr/bin/bash -c "git -C %h/CascadeProjects/ada-voice diff --quiet && git -C %h/CascadeProjects/ada-voice pull --ff-only origin main"
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
 
 related_files:
 - scripts/render-jobs.py

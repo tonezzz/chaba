@@ -10,8 +10,11 @@ classifies every timer:
   VENDOR   — OS/vendor shipped timers (snap, ubuntu-insights, podman,
              launchpadlib, hex transient healthchecks, etc.)
   SCRIPT   — known script-installed infra (kanban-commit, chaba-repo-sync,
-             runner-agent*, device-telemetry, ...) — installer exists but
-             no ansible playbook owns the unit
+             runner-agent*, device-telemetry, stacks install.sh, ...)
+             — installer exists but no ansible playbook owns the unit
+  ANSIBLE  — owned by an ansible playbook outside ssot.jobs.yml
+             (batch-1 exclusions: jevos-swap-reclaim, mddb-embed-probe)
+  MASKED   — unit state=masked on the host (deliberately dead)
   UNKNOWN  — none of the above: genuine catalog gap -> reported
 
 UNKNOWN timers are the drift tail. A board-api /inbox note fires only
@@ -58,6 +61,20 @@ SCRIPT_INSTALLED = {
     "openchamber-update.timer", "opencode-upgrade.timer",
     "ada-ocb-smoke.timer", "ada-ocb-eval.timer",
     "ada-ocb-bridge-sync.timer",
+    # stacks/services/ada-scenario-runner/install.sh — the smoke suite's
+    # .service is podman-quadlet generated (cannot be a rendered unit),
+    # and ada-bench-casting is currently masked on idc03.
+    "ada-scenario-smoke.timer", "ada-bench-casting.timer",
+}
+
+# Timers owned by ansible playbooks (not ssot.jobs.yml renders, not
+# ansible/files codification). batch-1 exclusions, confirmed 2026-12-05:
+#   jevos-swap-reclaim  — ansible/playbooks/archive/idc03-swap-placement.yml
+#   mddb-embed-probe    — ansible-managed (Requires/RandomizedDelaySec/
+#                         AccuracySec/Restart=on-failure — render-jobs
+#                         cannot express them)
+ANSIBLE_MANAGED = {
+    "jevos-swap-reclaim.timer", "mddb-embed-probe.timer",
 }
 
 HOST_ALIASES = {"tony_dell": "tony-dell", "tony_omen": "tony-omen"}
@@ -101,8 +118,22 @@ def host_timers(host: str):
         return {f"__SSH_ERROR__ {e}"}
 
 
-def classify(host, timers, jobs, files):
-    res = {"JOB": [], "FILE": [], "VENDOR": [], "SCRIPT": [], "UNKNOWN": []}
+def masked_timers(host: str):
+    """Timer units in state=masked on the host — deliberately dead, can
+    never elapse (e.g. idc02 wp-backup-pull)."""
+    cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", host,
+           "systemctl --user list-unit-files --type=timer "
+           "--state=masked --no-legend 2>/dev/null | awk '{print $1}'"]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        return {l.strip() for l in r.stdout.splitlines() if l.strip()}
+    except Exception:
+        return set()
+
+
+def classify(host, timers, jobs, files, masked=frozenset()):
+    res = {"JOB": [], "FILE": [], "VENDOR": [], "SCRIPT": [],
+           "ANSIBLE": [], "MASKED": [], "UNKNOWN": []}
     jset = jobs.get(host, set())
     fset = files.get(host, set())
     for t in sorted(timers):
@@ -114,6 +145,10 @@ def classify(host, timers, jobs, files):
             res["VENDOR"].append(t)
         elif t in SCRIPT_INSTALLED:
             res["SCRIPT"].append(t)
+        elif t in ANSIBLE_MANAGED:
+            res["ANSIBLE"].append(t)
+        elif t in masked:
+            res["MASKED"].append(t)
         else:
             res["UNKNOWN"].append(t)
     return res
@@ -134,7 +169,8 @@ def main():
         if any(t.startswith("__SSH_ERROR__") for t in timers):
             report[host] = {"ERROR": sorted(timers)}
             continue
-        report[host] = classify(host, timers, jobs, files)
+        report[host] = classify(host, timers, jobs, files,
+                                masked_timers(host))
 
     unknown = {h: v["UNKNOWN"] for h, v in report.items()
                if isinstance(v, dict) and v.get("UNKNOWN")}
@@ -148,6 +184,7 @@ def main():
             continue
         print(f"  {h}: job={len(v['JOB'])} file={len(v['FILE'])} "
               f"vendor={len(v['VENDOR'])} script={len(v['SCRIPT'])} "
+              f"ansible={len(v['ANSIBLE'])} masked={len(v['MASKED'])} "
               f"UNKNOWN={len(v['UNKNOWN'])}")
         for t in v["UNKNOWN"]:
             print(f"      ? {t}")
