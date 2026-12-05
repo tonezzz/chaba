@@ -1,7 +1,7 @@
 id: merge-sweep-repo-field-unknown-no-land
 title: merge-sweep cannot land dispatch branches when action.repo is '?'
 column: doing
-updated: 2026-12-05 15:52
+updated: 2026-12-05 15:58
 brief: 'Found 2026-12-05 on AUD-1799 (local-bin census): dispatch finished ok, branch pushed to origin, but merge-sweep
   logged ''no served checkout for repo ?'' and kept the worktree unmerged. Card sat in review with real work stranded
   until manual merge (5ba079cb07c). Root cause: card action.repo was ''?'' instead of ''chaba'' — dispatch created
@@ -42,6 +42,12 @@ comms:
     kanban but the fix target was the ada-voice repo — c; The live `~/CascadeProjects/ada-voice` checkout may sit
     on someone else''s featur; ada-voice dispatch branches under `dispatch/*` are the established landing path ;
     [board-api-accept-loop-wedge-auto-restart-7dd2f1] merge-sweep'
+- at: 2026-12-05 15:58
+  from: devin
+  text: 'investigating: root cause confirmed — action.repo was never stamped at claim (dispatch defaults chaba silently);
+    the ? in the log is merge-sweep''s empty-name fallback when probe.meta.repo is also unavailable. Fixing both
+    sides: claim-time repo stamp + merge-sweep repo recovery (probe repo_root→repos.conf map, then session branch
+    on origin).'
 action:
   type: dispatch
   status: running

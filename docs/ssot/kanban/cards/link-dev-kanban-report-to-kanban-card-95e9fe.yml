@@ -1,7 +1,7 @@
 id: link-dev-kanban-report-to-kanban-card-95e9fe
 title: Link dev-kanban report to kanban card
 column: doing
-updated: 2026-12-05 15:51
+updated: 2026-12-05 15:58
 priority: medium
 note: Report-opinion link missing for dev-kanban page
 ref: KNB-1629
@@ -67,6 +67,13 @@ comms:
     live file absent" was stale within hours — a parallel dispat; Dispatch host mn01 has no ansible-playbook; tony-dell
     is the working controller ; `/home/tony/ada-nest-videos` in card text is stale — real archive is `tony-dell:;
     Dispatch host mn01 has no ansible-playbook; tony-dell is the '
+- at: 2026-12-05 15:58
+  from: devin
+  text: 'Done in dispatch worktree (commit e6bd2eab7ea). The dev-kanban report is a generated CMS page — its repo
+    artifact is scripts/ada/kanban-cms.py. Fix: header now links [Open the board] -> https://tony-ha.surf-thailand.com/apps/board2/
+    and every card title deep-links to board2 #card=<id>; publish() now republishes unchanged content once/hour
+    (FRESH_FOR=3600) so meta updated stays fresh. Verified via --check render (619 cards) + pytest 9 passed. Live
+    page updates on next kanban-sync tick after merge'
 spec: 'Goal: Repair the broken kanban link and update stale timeline metadata in the dev-kanban report to match
   current card movements and live board state. Host: tony-dell. Repo: chaba. Constraints: Only modify the dev-kanban
   report file within the repository to add the missing direct board card link and refresh the update timestamp.
