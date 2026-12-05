@@ -1,7 +1,7 @@
 id: openjev-relocate-to-con01
 title: Relocate open-jev gemma-3-4b :8777 from idc02 to con01 + repoint noul-gate/ADA_COMMAND_LLM_URL consumers
 column: doing
-updated: 2026-12-05 16:59
+updated: 2026-12-05 21:01
 brief: Tony-approved option 1. Provision con01 (~8G model), dual-run verify, flip 3 Ada-lane secrets envs + noul-gate
   + nest-overview, retire idc02 copy. Biggest MEM-1812 win (~4.4G).
 priority: high
@@ -154,5 +154,12 @@ comms:
     to con01:8777 via env-key-set + restarted, /proc environ verified. Also flipped ada-tg-relay-kk (same env file).
     Total live consumers now: ada-chaba, ada-ha-tony, ada-kk, ada-tg-relay-kk (idc03) + ada-kk-dev (omen). ADA_COMMAND_LLM_URL
     declared in secrets-config for a'
+- at: 2026-12-05 21:01
+  from: devin
+  text: 'DONE. open-jev gemma-3-4b-it :8777 relocated idc02->con01. con01 served clean ~4.3h (16:41-21:01 +07),
+    zero restarts in soak, noul probes verified (0.9914 clear / 0.0005 gate / 0.9841 clear). idc02 open-jev disabled
+    at 21:01 — unit+checkout+model kept as warm rollback through ~2026-12-12. ALL live consumers flipped + /proc-verified:
+    idc03 ada-chaba, ada-ha-tony (tony-ha/backend.env), ada-kk + ada-tg-relay-kk (kk-ha/backend.env), omen ada-kk-dev;
+    inactive-file flips: idc03 ada-ha-tony.env + ada-k'
 claim:
   since: 2026-12-05 16:15
