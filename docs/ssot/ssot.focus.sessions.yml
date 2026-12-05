@@ -511,6 +511,32 @@ sessions:
         title: OR models on ocb panes route through LiteLLM (litellm/or-*) - direct OPENROUTER_API_KEY stays removed per AUD-0054; built-in openrouter/* failing cookie-auth is intended behavior
     kb_items:
       - docs/kb/auto-kb-20261204-verified-root-cause-fix-2026-12-04-card-or-direct-.md
+
+  - date: "2026-12-05"
+    focus: ollama fleet tune arc closeout — SYS-1749 KV-quant A/B verdict + bench/memory improvement batch carded & dispatched
+    source: "Tony: sys-1749 please -> KV-quant A/B on idc03 -> suggest improvement -> yes proceed -> tidy up finish close"
+    plan:
+      - Finish SYS-1749 KV-quant A/B (before/after model-speed.py on llama3.2:3b)
+      - Keep or revert OLLAMA_FLASH_ATTENTION + KV_CACHE_TYPE=q8_0 on idc03
+      - Card + dispatch all suggested improvements
+    done:
+      - KV-quant A/B complete — verdict KEEP on idc03 (decode within contention noise; KV cache halved per slot; Thai gen re-verified after external ollama restart killed one leg); report docs/reports/ollama-kvquant-ab-idc03-2026-12-05.md PR #315; SYS-1749 -> done
+      - Bench JSONs salvaged to idc03 served checkout reports/model-bench/ (worktree removed)
+      - 5 improvement cards dispatched same-session, 4 already done: BEN-1780 bench-hardening PR #316 (server_mem cgroup sampling + --max-load + apply-verify), BEN-1784 parents[2] fix, OPS-1782 earlyoom live on idc03 (earlyoom-deploy.yml), MEM-1783 litellm dig -> dormant allocator accumulation -> MEM-1785 weekly-restart card auto-created
+      - OPS-1781 KV-quant fleet rollout (idc02/dell/omen) still running on tony-dell
+    follow_up:
+      - OPS-1781 in-flight — watch card comms for per-host keep/revert
+      - OPS-1750 kk-mac upgrade — open request awaiting Tony/KK (device offline, needs sudo)
+      - MEM-1785 backlog/low — weekly litellm restart cadence
+      - Watch idc03 memory.swap.current (litellm 3.6G vs 3G swap.max, draining); unexplained ollama restarts at :00/:30 timer herd
+    next_action: monitor OPS-1781 rollout results; nothing needed from Tony except OPS-1750 kk-mac window
+    decisions:
+      - id: kvquant-keep-idc03
+        title: KEEP OLLAMA_FLASH_ATTENTION=1 + OLLAMA_KV_CACHE_TYPE=q8_0 on idc03 — memory win justifies noise-level decode delta on memory-bound host; fleet rollout bench-gated per host (OPS-1781)
+    kb_items:
+      - docs/reports/ollama-kvquant-ab-idc03-2026-12-05.md
+      - docs/kb/ollama-tune.md (BEN-1734 runbook)
+
 related_files:
   - docs/ssot/ssot.focus.current.yml
   - docs/ssot/ssot.focus.yml
