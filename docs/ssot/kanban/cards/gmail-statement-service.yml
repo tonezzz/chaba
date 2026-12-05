@@ -1,0 +1,61 @@
+id: gmail-statement-service
+title: Gmail bank-statement service — metadata index + targeted PDF fetch (all banks)
+column: backlog
+updated: 2026-12-05 13:03
+brief: 'Durable Gmail read service: ada-gmail-token (gmail.readonly, minted 2026-12-05 on tony-dell), stdlib-only
+  scanner proven on Kasikorn pilot (573 msgs indexed). Codify into repo scripts + ssot.secrets slot + ssot.jobs
+  timers; extend to all banks.'
+priority: medium
+tags:
+- gmail,bank,statements,ansible,ssot
+spec: 'CONTEXT: Tony wants all bank statements from Gmail (tonezzzz@gmail.com, 72k msgs). Gmail Library API dead-end
+  does NOT apply — Gmail API works fine with gmail.readonly. Token minted 2026-12-05 -> tony-dell:~/.config/secrets/ada-gmail-token.json
+  (chmod 600). Gmail API enabled on GCP project 517766007004 (gen-lang-client).
+
+
+  PILOT FINDINGS (Kasikornbank, 573 msgs 2008-2020):
+
+  - Senders: k-emailstatement@ (129 e-statements, 3 accounts ###-2-01396/08270/76657, monthly 2009-2012 only), k-cyberbanking@
+  (353 transaction alerts — per-transfer emails = transaction ledger without PDF parsing), k-expert_info@ (marketing,
+  filter out).
+
+  - Bank stopped email statements ~2012-2020; current statements likely app-only (K PLUS). Transaction alerts may
+  be richer source for reconciliation.
+
+  - Bank senders found via resultSizeEstimate probes: scb.co.th, krungthai, bangkokbank, ktc.co.th, hsbc all have
+  mail (>=201 est). ttb/uob/lhbank/gsb/bay/tisco/kkp = 0 matches.
+
+  - LESSON: English ''statement'' keyword misses Thai subjects — per-bank sender histogram is the reliable discovery
+  method.
+
+
+  BUILD:
+
+  1. scripts/gmail/gmail-index.py — promote /tmp/gmail-index.py (stdlib-only: estimate/scan/attachment cmds; token
+  refresh; doseq fix applied). Repo location scripts/gmail/ or scripts/board-adjacent — follow repo conventions.
+
+  2. scripts/gmail/gmail-fetch.py — targeted attachment download: given bank+date range, pull statement/alert attachments
+  -> gdrive:bank-statements/<bank>/<YYYY-MM>/. Reuse naming conventions.
+
+  3. ssot.secrets.yml — add ada-gmail-token slot (kind: oauth-refresh, sensitivity: high) + per-host file entries;
+  distribute via secrets-converge.yml vault lane. Hosts: tony-dell (primary), idc03/con01 candidates for the service.
+
+  4. ssot.jobs.yml — gmail-statement-index.timer (daily incremental: q=''newer_than:2d (from:bank1 OR from:bank2
+  ...)'' -> append JSONL -> rclone to gdrive:bank-statements/index/) + on-demand fetch job. Rendered units per existing
+  pipeline.
+
+  5. Bank watchlist SSOT: docs/ssot/apps/ or infrastructure entry listing confirmed sender addresses per bank (statement
+  vs alert vs marketing buckets) — the durable query config.
+
+
+  DONE WHEN: daily index timer runs on a declared host, gdrive:bank-statements/index/*.jsonl grows incrementally,
+  and a targeted fetch of e.g. all Kasikorn e-statements 2009-2012 lands PDFs on gdrive.
+
+
+  NOTE: full-history harvest is a separate one-off batch (per-bank scans take ~1s/msg on tony-dell; run overnight
+  via nest-worker packs if volume warrants — same pull-model pattern as takeout-nest).'
+ref: OPS-1797
+comms:
+- at: 2026-12-05 13:03
+  from: tony
+  text: card captured via board-api
