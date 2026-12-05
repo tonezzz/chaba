@@ -1,7 +1,7 @@
 id: lesson-body-max-20000-silent-truncation-190549
 title: lesson BODY_MAX=20000 silent truncation — /lesson re-file loses lesson tails
 column: doing
-updated: 2026-12-05 07:07
+updated: 2026-12-05 07:11
 brief: 'board-api validate_event truncates ev.body to publication.BODY_MAX=20000; /lesson sends content html-escaped
   so any lesson whose escaped body >20000 chars is silently cut before the wiki write — permanent tail loss. Found
   2026-12-03: 6 large lessons truncated during a 165-lesson polish re-file; all restored via /wiki/page raw wikitext.
@@ -57,6 +57,13 @@ comms:
 - at: 2026-12-05 07:07
   from: chaba
   text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 07:11
+  from: devin
+  text: 'dispatch picked up — root cause confirmed in code (validate_event ev[body]=body_text[:BODY_MAX] for all
+    kinds). Plan: (a) kind-aware cap — lesson/report/news get DOC_BODY_MAX=200k + loud PubError past it (matches
+    /wiki/page bound); notification kinds keep 20k truncate. (b) /lesson format=wikitext passthrough plumbed through
+    _lesson_event/_lesson_mddb_write/_pub_lesson_send (sink already honors meta.format). Tests + MDDB mirror resync
+    check for the 6 repaired lessons next.'
 action:
   type: dispatch
   status: running
