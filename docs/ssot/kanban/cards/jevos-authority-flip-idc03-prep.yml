@@ -1,7 +1,7 @@
 id: jevos-authority-flip-idc03-prep
 title: Make idc03 jevos tailnet-reachable + verified (dual-run soak start) — jev relocation phase 0-1
 column: doing
-updated: 2026-12-05 16:19
+updated: 2026-12-05 16:20
 brief: Rebind idc03 jevos.service to tailnet IP, verify parity vs idc02, start 24h soak. No consumer flips.
 priority: high
 tags:
@@ -100,5 +100,12 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=0 dur=6s git=12e74a3555d
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 16:20
+  from: devin
+  text: 'Watch item for verify phase: idc03 jevos MemoryMax=1.6G but jevos-v5 needed ~1.9-2G RSS on idc02 (flapped
+    at the 2G ceiling, NRestarts=3). Current MemoryCurrent ~132MB post-restart — model may still be warming. During
+    the soak window, check MemoryCurrent peaks vs the 1.6G cap; if it flaps, raise MemoryMax (idc03 has headroom
+    debate — it''s near-saturated, so weigh vs staying on idc02) BEFORE the consumer-flip card proceeds. Note this
+    in evidence.'
 claim:
   since: 2026-12-05 16:14

@@ -1,7 +1,7 @@
 id: litellm-liveliness-watchdog
 title: LiteLLM liveliness watchdog — :4000 wedge went silent >1h (OPS-1808)
 column: doing
-updated: 2026-12-05 16:18
+updated: 2026-12-05 16:20
 brief: 'OPS-1808: litellm gateway on idc03 accepted TCP but served zero requests for ~65min; detected only when
   embed-lane-news timed out. A 5-min /health/liveliness probe timer would catch this class immediately.'
 priority: medium
@@ -91,6 +91,12 @@ comms:
 - at: 2026-12-05 16:18
   from: chaba
   text: 'merge-sweep: no served checkout for repo ''?'' — can''t land devin-task-20261205-155825-add-a-small-timer-job-ssot-job'
+- at: 2026-12-05 16:20
+  from: devin
+  text: 'attempt 2 progress: wrote scripts/litellm/liveliness-watchdog.py (curl -m10 /health/liveliness, 2-consecutive-failure
+    alert threshold, deduped board-api card litellm-liveliness-alert via net-wedge pattern, state counter for future
+    remediation), added ssot.jobs.yml entry (idc03, every 5min, timeout 2m) + rendered systemd/generated/idc03 units.
+    Live probe verified 200/0.4s. Auto-remediation gated — raising board request next.'
 action:
   type: dispatch
   status: running
