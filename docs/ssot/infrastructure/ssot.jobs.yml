@@ -2988,6 +2988,28 @@ jobs:
     DEVIN_TG_WATCH_CATCHUP_MIN=<n> re-admits recent docs on that tick.
     OFF SWITCH: `touch ~/.config/devin-dispatch-tg-watch.off` (each tick
     exits silently), rm to resume — or pull this job entry.'
+- id: hotmail-mail-watch
+  name: Hotmail unread-mail watch — TG digest on flagged mail
+  host: idc03
+  dispatch: systemd
+  every: 15m
+  timeout: 120s
+  env:
+    BOARD_NOTIFY_CHANNEL: tg
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/hotmail-mail-watch.py
+  note: 'Card hotmail-mailbox-consumer (ADA-1802) consumer (a). Polls
+    unread inbox via scripts/hotmail-graph.py mail-list --json (Graph
+    OAuth2, ~/.config/secrets/hotmail-graph.env on idc03 — rotating_vars
+    slot, SEC-1801 safe) and pushes ONE board_notify tg digest per tick
+    to the ada-ha group, only when flagged mail appears that has not
+    been reported before (seen-id state at
+    ~/.local/state/hotmail-mail-watch.json). Flagged = CI failures
+    (github.com sender + fail/error subject) and Microsoft security
+    notices; all other unread is counted in the digest header but never
+    pushed. First tick reports the current flagged backlog once, then
+    quiet until new flagged mail arrives. OFF SWITCH:
+    `touch ~/.config/hotmail-mail-watch.off` (each tick exits silently).'
 - id: adobe-stock-reindex-sync
   name: Adobe Stock index rebuild + idc02 workspace sync
   host: tony_dell

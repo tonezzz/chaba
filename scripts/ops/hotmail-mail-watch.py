@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""hotmail-mail-watch — TG digest for flagged unread Hotmail/Graph mail.
+
+Polls unread inbox messages via scripts/hotmail-graph.py (Graph OAuth2,
+~/.config/secrets/hotmail-graph.env), classifies them into buckets, and
+pushes ONE board_notify digest per tick — only when flagged mail
+appears that hasn't been reported before (state = seen message ids).
+
+Flagged buckets (v1 rules, extend FLAG_RULES as needed):
+  ci-failures  sender *@github.com + subject ~ fail|error|❌
+  security     sender microsoft.* / subject ~ security|sign-in|verify|code|alert
+Everything else unread is counted but never pushed.
+
+State: ~/.local/state/hotmail-mail-watch.json  {"seen": [...ids], "last_run": ts}
+Off switch: touch ~/.config/hotmail-mail-watch.off  (each tick exits silently)
+
+Env overrides: HOTMAIL_MAIL_WATCH_STATE, HOTMAIL_MAIL_WATCH_OFF_FILE,
+HOTMAIL_GRAPH_PY (script path), CHABA_REPO (repo root for hotmail-graph.py).
+Board notify env (BOARD_NOTIFY_CHANNEL=tg, BOARD_NOTIFY_TG_CHAT_ID, ...)
+comes from the systemd unit — see ssot.jobs.yml hotmail-mail-watch.
+
+Card: hotmail-mailbox-consumer (ADA-1802).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = Path.home()
+REPO = Path(os.environ.get("CHABA_REPO", HOME / "CascadeProjects/chaba"))
+GRAPH_PY = Path(os.environ.get(
+    "HOTMAIL_GRAPH_PY", REPO / "scripts" / "hotmail-graph.py"))
+STATE = Path(os.environ.get(
+    "HOTMAIL_MAIL_WATCH_STATE",
+    HOME / ".local/state/hotmail-mail-watch.json"))
+OFF_FILE = Path(os.environ.get(
+    "HOTMAIL_MAIL_WATCH_OFF_FILE",
+    HOME / ".config/hotmail-mail-watch.off"))
+FETCH_N = int(os.environ.get("HOTMAIL_MAIL_WATCH_FETCH_N", "50"))
+MAX_SEEN = 500
+MAX_LINES_PER_BUCKET = 5
+SUBPROCESS_TIMEOUT = 90
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / ".." / "board"))
+import board_notify  # noqa: E402
+
+# (bucket label, sender regex, subject regex, re flags) — first match wins.
+# Deliberately narrow: plain GitHub PR/issue noise is counted but never
+# pushed — only CI failures and account-security mail alert.
+FLAG_RULES = [
+    ("CI failures", r"github\.com$", r"fail|error|❌", re.I),
+    ("Security", r"microsoft\.com$|accountprotection", r"security|sign-in|verify|code|alert", re.I),
+]
+
+
+def _rule_hit(rule, sender, subject):
+    label, s_re, subj_re, flags = rule
+    if not re.search(s_re, sender, flags):
+        return None
+    if not re.search(subj_re, subject, flags):
+        return None
+    return label
+
+
+def classify(msg):
+    """-> bucket label or None (unflagged)."""
+    frm = ((msg.get("from") or {}).get("emailAddress") or {})
+    sender = frm.get("address", "")
+    subject = msg.get("subject") or ""
+    for rule in FLAG_RULES:
+        label = _rule_hit(rule, sender, subject)
+        if label:
+            return label
+    return None
+
+
+def fetch_unread():
+    """Raw message dicts from hotmail-graph.py --json. Raises on failure."""
+    r = subprocess.run(
+        [sys.executable, str(GRAPH_PY), "mail-list", "--unread",
+         "-n", str(FETCH_N), "--json"],
+        capture_output=True, text=True, timeout=SUBPROCESS_TIMEOUT)
+    if r.returncode != 0:
+        raise RuntimeError(
+            f"hotmail-graph.py rc={r.returncode}: "
+            f"{(r.stderr or r.stdout).strip()[-300:]}")
+    return json.loads(r.stdout)
+
+
+def load_state():
+    try:
+        return json.loads(STATE.read_text())
+    except Exception:
+        return {"seen": [], "last_run": None}
+
+
+def save_state(state):
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STATE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state))
+    os.chmod(tmp, 0o600)
+    tmp.replace(STATE)
+
+
+def digest_title(flagged):
+    buckets = {}
+    for label, _ in flagged:
+        buckets[label] = buckets.get(label, 0) + 1
+    summary = ", ".join(f"{n} {b}" for b, n in sorted(buckets.items()))
+    return f"Hotmail: {len(flagged)} flagged unread ({summary})"
+
+
+def digest_body(new_flagged, total_unread):
+    lines = [f"Unread inbox: {total_unread} (fetch cap {FETCH_N})"]
+    by_bucket = {}
+    for label, msg in new_flagged:
+        by_bucket.setdefault(label, []).append(msg)
+    for label, msgs in by_bucket.items():
+        lines.append(f"\n{label}:")
+        for m in msgs[:MAX_LINES_PER_BUCKET]:
+            sender = (((m.get("from") or {}).get("emailAddress") or {})
+                      .get("address", "?"))
+            subj = (m.get("subject") or "(no subject)")[:90]
+            lines.append(f"  • {subj} — {sender}")
+        if len(msgs) > MAX_LINES_PER_BUCKET:
+            lines.append(f"  … +{len(msgs) - MAX_LINES_PER_BUCKET} more")
+    return "\n".join(lines)
+
+
+def main():
+    if OFF_FILE.exists():
+        return 0
+    if not GRAPH_PY.is_file():
+        print(f"hotmail-mail-watch: {GRAPH_PY} missing", file=sys.stderr)
+        return 1
+    try:
+        msgs = fetch_unread()
+    except Exception as e:
+        print(f"hotmail-mail-watch: fetch failed: {e}", file=sys.stderr)
+        return 1
+
+    state = load_state()
+    seen = set(state.get("seen") or [])
+
+    flagged, flagged_new = [], []
+    for m in msgs:
+        label = classify(m)
+        if not label:
+            continue
+        flagged.append((label, m))
+        if m.get("id") not in seen:
+            flagged_new.append((label, m))
+
+    # Every currently-flagged id is now "seen" — report once, ever.
+    state["seen"] = sorted(
+        (seen | {m.get("id") for _, m in flagged if m.get("id")})
+        )[-MAX_SEEN:]
+    state["last_run"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    save_state(state)
+
+    if flagged_new:
+        ok = board_notify.send(
+            digest_title(flagged_new),
+            digest_body(flagged_new, len(msgs)))
+        print(f"hotmail-mail-watch: pushed digest "
+              f"({len(flagged_new)} new flagged of {len(flagged)} flagged, "
+              f"{len(msgs)} unread) -> {'ok' if ok else 'channel failed'}")
+        return 0 if ok else 1
+
+    print(f"hotmail-mail-watch: quiet "
+          f"({len(flagged)} flagged, none new; {len(msgs)} unread)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

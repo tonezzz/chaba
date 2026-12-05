@@ -239,7 +239,11 @@ def cmd_mail_list(args):
         params["$filter"] = "isRead eq false"
     path = "me/mailFolders/" + urllib.parse.quote(args.folder) + "/messages?" \
         + urllib.parse.urlencode(params)
-    for m in graph(env, path).get("value", []):
+    msgs = graph(env, path).get("value", [])
+    if args.json:
+        print(json.dumps(msgs, indent=2))
+        return
+    for m in msgs:
         print(_fmt_msg(m))
 
 
@@ -249,7 +253,11 @@ def cmd_mail_search(args):
     path = ("me/messages?$search=" + q +
             "&$top=" + str(args.n) +
             "&$select=id,subject,from,receivedDateTime,isRead")
-    for m in graph(env, path).get("value", []):
+    msgs = graph(env, path).get("value", [])
+    if args.json:
+        print(json.dumps(msgs, indent=2))
+        return
+    for m in msgs:
         print(_fmt_msg(m))
 
 
@@ -258,6 +266,9 @@ def cmd_mail_read(args):
     msg = graph(env, "me/messages/" + urllib.parse.quote(args.message_id) +
                 "?$select=id,subject,from,toRecipients,ccRecipients,"
                 "receivedDateTime,isRead,bodyPreview,body")
+    if args.json:
+        print(json.dumps(msg, indent=2))
+        return
     body = (msg.get("body") or {}).get("content", "")
     print(f"Subject: {msg.get('subject')}")
     print(f"From:    {(msg.get('from') or {}).get('emailAddress', {})}")
@@ -307,6 +318,9 @@ def cmd_calendar(args):
         "$select": "subject,start,end,location,isAllDay,webLink",
     })
     data = graph(env, "me/calendarView?" + params)
+    if args.json:
+        print(json.dumps(data.get("value", []), indent=2))
+        return
     for ev in data.get("value", []):
         s, e = ev.get("start", {}), ev.get("end", {})
         when = (f"{_dt_bkk(s)}" if ev.get("isAllDay")
@@ -320,6 +334,15 @@ def cmd_calendar(args):
 def cmd_tasks(args):
     env = load_env()
     lists = graph(env, "me/todo/lists?$top=25").get("value", [])
+    if args.json:
+        out = []
+        for tl in lists:
+            tasks = graph(env,
+                f"me/todo/lists/{tl['id']}/tasks?$top=100"
+            ).get("value", [])
+            out.append({"list": tl.get("displayName", "?"), "tasks": tasks})
+        print(json.dumps(out, indent=2))
+        return
     for tl in lists:
         tasks = graph(env,
             f"me/todo/lists/{tl['id']}/tasks?$top=100"
@@ -341,7 +364,11 @@ def cmd_contacts(args):
     if args.query:
         params["$search"] = f'"{args.query}"'
     path = "me/contacts?" + urllib.parse.urlencode(params)
-    for c in graph(env, path).get("value", []):
+    contacts = graph(env, path).get("value", [])
+    if args.json:
+        print(json.dumps(contacts, indent=2))
+        return
+    for c in contacts:
         emails = ", ".join(e.get("address", "") for e in c.get("emailAddresses", []))
         phones = ", ".join(p for p in (c.get("mobilePhone"), c.get("homePhones"), c.get("businessPhones")) if p)
         extra = "  " + "; ".join(x for x in [emails, phones] if x)
@@ -359,7 +386,11 @@ def cmd_files(args):
         "$select": "name,size,lastModifiedDateTime,folder,file",
         "$orderby": "name",
     })
-    for item in graph(env, base + "?" + params).get("value", []):
+    items = graph(env, base + "?" + params).get("value", [])
+    if args.json:
+        print(json.dumps(items, indent=2))
+        return
+    for item in items:
         kind = "dir " if "folder" in item else "file"
         size = item.get("size", 0)
         size_s = f"{size/1024:.0f}K" if size < 1024*1024 else f"{size/1024/1024:.1f}M"
@@ -380,34 +411,42 @@ def main():
     l.add_argument("--unread", action="store_true")
     l.add_argument("-n", type=int, default=10)
     l.add_argument("--folder", default="inbox")
+    l.add_argument("--json", action="store_true", help="raw JSON output")
     l.set_defaults(fn=cmd_mail_list)
 
     s = sub.add_parser("mail-search", help="full-text search")
     s.add_argument("query")
     s.add_argument("-n", type=int, default=10)
+    s.add_argument("--json", action="store_true", help="raw JSON output")
     s.set_defaults(fn=cmd_mail_search)
 
     r = sub.add_parser("mail-read", help="read one message")
     r.add_argument("message_id")
     r.add_argument("--full", action="store_true", help="body text, not just preview")
     r.add_argument("--chars", type=int, default=4000)
+    r.add_argument("--json", action="store_true", help="raw JSON output")
     r.set_defaults(fn=cmd_mail_read)
 
     c = sub.add_parser("calendar", help="upcoming events")
     c.add_argument("--days", type=int, default=14)
     c.add_argument("-n", type=int, default=25)
+    c.add_argument("--json", action="store_true", help="raw JSON output")
     c.set_defaults(fn=cmd_calendar)
 
-    sub.add_parser("tasks", help="To Do lists + open tasks").set_defaults(fn=cmd_tasks)
+    t = sub.add_parser("tasks", help="To Do lists + open tasks")
+    t.add_argument("--json", action="store_true", help="raw JSON output")
+    t.set_defaults(fn=cmd_tasks)
 
     ct = sub.add_parser("contacts", help="list/search contacts")
     ct.add_argument("query", nargs="?")
     ct.add_argument("-n", type=int, default=25)
+    ct.add_argument("--json", action="store_true", help="raw JSON output")
     ct.set_defaults(fn=cmd_contacts)
 
     f = sub.add_parser("files", help="OneDrive folder listing")
     f.add_argument("--path", default="/")
     f.add_argument("-n", type=int, default=50)
+    f.add_argument("--json", action="store_true", help="raw JSON output")
     f.set_defaults(fn=cmd_files)
 
     args = p.parse_args()
