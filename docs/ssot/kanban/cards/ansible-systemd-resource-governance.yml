@@ -1,7 +1,7 @@
 id: ansible-systemd-resource-governance
 title: 'ansible: systemd resource governance as code — CPUWeight/MemoryMax/IOWeight drop-ins per service class'
 column: doing
-updated: 2026-12-05 07:00
+updated: 2026-12-05 07:01
 priority: high
 tags:
 - ansible
@@ -40,7 +40,7 @@ spec: 'INCIDENT CLASS (2026-12-03/04): idc03 CPU saturation from ollama llama-se
   REFERENCES: OPS-1654 (idc03 weights), MEM-1701 (mddb-ops bloat), ADA-1697 (ollama offload — merged).'
 action:
   type: dispatch
-  status: starting
+  status: running
   lane: free_lane
   model: swe-2-flash-medium
   attempts: 2
@@ -49,6 +49,7 @@ action:
   sweep:
     conflict_sig: 8de8a29d4a1b|docs/ssot/ssot.index.yml, scripts/ops/converge-check.py
   runner: idc03
+  task_id: 20261205-070117-incident-class-2026-12-03-04-i
 ref: OPS-1726
 comms:
 - at: 2026-12-04 14:03
@@ -157,8 +158,23 @@ comms:
 - at: 2026-12-05 07:00
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 0.93 > 0.7)'
+- at: 2026-12-05 07:01
+  from: chaba
+  text: dispatched 20261205-070117-incident-class-2026-12-03-04-i on chaba (provider=devin model=swe-2-flash-medium)
+- at: 2026-12-05 07:01
+  from: chaba
+  text: 'primer injected 8 lesson(s): Units migrated idc03→tony-omen 2026-11-18 lost ALL drop-ins (stagger + gates)
+    — ; [ansible-mcp-scripts-converge] primer injected 8 lesson(s): [ansible-worktree-au; [ansible-systemd-resource-governance]
+    primer injected 8 lesson(s): Units migrate; [ansible-fleet-service-drift] CENSUS REFRESH LANDED + VERIFIED 2026-11-27:
+    commi; Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but ome; Repo unit files and
+    live `~/.config/systemd/user` units drift'
+- at: 2026-12-05 07:01
+  from: local
+  text: 'pub progress: card start: ansible-systemd-resource-governance on idc03 — dispatched 20261205-070117-incident-class-2026-12-03-04-i
+    on chaba — dispatched 20261205-070117-incident-class-2026-12-03-04-i on chaba [evt-48044607f8881e24]'
 claim:
-  since: 2026-12-05 07:00
+  since: 2026-12-05 07:01
+  session: 20261205-070117-incident-class-2026-12-03-04-i
 review_kind: verify
 requests:
 - id: merge-conflict
