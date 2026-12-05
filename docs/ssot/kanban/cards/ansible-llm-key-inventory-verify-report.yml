@@ -1,7 +1,7 @@
 id: ansible-llm-key-inventory-verify-report
 title: Ansible-managed LLM key inventory, verification & usage reporting
 column: doing
-updated: 2026-12-05 07:07
+updated: 2026-12-05 07:37
 priority: high
 spec: 'P1: codify LLM key files into ansible secrets-config/vault per host (gemini-keys.env, litellm-keys.env, mddb-gemini.env,
   gemini-api-key.env, chaba-paid.env, litellm-chaba.env, ada-*.env raw stores) so secrets-converge.yml --check becomes
@@ -88,6 +88,13 @@ comms:
     needs LITELLM_KEY_BENCH/CHABA env or litellm-keys.env — t; [gemini-prepaid-depleted-20261204] KEY INVENTORY
     + FREE-POOL EXPANSION SPEC (ver; [idle-qa-and-backups-idc] DONE. Premise was stale: qc-scoreboard already on
     idc0; Job secrets pattern: `env_file: ''%h/.config/secrets/litellm-c'
+- at: 2026-12-05 07:37
+  from: devin
+  text: 'DONE (dispatch 20261205-070738). P1-residual: verify-llm-keys.yml now asserts per-key expected classes
+    from ssot.secrets.yml llm_probe_expect (* -> host -> ad-hoc llm_expect); baseline from live fleet run; con01
+    gemini-api-key.env slot codified. P2: LITELLM_KEY_DEVNEST ($20/30d) + _OCB ($10/30d) minted on idc03, lane->key->budget
+    in config.yaml + ssot.llm-gateway, vault slots on idc02/idc03/tony-dell (+new litellm-ocb.env on idc02/tony-dell),
+    runner-agent alias whitelist + ocb dropin probe updat'
 action:
   type: dispatch
   status: running
