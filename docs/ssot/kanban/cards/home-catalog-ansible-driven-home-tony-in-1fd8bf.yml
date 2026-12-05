@@ -1,0 +1,74 @@
+id: home-catalog-ansible-driven-home-tony-in-1fd8bf
+title: 'home-catalog: ansible-driven /home/tony inventory + tidy-up pipeline (phase 1: catalog)'
+column: backlog
+updated: 2026-12-05 10:56
+priority: medium
+tags:
+- ansible
+- hygiene
+- audit
+- dispatch
+spec: 'HOME-DIR CATALOG + TIDY-UP (Tony request 2026-12-05: "use ansible to catalog subdirs of /home/tony on every
+  machine and help tidy up"). Survey already done — seed data below, do NOT re-survey from scratch (re-run only
+  to verify drift).
+
+
+  FLEET SURVEY (du -x -d1, 2026-12-05 ~10:50 +07):
+
+  - idc03 172G: .config 88G(!), .local 26G, mddb-backups 20G, CascadeProjects 13G, restic-offsite 8.1G, .cache 5.9G,
+  wt-salvage 143M, mddb-ops-drain-out(+20261204) 62M
+
+  - idc02 161G: .local 33G, CascadeProjects 28G, mddb-backups-tier2 25G, .config 18G, web-srv 16G, .cache 7.6G,
+  dell-moved-20261020 6.7G, .npm 5.9G, tony-projects 4.2G, wt-salvage 1.5G
+
+  - con01 169G: .cache 77G(!), var 37G, .local 22G, .config 16G, hub 8.8G, CascadeProjects 3.1G, wt-salvage? (not
+  in top25)
+
+  - mn01 75G: checkouts 21G, .local 13G, .cache 12G, media-corpus 9.4G, backups 5.2G, .antigravity-ide 16K stub
+
+  - tony-dell 114G: .config 34G, CascadeProjects 28G, .local 26G, .cache 8.1G, .npm 3.7G, evals 3.0G, .npm.disk.tmp
+  618M, wt-salvage 1.8G, .antigravity-ide 125M
+
+  - tony-omen ~330G used (disk 83% FULL): .cache 108G(!), .venvs 23G, models 6.4G, wt-salvage 1.6G
+
+  - tony-macbook 69G (HOME=/home/tony, Asahi/Linux): .config 31G, .local 13G, .cache 8.3G, .ollama 7.2G, takeout-nest-stage
+  2.1G, wt-salvage?
+
+
+  PHASE 1 — CATALOG (build first):
+
+  1. scripts/ops/home-catalog.py — per-host collector: for each top-level entry in ~ emit {name, type, size_bytes,
+  mtime, file_count(sampled), class_guess}; classes: declared-data|tool-cache|vcs-checkout|residue|unknown. Read-only,
+  ~du -d1 equivalent, timeout-safe (<60s/host).
+
+  2. ansible/playbooks/home-catalog.yml — run against all managed hosts (reuse inventory group), gather JSON to
+  reports/home-catalog/<host>-<date>.json on the controller + consolidated reports/home-catalog/latest.json.
+
+  3. ssot.jobs.yml weekly job (e.g. Sun 06:00) + render-jobs.py + generated units.
+
+  4. Digest: top-20 largest + residue-class entries per host into a board report (/report) or card comm — NOT a
+  new CPT.
+
+
+  PHASE 2 — TIDY (after catalog lands, classification review with Tony):
+
+  - auto-safe candidates (verify before coding): .npm.disk.tmp, aged wt-salvage (>30d), browser/tool caches — playbook
+  with --check --diff default, apply gated like systemd-governance (-e home_tidy_apply=true).
+
+  - decision-needed (list on card, do NOT delete): dell-moved-20261020, takeout-nest-stage, evals/, mddb-backups*,
+  checkouts/, media-corpus, models/, .cache whales (need per-subdir breakdown first — add --depth 2 for .cache/.config/.local
+  in catalog).
+
+  - NEVER touch: declared data tiers per docs/kb/host-hygiene-rules.md.
+
+
+  DONE WHEN (phase 1): script+playbook+job merged, one live run produces reports/home-catalog/latest.json covering
+  7 hosts, digest report filed. Phase 2 is a follow-up card after Tony reviews the classification.'
+action:
+  type: dispatch
+  lane: free_lane
+ref: AUD-1787
+comms:
+- at: 2026-12-05 10:56
+  from: devin
+  text: card captured via board-api
