@@ -1,7 +1,7 @@
 id: mddb-ops-write-path-degradation-reads-fa-27ac71
 title: mddb-ops write-path degradation — reads fast, deletes hang on :11026 (delete-batch/deleteWhere timeouts)
 column: doing
-updated: 2026-12-05 19:01
+updated: 2026-12-05 19:09
 priority: high
 tags:
 - mddb
@@ -86,6 +86,13 @@ comms:
   from: devin
   text: 'Dispatch started: locating MDDB-ops runbooks/scripts and checking idc03 read-only diagnostics before any
     safe probe.'
+- at: 2026-12-05 19:09
+  from: devin
+  text: 'Diagnosis complete (read-only + throwaway probe). DELETE path is structurally slow on :11026, not wedged:
+    /v1/delete-batch loops one bbolt tx+freelist-sync+index cleanup PER DOC on an 18.7G DB (FREELIST_SYNC=true,
+    host-logs 330k docs/1.66M meta idx). Probe: delete-batch 31 docs = 57s on :11026 vs 9.8s :11023, 0.8s :11027,
+    0.16s :11025 — reads unaffected (~5ms). Proximal load = the 475k host-logs drain still running on idc03 (320k
+    done, ~4/s, ETA ~11h); it owns the single bbolt writer so retentio'
 action:
   type: dispatch
   status: running
