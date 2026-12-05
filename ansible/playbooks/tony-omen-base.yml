@@ -20,6 +20,12 @@
 #     cpufreq-limit,ssot-sync,trade-automation}.service
 #     -> verbatim unit files (enabled states asserted on apply;
 #        trade-automation is parked disabled)
+#   ~/.local/bin/{cast-browser-server.mjs,cast-stream-http.sh,
+#     gev-workspace-guard.sh,gev-workspace.sh,ha-stall-watchdog.sh,
+#     notebooklm-rest-auth-refresh,plug-watch.py,rika-cloud-watchdog.py,
+#     sidecar-collector} -> tony-owned scripts referenced by declared
+#     units (local-bin census codify set 2026-12-05, card
+#     local-bin-census-inventory-local-bin-fle-68ebd7).
 #   ~/.local/bin + ~/.config/systemd/user junk sweep (*.bak* / *~)
 #
 # The timer/service layer + user crontab moved to
@@ -73,6 +79,23 @@
     omen_junk_dirs:
       - /home/tony/.local/bin
       - /home/tony/.config/systemd/user
+    # tony-owned ~/.local/bin scripts referenced by declared units —
+    # local-bin census codify set 2026-12-05 (card
+    # local-bin-census-inventory-local-bin-fle-68ebd7): cast-*/gev-*/
+    # ha-stall/rika/plug-watch units are declared in
+    # ssot.audit.hosts.yml expected_services; notebooklm-rest-auth-refresh
+    # is referenced by ssot.services.yml; sidecar-collector by the
+    # declared sidecar-collector.service.
+    omen_userbin_scripts:
+      - cast-browser-server.mjs
+      - cast-stream-http.sh
+      - gev-workspace-guard.sh
+      - gev-workspace.sh
+      - ha-stall-watchdog.sh
+      - notebooklm-rest-auth-refresh
+      - plug-watch.py
+      - rika-cloud-watchdog.py
+      - sidecar-collector
     omen_unit_enable:
       anydesk.service: true
       go2rtc-omen.service: true
@@ -207,6 +230,18 @@
       loop: "{{ omen_unit_enable | dict2items }}"
       loop_control:
         label: "{{ item.key }}"
+      when: tony_omen_base_apply | bool
+
+    - name: Deploy tony-owned ~/.local/bin scripts
+      ansible.builtin.copy:
+        src: "{{ omen_files }}/local-bin/{{ item }}"
+        dest: "/home/tony/.local/bin/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0755"
+      loop: "{{ omen_userbin_scripts }}"
+      loop_control:
+        label: "{{ item }}"
       when: tony_omen_base_apply | bool
 
     - name: Find leftover .bak/~ junk in user config dirs

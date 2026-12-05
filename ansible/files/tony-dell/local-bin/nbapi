@@ -1,0 +1,7 @@
+#!/bin/bash
+set -euo pipefail
+path="$*"
+if [[ -z "$path" ]]; then path="/v1/notebooks"; fi
+source /home/tony/.config/secrets/notebooklm-rest-api.env
+key="${NOTEBOOKLM_REST_API_KEY:-${NOTEBOOKLM_REST_API_KEYS%%,*}}"
+exec curl -sS -H "X-API-Key: $key" "http://127.0.0.1:3011$path"

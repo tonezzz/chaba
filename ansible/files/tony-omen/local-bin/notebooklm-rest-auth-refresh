@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+STORAGE="$HOME/.notebooklm/profiles/default/storage_state.json"
+mkdir -p "$(dirname "$STORAGE")"
+yes | ~/.local/share/nlm-venv/bin/notebooklm --storage "$STORAGE" login --browser-cookies chrome --account tonezzzz@gmail.com
+rsync -avz "$STORAGE" tony-dell:/home/tony/.local/share/notebooklm/notebooklm-rest-data/storage_state.json
+ssh -o BatchMode=yes tony-dell 'systemctl --user restart notebooklm-rest'
+sleep 5

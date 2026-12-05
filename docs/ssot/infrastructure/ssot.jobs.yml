@@ -4328,6 +4328,35 @@ jobs:
     idc02 with the canonical ansible-audit-board lane. Declare + render
     only — install with render-jobs.py --host idc02 --ids process-catalog
     --install after merge + repo-sync.'
+- id: local-bin-census
+  name: Weekly fleet ~/.local/bin census -> reports/local-bin + board report
+  host: idc02
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 06:20:00 Asia/Bangkok'
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/local-bin-census.yml'
+  exec: /usr/bin/ansible-playbook playbooks/local-bin-census.yml -e board_notify=true
+  note: 'Weekly read-only census of ~/.local/bin on every managed host
+    (card local-bin-census-inventory-local-bin-fle-68ebd7, OPS-1788
+    pattern extension, 2026-12-05; sibling of home-catalog +
+    process-catalog). scripts/ops/local-bin-census.py emits per-entry
+    {size, mtime, mode, sha256<=64MiB, link_target, shebang} plus
+    live unit_refs; scripts/ops/local-bin-census-report.py classifies
+    managed_by (ansible-files|playbook-ref|repo-sync|tool-installed|
+    host-local) and referenced_by (ssot.jobs exec, systemd/generated
+    ExecStart, ssot.services) against repo SSOT, writes
+    reports/local-bin/{latest.json,<host>-<date>.json,digest-<date>.md,
+    stats.jsonl,raw/} on the controller and upserts the ada-cms-pages
+    report `local-bin-census` via board-api /report. Phase-2 codify
+    already landed for the first-pass stragglers (ansible/files/<host>/
+    local-bin/ + *-base.yml deploy tasks); the census is the drift
+    detector for the next ones. become:false; remote writes limited to
+    a tmp script copy. Runs on idc02 with the canonical
+    ansible-audit-board lane. Declare + render only — install with
+    render-jobs.py --host idc02 --ids local-bin-census --install after
+    merge + repo-sync.'
 - id: gdrive-backup
   name: Daily GDrive backup offload (mddb dumps)
   host: idc02

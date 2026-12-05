@@ -34,6 +34,10 @@
 #        (rendered from ssot.jobs.yml); secrets stay in
 #        ~/.config/secrets/restic-*.env — scripts only reference paths.
 #        Codified 2026-12-05 (card codify-tony-dell-external-drive-backup).
+#   ~/.local/bin/{mcp-debug-h3-sync.sh,nbapi,nlm,nlm-add,sidecar-collector}
+#     -> local-bin census codify set 2026-12-05 (card
+#        local-bin-census-inventory-local-bin-fle-68ebd7): host-local
+#        scripts referenced by declared units / ssot.services entries.
 #   /etc/fstab /dell-backup entry -> ansible.posix.mount, state:present
 #     (fstab line only — state:mounted would fail when the USB drive is
 #     absent at boot; nofail+x-systemd.device-timeout=5 stay as live).
@@ -106,10 +110,18 @@
       - sync-now.sh
       - sync-and-shutdown.sh
     # tony-owned user scripts — ExecStart=%h/.local/bin/... in the
-    # dell-restic-* user units rendered from ssot.jobs.yml.
+    # dell-restic-* user units rendered from ssot.jobs.yml, plus the
+    # local-bin census codify set (card local-bin-census-...-68ebd7,
+    # 2026-12-05): host-local scripts referenced by declared units /
+    # ssot.services that had no repo copy.
     dell_userbin_scripts:
       - dell-restic-backup.sh
       - dell-restic-offsite-copy.sh
+      - mcp-debug-h3-sync.sh
+      - nbapi
+      - nlm
+      - nlm-add
+      - sidecar-collector
     # /dell-backup = sdb HGST USB (label dell-backup) — restic repos at
     # fs root plus nvme-root-clone subdir. nofail + device-timeout keep
     # boot working when the drive is unplugged.

@@ -16,6 +16,10 @@
 #     checked 2026-12-02) — same as idc03/con01. Apply is BLOCKED until
 #     the account password is unlocked via Siamdata panel root ->
 #     `echo 'tony:<pw>' | chpasswd`, then vault-become-setup.sh idc02.)
+#   ~/.local/bin/{gdrive-backup.sh,wp-watch.py,sidecar-collector}
+#     -> tony-owned scripts referenced by declared units/jobs (local-bin
+#        census codify set 2026-12-05, card
+#        local-bin-census-inventory-local-bin-fle-68ebd7).
 #   ~/.local/bin + ~/.config/systemd/user junk sweep (*.bak* / *~)
 #
 # Known cosmetic drift (NOT fixed here — zram-swap-deploy.yml owns it):
@@ -50,6 +54,15 @@
     idc02_junk_dirs:
       - /home/tony/.local/bin
       - /home/tony/.config/systemd/user
+    # tony-owned ~/.local/bin scripts referenced by declared units —
+    # local-bin census codify set 2026-12-05 (card
+    # local-bin-census-inventory-local-bin-fle-68ebd7): gdrive-backup.sh
+    # + wp-watch.py are ssot.jobs.yml exec targets; sidecar-collector is
+    # invoked by the declared sidecar-collector.service user unit.
+    idc02_userbin_scripts:
+      - gdrive-backup.sh
+      - wp-watch.py
+      - sidecar-collector
 
   tasks:
     - name: Refuse unscoped or unexpected-host runs
@@ -95,6 +108,18 @@
           cannot work and apply MUST NOT run until unlocked via panel
           root -> `echo 'tony:<pw>' | chpasswd` (idc03/con01 precedent).
       when: "' L ' in idc02_passwd_s.stdout"
+
+    - name: Deploy tony-owned ~/.local/bin scripts
+      ansible.builtin.copy:
+        src: "{{ idc02_files }}/local-bin/{{ item }}"
+        dest: "/home/tony/.local/bin/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0755"
+      loop: "{{ idc02_userbin_scripts }}"
+      loop_control:
+        label: "{{ item }}"
+      when: idc02_base_apply | bool
 
     - name: Find leftover .bak/~ junk in user config dirs
       ansible.builtin.find:
