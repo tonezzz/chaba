@@ -1,0 +1,225 @@
+---
+# home-catalog.yml — weekly read-only catalog of ~ on every managed host.
+#
+# Card home-catalog-ansible-driven-home-tony-in-1fd8bf (Tony request
+# 2026-12-05: "use ansible to catalog subdirs of /home/tony on every
+# machine and help tidy up"). Phase 1 = catalog only; phase-2 tidy is a
+# follow-up after Tony reviews the classification.
+#
+# Per host, scripts/ops/home-catalog.py emits JSON: every top-level
+# entry in ~ with {name, type, size_bytes (du -x -B1), mtime,
+# file_count (sampled), class_guess} plus a depth-2 breakdown of
+# .cache/.config/.local. The play gathers per-host JSON to
+# reports/home-catalog/<host>-<date>.json + consolidated latest.json on
+# the controller, renders a digest markdown, and (board_notify=true)
+# upserts the ada-cms-pages report `home-dir-catalog` via board-api
+# /report. No host writes beyond a temp script copy; become:false —
+# every target scans its own $HOME as ansible_user.
+#
+# Read-only audit: `--check --diff` still runs the collector (it is
+# read-only) but skips the report writes, same contract as
+# disk-headroom.yml. Unreachable hosts (asleep laptops) are recorded as
+# {unreachable: true} in latest.json, not failed.
+#
+# Controller self-detect copied from disk-headroom.yml: the playbook
+# matches the machine it runs on against the inventory and gives that
+# host ansible_connection=local — ssh-to-self over the tailnet IP has
+# no key path (OPS-0019). Override with -e self_host=<name>.
+#
+#   ansible-playbook playbooks/home-catalog.yml
+#   ansible-playbook playbooks/home-catalog.yml --check --diff
+#   ansible-playbook playbooks/home-catalog.yml --limit idc03
+#   ansible-playbook playbooks/home-catalog.yml -e board_notify=true
+#
+# Artifacts: reports/home-catalog/{latest.json,<host>-<date>.json,
+#            digest-<date>.md}
+#
+# Layout: ONE play, like disk-headroom — a dedicated `hosts: localhost`
+# play would be filtered out by --limit, so controller-side writes are
+# delegate_to:localhost + run_once tasks at the end.
+
+- name: Home-dir catalog — read-only fleet survey of ~
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+
+  vars:
+    audited_hosts: >-
+      {{ groups['all']
+         | difference(groups['macos'] | default([]))
+         | difference(groups['disabled'] | default([]))
+         | sort }}
+    # Controller identity candidates: all local IPs + host names. Lookups
+    # run on the controller (not the target), need no facts, and survive
+    # missing commands on non-Linux controllers.
+    controller_idents: >-
+      {{ (lookup('ansible.builtin.pipe', 'hostname -I', errors='ignore')
+          | default('')).split()
+         + [lookup('ansible.builtin.pipe', 'hostname', errors='ignore')
+            | default(''),
+            lookup('ansible.builtin.pipe', 'hostname -f', errors='ignore')
+            | default('')]
+         | select('truthy') | unique | list }}
+    controller_self: >-
+      {{ self_host | default(
+          ((hostvars | dict2items
+            | selectattr('key', 'in', audited_hosts)
+            | selectattr('value.ansible_host', 'defined')
+            | selectattr('value.ansible_host', 'in', controller_idents)
+            | map(attribute='key') | list)
+           + (audited_hosts | select('in', controller_idents) | list))
+          | unique | sort | first | default(''), true) }}
+    catalog_out: "{{ playbook_dir }}/../../reports/home-catalog"
+    catalog_script: "{{ playbook_dir }}/../../scripts/ops/home-catalog.py"
+    probe_budget: 50        # seconds; collector degrades gracefully past it
+    run_date: "{{ now().strftime('%Y-%m-%d') }}"
+    board_notify: false
+    board_api_base: "https://idc03.taila0626a.ts.net:10000"
+    board_from: "devin"
+    report_slug: "home-dir-catalog"
+
+  pre_tasks:
+    - name: Report controller detection
+      ansible.builtin.debug:
+        msg: >-
+          controller_self={{ controller_self or 'none' }}
+          {%- if controller_self %} (probes itself locally)
+          {%- else %} (controller not in inventory — all hosts use ssh)
+          {%- endif %}
+      run_once: true
+
+    - name: Probe the controller locally — ssh to its own tailnet IP has no key path
+      ansible.builtin.set_fact:
+        ansible_connection: local
+      when: inventory_hostname == controller_self
+
+  tasks:
+    - name: Stage the collector on the remote (tmp only; cleaned by ansible)
+      ansible.builtin.copy:
+        src: "{{ catalog_script }}"
+        dest: "/tmp/home-catalog-{{ inventory_hostname }}.py"
+        mode: "0755"
+      check_mode: no
+      ignore_unreachable: true
+
+    - name: Run home-catalog collector (read-only; also runs under --check)
+      ansible.builtin.shell: |
+        python3 "/tmp/home-catalog-{{ inventory_hostname }}.py" --budget {{ probe_budget }}
+      register: home_catalog_raw
+      changed_when: false
+      failed_when: false
+      check_mode: no
+      ignore_unreachable: true
+
+    - name: Parse collector output
+      ansible.builtin.set_fact:
+        home_catalog: >-
+          {{ (home_catalog_raw.stdout | default('') | from_json)
+             if (home_catalog_raw.stdout | default('') | length > 0)
+             else {'host': inventory_hostname, 'error':
+                   (home_catalog_raw.stderr | default('no output'))[:400]} }}
+      when: home_catalog_raw is defined
+      ignore_unreachable: true
+
+    # --- controller-side consolidation: runs once, delegated to localhost
+    # so --limit can't filter it out (same pattern as disk-headroom) ---
+
+    - name: Ensure the report dir exists
+      ansible.builtin.file:
+        path: "{{ catalog_out }}"
+        state: directory
+        mode: "0755"
+      check_mode: no
+      delegate_to: localhost
+      run_once: true
+
+    - name: Build consolidated catalog doc
+      ansible.builtin.set_fact:
+        home_catalog_doc: >-
+          {%- set hosts = {} -%}
+          {%- for h in audited_hosts -%}
+            {%- set cat = hostvars[h].home_catalog
+                  | default({'host': h, 'unreachable': true}) -%}
+            {%- set _ = hosts.update({h: cat}) -%}
+          {%- endfor -%}
+          {{ {'generated_at': now(utc=True).isoformat(timespec='seconds'),
+              'run_date': run_date,
+              'hosts': hosts} }}
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write consolidated latest.json
+      ansible.builtin.copy:
+        dest: "{{ catalog_out }}/latest.json"
+        mode: "0644"
+        content: "{{ home_catalog_doc | to_nice_json }}"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write per-host <host>-<date>.json
+      ansible.builtin.copy:
+        dest: "{{ catalog_out }}/{{ item }}-{{ run_date }}.json"
+        mode: "0644"
+        content: "{{ home_catalog_doc.hosts[item] | to_nice_json }}"
+      loop: "{{ audited_hosts }}"
+      loop_control:
+        label: "{{ item }}"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Render digest markdown
+      ansible.builtin.template:
+        src: home-catalog-digest.j2
+        dest: "{{ catalog_out }}/digest-{{ run_date }}.md"
+        mode: "0644"
+      vars:
+        catalog_doc: "{{ home_catalog_doc }}"
+        host_order: "{{ audited_hosts }}"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Show per-host one-line summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ item }}:
+          {%- set cat = home_catalog_doc.hosts[item] -%}
+          {%- if cat.unreachable | default(false) or cat.error is defined -%}
+            unreachable/error={{ cat.error | default('unreachable') }}
+          {%- else -%}
+            entries={{ cat.entries | length }} elapsed={{ cat.elapsed_s }}s
+            top={{ cat.entries[0].name if cat.entries else 'none' }}
+            depth2={{ cat.depth2 | dict2items | map(attribute='key') | list }}
+          {%- endif -%}
+      loop: "{{ audited_hosts }}"
+      loop_control:
+        label: "{{ item }}"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Upsert board report home-dir-catalog via /report (board_notify)
+      ansible.builtin.uri:
+        url: "{{ board_api_base }}/report"
+        method: POST
+        body_format: json
+        status_code: [200, 201, 400]
+        return_content: true
+        body:
+          mode: create
+          slug: "{{ report_slug }}"
+          title: "Home-dir catalog — fleet digest {{ run_date }}"
+          content_md: >-
+            {{ lookup('ansible.builtin.file',
+                      catalog_out ~ '/digest-' ~ run_date ~ '.md') }}
+      when: board_notify | bool
+      register: home_catalog_report
+      delegate_to: localhost
+      run_once: true
+
+    - name: Fail on unexpected /report error
+      ansible.builtin.fail:
+        msg: "board-api /report create failed: {{ home_catalog_report.content | default('') }}"
+      when:
+        - board_notify | bool
+        - home_catalog_report.status not in [200, 201]
+      delegate_to: localhost
+      run_once: true

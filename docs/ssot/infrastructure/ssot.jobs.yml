@@ -3657,6 +3657,30 @@ jobs:
     on-branch checkouts; those surface as board attention alerts from
     the daily report job. First fleet run 2026-12-04 synced all seven
     reachable exec checkouts (card OPS-1737).'
+- id: home-catalog
+  name: Weekly /home/tony catalog -> reports/home-catalog + board report
+  host: idc02
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 06:00:00 Asia/Bangkok'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/home-catalog.yml'
+  exec: /usr/bin/ansible-playbook playbooks/home-catalog.yml -e board_notify=true
+  note: 'Weekly read-only catalog of ~ on every managed host (card
+    home-catalog-ansible-driven-home-tony-in-1fd8bf, Tony request
+    2026-12-05). scripts/ops/home-catalog.py emits per-top-level-entry
+    {size_bytes (du -x -B1), mtime, file_count sampled, class_guess}
+    plus a depth-2 breakdown of .cache/.config/.local; the playbook
+    writes reports/home-catalog/{latest.json,<host>-<date>.json,
+    digest-<date>.md} on the controller and upserts the ada-cms-pages
+    report `home-dir-catalog` via board-api /report. Phase 1 = catalog
+    only — phase-2 tidy (auto-safe vs decision-needed classes) is a
+    follow-up card after Tony reviews the classification. Runs on idc02
+    with the canonical ansible-audit-board lane; become:false, remote
+    writes limited to a tmp script copy. Declare + render only —
+    install with render-jobs.py --host idc02 --ids home-catalog
+    --install after merge + repo-sync.'
 - id: gdrive-backup
   name: Daily GDrive backup offload (mddb dumps)
   host: idc02
