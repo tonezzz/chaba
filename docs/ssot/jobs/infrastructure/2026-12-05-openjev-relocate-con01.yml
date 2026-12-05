@@ -74,20 +74,27 @@ consumer_flips:
   flips:
     - host: idc03
       file: ada-chaba.env
-      restart: "ada-chaba.service restarted 16:43:52 +07, active, startup complete 16:44:25, tools loaded 36 — healthy"
+      restart: "ada-chaba.service restarted 16:43:52 +07, active, startup complete 16:44:25, tools loaded 36 — healthy; /proc environ verified new URL"
+    - host: idc03
+      file: tony-ha/backend.env
+      restart: "ada-ha-tony.service restarted 16:57:47 +07, active, uvicorn :8002 startup complete; /proc environ verified new URL — CORRECTED CONSUMER MAP: the live ada-ha-tony lane reads tony-ha/backend.env, NOT ada-ha-tony.env (eval missed this file)"
+    - host: idc03
+      file: kk-ha/backend.env
+      restart: "ada-kk.service + ada-tg-relay-kk.service restarted ~16:58 +07, both active; /proc environ verified new URL — second live lane the eval's top-level secrets grep missed"
     - host: idc03
       file: ada-ha-tony.env
-      restart: "none needed — live consumers are inactive timer oneshots (ada-scenario-{casting,memory,tools}, ada-spend-ledger); they read env at next run. ada-ha-tony.service itself does NOT consume this file (uses tony-ha/backend.env)."
+      restart: "none needed — live consumers are inactive timer oneshots (ada-scenario-{casting,memory,tools}, ada-spend-ledger); they read env at next run"
     - host: idc03
       file: ada-kk-dev.env
       restart: "none — ada-kk-dev.service inactive on idc03 (live kk-dev lane is on tony-omen)"
     - host: tony-omen
       file: ada-kk-dev.env
-      restart: "ada-kk-dev.service restarted 16:45:23 +07, active, uvicorn on :8009 startup complete (pre-existing HOME_ASSISTANT_TOKEN warning unchanged)"
+      restart: "ada-kk-dev.service restarted 16:45:23 +07, active, uvicorn on :8009 startup complete; /proc environ verified new URL (pre-existing HOME_ASSISTANT_TOKEN warning unchanged)"
   non_consumers_verified:
     - "mn01 ada-ha-tony.env has no ADA_COMMAND_LLM_URL; unit inactive (standby)"
     - "tony-dell only archived unit; idc02/con01 no env hits"
     - "ADA_JEV_URL=*:*:8777 entries point at omen open-jev — untouched per spec"
+    - "fleet-wide recursive grep of ~/.config/secrets + ~/.config/systemd/user post-flip: only .bak/_attic files retain the old URL — nothing live"
 
 repo_changes:
   - "scripts/jev/noul-gate.py: DEFAULT_URL + docstring -> con01"
@@ -121,5 +128,5 @@ rollback: >-
 lessons:
   - "pip install -e . against a still-syncing rsync tree registers a broken editable finder (ModuleNotFoundError at unit start) — always install AFTER the file sync completes, or force-reinstall."
   - "env-key-set.yml restart_units never fires: the skipped 'Unset env key' task overwrites the env_line_result register, so consumer restarts always skip — restart units manually and verify."
-  - "ADA_COMMAND_LLM_URL consumers ≠ unit names: idc03 ada-ha-tony.service does NOT read ada-ha-tony.env (backend.env instead); the file feeds inactive scenario oneshots only. Always map env file -> EnvironmentFiles before planning restarts."
+  - "ADA_COMMAND_LLM_URL consumers ≠ unit names or top-level env files: idc03 ada-ha-tony.service reads tony-ha/backend.env and ada-kk.service reads kk-ha/backend.env — a ~/.config/secrets/*.env-only grep misses subdirectory env files AND the unit↔file mapping. Always grep -r + check EnvironmentFiles per live unit."
   - "idc03 hosts a dead ada-kk-dev.service + env file with the prod URL — live kk-dev lane is on tony-omen; card specs listing '3 secrets envs' undercounted (4 files actually carried the key)."
