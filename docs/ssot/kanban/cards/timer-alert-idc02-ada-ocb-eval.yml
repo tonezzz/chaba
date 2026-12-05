@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ada-ocb-eval
 title: Timer ada-ocb-eval on idc02 failing
 column: backlog
-updated: 2026-12-04 06:47
+updated: 2026-12-05 11:31
 priority: high
 tags:
 - timer-alert
@@ -264,6 +264,28 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-04 06:20) of `ada-ocb-eval.service` on `idc02` result=exit-code — investigate
     journal: `journalctl --user -u ada-ocb-eval.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-05 11:31
+  from: devin
+  text: '### Card evidence: `ada-ocb-eval.service` on `idc02`
+
+    - **Status:** failed
+
+    - **Classification:** regression (medium confidence)
+
+    - **Summary:** Dec 05 06:20:04 idc02 systemd[968]: Failed to start ada-ocb-eval.service - Ada OpenCode bridge
+    answer-quality eval -> ada-ha-scenario-reports. | systemd: Result=exit-code ExecMainStatus=1 ExecMainCode=1;
+    no strong error pattern matched in journal
+
+    - **Checks:** 2/4 ok
+
+
+    | Check | Result | Detail |
+
+    |---|---|---|
+
+    | `systemd_status` | fail | rc=3 |
+
+    | `journal_t'
 requests:
 - id: multiple-runner-agents-across-fa4249
   ask: Multiple runner-agents across hosts (tony-dell, tony-omen, mn01) are deferring execution because the installed
