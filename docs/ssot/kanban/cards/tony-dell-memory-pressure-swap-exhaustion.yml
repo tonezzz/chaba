@@ -1,7 +1,7 @@
 id: tony-dell-memory-pressure-swap-exhaustion
 title: 'tony-dell memory pressure: swap 94% used, zram 99%, earlyoom+kernel OOM killing chrome renderers'
 column: doing
-updated: 2026-12-05 07:13
+updated: 2026-12-05 07:14
 brief: 'Dig 2026-12-04 (ansible memory-pressure-dig.yml): 15.3GB RAM host lives at swap edge — zram0 7.9/8G + nvme
   swap 7.1/8G. earlyoom SIGTERMs chrome renderers (mem10%/swap10% limits fire constantly since swap is always >10%
   used); kernel global_oom also killed chrome pids Dec 3. Chrome = 5.2GB/74 procs/60 renderers, dominant consumer
@@ -69,6 +69,10 @@ comms:
     (commit ea103cb3d14 on dispatch branch, not pushed). Verdicts: (a) chrome = hygiene only, it is the designed
     valve; (b) earlyoom NO CHANGE — swap arm permanently true so mem<10% is already sole gate, ~8 SIGTERM/day all
     chrome is by d'
+- at: 2026-12-05 07:14
+  from: devin
+  text: 'raised request which-ollama-relief-to-apply-on-tony-del-df46ef: Which ollama relief to apply on tony-dell
+    (option d)? Evidence: llama-server qwen2.5:7b commits ~9G (RSS ~2G + 7G swap),'
 action:
   type: dispatch
   status: running
@@ -78,3 +82,17 @@ action:
   attempts: 1
 claim:
   since: 2026-12-05 07:06
+requests:
+- id: which-ollama-relief-to-apply-on-tony-del-df46ef
+  ask: 'Which ollama relief to apply on tony-dell (option d)? Evidence: llama-server qwen2.5:7b commits ~9G (RSS
+    ~2G + 7G swap), mostly swap-resident and already slow (15-21s/req, queue timeouts to 1h40m); ~1490 api/chat/day
+    so it is a busy lane. A) KEEP_ALIVE 30m->5m + MAX_LOADED_MODELS 2->1 (recommended — frees ~9G during idle gaps,
+    cold reload ~30-90s after gaps) B) KEEP_ALIVE->2m aggressive unload C) shrink footprint instead: NUM_PARALLEL
+    2->1 + num_ctx 8192->4096 (~1-2G, keeps 30m warmth) D) defer — accept current state. Apply path ready: per-host
+    override in ollama-tune.yml desired env + gated apply (ollama restart). Full eval: docs/reports/tony-dell-memory-pressure-options-eval-2026-12-05.md'
+  status: open
+  at: 2026-12-05 07:14
+  from: devin
+  options:
+  - proceed
+  - hold
