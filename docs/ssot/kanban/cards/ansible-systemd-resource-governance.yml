@@ -1,7 +1,7 @@
 id: ansible-systemd-resource-governance
 title: 'ansible: systemd resource governance as code — CPUWeight/MemoryMax/IOWeight drop-ins per service class'
-column: review
-updated: 2026-12-05 07:10
+column: done
+updated: 2026-12-05 07:15
 priority: high
 tags:
 - ansible
@@ -49,7 +49,7 @@ action:
     conflict_sig: 8de8a29d4a1b|docs/ssot/ssot.index.yml, scripts/ops/converge-check.py
   runner: idc03
   task_id: 20261205-070117-incident-class-2026-12-03-04-i
-  verified: false
+  verified: true
 ref: OPS-1726
 comms:
 - at: 2026-12-04 14:03
@@ -209,6 +209,16 @@ comms:
   from: local
   text: 'pub alert: card fail: ansible-systemd-resource-governance on idc03 — close-out merge failed: — close-out
     merge failed: [evt-ffb79535a1324bc2]'
+- at: 2026-12-05 07:15
+  from: chaba
+  text: 'merge-sweep: merged 97e0e1ec (dispatch/20261205-070117-incident-class-2026-12-03-04-i from idc03) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261205-070117-incident-class-2026-12-03-04-i.md)
+    — auto-closed'
+- at: 2026-12-05 07:15
+  from: local
+  text: 'pub milestone: card verified: ansible-systemd-resource-governance on idc03 — merged 97e0e1ec (dispatch/20261205-070117-incident-class-2026-12-03-04-i
+    from idc03) -> origin/master — verified — auto- — merged 97e0e1ec (dispatch/20261205-070117-incident-class-2026-12-03-04-i
+    from idc03) -> origin/master — verified — auto-closed [evt-c33eeeef24e98bd0]'
 claim:
   since: 2026-12-05 07:01
 review_kind: verify
@@ -233,3 +243,7 @@ requests:
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
   executed: 2026-12-05 queue
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 07:15
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-070117-incident-class-2026-12-03-04-i.md
