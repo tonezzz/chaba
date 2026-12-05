@@ -1,0 +1,45 @@
+id: backup-verification-declare-dell-backup-67dda5
+title: 'backup-verification: declare /dell-backup/models, monthly restic check job, kk-external failure diagnosis'
+column: backlog
+updated: 2026-12-05 11:31
+priority: medium
+tags:
+- backup
+- restic
+- ansible
+- tony-dell
+- tony-macbook
+spec: 'Backup-verification closeout for tony-dell external-drive backup (follow-up to OPS-1788). Three items:
+
+
+  1. DECLARE /dell-backup/models/ — undeclared content on the backup drive (sdb1, label dell-backup, mounted /dell-backup).
+  Inspect it (du -d1, file dates), determine purpose, then declare it in the appropriate SSOT data-tier doc (docs/kb/host-hygiene-rules.md
+  referenced tiers or ssot host-storage doc — find the canonical place) so catalog/audit jobs don''t flag it as
+  mystery residue. If it turns out to be stale/unknown, report findings on the card instead of deleting.
+
+
+  2. RESTIC CHECK JOB — repos on /dell-backup can corrupt silently. Add a monthly verification job: `restic check
+  --read-data-subset=10%` (or repo-appropriate subset) against /dell-backup/restic and each /dell-backup/restic-fleet/<host>
+  repo, via ssot.jobs.yml + scripts/ops/ + render-jobs.py + systemd/generated/. Passwords come from existing ~/.config/secrets/restic-*.env
+  files (never template secrets). Job should be nice/ionice''d, read-only, and failure must surface via the standard
+  timer-alert path. Pick a sensible monthly slot that doesn''t collide with existing jobs (check ssot.jobs.yml for
+  the calendar first).
+
+
+  3. KK-EXTERNAL-BACKUP FAILURE INVESTIGATION — kk-external-backup.service on tony-macbook FAILED 2026-12-01 after
+  1h44m (exit 1); next scheduled run Sun 2026-12-06 06:12. Read journalctl --user -u kk-external-backup.service
+  around Dec 01 19:01-21:01 on tony-macbook + the script ~/.local/bin/kk-external-backup.sh, identify the failure
+  cause, and either fix it (if trivial/config-level) or document the root cause + recommended fix on this card.
+  Do NOT run the backup manually — let the timer fire; just diagnose.
+
+
+  DONE WHEN: models/ declared in SSOT (or findings reported); restic-check job declared+rendered+CI green; kk-external
+  root cause documented on card. All changes via PR; ansible-lint/ssot-validate green.'
+action:
+  type: dispatch
+  lane: free_lane
+ref: OPS-1789
+comms:
+- at: 2026-12-05 11:31
+  from: devin
+  text: card captured via board-api
