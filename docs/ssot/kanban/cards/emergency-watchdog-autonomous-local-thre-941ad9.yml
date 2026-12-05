@@ -2,7 +2,7 @@ id: emergency-watchdog-autonomous-local-thre-941ad9
 title: 'emergency-watchdog: autonomous local threshold responder per host (load/mem/disk/mddb-stall -> local brake
   + alert)'
 column: doing
-updated: 2026-12-05 13:23
+updated: 2026-12-05 13:31
 priority: high
 tags:
 - emergency
@@ -112,5 +112,12 @@ comms:
   from: devin
   text: 'dispatch started on con01: design settled — local python watchdog + user timer via dedicated playbook;
     reusing systemd-governance.py class map for batch/inference unit lists; building now'
+- at: 2026-12-05 13:31
+  from: devin
+  text: 'DONE (worktree dispatch/20261205-132037, commit 26a8a1b5242, not pushed). Deliverables: scripts/ops/emergency-watchdog.py
+    (triggers load>4xcores/mem<5%/disk>90%/mddb-stall idc03-only, 3-check hysteresis, alert leads response one cycle,
+    30m cooldown, --dry-run/--status); systemd-governance.py --class-units mode; ansible/playbooks/emergency-watchdog.yml
+    (user timer 2min, apply-gated emergency_watchdog_apply, targets systemd_governed=7 Linux hosts); converge-check
+    7 pairs + DIGEST_ONLY (never auto-'
 claim:
   since: 2026-12-05 13:19
