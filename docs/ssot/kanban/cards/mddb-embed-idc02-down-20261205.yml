@@ -1,0 +1,26 @@
+id: mddb-embed-idc02-down-20261205
+title: mddb-embed.service dead on idc02 since Dec 03 18:53 — :11028 refused, embed lane failing hourly
+column: doing
+updated: 2026-12-05 08:15
+brief: 'Root cause behind timer-alert-idc02-embed-lane-banks (+ likely ada-embed-bench, device-telemetry-prune,
+  chaba-bge-education-shadow). mddb-embed quadlet on idc02 received SIGTERM Dec 03 18:53:51, clean shutdown, Restart=on-failure
+  did not fire (not a failure exit), and the unit lacks [Install] WantedBy so it never came back. :11028 connection
+  refused since. Fix: systemctl --user start mddb-embed.service via unit-lifecycle playbook, verify :11028 + embed-lane-banks
+  next run. Follow-up: add [Install] WantedBy or watchdog so it survives reboots.'
+priority: high
+tags:
+- infra
+- mddb
+- embed-lane
+spec: 'Verified 2026-12-05 ~08:2x ICT: systemctl --user status mddb-embed.service = inactive (dead), last log ''Received,
+  shutting down sig 15'' Dec 03 18:53:51 + ''container died''. podman ps -a shows NO mddb-embed container. ss -tln:
+  nothing on 11028. curl http://100.123.163.11:11028/v1/vector-stats = conn refused; idc03 leader :11023 and cms
+  :11027 both 200. embed-lane.py default MDDB_EMBED_URL=http://100.123.163.11:11028. SSOT gotcha already noted:
+  mddb-embed.container lacks [Install] WantedBy=default.target (ssot.audit.hosts.yml ~L2513). Quadlet file present:
+  ~/.config/containers/systemd/mddb-embed.container (Image=localhost/mddb:2.18.10-merge, Network=host, MDDB_ADDR=100.123.163.11:11028,
+  embedding provider ollama bge-m3 via idc03:11436).'
+ref: SYS-1775
+comms:
+- at: 2026-12-05 08:15
+  from: tony
+  text: card captured via board-api

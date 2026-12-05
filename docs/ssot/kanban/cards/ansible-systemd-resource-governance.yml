@@ -1,7 +1,7 @@
 id: ansible-systemd-resource-governance
 title: 'ansible: systemd resource governance as code — CPUWeight/MemoryMax/IOWeight drop-ins per service class'
 column: done
-updated: 2026-12-05 07:22
+updated: 2026-12-05 08:15
 priority: high
 tags:
 - ansible
@@ -240,6 +240,13 @@ comms:
 - at: 2026-12-05 07:22
   from: chaba
   text: session learned-banjo… hidden
+- at: 2026-12-05 08:15
+  from: devin
+  text: 'APPLIED fleet-wide 2026-12-05 ~08:10 (+07) with -e systemd_governance_apply=true. Validator: OK 7 hosts,
+    5 classes, 266 drop-ins. Enforcement verified at cgroup layer on idc03: mddb/mddb-ops cpu.weight=2000, ollama=400,
+    litellm=1000 — live NOW (systemd reapplied on daemon-reload, no unit restarts needed). Only delta written this
+    run: tony-dell system ollama 99-cpu-priority.conf 1000->400 (user-scope drop-ins were already converged). mn01/macbook:
+    no matching installed units. converge-check guard'
 claim:
   since: 2026-12-05 07:01
 review_kind: verify
