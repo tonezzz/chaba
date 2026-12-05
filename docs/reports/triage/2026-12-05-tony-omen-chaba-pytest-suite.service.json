@@ -1,0 +1,48 @@
+{
+    "artifacts": [],
+    "card_id": "timer-alert-tony-omen-chaba-pytest-suite",
+    "checks": [
+        {
+            "detail": "rc=3",
+            "evidence": "systemctl --user status chaba-pytest-suite.service --no-pager -l",
+            "id": "systemd_status",
+            "ok": false
+        },
+        {
+            "detail": "109 lines captured",
+            "evidence": "journalctl --user -u chaba-pytest-suite.service -n 200 --no-pager",
+            "id": "journal_tail",
+            "ok": true
+        },
+        {
+            "detail": "0 timer line(s)",
+            "evidence": "systemctl --user list-timers chaba-pytest-suite.service",
+            "id": "timer_info",
+            "ok": true
+        },
+        {
+            "detail": "ActiveState=failed SubState=failed Result=exit-code ExecMainStatus=1 ExecMainCode=1",
+            "evidence": "systemctl --user show chaba-pytest-suite.service -p Result,ExecMainStatus,...",
+            "id": "systemd_show",
+            "ok": false
+        },
+        {
+            "detail": "ok",
+            "evidence": "python import pytest,google.genai",
+            "id": "pytest_preflight",
+            "ok": true
+        }
+    ],
+    "classification": "regression",
+    "collected_at": "2026-12-05T10:35:06+07:00",
+    "collector": "ansible/playbooks/triage-timer-alert.yml",
+    "confidence": "high",
+    "host": "tony-omen",
+    "job_id": null,
+    "next_green_run_required": true,
+    "recommended_actions": [],
+    "schema": "chaba.card-evidence/v1",
+    "status": "failed",
+    "summary": "Dec 05 03:52:02 tony-omen bash[3285669]: tests/test_consultant_fixture.py:40: AssertionError",
+    "unit": "chaba-pytest-suite.service"
+}

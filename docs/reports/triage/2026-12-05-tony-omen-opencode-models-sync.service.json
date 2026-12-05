@@ -1,0 +1,42 @@
+{
+    "artifacts": [],
+    "card_id": "timer-alert-tony-omen-opencode-models-sync",
+    "checks": [
+        {
+            "detail": "rc=3",
+            "evidence": "systemctl --user status opencode-models-sync.service --no-pager -l",
+            "id": "systemd_status",
+            "ok": false
+        },
+        {
+            "detail": "200 lines captured",
+            "evidence": "journalctl --user -u opencode-models-sync.service -n 200 --no-pager",
+            "id": "journal_tail",
+            "ok": true
+        },
+        {
+            "detail": "0 timer line(s)",
+            "evidence": "systemctl --user list-timers opencode-models-sync.service",
+            "id": "timer_info",
+            "ok": true
+        },
+        {
+            "detail": "ActiveState=failed SubState=failed Result=exit-code ExecMainStatus=1 ExecMainCode=1",
+            "evidence": "systemctl --user show opencode-models-sync.service -p Result,ExecMainStatus,...",
+            "id": "systemd_show",
+            "ok": false
+        }
+    ],
+    "classification": "config-drift",
+    "collected_at": "2026-12-05T10:36:11+07:00",
+    "collector": "ansible/playbooks/triage-timer-alert.yml",
+    "confidence": "medium",
+    "host": "tony-omen",
+    "job_id": null,
+    "next_green_run_required": true,
+    "recommended_actions": [],
+    "schema": "chaba.card-evidence/v1",
+    "status": "failed",
+    "summary": "Dec 05 09:49:01 tony-omen systemd[2328]: Failed to start opencode-models-sync.service - OpenCode models sync \u2014 provider map + profile allowlist drift check (job:opencode-models-sync, rendered from ssot.jobs.yml \u2014 do not edit).",
+    "unit": "opencode-models-sync.service"
+}

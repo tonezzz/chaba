@@ -1,0 +1,42 @@
+{
+    "artifacts": [],
+    "card_id": "timer-alert-idc03-chaba-standard-drift",
+    "checks": [
+        {
+            "detail": "rc=3",
+            "evidence": "systemctl --user status chaba-standard-drift.service --no-pager -l",
+            "id": "systemd_status",
+            "ok": false
+        },
+        {
+            "detail": "116 lines captured",
+            "evidence": "journalctl --user -u chaba-standard-drift.service -n 200 --no-pager",
+            "id": "journal_tail",
+            "ok": true
+        },
+        {
+            "detail": "0 timer line(s)",
+            "evidence": "systemctl --user list-timers chaba-standard-drift.service",
+            "id": "timer_info",
+            "ok": true
+        },
+        {
+            "detail": "ActiveState=inactive SubState=dead Result=success ExecMainStatus=0 ExecMainCode=1",
+            "evidence": "systemctl --user show chaba-standard-drift.service -p Result,ExecMainStatus,...",
+            "id": "systemd_show",
+            "ok": true
+        }
+    ],
+    "classification": "dependency-timeout",
+    "collected_at": "2026-12-05T10:32:19+07:00",
+    "collector": "ansible/playbooks/triage-timer-alert.yml",
+    "confidence": "medium",
+    "host": "idc03",
+    "job_id": null,
+    "next_green_run_required": true,
+    "recommended_actions": [],
+    "schema": "chaba.card-evidence/v1",
+    "status": "failed",
+    "summary": "Dec 05 09:12:00 idc03 systemd[900]: chaba-standard-drift.service: start operation timed out. Terminating.",
+    "unit": "chaba-standard-drift.service"
+}
