@@ -1,7 +1,7 @@
 id: kkmac-ollama-04017-upgrade
 title: kk-mac Ollama upgrade to >=0.40.17 (MLX auto-parallel) — needs KK sudo
-column: doing
-updated: 2026-12-05 16:50
+column: review
+updated: 2026-12-05 16:56
 brief: 'kk-mac runs ollama 0.40.8 via /Library/LaunchDaemons/net.adanest.ollama.plist. >=0.40.17 makes the MLX engine
   auto-pick 1/2/4/8 parallel slots from free memory; <0.40.17 MLX serializes requests regardless of OLLAMA_NUM_PARALLEL
   (upstream ollama/ollama#17280, PR #17317 still open for full continuous batching).'
@@ -208,9 +208,16 @@ comms:
     docs/kb/kkmac-ollama-lane.md — The kk-mac ; member-device lanes (kk-mac) sleep without warning — bench gates
     fail closed; sc; `launchctl print system/<label>` + `plutil -p` on `/Library/LaunchDaemons/*.plis; [ollama-fleet-tune-bench-ansible]
     Gated apply COMPLETE on all'
+- at: 2026-12-05 16:56
+  from: mn01
+  text: 'finished (ok): exit=0 l/share/devin-dispatch/tasks/20261205-164839-blocked-on-kk-member-device-ne/transcript.json
+    | devin-task-20261205'
+- at: 2026-12-05 16:56
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   attempts: 1
@@ -222,6 +229,9 @@ action:
   model: swe-2-flash-medium
   runner: mn01
   repo: chaba
+  result: 'exit=0 l/share/devin-dispatch/tasks/20261205-164839-blocked-on-kk-member-device-ne/transcript.json |
+    devin-task-20261205-164839-blocked-on-kk-member-device-ne.service: Consumed 4.783s CPU time over 1min 16.621s
+    wall clock time, 279.6M memory peak.'
 claim:
   since: 2026-12-05 16:47
 requests:
@@ -249,3 +259,4 @@ requests:
   options:
   - proceed
   - hold
+review_kind: verify
