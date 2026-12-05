@@ -1941,6 +1941,23 @@ jobs:
     models, EXPIRING routed models (<=14d), may-train share. verify-
     opencode-models stays ground truth for live health; this job is
     discovery + expiry intelligence, not probing.'
+- id: timer-catalog-audit
+  name: Timer catalog audit - fleet user timers vs ssot.jobs.yml + ansible/files
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 08:10:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ops/timer-catalog-audit.py --emit
+  note: 'card opencode-models-verify follow-up (2026-12-05) - answers
+    "are all timers cataloged" mechanically: per-host list-timers
+    classified JOB (ssot.jobs.yml rendered) / FILE (ansible/files) /
+    VENDOR / SCRIPT (known installer) / UNKNOWN (true drift). Deduped
+    board-api /inbox note only when the UNKNOWN set changes. First
+    run found ~100 uncataloged timers fleet-wide (ada-* lanes on
+    idc03/omen, chaba-* helpers on dell, dispatch-wt-clean,
+    fleet-restic-backup, key-watch, or-key-watch, litellm-ledger...).'
 - id: chaba-lessons-due
   name: Education due-review queue + index -> wiki Education:Due/Index + WP page
   host: idc03

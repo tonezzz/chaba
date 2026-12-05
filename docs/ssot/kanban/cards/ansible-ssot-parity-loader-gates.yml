@@ -1,7 +1,7 @@
 id: ansible-ssot-parity-loader-gates
 title: 'Ansible-SSOT efficiency: inventory/SSOT parity gate + shared host-context loader + group-capability verify'
 column: doing
-updated: 2026-12-05 13:44
+updated: 2026-12-05 13:48
 brief: 'P1-P3 of the 2026-12-05 SSOT/Ansible efficiency policy: parity gate, shared ssot_key_map loader, group<->capability
   verify. Read-only vs hosts; evidence in docs/ssot/jobs/.'
 priority: medium
@@ -63,6 +63,8 @@ action:
   status: running
   runner: tony-dell
   attempts: 1
+  sweep:
+    stale_running: 2026-12-05 13:48
 ref: OPS-1803
 comms:
 - at: 2026-12-05 13:29
@@ -97,5 +99,9 @@ comms:
     Canonical ssot_key_map+sw_key_map in group_vars/all.yml; shared loader playbooks/tasks/ssot-host-context.yml;
     all 6 playbooks migrated, --check --diff --limit tony-dell 0 failed (converge-ocb blocked by PRE-EXISTING missing
     ocb-converge.sh.j2 on master — itemized). Evidence: docs/ss'
+- at: 2026-12-05 13:48
+  from: chaba
+  text: 'merge-sweep: devin-task-25691205-133030-goal-remove-the-manual-mirror- no longer active on tony-dell but
+    card still says running — sweeping its branch'
 claim:
   since: 2026-12-05 13:29
