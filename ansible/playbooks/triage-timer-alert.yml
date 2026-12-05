@@ -281,15 +281,19 @@
             )
             else 'env-drift' if (
               _failure_text is search('ModuleNotFoundError|ImportError|No module named|command not found')
+              or _failure_text is search('need [A-Z0-9_]+_KEY|missing .*KEY|API key not set|No API key')
               or (_profile_blob is search('pytest_preflight') and _profile_blob is search('"ok": false'))
             )
             else 'regression' if (
               _failure_text is search('NameError:|TypeError:|ValueError:|AttributeError:|AssertionError:')
               or _failure_text is search('SyntaxError:|KeyError:|IndentationError:|RuntimeError:|ZeroDivisionError:|FileNotFoundError:')
+              or _failure_text is search('FAIL[[:space:]]+|score=[0-9]+/[0-9]+|pytest.*FAILED|tests? failed')
             )
             else 'dependency-timeout' if (
               _failure_text is search('TimeoutError:|socket.timeout|timed out|504 Gateway Time-out|Connection refused')
               or _failure_text is search('No route to host|Temporary failure in name resolution|mddb .*failed|request failed')
+              or _failure_text is search('Remote end closed connection|Connection reset by peer|exceeded.*quota|credits are depleted')
+              or _failure_text is search('code.: 429|code.: 402|HTTP 429|HTTP 402')
               or (_profile_blob is search('mddb_health') and _profile_blob is search('"ok": false') and (svc_status.rc | int) != 0)
               or (_show_result | default('')) in ['timeout', 'start-limit-hit', 'watchdog']
             )
