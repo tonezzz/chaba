@@ -1,0 +1,127 @@
+title: expected_services -> owning-artifact managed-coverage gate
+subtitle: Card audit-managed-coverage-verify / AUD-1831 — third SSOT drift gate after inventory-parity and jobs-render-drift
+card: audit-managed-coverage-verify
+date: 2026-12-05
+host: fleet
+status: done-gate-live-warn-tail-open
+refs:
+  - AUD-1831
+  - OPS-1825/OPS-1826 (idc03 jevos.service cataloguing gap + fix)
+  - OPS-1828 (con01 open-jev.service pending)
+  - AUD-1673 (audit-fleet-services expected_state verification)
+
+summary: >
+  Gap verified real, then closed. audit-fleet-services.yml verifies
+  expected units are present in the right state but never asserts the
+  unit is *managed* — the 2026-12-05 jev relocation cataloguing found
+  idc03 jevos.service declared (expected_state: active) with no
+  ansible/files unit and no owning playbook: state-checkable but not
+  convergeable, invisible to config drift. New
+  scripts/ops/managed-coverage.py resolves every
+  ssot.audit.hosts.yml expected_services entry to an owning artifact
+  and is wired as phase-2 of scripts/ops/ansible-audit-board.sh
+  (canonical daily lane, ssot.jobs.yml job ansible-audit-board on idc02
+  06:30 Asia/Bangkok). Read-only, no host probes; uncovered entries are
+  WARN by default (--strict promotes to FAIL for a future flip).
+
+coverage_map: >
+  rendered ssot.jobs.yml units (<job>.service/.timer, chaba-jobs.*) —
+  render_host() output per config.repo host, mapped via the same
+  underscore->dash audit_host_key convention render-jobs.py uses.
+  ansible/files/<dir> unit files, .service.j2/.timer.j2 templates and
+  podman quadlets (.container/.pod -> .service) — dir name resolves to
+  the audit host through the inventory ssot_key_map (tony-macbook ->
+  macbook); non-host dirs (mcp-scripts) fall back to a global pool.
+  ansible/systemd, ansible/templates, ansible/playbooks/templates and
+  ansible/roles/*/templates — shared artifact stores, global pool.
+  stacks/<dir> unit/quadlet/template files — deploy-litellm-gateway.yml
+  and friends source units from stacks/, not ansible/files; host dirs
+  attribute to that host, non-host dirs (services, web, edge, podman,
+  ha-live) go global.
+  playbook-deployed units — the unit name appears as the trailing
+  segment of a dest:/path: value inside a play whose hosts: pattern
+  resolves through inventory groups + ssot_key_map to the audit host.
+  Covers inline copy content: units (kk-external-backup) and
+  src-name != unit-name templates (ai-hub-page-dump.service). systemd
+  `name:` module args are deliberately NOT deploy evidence.
+  escape hatch — managed:false or truthy unmanaged_reason: on the
+  audit entry marks intentionally hand-managed units OK.
+
+file_artifact_evidence: >
+  A file under the scanned roots only counts when its basename or
+  produced unit name is tokenized out of ansible/+stacks/ yaml — an
+  unreferenced file is not deployed by anything. Tokens come from every
+  yaml scalar (playbooks, inventory group/host vars, roles tasks and
+  defaults, stacks stack.yml manifests), split on whitespace and path
+  separators, so unit lists (omen_user_unit_files), src paths
+  ({{ playbook_dir }}/../files/idc03/user-units/jevos.service) and
+  quadlet names (omen_user_containers) all register.
+
+host_pattern_resolution: >
+  Play `hosts:` patterns resolve best-effort: jinja expressions take
+  the play var when defined else the default() literal
+  ({{ zram_deploy_hosts | default('idc03') }} -> idc03);
+  comma-separated items union; ':' segments form a base with !
+  exclusions and & intersections (all:!macos:!disabled idiom);
+  group names resolve through the parity gate's inventory parser;
+  inventory hostnames map to audit keys via ssot_key_map. Runtime-only
+  vars ({{ target_host | default('undefined') }}) resolve to nothing —
+  their plays contribute no deploy evidence.
+
+first_run: >
+  428 ok / 234 warn / 0 fail against the live tree (662 expected_services
+  entries across 8 non-retired hosts). Seed cases verified:
+  idc03/jevos.service OK via ansible/files/idc03/user-units/jevos.service
+  (OPS-1825 landed jevos-service.yml); tony-omen jev units OK via
+  tony-omen-user-services.yml + ansible/files/tony-omen user-units and
+  containers quadlets; idc02 jev units OK; con01 open-jev.service not yet
+  declared (OPS-1828 pending). The 234-warn tail is the legitimate
+  unmanaged set — vendor units (ssh/tailscaled/ufw/fail2ban),
+  hand-installed helpers (runner-agent.*, gpu-queue.*), macOS
+  LaunchDaemons on kk-mac, transient scopes (app-devin-desktop), and
+  expected_state:absent entries. Owners shrink it with managed:false /
+  unmanaged_reason: markers or real artifacts; --strict flips the gate
+  to FAIL once the tail is clean.
+
+known_limits: >
+  Global artifact pools (ansible/systemd, templates, non-host stacks
+  dirs) attribute to every audit host — a canonical file like
+  ansible/systemd/zram-swap.service counts as coverage on hosts where
+  zram-swap-deploy.yml was run with -e overrides, which is intended
+  (the playbook is host-parameterized) but means coverage asserts
+  'convergeable', not 'currently converged by CI'. Playbook deploy
+  evidence is per-play hosts:-pattern attribution; included task files
+  under playbooks/tasks|vars carry no hosts: and only feed the file-
+  artifact token pool. macOS LaunchDaemon units (kk-mac) have no
+  ansible artifact class and will stay WARN until marked.
+
+verification: >
+  python3 scripts/ops/managed-coverage.py            # 428 ok / 234 warn / 0 fail
+  python3 scripts/ops/managed-coverage.py --json     # machine-readable findings
+  python3 scripts/ops/managed-coverage.py --strict   # uncovered -> FAIL (future flip)
+  python3 -m pytest tests/test_managed_coverage.py   # 4 tests: no-FAIL,
+  # seed cases, warn-not-fail contract, hosts-pattern resolver
+  bash -n scripts/ops/ansible-audit-board.sh         # phase-2 wiring
+
+lessons:
+  - >-
+    expected_services entries are NOT all suffix-typed: scopes
+    (app-devin-desktop), launchd labels (net.adanest.*) and bare ids
+    (focus-dispatcher-safe-dispatch) need candidate-suffix expansion.
+  - >-
+    unit artifacts live in four roots, not one: ansible/files/<host>,
+    ansible/systemd+templates+roles/templates, and stacks/<host> —
+    deploy-litellm-gateway.yml sources litellm-ledger.* from
+    stacks/idc03/litellm, not ansible/files.
+  - >-
+    quadlets count: foo.container produces foo.service; matching on
+    the .container basename alone misses the expected .service name.
+  - >-
+    'deployed by a playbook' needs deploy-context evidence — bare unit
+    names in yaml are mostly secrets consumers lists and systemd
+    name: args; dest:/path: values and *_unit_files lists are the real
+    signals.
+  - >-
+    audit keys != inventory names: tony-macbook -> macbook via
+    ssot_key_map; reuse ssot-inventory-parity.py's parse_inventory +
+    collect_key_maps instead of re-deriving.

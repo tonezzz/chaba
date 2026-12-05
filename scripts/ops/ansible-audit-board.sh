@@ -5,7 +5,9 @@
 # (scripts/ansible/ssot-inventory-parity.py, card
 # ansible-ssot-parity-loader-gates), a ssot.jobs.yml->rendered-units
 # drift gate (scripts/ops/jobs-render-drift.py, card
-# jobs-render-drift-gate-wiring), and then the eight board-notified
+# jobs-render-drift-gate-wiring), an expected_services->owning-artifact
+# coverage gate (scripts/ops/managed-coverage.py, card
+# audit-managed-coverage-verify), and then the eight board-notified
 # audit playbooks independently so one playbook's failure cannot skip
 # the rest. 2026-12-04: a transient
 # board-api 503 (write-lock saturation) inside verify-host-software
@@ -85,7 +87,28 @@ else
   echo "=== ansible-audit-board: jobs-render-drift ok ==="
 fi
 
-failed=$((parity_failed | jobsrender_failed))
+# Phase-2 managed-coverage gate (card audit-managed-coverage-verify):
+# every ssot.audit.hosts.yml expected_services entry must resolve to an
+# owning artifact — a ssot.jobs.yml render, an ansible/files|systemd|
+# templates|roles|stacks file referenced by playbooks, a playbook
+# dest/path deploy target, or an explicit managed:false/unmanaged_reason
+# marker. audit-fleet-services checks state only; this gate checks the
+# unit is convergeable at all (the idc03 jevos.service gap). WARN-only
+# by default — the unmanaged tail is real; --strict exists for the
+# future flip. Same failure contract as phase-0/1 (nonzero only on
+# FAIL, which requires --strict).
+coverage_failed=0
+echo "=== ansible-audit-board: managed-coverage start $(date -Is) ==="
+/usr/bin/python3 "$REPO_ROOT/scripts/ops/managed-coverage.py"
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  echo "=== ansible-audit-board: managed-coverage FAILED rc=$rc ==="
+  coverage_failed=1
+else
+  echo "=== ansible-audit-board: managed-coverage ok ==="
+fi
+
+failed=$((parity_failed | jobsrender_failed | coverage_failed))
 for pb in "${PLAYBOOKS[@]}"; do
   echo "=== ansible-audit-board: $pb start $(date -Is) ==="
   "$ANSIBLE_PLAYBOOK" "playbooks/$pb.yml" \
