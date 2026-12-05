@@ -2679,7 +2679,7 @@ jobs:
     with render-jobs.py --host tony_dell --ids config-drift-audit
     --install.'
 - id: ansible-converge-check
-  name: Ansible converge-check digest (--check --diff per host -> per-host board cards, whitelisted auto-apply)
+  name: Ansible converge-check digest (--check --diff per host -> per-host board cards, whitelisted auto-apply, advisory consultant lane)
   host: tony_dell
   dispatch: systemd
   on_calendar: '*-*-* 07:17:00'
@@ -2687,6 +2687,7 @@ jobs:
   timeout: 45m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/converge-check.py --emit-fixtures
+  env_file: '%h/.config/secrets/litellm-ada.env'
   note: 'OPS-1675 — runs the SAFE_CONVERGE playbooks (9 base/net/
     services + wifi-profiles x4) with *_apply=true --check --diff per
     host. Catches content drift the report-mode stat checks miss;
@@ -2709,9 +2710,25 @@ jobs:
     consultant-task rows per drift verdict to
     reports/converge-review/converge-review.jsonl (gitignored) —
     feeds the OPS-1712 consult-review lane / consultant bench.
-    Declare + render + install
-    with render-jobs.py --host tony_dell --ids ansible-converge-check
-    --install.'
+    Phase 3 consultant lane (OPS-1712, default advisory): drift items
+    failing classify_apply are POSTed to LiteLLM consult aliases —
+    consult-flash routine, consult-pro manual-pattern-flagged — and the
+    verdict+reason is commented once per drift fingerprint onto the
+    digest card; agreement vs the deterministic policy accumulates in
+    state consult_stats. CONVERGE_CONSULT=0 kills the lane,
+    CONVERGE_CONSULT_MAX_CALLS caps paid calls/run, verdicts cache per
+    fingerprint. CONVERGE_CONSULT_APPLY=1 (opt-in, needs AUTO_APPLY on)
+    lets a confident answer apply ONLY whitelisted-adjacent modules
+    (get_url+checksum, service/systemd restart|reload of a declared
+    unit) — MANUAL_PATTERNS/secrets/credentials never consult-apply.
+    env_file litellm-ada.env supplies LITELLM_KEY/LITELLM_URL — the ada
+    virtual key is currently the ONLY gateway key with consult-*
+    model access (chaba/bench/eval keys 403; verified 2026-12-05).
+    NOTE consult-flash/pro upstream GEMINI_API_KEY_PAID returned 402
+    prepayment-depleted on 2026-12-05 — consult calls error-log until
+    credits return; consult-claude (openrouter) works. Declare +
+    render + install with render-jobs.py --host tony_dell --ids
+    ansible-converge-check --install.'
 - id: timer-health-converge
   name: Declared-timer health converge (failed fleet timers -> restart)
   host: tony_dell

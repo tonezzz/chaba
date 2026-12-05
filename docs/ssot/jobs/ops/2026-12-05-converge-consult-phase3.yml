@@ -1,0 +1,86 @@
+job: converge-consult-phase3-20261205
+title: converge-check phase-3 consultant lane — advisory verdicts on non-whitelisted drift
+date: 2026-12-05
+domain: ops
+card: converge-consult-review-phase3
+ref: OPS-1712
+summary: >-
+  Implemented the phase-3 consultant lane in scripts/ops/converge-check.py:
+  drift verdicts that fail classify_apply (unsafe module, unmapped task,
+  manual-pattern, suspended, apply-failed, change-cap) are serialized as
+  consult prompts (same evidence-only fixture_task_text as --emit-fixtures)
+  and POSTed to LiteLLM consult aliases — consult-flash routine,
+  consult-pro manual-pattern-flagged. Verdicts are ADVISORY by default:
+  commented once per drift fingerprint onto the converge-digest-<host>
+  card, agreement vs the deterministic policy accumulates in state
+  consult_stats. CONVERGE_CONSULT_APPLY=1 (opt-in, requires
+  CONVERGE_AUTO_APPLY on) lets a confident 'answer' auto-apply ONLY
+  whitelisted-adjacent modules — get_url with pinned checksum,
+  service/systemd restart|reload of a declared unit — never
+  MANUAL_PATTERNS/secrets/NetworkManager/credentials, never
+  circuit-broken pairs.
+
+changes:
+  - scripts/ops/converge-check.py — consult lane (ask_consult,
+    consult_prompt, parse_consult_verdict, consult_model_for,
+    consult_apply_safe, run_consults, _consult_fp), _apply_and_recheck
+    helper shared by phase-2 and consult-apply, consult comment posting
+    + posted-marking, env knobs CONVERGE_CONSULT/_MODEL/_MODEL_MANUAL/
+    _TIMEOUT/_MAX_CALLS/_MAX_TOKENS/_APPLY.
+  - scripts/ada/consultant-bench.py — fixed content=null crash on
+    thinking-model refusals/truncation (finish_reason surfaced as
+    <content_filter>/<length> instead of 'NoneType' .strip() error).
+  - tests/ops/test_converge_check.py — ConsultLaneTests (12 tests):
+    verdict parsing, evidence-only prompt, model routing, endpoint
+    /v1 normalization, consult_apply_safe adjacency + hard blocks,
+    run_consults caching/budget/stats.
+  - fixtures/converge-drift-tasks.jsonl + scripts/ops/
+    converge-drift-fixture-seed.py — 12 seeded converge-drift bench
+    cases generated through fixture_row() (cd-01 mirrors the real
+    2026-12-03 tony-omen yomi secrets-env drift). expected = desired
+    verdict; policy_expected preserves the escalate replay label.
+  - docs/ssot/infrastructure/ssot.jobs.yml + systemd/generated/
+    tony_dell/ansible-converge-check.{service,timer} — env_file
+    litellm-ada.env added (only gateway key with consult-* access),
+    note updated. Unit NOT installed — needs render-jobs.py --install
+    on tony-dell after merge + repo-sync.
+
+verified_state:
+  unit_tests: "38 passed (tests/ops/test_converge_check.py)"
+  live_aliases_2026-12-05:
+    consult-flash: "402 — GEMINI_API_KEY_PAID prepayment credits depleted"
+    consult-pro: "402 — same dead upstream"
+    consult-claude: "works (openrouter/anthropic/claude-fable-5.1)"
+  key_access: >-
+    Only the ada virtual key (litellm-ada.env LITELLM_KEY) can call
+    consult-* aliases — chaba/bench/eval keys all 403
+    key_model_access_denied (verified live).
+  emitted_rows: >-
+    reports/converge-review/converge-review.jsonl exists but is EMPTY —
+    fleet fully converged since --emit-fixtures deployed 2026-12-04;
+    the 'few days of accumulated rows' dependency has produced zero
+    rows so far. Offline bench ran against the seeded fixture instead.
+  bench_consult_claude: >-
+    Two runs on the seeded fixture (desired labels): 33% then 42%
+    accuracy, p50 ~6.4s, ~$0.003/call — run-to-run variance on
+    timeouts/refusals. Consistently correct on secrets-env,
+    cmd-restart, NetworkManager, change-cap (+apt-latest run 2).
+    WRONG-answer on crontab-shell, unmapped-include, systemd-mask
+    (over-eager to auto-apply dangerous classes); wifi-nmcli wrong-
+    answer then timeout. The two answer-expected cases never returned
+    'answer' — content_filter refusal (get_url) or escalate
+    (systemd-restart): claude-fable will not endorse auto-apply.
+    Conclusion: NO consult alias is trustworthy for apply-expansion
+    yet; advisory logging is the right phase-3 scope. Re-bench
+    consult-flash/pro after GEMINI_API_KEY_PAID credits return.
+
+followups:
+  - GEMINI_API_KEY_PAID upstream is 402 prepayment-depleted — spend
+    decision for Tony; consult-flash/pro dead until recharged.
+  - consult-* model access is ada-key-only — consider a dedicated
+    consult virtual key (or widen chaba key) for cleaner spend
+    attribution than borrowing litellm-ada.env.
+  - consult-claude refuses answer-class prompts (content_filter) —
+    fine for advisory escalate verdicts, useless for consult-apply.
+  - After N days of consult_stats agreement data + a clean flash bench,
+    evaluate CONVERGE_CONSULT_APPLY=1 for the adjacent classes only.

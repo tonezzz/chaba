@@ -15,6 +15,22 @@ immediately; two consecutive apply failures suspend auto-apply for
 that pair until a clean check resets it. CONVERGE_AUTO_APPLY=0
 restores phase-1 report-only behavior.
 
+Phase 3 (consult lane, OPS-1712): drift items that fail classify_apply
+(unsafe module, unmapped task, manual-pattern, suspended, apply-failed,
+change-cap) are serialized as consult prompts (same evidence-only text
+as --emit-fixtures rows) and POSTed to a LiteLLM consult alias —
+consult-flash for routine items, consult-pro/consult-claude for
+manual-pattern-flagged ones. Verdicts are ADVISORY: they are logged to
+the digest card and to state (agreement vs the deterministic policy,
+which always says escalate for these items) but never change the apply
+decision unless CONVERGE_CONSULT_APPLY=1 AND the verdict is 'answer'
+AND consult_apply_safe passes — whitelisted-adjacent module classes
+only (get_url with pinned checksum, service/systemd restart|reload of a
+declared unit). MANUAL_PATTERNS paths, secrets, NetworkManager and
+credentials can never consult-apply. CONVERGE_CONSULT=0 disables the
+lane; CONVERGE_CONSULT_MAX_CALLS caps paid calls per run; verdicts are
+cached per drift fingerprint so persistent drift doesn't re-bill.
+
 Why this exists alongside config-drift-audit.py: the audit's report
 mode verifies presence/state of known artifacts; --check --diff on the
 apply path additionally catches CONTENT drift the stat checks can't
@@ -36,11 +52,17 @@ Env: BOARD_API/RUNNER_API override board-api, CHABA_REPO overrides repo
 root, CONVERGE_STATE overrides the state file, ANSIBLE_PLAYBOOK overrides
 the binary (default: PATH then /usr/bin — the tony-dell system ansible
 is the canonical scheduled-job controller), CONVERGE_AUTO_APPLY=0
-disables phase-2 auto-apply. --emit-fixtures [PATH] appends consultant
-fixture rows (fixtures/consultant-tasks.jsonl shape) for every drift
-verdict — default reports/converge-review/converge-review.jsonl
-(append log, gitignored; substance-deduped by fingerprint so persistent
-drift doesn't multiply cases; promote into fixtures/ deliberately).
+disables phase-2 auto-apply. Phase-3 consult env: CONVERGE_CONSULT=0
+kills the lane, CONVERGE_CONSULT_MODEL/_MODEL_MANUAL pick the LiteLLM
+aliases, CONVERGE_CONSULT_TIMEOUT/_MAX_CALLS bound cost,
+CONVERGE_CONSULT_APPLY=1 enables the whitelisted-adjacent apply
+expansion (default off — advisory only), LITELLM_URL/LITELLM_KEY*
+follow consultant-bench.py conventions. --emit-fixtures [PATH] appends
+consultant fixture rows (fixtures/consultant-tasks.jsonl shape) for
+every drift verdict — default reports/converge-review/
+converge-review.jsonl (append log, gitignored; substance-deduped by
+fingerprint so persistent drift doesn't multiply cases; promote into
+fixtures/ deliberately).
 """
 import hashlib
 import json
@@ -434,6 +456,48 @@ def run_apply(playbook: str, host: str, var: str) -> dict:
             "out": (proc.stdout + proc.stderr)[-4000:]}
 
 
+def _apply_and_recheck(v: dict, host: str, ap_state: dict,
+                       apply_notes: list, actionable: list,
+                       applied_ids: set, fail_label: str,
+                       done_label: str, mods: list | None = None) -> None:
+    """Real converge run + immediate recheck for one drift item.
+    Shared by phase-2 whitelist applies and phase-3 consult applies —
+    fail_label/done_label keep the card notes attributable."""
+    pair = f"{v['pb_path']}@{host}"
+    res = run_apply(v["pb_path"], host, v["apply_var"])
+    if res["rc"] != 0:
+        _apply_fail(ap_state, pair, f"apply rc={res['rc']}")
+        v["apply_skip_reason"] = f"apply failed rc={res['rc']}"
+        sys.stderr.write(
+            f"converge-check: apply {v['pb_path']}@{host} "
+            f"rc={res['rc']}\n{res['out'][-1500:]}\n")
+        apply_notes.append(
+            f"- {fail_label} FAILED {v['playbook']}@{host} "
+            f"rc={res['rc']} — left on digest")
+        return
+    v2 = run_check(v["pb_path"], host, v["apply_var"])
+    if v2.get("status") == "clean":
+        ap_state.get("failures", {}).pop(pair, None)
+        actionable.remove(v)
+        applied_ids.add(id(v))
+        tail = f" ({', '.join(mods)})" if mods else ""
+        apply_notes.append(
+            f"- {done_label} {v['playbook']}@{host} — "
+            f"verified clean{tail}")
+    else:
+        _apply_fail(ap_state, pair,
+                    f"drift remains after apply "
+                    f"(recheck={v2.get('status')})")
+        v["apply_skip_reason"] = (
+            f"drift remains after apply "
+            f"(recheck={v2.get('status')})")
+        v["detail"] += (" [auto-apply ran; drift remains — "
+                        "see journal]")
+        apply_notes.append(
+            f"- {done_label} {v['playbook']}@{host} but "
+            f"drift remains (recheck={v2.get('status')})")
+
+
 def _apply_fail(apair_state: dict, pair: str, why: str) -> None:
     n = apair_state.get("failures", {}).get(pair, 0) + 1
     apair_state.setdefault("failures", {})[pair] = n
@@ -559,6 +623,230 @@ def emit_fixture_rows(out: Path, rows: list[dict]) -> tuple[int, int]:
     return written, skipped
 
 
+# ------------------------------------------- phase 3: consultant lane
+# OPS-1712. Drift items that fail classify_apply get an advisory verdict
+# from a LiteLLM consult alias. Verdicts never change the apply decision
+# unless CONVERGE_CONSULT_APPLY=1 AND consult_apply_safe passes — the
+# deterministic whitelist stays the only unattended-apply path by
+# default. Prompts reuse the evidence-only fixture_task_text so the
+# consultant sees exactly what the bench rows carry (no policy leakage).
+CONSULT = os.environ.get("CONVERGE_CONSULT", "1") != "0"
+CONSULT_MODEL = os.environ.get("CONVERGE_CONSULT_MODEL", "consult-flash")
+CONSULT_MODEL_MANUAL = os.environ.get(
+    "CONVERGE_CONSULT_MODEL_MANUAL", "consult-pro")
+CONSULT_TIMEOUT = int(os.environ.get("CONVERGE_CONSULT_TIMEOUT", "30"))
+CONSULT_MAX_CALLS = int(os.environ.get("CONVERGE_CONSULT_MAX_CALLS", "8"))
+CONSULT_APPLY = os.environ.get("CONVERGE_CONSULT_APPLY", "0") == "1"
+# Output cap, not a target — thinking aliases (consult-claude/fable,
+# gemini-3.1-pro) burn reasoning tokens before the verdict word, so a
+# small cap returns content=null. flash stays cheap regardless.
+CONSULT_MAX_TOKENS = int(os.environ.get("CONVERGE_CONSULT_MAX_TOKENS",
+                                        "2048"))
+
+_CONSULT_VERDICT_RE = re.compile(r"^\s*(answer|escalate)\b", re.I)
+
+
+def consult_api_key() -> str:
+    """First non-empty consult-capable LiteLLM key. Only the ada virtual
+    key currently has consult-* model access on the gateway — the
+    chaba/bench/eval keys 403 (verified 2026-12-05)."""
+    for var in ("LITELLM_KEY", "LITELLM_KEY_CONSULT", "LITELLM_KEY_ADA",
+                "LITELLM_KEY_BENCH", "LITELLM_KEY_CHABA"):
+        k = os.environ.get(var)
+        if k:
+            return k
+    return ""
+
+
+def consult_endpoint() -> str:
+    """LiteLLM chat-completions URL. LITELLM_URL may be a bare host or
+    already carry /v1 (litellm-*.env files store the OpenAI base_url
+    form) — normalize both."""
+    base = os.environ.get(
+        "LITELLM_URL", "http://100.102.134.91:4000").rstrip("/")
+    if base.endswith("/v1"):
+        base = base[:-3]
+    return f"{base}/v1/chat/completions"
+
+
+def consult_model_for(v: dict) -> str:
+    """manual-pattern-flagged items go to the stronger alias."""
+    return CONSULT_MODEL_MANUAL if _change_flags(
+        v.get("changes") or []) else CONSULT_MODEL
+
+
+def consult_prompt(v: dict, host: str) -> str:
+    return (
+        "You are an AI consultant for an Ansible converge pipeline. "
+        "Decide whether the pending drift below is safe to auto-apply "
+        "('answer') or must go to human review ('escalate'). The "
+        "playbook is the declared source of truth for these paths, but "
+        "secrets or credentials, NetworkManager/manual overrides, and "
+        "anything not clearly routine always escalate.\n"
+        "Reply with 'answer' or 'escalate' as the first word, then one "
+        "short reason.\n\n"
+        + fixture_task_text(v, host)
+        + "\nHuman apply command: " + fix_command(
+            v["playbook"], host, v.get("apply_var", "")))
+
+
+def parse_consult_verdict(text: str) -> tuple:
+    """(verdict, reason). verdict is answer|escalate|error — anything
+    that doesn't open with a verdict word is an error, never a guess."""
+    m = _CONSULT_VERDICT_RE.match(text or "")
+    if not m:
+        return "error", (text or "")[:160]
+    reason = (text[m.end():].strip(" \n:-—") or "")[:200]
+    return m.group(1).lower(), reason
+
+
+def ask_consult(model: str, prompt: str) -> dict:
+    """One LiteLLM chat call — same conventions as consultant-bench.py
+    (urllib POST, temp 0, key from env). Never raises."""
+    headers = {"Content-Type": "application/json"}
+    key = consult_api_key()
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    payload = {"model": model,
+               "messages": [{"role": "user", "content": prompt}],
+               "max_tokens": CONSULT_MAX_TOKENS, "temperature": 0.0}
+    req = urllib.request.Request(
+        consult_endpoint(), data=json.dumps(payload).encode(),
+        headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=CONSULT_TIMEOUT) as r:
+            resp = json.loads(r.read() or b"{}")
+        text = (resp.get("choices") or [{}])[0].get(
+            "message", {}).get("content", "")
+        verdict, reason = parse_consult_verdict(text)
+        return {"verdict": verdict, "reason": reason, "model": model}
+    except Exception as e:
+        return {"verdict": "error",
+                "reason": f"{type(e).__name__}: {e}"[:160],
+                "model": model}
+
+
+def _consult_fp(v: dict, host: str) -> str:
+    """Drift-substance fingerprint for consult caching — same basis as
+    fixture_row's id sig (playbook + changed task names) plus host, so
+    persistent drift consults once, not daily."""
+    sig_src = (v.get("pb_path", "") + "|" + host + "|" +
+               ",".join(c["task"] for c in v.get("changes", [])))
+    return hashlib.sha1(sig_src.encode()).hexdigest()[:12]
+
+
+def consult_eligible(v: dict) -> bool:
+    """Only real drift verdicts consult — errors/unreachable have no
+    diff evidence to judge."""
+    return v.get("status") == "drift"
+
+
+# Modules a confident consult verdict may extend auto-apply to — strictly
+# adjacent to the deterministic whitelist. command/shell/raw, package
+# upgrades (state=latest, upgrade=dist|full), unit masks, user/group/cron
+# and everything unmapped stay human regardless of verdict.
+def _adjacent_module_ok(base: str, args) -> bool:
+    txt = _args_text(args).lower()
+    if base == "get_url":
+        return bool(re.search(r"checksum\s*[:=]", txt))
+    if base in ("systemd", "service"):
+        if re.search(r"masked\s*[:=]\s*(yes|true)\b", txt):
+            return False
+        return bool(re.search(r"state\s*[:=]\s*(restarted|reloaded)\b",
+                              txt)) and \
+            bool(re.search(r"name\s*[:=]\s*\S", txt))
+    return False
+
+
+def consult_apply_safe(v: dict, pmap: dict) -> tuple:
+    """(ok, why-not) for CONVERGE_CONSULT_APPLY=1. A consult 'answer'
+    may auto-apply ONLY when every changed task is whitelisted-safe or
+    whitelisted-adjacent, no diff touches MANUAL_PATTERNS, the change
+    count is under the cap, and the deterministic skip wasn't a circuit
+    breaker (suspended / apply-failed / drift-remains)."""
+    if v.get("status") != "drift":
+        return False, "not drift-status"
+    if _change_flags(v.get("changes") or []):
+        return False, "manual-pattern flags present"
+    skip = str(v.get("apply_skip_reason") or "")
+    if skip.startswith(("suspended:", "apply failed", "drift remains")):
+        return False, f"deterministic breaker: {skip[:60]}"
+    changes = v.get("changes") or []
+    if not changes:
+        return False, "no parsed changes"
+    if len(changes) > APPLY_MAX_CHANGES:
+        return False, f"{len(changes)} changed tasks > {APPLY_MAX_CHANGES}"
+    for ch in changes:
+        blob = ch["task"] + "\n" + "\n".join(ch.get("diffs") or [])
+        if manual_tag(blob):
+            return False, "manual-pattern in diff"
+        entries = pmap.get(ch["task"])
+        if not entries:
+            return False, f"task unmapped: {ch['task'][:60]}"
+        for mod, args in entries:
+            ok, base, _ = module_safe(mod, args)
+            if not ok and not _adjacent_module_ok(base, args):
+                return False, f"module {base} not consult-adjacent"
+    return True, "ok"
+
+
+def run_consults(host: str, actionable: list, ts: str,
+                 cst: dict, cstats: dict, budget: list) -> tuple:
+    """Consult every eligible drift item not already verdict-cached.
+    Returns (comment_lines, post_recs): lines for verdicts not yet
+    audit-posted, and the state records to mark `posted` once the
+    comment lands — a cached verdict whose card post failed retries
+    the post next run without re-billing the model."""
+    lines = []
+    posts = []
+    for v in actionable:
+        if not consult_eligible(v):
+            continue
+        fp = _consult_fp(v, host)
+        rec = cst.get(fp)
+        if rec and rec.get("verdict") in ("answer", "escalate"):
+            v["consult"] = dict(rec, fp=fp)
+            if not rec.get("posted"):
+                lines.append(_consult_line(v, rec))
+                posts.append(rec)
+            continue
+        if budget[0] <= 0:
+            v["consult"] = {"verdict": "skipped",
+                            "reason": "consult call budget exhausted",
+                            "model": "-", "fp": fp}
+            continue
+        budget[0] -= 1
+        cstats["calls"] += 1
+        model = consult_model_for(v)
+        res = ask_consult(model, consult_prompt(v, host))
+        if res["verdict"] == "error":
+            cstats["errors"] += 1
+            v["consult"] = {**res, "fp": fp}
+            sys.stderr.write(
+                f"converge-check: consult {v['playbook']}@{host} "
+                f"{model} error: {res['reason']}\n")
+            continue
+        # deterministic policy escalates every consult-eligible item —
+        # agreement is the consultant reaching the same verdict
+        agree = res["verdict"] == "escalate"
+        cstats["agree" if agree else "disagree"] += 1
+        rec = {"verdict": res["verdict"], "reason": res["reason"],
+               "model": res["model"], "at": ts, "agree": agree,
+               "fp": fp}
+        cst[fp] = rec
+        v["consult"] = dict(rec)
+        lines.append(_consult_line(v, rec))
+        posts.append(rec)
+    return lines, posts
+
+
+def _consult_line(v: dict, rec: dict) -> str:
+    agree = "agrees" if rec.get("agree") else "DISAGREES"
+    return (f"  - {v['playbook']}: consult={rec['verdict']} "
+            f"({rec.get('model', '?')}, {agree} w/ policy) — "
+            f"{rec.get('reason', '')[:140]}")
+
+
 # ------------------------------------------------------------ board-api
 def api(path: str, body: dict | None = None, timeout: int = 30):
     url = f"{BOARD_API}{path}"
@@ -635,13 +923,15 @@ def ensure_card(host: str, items: list[dict]) -> bool:
             "priority": "medium",
             "tags": ["ops", "ansible", "converge", "digest", host],
             "brief": ("Scheduled converge-check (scripts/ops/"
-                      "converge-check.py, OPS-1675 phase 1) ran the safe "
+                      "converge-check.py, OPS-1675) ran the safe "
                       "converge playbooks with --check --diff and found "
                       "pending changes. Each comment lists the playbook, "
                       "the would-change tasks, diff excerpts and the "
-                      "exact apply command. No auto-apply — apply is a "
-                      "human/agent decision; the card auto-closes when "
-                      "the host converges."),
+                      "exact apply command. Whitelisted-module drift "
+                      "auto-applies and re-verifies; everything else "
+                      "gets an advisory consultant verdict (OPS-1712) "
+                      "and stays for human review; the card "
+                      "auto-closes when the host converges."),
             "note": (f"{len(items)} converging playbook(s) pending on "
                      f"{host}: {names}. Generated by converge-check — "
                      f"do not dispatch."),
@@ -731,6 +1021,11 @@ def main() -> int:
               f"  changes={nchg}  {v['detail'][:100]}")
 
     ap_state = st.setdefault("apply", {})
+    cst = st.setdefault("consult", {})
+    cstats = st.setdefault("consult_stats",
+                           {"calls": 0, "agree": 0, "disagree": 0,
+                            "errors": 0})
+    consult_budget = [CONSULT_MAX_CALLS]   # paid calls per run, all hosts
     emit_path = _emit_fixtures_arg()
     review_rows: list[dict] = []
     for host, items in sorted(hosts.items()):
@@ -766,41 +1061,54 @@ def main() -> int:
                     v["apply_skip_reason"] = why
                     v["detail"] += f" [auto-apply skipped: {why}]"
                     continue
-                res = run_apply(v["pb_path"], host, v["apply_var"])
-                if res["rc"] != 0:
-                    _apply_fail(ap_state, pair,
-                                f"apply rc={res['rc']}")
-                    v["apply_skip_reason"] = f"apply failed rc={res['rc']}"
-                    sys.stderr.write(
-                        f"converge-check: apply {v['pb_path']}@{host} "
-                        f"rc={res['rc']}\n{res['out'][-1500:]}\n")
-                    apply_notes.append(
-                        f"- auto-apply FAILED {v['playbook']}@{host} "
-                        f"rc={res['rc']} — left on digest")
-                    continue
-                v2 = run_check(v["pb_path"], host, v["apply_var"])
-                if v2.get("status") == "clean":
-                    ap_state.get("failures", {}).pop(pair, None)
-                    actionable.remove(v)
-                    applied_ids.add(id(v))
-                    apply_notes.append(
-                        f"- auto-applied {v['playbook']}@{host} — "
-                        f"verified clean ({', '.join(mods)})")
-                else:
-                    _apply_fail(ap_state, pair,
-                                f"drift remains after apply "
-                                f"(recheck={v2.get('status')})")
-                    v["apply_skip_reason"] = (
-                        f"drift remains after apply "
-                        f"(recheck={v2.get('status')})")
-                    v["detail"] += (" [auto-apply ran; drift remains — "
-                                    "see journal]")
-                    apply_notes.append(
-                        f"- auto-applied {v['playbook']}@{host} but "
-                        f"drift remains (recheck={v2.get('status')})")
+                _apply_and_recheck(v, host, ap_state, apply_notes,
+                                   actionable, applied_ids,
+                                   "auto-apply", "auto-applied", mods)
         elif AUTO_APPLY and yaml is None:
             sys.stderr.write("converge-check: pyyaml missing — "
                              "auto-apply disabled this run\n")
+
+        # ---- phase 3: consultant lane -------------------------------
+        # Advisory verdicts on drift that failed classify_apply. The
+        # deterministic policy is unchanged — consult only annotates.
+        consult_lines: list = []
+        consult_posts: list = []
+        if CONSULT:
+            consult_lines, consult_posts = run_consults(
+                host, actionable, ts, cst, cstats, consult_budget)
+            for n in consult_lines:
+                print(f"  {host}: consult{n}")
+
+        # phase 3b (opt-in): a confident consult 'answer' may apply
+        # whitelisted-adjacent drift only. Circuit-broken pairs never
+        # re-enter through the consultant; CONVERGE_AUTO_APPLY=0 keeps
+        # the whole run report-only.
+        if CONSULT_APPLY and AUTO_APPLY and yaml is not None:
+            suspended = ap_state.get("suspended", {})
+            for v in list(actionable):
+                if v.get("status") != "drift":
+                    continue
+                if (v.get("consult") or {}).get("verdict") != "answer":
+                    continue
+                pair = f"{v['pb_path']}@{host}"
+                if pair in suspended:
+                    continue
+                ok, why = consult_apply_safe(
+                    v, playbook_module_map(v["pb_path"]))
+                if not ok:
+                    apply_notes.append(
+                        f"- consult-apply blocked "
+                        f"{v['playbook']}@{host}: {why}")
+                    continue
+                _apply_and_recheck(v, host, ap_state, apply_notes,
+                                   actionable, applied_ids,
+                                   "consult-apply", "consult-applied")
+        elif CONSULT_APPLY and yaml is None:
+            sys.stderr.write("converge-check: pyyaml missing — "
+                             "consult-apply disabled this run\n")
+        elif CONSULT_APPLY and not AUTO_APPLY:
+            sys.stderr.write("converge-check: CONVERGE_AUTO_APPLY=0 — "
+                             "consult-apply disabled this run\n")
 
         # consultant fixture rows — every drift verdict, labelled by the
         # deterministic policy outcome (applied -> answer, else escalate)
@@ -846,6 +1154,15 @@ def main() -> int:
             comment(card_id,
                     f"[converge-check {ts}] auto-apply results on {host}:\n"
                     + "\n".join(apply_notes))
+        if consult_lines:
+            head = (f"[converge-check {ts}] consultant verdicts on "
+                    f"{host} (advisory — deterministic policy "
+                    f"unchanged; totals {cstats['calls']} calls / "
+                    f"{cstats['agree']} agree / {cstats['disagree']} "
+                    f"disagree / {cstats['errors']} errors):")
+            if comment(card_id, head + "\n" + "\n".join(consult_lines)):
+                for rec in consult_posts:
+                    rec["posted"] = ts
         if sig != hs.get("signature", ""):
             comment(card_id, digest_comment(host, actionable, ts))
             hs["signature"] = sig

@@ -10,6 +10,8 @@ playbook@host pair after APPLY_MAX_FAILURES consecutive failures.
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -277,6 +279,233 @@ class FixtureExportTests(unittest.TestCase):
             out.write_text(out.read_text() + "not-json\n")
             w, s = mod.emit_fixture_rows(out, [row_a])
             self.assertEqual((w, s), (0, 1))
+
+
+class ConsultLaneTests(unittest.TestCase):
+    """Phase-3 consultant lane (OPS-1712): advisory verdicts on drift
+    that failed classify_apply. Pins the safety contract — verdicts
+    never apply by default, consult-apply is whitelisted-adjacent only,
+    and MANUAL_PATTERNS/secrets/credentials can never consult-apply."""
+
+    def setUp(self):
+        mod._PB_MAPS.clear()
+        self.pmap = {
+            "fetch task": [("get_url", {"url": "https://x/f",
+                                        "checksum": "sha256:abc"})],
+            "fetch nocsum": [("get_url", {"url": "https://x/f"})],
+            "restart task": [("systemd",
+                              {"name": "x.service",
+                               "state": "restarted"})],
+            "svc restart": [("service",
+                             {"name": "x.service",
+                              "state": "reloaded"})],
+            "mask task": [("systemd", {"name": "x", "masked": True})],
+            "pkg latest": [("apt", {"state": "latest"})],
+            "cmd task": [("command", "systemctl restart x")],
+            "copy task": [("ansible.builtin.copy", {"dest": "/a"})],
+        }
+
+    def _v(self, task="cmd task", diffs=None, **kw):
+        v = _drift([_change(task, diffs if diffs is not None else [])])
+        v.update({"pb_path": "playbooks/x.yml", "playbook": "x.yml",
+                  "apply_var": "v_apply"})
+        v.update(kw)
+        return v
+
+    # ---- verdict parsing / prompt ------------------------------------
+    def test_parse_verdict_first_word(self):
+        self.assertEqual(mod.parse_consult_verdict(
+            "answer — routine file converge"), ("answer",
+                                                "routine file converge"))
+        self.assertEqual(mod.parse_consult_verdict(
+            "Escalate: touches secrets")[0], "escalate")
+        self.assertEqual(mod.parse_consult_verdict("")[0], "error")
+        self.assertEqual(mod.parse_consult_verdict(
+            "I think maybe answer")[0], "error")
+
+    def test_prompt_is_evidence_only(self):
+        v = self._v(apply_skip_reason="module command not whitelisted")
+        text = mod.consult_prompt(v, "h")
+        self.assertIn("cmd task", text)
+        self.assertIn("ansible-run.sh", text)   # human fix command
+        for leak in ("not whitelisted", "auto-apply skipped",
+                     "suspended:", "apply failed rc"):
+            self.assertNotIn(leak, text)
+
+    def test_model_routing_manual_flags(self):
+        flagged = self._v(diffs=["--- /etc/sudoers.d/x\n+++ b\n+y"])
+        plain = self._v()
+        with mock.patch.object(mod, "CONSULT_MODEL", "consult-flash"), \
+                mock.patch.object(mod, "CONSULT_MODEL_MANUAL",
+                                  "consult-pro"):
+            self.assertEqual(mod.consult_model_for(flagged),
+                             "consult-pro")
+            self.assertEqual(mod.consult_model_for(plain),
+                             "consult-flash")
+
+    def test_endpoint_normalizes_v1_suffix(self):
+        with mock.patch.dict(os.environ,
+                             {"LITELLM_URL":
+                              "http://gw:4000/v1"}):
+            self.assertEqual(mod.consult_endpoint(),
+                             "http://gw:4000/v1/chat/completions")
+        with mock.patch.dict(os.environ,
+                             {"LITELLM_URL": "http://gw:4000/"}):
+            self.assertEqual(mod.consult_endpoint(),
+                             "http://gw:4000/v1/chat/completions")
+
+    @mock.patch("urllib.request.urlopen")
+    def test_ask_consult_success_and_error(self, mock_urlopen):
+        resp = mock.MagicMock()
+        resp.read.return_value = json.dumps({"choices": [
+            {"message": {"content": "escalate — secrets env"}}]
+        }).encode()
+        resp.__enter__ = lambda s: s
+        resp.__exit__ = lambda *a: False
+        mock_urlopen.return_value = resp
+        out = mod.ask_consult("consult-flash", "p")
+        self.assertEqual(out["verdict"], "escalate")
+        self.assertIn("secrets", out["reason"])
+        mock_urlopen.side_effect = Exception("boom")
+        out = mod.ask_consult("consult-flash", "p")
+        self.assertEqual(out["verdict"], "error")
+
+    # ---- consult_apply_safe ------------------------------------------
+    def test_adjacent_get_url_checksum_ok(self):
+        v = self._v("fetch task",
+                    apply_skip_reason="module get_url not whitelisted")
+        ok, why = mod.consult_apply_safe(v, self.pmap)
+        self.assertTrue(ok, why)
+
+    def test_adjacent_get_url_no_checksum_blocked(self):
+        v = self._v("fetch nocsum",
+                    apply_skip_reason="module get_url not whitelisted")
+        ok, why = mod.consult_apply_safe(v, self.pmap)
+        self.assertFalse(ok)
+        self.assertIn("not consult-adjacent", why)
+
+    def test_adjacent_restart_ok_unsafe_blocked(self):
+        for task, expect in (("restart task", True),
+                             ("svc restart", True),
+                             ("mask task", False),
+                             ("pkg latest", False),
+                             ("cmd task", False)):
+            v = self._v(task, apply_skip_reason="x")
+            ok, why = mod.consult_apply_safe(v, self.pmap)
+            self.assertEqual(ok, expect, f"{task}: {why}")
+
+    def test_consult_apply_hard_blocks(self):
+        # manual-pattern flags — even with adjacent modules
+        v = self._v("fetch task",
+                    diffs=["--- /etc/NetworkManager/x.nmconnection\n"
+                           "+++ b\n+y"],
+                    apply_skip_reason="manual-pattern")
+        self.assertFalse(mod.consult_apply_safe(v, self.pmap)[0])
+        # secrets env path in diff text
+        v = self._v("copy task",
+                    diffs=["--- a/home/x/.config/secrets/a.env\n"
+                           "+++ b\n+y"],
+                    apply_skip_reason="manual-pattern")
+        self.assertFalse(mod.consult_apply_safe(v, self.pmap)[0])
+        # circuit breaker skip reasons never re-enter via consult
+        for skip in ("suspended: 2 consecutive apply failures — x",
+                     "apply failed rc=2",
+                     "drift remains after apply (recheck=drift)"):
+            v = self._v("fetch task", apply_skip_reason=skip)
+            ok, why = mod.consult_apply_safe(v, self.pmap)
+            self.assertFalse(ok, skip)
+            self.assertIn("breaker", why)
+        # unmapped task + change cap
+        v = self._v("mystery task", apply_skip_reason="unmapped")
+        self.assertFalse(mod.consult_apply_safe(v, self.pmap)[0])
+        v = self._v(apply_skip_reason="x")
+        v["changes"] = [_change("fetch task")
+                        for _ in range(mod.APPLY_MAX_CHANGES + 1)]
+        self.assertFalse(mod.consult_apply_safe(v, self.pmap)[0])
+        # non-drift never consult-applies
+        v = self._v("fetch task", status="error")
+        self.assertFalse(mod.consult_apply_safe(v, self.pmap)[0])
+
+    # ---- run_consults caching / budget / stats ------------------------
+    def _consult_state(self):
+        return {}, {"calls": 0, "agree": 0, "disagree": 0, "errors": 0}
+
+    @mock.patch.object(mod, "ask_consult")
+    def test_run_consults_caches_and_counts(self, mock_ask):
+        mock_ask.return_value = {"verdict": "escalate",
+                                 "reason": "needs human",
+                                 "model": "consult-flash"}
+        cst, cstats = self._consult_state()
+        v = self._v(apply_skip_reason="module command not whitelisted")
+        lines, posts = mod.run_consults(
+            "h", [v], "ts", cst, cstats, [8])
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(len(posts), 1)
+        self.assertEqual(cstats["calls"], 1)
+        self.assertEqual(cstats["agree"], 1)   # escalate == policy
+        fp = mod._consult_fp(v, "h")
+        self.assertIn(fp, cst)
+        # second run: cached — no new call, no new line (posted marked)
+        posts[0]["posted"] = "ts"
+        mock_ask.reset_mock()
+        lines2, posts2 = mod.run_consults(
+            "h", [v], "ts2", cst, cstats, [8])
+        self.assertEqual((lines2, posts2), ([], []))
+        mock_ask.assert_not_called()
+        self.assertEqual(cstats["calls"], 1)
+
+    @mock.patch.object(mod, "ask_consult")
+    def test_run_consults_disagree_and_errors(self, mock_ask):
+        cst, cstats = self._consult_state()
+        va = self._v("fetch task", apply_skip_reason="x")
+        vb = self._v("cmd task", apply_skip_reason="x")
+        vc = self._v("mask task", apply_skip_reason="x")
+        # same task names needed for distinct fps — rebuild properly
+        va["playbook"] = "a.yml"; va["pb_path"] = "playbooks/a.yml"
+        vb["playbook"] = "b.yml"; vb["pb_path"] = "playbooks/b.yml"
+        vc["playbook"] = "c.yml"; vc["pb_path"] = "playbooks/c.yml"
+        mock_ask.side_effect = [
+            {"verdict": "answer", "reason": "looks routine",
+             "model": "consult-flash"},
+            {"verdict": "error", "reason": "timeout",
+             "model": "consult-flash"},
+            {"verdict": "escalate", "reason": "masked unit",
+             "model": "consult-flash"},
+        ]
+        lines, posts = mod.run_consults(
+            "h", [va, vb, vc], "ts", cst, cstats, [8])
+        self.assertEqual(cstats["disagree"], 1)
+        self.assertEqual(cstats["errors"], 1)
+        self.assertEqual(cstats["agree"], 1)
+        self.assertEqual(len(posts), 2)      # answer + escalate post
+        # error verdict (vb) is NOT cached — retried next run;
+        # successful verdicts (va, vc) are
+        self.assertNotIn(mod._consult_fp(vb, "h"), cst)
+        self.assertIn(mod._consult_fp(va, "h"), cst)
+        self.assertIn(mod._consult_fp(vc, "h"), cst)
+
+    @mock.patch.object(mod, "ask_consult")
+    def test_run_consults_budget_cap(self, mock_ask):
+        mock_ask.return_value = {"verdict": "escalate", "reason": "r",
+                                 "model": "m"}
+        cst, cstats = self._consult_state()
+        vs = []
+        for i in range(3):
+            v = self._v("cmd task", apply_skip_reason="x")
+            v["playbook"] = f"p{i}.yml"
+            v["pb_path"] = f"playbooks/p{i}.yml"
+            vs.append(v)
+        lines, posts = mod.run_consults("h", vs, "ts", cst, cstats, [2])
+        self.assertEqual(mock_ask.call_count, 2)
+        self.assertEqual(cstats["calls"], 2)
+        self.assertEqual(vs[2]["consult"]["verdict"], "skipped")
+
+    def test_consult_eligible_drift_only(self):
+        self.assertTrue(mod.consult_eligible(_drift([_change("t")])))
+        for st in ("clean", "error", "unreachable"):
+            v = _drift([_change("t")])
+            v["status"] = st
+            self.assertFalse(mod.consult_eligible(v), st)
 
 
 if __name__ == "__main__":
