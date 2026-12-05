@@ -1,7 +1,7 @@
 id: jobs-render-drift-gate-wiring
 title: Wire ssot.jobs.yml->units drift check into audit path (verify gap first; may already be covered)
 column: doing
-updated: 2026-12-05 14:48
+updated: 2026-12-05 14:51
 brief: 'Follow-up to OPS-1803: check whether render-jobs/unit drift is already audited (audit-fleet-services AUD-1673
   merge may cover it); wire a phase-N check only if a real gap exists.'
 priority: medium
@@ -68,5 +68,11 @@ comms:
     is LOCAL-ONLY (writes ~/.config/systemd/user of the hos; Rendered units (ssot.jobs.yml -> systemd user) need
     BOTH the SSOT job removed an; [adhoc-timer-fleet-codify] primer injected 8 lesson(s): [runner-auto-con01] ANSI;
     idc02''s kanban-dispatch.service was a linked unit running a s'
+- at: 2026-12-05 14:51
+  from: devin
+  text: 'gap verified: ci-standard.sh gate.jobs-render is manual-only (not scheduled); audit-fleet-services/AUD-1673
+    covers presence+active-state of job-derived expected_services but NOT unit content (OnCalendar/ExecStart), orphan
+    rendered files, or docs/ssot/generated catalog freshness. building scripts/ops/jobs-render-drift.py as phase-1
+    of ansible-audit-board.sh'
 claim:
   since: 2026-12-05 14:47
