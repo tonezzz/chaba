@@ -1,7 +1,7 @@
 id: litellm-liveliness-watchdog
 title: LiteLLM liveliness watchdog — :4000 wedge went silent >1h (OPS-1808)
 column: doing
-updated: 2026-12-05 15:58
+updated: 2026-12-05 15:59
 brief: 'OPS-1808: litellm gateway on idc03 accepted TCP but served zero requests for ~65min; detected only when
   embed-lane-news timed out. A 5-min /health/liveliness probe timer would catch this class immediately.'
 priority: medium
@@ -56,6 +56,11 @@ comms:
     [resolved] mn01 venv probe failed bec; systemd_service tasks and notified handlers both fail in --check on a
     host where; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0; [job-auto-health-idc03]
     [job-health-sweep] 8 NEW failures on '
+- at: 2026-12-05 15:59
+  from: devin
+  text: dispatch started — writing scripts/litellm/liveliness-watchdog.py + ssot.jobs.yml entry (idc03, 5min, timeout
+    2m); will re-render systemd/generated + jobs catalog; auto-remediation will be raised as a board request, not
+    implemented
 action:
   type: dispatch
   status: running
