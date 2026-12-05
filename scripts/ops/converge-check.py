@@ -110,6 +110,18 @@ CONVERGES = [
     ("playbooks/tony-omen-base.yml", "tony-omen", "tony_omen_base_apply"),
     ("playbooks/tony-omen-services.yml", "tony-omen",
      "tony_omen_services_apply"),
+    # tony-omen-user-services.yml converges the user-level LLM unit
+    # files + podman quadlets (ollama, gpu-llama-worker, voice-miniapp,
+    # ha-live, opencode-serve, jev decision units, gemini-ollama-proxy,
+    # openjev-student). Copy-only + daemon-reload + enable — never
+    # restarts running services. Codified 2026-12-05.
+    ("playbooks/tony-omen-user-services.yml", "tony-omen",
+     "tony_omen_user_services_apply"),
+    # idc02-jev-services.yml converges the Jev decision-layer user
+    # units on idc02 (jevos, open-jev, jev-retrain pair). Copy-only +
+    # daemon-reload + enable — never restarts. Codified 2026-12-05.
+    ("playbooks/idc02-jev-services.yml", "idc02",
+     "idc02_jev_services_apply"),
     ("playbooks/tony-dell-base.yml", "tony-dell", "tony_dell_base_apply"),
     ("playbooks/idc03-base.yml", "idc03", "idc03_base_apply"),
     ("playbooks/idc02-base.yml", "idc02", "idc02_base_apply"),

@@ -14,7 +14,10 @@
 #
 # Default run is a read-only report (check mode safe). Converge needs:
 #   ansible-playbook playbooks/idc02-jev-services.yml --limit idc02 \
-#     -e idc02_jev_services_apply=true -e card_id=<card>
+#     -e idc02_jev_services_apply=true
+# (same gate shape as tony-omen-services.yml — apply var + --limit scope;
+# registered in scripts/ops/converge-check.py CONVERGES for daily
+# drift detection + auto-apply.)
 # Enablement only — running services are NOT restarted on converge.
 # jev-retrain.service is `static` (timer-triggered oneshot) so only the
 # timer is enabled.
@@ -39,16 +42,15 @@
       - jev-retrain.timer
 
   tasks:
-    - name: Require explicit approval and traceability for a real run
+    - name: Scope guard — apply requires --limit idc02
       ansible.builtin.assert:
         that:
-          - idc02_jev_services_apply | bool
-          - card_id is defined and card_id | length > 0
+          - inventory_hostname == 'idc02'
+          - (not (idc02_jev_services_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
         fail_msg: >-
-          PREVIEW only. Re-run with -e idc02_jev_services_apply=true
-          and -e card_id=<card> to install unit files and enable units.
-      when: not ansible_check_mode
-      tags: [always]
+          Scope with --limit idc02; apply additionally requires
+          -e idc02_jev_services_apply=true.
 
     - name: Install Jev user unit files
       ansible.builtin.copy:
