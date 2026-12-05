@@ -1,0 +1,162 @@
+---
+# systemd-governance.yml — deploy declared CPUWeight/IOWeight drop-ins.
+#
+# Incident class 2026-12-03/04 (OPS-1726, generalizes OPS-1654): idc03
+# CPU saturation starved mddb-ops writes; the fix was manual
+# 99-cpu-{priority,deprioritize}.conf drop-ins — host-local, lost on
+# rebuild. This playbook renders docs/ssot/infrastructure/
+# ssot.systemd-governance.yml via scripts/systemd-governance.py and
+# converges ~/.config/systemd/user/<unit>.service.d/ (user scope) and
+# /etc/systemd/system/<unit>.service.d/ (system_units, become) to match.
+#
+# Scope is deliberately narrow: CPUWeight/IOWeight (+ optional
+# memory_max/oom_preference if a class ever declares them). MemoryMax
+# stays owned by 60-idc03-memory.conf / unit.control set-property
+# drop-ins — this playbook never writes memory caps.
+#
+# Report vs apply: default run only renders the plan (read-only).
+# Mutations need -e systemd_governance_apply=true; converge-check runs
+# --check --diff with the var set, so drift shows without writing.
+# .d/ paths trip converge-check MANUAL_PATTERNS — auto-apply stays
+# blocked, drop-in changes get human review by design.
+#
+# Usage (from ansible/, controller = tony-dell):
+#   ansible-playbook playbooks/systemd-governance.yml --check --diff \
+#     --limit idc03 -e systemd_governance_apply=true
+#   scripts/ansible-run.sh playbooks/systemd-governance.yml \
+#     --limit idc03 -e systemd_governance_apply=true
+# Rollback: delete the rendered <dropin> files + daemon-reload; units
+# fall back to class defaults (CPUWeight=100).
+
+- name: systemd resource governance — CPU/IO weight drop-ins
+  hosts: systemd_governed
+  gather_facts: false
+  become: false
+
+  vars:
+    systemd_governance_apply: false
+    gov_renderer: "{{ playbook_dir }}/../../scripts/systemd-governance.py"
+    gov_plan_raw: >-
+      {{ lookup('pipe', 'python3 ' ~ gov_renderer ~ ' --host '
+         ~ inventory_hostname) | from_json }}
+
+  tasks:
+    - name: Skip hosts with no governance declaration
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: not in ssot.systemd-governance.yml — skipped"
+      when: gov_plan_raw | length == 0
+
+    - name: Nothing declared for this host
+      ansible.builtin.meta: end_host
+      when: gov_plan_raw | length == 0
+
+    # Only manage drop-ins for units the manager actually knows —
+    # list-unit-files (not a ~/.config file stat) because podman
+    # quadlets generate their .service under /run/user/*/systemd/
+    # generator/ with no file at ~/.config/systemd/user/<unit>.service.
+    # Drop-ins still apply to generated units (same mechanism as
+    # `systemctl --user edit`). Units installed later pick up their
+    # drop-in on the next governance converge.
+    - name: List user unit files
+      ansible.builtin.command: systemctl --user list-unit-files --type=service --no-legend --plain
+      register: gov_user_unit_files
+      changed_when: false
+      failed_when: false
+      # Read-only census MUST run under --check or converge-check's
+      # --check --diff sees an empty unit list and reports false clean.
+      check_mode: false
+
+    - name: List system unit files
+      ansible.builtin.command: systemctl list-unit-files --type=service --no-legend --plain
+      register: gov_system_unit_files
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Collect known unit names per scope
+      ansible.builtin.set_fact:
+        gov_user_names: >-
+          {{ (gov_user_unit_files.stdout_lines | default([]))
+             | map('split') | map('first') | list }}
+        gov_system_names: >-
+          {{ (gov_system_unit_files.stdout_lines | default([]))
+             | map('split') | map('first') | list }}
+
+    # The scope-filtered lists are inlined into each task/when below —
+    # set_fact stores an empty list as the string "[]" which both breaks
+    # map()/loop resolution and defeats `| length > 0` guards (len 2).
+    - name: User-scope drop-ins
+      when: >-
+        systemd_governance_apply | bool
+        and (gov_plan_raw | selectattr('scope', 'equalto', 'user')
+             | selectattr('unit', 'in', gov_user_names)
+             | list | length) > 0
+      block:
+        - name: Ensure user drop-in directories exist
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: directory
+            owner: "{{ ansible_user }}"
+            group: "{{ ansible_user }}"
+            mode: '0755'
+          loop: >-
+            {{ gov_plan_raw | selectattr('scope', 'equalto', 'user')
+               | selectattr('unit', 'in', gov_user_names)
+               | map(attribute='dir') | unique | list }}
+
+        - name: Write user-scope governance drop-ins
+          ansible.builtin.copy:
+            content: "{{ item.content }}"
+            dest: "{{ item.path }}"
+            owner: "{{ ansible_user }}"
+            group: "{{ ansible_user }}"
+            mode: '0644'
+          loop: >-
+            {{ gov_plan_raw | selectattr('scope', 'equalto', 'user')
+               | selectattr('unit', 'in', gov_user_names) | list }}
+          register: gov_user_write
+          notify: Reload user systemd
+
+    - name: System-scope drop-ins
+      when: >-
+        systemd_governance_apply | bool
+        and (gov_plan_raw | selectattr('scope', 'equalto', 'system')
+             | selectattr('unit', 'in', gov_system_names)
+             | list | length) > 0
+      block:
+        - name: Ensure system drop-in directories exist
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: directory
+            owner: root
+            group: root
+            mode: '0755'
+          loop: >-
+            {{ gov_plan_raw | selectattr('scope', 'equalto', 'system')
+               | selectattr('unit', 'in', gov_system_names)
+               | map(attribute='dir') | unique | list }}
+          become: true
+
+        - name: Write system-scope governance drop-ins
+          ansible.builtin.copy:
+            content: "{{ item.content }}"
+            dest: "{{ item.path }}"
+            owner: root
+            group: root
+            mode: '0644'
+          loop: >-
+            {{ gov_plan_raw | selectattr('scope', 'equalto', 'system')
+               | selectattr('unit', 'in', gov_system_names) | list }}
+          become: true
+          register: gov_system_write
+          notify: Reload system systemd
+
+  handlers:
+    - name: Reload user systemd
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: true
+
+    - name: Reload system systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+      become: true

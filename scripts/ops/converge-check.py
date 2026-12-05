@@ -118,6 +118,25 @@ CONVERGES = [
     ("playbooks/ollama-models.yml", "tony-dell", "ollama_models_apply"),
     ("playbooks/ollama-models.yml", "tony-omen", "ollama_models_apply"),
     ("playbooks/ollama-models.yml", "kk-mac", "ollama_models_apply"),
+    # systemd-governance.yml converges declared CPUWeight/IOWeight
+    # drop-ins (ssot.systemd-governance.yml via scripts/
+    # systemd-governance.py). Drop-in diffs always trip the .d/
+    # MANUAL_PATTERNS flag — drift is detected here but auto-apply
+    # stays blocked pending human review (deliberate).
+    ("playbooks/systemd-governance.yml", "idc03",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "idc02",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "con01",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "tony-omen",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "tony-dell",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "mn01",
+     "systemd_governance_apply"),
+    ("playbooks/systemd-governance.yml", "tony-macbook",
+     "systemd_governance_apply"),
 ]
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these
