@@ -103,12 +103,19 @@ def render_service(j, man):
     cp = j.get("condition_path")
     for p in ([cp] if isinstance(cp, str) else (cp or [])):
         lines.append(f"ConditionPathExists={esc(p)}")
+    for f in ("after", "wants"):
+        v = j.get(f)
+        if v:
+            vals = v if isinstance(v, list) else str(v).split()
+            lines.append(f"{f.capitalize()}={' '.join(esc(x) for x in vals)}")
     lines += [
         "",
         "[Service]",
         "Type=oneshot",
         f"TimeoutStartSec={dur_s(j.get('timeout', '5m'))}",
     ]
+    if j.get("nice") is not None:
+        lines.append(f"Nice={j['nice']}")
     # podman stale-name preclean — parity with job-dispatcher.run_job: a
     # timeout-killed `podman run` can orphan the named container and every
     # later run then exits 125 on the name conflict (OPS-0531). The '-'

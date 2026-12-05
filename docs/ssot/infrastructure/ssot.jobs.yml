@@ -50,6 +50,8 @@ conventions:
     never fails the chaba-jobs.service tick. true = the tick exits nonzero
     when this job fails (systemd failure). Promote sparingly.'
   env: inline KEY=value map -> Environment= lines (units) / process env (dispatcher).
+  after / wants: space-separated unit deps -> After=/Wants= in [Unit] (string or list).
+  nice: integer -> Nice= in [Service] (lower scheduling priority).
   result_record: 'Dispatcher jobs append {name, command, ok, exit_code, duration_ms, ts} to config.results per ssot.reports.yml
     conventions.
 
@@ -1958,6 +1960,178 @@ jobs:
     run found ~100 uncataloged timers fleet-wide (ada-* lanes on
     idc03/omen, chaba-* helpers on dell, dispatch-wt-clean,
     fleet-restic-backup, key-watch, or-key-watch, litellm-ledger...).'
+- id: chaba-board-render
+  name: Kanban board render sweep (60s — catches edits not made via the API)
+  host: idc03
+  dispatch: systemd
+  every: 1min
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/board-render-guard.py
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — was a
+    hand-installed unit pair; every:1min renders OnBootSec=1min +
+    OnUnitActiveSec=1min identical to live.'
+- id: chaba-lab-sweep
+  name: Kanban lab review sweep (weekly — nothing stales in Lab)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Mon *-*-* 09:00:00'
+  persistent: true
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/lab-review-sweep.py
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+- id: chaba-pub-outbox-drain
+  name: Board publication outbox drain (board-api owned sinks)
+  host: idc03
+  dispatch: systemd
+  every: 5min
+  persistent: true
+  timeout: 3m
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/pub-outbox-drain.py
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — live had
+    OnBootSec=2min, rendered every: gives OnBootSec=1min (trivial).'
+- id: kanban-dispatch
+  name: Kanban action drain (every 2 min)
+  host: idc03
+  dispatch: systemd
+  every: 2min
+  env:
+    JEV_LANE: '1'
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/kanban-dispatch.py
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — live had
+    OnBootSec=2min, rendered gives 1min; JEV_LANE=1 preserved via env.'
+- id: key-watch
+  name: key-watch — credential expiry/quota monitor every 6h + on boot
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 00,06,12,18:10:00'
+  persistent: true
+  timeout: 10m
+  after: network-online.target
+  wants: network-online.target
+  env:
+    PYTHONUNBUFFERED: '1'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/key-watch.py
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — live also
+    had OnBootSec=5min which render-jobs cannot express; Persistent
+    covers the missed-run case. Runs from exec checkout chaba/.'
+- id: litellm-ledger
+  name: Daily LiteLLM spend ledger to CMS (07:10 +07 — off the 05:55 bench chain)
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 07:10:00'
+  persistent: true
+  after: 'network-online.target litellm.service'
+  cwd: '%h/CascadeProjects/chaba'
+  env_file: '%h/.config/secrets/litellm-keys.env'
+  exec: /usr/bin/python3 scripts/litellm/daily-ledger.py --publish
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+- id: merge-sweep
+  name: Kanban merge-sweep (every ~15min — fetch dispatch branches off runners that cannot reach GitHub)
+  host: idc03
+  dispatch: systemd
+  every: 15min
+  persistent: true
+  nice: 10
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/merge-sweep.py
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — live had
+    OnBootSec=2min + AccuracySec=1min; rendered gives OnBootSec=1min
+    and default accuracy is already 1min, so no semantic loss.'
+- id: secrets-backup
+  name: Secrets env backup (nightly 03:00)
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 03:00:00'
+  persistent: true
+  timeout: 15m
+  exec: "%h/scripts/secrets-backup.sh"
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — live unit
+    had no Description; rendered adds the standard job marker.'
+- id: ops-health-report
+  name: Ops health report every 15min
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* *:0/15:00'
+  persistent: true
+  timeout: 2m
+  after: network-online.target
+  cwd: '%h/CascadeProjects/ada-voice'
+  env_file: '%h/.config/secrets/tony-ha/backend.env'
+  env:
+    MDDB_BASE_URL: 'http://100.102.134.91:11023/v1'
+    MDDB_CMS_URL: 'http://100.102.134.91:11027/v1'
+  exec: '%h/CascadeProjects/ada-voice/.venv/bin/python scripts/ops-health-report.py'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+- id: cam-wall-pull-vps
+  name: cam-wall thumbnail refresh — VPS lane (every 30s)
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* *:*:00/30'
+  persistent: true
+  timeout: 10m
+  env_file: '%h/.config/camwall.env'
+  exec: '%h/.venvs/camwall/bin/python3 %h/CascadeProjects/chaba/scripts/cam-wall/cam-wall-pull.py'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+- id: gemini-wallet-watch
+  name: Hourly Gemini paid-wallet watch
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* *:47:00'
+  persistent: true
+  exec: "%h/CascadeProjects/ada-voice/.venv/bin/python3 %h/CascadeProjects/chaba/scripts/ada/gemini-wallet-watch.py --env-file %h/.config/secrets/gemini-keys.env"
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — env file
+    is a CLI arg, kept in exec verbatim.'
+- id: news-flood
+  name: Hourly flood-news refresh
+  host: idc03
+  dispatch: systemd
+  on_calendar: hourly
+  persistent: true
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-flood-fetch.py
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+- id: obsidian-vault-backup
+  name: Nightly Obsidian vault backup
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 03:00:00'
+  persistent: true
+  timeout: 15m
+  exec: "%h/obsidian-vault-backup.sh"
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+- id: yomi-mddb-digest
+  name: Mirror Yomi digests to MDDB (15min after hourly export)
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*:15'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/podman run --rm --name yomi-mddb-digest -v /home/tony/CascadeProjects/chaba-tony-dell:/home/tony/CascadeProjects/chaba-tony-dell:Z -w /home/tony/CascadeProjects/chaba-tony-dell/scripts/yomi --network host --add-host postgre:100.102.134.91 --env-file /home/tony/.config/yomi/yomi-update-all.env docker.io/library/node:22-slim node digest-to-mddb.mjs
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — rendered
+    unit gains ExecStartPre podman rm -f yomi-mddb-digest (stale-name
+    preclean parity, OPS-0531).'
+- id: mddb-backup
+  name: MDDB nightly backup (native /v1/backup -> ~/mddb-backups)
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 02:30:00'
+  persistent: true
+  timeout: 15m
+  exec: '%h/mddb-backup.sh'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+- id: mddb-memory-standard
+  name: Ada memory standard check — every 6h
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 0,6,12,18:37:00'
+  persistent: true
+  timeout: 3m
+  after: 'network-online.target mddb.service'
+  cwd: '%h/CascadeProjects/chaba'
+  env_file: '%h/.config/secrets/tony-ha/backend.env'
+  exec: /usr/bin/python3 scripts/ada/memory-standard.py --notify
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
 - id: chaba-lessons-due
   name: Education due-review queue + index -> wiki Education:Due/Index + WP page
   host: idc03
