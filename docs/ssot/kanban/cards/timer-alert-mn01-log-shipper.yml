@@ -1,7 +1,7 @@
 id: timer-alert-mn01-log-shipper
 title: Timer log-shipper on mn01 failing
 column: done
-updated: 2026-12-04 21:07
+updated: 2026-12-05 10:36
 priority: high
 tags:
 - timer-alert
@@ -593,6 +593,29 @@ comms:
 - at: 2026-12-04 21:07
   from: tony
   text: closed by tony
+- at: 2026-12-05 10:36
+  from: devin
+  text: '### Card evidence: `log-shipper.service` on `mn01`
+
+    - **Status:** failed
+
+    - **Classification:** dependency-timeout (medium confidence)
+
+    - **Summary:** Dec 04 19:48:59 mn01 systemd[1506]: Failed to start log-shipper.service - Log shipper (local
+    journald -> MDDB host-logs) (job:log-shipper, rendered from ssot.jobs.yml — do not edit).
+
+    - **Checks:** 3/4 ok
+
+
+    | Check | Result | Detail |
+
+    |---|---|---|
+
+    | `systemd_status` | fail | rc=3 |
+
+    | `journal_tail` | ok | 200 lines captured |
+
+    | `timer_info` | ok | 0 t'
 action:
   status: done
 spec: Investigate the timeout failure of `log-shipper.service` on host mn01 by checking the systemd journal via
