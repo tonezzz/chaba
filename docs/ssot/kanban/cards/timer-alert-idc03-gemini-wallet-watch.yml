@@ -1,7 +1,7 @@
 id: timer-alert-idc03-gemini-wallet-watch
 title: Timer gemini-wallet-watch on idc03 failing
 column: backlog
-updated: 2026-12-03 14:27
+updated: 2026-12-05 11:31
 priority: high
 tags:
 - timer-alert
@@ -306,6 +306,26 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-03 13:47) of `gemini-wallet-watch.service` on `idc03` result=exit-code
     — investigate journal: `journalctl --user -u gemini-wallet-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-05 11:31
+  from: devin
+  text: '### Card evidence: `gemini-wallet-watch.service` on `idc03`
+
+    - **Status:** failed
+
+    - **Classification:** dependency-timeout (medium confidence)
+
+    - **Summary:** Dec 05 10:47:00 idc03 systemd[900]: Failed to start gemini-wallet-watch.service - Gemini paid-wallet
+    watch — notify households on depletion. | systemd: Result=exit-code ExecMainStatus=1 ExecMainCode=1; no strong
+    error pattern matched in journal
+
+    - **Checks:** 2/4 ok
+
+
+    | Check | Result | Detail |
+
+    |---|---|---|
+
+    | `systemd_status` | fail | rc=3 |'
 action:
   status: done
 spec: Investigate the failure of `gemini-wallet-watch.service` on host idc03 by checking the user journal (`journalctl
