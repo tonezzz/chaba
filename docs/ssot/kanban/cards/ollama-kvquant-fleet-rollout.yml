@@ -1,0 +1,49 @@
+id: ollama-kvquant-fleet-rollout
+title: Roll OLLAMA_FLASH_ATTENTION + KV_CACHE_TYPE=q8_0 to idc02, tony-dell, tony-omen
+column: backlog
+updated: 2026-12-05 09:46
+brief: KV-quant A/B on idc03 verdict KEEP (memory win, no decode regression). Extend the same env pair to the other
+  three ollama_hosts via ollama-tune.yml's gated apply, bench-gated per host.
+priority: medium
+tags:
+- ollama
+- ansible
+- infra
+spec: 'Context: SYS-1749 A/B on idc03 kept OLLAMA_FLASH_ATTENTION=1 + OLLAMA_KV_CACHE_TYPE=q8_0 — decode deltas
+  within contention noise, correctness verified, KV cache memory halved per slot. Report: docs/reports/ollama-kvquant-ab-idc03-2026-12-05.md
+  (PR #315). Playbook: ansible/playbooks/ollama-tune.yml already supports -e ollama_tune_kv_quant=true in apply
+  mode with per-host mechanics (idc02 quadlet, tony-dell system drop-in, omen user drop-in).
+
+
+  PER HOST (idc02, tony-dell, tony-omen — kk-mac EXCLUDED, LaunchDaemon+KK sudo, card OPS-1750):
+
+  1. Verify the playbook''s kv-quant REMOVE/revert path actually works BEFORE applying anywhere (flag was noted
+  unverified in SYS-1749) — dry-run or read the remove-kv-keys task carefully; if revert is broken, fix playbook
+  first in this card.
+
+  2. Baseline: one model-speed.py gen run + one embed smoke (bge-m3 or nomic — embed lane matters on this fleet)
+  per host. Use --max-load if BEN-1780 landed, else note loadavg in the comment.
+
+  3. Gated apply: scripts/ansible-run.sh playbooks/ollama-tune.yml --limit <host> -e ollama_tune_mode=apply -e ollama_tune_kv_quant=true
+  -e ollama_tune_approved=true -e card_id=ollama-kvquant-fleet-rollout
+
+  4. Verify env landed via the CORRECT mechanism per host (podman exec printenv for quadlets; systemctl --user/system
+  show + drop-in file for the others; /api/version sanity).
+
+  5. After-bench identical suite; compare decode tok/s. Revert that host''s flag if decode regresses materially
+  (>~20% beyond noise) or any request errors appear — omen is CPU-only so dequant cost is the real risk there; idc02/tony-dell
+  same. Embed smoke must pass regardless (embeddings don''t use KV cache but verify no regression).
+
+  6. Document keep/revert decision + numbers per host in card comment.
+
+
+  DONE WHEN: all 3 hosts have verified env state + after-bench numbers + explicit keep/revert per host; any playbook
+  fixes merged via PR; card comment has the comparison table.'
+action:
+  type: dispatch
+  executor: devin
+ref: OPS-1781
+comms:
+- at: 2026-12-05 09:46
+  from: tony
+  text: carded from Devin session — Tony approved dispatch (KV-quant fleet rollout)

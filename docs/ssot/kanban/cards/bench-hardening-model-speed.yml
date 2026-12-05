@@ -1,0 +1,51 @@
+id: bench-hardening-model-speed
+title: 'Bench hardening: server-side memory metrics + load-gate + apply-verify (BEN-1734 follow-up)'
+column: backlog
+updated: 2026-12-05 09:46
+brief: 'Three gaps exposed by the SYS-1749 KV-quant A/B: bench JSONs record client RSS (useless), runs are contention-dominated
+  with no load signal, and ollama-tune.yml skips verify in apply mode. Fix all three so the next A/B produces signal.'
+priority: medium
+tags:
+- bench
+- ollama
+- tooling
+- ansible
+spec: 'Follow-up to BEN-1734 + SYS-1749 (report: docs/reports/ollama-tune-2026-12-04.md, docs/reports/ollama-kvquant-ab-idc03-2026-12-05.md).
+  Three changes, one PR:
+
+
+  1. SERVER-SIDE MEMORY in scripts/bench/model-speed.py — the result JSON''s peak_rss_mb is the CLIENT process (37MB,
+  useless). Sample the ollama unit''s cgroup during each run instead: memory.current + memory.peak (and memory.swap.current
+  if cheap) from /sys/fs/cgroup or `systemctl --user show ollama.service`. idc03 runs rootless podman quadlet under
+  user tony (cgroup ~user-1000.slice/.../ollama.service); other hosts differ — resolve per host-tag or accept an
+  --mem-cgroup PATH override. Record as e.g. results[].server_mem_mb / summary.server_mem_peak_mb. If sampling is
+  impossible for a provider/host, record null — never fail the bench for it.
+
+
+  2. LOAD-GATE + CONTENTION STAMP — record loadavg (1/5/15) and MemAvailable/swap-used at run start into the JSON
+  (summary.contention). Add --max-load N flag: when 1-min loadavg > N, either refuse (exit 3 with message) or mark
+  every run "contention_exceeded": true — pick refuse-by-default with --allow-contended override, since a contended
+  A/B is worse than no A/B. Keep it simple; this is a bench tool not a scheduler.
+
+
+  3. ollama-tune.yml APPLY-MODE VERIFY — ansible/playbooks/ollama-tune.yml currently skips verify/assert tasks in
+  apply mode (found during SYS-1749: env had to be verified manually via podman exec printenv). Make apply run the
+  same env assertions post-restart (or emit an explicit ''MANUAL VERIFY REQUIRED: <commands>'' recap line if asserts
+  genuinely can''t run in apply). Prefer real asserts.
+
+
+  OUT OF SCOPE: model-speed.py parents[2] path fragility (separate small fix if touched anyway), KV-quant rollout
+  to other hosts (OPS-1781).
+
+
+  DONE WHEN: a model-speed.py run against idc03 produces JSON containing server_mem + contention fields; `ansible-run.sh
+  playbooks/ollama-tune.yml --check --diff` still clean; apply-mode run shows verify results (or explicit manual-verify
+  banner); PR merged; sample before/after JSON snippet in card comment.'
+action:
+  type: dispatch
+  executor: devin
+ref: BEN-1780
+comms:
+- at: 2026-12-05 09:46
+  from: tony
+  text: carded from Devin session — Tony approved dispatch (bench-hardening batch 1+2+3)
