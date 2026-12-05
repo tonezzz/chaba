@@ -1,7 +1,7 @@
 id: lesson-body-max-20000-silent-truncation-190549
 title: lesson BODY_MAX=20000 silent truncation — /lesson re-file loses lesson tails
 column: doing
-updated: 2026-12-05 07:35
+updated: 2026-12-05 07:44
 brief: 'board-api validate_event truncates ev.body to publication.BODY_MAX=20000; /lesson sends content html-escaped
   so any lesson whose escaped body >20000 chars is silently cut before the wiki write — permanent tail loss. Found
   2026-12-03: 6 large lessons truncated during a 165-lesson polish re-file; all restored via /wiki/page raw wikitext.
@@ -71,6 +71,13 @@ comms:
     body exactly 20000 ending mid-token, no MDDB mirror, no WP copy. Recovered rev 809 (last complete wikitext)
     via wiki API on idc03, reconstructed the rev6/7 tail (item 4 condensed from gate-eval findings + items 5-7/section4/evidence
     verbatim), restored via /wiki/page -> revid 10'
+- at: 2026-12-05 07:44
+  from: devin
+  text: 'DONE. Fix committed on dispatch branch (946b1be56db): DOC_KINDS=(lesson,report,news) get DOC_BODY_MAX=200000
+    with loud PubError->400 past it; /lesson meta.format=wikitext passthrough (verbatim MDDB mirror, wikitext Thai
+    append); lesson-add.py --format. 91 tests + selftest pass. Live repair: latent victim lesson-34d534c1f525 restored
+    — wiki revid 1098 body 26852 chars (revid 809 wikitext recovered via api.php on idc03; recommendations tail
+    rebuilt, item4 condensed from in-body gate-eval findings,'
 action:
   type: dispatch
   status: running
