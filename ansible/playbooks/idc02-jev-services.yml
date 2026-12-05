@@ -1,0 +1,95 @@
+---
+# idc02-jev-services.yml — codify the idc02 Jev decision-layer user units
+# (2026-12-05, same live-only-drift cleanup as tony-omen-user-services.yml).
+#
+# jevos.service was originally installed by the now-archived
+# idc03-swap-workload-reclaim.yml (relocated idc03 -> idc02, OPS-1511);
+# open-jev.service and the jev-retrain pair were hand-installed.
+# jev-retrain.service is currently FAILED (oneshot, last ran Sun
+# 2026-11-29 05:20 +07, exit 255) — codifying makes the state visible;
+# the playbook does NOT fix the retrain script itself.
+#
+# The 99-cpu-priority.conf drop-in on open-jev.service is owned by
+# systemd-governance.yml (ssot.systemd-governance.yml) — not duplicated.
+#
+# Default run is a read-only report (check mode safe). Converge needs:
+#   ansible-playbook playbooks/idc02-jev-services.yml --limit idc02 \
+#     -e idc02_jev_services_apply=true -e card_id=<card>
+# Enablement only — running services are NOT restarted on converge.
+# jev-retrain.service is `static` (timer-triggered oneshot) so only the
+# timer is enabled.
+
+- name: idc02 Jev services — converge unit files
+  hosts: idc02
+  gather_facts: false
+  become: false
+
+  vars:
+    idc02_jev_services_apply: false
+    jev_units_src: "{{ playbook_dir }}/../files/idc02/user-units"
+    jev_unit_dest: /home/tony/.config/systemd/user
+    jev_unit_files:
+      - jevos.service
+      - open-jev.service
+      - jev-retrain.service
+      - jev-retrain.timer
+    jev_unit_enable:
+      - jevos.service
+      - open-jev.service
+      - jev-retrain.timer
+
+  tasks:
+    - name: Require explicit approval and traceability for a real run
+      ansible.builtin.assert:
+        that:
+          - idc02_jev_services_apply | bool
+          - card_id is defined and card_id | length > 0
+        fail_msg: >-
+          PREVIEW only. Re-run with -e idc02_jev_services_apply=true
+          and -e card_id=<card> to install unit files and enable units.
+      when: not ansible_check_mode
+      tags: [always]
+
+    - name: Install Jev user unit files
+      ansible.builtin.copy:
+        src: "{{ jev_units_src }}/{{ item }}"
+        dest: "{{ jev_unit_dest }}/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      loop: "{{ jev_unit_files }}"
+      register: jev_unit_copies
+      tags: [units]
+
+    - name: Reload user systemd when files changed
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: >-
+        (jev_unit_copies.results | default([]) | selectattr('changed')
+         | list | length > 0)
+      tags: [units]
+
+    - name: Enable Jev units (apply only — never restart)
+      ansible.builtin.command: >-
+        systemctl --user enable {{ item }}
+      loop: "{{ jev_unit_enable }}"
+      changed_when: true
+      failed_when: false
+      when: idc02_jev_services_apply | bool
+      tags: [enable]
+
+    - name: Report unit state (read-only)
+      ansible.builtin.shell: |
+        systemctl --user is-enabled {{ item }} 2>/dev/null | tr -d '\n'
+        printf ' / '
+        systemctl --user is-active {{ item }} 2>/dev/null
+      loop: "{{ jev_unit_files }}"
+      register: jev_unit_state
+      changed_when: false
+      failed_when: false
+      tags: [report]
+
+    - name: Show unit state
+      ansible.builtin.debug:
+        msg: "{{ item.item }}: {{ item.stdout_lines | default([]) | join('') }}"
+      loop: "{{ jev_unit_state.results | default([]) }}"
+      tags: [report]

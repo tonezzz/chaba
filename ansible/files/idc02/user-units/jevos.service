@@ -1,0 +1,18 @@
+# Managed by chaba/ansible (idc03-swap-workload-reclaim.yml). Do not edit on host.
+# Relocated from idc03 2026-11-27 (OPS-1511). Bind on the tailnet IP
+# so every chaba host can reach it via JEVOS_URL, not just localhost.
+[Unit]
+Description=JevOS v5 OpenVINO /v1/systemone decision lane (idc02)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/tony/jev-bench/jev
+ExecStart=/home/tony/jev-bench/jev/jev serve --host 100.123.163.11 --port 8017 --threads 2
+Restart=on-failure
+RestartSec=5
+MemoryMax=2G
+MemorySwapMax=0
+
+[Install]
+WantedBy=default.target

@@ -3,21 +3,26 @@
 # tony-omen (card opencode-models-verify follow-up, 2026-12-05).
 #
 # These units were live-only drift: ollama, the gpu-llama-worker shim,
-# voice-miniapp, ha-live, opencode-serve, and the gemini-ollama-proxy
-# quadlet. gpu-llama-worker was originally installed by the now-archived
+# voice-miniapp, ha-live, opencode-serve, the gemini-ollama-proxy and
+# openjev-student quadlets, and the jev decision units (jev-student,
+# open-jev, open-jev-student, open-jev-leash, open-jev-reclaim).
+# gpu-llama-worker was originally installed by the now-archived
 # tony-omen-gpu-llama-worker.yml one-shot; this play makes the whole set
 # declarative and idempotent instead.
 #
-# Unit files live in ansible/files/tony-omen/user-units/; the podman
-# quadlet in ansible/files/tony-omen/containers/ (quadlets-only rule —
-# the .service for gemini-ollama-proxy is generator output, never copied).
+# Unit files live in ansible/files/tony-omen/user-units/; podman quadlets
+# in ansible/files/tony-omen/containers/ (quadlets-only rule — generated
+# .service files are never copied). The 99-cpu-priority.conf drop-ins are
+# owned by systemd-governance.yml and intentionally not duplicated here.
 #
 # Default run is a read-only report (check mode safe). Converge needs:
 #   ansible-playbook playbooks/tony-omen-user-services.yml --limit tony-omen \
 #     -e tony_omen_user_services_apply=true -e card_id=<card>
 # Enablement only — running services are NOT restarted on converge.
+# open-jev-leash.timer ships disabled on the host (leash is opt-in) and
+# static oneshot helpers are codified but never enabled.
 
-- name: tony-omen user LLM services — converge unit files + quadlet
+- name: tony-omen user LLM services — converge unit files + quadlets
   hosts: tony-omen
   gather_facts: false
   become: false
@@ -28,14 +33,41 @@
     omen_user_containers_src: "{{ playbook_dir }}/../files/tony-omen/containers"
     omen_user_unit_dest: /home/tony/.config/systemd/user
     omen_user_container_dest: /home/tony/.config/containers/systemd
-    omen_user_units:
+    omen_user_unit_files:
       - ollama.service
       - gpu-llama-worker.service
       - voice-miniapp.service
       - ha-live.service
       - opencode-serve.service
+      - jev-student.service
+      - open-jev.service
+      - open-jev-student.service
+      - open-jev-leash.service
+      - open-jev-leash.timer
+      - open-jev-reclaim.service
+      - open-jev-reclaim.timer
     omen_user_containers:
       - gemini-ollama-proxy.container
+      - openjev-student.container
+    # Units to `systemctl --user enable` on converge. Excludes static
+    # oneshot helpers (open-jev-leash.service, open-jev-reclaim.service),
+    # the intentionally-disabled leash timer, and generated quadlet
+    # services except gemini-ollama-proxy (enabled via its [Install]).
+    omen_user_enable:
+      - ollama.service
+      - gpu-llama-worker.service
+      - voice-miniapp.service
+      - ha-live.service
+      - opencode-serve.service
+      - jev-student.service
+      - open-jev.service
+      - open-jev-student.service
+      - open-jev-reclaim.timer
+      - gemini-ollama-proxy.service
+    omen_user_report: "{{
+      omen_user_unit_files
+      + ['gemini-ollama-proxy.service', 'openjev-student.service']
+      }}"
 
   tasks:
     - name: Require explicit approval and traceability for a real run
@@ -56,11 +88,11 @@
         owner: tony
         group: tony
         mode: "0644"
-      loop: "{{ omen_user_units }}"
+      loop: "{{ omen_user_unit_files }}"
       register: omen_unit_copies
       tags: [units]
 
-    - name: Install podman quadlet(s)
+    - name: Install podman quadlets
       ansible.builtin.copy:
         src: "{{ omen_user_containers_src }}/{{ item }}"
         dest: "{{ omen_user_container_dest }}/{{ item }}"
@@ -83,7 +115,7 @@
     - name: Enable user units (apply only — never restart)
       ansible.builtin.command: >-
         systemctl --user enable {{ item }}
-      loop: "{{ omen_user_units + ['gemini-ollama-proxy.service'] }}"
+      loop: "{{ omen_user_enable }}"
       changed_when: true
       failed_when: false
       when: tony_omen_user_services_apply | bool
@@ -94,7 +126,7 @@
         systemctl --user is-enabled {{ item }} 2>/dev/null | tr -d '\n'
         printf ' / '
         systemctl --user is-active {{ item }} 2>/dev/null
-      loop: "{{ omen_user_units + ['gemini-ollama-proxy.service'] }}"
+      loop: "{{ omen_user_report }}"
       register: omen_unit_state
       changed_when: false
       failed_when: false
