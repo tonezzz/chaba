@@ -1,7 +1,7 @@
 id: idc02-memory-swap-pressure-investigation
 title: 'Investigate idc02 memory/swap pressure: swap ~99% used, load ~10 sustained (read-only)'
-column: doing
-updated: 2026-12-05 14:50
+column: review
+updated: 2026-12-05 14:55
 brief: idc02 zram swap 8.1/8.2GB used, load ~10 sustained. Find top consumers, earlyoom verdict, root cause, recommendation.
   No mutations.
 priority: high
@@ -53,9 +53,11 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
+  result: 'exit=0 ge.licenses=MIT, org.opencontainers.image.title=github-mcp-server) | devin-task-25691205-144725-goal-explain-and-bound-idc02-s.service:
+    Consumed 23.671s CPU time over 3min 7.459s wall clock time, 971.5M memory peak, 364.6M memory swap peak.'
 ref: MEM-1812
 comms:
 - at: 2026-12-05 14:46
@@ -90,5 +92,30 @@ comms:
     + security-plan + archive-pack), mddb-embed 1.8G @60% CPU, ollama embed 228% CPU, jevos at its 2G memcg ceiling
     (kernel OOM-killed 10:39, now 1.95G). earlyoom healthy — fired once correctly 12:19 (SIGTERM 3.2G ansible).
     Swap drained monotonically 2.3G->61M free through the day. Dispatc'
+- at: 2026-12-05 14:55
+  from: tony-dell
+  text: 'finished (ok): exit=0 ge.licenses=MIT, org.opencontainers.image.title=github-mcp-server) | devin-task-25691205-144725-goal-explain-and-'
+- at: 2026-12-05 14:55
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-05 14:55
+  from: chaba
+  text: 'session-end checkpoint cee61eb8: 2 leftover file(s) committed'
+- at: 2026-12-05 14:55
+  from: chaba
+  text: banked 56 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-05 14:55
+  from: chaba
+  text: pushed dispatch/25691205-144725-goal-explain-and-bound-idc02-s to origin
+- at: 2026-12-05 14:55
+  from: chaba
+  text: "auto-merge not done: push: To github.com:tonezzz/chaba.git\n ! [rejected]                HEAD -> master
+    (fetch first)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint: Updates were rejected
+    because the remo — close will block until merged"
+- at: 2026-12-05 14:55
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-144725-goal-explain-and-bound-idc02-s,
+    branch dispatch/25691205-144725-goal-explain-and-bound-idc02-s'
 claim:
   since: 2026-12-05 14:46
+review_kind: verify
