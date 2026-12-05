@@ -1874,6 +1874,18 @@ hosts:
         expected_state: active
         critical: true
         note: deny-inbound + tailscale0 only
+      - name: earlyoom.service
+        type: service
+        scope: system
+        expected_state: active
+        critical: false
+        note: "Userspace OOM early-warning daemon — fleet-parity install
+          2026-12-05 (card idc03-earlyoom-parity / OPS-1782) via
+          ansible/playbooks/earlyoom-deploy.yml; EARLYOOM_ARGS='-r 3600'
+          in /etc/default/earlyoom. Victim selection rides the
+          idc03-memory-guard OOMScoreAdjust tiers (litellm/jevos/
+          runner-agent +500 sacrificial, mddb* negative protected) — no
+          --prefer/--avoid needed."
       - name: mddb.service
         type: service
         scope: user
