@@ -1,0 +1,58 @@
+id: timer-catalog-batch-2-codify-remaining-5-153127
+title: 'timer-catalog batch-2: codify remaining ~53 UNKNOWN fleet timers into ssot.jobs.yml'
+column: backlog
+updated: 2026-12-05 15:26
+priority: medium
+tags:
+- ansible
+- ssot
+- jobs
+- dispatch
+spec: 'TIMER-CATALOG BATCH-2 — follow-up to the batch-1 codification (2026-12-05, ~100 timers landed in ssot.jobs.yml).
+  A parallel dry-run of scripts/ops/timer-catalog-audit.py against master still shows ~53 UNKNOWN user timers fleet-wide.
+
+
+  REMAINING UNKNOWNS (verified 2026-12-05 ~15:30 +07):
+
+  - tony-omen (32): ada-gh-runs-watch, ada-memory-backup{,-mirror,-health,-rollup,-staleness{,-apply}}, ada-review-refresh,
+  apps-health-sync, audit-cast, cast-ha-panel, chaba-kb-audit, chaba-mn01-sync, chaba-report-feed, devin-cleanup,
+  devin-cli-summaries-prune, focus-dispatcher{,-overnight}, ha-fabric-cms, mcp-health-snapshot, mn-ha-dev-parity,
+  notebooklm-kb-sync, report-ai-edge, secrets-collect, ssh-canary, ssh-mesh-sync, ssot-mddb-sync, update-cam-frame,
+  wake-screens, wayback-save-gta, weaviate-index, weekly-digest
+
+  - tony-dell (13): chaba-cms-reflect, chaba-dell-health-agent, chaba-nag, chaba-report-watch, chaba-route-health,
+  chaba-services-regen, chaba-system-report, cms-h3-publish, devin-dispatch-prune, ha-auth-watch, ops-percussion,
+  tony-dell-mcp-health, tony-dell-monitor
+
+  - idc02 (4): cam-wall-pull-vps, cms-publish-site, mddb-backup, wp-backup-pull
+
+  - idc03 (3): ada-scenario-smoke, jevos-swap-reclaim, mddb-embed-probe
+
+  - mn01 (1): (see audit output tail)
+
+
+  METHOD (same as batch-1): for each UNKNOWN timer — systemctl --user cat <timer>+<service>, capture ExecStart/OnCalendar/Persistent/env/cwd;
+  compare against live cadence; add a job entry to docs/ssot/infrastructure/ssot.jobs.yml preserving live behavior
+  EXACTLY (note fields document any render-jobs expressiveness gaps, e.g. OnBootSec has no renderer equivalent —
+  Persistent covers it); render-jobs.py --host <h> --ids <ids> --install on the target host; verify timer active
+  + next-elapse sane. Some may legitimately belong in SCRIPT_INSTALLED (repo-script-installed infra, not ssot.jobs)
+  — classify per timer, don''t force job-ify what is intentionally script-owned; document the choice in the job
+  note or the script''s allowlist.
+
+
+  CONSTRAINTS: no behavior changes — codify live state verbatim; persistent:true where live had Persistent; env
+  vars preserved via job env: map; units that are .path/.socket triggered need the same treatment if found; report
+  per-host counts + any timers judged non-job via card comms.'
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+comms:
+- at: 2026-12-05 15:26
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-12-05 15:26
+  from: devin
+  text: card captured via board-api
+ref: OPS-1824
