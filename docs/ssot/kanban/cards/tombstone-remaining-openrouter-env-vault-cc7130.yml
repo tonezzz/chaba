@@ -1,0 +1,23 @@
+id: tombstone-remaining-openrouter-env-vault-cc7130
+title: Tombstone remaining openrouter.env vault slots (mn01, tony-macbook) + rotate-or-key store-3 stale
+column: backlog
+updated: 2026-12-05 07:41
+brief: 'Found during or-vault-dead-key-slots-idc02-idc03 (2026-12-05): mn01 vault openrouter.env holds sk-or-v1-25cd…ba3d
+  and tony-macbook holds sk-or-v1-e2ce…5528, both consumers=[] — same dormant-slot class as the idc02/idc03 …b810
+  tombstones. Also rotate-or-key.sh store-3 still targets idc03 mddb-gemini.env which no longer holds OPENROUTER_API_KEY
+  (fleet key moved to litellm.env 2026-11-26) — rotator merge would no-op; reconcile with SEC-1733 dell-slot work.'
+priority: low
+tags:
+- secrets
+- ansible
+- monitoring
+spec: 'Audit live ~/.config/secrets/openrouter.env on mn01 + tony-macbook (fp vs vault, consumers). If dormant:
+  tombstone both slots format:raw comment per tony-dell/idc02/idc03 precedent (docs/ssot/jobs/infrastructure/2026-12-05-or-vault-dead-key-slots-tombstone.yml).
+  Separately verify whether mn01/macbook keys are still valid on OR (key-watch does not probe these slots) — if
+  dead, tombstone regardless; if live-but-unused, still tombstone (consumers=[]). Update rotate-or-key.sh store-3
+  path mddb-gemini.env -> litellm.env or retire the store.'
+ref: SEC-1764
+comms:
+- at: 2026-12-05 07:41
+  from: devin
+  text: card captured via board-api
