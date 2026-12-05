@@ -1,0 +1,36 @@
+id: conformance-ocb-playbook-registry-gap
+title: 'conformance: ada-ocb companion playbooks missing from playbook_registry (+ dead ocb_ssot_raw fact)'
+column: backlog
+updated: 2026-12-05 08:20
+brief: 'Found by the first conformance-sweep slice: the ada-ocb playbook family is real, working code but only ada-ocb-upgrade.yml
+  is declared in ssot.ansible-change-procedure playbook_registry — the locate step of the ansible workflow points
+  agents at that registry.'
+priority: low
+tags:
+- ssot
+- conformance
+- ansible
+- debt
+spec: 'Drift/debt findings from conformance verdicts (docs/reports/conformance/verdicts/ansible-playbooks-ada-ocb-*.json):
+
+
+  1. playbook_registry in docs/ssot/infrastructure/ssot.ansible-change-procedure.yml lists only ada-ocb-upgrade.yml
+  of the ocb family. Undeclared companions: ada-ocb-audit.yml, ada-ocb-preflight.yml, ada-ocb-plan.yml, ada-ocb-verify.yml,
+  converge-ocb-services.yml (+ tasks/ada-ocb-*.yml, templates/ada-ocb-audit.j2, vars/ada-ocb-upgrade.yml). Either
+  register them or declare the registry intentionally partial (gated/notable playbooks only) — a one-line note in
+  the SSOT would close the ambiguity.
+
+  2. ada-ocb-preflight.yml sets ocb_ssot_raw (lookup of ssot.audit.hosts.yml) but never consumes it — tasks/ada-ocb-assert.yml
+  sets and uses its own copy. Dead fact; remove or wire it.
+
+  3. Preflight keeps an inline ~100-line Jinja check list that duplicates the assertions in tasks/ada-ocb-assert.yml
+  — drift risk if one is edited without the other; consider reusing the shared assert tasks.
+
+
+  Verify: read the playbooks + ssot.ansible-change-procedure.yml; the dead-fact claim is grep-verified (ocb_ssot_raw
+  appears once in preflight, used only in assert.yml).'
+ref: OPS-1776
+comms:
+- at: 2026-12-05 08:20
+  from: devin
+  text: auto-filed by conformance-sweep verdicts (3x debt on ada-ocb playbooks)
