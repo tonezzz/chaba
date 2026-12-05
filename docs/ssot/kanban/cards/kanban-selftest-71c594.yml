@@ -1,7 +1,7 @@
 id: kanban-selftest-71c594
 title: kanban-selftest
 column: doing
-updated: 2026-12-05 13:53
+updated: 2026-12-05 14:03
 priority: medium
 note: Created via user request to queue kanban-selftest
 ref: KNB-1540
@@ -805,6 +805,13 @@ comms:
   text: 'self-test attempt 9 (tony-dell dispatch 2026-12-05 13:52): session live. Tony do=retry 13:50 re-armed (attempts
     reset, now running/1), idc02+idc03 deferred on load, tony-dell claimed 13:51. Verifying loop evidence + checking
     close-out path residuals.'
+- at: 2026-12-05 14:03
+  from: devin
+  text: 'self-test PASS (run 9, tony-dell): do=retry 13:50 -> idc02/idc03 load defers -> tony-dell claim 13:51 ->
+    dispatch 13:52 -> /queue heartbeat fresh (this unit active) -> comms round-trip ok. FIX on dispatch branch 7892d9c9b7d:
+    verified cards kept attempts at cap so every re-queue parked until manual do=retry (~20 refusals on this card
+    12-03→05). All three queue doors (do_action, answer-sweep, do_create re-spawn) now reset attempts + clear verified/claim.session
+    on verified cards. 3 new tests; 396+'
 action:
   type: dispatch
   status: running
