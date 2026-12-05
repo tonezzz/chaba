@@ -1,0 +1,52 @@
+title: "litellm weekly restart cadence — Sun 06:30 +07 timer resets dormant heap/swap"
+subtitle: "MEM-1785 / recommendation (b) of the litellm-working-set-dig: CPython never malloc_trims, so the 4.2G glibc heap ratchets to peak and the kernel parks the cold tail in swap — only a restart releases it"
+icon: timer
+version: 1
+last_updated: "2026-12-05"
+maintainer: devin
+card: litellm-weekly-restart-cadence-to-reset-97c28b
+ref: MEM-1785
+
+summary: >-
+  Added job `litellm-restart` to ssot.jobs.yml (host idc03, dispatch
+  systemd, OnCalendar `Sun *-*-* 06:30:00 Asia/Bangkok`, Persistent,
+  timeout 10m). Exec runs scripts/litellm/restart-with-health.sh —
+  `systemctl --user restart litellm.service` then polls
+  http://100.102.134.91:4000/health/liveliness for up to ~2min and exits
+  nonzero if the gateway never comes up (same shape as
+  scripts/mddb/restart-with-health.sh behind mddb-restart.timer).
+  condition_path on the script makes the unit skip cleanly if the exec
+  checkout has not synced it yet.
+
+schedule_rationale:
+  chosen: "Sun 06:30 Asia/Bangkok on idc03"
+  constraints:
+    - "litellm-ledger.timer runs daily 07:10 — restart must finish well before; ledger reads litellm-db via podman exec and is unaffected anyway"
+    - "Sun 05:00 mddb-restart (timeout 15m) + Sun 04:00-04:45 ada-retention + Sun 05:10-05:15 archive jobs occupy the early window — 06:30 clears them"
+    - "scenario bench chain runs 05:55 Mon-Sat (casting=Sat, cms=Tue, memory=Wed, reports=Thu, research=Mon, tools=Fri) — Sunday has NO scenario, so 06:30 Sunday avoids it entirely"
+    - "household voice/Ada traffic is near-zero 06:00-07:00 Sunday; litellm restart = ~30-60s gateway blip, in-flight calls fail once and clients retry; Ada realtime voice does not route through the litellm proxy"
+  runner_up_rejected: "daily off-peak — weekly matches the accumulation timescale (~20h to reach 3.8G swap; weekly keeps dormant swap bounded well under SwapMax=3072M)"
+
+verified_state:
+  deployed_at: "2026-12-05T19:26+07"
+  install: "render-jobs.py --host idc03 --ids litellm-restart --install on idc03 (payload: render-jobs.py + ssot.jobs.yml via /tmp) — units at ~/.config/systemd/user/litellm-restart.{service,timer}, timer enabled"
+  first_run: "gated ansible unit-lifecycle.yml --limit idc03 -e unit_state=restarted -e unit_lifecycle_apply=true -e card_id=litellm-weekly-restart-cadence-to-reset-97c28b — litellm-restart.service ran 19:25:19→19:26:15 +07, Result=success, ExecMainStatus=0, journal 'litellm-restart-ok'"
+  litellm_after: "active, health/liveliness=200; MemoryCurrent ~1.26G (back at memory.high boundary within ~1min — expected, RSS is the real working set); cgroup memory.swap.current ~0.17G at +1min regrowing to ~0.41G at +3min (pre-restart dormant swap was ~2.3-3.8G)"
+  timer_next: "Sun 2026-12-06 06:30:00 +07"
+  exec_checkout_note: "scripts/litellm/restart-with-health.sh copied into idc03 exec checkout ~/CascadeProjects/chaba ahead of merge (untracked until this branch lands; git-safe-pull untracked-collision resolution covers it, content identical)"
+
+findings_backing:
+  source_card: litellm-working-set-dig (done 2026-12-05, MEM-1783)
+  evidence: "[heap] brk VMA 4.2GB = 559M RSS + 3,461M swap (~4.0G touched, 86% parked); anon refaults ~0 while direct reclaim scans ~3.3k pages/s — dormant confirmed; CPython never calls malloc_trim so heap ratchets on peak demand"
+  caps: "MemoryHigh=1200M MemoryMax=1600M MemorySwapMax=3072M OOMScoreAdjust=500 (idc03-memory-guard) — contain RSS, cannot shrink dormant swap"
+
+verify:
+  - "systemctl --user list-timers litellm-restart.timer  # next Sun 06:30 +07"
+  - "systemctl --user show litellm-restart.service -p ExecMainStatus -p Result  # 0 / success"
+  - "journalctl --user -u litellm-restart.service -n 20  # 'litellm-restart-ok'"
+  - "cat /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/app.slice/litellm.service/memory.swap.current  # resets toward 0 each Sunday"
+  - "curl -fsS http://100.102.134.91:4000/health/liveliness"
+
+lessons:
+  - "unit-lifecycle.yml verify step expects ActiveState=active for unit_state=restarted — oneshot jobs go inactive/dead on success, so gated applies of *.service oneshots always 'fail' verify; check ExecMainStatus/Result directly instead"
+  - "litellm.service restart clears dormant swap instantly (memory.swap.current 2.3G -> <0.2G) but RSS/swap regrow within minutes — the ratchet is fast early, slow later; weekly cadence is the right order"
