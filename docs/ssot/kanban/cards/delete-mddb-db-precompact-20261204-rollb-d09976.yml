@@ -1,0 +1,43 @@
+id: delete-mddb-db-precompact-20261204-rollb-d09976
+title: delete mddb.db.precompact-20261204 rollback (62G) on idc03 — after Sunday stable window
+column: backlog
+updated: 2026-12-05 13:03
+priority: low
+tags:
+- mddb
+- cleanup
+- idc03
+- scheduled
+spec: 'One-time deletion, DO NOT RUN BEFORE Sun 2026-12-07 00:00 +07 (compaction was Dec 4 ~20:12; needs ~2.5 stable
+  days + 2 more nightly backups).
+
+
+  Target: /home/tony/.config/containers/mddb-ops/data/mddb.db.precompact-20261204 (62G) on idc03 — container-uid
+  owned (100999), needs `podman unshare rm` or sudo.
+
+
+  PRE-FLIGHT (all must pass):
+
+  1. date >= 2026-12-07 AND mddb-ops health 200 on :11026 AND /v1/add write probe <10s
+
+  2. At least 2 post-compaction mddb-ops backups exist in ~/mddb-backups/ (20261205 + 20261206 or later)
+
+  3. Live mddb.db doc count sanity — compare /v1/stats totalDocuments vs post-compaction baseline (~627k+growth)
+
+  4. df /home free space report before/after
+
+
+  EXECUTE: podman unshare rm <file> (data dir is container-uid owned — same gotcha as compaction swap). Verify file
+  gone + df delta ~62G.
+
+
+  EMERGENCY EARLY-DELETE: if idc03 /home free <50G before Sunday, delete immediately — disk pressure was the original
+  incident trigger.
+
+
+  Card comment with before/after df + health evidence. This is a delete — confirm once more at execution time.'
+ref: MEM-1795
+comms:
+- at: 2026-12-05 13:03
+  from: devin
+  text: card captured via board-api

@@ -1,0 +1,58 @@
+id: emergency-brake-playbook-manual-per-host-984c5d
+title: 'emergency-brake playbook: manual per-host stop/cleanup lever for saturated hosts'
+column: backlog
+updated: 2026-12-05 13:03
+priority: high
+tags:
+- ansible
+- emergency
+- ops
+- dispatch
+spec: 'Build ansible/playbooks/emergency-brake.yml — a MANUAL-ONLY panic lever for saturated/wedged hosts. Never
+  scheduled, never in converge-check auto-apply; runs only on explicit `ansible-playbook playbooks/emergency-brake.yml
+  --limit <host> -e brake_mode=<mode>`.
+
+
+  REUSE ssot.systemd-governance.yml classes (OPS-1726 just landed them — datastore/gateway/inference/batch/interactive
+  per host): the brake acts on classes, not hand-picked units.
+
+
+  MODES (tags or brake_mode var):
+
+  - `brake-batch` (default, safest): stop job_fleet/batch-class user units on the host — frees CPU/IO without touching
+  services. Units with timers stay stopped until next timer fire or manual start; document that.
+
+  - `brake-inference`: additionally stop inference-class units (ollama etc.) — for mddb-starvation events like 2026-12-03/04.
+
+  - `brake-full`: stop ALL non-datastore user units — last resort before reboot; datastore class (mddb*) NEVER stopped
+  by any mode unless `-e brake_include_datastore=true` (explicit second key).
+
+  - `cleanup`: non-destructive reclaim — `podman image prune -f` (unused only), `journalctl --user --vacuum-size=200M`,
+  `uv cache clean`/`pip cache purge` IF the tool exists, kill PPID=1 orphaned user processes older than 1h (list
+  first, kill only with brake_kill_orphans=true). NO rm of anything outside caches.
+
+
+  REQUIREMENTS:
+
+  - Every mode prints the exact unit list BEFORE acting and supports --check --diff (dry-run default ON: require
+  -e brake_apply=true to mutate, same gate pattern as systemd-governance/mddb-ops-maintenance).
+
+  - host-pair it with a status report task: uptime/load/free -g/btrfs|df before+after in the recap.
+
+  - ansible-lint clean; add a comment block header documenting when to reach for which mode (link the 2026-12-03
+  incident + OPS-1726).
+
+  - systemd-governance validator should NOT flag brake-created stopped units as drift (they''re runtime state, not
+  config — verify and note if it does).
+
+
+  DONE WHEN: playbook merged, ansible-lint green, --check --diff dry-run verified against idc03 showing correct
+  class-derived unit lists for each mode. Do NOT actually stop anything on any host — dry-run evidence only.'
+action:
+  type: dispatch
+  lane: free_lane
+ref: OPS-1796
+comms:
+- at: 2026-12-05 13:03
+  from: devin
+  text: card captured via board-api
