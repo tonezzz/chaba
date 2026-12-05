@@ -1,7 +1,7 @@
 id: kk-external-drive-gdrive-backup
 title: KK external drive (DATA_KK KAK) → gdrive backup — initial copy in flight
 column: doing
-updated: 2026-12-05 07:06
+updated: 2026-12-05 07:11
 brief: KK's 1TB exFAT drive on tony-macbook is being backed up to gdrive:KK-External-Backup by an opencode session
   on idc02. Dry-run phase, nothing uploaded yet.
 priority: high
@@ -113,6 +113,10 @@ comms:
     playbook+SSOT written; --check --diff clean 7/7; [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 ~15:20 (idc02
     controller, rea; [kk-external-drive-gdrive-backup] 2026-12-02 update: yesterday''s ''19,391 failed ; [kk-external-drive-gdrive-backup]
     HARDWARE ISSUE 2026-12-01 ~'
+- at: 2026-12-05 07:11
+  from: devin
+  text: 'raised request kk-drive-is-physically-absent-from-tony-8afe4a: KK drive is physically absent from tony-macbook
+    (no /dev/sdX, no 174c:225c in lsusb, no exfat mount — likely unplugged o'
 action:
   sweep:
     stalled_claim: 2026-12-02 10:13
@@ -125,3 +129,14 @@ action:
   attempts: 1
 claim:
   since: 2026-12-05 07:05
+requests:
+- id: kk-drive-is-physically-absent-from-tony-8afe4a
+  ask: KK drive is physically absent from tony-macbook (no /dev/sdX, no 174c:225c in lsusb, no exfat mount — likely
+    unplugged or dead enclosure after the repeated USB dropouts). Please replug/check cable+power when near the
+    machine. Weekly timer (Sun 06:12) skips cleanly while absent and auto-resumes the ~160 GiB remainder once mounted.
+  status: open
+  at: 2026-12-05 07:11
+  from: devin
+  options:
+  - proceed
+  - hold
