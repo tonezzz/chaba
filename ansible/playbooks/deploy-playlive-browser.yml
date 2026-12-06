@@ -1,7 +1,12 @@
 ---
 # deploy-playlive-browser.yml — converge the PlayLive browser lane on GUI
-# hosts: local playlived daemon (~/.local/playlive) + dedicated headless
-# Chrome with CDP (~/.config/playlive-chrome, cloned Google-login profile).
+# hosts: local playlived daemon (~/.local/playlive) + dedicated Chrome
+# with CDP (~/.config/playlive-chrome, cloned profile) via the launch
+# wrapper. Cookie persistence requires --password-store=gnome-libsecret
+# + an UNLOCKED gnome-keyring login collection — Chrome >=150's default
+# xdg-desktop-portal Secret backend cannot start on XFCE/CRD sessions
+# (no DISPLAY in systemd --user env) and cookies die on restart
+# (verified 2026-12-06, Chrome 158, tony-macbook).
 #
 # Why (card nesttools-ansible-converge / colab-mcp connect, 2026-12-06):
 # colab-mcp's open_colab_browser_connection opens its bridge tab through
@@ -112,6 +117,12 @@
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../files/playlive/chrome-cdp-open.sh"
         dest: "{{ playlive_bin_dir }}/chrome-cdp-open.sh"
+        mode: "0755"
+
+    - name: Install playlive-chrome-launch.sh (headed DISPLAY wrapper)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/playlive/playlive-chrome-launch.sh"
+        dest: "{{ playlive_bin_dir }}/playlive-chrome-launch.sh"
         mode: "0755"
 
     - name: Deploy playlived sources

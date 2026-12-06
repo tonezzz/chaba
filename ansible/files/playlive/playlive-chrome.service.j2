@@ -1,25 +1,30 @@
 [Unit]
 Description=PlayLive dedicated Chrome with remote debugging (CDP {{ playlive_cdp_port }})
-# Headless automation Chrome on the cloned profile ~/.config/playlive-chrome.
+# Chrome on the cloned profile ~/.config/playlive-chrome via the launch
+# wrapper (headed by default so a window is visible for sign-in/debug;
+# CDP_HEADLESS=1 drop-in for display-less hosts — gnome-libsecret needs
+# no X display, only the session bus + unlocked keyring).
+# Cookie persistence REQUIRES --password-store=gnome-libsecret (set in
+# the wrapper): Chrome >=150 defaults to the xdg-desktop-portal Secret
+# backend which cannot start on XFCE/CRD sessions (gtk backend needs
+# DISPLAY, absent from systemd --user env) -> os_crypt.portal
+# prev_init_success:false -> cookies die on every restart (verified
+# 2026-12-06, Chrome 158, tony-macbook). gnome-libsecret stores
+# 'Chrome Safe Storage' in the gnome-keyring login collection, which
+# must be UNLOCKED in the session.
 # playlived attaches via chromium.connectOverCDP; colab-mcp bridge tabs and
 # any chrome-cdp-open.sh URL land here too (per-profile singleton).
 # Requires an active graphical login session (systemd --user import env).
 # Google sign-in: profile clone carries metadata but NOT decryptable
 # session cookies (os_crypt portal is per-profile-path on Chrome 158+) —
-# sign into Google once inside this profile (headed launch or via CDP
-# attach); the session then persists headless.
+# sign into Google once inside this profile; the session then persists.
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-Environment="CACHE_DIR=/tmp/playlive-chrome-cache" "MEDIA_DIR=/tmp/playlive-chrome-media"
-ExecStartPre=/bin/bash -c 'mkdir -p /tmp/playlive-chrome-cache /tmp/playlive-chrome-media {{ ansible_facts.env.HOME }}/.config/playlive-chrome'
-# NOTE: no --password-store flag — the clone's cookies are os_crypt-encrypted
-# with whatever store the default profile uses (gnome-libsecret on GNOME
-# desktops). Forcing 'basic' makes the cloned cookies undecryptable ->
-# signed-out Colab (observed 2026-12-06 on tony-macbook). Keep the default.
-ExecStart=/usr/bin/google-chrome-stable --headless=new --disable-gpu --remote-debugging-port={{ playlive_cdp_port }} --remote-debugging-address=127.0.0.1 --user-data-dir={{ ansible_facts.env.HOME }}/.config/playlive-chrome --disk-cache-dir=/tmp/playlive-chrome-cache --media-cache-dir=/tmp/playlive-chrome-media --no-first-run --no-default-browser-check --disable-default-apps --disable-sync about:blank
+Environment="CDP_PORT={{ playlive_cdp_port }}"
+ExecStart={{ ansible_facts.env.HOME }}/.local/bin/playlive-chrome-launch.sh
 Restart=on-failure
 RestartSec=10
 
