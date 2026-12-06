@@ -1,0 +1,24 @@
+id: macbook-dispatch-push-guard
+title: tony-macbook dispatches stall at push guard — fix push path or exclude host
+column: backlog
+updated: 2026-12-06 11:59
+brief: '~19 historical defer events: ''push guard: no push:chaba label and git push --dry-run fails'' on tony-macbook.
+  Runner currently inactive so impact is latent, but any dispatch routed there stalls at close-out.'
+priority: low
+spec: 'Two options, pick one: (a) ansible playbook installs deploy key + pushurl + push:chaba label on the macbook
+  checkout (host state — see ansible-first skill), or (b) exclude tony-macbook from dispatch routing in SSOT until
+  (a) lands. Recommend (b) now + (a) as follow-up since the host is a laptop. Evidence: card comms push-guard defer
+  reason on tony-macbook.'
+action:
+  type: dispatch
+  status: queued
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-06 12:00
+  from: chaba
+  text: classified as devin (fallback conf 0.42)
+- at: 2026-12-06 12:00
+  from: tony
+  text: card captured via board-api
+ref: OPS-1865
