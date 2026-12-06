@@ -176,10 +176,43 @@ def merge_host_overrides(cfg: dict[str, Any], host: str) -> dict[str, Any]:
     return merged
 
 
+def resolved_env(cfg: dict[str, Any], ssot: dict[str, Any], profile: str) -> dict[str, Any] | None:
+    if not cfg.get("env"):
+        return None
+    return {k: resolve_value(v, ssot, profile) for k, v in cfg["env"].items()}
+
+
 def build_server_config(name: str, cfg: dict[str, Any], ssot: dict[str, Any], profile: str) -> dict[str, Any]:
     """Convert one ssot.mcp.yml server entry into an mcp_config.json server entry."""
+    allowlist = cfg.get("allowlist")
+    if allowlist:
+        # Tool-filtered stdio server: mcp-allowlist.py proxies the inner
+        # command declared inside the allowfile (command/env/allow live
+        # there, not in mcp_config.json). Canonical client form uses
+        # /usr/bin/python3 explicitly.
+        af = resolve_value(allowlist, ssot, profile)
+        afpath = af if os.path.isabs(af) else str(MCP_SCRIPTS_DIR / af)
+        server = {
+            "command": "/usr/bin/python3",
+            "args": [str(MCP_SCRIPTS_DIR / "mcp-allowlist.py"), "--allowfile", afpath],
+        }
+        env = resolved_env(cfg, ssot, profile)
+        if env:
+            server["env"] = env
+        return server
+
     if "url" in cfg:
-        return {"url": resolve_value(cfg["url"], ssot, profile)}
+        server = {"url": resolve_value(cfg["url"], ssot, profile)}
+        if cfg.get("transport"):
+            server["transport"] = cfg["transport"]
+        if cfg.get("headers"):
+            server["headers"] = {
+                k: resolve_value(v, ssot, profile) for k, v in cfg["headers"].items()
+            }
+        env = resolved_env(cfg, ssot, profile)
+        if env:
+            server["env"] = env
+        return server
 
     wrapper = cfg.get("wrapper", "none")
     implementation = cfg.get("implementation", "")
@@ -218,11 +251,9 @@ def build_server_config(name: str, cfg: dict[str, Any], ssot: dict[str, Any], pr
 
     server = {"command": command, "args": args}
 
-    if cfg.get("env"):
-        resolved_env = {}
-        for k, v in cfg["env"].items():
-            resolved_env[k] = resolve_value(v, ssot, profile)
-        server["env"] = resolved_env
+    env = resolved_env(cfg, ssot, profile)
+    if env:
+        server["env"] = env
 
     return server
 
