@@ -537,6 +537,33 @@ sessions:
       - docs/reports/ollama-kvquant-ab-idc03-2026-12-05.md
       - docs/kb/ollama-tune.md (BEN-1734 runbook)
 
+  - date: "2026-12-05"
+    focus: Devin lane control — job 1 readiness, Path A devin_read daily action, worktree hygiene
+    source: "Tony: continue Devin related sessions lead; run overnight; proceed Path A; deploy mn01; clean dispatch worktrees; add ansible loop"
+    plan:
+      - Verify overnight/sensor-reader and close host-actions
+      - Pick and dispatch Devin job 1 (read-only)
+      - Implement Path A (devin_read action=daily) and deploy
+      - Clean safe dispatch worktrees and close loop with Ansible
+    done:
+      - Overnight assessment rerun on idc03 completed ok (manual 2026-12-04 20:19:43 +07 + scheduled 02:10:13 +07, 6/6 steps ok=True); sensor-reader on tony-omen healthy (200); timer-health-converge installed/enabled on tony-dell
+      - "Devin job 1 (spec 20260930-125800 ada_devin_daily_summary readiness) dispatched read-only on tony-omen (swe-2-flash-high, included quota); completed exit_code=0, no follow-ups; verdict BLOCKED (spec stale, covered by devin_read). Outcome: /home/tony/CascadeProjects/dispatch-wt-20261205-083633-read-only-readiness-investigat/dispatch-outcome-20260930-125800.md"
+      - "Path A implemented in ada-voice (backend/tool_runner/devin.py, backend/realtime_provider.py, tests/test_tool_runner.py): devin_read action=daily (Asia/Bangkok dispatch date from job_id prefix, awaiting-user not date-scoped). tool-lint clean; pytest devin_read 6 passed. Committed/pushed a509df4; deployed to mn01 (ada-ha-michael active, /api/auth/status 200). ada-ha-tony left inactive."
+      - "Safe dispatch worktrees cleaned across fleet (28 removed earlier + 6 salvaged/removed in closeout; 2 left: mn01 dispatch-wt-20261201-213353-goal-eliminate-ambiguous-which salvaged to /tmp/opencode/salvage/dispatch-213353, idc02 dispatch-wt-20261205-070915-gap-found-2026-12-02-during-ge salvaged to /tmp/opencode/salvage/dispatch-070915, both not deleted due to real/sensitive work)"
+      - "worktree-prune-audit SSOT job added (docs/ssot/infrastructure/ssot.jobs.yml), committed/pushed 4531cabdbfa, rendered+installed on tony-dell; dry-run proof run succeeded fleet-wide (ok=2 failed=0 unreachable=0)"
+    follow_up:
+      - OpenChamber Devin lane ses_dd4acc16affeO8gH0Wj182pSpJ hit free-usage limit; repointed daily/weekly schedules may fail until provider/model/quota fixed or repointed to ses_dbad869e4ffeJrs5G607i6zbRR (iceman-free)
+      - "Review/salvage mn01 dispatch-wt-20261201-213353-goal-eliminate-ambiguous-which (staged real code/SSOT/tests, pre-commit blocked on old base) and idc02 dispatch-wt-20261205-070915-gap-found-2026-12-02-during-ge (ansible/secrets/vault changes)"
+      - "Local /home/tony/CascadeProjects/chaba has unrelated dirty/ahead state; tony-dell chaba has pre-existing modified stacks/web/public/apps/ha/ssot.ui.ha.yml"
+    next_action: "Repoint/fix Devin-lane OpenChamber schedules to a working model/session; then review the 2 salvaged-but-not-removed worktrees"
+    decisions:
+      - id: devin-job1-readonly-blocked
+        title: "Job 1 (ada_devin_daily_summary) treated as read-only readiness; verdict BLOCKED, implement Path A (devin_read action=daily) not a new tool"
+      - id: devin-lane-replacement-session
+        title: "Created replacement OpenChamber Devin-lane session ses_dbad869e4ffeJrs5G607i6zbRR on opencode/iceman-free; user must repoint schedules"
+    kb_items:
+      - "/home/tony/CascadeProjects/chaba-tony-dell/reports/meta.overnight-assessment.yml"
+
 related_files:
   - docs/ssot/ssot.focus.current.yml
   - docs/ssot/ssot.focus.yml

@@ -36,7 +36,7 @@
         echo "==FREE=="
         free -m
         echo "==SWAPS=="
-        swapon --show
+        cat /proc/swaps 2>/dev/null || echo "swaps not readable"
       register: dig_mem
       changed_when: false
 
