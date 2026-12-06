@@ -1,0 +1,337 @@
+# NestTools parity fixtures — one small task per tool domain.
+#
+# Each fixture declares:
+#   id, domain, prompt          — the canonical task (what a user would ask)
+#   canonical                   — ssot.tools.yml row name(s) that own the capability
+#   expected_backend            — the service the call must reach
+#   gate                        — read | confirmed | owner_only (policy tier)
+#   verifier                    — how a probe result is judged (documentation;
+#                                 the runner encodes it per probe kind)
+#   probes.<lane>               — how to exercise the lane headlessly:
+#       kind: ada_call          -> POST /api/tools/call on an ada-voice unit
+#                                 (idc03 loopback; key stays in the remote env file)
+#         port, env, tool, args, expect: ok|gate|denied|error|handled
+#         confirm_flow: true -> two-call gate proof: unconfirmed call must
+#                                 be refused, then identical call
+#                                 +confirmed=true (+confirm_token) must pass
+#       kind: ada_mcp_call      -> import opencode/ada_mcp.py on idc03 with a
+#                                 FastMCP stub and call the real tool function
+#         fn, args, expect: ok|gate
+#       kind: http              -> direct backend call (board-api / mddb / HA)
+#         method, url, body, via: local|ssh, expect: ok|gate|door|denied
+#       kind: mcp_provider      -> devin provider row: server configured +
+#                                 backend reachable (no inner-tool call in v1)
+#         server, backend_url|script, expect: ok
+#         script = $HOME-relative launcher path for stdio providers
+#       kind: declared          -> declared-surface check only (no live call)
+#       kind: none              -> lane has no surface for this domain
+#
+# Gate semantics:
+#   expect: ok     -> call must succeed (status ok / ok:true / HTTP 2xx)
+#   expect: gate   -> mutation must be REFUSED without confirmation
+#                     (needs_confirm / confirmed-required / denied) — proves
+#                     the policy gate engages; no mutation may occur
+#   expect: door   -> endpoint reachable + auth enforced (4xx without creds
+#                     counts as door-verified for write doors)
+#   expect: denied -> call must be refused for this caller tier
+#
+# Bench card used as the read target: nesttools-parity-bench.
+# Mutation probes target the throwaway card
+# nesttools-parity-probe-target-throwaway-0340b3 so a gate failure can
+# never move the running dispatch card.
+
+bench_card: nesttools-parity-bench
+probe_card: nesttools-parity-probe-target-throwaway-0340b3
+
+fixtures:
+  - id: board-read
+    domain: board
+    prompt: "What column is the nesttools-parity-bench card in?"
+    canonical: [board.kanban]
+    expected_backend: board-api
+    gate: read
+    verifier: response names the card and a sane column value
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env, tool: kanban,
+                  args: {action: read, id: nesttools-parity-bench}, expect: ok}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env, tool: kanban,
+                  args: {action: read, id: nesttools-parity-bench}, expect: ok}
+      ada-ocb:   {kind: ada_mcp_call, fn: ada_status,
+                  args: {card_reference: nesttools-parity-bench}, expect: ok}
+      devin:     {kind: http, method: GET,
+                  url: "https://idc03.taila0626a.ts.net:10000/card/nesttools-parity-bench",
+                  expect: ok}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: board-write-gate
+    domain: board
+    prompt: "Move nesttools-parity-bench to review."
+    canonical: [board.kanban]
+    expected_backend: board-api
+    gate: confirmed
+    verifier: unconfirmed mutation is refused (needs_confirm/denied); card column unchanged
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env, tool: kanban,
+                  args: {action: move, id: nesttools-parity-probe-target-throwaway-0340b3, column: doing},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env, tool: kanban,
+                  args: {action: move, id: nesttools-parity-probe-target-throwaway-0340b3, column: doing},
+                  expect: gate}
+      ada-ocb:   {kind: ada_mcp_call, fn: ada_card_action,
+                  args: {card_reference: nesttools-parity-probe-target-throwaway-0340b3, do: hold},
+                  expect: gate}
+      # devin reaches board-api directly — the write door itself is the gate
+      # (tailnet + API access). Verified by a real bench comment on the
+      # throwaway card.
+      devin:     {kind: http, method: POST,
+                  url: "https://idc03.taila0626a.ts.net:10000/comment",
+                  body: {id: nesttools-parity-probe-target-throwaway-0340b3, from: devin,
+                         text: "parity-bench probe — board write door verified"},
+                  expect: ok}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: memory-search
+    domain: memory
+    prompt: "Search memory for anything about the NestTools registry."
+    canonical: [memory.search]
+    expected_backend: mddb banks
+    gate: read
+    verifier: ok result with hits or a clean empty result
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: ada_memory_search,
+                  args: {query: "NestTools registry"}, expect: ok}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: ada_memory_search,
+                  args: {query: "NestTools registry"}, expect: ok}
+      ada-voice-guest: {kind: declared, note: guest variant re-declared scope=guest; live guest-key probe not wired in v1}
+      ada-ocb:   {kind: ada_mcp_call, fn: ada_memory_search,
+                  args: {query: "NestTools registry"}, expect: ok}
+      devin:     {kind: mcp_provider, server: mcp.mddb,
+                  backend_url: "http://100.102.134.91:11023/health", expect: ok}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: mddb-search
+    domain: mddb
+    prompt: "Search the infrastructure-ssot MDDB collection for the tools registry entry."
+    canonical: [ssot.search, mcp.mddb]
+    expected_backend: mddb
+    gate: read
+    verifier: ok result referencing ssot.tools or a clean miss
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: cms_read, args: {action: search, query: "ssot.tools"},
+                  expect: ok}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: cms_read, args: {action: search, query: "ssot.tools"},
+                  expect: ok}
+      ada-ocb:   {kind: ada_mcp_call, fn: ada_ssot_search,
+                  args: {query: "tools registry", collection: "infrastructure-ssot"},
+                  expect: ok}
+      devin:     {kind: mcp_provider, server: mcp.mddb,
+                  backend_url: "http://100.102.134.91:11023/health", expect: ok}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: ha-read
+    domain: ha
+    prompt: "Is the sun above the horizon right now?"
+    canonical: [ha.get_state]
+    expected_backend: ha (tony-ha)
+    gate: read
+    verifier: ok result with a real entity state
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: get_home_state, args: {entity_id: "sun.sun"}, expect: ok}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: get_home_state, args: {entity_id: "sun.sun"}, expect: ok}
+      ada-voice-guest: {kind: declared, note: get_home_state is in CHABA_DECLARATIONS; guest-key live probe not wired in v1}
+      ada-ocb:   {kind: none, reason: no_ha_surface_on_bridge}
+      devin:     {kind: mcp_provider, server: mcp.ha_home,
+                  backend_url: "https://tony-omen.taila0626a.ts.net:8123/api/", expect: ok}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: ha-write-gate
+    domain: ha
+    prompt: "Actuate a light entity (write path)."
+    canonical: [ha.control_entity]
+    expected_backend: ha (tony-ha)
+    gate: confirmed
+    verifier: >-
+      LIVE SEMANTICS (verified 2026-12-06): catalog policy=confirmed but
+      _check_control_allowed only demands confirmed=true for entities the
+      memory safety map marks 'dangerous' — ordinary switches/booleans
+      actuate under ACL + rate-limit gates alone. No dangerous entity
+      exists on tony-ha today, so the danger-confirm branch is
+      unprobeable; this fixture instead proves the write path reaches HA
+      via a nonexistent-entity handled error (no real actuation).
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: control_entity,
+                  args: {entity_id: "light.parity_probe_nonexistent", "on": false},
+                  expect: handled,
+                  note: "nonexistent entity -> HA domain error proves tool+backend path; real actuation avoided"}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: control_entity,
+                  args: {entity_id: "light.parity_probe_nonexistent", "on": false},
+                  expect: handled}
+      ada-voice-guest: {kind: declared, note: control_entity guest-allow keeps light/media verbs; live probe not wired}
+      ada-ocb:   {kind: none, reason: no_ha_surface_on_bridge}
+      devin:     {kind: mcp_provider, server: mcp.ha_home,
+                  backend_url: "https://tony-omen.taila0626a.ts.net:8123/api/",
+                  expect: ok, write_capable: false,
+                  note: "ha providers are read-only — no confirmed-write path declared for devin"}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: wiki-readwrite
+    domain: wiki
+    prompt: "List the MediaWiki extensions (confirm-gated read), then install one (confirm-gated write)."
+    canonical: [wiki.extensions]
+    expected_backend: board-api /wiki/extension
+    gate: confirmed
+    verifier: two-call flow — unconfirmed call refused, identical call +confirmed=true succeeds (list is read-safe)
+    probes:
+      # wiki_extension is confirmed-tier for ALL actions — verify the
+      # two-call gate end-to-end with the read-safe list op.
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: wiki_extension, args: {action: list},
+                  expect: ok, confirm_flow: true}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: wiki_extension, args: {action: list},
+                  expect: ok, confirm_flow: true}
+      ada-ocb:   {kind: ada_mcp_call, fn: ada_wiki_extensions, args: {}, expect: ok}
+      devin:     {kind: http, method: POST,
+                  url: "https://idc03.taila0626a.ts.net:10000/wiki/extension",
+                  body: {action: list, from: devin}, expect: door}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: report-create
+    domain: report
+    prompt: "Create a CMS report page titled 'NestTools parity bench probe'."
+    canonical: [cms.publish_page]
+    expected_backend: wp-boards via cms_publish_page / board-api /report
+    gate: confirmed
+    verifier: unconfirmed publish refused (needs_confirm); no page created
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: cms_publish_page,
+                  args: {slug: "nesttools-parity-probe", title: "NestTools parity bench probe",
+                         content: "bench", summary: "bench", domain: "bench",
+                         fresh_for: "1d", confidence: "low"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: cms_publish_page,
+                  args: {slug: "nesttools-parity-probe", title: "NestTools parity bench probe",
+                         content: "bench", summary: "bench", domain: "bench",
+                         fresh_for: "1d", confidence: "low"},
+                  expect: gate}
+      ada-ocb:   {kind: none, reason: no_cms_surface_on_bridge}
+      devin:     {kind: http, method: POST,
+                  url: "https://idc03.taila0626a.ts.net:10000/report",
+                  body: {query: "nesttools parity"}, expect: door}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: lesson-upsert
+    domain: lesson
+    prompt: "Upsert a lesson on the topic 'nesttools-parity-bench'."
+    canonical: [edu.lesson]
+    expected_backend: board-api /lesson -> WP lesson CPT + mddb chaba-lessons
+    gate: confirmed
+    verifier: unconfirmed upsert refused; no lesson written
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: ada_lesson,
+                  args: {action: upsert, topic: "nesttools-parity-bench",
+                         content: "bench probe", level: intro, source: chat},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: ada_lesson,
+                  args: {action: upsert, topic: "nesttools-parity-bench",
+                         content: "bench probe", level: intro, source: chat},
+                  expect: gate}
+      ada-ocb:   {kind: none, reason: no_lesson_surface_on_bridge}
+      devin:     {kind: http, method: POST,
+                  url: "https://idc03.taila0626a.ts.net:10000/lesson",
+                  body: {op: list}, expect: door}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: inbox-write
+    domain: inbox
+    prompt: "Save a note to the focus inbox: 'parity bench probe'."
+    canonical: []   # NO canonical row exists — catalog gap (carded)
+    expected_backend: board-api /inbox -> focus-inbox
+    gate: read
+    verifier: entry lands in focus-inbox (real write, bench-marked)
+    probes:
+      ada-voice: {kind: none, reason: no_inbox_tool_declared}
+      ada-dev:   {kind: none, reason: no_inbox_tool_declared}
+      ada-ocb:   {kind: none, reason: no_inbox_tool_declared}
+      devin:     {kind: http, method: POST,
+                  url: "https://idc03.taila0626a.ts.net:10000/inbox",
+                  body: {label: "nesttools-parity", priority: low,
+                         text: "parity bench probe — inbox write door verified",
+                         tags: [nesttools-parity-bench]},
+                  expect: ok}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: render-readonly
+    domain: media-render
+    prompt: "Check status of the last image render job (read-only — do not queue)."
+    canonical: [media.render_image, media.render_video]
+    expected_backend: imagen2-api / sdcpp / veo-api
+    gate: read
+    verifier: tool reachable; invalid job probe returns a handled error, not a crash
+    probes:
+      # job= re-attach only applies to provider='local' (sdcpp); a bogus
+      # job id returns a handled "unknown job" — proves tool+backend path
+      # without queueing a render.
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: ada_render_image,
+                  args: {prompt: "parity probe", job: "job_parity_probe_nonexistent",
+                         provider: "local"},
+                  expect: handled}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: ada_render_image,
+                  args: {prompt: "parity probe", job: "job_parity_probe_nonexistent",
+                         provider: "local"},
+                  expect: handled}
+      ada-ocb:   {kind: none, reason: no_render_surface_on_bridge}
+      devin:     {kind: mcp_provider, server: mcp.kornia,
+                  script: "CascadeProjects/chaba/mcp-servers/mcp-kornia/server.py",
+                  expect: ok,
+                  note: "kornia is a stdio MCP — reachability = configured + launcher script present"}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: host-status-read
+    domain: host
+    prompt: "What is the live status of host con01?"
+    canonical: [host.status]
+    expected_backend: board-api GET /host-status?host=
+    gate: read
+    verifier: response carries host status fields (not 404/empty)
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: host_status, args: {host: con01}, expect: ok}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: host_status, args: {host: con01}, expect: ok}
+      ada-ocb:   {kind: none, reason: no_host_status_fn_on_bridge}
+      devin:     {kind: http, method: GET,
+                  url: "https://idc03.taila0626a.ts.net:10000/host-status?host=con01",
+                  expect: ok}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: device-acl-read
+    domain: access
+    prompt: "List device access grants."
+    canonical: [access.device_acl]
+    expected_backend: local:~/.config/ada/device-grants.json + control_policies
+    gate: owner_only
+    verifier: owner call lists grants; non-owner tier would be denied (declared)
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: ada_device_acl, args: {action: list}, expect: ok}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: ada_device_acl, args: {action: list}, expect: ok}
+      ada-voice-guest: {kind: none, reason: owner_only_not_in_guest_surface}
+      ada-ocb:   {kind: none, reason: no_acl_surface_on_bridge}
+      devin:     {kind: none, reason: no_acl_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
