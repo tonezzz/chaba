@@ -90,6 +90,14 @@ already lives where it must:
   `confirmed` args on mutation tools.
 - **manifest tiers** — `owner_only` + `secondary_allowed` for tools.d.
 
+Generators (OPS-1891) must also carry the **lane identity contract** —
+how each lane asserts who it is so doors can enforce policy uniformly:
+`docs/kb/lane-identity-contract.md` (proposal; evidence:
+`docs/reports/nesttools-write-door-audit-2026-12-06.md` §Identity
+contract). Today doors see only transport identity + self-asserted
+`from`; the contract defines the actor envelope (`lane`, `principal`,
+`tier`, `auth: transport|asserted|signed`) generators emit per lane.
+
 Generator output wires `policy`/`secondary` into each lane's own gate
 mechanism; the service layer remains the last word. A generator bug can
 mis-declare a tool to a model but cannot grant a write the door refuses.
