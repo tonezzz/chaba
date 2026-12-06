@@ -1,0 +1,40 @@
+id: host-config-drift-audit-phase3
+title: 'host-config drift audit phase-3: shell rc, packages, ssh keys, firewall, cron — last unmanaged static surface'
+column: backlog
+updated: 2026-12-06 13:55
+brief: 'Final coverage gap after catalog stack (home/fs/process/local-bin all done): host-local static config that
+  no playbook or catalog owns.'
+priority: low
+tags:
+- audit
+- ansible
+- coverage
+- drift
+spec: 'Census-then-codify, same pattern as AUD-1787/1799/1800. Per host (idc02,idc03,tony-dell,tony-omen,mn01,con01,tony-macbook
+  skip-or-brew):
+
+  1) SHELL RC: ~/.bashrc ~/.zshrc ~/.profile ~/.bash_profile — size+sha vs stock /etc/skel; flag host-local custom
+  blocks (dell .bashrc is 4.7KB vs stock ~3.5KB). Codify only genuinely-customized files.
+
+  2) PACKAGES: dpkg --get-selections + pipx/pip global list vs a declared baseline; flag manually-installed drift
+  (no auto-remove — report only).
+
+  3) SSH KEYS: authorized_keys line count + key fingerprints vs any declared key list in ansible/inventory or ssh-mesh
+  docs — find undeclared keys (dell has 31 lines).
+
+  4) FIREWALL: ufw/iptables/nft list-ruleset vs declared posture; iptables is often empty-but-present — record actual
+  state.
+
+  5) CRON: crontab -l per user + /etc/cron.* — idc03 verified empty 2026-12-06; sweep the rest.
+
+  6) LOGROTATE: /etc/logrotate.d customs (ansible-audit exists on idc03) — verify each is ansible-declared or card
+  the stragglers.
+
+  Output: reports/host-config-drift/<host>.json + summary; codify only items with a clear ansible home (files/<host>/
+  or a role); everything else becomes findings on this card. Read-only except declared codify step. Do NOT touch
+  package state, keys, or firewall rules — audit only.'
+ref: AUD-1874
+comms:
+- at: 2026-12-06 13:55
+  from: devin
+  text: card captured via board-api
