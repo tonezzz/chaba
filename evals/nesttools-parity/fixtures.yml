@@ -9,8 +9,13 @@
 #                                 the runner encodes it per probe kind)
 #   probes.<lane>               — how to exercise the lane headlessly:
 #       kind: ada_call          -> POST /api/tools/call on an ada-voice unit
-#                                 (idc03 loopback; key stays in the remote env file)
+#                                 (host+bind+port resolved per lane from
+#                                 ADA_UNITS in parity-scorecard.py — ada-dev
+#                                 lives on tony-omen :8005 @100.75.102.88
+#                                 since SYS-0151/OPS-1511; key stays in the
+#                                 remote env file)
 #         port, env, tool, args, expect: ok|gate|denied|error|handled
+#         (port/env here are documentation — the runner uses ADA_UNITS)
 #         confirm_flow: true -> two-call gate proof: unconfirmed call must
 #                                 be refused, then identical call
 #                                 +confirmed=true (+confirm_token) must pass
@@ -142,8 +147,7 @@ fixtures:
     probes:
       ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
                   tool: get_home_state, args: {entity_id: "sun.sun"}, expect: ok}
-      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
-                  tool: get_home_state, args: {entity_id: "sun.sun"}, expect: ok}
+      ada-dev:   {kind: none, reason: no_ha_backend_on_dev_lane}
       ada-voice-guest: {kind: declared, note: get_home_state is in CHABA_DECLARATIONS; guest-key live probe not wired in v1}
       ada-ocb:   {kind: none, reason: no_ha_surface_on_bridge}
       devin:     {kind: mcp_provider, server: mcp.ha_home,
@@ -170,10 +174,7 @@ fixtures:
                   args: {entity_id: "light.parity_probe_nonexistent", "on": false},
                   expect: handled,
                   note: "nonexistent entity -> HA domain error proves tool+backend path; real actuation avoided"}
-      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
-                  tool: control_entity,
-                  args: {entity_id: "light.parity_probe_nonexistent", "on": false},
-                  expect: handled}
+      ada-dev:   {kind: none, reason: no_ha_backend_on_dev_lane}
       ada-voice-guest: {kind: declared, note: control_entity guest-allow keeps light/media verbs; live probe not wired}
       ada-ocb:   {kind: none, reason: no_ha_surface_on_bridge}
       devin:     {kind: mcp_provider, server: mcp.ha_home,
