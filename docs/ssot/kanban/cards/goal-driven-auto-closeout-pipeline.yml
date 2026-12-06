@@ -1,7 +1,7 @@
 id: goal-driven-auto-closeout-pipeline
 title: 'goal-driven auto-closeout: card goal+verify -> dispatch -> merge -> batched deploy -> verified auto-close'
 column: doing
-updated: 2026-12-06 15:48
+updated: 2026-12-06 16:04
 brief: 'Tony 2026-12-06: set the goal beforehand; on finish auto-deploy + auto-close with verification; consolidate
   deployment jobs for efficiency.'
 priority: high
@@ -63,6 +63,12 @@ comms:
     DONE. Check1: gate NOT bypassed — idc03 runn; idc02''s kanban-dispatch.service was a linked unit running a stale
     scripts/-only ; mn01 lacks pytest entirely — dispatch merges originating there fail-closed at th; [idc03-load-gate-and-sampler-check]
     primer injected 8 lesson('
+- at: 2026-12-06 16:04
+  from: devin
+  text: 'design settled: verify: gains a structured form (checks[] in goals grammar + ssot-check kind + deploy_hosts)
+    alongside the legacy prose string; verify-closeout job runs checks from exec checkout post-merge and closes
+    via new board-api /verify-close door; merge-sweep holds verify-cards in review instead of auto-closing; deploy-window
+    batches render-jobs --install per host. Implementing all three phases now.'
 action:
   type: dispatch
   status: running
