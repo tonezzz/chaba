@@ -1,7 +1,7 @@
 id: omen-exec-checkout-holds-uncommitted-dev-8bd317
 title: omen exec checkout holds uncommitted devin-cli-summaries-prune job WIP
 column: review
-updated: 2026-12-06 11:27
+updated: 2026-12-06 11:36
 priority: low
 note: 'tony-omen ~/CascadeProjects/chaba (exec role) has uncommitted +20 lines in docs/ssot/infrastructure/ssot.jobs.yml
   declaring job ''devin-cli-summaries-prune'' (Sun 06:00, scripts/devin/cli-summaries-prune.py). The script does
@@ -55,6 +55,18 @@ comms:
   from: devin
   text: 'dispatch on idc03: traced WIP to unmerged branch feat/devin-cli-summaries-prune (3ed0063, complete: script+jobs.yml+units).
     Checking merge cleanliness + omen checkout state before landing it.'
+- at: 2026-12-06 11:33
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261206-112522-omen-exec-checkout-holds-uncom failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-ksfju6n8'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-06 11:36
+  from: devin
+  text: 'RESOLVED. Live-verified on omen: the dirty ssot.jobs.yml hunk had already self-cleaned (safe-pull autostash
+    reset) — card premise was stale. Real residue was untracked script+units byte-identical to unmerged feat/devin-cli-summaries-prune
+    (3ed0063). Cherry-picked it onto the dispatch branch (3538a478c30, lands on master at close-out) and installed
+    the timer on omen ahead of merge — Persistent catch-up ran the service exit-0 at 11:31, next elapse Sun 2026-12-13
+    06:00. render-jobs --check OK (339 '
 action:
   type: dispatch
   status: done
@@ -64,6 +76,8 @@ action:
   repo: chaba
   attempts: 1
   result: ' finished (unknown) — see `devin-dispatch logs `'
+  sweep:
+    merge_err: 2026-12-06 11:33
 claim:
   since: 2026-12-06 11:19
 review_kind: verify
