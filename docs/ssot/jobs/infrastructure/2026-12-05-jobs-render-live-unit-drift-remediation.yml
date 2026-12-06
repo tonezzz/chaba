@@ -1,13 +1,14 @@
 title: jobs-render-live-unit-drift-remediation
 icon: jobs
 version: 1
-body: |
+header: |
   # jobs-render-live-unit-drift-remediation — live unit drift fix (2026-12-05)
 
   Card: jobs-render-live-unit-drift-remediation (dispatch
   20261205-155047, host tony-dell). Parent gate evidence:
   docs/ssot/jobs/infrastructure/2026-12-05-jobs-render-drift-gate.yml.
 
+result: |
   ## Result
 
   `python3 scripts/ops/jobs-render-drift.py`: **27 FAIL -> 2 FAIL**
@@ -15,6 +16,7 @@ body: |
   pre-existing declared-but-not-installed class owned by
   audit-fleet-services).
 
+repo_side_commit_d46c56fc1b4_on_the_disp: |
   ### Repo side (commit d46c56fc1b4 on the dispatch branch)
 
   - `devin-taskdir-prune` x5 host entries gained
@@ -34,6 +36,7 @@ body: |
     opencode-models-verify on_calendar without re-running the cataloger;
     6 catalog FAILs) — and `systemd/generated/` for the two job changes.
 
+host_side_render_jobs_py_manifest_shippe: |
   ### Host side (render-jobs.py --manifest <shipped> --host <h> --ids <ids> --install)
 
   Payload shipped to /tmp/drift-remediation on each host (dispatch
@@ -56,6 +59,7 @@ body: |
   - **mn01, macbook**: no host mutation — manifest condition_path makes
     render byte-match the already-correct live units.
 
+findings_worth_keeping: |
   ## Findings worth keeping
 
   - **Ghost timers**: opencode-models-verify.timer was loaded+firing on
@@ -77,6 +81,7 @@ body: |
   - noul-gate endpoint (idc02:8777) timed out — fail-open per skill;
     mutations were rendered-artifact converges, fully reversible.
 
+verify: |
   ## Verify
 
   ```
@@ -88,6 +93,7 @@ body: |
   Per-host: `systemctl --user list-timers <job>.timer` shows sane next
   elapse; `systemctl --user cat <unit>` matches systemd/generated/<host>/.
 
+rollback: |
   ## Rollback
 
   - Orphan removals: re-render from any manifest state that declares the

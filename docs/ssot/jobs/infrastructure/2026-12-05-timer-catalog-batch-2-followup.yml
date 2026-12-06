@@ -1,7 +1,7 @@
 title: timer-catalog-batch-2-followup
 icon: jobs
 version: 1
-body: |
+header: |
   # timer-catalog batch-2 follow-up — codify remaining UNKNOWN user timers (2026-12-05)
 
   Card: timer-catalog-batch-2-codify-remaining-5-153127 (dispatch
@@ -9,6 +9,7 @@ body: |
   timers). Audit dry-run showed 53 UNKNOWN user timers fleet-wide; this
   run codified 48 as ssot.jobs.yml jobs and classified the rest.
 
+result: |
   ## Result
 
   - **48 new ssot.jobs.yml entries** — tony_omen 31, tony_dell 13,
@@ -38,6 +39,7 @@ body: |
     `ansible/files/tony-omen/user-units/` + wired into
     `tony-omen-user-services.yml` (socket enabled, service socket-activated).
 
+render_jobs_py_change: |
   ## render-jobs.py change
 
   `timeout: infinity` now renders `TimeoutStartSec=infinity`. Live user
@@ -46,6 +48,7 @@ body: |
   `systemctl --user show`). Batches 1-3 capped these at catalog standards;
   this batch codifies verbatim per card spec.
 
+verbatim_preservation_techniques_used: |
   ## Verbatim-preservation techniques used
 
   - `ExecStartPost=` folded into `exec:` list item 2 — for Type=oneshot a
@@ -63,6 +66,7 @@ body: |
     dropped (user-manager default); redundant `Unit=` same-name lines
     dropped.
 
+known_expressiveness_gaps_documented_in: |
   ## Known expressiveness gaps (documented in job notes)
 
   - `every:` timers always render `OnBootSec=1min`; live OnBootSec values
@@ -77,6 +81,7 @@ body: |
     focus-dispatcher-overnight (.d/20m-timeout.conf — codified
     timeout:20m makes it a no-op).
 
+incidental_finding_not_installed_needs_d: |
   ## Incidental finding (NOT installed — needs decision)
 
   `opencode-models-verify` `on_calendar: '*:*:MM:00'` is unparseable by
@@ -90,6 +95,7 @@ body: |
   models). Next full `render-jobs --install` on those hosts revives it;
   flagged on the card for a decision.
 
+possible_dual_run_flagged_not_changed: |
   ## Possible dual-run flagged (not changed)
 
   `focus-dispatcher` + `focus-dispatcher-overnight` run on tony-omen while
@@ -98,6 +104,7 @@ body: |
   are live + monitored (timer-alert cards exist) — codified verbatim,
   dual-run question left for Tony.
 
+verify: |
   ## Verify
 
   - `python3 scripts/render-jobs.py --check` -> OK 331 jobs, 8 hosts.
