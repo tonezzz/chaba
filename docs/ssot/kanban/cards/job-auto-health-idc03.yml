@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-06 20:26
+updated: 2026-12-06 22:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -718,5 +718,33 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: verify-closeout — was failing (units-missing:verify-closeout.service,verify-closeout.timer),
     now green.'
   req: jhs-idc03-verify-closeout-rec-e1
+- at: 2026-12-06 22:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: board-janitor (Board Janitor Tick (runs all kanban sweeps)) —
+    consecutive-failures:11 — journal: 127 attempt(s), 111 success(es), consec-fail=11 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-board-janitor-new-e2
+- at: 2026-12-06 22:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-nag (Chaba nag — repeat pending-decision pushes) — consecutive-failures:6
+    — journal: 64 attempt(s), 55 success(es), consec-fail=6 — last error: ''Failed with result ''timeout'''''
+  req: jhs-idc03-chaba-nag-new-e0
+- at: 2026-12-06 22:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-report-watch (Report-graph watcher (30 min)) — consecutive-failures:5
+    — journal: 64 attempt(s), 58 success(es), consec-fail=5 — last error: ''Failed with result ''timeout'''''
+  req: jhs-idc03-chaba-report-watch-new-e0
+- at: 2026-12-06 22:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-tony-ideas (Tony ideas/decisions harvest -> CMS tony-ideas)
+    — consecutive-failures:5 — journal: 64 attempt(s), 57 success(es), consec-fail=5 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-tony-ideas-new-e5
+- at: 2026-12-06 22:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: yomi-update-active (Yomi Update Active) — consecutive-failures:11
+    — journal: 128 attempt(s), 117 success(es), consec-fail=11 — last error: ''conmon 423851c8c18f645a7eb8 <nwarn>:
+    Failed to open cgroups file: /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/user.slice/libpod-423851c8c18f645a'''
+  req: jhs-idc03-yomi-update-active-new-e0
 action:
   status: done

@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-06 19:24
+updated: 2026-12-06 21:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -45,3 +45,14 @@ comms:
     - devin-bank-distill: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
     2026-12-06)'
   req: jhs-con01-summary-2026-12-06
+- at: 2026-12-06 21:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: audit-edge-upstreams (Edge upstream audit — serve mounts + caddy
+    reverse_proxy dead-port sweep (hourly)) — consecutive-failures:3 — journal: 3 attempt(s), 0 success(es), consec-fail=3
+    — last error: ''== idc03 — FAIL =='''
+  req: jhs-con01-audit-edge-upstreams-new-e0
+- at: 2026-12-06 21:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: chaba-repo-sync (Hourly chaba checkout sync (git-safe-pull)) —
+    consecutive-failures:3 — journal: 55 attempt(s), 41 success(es), consec-fail=3 — last error: ''Terminated'''
+  req: jhs-con01-chaba-repo-sync-new-e0
