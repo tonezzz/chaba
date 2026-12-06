@@ -61,10 +61,10 @@
     # 3072 is deliberately below its bloated 4.4G cold-page accumulation so
     # the kernel reclaims dormant pages under pressure instead of swap-thrashing.
     guard_units:
-      - {name: mddb.service, high_mib: 3800, max_mib: 4500, swap_max_mib: 2048, oom: -500}
-      - {name: mddb-cms.service, high_mib: 2048, max_mib: 2500, swap_max_mib: 1024, oom: -400}
-      - {name: mddb-ops.service, high_mib: 1536, max_mib: 2048, swap_max_mib: 512, oom: -400}
-      - {name: litellm.service, high_mib: 1200, max_mib: 1600, swap_max_mib: 3072, oom: 500}
+      - {name: mddb.service, high_mib: 3800, max_mib: 4500, swap_max_mib: 2048, oom: -500, min_mib: 2048}
+      - {name: mddb-cms.service, high_mib: 2048, max_mib: 2500, swap_max_mib: 1024, oom: -400, min_mib: 512}
+      - {name: mddb-ops.service, high_mib: 1536, max_mib: 2048, swap_max_mib: 512, oom: -400, min_mib: 256}
+      - {name: litellm.service, high_mib: 1200, max_mib: 1600, swap_max_mib: 3072, oom: 500, min_mib: 1024}
       - {name: jevos.service, high_mib: 1200, max_mib: 1600, swap_max_mib: 2048, oom: 500}
       - {name: runner-agent.service, high_mib: 400, max_mib: 600, swap_max_mib: 512, oom: 500}
 
@@ -141,10 +141,11 @@
           StartLimitIntervalSec=300
 
           [Service]
-          Environment=GOMEMLIMIT=3200MiB
+          Environment=GOMEMLIMIT=2800MiB
           Environment=GOGC=150
           Environment=MDDB_EMBEDDING_PROVIDER=gemini-ollama-proxy
           Environment=GEMINI_OLLAMA_PROXY_URL=http://127.0.0.1:11435
+          MemoryMin=2048M
           MemoryHigh=3800M
           MemoryMax=4500M
           MemorySwapMax=2048M
@@ -162,6 +163,7 @@
           # Managed by chaba/ansible (idc03-memory-guard.yml). Do not edit on host.
           # Aligns the cgroup cap with the quadlet's GOMEMLIMIT=2000MiB.
           [Service]
+          MemoryMin=512M
           MemoryHigh=2048M
           MemoryMax=2500M
           MemorySwapMax=1024M
@@ -177,6 +179,7 @@
         content: |
           # Managed by chaba/ansible (idc03-memory-guard.yml). Do not edit on host.
           [Service]
+          MemoryMin=256M
           MemoryHigh=1536M
           MemoryMax=2048M
           MemorySwapMax=512M
@@ -195,7 +198,11 @@
           # from 900M/1200M after repeated cgroup kills at ~958M anon RSS.
           # MemorySwapMax=3072M (MEM-1763): held 4.4G dormant swap — cap forces
           # cold-page reclaim under pressure.
+          # MemoryMin=1024M (MEM-1879): protect the proxy hot set from global
+          # reclaim — without it litellm swap-thrashes into the swap.max SIGKILL.
+          # OOM-kill order unchanged (OOMScoreAdjust=500 still preferred victim).
           [Service]
+          MemoryMin=1024M
           MemoryHigh=1200M
           MemoryMax=1600M
           MemorySwapMax=3072M
@@ -265,6 +272,24 @@
       become: true
       changed_when: false
       loop: "{{ guard_units }}"
+      when: not ansible_check_mode
+      tags: [guard]
+
+    - name: Apply MemoryMin floors live (no restart)
+      # MEM-1879: biases global reclaim away from protected hot sets so
+      # litellm stops swap-thrashing into its swap.max SIGKILL. Real-OOM
+      # order is unchanged — OOMScoreAdjust still decides kills.
+      ansible.builtin.command:
+        argv:
+          - systemctl
+          - --machine=tony@.host
+          - --user
+          - set-property
+          - "{{ item.name }}"
+          - "MemoryMin={{ item.min_mib }}M"
+      become: true
+      changed_when: false
+      loop: "{{ guard_units | selectattr(min_mib, defined) | list }}"
       when: not ansible_check_mode
       tags: [guard]
 
