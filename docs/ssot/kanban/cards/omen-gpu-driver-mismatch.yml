@@ -1,0 +1,27 @@
+id: omen-gpu-driver-mismatch
+title: 'tony-omen: fix NVIDIA driver/library mismatch — unlock GPU ollama for embed fleet'
+column: backlog
+updated: 2026-12-06 14:47
+brief: nvidia-smi on tony-omen fails 'Driver/library version mismatch' (NVML lib 595.112). ollama runs CPU-only;
+  bge-m3/nomic-embed-text are pulled but GPU inference unavailable. omen is already an embed-pool upstream (100.75.102.88:11434)
+  — a working GPU would make it a fast bge-m3 node for the fleet-wide embed backlog (leader 2860/4000).
+priority: medium
+spec: 'Diagnose read-only first: kernel driver version vs installed userspace (dpkg -l | grep nvidia, cat /proc/driver/nvidia/version),
+  whether mismatch is from a partial upgrade or pending reboot, secure-boot/MOK state. Fix path likely: complete
+  driver userspace upgrade or reboot into matching kernel module — DO NOT winget/fumble; if reboot required, schedule
+  it (omen also runs open-jev/jev-student/devin-desktop — coordinate). Verify after: nvidia-smi clean, ollama /api/ps
+  shows size_vram>0 for bge-m3, embed-pool upstream latency drops. Evidence: MEM-1881 embed-pool control plane.'
+action:
+  type: dispatch
+  status: queued
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-06 14:47
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-06 14:47
+  from: tony
+  text: card captured via board-api
+ref: OPS-1882
