@@ -1,7 +1,7 @@
 id: merge-sweep-zero-commit-gate-v2
 title: 'merge-sweep: reject zero-commit dispatch deliveries at verified gate'
 column: doing
-updated: 2026-12-06 12:22
+updated: 2026-12-06 12:33
 brief: Dispatches keep exiting Result=success with 'no delivered work — nothing committed' (MEM-1785, SEC-1842 pattern);
   retries exhaust and cards strand in review. OPS-1832 fixed the merge-race class only.
 priority: high
@@ -18,6 +18,8 @@ action:
   runner: tony-macbook
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 12:33
 comms:
 - at: 2026-12-06 12:00
   from: chaba
@@ -43,6 +45,14 @@ comms:
 - at: 2026-12-06 12:22
   from: chaba
   text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-06 12:33
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-122307-in-scripts-board-merge-sweep-v no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-06 12:33
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261206-122307-in-scripts-board-merge-sweep-v on tony-macbook still
+    dirty — 3 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
 ref: OPS-1866
 claim:
   since: 2026-12-06 12:22
