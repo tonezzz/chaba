@@ -1,7 +1,7 @@
 id: mddb-pre-upgrade-backup-retention-prune-b161dd
 title: mddb pre-upgrade backup retention — prune *-pre-* snapshots after soak
 column: doing
-updated: 2026-12-06 17:26
+updated: 2026-12-06 17:33
 priority: medium
 tags:
 - mddb
@@ -55,6 +55,10 @@ comms:
     soak since later of file mtime/card updated; unresolved=>keep. Enforcer: scripts/mddb/pre-upgrade-backup-prune.py
     (dry-run default, --apply, --notify) + daily timers idc03 05:15 / idc02 05:10 in ssot.jobs.yml, units rendered+committed.
     Verified: 14 unit tests pass; LIVE dry-run id'
+- at: 2026-12-06 17:33
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-171729-context-mem-1884-rollout-pulle no longer active on mn01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -63,5 +67,7 @@ action:
   runner: mn01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 17:33
 claim:
   since: 2026-12-06 17:16
