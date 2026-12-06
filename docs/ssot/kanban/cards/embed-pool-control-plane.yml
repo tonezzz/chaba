@@ -1,0 +1,35 @@
+id: embed-pool-control-plane
+title: Embed pool control plane — SSOT upstream registry + capacity-aware racing (DevNest style)
+column: backlog
+updated: 2026-12-06 14:47
+brief: 'Tony 2026-12-06: ''catalog all hosts into a single control pane so we can distribute embedding load efficiently
+  and adjust it as resources becoming available, DevNest style.'' Current state: embed-pool-shim races a hardcoded
+  EMBED_POOL_UPSTREAMS env (idc03 drop-ins) incl. dead kk-mac shim; no SSOT declaration, no capacity awareness.
+  Verified live: con01 ollama has bge-m3 + serves embeds via tailnet (6.4s cold CPU); omen has bge-m3+nomic but
+  GPU driver broken (NVML mismatch) and is CPU-only + loaded; idc02 llama-server 175% saturated; kk-mac offline;
+  Gemini paid fallback dead (wallet). Embed queu'
+priority: high
+spec: 'Phase 1 (this card): (a) create docs/ssot/infrastructure/ssot.embed-pool.yml declaring every embed-capable
+  host {tailnet_ip, port 11434, models[], gpu bool, role primary|overflow}; (b) render EMBED_POOL_UPSTREAMS for
+  embed-pool-shim.service from SSOT via render-jobs/ansible instead of hand-edited drop-ins; (c) remove dead kk-mac
+  entry 127.0.0.1:11447 until host returns (keep declared, mark disabled); (d) document in ssot.jobs.yml note. Phase
+  2 (follow-up card): capacity producers per host (reuse nest-mgr/kk_mac_capacity_producer pattern) publishing embed_ready+load/core+queue_depth;
+  shim weights/races by capacity. Phase 3: dynamic join/leave. Constraints: declare-verify symmetry (update ssot.audit.hosts.yml
+  expected state same change); consumer proof = /v1/vector-stats depth trending down on leader+idc02-embed.'
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-06 14:47
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-06 14:47
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-06 14:47
+  from: tony
+  text: card captured via board-api
+ref: MEM-1881
