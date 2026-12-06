@@ -55,6 +55,7 @@
         cdp_port: 9228
         daemon_port: 9231
         node_bin: /home/tony/.local/bin/node
+        colab_t4_connect: true
       # tony-omen: playlive-chrome.service already exists hand-managed on
       #   :9223 (restored 2026-11-25); adopt into this playbook in a
       #   follow-up — do not double-bind the port.
@@ -174,9 +175,22 @@
         creates: "{{ playlive_daemon_dir }}/node_modules/playwright/package.json"
       when: playlive_browser_apply | bool
 
+    - name: Install colab-t4-connect.service user unit (Colab revive lane)
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../files/playlive/colab-t4-connect.service.j2"
+        dest: "{{ playlive_unit_dir }}/colab-t4-connect.service"
+        mode: "0644"
+      vars:
+        colab_node_bin: "{{ lane.node_bin }}"
+      when: lane.colab_t4_connect | default(false) | bool
+      register: colab_unit
+
     - name: Reload systemd user units
       ansible.builtin.command: systemctl --user daemon-reload
-      when: chrome_unit is changed or daemon_unit is changed or playlive_src is changed
+      when: >-
+        chrome_unit is changed or daemon_unit is changed or
+        playlive_src is changed or
+        (colab_unit is defined and colab_unit is changed)
 
     - name: Enable playlive user units
       ansible.builtin.command: >-
@@ -184,11 +198,25 @@
       register: units_enabled
       changed_when: "'Created symlink' in units_enabled.stdout"
 
+    - name: Enable colab-t4-connect unit
+      ansible.builtin.command: systemctl --user enable colab-t4-connect.service
+      when: lane.colab_t4_connect | default(false) | bool
+      register: colab_enabled
+      changed_when: "'Created symlink' in colab_enabled.stdout"
+
     - name: Start/restart playlive services on apply
       ansible.builtin.command: >-
         systemctl --user restart playlive-chrome.service playlived.service
       when: playlive_browser_apply | bool
       register: services_started
+      failed_when: false
+
+    - name: Start colab-t4-connect on apply
+      ansible.builtin.command: systemctl --user restart colab-t4-connect.service
+      when: >-
+        playlive_browser_apply | bool and
+        lane.colab_t4_connect | default(false) | bool
+      register: colab_started
       failed_when: false
 
     - name: Report service start failures
