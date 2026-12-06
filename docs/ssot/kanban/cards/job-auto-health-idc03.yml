@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-06 09:23
+updated: 2026-12-06 11:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -610,5 +610,21 @@ comms:
     — consecutive-failures:4 — journal: 4 attempt(s), 1 success(es), consec-fail=4 — last error: ''2026-12-06 09:01:11.045667658
     +0700 +07 m=+0.078100497 container exec 8bd2f37f9f12f3a480734a5a9f008753a337873edf49c8e34ffb669676aa8909 (image=localhost/mddb:2.1'''
   req: jhs-idc03-mddb-backup-new-e0
+- at: 2026-12-06 11:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: memory-recall-ablation (Memory recall ablation (L0/L1/L2/distilled
+    hit rate over the golden set)) — units-missing:memory-recall-ablation.service,memory-recall-ablation.timer'
+  req: jhs-idc03-memory-recall-ablation-new-e0
+- at: 2026-12-06 11:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: unit:jev-lane-probe (undeclared unit jev-lane-probe) — undeclared-job-unit:
+    installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move drift)'
+  req: jhs-idc03-unit:jev-lane-probe-new-e0
+- at: 2026-12-06 11:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: unit:quadlet-catalog-audit (undeclared unit quadlet-catalog-audit)
+    — undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
+    drift)'
+  req: jhs-idc03-unit:quadlet-catalog-audit-new-e0
 action:
   status: done
