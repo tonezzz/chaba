@@ -240,6 +240,10 @@ jobs:
   - id: embed-lane-news
     schedule: "every 1h"
     dispatch: "systemd"
+  - id: findings-sync
+    schedule: "*-*-* 05:40:00"
+    dispatch: "systemd"
+    persistent: true
   - id: fleet-jobs-report
     schedule: "every 4h"
     dispatch: "systemd"
@@ -260,6 +264,10 @@ jobs:
     dispatch: "systemd"
   - id: house-timeline
     schedule: "every 1h"
+    dispatch: "systemd"
+    persistent: true
+  - id: jev-lane-probe
+    schedule: "hourly"
     dispatch: "systemd"
     persistent: true
   - id: job-health-sweep
@@ -295,6 +303,12 @@ jobs:
     schedule: "*-*-* 07:10:00"
     dispatch: "systemd"
     persistent: true
+  - id: litellm-liveliness-guard
+    schedule: "every 5m"
+    dispatch: "systemd"
+  - id: litellm-liveliness-watchdog
+    schedule: "every 5min"
+    dispatch: "systemd"
   - id: litellm-restart
     schedule: "Sun *-*-* 06:30:00 Asia/Bangkok"
     dispatch: "systemd"
@@ -312,6 +326,10 @@ jobs:
     dispatch: "systemd"
   - id: mddb-backup
     schedule: "*-*-* 02:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: mddb-backup-offload
+    schedule: "Sun *-*-* 10:00:00 Asia/Bangkok"
     dispatch: "systemd"
     persistent: true
   - id: mddb-memory-standard
@@ -332,6 +350,10 @@ jobs:
     persistent: true
   - id: media-inbox-update-tony
     schedule: "every 15m"
+    dispatch: "systemd"
+    persistent: true
+  - id: memory-recall-ablation
+    schedule: "Sun *-*-* 10:30:00"
     dispatch: "systemd"
     persistent: true
   - id: merge-sweep
@@ -393,6 +415,10 @@ jobs:
     schedule: "*-*-* 07,19:20:00"
     dispatch: "systemd"
     persistent: true
+  - id: quadlet-catalog-audit
+    schedule: "*-*-* 08:30:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: retry-storm-watch
     schedule: "every 10min"
     dispatch: "systemd"
@@ -413,6 +439,10 @@ jobs:
     persistent: true
   - id: secrets-backup
     schedule: "*-*-* 03:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: secrets-slot-audit
+    schedule: "*-*-* 08:45:00 Asia/Bangkok"
     dispatch: "systemd"
     persistent: true
   - id: served-checkout-watchdog
