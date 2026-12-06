@@ -292,6 +292,7 @@ import board_notify as bn
 import host_status as hs
 import publication as pub
 import opencode_command as opc
+import board_views as bv
 import verify_contract as vc
 
 # libyaml: same emit/parse semantics as the pure-Python safe pair,
@@ -6590,7 +6591,166 @@ class H(BaseHTTPRequestHandler):
                 "paths": snap,
                 "held_now": _lock_holds_snapshot(),
                 "lock_hold_alert_s": LOCK_HOLD_ALERT_S})
+        if path.startswith("/board/"):
+            return self._board_view(path, url.query)
         self._send(404, {"error": "not found"})
+
+    def _board_cards(self):
+        """Full card list for /board/* views — same source as /cards."""
+        try:
+            return load_cards().get("cards") or []
+        except (OSError, ValueError, yaml.YAMLError):
+            raise UpstreamError("canonical card store unavailable")
+
+    def _board_card(self, q):
+        """Resolve ?ref= to the canonical card via board_views."""
+        ref = _q1(q, "ref").strip()
+        if not ref:
+            self._send(400, {"error": "ref= required"})
+            return None
+        try:
+            return bv.resolve_card(ref, self._board_cards())
+        except ValueError as e:
+            self._send(400, {"error": str(e)})
+        except LookupError as e:
+            self._send(404, {"error": str(e)})
+        return None
+
+    def _board_view(self, path: str, query: str):
+        """GET /board/* — computed board views (card
+        nesttools-phase2-thin-adapter). All read-only; the heavy logic
+        lives in scripts/board/board_views.py so every agent lane shares
+        one implementation instead of reimplementing it per bridge."""
+        q = parse_qs(query)
+        try:
+            if path == "/board/resolve":
+                ref = _q1(q, "ref").strip()
+                if not ref:
+                    return self._send(400, {"error": "ref= required"})
+                try:
+                    card = bv.resolve_card(ref, self._board_cards())
+                except ValueError as e:
+                    return self._send(400, {"error": str(e)})
+                except LookupError as e:
+                    return self._send(404, {"error": str(e)})
+                return self._send(200, {
+                    "ok": True, "operation": "resolve",
+                    "card": bv.safe_card(card)})
+            if path == "/board/next":
+                ranked = bv.rank_next_cards(self._board_cards())
+                return self._send(200, {
+                    "ok": True, "operation": "next",
+                    "cards": ranked,
+                    "mutations_performed": []})
+            if path == "/board/pick":
+                strategy = _q1(q, "strategy", "sweep").strip() or "sweep"
+                if strategy not in bv.PICK_STRATEGIES:
+                    return self._send(400, {
+                        "error": f"strategy must be one of "
+                                 f"{list(bv.PICK_STRATEGIES)}"})
+                try:
+                    limit = int(_q1(q, "limit", "5") or 5)
+                    days = int(_q1(q, "days", "3") or 3)
+                except ValueError:
+                    return self._send(400, {
+                        "error": "limit=/days= must be integers"})
+                picks = bv.pick_cards(self._board_cards(), strategy,
+                                      days, max(1, min(limit, 20)))
+                return self._send(200, {
+                    "ok": True, "operation": "pick",
+                    "strategy": strategy,
+                    "days": days,
+                    "candidates": picks,
+                    "selection_mode": "tokens",
+                    "mutations_performed": []})
+            if path == "/board/attention":
+                try:
+                    oldest = int(_q1(q, "oldest", "5") or 5)
+                except ValueError:
+                    oldest = 5
+                return self._send(200, bv.attention(
+                    self._board_cards(), max(0, min(oldest, 20))))
+            if path == "/board/sweep":
+                try:
+                    window = int(_q1(q, "window_hours", "24") or 24)
+                    limit = int(_q1(q, "limit", "50") or 50)
+                except ValueError:
+                    return self._send(400, {
+                        "error": "window_hours=/limit= must be integers"})
+                doing = [c for c in self._board_cards()
+                         if c.get("column") in bv._SWEEP_CARD_COLUMNS]
+                return self._send(200, bv.kanban_sweep(
+                    queue_view(), doing, window, limit))
+            if path == "/board/context":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                try:
+                    max_files = int(_q1(q, "max_files", "8") or 8)
+                    head = int(_q1(q, "head", "40") or 40)
+                except ValueError:
+                    max_files, head = 8, 40
+                markdown = bv.card_context_pack(
+                    card, REPO, max(1, min(max_files, 30)),
+                    max(1, min(head, 200)))
+                return self._send(200, {
+                    "ok": True, "operation": "card-context",
+                    "card": bv.safe_card(card),
+                    "context_markdown": markdown,
+                    "mutations_performed": []})
+            if path == "/board/plan":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.build_plan(card))
+            if path == "/board/handoff":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.build_handoff_preview(card))
+            if path == "/board/start-check":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.start_check(card))
+            if path == "/board/dispatch-check":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.dispatch_check(card))
+            if path == "/board/preflight":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.preflight(card))
+            if path == "/board/envelope-draft":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                action_raw = _q1(q, "action").strip()
+                provided: dict = {}
+                if action_raw:
+                    try:
+                        # parse_qs already percent-decoded the value.
+                        parsed = json.loads(action_raw)
+                    except ValueError:
+                        return self._send(400, {
+                            "error": "action= must be a JSON object"})
+                    if not isinstance(parsed, dict):
+                        return self._send(400, {
+                            "error": "action= must be a JSON object"})
+                    provided = parsed
+                return self._send(200, bv.envelope_draft(card, provided))
+            self._send(404, {"error": "unknown /board view",
+                             "views": ["resolve", "next", "pick",
+                                       "attention", "sweep", "context",
+                                       "plan", "handoff", "start-check",
+                                       "dispatch-check", "preflight",
+                                       "envelope-draft"]})
+        except UpstreamError as e:
+            return self._send(503, {"error": str(e)})
+        except Exception as e:
+            return self._send(500, {"error": str(e)})
 
     def do_POST(self):
         path = urlparse(self.path).path

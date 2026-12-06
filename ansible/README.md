@@ -191,6 +191,12 @@ ansible-playbook playbooks/disk-headroom.yml --check --diff   # real dry-run
 ansible-playbook playbooks/disk-headroom.yml                  # probe + write
 ansible-playbook playbooks/disk-headroom.yml --limit tony-dell
 
+# Fleet disk whale-hunt dig (read-only diagnosis — where is the space,
+# is it safe to touch; OPS-2013 part A)
+ansible-playbook playbooks/disk-dig.yml --limit idc02
+ansible-playbook playbooks/disk-dig.yml                       # whole fleet
+ansible-playbook playbooks/disk-dig.yml --check               # probes, no writes
+
 # Fleet MCP verification audit (read-only; tailnet/MCP config required on host)
 ansible-playbook playbooks/audit-mcp-verify.yml --check --diff
 ansible-playbook playbooks/audit-mcp-verify.yml
@@ -215,6 +221,22 @@ ansible-playbook playbooks/audit-mcp-verify.yml --limit tony-dell
   skipped by `--limit` write nothing — a skipped laptop must not record
   a false `unreachable` sample. Disable with `-e disk_trend_feed=false`.
 - Verdict reports land in `reports/ansible-benchmark/disk/<host>.yml`.
+
+`disk-dig.yml` specifics:
+
+- **Read-only end to end** — every probe is `check_mode: no` +
+  `changed_when: false`, so `--check` still produces a genuine report
+  while file writes are skipped.
+- **One python probe per host** — df mounts (same SKIP_FS/SKIP_MT
+  filters as disk-headroom) + `du -x -d1` of the worst mount and $HOME
+  (top 12, live-annotated via /proc cmdline match) + `~/.cache/
+  nest-worker` subdir breakdown + files >1 GiB modified in 14d.
+  du/find timeouts degrade the report, never fail the play.
+- Reports land in `reports/ansible-benchmark/disk-dig/<ts>/<host>.json`
+  + `summary.yml` (state crit at >=90% or / <15 GiB free — same
+  yardsticks as disk-headroom).
+- `live: true` on a top dir means a process cmdline references the
+  path — treat as untouchable (the nest-worker-gc rule).
 
 `audit-mcp-verify.yml` specifics:
 

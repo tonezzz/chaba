@@ -15,8 +15,10 @@ vendor schedulers:
   VENDOR     — known third-party schedulers (acme.sh etc.)
   UNKNOWN    — anything else
 
-Autostart: names only (desktop-session managed); non-.desktop files
-flagged as INERT (autostart only executes .desktop entries).
+Autostart: .desktop names classed DESKTOP; other files classed FILE,
+reclassed HELPER when a .desktop Exec= line references them (e.g.
+screen-off.sh exec'd by screen-timeout.desktop — live, not inert).
+Unreferenced FILEs are the drift signal.
 
 Deduped board-api /inbox note on classified-set change only.
 State: ~/var/chaba/autostart-cron-audit.json
@@ -44,7 +46,8 @@ JOBS_YML = Path(__file__).resolve().parents[2] / "docs/ssot/infrastructure/ssot.
 VENDOR_CRON = ("acme.sh", "php", "certbot", "unattended-upgrades")
 REMOTE = (
     "echo '--CRON--'; crontab -l 2>/dev/null | grep -v '^#' | grep -v '^$'; "
-    "echo '--AUTOSTART--'; ls ~/.config/autostart/ 2>/dev/null"
+    "echo '--AUTOSTART--'; ls ~/.config/autostart/ 2>/dev/null; "
+    "echo '--DESKTOPS--'; cat ~/.config/autostart/*.desktop ~/.config/autostart/*/*.desktop 2>/dev/null"
 )
 
 
@@ -93,7 +96,7 @@ def host_census(host: str, job_tokens: set):
         return {"__SSH_ERROR__": str(e)}
     if r.returncode != 0 and not r.stdout.strip():
         return {"__SSH_ERROR__": (r.stderr or "ssh failed").strip()[:200]}
-    out = {"cron": [], "autostart": []}
+    out = {"cron": [], "autostart": [], "_desktops": ""}
     section = None
     for line in r.stdout.splitlines():
         line = line.strip()
@@ -103,6 +106,9 @@ def host_census(host: str, job_tokens: set):
         if line == "--AUTOSTART--":
             section = "autostart"
             continue
+        if line == "--DESKTOPS--":
+            section = "desktops"
+            continue
         if not line:
             continue
         if section == "cron":
@@ -111,7 +117,13 @@ def host_census(host: str, job_tokens: set):
         elif section == "autostart":
             out["autostart"].append({
                 "name": line,
-                "class": "INERT" if not line.endswith(".desktop") else "DESKTOP"})
+                "class": "DESKTOP" if line.endswith(".desktop") else "FILE"})
+        elif section == "desktops":
+            out["_desktops"] += line + "\n"
+    for x in out["autostart"]:
+        if x["class"] == "FILE" and x["name"] in out["_desktops"]:
+            x["class"] = "HELPER"
+    out.pop("_desktops", None)
     return out
 
 
@@ -136,15 +148,15 @@ def post_inbox(report: dict):
             lines.append(f"{h}: UNREACHABLE")
             continue
         flagged = [x for x in c["cron"] if x["class"] in ("JOB", "REPO-SCRIPT", "UNKNOWN")]
-        inert = [x["name"] for x in c["autostart"] if x["class"] == "INERT"]
+        unref = [x["name"] for x in c["autostart"] if x["class"] == "FILE"]
         lines.append(
             f"{h}: cron={len(c['cron'])} autostart={len(c['autostart'])}"
             + (f" FLAGGED={len(flagged)}" if flagged else "")
-            + (f" INERT={len(inert)}" if inert else ""))
+            + (f" FILE={len(unref)}" if unref else ""))
         for x in flagged:
             lines.append(f"  {x['class']} {x['line'][:140]}")
-        for n in inert:
-            lines.append(f"  INERT {n}")
+        for n in unref:
+            lines.append(f"  FILE {n}")
     body = {"text": "\n".join(lines)[:3500],
             "label": "autostart-cron-audit", "priority": "low",
             "tags": ["ops", "cron", "drift"], "owner": "tony"}
@@ -181,12 +193,12 @@ def main():
             print(f"  {h}: UNREACHABLE")
             continue
         flagged = [x for x in c["cron"] if x["class"] in ("JOB", "REPO-SCRIPT", "UNKNOWN")]
-        inert = [x["name"] for x in c["autostart"] if x["class"] == "INERT"]
+        unref = [x["name"] for x in c["autostart"] if x["class"] == "FILE"]
         print(f"  {h}: cron={len(c['cron'])} autostart={len(c['autostart'])}")
         for x in flagged:
             print(f"      {x['class']:11} {x['line'][:130]}")
-        for n in inert:
-            print(f"      INERT       {n}")
+        for n in unref:
+            print(f"      FILE        {n}")
 
     if args.dry_run:
         return

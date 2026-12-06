@@ -1,7 +1,7 @@
 id: nesttools-policy-conformance-fixtures
 title: NestTools policy conformance — fixture per non-read registry row asserting the gate actually refuses
-column: doing
-updated: 2026-12-06 17:34
+column: review
+updated: 2026-12-06 18:34
 brief: 'Extend evals/nesttools-parity fixtures: every ssot.tools.yml row with policy != read gets a probe asserting
   the live surface refuses ungated calls. Found live already: ha.control_entity is catalog policy=confirmed but
   live gate is danger-scoped only (ordinary actuations pass on ACL+rate-limit). Declared-vs-live policy drift must
@@ -71,14 +71,93 @@ comms:
 - at: 2026-12-06 17:34
   from: con01
   text: claimed
+- at: 2026-12-06 17:36
+  from: chaba
+  text: started devin-task-20261206-173556-motivation-first-parity-run-20 on con01 (dispatch executor=devin)
+- at: 2026-12-06 17:36
+  from: chaba
+  text: 'primer injected 8 lesson(s): "Only en/th supported" was never the MDDB store — verify the store layer first;
+    ; Live-on-host variants drift fast: the "live" proxy was a hand-patched file with ; verdict_pass mirrors the
+    claim gate order read-only; pass-level gates are shared; [lesson-audit-scheduled] polish pass DONE (dispatch
+    25691201-074218) — write pat; [lesson-polish-run] polish pass DONE (dispatch 25691201-074218) — write path hea;
+    [nesttools-parity-bench] primer injected 8 lesson(s): "The re'
+- at: 2026-12-06 17:45
+  from: devin
+  text: 'in progress: traced live gate semantics in ada-voice tool_runner (CONTROL danger-scoped, per-bank write_policy,
+    per-action splits, manifest tiers) + ada_mcp two-call gates; designing fixtures for all 29 confirmed/owner_only
+    rows'
+- at: 2026-12-06 18:21
+  from: devin
+  text: 'DONE (dispatch 20261206-173556). fixtures.yml now covers all 28 confirmed+owner_only rows (+mixed control_entity)
+    with live gate probes on every exposed lane; parity-scorecard.py gained policy_conformance (pass/bypass/drift/fail/unprobed,
+    lane-scoped) + Policy conformance section in Reports:NestTools-Parity + --auto-card (wired into the weekly job
+    in ssot.jobs.yml). First run: 7 real BYPASSes auto-carded (nesttools-bypass-media-tv-action/-cast-to-screen/-cctv-wall/-gev-command/-camera-snapshot/-'
+- at: 2026-12-06 18:32
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-173556-motivation-first-parity-run-20 no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 18:33
+  from: con01
+  text: 'finished (ok): exit=0 ice: No such file or directory | devin-task-20261206-173556-motivation-first-parity-run-20.service:
+    Failed to ope'
+- at: 2026-12-06 18:33
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 18:33
+  from: chaba
+  text: banked 54 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 18:33
+  from: chaba
+  text: pushed dispatch/20261206-173556-motivation-first-parity-run-20 to origin
+- at: 2026-12-06 18:33
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-06 18:33
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 18:34
+  from: chaba
+  text: 'merge-sweep: dispatch/20261206-173556-motivation-first-parity-run-20 conflicts with origin/master: docs/ssot/infrastructure/ssot.jobs.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-06 18:34
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261206-173556-motivation-first-parity-run-20:
+    2 commit(s) conflict with origin/master '
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 18:32
+    conflict_sig: 62054627e3b2|docs/ssot/infrastructure/ssot.jobs.yml
+  result: 'exit=0 ice: No such file or directory | devin-task-20261206-173556-motivation-first-parity-run-20.service:
+    Failed to open /run/user/1001/systemd/transient/devin-task-20261206-173556-motivation-first-parity-run-20.service:
+    No such file or directory'
+  verified: false
 claim:
   since: 2026-12-06 17:34
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261206-173556-motivation-first-parity-run-20: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.jobs.yml. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261206-173556-motivation-first-parity-run-20
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-06 18:34
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★

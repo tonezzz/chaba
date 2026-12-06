@@ -1,0 +1,69 @@
+title: agy CLI read-only MCP surface on mn01 — wire + bench (card nesttools-antigravity-decide)
+subtitle: kanban card nesttools-antigravity-decide (OPS-1927) — dispatch attempts 1+2, 2026-12-06
+icon: target
+
+planning:
+  goal: |
+    Tony answered request antigravity-lane-keep-investing-or-retir-f2b56f =
+    wire-readonly (Option A): configure 2-3 READ-ONLY MCP servers for agy on
+    mn01 and prove one bench fixture answers through a configured MCP server.
+    Read-only by constraint — no write doors until identity contract SEC-1926
+    lands (agy auth is a consumer Google account, no fleet identity).
+
+processing:
+  status: in-progress
+  last_updated: "2026-12-06"
+
+findings:
+  dispatch_race_2026_12_06: |
+    merge-sweep declared attempt 1 (devin-task-20261206-174537 on idc03,
+    started 17:45) dead at 17:46 ("run ended with no exit record") and queued
+    attempt 2 on mn01 (this session, started 17:50). Attempt 1 was still
+    alive — pid visible on idc03, ~12min elapsed — and did the primary work:
+    wrote ~/.local/share/agy-readonly/server.py on mn01 (custom stdio MCP,
+    three read-only surfaces: ssot grep/read over ~/CascadeProjects/chaba/docs/ssot,
+    board GET-only vs board-api read door, mddb /v1/search+/v1/vector-search)
+    and registered `agy mcp add board|ssot`. Lesson: "no exit record" is not
+    proof of death — check the host before declaring a dispatch dead.
+  mcp_surface_now_configured: |
+    `agy mcp list` on mn01 (2026-12-06 ~18:00, agy 1.5.25 — card said 1.4.7,
+    version drifted):
+      board       stdio  python3 ~/.local/share/agy-readonly/server.py --surface board
+      ssot        stdio  python3 ~/.local/share/agy-readonly/server.py --surface ssot
+      docs-chaba  stdio  npx -y @devista/docs-mcp --docs ~/CascadeProjects/chaba/docs
+                         --cache-dir ~/.cache/docs-mcp-chaba   (attempt 2)
+      context7    http   https://mcp.context7.com/mcp             (attempt 2)
+    Tool-schema caches under ~/.gemini/antigravity-cli/mcp/<server>/ prove agy
+    already discovered tools on all four (board_get, ssot_grep/ssot_read,
+    search_docs/get_page/list_sections, query-docs/resolve-library-id).
+    Attempt 2 added docs-chaba + context7 as complementary pure-read surfaces;
+    deliberately did NOT wire the mcp.mddb http endpoint (idc03:9000/mcp +
+    X-API-Key) because that server exposes add_document/delete_document —
+    write doors the card excludes pre-SEC-1926. attempt-1's mddb surface is
+    search-only by construction.
+  auth_blocker: |
+    agy on mn01 is NOT logged in — cli logs show "You are not logged into
+    Antigravity" / "Print mode: not logged in and no controlling terminal".
+    The 2026-10-26 eval's OAuth (remote callback paste) is not persisted or
+    expired. Attempt 1 found `agy acp` advertises a `gemini-api-key` auth
+    method and is testing it with a free-tier key staged at
+    ~/.config/secrets/agy.env (GEMINI_API_KEY, written 17:54). Until auth
+    lands, no bench fixture can run — DONE WHEN is blocked on auth, not MCP.
+  bench_fixtures: |
+    evals/nesttools-parity/fixtures.yml has per-lane probes; antigravity rows
+    are all {kind: none, reason: no_mcp_servers_configured} — once the lane
+    proves out, those rows are the natural place to record the first live
+    probe (mddb-search / board-read are the cheapest fits for the current
+    surface).
+
+next_steps:
+  - "Let attempt 1 finish the gemini-api-key ACP auth experiment (avoid
+    concurrent agy auth writes — token storage is file-based and races)."
+  - "If auth lands, run one fixture through agy --print (e.g. board-read:
+    \"What column is the nesttools-parity-bench card in?\") and post evidence
+    to card comms."
+  - "If gemini-api-key auth fails, fall back to Tony-assisted OAuth paste
+    (cli_flow in 2026-10-26-antigravity-ide-eval-mn01.yml) — needs a request
+    on the card, cannot be done headless unattended."
+  - "OPS-1891 generators can later codify ~/.local/share/agy-readonly/server.py
+    + the agy mcp add lines into ssot.mcp.yml (new scope or per-host mn01)."

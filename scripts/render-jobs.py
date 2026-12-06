@@ -371,6 +371,11 @@ def main():
             print(f"ERR unknown job ids: {', '.join(bad)}")
             return 2
 
+    if args.install and not args.host:
+        ap.error("--install requires --host <key> — a bare install renders "
+                 "every host's units into the local systemd dir and foreign "
+                 "timers fire (OPS-1938). Use --host <key> --install.")
+
     hosts = [args.host] if args.host else list(man["config"]["repo"])
     rc = 0
     for host in hosts:

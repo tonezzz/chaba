@@ -1,0 +1,22 @@
+[Unit]
+Description=gods-eye-view API (node server.mjs — quadlet codified 2026-12-06 OPS-1929; was hand podman-run)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=docker.io/library/node:22-alpine
+ContainerName=gods-eye-view-api
+PublishPort=100.123.163.11:4173:4173
+Volume=/home/tony/gods-eye-view:/app:Z
+Environment=GEV_API_HOST=0.0.0.0
+Environment=GEV_API_PORT=4173
+Environment=NODE_ENV=production
+Exec=node server.mjs
+WorkingDir=/app
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

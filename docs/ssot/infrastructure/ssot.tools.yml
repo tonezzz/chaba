@@ -75,16 +75,27 @@ inventory:
   sources:
     tools.d manifest: 31 modules (backend/tools.d/manifest.yml + DECLARATION/TOOL dicts)
     realtime_provider builtins: 36 native decls + ada_camera_snapshot + 3 guest-scoped CHABA_DECLARATIONS (re-decls of remember/search/enroll)
-    ada_mcp.py: 26 FastMCP tools (stdio ada-control for ada-ocb/OpenCode)
+    ada_mcp.py: 30 FastMCP tools (stdio ada-control for ada-ocb/OpenCode)
     devin mcp_config.json: 23 servers on tony_omen (22 operational + google-home disabled), 17 on tony_dell (2026-12-06 fleet probe)
     antigravity agy: 0 MCP servers configured (mn01, 2026-12-06) — eval-stage, nothing to row yet
-  coverage: 118 registry rows covering 31 tools.d + 37 native decls (+3 guest re-decls) + 26 ada_mcp + 23 devin providers
+  coverage: 120 registry rows (96 tools + 24 providers) — per-source counts in inventory.sources
   dupes:
-  - memory.search — ada-voice builtin AND ada_mcp ada_memory_search (separate impl; bridge reimplements bank+lesson search)
-  - wiki.extensions — tools.d wiki_extension AND ada_mcp ada_wiki_extensions/ada_wiki_extension (list vs mutate ops)
-  - media.adobe_stock_qc — tools.d ada_adobe_stock AND ada_mcp ada_adobe_stock_qc(+_decide)
-  - board.* — tools.d kanban (voice authority matrix) vs ada_mcp ada_plan/ada_status/ada_next_card/ada_preflight family (agent workflow gates)
-    — complementary, not literal dupes, but the bridge re-implements board reads instead of proxying services (phase-2 thin adapter)
+  - memory.search — RESOLVED 2026-12-06 under nesttools-phase2-thin-adapter — ada-voice builtin memory.search and ada-ocb
+    ada_memory_search are different surfaces (voice builtin vs bridge recall composer over mddb chaba-lessons /
+    ada-ha-bank-devin-tony / education fallback); the bridge no longer reimplements bank search — it reads the
+    same mddb routes. One retrieval implementation per store.
+  - wiki.extensions — RESOLVED 2026-12-06 under nesttools-phase2-thin-adapter — tools.d wiki_extension and ada-ocb
+    ada_wiki_extensions/ada_wiki_extension both proxy board-api /wiki/extension — the board-api door owns the
+    MediaWiki/WP logic; the bridge only carries the allowlist + confirmed gate. One implementation.
+  - media.adobe_stock_qc — PARTIAL 2026-12-06 under nesttools-phase2-thin-adapter — tools.d ada_adobe_stock (voice) and
+    ada-ocb ada_adobe_stock_qc(+_decide) both call the adobe-picker service; QC decision policy stays in the picker,
+    the bridge keeps only the native-menu gate. Local index/report logic (ada_adobe_stock_reuse) is bridge-local
+    by design (reads local JSON indexes, no service door exists yet).
+  - board.* — RESOLVED 2026-12-06 under nesttools-phase2-thin-adapter — ada-ocb board.* surfaces are now thin proxies —
+    card resolution/ranking/sweep/context-pack/plan/handoff/preflight/dispatch-check/envelope-draft live once in
+    scripts/board/board_views.py behind board-api GET /board/*; the bridge keeps only lane-local gates
+    (selection tokens, confirmed two-call writes). tools.d kanban remains the voice-authority surface —
+    complementary roles, no duplicated logic.
   gaps:
   - ada-voice lanes have no board.plan/preflight/start_check/dispatch_check — those gates exist only in ada_mcp (ada-ocb)
   - devin lane reaches board.* only via board-api HTTP directly, no packaged tool surface
@@ -234,7 +245,7 @@ tools:
     ada-dev: ada_adobe_stock
     ada-ocb: ada_adobe_stock_qc+ada_adobe_stock_qc_decide
   source: ada-voice:backend/tools.d/ada_adobe_stock.py
-  notes: decide op records TONY choice only; ada-ocb binding via ada_mcp.py (reimpl — phase-2 thin adapter)
+  notes: decide op records TONY choice only; ada-ocb binding via ada_mcp.py -> adobe-picker service (thin adapter 2026-12-06)
 - name: media.render_video
   kind: tool
   sig: prompt,ref_url,secs,aspect,res,operation
@@ -468,7 +479,7 @@ tools:
     ada-dev: wiki_extension
     ada-ocb: ada_wiki_extensions+ada_wiki_extension
   source: ada-voice:backend/tools.d/wiki_extension.py
-  notes: overlaps ada-ocb wiki.extensions (separate impl via board-api); ada-ocb binding via ada_mcp.py (reimpl — phase-2 thin adapter)
+  notes: overlaps ada-ocb wiki.extensions (separate impl via board-api); ada-ocb binding via ada_mcp.py -> board-api /wiki/extension door (thin adapter 2026-12-06)
 - name: weather.station
   kind: tool
   policy: read
@@ -863,7 +874,7 @@ tools:
     ada-ocb: ada_memory_search
   source: ada-voice:backend/realtime_provider.py
   notes: owner-tier read — SECONDARY_BLOCKED; guest variant re-declared (scope=guest); parallel impl in ada_mcp (ada-ocb); ada-ocb binding via
-    ada_mcp.py (reimpl — phase-2 thin adapter)
+    ada_mcp.py -> mddb routes + board-api /lesson fallback (thin adapter 2026-12-06)
 - name: web.search
   kind: tool
   sig: query,provider
@@ -1389,6 +1400,30 @@ tools:
     ada-ocb: ada_dispatch_check
   source: ada-voice:opencode/ada_mcp.py
   notes: ada_dispatch_check:validates envelope; creates nothing
+- name: board.envelope_draft
+  kind: tool
+  sig: ada_envelope_draft(card_reference,action)
+  policy: read
+  backend: board-api /board/envelope-draft
+  transport: stdio-mcp
+  agents:
+  - ada-ocb
+  surfaces:
+    ada-ocb: ada_envelope_draft
+  source: ada-voice:opencode/ada_mcp.py
+  notes: ada_envelope_draft:read-only staged-envelope builder; specs sourced from profile.yml server-side
+- name: board.envelope_stage
+  kind: tool
+  sig: ada_envelope_stage(card_reference,action,confirmed)
+  policy: confirmed
+  backend: board-api /card on_exists=queue
+  transport: stdio-mcp
+  agents:
+  - ada-ocb
+  surfaces:
+    ada-ocb: ada_envelope_stage
+  source: ada-voice:opencode/ada_mcp.py
+  notes: ada_envelope_stage:mutation; two-call confirmation gate; refuses while queued/running
 - name: ops.spend_summary
   kind: tool
   sig: ada_spend_summary()
@@ -1759,5 +1794,7 @@ tools:
   surfaces:
     ada-ocb: ada_control
   source: ada-voice:opencode/opencode.json
-  notes: ada-voice opencode/ada_mcp.py (FastMCP ada-control); the ada-ocb bridge itself; 26 tools inventoried above; reimplements board/mddb/wiki
-    logic — phase-2 thin-adapter rewrite
+  notes: ada-voice opencode/ada_mcp.py (FastMCP ada-control); the ada-ocb bridge itself; 30 tools inventoried above;
+    phase-2 thin adapter landed 2026-12-06 (nesttools-phase2-thin-adapter) — board views proxied via board-api
+    /board/* (scripts/board/board_views.py), mddb reads via mddb routes, writes via board-api doors; staged drop-in
+    at chaba integrations/ada-voice/opencode/ada_mcp.py pending ada-voice merge

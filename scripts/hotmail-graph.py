@@ -422,7 +422,8 @@ def cmd_mail_folder_list(args):
         base += "/" + urllib.parse.quote(_folder_id(env, args.parent)) \
             + "/childFolders"
     data = graph(env, base + "?$top=200"
-                 "&$select=id,displayName,totalItemCount")
+                 "&$select=id,displayName,totalItemCount,"
+                 "unreadItemCount,childFolderCount")
     folders = data.get("value", [])
     if args.json:
         print(json.dumps(folders, indent=2))

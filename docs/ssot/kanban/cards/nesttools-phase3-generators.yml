@@ -1,7 +1,7 @@
 id: nesttools-phase3-generators
 title: 'NestTools phase 3 — gen-tool-surfaces.py: registry → per-lane surface generators'
-column: backlog
-updated: 2026-12-06 17:34
+column: review
+updated: 2026-12-06 18:37
 brief: 'Phase 3 of tool federation: scripts/gen-tool-surfaces.py emits ada-voice manifest rows + decl stubs, opencode.json
   mcp block, and devin mcpServers entries + ssot.mcp-wrappers.yml sync from ssot.tools.yml. Depends on phase 2 (OPS-1890)
   landing first.'
@@ -40,3 +40,99 @@ comms:
     class, ACTUAL door assertion today (transport identity + self-asserted from only — no actor header exists),
     actor-envelope proposal {lane,principal,tier,session,auth:transport|asserted|signed}, tier ceilings (antigravity
     can nev'
+- at: 2026-12-06 18:03
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-06 18:03
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-06 18:03
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 18:03
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.39 > 1.5)'
+- at: 2026-12-06 18:04
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-06 18:04
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 18:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-06 18:11
+  from: mn01
+  text: claimed
+- at: 2026-12-06 18:13
+  from: chaba
+  text: started devin-task-20261206-181232-design-docs-kb-agent-tool-fede on mn01 (dispatch executor=devin)
+- at: 2026-12-06 18:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): runbook docs/kb/agent-tool-federation.md: Agent tool federation — canonical
+    regi; ada-voice''s real per-tool surface lives in docs/kb/ada-tools-commands.md (genera; [nesttools-parity-registry-drift]
+    DONE — all declared_not_live/live_undeclared g; runbook docs/kb/lane-identity-contract.md: Lane identity contract
+    — who each age; Job secrets pattern: `env_file: ''%h/.config/secrets/litellm-chaba.env''` supplies; LINE lane
+    env split: relay config in line-bot.env, per-lane A'
+- at: 2026-12-06 18:20
+  from: devin
+  text: 'phase-2 confirmed merged (46ce965); starting phase 3. Registry audit vs live ada-voice found gaps: 9 live
+    manifest tools + printer builtin missing rows, WP family surfaces stale (wp_post/wp_chat_page/cpt_post/place_report
+    are _ALIASES -> wp now), no timeout_s anywhere, host.status surface annotation stale, adobe_stock_qc policy
+    confirmed-vs-live-read mismatch. Fixing registry first, then gen-tool-surfaces.py.'
+- at: 2026-12-06 18:33
+  from: devin
+  text: 'phase3-4 done: scripts/gen-tool-surfaces.py emits all 6 artifact types into docs/ssot/generated/tool-surfaces/
+    (ada-voice manifest+decls, ada-ocb opencode+bridge, devin mcpServers.{omen,dell}+wrappers.expected per host).
+    --check drift gate: 0 failures on both hosts (only expected asset_save/kk_places staged-drop warnings); deliberate
+    drift proven (github launcher swap -> FAIL). ssot.mcp-wrappers.yml synced to live-verified bindings (+12 rows,
+    proxy/run-llama demoted legacy). Registry: +9 backfil'
+- at: 2026-12-06 18:33
+  from: devin
+  text: 'final: deliverables in worktree — scripts/gen-tool-surfaces.py, docs/ssot/generated/tool-surfaces/* (8
+    artifacts), synced ssot.mcp-wrappers.yml, job trail docs/ssot/jobs/mcp-tools/2026-12-06-nesttools-phase3-generators.yml,
+    outcome doc dispatch-outcome-20261206-181232-design-docs-kb-agent-tool-fede.md. Drift gate verified clean on
+    tony_omen+tony_dell; phase-4 remainder (CI wiring + ada-voice adoption) noted on card.'
+- at: 2026-12-06 18:34
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261206-181232-design-docs-kb-agent-tool-fede/transcript.json
+    | devin-task-20261206-181232'
+- at: 2026-12-06 18:34
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 18:34
+  from: chaba
+  text: "checkpoint failed: commit: ⚠️  single-writer: /home/tony/CascadeProjects/dispatch-wt-20261206-181232-design-docs-kb-agent-tool-fede
+    is 85 commits behind origin/master —\n   run 'git pull -"
+- at: 2026-12-06 18:34
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-06 18:34
+  from: chaba
+  text: 'worktree kept: dirty — 15 uncommitted file(s)'
+- at: 2026-12-06 18:37
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-181232-design-docs-kb-agent-tool-fede no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 18:37
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261206-181232-design-docs-kb-agent-tool-fede on mn01 still dirty —
+    15 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 /devin-dispatch/tasks/20261206-181232-design-docs-kb-agent-tool-fede/transcript.json | devin-task-20261206-181232-design-docs-kb-agent-tool-fede.service:
+    Consumed 1min 46.790s CPU time over 20min 55.715s wall clock time, 792.3M memory peak.'
+  sweep:
+    stale_running: 2026-12-06 18:37
+    dirty: 15
+claim:
+  since: 2026-12-06 18:11
+review_kind: verify

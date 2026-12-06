@@ -1,7 +1,7 @@
 id: nesttools-parity-registry-drift
 title: NestTools registry drift — scorecard gaps to remediate
-column: doing
-updated: 2026-12-06 17:02
+column: review
+updated: 2026-12-06 18:00
 brief: First nesttools-parity scorecard run (reports/nesttools-parity/2026-12-06) found declared-vs-live drift across
   lanes. Remediate or explicitly accept each item.
 priority: medium
@@ -88,13 +88,82 @@ comms:
   from: devin
   text: dispatch started — reading scorecard runner + ssot.tools.yml; will classify each gap (registry fix vs accepted)
     then rerun coverage stage
+- at: 2026-12-06 17:40
+  from: devin
+  text: 'DONE — all declared_not_live/live_undeclared gaps remediated (none needed accepting). ssot.tools.yml 118->127
+    rows: cms.wp consolidates 4 WP writers; +11 backfilled rows incl. board.inbox (focus-inbox catalog gap closed);
+    asset_save/kk_places staged; host.status ocb/devin agents dropped (staged drop / HTTP door). Scorecard fixes:
+    builtin-decl union (set_facial_expression), runner-plumbing exclusion, ocb self-count, inactive-status exclusion,
+    probe_failed gap skip, accepted_gaps mechanism. macboo'
+- at: 2026-12-06 17:44
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-170154-source-reports-nesttools-parit no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 17:45
+  from: chaba
+  text: 'merge-sweep: dispatch/20261206-170154-source-reports-nesttools-parit conflicts with origin/master: docs/ssot/infrastructure/ssot.mcp.yml,
+    docs/ssot/infrastructure/ssot.tools.yml — merge aborted, card stays for human resolution'
+- at: 2026-12-06 17:45
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261206-170154-source-reports-nesttools-parit:
+    1 commit(s) conflict with origin/master '
+- at: 2026-12-06 17:57
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261206-170154-source-reports-nesttools-parit/transcript.json
+    | devin-task-'
+- at: 2026-12-06 17:57
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 17:57
+  from: chaba
+  text: pushed dispatch/20261206-170154-source-reports-nesttools-parit to origin
+- at: 2026-12-06 17:57
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-06 17:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-170154-source-reports-nesttools-parit,
+    branch dispatch/20261206-170154-source-reports-nesttools-parit'
+- at: 2026-12-06 18:00
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261206-170154-source-reports-nesttools-parit on
+    con01 — if the work was never pushed it may be gone'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: codemod
   lane_source: kw
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 17:44
+    conflict_sig: 39a724a42ba6|docs/ssot/infrastructure/ssot.mcp.yml, docs/ssot/infrastructure/ssot.tools.yml
+    session_gone: 2026-12-06 18:00
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261206-170154-source-reports-nesttools-parit/transcript.json
+    | devin-task-20261206-170154-source-reports-nesttools-parit.service: Consumed 4min 4.101s CPU time, 354.4M memory
+    peak, 0B memory swap peak.'
+  verified: false
 claim:
   since: 2026-12-06 16:59
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261206-170154-source-reports-nesttools-parit: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.mcp.yml, docs/ssot/infrastructure/ssot.tools.yml.
+    Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261206-170154-source-reports-nesttools-parit by hand, or
+    retry/abandon the card.'
+  status: open
+  at: 2026-12-06 17:45
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+review_kind: verify

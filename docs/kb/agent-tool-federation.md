@@ -5,10 +5,16 @@
 ada-ocb, devin, antigravity (eval-stage), and the devnest executors that
 reuse those surfaces.
 
-**Status:** design (phase 1 landed: `docs/ssot/infrastructure/ssot.tools.yml`,
-card `agent-tool-registry-federation-ee0089`, 2026-11-18). Follow-on cards:
+**Status:** phase 2 implemented (card `nesttools-phase2-thin-adapter`,
+OPS-1890, 2026-12-06 — pending ada-voice merge + board-api deploy).
+Phase 1 landed earlier: `docs/ssot/infrastructure/ssot.tools.yml`
+(card `agent-tool-registry-federation-ee0089`, 2026-11-18). Phase 2
+shape: board views moved server-side into `scripts/board/board_views.py`
+behind board-api `GET /board/*` doors; `ada_mcp.py` (30 tools, not 26 —
+the registry undercounted `ada_envelope_draft`/`ada_envelope_stage`)
+is now a thin adapter staged at
+`integrations/ada-voice/opencode/ada_mcp.py`. Remaining follow-ons:
 `nesttools-registry-refresh` (OPS-1889, fleet re-inventory + lane vocab),
-`nesttools-phase2-thin-adapter` (OPS-1890, ada_mcp.py → service proxies),
 `nesttools-phase3-generators` (OPS-1891, gen-tool-surfaces.py).
 
 ## Problem
@@ -92,6 +98,14 @@ already lives where it must:
 - **ada_mcp native-menu/two-call gates** — selection tokens and
   `confirmed` args on mutation tools.
 - **manifest tiers** — `owner_only` + `secondary_allowed` for tools.d.
+
+Generators (OPS-1891) must also carry the **lane identity contract** —
+how each lane asserts who it is so doors can enforce policy uniformly:
+`docs/kb/lane-identity-contract.md` (proposal; evidence:
+`docs/reports/nesttools-write-door-audit-2026-12-06.md` §Identity
+contract). Today doors see only transport identity + self-asserted
+`from`; the contract defines the actor envelope (`lane`, `principal`,
+`tier`, `auth: transport|asserted|signed`) generators emit per lane.
 
 Generator output wires `policy`/`secondary` into each lane's own gate
 mechanism; the service layer remains the last word. A generator bug can

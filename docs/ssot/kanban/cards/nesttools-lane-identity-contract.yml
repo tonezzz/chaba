@@ -1,7 +1,7 @@
 id: nesttools-lane-identity-contract
 title: NestTools lane-identity contract — one-page spec for how each lane asserts session identity to doors
-column: doing
-updated: 2026-12-06 17:34
+column: done
+updated: 2026-12-06 17:44
 brief: 'PREREQUISITE for OPS-1891 generators: lanes assert identity differently today (voice speaker_id/secondary_allowed,
   dispatch runner, agy account, opencode session, devin session). Define the contract NOW so generators bake it
   once — SEC-1901 (write-door bypass audit, done) has the findings to start from.'
@@ -73,13 +73,54 @@ comms:
     class + mechanism: ada-voice/ada-dev voiceprint owner|secondary|unrecognized (fail-open: unrecognized=owner),
     guest=CHABA_ALLOW anonymous, ada-ocb=ses_*+selection_token two-call (nothing crosses to doors), devin=runner
     host+task_id self-asserted, antigravity=consume'
+- at: 2026-12-06 17:42
+  from: tony-dell
+  text: 'finished (ok): exit=0 ithub-mcp-server, io.modelcontextprotocol.server.name=io.github.github/github-mcp-server)
+    | devin-task-25691206-1'
+- at: 2026-12-06 17:42
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 17:42
+  from: chaba
+  text: banked 283 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 17:42
+  from: chaba
+  text: pushed dispatch/25691206-172747-why-now-ops-1891-gen-tool-surf to origin
+- at: 2026-12-06 17:42
+  from: chaba
+  text: merge push needed 3 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-06 17:42
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py tests/board/test_kanban_act.py
+    tests/board/test_answer_sweep.py tests/board/test_wiki_exten
+- at: 2026-12-06 17:42
+  from: chaba
+  text: auto-merged 8eb4dc64 (dispatch/25691206-172747-why-now-ops-1891-gen-tool-surf) → origin/master
+- at: 2026-12-06 17:42
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-172747-why-now-ops-1891-gen-tool-surf,
+    branch dispatch/25691206-172747-why-now-ops-1891-gen-tool-surf'
+- at: 2026-12-06 17:44
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: tony-dell
   repo: chaba
   attempts: 1
+  result: 'exit=0 ithub-mcp-server, io.modelcontextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691206-172747-why-now-ops-1891-gen-tool-surf.service:
+    Consumed 37.798s CPU time over 7min 24.815s wall clock time, 1000.8M memory peak.'
+  verified: true
 claim:
   since: 2026-12-06 17:27
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 17:44
+  note: verified — evidence checks green, closing itself
