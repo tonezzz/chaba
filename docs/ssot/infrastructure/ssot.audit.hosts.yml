@@ -442,6 +442,7 @@ hosts:
       - {name: weaviate.service, scope: user, note: "moved to idc02 (active there); not-found on dell"}
       - {name: gesture-relay.service, scope: user, note: "moved to idc02 (active+enabled there); not-found on dell"}
       - {name: chaba-jobs.timer, scope: user, note: "RETIRED fleet-wide by OPS-0790 (2026-10-29) — zero dispatch:dispatcher jobs remain"}
+      - {name: takeout-nest-worker.service, scope: user, note: "transient systemd-run pack-worker loop — replaced by rendered job:takeout-nest-pack-worker (ssot.jobs.yml, card takeout-nest-future-import-hardening 2026-12-06); disable --now on install"}
     allowed_running:
       - devin-task-*.service   # ephemeral dispatch session units
     known_failed:
@@ -1192,6 +1193,7 @@ hosts:
       - {name: chaba-watch.service, scope: user, note: "no unit file on omen (not-found); retired, never re-deployed after census"}
       - {name: clip-sync-dell.service, scope: user, note: "no unit file on omen (not-found) — barrier clipboard sync retired after 2026-10-04 migration"}
       - {name: devin-bank-distill.timer, scope: user, note: "removed 2026-11-25 from omen as a stale duplicate (job 2026-11-25-devin-bank-distill-omen-stale-dup-cleanup.yml); canonical host con01"}
+      - {name: takeout-nest-worker.service, scope: user, note: "transient systemd-run pack-worker loop — replaced by rendered job:takeout-nest-pack-worker (ssot.jobs.yml, card takeout-nest-future-import-hardening 2026-12-06); disable --now on install"}
     known_failed:
       - name: arp-inventory-scan.service
         reason: "Pre-OPS-0581 finding-reporter (exited 1/2 on findings); since 2026-10-13 exits 0 on completed scans — findings via report + focus-inbox (docs/kb/timer-expectations.md). Retained as rollout cover; a fresh failure is a real crash"
@@ -2490,6 +2492,7 @@ hosts:
       - {name: jev-bench.timer, scope: user, note: "canonical con01 (active+enabled there); not-found on idc03"}
       - {name: chaba-review-digest.timer, scope: user, note: "RETIRED 2026-12-02 \u2014 review-digest sweep merged into board-janitor (job:board-janitor, idc03); standalone unit deleted fleet-wide"}
       - {name: ada-ha-michael.service, scope: user, note: "renamed to ada-ai-kraut.service on idc03 (grand-rename KNB-1098); mn01 keeps its own standby copy"}
+      - {name: takeout-nest-worker.service, scope: user, note: "transient systemd-run pack-worker loop — replaced by rendered job:takeout-nest-pack-worker (ssot.jobs.yml, card takeout-nest-future-import-hardening 2026-12-06); disable --now on install"}
     oom_kills_tolerance: 0
     known_failed:
       - name: ada-memory-sync.service
@@ -2885,6 +2888,7 @@ hosts:
           replica container still running under masked mddb-lab.service"
       - {name: mddb-gdrive-tier.timer, scope: user, note: "retired — migrated from tony-dell 2026-10-18/19; no active copy at 2026-11-27 census"}
       - {name: jev-bench.timer, scope: user, note: "canonical con01 (active+enabled there); not-found on idc02"}
+      - {name: takeout-nest-worker.service, scope: user, note: "transient systemd-run pack-worker loop — replaced by rendered job:takeout-nest-pack-worker (ssot.jobs.yml, card takeout-nest-future-import-hardening 2026-12-06); disable --now on install"}
     known_failed:
       - name: chaba-audit.service
         reason: "Pre-OPS-0581 finding-reporter (exited nonzero on error findings — findings tracked in card fix-idc02-audit-suite); since 2026-10-13 exits 0 on completed runs — findings via reports/audits/summary.* + focus-inbox (docs/kb/timer-expectations.md). Retained as rollout cover; a fresh failure is a real crash"
@@ -3062,6 +3066,13 @@ hosts:
           agent, condition-gated to vmware, stays inactive if kvm-detected)"
       - name: mddb-leader.service
         note: "con01 is a follower/standby tier only — never a live writer"
+      - name: takeout-nest-worker.service
+        scope: user
+        note: "transient systemd-run pack-worker loop — replaced by rendered
+          job:takeout-nest-pack-worker (ssot.jobs.yml, card
+          takeout-nest-future-import-hardening 2026-12-06); con01 copy
+          unverified (SSH denied from mn01) — declared absent so a
+          hand-started loop flags"
     known_failed:
       - name: cloud-init.service
         reason: "First-boot network-stage race during Contabo provisioning

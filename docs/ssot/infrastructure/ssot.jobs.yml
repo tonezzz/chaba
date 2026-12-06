@@ -2923,6 +2923,64 @@ jobs:
     OFF SWITCH: `touch ~/.config/queue-mgr.off` on tony-dell (or
     QUEUE_MGR=off) — every tick exits silently. --dry-run prints the
     derived plan with zero writes.'
+- id: takeout-nest-pack-worker
+  name: Takeout-nest pack worker — idc02
+  host: idc02
+  dispatch: systemd
+  every: 1m
+  timeout: infinity
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/nest-worker.py --remote gdrive:takeout-nest --once
+  note: 'Codified 2026-12-06 (card takeout-nest-future-import-hardening,
+    follow-up OPS-1732) — replaces the transient systemd-run
+    takeout-nest-worker.service while-loop (`--once; sleep 60`). --once
+    drains every claimable pack per pass; OnUnitActiveSec re-arms ~1m
+    after each pass ends, matching the old cadence. Claims are
+    first-writer-wins and `requires:` is re-evaluated at claim time, so
+    five hosts can share the queue safely. timeout: infinity because a
+    drain pass over a fresh import runs for days (pack timeout_s still
+    bounds each pack). INSTALL: render-jobs.py --host <h> --install,
+    then `systemctl --user disable --now takeout-nest-worker.service`
+    to retire the transient loop.'
+- id: takeout-nest-pack-worker
+  name: Takeout-nest pack worker — idc03
+  host: idc03
+  dispatch: systemd
+  every: 1m
+  timeout: infinity
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/nest-worker.py --remote gdrive:takeout-nest --once
+  note: 'See idc02 entry — same spec, rendered per host.'
+- id: takeout-nest-pack-worker
+  name: Takeout-nest pack worker — con01
+  host: con01
+  dispatch: systemd
+  every: 1m
+  timeout: infinity
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/nest-worker.py --remote gdrive:takeout-nest --once
+  note: 'See idc02 entry — same spec, rendered per host. UNVERIFIED:
+    con01 SSH was publickey-denied from mn01 on 2026-12-06; confirm
+    `rclone listremotes` shows gdrive: and the chaba exec checkout is
+    current before enabling the timer.'
+- id: takeout-nest-pack-worker
+  name: Takeout-nest pack worker — tony-dell
+  host: tony_dell
+  dispatch: systemd
+  every: 1m
+  timeout: infinity
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/nest-worker.py --remote gdrive:takeout-nest --once
+  note: 'See idc02 entry — same spec, rendered per host.'
+- id: takeout-nest-pack-worker
+  name: Takeout-nest pack worker — tony-omen
+  host: tony_omen
+  dispatch: systemd
+  every: 1m
+  timeout: infinity
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/nest-worker.py --remote gdrive:takeout-nest --once
+  note: 'See idc02 entry — same spec, rendered per host.'
 - id: devnest-report-feed
   name: DevNest durable report feed
   host: tony_dell

@@ -71,6 +71,32 @@ roots:
     size: n/a (subdir of 'Tony AI')
     consumers: "dell FUSE path ~/GoogleDrive/Tony AI/backup/chaba — daily docker vol/pg dumps (ssot.automation.yml backup_root)"
     verdict: keep-root
+  - id: Takeout
+    size: "~46GB+ across 136 zips (grows per export)"
+    consumers: "Google Takeout source zips — read-only input to the takeout-nest pipeline (tools/stage-packs.py --src gdrive:Takeout); never written by pipeline code"
+    verdict: keep-root  # Tony-owned export drop; tier: cold-source (immutable input, re-requestable from Google)
+    declared: 2026-12-06 (card takeout-nest-future-import-hardening — data-tier declaration owed from OPS-1732)
+  - id: takeout-nest
+    size: "~50GB+ (extracted/photos ~46GB + classified + bundles)"
+    consumers: "takeout-nest pack queue (gdrive:takeout-nest/packs/) drained by nest-worker.py --remote gdrive:takeout-nest on idc02/idc03/con01/tony-dell/tony-omen (job takeout-nest-pack-worker); tools/{extract,classify,bundle-build,catalog-build,stage-packs}.py in repo tools/ + mirrored at takeout-nest/tools/"
+    verdict: keep-root  # canonical Google Photos archive store; tier: warm (extracted media is the product, bundles are the delivery surface)
+    layout: |
+      manifest/    per-zip + per-pack JSON ledgers — the coverage/dedup
+                   source of truth (<zip>-index.json, <zip>-media.json,
+                   <slug>-classify.json, <slug>-bundle.json, stage-packs-*.json)
+      index/       per-zip row shards (rows-<zip>.jsonl) — media-pass input
+      classified/  index/<slug>.jsonl verdict shards + hits/<slug>/ slip
+                   photos (Gemini classification output)
+      extracted/photos/Google Photos/<album>/  the canonical media tree
+                   (9.5k files / 46GB at 2026-12-06)
+      packs/       nest-worker pack dirs (idx-/med-/cls-/bnd-/catalog-)
+                   + takeout-{index,media}-barrier[-N] DAG gates
+      catalog/     photos.db (SQLite: photos PK content_hash, albums
+                   rollup, slips view) + known-hashes.txt dedup skip-list
+      bundles/photos/<album>/<album>-NNN.zip  ~1.5GB streamable shards
+      queue/       nest-worker status/packs-index scratch
+      tools/       canonical pipeline scripts (mirrored from repo tools/)
+    declared: 2026-12-06 (card takeout-nest-future-import-hardening — data-tier declaration owed from OPS-1732)
 removed_or_folded:
   - "appsheet -> archive/appsheet (2026-11-08)"
   - "DevinBackups -> backups/devin (2026-11-08)"
@@ -82,4 +108,4 @@ removed_or_folded:
   - "ada-nest-{adobe-stock,devnest,kk-llm,kk-mac-video-pilot} -> ada-nest/<lane> (2026-11-08)"
   - "tmp-sc-test removed (2026-11-17 — empty stampede scratch dir)"
 card: gdrive-root-consolidation-archive-dead-p-9c04d1
-updated: 2026-11-17
+updated: 2026-12-06
