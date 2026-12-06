@@ -1,7 +1,7 @@
 id: nesttools-policy-conformance-fixtures
 title: NestTools policy conformance — fixture per non-read registry row asserting the gate actually refuses
 column: review
-updated: 2026-12-06 18:33
+updated: 2026-12-06 18:34
 brief: 'Extend evals/nesttools-parity fixtures: every ssot.tools.yml row with policy != read gets a probe asserting
   the live surface refuses ungated calls. Found live already: ha.control_entity is catalog policy=confirmed but
   live gate is danger-scoped only (ordinary actuations pass on ACL+rate-limit). Declared-vs-live policy drift must
@@ -115,6 +115,14 @@ comms:
 - at: 2026-12-06 18:33
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 18:34
+  from: chaba
+  text: 'merge-sweep: dispatch/20261206-173556-motivation-first-parity-run-20 conflicts with origin/master: docs/ssot/infrastructure/ssot.jobs.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-06 18:34
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261206-173556-motivation-first-parity-run-20:
+    2 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: done
@@ -126,6 +134,7 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-06 18:32
+    conflict_sig: 62054627e3b2|docs/ssot/infrastructure/ssot.jobs.yml
   result: 'exit=0 ice: No such file or directory | devin-task-20261206-173556-motivation-first-parity-run-20.service:
     Failed to open /run/user/1001/systemd/transient/devin-task-20261206-173556-motivation-first-parity-run-20.service:
     No such file or directory'
@@ -133,3 +142,22 @@ action:
 claim:
   since: 2026-12-06 17:34
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261206-173556-motivation-first-parity-run-20: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.jobs.yml. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261206-173556-motivation-first-parity-run-20
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-06 18:34
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
