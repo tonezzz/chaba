@@ -1,0 +1,29 @@
+id: embed-upstream-health-watch
+title: Embed upstream health watch — per-upstream wins/flatline + nvidia driver drift alerts
+column: backlog
+updated: 2026-12-06 14:58
+brief: Pool shim /health exposes per-upstream wins/last_ms/consec/dead but nothing alerts when a primary upstream
+  silently stops winning (omen GPU was dead for days via driver mismatch — embed pool degraded invisibly until queues
+  hit crit). mddb-embed-probe watches queue depth only, not per-upstream contribution.
+priority: medium
+spec: 'Two checks, both read-only probes -> ops-events/board card on threshold: (a) embed-upstream-watch job (idc03,
+  ~15min): GET embed-pool-shim /health; for each PRIMARY upstream flag if wins==0 over window OR last_ms > 3x fleet
+  median OR dead==true while host is reachable — omen flatline = GPU/driver regression; (b) nvidia-driver-drift
+  check (omen or fleet audit-hosts): compare /proc/driver/nvidia/version module vs installed nvidia-driver-* userspace
+  + /var/run/reboot-required — alert ''driver userspace ahead of kernel — reboot pending'' BEFORE GPU silently dies
+  (today''s OPS-1882 class). Declare in ssot.jobs.yml + render-jobs. Keep thresholds in env so MEM-1881 capacity
+  work can tune later.'
+action:
+  type: dispatch
+  status: queued
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-06 14:58
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-06 14:58
+  from: tony
+  text: card captured via board-api
+ref: MEM-1887
