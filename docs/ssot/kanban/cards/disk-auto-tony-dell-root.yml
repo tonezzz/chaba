@@ -5,10 +5,12 @@ review_kind: triage
 generated: disk-trend-watch
 area: monitoring
 priority: high
-note: '93% used (14.9 GiB free) top grower 24h: /home/tony/.cache/nest-worker/ +26.9 GiB, /home/tony/.cache +25.5
+note: '90% used (22.5 GiB free) top grower 24h: /home/tony/.cache/nest-worker/ +20.2 GiB, /home/tony/.cache +19.4
   GiB'
-help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. tony-dell playbook
-  (2026-10-05): mddb backups, pip/go caches, journalctl --vacuum-size, ~/.cache/yt-live-media LRU is 8GiB.'
+help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
+  (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
+  --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
+  3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
 updated: 2026-12-06 18:42
 comms:
 - at: 2026-10-07 07:27
