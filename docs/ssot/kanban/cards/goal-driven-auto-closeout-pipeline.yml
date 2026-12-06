@@ -1,7 +1,7 @@
 id: goal-driven-auto-closeout-pipeline
 title: 'goal-driven auto-closeout: card goal+verify -> dispatch -> merge -> batched deploy -> verified auto-close'
 column: doing
-updated: 2026-12-06 16:04
+updated: 2026-12-06 16:17
 brief: 'Tony 2026-12-06: set the goal beforehand; on finish auto-deploy + auto-close with verification; consolidate
   deployment jobs for efficiency.'
 priority: high
@@ -69,6 +69,13 @@ comms:
     alongside the legacy prose string; verify-closeout job runs checks from exec checkout post-merge and closes
     via new board-api /verify-close door; merge-sweep holds verify-cards in review instead of auto-closing; deploy-window
     batches render-jobs --install per host. Implementing all three phases now.'
+- at: 2026-12-06 16:17
+  from: devin
+  text: 'DONE — all 3 phases implemented in commit 66f4619b0f5 (+ outcome doc 8f3df8e7ef9, branch dispatch/20261206-154816-design-extend-the-dispatch-con,
+    not pushed). (a) verify: structured block {checks:[{id,check}],deploy_hosts} in goals grammar + new ssot-check
+    kind; prose scalar untouched (lifecycle gate owns it); board-api validates at /card. (b) verify-closeout.py
+    (idc03 15min) runs checks from exec checkout post-sync -> POST /verify-close; board-api re-checks lane/recoverability/request
+    gates und'
 action:
   type: dispatch
   status: running
