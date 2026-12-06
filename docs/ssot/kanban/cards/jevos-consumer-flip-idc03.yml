@@ -1,7 +1,7 @@
 id: jevos-consumer-flip-idc03
 title: Flip jevos consumers idc02->idc03 + retire idc02 jevos after soak — jev relocation phase 2-4
 column: doing
-updated: 2026-12-06 11:46
+updated: 2026-12-06 12:17
 brief: GATED on jevos-authority-flip-idc03-prep merge + >=24h soak. Flip JEVOS_URL consumers + code defaults, retarget
   lane-probe, retire idc02 jevos.
 priority: medium
@@ -171,6 +171,13 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.5172937419392367 choice=replan backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-12-06 12:17
+  from: devin
+  text: 'DONE — flip complete, idc02 jevos retired to warm standby. Deliverables: commits 41836513/388b654b/301f3c02/2129af0a
+    on dispatch branch (merge contract); evidence docs/ssot/jobs/infrastructure/2026-12-06-jevos-consumer-flip.yml;
+    outcome dispatch-outcome-25691206-105745-goal-flip-all-jevos-8017-consu.md. Verified: all consumers carry JEVOS_URL=idc03:8017
+    (board-api proc env, 5x runner-agent drop-ins, kanban-dispatch+jev-lane-probe units on idc03); probe parity
+    confirmed (p50 3.9s vs idc02 ~10-11s'
 action:
   type: dispatch
   status: running
