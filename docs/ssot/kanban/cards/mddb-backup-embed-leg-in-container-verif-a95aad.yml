@@ -1,7 +1,7 @@
 id: mddb-backup-embed-leg-in-container-verif-a95aad
 title: mddb-backup embed leg — in-container verify stalls on idc02 HDD
 column: doing
-updated: 2026-12-06 17:37
+updated: 2026-12-06 17:55
 priority: high
 tags:
 - mddb
@@ -56,6 +56,11 @@ comms:
     had NO nightly backup. Rewrote script (canonical: stacks/idc02/mddb-backup/mddb-backup.sh), re-added embed leg,
     deployed to idc02. Manual run in progress now: ops leg PASS 20s (server-verified); embed leg staged 13.7G .tmp,
     server verify stalled as expected, host-side pull running'
+- at: 2026-12-06 17:55
+  from: devin
+  text: 'Canonical stacks/idc02/mddb-backup/ committed (script+README) + ssot.jobs.yml note. Live test on idc02:
+    ops leg OK (81M server-verified); embed leg took the staged-.tmp path — in-container gzip -1 stream pull in
+    progress (~0.8G/2.3G at 17:56). Will gzip -t + ISIZE-check on completion.'
 action:
   type: dispatch
   status: running
