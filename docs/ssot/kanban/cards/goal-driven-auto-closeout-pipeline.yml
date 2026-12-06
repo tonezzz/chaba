@@ -1,0 +1,52 @@
+id: goal-driven-auto-closeout-pipeline
+title: 'goal-driven auto-closeout: card goal+verify -> dispatch -> merge -> batched deploy -> verified auto-close'
+column: backlog
+updated: 2026-12-06 15:47
+brief: 'Tony 2026-12-06: set the goal beforehand; on finish auto-deploy + auto-close with verification; consolidate
+  deployment jobs for efficiency.'
+priority: high
+tags:
+- dispatch
+- board-api
+- automation
+- architecture
+spec: 'DESIGN: extend the dispatch contract so a card carries a structured goal and the pipeline closes itself.
+
+
+  1) CARD SCHEMA: add optional ''verify:'' block — machine-checkable done-condition (health_url expect=200 | cmd+expect
+  | file_exists | ssot_check). Prose spec stays for humans; verify: is what closeout runs. board-api validates the
+  shape.
+
+  2) AUTO-CLOSEOUT: when a dispatch PR merges AND verify: passes (run from the exec checkout post-repo-sync), board-api
+  moves card doing->done with comms citing the verification evidence. Verify fail -> card to review with the failing
+  check, never silent done. This replaces agent-asserted close for dispatch cards.
+
+  3) DEPLOY-BATCH: new ssot.jobs.yml job ''deploy-window'' (e.g. every 2h or on-merge-quiet 5min): collects cards
+  whose verify: needs a deploy step, runs ONE render-jobs --install + converge per affected host instead of per-card
+  deploys. Consolidates restarts, reduces kanban-commit/repo-sync races.
+
+  4) SAFETY: auto-close only for lanes declared auto_close_ok (free_lane default); prod/destructive/spend cards
+  still require human gate — same class boundaries as OPS-1726/emergency-brake. Verify commands run read-only or
+  --check first.
+
+
+  Phases: (a) verify: schema + board-api validation, (b) auto-closeout for free_lane dispatch cards, (c) deploy-window
+  batching. Each phase independently shippable. Builds on: dispatch_task.py, board-api do_create/do_action, render-jobs.py,
+  converge-check.py, card-union merge driver.'
+ref: OPS-1893
+comms:
+- at: 2026-12-06 15:47
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-06 15:47
+  from: chaba
+  text: classified as devin (fallback conf 0.42)
+- at: 2026-12-06 15:47
+  from: devin
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  lane: devin
+  lane_source: fallback
+claim: {}
