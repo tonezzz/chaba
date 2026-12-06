@@ -276,19 +276,27 @@ tony-dell:
     note: Nginx listens on tony-omen:8083 and serves the raceman app plus yt-live media; the old dell listener is gone. PHP locations fastcgi_pass to the dell backend at 100.68.142.13:9001 (repointed from dead 127.0.0.1:9001 on 2026-11-25 — see card raceman-php-placement-decision).
   weaviate:
     container: weaviate
-    image: docker.io/semitechnologies/weaviate:latest
+    host: idc02
+    image: docker.io/semitechnologies/weaviate:1.40.1
     runtime: rootless podman
     port: 8080
-    host_port: 0.0.0.0:8084
-    tailscale_serve: --bg --tcp 8084 127.0.0.1:8084
-    caddy_upstream: 100.68.142.13:8084
+    host_port: 100.123.163.11:8084
+    caddy_upstream: 100.123.163.11:8084
     data_volume: /home/tony/.config/containers/weaviate/data
     quadlet:
       container_unit: ~/.config/containers/systemd/weaviate.container
       service_unit: ~/.config/systemd/user/weaviate.service
-    depends_on: chaba-postgres-16
-    status: implemented (2026-08-17)
-    note: Migrated from tony-omen; data (~40MB) copied to tony-dell. Port 8084 was chosen to avoid the legacy chaba-funnel service on 8082 (chaba-funnel is now decommissioned). yomi-api WEAVIATE_URL updated to http://100.68.142.13:8084.
+    converge_playbook: ansible/playbooks/weaviate-converge.yml
+    status: implemented (2026-08-17); repointed tony-dell->idc02 2026-10-19 (OPS-0725); quadlet-codified 2026-12-06 (OPS-1892)
+    note: >-
+      Vector DB for YomiMessage + SSOTDocument + GeminiTest collections
+      (vectorizer=none — clients supply vectors). Binds tailnet IP only.
+      Consumers: weaviate-index job (omen daily 02:00, GPU embeddings ->
+      SSOTDocument), weaviate-search.service on omen (:3002, hybrid search
+      API, WEAVIATE_URL already -> idc02), Caddy /api/weaviate/* ->
+      100.123.163.11:8084. Was a hand-written podman-run unit until
+      OPS-1892 — now ansible/files/idc02/containers/weaviate.container via
+      weaviate-converge.yml. Image pinned 1.40.1 (was :latest).
   mcp-debug-cors:
     service: mcp-debug-cors.service
     host: tony_dell
