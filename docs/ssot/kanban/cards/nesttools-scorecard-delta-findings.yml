@@ -1,7 +1,7 @@
 id: nesttools-scorecard-delta-findings
 title: NestTools scorecard delta consumer — lane coverage drops auto-inbox like timer-alerts
 column: doing
-updated: 2026-12-06 17:47
+updated: 2026-12-06 17:53
 brief: Weekly parity scorecard now runs (ssot.jobs.yml nesttools-parity-scorecard) but nothing consumes deltas —
   a lane dropping 95%->80% coverage sits silent in a wiki table. Add a delta->finding step so regressions page like
   timer-alert-* cards do.
@@ -75,6 +75,13 @@ comms:
   from: devin
   text: 'started — building scripts/nesttools/parity-delta.py (sibling consumer, third ExecStart). Pattern: podman-census-audit
     signature-state dedup + board-api /inbox; critical deltas auto-card via /card.'
+- at: 2026-12-06 17:53
+  from: devin
+  text: 'DONE — scripts/nesttools/parity-delta.py wired as third ExecStart in ssot.jobs.yml nesttools-parity-scorecard
+    (+rendered idc03 units, which were missing since the job was declared). Diffs two newest <date>.json; posts
+    ONE deduped board-api /inbox note (sig state ~/var/chaba/nesttools-parity-delta.json, census-audit pattern)
+    only on: coverage drop >=5pp, parity pass->fail, lane dark, NEW policy_bypass/drift verdicts. Critical (bypass,
+    all-lanes-dark) auto-files backlog card via /card w/ determini'
 action:
   type: dispatch
   status: running
