@@ -1,7 +1,7 @@
 id: idc02-ollama-consumer-attribution
 title: 'idc02 load: attribute ollama :11434 consumers + embed queue state'
 column: doing
-updated: 2026-12-06 14:08
+updated: 2026-12-06 14:16
 brief: 'idc02 saturated at load5/core ~3.35 (gate 1.5): llama-server 175% CPU + mddbd 91%. mddb-embed already uses
   remote embed endpoint 100.102.134.91:11436, so local ollama demand comes from elsewhere — identify it before rerouting
   to con01''s idle ollama.'
@@ -54,6 +54,15 @@ comms:
   from: devin
   text: dispatch started — read-only ollama :11434 consumer attribution on idc02 (ss/journal + embed queues + weaviate
     backend + ssot.jobs.yml unit enum). No restarts.
+- at: 2026-12-06 14:16
+  from: devin
+  text: 'FINDINGS (read-only, nothing restarted):
+
+    (1) Who hits idc02 ollama :11434: ONLY idc03 (100.102.134.91) — 4-6 ESTAB conns via rootlessport across 4 ss
+    snapshots. Journal 24h: 62,417x POST /api/embed + ~9 tags/version, zero chat/generate. The idc03 client is embed-pool-shim
+    :11436 — idc02 is a PRIMARY upstream (28,051 wins, 465 fails, last 8.8s/embed). All mddb planes embed via the
+    shim (leader :11023, cms :11027, mddb-embed :11028 on idc02 itself) — nothing talks to idc02 ollama directly.
+    Models '
 ref: OPS-1876
 claim:
   since: 2026-12-06 14:06
