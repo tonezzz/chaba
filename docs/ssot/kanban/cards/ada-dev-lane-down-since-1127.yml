@@ -1,0 +1,32 @@
+id: ada-dev-lane-down-since-1127
+title: ada-dev lane down since 2026-11-27 — restart or retire?
+column: backlog
+updated: 2026-12-06 16:33
+brief: ada-dev.service on idc03 inactive/dead since 2026-11-27 19:42 (+07), disabled, port 8005 has no listener.
+  The nesttools parity scorecard scores the whole lane 0% while it is down.
+priority: medium
+tags:
+- ada-voice
+- lane
+- nesttools-parity
+spec: 'Found by nesttools-parity-bench scorecard (reports/nesttools-parity/2026-12-06): ada-dev coverage 0/71, all
+  12 parity fixtures probe_error.
+
+
+  Verified live: `systemctl --user status ada-dev` on idc03 — loaded but disabled; Active: inactive (dead) since
+  Fri 2026-11-27 19:42:31 +07; ran 21h before TERM. Ports live on idc03: 8002 (ada-ha-tony), 8003, 8006, 8007, 8008
+  — 8005 absent.
+
+
+  Decision needed: (a) restart + re-enable ada-dev.service if the lab lane is still wanted, or (b) mark the lane
+  retired/inactive in ssot.tools.yml lane docs + scorecard expectations so 0% stops looking like an outage. ada-dev
+  is declared for 71 catalog rows — the largest single-lane coverage gap while down.
+
+
+  Note: ada-dev writes to the ada-voice repo need a dedicated ada-voice-wt-* worktree per repo rules if code changes
+  are needed.'
+ref: ADA-1899
+comms:
+- at: 2026-12-06 16:33
+  from: devin
+  text: card captured via board-api
