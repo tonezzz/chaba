@@ -3321,6 +3321,34 @@ jobs:
     ada-opencode workspace fallback; idc02''s /data/gdrive mount is
     empty so the MCP bridge reads workspace indexes. Needs rclone
     gdrive remote + ssh idc02 + BatchMode key on tony-dell.'
+- id: adobe-stock-lane-watcher
+  name: Adobe Stock render-lane watcher (auto-land completions)
+  host: tony_dell
+  dispatch: systemd
+  every: 15m
+  persistent: true
+  timeout: 20m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/adobe-stock/lane-watcher.py
+  note: 'card legacy-cron-jobs-audit (AUD-1874) — migrated off the
+    unmanaged */15 user crontab onto rendered systemd units. Polls the
+    lane registry ~/.local/state/adobe-stock-lane-watcher/pending.json
+    and auto-lands finished renders via land-render.py --status-only;
+    self-logs watcher.log next to the registry. Idle-ticks are cheap
+    (0 pending = no-op).'
+- id: adobe-stock-inbox-processor
+  name: Adobe Stock picker-inbox processor
+  host: tony_dell
+  dispatch: systemd
+  every: 5m
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/adobe-stock/inbox-processor.py
+  note: 'card legacy-cron-jobs-audit (AUD-1874) — migrated off the
+    */5 user crontab onto rendered systemd units. Consumes
+    ~/adobe-work/inbox/*.json written by picker-server.service
+    (systemd, already managed) and fires land-render.py --lane
+    gemini-image per request; processed requests move to inbox/done/.
+    Self-logs processor.log; empty inbox = silent no-op.'
 - id: fleet-jobs-report
   name: Fleet jobs deterministic aggregator
   host: idc03

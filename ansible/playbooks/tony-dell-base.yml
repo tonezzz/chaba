@@ -54,8 +54,13 @@
 # Deliberately NOT touched:
 #   * xorg-seat.service — owned by playbooks/host-login-screen.yml
 #     (presence-checked below only).
-#   * User crontab (tony-dell.sh every minute, adobe-stock lane-watcher,
-#     inbox-processor) — carded, not codified yet.
+#   * User crontab — RESOLVED 2026-12-06 (card legacy-cron-jobs-audit,
+#     AUD-1874): tony-dell.sh 60s beacon retired (its chaba.h3
+#     /api/report endpoint is gone — static-only Plesk returns 404; the
+#     fleet device-telemetry beacon already covers host status) and the
+#     two adobe-stock cron entries migrated to ssot.jobs.yml systemd
+#     jobs (adobe-stock-lane-watcher, adobe-stock-inbox-processor).
+#     Dell user crontab is now empty.
 #   * NM WiFi profiles — PSKs stay out of git pending vault flow.
 #   * systemd-logind is never restarted; unit changes only daemon-reload.
 #
