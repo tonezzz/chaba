@@ -270,6 +270,24 @@ CONVERGES = [
     ("playbooks/runner-cap.yml", "idc03", "runner_cap_apply"),
     ("playbooks/runner-cap.yml", "idc02", "runner_cap_apply"),
     ("playbooks/runner-cap.yml", "con01", "runner_cap_apply"),
+    # caddy-converge.yml converges fleet Caddyfiles (OPS-1892 follow-up):
+    # ansible/files/<host>/caddy/Caddyfile for the caddy-edge podman
+    # containers (idc02/idc03/con01), the rendered stacks/web/Caddyfile
+    # for omen's docker `web` container, and stacks/mn01/Caddyfile.mn01
+    # for mn01's caddy-mn01 user unit (the playbook also codifies that
+    # unit — mn01's caddy was a bare hand-started process). Copy +
+    # `caddy validate` + graceful reload on change only; a file that
+    # fails validation is NOT reloaded. tony-dell is deliberately
+    # absent — its web container mounts the served checkout's
+    # stacks/web/Caddyfile (already git-governed). DIGEST-ONLY: the
+    # reload/restart side effects are invisible to --check and a bad
+    # Caddyfile takes edge routing down — repair stays manual via
+    # `ansible-run.sh playbooks/caddy-converge.yml --limit <host>`.
+    ("playbooks/caddy-converge.yml", "idc02", "caddy_apply"),
+    ("playbooks/caddy-converge.yml", "idc03", "caddy_apply"),
+    ("playbooks/caddy-converge.yml", "con01", "caddy_apply"),
+    ("playbooks/caddy-converge.yml", "tony-omen", "caddy_apply"),
+    ("playbooks/caddy-converge.yml", "mn01", "caddy_apply"),
 ]
 
 # Playbooks whose apply path carries side effects the per-task module
@@ -287,6 +305,9 @@ DIGEST_ONLY_PLAYBOOKS = frozenset({
     # emergency-watchdog can stop service units when its triggers trip —
     # installing/changing it must never be an unattended auto-apply.
     "playbooks/emergency-watchdog.yml",
+    # caddy-converge reloads/restarts live edge proxies; a bad Caddyfile
+    # takes routes down and --check cannot see reload side effects.
+    "playbooks/caddy-converge.yml",
 })
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these

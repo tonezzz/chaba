@@ -1,0 +1,197 @@
+---
+# caddy-converge — OPS-1892 follow-up: codify fleet Caddyfiles.
+#
+# Live Caddyfiles were hand-managed per host with no canonical source:
+#   idc02/idc03/con01  ~/.config/caddy/Caddyfile   (mounted into caddy-edge)
+#   tony-omen          /home/tony/chaba-bench/stacks/web/Caddyfile
+#                      (mounted into docker `web` container — bench
+#                      checkout with uncommitted local edits = drift)
+#   mn01               ~/.config/caddy/Caddyfile.mn01 (== stacks/mn01/)
+#
+# Canonical sources:
+#   ansible/files/<host>/caddy/Caddyfile   (idc02, idc03, con01, tony-omen)
+#   stacks/mn01/Caddyfile.mn01             (mn01 — already repo-canonical)
+#
+# tony-dell is deliberately ABSENT: its web container mounts
+# chaba-tony-dell/stacks/web/Caddyfile — the served checkout, already
+# git-governed (verified md5 == origin/master 2026-12-06). The host's
+# /etc/caddy/Caddyfile there is vestigial (system caddy inactive).
+#
+# Converge = copy + `caddy validate` + graceful `caddy reload` on change
+# only. A file that fails validation is NOT reloaded — drift stays
+# visible to converge-check instead of taking edge routing down.
+#
+#   scripts/ansible-run.sh playbooks/caddy-converge.yml --check --diff
+#   scripts/ansible-run.sh playbooks/caddy-converge.yml --limit <host>
+
+- name: caddy converge
+  hosts: idc02,idc03,con01,tony-omen,mn01
+  gather_facts: true
+  # All targets are tony-user territory: rootless podman/docker, ~/.config
+  # paths, user-owned chaba-bench checkout. become:false like
+  # mddb-ops-maintenance/weaviate-converge.
+  become: false
+  vars:
+    caddy_targets:
+      idc02:
+        src: '{{ playbook_dir }}/../files/idc02/caddy/Caddyfile'
+        dest: /home/tony/.config/caddy/Caddyfile
+        runtime: podman
+        container: caddy-edge
+      idc03:
+        src: '{{ playbook_dir }}/../files/idc03/caddy/Caddyfile'
+        dest: /home/tony/.config/caddy/Caddyfile
+        runtime: podman
+        container: caddy-edge
+      con01:
+        src: '{{ playbook_dir }}/../files/con01/caddy/Caddyfile'
+        dest: /home/tony/.config/caddy/Caddyfile
+        runtime: podman
+        container: caddy-edge
+      tony-omen:
+        # Canonical = the rendered web-stack Caddyfile (ssot.routes.yml ->
+        # render-routes.py -> stacks/web/Caddyfile, same file tony-dell's
+        # web container mounts). The chaba-bench local /health+/bind patch
+        # was upstreamed into the generator preamble + committed file
+        # 2026-12-06, so deploying this also retires that drift.
+        src: '{{ playbook_dir }}/../../stacks/web/Caddyfile'
+        dest: /home/tony/chaba-bench/stacks/web/Caddyfile
+        runtime: docker
+        container: web
+      mn01:
+        src: '{{ playbook_dir }}/../../stacks/mn01/Caddyfile.mn01'
+        dest: /home/tony/.config/caddy/Caddyfile.mn01
+        runtime: host
+        container: ''
+  tasks:
+    # --- mn01 unit codification (one-time migration) ---
+    # mn01's caddy was a bare hand-started process (no unit, no admin API)
+    # since Nov-25 — undeclared-or-dead violation. This block installs a
+    # user unit with --admin localhost:2019 so `caddy reload` works, then
+    # hands the listening sockets over. Steady state: unit active -> all
+    # migration tasks skip.
+    - name: Check caddy-mn01 user unit state
+      ansible.builtin.command: systemctl --user is-active caddy-mn01.service
+      register: mn01_unit
+      changed_when: false
+      failed_when: false
+      when: inventory_hostname == 'mn01'
+
+    - name: Deploy caddy-mn01 user unit
+      ansible.builtin.copy:
+        src: '{{ playbook_dir }}/../files/mn01/systemd/caddy-mn01.service'
+        dest: /home/tony/.config/systemd/user/caddy-mn01.service
+        mode: '0644'
+      when:
+        - inventory_hostname == 'mn01'
+        - mn01_unit.rc != 0
+
+    - name: Enable lingering for mn01 user session
+      ansible.builtin.command: loginctl enable-linger tony
+      changed_when: false
+      when:
+        - inventory_hostname == 'mn01'
+        - mn01_unit.rc != 0
+
+    - name: Reload user systemd and start caddy-mn01 unit
+      ansible.builtin.shell: |
+        set -e
+        systemctl --user daemon-reload
+        # Stop the bare hand-started caddy so the unit can bind :443/:8080.
+        # Guard: only kill a caddy NOT already under systemd.
+        for pid in $(pgrep -f 'caddy run --config /home/tony/.config/caddy/Caddyfile.mn01'); do
+          if ! grep -q systemd /proc/$pid/cgroup 2>/dev/null; then kill "$pid"; fi
+        done
+        sleep 1
+        systemctl --user enable --now caddy-mn01.service
+        sleep 2
+        systemctl --user is-active caddy-mn01.service
+      args:
+        executable: /bin/bash
+      register: mn01_migrate
+      changed_when: "'active' in mn01_migrate.stdout"
+      when:
+        - inventory_hostname == 'mn01'
+        - mn01_unit.rc != 0
+
+    - name: Deploy canonical Caddyfile
+      ansible.builtin.copy:
+        src: '{{ caddy_targets[inventory_hostname].src }}'
+        dest: '{{ caddy_targets[inventory_hostname].dest }}'
+        mode: '0644'
+        backup: true
+      register: caddy_file
+
+    - name: Validate Caddyfile inside the serving runtime
+      ansible.builtin.command: >-
+        {{ caddy_targets[inventory_hostname].runtime }} exec
+        {{ caddy_targets[inventory_hostname].container }}
+        caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      when:
+        - caddy_file.changed
+        - caddy_targets[inventory_hostname].runtime != 'host'
+      changed_when: false
+
+    - name: Validate Caddyfile on host (mn01)
+      ansible.builtin.command: >-
+        caddy validate --config {{ caddy_targets[inventory_hostname].dest }}
+        --adapter caddyfile
+      when:
+        - caddy_file.changed
+        - caddy_targets[inventory_hostname].runtime == 'host'
+      changed_when: false
+
+    - name: Graceful reload after validated change
+      ansible.builtin.command: >-
+        {{ caddy_targets[inventory_hostname].runtime }} exec
+        {{ caddy_targets[inventory_hostname].container }}
+        caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+      when:
+        - caddy_file.changed
+        - caddy_targets[inventory_hostname].runtime != 'host'
+      changed_when: true
+
+    - name: Graceful reload after validated change (host runtime)
+      ansible.builtin.command: >-
+        caddy reload --config {{ caddy_targets[inventory_hostname].dest }}
+        --adapter caddyfile
+      when:
+        - caddy_file.changed
+        - caddy_targets[inventory_hostname].runtime == 'host'
+      changed_when: true
+      failed_when: false
+      register: caddy_host_reload
+
+    - name: Warn when host-runtime reload could not reach admin API
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: Caddyfile updated on disk but
+          `caddy reload` failed (admin API unreachable — caddy was likely
+          started without one). New config applies on next caddy restart.
+      when:
+        - caddy_file.changed
+        - caddy_targets[inventory_hostname].runtime == 'host'
+        - caddy_host_reload.rc != 0
+
+    - name: Sweep stray Caddyfile backups out of live config dirs
+      ansible.builtin.shell: |
+        set -e
+        cfgdir="$(dirname '{{ caddy_targets[inventory_hostname].dest }}')"
+        bakdir="$HOME/.local/share/chaba-backups/caddy-sweep-$(date +%Y%m%d)"
+        shopt -s nullglob
+        hits=( "$cfgdir"/Caddyfile*.bak* )
+        if [ ${#hits[@]} -gt 0 ]; then
+          mkdir -p "$bakdir"
+          mv "${hits[@]}" "$bakdir"/
+          echo "moved ${#hits[@]} backup file(s) -> $bakdir"
+        else
+          echo "no stray backups"
+        fi
+      args:
+        executable: /bin/bash
+      changed_when: "'moved' in stdout"
+      register: caddy_bak_sweep
+
+    - name: Show backup sweep result
+      ansible.builtin.debug:
+        var: caddy_bak_sweep.stdout_lines
