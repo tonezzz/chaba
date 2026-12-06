@@ -1,0 +1,42 @@
+id: nesttools-scorecard-delta-findings
+title: NestTools scorecard delta consumer — lane coverage drops auto-inbox like timer-alerts
+column: backlog
+updated: 2026-12-06 17:26
+brief: Weekly parity scorecard now runs (ssot.jobs.yml nesttools-parity-scorecard) but nothing consumes deltas —
+  a lane dropping 95%->80% coverage sits silent in a wiki table. Add a delta->finding step so regressions page like
+  timer-alert-* cards do.
+priority: medium
+tags:
+- nesttools
+- observability
+- mcp
+spec: 'Context: parity-scorecard.py run+publish is now scheduled weekly on idc03 (commit 4c55bbb3b3b). Outputs reports/nesttools-parity/<date>.{json,md}
+  + Reports:NestTools-Parity wiki page. mcp-inventory.py already has the finding_triage pattern (open/carded/suppressed,
+  deduped board-api /inbox notes on classified-set change — see podman-census-audit job note for the same pattern).
+
+
+  Scope:
+
+  1. In parity-scorecard.py (or a small sibling script scripts/nesttools/parity-delta.py invoked as a third exec
+  line in the same job): load current + previous <date>.json, compute per-lane deltas on coverage_pct, parity pass/fail
+  counts, and per-tool regressions (a fixture that passed last week and fails this week).
+
+  2. Emit deduped board-api /inbox entries ONLY on meaningful change: lane coverage drop >=5pp, any parity pass->fail
+  transition, new policy-bypass verdict (once BEN-1923 lands), lane going fully dark. Include the scorecard date
+  + top-3 changed rows in the note text. No change -> no inbox (dedup by content hash like existing census jobs).
+
+  3. Optionally auto-card (board-api /card) ONLY for severity=critical deltas (policy bypass, all-lanes-dark) —
+  everything else stays inbox-level. Respect the producer boundary: this consumer reads artifacts, never writes
+  triage state.
+
+  4. Wire as third ExecStart in the nesttools-parity-scorecard job entry OR fold into publish step — keep ssot.jobs.yml
+  note updated.
+
+
+  DONE WHEN: a seeded regression (e.g. temporarily removing a surface or fixtures --lanes subset) produces exactly
+  one deduped inbox note, a second identical run produces none, and the job note documents the consumer.'
+ref: KNB-1924
+comms:
+- at: 2026-12-06 17:26
+  from: tony
+  text: card captured via board-api
