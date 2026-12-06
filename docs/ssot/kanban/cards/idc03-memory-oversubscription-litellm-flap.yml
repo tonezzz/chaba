@@ -1,0 +1,45 @@
+id: idc03-memory-oversubscription-litellm-flap
+title: idc03 memory oversubscribed — litellm sacrificial lane flapping; free-tier LLM + lesson Thai degraded
+column: backlog
+updated: 2026-12-06 14:14
+spec: 'idc03 (15G RAM) is overcommitted: Committed_AS ~27G vs CommitLimit ~20.7G.
+
+  Top consumers 2026-12-06: mddbd ~4.3G (3 procs, 19+6.8+2.4% MEM), litellm ~1.1G,
+
+  jev serve :8017 ~800MB, litellm-db postgres resident, board-api ~340MB.
+
+
+  litellm is the DESIGNED victim: idc03-memory-guard.yml caps it
+
+  MemoryHigh=1200M MemoryMax=1600M MemorySwapMax=3072M OOMScoreAdjust=500
+
+  ("preferred OOM victim ahead of MDDB"). Under load it hits the 3G swap cap
+
+  -> SIGKILL (status 137) -> liveliness-guard restarts -> repeat. Killed at
+
+  12:55 and 13:11 on 2026-12-06; guard hit its 8-restart cap -> ALERT-ONLY.
+
+
+  Impact while flapping: gemini-3.5-flash-lite-free calls exceed board-api''s
+
+  12s _gemini_thai timeout -> lesson Thai sections silently skipped (4 gold
+
+  lessons landed English-only; leaves hand-patched 2026-12-06); all
+
+  free-tier completions unreliable fleet-wide.
+
+
+  Options: (a) reduce mddbd footprint / tune its caches, (b) tune
+
+  litellm-db postgres shared_buffers, (c) relocate litellm to tony-dell/mn01,
+
+  (d) raise litellm caps — NO headroom exists today, (e) accept flappiness
+
+  (consumers already degrade gracefully). Recommend investigating (a)+(b)
+
+  cost/benefit before any relocation.'
+ref: MEM-1879
+comms:
+- at: 2026-12-06 14:14
+  from: tony
+  text: card captured via board-api
