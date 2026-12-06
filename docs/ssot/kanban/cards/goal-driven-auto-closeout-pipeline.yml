@@ -1,6 +1,6 @@
 id: goal-driven-auto-closeout-pipeline
 title: 'goal-driven auto-closeout: card goal+verify -> dispatch -> merge -> batched deploy -> verified auto-close'
-column: backlog
+column: doing
 updated: 2026-12-06 15:47
 brief: 'Tony 2026-12-06: set the goal beforehand; on finish auto-deploy + auto-close with verification; consolidate
   deployment jobs for efficiency.'
@@ -50,9 +50,16 @@ comms:
 - at: 2026-12-06 15:47
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 2.95 > 1.5)'
+- at: 2026-12-06 15:47
+  from: mn01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: fallback
-claim: {}
+  runner: mn01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-06 15:47
