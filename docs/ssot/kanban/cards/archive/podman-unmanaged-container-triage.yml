@@ -1,7 +1,7 @@
 id: podman-unmanaged-container-triage
 title: Podman UNMANAGED container triage — quadlet-ify / declare / retire (~21 running)
 column: backlog
-updated: 2026-12-06 19:21
+updated: 2026-12-06 19:37
 priority: medium
 program: fleet-census
 tags:
@@ -83,6 +83,13 @@ comms:
     verified (ExecStart/env-file/volumes/ports correct — yomi-api needed explicit Exec= since image default is bare
     node). SWITCHOVER PENDING APPROVAL x3 now: redis (dell), trade-api, yomi-api — each = podman stop/rm + systemctl
     start quadlet, brief restart. Remaining to prep: '
+- at: 2026-12-06 19:37
+  from: devin
+  text: 'SWITCHOVERS DONE (2026-12-06 ~19:37 +07): redis (dell), trade-api + yomi-api (idc03) all flipped to quadlet
+    management and verified — trade-api :9002 HTTP 200, yomi-api :3000 responding, redis PONG on 127.0.0.1:6379.
+    All three now Restart=always under systemd (were RestartPolicy=no). redis needed one auto-restart cycle after
+    rm race; stable now. Remaining unmanaged=9: dell web, mn01 icloud-mcp, idc02 x6 (gev suite, mddb-ops, web),
+    gracious_sanderson retire, raceman-web settle.'
 action:
   status: idle
 retired:
