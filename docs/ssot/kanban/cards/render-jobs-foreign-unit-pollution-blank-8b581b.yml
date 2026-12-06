@@ -1,7 +1,7 @@
 id: render-jobs-foreign-unit-pollution-blank-8b581b
 title: 'render-jobs foreign-unit pollution: blanket --install dumps all hosts units everywhere; foreign timers FIRE'
 column: backlog
-updated: 2026-12-06 18:13
+updated: 2026-12-06 18:23
 priority: high
 tags:
 - jobs
@@ -38,3 +38,18 @@ comms:
 - at: 2026-12-06 18:13
   from: tony
   text: card captured via board-api
+- at: 2026-12-06 18:23
+  from: devin
+  text: 'FIXED in-session (commits 102b807453a + 204ac5d4033 on master).
+
+
+    Root cause confirmed worse than carded: bare `render-jobs.py --install` had dumped ALL hosts manifests into
+    exec checkouts — 1,508 foreign rendered unit files fleet-wide.
+
+
+    Fixes landed:
+
+    1. render-jobs.py now refuses --install without --host.
+
+    2. scripts/ops/rendered-units-prune.py — removes rendered-marker units not in the host render_host() expected
+    set; stops units by full name, drops dangling wants symlinks, sweeps still-loaded u'
