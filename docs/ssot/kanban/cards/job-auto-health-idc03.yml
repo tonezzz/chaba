@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-06 13:23
+updated: 2026-12-06 14:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -642,5 +642,17 @@ comms:
   text: '[job-health-sweep] NEW failure on idc03: mddb-backup-offload (mddb-backups offload idc03 -> idc02 (keep
     newest-1 local)) — units-missing:mddb-backup-offload.service,mddb-backup-offload.timer'
   req: jhs-idc03-mddb-backup-offload-new-e0
+- at: 2026-12-06 14:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: litellm-liveliness-guard (LiteLLM liveliness probe every 5min
+    (TEMPORARY — OPS-1809)) — consecutive-failures:12 — journal: 226 attempt(s), 62 success(es), consec-fail=12
+    — last error: ''2026-12-06T14:19:52+07:00 liveliness FAIL (13 consecutive)'''
+  req: jhs-idc03-litellm-liveliness-guard-new-e0
+- at: 2026-12-06 14:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: wp-news-digest (Hourly WP news digest (:20)) — consecutive-failures:3
+    — journal: 33 attempt(s), 20 success(es), consec-fail=3 — last error: ''warn: embeddings unavailable (timed
+    out) — ngram fallback'''
+  req: jhs-idc03-wp-news-digest-new-e2
 action:
   status: done
