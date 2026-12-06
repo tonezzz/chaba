@@ -1,7 +1,7 @@
 id: mddb-ops-compaction-cadence
 title: mddb-ops scheduled compaction cadence — bbolt file never shrinks on delete, regrew 5.8G->30G in 2 days
-column: doing
-updated: 2026-12-06 12:46
+column: review
+updated: 2026-12-06 12:47
 brief: 'Declare and deploy a recurring mddb-ops compaction job so the bbolt file stops growing unboundedly. Retention
   bounds doc count and daily restart clears RSS/freelist pressure, but ONLY -compact-db reclaims bytes. Ops DB regrew
   5.8G->~30G in ~2 days post-Dec-4 compaction; idc03 /home is at 92%/24G free. Compaction lane already exists and
@@ -56,7 +56,7 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: running
+  status: done
   model: swe-2-flash-medium
   runner: tony-macbook
   attempts: 1
@@ -64,6 +64,8 @@ action:
     stale_running: 2026-12-06 12:36
     dirty: 5
     conflict_sig: 3044e08d7463|ansible/playbooks/mddb-ops-maintenance.yml
+  result: merged 57a5747; timer deployed+enabled on tony_dell (next Sun 06:30); live compaction verified 3.6G->3.1G;
+    skip-path verified via manual trigger
 ref: MEM-1868
 comms:
 - at: 2026-12-06 12:11
@@ -160,6 +162,22 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=12s
     git=3044e08d746 host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-06 12:47
+  from: devin
+  text: 'DONE 2026-12-06 — finished the dead dispatch''s dirty worktree in-session on tony-macbook.
+
+
+    MERGED: e5283cc + 3044e08 -> master 57a5747 (resolved conflict vs PR #320: kept master''s proven ansible_user_uid
+    + collections-populated warmup gate; kept our pre-flight gates, post-checks, probe retries, 2% doc tolerance,
+    keep-newest-1 rollback prune).
+
+
+    LIVE VERIFIED RUN (today 12:33-12:41, drain SIGSTOP''d by wrapper): compaction 3.6G->3.1G live file, mddb-ops
+    health 200, totalDocuments 307,890 stable, wr'
+- at: 2026-12-06 12:47
+  from: tony-macbook
+  text: 'finished (ok): merged 57a5747; timer deployed+enabled on tony_dell (next Sun 06:30); live compaction verified
+    3.6G->3.1G; skip-path ver'
 claim:
   since: 2026-12-06 12:24
 requests:
@@ -181,3 +199,4 @@ requests:
     action: hold
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
+review_kind: verify
