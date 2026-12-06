@@ -1,7 +1,7 @@
 id: nesttools-parity-registry-drift
 title: NestTools registry drift — scorecard gaps to remediate
 column: review
-updated: 2026-12-06 19:07
+updated: 2026-12-06 19:15
 brief: First nesttools-parity scorecard run (reports/nesttools-parity/2026-12-06) found declared-vs-live drift across
   lanes. Remediate or explicitly accept each item.
 priority: medium
@@ -141,6 +141,13 @@ comms:
 - at: 2026-12-06 19:07
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-06 19:15
+  from: devin
+  text: 'merge-sweep can''t land this: session+worktree GC''d on con01 so probe finds no head (session_gone -> skip
+    every pass), and the branch now conflicts with post-OPS-1891 master anyway — both sides backfilled the same
+    live-undeclared rows under different names (drift: comms.hotmail_mail/sys.gesture_controls/sys.printer/cms.wp-consolidated;
+    phase3: comms.hotmail/device.gesture_controls/device.printer + kept 4 cms.* alias rows). Re-queuing for a fresh
+    dispatch to reconcile against CURRENT master — most'
 action:
   type: dispatch
   status: done
