@@ -1,7 +1,7 @@
 id: podman-unmanaged-container-triage
 title: Podman UNMANAGED container triage — quadlet-ify / declare / retire (~21 running)
 column: backlog
-updated: 2026-12-06 19:37
+updated: 2026-12-06 19:39
 priority: medium
 program: fleet-census
 tags:
@@ -90,6 +90,13 @@ comms:
     All three now Restart=always under systemd (were RestartPolicy=no). redis needed one auto-restart cycle after
     rm race; stable now. Remaining unmanaged=9: dell web, mn01 icloud-mcp, idc02 x6 (gev suite, mddb-ops, web),
     gracious_sanderson retire, raceman-web settle.'
+- at: 2026-12-06 19:39
+  from: devin
+  text: 'COLLISION RESOLVED + batch-3 status: tony-dell web + mn01 icloud-mcp were BOTH already quadlet-flipped
+    by parallel session OPS-1929 (~19:14) — my census predated their install. I briefly overwrote dell web.container
+    with my own version; restored OPS-1929 canonical (ansible/files/tony-dell/containers/web.container — better:
+    :ro,Z on Caddyfile+docs, WorkingDir=/srv, pinned caddy:2) and restarted: caddy :80 HTTP 200 verified. Minor
+    fidelity gap in their canonical: dropped TZ=Asia/Bangkok env (cosme'
 action:
   status: idle
 retired:
