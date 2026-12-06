@@ -1,0 +1,41 @@
+id: nesttools-write-door-bypass-audit
+title: NestTools write-door bypass audit — which mutating tools skip service-layer policy
+column: backlog
+updated: 2026-12-06 16:35
+brief: Audit every mutating tool across lanes (ssot.tools.yml policy=confirmed|owner_only rows) and verify each
+  resolves to a service door that enforces policy server-side. Lane-local gates are UX, never the security boundary
+  — Tony 2026-12-06 design direction.
+priority: medium
+tags:
+- nesttools
+- security
+- board-api
+spec: 'Doctrine (docs/kb/agent-tool-federation.md): ''policy enforcement stays at the service layer — the registry
+  declares, it does not enforce.'' board-api doors already enforce for cards/lessons/jobs/reports/inbox. This card
+  finds the leaks.
+
+
+  Scope:
+
+  1. From ssot.tools.yml, list every row with policy != read (confirmed, owner_only, mixed) — ~how many, per lane.
+
+  2. For each, trace the actual enforcement point: board-api door / tool_runner gate / ada_mcp two-call gate / manifest
+  tier / NONE. Produce a table: canonical tool -> lane -> enforcement point -> verdict (door-enforced | lane-only
+  | none).
+
+  3. Flag every ''lane-only'' or ''none'' mutating path — those are the bypasses. For each, either (a) card the
+  fix to route through a door, or (b) mark accepted-risk with reason if the tool is genuinely local-only (e.g. voice_fx
+  writes a local JSON — acceptable, note it).
+
+  4. Identity contract question to resolve and document: lanes carry different identity contexts (voice speaker
+  ID / secondary_allowed, dispatch runner, agy account, opencode session). Define how a door accepts lane-asserted
+  identity — this contract feeds OPS-1890/OPS-1891.
+
+
+  Output: docs/reports/nesttools-write-door-audit-<date>.md + findings carded; summary comms on this card. DONE
+  WHEN every non-read row has a verdict and every bypass is carded or accepted-risked.'
+ref: SEC-1901
+comms:
+- at: 2026-12-06 16:35
+  from: tony
+  text: card captured via board-api
