@@ -1,7 +1,7 @@
 id: nesttools-phase3-generators
 title: 'NestTools phase 3 — gen-tool-surfaces.py: registry → per-lane surface generators'
 column: doing
-updated: 2026-12-06 18:13
+updated: 2026-12-06 18:20
 brief: 'Phase 3 of tool federation: scripts/gen-tool-surfaces.py emits ada-voice manifest rows + decl stubs, opencode.json
   mcp block, and devin mcpServers entries + ssot.mcp-wrappers.yml sync from ssot.tools.yml. Depends on phase 2 (OPS-1890)
   landing first.'
@@ -74,6 +74,12 @@ comms:
     DONE — all declared_not_live/live_undeclared g; runbook docs/kb/lane-identity-contract.md: Lane identity contract
     — who each age; Job secrets pattern: `env_file: ''%h/.config/secrets/litellm-chaba.env''` supplies; LINE lane
     env split: relay config in line-bot.env, per-lane A'
+- at: 2026-12-06 18:20
+  from: devin
+  text: 'phase-2 confirmed merged (46ce965); starting phase 3. Registry audit vs live ada-voice found gaps: 9 live
+    manifest tools + printer builtin missing rows, WP family surfaces stale (wp_post/wp_chat_page/cpt_post/place_report
+    are _ALIASES -> wp now), no timeout_s anywhere, host.status surface annotation stale, adobe_stock_qc policy
+    confirmed-vs-live-read mismatch. Fixing registry first, then gen-tool-surfaces.py.'
 action:
   type: dispatch
   status: running
