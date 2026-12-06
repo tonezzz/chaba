@@ -111,3 +111,22 @@ notes: >-
   bridge keeps working — /board/* are additive read doors. card-pick.py
   gained is_manual_action + human-only queue labels (CLI-visible
   improvement, same semantics the bridge had).
+followup_attempt2: >-
+  2026-12-06 attempt 2 (dispatch 20261206-164737): prior branch
+  dispatch/20261206-153658 had completed the work but merge-sweep
+  conflicted on ssot.tools.yml + board-api.py; Tony answered
+  'resolve — let devin resolve and land it' and the conflict was
+  resolved at 4d88236c50c. This attempt merged that branch onto
+  current master (clean — master's intervening commits touched only
+  card YAMLs/ansible), re-ran verification, and fixed one latent bug
+  the smoke surfaced: card-context.py crashed on any card with an
+  open request carrying dict options ({id,action,label}) —
+  '/board/context' 500'd on this very card. Now renders option
+  labels; string options still pass through. Re-verified on the
+  merged tree: board-api --selftest ok; local instance answered all
+  /board/* views; bridge smoke (mcp<2 venv) listed all 30 tools,
+  read tools ok, gated write ada_card_action(OPS-1623, hold,
+  confirmed=true) -> POST /action committed by board-api (test
+  commit reset afterwards). Gotcha: a local board-api smoke's
+  confirmed write AUTO-COMMITS to whatever checkout it serves —
+  check git log after smoke tests and reset the stray commit.
