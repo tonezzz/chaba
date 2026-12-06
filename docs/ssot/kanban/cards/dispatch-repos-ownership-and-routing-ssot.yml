@@ -1,7 +1,7 @@
 id: dispatch-repos-ownership-and-routing-ssot
 title: Add repo ownership/domain metadata to dispatch-repos.conf / dispatch_repos.py for backlog-spec-enrich
-column: review
-updated: 2026-12-06 10:18
+column: backlog
+updated: 2026-12-06 12:41
 priority: medium
 spec: 'Goal: Eliminate ambiguous ''which repo to use?'' decision requests from backlog-spec-enrich by adding repo
   ownership/domain descriptions and keyword routing hints for all whitelisted dispatch repos (chaba, ada-voice,
@@ -11,11 +11,11 @@ spec: 'Goal: Eliminate ambiguous ''which repo to use?'' decision requests from b
   repo-domain map with unit tests passing via pytest, and repos.conf sync is verified.'
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
-  attempts: 2
+  attempts: 0
   sweep:
     stale_running: 2026-12-01 21:43
     dirty: 6
@@ -25,13 +25,8 @@ action:
     conflict_sig: 47b8cf8a45ee|docs/ssot/infrastructure/ssot.repos.yml, scripts/devin/runner-tooling.manifest.json,
       scripts/ops/backlog-spec-enrich.py
     failed_noted: 2026-12-06 10:18
-  result: 'exit=0 ice: No such file or directory | devin-task-20261205-163343-goal-eliminate-ambiguous-which.service:
-    Failed to open /run/user/1001/systemd/transient/devin-task-20261205-163343-goal-eliminate-ambiguous-which.service:
-    No such file or directory'
   repo: chaba
-  verified: false
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=0'
-  runner: con01
 comms:
 - at: 2026-12-01 21:00
   from: chaba
@@ -238,6 +233,9 @@ comms:
   text: 'merge-sweep: devin-task-20261205-163343-goal-eliminate-ambiguous-which failed — its branch isn''t auto-merged
     (unverified partial work). Retry the card or merge dispatch/20261205-163343-goal-eliminate-ambiguous-which by
     hand.'
+- at: 2026-12-06 12:41
+  from: tony
+  text: retry requested
 ref: KNB-1606
 claim:
   since: 2026-12-05 16:32
@@ -283,4 +281,3 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
-awaiting_action: true
