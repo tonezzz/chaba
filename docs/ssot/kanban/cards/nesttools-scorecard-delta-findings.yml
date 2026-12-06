@@ -1,7 +1,7 @@
 id: nesttools-scorecard-delta-findings
 title: NestTools scorecard delta consumer — lane coverage drops auto-inbox like timer-alerts
-column: doing
-updated: 2026-12-06 18:00
+column: done
+updated: 2026-12-06 18:01
 brief: Weekly parity scorecard now runs (ssot.jobs.yml nesttools-parity-scorecard) but nothing consumes deltas —
   a lane dropping 95%->80% coverage sits silent in a wiki table. Add a delta->finding step so regressions page like
   timer-alert-* cards do.
@@ -86,9 +86,19 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261206-173738-context-parity-scorecard-py-ru no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-06 18:01
+  from: chaba
+  text: 'merge-sweep: merged d1a390aa (dispatch/20261206-173738-context-parity-scorecard-py-ru from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-173738-context-parity-scorecard-py-ru.md)
+    — auto-closed'
+- at: 2026-12-06 18:01
+  from: local
+  text: 'pub milestone: card verified: nesttools-scorecard-delta-findings on idc03 — merged d1a390aa (dispatch/20261206-173738-context-parity-scorecard-py-ru
+    from con01) -> origin/master — verified — auto- — merged d1a390aa (dispatch/20261206-173738-context-parity-scorecard-py-ru
+    from con01) -> origin/master — verified — auto-closed [evt-48a482ee33637014]'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: con01
@@ -96,5 +106,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-06 18:00
+  verified: true
 claim:
   since: 2026-12-06 17:36
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 18:01
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-173738-context-parity-scorecard-py-ru.md
