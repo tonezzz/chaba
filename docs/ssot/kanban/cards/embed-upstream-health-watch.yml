@@ -1,7 +1,7 @@
 id: embed-upstream-health-watch
 title: Embed upstream health watch — per-upstream wins/flatline + nvidia driver drift alerts
-column: review
-updated: 2026-12-06 15:36
+column: doing
+updated: 2026-12-06 15:45
 brief: Pool shim /health exposes per-upstream wins/last_ms/consec/dead but nothing alerts when a primary upstream
   silently stops winning (omen GPU was dead for days via driver mismatch — embed pool degraded invisibly until queues
   hit crit). mddb-embed-probe watches queue depth only, not per-upstream contribution.
@@ -15,21 +15,20 @@ spec: 'Two checks, both read-only probes -> ops-events/board card on threshold: 
   work can tune later.'
 action:
   type: dispatch
-  status: done
+  status: running
   task_class: verify_only
   executor: claude
   executor_source: queue
-  runner: con01
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261206-150156-two-checks-both-read-only-prob/transcript.json
     | devin-task-20261206-150156-two-checks-both-read-only-prob.service: Consumed 2min 5.173s CPU time, 159.9M memory
     peak, 0B memory swap peak.'
-  verified: false
   sweep:
     stale_running: 2026-12-06 15:15
     conflict_sig: 35963c618906|systemd/generated/idc03/embed-upstream-watch.service, systemd/generated/idc03/embed-upstream-watch.timer,
       systemd/generated/tony_omen/nvidia-driver-drift.service, systemd/generated/tony_omen/nvidia-driver-drift.timer
+  runner: tony-dell
 comms:
 - at: 2026-12-06 14:58
   from: chaba
@@ -120,9 +119,18 @@ comms:
 - at: 2026-12-06 15:36
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-06 15:45
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-06 15:45
+  from: tony-dell
+  text: claimed
+- at: 2026-12-06 15:45
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 ref: MEM-1887
 claim:
-  since: 2026-12-06 15:00
+  since: 2026-12-06 15:45
 review_kind: verify
 requests:
 - id: merge-conflict
@@ -146,4 +154,4 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
-awaiting_action: true
+  executed: 2026-12-06 queue
