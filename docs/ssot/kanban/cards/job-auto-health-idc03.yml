@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-06 19:23
+updated: 2026-12-06 20:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -708,5 +708,15 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: mddb-backup — was failing (consecutive-failures:4), now green.'
   req: jhs-idc03-mddb-backup-rec-e1
+- at: 2026-12-06 20:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: mddb-backup-offload — was failing (units-missing:mddb-backup-offload.service,mddb-backup-offload.timer),
+    now green.'
+  req: jhs-idc03-mddb-backup-offload-rec-e1
+- at: 2026-12-06 20:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: verify-closeout — was failing (units-missing:verify-closeout.service,verify-closeout.timer),
+    now green.'
+  req: jhs-idc03-verify-closeout-rec-e1
 action:
   status: done
