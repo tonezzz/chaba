@@ -1,7 +1,7 @@
 id: nest-classify-scratch-leak
 title: classify.py leaks ~13G scratch dir per timed-out/failed album
 column: done
-updated: 2026-12-06 19:38
+updated: 2026-12-06 19:39
 priority: high
 spec: 'Found 2026-12-06 during SYS-1857 disk cleanup: takeout-nest classify.py uses tempfile.mkdtemp(prefix=cls-,
   dir=workdir); shutil.rmtree(work, ignore_errors=True) at ~line 266 only runs on success path. Timed-out/interrupted
@@ -31,5 +31,11 @@ comms:
 - at: 2026-12-06 19:38
   from: devin
   text: closed by devin
+- at: 2026-12-06 19:39
+  from: devin
+  text: 'Verified+closed 2026-12-06 ~20:00: canonical gdrive:takeout-nest/tools/classify.py carries the fix (_sigterm
+    handler L22-31, SIGTERM/SIGINT->SystemExit so try/finally rmtree runs). CAVEAT: 4 in-flight jobs run PRE-FIX
+    copies bundled 11:59 (cls-Archive con01+omen, cls-Photos_from_2025 idc02, cls-Photos_from_2026 dell) — they
+    will leak ~13G each on timeout; nest-worker-gc 24h TTL reclaims automatically. Next pack build pulls fixed tools.'
 action:
   status: done
