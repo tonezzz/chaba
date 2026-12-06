@@ -1,0 +1,19 @@
+id: aihub-command-channel-hands
+title: 'ai-hub command channel: add hands (eval_js/click/fill) actions'
+column: backlog
+updated: 2026-12-06 20:02
+brief: Surfaced during colab-t4 lane build. CDP/playlive path works today on macbook; this is the fleet-wide real-browser
+  answer.
+priority: medium
+spec: 'Extend the AI Hub page-dump bridge command channel beyond navigate_capture: add eval_js (chrome.scripting.executeScript
+  returning JSON), click/fill by selector-or-text, and navigate-only actions. Motivation (2026-12-06): Colab revive
+  needed click-Connect + run-cells in a real signed-in browser; the CDP/playlive lane now covers tony-macbook, but
+  hosts without a CDP Chrome still have eyes-only AI Hub. eval_js alone covers ~90% of driving (all the playwright
+  evaluate() patterns used on Colab shadow DOM). Constraints: keep allow_hosts gate, ack every command, 60s poll
+  cadence is fine for batch ops not interactive. Files: stacks/web/public/apps/ai-hub-extension/background.js (pollCommands/navigateAndCapture),
+  page-dump-bridge.mjs (queue), manifest.json (permissions already cover scripting on allow_hosts).'
+ref: OPS-2026
+comms:
+- at: 2026-12-06 20:02
+  from: tony
+  text: card captured via board-api
