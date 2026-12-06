@@ -1,7 +1,7 @@
 id: search-flow-converge
 title: Stable cross-source search flow — index convergence, freshness audit, findings cache
 column: doing
-updated: 2026-12-06 11:02
+updated: 2026-12-06 11:27
 brief: 'Make the multi-source find flow stable: converge producer tooling via Ansible, audit index freshness read-only,
   durable findings cache. Ansible converges plumbing; it does not run searches.'
 priority: medium
@@ -77,3 +77,12 @@ comms:
     2026-12-07 06:15 +07); nonzero exit feeds declared-job health sweep -> board card. (2) Phase B: ansible/playbooks/search-index-converge.yml
     converges the tony-dell producer substrate (work dirs, bank-harvest venv pypdf+cryptography, producer script
     presence, rclone gdrive:, pdftotext, s'
+- at: 2026-12-06 11:27
+  from: devin
+  text: 'OPS-1843 phase C shipped — commit 3c423383d8f on master.
+
+
+    fanout.py (scripts/search/): one query -> concurrent probes across all 7 live sources (mddb live-api, repo checkout,
+    board, gdrive index, hotmail-meta, pdf-index FTS5, bank-alerts). Every source line carries a freshness annotation
+    ((live-api), (checkout), (gdrive-index), (file-jsonl age=Xh), (sqlite-fts age=Xh), (dir-jsonl age=Xh)) so stale
+    indexes are visible at read time. Per-source errors degrade to an errored line — never abort; MDDB '
