@@ -1,7 +1,7 @@
 id: nesttools-parity-registry-drift
 title: NestTools registry drift — scorecard gaps to remediate
-column: doing
-updated: 2026-12-06 17:45
+column: review
+updated: 2026-12-06 17:57
 brief: First nesttools-parity scorecard run (reports/nesttools-parity/2026-12-06) found declared-vs-live drift across
   lanes. Remediate or explicitly accept each item.
 priority: medium
@@ -107,9 +107,13 @@ comms:
   from: chaba
   text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261206-170154-source-reports-nesttools-parit:
     1 commit(s) conflict with origin/master '
+- at: 2026-12-06 17:57
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261206-170154-source-reports-nesttools-parit/transcript.json
+    | devin-task-'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: codemod
   lane_source: kw
   runner: con01
@@ -118,6 +122,10 @@ action:
   sweep:
     stale_running: 2026-12-06 17:44
     conflict_sig: 39a724a42ba6|docs/ssot/infrastructure/ssot.mcp.yml, docs/ssot/infrastructure/ssot.tools.yml
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261206-170154-source-reports-nesttools-parit/transcript.json
+    | devin-task-20261206-170154-source-reports-nesttools-parit.service: Consumed 4min 4.101s CPU time, 354.4M memory
+    peak, 0B memory swap peak.'
+  verified: false
 claim:
   since: 2026-12-06 16:59
 requests:
@@ -140,3 +148,4 @@ requests:
     action: hold
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
+review_kind: verify
