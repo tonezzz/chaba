@@ -197,6 +197,13 @@ CONVERGES = [
      "systemd_governance_apply"),
     ("playbooks/systemd-governance.yml", "tony-macbook",
      "systemd_governance_apply"),
+    # embed-pool-converge.yml converges embed-pool-shim.service env
+    # drop-ins to ssot.embed-pool.yml (scripts/embed-pool-render.py).
+    # Same .d/ MANUAL_PATTERNS posture as systemd-governance — drift is
+    # detected here, auto-apply stays blocked pending human review
+    # (a wrong upstream list 504s all mddb embed traffic).
+    ("playbooks/embed-pool-converge.yml", "idc03",
+     "embed_pool_apply"),
     # emergency-watchdog.yml converges the per-host autonomous watchdog
     # (scripts/ops/emergency-watchdog.py + user timer, apply-gated on
     # emergency_watchdog_apply). Safety infra that can STOP services —

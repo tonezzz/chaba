@@ -1,0 +1,176 @@
+# ssot.embed-pool.yml — embed-pool upstream registry (the control plane).
+#
+# GAP closed 2026-12-06 (card embed-pool-control-plane / MEM-1881, Phase 1):
+# embed-pool-shim's EMBED_POOL_UPSTREAMS / EMBED_POOL_DEFER_UPSTREAMS were
+# hand-edited systemd drop-ins on idc03 — five stacked .conf files where
+# only the lexicographically-last one wins, including a dead kk-mac entry
+# (127.0.0.1:11447, 1878 consecutive failures) nobody could see in one
+# place. This file is the single declaration of every embed-capable host;
+# scripts/embed-pool-render.py renders the shim's env drop-in from it and
+# ansible/playbooks/embed-pool-converge.yml converges the host.
+#
+# Consumers:
+#   - scripts/embed-pool-render.py --host idc03  -> drop-in plan JSON
+#     (same renderer->playbook pattern as scripts/systemd-governance.py)
+#   - ansible/playbooks/embed-pool-converge.yml  -> writes
+#     zzzzzz-embed-pool-ssot.conf, removes pool.legacy_dropins, restarts
+#     embed-pool-shim.service (gated on embed_pool_apply=true)
+#   - scripts/ops/converge-check.py              -> drift detection pair
+#
+# Model catalog per host is OWNED by ssot.ollama-models.yml — `models:`
+# below lists only the embed-capable subset relevant to the pool
+# (bge-m3 = the pool's vector space; nomic-embed-text rides along where
+# pulled). Phase 2 adds per-host capacity producers (embed_ready,
+# load/core, queue_depth) so the shim can weight/race by capacity; Phase
+# 3 adds dynamic join/leave — both consume THIS registry, not live
+# /api/tags scraping.
+#
+# Host fields:
+#   tailnet_ip:   host tailnet IP (matches ssot.audit.hosts.yml)
+#   port:         ollama port — 11434 everywhere today
+#   models:       embed-capable models pulled on the host
+#   gpu:          true when ollama can offload to a GPU today
+#                 (tony-omen's GTX 1650 came back with the 2026-12-06
+#                 driver-fix reboot; kk-mac is Apple-Silicon Metal)
+#   role:         primary -> EMBED_POOL_UPSTREAMS (raced every call)
+#                 overflow -> EMBED_POOL_DEFER_UPSTREAMS (join after
+#                 pool.defer_after_ms with no primary winner)
+#   enabled:      false = declared but NOT rendered into the pool
+#                 (host offline, deliberately excluded, or not
+#                 pool-eligible). Re-enable = flip the flag + converge.
+#   upstream:     optional URL override — kk-mac goes through the idc03
+#                 kkmac-admission-shim (:11447) for fail-fast admission,
+#                 not the raw tailnet bind.
+#
+# Non-pool ollama hosts (no embed lane or retired): mn01 (no ollama
+# service — ssot.ollama-models.yml), idc01 (retired 2026-11-14), colab
+# (ephemeral T4 worker, litellm-only).
+
+title: Embed Pool — fleet embedding upstream registry
+subtitle: Single declaration of embed-capable hosts; renders embed-pool-shim.service env drop-ins
+icon: layers
+version: 1
+created: 2026-12-06
+status: active
+ref: "card embed-pool-control-plane (MEM-1881) — Phase 1 of 3"
+
+pool:
+  shim:
+    host: idc03                                # ansible inventory name
+    listen: http://100.102.134.91:11436        # mddb EMBEDDING_API_URL target
+    unit: embed-pool-shim.service
+    scope: user
+    dropin_dir: /home/tony/.config/systemd/user/embed-pool-shim.service.d
+    # Must sort AFTER every legacy env drop-in — systemd applies
+    # Environment= lines in filename order, last wins per variable.
+    dropin: zzzzzz-embed-pool-ssot.conf
+  model_space: bge-m3                          # pool serves bge-m3 1024d only
+  timeout_s: 16                                # EMBED_POOL_TIMEOUT_S (OPS-1521)
+  defer_after_ms: 2500                         # EMBED_POOL_DEFER_AFTER_MS
+  renderer: scripts/embed-pool-render.py
+  converge_playbook: ansible/playbooks/embed-pool-converge.yml
+  # Hand-managed drop-ins superseded by the rendered one — the converge
+  # playbook deletes these so exactly one env source remains.
+  legacy_dropins:
+    - drop-idc02.conf
+    - zz-drop-con01.conf
+    - zzz-defer-kkmac.conf
+    - zzzz-drop-local-idc03.conf
+    - zzzzz-idc03-remote-only.conf
+
+hosts:
+  tony-omen:
+    tailnet_ip: 100.75.102.88
+    port: 11434
+    models: [bge-m3:latest, nomic-embed-text:latest]
+    gpu: true                    # GTX 1650 4GB — driver fixed 2026-12-06 reboot
+    role: primary
+    enabled: true
+    note: >-
+      Fastest racer (~0.3s warm). GPU offload limited to <=4B models —
+      bge-m3 (~1.2G) fits. Box is CPU-loaded; capacity producer (phase 2)
+      will let the shim back off when saturated.
+
+  idc02:
+    tailnet_ip: 100.123.163.11
+    port: 11434
+    models: [bge-m3:latest, nomic-embed-text:latest]
+    gpu: false                   # cpu-only VPS
+    role: primary
+    enabled: true
+    note: >-
+      Promoted deferred->primary 2026-12-04 (MEM-1576 follow-up):
+      deferred-only flapped because every slow call fanned out to ALL
+      deferred legs and saturated its 2 embed slots. Runs embed-only
+      models, MAX_LOADED_MODELS=2 + KEEP_ALIVE=-1 (~0.5-3s warm).
+
+  con01:
+    tailnet_ip: 100.72.146.39
+    port: 11434
+    models: [bge-m3:latest]
+    gpu: false                   # cpu-only VPS, 8 vCPU/23G
+    role: overflow
+    enabled: true
+    note: >-
+      Deferred tier — joins the race only after defer_after_ms. CPU-capped
+      at 2 cores for runner-dispatch headroom; ~10s/embed while contended,
+      wins only when primaries stall (verified 2026-11-24: 0/15 races won
+      while local answered in 93ms — kept as overflow, not primary).
+
+  kk-mac:
+    tailnet_ip: 100.108.217.17
+    port: 11434
+    upstream: http://127.0.0.1:11447   # idc03 kkmac-admission-shim -> tailnet bind
+    models: [bge-m3:latest]
+    gpu: true                    # Apple Silicon (M4 Max) — ollama/Metal
+    role: overflow
+    enabled: false
+    disabled_reason: >-
+      Host offline (member device sleeps; last pool contact dead-cooldown
+      2026-12). Removed from rendered upstreams 2026-12-06 — was 1878
+      consecutive failures as 127.0.0.1:11447. Re-enable when kk-mac is
+      back: flip enabled, converge, verify /health shows it racing.
+    note: >-
+      bge-m3 pulled (card kk-mac-embed-lane-verify). Admission shim
+      503s instantly when the host is hot/stale — that is the point of
+      routing through :11447 instead of the raw tailnet bind.
+
+  idc03:
+    tailnet_ip: 100.102.134.91
+    port: 11434
+    models: [bge-m3:latest, nomic-embed-text:latest]
+    gpu: false                   # cpu-only VPS, also the shim host
+    role: overflow
+    enabled: false
+    disabled_reason: >-
+      Deliberate exclusion (idc03-embed-offload, 2026-11-27): local bge-m3
+      took ~16s/embed on this 15 GiB hot box and lost 21397 races vs
+      1239 remote wins. bge-m3 IS pulled locally — stays out of the pool
+      by policy, not capability. Revisit only if the box gets headroom.
+    note: Local ollama also serves mcp-llama + gemini-ollama-proxy fallback.
+
+  tony-dell:
+    tailnet_ip: 100.68.142.13
+    port: 11434
+    models: [nomic-embed-text:latest]   # no bge-m3 pulled — wrong vector space
+    gpu: false
+    role: overflow
+    enabled: false
+    disabled_reason: >-
+      Not pool-eligible: serves nomic-embed-text (768d) only, ollama binds
+      loopback 127.0.0.1:11434 (tailnet path is the :11446 ssh tunnel).
+      Would need bge-m3 pulled + a tailnet bind before joining.
+    note: Embedding backend for idc03 LiteLLM via tonydell-ollama-tunnel.
+
+  macbook:
+    tailnet_ip: 100.77.76.112
+    port: 11434
+    models: []                    # unverified — no embed model confirmed
+    gpu: false
+    role: overflow
+    enabled: false
+    disabled_reason: >-
+      Portable lab node (offline_ok); ollama.service present per
+      ssot.audit.hosts.yml but no embed model declared in
+      ssot.ollama-models.yml. Candidate only after a bge-m3 pull +
+      verification.

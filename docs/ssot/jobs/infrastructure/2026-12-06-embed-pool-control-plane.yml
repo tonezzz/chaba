@@ -1,0 +1,78 @@
+title: Embed pool control plane — Phase 1 SSOT registry + rendered shim drop-ins
+subtitle: ssot.embed-pool.yml declares every embed-capable host; embed-pool-shim env converged via renderer+playbook (MEM-1881)
+icon: layers
+version: 1
+date: 2026-12-06
+card: embed-pool-control-plane
+host: idc03
+playbook: ansible/playbooks/embed-pool-converge.yml
+
+summary: |
+  Tony 2026-12-06: "catalog all hosts into a single control pane so we can
+  distribute embedding load efficiently and adjust it as resources become
+  available, DevNest style." Phase 1 of 3 (this card): declare the fleet's
+  embed capacity in SSOT and stop hand-editing systemd drop-ins.
+
+  Live state found at session start (shim /health on idc03:11436):
+  primaries tony-omen (87k wins) + idc02 (29k wins), deferred con01 +
+  kk-mac via 127.0.0.1:11447 — the kk-mac leg dead with 1878 consecutive
+  failures, invisible because five stacked drop-ins (drop-idc02,
+  zz-drop-con01, zzz-defer-kkmac, zzzz-drop-local-idc03,
+  zzzzz-idc03-remote-only) each set the full env and only the
+  lexicographically-last file wins.
+
+  Phase 1 deliverables (all repo-side; the live converge is apply-gated):
+  - docs/ssot/infrastructure/ssot.embed-pool.yml — every embed-capable
+    host {tailnet_ip, port, models[], gpu, role primary|overflow,
+    enabled} + pool shim/dropin/legacy_dropins declarations.
+  - scripts/embed-pool-render.py — renderer (systemd-governance.py
+    pattern): enabled primaries -> EMBED_POOL_UPSTREAMS, enabled
+    overflows -> EMBED_POOL_DEFER_UPSTREAMS, plus TIMEOUT_S/DEFER_AFTER_MS.
+  - ansible/playbooks/embed-pool-converge.yml + inventory group
+    embed_pool_shim — writes zzzzzz-embed-pool-ssot.conf (sorts after all
+    legacy env drop-ins), deletes the 5 legacy drop-ins, restarts the
+    stateless shim, then asserts live /health membership == SSOT.
+  - Registered in converge-check SAFE_CONVERGE (idc03,
+    embed_pool_apply) and ssot.ansible-change-procedure.yml registry.
+  - Declare-verify symmetry: ssot.audit.hosts.yml embed-pool-shim.service
+    note rewritten to the rendered state; ssot.jobs.yml gained an
+    embed_pool: block pointing at the registry (the shim is a persistent
+    service, not a jobs.yml entry).
+
+  kk-mac: kept declared (bge-m3 pulled, upstream override
+  http://127.0.0.1:11447 through the idc03 admission shim) but
+  enabled: false — host offline. Re-enable = flip flag + converge.
+  idc03 local ollama and tony-dell are declared enabled:false with
+  reasons (deliberate exclusion / wrong vector space + loopback bind).
+
+  Rendered result (verified): primaries omen+idc02, deferred con01 —
+  identical to live minus the dead kk-mac leg.
+
+apply:
+  preflight: >
+    cd ansible && ansible-playbook playbooks/embed-pool-converge.yml
+    --check --diff --limit idc03 -e embed_pool_apply=true — verified
+    this session: diffs show exactly the 5 legacy drop-ins -> absent and
+    the new zzzzzz-embed-pool-ssot.conf content; handlers + health assert
+    skip under --check.
+  run: >
+    scripts/ansible-run.sh playbooks/embed-pool-converge.yml --limit
+    idc03 -e embed_pool_apply=true — RESTARTS embed-pool-shim.service
+    (stateless; brief embed blip). Needs explicit approval — production
+    mddb embed funnel.
+  verify: >
+    curl -s http://100.102.134.91:11436/health — upstreams must equal
+    [omen, idc02], defer_upstreams [con01], no 127.0.0.1:11447.
+    Consumer proof per card: /v1/vector-stats depth trending down on
+    mddb leader :11023 + mddb-embed :11028 (idc02).
+
+rollback: >
+  The 5 legacy drop-ins are listed in ssot.embed-pool.yml
+  pool.legacy_dropins; restore from host backup/git history, delete
+  zzzzzz-embed-pool-ssot.conf, daemon-reload, restart the unit.
+
+followups:
+  - "Phase 2 (follow-up card): capacity producers per host reusing the
+    nest-mgr/kk_mac_capacity_producer pattern — publish embed_ready +
+    load/core + queue_depth; shim weights/races by capacity."
+  - "Phase 3: dynamic join/leave."
