@@ -1,7 +1,7 @@
 id: mddb-backup-embed-leg-in-container-verif-a95aad
 title: mddb-backup embed leg — in-container verify stalls on idc02 HDD
 column: doing
-updated: 2026-12-06 17:20
+updated: 2026-12-06 17:37
 priority: high
 tags:
 - mddb
@@ -49,6 +49,13 @@ comms:
 - at: 2026-12-06 17:20
   from: devin
   text: dispatch started — inspecting idc02 mddb-backup.sh + embed container state
+- at: 2026-12-06 17:37
+  from: devin
+  text: 'chose option (a): staged-.tmp pull + host-side verify. Root cause found: idc02 ~/mddb-backup.sh had mddb-embed
+    REMOVED from INSTANCES on 2026-11-25 (bank was gone) and was never re-added after the bank returned — embed
+    had NO nightly backup. Rewrote script (canonical: stacks/idc02/mddb-backup/mddb-backup.sh), re-added embed leg,
+    deployed to idc02. Manual run in progress now: ops leg PASS 20s (server-verified); embed leg staged 13.7G .tmp,
+    server verify stalled as expected, host-side pull running'
 action:
   type: dispatch
   status: running
