@@ -1,7 +1,7 @@
 id: litellm-liveliness-watchdog
 title: LiteLLM liveliness watchdog — :4000 wedge went silent >1h (OPS-1808)
 column: doing
-updated: 2026-12-06 12:45
+updated: 2026-12-06 12:48
 brief: 'OPS-1808: litellm gateway on idc03 accepted TCP but served zero requests for ~65min; detected only when
   embed-lane-news timed out. A 5-min /health/liveliness probe timer would catch this class immediately.'
 priority: medium
@@ -208,6 +208,13 @@ comms:
     DONE (attempt 2, con01). KEY FI; Timer-alert "ReadTimeout (read timeout=20)" was a stale-checkout artifact —
     alwa; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0; [litellm-weekly-restart-cadence-to-reset-97c28b]
     primer injec'
+- at: 2026-12-06 12:48
+  from: devin
+  text: 'attempt 3: recovered attempt-2 work from origin/dispatch/20261205-161822 (was pushed but never merged —
+    merge-sweep lost it). Merged into this worktree; conflict in ssot.jobs.yml resolved (kept both litellm-restart
+    + liveliness-watchdog entries). Verified: YAML ok, render-jobs --check OK, catalog regenerated (jobs.idc03.yml
+    now lists the job), script --check/--dry-run exercised incl. live FAIL path. LIVE EVIDENCE ~12:50+07: litellm
+    wedged AGAIN — idc03-local curl to :4000/health/liveliness times'
 action:
   type: dispatch
   status: running
@@ -244,4 +251,5 @@ requests:
   - hold
   escalated_at: 2026-12-06 04:31
   answer: proceed
+  executed: 2026-12-06 queue (already running)
 review_kind: verify
