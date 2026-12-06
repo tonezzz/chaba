@@ -1,7 +1,7 @@
 id: mddb-pre-upgrade-backup-retention-prune-b161dd
 title: mddb pre-upgrade backup retention — prune *-pre-* snapshots after soak
 column: doing
-updated: 2026-12-06 17:17
+updated: 2026-12-06 17:26
 priority: medium
 tags:
 - mddb
@@ -48,6 +48,13 @@ comms:
     (~/mddb-ops-drain-out-*) keep running for a day+ an; idc02''s kanban-dispatch.service was a linked unit running
     a stale scripts/-only ; [host-config-drift-audit-phase3] CENSUS COMPLETE + CODEDIFY VERIFIED. Codified s; [mddb-idc03-oom-coldstart-publisher-window]
     MEM-1507 RESOLVED'
+- at: 2026-12-06 17:26
+  from: devin
+  text: 'DONE (commit 492f396d62e on dispatch branch). Rule declared: ssot.mddb-retention.yml backup_files.pre_upgrade
+    — *-pre-* snapshot deletable only when not-newest-per-bank AND all version-matched rollout cards done AND 7d
+    soak since later of file mtime/card updated; unresolved=>keep. Enforcer: scripts/mddb/pre-upgrade-backup-prune.py
+    (dry-run default, --apply, --notify) + daily timers idc03 05:15 / idc02 05:10 in ssot.jobs.yml, units rendered+committed.
+    Verified: 14 unit tests pass; LIVE dry-run id'
 action:
   type: dispatch
   status: running
