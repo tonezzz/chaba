@@ -274,8 +274,9 @@ CONVERGES = [
     # ansible/files/<host>/caddy/Caddyfile for the caddy-edge podman
     # containers (idc02/idc03/con01), the rendered stacks/web/Caddyfile
     # for omen's docker `web` container, and stacks/mn01/Caddyfile.mn01
-    # for mn01's caddy-mn01 user unit (the playbook also codifies that
-    # unit — mn01's caddy was a bare hand-started process). Copy +
+    # for mn01's caddy-mn01 user unit (the playbook also converges that
+    # unit file — it existed on mn01 but was never ansible-owned; admin
+    # API comes from the Caddyfile `admin localhost:2020` directive). Copy +
     # `caddy validate` + graceful reload on change only; a file that
     # fails validation is NOT reloaded. tony-dell is deliberately
     # absent — its web container mounts the served checkout's

@@ -1,10 +1,10 @@
 [Unit]
 Description=Caddy for mn01 apps
-After=network-online.target
-Wants=network-online.target
+After=network.target
 
 [Service]
-ExecStart=/usr/bin/caddy run --config %h/.config/caddy/Caddyfile.mn01 --adapter caddyfile --admin localhost:2019
+Type=simple
+ExecStart=/usr/bin/caddy run --config %h/.config/caddy/Caddyfile.mn01 --adapter caddyfile
 Restart=on-failure
 RestartSec=5
 

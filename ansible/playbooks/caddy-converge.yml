@@ -64,12 +64,35 @@
         runtime: host
         container: ''
   tasks:
-    # --- mn01 unit codification (one-time migration) ---
-    # mn01's caddy was a bare hand-started process (no unit, no admin API)
-    # since Nov-25 — undeclared-or-dead violation. This block installs a
-    # user unit with --admin localhost:2019 so `caddy reload` works, then
-    # hands the listening sockets over. Steady state: unit active -> all
-    # migration tasks skip.
+    # --- mn01 unit codification ---
+    # mn01's caddy runs as a user unit (caddy-mn01.service) that was never
+    # ansible-owned; its admin API comes from the Caddyfile global
+    # `admin localhost:2020` directive (NOT a --admin flag — do not add
+    # one). Converge the unit file always; only when the unit is
+    # inactive (fresh host / unit lost) do the migration tasks fire:
+    # kill any bare caddy holding the sockets, then enable --now.
+    - name: Deploy caddy-mn01 user unit
+      ansible.builtin.copy:
+        src: '{{ playbook_dir }}/../files/mn01/systemd/caddy-mn01.service'
+        dest: /home/tony/.config/systemd/user/caddy-mn01.service
+        mode: '0644'
+      register: mn01_unit_file
+      when: inventory_hostname == 'mn01'
+
+    - name: Reload user systemd for caddy-mn01 unit change
+      ansible.builtin.command: systemctl --user daemon-reload
+      when:
+        - inventory_hostname == 'mn01'
+        - mn01_unit_file.changed
+      changed_when: false
+
+    - name: Restart caddy-mn01 unit if unit file changed
+      ansible.builtin.command: systemctl --user try-restart caddy-mn01.service
+      when:
+        - inventory_hostname == 'mn01'
+        - mn01_unit_file.changed
+      changed_when: false
+
     - name: Check caddy-mn01 user unit state
       ansible.builtin.command: systemctl --user is-active caddy-mn01.service
       register: mn01_unit
@@ -77,27 +100,15 @@
       failed_when: false
       when: inventory_hostname == 'mn01'
 
-    - name: Deploy caddy-mn01 user unit
-      ansible.builtin.copy:
-        src: '{{ playbook_dir }}/../files/mn01/systemd/caddy-mn01.service'
-        dest: /home/tony/.config/systemd/user/caddy-mn01.service
-        mode: '0644'
-      when:
-        - inventory_hostname == 'mn01'
-        - mn01_unit.rc != 0
-
     - name: Enable lingering for mn01 user session
       ansible.builtin.command: loginctl enable-linger tony
       changed_when: false
-      when:
-        - inventory_hostname == 'mn01'
-        - mn01_unit.rc != 0
+      when: inventory_hostname == 'mn01'
 
-    - name: Reload user systemd and start caddy-mn01 unit
+    - name: Migrate bare caddy process to caddy-mn01 unit
       ansible.builtin.shell: |
         set -e
-        systemctl --user daemon-reload
-        # Stop the bare hand-started caddy so the unit can bind :443/:8080.
+        # Stop a bare hand-started caddy so the unit can bind :443/:8080.
         # Guard: only kill a caddy NOT already under systemd.
         for pid in $(pgrep -f 'caddy run --config /home/tony/.config/caddy/Caddyfile.mn01'); do
           if ! grep -q systemd /proc/$pid/cgroup 2>/dev/null; then kill "$pid"; fi
@@ -173,25 +184,26 @@
         - caddy_targets[inventory_hostname].runtime == 'host'
         - caddy_host_reload.rc != 0
 
-    - name: Sweep stray Caddyfile backups out of live config dirs
-      ansible.builtin.shell: |
-        set -e
-        cfgdir="$(dirname '{{ caddy_targets[inventory_hostname].dest }}')"
-        bakdir="$HOME/.local/share/chaba-backups/caddy-sweep-$(date +%Y%m%d)"
-        shopt -s nullglob
-        hits=( "$cfgdir"/Caddyfile*.bak* )
-        if [ ${#hits[@]} -gt 0 ]; then
-          mkdir -p "$bakdir"
-          mv "${hits[@]}" "$bakdir"/
-          echo "moved ${#hits[@]} backup file(s) -> $bakdir"
-        else
-          echo "no stray backups"
-        fi
-      args:
-        executable: /bin/bash
-      changed_when: "'moved' in stdout"
-      register: caddy_bak_sweep
+    - name: Find stray Caddyfile backups in live config dirs
+      ansible.builtin.find:
+        paths: '{{ caddy_targets[inventory_hostname].dest | dirname }}'
+        patterns: 'Caddyfile*.bak*'
+        file_type: file
+      register: caddy_bak_files
 
-    - name: Show backup sweep result
+    - name: Move stray backups to dated backup dir
+      ansible.builtin.shell: >-
+        mkdir -p '{{ ansible_user_dir }}/.local/share/chaba-backups/caddy-sweep'
+        && mv '{{ item.path }}'
+        '{{ ansible_user_dir }}/.local/share/chaba-backups/caddy-sweep/'
+      loop: '{{ caddy_bak_files.files }}'
+      loop_control:
+        label: '{{ item.path }}'
+      when: caddy_bak_files.matched > 0
+
+    - name: Show stray backup sweep result
       ansible.builtin.debug:
-        var: caddy_bak_sweep.stdout_lines
+        msg: >-
+          {{ inventory_hostname }}: found {{ caddy_bak_files.matched }}
+          stray Caddyfile backup(s)
+          {{ caddy_bak_files.files | map(attribute='path') | list }}
