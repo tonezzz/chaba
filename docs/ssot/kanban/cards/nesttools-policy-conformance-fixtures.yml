@@ -1,7 +1,7 @@
 id: nesttools-policy-conformance-fixtures
 title: NestTools policy conformance — fixture per non-read registry row asserting the gate actually refuses
 column: doing
-updated: 2026-12-06 18:21
+updated: 2026-12-06 18:32
 brief: 'Extend evals/nesttools-parity fixtures: every ssot.tools.yml row with policy != read gets a probe asserting
   the live surface refuses ungated calls. Found live already: ha.control_entity is catalog policy=confirmed but
   live gate is danger-scoped only (ordinary actuations pass on ACL+rate-limit). Declared-vs-live policy drift must
@@ -92,6 +92,10 @@ comms:
     with live gate probes on every exposed lane; parity-scorecard.py gained policy_conformance (pass/bypass/drift/fail/unprobed,
     lane-scoped) + Policy conformance section in Reports:NestTools-Parity + --auto-card (wired into the weekly job
     in ssot.jobs.yml). First run: 7 real BYPASSes auto-carded (nesttools-bypass-media-tv-action/-cast-to-screen/-cctv-wall/-gev-command/-camera-snapshot/-'
+- at: 2026-12-06 18:32
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-173556-motivation-first-parity-run-20 no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -101,5 +105,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 18:32
 claim:
   since: 2026-12-06 17:34
