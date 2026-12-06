@@ -1,7 +1,7 @@
 id: mddb-21914-fleet-rollout
 title: mddb fleet upgrade 2.18.10-merge -> 2.19.14-merge — staged rollout (Tony GO 2026-12-06)
-column: doing
-updated: 2026-12-06 17:00
+column: done
+updated: 2026-12-06 17:01
 brief: 'TONY APPROVED GO 2026-12-06 (supersedes manual placeholder mddb-upgrade-21914-rollout). Eval verdict: GO
   staged for replication/stability wins. Full plan in docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md — follow
   it exactly. This is a fleet-wide prod DB upgrade; work in stages, verify each bank before proceeding, stop and
@@ -56,12 +56,13 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: running
+  status: done
   executor: devin
   runner: tony-dell
   attempts: 1
   sweep:
     stale_running: 2026-12-06 17:00
+  verified: true
 comms:
 - at: 2026-12-06 14:56
   from: chaba
@@ -143,6 +144,24 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691206-145704-approved-by-tony-2026-12-06-ex no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-06 17:01
+  from: chaba
+  text: 'merge-sweep: merged 9ef85e67 (dispatch/25691206-145704-approved-by-tony-2026-12-06-ex from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691206-145704-approved-by-tony-2026-12-06-ex.md)
+    — auto-closed'
+- at: 2026-12-06 17:01
+  from: local
+  text: 'pub milestone: card verified: mddb-21914-fleet-rollout on idc03 — merged 9ef85e67 (dispatch/25691206-145704-approved-by-tony-2026-12-06-ex
+    from tony-dell) -> origin/master — verified — a — merged 9ef85e67 (dispatch/25691206-145704-approved-by-tony-2026-12-06-ex
+    from tony-dell) -> origin/master — verified — auto-closed [evt-0ca94e0e215d0090]'
+- at: 2026-12-06 17:01
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-145704-approved-by-tony-2026-12-06-ex,
+    branch dispatch/25691206-145704-approved-by-tony-2026-12-06-ex on tony-dell'
 ref: MEM-1884
 claim:
   since: 2026-12-06 14:56
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 17:01
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691206-145704-approved-by-tony-2026-12-06-ex.md
