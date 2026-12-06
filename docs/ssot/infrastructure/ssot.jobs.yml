@@ -2229,6 +2229,51 @@ jobs:
     15m -> 45m -> 90m. The leader alone takes ~16m; with mddb-ops at 26G
     the full three-instance sweep cannot fit in 45m under load. 90m still
     ends before the 04:20 device-telemetry-prune timer.'
+- id: mddb-ops-growth-check
+  name: mddb-ops bbolt growth check -> reports/mddb-growth + inbox on threshold
+  host: idc02
+  dispatch: systemd
+  on_calendar: '*-*-* 08:45:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/mddb-growth-check.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/mddb-growth-check.py --emit
+  env:
+    MDDB_OPS_URL: 'http://100.102.134.91:11026'
+  note: 'MEM-1870 layer 1 (2026-12-06). Daily probe of mddb-ops
+    /v1/stats + /metrics: db file size (bbolt high-water mark),
+    per-collection doc counts, write-tx rate (delta counter /
+    wall-clock), growth_24h vs stats.jsonl history. Writes
+    reports/mddb-growth/{latest.json,stats.jsonl} (gitignored local
+    artifacts) and posts a signature-deduped board-api /inbox note when
+    thresholds trip: file >15GiB, growth >8GiB/24h, tx rate >200/s
+    (2026-12-06 tx-storm ran ~168/s with a 30G file). Threshold trip =
+    run the compact lane: ansible-run.sh
+    playbooks/mddb-ops-maintenance.yml --limit idc03 --tags compact
+    -e mddb_ops_compact_apply=true (needs PR #320 merged). Runs on
+    idc02 with the catalog lane; read-only against mddb-ops; mddb-ops
+    down (mid-compaction) records status=unreachable, never trips.
+    Install after merge + repo-sync: render-jobs.py --host idc02
+    --ids mddb-ops-growth-check --install.'
+- id: mddb-backup-offload
+  name: mddb-backups offload idc03 -> idc02 (keep newest-1 local)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 10:00:00 Asia/Bangkok'
+  persistent: true
+  timeout: 90m
+  exec: '%h/.local/bin/mddb-backup-offload.sh'
+  condition_path: '%h/.local/bin/mddb-backup-offload.sh'
+  note: 'MEM-1870 layer 3 (2026-12-06) — wires the declared-but-unwired
+    mddb-backup-offload.sh (script header said pending Tony''s go;
+    Tony approved via MEM-1870 "process it here"). Weekly after the
+    Sunday backup+catalog window: rsyncs ~/mddb-backups to
+    idc02:~/mddb-backups-idc03 keeping newest-1 per instance locally
+    (KEEP_LOCAL=1), MIN_FREE_GB=20 guard, flock-serialized, verified
+    remote copy before any local delete, board-api alert on failure.
+    Directly increases compaction headroom (backup dir ~24G). First
+    run moves ~20G — expect ~30-60min over tailscale.'
 - id: mddb-memory-standard
   name: Ada memory standard check — every 6h
   host: idc03
