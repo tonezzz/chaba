@@ -1,6 +1,6 @@
 id: nesttools-parity-registry-drift
 title: NestTools registry drift — scorecard gaps to remediate
-column: review
+column: backlog
 updated: 2026-12-06 19:15
 brief: First nesttools-parity scorecard run (reports/nesttools-parity/2026-12-06) found declared-vs-live drift across
   lanes. Remediate or explicitly accept each item.
@@ -148,12 +148,17 @@ comms:
     live-undeclared rows under different names (drift: comms.hotmail_mail/sys.gesture_controls/sys.printer/cms.wp-consolidated;
     phase3: comms.hotmail/device.gesture_controls/device.printer + kept 4 cms.* alias rows). Re-queuing for a fresh
     dispatch to reconcile against CURRENT master — most'
+- at: 2026-12-06 19:15
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-06 19:15
+  from: devin
+  text: queued for processing
 action:
   type: dispatch
-  status: done
+  status: queued
   lane: codemod
   lane_source: kw
-  runner: con01
   repo: chaba
   attempts: 1
   sweep:
@@ -163,7 +168,6 @@ action:
   result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261206-170154-source-reports-nesttools-parit/transcript.json
     | devin-task-20261206-170154-source-reports-nesttools-parit.service: Consumed 4min 4.101s CPU time, 354.4M memory
     peak, 0B memory swap peak.'
-  verified: false
 claim:
   since: 2026-12-06 16:59
 requests:
@@ -188,4 +192,3 @@ requests:
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve
 review_kind: verify
-awaiting_action: true
