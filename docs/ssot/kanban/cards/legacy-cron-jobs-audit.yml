@@ -1,6 +1,6 @@
 id: legacy-cron-jobs-audit
 title: 'legacy cron stragglers: dell beacon+adobe-stock, omen 5 jobs, con01 staticroute — verify live vs superseded'
-column: doing
+column: done
 updated: 2026-12-06 14:19
 brief: Phase-3 audit found unmanaged cron entries on 3 hosts. Each needs a keep/codify/retire verdict.
 priority: medium
@@ -74,9 +74,19 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261206-140144-from-aud-1874-findings-comment no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-06 14:19
+  from: chaba
+  text: 'merge-sweep: merged fc4b6f95 (dispatch/20261206-140144-from-aud-1874-findings-comment from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-140144-from-aud-1874-findings-comment.md)
+    — auto-closed'
+- at: 2026-12-06 14:19
+  from: local
+  text: 'pub milestone: card verified: legacy-cron-jobs-audit on idc03 — merged fc4b6f95 (dispatch/20261206-140144-from-aud-1874-findings-comment
+    from con01) -> origin/master — verified — auto- — merged fc4b6f95 (dispatch/20261206-140144-from-aud-1874-findings-comment
+    from con01) -> origin/master — verified — auto-closed [evt-0985011949ce0ae5]'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
@@ -85,5 +95,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-06 14:19
+  verified: true
 claim:
   since: 2026-12-06 13:59
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 14:19
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-140144-from-aud-1874-findings-comment.md
