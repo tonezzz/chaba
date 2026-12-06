@@ -4653,9 +4653,12 @@ jobs:
   persistent: true
   timeout: infinity
   after: network-online.target
-  exec: "/usr/bin/rsync -az --delete --exclude '.git' --exclude 'node_modules' --exclude 'venv' --exclude '.venv' --exclude '__pycache__' --exclude 'reports' --exclude 'logs' --exclude '*.pyc' /home/tony/CascadeProjects/chaba/ mn01:/home/tony/checkouts/chaba/ >> /home/tony/CascadeProjects/chaba/logs/chaba-mn01-sync.log 2>&1"
+  exec: "/bin/bash -c '/usr/bin/rsync -az --delete --exclude .git --exclude node_modules --exclude venv --exclude .venv --exclude __pycache__ --exclude reports --exclude logs --exclude \"*.pyc\" /home/tony/CascadeProjects/chaba/ mn01:/home/tony/checkouts/chaba/ >> /home/tony/CascadeProjects/chaba/logs/chaba-mn01-sync.log 2>&1'"
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).
-    StandardOutput=/StandardError=append: preserved via ExecStart >>.'
+    StandardOutput=/StandardError=append: preserved via ExecStart >>.
+    2026-12-06: the bare rsync exec passed >> and 2>&1 to rsync as
+    literal args (Unexpected remote arg) — wrap in bash -c like
+    chaba-kb-audit so the redirect is a shell redirect.'
 - id: chaba-report-feed
   name: Hourly refresh of the chaba-home Report feed
   host: tony_omen
