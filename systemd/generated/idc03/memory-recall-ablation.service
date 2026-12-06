@@ -1,0 +1,9 @@
+[Unit]
+Description=Memory recall ablation (L0/L1/L2/distilled hit rate over the golden set) (job:memory-recall-ablation, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/chaba/recall-ablation.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/recall-ablation.py --json %h/.local/share/chaba/recall/ablation-latest.json --md %h/.local/share/chaba/recall/ablation-latest.md
+WorkingDirectory=%h/CascadeProjects/chaba

@@ -1,0 +1,93 @@
+id: 2026-12-06-load-gate-sampler-check
+title: Runner load-gate verdict + host-loads sampler freshness (OPS-1859)
+card: idc03-load-gate-and-sampler-check
+at: 2026-12-06
+host_checked: con01 (dispatch worktree); live probes via ssh idc02/idc03
+kind: read-only-verification + trivial-config-fix
+
+check_1_runner_load_gate:
+  verdict: >-
+    GATE NOT BYPASSED — the 2026-12-06 ~11:01 dispatch sessions did NOT run
+    on idc03. idc03's own claim paths deferred the entire high-load window.
+    The load review conflated fleet-wide claims (other hosts' runners
+    claiming because THEIR load was fine — the gate is per-host by design:
+    "a loaded host yields the queue to idle runners") with idc03-local claims.
+  enforcement_map:
+    - path: runner-agent.service on idc03 (~/.local/bin/runner-agent, every ~1min)
+      env: RUNNER_CAP=1 RUNNER_MAX_LOAD_PC=0.7 RUNNER_SCRIPT_MAX_LOAD_PC=4.0
+           (no RUNNER_REMOTE_MAX_LOAD_PC -> default 0 = load-independent)
+      code: scripts/board/runner-agent.py — overloaded()/_capacity_reason()
+            per-pass gate; _load_gate_classes() splits claims into
+            heavy/script/remote classes. Heavyweight claims answer to
+            RUNNER_MAX_LOAD_PC; script claims to RUNNER_SCRIPT_MAX_LOAD_PC;
+            remote-executor claims are exempt by design (they run off-host).
+      evidence: >-
+        journalctl --user -u runner-agent.service 10:50-11:14+07 every pass:
+        "claim pass: gated claims only (host overloaded (5m load/core
+        1.1-3.3 > 0.7); allowed=remote+script)". Only claim all day:
+        omen-exec-checkout-holds-uncommitted-dev-8bd317 at 11:26 —
+        executor=kk_mac_local (remote class, exempt by design; the session
+        runs on kk-mac, not on idc03).
+    - path: kanban-dispatch.service on idc03 (every 2min, ssot.jobs.yml job)
+      env: JEV_LANE=1 JEVOS_URL=... — KANBAN_MAX_LOAD_PC NOT SET
+      code: scripts/board/kanban-dispatch.py — claim_pass_gate() once per
+            pass; overloaded() = getloadavg()[1]/cpu_count > MAX_LOAD_PC.
+            Claims only executor=devin cards (heavyweight class).
+      evidence: >-
+        journalctl --user -u kanban-dispatch.service 10:51-11:09+07 every
+        pass: "load gate: load5/cpu > 1.0 — not claiming". 176 gated passes
+        since 06:00, zero claims today on idc03.
+    - the_1101_sessions: >-
+      OPS-1827 (jevos-consumer-flip-idc03) and OPS-1832
+      (dispatch-auto-merge-fetch-retry) were claimed+started on tony-dell at
+      ~11:00-11:01 (card comms: "tony-dell claimed" / "started devin-task-...
+      on tony-dell"). tony-dell's own load was within its gate.
+  residual_finding: >-
+    kanban-dispatch's load gate is a SEPARATE env var (KANBAN_MAX_LOAD_PC,
+    default 1.0) from runner-agent's RUNNER_MAX_LOAD_PC — the ansible
+    runner-cap.yml vars never reach the kanban-dispatch unit. On idc03 the
+    effective gate was therefore 1.0, looser than the declared 0.7. In the
+    0.7-1.0 load/core band kanban-dispatch would claim heavyweight devin
+    sessions while runner-agent defers. Did not cause today's incident
+    (load/core was 1.5-5+, far above both) but is a real config gap.
+  fix_applied: >-
+    Trivially scoped — added env KANBAN_MAX_LOAD_PC: '0.7' to the
+    kanban-dispatch job in docs/ssot/infrastructure/ssot.jobs.yml (job is
+    host:idc03 only; matches ansible host_vars idc03 runner_max_load_pc=0.7;
+    note records the sync obligation). Re-rendered systemd/generated/ —
+    the render also picked up pre-existing manifest->generated drift on
+    idc02/idc03/mn01/tony_dell/tony_omen (env_file/timeout edits and
+    never-rendered declared jobs: idc03 jev-lane-probe,
+    litellm-liveliness-guard, memory-recall-ablation, quadlet-catalog-audit,
+    secrets-slot-audit; idc02 trip-wiki-refresh). tests/ops/
+    test_render_jobs.py: 35 passed (GeneratedTree was failing on master
+    before this change — now green).
+  pending_deploy: >-
+    Live idc03 kanban-dispatch.service still runs with the 1.0 default —
+    convergence needs `python3 scripts/render-jobs.py --host idc03
+    --install` ON idc03 (render-jobs --install is local-only). Not run
+    from this dispatch (no deploys). Until then behavior is unchanged;
+    the SSOT now declares intent and the drift gate will show the delta.
+
+check_2_host_loads_sampler:
+  verdict: FRESH — not stale, no card needed.
+  job: chaba-host-loads (ssot.jobs.yml -> host: idc02, every 5min)
+  evidence:
+    - systemctl --user list-timers on idc02: chaba-host-loads.timer fired
+      11:59:07, next 12:04:07 (+07) — on cadence.
+    - Last run 11:59:22+07: both ExecStart steps status=0/SUCCESS
+      (host-loads.py then install into stacks/web + ~/web-srv data dirs).
+    - reports/host-loads/host-loads.yml generated_at 11:59:22, 9 hosts
+      sampled, 7/9 reachable (kk-mac + michael-ha unreachable — expected,
+      meta.host-loads.yml status:delta records them).
+    - Published copies identical mtime 11:59 in both
+      ~/CascadeProjects/chaba/stacks/web/public/apps/system-report/data/
+      and ~/web-srv/public/apps/system-report/data/ — the Host loads page
+      reads data ~5min old at most.
+notes:
+  - idc03 load at check time: 9.87/8.69/10.99 on 4 vCPU — still elevated;
+    both gates correctly still engaged.
+  - Two independent claim paths exist on idc03 (runner-agent +
+    kanban-dispatch); they share the card flock/claim fields so double-
+    claiming is arbitrated, but each enforces its own load env — hence
+    the KANBAN_MAX_LOAD_PC wiring fix.

@@ -2079,10 +2079,16 @@ jobs:
   every: 2min
   env:
     JEV_LANE: '1'
+    KANBAN_MAX_LOAD_PC: '0.7'
   cwd: '%h/CascadeProjects/chaba-tony-dell'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/kanban-dispatch.py
   note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — live had
-    OnBootSec=2min, rendered gives 1min; JEV_LANE=1 preserved via env.'
+    OnBootSec=2min, rendered gives 1min; JEV_LANE=1 preserved via env.
+    KANBAN_MAX_LOAD_PC=0.7 added 2026-12-06 (OPS-1859): this dispatcher
+    only claims devin (heavyweight) cards, so its load gate was silently
+    defaulting to 1.0 — looser than idc03 runner_max_load_pc=0.7 in the
+    0.7-1.0 load/core band. Keep in sync with ansible host_vars idc03
+    runner_max_load_pc; install via render-jobs.py --host idc03 --install.'
 - id: key-watch
   name: key-watch — credential expiry/quota monitor every 6h + on boot
   host: idc03
