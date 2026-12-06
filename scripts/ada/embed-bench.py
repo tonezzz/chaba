@@ -23,7 +23,8 @@ import urllib.parse
 import urllib.request
 
 MDDB = os.environ.get("MDDB_BASE_URL", "http://100.102.134.91:11027/v1")
-GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "")
+GEMINI_KEY = (os.environ.get("GEMINI_API_KEY")
+              or os.environ.get("GEMINI_API_KEY_PAID", ""))
 OR_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 OR_BASE = os.environ.get("OPENROUTER_BASE", "https://openrouter.ai/api/v1")
 GW_BASE = os.environ.get("LITELLM_URL", "").rstrip("/")
@@ -127,7 +128,8 @@ def batched(xs: list, n: int):
 
 def main() -> None:
     if not GEMINI_KEY or not OR_KEY:
-        sys.exit("need GEMINI_API_KEY + OPENROUTER_API_KEY (mddb-gemini.env)")
+        sys.exit("need GEMINI_API_KEY(_PAID) + OPENROUTER_API_KEY "
+                 "(mddb-gemini.env + litellm.env)")
     docs = corpus()
     if len(docs) < 5:
         sys.exit(f"corpus too small: {len(docs)} docs — mddb healthy?")

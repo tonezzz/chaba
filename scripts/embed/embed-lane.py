@@ -536,10 +536,12 @@ def _bank_add(coll, d):
 def _bank_fetch_have(args, coll, cs, over_budget):
     """Target key set for skip-decisions. Returns (have, budget_stop):
     have is the persisted banks-have file while fresh, else a full
-    paged /v1/search refresh (rewrites the file); under --force it is
-    empty so every src doc re-adds. budget_stop=True means the wall
-    clock died mid-refresh — caller ends the run without touching
-    cursor state (the partial set is discarded)."""
+    paged /v1/search refresh. The refresh is RESUMABLE: offset and the
+    keys seen so far persist in cs/banks-have/<coll>.keys.partial, so a
+    big bank (178k docs ~ 48min at 2026-12-06 page rates) completes
+    across runs instead of restarting every hour. While refreshing, the
+    previous have file keeps serving skip-decisions. budget_stop=True
+    only when there is no usable have set at all."""
     have_path = _have_path(args, coll)
     if args.force:
         return set(), False
@@ -547,17 +549,39 @@ def _bank_fetch_have(args, coll, cs, over_budget):
     if file_keys is not None and int(cs.get("have_refresh_in") or 0) > 0:
         cs["have_refresh_in"] = int(cs["have_refresh_in"]) - 1
         return file_keys, False
-    have = set()
+    partial = have_path + ".partial"
+    off = int(cs.get("have_refresh_offset") or 0)
+    if off and _load_have(partial) is None:
+        off = 0          # partial lost — restart the cycle cleanly
+    if off == 0:
+        try:
+            os.remove(partial)   # new refresh cycle
+        except OSError:
+            pass
     try:
-        for page in _docs_pages(MDDB_EMBED, coll, False):
+        for page in _docs_pages(MDDB_EMBED, coll, False, start=off):
             if over_budget():
+                cs["have_refresh_offset"] = off
+                if file_keys is not None:
+                    return file_keys, False
                 return None, True
-            have.update(x.get("key") for x in page if x.get("key"))
+            _append_have(partial, [x.get("key") for x in page
+                                   if x.get("key")])
+            off += len(page)
     except Exception as e:
-        raise RuntimeError(f"have fetch failed: {e}")
-    _write_have(have_path, have)
+        cs["have_refresh_offset"] = off
+        print(f"banks {coll}: have refresh retry from {off}: {e}",
+              file=sys.stderr)
+        return file_keys, False
+    fresh = _load_have(partial) or set()
+    _write_have(have_path, fresh)
+    try:
+        os.remove(partial)
+    except OSError:
+        pass
+    cs["have_refresh_offset"] = 0
     cs["have_refresh_in"] = args.have_refresh
-    return have, False
+    return fresh, False
 
 
 def _bank_scan_coll(args, coll, cs, have, state, state_path,

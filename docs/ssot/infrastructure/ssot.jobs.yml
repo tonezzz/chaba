@@ -2311,11 +2311,13 @@ jobs:
   cwd: '%h/CascadeProjects/chaba'
   env_file:
     - '%h/.config/secrets/mddb-gemini.env'
-    - '%h/.config/secrets/openrouter.env'
+    - '%h/.config/secrets/litellm.env'
   exec: /usr/bin/python3 scripts/ada/embed-bench.py --publish
   note: 'codified 2026-12-05 (timer-catalog-audit batch-3) — live had two
     EnvironmentFile lines; env_file now accepts a list. --publish writes
-    the report page to ada-cms-pages.'
+    the report page to ada-cms-pages. 2026-12-06: openrouter.env tombstoned;
+    the live OPENROUTER_API_KEY is in litellm.env (ssot.secrets) and the
+    script now accepts GEMINI_API_KEY_PAID as the Gemini key.'
 - id: ada-live-canary
   name: Free-tier Gemini Live canary — one minimal connect/hour to map real quota ceiling
   host: idc03
