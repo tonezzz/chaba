@@ -1,7 +1,7 @@
 id: omen-gpu-driver-mismatch-openjev-cpu-saturation
 title: 'tony-omen: NVML driver/library mismatch + CPU saturation degrading embed/chat upstreams'
 column: done
-updated: 2026-12-06 16:33
+updated: 2026-12-06 16:37
 brief: '2026-12-06: tony-omen load hit 14.8 — llama-server (hermes3:8b bench legs) at 420% CPU @ 2.8 t/s, two openjev
   torch CPU servers (gemma-3-4b @128% since Dec01, gemma-3-1b @35%), nvidia-smi fails ''Driver/library version mismatch''
   (NVML 595.112). Embed pool lost its best upstream -> idc03 embed queue backed up -> embed-probe flapped -> reindex
@@ -47,6 +47,12 @@ comms:
 - at: 2026-12-06 16:33
   from: tony
   text: moved backlog -> done
+- at: 2026-12-06 16:37
+  from: devin
+  text: 'VERIFIED RESOLVED post-reboot (omen uptime ~1:45). nvidia-smi works: GTX 1650 driver 595.112.07. Ollama
+    healthy: hermes3:8b 2548MiB VRAM, /api/generate 200 in 3.65s — LiteLLM ollama legs should recover. Residual
+    watch: openjev ~105% CPU + llama-server 245% (active inference); load ~11. If load stays high, check for other
+    CPU hogs.'
 action:
   status: done
 claim: {}
