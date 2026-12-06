@@ -1991,16 +1991,19 @@ hosts:
         expected_state: active
         critical: false
         note: "Ollama-shaped /api/embed racing proxy on 100.102.134.91:11436
-          (MEM-0805) — primaries: tony-omen + idc02 ollama (idc02 promoted
-          deferred->primary 2026-12-04 after deferred-only still flapped:
-          every slow call fanned out to ALL deferred legs and saturated
-          idc02's 2 slots -> 16s timeouts -> 504 during queue drains);
-          deferred tier (join after EMBED_POOL_DEFER_AFTER_MS=2500):
-          con01, kk-mac (via kkmac-admission-shim :11447 -> direct
-          tailnet bind). idc02 runs embed-only models with
-          MAX_LOADED_MODELS=2 + KEEP_ALIVE=-1 (~0.5-3s warm).
-          Local idc03 ollama stays OUT of the pool (~16-36s/embed on the
-          15GiB hot box). Timeout 16s (OPS-1521)."
+          (MEM-0805) — upstream membership is SSOT-rendered since
+          2026-12-06 (card embed-pool-control-plane): primaries tony-omen +
+          idc02, deferred con01; rendered by scripts/embed-pool-render.py
+          from docs/ssot/infrastructure/ssot.embed-pool.yml into
+          zzzzzz-embed-pool-ssot.conf via ansible/playbooks/
+          embed-pool-converge.yml (legacy hand drop-ins removed on apply).
+          kk-mac stays DECLARED but disabled in the SSOT (host offline —
+          was 127.0.0.1:11447 dead weight, 1878 consec fails). idc02
+          promoted deferred->primary 2026-12-04 after deferred-only still
+          flapped: every slow call fanned out to ALL deferred legs and
+          saturated idc02's 2 slots -> 16s timeouts -> 504 during queue
+          drains. Local idc03 ollama stays OUT of the pool (~16-36s/embed
+          on the 15GiB hot box). Timeout 16s (OPS-1521), defer 2500ms."
       - name: mddb-panel.service
         type: service
         scope: user
@@ -3207,6 +3210,8 @@ related_files:
   - scripts/audit-hosts.py
   - reports/audit-hosts/
 related_ssot:
+  - docs/ssot/infrastructure/ssot.embed-pool.yml
+  - docs/ssot/infrastructure/ssot.ollama-models.yml
   - docs/ssot/infrastructure/ssot.host-roles.yml
   - docs/ssot/infrastructure/ssot.services.yml
   - docs/ssot/infrastructure/ssot.host-tools.yml
