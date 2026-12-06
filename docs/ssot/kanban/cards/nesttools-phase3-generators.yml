@@ -1,0 +1,28 @@
+id: nesttools-phase3-generators
+title: 'NestTools phase 3 — gen-tool-surfaces.py: registry → per-lane surface generators'
+column: backlog
+updated: 2026-12-06 15:34
+brief: 'Phase 3 of tool federation: scripts/gen-tool-surfaces.py emits ada-voice manifest rows + decl stubs, opencode.json
+  mcp block, and devin mcpServers entries + ssot.mcp-wrappers.yml sync from ssot.tools.yml. Depends on phase 2 (OPS-1890)
+  landing first.'
+priority: medium
+tags:
+- nesttools
+- generators
+- ssot
+spec: "Design: docs/kb/agent-tool-federation.md §Migration order phases 3-4. Do NOT start until nesttools-phase2-thin-adapter
+  (OPS-1890) is merged — generators should describe the post-adapter world.\n\nScope:\n1. scripts/gen-tool-surfaces.py
+  reads docs/ssot/infrastructure/ssot.tools.yml and emits:\n   a. ada-voice backend/tools.d/manifest.yml rows +
+  realtime_provider decl stubs (policy -> manifest policy, secondary -> secondary_allowed, timeout -> timeout_s)\n
+  \  b. opencode.json 'mcp' block for the ada-ocb lane\n   c. devin mcpServers entries for ~/.config/devin/mcp_config.json
+  + ssot.mcp-wrappers.yml sync (kind=provider rows; endpoints from ssot.mcp.yml; secrets stay in ~/.config/secrets
+  — never in the registry)\n2. Generated blocks carry '# generated from ssot.tools.yml — do not edit' markers; hand-edits
+  outside markers stay legal during transition.\n3. Phase 4 tail (same card or split at implementer's discretion):
+  ada-voice loads manifest from generated output; drift CI diffs live surfaces vs registry (tools-lint extension).\n\nDone
+  when: running the generator on the current registry produces diffs that are either empty or reviewed-and-applied;
+  a deliberately drifted surface is caught by the drift check; no secret material appears in any generated file."
+ref: OPS-1891
+comms:
+- at: 2026-12-06 15:34
+  from: tony
+  text: card captured via board-api
