@@ -1,7 +1,7 @@
 id: memory-recall-benchmark
 title: Memory recall efficiency benchmark (layered + distilled)
 column: backlog
-updated: 2026-12-06 10:58
+updated: 2026-12-06 12:07
 brief: 'Evidence harness for recall efficiency across Chaba L0-L3 + distilled notes: golden Q->pointer set, per-layer
   ablations, token/latency/stale metrics, weekly rollup feeding the repeat-asks register.'
 priority: medium
@@ -42,3 +42,14 @@ comms:
     L0+L1+L2+D = 0.611.
 
     - Capture loop closed: capture-event.py now mirrors handoff refs into the recall ledger'
+- at: 2026-12-06 12:07
+  from: devin
+  text: 'Improvement ideas ranked by evidence (2026-12-06), one already validated:
+
+    1. [DONE, measured] Chunk-level L2 ranking: hit 0.222 -> 0.278, union 0.667, payload 50k -> 33k (commit pushed).
+
+    2. Golden set scale-up: 18 cases is +/-11% noise; add multi-ref answers and no-answer cases to measure false-confident
+    rate before tuning thresholds.
+
+    3. L0 budget reallocation: per-section citation is now instrumented - allocate section budgets by measured citation,
+    prune never-cited sections (many render 0 char'
