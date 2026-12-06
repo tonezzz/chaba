@@ -30,6 +30,11 @@
 - name: mddb-ops maintenance
   hosts: idc03
   gather_facts: true
+  # ansible.cfg sets become=True globally; this playbook is entirely
+  # tony-user territory (user systemd --user, rootless podman, ~/ paths) —
+  # as root, systemctl --user has no manager and podman sees the wrong
+  # image store (hit 2026-12-06: 'Failed to connect to bus' on compact lane).
+  become: false
   vars:
     mddb_ops_data_dir: /home/tony/.config/containers/mddb-ops/data
     mddb_ops_db_name: mddb.db
@@ -40,14 +45,13 @@
     mddb_ops_compact_apply: false
     mddb_ops_maintenance_apply: false  # converge-check compat; ignored
   tasks:
-    # Remote uid for `systemctl --user`/`podman unshare` env — facts are
-    # gathered post-become (root), and ansible_user_uid is not injected
-    # under ansible-core 2.22, so resolve it directly as the ssh user.
+    # Remote uid for `systemctl --user` env — ansible_user_uid is not
+    # injected under ansible-core 2.22 and ansible_facts dot-access is
+    # unreliable in environment: templates, so resolve it directly.
     - name: Resolve remote uid for user-bus env
       ansible.builtin.command: id -u
       register: mddb_ops_remote_uid
       changed_when: false
-      become: false
       tags: [always]
 
     # ── converge lane ────────────────────────────────────────────────
@@ -389,14 +393,14 @@
             url: '{{ mddb_ops_stats_url }}'
             return_content: true
           register: mddb_ops_stats_post
+          # /v1/stats reports totalDocuments:0 while the collection
+          # manager is still loading after restart (seen 2026-12-06:
+          # assert false-failed 353506->0, docs were fine ~2min later).
+          # Wait for collections to populate = warmup done; the doc-count
+          # assert below remains the real gate.
           retries: 20
-          delay: 10
-          # totalDocuments is defined-but-0 while stats warm up after the
-          # restart (hit live 2026-12-06 — assert read 0 >= baseline and
-          # failed the run rc=2 with a healthy DB). >0 gates on real stats.
-          until: >-
-            mddb_ops_stats_post.json.totalDocuments is defined and
-            (mddb_ops_stats_post.json.totalDocuments | int) > 0
+          delay: 15
+          until: (mddb_ops_stats_post.json.collections | default([]) | length) > 0
           tags: [compact]
 
         - name: compact | Assert no documents lost
