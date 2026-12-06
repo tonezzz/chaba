@@ -1,7 +1,7 @@
 id: board-api-perf-write-lock-next-latency
 title: 'board-api perf: write-lock saturation + /board/next latency under fleet load'
 column: review
-updated: 2026-12-06 20:11
+updated: 2026-12-06 20:18
 priority: medium
 spec: 'Observed live 2026-12-06 during AUD-1944 card filing: POST /card + /comment returned {"error":"board write
   lock saturated — retry"} repeatedly and one 20s client timeout; kanban-commit cycle + dispatch + agent writes
@@ -116,6 +116,9 @@ comms:
   from: chaba
   text: restarted zombie claim as devin-task-25691206-201006-observed-live-2026-12-06-durin on tony-dell — claim
     committed but the response was lost (OPS-1071)
+- at: 2026-12-06 20:18
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''merge-conflict''] block close)'
 action:
   type: dispatch
   status: done
@@ -129,6 +132,7 @@ action:
     stale_running: 2026-12-06 20:01
     conflict_sig: da7eaac2777f|Command '['git', '-C', '/tmp/merge-sweep-4k_tsr7d', 'merge', '--no-ff', '--no-edit',
       'da7eaac2777fbc2d7e7359af043302e4debf7d64']' timed out after 90 seconds
+    close_held: 2026-12-06 20:18
   result: 'exit=0 /tasks/25691206-195242-observed-live-2026-12-06-durin/transcript.json | devin-task-25691206-195242-observed-live-2026-12-06-durin.service:
     Consumed 32.533s CPU time over 4min 11.377s wall clock time, 1G memory peak, 146.6M memory swap peak.'
   verified: true
