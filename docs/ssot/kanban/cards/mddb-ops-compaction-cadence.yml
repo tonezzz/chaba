@@ -1,7 +1,7 @@
 id: mddb-ops-compaction-cadence
 title: mddb-ops scheduled compaction cadence — bbolt file never shrinks on delete, regrew 5.8G->30G in 2 days
 column: backlog
-updated: 2026-12-06 12:11
+updated: 2026-12-06 12:12
 brief: 'Declare and deploy a recurring mddb-ops compaction job so the bbolt file stops growing unboundedly. Retention
   bounds doc count and daily restart clears RSS/freelist pressure, but ONLY -compact-db reclaims bytes. Ops DB regrew
   5.8G->~30G in ~2 days post-Dec-4 compaction; idc03 /home is at 92%/24G free. Compaction lane already exists and
@@ -69,3 +69,6 @@ comms:
   from: chaba
   text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
     the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-06 12:12
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
