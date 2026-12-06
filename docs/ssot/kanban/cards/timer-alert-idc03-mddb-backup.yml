@@ -1,7 +1,7 @@
 id: timer-alert-idc03-mddb-backup
 title: Timer mddb-backup on idc03 failing
 column: backlog
-updated: 2026-12-06 08:14
+updated: 2026-12-06 08:18
 priority: high
 tags:
 - timer-alert
@@ -398,6 +398,10 @@ comms:
     ~2G gz); (2) real blocker was disk headroom: the 62G mddb.db.precompact-20261204 rollback (declared cleanup
     in the Dec-4 retention job, stable since) was removed from the mddb-ops volume -> 68G free, headroom guard passes.
     Manual rerun started with the new timeout; will verify completion.'
+- at: 2026-12-06 08:18
+  from: devin
+  text: '[still suspicious] Last run (12-06 08:01) of `mddb-backup.service` on `idc03` result=exit-code — investigate
+    journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
 action:
   status: done
 spec: Investigate why `mddb-backup.service` on `idc03` resulted in an exit-code failure by inspecting the journal
