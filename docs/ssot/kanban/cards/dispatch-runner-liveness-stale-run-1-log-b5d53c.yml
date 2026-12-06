@@ -1,7 +1,7 @@
 id: dispatch-runner-liveness-stale-run-1-log-b5d53c
 title: dispatch-runner liveness — stale-run.1.log does not mean dead runner
 column: doing
-updated: 2026-12-06 19:52
+updated: 2026-12-06 19:59
 priority: medium
 tags:
 - dispatch
@@ -47,6 +47,13 @@ comms:
 - at: 2026-12-06 19:52
   from: tony-dell
   text: claimed
+- at: 2026-12-06 19:59
+  from: devin
+  text: 'DONE — verified merge-sweep stale_running/zombie/reaper already key on live devin-task units + devin_*_<pid>.log
+    CLI logs (stale_running fired 17:00 post-exit on MEM-1884 — correct). The real run.log-freshness kill path was
+    the Jev stagnation gate: loop-gate.state_from_taskdir heartbeat_age_s read taskdir artifact mtimes only, so
+    a quiet-but-alive runner (run.1.log silent 16:01-16:58 during stage 5) could feed a stale heartbeat to the judge
+    and eat a HALT SIGTERM. Fix: heartbeat now folds in fre'
 action:
   type: dispatch
   status: running
