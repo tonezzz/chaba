@@ -521,10 +521,18 @@ def _ensure_open_request(spec: dict) -> None:
     try:
         res = http_json("GET", f"{BOARD_API}/card/{card}", timeout=20)
         creq = ((res.get("body") or {}).get("card") or {}).get("requests") or []
-        open_ids = {r.get("id") for r in creq
-                    if isinstance(r, dict) and r.get("status") != "answered"}
-        if rid in open_ids:
+        entries = {r.get("id"): r for r in creq if isinstance(r, dict)}
+        cur = entries.get(rid)
+        if cur is not None and cur.get("status") not in ("answered", "closed"):
             return
+        if cur is not None:
+            # id consumed by a human answer — board-api rejects duplicate
+            # request ids and has no un-answer path, so mint a run-unique
+            # id and re-point the probe args at it
+            rid = f"{rid}-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+            args = spec.get("args")
+            if isinstance(args, dict):
+                args["request_id"] = rid
         http_json("POST", f"{BOARD_API}/request",
                   {"id": card, "ask": spec.get("request_ask")
                    or "parity conformance probe — safe to leave open",

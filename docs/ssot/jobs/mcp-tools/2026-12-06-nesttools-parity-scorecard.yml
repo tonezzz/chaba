@@ -176,3 +176,18 @@ status:
     - delta consumer scripts/nesttools/parity-delta.py wired as third
       ExecStart (card nesttools-scorecard-delta-findings) — deduped
       /inbox findings on meaningful deltas + critical auto-card
+
+fixture_rot_fix_2026_12_06:
+  trigger: |
+    Tony answered the auto-seeded parity-probe-gate request on
+    nesttools-parity-probe-target-throwaway-0340b3 with "proceed". The
+    board-respond-gate fixture needs a LIVE open request (ada_respond
+    validates request_id before the confirm check), and board-api has no
+    un-answer path — duplicate request ids are rejected, so
+    _ensure_open_request could never re-seed. Next run would have failed
+    the gate row with "no open request with that id".
+  fix: |
+    scripts/nesttools/parity-scorecard.py _ensure_open_request now
+    detects an answered/closed seed and mints a run-unique
+    <id>-<timestamp> request, re-pointing spec.args.request_id at it.
+    Open/missing seeds behave exactly as before.

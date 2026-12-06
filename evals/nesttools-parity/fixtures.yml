@@ -988,7 +988,10 @@ fixtures:
     gate: confirmed
     semantics: ada_mcp two-call gate — BUT the confirm check runs AFTER
       request_id validation, so the probe needs a live open request on the
-      probe card (ensure_open_request keeps one seeded, idempotent).
+      probe card (ensure_open_request keeps one seeded, idempotent; a
+      human-answered seed can't be re-opened — board-api rejects duplicate
+      request ids — so the seeder mints a <id>-<timestamp> replacement and
+      re-points the probe args at it)
     verifier: unconfirmed respond returns the preview+warning (gate); the
       seeded request stays open — never answered by the probe
     probes:
