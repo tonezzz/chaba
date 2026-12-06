@@ -197,6 +197,15 @@ ansible-playbook playbooks/disk-dig.yml --limit idc02
 ansible-playbook playbooks/disk-dig.yml                       # whole fleet
 ansible-playbook playbooks/disk-dig.yml --check               # probes, no writes
 
+# Verified archive-offload — rclone copy -> check -> delete (OPS-2013 B)
+# --limit is mandatory; without -e offload_apply=true it dry-runs.
+ansible-playbook playbooks/archive-offload.yml --limit idc02 \
+  -e offload_src=/home/tony/big-dir \
+  -e offload_dst=gdrive:Chaba-Archive/big-dir-20261206
+ansible-playbook playbooks/archive-offload.yml --limit idc02 \
+  -e offload_apply=true -e offload_card=OPS-XXXX \
+  -e offload_prune=/path/to/subdir-only   # optional; default = src
+
 # Fleet MCP verification audit (read-only; tailnet/MCP config required on host)
 ansible-playbook playbooks/audit-mcp-verify.yml --check --diff
 ansible-playbook playbooks/audit-mcp-verify.yml
@@ -237,6 +246,26 @@ ansible-playbook playbooks/audit-mcp-verify.yml --limit tony-dell
   yardsticks as disk-headroom).
 - `live: true` on a top dir means a process cmdline references the
   path — treat as untouchable (the nest-worker-gc rule).
+
+`archive-offload.yml` specifics:
+
+- **Three gates before any delete**: `--limit` required, `offload_apply=true`
+  required (default run is a dry-run report), and `offload_card=<id>`
+  required for apply runs (the card is the audit trail).
+- **`offload_dst` is the full rclone destination** including remote
+  (`gdrive:Chaba-Archive/foo`); the remote name is derived for the
+  reachability probe. `offload_prune` optionally narrows the delete to
+  a subdir while archiving a parent (e.g. archive `frigate/`, delete
+  only `frigate/storage/`).
+- **Delete only after `rclone check --one-way` reports clean** — a
+  failed or dirty check aborts with the remote copy left in place and
+  nothing deleted. The remote copy IS the rollback (rclone copy back).
+- Post-delete remainder is measured and reported as `PARTIAL` —
+  root-owned leftovers (e.g. files written by real-root containers)
+  surface honestly instead of claiming success.
+- Evidence: `reports/ansible-benchmark/archive-offload/<ts>/<host>.json`
+  + a `/comment` on the bound card. rclone logs land in
+  `/tmp/archive-offload-*.log` on the target host.
 
 `audit-mcp-verify.yml` specifics:
 
