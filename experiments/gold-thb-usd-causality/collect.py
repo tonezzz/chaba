@@ -15,6 +15,12 @@ Series map (existing files keep their schema):
   wti.csv      <- CL=F   (NYMEX WTI)
   brent.csv    <- BZ=F   (ICE Brent)
 
+FRED macro series (fredgraph.csv — no API key, daily frequency):
+  real10y.csv      <- DFII10   (10Y TIPS real yield — gold's key driver)
+  nominal10y.csv   <- DGS10    (10Y nominal Treasury)
+  fedfunds.csv     <- DFF      (effective federal funds rate)
+  breakeven10y.csv <- T10YIE   (10Y breakeven inflation)
+
 First run for a missing file fetches full history (range=max).
 Later runs fetch the last ~40 days and append.
 
@@ -48,6 +54,14 @@ SERIES = {
 }
 
 BOOTSTRAP_DAYS = 365 * 12  # ~12y for new files (covers 2014+ aligned range)
+
+# file -> FRED series id (fredgraph.csv, no key required)
+FRED_SERIES = {
+    "real10y.csv": "DFII10",
+    "nominal10y.csv": "DGS10",
+    "fedfunds.csv": "DFF",
+    "breakeven10y.csv": "T10YIE",
+}
 
 
 def _fetch_chunk(symbol, p1, p2):
@@ -102,6 +116,54 @@ def fetch_bars(symbol, days=None, since=None):
         return out
     p1 = int((datetime.now(timezone.utc).timestamp()) - days * 86400)
     return _fetch_chunk(symbol, p1, int(time.time()) + 86400)
+
+
+def fetch_fred(series_id):
+    """Return {date: value} for a FRED series via fredgraph.csv.
+
+    Uses requests when available — FRED's CDN tarpit-drops stdlib
+    urllib TLS fingerprints (connects, then stalls forever).
+    """
+    url = ("https://fred.stlouisfed.org/graph/fredgraph.csv?id="
+           + urllib.parse.quote(series_id))
+    try:
+        import requests
+        text = requests.get(url, headers=UA, timeout=30).text
+    except ImportError:
+        req = urllib.request.Request(url, headers=UA)
+        with urllib.request.urlopen(req, timeout=30) as r:
+            text = r.read().decode("utf-8", "replace")
+    out = {}
+    for line in text.splitlines()[1:]:
+        parts = line.split(",")
+        if len(parts) < 2 or parts[1] in ("", "."):
+            continue
+        try:
+            out[parts[0]] = float(parts[1])
+        except ValueError:
+            continue
+    return out
+
+
+def merge_fred(fname, dry=False):
+    sid = FRED_SERIES[fname]
+    path = DATA / fname
+    header, existing = load_csv(path)
+    last = max(existing) if existing else None
+    bars = fetch_fred(sid)
+    if last is not None:
+        bars = {d: v for d, v in bars.items() if d > last}
+    added = 0
+    rows = dict(existing)
+    for d in sorted(bars):
+        rows[d] = [f"{bars[d]:.4f}".rstrip("0").rstrip(".")]
+        added += 1
+    status = "DRY " if dry else ""
+    print(f"{status}{fname}: FRED {sid} last={last} fetched={len(bars)} "
+          f"added={added} total={len(rows)}")
+    if not dry and added:
+        write_csv(path, header or ["date", "close"], rows)
+    return added
 
 
 def load_csv(path):
@@ -166,6 +228,11 @@ def main():
     for fname in SERIES:
         try:
             total += merge_series(fname, dry=dry)
+        except Exception as e:
+            print(f"ERROR {fname}: {e}", file=sys.stderr)
+    for fname in FRED_SERIES:
+        try:
+            total += merge_fred(fname, dry=dry)
         except Exception as e:
             print(f"ERROR {fname}: {e}", file=sys.stderr)
     print(f"{'[dry-run] ' if dry else ''}done: {total} rows added")

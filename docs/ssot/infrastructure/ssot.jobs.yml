@@ -5162,7 +5162,7 @@ jobs:
   on_calendar: '*-*-* 06:30:00'
   persistent: true
   timeout: 1h
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect.py && python3 news_sentiment.py && .venv/bin/python analyze.py > /dev/null && .venv/bin/python score_window.py > /dev/null && .venv/bin/python walkforward.py > /dev/null"
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect.py && python3 news_sentiment.py && .venv/bin/python analyze.py > /dev/null && .venv/bin/python score_window.py > /dev/null && .venv/bin/python walkforward.py > /dev/null && .venv/bin/python tech_snapshot.py; python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Gold-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/brief_lesson.html || true"
   note: 'lab-gold-thb-causality — daily refresh of XAU(GC=F)/USDTHB/
     USD-EUR/XAG/WTI/Brent bars via collect.py (Yahoo chart API,
     stdlib-only, append-only dedupe), then analyze.py (returns.csv,
@@ -5177,7 +5177,16 @@ jobs:
     in collect.py header. Research-only; not a trading signal. news_sentiment.py scores
 daily gold headlines (Google News RSS -> lexicon; LLM scorer via
 NEWS_SENTIMENT_SCORER=llm once the gemini proxy is healthy) into
-data/news_sentiment.csv — signal evaluation needs ~30d of history.'
+data/news_sentiment.csv — signal evaluation needs ~30d of history.
+    collect.py also pulls FRED macro (DFII10 real10y, DGS10, DFF, T10YIE
+    via fredgraph.csv — requests lib required, stdlib urllib is
+    tarpit-dropped). tech_snapshot.py emits data/tech_snapshot.json +
+    morning_brief.md + brief_lesson.html (technicals, trend-rule
+    regime + experimental HMM, FRED macro, position P&L vs GATA floor,
+    deterministic bias); the trailing lesson-add.py upserts the
+    Education:Gold-Morning-Review lesson daily (non-fatal || true).
+    Leaf lessons: Gold-Technical-Indicators-Field-Guide,
+    Gold-Macro-Drivers-FRED, Gold-Lab-THB-Causality-How-To-Read.'
 - id: search-index-audit
   name: Search-index freshness audit — read-only probe of all declared indexes (OPS-1843)
   host: tony_dell
