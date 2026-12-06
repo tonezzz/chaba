@@ -39,6 +39,14 @@ BOARD_API = (os.environ.get("BOARD_API")
              or "https://idc03.taila0626a.ts.net:10000").rstrip("/")
 DEFAULT_HOSTS = ["idc02", "idc03", "con01", "tony-dell", "tony-omen", "mn01"]
 
+# Running containers intentionally NOT quadlet-managed (OPS-1935 triage
+# 2026-12-06): vcast worker pools are spawned/destroyed by the vcast
+# system; mddb-lab is a lab-tier instance by convention. fnmatch globs.
+UNMANAGED_ALLOWLIST = {
+    "idc02": ["vcast-*", "mddb-lab"],
+    "idc03": ["vcast-*"],
+}
+
 REMOTE = (
     "podman ps -a --format '{{.Names}}|{{.Status}}|{{.Image}}|{{.CreatedAt}}' 2>/dev/null; "
     "echo '---QUADLETS---'; "
@@ -99,9 +107,12 @@ def host_census(host: str):
     import re as _re
     from datetime import datetime as _dt, timezone as _tz
     rand_name = _re.compile(r"^[a-z]+_[a-z]+$")
+    import fnmatch as _fn
+    allow = UNMANAGED_ALLOWLIST.get(host, [])
     for name, c in out["containers"].items():
         if c["class"] in ("RUNNING", "RESTARTING"):
-            c["managed"] = name in managed_names
+            c["managed"] = (name in managed_names
+                            or any(_fn.fnmatchcase(name, p) for p in allow))
             # ephemeral: docker-random name (adjective_noun) created <2h ago
             # — CI/dispatch churn, not drift (OPS-1935 triage 2026-12-06)
             if (not c["managed"]) and rand_name.match(name):
