@@ -234,6 +234,25 @@ def should_include_for_target(cfg: dict[str, Any], target: str) -> bool:
     return False
 
 
+def scope_includes_host(scope: Any, host: str, ssot: dict[str, Any]) -> bool:
+    """Declared-vs-expected scope model (ssot.mcp.yml fleet_observation.scope_model).
+
+    agent-lanes -> fleet_observation.scope_model.agent_lane_hosts
+    fleet       -> every host a config is generated for
+    [names]     -> only those hosts (normalized)
+    """
+    model = ssot.get("fleet_observation", {}).get("scope_model", {})
+    if scope == "agent-lanes":
+        return host in model.get("agent_lane_hosts", [])
+    if scope == "fleet":
+        return True
+    if isinstance(scope, list):
+        return host in [normalize_host(h) for h in scope]
+    if isinstance(scope, str):
+        return host == normalize_host(scope)
+    return False
+
+
 def looks_like_executable_path(arg: str) -> bool:
     return (
         arg.endswith((".py", ".js", ".mjs", ".sh"))
@@ -337,6 +356,13 @@ def main() -> int:
             skipped.append(name)
             continue
         if not should_include_for_target(cfg, args.target):
+            skipped.append(name)
+            continue
+        scope = cfg.get("scope")
+        if scope is None:
+            warn(f"{name}: no scope: key — declaration bug per "
+                 "fleet_observation.scope_model; including anyway")
+        elif not scope_includes_host(scope, host, ssot):
             skipped.append(name)
             continue
 
