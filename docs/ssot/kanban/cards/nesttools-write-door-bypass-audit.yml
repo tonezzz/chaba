@@ -1,7 +1,7 @@
 id: nesttools-write-door-bypass-audit
 title: NestTools write-door bypass audit — which mutating tools skip service-layer policy
 column: doing
-updated: 2026-12-06 16:45
+updated: 2026-12-06 16:50
 brief: Audit every mutating tool across lanes (ssot.tools.yml policy=confirmed|owner_only rows) and verify each
   resolves to a service door that enforces policy server-side. Lane-local gates are UX, never the security boundary
   — Tony 2026-12-06 design direction.
@@ -67,6 +67,13 @@ comms:
     doors, ada-tools-commands catalog, staged tools.d sources, mcp-servers/*. Early split: 5 door-enforced (devnest.news,
     wiki.extensions, edu.lesson, dev.opencode_dispatch, ops.sweep, board.respond, board.card_action), rest lane-only;
     writing report + filing finding cards next.'
+- at: 2026-12-06 16:50
+  from: devin
+  text: 'DONE — audit complete. 53 non-read rows verdicted in docs/reports/nesttools-write-door-audit-2026-12-06.md:
+    8 door-enforced, lane-only mutators carded SEC-1909..1915 + OPS-1916 (registry drift), local-only paths accepted-risk
+    in-report. Headline leak: WP/CMS writes hold wp-boards.env on ada backends and bypass board-api entirely (SEC-1909,
+    high). Identity contract for OPS-1890/1891 documented: transport+shape at doors today, lane-asserted actor envelope
+    (auth=transport|asserted|signed) proposed '
 action:
   type: dispatch
   status: running
