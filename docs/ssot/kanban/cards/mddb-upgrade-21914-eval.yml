@@ -1,8 +1,8 @@
 id: mddb-upgrade-21914-eval
 title: mddb v2.18.10 -> v2.19.14 upgrade evaluation — write-path/delete-batch improvements for ops-bank incident
   class
-column: doing
-updated: 2026-12-06 12:36
+column: review
+updated: 2026-12-06 14:05
 brief: 'Read-only evaluation of the pending mddb upgrade (all banks report current=2.18.10, latest=v2.19.14 available).
   Flagged 2026-12-03 on mddb-ops-52gb card: ''may include write-path improvements — evaluate together''. Never picked
   up. Relevant incident class: delete-batch does one bbolt tx per doc (~3/s ceiling), deleteWhere ~55/min, freelist
@@ -43,13 +43,14 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: running
+  status: done
   model: swe-2-flash-medium
   runner: tony-macbook
   attempts: 1
   sweep:
     stale_running: 2026-12-06 12:36
     dirty: 2
+  result: 'eval complete: GO staged; report docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md merged 5c860b5'
 ref: MEM-1869
 comms:
 - at: 2026-12-06 12:11
@@ -113,5 +114,20 @@ comms:
   from: chaba
   text: 'merge-sweep: worktree dispatch-wt-20261206-122706-goal-decide-go-no-go-on-upgrad on tony-macbook still
     dirty — 2 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-06 14:05
+  from: devin
+  text: 'DONE — finished dead dispatch''s uncommitted deliverables in-session (report + outcome doc), merged to
+    master 5c860b5.
+
+
+    VERDICT: GO (staged) — for replication/stability wins, NOT the delete-path incident class. Key findings: delete-batch/deleteWhere/freelist/write-timeouts
+    UNCHANGED in 2.19.x (compaction cadence card remains the required mitigation); real wins in 2.19.8 — upstream
+    binlog retention + in-tx follower LSN persist + batched follower apply (fixes idc02 HDD-bound ~15-25 docs/s
+    lag, lets'
+- at: 2026-12-06 14:05
+  from: tony-macbook
+  text: 'finished (ok): eval complete: GO staged; report docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md merged
+    5c860b5'
 claim:
   since: 2026-12-06 12:25
+review_kind: verify
