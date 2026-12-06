@@ -1,7 +1,7 @@
 id: macbook-dispatch-push-guard
 title: tony-macbook dispatches stall at push guard — fix push path or exclude host
 column: doing
-updated: 2026-12-06 12:33
+updated: 2026-12-06 12:35
 brief: '~19 historical defer events: ''push guard: no push:chaba label and git push --dry-run fails'' on tony-macbook.
   Runner currently inactive so impact is latent, but any dispatch routed there stalls at close-out.'
 priority: low
@@ -17,6 +17,8 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 12:35
 comms:
 - at: 2026-12-06 12:00
   from: chaba
@@ -60,6 +62,10 @@ comms:
     instead of starving on the push guard; script claims unaffected. Verified: pinned-dispatch -> ["serves [script],
     not dispatch"], pinned-script/unpinned -> []; 63 fleet tests pass. Option (a) filed as follow-up card macbook-push-chaba-creds-restore
     (SYS-1871, backlog — ansible '
+- at: 2026-12-06 12:35
+  from: chaba
+  text: 'merge-sweep: devin-task-25691206-122513-two-options-pick-one-a-ansible no longer active on tony-dell but
+    card still says running — sweeping its branch'
 ref: OPS-1865
 claim:
   since: 2026-12-06 12:24
