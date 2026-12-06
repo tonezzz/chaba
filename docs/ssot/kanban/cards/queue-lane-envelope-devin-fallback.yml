@@ -1,7 +1,7 @@
 id: queue-lane-envelope-devin-fallback
 title: 'queue-time: auto-pin executor=devin when lane_envelope cannot stage'
 column: backlog
-updated: 2026-12-06 11:59
+updated: 2026-12-06 12:00
 brief: free_lane cards with no stageable action.lane_envelope sit held indefinitely (lane_envelope_plan returns
   None for non-chaba repos, host/subject pins, disabled profiles, bad task_class, mutation intent). ~56 historical
   hold events; cards only proceed if manually pinned executor=devin.
@@ -23,4 +23,8 @@ comms:
 - at: 2026-12-06 11:59
   from: tony
   text: card captured via board-api
+- at: 2026-12-06 12:00
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
 ref: OPS-1864
