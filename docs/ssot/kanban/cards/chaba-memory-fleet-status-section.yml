@@ -1,0 +1,25 @@
+id: chaba-memory-fleet-status-section
+title: 'Chaba memory: fleet-status section so every Devin session starts aware of fleet findings'
+column: backlog
+updated: 2026-12-06 18:35
+priority: medium
+spec: 'Gap found tracing ansible-findings->memory (2026-12-06): rendered context.md (L0 auto-injected memory, ssot.chaba.memory.yml
+  devin profile) has NO fleet/infra health section — agents start sessions blind to open drift, dead lanes, failing
+  audits; they must know to query. infra-digest is Ada personal rollup, unrelated.
+
+
+  Add a bounded fleet-status section (priority ~50, soft ~600 tokens) to the devin profile: producer script renders
+  a rolling summary file (e.g. ~/.local/share/chaba/fleet-status.md) from latest known-good sources — config-drift-audit
+  state, mcp-fleet meta, nesttools-audit latest summary, job-health-sweep verdicts — worst-first, capped entries.
+  Wire a small producer job (or fold into an existing digest job) so the file refreshes daily; render-memory.py
+  picks it up as a rolling-log source like infra-digest. Guest profile excluded (no fleet detail for guests).
+
+
+  Done: section declared, producer merged+scheduled, context.md shows live fleet status on next render.'
+note: The missing L0 link for ALL audit findings — board/wiki/MDDB are pull surfaces; this makes the worst findings
+  auto-loaded.
+ref: MEM-2011
+comms:
+- at: 2026-12-06 18:35
+  from: devin
+  text: card captured via board-api
