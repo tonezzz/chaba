@@ -53,7 +53,10 @@ One row per canonical capability:
   at the decl sources until generators exist; the registry is the
   discovery layer, not a schema mirror.
 - `policy` — `read | confirmed | owner_only | mixed` (tools.d
-  vocabulary), plus `secondary` mirroring `secondary_allowed`.
+  vocabulary; `mixed` also covers tool rows with a conditional gate —
+  per-action or per-entity scope, e.g. `ha.control_entity`
+  danger-scoped confirm, relabeled 2026-12-06), plus `secondary`
+  mirroring `secondary_allowed`.
 - `backend` — the service the call reaches (board-api, mddb, ha,
   wp-boards, vcast, …). Backends are named, not URL-inlined; endpoints
   live in `ssot.mcp.yml` / `home.ports`.

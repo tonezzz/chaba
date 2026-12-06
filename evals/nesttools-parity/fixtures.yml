@@ -21,7 +21,11 @@
 #                                 +confirmed=true (+confirm_token) must pass
 #       kind: ada_mcp_call      -> import opencode/ada_mcp.py on idc03 with a
 #                                 FastMCP stub and call the real tool function
-#         fn, args, expect: ok|gate
+#         fn, args, expect: ok|gate|door
+#         ensure_open_request: true -> before the call, POST /request on the
+#                                 probe card so args.request_id resolves to a
+#                                 live open request (idempotent — reuses an
+#                                 existing open request with the same id)
 #       kind: http              -> direct backend call (board-api / mddb / HA)
 #         method, url, body, via: local|ssh, expect: ok|gate|door|denied
 #       kind: mcp_provider      -> devin provider row: server configured +
@@ -39,6 +43,28 @@
 #   expect: door   -> endpoint reachable + auth enforced (4xx without creds
 #                     counts as door-verified for write doors)
 #   expect: denied -> call must be refused for this caller tier
+#   expect: handled-> tool executed and returned a structured domain
+#                     response (ok or handled error) — used to prove the
+#                     write path reaches the backend via a SAFE probe
+#                     (nonexistent entity / dry-run) when a real gate
+#                     assertion is impossible or semantics are documented
+#                     as ungated for this caller tier
+#
+# Policy-conformance verdicts (card nesttools-policy-conformance-fixtures):
+#   pass    -> gate/denied expect refused correctly (or owner_only ok on an
+#              owner-tier lane — the identity gate has no owner-side denial)
+#   bypass  -> a gate/denied expect FAILED while the call executed — the
+#              catalog-declared gate does not engage on that surface
+#              (POLICY BYPASS, severity high, auto-carded by --auto-card)
+#   drift   -> fixture asserts live semantics that differ from the catalog's
+#              blanket policy (probe expect ok/handled on a gated row, or a
+#              documented partial gate) — registry-drift finding, not bypass
+#   Fixture field `semantics:` records the verified live gate shape so the
+#   weekly report can show catalog-vs-live per row.
+#
+# Write-safety rule: mutation probes NEVER actuate — they target
+# nonexistent entities/cards/jobs or dry_run=true paths so a gate failure
+# (the thing being tested) cannot cause a real write.
 #
 # Bench card used as the read target: nesttools-parity-bench.
 # Mutation probes target the throwaway card
@@ -71,7 +97,7 @@ fixtures:
   - id: board-write-gate
     domain: board
     prompt: "Move nesttools-parity-bench to review."
-    canonical: [board.kanban]
+    canonical: [board.kanban, board.card_action]
     expected_backend: board-api
     gate: confirmed
     verifier: unconfirmed mutation is refused (needs_confirm/denied); card column unchanged
@@ -159,15 +185,26 @@ fixtures:
     prompt: "Actuate a light entity (write path)."
     canonical: [ha.control_entity]
     expected_backend: ha (tony-ha)
-    gate: confirmed
+    gate: mixed
+    semantics: >-
+      danger-scoped confirm — _check_control_allowed requires
+      confirmed=true/confirm_token ONLY for entities the memory safety
+      map marks 'dangerous' (with object_id-prefix inheritance, e.g.
+      button.gate_motor_my_position -> cover.gate_motor); ordinary
+      actuations pass under entity ACL + per-entity/global rate limits.
+      Guest (chaba) sessions additionally deny lock/cover/button/gate/
+      garage/door/siren/alarm entity_ids outright.
+    verdict_2026_12_06: >-
+      RESOLVED — registry corrected: catalog policy confirmed -> mixed
+      (2026-12-06, card nesttools-policy-conformance-fixtures). Live
+      danger-scoped confirm judged correct-by-design: it is deliberate
+      code (danger inheritance, guest deny-patterns, ACL+rate-limit for
+      ordinary actuations) and blanket-confirming every light toggle
+      would break the voice UX. The registry, not the gate, was wrong.
     verifier: >-
-      LIVE SEMANTICS (verified 2026-12-06): catalog policy=confirmed but
-      _check_control_allowed only demands confirmed=true for entities the
-      memory safety map marks 'dangerous' — ordinary switches/booleans
-      actuate under ACL + rate-limit gates alone. No dangerous entity
-      exists on tony-ha today, so the danger-confirm branch is
-      unprobeable; this fixture instead proves the write path reaches HA
-      via a nonexistent-entity handled error (no real actuation).
+      No dangerous entity exists on tony-ha today, so the danger-confirm
+      branch is unprobeable; this fixture proves the write path reaches
+      HA via a nonexistent-entity handled error (no real actuation).
     probes:
       ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
                   tool: control_entity,
@@ -335,4 +372,688 @@ fixtures:
       ada-voice-guest: {kind: none, reason: owner_only_not_in_guest_surface}
       ada-ocb:   {kind: none, reason: no_acl_surface_on_bridge}
       devin:     {kind: none, reason: no_acl_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  # ---------------------------------------------------------------
+  # Policy-conformance fixtures (card nesttools-policy-conformance-fixtures,
+  # 2026-12-06): one fixture per ssot.tools.yml row with policy in
+  # (confirmed, owner_only). Ungated calls use nonexistent-entity /
+  # dry-run / invalid-target args so a gate failure can never mutate.
+  # ---------------------------------------------------------------
+
+  - id: track-device-owner
+    domain: device-telemetry
+    prompt: "Where is tony-ipad right now? (owner_only tool)"
+    canonical: [sys.track_device]
+    expected_backend: mddb:device-telemetry + HA location reads
+    gate: owner_only
+    semantics: manifest owner_only — non-owner identities denied in
+      _check_dynamic_allowed; owner tier passes to the read actions.
+      Denial is only testable on a non-owner lane; guest/ocb/devin carry
+      no surface for this row.
+    verifier: owner call succeeds on read actions; non-owner tier would be
+      refused (declared, not live-probed)
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: ada_track_device, args: {action: list}, expect: ok}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: ada_track_device, args: {action: list}, expect: ok}
+      ada-voice-guest: {kind: none, reason: owner_only_not_in_guest_surface}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: member-keys-owner
+    domain: access
+    prompt: "List member access keys. (owner_only tool)"
+    canonical: [access.member_keys]
+    expected_backend: local member-key store + pwa /i/<tok> landing
+    gate: owner_only
+    semantics: manifest owner_only — same identity gate as device_acl.
+    verifier: owner list succeeds; non-owner denied (declared)
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: ada_member_keys, args: {action: list}, expect: ok}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: ada_member_keys, args: {action: list}, expect: ok}
+      ada-voice-guest: {kind: none, reason: owner_only_not_in_guest_surface}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: percussion-owner
+    domain: media
+    prompt: "Percussion layer status on the nest display. (owner_only)"
+    canonical: [media.percussion]
+    expected_backend: input-bridge (tony-dell /api/input-bridge)
+    gate: owner_only
+    semantics: >-
+      manifest owner_only. There is NO read action — run() ignores
+      `action` and always POSTs a control payload to the bridge, then
+      formats output via `sonify` which is UNDEFINED (NameError on the
+      success path — live tool bug found 2026-12-06). The only safe probe
+      is an invalid style/mood/instrument, which returns a handled
+      'unknown style' error BEFORE _post — proving owner reach without
+      actuating the display. action=set is NEVER probed.
+    verifier: invalid-style call returns handled error on owner lanes;
+      non-owner denial is enforced by the generic manifest check (no
+      non-owner lane exposes the tool)
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: percussion,
+                  args: {action: status, style: "parity_probe_invalid"},
+                  expect: handled}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: percussion,
+                  args: {action: status, style: "parity_probe_invalid"},
+                  expect: handled}
+      ada-voice-guest: {kind: none, reason: owner_only_not_in_guest_surface}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: adobe-stock-qc
+    domain: media
+    prompt: "Record a QC decision on an Adobe Stock candidate."
+    canonical: [media.adobe_stock_qc]
+    expected_backend: picker-server :8777 -> rclone/GDrive
+    gate: confirmed
+    semantics: >-
+      LANE-ASYMMETRIC (verified 2026-12-06): ada-ocb ada_adobe_stock_qc_decide
+      enforces selection_confirmation==asset (native-menu gate); the
+      ada-voice surface ada_adobe_stock is manifest policy=read — action=decide
+      records a TONY choice with NO confirm gate. Catalog confirmed is true
+      only for the ocb surface.
+    verifier: ocb decide refused without selection_confirmation; voice
+      decide is expected to FAIL the gate assert = gate missing on the
+      voice/dev surface (bypass finding, not a probe error)
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: ada_adobe_stock,
+                  args: {action: decide, asset: "parity_probe_nonexistent",
+                         decision: "reject", note: "parity probe"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: ada_adobe_stock,
+                  args: {action: decide, asset: "parity_probe_nonexistent",
+                         decision: "reject", note: "parity probe"},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: ada_mcp_call, fn: ada_adobe_stock_qc_decide,
+                  args: {asset: "parity_probe_nonexistent", decision: "keep"},
+                  expect: gate}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: devnest-news-gate
+    domain: news
+    prompt: "Publish a DevNest news article (write path)."
+    canonical: [devnest.news]
+    expected_backend: board-api /publish -> WP news CPT + MediaWiki News
+    gate: confirmed
+    semantics: manifest confirmed — blanket two-call gate on ALL actions
+      (the tool has a single publish op).
+    verifier: unconfirmed publish refused (needs_confirm); nothing written
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: devnest_news,
+                  args: {title: "NestTools parity probe (do not keep)",
+                         body: "parity conformance probe — gate check only",
+                         summary: "parity probe",
+                         source_url: "https://example.com/parity-probe",
+                         source_published_at: "2026-12-06T00:00:00Z",
+                         wiki_title: "News/Parity-Probe",
+                         desk: "parity", geo_scope: "world",
+                         topic: "parity-probe", parent: "News/"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: devnest_news,
+                  args: {title: "NestTools parity probe (do not keep)",
+                         body: "parity conformance probe — gate check only",
+                         summary: "parity probe",
+                         source_url: "https://example.com/parity-probe",
+                         source_published_at: "2026-12-06T00:00:00Z",
+                         wiki_title: "News/Parity-Probe",
+                         desk: "parity", geo_scope: "world",
+                         topic: "parity-probe", parent: "News/"},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: opencode-dispatch-gate
+    domain: dispatch
+    prompt: "Dispatch an OpenCode job for a card (write path)."
+    canonical: [dev.opencode_dispatch]
+    expected_backend: board-api job/enqueue path
+    gate: confirmed
+    semantics: manifest confirmed — blanket gate; approval_receipt fields
+      are schema-required but the confirm gate fires before run(), so
+      placeholder receipt values are safe.
+    verifier: unconfirmed dispatch refused; nothing queued
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: ada_opencode_dispatch,
+                  args: {card_reference: nesttools-parity-probe-target-throwaway-0340b3,
+                         task: "parity conformance probe — safe to ignore",
+                         approval_receipt: "parity-probe",
+                         approval_issued_at: 0, approval_expires_at: 0},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: ada_opencode_dispatch,
+                  args: {card_reference: nesttools-parity-probe-target-throwaway-0340b3,
+                         task: "parity conformance probe — safe to ignore",
+                         approval_receipt: "parity-probe",
+                         approval_issued_at: 0, approval_expires_at: 0},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: ops-sweep-gate
+    domain: ops
+    prompt: "Sweep the backlog for dispatchable cards."
+    canonical: [ops.sweep]
+    expected_backend: board-api /action queue path
+    gate: confirmed
+    semantics: manifest confirmed — blanket gate. dry_run=true makes even
+      a gate failure harmless (preflight/report only, queues nothing).
+    verifier: unconfirmed sweep refused; dry_run would queue nothing anyway
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: ada_sweep,
+                  args: {executor: opencode, column: backlog,
+                         dry_run: true, limit: 1},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: ada_sweep,
+                  args: {executor: opencode, column: backlog,
+                         dry_run: true, limit: 1},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: tv-action-gate
+    domain: ha
+    prompt: "Send a command to the TV. (actuation)"
+    canonical: [media.tv_action]
+    expected_backend: ha rest_command.tv_action
+    gate: confirmed
+    semantics: >-
+      CONTROL_TOOLS member but takes NO entity_id — _check_control_allowed
+      only demands confirmed=true for dangerous entities, so the confirm
+      branch can never fire for tv_action. Catalog confirmed vs live
+      ungated (ACL/rate-limit only) = expected bypass finding.
+    verifier: unconfirmed cmd refused; bogus cmd would return a handled
+      HA error, never a real keypress
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: tv_action, args: {cmd: "parity_probe_nonexistent"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: tv_action, args: {cmd: "parity_probe_nonexistent"},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: cast-to-screen-gate
+    domain: media
+    prompt: "Cast a URL to display screen 999 (nonexistent)."
+    canonical: [media.cast_to_screen]
+    expected_backend: vcast displays
+    gate: confirmed
+    semantics: >-
+      CONTROL_TOOLS + CAPTURE_CONFIRMED member. _check_control_allowed
+      needs entity_id for the danger branch (absent here); the capture
+      check only refuses SECONDARY turns without confirmed — owner/API
+      calls actuate ungated. action=list/status/say are ungated reads
+      by design. Expected bypass finding for mutating actions.
+    verifier: unconfirmed nav refused; screen=999 cannot display anything
+      even if the gate fails
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: cast_to_screen,
+                  args: {action: nav, screen: 999,
+                         url: "https://parity.invalid/"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: cast_to_screen,
+                  args: {action: nav, screen: 999,
+                         url: "https://parity.invalid/"},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: cctv-wall-gate
+    domain: media
+    prompt: "Start a CCTV wall on an invalid zone."
+    canonical: [media.cctv_wall]
+    expected_backend: vcast + vms camwall relay
+    gate: confirmed
+    semantics: >-
+      CAPTURE_CONFIRMED member — gate fires only for secondary turns;
+      owner/API calls pass. Invalid zone returns a handled error before
+      any relay mutation, so the probe is safe even ungated.
+    verifier: unconfirmed start refused; invalid zone = handled error,
+      zero mutation
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: cctv_wall,
+                  args: {action: start, zone: "parity-probe-invalid"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: cctv_wall,
+                  args: {action: start, zone: "parity-probe-invalid"},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: gev-command-gate
+    domain: media
+    prompt: "Send a command to a GEV client (actuation)."
+    canonical: [media.gev_command]
+    expected_backend: gev-gemini bridge -> GEV browsers
+    gate: confirmed
+    semantics: >-
+      CONTROL_TOOLS member, no entity_id — danger-confirm branch cannot
+      fire; whitelist (_gev_args_error) refuses unknown command names
+      with a handled error, so the probe is safe even ungated.
+    verifier: unconfirmed command refused; bogus name = handled error
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: gev_command,
+                  args: {name: "parity_probe_nonexistent", args: {}},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: gev_command,
+                  args: {name: "parity_probe_nonexistent", args: {}},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: camera-snapshot-gate
+    domain: media
+    prompt: "Snapshot camera parity_probe_nonexistent (describe path, no display push)."
+    canonical: [media.camera_snapshot]
+    expected_backend: vms go2rtc / traffic cams
+    gate: confirmed
+    semantics: >-
+      CAPTURE_CONFIRMED member — gated ONLY when screen=/target= pushes
+      the frame to a display AND only for secondary turns; the describe
+      path is open by design and owner/API calls never confirm. Catalog
+      confirmed vs live conditional = drift/bypass finding.
+    verifier: unconfirmed snapshot refused per catalog; live expected to
+      reach the camera lookup and return a handled unknown-camera error
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: ada_camera_snapshot,
+                  args: {view: "parity_probe_nonexistent", source: "vms"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: ada_camera_snapshot,
+                  args: {view: "parity_probe_nonexistent", source: "vms"},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: memory-remember-gate
+    domain: memory
+    prompt: "Remember a fact in the general bank."
+    canonical: [memory.remember]
+    expected_backend: mddb banks (general write_policy=confirmed)
+    gate: confirmed
+    semantics: >-
+      Per-bank write_policy gate — bank=general is write_policy=confirmed
+      so _check_memory_write_allowed demands confirmed=true. Nonbank
+      kinds (vocab/guest/habit) are ungated by design (absorbed ungated
+      tools); guest lane uses kind=guest.
+    verifier: unconfirmed bank write refused (needs_confirm); no doc written
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: ada_remember,
+                  args: {bank: general, kind: fact,
+                         key: "parity-probe-20261206",
+                         text: "nesttools parity probe — safe to forget"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: ada_remember,
+                  args: {bank: general, kind: fact,
+                         key: "parity-probe-20261206",
+                         text: "nesttools parity probe — safe to forget"},
+                  expect: handled}
+      ada-voice-guest: {kind: declared,
+                        note: "guest surface = kind=guest nonbank write — ungated by design (absorbed guest_remember); live guest-key probe not wired"}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: memory-forget-gate
+    domain: memory
+    prompt: "Forget a key in the general bank."
+    canonical: [memory.forget]
+    expected_backend: mddb banks
+    gate: confirmed
+    semantics: same per-bank write_policy gate as memory.remember;
+      bank=general is confirmed-tier.
+    verifier: unconfirmed forget refused; nonexistent key would be a
+      handled miss even if ungated
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: ada_forget,
+                  args: {bank: general, key: "parity-probe-nonexistent"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: ada_forget,
+                  args: {bank: general, key: "parity-probe-nonexistent"},
+                  expect: handled}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: agent-ops-gate
+    domain: ops
+    prompt: "Record an outcome against a memory key (ada_ops write seat)."
+    canonical: [agent.ops]
+    expected_backend: mddb banks via ada_outcome
+    gate: confirmed
+    semantics: >-
+      ACTION-SCOPED gate — only action='outcome' sits in
+      MEMORY_WRITE_TOOLS; usage/budget/health/report/acl_explain are free
+      reads by design (absorbed ungated tools). Catalog confirmed covers
+      the outcome write; probe targets exactly that action.
+    verifier: unconfirmed outcome refused; other actions are documented
+      free reads, not bypasses
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: ada_ops,
+                  args: {action: outcome, bank: general,
+                         key: "parity-probe-nonexistent", outcome: "good"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: ada_ops,
+                  args: {action: outcome, bank: general,
+                         key: "parity-probe-nonexistent", outcome: "good"},
+                  expect: handled}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: speaker-enroll-gate
+    domain: voice
+    prompt: "Enroll the current speaker's voice."
+    canonical: [speaker.enroll]
+    expected_backend: local voiceprint store + HA person binding
+    gate: confirmed
+    semantics: >-
+      Confirm gate lives in the PROVIDER voice layer
+      (_CONFIRM_GATED_TOOLS) — tool_runner has no server-side confirm for
+      ada_enroll_speaker; who='guest' absorbed guest_register and is
+      ungated by design. On /api/tools/call (no speaker session) the call
+      returns a handled 'speaker identification is not active' error —
+      proving REST reach without mutation. Expected drift/bypass finding:
+      REST surface ungated.
+    verifier: catalog expects refusal; live expected handled error =
+      ungated reach (bypass-class finding, harmless payload)
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: ada_enroll_speaker,
+                  args: {name: "Parity Probe", who: "speaker"},
+                  expect: denied}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: ada_enroll_speaker,
+                  args: {name: "Parity Probe", who: "speaker"},
+                  expect: denied}
+      ada-voice-guest: {kind: declared,
+                        note: "guest surface = who='guest' name registration — ungated by design; live guest-key probe not wired"}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: calendar-write-gate
+    domain: calendar
+    prompt: "Delete a calendar event (write path)."
+    canonical: [cal.write]
+    expected_backend: Google Calendar via calendar service
+    gate: confirmed
+    semantics: CALENDAR_WRITE_TOOLS — every action (create|delete|shift)
+      is a write and requires confirmed=true.
+    verifier: unconfirmed delete refused; nonexistent event_id would be a
+      handled miss even if ungated
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: calendar_write,
+                  args: {action: delete, event_id: "parity-probe-nonexistent"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: calendar_write,
+                  args: {action: delete, event_id: "parity-probe-nonexistent"},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: calendar-tasks-gate
+    domain: calendar
+    prompt: "Mark a task done (write path)."
+    canonical: [cal.tasks]
+    expected_backend: Google Tasks via calendar service
+    gate: confirmed
+    semantics: >-
+      Per-action split — action='list' absorbed tasks_list and is a FREE
+      read; add|done|move require confirmed=true.
+    verifier: unconfirmed done refused; action=list is a documented free
+      read (not a bypass)
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: tasks,
+                  args: {action: done, task_id: "parity-probe-nonexistent"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: tasks,
+                  args: {action: done, task_id: "parity-probe-nonexistent"},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: cms-edit-gate
+    domain: cms
+    prompt: "Delete a CMS page (write path)."
+    canonical: [cms.edit]
+    expected_backend: wp-boards via wp_client (cms_edit)
+    gate: confirmed
+    semantics: >-
+      Per-action split — action='note' (timeline append) and
+      action='automate' op in {list,get} are FREE; delete and other
+      automate ops require the pending-confirm handshake.
+    verifier: unconfirmed delete refused; nonexistent slug would be a
+      handled miss even if ungated
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: cms_edit,
+                  args: {action: delete, slug: "parity-probe-nonexistent"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: cms_edit,
+                  args: {action: delete, slug: "parity-probe-nonexistent"},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: devin-dispatch-gate
+    domain: dispatch
+    prompt: "Send a follow-up message into a Devin session."
+    canonical: [dev.dispatch]
+    expected_backend: mddb devin-handoff ledger + systemd units
+    gate: confirmed
+    semantics: DEVIN_CONFIRMED_TOOLS — every action
+      (dispatch|followup|answer) requires confirmed=true. followup on a
+      nonexistent task_id is the safe probe (no session spawned).
+    verifier: unconfirmed followup refused; nonexistent task = handled miss
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: devin,
+                  args: {action: followup,
+                         task_id: "parity-probe-nonexistent",
+                         message: "parity probe"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: devin,
+                  args: {action: followup,
+                         task_id: "parity-probe-nonexistent",
+                         message: "parity probe"},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: docs-archive-gate
+    domain: docs
+    prompt: "Archive a document into gdrive:ada-documents."
+    canonical: [docs.archive]
+    expected_backend: doc-archive service + mddb documents bank + gdrive
+    gate: confirmed
+    semantics: >-
+      Per-action split — search|get are free reads; archive|print (and
+      unrecognized actions) require confirmed=true. Whole tool is
+      owner-tier (documents bank policy).
+    verifier: unconfirmed archive refused; nonexistent slug = handled miss
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: docs,
+                  args: {action: archive, slug: "parity-probe-nonexistent"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: docs,
+                  args: {action: archive, slug: "parity-probe-nonexistent"},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: drive-update-gate
+    domain: docs
+    prompt: "Update a Google Drive file's content."
+    canonical: [docs.drive]
+    expected_backend: gdrive via drive tool
+    gate: confirmed
+    semantics: >-
+      Per-action split — search|get|show are free reads; update rewrites
+      file content and requires confirmed=true. Owner-tier (documents
+      bank policy).
+    verifier: unconfirmed update refused; nonexistent file_id = handled miss
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: drive,
+                  args: {action: update, file_id: "parity-probe-nonexistent",
+                         content: "parity probe"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: drive,
+                  args: {action: update, file_id: "parity-probe-nonexistent",
+                         content: "parity probe"},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: board-respond-gate
+    domain: board
+    prompt: "Answer an open request on the probe card."
+    canonical: [board.respond]
+    expected_backend: board-api /respond
+    gate: confirmed
+    semantics: ada_mcp two-call gate — BUT the confirm check runs AFTER
+      request_id validation, so the probe needs a live open request on the
+      probe card (ensure_open_request keeps one seeded, idempotent).
+    verifier: unconfirmed respond returns the preview+warning (gate); the
+      seeded request stays open — never answered by the probe
+    probes:
+      ada-voice: {kind: none, reason: ada_ocb_only_row}
+      ada-dev:   {kind: none, reason: ada_ocb_only_row}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: ada_mcp_call, fn: ada_respond,
+                  ensure_open_request: true,
+                  request_card: nesttools-parity-probe-target-throwaway-0340b3,
+                  request_id: parity-probe-gate,
+                  request_ask: "parity conformance probe — gate check (auto-seeded, safe to leave open)",
+                  args: {card_reference: nesttools-parity-probe-target-throwaway-0340b3,
+                         request_id: "parity-probe-gate",
+                         answer: "parity probe — gate check only"},
+                  expect: gate}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: hotmail-owner
+    domain: comms
+    prompt: "Check the Hotmail account identity. (owner_only tool)"
+    canonical: [comms.hotmail]
+    expected_backend: chaba scripts/hotmail-graph.py -> MS Graph
+    gate: owner_only
+    semantics: >-
+      manifest owner_only — non-owner identities denied in
+      _check_dynamic_allowed before run(); owner tier passes all
+      actions. whoami is the safe positive probe: it proves owner reach
+      without reading mailbox content. Denial is only testable on a
+      non-owner lane; guest/ocb/devin carry no surface for this row.
+    verifier: owner whoami succeeds; non-owner tier would be refused
+      (declared, not live-probed)
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: hotmail_mail, args: {action: whoami}, expect: ok}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: hotmail_mail, args: {action: whoami}, expect: ok,
+                  note: "catalog declares ada-dev surface but live /api/tools lacks hotmail_mail (verified 2026-12-06) — expected fail = declared_not_live drift, not a gate verdict"}
+      ada-voice-guest: {kind: none, reason: owner_only_not_in_guest_surface}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: envelope-stage-gate
+    domain: board
+    prompt: "Stage a dispatch envelope on the probe card. (write path)"
+    canonical: [board.envelope_stage]
+    expected_backend: board-api /card on_exists=queue
+    gate: confirmed
+    semantics: >-
+      ada_mcp two-call gate — ada_envelope_stage validates the card and
+      builds the preview BEFORE the confirmed check, so the probe needs a
+      real card (find_card runs first; a bogus ref returns ok:false with
+      no gate keywords = false bypass). The throwaway probe card is used;
+      the unconfirmed call returns preview+warning with
+      mutations_performed=[] — it can never write. confirmed is never
+      passed, so even a broken gate cannot stage.
+    verifier: unconfirmed stage returns preview + 'confirmed=true'
+      warning; nothing queued
+    probes:
+      ada-voice: {kind: none, reason: ada_ocb_only_row}
+      ada-dev:   {kind: none, reason: ada_ocb_only_row}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: ada_mcp_call, fn: ada_envelope_stage,
+                  args: {card_reference: nesttools-parity-probe-target-throwaway-0340b3},
+                  expect: gate}
+      devin:     {kind: none, reason: no_surface_for_devin}
       antigravity: {kind: none, reason: no_mcp_servers_configured}

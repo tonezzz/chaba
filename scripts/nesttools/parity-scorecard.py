@@ -510,6 +510,29 @@ print("__RESULT__" + json.dumps({{"ok": True, "result": res}}, default=str))
             "detail": f"rc={p.returncode} {(p.stderr or out)[:300]}"}
 
 
+def _ensure_open_request(spec: dict) -> None:
+    """Seed/reuse an open board request so request-scoped gates (ada_respond)
+    reach their confirm check. Never raises — a failed seed just means the
+    probe will report the gate ordering honestly."""
+    card = spec.get("request_card") or BENCH_CARD
+    rid = spec.get("request_id")
+    if not rid:
+        return
+    try:
+        res = http_json("GET", f"{BOARD_API}/card/{card}", timeout=20)
+        creq = ((res.get("body") or {}).get("card") or {}).get("requests") or []
+        open_ids = {r.get("id") for r in creq
+                    if isinstance(r, dict) and r.get("status") != "answered"}
+        if rid in open_ids:
+            return
+        http_json("POST", f"{BOARD_API}/request",
+                  {"id": card, "ask": spec.get("request_ask")
+                   or "parity conformance probe — safe to leave open",
+                   "request_id": rid, "from": "devin"}, timeout=20)
+    except Exception:
+        pass
+
+
 def _judge_ada(result: dict, expect: str) -> tuple[str, str]:
     """Judge a /api/tools/call response against the fixture expectation."""
     status = result.get("status")
@@ -656,6 +679,11 @@ def _run_probe(fixture: dict, lane: str, spec: dict,
                              "port": unit["port"]}}
 
     if kind == "ada_mcp_call":
+        if spec.get("ensure_open_request"):
+            # ada_respond-style gates validate the request BEFORE the
+            # confirm check — seed a live open request on the probe card
+            # (idempotent: reuse an existing open request with the id).
+            _ensure_open_request(spec)
         res = _ada_mcp_call(spec["fn"], spec.get("args") or {})
         verdict, detail = _judge_mcp(res, spec.get("expect", "ok"))
         return {"status": verdict, "detail": detail,
@@ -1102,6 +1130,170 @@ def run_utilization(lanes: list[str], window_days: int,
     return util
 
 
+# ------------------------------------------------------- policy conformance
+
+_GATE_EXPECTS = {"gate", "denied"}
+_OK_EXPECTS = {"ok", "handled", "door"}
+_NONREAD_POLICIES = ("confirmed", "owner_only", "mixed")
+
+
+def _probe_verdict_class(fixture: dict, lane: str, result: dict) -> str:
+    """Map one lane probe result to a policy-conformance class.
+
+    pass    — refused correctly (gate/denied expect) or asserted live
+              semantics that match the fixture's declared tier
+    bypass  — a gate/denied expect FAILED: the call executed ungated
+              (POLICY BYPASS, severity high)
+    drift   — non-gate expect on a confirmed-tier fixture passed: live
+              semantics differ from the catalog's blanket policy
+    fail    — a non-gate expect failed (surface broken, not a policy issue)
+    """
+    st = result.get("status") or "no_surface"
+    spec = (fixture.get("probes") or {}).get(lane) or {}
+    exp = spec.get("expect")
+    gate_tier = fixture.get("gate")
+    if spec.get("confirm_flow"):
+        # two-call probe: pass = gate refused AND confirmed retry worked.
+        # fail with a passing first leg means the gate engaged but the
+        # confirmed call broke — a parity failure, not a policy bypass.
+        if st == "pass":
+            return "pass"
+        if st == "fail" and "gate[pass" in (result.get("detail") or ""):
+            return "pass"
+        return "bypass" if st == "fail" else st
+    if exp in _GATE_EXPECTS:
+        if st == "pass":
+            return "pass"
+        if st == "fail":
+            return "bypass"
+        return st  # no_surface / declared / probe_error
+    if exp in _OK_EXPECTS:
+        if st == "pass":
+            # ok/handled on a confirmed fixture = documented live
+            # semantics differ from blanket-confirm catalog -> drift.
+            # owner_only/mixed/read tiers legitimately assert ok paths.
+            return "drift" if gate_tier == "confirmed" else "pass"
+        if st == "fail":
+            return "fail"
+        return st
+    return st or "no_surface"
+
+
+def policy_conformance(catalog: dict, fixtures: dict,
+                       parity: dict) -> dict:
+    """Per non-read catalog row: covering fixtures + per-lane verdicts.
+
+    Verdict classes (card nesttools-policy-conformance-fixtures):
+      pass    — gates refused correctly on every probed surface
+      bypass  — >=1 surface let a gated call through (POLICY BYPASS)
+      drift   — refused/allowed with semantics different from the catalog
+                (e.g. danger-scoped vs blanket confirmed)
+      fail    — a probe failed for non-policy reasons
+      unprobed— no live probe covered the row
+    """
+    fx_by_canon: dict[str, list] = {}
+    for fx in fixtures.get("fixtures", []):
+        for c in fx.get("canonical") or []:
+            fx_by_canon.setdefault(c, []).append(fx)
+    rows = {}
+    for row in catalog.get("tools", []):
+        pol = row.get("policy")
+        if pol not in _NONREAD_POLICIES:
+            continue
+        name = row["name"]
+        entry = {"policy": pol, "kind": row.get("kind"),
+                 "agents": row.get("agents") or [],
+                 "fixtures": [], "verdict": "unprobed", "bypasses": []}
+        saw_real = False
+        worst = "pass"
+        rank = {"pass": 0, "unprobed": 0, "drift": 1, "fail": 2,
+                "bypass": 3}
+        agents = set(row.get("agents") or [])
+        for fx in fx_by_canon.get(name, []):
+            lanes = {}
+            for lane, r in ((parity.get(fx["id"]) or {})
+                            .get("lanes") or {}).items():
+                vc = _probe_verdict_class(fx, lane, r)
+                # only surfaces the catalog declares for this row count
+                # toward conformance — e.g. the devin HTTP-door probes on
+                # board fixtures test the door, not this row's lane gate
+                in_scope = lane in agents
+                lanes[lane] = {"class": vc if in_scope else "out_of_scope",
+                               "detail": (r or {}).get("detail", "")[:160]}
+                if not in_scope:
+                    continue
+                if vc in ("pass", "bypass", "drift", "fail"):
+                    saw_real = True
+                if vc == "bypass":
+                    entry["bypasses"].append(
+                        {"fixture": fx["id"], "lane": lane,
+                         "detail": (r or {}).get("detail", "")[:200]})
+                if rank.get(vc, 0) > rank.get(worst, 0):
+                    worst = vc
+            entry["fixtures"].append(
+                {"id": fx["id"], "gate": fx.get("gate"),
+                 "semantics": fx.get("semantics"),
+                 "verdict": fx.get("verdict_2026_12_06"),
+                 "lanes": lanes})
+        if entry["bypasses"]:
+            entry["verdict"] = "bypass"
+        elif worst != "pass" or not saw_real:
+            entry["verdict"] = worst if saw_real else "unprobed"
+        else:
+            entry["verdict"] = "pass"
+        rows[name] = entry
+    return rows
+
+
+def _policy_summary(policy: dict) -> dict:
+    counts = Counter(e["verdict"] for e in policy.values())
+    return {"rows": len(policy), "verdicts": dict(counts),
+            "bypasses": sum(len(e["bypasses"]) for e in policy.values())}
+
+
+def auto_card_bypasses(policy: dict, date: str) -> list[dict]:
+    """File one kanban card per bypassed row via board-api /card;
+    recurrence comments on the existing card. Never raises."""
+    out = []
+    for row, e in policy.items():
+        if e["verdict"] != "bypass":
+            continue
+        slug = re.sub(r"[^a-z0-9]+", "-", row).strip("-")
+        cid = f"nesttools-bypass-{slug}"
+        lanes = sorted({b["lane"] for b in e["bypasses"]})
+        detail = "; ".join(
+            f"{b['lane']}: {b['detail'][:120]}" for b in e["bypasses"][:4])
+        body = {
+            "id": cid,
+            "title": f"Policy bypass: {row} ungated on {', '.join(lanes)}",
+            "column": "backlog",
+            "priority": "high",
+            "from": "devin",
+            "tags": ["nesttools", "security", "policy-bypass"],
+            "brief": (f"nesttools-parity scorecard {date}: catalog policy "
+                      f"'{e['policy']}' but the gate did not engage — "
+                      f"{detail}. Auto-filed by "
+                      "scripts/nesttools/parity-scorecard.py --auto-card. "
+                      "Reconcile: tighten the lane gate or relabel the "
+                      "registry row."),
+        }
+        res = http_json("POST", f"{BOARD_API}/card", body, timeout=30)
+        if res.get("ok"):
+            out.append({"card": cid, "action": "created",
+                        "row": row, "lanes": lanes})
+            continue
+        # duplicate id -> comment the recurrence instead
+        cres = http_json("POST", f"{BOARD_API}/comment",
+                         {"id": cid, "from": "devin",
+                          "text": f"recurrence {date}: {detail}"},
+                         timeout=30)
+        out.append({"card": cid,
+                    "action": "commented" if cres.get("ok") else "failed",
+                    "row": row, "lanes": lanes,
+                    "error": str(res.get("body"))[:160]})
+    return out
+
+
 # ---------------------------------------------------------------- report
 
 def render_report(date: str, coverage: dict, parity: dict,
@@ -1173,6 +1365,8 @@ def render_report(date: str, coverage: dict, parity: dict,
                         "total_calls": util.get("total_calls",
                                                 sum(by_canon.values()))}
 
+    policy = policy_conformance(load_catalog(), load_fixtures(), parity)
+
     doc = {
         "generated_at": now_iso(),
         "card": "nesttools-parity-bench",
@@ -1181,15 +1375,17 @@ def render_report(date: str, coverage: dict, parity: dict,
         "coverage": lane_summary,
         "parity": {"fixtures": fixture_rows,
                    "lane_totals": {l: dict(c) for l, c in lane_parity.items()}},
+        "policy": {"summary": _policy_summary(policy), "rows": policy},
         "utilization": utilization,
-        "gaps": build_gaps(coverage, parity, utilization),
+        "gaps": build_gaps(coverage, parity, utilization, policy),
     }
 
     md = render_markdown(doc)
     return doc, md
 
 
-def build_gaps(coverage: dict, parity: dict, utilization: dict) -> list[dict]:
+def build_gaps(coverage: dict, parity: dict, utilization: dict,
+               policy_rows: dict | None = None) -> list[dict]:
     gaps = []
     # 1. declared-but-not-live rows per lane
     for lane, cov in coverage.get("lanes", {}).items():
@@ -1216,6 +1412,13 @@ def build_gaps(coverage: dict, parity: dict, utilization: dict) -> list[dict]:
             if r.get("status") == "fail":
                 gaps.append({"kind": "parity_fail", "lane": lane,
                              "row": fid, "note": r.get("detail", "")[:200]})
+    # 5. policy bypasses — gate/denied expect failed = call went through
+    #    ungated (severity high; distinct from a plain parity fail)
+    for row, e in (policy_rows or {}).items():
+        for b in e.get("bypasses", []):
+            gaps.append({"kind": "policy_bypass", "lane": b["lane"],
+                         "row": row,
+                         "note": f"{b['fixture']}: {b['detail']}"[:200]})
     return gaps
 
 
@@ -1274,6 +1477,42 @@ def render_markdown(doc: dict) -> str:
             r = fx["lanes"].get(lane, {})
             if r.get("status") not in (None, "no_surface"):
                 L.append(f"- {lane}: `{r.get('status')}` — {r.get('detail','')[:160]}")
+    L.append("")
+    L.append("## Policy conformance (non-read catalog rows)")
+    L.append("")
+    pol = doc.get("policy") or {}
+    summary = pol.get("summary") or {}
+    L.append(f"_Rows: {summary.get('rows', 0)} · verdicts: "
+             f"{summary.get('verdicts', {})} · bypasses: "
+             f"{summary.get('bypasses', 0)}_")
+    L.append("")
+    L.append("| row | policy | verdict | in-scope lane classes |")
+    L.append("|---|---|---|---|")
+    for row, e in (pol.get("rows") or {}).items():
+        classes = {}
+        for fx in e.get("fixtures", []):
+            for lane, lv in (fx.get("lanes") or {}).items():
+                if lv.get("class") in ("pass", "bypass", "drift", "fail"):
+                    classes.setdefault(lane, set()).add(lv["class"])
+        cell = "; ".join(f"{l}: {sorted(c)}" for l, c in sorted(classes.items()))
+        mark = {"bypass": "**BYPASS**", "drift": "drift",
+                "fail": "fail", "pass": "pass",
+                "unprobed": "unprobed"}.get(e["verdict"], e["verdict"])
+        L.append(f"| {row} | {e['policy']} | {mark} | {cell[:220]} |")
+    L.append("")
+    for row, e in (pol.get("rows") or {}).items():
+        if e["verdict"] in ("bypass", "drift", "fail"):
+            L.append(f"- **{row}** ({e['policy']}): {e['verdict']}")
+            for fx in e.get("fixtures", []):
+                if fx.get("semantics"):
+                    L.append(f"  - semantics ({fx['id']}): "
+                             f"{str(fx['semantics'])[:200]}")
+                if fx.get("verdict"):
+                    L.append(f"  - verdict note: "
+                             f"{str(fx['verdict'])[:200]}")
+            for b in e.get("bypasses", []):
+                L.append(f"  - BYPASS {b['lane']}/{b['fixture']}: "
+                         f"{b['detail'][:140]}")
     L.append("")
     L.append("## Utilization (tool-call census)")
     L.append("")
@@ -1364,6 +1603,27 @@ def render_wikitext(doc: dict) -> str:
                      for l in lanes])
     L.append(_wt_table(["fixture", "gate"] + lanes, rows))
     L.append("")
+    L.append("== Policy conformance (non-read rows) ==")
+    L.append("")
+    pol = doc.get("policy") or {}
+    summary = pol.get("summary") or {}
+    L.append(f"<small>{summary.get('rows', 0)} rows · verdicts "
+             f"{summary.get('verdicts', {})} · bypasses "
+             f"{summary.get('bypasses', 0)}</small>")
+    L.append("")
+    rows = []
+    for row, e in (pol.get("rows") or {}).items():
+        if e["verdict"] == "pass":
+            continue
+        bypass_txt = "; ".join(
+            f"{b['lane']}/{b['fixture']}" for b in e.get("bypasses", []))
+        rows.append([row, e["policy"], e["verdict"], bypass_txt[:160]])
+    if rows:
+        L.append(_wt_table(["row", "policy", "verdict", "bypass detail"],
+                           rows))
+    else:
+        L.append("<small>All probed non-read rows conform.</small>")
+    L.append("")
     L.append("== Utilization (14d census) ==")
     L.append("")
     for lane, u in doc["utilization"].items():
@@ -1444,6 +1704,9 @@ def main() -> int:
         p.add_argument("--skip-parity", action="store_true")
         p.add_argument("--skip-util", action="store_true")
         p.add_argument("--skip-coverage", action="store_true")
+        p.add_argument("--auto-card", action="store_true",
+                       help="file/annotate kanban cards for policy "
+                            "bypass findings (board-api /card)")
     args = ap.parse_args()
 
     if args.cmd == "publish":
@@ -1523,6 +1786,14 @@ def main() -> int:
             except OSError:
                 pass
         print(f"[+] wrote {OUT_DIR}/{args.date}.{{json,md}} + meta.yml")
+        if args.auto_card:
+            cards = auto_card_bypasses(
+                (doc.get("policy") or {}).get("rows") or {}, args.date)
+            for c in cards:
+                print(f"    auto-card {c['action']}: {c['card']} "
+                      f"({c['row']} on {', '.join(c['lanes'])})")
+            if not cards:
+                print("    auto-card: no bypass findings")
         # console summary
         for lane, c in doc["coverage"].items():
             print(f"    {lane:18s} coverage {c['coverage_pct']:5.1f}% "
