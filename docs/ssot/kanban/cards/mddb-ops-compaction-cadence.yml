@@ -1,7 +1,7 @@
 id: mddb-ops-compaction-cadence
 title: mddb-ops scheduled compaction cadence — bbolt file never shrinks on delete, regrew 5.8G->30G in 2 days
-column: backlog
-updated: 2026-12-06 12:12
+column: doing
+updated: 2026-12-06 12:24
 brief: 'Declare and deploy a recurring mddb-ops compaction job so the bbolt file stops growing unboundedly. Retention
   bounds doc count and daily restart clears RSS/freelist pressure, but ONLY -compact-db reclaims bytes. Ops DB regrew
   5.8G->~30G in ~2 days post-Dec-4 compaction; idc03 /home is at 92%/24G free. Compaction lane already exists and
@@ -56,7 +56,10 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: queued
+  status: running
+  model: swe-2-flash-medium
+  runner: tony-macbook
+  attempts: 1
 ref: MEM-1868
 comms:
 - at: 2026-12-06 12:11
@@ -75,3 +78,8 @@ comms:
 - at: 2026-12-06 12:12
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 3.24 > 0.7)'
+- at: 2026-12-06 12:24
+  from: tony-macbook
+  text: claimed
+claim:
+  since: 2026-12-06 12:24
