@@ -1,6 +1,6 @@
 id: mddb-ops-host-logs-ingest-bbolt-tx-storm-9f2c1a
 title: 'mddb-ops: host-logs ingest tx-storm congests bbolt write path (31G file, 87% CPU)'
-column: backlog
+column: doing
 updated: 2026-12-06 19:42
 priority: high
 spec: 'DIAGNOSIS (2026-12-06 dig, verified live): mddb-ops :11026 bbolt DB is 31.2GB and growing ~6-17G/day. NOT
@@ -89,10 +89,17 @@ comms:
 - at: 2026-12-06 19:42
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 2.36 > 1.5)'
+- at: 2026-12-06 19:42
+  from: mn01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
-claim: {}
+  runner: mn01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-06 19:42
