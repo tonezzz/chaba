@@ -152,6 +152,15 @@ CONVERGES = [
     ("playbooks/deploy-mcp-scripts.yml", "tony-omen", "mcp_scripts_apply"),
     ("playbooks/deploy-mcp-scripts.yml", "idc03", "mcp_scripts_apply"),
     ("playbooks/deploy-mcp-scripts.yml", "idc02", "mcp_scripts_apply"),
+    # search-index-converge.yml converges the OPS-1843 search-index
+    # producer substrate on tony-dell — work dirs (file) + bank-harvest
+    # venv (command-class: detected but never auto-applied, correct —
+    # venv creation is rare and pip needs network). rclone remote,
+    # pdftotext and secret slots are verify-only probes. No apply gate,
+    # same model as deploy-mcp-scripts; apply var accepted for
+    # converge-check compatibility.
+    ("playbooks/search-index-converge.yml", "tony-dell",
+     "search_index_converge_apply"),
     # mddb-ops-maintenance.yml converge lane deploys the canonical quadlet
     # (copy-only + daemon-reload/restart-on-change). The 'compact' tag is
     # never invoked — converge-check runs untagged, and the compact tasks

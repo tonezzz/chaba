@@ -55,6 +55,10 @@ playbooks/search-index-audit.yml   # read-only freshness audit of every declared
                                     # plane + controller http/gdrive probes,
                                     # artifact reports/ansible-benchmark/
                                     # search-index-audit/<ts>/, nonzero on stale
+playbooks/search-index-converge.yml # converge search-index producer substrate
+                                    # on tony-dell (work dirs, bank-harvest
+                                    # venv, rclone remote + secret-slot
+                                    # presence checks); OPS-1843 phase B
 playbooks/wiki-webroot.yml      # FTP bridge to the ReadyIDC/Plesk MediaWiki
                                 # webroot (fetch/push/converge/list via
                                 # scripts/wiki/wiki-ftp.py; converge manages

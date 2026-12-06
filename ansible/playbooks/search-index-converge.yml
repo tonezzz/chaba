@@ -1,0 +1,159 @@
+---
+# search-index-converge.yml — converge the producer substrate for the
+# declared search indexes (docs/ssot/infrastructure/ssot.search-indexes.yml,
+# card OPS-1843 phase B).
+#
+# What this owns: the tony-dell bank/search plane prerequisites —
+# work dirs, the ~/bank-harvest venv (pypdf+cryptography for
+# bank-harvest.py decryption), producer scripts resolvable from the
+# exec checkout, the gdrive: rclone remote, and secret-slot PRESENCE
+# (names only — values stay vault-managed via secrets-converge.yml /
+# ssot.secrets.yml).
+#
+# What this does NOT own:
+#   - repo freshness — chaba-repo-sync.timer pulls the exec checkout;
+#     we only verify the producer scripts are present.
+#   - secret VALUES — ssot.secrets.yml + secrets-converge.yml own those.
+#   - producer scheduling — ssot.jobs.yml owns timers; bank-pdf-index,
+#     bank-alert-index and gmail-index are deliberately manual/pilot
+#     until their cards schedule them.
+#   - package installs — pdftotext (poppler-utils) is reported missing,
+#     not apt-installed here (baseline/site.yml domain, needs become).
+#
+# Usage (from ansible/ on the controller):
+#   ansible-playbook playbooks/search-index-converge.yml --check --diff
+#   ansible-playbook playbooks/search-index-converge.yml --limit tony-dell
+#
+# Safe to re-run: dir creation is idempotent; the venv is only built when
+# ~/bank-harvest/venv/bin/python is absent; nothing is deleted.
+
+- name: Converge search-index producer substrate
+  hosts: tony-dell
+  gather_facts: true
+  become: false
+
+  vars:
+    si_home: "{{ ansible_facts.user_dir }}"
+    si_repo: "{{ ansible_facts.user_dir }}/CascadeProjects/chaba"
+    si_producers:
+      - bank-pdf-index.py
+      - bank-alert-index.py
+      - gmail-index.py
+      - hotmail-scan.py
+      - bank-harvest.py
+    # Presence-checked only — values are vault/host-managed elsewhere.
+    # hotmail-graph.env + dob.txt back the SCHEDULED bank-statement-harvest
+    # job (hard requirement); ada-gmail-token.json backs the gmail-index
+    # pilot (soft — card gmail-statement-service owns it).
+    si_secret_required:
+      - "{{ si_home }}/.config/secrets/hotmail-graph.env"
+      - "{{ si_home }}/.config/secrets/dob.txt"
+    si_secret_optional:
+      - "{{ si_home }}/.config/secrets/ada-gmail-token.json"
+
+  tasks:
+    - name: Verify the exec checkout and producer scripts are present
+      ansible.builtin.stat:
+        path: "{{ si_repo }}/scripts/ops/{{ item }}"
+      loop: "{{ si_producers }}"
+      register: si_scripts
+
+    - name: Report missing producer scripts
+      ansible.builtin.debug:
+        msg: >-
+          MISSING producer script: scripts/ops/{{ item.item }}
+          (repo checkout stale or file removed — chaba-repo-sync owns
+          freshness; do not hand-copy)
+      loop: "{{ si_scripts.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: not item.stat.exists
+
+    # No mode= — existing dirs keep their perms (0775 today); tightening
+    # bank-alerts (PII) is a host-hygiene decision, not this playbook's.
+    - name: Ensure index work directories exist
+      ansible.builtin.file:
+        path: "{{ si_home }}/{{ item }}"
+        state: directory
+      loop:
+        - bank-harvest
+        - bank-alerts
+
+    - name: Check whether the harvest venv already exists
+      ansible.builtin.stat:
+        path: "{{ si_home }}/bank-harvest/venv/bin/python"
+      register: si_venv_python
+
+    - name: Create the harvest venv when absent
+      ansible.builtin.command: >-
+        python3 -m venv {{ si_home }}/bank-harvest/venv
+      when: not si_venv_python.stat.exists
+
+    - name: Install venv deps when absent
+      ansible.builtin.command: >-
+        {{ si_home }}/bank-harvest/venv/bin/pip install --quiet pypdf cryptography
+      when: not si_venv_python.stat.exists
+
+    - name: Verify venv deps import (pypdf + cryptography)
+      ansible.builtin.command: >-
+        {{ si_home }}/bank-harvest/venv/bin/python -c
+        "import pypdf, cryptography"
+      changed_when: false
+      failed_when: false
+      check_mode: no
+      register: si_venv_check
+
+    - name: Check for the pdftotext binary (bank-pdf-index dep)
+      ansible.builtin.command: which pdftotext
+      changed_when: false
+      failed_when: false
+      check_mode: no
+      register: si_pdftotext
+
+    - name: "Check the gdrive: rclone remote is configured"
+      ansible.builtin.command: rclone listremotes
+      changed_when: false
+      failed_when: false
+      check_mode: no
+      register: si_rclone
+
+    - name: Check required secret slots exist (presence only)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: "{{ si_secret_required }}"
+      register: si_secrets_required
+
+    - name: Check optional secret slots exist (presence only)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop: "{{ si_secret_optional }}"
+      register: si_secrets_optional
+
+    - name: Report substrate status
+      ansible.builtin.debug:
+        msg:
+          - "producer scripts: {{ si_scripts.results | selectattr('stat.exists', 'equalto', false) | list | length }} missing of {{ si_producers | length }}"
+          - "venv deps import: {{ 'ok' if si_venv_check.rc == 0 else 'FAIL (rc=' ~ si_venv_check.rc ~ ')' }}"
+          - "pdftotext: {{ 'ok' if si_pdftotext.rc == 0 else 'MISSING — install poppler-utils (baseline domain)' }}"
+          - "rclone gdrive:: {{ 'ok' if 'gdrive:' in si_rclone.stdout else 'MISSING — rclone config create gdrive drive (interactive OAuth)' }}"
+          - "required secrets missing: {{ si_secrets_required.results | selectattr('stat.exists', 'equalto', false) | map(attribute='item') | list }}"
+          - "optional secrets missing: {{ si_secrets_optional.results | selectattr('stat.exists', 'equalto', false) | map(attribute='item') | list }}"
+
+    - name: Fail when required substrate is absent
+      ansible.builtin.fail:
+        msg: >-
+          search-index substrate incomplete on {{ inventory_hostname }}:
+          venv-deps={{ si_venv_check.rc != 0 }}
+          pdftotext={{ si_pdftotext.rc != 0 }}
+          gdrive-remote={{ 'gdrive:' not in si_rclone.stdout }}
+          missing-required-secrets={{
+            si_secrets_required.results
+            | selectattr('stat.exists', 'equalto', false)
+            | map(attribute='item') | list }}
+      when: >-
+        si_venv_check.rc != 0
+        or si_pdftotext.rc != 0
+        or 'gdrive:' not in si_rclone.stdout
+        or (si_secrets_required.results
+            | selectattr('stat.exists', 'equalto', false)
+            | list | length) > 0
