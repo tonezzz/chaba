@@ -1,7 +1,7 @@
 id: idc02-ollama-consumer-attribution
 title: 'idc02 load: attribute ollama :11434 consumers + embed queue state'
 column: doing
-updated: 2026-12-06 14:16
+updated: 2026-12-06 14:18
 brief: 'idc02 saturated at load5/core ~3.35 (gate 1.5): llama-server 175% CPU + mddbd 91%. mddb-embed already uses
   remote embed endpoint 100.102.134.91:11436, so local ollama demand comes from elsewhere — identify it before rerouting
   to con01''s idle ollama.'
@@ -21,6 +21,8 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 14:18
 comms:
 - at: 2026-12-06 14:06
   from: chaba
@@ -68,6 +70,10 @@ comms:
   text: 'DONE — deliverables: findings in card comms above; trail docs/ssot/jobs/infrastructure/2026-12-06-idc02-ollama-consumer-attribution.yml;
     follow-up reroute card MEM-1880 (embed-pool-shim-idc02-upstream-rebalance) filed in backlog; outcome doc dispatch-outcome-20261206-140747-read-only-investigation-on-idc.md
     committed on dispatch branch b4877ed. No services touched.'
+- at: 2026-12-06 14:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-140747-read-only-investigation-on-idc no longer active on con01 but card
+    still says running — sweeping its branch'
 ref: OPS-1876
 claim:
   since: 2026-12-06 14:06
