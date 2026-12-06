@@ -1,0 +1,51 @@
+id: nesttools-parity-registry-drift
+title: NestTools registry drift — scorecard gaps to remediate
+column: backlog
+updated: 2026-12-06 16:33
+brief: First nesttools-parity scorecard run (reports/nesttools-parity/2026-12-06) found declared-vs-live drift across
+  lanes. Remediate or explicitly accept each item.
+priority: medium
+tags:
+- nesttools
+- registry
+- parity
+spec: 'Source: reports/nesttools-parity/2026-12-06.{json,md} + evals/nesttools-parity/fixtures.yml.
+
+
+  DECLARED-NOT-LIVE (registry says surface exists, live probe disagrees):
+
+  - ada-voice (7): avatar.facial_expression, cms.chat_page, cms.cpt_post, cms.place_report, cms.wp_post, memory.asset_save,
+  places.lookup — declared surfaces absent from /api/tools on ada-ha-tony:8002. Verify renamed/removed/staged vs
+  stale registry.
+
+  - ada-ocb (2): host.status (staged drop never landed on bridge), mcp.ada_control (self-row — decide whether the
+  bridge provider row should count itself).
+
+  - devin (1): host.status — surfaces.devin is a descriptive CLI/HTTP string, not an mcp_config key; either give
+  it a real surface or accept fixture-proof coverage.
+
+
+  LIVE-UNDECLARED (live surface, no catalog row):
+
+  - ada-voice (12): ada_capabilities, ada_fleet_jobs, confirmation_audit, gesture_controls, hotmail_mail, map_embed,
+  pending_confirm, policy_identity, printer, wiki_read, wiki_search, wp — add rows or alias-map into existing canonical
+  rows (check tool_runner/_ALIASES coverage first).
+
+  - ada-ocb (2): ada_envelope_draft, ada_envelope_stage.
+
+  - devin config keys (3): mcp-focus (RETIRED 2026-10-26 in ssot.mcp.yml but still enabled in tony-macbook mcp_config.json
+  — remove from config), michael-dev (undeclared HA dev bridge, macbook only — add ssot.mcp.yml + ssot.tools.yml
+  rows or remove), colab (macbook-only ambiguous key — disambiguate vs mcp-colab/colab-mcp).
+
+
+  CATALOG GAP: no canonical row owns focus-inbox writes — evals/nesttools-parity inbox-write fixture has canonical:
+  []. Add e.g. board.inbox / focus.inbox_write row (backend board-api POST /inbox).
+
+
+  DONE WHEN: rerun `python3 scripts/nesttools/parity-scorecard.py run` shows zero uncarded declared_not_live/live_undeclared
+  gaps, or each is marked accepted in the report.'
+ref: OPS-1898
+comms:
+- at: 2026-12-06 16:33
+  from: devin
+  text: card captured via board-api
