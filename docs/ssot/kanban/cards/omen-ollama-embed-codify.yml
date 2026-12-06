@@ -1,7 +1,7 @@
 id: omen-ollama-embed-codify
 title: Codify omen ollama embed tuning — keepalive/warm/parallel drop-ins are hand-installed drift
 column: doing
-updated: 2026-12-06 15:06
+updated: 2026-12-06 15:15
 brief: 'omen''s ollama.service is hand-managed: unit + 10-keepalive.conf (OLLAMA_KEEP_ALIVE=-1, pins bge-m3 405MB
   VRAM) + 20-warm.conf (ExecStartPost warmup, cold load ~14s loses every 8s embed race) + OLLAMA_NUM_PARALLEL=2/MAX_LOADED_MODELS=2
   + ~/.local/bin/ollama-warm-bge.sh — none declared in ansible/SSOT. Rebuild loses them and omen silently stops
@@ -50,6 +50,13 @@ comms:
     ollama.service.d drop-ins; warm script added to tony-omen-base.yml local-bin set; audit.hosts.yml ollama.service
     note updated. OLLAMA_HOST=0.0.0.0 verified tailnet-only in practice (ufw DROP, LAN unreachable from tony-dell)
     — bind untouched. Running --check --diff next.'
+- at: 2026-12-06 15:15
+  from: devin
+  text: 'DONE — commit 6a80022b7f7 on dispatch branch. Codified verbatim (sha256-verified vs live): ollama.service.d/{10-keepalive,20-warm,models-path}.conf
+    under ansible/files/tony-omen/user-units/ deployed by tony-omen-user-services.yml (new dropins tag, only those
+    3 files — tune/governance drop-ins untouched); ollama-warm-bge.sh into ansible/files/tony-omen/local-bin/ +
+    omen_userbin_scripts in tony-omen-base.yml. Found+codified models-path.conf (OLLAMA_MODELS=/data/ollama-models)
+    — same drift class, r'
 ref: MEM-1886
 claim:
   since: 2026-12-06 14:58
