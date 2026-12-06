@@ -1,7 +1,7 @@
 id: takeout-nest-worker-relocate-eval
 title: Evaluate relocating takeout-nest-worker off idc02
-column: doing
-updated: 2026-12-06 14:15
+column: done
+updated: 2026-12-06 14:30
 brief: idc02 carries ~40 user services at load/core ~3.35 (gate 1.5). takeout-nest-worker is a stateless batch extraction
   worker — easiest real offload candidate to con01 (8c/23GB, load 0.64/core, cap now 3) or tony-dell.
 priority: medium
@@ -12,7 +12,7 @@ spec: 'Evaluate (read-only first, then propose): (1) what takeout-nest-worker co
   run. Do NOT migrate until consumer audit confirms no idc02-local inputs.'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
@@ -22,6 +22,7 @@ action:
   sweep:
     stale_running: 2026-12-06 14:15
     dirty: 1
+  verified: true
 comms:
 - at: 2026-12-06 14:06
   from: chaba
@@ -84,6 +85,20 @@ comms:
   from: chaba
   text: 'merge-sweep: worktree dispatch-wt-20261206-140953-evaluate-read-only-first-then- on con01 still dirty —
     1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-06 14:30
+  from: chaba
+  text: 'merge-sweep: merged ee5d1300 (dispatch/20261206-140953-evaluate-read-only-first-then- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-140953-evaluate-read-only-first-then-.md)
+    — auto-closed'
+- at: 2026-12-06 14:30
+  from: local
+  text: 'pub milestone: card verified: takeout-nest-worker-relocate-eval on idc03 — merged ee5d1300 (dispatch/20261206-140953-evaluate-read-only-first-then-
+    from con01) -> origin/master — verified — auto- — merged ee5d1300 (dispatch/20261206-140953-evaluate-read-only-first-then-
+    from con01) -> origin/master — verified — auto-closed [evt-c0ce3930492ea067]'
 ref: OPS-1878
 claim:
   since: 2026-12-06 14:08
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 14:30
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-140953-evaluate-read-only-first-then-.md
