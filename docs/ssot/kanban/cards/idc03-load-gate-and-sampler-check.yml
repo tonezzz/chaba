@@ -1,0 +1,33 @@
+id: idc03-load-gate-and-sampler-check
+title: Verify runner load-gate sheds dispatch claims on saturated hosts + host-loads sampler freshness
+column: backlog
+updated: 2026-12-06 11:42
+brief: idc03 ran load ~20/4cores while dispatches still claimed cards (OPS-1827/1832 ran 11:01) despite runner_max_load_pc=0.7
+  in host_vars — check whether the gate works as intended. Also verify chaba-host-loads sampler output is fresh
+  (the declared fleet-load surface).
+priority: medium
+tags:
+- idc03
+- dispatch
+- observability
+spec: 'Two read-only checks from the 2026-12-06 load review:
+
+
+  1. RUNNER LOAD GATE: idc03 host_vars has runner_cap:1 + runner_max_load_pc:0.7, yet kanban-dispatch claimed+ran
+  sessions at ~11:01 when load was ~19-21 on 4 vCPU. Find where runner_max_load_pc is enforced (runner-agent.py
+  / kanban-dispatch.py / dispatch_repos.py) and determine: is the gate per-claim, per-runner, or absent for the
+  dispatch path? If the dispatch path bypasses it, that''s the finding — dispatch sessions are heavyweight (worktree+tests)
+  and shouldn''t start on a saturated host. Report verdict; fix only if trivially scoped, else card the fix.
+
+
+  2. HOST-LOADS SAMPLER: ssot.jobs.yml chaba-host-loads runs scripts/host-loads.py -> reports/host-loads/host-loads.yml
+  -> system-report Host loads page. Check the job''s last run + output freshness on its host (find which host owns
+  the job in ssot.jobs.yml), and confirm the published page data isn''t stale. If stale, that''s a card.
+
+
+  Evidence: docs/ssot/jobs/infrastructure/<date>-load-gate-sampler-check.yml'
+ref: OPS-1859
+comms:
+- at: 2026-12-06 11:42
+  from: devin
+  text: card captured via board-api
