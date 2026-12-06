@@ -22,8 +22,10 @@ Rules (first match wins, substring match on sender address):
   (unmatched)                                  -> General
 
 Guards:
-  - only isRead=true messages move; unread mail always stays in inbox
-    (unread = potentially actionable, never auto-filed)
+  - read messages older than AFTER_DAYS move directly
+  - UNREAD messages older than STALE_UNREAD_DAYS (default 30, 0 disables)
+    are marked read first, then moved the same way — stale unread is
+    filed, never deleted; recent unread always stays in inbox
   - per-run move cap HOTMAIL_ARCHIVE_MAX_MOVES (default 800) — backlog
     converges over successive runs
   - off switch: touch ~/.config/hotmail-mail-archive.off
@@ -53,6 +55,8 @@ REPO = Path(os.environ.get("CHABA_REPO", HOME / "CascadeProjects/chaba"))
 GRAPH_PY = Path(os.environ.get(
     "HOTMAIL_GRAPH_PY", REPO / "scripts" / "hotmail-graph.py"))
 AFTER_DAYS = int(os.environ.get("HOTMAIL_ARCHIVE_AFTER_DAYS", "30"))
+STALE_UNREAD_DAYS = int(os.environ.get(
+    "HOTMAIL_ARCHIVE_STALE_UNREAD_DAYS", "30"))
 MAX_MOVES = int(os.environ.get("HOTMAIL_ARCHIVE_MAX_MOVES", "800"))
 FETCH_N = int(os.environ.get("HOTMAIL_ARCHIVE_FETCH_N", "3000"))
 OFF_FILE = HOME / ".config" / "hotmail-mail-archive.off"
@@ -189,17 +193,33 @@ def main():
     msgs = json.loads(run_graph(
         ["mail-list", "--read", "--older-than", str(AFTER_DAYS),
          "-n", str(FETCH_N), "--json"]))
-    if not msgs:
-        print("no read inbox mail older than "
-              f"{AFTER_DAYS}d (fetched {len(msgs)})")
+
+    stale = []
+    if STALE_UNREAD_DAYS > 0:
+        stale = json.loads(run_graph(
+            ["mail-list", "--unread", "--older-than",
+             str(STALE_UNREAD_DAYS), "-n", str(FETCH_N), "--json"]))
+        # mark stale unread read first — filed, not deleted; batched
+        stale_ids = [m["id"] for m in stale if m.get("id")]
+        for i in range(0, len(stale_ids), MOVE_CHUNK):
+            try:
+                run_graph(["mail-mark-read",
+                           *stale_ids[i:i + MOVE_CHUNK]], timeout=120)
+            except Exception as e:
+                print(f"  ! mark-read chunk failed: {e}", file=sys.stderr)
+
+    if not msgs and not stale:
+        print(f"no archive candidates (read>{AFTER_DAYS}d, "
+              f"stale-unread>{STALE_UNREAD_DAYS}d)")
         return 0
 
     by_dest = {}
-    for m in msgs:
+    for m in msgs + stale:
         by_dest.setdefault(dest_path(m), []).append(m)
     total = sum(len(v) for v in by_dest.values())
-    print(f"candidates: {total} read messages older than {AFTER_DAYS}d "
-          f"(fetched {len(msgs)})")
+    print(f"candidates: {total} "
+          f"(read>{AFTER_DAYS}d: {len(msgs)}, "
+          f"stale-unread>{STALE_UNREAD_DAYS}d: {len(stale)})")
     for path in sorted(by_dest):
         print(f"  {path}: {len(by_dest[path])}")
 
