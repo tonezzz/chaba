@@ -1,7 +1,7 @@
 id: takeout-nest-worker-relocate-eval
 title: Evaluate relocating takeout-nest-worker off idc02
 column: doing
-updated: 2026-12-06 14:10
+updated: 2026-12-06 14:13
 brief: idc02 carries ~40 user services at load/core ~3.35 (gate 1.5). takeout-nest-worker is a stateless batch extraction
   worker — easiest real offload candidate to con01 (8c/23GB, load 0.64/core, cap now 3) or tony-dell.
 priority: medium
@@ -59,6 +59,13 @@ comms:
     in ssot.values.yml was wrong — REST migrated to idc02;; idc02''s kanban-dispatch.service was a linked unit running
     a stale scripts/-only ; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [idc03-load-gate-and-sampler-check]
     primer injected 8 lesson('
+- at: 2026-12-06 14:13
+  from: devin
+  text: 'Eval done (read-only). takeout-nest-worker is fully queue-driven on gdrive:takeout-nest — zero idc02-local
+    inputs (consumer audit clean: rclone remote only, gemini-api-key.env present on all 5 hosts, no MDDB/board-api).
+    Relocation already happened organically: identical transient workers run on ALL 5 hosts since 2026-12-04; idc02
+    is 1 of 5 drainers. Rec: keep fleet-wide, drop idc02 (most overloaded: 4c load/core ~2.5). Step-4 codification
+    BLOCKED: 5x takeout-nest-pack-worker ssot.jobs.yml entrie'
 ref: OPS-1878
 claim:
   since: 2026-12-06 14:08
