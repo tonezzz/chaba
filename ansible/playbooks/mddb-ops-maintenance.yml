@@ -26,6 +26,11 @@
 - name: mddb-ops maintenance
   hosts: idc03
   gather_facts: true
+  # ansible.cfg sets become=True globally; this playbook is entirely
+  # tony-user territory (user systemd --user, rootless podman, ~/ paths) —
+  # as root, systemctl --user has no manager and podman sees the wrong
+  # image store (hit 2026-12-06: 'Failed to connect to bus' on compact lane).
+  become: false
   vars:
     mddb_ops_data_dir: /home/tony/.config/containers/mddb-ops/data
     mddb_ops_db_name: mddb.db
@@ -84,6 +89,8 @@
 
         - name: compact | Refuse while mddb-backup is running
           ansible.builtin.command: systemctl --user is-active mddb-backup.service
+          environment:
+            XDG_RUNTIME_DIR: '/run/user/{{ ansible_user_uid }}'
           register: mddb_ops_backup_state
           failed_when: false
           changed_when: false
@@ -98,6 +105,8 @@
 
         - name: compact | Assert mddb-ops is active before stopping it
           ansible.builtin.command: systemctl --user is-active mddb-ops.service
+          environment:
+            XDG_RUNTIME_DIR: '/run/user/{{ ansible_user_uid }}'
           register: mddb_ops_state
           failed_when: mddb_ops_state.stdout != 'active'
           changed_when: false
@@ -161,6 +170,8 @@
 
         - name: compact | Stop mddb-ops (writes pause; shippers cursor-hold)
           ansible.builtin.command: systemctl --user stop mddb-ops.service
+          environment:
+            XDG_RUNTIME_DIR: '/run/user/{{ ansible_user_uid }}'
           changed_when: true
           tags: [compact]
 
@@ -202,6 +213,8 @@
 
         - name: compact | Start mddb-ops
           ansible.builtin.command: systemctl --user start mddb-ops.service
+          environment:
+            XDG_RUNTIME_DIR: '/run/user/{{ ansible_user_uid }}'
           changed_when: true
           tags: [compact]
 
@@ -220,9 +233,14 @@
             url: '{{ mddb_ops_stats_url }}'
             return_content: true
           register: mddb_ops_stats_post
-          retries: 10
-          delay: 6
-          until: mddb_ops_stats_post.json.totalDocuments is defined
+          # /v1/stats reports totalDocuments:0 while the collection
+          # manager is still loading after restart (seen 2026-12-06:
+          # assert false-failed 353506->0, docs were fine ~2min later).
+          # Wait for collections to populate = warmup done; the doc-count
+          # assert below remains the real gate.
+          retries: 20
+          delay: 15
+          until: (mddb_ops_stats_post.json.collections | default([]) | length) > 0
           tags: [compact]
 
         - name: compact | Assert no documents lost

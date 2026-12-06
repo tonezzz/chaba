@@ -148,7 +148,9 @@
 
     - name: Restart in-scope failed user units
       ansible.builtin.command:
-        cmd: "XDG_RUNTIME_DIR=/run/user/{{ item.uid }} systemctl --user restart {{ item.name }}"
+        cmd: "systemctl --user restart {{ item.name }}"
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ item.uid }}"
       loop: "{{ in_scope_failed_user_units | default([]) }}"
       loop_control:
         label: "{{ item.scope }}:{{ item.name }}"
