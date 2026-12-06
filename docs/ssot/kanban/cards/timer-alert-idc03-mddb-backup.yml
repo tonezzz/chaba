@@ -1,7 +1,7 @@
 id: timer-alert-idc03-mddb-backup
 title: Timer mddb-backup on idc03 failing
 column: backlog
-updated: 2026-12-06 08:18
+updated: 2026-12-06 09:16
 priority: high
 tags:
 - timer-alert
@@ -402,6 +402,12 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-06 08:01) of `mddb-backup.service` on `idc03` result=exit-code — investigate
     journal: `journalctl --user -u mddb-backup.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-06 09:16
+  from: devin
+  text: 'Update 2026-12-06: after freeing 61G (removed the 62G precompact rollback), the leader backup completed
+    fresh (mddb-20261206-0827.db.gz, 2.9G) but the full sweep still hit the timeout at 45m while on mddb-ops (26G).
+    Timeout raised to 90m (ends before the 04:20 prune). Tonight 02:30 run should finish all three once the host-logs
+    drain releases the bbolt write lock.'
 action:
   status: done
 spec: Investigate why `mddb-backup.service` on `idc03` resulted in an exit-code failure by inspecting the journal
