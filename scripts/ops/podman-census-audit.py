@@ -13,8 +13,10 @@ names over ssh. Classes:
   UNMANAGED  — running container with NO matching .container quadlet
                (hand `podman run` drift — bypasses the quadlet catalog)
 
-Quadlet-generated units name containers after the quadlet (or
-systemd-<name>); matching strips that prefix. A board-api /inbox note
+Managed-name resolution: quadlet basename AND its ContainerName=
+override (plus systemd- prefixed variants) — e.g. chaba-postgres.container
+declares ContainerName=chaba-postgres-16; basename-only matching
+false-positives on renamed containers. A board-api /inbox note
 fires only when the classified set changes (dedupe state in
 ~/var/chaba/podman-census-audit.json).
 
@@ -40,8 +42,10 @@ DEFAULT_HOSTS = ["idc02", "idc03", "con01", "tony-dell", "tony-omen", "mn01"]
 REMOTE = (
     "podman ps -a --format '{{.Names}}|{{.Status}}|{{.Image}}' 2>/dev/null; "
     "echo '---QUADLETS---'; "
-    "ls ~/.config/containers/systemd/*.container 2>/dev/null "
-    "| xargs -n1 basename | sed 's/\\.container$//' | sort"
+    "for f in ~/.config/containers/systemd/*.container; do "
+    "b=$(basename \"$f\" .container); "
+    "cn=$(grep -m1 '^ContainerName=' \"$f\" 2>/dev/null | cut -d= -f2- | tr -d '[:space:]'); "
+    "echo \"$b|$cn\"; done | sort"
 )
 
 
@@ -65,7 +69,8 @@ def host_census(host: str):
         if not line:
             continue
         if section == "quadlets":
-            out["quadlets"].append(line)
+            b, _, cn = line.partition("|")
+            out["quadlets"].append(b if not cn else f"{b}|{cn}")
         else:
             name, _, rest = line.partition("|")
             status, _, image = rest.partition("|")
@@ -80,12 +85,19 @@ def host_census(host: str):
                 cls = "OTHER"
             out["containers"][name] = {"class": cls, "status": status,
                                        "image": image}
-    # unmanaged: running container with no quadlet of same name
-    qset = set(out["quadlets"])
+    # managed names: quadlet basename AND ContainerName= override, plus
+    # systemd- prefixed variants (e.g. chaba-postgres.container declares
+    # ContainerName=chaba-postgres-16 — basename matching alone
+    # false-positives, found 2026-12-06 first sweep)
+    managed_names = set()
+    for q in out["quadlets"]:
+        b, _, cn = q.partition("|")
+        for n in {b, cn or b}:
+            managed_names.add(n)
+            managed_names.add("systemd-" + n)
     for name, c in out["containers"].items():
         if c["class"] in ("RUNNING", "RESTARTING"):
-            base = name[len("systemd-"):] if name.startswith("systemd-") else name
-            c["managed"] = base in qset
+            c["managed"] = name in managed_names
     return out
 
 
