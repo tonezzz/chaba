@@ -1,7 +1,7 @@
 id: queue-lane-envelope-devin-fallback
 title: 'queue-time: auto-pin executor=devin when lane_envelope cannot stage'
 column: doing
-updated: 2026-12-06 12:38
+updated: 2026-12-06 12:54
 brief: free_lane cards with no stageable action.lane_envelope sit held indefinitely (lane_envelope_plan returns
   None for non-chaba repos, host/subject pins, disabled profiles, bad task_class, mutation intent). ~56 historical
   hold events; cards only proceed if manually pinned executor=devin.
@@ -62,6 +62,13 @@ comms:
   text: 'progress: lane_envelope_plan refactored to expose None-reason slugs; new dr.lane_envelope_fallback pins
     executor=devin for free_lane cards with no lane evidence; board-api queue path wired; per-branch tests added;
     running board suite'
+- at: 2026-12-06 12:54
+  from: devin
+  text: 'done: lane_envelope_plan now returns reason slugs; new dr.lane_envelope_fallback pins executor=devin for
+    free_lane cards with no lane evidence (exotic agent_profile / opencode-namespace model pin / non-free_lane keep
+    the hold). board-api queue path wired + comms line. Tests: per-None-branch coverage in test_lane_envelope_staging.py
+    (added to REPO_TESTS gate list), 113+470 passing. Committed on dispatch branch; outcome doc + jobs trail at
+    docs/ssot/jobs/devnest/2026-12-06-free-lane-devin-fallback'
 ref: OPS-1864
 claim:
   since: 2026-12-06 12:25
