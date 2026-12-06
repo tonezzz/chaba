@@ -1,0 +1,87 @@
+---
+# trip-wiki-refresh.yml — converge the idc02 Cape Town trip refresh job:
+# ~/.local/bin/trip-wiki-refresh.sh plus the user timer rendered from
+# ssot.jobs.yml (job trip-wiki-refresh, card trip-cape-town-education-wiki-2026-12-06).
+#
+# Default run is a read-only report (check mode safe). Converge needs:
+#   ansible-playbook playbooks/trip-wiki-refresh.yml --limit idc02 \
+#     -e trip_wiki_refresh_apply=true
+# Enablement only — the timer is enabled/started; a running refresh is never
+# restarted. The job itself is idempotent (rclone uploads only changed files).
+
+- name: idc02 trip wiki refresh — converge script and user timer
+  hosts: idc02
+  gather_facts: false
+  become: false
+
+  vars:
+    trip_wiki_refresh_apply: false
+    trip_script_src: "{{ playbook_dir }}/../files/idc02/local-bin/trip-wiki-refresh.sh"
+    trip_script_dest: /home/tony/.local/bin/trip-wiki-refresh.sh
+    trip_unit_src: "{{ playbook_dir }}/../../systemd/generated/idc02"
+    trip_unit_dest: /home/tony/.config/systemd/user
+    trip_units:
+      - trip-wiki-refresh.service
+      - trip-wiki-refresh.timer
+
+  tasks:
+    - name: Scope guard — apply requires --limit idc02
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'idc02'
+          - (not (trip_wiki_refresh_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit idc02; apply additionally requires
+          -e trip_wiki_refresh_apply=true.
+
+    - name: Install trip-wiki-refresh script
+      ansible.builtin.copy:
+        src: "{{ trip_script_src }}"
+        dest: "{{ trip_script_dest }}"
+        owner: tony
+        group: tony
+        mode: "0755"
+      register: trip_script_copy
+      tags: [script]
+
+    - name: Install rendered user units
+      ansible.builtin.copy:
+        src: "{{ trip_unit_src }}/{{ item }}"
+        dest: "{{ trip_unit_dest }}/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      loop: "{{ trip_units }}"
+      register: trip_unit_copies
+      tags: [units]
+
+    - name: Reload user systemd when files changed
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: >-
+        (trip_unit_copies.results | default([]) | selectattr('changed')
+         | list | length > 0)
+      tags: [units]
+
+    - name: Enable and start the trip refresh timer (apply only)
+      ansible.builtin.command: systemctl --user enable --now trip-wiki-refresh.timer
+      changed_when: true
+      failed_when: false
+      when: trip_wiki_refresh_apply | bool
+      tags: [enable]
+
+    - name: Report unit state (read-only)
+      ansible.builtin.shell: |
+        systemctl --user is-enabled trip-wiki-refresh.timer 2>/dev/null | tr -d '\n'
+        printf ' / '
+        systemctl --user is-active trip-wiki-refresh.timer 2>/dev/null
+        systemctl --user list-timers trip-wiki-refresh.timer --no-pager 2>/dev/null | sed -n 2p
+      register: trip_unit_state
+      changed_when: false
+      failed_when: false
+      tags: [report]
+
+    - name: Show unit state
+      ansible.builtin.debug:
+        msg: "{{ trip_unit_state.stdout_lines | default([]) }}"
+      tags: [report]
