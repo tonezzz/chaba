@@ -3883,6 +3883,25 @@ jobs:
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Render memory context every 15 min;
     hand unit had Nice=10 (not expressible in job schema — accepted drift).
+- id: memory-recall-ablation
+  name: Memory recall ablation (L0/L1/L2/distilled hit rate over the golden set)
+  host: idc03
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 10:30:00'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba/recall-ablation.py'
+  exec: >-
+    /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/recall-ablation.py
+    --json %h/.local/share/chaba/recall/ablation-latest.json
+    --md %h/.local/share/chaba/recall/ablation-latest.md
+  note: 'Memory-recall benchmark (card memory-recall-benchmark, MEM-1852).
+    Deterministic layer ablation: L0 rendered context, L1 report.yml, L2
+    BM25 over docs/ssot, D distilled draft notes. Writes artifacts under
+    ~/.local/share/chaba/recall/ (runtime state, not a canonical sink);
+    the golden set is validated by the same script with --validate-golden.
+    Runs weekly after ada-memory-distill (Sun 09:45).'
 - id: chaba-render-memory
   name: Periodic Chaba memory context render
   host: idc03
@@ -4452,6 +4471,18 @@ jobs:
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Daily mddb dump offload to gdrive;
     all five GDRIVE_BACKUP_* env vars preserved.
+- id: trip-wiki-refresh
+  name: Daily Cape Town trip wiki + calendar refresh (Drive sources -> QC -> upload)
+  host: idc02
+  dispatch: systemd
+  on_calendar: '*-*-* 06:30:00'
+  persistent: true
+  timeout: 30m
+  exec: '%h/.local/bin/trip-wiki-refresh.sh'
+  note: Added 2026-12-06 (card trip-cape-town-education-wiki-2026-12-06, OPS-1853). Pulls the trip
+    _sources from Drive, rebuilds the wiki + calendars + QR assets, runs the check_outputs.py QC gate and
+    uploads only when green. Flags a changed itinerary docx for a trip_data.py fact pass. Script managed by
+    ansible/files/idc02/local-bin (playbook trip-wiki-refresh.yml).
 - id: web-srv-sync
   name: Hourly web-srv content sync from idc03
   host: idc02

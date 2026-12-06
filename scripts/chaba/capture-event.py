@@ -305,6 +305,23 @@ def emit(args: argparse.Namespace) -> int:
     if route.get("route_error"):
         print(f"capture-event: WARNING: {route['route_error']}", file=sys.stderr)
 
+    # --- mirror citations into the recall ledger (advisory, best-effort) ---
+    # A handoff's refs are exactly "what this session used" -- the cite
+    # signal the memory-recall benchmark needs. Never breaks the emitter.
+    if os.environ.get("CHABA_RECALL_LEDGER", "1") != "0" and refs:
+        try:
+            spec = importlib.util.spec_from_file_location(
+                "recall_event", HERE / "recall_event.py")
+            recall = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(recall)
+            for ref in refs:
+                recall.emit("cite", ref=ref, section=None, arm="session",
+                            session=args.session, answered=True,
+                            source="capture-event")
+        except Exception as exc:  # noqa: BLE001 - telemetry is advisory
+            print(f"capture-event: warn: recall mirror failed: {exc}",
+                  file=sys.stderr)
+
     # --- persist event + audit (runtime spool only) ---
     try:
         _append_jsonl(events_path, event)
