@@ -83,6 +83,12 @@ re-staging the diff, never by hand-merging hunks.
 22. persona photo store — `asset_save` keeps an inbound LINE photo as
     a persona asset and `ada_memory_search` re-shows it — card
     `persona-photo-store` (2026-11-24)
+23. `kk_places` — Google Places lookup + place dossier — card
+    `kk-places-tool` (see Drop 23 below)
+24. ada-ocb thin adapter — `opencode/ada_mcp.py` rewritten so board
+    views proxy board-api `/board/*` doors instead of reimplementing
+    them — card `nesttools-phase2-thin-adapter` (OPS-1890, 2026-12-06);
+    full-file drop at `opencode/ada_mcp.py` (see Drop 24 below)
 
 ---
 
@@ -1860,3 +1866,56 @@ scp per the 2026-11-26 split decision).
 - Verified in-worktree by `tests/ada/test_kk_places_drop.py` (chaba
   side, 19 tests) — NOT verified live: no real Google key exercised;
   first call after deploy + env is the smoke.
+
+## Drop 24 — ada-ocb thin adapter (`opencode/ada_mcp.py` phase-2 rewrite)
+
+**Status (2026-12-06): STAGED, pending board-api deploy + ada-voice merge**
+— card `nesttools-phase2-thin-adapter` (OPS-1890), design
+`docs/kb/agent-tool-federation.md` phase 2, trail
+`docs/ssot/jobs/board/2026-12-06-nesttools-phase2-thin-adapter.yml`.
+
+The ada-control FastMCP bridge used to reimplement board/mddb/wiki
+logic locally (card resolution, ranking, sweep, context packs,
+plan/preflight/dispatch gates, staged lane envelopes — 3786 lines).
+Phase 2 moves every computed board view server-side into
+`scripts/board/board_views.py` (chaba) behind read-only
+`GET /board/*` doors on board-api; the bridge is now a thin HTTP
+client for those views (2621 lines) plus the lane-local gates that
+must stay client-side (native-menu selection tokens, confirmed
+two-call writes, allowlists).
+
+### Install order (both halves required)
+
+1. **board-api first** — the `/board/*` GET doors are additive; the
+   served idc03 checkout needs `scripts/board/board_views.py` +
+   `board-api.py` (and `card-pick.py`'s `is_manual_action`) deployed
+   before the new bridge can resolve anything.
+2. **ada-voice** — `cp integrations/ada-voice/opencode/ada_mcp.py
+   <ada-voice>/opencode/ada_mcp.py` on the tony-dell edit point, commit
+   + push; `ada-ocb-bridge-sync` then fast-forwards
+   `~/CascadeProjects/ada-bridge` (the stable opencode.json target).
+   `opencode.json` itself is unchanged — all 30 tool names + arg shapes
+   are stable.
+
+### What stayed local (by design)
+
+- Memory recall (`ada_memory_search`) — composes mddb `search`/
+  `vector-search`/`fts`/`get` routes + board-api `/lesson` fallback +
+  local devin-session files.
+- SSOT (`ada_ssot_get`/`ada_ssot_search`) — mddb routes + selector/
+  excerpt presentation.
+- Adobe stock (`ada_adobe_stock_reuse`, `ada_adobe_stock_qc(+_decide)`)
+  — local JSON indexes + the adobe-picker service; no board/mddb door
+  exists for the index files.
+- Diagnostics (`ada_self_verify`, `ada_self_test`,
+  `ada_debug_opencode`, `ada_bridge_info`, `ada_spend_summary`) —
+  bridge-local or single mddb `get`.
+- Wiki tools — were already thin (`POST /wiki/extension` + allowlist +
+  confirmed gate).
+
+### Verified
+
+board-api `--selftest` ok; all 12 `/board/*` views answered against a
+local instance; bridge `mcp_list_tools` lists all 30 surfaces; read
+tools + `ada_card_action(confirmed=true)` write verified end-to-end
+against a local board-api (OPS-1623 hold, card file restored).
