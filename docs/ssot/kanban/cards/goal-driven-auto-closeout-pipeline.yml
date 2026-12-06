@@ -1,6 +1,6 @@
 id: goal-driven-auto-closeout-pipeline
 title: 'goal-driven auto-closeout: card goal+verify -> dispatch -> merge -> batched deploy -> verified auto-close'
-column: doing
+column: done
 updated: 2026-12-06 16:18
 brief: 'Tony 2026-12-06: set the goal beforehand; on finish auto-deploy + auto-close with verification; consolidate
   deployment jobs for efficiency.'
@@ -80,9 +80,19 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261206-154816-design-extend-the-dispatch-con no longer active on mn01 but card
     still says running — sweeping its branch'
+- at: 2026-12-06 16:18
+  from: chaba
+  text: 'merge-sweep: merged 9408ece1 (dispatch/20261206-154816-design-extend-the-dispatch-con from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-154816-design-extend-the-dispatch-con.md)
+    — auto-closed'
+- at: 2026-12-06 16:18
+  from: local
+  text: 'pub milestone: card verified: goal-driven-auto-closeout-pipeline on idc03 — merged 9408ece1 (dispatch/20261206-154816-design-extend-the-dispatch-con
+    from mn01) -> origin/master — verified — auto-c — merged 9408ece1 (dispatch/20261206-154816-design-extend-the-dispatch-con
+    from mn01) -> origin/master — verified — auto-closed [evt-c4fa2a368aa1f9d9]'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: mn01
@@ -90,5 +100,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-06 16:18
+  verified: true
 claim:
   since: 2026-12-06 15:47
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 16:18
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-154816-design-extend-the-dispatch-con.md
