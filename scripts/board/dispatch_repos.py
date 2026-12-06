@@ -755,62 +755,67 @@ def _lane_profile_yaml(repo_root, pid: str):
     return data if isinstance(data, dict) else None
 
 
-def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
-    """Queue-time lane_envelope staging plan for a card whose lane
-    resolves to the opencode executor.
+def _lane_envelope_plan(card: dict, lane: str,
+                        repo_root=None) -> tuple:
+    """lane_envelope_plan + the None-reason slug.
 
-    Returns {"envelope": <lane_envelope dict>, "action": <fields to
-    merge into action>} or None when the card can't carry a valid
-    staged envelope — the caller then leaves it on the existing hold
-    (staged envelope or executor=devin pin). Never overwrites an
-    author-staged lane_envelope and never overrides declared pins.
+    Returns (plan, "") on success — plan is {"envelope", "action"} —
+    or (None, reason) where reason names the guard that refused
+    (lane-not-opencode, author-envelope, foreign-host-pin,
+    foreign-subject-host, foreign-repo, profile-not-staged,
+    profile-unavailable, stage-not-admitted, task-class-rejected,
+    no-task-class, mutating-intent, artifact-rejected, no-model,
+    model-not-admitted, verifier-missing, escalation-missing,
+    bad-max-retries, no-allowed-paths). The reason feeds
+    lane_envelope_fallback's hold-vs-devin decision and the queue
+    comms line.
     """
     a = _act(card)
     lane = str(lane or a.get("lane") or "").strip()
     if not lane or lane == "manual" or lane not in LANE_MODELS:
-        return None
+        return None, "lane-not-opencode"
     if a.get("lane_envelope"):
-        return None                      # author-staged wins
+        return None, "author-envelope"  # author-staged wins
     # Declared host pins win: a card pinned away from the staged host
     # can't be served by this envelope — leave it for its own route.
     for pin in (a.get("target_host"), a.get("host")):
         pin = canon_host(pin)
         if pin and pin != canon_host(STAGED_LANE_HOST):
-            return None
+            return None, "foreign-host-pin"
     # subject_host is the remote-read contract's field — for a staged
     # non-remote profile it must be absent or name the staged host, or
     # prepare_profile_dispatch's subject_ok check fails at claim.
     subj = canon_host(a.get("subject_host"))
     if subj and subj != canon_host(STAGED_LANE_HOST):
-        return None
+        return None, "foreign-subject-host"
     # The lane's verifier ref, artifact dirs and allowed roots are all
     # chaba-checkout-relative — resolved inside the card repo's
     # dispatch worktree, so a foreign-repo card can never satisfy them.
     if canon_repo(str(a.get("repo") or "chaba")) != "chaba":
-        return None
+        return None, "foreign-repo"
     prof_id = card_profile(card) or LANE_PROFILES.get(lane)
     if not prof_id or not PROFILE_ID_RE.match(prof_id) \
             or prof_id not in STAGED_LANE_PROFILES:
-        return None
+        return None, "profile-not-staged"
     prof = _lane_profile_yaml(repo_root, prof_id)
     if not prof or prof.get("status") != "enabled":
-        return None
+        return None, "profile-unavailable"
     if STAGED_LANE_STAGE not in (prof.get("stages") or []):
-        return None
+        return None, "stage-not-admitted"
     # task_class: a declared class must already fit the staged window;
     # undeclared defaults to report (the lane's own output class).
     tc = str(a.get("task_class") or "").strip()
     pclasses = prof.get("task_classes") or []
     if tc:
         if tc not in STAGED_LANE_CLASSES or tc not in pclasses:
-            return None
+            return None, "task-class-rejected"
     else:
         # default to the lane's own output class — a report artifact —
         # before the generic read_only floor
         tc = next((c for c in ("report", "read_only")
                    if c in STAGED_LANE_CLASSES and c in pclasses), "")
         if not tc:
-            return None
+            return None, "no-task-class"
     # Mutation/side-effect intent keeps the card OFF the read-only lane
     # — the same guard kk_mac_route applies before self-routing bounded
     # classes. Without it a mutation card classified free_lane would
@@ -820,7 +825,7 @@ def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
                      card.get("spec"), card.get("note"),
                      a.get("prompt")) if x).lower()
     if KK_MAC_MUTATING_RE.search(text):
-        return None
+        return None, "mutating-intent"
     # artifact: declared path wins (must already sit inside the
     # profile's artifact dirs); undeclared derives a per-card report
     # under the lane's out/ root.
@@ -834,7 +839,7 @@ def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
         art = f"{OPENCODE_ARTIFACT_DIR}{slug}.json"
     if not art or art.startswith("/") or ".." in Path(art).parts \
             or not _path_under_roots(art, art_dirs):
-        return None
+        return None, "artifact-rejected"
     # model: identical precedence to runner-agent._start_opencode_lane
     # (action.model > lane table > profile default, first id valid for
     # the opencode executor) so env.model always equals the model the
@@ -847,16 +852,16 @@ def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
             model = cand
             break
     if not model:
-        return None
+        return None, "no-model"
     m_allowed = (prof.get("model") or {}).get("allowed") or []
     if (m_allowed and model not in m_allowed) \
             or model_provider(model) not in (prof.get("providers") or []):
-        return None
+        return None, "model-not-admitted"
     verifier = prof.get("verifier")
     art_schema = str((prof.get("artifact") or {}).get("schema") or "")
     if not isinstance(verifier, dict) or not verifier.get("ref") \
             or not art_schema:
-        return None
+        return None, "verifier-missing"
     esc_prof = prof.get("escalation") or {}
     on_fail = "manual" if "manual" in (esc_prof.get("allowed_on_fail")
                                        or []) else ""
@@ -864,13 +869,13 @@ def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
         allowed = esc_prof.get("allowed_on_fail") or []
         on_fail = str(allowed[0]) if allowed else ""
     if not on_fail:
-        return None
+        return None, "escalation-missing"
     try:
         max_retries = max(0, min(1, int(esc_prof.get("max_retries")
                                     if esc_prof.get("max_retries") is not None
                                     else 0)))
     except (TypeError, ValueError):
-        return None
+        return None, "bad-max-retries"
     rb_kind = str((prof.get("rollback") or {}).get("kind") or "none")
     cid = str(card.get("id") or "")
     env = {
@@ -897,14 +902,80 @@ def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
         "timeout_s": 420,
     }
     if not env["allowed_paths"]:
-        return None
+        return None, "no-allowed-paths"
     return {"envelope": env,
             "action": {"executor": "opencode",
                        "agent_profile": prof_id,
                        "task_class": tc,
                        "artifact": art,
                        "target_host": STAGED_LANE_HOST,
-                       "lane_envelope": env}}
+                       "lane_envelope": env}}, ""
+
+
+def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
+    """Queue-time lane_envelope staging plan for a card whose lane
+    resolves to the opencode executor.
+
+    Returns {"envelope": <lane_envelope dict>, "action": <fields to
+    merge into action>} or None when the card can't carry a valid
+    staged envelope. Never overwrites an author-staged lane_envelope
+    and never overrides declared pins. The refusal reason is available
+    from _lane_envelope_plan / lane_envelope_fallback.
+    """
+    return _lane_envelope_plan(card, lane, repo_root)[0]
+
+
+def lane_envelope_fallback(card: dict, lane: str,
+                           repo_root=None) -> dict | None:
+    """Executor fallback for a free_lane card whose lane_envelope
+    could not be staged (queue-lane-envelope-devin-fallback).
+
+    A queued card that classifies free_lane but fails every staging
+    guard used to sit HELD at claim forever ('lane free_lane resolves
+    to the opencode executor but action.lane_envelope is not staged')
+    until someone hand-pinned executor=devin. This returns that pin
+    automatically: {"executor": <declared executor or "devin">,
+    "reason": <plan refusal slug>} or None when the card carries other
+    lane evidence and must keep the hold.
+
+    The fallback fires ONLY when all hold:
+      - type is dispatch (the only type the hold applies to);
+      - the resolved lane is free_lane — paid_frontier and unmapped
+        lanes keep their own routing (the paid route needs a human);
+      - no author-staged lane_envelope (that is the author's contract);
+      - no declared agent_profile/profile outside the staged set —
+        an exotic profile pin (ops-remote-read, supervised pilots) is
+        lane evidence the devin executor would silently void;
+      - no declared action.model the devin executor can't validate —
+        a litellm/* pin is opencode-namespace evidence and would fail
+        devin's model preflight if carried over.
+
+    Host pins (target_host/host/runner), subject_host, repo, task_class
+    and artifact are NOT lane evidence: executor=devin honors the host
+    pins and ignores the lane-contract fields, so the card keeps its
+    constraints and simply runs on the general executor instead of
+    starving.
+    """
+    a = _act(card)
+    if str(a.get("type") or "dispatch") != "dispatch":
+        return None
+    resolved = str(lane or a.get("lane") or "").strip()
+    if resolved != "free_lane":
+        return None
+    plan, reason = _lane_envelope_plan(card, lane, repo_root)
+    if plan:
+        return None                       # staged — no fallback needed
+    if a.get("lane_envelope"):
+        return None                       # author-staged contract
+    prof = card_profile(card)
+    if prof and prof not in STAGED_LANE_PROFILES:
+        return None                       # declared exotic opencode
+                                           # profile — lane evidence
+    model = str(a.get("model") or "").strip()
+    if model and not model_valid_for_executor(model, "devin"):
+        return None                       # opencode-namespace model pin
+    return {"executor": card_executor(card) or "devin",
+            "reason": reason or "unstaged"}
 
 
 # --- kk_mac auto-route (card kk-mac-auto-lane-classifier, OPS-0079
@@ -1971,8 +2042,9 @@ REPO_TESTS = {
     # (OPS-0127, first victim ncm-jev-p0 2026-11-13). Gate runs the
     # merge-critical smoke set instead (~70s measured 2026-11-15 on
     # tony-omen): dispatch close-out, merge-sweep, claim/queue classify,
-    # runner-agent lanes, worktree GC, push guard, board-api mutations,
-    # ssot refs. Excluded as too slow for a merge gate:
+    # lane-envelope staging, runner-agent lanes, worktree GC, push
+    # guard, board-api mutations, ssot refs. Excluded as too slow for
+    # a merge gate:
     #   test_kanban_dispatch_rails.py (~300s), test_queue_starvation.py
     #   (~370s), test_executor_contract.py (>300s) — they do real
     #   network/subprocess probes; full suite needs a scheduled runner.
@@ -1981,6 +2053,7 @@ REPO_TESTS = {
               "tests/board/test_dispatch_close_out.py "
               "tests/board/test_claim_order.py "
               "tests/board/test_queue_time_classify.py "
+              "tests/board/test_lane_envelope_staging.py "
               "tests/board/test_runner_agent_lane.py "
               "tests/board/test_runner_agent_reconcile.py "
               "tests/board/test_worktree_gc.py "

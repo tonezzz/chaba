@@ -469,8 +469,12 @@ class KkMacAutoRouteQueueTest(unittest.TestCase):
                                   "host": "idc03"})
         self.api.do_action(card, "queue", "devin")
         a = card["action"]
-        self.assertNotIn("executor", a)
+        # never kk_mac_local — and the free_lane card can't stage an
+        # envelope on a foreign host pin, so the devin fallback pins
+        # executor=devin (host pin preserved, still not kk_mac)
+        self.assertEqual(a.get("executor"), "devin")
         self.assertEqual(a["lane"], "free_lane")  # 'probe' kw fallback
+        self.assertEqual(a["host"], "idc03")
 
     @patch("urllib.request.urlopen")
     def test_mutation_intent_not_rerouted(self, mock_urlopen):
@@ -487,7 +491,11 @@ class KkMacAutoRouteQueueTest(unittest.TestCase):
                           action={"task_class": "summary",
                                   "prompt": "x" * 7000})
         self.api.do_action(card, "queue", "devin")
-        self.assertNotIn("executor", card["action"])
+        # kk_mac can't take the over-budget prompt and the declared
+        # task_class=summary isn't in the staged envelope window —
+        # the free_lane card falls back to executor=devin rather than
+        # sitting held at claim
+        self.assertEqual(card["action"].get("executor"), "devin")
 
 
 class ClaudeRouteUnitTest(unittest.TestCase):
