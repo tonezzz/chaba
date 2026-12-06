@@ -1,7 +1,7 @@
 id: mddb-21914-fleet-rollout
 title: mddb fleet upgrade 2.18.10-merge -> 2.19.14-merge — staged rollout (Tony GO 2026-12-06)
 column: doing
-updated: 2026-12-06 14:57
+updated: 2026-12-06 16:09
 brief: 'TONY APPROVED GO 2026-12-06 (supersedes manual placeholder mddb-upgrade-21914-rollout). Eval verdict: GO
   staged for replication/stability wins. Full plan in docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md — follow
   it exactly. This is a fleet-wide prod DB upgrade; work in stages, verify each bank before proceeding, stop and
@@ -80,6 +80,42 @@ comms:
     Gated apply COMPLETE on all 4 hosts, verify gr; [omen-maintenance-preflight-back-up-ha-st-b3738f] Dispatch started
     on tony-macbo; [secrets-converge-apply-is-not-a-clean-no-209bfd] TRUE drift (ansible-native aud; Replication
     upgrade ordering is followers-first-then-leader a'
+- at: 2026-12-06 15:26
+  from: devin
+  text: 'PRE-REQ progress: upgrade/2.19.14 branch complete in mddb-fork — all keep-list patches cherry-picked onto
+    upstream v2.19.14 (vector allowlist, embed breaker+bounded-retry+fail-fast adapted to GO-054 fairq/park queue,
+    replication heartbeat ported onto GO-050 batched apply, config allowlist, Dockerfile). Drop-list confirmed subsumed:
+    blrotate→binlog_retention.go, lsn-persist→replication_position.go. Image localhost/mddb:2.19.14-merge built
+    (86MB, reports 2.19.14). Full go test ./... running; then '
+- at: 2026-12-06 15:35
+  from: devin
+  text: 'Build phase done: upgrade/2.19.14 @ 078b9f1b, full go test ./... green, localhost/mddb:2.19.14-merge (f04e7e2c095f)
+    loaded on idc03+idc02+con01; 2.18.10-merge retained everywhere for rollback. Pre-checks: 404 audit clean (ada-voice
+    vector_search already falls back to listing on any error; chaba probes all target existing collections), MDDB_REPLICATION_SECRET
+    confirmed on leader env. Starting Stage 1: cms :11027.'
+- at: 2026-12-06 15:40
+  from: devin
+  text: 'STAGE 1 PASS — cms :11027 on 2.19.14-merge. Pre-backup backup-1796546174.db (2.06G) pulled to idc03:~/mddb-backups/mddb-cms-pre-2.19.14-20261206-1538.db.gz.
+    Probes: health 2.19.14, stats 19129 docs/20 cols sane, write 57ms, delete ok, vector-search embed round-trip
+    hits chaba-lessons, missing-collection now 404 on vector/fts/hybrid (expected), embed queue 0 pending/0 dropped,
+    vector idx rebuilt 17.7k docs in 9.5s. Note: quadlet podman stop hits 10s SIGKILL on 2G DB — watch at leader
+    stage (12.9G'
+- at: 2026-12-06 15:43
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.5365874978661508 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-06 15:44
+  from: devin
+  text: 'STAGE 2 PASS — ops :11026 on 2.19.14-merge. Pre-backup backup-1796546431.db (3.1G) -> idc03:~/mddb-backups/mddb-ops-pre-2.19.14-20261206-1542.db.gz.
+    Clean stop (no SIGKILL). Probes: health 2.19.14, stats 269760 docs/6 cols, write latency 50-76ms vs 46-56ms
+    baseline, MDDB_FREELIST_SYNC=true honored, no embed provider by design. Next: idc02 embed :11028.'
+- at: 2026-12-06 16:09
+  from: devin
+  text: 'STAGE 4 IN PROGRESS — con01 follower on 2.19.14-merge (d11c0c7e). Found+fixed pre-rollout: old fork heartbeat
+    sat on proto field 8 which upstream gave to term — new follower now tolerates the legacy wire shape (commit
+    96e9c9f3) so the mixed-version window is clean. Expected one-time cost: fork lsn-persist marker is not upstream
+    replmeta format, so follower reports fromLSN=0 -> leader refused tail, full snapshot in progress (~13G over
+    tailscale). This also live-tests the open-only snapshot verify'
 ref: MEM-1884
 claim:
   since: 2026-12-06 14:56

@@ -208,15 +208,17 @@ PROXY_HEALTH = os.environ.get(
 EMBED_PROXY_FAIL_ALERT = int(os.environ.get("EMBED_PROXY_FAIL_ALERT", "3"))
 
 # embed-pool-shim — the pool BOTH mddb planes actually embed through since
-# the 2026-11-28 bge-m3 migration (leader :11023 -> 127.0.0.1:11436, CMS
-# :11027 -> 100.102.134.91:11436). The proxy /health above watches
-# gemini-ollama-proxy :11435, which is no longer in the embed path — its
-# circuits read clean while the shim 504s every batch (the 2026-12-06
-# self-DoS: probe saw providers_degraded=False and kicked a 242k-doc
-# reindex into dead upstreams).
+# the 2026-11-28 bge-m3 migration (leader :11023 AND CMS :11027 ->
+# 100.102.134.91:11436 — the shim binds its tailnet IP only, NOT loopback;
+# the old 127.0.0.1 defaults here left shim_degraded stuck true from
+# 2026-12-06, permanently suppressing _kick_reindex). The proxy /health
+# above watches gemini-ollama-proxy :11435, which is no longer in the
+# embed path — its circuits read clean while the shim 504s every batch
+# (the 2026-12-06 self-DoS: probe saw providers_degraded=False and kicked
+# a 242k-doc reindex into dead upstreams).
 EMBED_SHIM_HEALTH = os.environ.get(
-    "EMBED_SHIM_HEALTH_URL", "http://127.0.0.1:11436/health")
-EMBED_SHIM_ADDR = os.environ.get("EMBED_SHIM_ADDR", "127.0.0.1:11436")
+    "EMBED_SHIM_HEALTH_URL", "http://100.102.134.91:11436/health")
+EMBED_SHIM_ADDR = os.environ.get("EMBED_SHIM_ADDR", "100.102.134.91:11436")
 EMBED_SHIM_MODEL = os.environ.get("EMBED_SHIM_MODEL", "bge-m3")
 # Must exceed the shim's own race timeout (deployed EMBED_POOL_TIMEOUT_S=16)
 # or a slow-but-successful embed reads as a false FAIL.

@@ -54,13 +54,15 @@ services:
     profiles:
       - home
       - mobile
-    note: Weaviate container runs on tony_dell:8084; Caddy on tony_dell proxies /api/weaviate/
-      to 100.68.142.13:8084
+    note: Weaviate container runs on idc02 (100.123.163.11:8084, tailnet bind) since 2026-10-19;
+      Caddy on tony_dell proxies /api/weaviate/ to it. Quadlet-codified 2026-12-06 (OPS-1892,
+      ansible/playbooks/weaviate-converge.yml).
     recovery_actions:
-      - "Start container: ssh tony-dell podman start weaviate"
-      - "Check container: ssh tony-dell podman ps | grep weaviate"
-      - "Check logs: ssh tony-dell podman logs weaviate --tail 20"
-    host: tony_dell
+      - "Check unit: ssh idc02 systemctl --user status weaviate.service"
+      - "Start container: ssh idc02 systemctl --user restart weaviate.service"
+      - "Check container: ssh idc02 podman ps | grep weaviate"
+      - "Check logs: ssh idc02 podman logs weaviate --tail 20"
+    host: idc02
   - id: mddb-api
     name: MDDB API
     type: http

@@ -1046,6 +1046,45 @@ jobs:
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/retry-storm-watch.py --checks cpu,logs
   note: 'card ops-retry-storm-detection — container checks only; MDDB
     queue leg runs on idc03 where the leader lives.'
+- id: embed-upstream-watch
+  name: Embed-pool per-upstream watch (wins flatline / slow / dead-while-reachable -> inbox)
+  host: idc03
+  dispatch: systemd
+  every: 15min
+  persistent: true
+  timeout: 2m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/embed-upstream-watch.py
+  env:
+    EMBED_SHIM_HEALTH_URL: http://100.102.134.91:11436/health
+  note: 'card embed-upstream-health-watch (MEM-1887) — per-PRIMARY-upstream
+    probe of embed-pool-shim /health: wins==0 over the sample window
+    (traffic-floored), last_ms > 3x primary median, dead==true while the
+    host still accepts TCP (ollama up but embeds failing = GPU/driver
+    regression signature, OPS-1882 class). Deferred overflow legs are
+    excluded by design. Findings -> deduped board-api /inbox 12h per
+    condition, never Telegram; exit 0 on completed check (OPS-0581).
+    State ~/.local/state/embed-upstream-watch.json. All thresholds env-
+    tunable (EMBED_WATCH_*) for MEM-1881 capacity work. Trail doc
+    docs/ssot/jobs/monitoring/2026-12-06-embed-upstream-health-watch.yml.'
+- id: nvidia-driver-drift
+  name: NVIDIA driver drift check (kernel module vs userspace + reboot-required -> inbox)
+  host: tony_omen
+  dispatch: systemd
+  every: 30min
+  persistent: true
+  timeout: 2m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nvidia-driver-drift.py
+  note: 'card embed-upstream-health-watch (MEM-1887) — OPS-1882 class:
+    userspace nvidia 595.112 vs loaded kernel module 595.99 silently
+    killed NVML for days while CUDA kept working. Compares
+    /proc/driver/nvidia/version module vs modal dpkg userspace version,
+    flags userspace split (partial upgrade), module-not-loaded, and
+    /var/run/reboot-required pending with nvidia/kernel packages.
+    nvidia-smi probe is detail-only (its NVML error is quoted into the
+    alert). Findings -> deduped board-api /inbox 24h per condition;
+    exit 0 on completed check. Fleet-safe: exits silently on hosts with
+    no nvidia driver. State ~/.local/state/nvidia-driver-drift.json.
+    Trail doc docs/ssot/jobs/monitoring/2026-12-06-embed-upstream-health-watch.yml.'
 - id: job-health-sweep
   name: Declared-job health sweep (journal consecutive-failures + dead timers -> board card)
   host: con01
@@ -2205,6 +2244,44 @@ jobs:
   note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — live had
     OnBootSec=2min + AccuracySec=1min; rendered gives OnBootSec=1min
     and default accuracy is already 1min, so no semantic loss.'
+- id: verify-closeout
+  name: 'Verify-closeout runner (structured verify contract: post-merge checks -> board-api /verify-close)'
+  host: idc03
+  dispatch: systemd
+  every: 15min
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/board/verify-closeout.py
+  note: 'OPS-1893 / goal-driven-auto-closeout-pipeline phase b. Runs the
+    card verify: contract: for every doing/review dispatch card with
+    action.verified=true and a structured verify: block, waits for the
+    exec checkout to contain origin/<default> (post-chaba-repo-sync),
+    runs the declared goals-grammar checks read-only, then POSTs
+    /verify-close — board-api re-checks lane/recoverability/request
+    gates under the card flock and closes all-green or holds in review
+    naming failures. Never silent done. Policy: ssot.kanban.yml
+    verify_closeout (auto_close_lanes default free_lane; R3/R4 never).
+    Install after merge:
+    scripts/render-jobs.py --host idc03 --ids verify-closeout --install.'
+- id: deploy-window
+  name: 'Deploy-window batch converge (verify deploy_hosts -> repo-sync + ONE render-jobs --install per host)'
+  host: idc03
+  dispatch: systemd
+  every: 30min
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/board/deploy-window.py
+  note: 'OPS-1893 phase c. Collects verified dispatch cards whose
+    verify.deploy_hosts declare hosts needing a deploy step and
+    converges each host ONCE per window: git-safe-pull when the exec
+    checkout is behind origin/<default>, then render-jobs --host <id>
+    --install (local on idc03, ssh BatchMode elsewhere). Debounced per
+    (host, card-set) in ~/.local/state/deploy-window.json; ansible-
+    managed drift stays with ansible-converge-check — this job never
+    runs raw ansible apply. Install after merge:
+    scripts/render-jobs.py --host idc03 --ids deploy-window --install.'
 - id: secrets-backup
   name: Secrets env backup (nightly 03:00)
   host: idc03
@@ -4180,6 +4257,21 @@ jobs:
     ~/.local/share/chaba/recall/ (runtime state, not a canonical sink);
     the golden set is validated by the same script with --validate-golden.
     Runs weekly after ada-memory-distill (Sun 09:45).'
+- id: recall-ledger-aggregate
+  name: Fleet recall-ledger aggregation (fetch per-host ledgers -> fleet metrics)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 11:00:00'
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/recall-ledger-aggregate.yml'
+  exec: /usr/bin/ansible-playbook playbooks/recall-ledger-aggregate.yml
+  note: 'Memory-recall benchmark (card memory-recall-benchmark, MEM-1852).
+    Fetches the per-host recall ledgers (session_capture hosts) read-only
+    into ~/.local/share/chaba/recall/fleet/ and rolls them up with
+    scripts/chaba/recall-fleet-rollup.py (dedupe by event_id, per-host +
+    fleet citation rates). Runs weekly after the idc03 ablation (Sun 10:30).'
 - id: chaba-render-memory
   name: Periodic Chaba memory context render
   host: idc03
@@ -5491,40 +5583,6 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/search/findings-sync.sh
   condition_path: '%h/CascadeProjects/chaba/scripts/search/findings-sync.sh'
   note: 'OPS-1843 phase C — see macbook entry.'
-- id: embed-upstream-watch
-  name: Embed pool upstream health watch — 15min degrade detector (MEM-1887)
-  host: idc03
-  dispatch: systemd
-  every: 15m
-  timeout: 2m
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-upstream-watch.py
-  condition_path: '%h/CascadeProjects/chaba/scripts/embed/embed-upstream-watch.py'
-  env:
-    EMBED_POOL_HEALTH_URL: http://100.102.134.91:11436/health
-  note: 'MEM-1887 — closes the silent-degradation loop behind the 2026-12-06
-    embed starvation: omen GPU driver mismatch ran unnoticed for days while
-    queues pinned at crit. Polls the pool shim /health; exits 2 when a PRIMARY
-    upstream is dead, has consec>=30 fails, or last_ms>8000 (healthy omen GPU
-    ~300ms, saturated idc02 was 12.8s). Defer-tier (kk-mac) excluded by design.
-    Nonzero exit feeds the existing timer-alert -> card pipeline — no new
-    alerting code. Tunables: EMBED_WATCH_SLOW_MS / _CONSEC_FAILS /
-    _TIMEOUT_S / _HEALTH_URL. Verified live 2026-12-06: correctly FAILs on
-    idc02 last_ms=12810 while omen wins at ~300ms.'
-- id: nvidia-driver-drift
-  name: NVIDIA kernel-vs-userspace driver drift check — hourly (MEM-1887)
-  host: tony_omen
-  dispatch: systemd
-  every: 1h
-  persistent: true
-  timeout: 2m
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/audit/nvidia-driver-drift.py
-  condition_path: '%h/CascadeProjects/chaba/scripts/audit/nvidia-driver-drift.py'
-  note: 'MEM-1887 — the exact failure that killed omen GPU embedding: userspace
-    libs upgraded to 595.112.07 while kernel module stayed 595.99.02; NVML
-    refused, ollama silently ran CPU-only for days. Compares
-    /proc/driver/nvidia/version module version vs nvidia-smi driver_version;
-    exits 2 on mismatch or NVML failure. No-ops (rc 0) on non-GPU hosts.
-    Verified live on omen 2026-12-06 post-reboot: kernel=userspace=595.112.07.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

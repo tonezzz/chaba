@@ -133,9 +133,12 @@ http://:80 {
 	}
 }
 
-http://127.0.0.1:8080 {
-	bind 127.0.0.1
+:8080 {
 	root * /srv/public
+
+	handle /health {
+		respond "ok" 200
+	}
 
 	# Ensure PWA shell and catalog metadata are always revalidated
 	@pwa_shell path_regexp (\\.(html|json|yml)|/)$

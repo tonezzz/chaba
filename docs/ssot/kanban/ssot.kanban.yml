@@ -226,6 +226,39 @@ card_schema:
   expected_goals:
     - id: "short-slug"
       check: "one executable check line, grammar above"
+  # optional — THE done-condition closeout runs (OPS-1893,
+  # goal-driven-auto-closeout-pipeline). Two shapes:
+  #   verify: "prose criterion"   — legacy scalar; the release-lifecycle
+  #     gate (lifecycle-check.py verify_gate / board-invariants V1)
+  #     owns it: a done card needs [verify]/stage-tagged comms evidence.
+  #   verify: {checks: [...], deploy_hosts: [...]}  — structured
+  #     machine-checkable contract. check grammar is the SAME goals
+  #     grammar as expected_goals PLUS ssot-check:
+  #       http <code> <url> | command <shell> [expect <substr>|expect exit [N]]
+  #       | file-exists <path> | git-ancestor <a> <b> | ws <url>
+  #       | ssot-check <path> [has <dotted.key>]
+  #     checks run POST-MERGE from the host's exec checkout
+  #     (~/CascadeProjects/chaba, post-chaba-repo-sync) by
+  #     scripts/board/verify-closeout.py — read-only / --check-first.
+  #     deploy_hosts (optional, ssot.jobs.yml host ids) declares which
+  #     hosts need the deploy-window converge (repo-sync + ONE
+  #     render-jobs --install per host per window) before checks can
+  #     pass. board-api validates the shape at the /card door; a
+  #     malformed block fails create, and a hand-edited malformed block
+  #     is surfaced by verify-closeout — never silently ignored.
+  #     Close ownership: merge-sweep HOLDS structured-verify cards in
+  #     review ("verify: pending"); verify-closeout posts results to
+  #     board-api /verify-close which re-checks the close gates under
+  #     the card flock — all-green closes doing/review -> done with a
+  #     [verify] comms evidence line; any fail -> review naming the
+  #     failing checks. NEVER silent done. kanban-act skips these cards.
+  #     Auto-close additionally requires action.lane in
+  #     verify_closeout.auto_close_lanes (default free_lane) and
+  #     recoverability not in never_auto_close_recoverability
+  #     (default R3/R4 — secrets/prod/destructive stay human-gated,
+  #     same boundary as OPS-1726/emergency-brake).
+  verify: "prose string (legacy) OR {checks: [{id, check}],
+    deploy_hosts: [host-id, ...]} (structured contract)"
   # optional — benchmark declaration the benchmark stage consumes.
   # command is run in the worktree; last stdout line = the measured value.
   benchmark:
@@ -690,6 +723,22 @@ ops:
          reports stale-during-window"
     judge: "adjust the interval only when a named SLA is violated; record
             the change + reason in comms on kanban-system"
+
+# verify_closeout — the structured verify: contract's close policy
+# (OPS-1893, goal-driven-auto-closeout-pipeline). Consumed by
+# scripts/board/verify_contract.py (mtime-cached) — board-api's
+# /verify-close door and verify-closeout.py both read it. A missing or
+# unreadable block falls back to the safe defaults below.
+verify_closeout:
+  # action.lane values whose verified+green verify: cards may close
+  # themselves. free_lane default per the card spec — cheap, verifiable
+  # work closes itself; widen deliberately, never by accident.
+  auto_close_lanes: [free_lane]
+  # recoverability classes that NEVER auto-close regardless of lane —
+  # R3 secrets/identity/accounts, R4 prod/destructive/deploy. Same
+  # boundary as ssot.devin-autonomy.yml waiting_cards / OPS-1726
+  # emergency-brake class rules.
+  never_auto_close_recoverability: [R3, R4]
 
 note: >
   Focus-inbox stays the alert queue; this board tracks CHOSEN work.

@@ -14,6 +14,7 @@ summary: |
   first-writer-wins claims. idc02 is just one of five workers; dropping
   it loses ~20% of fleet throughput, not the pipeline.
 
+consumer_audit: |
   Consumer audit (spec item 1+2):
   - Worker: scripts/ada/nest-worker.py --remote gdrive:takeout-nest --once
     (repo path %h/CascadeProjects/chaba on each host — script only;
@@ -32,6 +33,7 @@ summary: |
     queue/packs-index/ events — all on the gdrive store; local
     status.json in WORKDIR only.
 
+resource_check: |
   Resource check (spec item 3), measured 2026-12-06 ~14:11 +07:
   - idc02:  4c, load ~9.5-10.8 (load/core ~2.4-2.7, over the 1.5 gate),
             15G RAM / 6G avail, 34G disk free, nest-worker cache 60G.
@@ -45,6 +47,7 @@ summary: |
             14G RAM / 5G avail, 24G disk free — tightest absolute disk.
   - tony-omen: worker present, gemini key + repo OK (not measured).
 
+recommendation: |
   Recommendation: con01 over tony-dell — but only marginally, and the
   real answer is NO single-host relocation: keep the fleet-wide design.
   con01 has the RAM (17G avail) for classify/bundle packs; its 51G free
@@ -57,13 +60,13 @@ summary: |
   host (4c at load/core ~2.5); its worker contributes little when idle
   but competes during drain passes.
 
+caveat: |
   Caveat found: pack.yml needs.disk_gb UNDERSTATES real usage —
   cls-Archive declares disk_gb: 12 but each concurrent attempt
   materializes ~13G scratch, and 4 attempts ran concurrently on con01
   (52G total). The gate counts free disk once per claim; concurrent
   same-pack claims can oversubscribe. Worth a follow-up card (see
   comms), not a blocker.
-
 migration_status: |
   Spec item 4 is BLOCKED on an unmerged branch, not on mobility.
   The codified declarations — 5x `takeout-nest-pack-worker` entries

@@ -1,0 +1,625 @@
+# idc02 public edge — tailnet backends (2026-10-04)
+# Auth: CF Access (chaba-team.cloudflareaccess.com) gates tony-ha.surf-thailand.com
+# at the edge — no Caddy-layer auth needed. basicauth removed 2026-10-04.
+tony-ha.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	# Chaba AI dashboard tabs — same-origin lane surfaces like kk-ha (2026-10-12).
+	# /chatui -> ada-tony PWA chat card: handle_path strips /chatui, chat.html
+	#   dials ws at {base}/ws -> lands on /apps/ha/ada-tony/ws on :8002.
+	redir /chatui /chatui/chat.html 308
+	redir /cms /cms/ 308
+	handle_path /chatui* {
+		rewrite * /apps/ha/ada-tony{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+
+	# CMS (Ada pages) — served from idc03 ada-pi-pwa via tailnet
+	# (repointed idc01->idc03 2026-10-06, idc01 retired in migration)
+	handle /cms* {
+		rewrite * /apps/ha/ada-tony{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+
+	handle /api/cms* {
+		rewrite * /apps/ha/ada-tony{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+
+	# System report — tony-dell web stack /apps/system-report/
+	# api subpath -> report-api :8792 (bare paths; strip prefix)
+	handle_path /apps/system-report/api/* {
+		reverse_proxy http://127.0.0.1:8792
+	}
+	handle /apps/system-report* {
+		reverse_proxy http://127.0.0.1:8099 {
+			header_up Host idc02-web-origin
+		}
+	}
+
+	# board-api on idc03 (migrated 2026-10-16, OPS-0725 ph2); /apps/board
+	# static still dell-served until web stack migrates
+	handle /apps/board-api {
+		redir * /apps/board-api/ 308
+	}
+	handle_path /apps/board-api/* {
+		reverse_proxy https://idc03.taila0626a.ts.net:10000 {
+			header_up Host idc03.taila0626a.ts.net
+			# CF Access gates this vhost — vouch writes to board-api via
+			# the edge secret (board-api maps it to edge:<cf-email>).
+			header_up X-Board-Edge-Key {$BOARD_EDGE_KEY}
+		}
+	}
+	# Kanban board static — tony-dell web (mirror lag <=15min post-cutover)
+	handle /apps/board* {
+		reverse_proxy http://127.0.0.1:8099 {
+			header_up Host idc02-web-origin
+		}
+	}
+
+	# Voice card same-origin lane — /ada-ws/tony/* -> ada-ha-tony :8002.
+	# (missing route = card ws 404; same pattern as ada-ha edge 2026-10-13)
+	handle_path /ada-ws/tony/* {
+		rewrite * /apps/ha/ada-tony{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+
+	# Agents roster console — static on the idc02 web origin (2026-10-20,
+	# card roster-agents-tab). Explicit handle needed: the catch-all below
+	# falls through to HA :8123 and 404s unlisted /apps/* paths.
+	handle /apps/roster* {
+		reverse_proxy http://127.0.0.1:8099 {
+			header_up Host idc02-web-origin
+		}
+	}
+
+	# Percussion app — static on the idc02 web origin (same missing-handle
+	# 404 class as /apps/roster*, fixed together 2026-10-20).
+	handle /apps/percussion* {
+		reverse_proxy http://127.0.0.1:8099 {
+			header_up Host idc02-web-origin
+		}
+	}
+
+	# OR spend panel — static on the idc02 web origin; its api/* route to
+	# idc03 spend-hook lives inside the web origin Caddyfile
+	# (card or-spend-observability; fixes 2026-11-13 fall-through 404).
+	handle /apps/or-panel* {
+		reverse_proxy http://127.0.0.1:8099 {
+			header_up Host idc02-web-origin
+		}
+	}
+
+	# Chaba admin dashboard — same HA backend as the catch-all, but strip
+	# X-Frame-Options so the ada-ha chaba-nest "hosts" tab can iframe
+	# /chaba-admin/hosts (CF Access + HA auth still gate it).
+	handle /chaba-admin* {
+		reverse_proxy https://tony-omen.taila0626a.ts.net:8123 {
+			header_down -X-Frame-Options
+		}
+	}
+
+	handle {
+		reverse_proxy https://tony-omen.taila0626a.ts.net:8123
+	}
+}
+
+monitor.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	# Chaba L3 system report — monitoring only, nothing else from tony-dell
+	handle / {
+		redir /apps/system-report/ 308
+	}
+	handle_path /apps/system-report/api/* {
+		reverse_proxy http://127.0.0.1:8792
+	}
+	handle /apps/system-report* {
+		reverse_proxy http://127.0.0.1:8099 {
+			header_up Host idc02-web-origin
+		}
+	}
+	handle {
+		respond 404
+	}
+}
+
+michael-ha.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	redir https://mn-ha.surf-thailand.com{uri} permanent
+}
+
+ada-ha.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	# Ada lab/dev HA on tony-dell :8125 (tailscale serve). CF Access gated at edge.
+	# Same-origin Ada backend lane for voice cards: the card dials
+	# wss://ada-ha.surf-thailand.com/ada-ws/<instance>/... so the public edge
+	# can move underneath without touching client config. Proxied to the
+	# ada-* backends on idc03 over tailnet; rides the CF Access session.
+	handle_path /ada-ws/tony/* {
+		rewrite * /apps/ha/ada-tony{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+	handle_path /ada-ws/michael/* {
+		rewrite * /apps/ha/ada-michael{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+	handle_path /ada-ws/dev/* {
+		rewrite * /apps/ha/ada-dev{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+	reverse_proxy https://tony-omen.taila0626a.ts.net:8125
+}
+
+michael-dev.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	# michael-dev HA on idc02 :8124 (migrated idc03 -> idc02 2026-10-26). CF Access gated at edge.
+	reverse_proxy https://mn01.taila0626a.ts.net:8124
+}
+
+kk-ha.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	# KK member node on idc03 :8126 (migrated from tony-dell 2026-10-09). CF Access gated at edge.
+	# Same-origin Ada lane: card dials wss://kk-ha.../ada-ws/kk/... -> ada-kk (Kaewta) on idc03.
+	handle_path /ada-ws/kk/* {
+		rewrite * /apps/ha/ada-kk{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+	# KK member PWA surfaces for the kaewta dashboard tabs (2026-10-12).
+	# /chatui -> ada-kk PWA chat card (prefix-aware: its api/ws calls stay
+	#   inside /chatui -> stripped to /api/* /ws on :8007).
+	# /cms -> ada-kk CMS miniapp (served at literal /cms/; its API calls
+	#   hit /api/cms/* at origin root -> /api/cms* handle below).
+	redir /chatui /chatui/chat.html 308
+	redir /cms /cms/ 308
+	handle_path /chatui* {
+		rewrite * /apps/ha/ada-kk{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+	handle /cms* {
+		rewrite * /apps/ha/ada-kk{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+	handle /api/cms* {
+		rewrite * /apps/ha/ada-kk{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+	reverse_proxy https://idc03.taila0626a.ts.net:8126
+}
+
+surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	# Public tenant sub-webs: /kk-ha + /tony-ha serve statically-published
+	# CMS pages (ada-cms-pages-<tenant>, meta.public flag). Root = blank page.
+	# Webroot: host ~/.config/containers/caddy/data/www -> container /data/www
+	# usage feed (OPS-0661): idc03 usage-feed-push timer scp's aggregate
+	# chaba-usage/v1 JSON into webroot /feeds/usage.json; bearer-gated for
+	# the boards-WP Plesk pull worker. Aggregates only, no session data.
+	handle /feeds/usage.json {
+		@authorized header Authorization "Bearer 664bd13729abf1b836869615e6a19a52ca24d96d404a62fc"
+		handle @authorized {
+			root * /data/www
+			file_server
+			header Cache-Control "no-cache"
+		}
+		respond 403
+	}
+
+	root * /data/www
+	file_server
+}
+
+www.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	redir https://surf-thailand.com{uri} 308
+}
+
+status.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	# Public fleet status — proxies the chaba.h3 Plesk status page.
+	# Root maps to /status/ on the upstream; assets resolve under it.
+	rewrite * /status{uri}
+	reverse_proxy https://chaba.h3.gizmo-thailand.com {
+		header_up Host chaba.h3.gizmo-thailand.com
+		# DNS hardening 2026-11-24 (card boards-502-residuals): systemd-resolved
+		# (127.0.0.53) sporadically i/o-times-out on *.h3 lookups -> public 502s.
+		# Resolve the upstream via public resolvers directly, bypass resolved.
+		transport http {
+			resolvers 1.1.1.1 8.8.8.8
+		}
+	}
+}
+
+boards.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	# WordPress on Plesk boards.h3 — full-site proxy (2026-10-14).
+	# Upstream sees Host=boards.h3 so the Plesk vhost matches; WP siteurl/home
+	# are the public name, and Location headers are rewritten back on the way out.
+	#
+	# Clean-URL scheme (2026-10-14): the Plesk vhost has no try_files and no
+	# PATH_INFO for arbitrary paths, so WP runs with permalink_structure
+	# /index.php/%postname%/ — the only form every route resolves under.
+	# Public URLs stay clean at the edge:
+	#   /wp/<path>          -> internal rewrite to /wp/index.php/<path>
+	#   /wp/index.php/<p>   -> 301 to /wp/<p>  (WP still emits index.php links)
+	#   /wp and /wp/        -> internal rewrite to /wp/index.php/
+	#   real files/dirs     -> passthrough (wp-admin, wp-includes, wp-content,
+	#                          *.php, index.php bare incl. ?rest_route=, robots.txt)
+	@idxlink path_regexp idxlink ^/wp/index\.php/(.+)$
+	redir @idxlink /wp/{re.idxlink.1} permanent
+
+	@wp_root path /wp /wp/
+	rewrite @wp_root /wp/index.php/
+
+	@perm {
+		path_regexp perm ^/wp/(.+)$
+		not path /wp/index.php* /wp/wp-admin* /wp/wp-includes* /wp/wp-content* /wp/*.php /wp/robots.txt
+	}
+	rewrite @perm /wp/index.php/{re.perm.1}
+
+	reverse_proxy https://boards.h3.gizmo-thailand.com {
+		header_up Host boards.h3.gizmo-thailand.com
+		header_down Location boards.h3.gizmo-thailand.com boards.surf-thailand.com
+		# DNS hardening 2026-11-24 (card boards-502-residuals): systemd-resolved
+		# (127.0.0.53) sporadically i/o-times-out on *.h3 lookups -> public 502s.
+		# Resolve the upstream via public resolvers directly, bypass resolved.
+		transport http {
+			resolvers 1.1.1.1 8.8.8.8
+		}
+	}
+
+	# lesson CPT permalinks -> wiki Education: (OPS cutover 2026-11-08)
+	# AUTO-GENERATED by scripts/wiki-lesson-redirect-map.py 2026-11-07 — 131 lessons
+	# WP lesson CPT permalinks -> wiki Education: (card wiki-education-write-cutover-
+	# make-wiki-t-7f2e7d). Regenerate after new lessons land wiki-primary; install via
+	# `import` inside the boards.surf-thailand.com site block in ~/.config/caddy/Caddyfile
+	# on idc02, then `caddy reload`.
+	#
+	# slug capture accepts the clean /wp/lesson/<slug> form AND the internal
+	# /wp/index.php/lesson/<slug> form — ordering vs the site's clean-URL rewrite
+	# does not matter.
+	@lesson_permalink path_regexp lesson_slug ^/wp/(index\.php/)?lesson/(?<slug>lesson-[0-9a-f]{12})/?$
+	map {re.lesson_slug.slug} {lesson_redirect} {
+		lesson-00750611bace https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Devnest-Host-Assessment
+		lesson-0123c7195a0e https://wiki.h3.gizmo-thailand.com/index.php?title=Education:PolityAI_%E2%80%94_Favorite_Civic-Intelligence_App
+		lesson-01ce25840fd0 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Education-Wiki-Cutover-Runbook
+		lesson-021c1115f64a https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Kk-Mac-Video-Readiness-Package-Inventory
+		lesson-03b1c122702c https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ai-Lane-Delegation
+		lesson-0dbbc42cf1d1 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Kk-Mac-Ollama-Lane
+		lesson-0e26056ed2dd https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada-Nest-Iphone-Webgpu
+		lesson-0fc3f17762aa https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ai-Lane-Delegation-Procedure
+		lesson-1158df12d17e https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Mental_Models_%E2%80%94_The_Unit_Of_Genius
+		lesson-173c159f44a3 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Omen_Storage_Repartition:_Capacity_Gains%2C_Rollback_Risk%2C_And_Verification
+		lesson-17d92da36fa2 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Github-Models-Retired-Copilot-Pro-Landscape
+		lesson-1dfbf4eb9840 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Gemini_API_Key_Inventory_%E2%80%94_Per-Lane_Keys%2C_Tiers_And_Billing_Map
+		lesson-1e0a833ba9a6 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Colab-Gpu-Worker
+		lesson-1e4c0dfd3d5c https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Devnest-Opencode-Web-Sample
+		lesson-1f77c851401e https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Lesson-Polish-Procedure
+		lesson-1fa6858c7a4d https://wiki.h3.gizmo-thailand.com/index.php?title=Education:AI_Short-Documentary_Pipeline_%E2%80%94_Idea_To_Final_Cut
+		lesson-1fcb6a9bee5d https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Repo-Choice-Decision-Policy
+		lesson-263eef1b54f3 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Pattern-Match-Coding
+		lesson-299755d6d6fa https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada-Nest_Doc-Pilot_Rough_Cut_V1_Retrospective
+		lesson-2d0b2c9e8b5b https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ai-Workforce-Eval
+		lesson-2f962413593c https://wiki.h3.gizmo-thailand.com/index.php?title=Education:NCM_Plus_JEV_Plus_Nest_Benchmark
+		lesson-30dfafda7e23 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Chaba-Line-Architecture
+		lesson-31699555790b https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Trade-Data-Sources
+		lesson-3374bd94986e https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Devnest-Capacity-Aware-Dispatch
+		lesson-33e213efcf13 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Self-Hosted-Llm-Inference-Homelab
+		lesson-36d0ad2a2900 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Collection-scoped_Vector_Search_%E2%80%94_The_35x_BGE_Shadow_Speedup
+		lesson-373f8c0c816e https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Jev_For_Coding_%E2%80%94_The_Verifier%2Fjudge_Layer
+		lesson-37b6ef0a2561 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Kornia_For_Gaussian_Splat_Capture_Evaluation
+		lesson-384a0f4fe5f6 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:AI_Video_Quality_Architecture:_Story%2C_Assets%2C_Controls%2C_Scenes%2C_And_QC
+		lesson-395598f2d76d https://wiki.h3.gizmo-thailand.com/index.php?title=Education:SSOT_And_WordPress_Lesson_CPT_Relationship
+		lesson-398b702f3770 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Embedding_Space_Eval:_Gemini-Embedding-2_Vs_Nomic_%E2%80%94_Verdict_And_Method
+		lesson-3b536d0c6b2f https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Devnest-News-Pageforms-Workflow
+		lesson-4375871f0c42 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Chaba_Colab_Pro_GPU_Setup_%E2%80%94_NCM_%26_Batch_Jobs
+		lesson-44137fcc03a8 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Video-Queue-Claim-Lifecycle-Procedure
+		lesson-4865e5f26c60 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada_Lanes_%E2%80%94_Outbound_Delivery_Surfaces_%28TG%2FLINE%2FHA%2Fwebchat%2Fvcast%29
+		lesson-48e4a2fba780 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Rclone_Vs_Drive_REST_API_%E2%80%94_Storage_Transport_Choice
+		lesson-4a2b4b5c60f8 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada-Lesson-Tool-Smoke
+		lesson-51569f4faa8f https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Next-Concept_Modeling_%28NCM%29_%E2%80%94_Parallel_Coarse-To-Fine_Text_Generation
+		lesson-549066365c71 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Telegram_And_LINE_Messenger_Control_Planes
+		lesson-57b4db08c3a2 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada-Nest-Golden-Hour-Catch
+		lesson-59eee13a46b6 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Local_Audio_Runtimes_%E2%80%94_Single-Binary_STT%2FTTS_Landscape_%28Phonon-2%2C_Audio.cpp%2C_Sherpa-Onnx%29
+		lesson-5f11787309ee https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada-Pi-Pwa_%E2%80%94_The_Member%2Fguest_Ada_Backend
+		lesson-5fcc4a0a6015 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Devnest-Layered-Reports
+		lesson-601ae55c3bba https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada-Nest-Tts-Eval
+		lesson-6a1eb873afca https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada_Nest_%E2%80%94_Cost_And_Privacy_Gating
+		lesson-6c1f4ec69aa2 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Gaussian_Splat_Image-Set_Evaluation_And_Background_Masking
+		lesson-6f7d676186f6 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Clevious-Vs-Contabo-Vps
+		lesson-7512e0146ad5 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:OpenCode_For_Bounded_Standard_Procedures
+		lesson-75f15ceb5c18 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Gaussian_Splat_Training_On_KK_Mac_Apple_Silicon
+		lesson-78d39e02d2fd https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Local-Voice-Full-Landscape
+		lesson-792a931a869d https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Using_Free_Gemini_From_Anywhere
+		lesson-7988868998ad https://wiki.h3.gizmo-thailand.com/index.php?title=Education:3d-Models-From-Map-Data
+		lesson-7a6008c91bfd https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Trade-Signals-Backtest
+		lesson-7d5485d750c0 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:OpenCode_As_A_DevNest_Coding_Lane
+		lesson-7f41f956e119 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Voice-600ms-Turn-Taking
+		lesson-8102ea768518 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Github-Pages-As-News-Publishing-System
+		lesson-8633440a0c45 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada-Nest-Golden-Hour-Catch-Review-Cut
+		lesson-89c3c98aecb3 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada_Nest_%E2%80%94_Corpus_And_Speaker_Identity
+		lesson-8a595342ffa9 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Recursive_Flint_For_Chaba_Agent_Cascades
+		lesson-8afd171c8dd5 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Groq-Free-Tier-Fit
+		lesson-8b0f5fd70485 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Household_Persona_Naming_Convention
+		lesson-8d451125b029 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Devnest-Devin-Replay-Benchmark
+		lesson-9024b9ffa2ce https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Telegram_Voice_Stt_Backends_Qwen_Vs_Gemini
+		lesson-9091f396bb74 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Education-Manager-Benchmark
+		lesson-9109800579c2 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Grok_%28xAI%29_Vs_Gemini_For_Our_Lanes_%E2%80%94_Pricing_Cheat-Sheet
+		lesson-917eb0e3a423 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Using_Ada_As_A_Development_Control_Plane_With_Node-RED%2C_OpenCode%2C_Cline%2C_And_DevNest
+		lesson-91c9501b4ba5 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:OpenCode_Web_Access_And_Cline_Test_Lane
+		lesson-91d988129256 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Devnest-Kk-Mac-Overnight-Fallback
+		lesson-9559d7a3e16e https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Thai_Voice_Cloning_%E2%80%94_Bench_%2B_Blind_Listen
+		lesson-95610f8e4c00 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada-Nest_Doc-Pilot_V2_Follow-Up
+		lesson-97fab8cdef0a https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Pdf-Panel-Crop-Animation-Procedure
+		lesson-992a59a51efa https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Gemini_Embedding_Vs_Nomic_%E2%80%94_Quality%2C_Cost%2C_Latency%2C_Space_Lock-In_%2B_Reading_Paid_Rate_Limits
+		lesson-99edeab4a986 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada-Nest_Drive-Store_Design
+		lesson-9bc73936498c https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada_Nest_%E2%80%94_NCM_Report
+		lesson-9bd04e3d57ec https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ai-Image-Quality-Ladder-Upscaling-Restoration
+		lesson-9f0e2e9c9fc3 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Trade-Architecture
+		lesson-a6431bf5ce42 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Mcp-Structured-Files-Tools
+		lesson-ad209dd0ef19 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Jevteam-Jevnest-Kk-Mac-Capacity-Procedure
+		lesson-af0d0f5afc28 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Trade-Gold-Thb
+		lesson-af5f57a1b73b https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Devnest-Model-Cache
+		lesson-b15cd9f285f6 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:AI_Model_Efficiency_And_Morning_News_Procedure
+		lesson-b1ae05d0856f https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Jack%27s_Isolated_Podman_OpenCode_IDE
+		lesson-b22f053b4f18 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Gaussian_Splatting_For_Ada_Nest_Video_Generation
+		lesson-b41cf57e2899 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Cheap-Agent-Cascade
+		lesson-b45ff3156418 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:LLM_Caching_For_Agent_Loops_%E2%80%94_What_Helps%2C_What_Doesn%27t
+		lesson-b6a057d429d5 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:KK-Mac_Video_Rendering:_One-Cut_Proof_To_Reviewed_Edit
+		lesson-b8e17de59152 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Mcp-Fleet-Audit-Procedure
+		lesson-b9ab7c03e1d3 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada_Nest_%E2%80%94_Gate_Cascades_And_Adaptive_Depth
+		lesson-b9ece3f3e140 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Devnest-Jules-Lane
+		lesson-ba44b7fd57e7 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada_Nest_%E2%80%94_Architecture_Map
+		lesson-bab732f3fa0b https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Vps-Fleet-Placement-And-Providers
+		lesson-bf6ce090216d https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Cline_Kanban_Vs_WordPress_Board_Apps
+		lesson-c0dba8521398 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada-Nest-Video
+		lesson-c1f2f06ac5ac https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Tg-Mn-Ha-Setup
+		lesson-c21650c0efda https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Claude-Fable-5-1
+		lesson-c5d028344307 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada_Nest_%E2%80%94_The_Model_Shelf
+		lesson-c81fa66280af https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada-Dev-Gap-Model-Vs-Harness
+		lesson-cdf16adca87b https://wiki.h3.gizmo-thailand.com/index.php?title=Education:MacBook_SMC_Reset_%E2%80%94_CPU_Throttle_Latch_%2F_Post-Battery-Swap_Fix
+		lesson-cec1225f6869 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:DevNest_Voice_Readiness_And_Telegram_Group_Policy
+		lesson-cfe5df8fea0c https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Kk-Video-Page-Selection-Render-Gate
+		lesson-d06f878368fb https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Embedding_Migration_Economics_%E2%80%94_Translate-First_Cost%2C_Free_Re-Embed_Time%2C_And_How_To_Benchmark_Recall_Properly
+		lesson-d495eb326d86 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Cloning_My_Voice_%E2%80%94_Corpus%2C_Lanes%2C_And_Gates
+		lesson-d5f4ea8e2f2d https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Devnest-Continuous-Improvement-Standard
+		lesson-dd11e3146f15 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Node-Red-Devnest-Visual-Map
+		lesson-dd409f633687 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:KK_To_DevNest_Short-Video_Project_Procedure
+		lesson-ded440378159 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Video-History-Data-Management-Procedure
+		lesson-df2515c1a5fd https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Speed-Probe
+		lesson-dfdb9fbd8d95 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Mddb-Local-Embedding-Cutover-Status
+		lesson-dffe269a27c5 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada-Nest-Hardware
+		lesson-e0afa84ce953 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:T1-Breakthrough-Paid-Lane
+		lesson-e3ad34a4f969 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Mddb-Topology-Current-And-Original-Plan
+		lesson-e3ca7f942dc9 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Jevnest-Kk-Mac-Capacity-Procedure
+		lesson-e5b8a63af847 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Openmausbot-Assessment
+		lesson-e6dd80bb9a87 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Thai_Voice-Dub_Video_Catalog_%E2%80%94_Playable_Links
+		lesson-e7eb7afd1278 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Voice-Sample_Corpus_%E2%80%94_TG_Voice_Notes_%2B_STT_Benchmark
+		lesson-e997ed032520 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Platform-Nodebb-Vs-Wordpress
+		lesson-ea45a24731fc https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Programming-Language-Selection-And-Go-Ai
+		lesson-eaf7a735623e https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Rika-Rk600-Michael-Site
+		lesson-edde193739f5 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada_Agent_Lanes_And_OpenCode_MCP_Plugins
+		lesson-f16f13e54382 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Sacred_Father_Storyboard_And_Story_Flow
+		lesson-f3fb77621c5a https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Jack-Llm-Stack-Agent-Evaluation
+		lesson-f429ea4f886c https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Trade-Map
+		lesson-f68da2aab485 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Speed-Probe-Lesson
+		lesson-f718fee5f04a https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Local-Voice-Assistants
+		lesson-f9068ebe2181 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:KK-Mac_Local_Inference_For_Household_Bots
+		lesson-fa3704d7af02 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Devnest-News-Watch-Procedure
+		lesson-fb34c14f3a28 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:DevNest_Performance%2C_Caching%2C_Tokenization%2C_And_Parallel_Research
+		lesson-fca335970c52 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ai-Ide-Surfaces
+		lesson-fe9ce7525b69 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Cloud_Object_Storage:_S3_Vs_R2_Vs_B2_%2B_Chaba_Hybrid_Media_Plan
+		lesson-feaeaddd9feb https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Rogue_DHCP_Server_Hunt_On_LAN
+		lesson-ff5781755354 https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Ada-Nest_2026-10-23%2F24_Wrap_%E2%80%94_The_Distributed_Factory_Ledger
+		default https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Index
+	}
+	redir @lesson_permalink {lesson_redirect} permanent
+
+	# the CPT archive index lands on the generated rollup page
+	@lesson_archive path /wp/lesson /wp/lesson/ /wp/index.php/lesson /wp/index.php/lesson/
+	redir @lesson_archive https://wiki.h3.gizmo-thailand.com/index.php?title=Education:Index permanent
+}
+
+mn-ha.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	# MN member node — same-origin Kraut lane surfaces, mirrors kk-ha (2026-10-17).
+	# /ada-ws/michael -> ada-ha-michael (Kraut) PWA backend on idc03 :8003.
+	handle_path /ada-ws/michael/* {
+		rewrite * /apps/ha/ada-michael{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+	# Kraut PWA surfaces for the mn-ha ai dashboard tabs.
+	redir /chatui /chatui/chat.html 308
+	redir /cms /cms/ 308
+	handle_path /chatui* {
+		rewrite * /apps/ha/ada-michael{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+	handle /cms* {
+		rewrite * /apps/ha/ada-michael{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+	handle /api/cms* {
+		rewrite * /apps/ha/ada-michael{uri}
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+	reverse_proxy http://michael-ha.taila0626a.ts.net:8123
+}
+
+cms.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	reverse_proxy http://100.102.134.91:8010
+}
+# ---- OPS-0725 ph1: tailnet service front (2026-10-16) ----
+# Stable internal front door so consumers stop hardcoding
+# tony-dell.taila0626a.ts.net (152 refs today). Upstreams flip HERE during
+# the dell migration (docs/kb/host-migration-tony-dell.md); consumers
+# repoint once to idc02.taila0626a.ts.net and never move again.
+#
+# Two surfaces:
+#   :8088 — loopback-only; `tailscale serve` fronts it at
+#           https://idc02.taila0626a.ts.net:443 (real cert). Wholesale
+#           passthrough of the dell web-stack URL space (/apps/*, /api/*).
+#           Per-service `handle` blocks get added above this as services
+#           scatter (board-api -> idc03, cams -> omen, ...).
+#   shadow ports — bound to the tailnet IP only, SAME port numbers as dell
+#           so consumers change just the hostname (http on wireguard is
+#           already encrypted; upstreams stay https). 8123=tony-ha,
+#           8124=tony-test, 8125=ada-ha, 8444/8446=serve mounts
+#           (:9005/:9101), 9230=input-bridge, 3002=monitoring-dashboard.
+
+http://:8088 {
+	bind 127.0.0.1
+	# board-api migrated to idc03 2026-10-16 (OPS-0725 ph2) — same guard
+	# shape as dell web: writes need a tailnet identity header
+	handle /apps/board-api {
+		redir * /apps/board-api/ 308
+	}
+	handle_path /apps/board-api/* {
+		@anon_write_board-api {
+			not method GET HEAD
+			not header Tailscale-User-Login *
+		}
+		respond @anon_write_board-api "forbidden: board-api writes need a tailnet identity" 403
+		reverse_proxy https://idc03.taila0626a.ts.net:10000 {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+	reverse_proxy http://127.0.0.1:8099 {
+		header_up Host idc02-web-origin
+	}
+}
+
+http://:8123 {
+	bind 100.123.163.11
+	reverse_proxy https://tony-omen.taila0626a.ts.net:8123 {
+		header_up Host tony-omen.taila0626a.ts.net
+	}
+}
+
+http://:8125 {
+	bind 100.123.163.11
+	reverse_proxy https://tony-omen.taila0626a.ts.net:8125 {
+		header_up Host tony-omen.taila0626a.ts.net
+	}
+}
+
+http://:8444 {
+	bind 100.123.163.11
+	reverse_proxy https://tony-omen.taila0626a.ts.net:8444 {
+		header_up Host tony-omen.taila0626a.ts.net
+	}
+}
+
+http://:8446 {
+	bind 100.123.163.11
+	# mcp-debug-sse retired with dell evacuation 2026-10-20 — no live
+	# :9101 backend anywhere (mn01 mcp-link-monitor is outbound-only)
+	respond "mcp-debug-sse retired — see OPS-0725" 503
+}
+
+http://:9230 {
+	bind 100.123.163.11
+	# input-bridge on idc03 :3010 (INPUT_BRIDGE_PORT) — dell shadow retired
+	reverse_proxy http://idc03.taila0626a.ts.net:3010
+}
+
+http://:3002 {
+	bind 100.123.163.11
+	reverse_proxy http://127.0.0.1:3002
+}
+
+# status-data-api — migrated from tony-dell 2026-10-17 (OPS-0725 ph3); loopback service, tailnet shadow
+http://:8000 {
+	bind 100.123.163.11
+	reverse_proxy http://127.0.0.1:8000
+}
+
+# chaba-report-api — migrated from tony-dell 2026-10-17 (OPS-0725 ph3)
+http://:8792 {
+	bind 100.123.163.11
+	reverse_proxy http://127.0.0.1:8792
+}
+
+
+# 2026-11-24: retired opencode-jack / ada-code / opencode-ada public routes.
+# Backends (jack-enroll :8377, ada-code-enroll :8378) were retired along with
+# their quadlets; the Caddyfile backup is Caddyfile.bak-retired-opencode-20261124.
+
+# OpenChamber (ada-ocb) — Cloudflare Access at edge (opencode-ada app AUD).
+# 2026-11-18: upstream moved to the local pane (migrated tony-dell -> idc02,
+# card openchamber-migrate-tony-dell-to-idc02). OpenChamber binds
+# 127.0.0.1:3000 on this host; dell's tailnet :8443 remains the soak fallback.
+ada-ocb.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	reverse_proxy http://127.0.0.1:3000 {
+		header_up Host {http.request.host}
+		header_up Origin {http.request.header.Origin}
+	}
+}
+
+# Netdata parent dashboard — tony-omen docker netdata :19999 over tailnet (added 2026-11-18)
+netdata.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	reverse_proxy http://100.75.102.88:19999
+}
+
+# wiki + wiki-internal — shared MediaWiki on the Plesk node (103.99.11.249).
+# ssl=strict migration 2026-11-24: Plesk LE cert covers only *.h3.gizmo-
+# thailand.com, so TLS terminates here on the LE wildcard and proxies to the
+# canonical gizmo vhost (valid upstream cert). Host header preserved so
+# MediaWiki keeps serving the surf-thailand hostnames exactly as CF did.
+wiki.surf-thailand.com, wiki-internal.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	reverse_proxy https://wiki.h3.gizmo-thailand.com {
+		header_up Host {host}
+		transport http {
+			tls_server_name wiki.h3.gizmo-thailand.com
+			# same systemd-resolved bypass as status/boards h3 upstreams
+			resolvers 1.1.1.1 8.8.8.8
+		}
+	}
+}

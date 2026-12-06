@@ -1,0 +1,34 @@
+id: weaviate-idc02-codify
+title: Codify weaviate service on idc02 — quadlet/unit + image pin + stale ssot.services.yml repoint
+column: review
+updated: 2026-12-06 15:49
+priority: medium
+spec: 'Gap found 2026-12-06 (same hand-installed-drift class as runner-cap/embed-pool): weaviate.service on idc02
+  is a HAND-WRITTEN user unit running podman run directly — no quadlet in ~/.config/containers/systemd/, image semitechnologies/weaviate:latest
+  unpinned, data volume ~/.config/containers/weaviate/data undeclared for backup. Meanwhile docs/ssot/infrastructure/ssot.services.yml
+  still says host=tony-dell, caddy_upstream=100.68.142.13:8084, yomi-api WEAVIATE_URL->dell — all stale since the
+  2026-10-19 OPS-0725 move to idc02 (100.123.163.11:8084). Ansible coverage today = health-regex only (audit-fleet-services,
+  timer-health-converge, emergency-brake datastore class); NO converge playbook owns the unit. Tasks: (a) decide
+  quadlet vs rendered unit — quadlet is the declared pattern in ssot.services.yml, migrate the hand unit to ~/.config/containers/systemd/weaviate.container
+  (pin image tag/digest, keep tailnet bind 100.123.163.11:8084, review AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED —
+  tailnet-only probably deliberate, verify); (b) repoint ssot.services.yml weaviate entry to idc02 reality (host,
+  host_port, caddy_upstream, yomi-api URL, quadlet paths, backup tier for data_volume); (c) check consumers of stale
+  dell URL (ssot.routes.yml, ssot.health.*, yomi-api env) and repoint; (d) declare in converge-check CONVERGES/DIGEST
+  list; (e) verify: podman ps healthy, /v1/schema returns YomiMessage+SSOTDocument+GeminiTest, weaviate-index timer
+  still green. Related: OPS-1863 (weaviate-embedding governance weights, doing), MEM-1881 embed-pool Phase-2 backlog.'
+ref: OPS-1892
+comms:
+- at: 2026-12-06 15:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 15:49
+  from: devin
+  text: 'DONE in-session 2026-12-06 (commits through dbe48dc1c78). Quadlet ansible/files/idc02/containers/weaviate.container
+    (pinned weaviate:1.40.1, was :latest) deployed via new ansible/playbooks/weaviate-converge.yml --limit idc02
+    -e weaviate_apply=true: legacy hand unit stopped, file moved to ~/.config/containers/weaviate/legacy-unit-backup/,
+    stale wants symlink removed, quadlet-generated weaviate.service active + in default.target deps (generated units
+    self-enable via [Install]). Data intact: schema'
+- at: 2026-12-06 15:49
+  from: devin
+  text: moved backlog -> review
+review_kind: verify

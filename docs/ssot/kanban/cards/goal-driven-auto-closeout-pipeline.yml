@@ -1,0 +1,119 @@
+id: goal-driven-auto-closeout-pipeline
+title: 'goal-driven auto-closeout: card goal+verify -> dispatch -> merge -> batched deploy -> verified auto-close'
+column: done
+updated: 2026-12-06 16:19
+brief: 'Tony 2026-12-06: set the goal beforehand; on finish auto-deploy + auto-close with verification; consolidate
+  deployment jobs for efficiency.'
+priority: high
+tags:
+- dispatch
+- board-api
+- automation
+- architecture
+spec: 'DESIGN: extend the dispatch contract so a card carries a structured goal and the pipeline closes itself.
+
+
+  1) CARD SCHEMA: add optional ''verify:'' block — machine-checkable done-condition (health_url expect=200 | cmd+expect
+  | file_exists | ssot_check). Prose spec stays for humans; verify: is what closeout runs. board-api validates the
+  shape.
+
+  2) AUTO-CLOSEOUT: when a dispatch PR merges AND verify: passes (run from the exec checkout post-repo-sync), board-api
+  moves card doing->done with comms citing the verification evidence. Verify fail -> card to review with the failing
+  check, never silent done. This replaces agent-asserted close for dispatch cards.
+
+  3) DEPLOY-BATCH: new ssot.jobs.yml job ''deploy-window'' (e.g. every 2h or on-merge-quiet 5min): collects cards
+  whose verify: needs a deploy step, runs ONE render-jobs --install + converge per affected host instead of per-card
+  deploys. Consolidates restarts, reduces kanban-commit/repo-sync races.
+
+  4) SAFETY: auto-close only for lanes declared auto_close_ok (free_lane default); prod/destructive/spend cards
+  still require human gate — same class boundaries as OPS-1726/emergency-brake. Verify commands run read-only or
+  --check first.
+
+
+  Phases: (a) verify: schema + board-api validation, (b) auto-closeout for free_lane dispatch cards, (c) deploy-window
+  batching. Each phase independently shippable. Builds on: dispatch_task.py, board-api do_create/do_action, render-jobs.py,
+  converge-check.py, card-union merge driver.'
+ref: OPS-1893
+comms:
+- at: 2026-12-06 15:47
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-06 15:47
+  from: chaba
+  text: classified as devin (fallback conf 0.42)
+- at: 2026-12-06 15:47
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 15:47
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.28 > 0.7)'
+- at: 2026-12-06 15:47
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.95 > 1.5)'
+- at: 2026-12-06 15:47
+  from: mn01
+  text: claimed
+- at: 2026-12-06 15:48
+  from: chaba
+  text: started devin-task-20261206-154816-design-extend-the-dispatch-con on mn01 (dispatch)
+- at: 2026-12-06 15:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): render-jobs.py --install is LOCAL-ONLY (writes ~/.config/systemd/user of the
+    hos; The correct output of a duplicate dispatch is itself a demonstration of the stan; [idc03-load-gate-and-sampler-check]
+    DONE. Check1: gate NOT bypassed — idc03 runn; idc02''s kanban-dispatch.service was a linked unit running a stale
+    scripts/-only ; mn01 lacks pytest entirely — dispatch merges originating there fail-closed at th; [idc03-load-gate-and-sampler-check]
+    primer injected 8 lesson('
+- at: 2026-12-06 16:04
+  from: devin
+  text: 'design settled: verify: gains a structured form (checks[] in goals grammar + ssot-check kind + deploy_hosts)
+    alongside the legacy prose string; verify-closeout job runs checks from exec checkout post-merge and closes
+    via new board-api /verify-close door; merge-sweep holds verify-cards in review instead of auto-closing; deploy-window
+    batches render-jobs --install per host. Implementing all three phases now.'
+- at: 2026-12-06 16:17
+  from: devin
+  text: 'DONE — all 3 phases implemented in commit 66f4619b0f5 (+ outcome doc 8f3df8e7ef9, branch dispatch/20261206-154816-design-extend-the-dispatch-con,
+    not pushed). (a) verify: structured block {checks:[{id,check}],deploy_hosts} in goals grammar + new ssot-check
+    kind; prose scalar untouched (lifecycle gate owns it); board-api validates at /card. (b) verify-closeout.py
+    (idc03 15min) runs checks from exec checkout post-sync -> POST /verify-close; board-api re-checks lane/recoverability/request
+    gates und'
+- at: 2026-12-06 16:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-154816-design-extend-the-dispatch-con no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 16:18
+  from: chaba
+  text: 'merge-sweep: merged 9408ece1 (dispatch/20261206-154816-design-extend-the-dispatch-con from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-154816-design-extend-the-dispatch-con.md)
+    — auto-closed'
+- at: 2026-12-06 16:18
+  from: local
+  text: 'pub milestone: card verified: goal-driven-auto-closeout-pipeline on idc03 — merged 9408ece1 (dispatch/20261206-154816-design-extend-the-dispatch-con
+    from mn01) -> origin/master — verified — auto-c — merged 9408ece1 (dispatch/20261206-154816-design-extend-the-dispatch-con
+    from mn01) -> origin/master — verified — auto-closed [evt-c4fa2a368aa1f9d9]'
+- at: 2026-12-06 16:18
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-154816-design-extend-the-dispatch-con,
+    branch dispatch/20261206-154816-design-extend-the-dispatch-con on mn01'
+- at: 2026-12-06 16:19
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 16:19
+  from: chaba
+  text: banked 307 outcome lesson(s) → devin-handoff bank
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 16:18
+  verified: true
+claim:
+  since: 2026-12-06 15:47
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 16:18
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-154816-design-extend-the-dispatch-con.md
