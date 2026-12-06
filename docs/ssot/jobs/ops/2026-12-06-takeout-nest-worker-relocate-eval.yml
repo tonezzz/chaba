@@ -1,0 +1,103 @@
+title: takeout-nest-worker relocation evaluation (OPS-1878)
+subtitle: Card takeout-nest-worker-relocate-eval — read-only audit + recommendation
+date: 2026-12-06
+card: takeout-nest-worker-relocate-eval
+
+summary: |
+  takeout-nest-worker is fully queue-driven over the rclone remote
+  gdrive:takeout-nest — NO idc02-local inputs exist, so the work is
+  movable by design. In fact the relocation the card asks about has
+  already happened organically: identical transient
+  takeout-nest-worker.service while-loops have been running on ALL FIVE
+  eligible hosts (idc02, idc03, con01, tony-dell, tony-omen) since
+  2026-12-04 ~18:48 +07, draining the same pack queue with
+  first-writer-wins claims. idc02 is just one of five workers; dropping
+  it loses ~20% of fleet throughput, not the pipeline.
+
+  Consumer audit (spec item 1+2):
+  - Worker: scripts/ada/nest-worker.py --remote gdrive:takeout-nest --once
+    (repo path %h/CascadeProjects/chaba on each host — script only;
+    pack code is fetched per-pack from gdrive:takeout-nest/tools/).
+  - Inputs: gdrive:takeout-nest/packs/<name>/ (pack.yml, fetched
+    tools/*.py, index/ shards, catalog/known-hashes.txt) and source
+    zips at gdrive:Takeout — all remote. Local materialization only in
+    WORKDIR ~/.cache/nest-worker (pack sync + per-pack scratch).
+  - Secrets: ~/.config/secrets/gemini-api-key.env (GEMINI_API_KEY /
+    GEMINI_BASE_URL / GEMINI_MODEL) — required ONLY by cls-* classify
+    packs (tools/classify.py); idx/med/bnd packs need none. Present on
+    all 5 hosts (verified 2026-12-06).
+  - MDDB: none. board-api: none. No host-pinned paths anywhere in
+    pack.yml specs (needs.disk_gb is the only host gate, self-evaluated).
+  - Outputs: pack dir write-back + publish: prefixes + manifest/*.json +
+    queue/packs-index/ events — all on the gdrive store; local
+    status.json in WORKDIR only.
+
+  Resource check (spec item 3), measured 2026-12-06 ~14:11 +07:
+  - idc02:  4c, load ~9.5-10.8 (load/core ~2.4-2.7, over the 1.5 gate),
+            15G RAM / 6G avail, 34G disk free, nest-worker cache 60G.
+            Worker itself light when not claiming (~230MB RSS).
+  - idc03:  4c, load ~5.6-6.2, 3G RAM avail (tightest RAM), 82G free.
+  - con01:  8c, load ~6.5-9.4 — elevated partly BY its own takeout
+            classify packs (4 concurrent classify.py, ~13G scratch
+            each, 9G peak worker mem), 23G RAM / 17G avail,
+            51G disk free — tightest disk relative to need.
+  - tony-dell: 8c, load ~1.5-1.9 (load/core ~0.2, most CPU headroom),
+            14G RAM / 5G avail, 24G disk free — tightest absolute disk.
+  - tony-omen: worker present, gemini key + repo OK (not measured).
+
+  Recommendation: con01 over tony-dell — but only marginally, and the
+  real answer is NO single-host relocation: keep the fleet-wide design.
+  con01 has the RAM (17G avail) for classify/bundle packs; its 51G free
+  disk is adequate but watch scratch-cls-* residue (classify.py
+  rmtrees per-run cls-* dirs on success; the 4x13G scratch-cls-Archive
+  dirs are LIVE concurrent runs, not leaks). tony-dell's 24G free disk
+  is below the declared needs of bnd-* packs (disk_gb: 20) once OS +
+  other consumers are counted — it would self-gate often. Dropping
+  idc02 is the right move purely because idc02 is the most overloaded
+  host (4c at load/core ~2.5); its worker contributes little when idle
+  but competes during drain passes.
+
+  Caveat found: pack.yml needs.disk_gb UNDERSTATES real usage —
+  cls-Archive declares disk_gb: 12 but each concurrent attempt
+  materializes ~13G scratch, and 4 attempts ran concurrently on con01
+  (52G total). The gate counts free disk once per claim; concurrent
+  same-pack claims can oversubscribe. Worth a follow-up card (see
+  comms), not a blocker.
+
+migration_status: |
+  Spec item 4 is BLOCKED on an unmerged branch, not on mobility.
+  The codified declarations — 5x `takeout-nest-pack-worker` entries
+  (id: takeout-nest-pack-worker, host: idc02|idc03|con01|tony_dell|
+  tony_omen, every: 1m, timeout: infinity, exec nest-worker.py
+  --remote gdrive:takeout-nest --once) — exist ONLY on dispatch branch
+  dispatch/20261206-112009-follow-up-to-ops-1732-process- (commits
+  722f9cd5365 + checkpoint 828d9f1bb59, card
+  takeout-nest-future-import-hardening). origin/master (this worktree's
+  base) has NO takeout entries in ssot.jobs.yml, so render-jobs cannot
+  run here, and installing timers now would create unit drift against
+  SSOT plus double-run beside the live transient loops.
+
+  Correct sequence once that branch merges:
+    1. python3 scripts/render-jobs.py --host <h> --install for each of
+       idc02 idc03 con01 tony_dell tony_omen (renders
+       takeout-nest-pack-worker.timer/.service from the exec checkout).
+    2. On each host: systemctl --user disable --now
+       takeout-nest-worker.service  (retires the transient while-loop;
+       the timer's --once + OnUnitActiveSec=1m preserves cadence).
+    3. Verify: systemctl --user list-timers takeout-nest-pack-worker.timer
+       + journalctl --user -u takeout-nest-pack-worker.service first
+       pass; queue/packs-index events keep flowing on gdrive.
+    4. If idc02 load must drop NOW (before merge): the safe manual step
+       is `systemctl --user disable --now takeout-nest-worker.service`
+       on idc02 only — the other 4 transient workers keep draining the
+       queue; nothing else depends on idc02-local state. This is a
+       service change on a prod host → left for operator/next dispatch,
+       not done in this verify_only run.
+
+verify: |
+  - ssh <host> 'systemctl --user list-units | grep takeout' shows the
+    transient service on all 5 hosts (checked 2026-12-06).
+  - rclone lsf gdrive:takeout-nest/packs/ --dirs-only shows idx/med/cls/
+    bnd pack dirs; cls-Archive claimed+running on con01 (live ps).
+  - scripts/ada/nest-worker.py: claims via claim/ files, requires
+    re-check, needs-fit via caps() — no host-local input paths.
