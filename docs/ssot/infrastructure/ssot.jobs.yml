@@ -1046,6 +1046,45 @@ jobs:
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/retry-storm-watch.py --checks cpu,logs
   note: 'card ops-retry-storm-detection — container checks only; MDDB
     queue leg runs on idc03 where the leader lives.'
+- id: embed-upstream-watch
+  name: Embed-pool per-upstream watch (wins flatline / slow / dead-while-reachable -> inbox)
+  host: idc03
+  dispatch: systemd
+  every: 15min
+  persistent: true
+  timeout: 2m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/embed-upstream-watch.py
+  env:
+    EMBED_SHIM_HEALTH_URL: http://100.102.134.91:11436/health
+  note: 'card embed-upstream-health-watch (MEM-1887) — per-PRIMARY-upstream
+    probe of embed-pool-shim /health: wins==0 over the sample window
+    (traffic-floored), last_ms > 3x primary median, dead==true while the
+    host still accepts TCP (ollama up but embeds failing = GPU/driver
+    regression signature, OPS-1882 class). Deferred overflow legs are
+    excluded by design. Findings -> deduped board-api /inbox 12h per
+    condition, never Telegram; exit 0 on completed check (OPS-0581).
+    State ~/.local/state/embed-upstream-watch.json. All thresholds env-
+    tunable (EMBED_WATCH_*) for MEM-1881 capacity work. Trail doc
+    docs/ssot/jobs/monitoring/2026-12-06-embed-upstream-health-watch.yml.'
+- id: nvidia-driver-drift
+  name: NVIDIA driver drift check (kernel module vs userspace + reboot-required -> inbox)
+  host: tony_omen
+  dispatch: systemd
+  every: 30min
+  persistent: true
+  timeout: 2m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nvidia-driver-drift.py
+  note: 'card embed-upstream-health-watch (MEM-1887) — OPS-1882 class:
+    userspace nvidia 595.112 vs loaded kernel module 595.99 silently
+    killed NVML for days while CUDA kept working. Compares
+    /proc/driver/nvidia/version module vs modal dpkg userspace version,
+    flags userspace split (partial upgrade), module-not-loaded, and
+    /var/run/reboot-required pending with nvidia/kernel packages.
+    nvidia-smi probe is detail-only (its NVML error is quoted into the
+    alert). Findings -> deduped board-api /inbox 24h per condition;
+    exit 0 on completed check. Fleet-safe: exits silently on hosts with
+    no nvidia driver. State ~/.local/state/nvidia-driver-drift.json.
+    Trail doc docs/ssot/jobs/monitoring/2026-12-06-embed-upstream-health-watch.yml.'
 - id: job-health-sweep
   name: Declared-job health sweep (journal consecutive-failures + dead timers -> board card)
   host: con01
