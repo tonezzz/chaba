@@ -1,7 +1,7 @@
 id: mddb-add-content-md-silent-empty
 title: MDDB /add accepts content_md but stores empty doc with HTTP 200
-column: backlog
-updated: 2026-12-06 19:43
+column: done
+updated: 2026-12-06 19:55
 priority: medium
 spec: 'Observed 2026-12-05/06 while filing gold lessons: POST /add with content_md (instead of the correct content
   field) returns 200 but stores an empty/tiny document — no error, silent data loss. Should either accept+map content_md
@@ -47,9 +47,21 @@ comms:
 - at: 2026-12-06 19:43
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 19:55
+  from: devin
+  text: 'MEM-1904 FIXED + DEPLOYED fleet-wide.
+
+
+    CODE: tonezzz/mddb branch fix/content-md-alias-mem1904 @ f4c064f5, based on the REAL deploy branch upgrade/2.19.14
+    (the earlier PR #1 targeted stale fork/main — merged there harmlessly, ported properly here). Port differs from
+    the first cut: 2.19.14 refactored handlers (docWrite/updateRequest/rawField), so the alias lives in new services/mddbd/content_md_alias.go
+    helpers wired into handleAdd, handleAddBatch, handleIngest, updateRequest. Semantics: contentMd'
+- at: 2026-12-06 19:55
+  from: devin
+  text: closed by devin
 action:
   type: dispatch
-  status: queued
+  status: done
   lane: devin
   lane_source: fallback
 claim: {}
