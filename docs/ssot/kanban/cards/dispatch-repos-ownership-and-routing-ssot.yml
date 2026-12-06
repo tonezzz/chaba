@@ -1,6 +1,6 @@
 id: dispatch-repos-ownership-and-routing-ssot
 title: Add repo ownership/domain metadata to dispatch-repos.conf / dispatch_repos.py for backlog-spec-enrich
-column: backlog
+column: doing
 updated: 2026-12-06 12:41
 priority: medium
 spec: 'Goal: Eliminate ambiguous ''which repo to use?'' decision requests from backlog-spec-enrich by adding repo
@@ -11,11 +11,11 @@ spec: 'Goal: Eliminate ambiguous ''which repo to use?'' decision requests from b
   repo-domain map with unit tests passing via pytest, and repos.conf sync is verified.'
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-01 21:43
     dirty: 6
@@ -27,6 +27,7 @@ action:
     failed_noted: 2026-12-06 10:18
   repo: chaba
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=0'
+  runner: mn01
 comms:
 - at: 2026-12-01 21:00
   from: chaba
@@ -250,9 +251,12 @@ comms:
   from: chaba
   text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
     — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-06 12:41
+  from: mn01
+  text: claimed
 ref: KNB-1606
 claim:
-  since: 2026-12-05 16:32
+  since: 2026-12-06 12:41
 review_kind: verify
 requests:
 - id: merge-conflict
