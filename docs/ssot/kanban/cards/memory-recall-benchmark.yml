@@ -1,7 +1,7 @@
 id: memory-recall-benchmark
 title: Memory recall efficiency benchmark (layered + distilled)
 column: backlog
-updated: 2026-12-06 12:07
+updated: 2026-12-06 13:20
 brief: 'Evidence harness for recall efficiency across Chaba L0-L3 + distilled notes: golden Q->pointer set, per-layer
   ablations, token/latency/stale metrics, weekly rollup feeding the repeat-asks register.'
 priority: medium
@@ -53,3 +53,10 @@ comms:
 
     3. L0 budget reallocation: per-section citation is now instrumented - allocate section budgets by measured citation,
     prune never-cited sections (many render 0 char'
+- at: 2026-12-06 13:20
+  from: devin
+  text: 'Held-out tuning done 2026-12-06: 12/6 split (6 domain-stratified heldout cases). Grid k1 x b: flat surface,
+    best 0.333 on tune vs 0.25 for the defaults (a 1-case difference, noise), heldout 0.333 either way. Decision:
+    keep standard defaults k1=1.2 b=0.75 and spend effort on retrieval structure, not parameters. Router arm (L0,
+    L2 only on miss): 0.583 tune / 0.5 heldout; cost 44k chars/case whole-file vs 20.9k with snippet payload ->
+    L2 cost is a snippet-size problem, so return matched chunks, not'
