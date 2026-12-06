@@ -1,7 +1,7 @@
 id: delete-mddb-ops-precompact-20261206-rollback
 title: delete mddb-ops precompact-20261206 rollback (30G) on idc03 — after Sunday stable window
 column: backlog
-updated: 2026-12-06 12:40
+updated: 2026-12-06 12:53
 brief: 'Time-gated deletion of the 30G pre-compaction rollback left by the 2026-12-06 mddb-ops compaction (PR #320
   lane, MEM-1855).'
 priority: medium
@@ -44,3 +44,8 @@ comms:
     lane post-PR#320). It left a second rollback: mddb.db.precompact-1796535195 (3.77G, the 3.5G->3.26G swap). Scope
     expanded: delete BOTH .precompact-* files at the Sunday gate — the 31G 1796531939 AND the 3.77G 1796535195 (~35G
     total reclaim). Same pre-flight checks apply.'
+- at: 2026-12-06 12:53
+  from: devin
+  text: 'UPDATE 12:55: THIRD compaction ran 12:47-12:53 (same dispatch card, verify pass). mddb-ops back active/health=200,
+    mddb.db now 3.14G. Rollback count is now THREE files (~38G total): precompact-1796531939 (31.2G), -1796535195
+    (3.77G), plus the run-3 rollback (~3.3G). Treat as glob: delete ALL mddb.db.precompact-* at the gate.'
