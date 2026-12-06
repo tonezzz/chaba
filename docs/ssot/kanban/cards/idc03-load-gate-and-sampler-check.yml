@@ -1,7 +1,7 @@
 id: idc03-load-gate-and-sampler-check
 title: Verify runner load-gate sheds dispatch claims on saturated hosts + host-loads sampler freshness
 column: doing
-updated: 2026-12-06 12:03
+updated: 2026-12-06 12:19
 brief: idc03 ran load ~20/4cores while dispatches still claimed cards (OPS-1827/1832 ran 11:01) despite runner_max_load_pc=0.7
   in host_vars — check whether the gate works as intended. Also verify chaba-host-loads sampler output is fresh
   (the declared fleet-load surface).
@@ -57,6 +57,10 @@ comms:
     gate was KANBAN_MAX_LOAD_PC default 1.0 (ansible vars never reach it) — wired 0.7 in ssot.jobs.yml + re-rendered
     systemd/generated (also repaired pre-existing cross-host drift; test_render_jobs 35/35 green). Pending: render-jobs
     --host idc03 --install on idc03 to converge '
+- at: 2026-12-06 12:19
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-115835-two-read-only-checks-from-the- no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -65,5 +69,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 12:19
 claim:
   since: 2026-12-06 11:57
