@@ -1,7 +1,7 @@
 id: mddb-21914-fleet-rollout
 title: mddb fleet upgrade 2.18.10-merge -> 2.19.14-merge — staged rollout (Tony GO 2026-12-06)
 column: doing
-updated: 2026-12-06 16:09
+updated: 2026-12-06 16:58
 brief: 'TONY APPROVED GO 2026-12-06 (supersedes manual placeholder mddb-upgrade-21914-rollout). Eval verdict: GO
   staged for replication/stability wins. Full plan in docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md — follow
   it exactly. This is a fleet-wide prod DB upgrade; work in stages, verify each bank before proceeding, stop and
@@ -116,6 +116,13 @@ comms:
     96e9c9f3) so the mixed-version window is clean. Expected one-time cost: fork lsn-persist marker is not upstream
     replmeta format, so follower reports fromLSN=0 -> leader refused tail, full snapshot in progress (~13G over
     tailscale). This also live-tests the open-only snapshot verify'
+- at: 2026-12-06 16:58
+  from: devin
+  text: 'STAGE 3 PASS — idc02 mddb-embed :11028 on 2.19.14-merge. Pre-backup: in-container verify stalled (tx.Check
+    11.8G on HDD, 0 reads in 6min) — pulled consistent staged .tmp to ~/mddb-backups/mddb-embed-pre-2.19.14-20261206-1610.db.gz
+    (gzip -t OK, 2.3G). Probes: health 2.19.14, write 89ms, embed round-trip vector-search hit score 0.80 (bge-m3/flat),
+    queue stats show new fields depth/dropped/retried/wait, pendingEmbeddings 0. Vector index rebuild ran ~35min
+    in background (all algorithms, no allowlist'
 ref: MEM-1884
 claim:
   since: 2026-12-06 14:56
