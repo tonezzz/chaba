@@ -1,0 +1,22 @@
+id: ha-pwa-workbox-cache-cap
+title: HA PWA (tony-ha) workbox file-cache grew to 21G — add cache cap/eviction
+column: backlog
+updated: 2026-12-06 18:48
+priority: high
+tags:
+- capacity
+- pwa
+- chrome
+spec: 'Found 2026-12-06 during tony-dell disk emergency (98%/4.9G free): Chrome Default profile Service Worker CacheStorage
+  for origin tony-ha.surf-thailand.com = 21G in a single workbox file-cache bucket. Deleted manually -> disk recovered
+  to 88%/26G. This WILL regrow — HA frontend workbox caches aggressively (camera media/thumbnails?). OPTIONS: (a)
+  HA-side: configure workbox runtimeCaching maxEntries/maxAgeSeconds for the file-cache route in the HA frontend
+  build or a custom SW; (b) Chrome-side: enterprise policy or periodic cache sweep job (like nest-worker-gc but
+  for Service Worker CacheStorage >N GB or >N days); (c) check if a specific HA integration/card (camera, media-browser)
+  is the actual writer and exclude it. DONE WHEN: cache regrowth bounded — either HA workbox config capped or a
+  sweep job keeps CacheStorage under threshold; verify by du on the origin dir after 7d.'
+ref: HOM-2012
+comms:
+- at: 2026-12-06 18:48
+  from: tony
+  text: card captured via board-api
