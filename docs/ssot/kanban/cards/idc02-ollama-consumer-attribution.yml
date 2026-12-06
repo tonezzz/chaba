@@ -1,6 +1,6 @@
 id: idc02-ollama-consumer-attribution
 title: 'idc02 load: attribute ollama :11434 consumers + embed queue state'
-column: doing
+column: done
 updated: 2026-12-06 14:18
 brief: 'idc02 saturated at load5/core ~3.35 (gate 1.5): llama-server 175% CPU + mddbd 91%. mddb-embed already uses
   remote embed endpoint 100.102.134.91:11436, so local ollama demand comes from elsewhere — identify it before rerouting
@@ -14,7 +14,7 @@ spec: 'Read-only investigation on idc02 (do NOT restart/kill anything): (1) who 
   vs which must stay local. Output: card comms findings + optional follow-up card for the reroute.'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
@@ -23,6 +23,7 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-06 14:18
+  verified: true
 comms:
 - at: 2026-12-06 14:06
   from: chaba
@@ -74,6 +75,20 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261206-140747-read-only-investigation-on-idc no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-06 14:18
+  from: chaba
+  text: 'merge-sweep: merged 6744a7d3 (dispatch/20261206-140747-read-only-investigation-on-idc from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-140747-read-only-investigation-on-idc.md)
+    — auto-closed'
+- at: 2026-12-06 14:18
+  from: local
+  text: 'pub milestone: card verified: idc02-ollama-consumer-attribution on idc03 — merged 6744a7d3 (dispatch/20261206-140747-read-only-investigation-on-idc
+    from con01) -> origin/master — verified — auto- — merged 6744a7d3 (dispatch/20261206-140747-read-only-investigation-on-idc
+    from con01) -> origin/master — verified — auto-closed [evt-de07fa8d833e15b4]'
 ref: OPS-1876
 claim:
   since: 2026-12-06 14:06
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 14:18
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-140747-read-only-investigation-on-idc.md
