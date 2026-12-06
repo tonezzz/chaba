@@ -1,7 +1,7 @@
 id: embed-probe-reindex-self-dos
 title: 'embed-probe reindex trigger self-DoS: gate on real embed health, not /health circuits'
-column: doing
-updated: 2026-12-06 11:45
+column: done
+updated: 2026-12-06 11:46
 brief: '2026-12-06 incident: mddb-embed-probe flapped up->down->up on a transient vector-search HTTP 400, kicked
   mddb-vector-reindex (66 collections / ~242k docs) while embed upstreams were degraded. Sweep flooded remaining
   upstreams (tony-omen ollama saturated by hermes3:8b + openjev CPU + GPU driver mismatch), mddbd hit 87% CPU, idc03
@@ -70,9 +70,19 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261206-111335-root-cause-chain-1-embed-probe no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-06 11:46
+  from: chaba
+  text: 'merge-sweep: merged 4c348ce7 (dispatch/20261206-111335-root-cause-chain-1-embed-probe from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-111335-root-cause-chain-1-embed-probe.md)
+    — auto-closed'
+- at: 2026-12-06 11:46
+  from: local
+  text: 'pub milestone: card verified: embed-probe-reindex-self-dos on idc03 — merged 4c348ce7 (dispatch/20261206-111335-root-cause-chain-1-embed-probe
+    from con01) -> origin/master — verified — auto- — merged 4c348ce7 (dispatch/20261206-111335-root-cause-chain-1-embed-probe
+    from con01) -> origin/master — verified — auto-closed [evt-ee3c0360f2b4b081]'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   runner: con01
@@ -80,5 +90,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-06 11:45
+  verified: true
 claim:
   since: 2026-12-06 11:12
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 11:46
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-111335-root-cause-chain-1-embed-probe.md
