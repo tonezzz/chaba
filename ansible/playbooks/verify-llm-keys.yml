@@ -105,31 +105,44 @@
         out = {}
         if not os.path.isdir(d):
             print(json.dumps(out)); raise SystemExit
-        for fn in sorted(os.listdir(d)):
-            if fn in declared or fn.startswith("."):
-                continue
-            p = os.path.join(d, fn)
-            if not os.path.isfile(p) or os.path.islink(p):
-                continue
-            if ".bak" in fn or fn.endswith((".old", "~", ".orig", ".save")) or "-key-rot" in fn or "-pre-svc" in fn:
-                continue
-            try:
-                txt = open(p, errors="replace").read()
-            except OSError:
-                continue
-            # env-style vars with key-ish names
-            for line in txt.splitlines():
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line:
+        # Subdirectory slots are declared by relative path (e.g.
+        # tony-ha/backend.env). Quarantine/attic/archive dirs are skipped —
+        # they hold retired secrets by design, not codification gaps.
+        def skip_dir(name):
+            return (name.startswith(".") or name.startswith("_")
+                    or name.startswith("archive-") or name.startswith("from-"))
+        for root, dirs, files in os.walk(d):
+            dirs[:] = sorted(x for x in dirs if not skip_dir(x))
+            rel_root = os.path.relpath(root, d)
+            for fn in sorted(files):
+                if fn.startswith("."):
                     continue
-                k, v = line.split("=", 1)
-                k = k.strip(); v = v.strip().strip(chr(34)).strip(chr(39))
-                if re.match(r"^(LITELLM_KEY|GEMINI_|OPENROUTER_)", k) and re.match(r"^(sk-|AIza|AQ\.|gsk_|sk-or-)", v):
-                    out["undeclared:{}:{}".format(fn, k)] = v
-            # single-token raw files holding a bare key
-            t = txt.strip().strip(chr(34)).strip(chr(39))
-            if "\n" not in t and re.match(r"^(sk-|AIza|AQ\.|gsk_|sk-or-)", t):
-                out["undeclared:{}:RAW".format(fn)] = t
+                rel = fn if rel_root == "." else os.path.join(rel_root, fn)
+                rel = rel.replace(os.sep, "/")
+                if rel in declared:
+                    continue
+                p = os.path.join(root, fn)
+                if os.path.islink(p):
+                    continue
+                if ".bak" in fn or fn.endswith((".old", "~", ".orig", ".save")) or "-key-rot" in fn or "-pre-svc" in fn:
+                    continue
+                try:
+                    txt = open(p, errors="replace").read()
+                except OSError:
+                    continue
+                # env-style vars with key-ish names
+                for line in txt.splitlines():
+                    line = line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    k, v = line.split("=", 1)
+                    k = k.strip(); v = v.strip().strip(chr(34)).strip(chr(39))
+                    if re.match(r"^(LITELLM_KEY|GEMINI_|OPENROUTER_)", k) and re.match(r"^(sk-|AIza|AQ\.|gsk_|sk-or-)", v):
+                        out["undeclared:{}:{}".format(rel, k)] = v
+                # single-token raw files holding a bare key
+                t = txt.strip().strip(chr(34)).strip(chr(39))
+                if "\n" not in t and re.match(r"^(sk-|AIza|AQ\.|gsk_|sk-or-)", t):
+                    out["undeclared:{}:RAW".format(rel)] = t
         print(json.dumps(out))
         '
       register: undeclared_extract

@@ -167,3 +167,28 @@ secrets_slots:
 - name: openrouter.env
   consumers:
   - ada-embed-bench.service
+# Per-lane HA backend env stores (subdir slots — SEC-1647). Values live in
+# vault.yml secrets_vault / secrets-config.yml under the same relative-path
+# key; the secrets role creates the parent dir 0700 and writes the file 0600.
+- name: tony-ha/backend.env
+  consumers:
+  - ada-ha-tony.service
+  - ada-line-relay.service
+  - ada-memory-distill.service
+  - ada-retention-kk.service
+  - ada-retention-michael.service
+  - ada-retention-tony.service
+  - ada-tg-relay.service
+  - mddb-memory-standard.service
+  - ops-health-report.service
+- name: ada-ha/backend.env
+  consumers:
+  - ada-ha-ada.service
+- name: kk-ha/backend.env
+  consumers:
+  - ada-kk.service
+  - ada-tg-relay-kk.service
+- name: michael-ha/backend.env
+  consumers:
+  - ada-ai-kraut.service
+  - ada-tg-relay-mn.service
