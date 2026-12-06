@@ -133,7 +133,9 @@ def main() -> int:
     c.add_argument("--id", required=True)
     c.add_argument("--title", required=True)
     c.add_argument("--column", default="backlog")
-    c.add_argument("--priority", default="medium")
+    c.add_argument("--priority", default="medium",
+                   choices=["high", "medium", "low"],
+                   help="card priority — must match board-api PRIORITIES")
     c.add_argument("--brief", default="")
     c.add_argument("--spec", default="")
     c.add_argument("--program", default="")
