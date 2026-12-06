@@ -36,9 +36,13 @@
       - open-jev.service
       - jev-retrain.service
       - jev-retrain.timer
+    # open-jev.service deliberately NOT in jev_unit_enable: retired to
+    # warm standby 2026-12-05 (card openjev-relocate-to-con01 / OPS-1828)
+    # — serving moved to con01:8777. Unit file stays converged above so
+    # the on-host rollback copy remains canonical; re-add to the enable
+    # list only if rolling back.
     jev_unit_enable:
       - jevos.service
-      - open-jev.service
       - jev-retrain.timer
 
   tasks:

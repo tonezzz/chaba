@@ -1,0 +1,86 @@
+---
+# con01-jev-services.yml — converge the open-jev user unit on con01.
+#
+# open-jev.service (gemma-3-4b-it /v1/systemone :8777) relocated
+# idc02 -> con01 2026-12-05 (card openjev-relocate-to-con01 / OPS-1828,
+# MEM-1812). con01 is the DR-absorber — the unit file mirrors idc02's
+# flags (torch CPU, MemoryMax=12G MemorySwapMax=2G); the checkout +
+# ~8G model weights are provisioned out-of-band (rsync from idc02),
+# this playbook only owns the unit file.
+#
+# Same shape as idc02-jev-services.yml: copy-only + daemon-reload +
+# enable — never restarts a running service. Registered in
+# scripts/ops/converge-check.py CONVERGES for daily drift detection.
+#
+# Default run is a read-only report (check mode safe). Converge needs:
+#   ansible-playbook playbooks/con01-jev-services.yml --limit con01 \
+#     -e con01_jev_services_apply=true
+
+- name: con01 Jev services — converge unit files
+  hosts: con01
+  gather_facts: false
+  become: false
+
+  vars:
+    con01_jev_services_apply: false
+    jev_units_src: "{{ playbook_dir }}/../files/con01/user-units"
+    jev_unit_dest: /home/tony/.config/systemd/user
+    jev_unit_files:
+      - open-jev.service
+    jev_unit_enable:
+      - open-jev.service
+
+  tasks:
+    - name: Scope guard — apply requires --limit con01
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'con01'
+          - (not (con01_jev_services_apply | bool))
+            or ((ansible_limit | default('')) | length > 0)
+        fail_msg: >-
+          Scope with --limit con01; apply additionally requires
+          -e con01_jev_services_apply=true.
+
+    - name: Install Jev user unit files
+      ansible.builtin.copy:
+        src: "{{ jev_units_src }}/{{ item }}"
+        dest: "{{ jev_unit_dest }}/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      loop: "{{ jev_unit_files }}"
+      register: jev_unit_copies
+      tags: [units]
+
+    - name: Reload user systemd when files changed
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: >-
+        (jev_unit_copies.results | default([]) | selectattr('changed')
+         | list | length > 0)
+      tags: [units]
+
+    - name: Enable Jev units (apply only — never restart)
+      ansible.builtin.command: >-
+        systemctl --user enable {{ item }}
+      loop: "{{ jev_unit_enable }}"
+      changed_when: true
+      failed_when: false
+      when: con01_jev_services_apply | bool
+      tags: [enable]
+
+    - name: Report unit state (read-only)
+      ansible.builtin.shell: |
+        systemctl --user is-enabled {{ item }} 2>/dev/null | tr -d '\n'
+        printf ' / '
+        systemctl --user is-active {{ item }} 2>/dev/null
+      loop: "{{ jev_unit_files }}"
+      register: jev_unit_state
+      changed_when: false
+      failed_when: false
+      tags: [report]
+
+    - name: Show unit state
+      ansible.builtin.debug:
+        msg: "{{ item.item }}: {{ item.stdout_lines | default([]) | join('') }}"
+      loop: "{{ jev_unit_state.results | default([]) }}"
+      tags: [report]

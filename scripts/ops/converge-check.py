@@ -129,6 +129,12 @@ CONVERGES = [
     # jevos-authority-flip-idc03-prep).
     ("playbooks/jevos-service.yml", "idc03",
      "jevos_service_apply"),
+    # con01-jev-services.yml converges the relocated open-jev user unit
+    # on con01 (gemma-3-4b-it :8777, from idc02 2026-12-05 / OPS-1828).
+    # Copy-only + daemon-reload + enable — never restarts. Codified
+    # 2026-12-05.
+    ("playbooks/con01-jev-services.yml", "con01",
+     "con01_jev_services_apply"),
     ("playbooks/tony-dell-base.yml", "tony-dell", "tony_dell_base_apply"),
     ("playbooks/idc03-base.yml", "idc03", "idc03_base_apply"),
     ("playbooks/idc02-base.yml", "idc02", "idc02_base_apply"),

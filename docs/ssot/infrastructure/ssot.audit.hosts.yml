@@ -2596,10 +2596,14 @@ hosts:
       - name: open-jev.service
         type: service
         scope: user
-        expected_state: active
+        expected_state: inactive
         critical: false
-        note: Second /v1/systemone decision service on tailnet :8777 —
-          coexists with the omen instance (verified healthy 2026-09-30)
+        note: "RETIRED to warm standby 2026-12-05 (card
+          openjev-relocate-to-con01 / OPS-1828, MEM-1812) — serving moved
+          to con01:8777 after ~4.3h clean soak. Unit file + checkout +
+          gemma-3-4b-it weights kept on-host as rollback for 7d
+          (through ~2026-12-12); re-enable only for rollback. Expected
+          inactive — a running state is rollback-in-progress or drift."
       - name: mddb-embed.service
         type: service
         scope: user
@@ -2972,6 +2976,16 @@ hosts:
           2026-10-25, MEM-0805) — binds 100.72.146.39:11434. Marginal racer:
           ~10s/embed while colibri img-gen + mddbd follower contend — wins
           only when those pause."
+      - name: open-jev.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: "gemma-3-4b-it /v1/systemone :8777 — relocated idc02->con01
+          2026-12-05 (card openjev-relocate-to-con01 / OPS-1828, MEM-1812);
+          torch CPU, MemoryMax=12G. Unit converged by
+          ansible/playbooks/con01-jev-services.yml; checkout+weights
+          rsync'd from idc02 (warm rollback there 7d)."
       - name: mddb-follower.service
         type: service
         scope: user

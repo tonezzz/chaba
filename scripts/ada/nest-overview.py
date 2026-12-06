@@ -94,13 +94,13 @@ LANES = [
      "gemma-3-1b systemd"),
     ("student-b",   "student-b",               "tony-omen", 8779,
      "gemma-3-1b container"),
-    ("heavy-a",     "heavy-a",                 "idc02", 8777,
+    ("heavy-a",     "heavy-a",                 "con01", 8777,
      "gemma-3-4b (prod advisory)"),
     ("heavy-b",     "heavy-b",                 "tony-omen", 8777,
      "gemma-3-4b systemd"),
 ]
 LANE_IP = {"idc02": "100.123.163.11", "idc03": "100.102.134.91",
-           "tony-omen": "100.75.102.88"}
+           "tony-omen": "100.75.102.88", "con01": "100.72.146.39"}
 OLLAMA = ("ollama", "tony-omen", "100.75.102.88:11434")
 
 CHILD_PAGES = [
