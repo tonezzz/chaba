@@ -1,7 +1,7 @@
 id: converge-digest-idc02
 title: Ansible converge digest — idc02 drift (--check --diff)
 column: review
-updated: 2026-12-05 07:49
+updated: 2026-12-06 08:03
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -37,3 +37,17 @@ comms:
     skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
     change: Write user-scope governance drop-ins [systemd drop-in dir — uncodified manual override possible; codify
     or revert]\n      --- before: /home/tony/.config/systemd/user"
+- at: 2026-12-06 08:03
+  from: chaba
+  text: '[converge-check 2026-12-06 07:17] auto-apply results on idc02:
+
+    - auto-applied idc02-jev-services.yml@idc02 but drift remains (recheck=error)
+
+    - auto-applied idc02-base.yml@idc02 — verified clean (file)'
+- at: 2026-12-06 08:03
+  from: chaba
+  text: "[converge-check 2026-12-06 07:17] idc02 — 4 playbook(s) would change:\n- idc02-jev-services.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    ran; drift remains — see journal]\n    would change: Install Jev user unit files\n      --- before\n      +++
+    after\n      @@ -1,4 +1,4 @@\n       {\n      -    \"mode\": \"0664\",\n      +    \"mode\": \"0644\",\n           \"path\":
+    \"/home/tony/.config/systemd/user/open-jev.service\"\n       }\n      …\n"
