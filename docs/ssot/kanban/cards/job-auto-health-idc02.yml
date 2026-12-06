@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
-column: done
-updated: 2026-12-05 23:23
+column: review
+updated: 2026-12-06 07:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -360,5 +360,23 @@ comms:
 - at: 2026-12-05 23:23
   from: chaba
   text: closed by chaba
+- at: 2026-12-06 07:23
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-06 07:23
+  from: chaba
+  text: '[job-health-sweep] 2 job(s) failing again on idc02 — card reopened.'
+- at: 2026-12-06 07:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: dispatch-wt-clean (Weekly dispatch worktree cleanup (retain 7d,
+    salvage dirty)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''REMOVED dirty(2,salvaged): /tmp/opencode/chaba-s2pilot'''
+  req: jhs-idc02-dispatch-wt-clean-new-e0
+- at: 2026-12-06 07:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: embed-lane-banks (Embed lane — MDDB bank sync into mddb-embed
+    (bge-m3)) — consecutive-failures:6 — journal: 46 attempt(s), 2 success(es), consec-fail=6 — last error: ''banks
+    ERROR: ada-ha-bank-devin-handoff: have fetch failed: Remote end closed connection without response'''
+  req: jhs-idc02-embed-lane-banks-new-e1
 action:
   status: done
