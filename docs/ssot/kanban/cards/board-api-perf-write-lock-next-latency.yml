@@ -1,7 +1,7 @@
 id: board-api-perf-write-lock-next-latency
 title: 'board-api perf: write-lock saturation + /board/next latency under fleet load'
 column: review
-updated: 2026-12-06 20:18
+updated: 2026-12-06 20:19
 priority: medium
 spec: 'Observed live 2026-12-06 during AUD-1944 card filing: POST /card + /comment returned {"error":"board write
   lock saturated — retry"} repeatedly and one 20s client timeout; kanban-commit cycle + dispatch + agent writes
@@ -119,6 +119,26 @@ comms:
 - at: 2026-12-06 20:18
   from: chaba
   text: 'merge-sweep: verified — held in review (open request(s) [''merge-conflict''] block close)'
+- at: 2026-12-06 20:19
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 20:19
+  from: chaba
+  text: pushed dispatch/25691206-201006-observed-live-2026-12-06-durin to origin
+- at: 2026-12-06 20:19
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-06 20:19
+  from: chaba
+  text: auto-merged f52e5d60 (dispatch/25691206-201006-observed-live-2026-12-06-durin) → origin/master
+- at: 2026-12-06 20:19
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-201006-observed-live-2026-12-06-durin,
+    branch dispatch/25691206-201006-observed-live-2026-12-06-durin'
 action:
   type: dispatch
   status: done
