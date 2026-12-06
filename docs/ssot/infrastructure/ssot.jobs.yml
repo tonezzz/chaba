@@ -5703,6 +5703,50 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/search/findings-sync.sh
   condition_path: '%h/CascadeProjects/chaba/scripts/search/findings-sync.sh'
   note: 'OPS-1843 phase C — see macbook entry.'
+- id: system-maintenance
+  name: System maintenance sweep (daily 03:00 — migrated from user crontab 2026-12-06)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 03:00:00'
+  persistent: true
+  timeout: 30m
+  exec: /bin/bash -c 'cd %h/CascadeProjects/chaba && scripts/system-maintenance.mjs >> logs/automation/system-maintenance.log 2>&1'
+  condition_path: '%h/CascadeProjects/chaba/scripts/system-maintenance.mjs'
+  note: 'codified 2026-12-06 (autostart-cron-audit REPO-SCRIPT finding) —
+    was crontab "0 3 * * *" on tony-omen, invisible to the job catalog.
+    Log redirect preserved via bash -c wrapper.'
+- id: backup-configs
+  name: Backup configs (daily 03:00 — migrated from user crontab 2026-12-06)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 03:00:00'
+  persistent: true
+  timeout: 15m
+  exec: /bin/bash -c 'cd %h/CascadeProjects/chaba && scripts/backup-configs.sh >> docs/backups/backup.log 2>&1'
+  condition_path: '%h/CascadeProjects/chaba/scripts/backup-configs.sh'
+  note: 'codified 2026-12-06 (autostart-cron-audit REPO-SCRIPT finding) —
+    was crontab "0 3 * * *" on tony-omen.'
+- id: verify-docs
+  name: Docs verification (weekly Sun 02:00 — migrated from user crontab 2026-12-06)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 02:00:00'
+  persistent: true
+  timeout: 15m
+  exec: /bin/bash -c 'cd %h/CascadeProjects/chaba && scripts/verify-docs.sh >> docs/backups/verify.log 2>&1'
+  condition_path: '%h/CascadeProjects/chaba/scripts/verify-docs.sh'
+  note: 'codified 2026-12-06 (autostart-cron-audit REPO-SCRIPT finding) —
+    was crontab "0 2 * * 0" on tony-omen.'
+- id: browsermetrics-cleanup
+  name: BrowserMetrics stale-file cleanup (every 30min — migrated from user crontab 2026-12-06)
+  host: tony_omen
+  dispatch: systemd
+  every: 30min
+  timeout: 5m
+  exec: /usr/bin/find %h/.config -maxdepth 2 -type f -name 'BrowserMetrics-*.pma' -mmin +120 -delete
+  note: 'codified 2026-12-06 (autostart-cron-audit UNKNOWN finding) — was
+    crontab "*/30 * * * *" on tony-omen. Deletes Chrome .pma telemetry
+    files older than 2h under ~/.config.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
