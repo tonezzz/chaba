@@ -289,7 +289,7 @@
           - "MemoryMin={{ item.min_mib }}M"
       become: true
       changed_when: false
-      loop: "{{ guard_units | selectattr(min_mib, defined) | list }}"
+      loop: "{{ guard_units | selectattr('min_mib', 'defined') | list }}"
       when: not ansible_check_mode
       tags: [guard]
 
