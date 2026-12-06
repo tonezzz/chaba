@@ -1,7 +1,7 @@
 id: host-config-drift-audit-phase3
 title: 'host-config drift audit phase-3: shell rc, packages, ssh keys, firewall, cron — last unmanaged static surface'
 column: doing
-updated: 2026-12-06 13:58
+updated: 2026-12-06 13:59
 brief: 'Final coverage gap after catalog stack (home/fs/process/local-bin all done): host-local static config that
   no playbook or catalog owns.'
 priority: low
@@ -70,6 +70,20 @@ comms:
   from: devin
   text: 'phase3 census started on mn01: no ansible on controller — using direct ssh collector + repo-declaration
     diff. Targets: idc02,idc03,tony-dell,tony-omen,mn01,con01,tony-macbook.'
+- at: 2026-12-06 13:59
+  from: devin
+  text: 'AUDIT RESULTS (dig-all, 2026-12-06 ~14:00, all 7 hosts swept):
+
+
+    RC FILES: con01 pure stock. Others carry small host-local deltas (~200-950B): PATH exports, .local/bin/env +
+    .cargo/env sourcing, PATH dedup (dell .profile), ''MANAGED DEVIN BLOCK'' markers (partial management already
+    exists). LOW codify value — deltas are organic env, not config-as-code candidates. Recommend: record shas in
+    report, skip codify unless a delta is load-bearing.
+
+
+    CRON — actionable stragglers:
+
+    - tony-dell: ''* * * * * ~/ch'
 action:
   type: dispatch
   status: running
