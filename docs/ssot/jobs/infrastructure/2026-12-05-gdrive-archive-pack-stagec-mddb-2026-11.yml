@@ -1,0 +1,113 @@
+title: Gdrive archive-pack Stage C — mddb 2026-11 cold pack + verified delete-source (mn01)
+subtitle: "ansible-fleet playbooks/archive-pack.yml + scripts/archive-pack.py; gdrive:backups/mddb period 2026-11"
+date: 2026-12-05
+host: mn01
+card: process-google-photos-takeout-export-ext-7bb71b
+ref: OPS-1732
+repo: ansible-fleet
+
+summary: >
+  First production Stage C run of the lossless single-zip cold-archive tool
+  (ansible-fleet@a2a7d9a + hardening #1-4; KB
+  docs/kb/auto-kb-20261206-verified-stage-c-2026-12-05-06-mn01-ansible-ansibl.md).
+  gdrive:backups/mddb period 2026-11, hot keep-newest=2, excluding
+  mddb-filecopy-*/mddb-compacted-*, packed 4 real mddb DBs
+  (mddb-2026111{4,5,6,7}-0230.db) into ONE verified zip on
+  gdrive:archive/mddb-snapshots, then --delete-source removed exactly those
+  4 sources after verified upload + pre-delete source re-read. backups
+  (HIGHEST-RISK DR root per docs/ssot/infrastructure/ssot.gdrive-roots.yml)
+  preserved via safety snapshot. Nothing else touched; no renames.
+
+artifacts:
+  packed_zip: gdrive:archive/mddb-snapshots/mddb__2026-11__20261205T091905Z.zip
+  sidecars:
+    - mddb__2026-11__20261205T091905Z.zip.info.txt   # human-readable
+    - mddb__2026-11__20261205T091905Z.zip.manifest.json  # per-entry sha256/crc32/size; raw listed+streamed
+    - mddb__2026-11__20261205T091905Z.sha256          # zip sha256
+  zip_sha256: a741fade68a81a0f
+  entries: 4
+  raw_bytes: 18725240832   # 18.73 GB
+  zip_bytes: 7495272031    # 7.50 GB
+  source_format: BoltDB (NOT SQLite; `file` = BoltDB database)
+  safety_snapshot: gdrive:backups/archive-stagec-originals-2026-11  # 4 files, 18,725,240,832 B
+  source: gdrive:backups/mddb   # 37 -> 33 after run; hot-keep + filecopy/compacted intact
+
+what_changed:
+  playbook: ~/ansible/playbooks/archive-pack.yml
+  script: ~/ansible/scripts/archive-pack.py
+  commits_ansible_fleet:
+    - a2a7d9a feat: harden phase-2 (#1-4) + prep Stage C dry-run
+    - 6cb57b1 docs: gdrive-backup.md cold archive-packing + Stage C evidence
+    - c8c5117 docs(kb): verified Stage C + phase-2 findings
+  governed_order:
+    - preflight (rclone + 0600 rclone.conf assert; ~/.local/bin PATH; disk headroom >= 15 GiB; checksum-pinned script + self-test)
+    - --check --diff --limit mn01
+    - dry-run (apply=false) -> period plan
+    - safety snapshot source first (server-side rclone copy; backups is DR root)
+    - apply=true verify_remote_hash=true async=true timeout_s=14400 (NOT delete) -> verify restore
+    - only then --delete-source=true (async)
+    - stop-and-verify + re-run --check (changed=0)
+
+verification:
+  apply_no_delete:
+    packed: mddb__2026-11__20261205T055523Z.zip 4 entries 18725240832 -> 7495272030 sha256 58815e15...
+    uploaded_verified: size match + sha256 match + manifest count match + testzip
+    source_still_37: true
+  restore_test_independent:
+    sha256sum -c .sha256: OK
+    testzip: Done testing
+    extracted: 4 entries BoltDB; sizes match
+    per_entry_sha256_and_size_match_manifest: true
+    raw_bytes: 18725240832
+  delete_source:
+    uploaded_verified: size match + sha256 match + manifest count match + testzip
+    pre_delete_source_reread: re-stat + re-download + re-hash == packed sha256/size (else abort+nothing deleted)
+    deleted_4_source_files: mddb-2026111{4,5,6,7}-0230.db
+    source_count_after: 33
+    hot_keep_untouched: mddb-20261118-0230.db + mddb-20261119-0230.db
+    exclusions_untouched: mddb-filecopy-* + mddb-compacted-* (24 total with hot-keep)
+    snapshot_intact: 4 files 18725240832 B
+    packed_zip_intact: 7495272031 B
+  post_restore_again: sha256sum -c OK + testzip OK
+  ansible_check_changed_0: ok=7 changed=0 failed=0
+  ok_recap_delete_run: ok=17 changed=2 failed=0
+
+secrets: >
+  None. rclone OAuth token stays host-local ~/.config/rclone/rclone.conf
+  mode 0600; play asserts presence+mode only; never reads/copies/commits.
+  No secret material in SSOT/KB.
+
+not_done_by_design:
+  - delete-source is separate explicit flag; safety snapshot precedes it;
+    backups API root never renamed; exclusions + hot-keep not removed
+  - mddb-filecopy-* are SEPARATE DBs not byte-dups (MD5-verified 37 distinct;
+    no dedup); not packed this run
+  - archive-pack remote apply not wired into a systemd timer; run via playbook
+
+rollback: >
+  Originals recoverable two independent ways: verified zip + in-zip
+  manifest + .sha256 (single-file restore via zf.open, no full extract)
+  AND safety snapshot gdrive:backups/archive-stagec-originals-2026-11;
+  untouched siblings in gdrive:backups/mddb. Nothing renamed.
+
+lessons:
+  - gdrive sizeless objects (Size=-1 on rclone v1.60.1, `rclone size`
+    sizeless) -> prefer `rclone lsjson`, -1->unknown, sizing guards; raw
+    totals from streamed bytes; `got_size!=size -> abort` when known
+  - remote-side sha256 NOT universally supported (gdrive rclone 1.60
+    "hash type not supported") -> verify sha256 by FULL re-download + local
+    hash; upload check `rclone size --json`; light `--verify-remote-size`
+  - long ops on slow gdrive link -> ansible.builtin.async + async_status
+    until finished + retries + assert rc==0 + async timeout_s; NOT outer
+    shell `timeout` (rc=124); ordering = verify-before-delete; pre-delete
+    source re-read (re-stat+re-download+re-hash) because source-unstable
+    sources + delete-source = risk; `mn01` ~/.local/bin/rclone PATH
+  - source `mddb.db` is BoltDB not SQLite; `mddb-filecopy-*`/`mddb-compacted-*`
+    are separate DBs, not duplicates; `_period_of` embedded-date sort;
+    `gdrive:archive/chaba` xlsx + sizeless can serve non-byte-stable reads
+    across reads (verify zip-internal manifest, not cross-read)
+  - Jinja exclude list normalization (list|json-string|single; `from_json`;
+    no `starts with`; space-safe `{% for %} --x {{ pfx|quote }}`); PATH
+    export for ssh/ansible shell; checksum-pinned deploy + re-pin sha256
+  - this job file belongs in chaba/docs/ssot/jobs (NOT ~/ansible-fleet),
+    mirroring 2026-12-05-tony-dell-restic-backup-codify.yml schema
