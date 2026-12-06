@@ -1,7 +1,7 @@
 id: dispatch-auto-merge-fetch-retry
 title: 'Dispatch auto-merge: fetch+rebase+retry on push rejection instead of stranding on master race'
-column: review
-updated: 2026-12-06 10:54
+column: backlog
+updated: 2026-12-06 11:00
 brief: 3 dispatches hit the same merge race today (OPS-1803, MEM-1812, OPS-1825) — auto-merge failed on non-ff push
   and relied on merge-sweep/manual rescue. Make close-out fetch origin/master, rebase the dispatch branch, retry
   push.
@@ -32,8 +32,7 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: done
-  runner: mn01
+  status: queued
   attempts: 1
   result: 'exit=0 e/devin-dispatch/tasks/20261205-163206-observed-2026-12-05-three-disp/transcript.json | devin-task-20261205-163206-observed-2026-12-05-three-disp.service:
     Consumed 1min 37.381s CPU time over 6min 51.957s wall clock time, 626.1M memory peak.'
@@ -138,6 +137,12 @@ comms:
 - at: 2026-12-06 10:54
   from: devin
   text: moved done -> review
+- at: 2026-12-06 11:00
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-06 11:00
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.38 > 1.5)'
 claim:
   since: 2026-12-05 16:31
 review_kind: verify
@@ -162,3 +167,4 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-06 queue
