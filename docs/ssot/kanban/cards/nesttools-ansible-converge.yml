@@ -1,0 +1,49 @@
+id: nesttools-ansible-converge
+title: NestTools surface convergence — ansible playbooks for every lane's tool config
+column: backlog
+updated: 2026-12-06 15:50
+brief: 'Extend the deploy-mcp-scripts.yml pattern to every agent lane''s tool surface: devin mcp_config+mcp-scripts
+  (done), opencode.json mcp blocks per runner host, agy/antigravity MCP config, ada-voice tools.d manifest. Ansible-assisted
+  delivery of the ''each agent''s proprietary customization'' layer — Tony 2026-12-06.'
+priority: medium
+tags:
+- nesttools
+- ansible
+- mcp
+spec: 'Pattern to copy: ansible/playbooks/deploy-mcp-scripts.yml — shared pool ansible/files/mcp-scripts/ + per-host
+  ansible/files/<host>/ overrides, deploy matrix per host, checksum-gated copy (converged host = no-op), validate=
+  before land (bash -n/ast.parse/json.load), DRIFT-AUDIT verdict lines for converge-check.py, --check --diff support,
+  secrets stay in ~/.config/secrets/ (never git — see allowlist.alphavantage.json precedent).
+
+
+  TARGET SURFACES:
+
+  1. devin lane — ~/.config/devin/mcp_config.json + mcp-scripts/ (deploy-mcp-scripts.yml already covers scripts;
+  add mcp_config.json generation/convergence or confirm generate-mcp-config.py --install-wrappers remains the writer
+  and wire it into converge-check).
+
+  2. ada-ocb/opencode lane — per-runner-host opencode.json ''mcp'' block (ada-control bridge endpoint, mcp-debug-readonly
+  allowlist pattern already exists on tony-macbook). Hosts: idc02 (proven OPENCODE_LANES), mn01/omen pending, tony-macbook
+  minimal surface.
+
+  3. antigravity lane — agy/IDE MCP config on hosts where installed (mn01 eval; IDE config ~/.config/Antigravity
+  IDE/, CLI ~/.gemini/antigravity-cli/). Only where present — absent hosts are reported, not failed.
+
+  4. ada-voice lane — tools.d manifest + realtime_provider decls are GENERATED (OPS-1891 gen-tool-surfaces.py);
+  converge generated output to deploy hosts (idc03 prod, tony-omen dev?) with the same checksum-gate. Do NOT hand-maintain
+  manifest rows in ansible/files — generated wins.
+
+
+  DESIRED-STATE SOURCE: prefer gen-tool-surfaces.py output once OPS-1891 lands; until then, declared per-lane desired
+  state in ansible/files/<lane>/ is acceptable — but structure the playbook so the generator can replace the source
+  without playbook changes (single vars file listing generated-vs-declared per surface).
+
+
+  DONE WHEN: ansible-playbook --check --diff shows zero drift on converged hosts for every declared surface; a deliberate
+  hand-edit is reverted by the next converge and flagged in DRIFT-AUDIT; per-host proprietary customization (the
+  override layer) is documented in the playbook header; converge-check.py CONVERGES entries cover the new playbooks.'
+ref: OPS-1895
+comms:
+- at: 2026-12-06 15:50
+  from: tony
+  text: card captured via board-api
