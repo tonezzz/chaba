@@ -17,8 +17,10 @@ overview:
     tools.d vocabulary; secondary mirrors manifest secondary_allowed. backend is the service the call reaches; transport is how the agent invokes
     it.
   inventoried: 2026-11-18 from ada-voice @ Nov 13-18 checkout (tony-omen) + devin mcp_config.json — re-run inventory before trusting counts.
-    Named NestTools 2026-12-06; agent_lanes vocab extended (antigravity eval-stage, devnest = router plane not a tool surface);
-    fleet re-inventory + per-host surface diff pending card OPS-1889.
+    Named NestTools 2026-12-06; agent_lanes vocab extended (antigravity eval-stage, devnest = router plane not a tool surface).
+    Fleet re-inventory 2026-12-06 (card nesttools-registry-refresh) — scripts/mcp-inventory.py --all across 6 hosts, no new
+    undeclared drift (3 findings, all human-suppressed); antigravity lane probed on mn01 (agy 1.4.7, zero MCP servers);
+    devin surface diff added mcp.context7 + mcp.kornia rows; per-host opencode variance recorded as note (no rows).
   observation:
     live_inventory: reports/mcp-fleet/MCP-FLEET-REPORT.md
     producer: scripts/mcp-inventory.py
@@ -56,9 +58,12 @@ vocab:
     ada-ocb: OpenCode bridge lane — opencode.json -> opencode/ada_mcp.py FastMCP "ada-control" (stdio)
     devin: Devin CLI/Desktop + dispatch runners — ~/.config/devin/mcp_config.json + wrapper scripts
     antigravity: Google Antigravity IDE + agy CLI — eval-stage (mn01 eval 2026-10-26, docs/ssot/jobs/devnest/2026-10-26-antigravity-ide-eval-mn01.yml);
-      agy has mcp/plugin/remote-control subcommands; no tool inventory yet — card OPS-1889
-    devnest: NOT a tool surface — the dispatch/router plane (runner-agent + lanes in ssot.devnest-lanes.yml); its executors reuse the devin and
-      ada-ocb surfaces above, so it carries no rows of its own by design
+      probed 2026-12-06 on mn01 — agy 1.4.7 only host with it installed; `agy mcp list` empty, `agy plugin list` empty,
+      remote-control daemon inactive; MCP config store ~/.gemini/config/mcp_config.json (empty). No tool rows —
+      when servers are added via `agy mcp add` they become provider rows here. Card OPS-1889
+    devnest: NOT a tool surface — the dispatch/router plane (runner-agent + lanes in ssot.devnest-lanes.yml); its executors reuse the devin
+      (mcp_config.json) and ada-ocb (ada_mcp.py) surfaces above, so it carries no rows of its own by design
+      (confirmed 2026-12-06 — do not invent devnest tool rows)
     future: reserved — new agents inherit this registry via the generators in docs/kb/agent-tool-federation.md
   backends:
     board-api: https://idc03.taila0626a.ts.net:10000 (also /apps/board-api via tony-dell Caddy) — unified mutation door
@@ -71,8 +76,9 @@ inventory:
     tools.d manifest: 31 modules (backend/tools.d/manifest.yml + DECLARATION/TOOL dicts)
     realtime_provider builtins: 36 native decls + ada_camera_snapshot + 3 guest-scoped CHABA_DECLARATIONS (re-decls of remember/search/enroll)
     ada_mcp.py: 26 FastMCP tools (stdio ada-control for ada-ocb/OpenCode)
-    devin mcp_config.json: 21 servers (20 active + google-home disabled)
-  coverage: 111 registry rows covering 31 tools.d + 37 native decls (+3 guest re-decls) + 26 ada_mcp + 21 devin providers
+    devin mcp_config.json: 23 servers on tony_omen (22 operational + google-home disabled), 17 on tony_dell (2026-12-06 fleet probe)
+    antigravity agy: 0 MCP servers configured (mn01, 2026-12-06) — eval-stage, nothing to row yet
+  coverage: 118 registry rows covering 31 tools.d + 37 native decls (+3 guest re-decls) + 26 ada_mcp + 23 devin providers
   dupes:
   - memory.search — ada-voice builtin AND ada_mcp ada_memory_search (separate impl; bridge reimplements bank+lesson search)
   - wiki.extensions — tools.d wiki_extension AND ada_mcp ada_wiki_extensions/ada_wiki_extension (list vs mutate ops)
@@ -82,8 +88,11 @@ inventory:
   gaps:
   - ada-voice lanes have no board.plan/preflight/start_check/dispatch_check — those gates exist only in ada_mcp (ada-ocb)
   - devin lane reaches board.* only via board-api HTTP directly, no packaged tool surface
-  - mcp.colab vs mcp.colab_upstream — two colab servers with near-identical names in mcp_config.json
   - google-home provider disabled in mcp_config.json (oauth) — kept as status=disabled row
+  - per-host opencode.json surfaces differ by design and get NO rows (2026-12-06 decision) — runner/job hosts carry the
+    ada-control bridge (injected by OpenChamber — suppressed finding mcp-tony-dell/mcp-idc02-undeclared-configured),
+    tony-macbook exposes only mcp-debug-readonly via the mcp-allowlist.py wrapper. These are host-local client configs,
+    not new tools; the underlying capabilities are already rows (mcp.debug, mcp.ada_control).
 tools:
 - name: media.gs_capture_eval
   kind: tool
@@ -1559,6 +1568,31 @@ tools:
     devin: docs_trade
   source: ~/.config/devin/mcp_config.json
   notes: npx @devista/docs-mcp over trade/docs
+- name: mcp.context7
+  kind: provider
+  sig: per-tool via mcp_list_tools
+  policy: mixed
+  backend: context7.com official remote docs MCP
+  transport: http
+  agents:
+  - devin
+  surfaces:
+    devin: context7
+  source: ~/.config/devin/mcp_config.json
+  notes: remote streamable-http https://mcp.context7.com/mcp; no secret for basic use; also on idc02 opencode as local-only tooling
+- name: mcp.kornia
+  kind: provider
+  sig: per-tool via mcp_list_tools
+  policy: mixed
+  backend: chaba mcp-servers/mcp-kornia (read-only GS capture evaluator)
+  transport: stdio-mcp
+  agents:
+  - devin
+  surfaces:
+    devin: mcp-kornia
+  source: ~/.config/devin/mcp_config.json
+  notes: allowlisted read-only tools (inspect_image_set, match_views, propose_foreground_masks, score_capture_manifest,
+    compare_gs_runs); never trains/deletes/uploads (OPS-1055)
 - name: mcp.weaviate
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -1703,7 +1737,8 @@ tools:
   surfaces:
     devin: colab
   source: ~/.config/devin/mcp_config.json
-  notes: chaba mcp-servers/mcp-colab/server.py (server key mcp-colab); distinct from colab_upstream — name collision risk in mcp_config
+  notes: chaba mcp-servers/mcp-colab/server.py (server key mcp-colab); distinct from colab_upstream — collision resolved 2026-12-06
+    (config keys are mcp-colab vs colab-mcp, disambiguated under OPS-0808)
 - name: mcp.ada_control
   kind: provider
   sig: per-tool via mcp_list_tools
