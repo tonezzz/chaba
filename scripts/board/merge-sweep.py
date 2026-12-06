@@ -162,6 +162,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import card_io
 import dispatch_repos as dr
+import verify_contract as vc
 try:
     import waiting_cards as wc
 except Exception:
@@ -1472,6 +1473,13 @@ def close_hold_reason(card: dict) -> str:
         blockers.append("ask")
     if blockers:
         return f"open request(s) {blockers} block close"
+    if vc.is_structured(card):
+        # OPS-1893: a card carrying the structured verify: contract is
+        # never auto-closed here — verify-closeout runs the checks from
+        # the exec checkout post-repo-sync and closes (or holds) via
+        # /verify-close. This hold parks it in review in the meantime.
+        return ("verify: pending — verify-closeout owns the close "
+                "(post-merge checks)")
     return ""
 
 

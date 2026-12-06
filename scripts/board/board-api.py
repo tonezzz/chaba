@@ -292,6 +292,7 @@ import board_notify as bn
 import host_status as hs
 import publication as pub
 import opencode_command as opc
+import verify_contract as vc
 
 # libyaml: same emit/parse semantics as the pure-Python safe pair,
 # ~10-20x faster — a pure-Python round-trip on fat cards measured
@@ -1772,6 +1773,103 @@ def do_action(card: dict, verb: str, frm: str) -> str:
     raise ValueError(f"unknown verb {verb}")
 
 
+def do_verify_close(card: dict, body: dict, frm: str) -> str:
+    """POST /verify-close — verify-closeout.py's result door
+    (OPS-1893 / goal-driven-auto-closeout-pipeline).
+
+    The runner executes the card's structured verify: checks from the
+    exec checkout post-repo-sync and posts {results:[{id, ok, evidence,
+    at}]}. This handler re-checks vc.close_gate() UNDER the card flock —
+    lane / recoverability / review_kind / open-request gates can't be
+    raced between the runner's read and this write — then either closes
+    (all checks green) or holds in review naming the failing checks.
+    Never silent done: a verify fail always lands review + comms.
+    """
+    results = body.get("results")
+    if not isinstance(results, list) or not results:
+        raise ValueError("results must be a non-empty list of "
+                         "{id, ok, evidence, at}")
+    norm, seen = [], set()
+    for i, r in enumerate(results):
+        if not isinstance(r, dict) or not str(r.get("id") or "").strip():
+            raise ValueError(f"results[{i}] needs {{id, ok, evidence}}")
+        rid = str(r["id"]).strip()[:80]
+        if rid in seen:
+            raise ValueError(f"results[{i}]: duplicate check id {rid!r}")
+        seen.add(rid)
+        ok = r.get("ok")
+        if ok is not True and ok is not False and ok is not None:
+            raise ValueError(f"results[{i}].ok must be true|false|null")
+        norm.append({"id": rid, "ok": ok,
+                     "evidence": str(r.get("evidence") or "")[:300],
+                     "at": str(r.get("at") or now())[:40]})
+
+    block = vc.verify_block(card)
+    if block is None:
+        raise ValueError("card has no valid structured verify: block")
+    declared = {c["id"] for c in block["checks"]}
+    missing = declared - seen
+    if missing:
+        raise ValueError("results missing declared check(s): "
+                         + ", ".join(sorted(missing)))
+
+    a = _ensure_act(card)
+    stamp = a.get("verify_closeout")
+    if not isinstance(stamp, dict):
+        stamp = a["verify_closeout"] = {}
+    ok_close, why = vc.close_gate(card)
+    all_ok = all(r["ok"] is True for r in norm)
+
+    if not ok_close:
+        # gate fail — hold wherever the card is; one debounced comms per
+        # distinct reason so the board shows WHY a human is still needed
+        if stamp.get("gate_note") != why:
+            comms_add(card, frm,
+                      f"[verify] verify-closeout: held — {why}")
+            stamp["gate_note"] = why
+            stamp["gate_note_at"] = now()
+        return f"held — {why}"
+
+    if all_ok:
+        card["column"] = "done"
+        a["status"] = "done"
+        _ensure_claim(card).pop("session", None)
+        card["auto_close"] = {
+            "by": "verify-closeout", "at": now(),
+            "note": f"verify: {len(norm)}/{len(norm)} checks green — "
+                    "auto-closed post-merge",
+            "checks": [{"id": r["id"], "ok": True,
+                        "evidence": r["evidence"]} for r in norm]}
+        ev = "; ".join(f"{r['id']}: {r['evidence']}"
+                       for r in norm[:4])
+        comms_add(card, frm,
+                  f"[verify] verify-closeout: all {len(norm)} check(s) "
+                  f"green — auto-closed. evidence: {ev[:400]}")
+        stamp.pop("last_fail", None)
+        stamp.pop("gate_note", None)
+        stamp["last_pass_at"] = now()
+        return f"closed — verify: {len(norm)}/{len(norm)} checks green"
+
+    # verify fail — review, never silent done. Comms debounced by the
+    # failing-set signature so a steady failure doesn't re-post every
+    # sweep pass.
+    if card.get("column") not in ("review", "done"):
+        card["column"] = "review"
+    fails = [r for r in norm if r["ok"] is not True]
+    sig = vc.fail_signature(norm)
+    if stamp.get("last_fail") != sig:
+        lines = "; ".join(
+            f"{r['id']}: {r['evidence'] or 'failed'}" for r in fails[:5])
+        comms_add(card, frm,
+                  f"[verify] verify-closeout: FAILED — {lines[:500]}. "
+                  "Held in review — verify: never closes silently.")
+        stamp["last_fail"] = sig
+        stamp["last_fail_at"] = now()
+    stamp.pop("gate_note", None)
+    stamp["last_run_at"] = now()
+    return f"held in review — {len(fails)} check(s) failing"
+
+
 def do_move(card: dict, body: dict, frm: str = "tony") -> str:
     col = (body.get("column") or "").strip()
     if col not in COLUMNS:
@@ -3095,6 +3193,20 @@ def do_create(body: dict, frm: str) -> dict:
         spec = REPORT_SPAWN_TEMPLATE.format(slug=report, title=title)
     if spec:
         card["spec"] = spec[:12000]
+    verify = body.get("verify")
+    if verify is not None:
+        # verify: contract (OPS-1893): prose scalars pass through to the
+        # release-lifecycle gate unchanged; the structured block
+        # ({checks:[{id,check}], deploy_hosts}) is shape-validated here so
+        # a malformed contract fails at the door, not silently at
+        # verify-closeout time. Normalized form is stored.
+        vblk, verrs = vc.validate_verify(verify)
+        if verrs:
+            raise ValueError("verify: " + "; ".join(verrs))
+        if vblk is not None:
+            card["verify"] = vblk
+        elif isinstance(verify, str) and verify.strip():
+            card["verify"] = verify.strip()[:2000]
     if act is not None:
         card["action"] = {k: act[k] for k in ACTION_KEYS if k in act}
         card["action"]["type"] = str(card["action"]["type"])
@@ -6707,6 +6819,13 @@ class H(BaseHTTPRequestHandler):
                     msg = res["message"]
                     resp_extra = {k: v for k, v in res.items()
                                   if k != "message"}
+                elif path == "/verify-close":
+                    frm = actor(body)
+                    p = card_path(body.get("id") or body.get("card") or "")
+                    card = load(p)
+                    msg = do_verify_close(card, body, frm)
+                    card["updated"] = now()
+                    save(p, card)
                 elif path == "/card-set":
                     frm = actor(body)
                     p = card_path(body.get("id", ""))

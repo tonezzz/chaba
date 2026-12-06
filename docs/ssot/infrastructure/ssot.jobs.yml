@@ -2205,6 +2205,44 @@ jobs:
   note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — live had
     OnBootSec=2min + AccuracySec=1min; rendered gives OnBootSec=1min
     and default accuracy is already 1min, so no semantic loss.'
+- id: verify-closeout
+  name: 'Verify-closeout runner (structured verify contract: post-merge checks -> board-api /verify-close)'
+  host: idc03
+  dispatch: systemd
+  every: 15min
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/board/verify-closeout.py
+  note: 'OPS-1893 / goal-driven-auto-closeout-pipeline phase b. Runs the
+    card verify: contract: for every doing/review dispatch card with
+    action.verified=true and a structured verify: block, waits for the
+    exec checkout to contain origin/<default> (post-chaba-repo-sync),
+    runs the declared goals-grammar checks read-only, then POSTs
+    /verify-close — board-api re-checks lane/recoverability/request
+    gates under the card flock and closes all-green or holds in review
+    naming failures. Never silent done. Policy: ssot.kanban.yml
+    verify_closeout (auto_close_lanes default free_lane; R3/R4 never).
+    Install after merge:
+    scripts/render-jobs.py --host idc03 --ids verify-closeout --install.'
+- id: deploy-window
+  name: 'Deploy-window batch converge (verify deploy_hosts -> repo-sync + ONE render-jobs --install per host)'
+  host: idc03
+  dispatch: systemd
+  every: 30min
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/board/deploy-window.py
+  note: 'OPS-1893 phase c. Collects verified dispatch cards whose
+    verify.deploy_hosts declare hosts needing a deploy step and
+    converges each host ONCE per window: git-safe-pull when the exec
+    checkout is behind origin/<default>, then render-jobs --host <id>
+    --install (local on idc03, ssh BatchMode elsewhere). Debounced per
+    (host, card-set) in ~/.local/state/deploy-window.json; ansible-
+    managed drift stays with ansible-converge-check — this job never
+    runs raw ansible apply. Install after merge:
+    scripts/render-jobs.py --host idc03 --ids deploy-window --install.'
 - id: secrets-backup
   name: Secrets env backup (nightly 03:00)
   host: idc03
