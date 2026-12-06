@@ -1,7 +1,7 @@
 id: goal-driven-auto-closeout-pipeline
 title: 'goal-driven auto-closeout: card goal+verify -> dispatch -> merge -> batched deploy -> verified auto-close'
 column: doing
-updated: 2026-12-06 16:17
+updated: 2026-12-06 16:18
 brief: 'Tony 2026-12-06: set the goal beforehand; on finish auto-deploy + auto-close with verification; consolidate
   deployment jobs for efficiency.'
 priority: high
@@ -76,6 +76,10 @@ comms:
     kind; prose scalar untouched (lifecycle gate owns it); board-api validates at /card. (b) verify-closeout.py
     (idc03 15min) runs checks from exec checkout post-sync -> POST /verify-close; board-api re-checks lane/recoverability/request
     gates und'
+- at: 2026-12-06 16:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-154816-design-extend-the-dispatch-con no longer active on mn01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -84,5 +88,7 @@ action:
   runner: mn01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 16:18
 claim:
   since: 2026-12-06 15:47
