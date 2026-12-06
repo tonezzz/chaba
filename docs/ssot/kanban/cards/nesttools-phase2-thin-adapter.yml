@@ -1,7 +1,7 @@
 id: nesttools-phase2-thin-adapter
 title: NestTools phase 2 — thin-adapter rewrite of ada_mcp.py (ada-ocb bridge)
-column: review
-updated: 2026-12-06 16:37
+column: doing
+updated: 2026-12-06 16:46
 brief: 'Phase 2 of tool federation: replace ada_mcp.py''s reimplemented board/mddb/wiki logic with calls to the
   services that own them (board-api doors, mddb routes). The 26 ada-ocb surfaces keep their names but become proxies.'
 priority: high
@@ -127,23 +127,28 @@ comms:
 - at: 2026-12-06 16:37
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-06 16:45
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-06 16:46
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: done
+  status: running
   lane: devin
   lane_source: fallback
-  runner: con01
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-06 16:00
     conflict_sig: 8258b6b48242|docs/ssot/infrastructure/ssot.tools.yml, scripts/board/board-api.py
   result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261206-153658-design-docs-kb-agent-tool-fede/transcript.json
     | devin-task-20261206-153658-design-docs-kb-agent-tool-fede.service: Consumed 3min 29.175s CPU time, 621.8M
     memory peak, 0B memory swap peak.'
-  verified: false
+  runner: con01
 claim:
-  since: 2026-12-06 15:35
+  since: 2026-12-06 16:46
 requests:
 - id: merge-conflict
   ask: 'merge-sweep can''t land dispatch/20261206-153658-design-docs-kb-agent-tool-fede: 1 commit(s) conflict with
@@ -164,6 +169,7 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-06 queue
 - id: merge-conflict-2
   ask: 'merge-sweep can''t land dispatch/20261206-153658-design-docs-kb-agent-tool-fede: 1 commit(s) conflict with
     origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.tools.yml, scripts/board/board-api.py.
@@ -184,5 +190,5 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-06 queue
 review_kind: verify
-awaiting_action: true
