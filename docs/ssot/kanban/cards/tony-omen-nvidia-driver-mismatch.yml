@@ -1,7 +1,7 @@
 id: tony-omen-nvidia-driver-mismatch
 title: tony-omen NVIDIA driver/library mismatch — GPU dead, needs reboot
 column: done
-updated: 2026-12-04 18:05
+updated: 2026-12-06 12:21
 brief: 'tony-omen ollama is wedged: kernel module NVRM 595.99.02 vs user-space NVML 580.196 — nvidia-smi fails with
   Driver/library version mismatch. All models run size_vram=0 on CPU; box at load ~30. This caused the 2026-12-01
   mddb embedding retry storm (embed-pool-shim sole primary was omen; CPU fallback took ~15s > mddb deadline). FIX:
@@ -108,6 +108,14 @@ comms:
     to CUDA0 (journal: load_tensors offloaded to GPU). Decode llama3.2:3b measured 27.3 tok/s median (was 0.5 tok/s
     CPU-pinned). Root cause of 3-day CPU-only gap: KEEP_ALIVE=-1 pinned pre-reboot CPU runners — they never re-enumerated
     GPU until restart. OPS-1572 fix verified end-to-'
+- at: 2026-12-06 12:21
+  from: chaba
+  text: 'raised request job-input-tony-omen-nvidia-driver-mismatch-1796534495: Job needs your input: tony-omen GPU
+    is blocked by Secure Boot rejecting the DKMS MOK — choose: (1) enroll MOK+reboot+con'
+- at: 2026-12-06 12:21
+  from: chaba
+  text: 'needs input: tony-omen GPU is blocked by Secure Boot rejecting the DKMS MOK — choose: (1) enroll MOK+reboot+confirm,
+    (2) install Ubuntu-signed nvidia modules+reboot, (3) disable Secure Boot, or (4) keep CPU fallback.'
 action:
   type: dispatch
   status: done
@@ -121,3 +129,19 @@ action:
     dirty: 2
 claim:
   since: 2026-12-01 19:26
+requests:
+- id: job-input-tony-omen-nvidia-driver-mismatch-1796534495
+  ask: 'Job needs your input: tony-omen GPU is blocked by Secure Boot rejecting the DKMS MOK — choose: (1) enroll
+    MOK+reboot+confirm, (2) install Ubuntu-signed nvidia modules+reboot, (3) disable Secure Boot, or (4) keep CPU
+    fallback.'
+  status: open
+  at: 2026-12-06 12:21
+  from: chaba
+  options:
+  - id: answer
+    label: Answer — reply in chat
+    action: none
+  - id: hold
+    label: Hold — leave blocked
+    action: hold
+awaiting_action: true

@@ -1,0 +1,59 @@
+id: mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f
+title: 'mddb-ops compaction automation: growth-detect job + cadence decision + backup offload wiring'
+column: backlog
+updated: 2026-12-06 12:21
+priority: high
+spec: 'CONTEXT (2026-12-06): mddb-ops bbolt DB compacted twice in 3 days (Dec-4: 62G->5.8G; today: 30G->3.5G via
+  mddb-ops-maintenance.yml compact lane). Post-compact metrics: write tx rate UNCHANGED at ~168 tx/s — compaction
+  reclaims file size, not churn. Regrowth trajectory Dec-4->today was ~12G/day; idc03 / now 59G free (80%). MEM-1855
+  tracks root cause (host-logs ingest tx-storm); this card is the maintenance automation layer so compaction is
+  declared/repeatable instead of ad-hoc. PREREQ: PR #320 (compact-lane fixes: become:false, XDG env, stats warmup)
+  must merge before any ansible-run compaction.
+
+
+  LAYER 1 — DETECT (unambiguous, build first):
+
+  New ssot.jobs.yml job `mddb-ops-growth-check` (daily, idc03, after fs-catalog window): probe mddb-ops /v1/stats
+  (databaseSize, per-collection docCounts) + /metrics (mddb_db_write_transactions_total, mddb_database_size_bytes)
+  -> reports/mddb-ops-growth/latest.json + stats.jsonl weekly deltas. Emit board-api /inbox note (deduped on threshold-cross,
+  same pattern as timer-catalog-audit) when: file >15G OR daily growth >8G OR write-tx rate >200/s sustained. Collector
+  script scripts/ops/mddb-growth-check.py; read-only.
+
+
+  LAYER 2 — COMPACTION CADENCE (DECISION NEEDED — options):
+
+  A) Weekly scheduled: extend Sunday 05:00 mddb-restart window with compact-if-needed (~15-25min extra mddb-ops
+  downtime; downtime already accepted weekly). Simple, predictable; may be overkill once MEM-1855 lands.
+
+  B) Threshold-triggered ★ RECOMMENDED: detect job cards when file >15G or growth >8G/day; compaction stays deliberate
+  via fixed playbook (ansible-run.sh playbooks/mddb-ops-maintenance.yml --limit idc03 --tags compact -e mddb_ops_compact_apply=true).
+  No unplanned downtime; 59G free gives days of reaction time; growth data from Layer 1 makes the threshold evidence-based.
+  Revisit A if churn persists after MEM-1855 B-E land.
+
+  C) Autonomous local watchdog-style compactor (self-triggers on size, alert-before-respond): most resilient to
+  ansible/SSH outage, most complex; overkill while SSH+ansible are healthy.
+
+
+  LAYER 3 — SUPPORT WIRING (unambiguous):
+
+  - Wire mddb-backup-offload.sh (built, declared, ''pending Tony''s go''): ExecStartPost on mddb-backup.service
+  or weekly timer — offloads ~/mddb-backups to idc02:~/mddb-backups-idc03 keeping newest-1 local. Directly increases
+  compaction headroom (backup dir is ~24G today).
+
+  - Time-gated cleanup card for mddb.db.precompact-1796531939 (30G rollback from today) — Sunday gate like MEM-1795,
+  delete after ~3 stable days.
+
+  - OPTIONAL later: generalize mddb-ops-maintenance.yml compact lane to mddb/mddb-cms banks (leader 11G, cms 1.9G
+  — no host-logs storm today, but same bbolt mechanics).
+
+
+  DONE-CONDITION: growth-check job live with first report; cadence decided + implemented per pick; offload wired;
+  precompact cleanup carded; compaction runnable end-to-end via ansible-run (PR #320 merged).'
+note: Filed after live compaction 2026-12-06. Layer 1+3 are dispatchable now; Layer 2 needs Tony's cadence pick
+  (recommend B). Depends on MEM-1855 for root cause — if ingest/meta-index fixes land, compaction may become rare
+  and option B's threshold can sit high.
+ref: MEM-1870
+comms:
+- at: 2026-12-06 12:21
+  from: devin
+  text: card captured via board-api
