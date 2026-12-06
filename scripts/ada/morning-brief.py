@@ -136,8 +136,7 @@ def gold_status(rows: list | None) -> dict | None:
         bias = re.search(r"'''Bias:\s*(.*?)'''", c)
         spot = re.search(r"baht-gold spot:\s*'''฿([\d,]+)/BG'''", c)
         floor = re.search(r"GATA floor ฿[\d,]+\s*\(([^)]+)\)", c)
-        pnl = re.search(r"recent-3 P&amp;L @ spot:\s*'''\$?"
-                        r"([+\-]?[\d,]+)'''", c)
+        pnl = re.search(r"recent-3 P&amp;L @ spot:\s*'''(\$?[+\-]?[\d,]+)'''", c)
         if not (bias and spot):
             return None
         return {"bias": bias.group(1).strip(),
