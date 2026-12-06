@@ -1,7 +1,7 @@
 id: lessons-mddb-mirror-thin
 title: chaba-lessons MDDB mirror shows only 2 docs — backfill or fix mirror
 column: doing
-updated: 2026-12-06 20:17
+updated: 2026-12-06 20:41
 brief: 'MDDB chaba-lessons collection holds only 2 docs while the WP lesson CPT has many posts. The /lesson write
   path should mirror every lesson into MDDB chaba-lessons (mddb-cms content plane) — mirror looks broken or never
   backfilled. Retrieval surface for agents (MDDB search on chaba-lessons, /lesson op:list source:mddb) is effectively
@@ -75,6 +75,13 @@ comms:
     <slug> --source wiki` both creates a missing mir; The door stays the only write path so the MDDB chaba-lessons
     mirror and provenan; `Education:` is Lockdown-private: anonymous `api.php` reads return `accessdenied; [ai-forge-skills-wiki-education-2026-11-27]
     DONE. ai-forge @2'
+- at: 2026-12-06 20:41
+  from: devin
+  text: 'DONE (attempt 2, con01): premise was stale — chaba-lessons held 253 docs, missing only 13 wiki lessons.
+    Root cause: /publish lesson events routed straight to wiki-education sink (wiki-lesson-migrate --apply, 2026-12-06
+    Cape Town batch OPS-1853) bypass do_lesson -> no mirror. Backfilled all 13 via lesson-mddb-backfill.py (mirror
+    now 266 docs, zero wiki slugs missing). Fix committed on dispatch branch c5debee: WikiLessonSink on_delivered
+    hook -> _lesson_publish_mirror in board-api _pub_sinks, same'
 action:
   type: dispatch
   status: running
