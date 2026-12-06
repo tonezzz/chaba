@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-06 11:24
+updated: 2026-12-06 13:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -626,5 +626,21 @@ comms:
     — undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
     drift)'
   req: jhs-idc03-unit:quadlet-catalog-audit-new-e0
+- at: 2026-12-06 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: focus-dispatcher-overnight (Chaba Overnight Focus Review) — zero-successes:1
+    attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1 — last error:
+    ''Validating: focus-inbox/2026-11-30-000008-gap-session-recall-failure.yml'''
+  req: jhs-idc03-focus-dispatcher-overnight-new-e0
+- at: 2026-12-06 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: litellm-liveliness-watchdog (LiteLLM liveliness watchdog (:4000
+    wedge probe -> deduped board card)) — units-missing:litellm-liveliness-watchdog.service,litellm-liveliness-watchdog.timer'
+  req: jhs-idc03-litellm-liveliness-watchdog-new-e0
+- at: 2026-12-06 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: mddb-backup-offload (mddb-backups offload idc03 -> idc02 (keep
+    newest-1 local)) — units-missing:mddb-backup-offload.service,mddb-backup-offload.timer'
+  req: jhs-idc03-mddb-backup-offload-new-e0
 action:
   status: done
