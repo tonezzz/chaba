@@ -1,7 +1,7 @@
 id: board-api-perf-write-lock-next-latency
 title: 'board-api perf: write-lock saturation + /board/next latency under fleet load'
 column: doing
-updated: 2026-12-06 19:52
+updated: 2026-12-06 19:56
 priority: medium
 spec: 'Observed live 2026-12-06 during AUD-1944 card filing: POST /card + /comment returned {"error":"board write
   lock saturated — retry"} repeatedly and one 20s client timeout; kanban-commit cycle + dispatch + agent writes
@@ -57,6 +57,13 @@ comms:
     in the session audit can be an attempted-and-denied call; Board /comment POSTs 503 ''lock saturated'' under
     kanban-commit races — retry afte; Board write lock saturates under kanban-commit races — retry /card + /comment
     PO; Board-api writes can 429/409 with "write lock saturated" — re'
+- at: 2026-12-06 19:56
+  from: devin
+  text: 'done: /board/next now materialized under a board-generation counter (bumped by load_cards on any card-file
+    signature change — external writers bust it too); cards.json ~5MB parse cached by signature; /lock-stats gains
+    views{} latency+hit/miss. Write side needed no change — /lock-stats already had wait/hold/timeout/phase telemetry
+    (live: /comment 31/422 timeouts during incident, episodic). Sharding/batching documented as rejected in docs/kb/board-api-perf-slo.md.
+    Selftest ok; commit 841ecbd on di'
 action:
   type: dispatch
   status: running
