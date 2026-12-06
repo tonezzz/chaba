@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-aihub-credit-usage-sweep
 title: Timer aihub-credit-usage-sweep on tony-dell failing
-column: backlog
-updated: 2026-12-05 15:19
+column: done
+updated: 2026-12-06 18:33
 priority: high
 tags:
 - timer-alert
@@ -128,6 +128,12 @@ comms:
     3.55, on_demand 6.97). The crit is real (AI Hub credits nearly gone — spend decision for Tony), but exit-code-on-crit
     makes the unit look failed every run -> alert loop. Suggest SuccessExitStatus or exit-0-with-crit-in-report;
     the alert should key off balance threshold, not unit Result.'
+- at: 2026-12-06 18:33
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-06 14:42 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-06 18:33
+  from: tony
+  text: closed by tony
 spec: The goal is to investigate the failing systemd user timer 'aihub-credit-usage-sweep.service' on host 'tony-dell'
   which exited with a non-zero exit code during the 12-04 14:42 run. The runner must inspect the journal using 'journalctl
   --user -u aihub-credit-usage-sweep.service' on the host and cross-reference CMS 'timer-timeline-tony-dell' to
