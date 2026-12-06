@@ -1,7 +1,7 @@
 id: mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f
 title: 'mddb-ops compaction automation: growth-detect job + cadence decision + backup offload wiring'
 column: doing
-updated: 2026-12-06 19:43
+updated: 2026-12-06 19:46
 priority: high
 spec: 'CONTEXT (2026-12-06): mddb-ops bbolt DB compacted twice in 3 days (Dec-4: 62G->5.8G; today: 30G->3.5G via
   mddb-ops-maintenance.yml compact lane). Post-compact metrics: write tx rate UNCHANGED at ~168 tx/s — compaction
@@ -114,6 +114,10 @@ comms:
     units were generated but NEVER installed on idc03 — installed + timer armed (first run Sun 10:00). Fixed spurious
     first-run inbox note in mddb-growth-check.py (commit on dispatch branch). Layer 2: option A weekly compact already
     live on tony-dell (MEM-1868) — escalated A-v'
+- at: 2026-12-06 19:46
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-193923-context-2026-12-06-mddb-ops-bb no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -123,6 +127,8 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 19:46
 claim:
   since: 2026-12-06 19:37
 requests:
