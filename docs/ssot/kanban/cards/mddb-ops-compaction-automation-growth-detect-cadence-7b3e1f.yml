@@ -1,7 +1,7 @@
 id: mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f
 title: 'mddb-ops compaction automation: growth-detect job + cadence decision + backup offload wiring'
 column: backlog
-updated: 2026-12-06 12:21
+updated: 2026-12-06 19:34
 priority: high
 spec: 'CONTEXT (2026-12-06): mddb-ops bbolt DB compacted twice in 3 days (Dec-4: 62G->5.8G; today: 30G->3.5G via
   mddb-ops-maintenance.yml compact lane). Post-compact metrics: write tx rate UNCHANGED at ~168 tx/s — compaction
@@ -57,3 +57,16 @@ comms:
 - at: 2026-12-06 12:21
   from: devin
   text: card captured via board-api
+- at: 2026-12-06 19:34
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-06 19:34
+  from: tony
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+claim: {}
