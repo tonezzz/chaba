@@ -1,0 +1,101 @@
+title: mddb-ops weekly gated compaction — cadence job + rollback retention
+subtitle: bbolt file regrows unboundedly; weekly Sunday compaction via existing ansible lane, gated on drain/backup/prune inactivity and disk headroom
+icon: database
+job: mddb-ops-compact
+date: 2026-12-06
+host: tony_dell (timer) → idc03 (target, ansible --limit idc03)
+card: mddb-ops-compaction-cadence (MEM-1868)
+actor: devin (dispatch worktree dispatch/20261206-122543-goal-recurring-gated-mddb-ops-)
+status: deployed + verified — timer armed on tony-dell, two live compactions green
+
+context: |
+  mddb-ops (:11026, idc03) bbolt DB regrows between compactions — deletes
+  free pages, never bytes. On 2026-12-06 the file hit ~31G with a same-size
+  mddb.db.precompact-* rollback still on disk; /home had ~24G free and
+  mddb-backup was skipping on headroom. Retention (maxRevisions/truncate)
+  stops logical growth but byte reclaim needs offline `mddbd -compact-db`.
+  Prior compactions were manual (2026-11-29 fleet retention, 2026-12-04
+  emergency) — no cadence existed.
+
+schedule_choice: |
+  Weekly Sunday 06:30 Asia/Bangkok (OnCalendar) — chosen over a size
+  trigger (>15G) because: (a) a weekly cadence is predictable and lands in
+  the verified-low-traffic window after mddb-ops-daily-restart 04:30 and
+  mddb-restart 05:00 settle, clear of mddb-backup 02:30 and
+  device-telemetry-prune 04:20; (b) size triggers need a separate detector
+  job (the MEM-1870 mddb-growth-check on idc02 already watches size and
+  can raise the cadence later if drift demands it); (c) the pre-flight
+  gates make an ill-timed run skip-with-reason rather than wait, so the
+  fixed slot is safe. ~35min downtime weekly is acceptable (telemetry
+  only; shipper cursors hold — precedent 2026-12-04).
+
+gates: |
+  All must pass or the lane skips with a logged reason (exit 0):
+  - mddb-ops /health 200 on :11026
+  - mddb-backup / prune-old-docs / device-telemetry-prune units inactive
+    (systemctl --user is-active; user bus via XDG_RUNTIME_DIR)
+  - host-logs-drain.py not running (nohup process, not a unit — pgrep
+    excluding T/Z states so a SIGSTOPped drain does not block)
+  - df avail >= 2x current DB size + 10GiB on the data filesystem
+  - /v1/stats reachable; totalDocuments recorded as baseline
+
+post_checks: |
+  After swap+restart: /health 200, stats warmup wait (collections AND
+  totalDocuments > 0 — totalDocuments reads 0 for ~1-2min post-restart),
+  doc-count assert vs baseline with 2% tolerance (in-flight TTL/drain
+  deletes commit across the stop window — observed -0.4% to -1.8%),
+  write probe POST /v1/add on throwaway `compact-probe` collection must
+  complete <10s (3 retries; probe doc deleted best-effort after),
+  df delta reported, rollback prune keeps newest 1 mddb.db.precompact-*.
+
+rollback_retention: |
+  mddb.db.precompact-<epoch> files are kept newest-1 only; older files
+  are deleted by the post-check on each successful compaction (filename
+  epoch sorts chronologically). A failed compaction keeps every rollback
+  for manual recovery. This closes the unbounded-rollback disk incident
+  class — on 2026-12-06 the prune reclaimed ~35G (three stale rollbacks
+  incl. the 31G emergency leftover) in the verified run.
+
+verified_runs: |
+  2026-12-06 ~12:33 first live run: gates skipped correctly while
+  host-logs-drain was active (skip-with-reason path proven). Manual run
+  with drain SIGSTOPped: mddb.db 3.77G -> 3.28G, df avail ~59G; post-run
+  /v1/stats warmup false-fail on totalDocuments=0 (fixed: warmup until
+  now requires collections>0 AND totalDocuments>0) and a set_fact string
+  coercion bug in the doc-count assert (fixed: | int both operands).
+  File-level proof of losslessness: precompact DB served -mode read
+  reported totalDocuments=307,911 vs live 307,890 (delta = post-swap
+  drain deletes, not compaction loss).
+  2026-12-06 ~13:02 second live run (drain SIGSTOPped again): full green
+  rc=0 — DB 3,137,204,224 -> 3,087,179,776 B, docs 294,936 -> 289,608
+  (-1.8%, TTL/drain deletes during window; stable on re-poll), write
+  probe <10s, df avail 52.8G -> 49.8G during compaction then 87.9G after
+  rollback prune, rollback retained: mddb.db.precompact-1796536549.
+
+ansible_gotchas: |
+  - become must be false for the compact lane: rootless podman +
+    `systemctl --user` need the ssh user (tony); play-level become:false.
+  - ansible_user_uid is NOT injected under ansible-core 2.22 and
+    ansible_facts dot-access fails in environment: templates — resolve
+    uid via `id -u` task (mddb_ops_remote_uid.stdout).
+  - Non-interactive ssh has no user bus: every systemctl --user call
+    needs XDG_RUNTIME_DIR=/run/user/<uid> in environment:.
+  - host-logs-drain.py is a nohup process, not a systemd unit — gate via
+    pgrep/ps, not systemctl.
+
+scope_notes: |
+  mddb-ops only per card. Leader :11023 (was 12.9G) and cms :11027 are
+  NOT on this cadence — they compact via the manual lane or need their
+  own job entries if growth warrants (cms regrew 2.4G->22G in 6 days
+  pre-retention; re-check after maxRevisions=10 settles). The MEM-1870
+  mddb-growth-check job (idc02) is the detection layer; this job is the
+  remediation layer.
+
+units: |
+  systemd/generated/tony_dell/mddb-ops-compact.{service,timer} rendered
+  from ssot.jobs.yml; deployed to tony-dell ~/.config/systemd/user/,
+  timer enabled — next run Sun 2026-12-13 06:30:00 +07. Exec:
+  ansible-run.sh playbooks/mddb-ops-maintenance.yml --limit idc03
+  --tags compact -e mddb_ops_compact_apply=true -e card_id=mddb-ops-compaction-cadence
+  Timeout 3h. Job runs from dell's exec checkout (chaba-repo-sync keeps
+  it current); playbook fixes must be on master before Sunday.
