@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-06 15:23
+updated: 2026-12-06 17:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -661,5 +661,43 @@ comms:
     0 success(es), consec-fail=2 — last error: ''embed-upstream-watch: FAIL http://100.123.163.11:11434: last_ms=10035
     > 8000'''
   req: jhs-idc03-embed-upstream-watch-new-e0
+- at: 2026-12-06 17:23
+  from: chaba
+  text: '[job-health-sweep] 8 NEW failures on idc03 (1/1):
+
+    - deploy-window[units-missing]
+
+    - embed-lane-news[consecutive-failures consec=4]
+
+    - hotmail-mail-archive[zero-successes consec=1]
+
+    - nesttools-parity-scorecard[units-missing]
+
+    - unit:litellm-budget-watch[undeclared-job-unit]
+
+    - unit:litellm-ledger[undeclared-job-unit]
+
+    - unit:litellm-restart[undeclared-job-unit]
+
+    - verify-closeout[units-missing]'
+  req: jhs-idc03-newbatch-2026-12-06-0
+- at: 2026-12-06 17:23
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (17 job(s)):
+
+    - chaba-host-ready-check: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-06)
+
+    - deploy-window: units-missing:deploy-window.service,deploy-window.timer (consec=0, failing since 2026-12-06)
+
+    - embed-lane-news: consecutive-failures:4 (consec=4, failing since 2026-12-06)
+
+    - focus-dispatcher-overnight: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing
+    since 2026-12-'
+  req: jhs-idc03-summary-2026-12-06
+- at: 2026-12-06 17:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: wp-news-digest — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-wp-news-digest-rec-e3
 action:
   status: done
