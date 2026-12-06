@@ -2697,6 +2697,23 @@ jobs:
     authelia*.env, ha-michael-dev.env, */keys.json, ansible-vault-password,
     *.bak-* repoint leftovers) - declare slots or document hand-managed.
     Deduped board-api /inbox note on classified-set change only.'
+- id: socket-census-audit
+  name: Socket census audit - fleet TCP listeners vs bind exposure
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 09:00:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ops/socket-census-audit.py
+  note: 'socket-census-audit (2026-12-06) - fourth census probe,
+    roadmap surface #1. ss -tlnHp per host, tony-owned listeners
+    classified LOOPBACK / TAILNET / WILDCARD / OTHER by bind address.
+    First pass is census + wildcard surfacing (ssot.services.yml port
+    declarations too free-form for reliable matching yet - listener
+    set itself is the report). First sweep: idc03 wild=3, dell wild=5,
+    omen wild=16, mn01 wild=1, con01 wild=0. Deduped board-api
+    /inbox note on listener-set change only.'
 - id: chaba-lessons-due
   name: Education due-review queue + index -> wiki Education:Due/Index + WP page
   host: idc03
