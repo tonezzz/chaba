@@ -1,0 +1,20 @@
+id: memory-recall-benchmark
+title: Memory recall efficiency benchmark (layered + distilled)
+column: backlog
+updated: 2026-12-06 10:00
+brief: 'Evidence harness for recall efficiency across Chaba L0-L3 + distilled notes: golden Q->pointer set, per-layer
+  ablations, token/latency/stale metrics, weekly rollup feeding the repeat-asks register.'
+priority: medium
+spec: 'Goal: prove which memory layer/arm improves recall efficiency and by how much. Metrics: recall@1/@5 pointer
+  hit, MRR, tokens injected per answered question, latency, stale-rate, false-confident rate. Arms: L0-only, L0+L1,
+  L0+L1+L2, +distilled draft notes, current-vs-candidate. Golden set: real asks from ssot.repeat-asks topics + cards
+  + lessons, each with expected canonical ref(s), stratified by domain; held-out split, no tuning on eval. Offline
+  runner uses render-memory.py output for a fixed as_of; online signal from info-find audit (time-to-find), repeat-ask
+  delta, miss rate. Evidence bar: >=3 seeds for LLM-dependent arms, report CIs, store artifacts under docs/reports/memory-recall/.
+  Ansible: memory-verify.yml asserts per-host L0 freshness/budgets/units and collects the artifacts; memory-prepare.yml
+  renders on schedule.'
+ref: MEM-1852
+comms:
+- at: 2026-12-06 10:00
+  from: tony
+  text: card captured via board-api
