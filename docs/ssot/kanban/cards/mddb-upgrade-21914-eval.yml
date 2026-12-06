@@ -2,7 +2,7 @@ id: mddb-upgrade-21914-eval
 title: mddb v2.18.10 -> v2.19.14 upgrade evaluation — write-path/delete-batch improvements for ops-bank incident
   class
 column: doing
-updated: 2026-12-06 12:27
+updated: 2026-12-06 12:29
 brief: 'Read-only evaluation of the pending mddb upgrade (all banks report current=2.18.10, latest=v2.19.14 available).
   Flagged 2026-12-03 on mddb-ops-52gb card: ''may include write-path improvements — evaluate together''. Never picked
   up. Relevant incident class: delete-batch does one bbolt tx per doc (~3/s ceiling), deleteWhere ~55/min, freelist
@@ -82,5 +82,17 @@ comms:
     Hardening follow-up landed 2026-12-04 ~17:10; [mddb-cms-11027-embed-coverage-gap-250-do-e35321] progress: vector-stats
     recheck; [mddb-fleet-storage-review] primer injected 8 lesson(s): [ansible-chaba-stale-qu; Manual nohup drains
     on idc03 (~/mddb-ops-drain-out-*) keep ru'
+- at: 2026-12-06 12:29
+  from: devin
+  text: 'RECOMMENDATION: GO (staged) — but for replication/stability wins, NOT the delete-path incident class.
+
+
+    Changelog 2.18.10->2.19.14 (14 releases, no 2.18.11+):
+
+    - Delete-path UNCHANGED: no delete-batch batching, no deleteWhere change, no freelist/bbolt-compaction change,
+    no write-timeout change. mddb-ops-compaction-cadence stays required; urgency unchanged.
+
+    - BIG WIN v2.19.8 GO-050: upstream binlog retention (same MDDB_BINLOG_MAX_SIZE/AGE envs as our blrotate patch)
+    + follower LSN persisted in-tx +'
 claim:
   since: 2026-12-06 12:25
