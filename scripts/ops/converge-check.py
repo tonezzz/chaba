@@ -239,6 +239,22 @@ CONVERGES = [
      "runner_tools_apply"),
     ("playbooks/deploy-runner-tools.yml", "con01",
      "runner_tools_apply"),
+    # runner-cap.yml converges runner_cap / runner_max_load_pc from
+    # host_vars into runner-agent.service.d/cap.conf (copy-only, no
+    # apply gate — same shape as deploy-runner-tools). DIGEST-ONLY: a
+    # real apply fires the restart-runner-agent handler (added
+    # 2026-12-06 — Environment= drop-ins need a restart to take effect;
+    # before that fix cap drift was invisible AND unapplied, e.g.
+    # con01 live 1/1.0 vs declared 2/1.6, tony-dell live 3/1.0 vs
+    # declared 2/0.7). The apply var is accepted for converge-check
+    # compatibility; the playbook ignores it.
+    ("playbooks/runner-cap.yml", "tony-dell", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "tony-omen", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "tony-macbook", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "mn01", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "idc03", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "idc02", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "con01", "runner_cap_apply"),
 ]
 
 # Playbooks whose apply path carries side effects the per-task module
@@ -250,6 +266,9 @@ CONVERGES = [
 # reject); the playbook's own guarded converge path owns repair.
 DIGEST_ONLY_PLAYBOOKS = frozenset({
     "playbooks/deploy-runner-tools.yml",
+    # runner-cap restarts runner-agent.service on change (poll-loop
+    # blip; dispatches are separate units) — never unattended.
+    "playbooks/runner-cap.yml",
     # emergency-watchdog can stop service units when its triggers trip —
     # installing/changing it must never be an unattended auto-apply.
     "playbooks/emergency-watchdog.yml",
