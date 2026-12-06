@@ -3631,7 +3631,7 @@ jobs:
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba'
   exec:
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-scorecard.py run --auto-card
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-scorecard.py run
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-scorecard.py publish
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-delta.py
   note: 'Card nesttools-parity-bench (BEN-1894) — weekly cadence was declared
@@ -3641,12 +3641,7 @@ jobs:
     bridges, devin mcp_config.json per host, antigravity agy), renders
     reports/nesttools-parity/<date>.{json,md} (gitignored — the wiki page is
     the durable surface), then upserts Reports:NestTools-Parity via board-api
-    /publish sinks=[wiki-reports,board]. Policy conformance (card
-    nesttools-policy-conformance-fixtures, 2026-12-06): fixtures cover
-    every confirmed/owner_only/mixed catalog row; gate-expect failures
-    are POLICY BYPASS verdicts auto-carded via --auto-card (one
-    nesttools-bypass-<row> card per row, recurrence = comment). Third
-    exec line is the delta
+    /publish sinks=[wiki-reports,board]. Third exec line is the delta
     consumer (card nesttools-scorecard-delta-findings): parity-delta.py
     diffs the two newest <date>.json artifacts and posts ONE deduped
     board-api /inbox note (signature state ~/var/chaba/
@@ -5977,6 +5972,30 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     freshness contract and estate shape land together. Read-only;
     per-asset errors degrade, never fail the unit (publish failure
     does — a silently stale page is worse than a failed run).'
+- id: mail-finance-digest
+  name: Weekly finance-mail digest — banks/receipts -> TG + mark read
+  host: idc03
+  dispatch: systemd
+  on_calendar: Mon *-*-* 07:30:00
+  persistent: true
+  timeout: 15m
+  env:
+    BOARD_NOTIFY_CHANNEL: tg
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/mail-finance-digest.py
+  note: 'Card mail-notification-distillation (OPS-2019) follow-up.
+    Weekly (Mon 07:30) scan of BOTH inboxes for finance-sender mail in
+    the last MAIL_FINANCE_DIGEST_WINDOW_D (8d, 1d overlap + done-state
+    dedup): banks (krungthai/ktc/kbank/scb/truecorp), gold wallet
+    (ylg), bills (mea/mwa/secureserver), payments (link.com/stripe/
+    anthropic), billing (readyidc/aws/godaddy/google-billing/monee).
+    ttbwealth research deliberately excluded. Compiles ONE
+    board_notify tg digest grouped Statements / Receipts & invoices /
+    Alerts & confirmations / Other (EN+TH subject keywords), then marks
+    items read — they stay in inbox until the daily archive jobs file
+    them under Archive/Finance/* (30d) or the 7d noise rule. Digest is
+    the review surface; raw mail becomes redundant. OFF SWITCH:
+    `touch ~/.config/mail-finance-digest.off`.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
