@@ -43,6 +43,10 @@ query_routing:
   fuzzy_lookup: "a fuzzy/topic question goes to the MDDB infrastructure-ssot collection (fed by scripts/sync-ssot-to-mddb.py from the served checkout); hits are hints only — ALWAYS confirm against the YAML file before acting because the mirror lags merges"
   controller_freshness: "before any fleet run, confirm the controller checkout is fresh (chaba-repo-sync.timer on tony-dell, ~hourly) — playbooks read SSOT from disk at playbook_dir"
 
+# Curated registry — notable/gated playbooks an agent should reach for first,
+# not an exhaustive list of ansible/playbooks/*.yml. The ada-ocb pane family
+# (preflight/plan/audit/verify/upgrade + converge-ocb-services) is registered
+# below; companion task/template/var files live under playbooks/{tasks,templates,vars}/.
 playbook_registry:
   deploy-runner-agent.yml: "converge installed ~/.local/bin/runner-agent to repo copy (checksum-gated, restart handler)"
   runner-cap.yml: "manage RUNNER_CAP / RUNNER_MAX_LOAD_PC drop-in per host"
@@ -52,7 +56,12 @@ playbook_registry:
   env-key-set.yml: "gated surgical set/unset of one KEY= line in a ~/.config/secrets env file + optional consumer restart; for partially-managed slots prefer secrets-converge.yml; OPS-1680"
   runner-fleet-health.py: "fleet health probe (not a playbook)"
   site.yml: "baseline packages / security updates / docker check"
+  ada-ocb-preflight.yml: "read-only pane baseline -> reports/ansible-benchmark/ada-ocb-preflight/<ts>/"
+  ada-ocb-plan.yml: "read-only plan artifact (wraps preflight); prints the gated upgrade --check --diff command"
+  ada-ocb-audit.yml: "read-only surface audit -> reports/ada-ocb/ (observability, not a gate)"
+  ada-ocb-verify.yml: "contract gate for the ocb pane (shared tasks/ada-ocb-assert.yml); nonzero exit = drift"
   ada-ocb-upgrade.yml: "approval-gated pane upgrade (ocb_change_approved=false by default)"
+  converge-ocb-services.yml: "audit-only fleet converge of ssot.audit.hosts.yml; -e apply=true to enforce"
 
 workflow:
   - step: 1
