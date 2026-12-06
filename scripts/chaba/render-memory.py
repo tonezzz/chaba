@@ -451,6 +451,9 @@ def _emit_recall_events(profiles, report):
         mod.emit("inject", profile=pname,
                  chars=report["profiles"].get(pname, {}).get("chars", 0),
                  sections=secs, dropped=report["dropped"],
+                 truncated={k.split(".", 1)[1]: v["truncated"]
+                            for k, v in report["sections"].items()
+                            if k.startswith(pname + ".") and v["truncated"]},
                  over_hard=pname in report["over_hard"],
                  source="render-memory")
 

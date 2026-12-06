@@ -119,7 +119,9 @@ sections:
   project:
     description: Repo conventions — parallel sessions, build/deploy entry points.
     priority: 80
-    limits: {soft: 1500, hard: 2500}
+    # soft 1500 dropped the write-path split + unified mutation door lines
+    # (the most operationally relevant rules); global budget has headroom.
+    limits: {soft: 3000, hard: 4000}
     include:
       - {file: AGENTS.md, section: "Chaba memory"}
 
