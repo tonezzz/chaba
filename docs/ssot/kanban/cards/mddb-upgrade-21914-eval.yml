@@ -1,8 +1,8 @@
 id: mddb-upgrade-21914-eval
 title: mddb v2.18.10 -> v2.19.14 upgrade evaluation — write-path/delete-batch improvements for ops-bank incident
   class
-column: backlog
-updated: 2026-12-06 12:24
+column: doing
+updated: 2026-12-06 12:25
 brief: 'Read-only evaluation of the pending mddb upgrade (all banks report current=2.18.10, latest=v2.19.14 available).
   Flagged 2026-12-03 on mddb-ops-52gb card: ''may include write-path improvements — evaluate together''. Never picked
   up. Relevant incident class: delete-batch does one bbolt tx per doc (~3/s ceiling), deleteWhere ~55/min, freelist
@@ -43,7 +43,10 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: queued
+  status: running
+  model: swe-2-flash-medium
+  runner: tony-macbook
+  attempts: 1
 ref: MEM-1869
 comms:
 - at: 2026-12-06 12:11
@@ -66,3 +69,8 @@ comms:
   from: chaba
   text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
     — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-06 12:25
+  from: tony-macbook
+  text: claimed
+claim:
+  since: 2026-12-06 12:25
