@@ -1,0 +1,57 @@
+id: req-3e776f
+title: ติดตามสถานการณ์น้ำท่วม กทม. (อัปเดต)
+column: backlog
+updated: 2026-12-06 19:40
+priority: medium
+note: ติดตามสถานการณ์น้ำท่วมและประกาศแจ้งเตือนเส้นทาง กทม. อัปเดตล่าสุด
+ref: OPS-1620
+comms:
+- at: 2026-12-02 01:38
+  from: ada
+  text: ติดตามสถานการณ์น้ำท่วมและประกาศแจ้งเตือนเส้นทาง กทม. อัปเดตล่าสุด
+- at: 2026-12-02 13:23
+  from: backlog-spec-enrich
+  text: raised a decision request — spec needs owner input
+- at: 2026-12-02 18:58
+  from: tony
+  text: 'answered the-card-requests-an-update-on-cf2b35: ★ Use repo ada-voice on host tony-dell to fetch official
+    BMA flood data and post updates to the default notification channel.'
+- at: 2026-12-02 18:58
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-04 13:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-06 19:40
+  from: tony
+  text: 'retired from backlog: duplicate voice-capture of Bangkok flood watch — consolidated into monitor-bangkok-flood-situation-and-rout-6e801f;
+    monitoring already runs (flood-alert dell, news-flood idc03, ada-flood-news con01)'
+requests:
+- id: the-card-requests-an-update-on-cf2b35
+  ask: The card requests an update on Bangkok flooding and route announcements, but does not specify where this
+    information should be retrieved from, where the output should be published (e.g., a Telegram channel, a specific
+    file in a repo, or a dashboard), or which host and repository should run the task.
+  options:
+  - ★ Use repo ada-voice on host tony-dell to fetch official BMA flood data and post updates to the default notification
+    channel.
+  - Use repo gods-eye-view on host idc02 to compile flood warnings into a local monitoring log.
+  - Postpone this task until specific source APIs and destination channels are defined.
+  status: answered
+  at: 2026-12-02 13:23
+  from: backlog-spec-enrich
+  answer: ★ Use repo ada-voice on host tony-dell to fetch official BMA flood data and post updates to the default
+    notification channel.
+spec: 'Goal: Fetch official BMA flood data and post updates to the default notification channel. Host: tony-dell.
+  Repo: ada-voice. Constraints: Use repo ada-voice on host tony-dell to fetch official Bangkok Metropolitan Administration
+  (BMA) flood data and post updates. Done-condition: The latest BMA flood situation and route warnings are successfully
+  fetched and posted to the default notification channel.'
+action:
+  status: idle
+retired:
+  at: 2026-12-06 19:40
+  by: tony
+  from_column: backlog
+  action_status: idle
+  reason: duplicate voice-capture of Bangkok flood watch — consolidated into monitor-bangkok-flood-situation-and-rout-6e801f;
+    monitoring already runs (flood-alert dell, news-flood idc03, ada-flood-news con01)
+claim: {}
