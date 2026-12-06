@@ -1,7 +1,7 @@
 id: mddb-ops-compaction-cadence
 title: mddb-ops scheduled compaction cadence — bbolt file never shrinks on delete, regrew 5.8G->30G in 2 days
 column: done
-updated: 2026-12-06 12:53
+updated: 2026-12-06 13:03
 brief: 'Declare and deploy a recurring mddb-ops compaction job so the bbolt file stops growing unboundedly. Retention
   bounds doc count and daily restart clears RSS/freelist pressure, but ONLY -compact-db reclaims bytes. Ops DB regrew
   5.8G->~30G in ~2 days post-Dec-4 compaction; idc03 /home is at 92%/24G free. Compaction lane already exists and
@@ -185,6 +185,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=2 dur=377s
     git=bf91761ca71 host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-06 13:03
+  from: devin
+  text: 'DONE — verified green run 13:02 (+07). Compact lane now fully exercised end-to-end: gates passed (drain
+    SIGSTOPped for the run, resumed after), mddb.db 3,137,204,224 -> 3,087,179,776 B, docs 294,936 -> 289,608 (-1.8%
+    = TTL/drain deletes in window, stable on re-poll; lossless proven earlier at file level: precompact DB read-mode
+    = 307,911 docs vs live 307,890), write probe <10s, df avail 52.8G->49.8G during compact then 87.9G after rollback
+    prune. Rollback retention worked: kept newest 1 (precomp'
 claim:
   since: 2026-12-06 12:24
 requests:
