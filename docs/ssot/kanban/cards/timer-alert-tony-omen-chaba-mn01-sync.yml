@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-chaba-mn01-sync
 title: Timer chaba-mn01-sync on tony-omen failing
 column: backlog
-updated: 2026-12-06 02:57
+updated: 2026-12-06 08:15
 priority: high
 tags:
 - timer-alert
@@ -18,3 +18,8 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-06 02:30) of `chaba-mn01-sync.service` on `tony-omen` result=exit-code
     — investigate journal: `journalctl --user -u chaba-mn01-sync.service` on the host. See CMS `timer-timeline-tony-omen`.'
+- at: 2026-12-06 08:15
+  from: devin
+  text: 'Fixed 2026-12-06: the unit ExecStart passed ">> log 2>&1" to rsync as literal args (Unexpected remote arg,
+    exit 1). Wrapped the exec in /bin/bash -c like chaba-kb-audit so the redirect is a shell redirect. Dry-run OK;
+    unit updated on tony-omen and a real sync started. Commit pending push (chaba master).'
