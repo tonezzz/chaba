@@ -188,6 +188,61 @@
       delegate_to: localhost
       run_once: true
 
+    - name: Render normalized per-host disk status JSON (machine-readable)
+      ansible.builtin.shell: |
+        python3 - <<'PY2'
+        import json, yaml, os, datetime
+        target = {{ target | to_json }}
+        out = {{ benchmark_out | to_json }}
+        ypath = os.path.join(out, target + '.yml')
+        y = yaml.safe_load(open(ypath)) or {}
+        mounts = y.get('mounts') or []
+        root = next((m for m in mounts if m.get('mount') == '/'), None)
+        pct = int((root or {}).get('pct') or 0)
+        avail = float((root or {}).get('avail_gib') or 0)
+        ceil = float(y.get('ssot_max_root_disk_percent') or 90)
+        floor = float({{ min_free_gib | to_json }})
+        if pct >= 95 or avail < 5:
+            level = 'crit'
+        elif pct >= ceil or avail < 10:
+            level = 'high'
+        elif pct >= (ceil - 5) or avail < floor:
+            level = 'mid'
+        else:
+            level = 'low'
+        recommended_tier = 1 if level in ('high','crit') else 0
+        doc = {
+            'host': y.get('host') or target,
+            'inventory_host': target,
+            'ts': {{ probe_ts | to_json }},
+            'level': level,
+            'summary': y.get('summary'),
+            'root_pct': pct,
+            'root_avail_gib': avail,
+            'max_root_pct': ceil,
+            'min_free_gib': floor,
+            'recommended_tier': recommended_tier,
+            'cleanup_policy': {'auto_apply_tier': 1, 'eligible': 'infra_linux_only'},
+            'probed': bool(y.get('probed')),
+            'unreachable': bool(y.get('unreachable')),
+            'mounts': mounts,
+        }
+        open(os.path.join(out, target + '.status.json'), 'w').write(json.dumps(doc, indent=2) + '\n')
+        print(level)
+        PY2
+      args:
+        executable: /bin/bash
+      loop: "{{ audited_hosts }}"
+      loop_control:
+        loop_var: target
+        label: "{{ target }}"
+      when:
+        - hostvars[target].diskprobe is defined
+        - not ansible_check_mode
+      delegate_to: localhost
+      run_once: true
+      changed_when: false
+
     - name: Show alerts (re-rendered in memory — correct under --check too)
       ansible.builtin.debug:
         msg: >-
