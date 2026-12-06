@@ -1,7 +1,7 @@
 id: litellm-liveliness-watchdog
 title: LiteLLM liveliness watchdog — :4000 wedge went silent >1h (OPS-1808)
 column: review
-updated: 2026-12-06 10:18
+updated: 2026-12-06 11:06
 brief: 'OPS-1808: litellm gateway on idc03 accepted TCP but served zero requests for ~65min; detected only when
   embed-lane-news timed out. A 5-min /health/liveliness probe timer would catch this class immediately.'
 priority: medium
@@ -167,6 +167,10 @@ comms:
   text: 'merge-sweep: devin-task-20261205-155825-add-a-small-timer-job-ssot-job failed — its branch isn''t auto-merged
     (unverified partial work). Retry the card or merge dispatch/20261205-155825-add-a-small-timer-job-ssot-job by
     hand.'
+- at: 2026-12-06 11:06
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=0 dur=92s git=b5fcb3567b1
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 action:
   type: dispatch
   status: failed
