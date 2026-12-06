@@ -1,0 +1,11 @@
+name: takeout-20261204T080300Z-1-090-idx
+needs:
+  disk_gb: 8
+fetch:
+- tools/extract.py
+run_sh: python3 "$PACK_DIR/tools/extract.py" --zip takeout-20261204T080300Z-1-090.zip
+  --mode index --workdir "$(dirname "$PACK_DIR")/scratch-$(basename "$PACK_DIR")"
+timeout_s: 7200
+artifacts:
+- manifest/takeout-20261204T080300Z-1-090.zip-index.json
+- index/rows-takeout-20261204T080300Z-1-090.zip.jsonl

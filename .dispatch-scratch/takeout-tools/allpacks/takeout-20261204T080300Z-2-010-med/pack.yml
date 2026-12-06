@@ -1,0 +1,13 @@
+name: takeout-20261204T080300Z-2-010-med
+needs:
+  disk_gb: 8
+requires:
+- takeout-index-barrier
+fetch:
+- tools/extract.py
+- index/
+run_sh: python3 "$PACK_DIR/tools/extract.py" --zip takeout-20261204T080300Z-2-010.zip
+  --mode media --index-dir "$PACK_DIR/index"
+timeout_s: 21600
+artifacts:
+- manifest/takeout-20261204T080300Z-2-010.zip-media.json
