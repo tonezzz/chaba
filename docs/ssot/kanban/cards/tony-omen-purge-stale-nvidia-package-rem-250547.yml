@@ -1,0 +1,26 @@
+id: tony-omen-purge-stale-nvidia-package-rem-250547
+title: 'tony-omen: purge stale nvidia package remnants (580 stack, dead-kernel linux-modules, rc configs)'
+column: backlog
+updated: 2026-12-06 14:56
+brief: 'Found during omen-gpu-driver-mismatch verification 2026-12-06: after the 595.112.07 reboot, tony-omen still
+  carries 14 rc-state (config-files only) nvidia packages — old 580 driver stack, linux-modules-nvidia-595-open
+  for dead kernels 7.0.0-27..43, nvidia-dkms-595-open 595.99.02, nvidia-persistenced 620.70.10. Harmless but drift-inducing;
+  apt purge/dpkg --purge them. Keep the installed 595.112.07 stack and linux-modules-nvidia-595-open-7.0.0-44-generic.'
+priority: low
+tags:
+- ops
+- tony-omen
+- gpu
+- nvidia
+- cleanup
+spec: 'On tony-omen: dpkg-query -W -f="${db:Status-Status} ${Package}\n" | grep -i nvidia | grep -v ^installed to
+  enumerate; apt purge (or dpkg --purge) the rc entries: libnvidia-compute-580, nvidia-dkms-580, nvidia-kernel-common-580,
+  nvidia-dkms-595-open, linux-modules-nvidia-595-open-7.0.0-{27,28,29,30,31,34,38,42,43}-generic, nvidia-persistenced.
+  Do NOT remove installed 595.112.07 packages or linux-modules-nvidia-595-open-7.0.0-44-generic. Verify after: nvidia-smi
+  clean, ollama /api/ps bge-m3 size_vram>0, no new apt/dpkg errors.'
+note: rc-state leftovers do not affect the running driver; low priority hygiene.
+ref: OPS-1885
+comms:
+- at: 2026-12-06 14:56
+  from: devin
+  text: card captured via board-api
