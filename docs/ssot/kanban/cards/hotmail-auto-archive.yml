@@ -1,0 +1,25 @@
+id: hotmail-auto-archive
+title: Hotmail auto-archive — topic-major folder skeleton + scheduled sweep job
+column: doing
+updated: 2026-12-06 12:51
+brief: 'Inbox Archive/YYYY/topic tree (2012-2019) died of manual-filing friction; Inbox still holds 15.6k items/13.2k
+  unread. Build automatic topic-major archive: Archive/{Finance,Business,Personal,Notifications,Logs} skeleton +
+  idc03 timer that moves read inbox mail older than N days into Archive/<Topic>/<YYYY>/ by sender-domain rules.
+  Unread mail never auto-moves.'
+priority: medium
+tags:
+- hotmail
+- mail-ops
+spec: 'Consumer: scripts/ops/hotmail-mail-archive.py + hotmail-mail-archive.timer on idc03 (same pattern as hotmail-mail-watch.py).
+  Classification: sender-domain -> topic map in-script; default Archive/General/<YYYY>/. Guards: only isRead=true
+  messages move (unread = actionable, stays); per-run move cap converges over ticks; off-switch file ~/.config/hotmail-mail-archive.off;
+  folder ids resolved+cached via mailFolders API; year subfolder only under Finance/* (tax lookup by period), other
+  topics flat. Extend mail-folder-create with --parent for nested skeleton. One-time skeleton init: Archive + 5
+  topic folders. Graph messageRules (move-on-arrival) evaluated and rejected for v1 — sweep covers backlog+future
+  with one mechanism; rules only fire on new delivery and need per-rule folder ids. Old Inbox Archive tree stays
+  frozen as historical 2012-2019 archive — no migration of ~400 folders.'
+ref: OPS-1873
+comms:
+- at: 2026-12-06 12:51
+  from: tony
+  text: card captured via board-api
