@@ -1,0 +1,45 @@
+id: nesttools-lane-coverage-metric
+title: NestTools per-lane coverage metric in mcp-fleet report — equal-access as an alarming number
+column: backlog
+updated: 2026-12-06 16:35
+brief: Extend scripts/mcp-inventory.py + the mcp-fleet report node to emit per-lane coverage % (ssot.tools.yml declared
+  rows vs observed live surface per agent lane), with a drift verdict when coverage drops. Makes 'all agents access
+  tools equally' measurable and alarming instead of asserted — Tony 2026-12-06.
+priority: medium
+tags:
+- nesttools
+- mcp
+- observability
+spec: 'Today mcp-inventory.py observes per-host configured-vs-declared MCP servers daily -> reports/mcp-fleet ->
+  wiki Reports:Fleet-MCP-Inventory. This extends the same pipeline to the LANE dimension.
+
+
+  Scope:
+
+  1. scripts/mcp-inventory.py: add a lane-coverage pass — for each agent_lanes entry in ssot.tools.yml vocab (ada-voice,
+  ada-voice-guest, ada-dev, ada-ocb, devin, antigravity, devnest-note), compute covered = rows where the lane appears
+  in agents:/surfaces: AND the surface is observed live on its host(s); expose per-lane coverage % + list of declared-but-unobserved
+  rows.
+
+  2. Live observation sources per lane: devin -> ~/.config/devin/mcp_config.json + mcp_list_tools where reachable;
+  ada-ocb -> opencode.json mcp block + ada_mcp tool list; ada-voice -> tools.d manifest.yml + realtime_provider
+  decls in the checkout; antigravity -> agy mcp list where installed (absent = ''not installed'', not failure);
+  devnest -> report executor->surface mapping only (no rows by design).
+
+  3. Report: extend reports/mcp-fleet output + meta.yml with a lanes: section — per-lane {declared, observed, coverage_pct,
+  missing[]}. Publish rides the existing /publish sink (Reports:Fleet-MCP-Inventory).
+
+  4. Drift verdict: coverage_pct below a floor (suggest <90% for installed lanes) or a previously-covered row going
+  missing -> finding state ''open'' in the existing finding_triage pipeline; absent-host lanes report ''not installed''
+  and are excluded from the floor.
+
+  5. SSOT: register the metric in ssot.reports.yml mcp-fleet node children/notes if the schema supports it.
+
+
+  DONE WHEN: the next scheduled mcp-inventory run emits the lanes section, one deliberately-removed surface shows
+  as a finding, and absent lanes (antigravity on hosts without agy) don''t false-positive.'
+ref: OPS-1902
+comms:
+- at: 2026-12-06 16:35
+  from: tony
+  text: card captured via board-api
