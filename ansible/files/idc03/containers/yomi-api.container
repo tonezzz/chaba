@@ -1,0 +1,29 @@
+[Unit]
+Description=Yomi API server (quadlet codified 2026-12-06 OPS-1929; was hand systemd unit)
+After=network-online.target
+StartLimitIntervalSec=30
+StartLimitBurst=3
+
+[Container]
+Image=docker.io/library/node:22-slim
+ContainerName=yomi-api
+PublishPort=127.0.0.1:3000:3000
+Volume=/home/tony/CascadeProjects/chaba-tony-dell:/home/tony/CascadeProjects/chaba-tony-dell:Z
+Volume=/home/tony/.yomi/mcpb:/home/tony/.yomi/mcpb:Z
+Volume=/home/tony/.local/share/yomi:/home/tony/.local/share/yomi:Z
+EnvironmentFile=%h/.config/yomi/yomi-api.env
+PodmanArgs=--add-host postgre:100.102.134.91
+PodmanArgs=--memory=2g
+PodmanArgs=--memory-swap=2g
+Exec=node /home/tony/CascadeProjects/chaba-tony-dell/scripts/yomi/yomi-api.mjs
+WorkingDir=/home/tony/CascadeProjects/chaba-tony-dell/scripts/yomi
+
+[Service]
+ExecStartPre=-/usr/bin/tailscale serve --bg --tcp 3000 127.0.0.1:3000
+ExecStopPost=-/usr/bin/tailscale serve --tcp 3000 off
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=30
+
+[Install]
+WantedBy=default.target

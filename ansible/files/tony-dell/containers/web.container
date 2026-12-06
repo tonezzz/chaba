@@ -1,0 +1,27 @@
+[Unit]
+Description=Caddy web edge — tony-dell apps (quadlet codified 2026-12-06 OPS-1929; was hand podman-run, restart=no)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+# was :latest (v2.11.4) — pinned to caddy:2 per fleet convention
+Image=docker.io/library/caddy:2
+ContainerName=web
+Network=host
+Volume=caddy_data:/data:Z
+Volume=caddy_config:/config:Z
+Volume=/home/tony/.cache/yt-live-media:/srv/media/yt-cache:Z
+Volume=/home/tony/GoogleDrive/archive/chaba-media-corpus/yt-live-media:/srv/media/yt-corpus:Z
+Volume=/home/tony/CascadeProjects/chaba-tony-dell/stacks/web/Caddyfile:/etc/caddy/Caddyfile:ro,Z
+Volume=/home/tony/CascadeProjects/chaba-tony-dell/stacks/web/public:/srv/public:Z
+Volume=/home/tony/CascadeProjects/chaba-tony-dell/docs:/srv/docs:ro,Z
+Volume=/home/tony/CascadeProjects/chaba-h3-tony-dell/public:/srv/public/chaba-h3:Z
+Exec=caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+WorkingDir=/srv
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
