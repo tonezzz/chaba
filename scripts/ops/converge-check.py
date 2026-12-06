@@ -152,6 +152,16 @@ CONVERGES = [
     ("playbooks/deploy-mcp-scripts.yml", "tony-omen", "mcp_scripts_apply"),
     ("playbooks/deploy-mcp-scripts.yml", "idc03", "mcp_scripts_apply"),
     ("playbooks/deploy-mcp-scripts.yml", "idc02", "mcp_scripts_apply"),
+    # deploy-devin-mcp-config.yml converges ~/.config/devin/mcp_config.json
+    # onto ssot.mcp.yml via generate-mcp-config.py + mcp-config-merge.py
+    # (live secrets preserved onto <PRIVATE_> placeholders; live-only
+    # servers never deleted). Audit-only under --check; apply gated on
+    # mcp_config_apply AND not check_mode. Agent lanes only — idc02/idc03
+    # carry no devin mcp_config.json. Codified 2026-12-06.
+    ("playbooks/deploy-devin-mcp-config.yml", "tony-omen",
+     "mcp_config_apply"),
+    ("playbooks/deploy-devin-mcp-config.yml", "tony-dell",
+     "mcp_config_apply"),
     # search-index-converge.yml converges the OPS-1843 search-index
     # producer substrate on tony-dell — work dirs (file) + bank-harvest
     # venv (command-class: detected but never auto-applied, correct —
