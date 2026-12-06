@@ -557,6 +557,25 @@ nodes:
       - mcp-inventory/idc02
       - mcp-inventory/idc03
       - mcp-inventory/michael-ha
+  - id: nesttools-parity
+    layer: L2-domain
+    purpose: NestTools per-lane parity scorecard — coverage / parity / utilization across agent lanes against the ssot.tools.yml catalog of record
+    generator: python3 scripts/nesttools/parity-scorecard.py run
+    cadence: on-demand + weekly timer candidate
+    output: reports/nesttools-parity
+    artifact_pattern: "????-??-??.json"
+    meta: reports/nesttools-parity/meta.yml
+    publish:
+      sink: wiki-reports
+      wiki_title: Reports:NestTools-Parity
+      event_kind: report
+      visibility: private
+      via: board-api /publish
+    references:
+      - docs/ssot/infrastructure/ssot.tools.yml
+      - docs/kb/agent-tool-federation.md
+      - evals/nesttools-parity/fixtures.yml
+    children: []
   - id: fleet
     layer: L2-domain
     purpose: Cross-host rollup — delta trend + resource min/max over window
@@ -923,6 +942,7 @@ nodes:
     children:
       - fleet
       - mcp-fleet
+      - nesttools-parity
       - audit-suite
       - ada-memory-report
       - overnight-assessment
