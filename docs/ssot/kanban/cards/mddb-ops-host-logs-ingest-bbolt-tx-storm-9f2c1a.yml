@@ -109,6 +109,10 @@ comms:
     FOUND+FIXED: prune-old-docs.service renders TimeoutStartSec=300 (no timeout field in ssot.jobs.yml) — every
     recorded run SIGTERMed at 5min, retention sweep has NEVER completed since codification; that is why host-logs
     sits at 255k docs. Fix: timeout 3h in ssot.jobs.yml + sweep_bu'
+- at: 2026-12-06 19:58
+  from: devin
+  text: 'raised request mem-1855-options-b-c-need-your-pick-dig-83212e: MEM-1855 options B/C need your pick (dig-verify
+    complete, safe fixes already committed): (1) INGEST RATE — steady state '
 action:
   type: dispatch
   status: running
@@ -120,3 +124,20 @@ action:
   attempts: 1
 claim:
   since: 2026-12-06 19:42
+requests:
+- id: mem-1855-options-b-c-need-your-pick-dig-83212e
+  ask: 'MEM-1855 options B/C need your pick (dig-verify complete, safe fixes already committed): (1) INGEST RATE
+    — steady state is only ~2-4 write tx/s so cadence cuts are optional; if you want margin anyway, shipper interval
+    hourly->2h halves ingest but halves log granularity. Recommend: keep hourly. (2) MDDB_STORAGE_LAYOUT=per-collection
+    on mddb-ops — isolates host-logs churn into its own bbolt file (compact/delete stops touching other collections);
+    needs offline mddbd -split-collections + env + restart (~min downtime, same as compact lane). Recommend: yes,
+    next maintenance window. (3) shipper ingest options.skipFts=true — removes the post-batch FTS tx per call (~half
+    of ingest write txs); costs keyword search on log content (no current consumer uses it — all readers are meta
+    scans). Recommend: yes. (4) shipper BATCH 5->25 — fewer txs but longer write-lock hold under congestion; recommend:
+    leave at 5, pacing already added to deletes. Reply with picks e.g. "2+3 yes, rest no".'
+  status: open
+  at: 2026-12-06 19:58
+  from: devin
+  options:
+  - proceed
+  - hold
