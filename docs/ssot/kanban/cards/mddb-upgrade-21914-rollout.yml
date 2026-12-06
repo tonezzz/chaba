@@ -1,0 +1,46 @@
+id: mddb-upgrade-21914-rollout
+title: mddb fleet upgrade 2.18.10-merge -> 2.19.14-merge — staged rollout per eval report (AWAITING TONY GO)
+column: backlog
+updated: 2026-12-06 14:06
+brief: 'Eval card mddb-upgrade-21914-eval returned GO (staged): replication/stability wins (binlog retention, in-tx
+  follower LSN persist, batched follower apply fixing idc02 lag, vector-index checkpoints, embed queue park, /v1/backups)
+  — NOT the delete-path class. Report: docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md. DO NOT QUEUE without
+  Tony''s approval — fleet-wide DB upgrade is a prod change.'
+priority: medium
+tags:
+- mddb
+- upgrade
+- fleet
+- prod-change
+spec: 'Follow docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md staged rollout exactly:
+
+
+  PRE-REQ: rebuild localhost/mddb:2.19.14-merge on tony-dell from mddb-fork rebased onto v2.19.14; drop blrotate
+  + lsn-persist patches (upstream GO-050 covers both); keep MDDB_VECTOR_ALGORITHMS allowlist + embed breaker/fail-fast
+  (verify vs new park-instead-of-drop queue semantics); fork test suite; podman save|load per host. Keep 2.18.10-merge
+  images everywhere = instant rollback.
+
+
+  ORDER (blast radius ascending; replication followers BEFORE leader): cms :11027 canary -> ops :11026 -> idc02
+  embed :11028 -> replication followers (con01 standby, idc02 follower) -> leader :11023 LAST with clean stop only
+  (unclean stop = full-snapshot resync on 12.9G DB).
+
+
+  PRE-CHECKS: grep chaba/ada-voice for searches of possibly-empty collections (404-on-missing-collection breaking
+  change in 2.19.14); confirm MDDB_REPLICATION_SECRET on leader side; take /v1/backup before each bank''s first
+  2.19.x start.
+
+
+  PER-BANK probes: /v1/health version, /v1/stats sane+countsPending, write probe <2s, delete probe on throwaway
+  collection, embed round-trip on vector banks, replication /v1/replication/status lag~0 after leader.
+
+
+  Rollback per bank: repin quadlet Image=2.18.10-merge + daemon-reload + restart.'
+action:
+  type: manual
+  executor: manual
+ref: MEM-1877
+comms:
+- at: 2026-12-06 14:06
+  from: tony
+  text: card captured via board-api
