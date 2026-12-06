@@ -1,7 +1,7 @@
 id: dispatch-repos-ownership-and-routing-ssot
 title: Add repo ownership/domain metadata to dispatch-repos.conf / dispatch_repos.py for backlog-spec-enrich
-column: doing
-updated: 2026-12-06 12:45
+column: done
+updated: 2026-12-06 12:48
 priority: medium
 spec: 'Goal: Eliminate ambiguous ''which repo to use?'' decision requests from backlog-spec-enrich by adding repo
   ownership/domain descriptions and keyword routing hints for all whitelisted dispatch repos (chaba, ada-voice,
@@ -11,7 +11,7 @@ spec: 'Goal: Eliminate ambiguous ''which repo to use?'' decision requests from b
   repo-domain map with unit tests passing via pytest, and repos.conf sync is verified.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
@@ -28,6 +28,7 @@ action:
   repo: chaba
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=0'
   runner: mn01
+  verified: true
 comms:
 - at: 2026-12-01 21:00
   from: chaba
@@ -271,6 +272,16 @@ comms:
     ssot.repos.yml, registry test in merge gate). Cherry-picked attempt-2''s 47b8cf8a keeping only additive deltas:
     ada-pi alias line in canonical dispatch-repos.conf (con01 drift fix), devin-dispatch.sh fallback parity (gods-eye-view+ada-pi),
     manifest pin recompute, registry'
+- at: 2026-12-06 12:48
+  from: chaba
+  text: 'merge-sweep: merged 214968cd (dispatch/20261206-124216-goal-eliminate-ambiguous-which from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-124216-goal-eliminate-ambiguous-which.md)
+    — auto-closed'
+- at: 2026-12-06 12:48
+  from: local
+  text: 'pub milestone: card verified: dispatch-repos-ownership-and-routing-ssot on idc03 — merged 214968cd (dispatch/20261206-124216-goal-eliminate-ambiguous-which
+    from mn01) -> origin/master — verified — auto-c — merged 214968cd (dispatch/20261206-124216-goal-eliminate-ambiguous-which
+    from mn01) -> origin/master — verified — auto-closed [evt-10ff77faa062e773]'
 ref: KNB-1606
 claim:
   since: 2026-12-06 12:41
@@ -296,6 +307,7 @@ requests:
   suggested: resolve — let devin resolve the conflict and land it ★
   escalated_at: 2026-12-06 04:45
   answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-06 queue (already running)
 - id: merge-conflict-2
   ask: 'merge-sweep can''t land dispatch/20261205-163343-goal-eliminate-ambiguous-which: 1 commit(s) conflict with
     origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.repos.yml, scripts/devin/runner-tooling.manifest.json,
@@ -316,3 +328,8 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-06 queue (already running)
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 12:48
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-124216-goal-eliminate-ambiguous-which.md
