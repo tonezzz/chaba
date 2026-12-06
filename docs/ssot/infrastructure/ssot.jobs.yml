@@ -619,6 +619,42 @@ jobs:
     'podman restart' — same banks, adds post-restart verification.
     Skips while mddb-backup runs. Complements mddb-ops-daily-restart
     (daily 04:30, ops bank only).
+- id: mddb-ops-compact
+  name: MDDB ops-bank weekly compaction — bbolt byte reclaim (MEM-1868)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 06:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 3h
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ansible-run.sh playbooks/mddb-ops-maintenance.yml --limit idc03 --tags compact -e mddb_ops_compact_apply=true -e card_id=mddb-ops-compaction-cadence
+  note: >-
+    Card mddb-ops-compaction-cadence (MEM-1868, 2026-12-06). bbolt never
+    shrinks on delete — ops bank regrew 5.8G->30G in ~2 days after the
+    2026-12-04 compaction; only `mddbd -compact-db` reclaims bytes.
+    Runs the EXISTING ansible compact lane (playbooks/mddb-ops-maintenance.yml
+    --tags compact) — no new compaction path. Host is tony_dell because
+    idc03 has no ansible; dell is the canonical scheduled-job controller
+    and its exec checkout already carries ansible-run.sh.
+    Schedule choice: weekly Sunday 06:30 +07 only — simpler and more
+    predictable than a size trigger (which would need a polling daemon);
+    the lane's own gates skip-with-reason when a run would be unsafe.
+    Timing: after mddb-ops-daily-restart 04:30 + mddb-restart Sun 05:00,
+    clear of mddb-backup 02:30, device-telemetry-prune 04:20 and
+    prune-old-docs 09:30. ~35min ops-bank downtime acceptable (telemetry
+    only, shipper cursors hold — precedent 2026-12-04).
+    Gates (in the playbook, skip = exit 0 with reason): /health 200 on
+    :11026; mddb-backup/prune-old-docs/device-telemetry-prune inactive;
+    host-logs-drain.py not running (nohup process, not a unit); df avail
+    >= 2x DB size + 10GiB; /v1/stats baseline reachable. Post-checks:
+    health 200, totalDocuments >= baseline, /v1/add probe <10s on
+    compact-probe collection (doc deleted after), df delta reported,
+    and mddb.db.precompact-* retention — keep newest 1, older deleted on
+    each successful compaction (the unbounded rollback files caused the
+    2026-12-06 disk incident). Scope is mddb-ops :11026 only; leader
+    :11023 (12.9G) and cms :11027 have the same bbolt growth shape and
+    are candidates for the same cadence later — not declared here.
+    Every run posts a board-api comment to the card via ansible-ledger
+    (apply var + card_id).
 - id: embed-lane-news
   name: Embed lane — news title vectors (nomic) refresh
   host: idc03
