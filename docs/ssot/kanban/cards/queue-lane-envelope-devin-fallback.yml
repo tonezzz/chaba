@@ -1,7 +1,7 @@
 id: queue-lane-envelope-devin-fallback
 title: 'queue-time: auto-pin executor=devin when lane_envelope cannot stage'
 column: doing
-updated: 2026-12-06 12:54
+updated: 2026-12-06 13:00
 brief: free_lane cards with no stageable action.lane_envelope sit held indefinitely (lane_envelope_plan returns
   None for non-chaba repos, host/subject pins, disabled profiles, bad task_class, mutation intent). ~56 historical
   hold events; cards only proceed if manually pinned executor=devin.
@@ -20,6 +20,8 @@ action:
   runner: tony-omen
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 13:00
 comms:
 - at: 2026-12-06 11:59
   from: chaba
@@ -69,6 +71,10 @@ comms:
     the hold). board-api queue path wired + comms line. Tests: per-None-branch coverage in test_lane_envelope_staging.py
     (added to REPO_TESTS gate list), 113+470 passing. Committed on dispatch branch; outcome doc + jobs trail at
     docs/ssot/jobs/devnest/2026-12-06-free-lane-devin-fallback'
+- at: 2026-12-06 13:00
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-122629-in-dispatch-repos-lane-envelop no longer active on tony-omen but
+    card still says running — sweeping its branch'
 ref: OPS-1864
 claim:
   since: 2026-12-06 12:25
