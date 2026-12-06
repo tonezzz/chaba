@@ -1,0 +1,44 @@
+id: nesttools-registry-refresh
+title: NestTools registry refresh — re-inventory fleet surfaces, add antigravity/devnest lanes
+column: backlog
+updated: 2026-12-06 15:34
+brief: ssot.tools.yml was last fully inventoried 2026-11-18 and its agent_lanes vocab lacks antigravity and devnest.
+  Re-run the fleet inventory and reconcile the canonical registry.
+priority: medium
+tags:
+- nesttools
+- mcp
+- ssot
+spec: 'Follow-up to agent-tool-registry-federation-ee0089 (done) — the layer is now named NestTools (Tony 2026-12-06).
+
+
+  Scope:
+
+  1. Re-run scripts/mcp-inventory.py fleet-wide (or per-host where SSH fails — record unreachable, do not fail the
+  batch) and diff observed vs declared surfaces.
+
+  2. Inventory the antigravity lane: agy CLI (v1.4.7+, has mcp/plugin/remote-control subcommands) on hosts where
+  installed (mn01 eval 2026-10-26, docs/ssot/jobs/devnest/2026-10-26-antigravity-ide-eval-mn01.yml); capture its
+  MCP server config + tool surface into ssot.tools.yml rows (kind=provider or tool as appropriate).
+
+  3. Add devnest to vocab.agent_lanes — NOTE: devnest is the dispatch/router plane (runner-agent + lanes in ssot.devnest-lanes.yml),
+  NOT a tool surface; its executors reuse the devin (mcp_config.json) and ada-ocb (ada_mcp.py) surfaces. Record
+  that explicitly rather than inventing rows.
+
+  4. Check per-host opencode.json drift — e.g. tony-macbook ~/.config/opencode/opencode.json exposes only mcp-debug-readonly
+  via allowlist wrapper, vs runner hosts'' ada-control bridge. Decide whether per-host opencode surfaces need rows
+  or a note.
+
+  5. Update inventory.sources/coverage/dupes/gaps + agent_lanes vocab in docs/ssot/infrastructure/ssot.tools.yml;
+  refresh ''inventoried:'' date.
+
+  6. Resolve or re-card known leftovers if trivially fixable: mcp.colab vs mcp.colab_upstream name collision.
+
+
+  Done when: ssot.tools.yml reflects the 2026-12 fleet state, antigravity+devnest are represented honestly (rows
+  or explicit non-surface notes), and the fleet MCP report regen shows no new undeclared drift.'
+ref: OPS-1889
+comms:
+- at: 2026-12-06 15:34
+  from: tony
+  text: card captured via board-api
