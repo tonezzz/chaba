@@ -87,7 +87,9 @@ re-staging the diff, never by hand-merging hunks.
     `kk-places-tool` (see Drop 23 below)
 24. ada-ocb thin adapter — `opencode/ada_mcp.py` rewritten so board
     views proxy board-api `/board/*` doors instead of reimplementing
-    them — card `nesttools-phase2-thin-adapter` (OPS-1890, 2026-12-06);
+    them — card `nesttools-phase2-thin-adapter` (OPS-1890, 2026-12-06),
+    promoted + live-verified under `nesttools-ada-voice-drop-promotion`
+    (ada-voice `c6bb041`, bridge @ idc02 `git-c6bb041`);
     full-file drop at `opencode/ada_mcp.py` (see Drop 24 below)
 
 ---
@@ -1869,10 +1871,10 @@ scp per the 2026-11-26 split decision).
 
 ## Drop 24 — ada-ocb thin adapter (`opencode/ada_mcp.py` phase-2 rewrite)
 
-**Status (2026-12-06): STAGED, pending board-api deploy + ada-voice merge**
-— card `nesttools-phase2-thin-adapter` (OPS-1890), design
-`docs/kb/agent-tool-federation.md` phase 2, trail
-`docs/ssot/jobs/board/2026-12-06-nesttools-phase2-thin-adapter.yml`.
+**Status (2026-12-06): DEPLOYED** — card `nesttools-ada-voice-drop-promotion`,
+promoted the staged file (card `nesttools-phase2-thin-adapter`, OPS-1890,
+design `docs/kb/agent-tool-federation.md` phase 2, trail
+`docs/ssot/jobs/board/2026-12-06-nesttools-phase2-thin-adapter.yml`).
 
 The ada-control FastMCP bridge used to reimplement board/mddb/wiki
 logic locally (card resolution, ranking, sweep, context packs,
@@ -1884,18 +1886,23 @@ client for those views (2621 lines) plus the lane-local gates that
 must stay client-side (native-menu selection tokens, confirmed
 two-call writes, allowlists).
 
-### Install order (both halves required)
+### Install order (both halves required) — both done 2026-12-06
 
 1. **board-api first** — the `/board/*` GET doors are additive; the
    served idc03 checkout needs `scripts/board/board_views.py` +
    `board-api.py` (and `card-pick.py`'s `is_manual_action`) deployed
-   before the new bridge can resolve anything.
-2. **ada-voice** — `cp integrations/ada-voice/opencode/ada_mcp.py
-   <ada-voice>/opencode/ada_mcp.py` on the tony-dell edit point, commit
-   + push; `ada-ocb-bridge-sync` then fast-forwards
-   `~/CascadeProjects/ada-bridge` (the stable opencode.json target).
-   `opencode.json` itself is unchanged — all 30 tool names + arg shapes
-   are stable.
+   before the new bridge can resolve anything. *(done under OPS-1890 —
+   all 12 doors live-verified on idc03 before this drop merged)*
+2. **ada-voice** — landed as ada-voice PR #31, squash-merged `c6bb041`
+   on `main` (the file was copied verbatim into `opencode/ada_mcp.py`
+   from a dispatch worktree — NOT the dirty tony-dell checkout, which
+   sits on `ada-consult-pr12-edit` with unrelated uncommitted work).
+   `ada-ocb-bridge-sync` on idc02 fast-forwarded
+   `~/CascadeProjects/ada-bridge` `71056803 -> c6bb041d` minutes after
+   merge. `opencode.json` itself is unchanged — all 30 tool names +
+   arg shapes are stable. Unit tests were rewritten to stub `_board_get`
+   and assert door call contracts (5 bridge test files + `verify_board_reads.py`);
+   a pre-existing date-bombed `devin_read daily` test was fixed en route.
 
 ### What stayed local (by design)
 
@@ -1919,3 +1926,17 @@ board-api `--selftest` ok; all 12 `/board/*` views answered against a
 local instance; bridge `mcp_list_tools` lists all 30 surfaces; read
 tools + `ada_card_action(confirmed=true)` write verified end-to-end
 against a local board-api (OPS-1623 hold, card file restored).
+
+**Live on idc02 (2026-12-06, bridge @ `git-c6bb041`):**
+`scripts/ocb-eval.py --mode tools` against
+`~/CascadeProjects/ada-bridge/opencode/ada_mcp.py` — **10/10 PASS**
+(wrote `ada-ha-scenario-reports/benchmark/ocb-eval-20261206-182605`),
+covering `/board/resolve` (ada_status), `/board/context`
+(ada_card_context), `/board/attention`, `/board/next`+tokens,
+`/board/pick`, `/board/preflight`. Real `opencode run --standalone`
+session on idc02: `ada_status(ADA-1837)` answered correctly from live
+board-api, then `ada_card_action(BEN-1897, do=hold)` exercised the
+two-call confirmed gate end-to-end (`ok:true, verified:true`,
+mutation visible via `/board/resolve` `updated: 2026-12-06 18:28`).
+Full ada-voice suite green at merge: 2076 passed / 5 skipped;
+`scripts/tool-lint.py` clean.
