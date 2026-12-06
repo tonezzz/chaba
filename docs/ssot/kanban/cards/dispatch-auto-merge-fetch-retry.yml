@@ -1,7 +1,7 @@
 id: dispatch-auto-merge-fetch-retry
 title: 'Dispatch auto-merge: fetch+rebase+retry on push rejection instead of stranding on master race'
 column: doing
-updated: 2026-12-06 11:01
+updated: 2026-12-06 11:07
 brief: 3 dispatches hit the same merge race today (OPS-1803, MEM-1812, OPS-1825) — auto-merge failed on non-ff push
   and relied on merge-sweep/manual rescue. Make close-out fetch origin/master, rebase the dispatch branch, retry
   push.
@@ -157,6 +157,13 @@ comms:
     is now 6 branches deep with zero merges to master; until; The unmerged-evidence carry chain is now 10 branches
     deep on local-only dispatch; The unmerged-evidence carry chain is now 11 branches deep on local-only dispatch;
     The unmerged-evidence carry chain is now 12 branches deep on '
+- at: 2026-12-06 11:07
+  from: devin
+  text: 'attempt 2 done — carried forward attempt-1 branch a1669c7e8d6 (was resolved but never merged to master):
+    merged into this branch, resolved generated SSOT_OPTIMIZATION_WARNINGS.json baseline via ssot-optimize.mjs re-run,
+    re-pinned dispatch_repos manifest sha256 for merged source. 60 close-out + 54 adjacent tests green. Deliverables:
+    dispatch-outcome-25691206-110145-observed-2026-12-05-three-disp.md + docs/ssot/jobs/infrastructure/2026-12-05-dispatch-auto-merge-fetch-retry.yml
+    (attempt_2 note). Co'
 claim:
   since: 2026-12-06 11:00
 review_kind: verify
