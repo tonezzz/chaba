@@ -1,6 +1,6 @@
 id: openjev-relocate-to-con01
 title: Relocate open-jev gemma-3-4b :8777 from idc02 to con01 + repoint noul-gate/ADA_COMMAND_LLM_URL consumers
-column: backlog
+column: doing
 updated: 2026-12-06 10:17
 brief: Tony-approved option 1. Provision con01 (~8G model), dual-run verify, flip 3 Ada-lane secrets envs + noul-gate
   + nest-overview, retire idc02 copy. Biggest MEM-1812 win (~4.4G).
@@ -65,14 +65,15 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: queued
-  attempts: 1
+  status: running
+  attempts: 2
   sweep:
     stale_running: 2026-12-05 21:03
     conflict_sig: de575a49efa7|scripts/ops/converge-check.py
     session_gone: 2026-12-05 21:15
   result: 'exit=0 1205-161620-goal-relocate-open-jev-service/transcript.json | devin-task-25691205-161620-goal-relocate-open-jev-service.service:
     Consumed 4min 24.854s CPU time over 4h 45min 21.363s wall clock time, 1.1G memory peak, 492.5M memory swap peak.'
+  runner: con01
 ref: OPS-1828
 comms:
 - at: 2026-12-05 16:13
@@ -218,8 +219,11 @@ comms:
 - at: 2026-12-06 10:17
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 2.83 > 0.7)'
+- at: 2026-12-06 10:17
+  from: con01
+  text: claimed
 claim:
-  since: 2026-12-05 16:15
+  since: 2026-12-06 10:17
 requests:
 - id: merge-conflict
   ask: 'merge-sweep can''t land dispatch/25691205-161620-goal-relocate-open-jev-service: 5 commit(s) conflict with
