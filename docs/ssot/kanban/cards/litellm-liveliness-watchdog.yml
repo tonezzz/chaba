@@ -1,7 +1,7 @@
 id: litellm-liveliness-watchdog
 title: LiteLLM liveliness watchdog — :4000 wedge went silent >1h (OPS-1808)
 column: review
-updated: 2026-12-06 04:31
+updated: 2026-12-06 10:02
 brief: 'OPS-1808: litellm gateway on idc03 accepted TCP but served zero requests for ~65min; detected only when
   embed-lane-news timed out. A 5-min /health/liveliness probe timer would catch this class immediately.'
 priority: medium
@@ -153,6 +153,12 @@ comms:
 - at: 2026-12-06 04:31
   from: chaba
   text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-06 10:02
+  from: tony
+  text: 'answered watchdog-is-built-5-min-liveliness-probe-56c5ae: proceed'
+- at: 2026-12-06 10:02
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 action:
   type: dispatch
   status: done
@@ -180,11 +186,13 @@ requests:
     after 3 failures (~15min), max 2/day. (2) RESTART CADENCE — related card litellm-weekly-restart-cadence-to-reset-97c28b
     (weekly, backlog/low) covers heap/swap ratchet; does the 2026-12-05 wedge change your view — shorten to daily,
     keep weekly, or investigate wedge mechanism first?'
-  status: open
+  status: answered
   at: 2026-12-05 16:20
   from: devin
   options:
   - proceed
   - hold
   escalated_at: 2026-12-06 04:31
+  answer: proceed
 review_kind: verify
+awaiting_action: true
