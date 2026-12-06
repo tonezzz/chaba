@@ -1,0 +1,91 @@
+title: tony-omen NVIDIA 595.112 mismatch — governed reboot landed mid-dispatch, independently verified
+subtitle: card omen-gpu-driver-mismatch (verify_only dispatch on mn01) — root cause was a stale loaded kernel module, not a partial userspace upgrade; ansible host-reboot.yml ran at 14:50:44 +07 while this session was mid-diagnosis
+icon: power-plug
+version: 1
+
+card: omen-gpu-driver-mismatch
+ref: OPS-1882
+followup_of: [tony-omen-nvidia-driver-mismatch, omen-gpu-driver-mismatch-openjev-cpu-saturation]
+date: 2026-12-06
+dispatch: 20261206-144908-diagnose-read-only-first-kerne
+
+question: |
+  nvidia-smi on tony-omen failed "Driver/library version mismatch"
+  (NVML 595.112 vs kernel module 595.99.02), taking the omen embed
+  upstream out of the embed-pool race (MEM-1881 control plane). Spec:
+  diagnose read-only first (dpkg, /proc/driver/nvidia/version, dkms,
+  secure-boot/MOK, pending reboot), then fix via completed upgrade or
+  reboot into the matching module — no fumbled driver installs.
+
+finding: |
+  Read-only diagnosis (mn01 -> ssh tony-omen, ~14:49 +07):
+  - Running kernel 7.0.0-44-generic; /proc/driver/nvidia/version =
+    NVRM 595.99.02 (loaded module).
+  - Userspace fully upgraded: nvidia-driver-595-open /
+    nvidia-utils-595 / libnvidia-*-595 all 595.112.07-0ubuntu0.26.04.1.
+  - On-disk modules for the RUNNING kernel already matched userspace:
+    /lib/modules/7.0.0-44-generic/kernel/nvidia-595-open/nvidia.ko =
+    595.112.07 (linux-modules-nvidia-595-open-7.0.0-44-generic
+    7.0.0-44.44+1, candidate = installed, nothing pending in apt).
+  - /var/run/reboot-required was set (linux-image-7.0.0-44-generic,
+    linux-base) — the mismatch was a STALE LOADED MODULE pending reboot,
+    not a partial userspace upgrade and not a DKMS/MOK problem this
+    time (prebuilt Ubuntu-signed linux-modules path; SecureBoot
+    enabled, no DKMS build needed — /var/lib/dkms empty, dkms binary
+    absent).
+  - ollama was still partially using CUDA (llama_prepare_model_devices
+    CUDA0 GTX 1650, 17/17 layers offloaded for hermes3:8b) while NVML
+    clients (nvidia-smi, ollama discovery pids) logged NVRM API
+    mismatch — GPU compute worked, management plane was blind.
+
+reboot: |
+  At 14:50:44 +07 systemd-logind logged "System is rebooting
+  (Ansible-managed planned reboot (host-reboot.yml))" — the governed
+  playbook (preboot drain -> reboot -> postboot recover) ran while this
+  verify_only dispatch was mid-diagnosis; the parallel session posted
+  RESOLVED on the card at 14:52. Host back at 14:51, up cleanly.
+
+verify: |
+  All spec verify items re-checked independently from mn01 after boot:
+  - nvidia-smi clean: Driver 595.112.07, GTX 1650, 2328MiB used,
+    util ~95% under bench load; kernel module now 595.112.07.
+  - ollama /api/ps: bge-m3:latest size_vram=664000265 (~0.62GiB,
+    fully VRAM-resident); llama3.2:1b also GPU-resident; journal shows
+    "offloaded 17/17 layers to GPU" on CUDA0.
+  - embed-pool-shim (idc03 :11436, MEM-1881): omen upstream
+    100.75.102.88:11434 alive, consec=0, winning races again (wins
+    +46 across 4 probes); 3 raced embed probes 2.14s/2.83s/1.99s,
+    omen last_ms 3386->2770. Elevated vs the 133ms quiet-idle figure
+    because the box is at load ~10-15 with GPU ~95% util (hermes3:8b
+    bench legs + llama runners) — still a large drop vs the ~6.4s
+    CPU-class degraded state and vs the dead-upstream 504s regime.
+    idc02 upstream is separately circuit-dead (consec=3,
+    last_ms 12810) — unrelated, worth its own look.
+  - Post-reboot units: ollama, open-jev (:8777), open-jev-student,
+    openjev-student, jev-student (:8780), ada-whisper, plug-watch,
+    ha-stall-watchdog, playlive-chrome all active; devin-* timers
+    armed; gdm/greeter + chrome-remote-desktop session present.
+    Only cosmetic failures: xdg-desktop-portal{,-gtk}, xfce4-notifyd.
+  - Prior card's idc03 follow-up already done: no
+    zzzzzz-omen-down-fallback.conf drop-in remains on embed-pool-shim;
+    effective upstreams = omen + idc02 with con01/local deferred.
+
+followups: |
+  - Carded OPS-1885 (backlog): purge 14 rc-state nvidia remnants on
+    omen (580 stack, linux-modules-nvidia-595-open for dead kernels
+    27-43, nvidia-dkms-595-open 595.99.02, nvidia-persistenced
+    620.70.10) — hygiene only, not driver-affecting.
+  - omen-gpu-driver-mismatch-openjev-cpu-saturation (backlog) still
+    owns the CPU-saturation half: openjev torch CPU servers
+    (:8777 gemma-3-4b, :8778/:8779 gemma-3-1b) + SIGSTOPped
+    bench-edu-manage.py PIDs 494904/547358 + missing concurrency cap.
+    Its NVML-mismatch premise is now stale — GPU side is fixed.
+
+lessons_hint: |
+  NVML "Driver/library version mismatch" with on-disk modules already
+  matching userspace = stale loaded module; check
+  /lib/modules/<kver>/.../nvidia*.ko version vs /proc/driver/nvidia/
+  version BEFORE assuming a partial upgrade. Also: ollama CUDA
+  inference can keep working while NVML is blind — do not conclude
+  "GPU dead" from nvidia-smi alone; check /api/ps size_vram and
+  llama_prepare_model_devices in the journal.
