@@ -1,7 +1,15 @@
 # Agent tool federation — canonical registry → per-surface generators
 
+**Name:** **NestTools** — the canonical agent tool layer (named by Tony
+2026-12-06). Covers the tool surfaces of ada-voice/ada-dev (+guest),
+ada-ocb, devin, antigravity (eval-stage), and the devnest executors that
+reuse those surfaces.
+
 **Status:** design (phase 1 landed: `docs/ssot/infrastructure/ssot.tools.yml`,
-card `agent-tool-registry-federation-ee0089`, 2026-11-18).
+card `agent-tool-registry-federation-ee0089`, 2026-11-18). Follow-on cards:
+`nesttools-registry-refresh` (OPS-1889, fleet re-inventory + lane vocab),
+`nesttools-phase2-thin-adapter` (OPS-1890, ada_mcp.py → service proxies),
+`nesttools-phase3-generators` (OPS-1891, gen-tool-surfaces.py).
 
 ## Problem
 

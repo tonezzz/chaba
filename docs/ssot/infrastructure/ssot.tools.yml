@@ -1,5 +1,5 @@
 id: ssot.tools
-title: Canonical Agent Tool Registry
+title: NestTools — Canonical Agent Tool Registry
 subtitle: Every agent-callable capability — canonical name, signature, policy tier, backend, transport, allowed agent lanes
 icon: wrench
 version: 1
@@ -8,14 +8,17 @@ status: active
 category: infrastructure
 source_of_truth: true
 overview:
-  purpose: 'Single catalog of every tool an agent lane can call, so a future agent inherits the full toolset instead of rediscovering it. Supersedes
-    the three parallel registries: ada-voice tools.d manifest + realtime_provider native declarations, opencode/ada_mcp.py (ada-control MCP bridge),
-    and devin mcp_config.json servers. Design: docs/kb/agent-tool-federation.md.'
+  purpose: 'NestTools — the canonical agent tool layer (named by Tony 2026-12-06): single catalog of every tool an agent lane can call, so a
+    future agent inherits the full toolset instead of rediscovering it. Supersedes the three parallel registries: ada-voice tools.d manifest +
+    realtime_provider native declarations, opencode/ada_mcp.py (ada-control MCP bridge), and devin mcp_config.json servers. Design:
+    docs/kb/agent-tool-federation.md.'
   how_to_read: One row per canonical tool (kind=tool) or MCP server (kind=provider). name is domain-namespaced (domain.verb); surfaces maps agent
     lane -> the name that lane actually calls. sig is a JSON-schema-ish condensed signature (declared properties; req = required). policy reuses
     tools.d vocabulary; secondary mirrors manifest secondary_allowed. backend is the service the call reaches; transport is how the agent invokes
     it.
   inventoried: 2026-11-18 from ada-voice @ Nov 13-18 checkout (tony-omen) + devin mcp_config.json — re-run inventory before trusting counts.
+    Named NestTools 2026-12-06; agent_lanes vocab extended (antigravity eval-stage, devnest = router plane not a tool surface);
+    fleet re-inventory + per-host surface diff pending card OPS-1889.
   observation:
     live_inventory: reports/mcp-fleet/MCP-FLEET-REPORT.md
     producer: scripts/mcp-inventory.py
@@ -52,6 +55,10 @@ vocab:
     ada-dev: dev voice instance — same code surface, separate deploy on idc03
     ada-ocb: OpenCode bridge lane — opencode.json -> opencode/ada_mcp.py FastMCP "ada-control" (stdio)
     devin: Devin CLI/Desktop + dispatch runners — ~/.config/devin/mcp_config.json + wrapper scripts
+    antigravity: Google Antigravity IDE + agy CLI — eval-stage (mn01 eval 2026-10-26, docs/ssot/jobs/devnest/2026-10-26-antigravity-ide-eval-mn01.yml);
+      agy has mcp/plugin/remote-control subcommands; no tool inventory yet — card OPS-1889
+    devnest: NOT a tool surface — the dispatch/router plane (runner-agent + lanes in ssot.devnest-lanes.yml); its executors reuse the devin and
+      ada-ocb surfaces above, so it carries no rows of its own by design
     future: reserved — new agents inherit this registry via the generators in docs/kb/agent-tool-federation.md
   backends:
     board-api: https://idc03.taila0626a.ts.net:10000 (also /apps/board-api via tony-dell Caddy) — unified mutation door
