@@ -1,7 +1,7 @@
 id: podman-unmanaged-container-triage
 title: Podman UNMANAGED container triage — quadlet-ify / declare / retire (~21 running)
 column: backlog
-updated: 2026-12-06 18:05
+updated: 2026-12-06 18:13
 priority: medium
 program: fleet-census
 tags:
@@ -53,3 +53,17 @@ comms:
     unmanaged = 19: idc02 (10): gesture-relay, gev-cmd-relay, gev-gemini, gods-eye-view-api, gracious_sanderson,
     mddb-lab, mddb-ops, vcast-real-6, vcast-real-7, web | idc03 (4): trade-api, yomi-api, vcast-headless-2, vcast-headless-4
     | tony-dell (3): redis, web, +random-name churn'
+- at: 2026-12-06 18:13
+  from: devin
+  text: 'TRIAGE COMPLETE (2026-12-06) — per-container recommendations after podman inspect of all 19:
+
+
+    QUADLET-IFY (real services, need restart-window switchover):
+
+    - idc03 trade-api: trade API, 127.0.0.1:9002, mounts ~/CascadeProjects/trade/{data,config,logs,.env} — env via
+    mounted .env, clean quadlet path
+
+    - idc03 yomi-api: node:22-slim, 127.0.0.1:3000, mounts yomi data + chaba checkout + .yomi/mcpb — Yomi LINE MCP
+    API, live infra
+
+    - idc02 gods-eye-view-api: node:22-alpine, tailnet:4173, mounts ~/gods-eye'
