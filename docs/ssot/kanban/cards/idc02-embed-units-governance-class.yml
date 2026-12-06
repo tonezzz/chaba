@@ -1,8 +1,8 @@
 id: idc02-embed-units-governance-class
 title: Declare mddb-embed + weaviate-embedding in ssot.systemd-governance.yml (idc02) — they're the current hot
   load with no CPU class
-column: doing
-updated: 2026-12-06 12:16
+column: done
+updated: 2026-12-06 12:18
 brief: idc02's CPU hot units (mddb-embed 92%, ollama llama-server 171%) are the embed backlog — mddb-embed has NO
   governance weight (runs default 100). Add declarations + apply systemd-governance.yml on idc02.
 priority: high
@@ -43,11 +43,12 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
   sweep:
     stale_running: 2026-12-06 12:16
+  verified: true
 ref: OPS-1863
 comms:
 - at: 2026-12-06 11:57
@@ -87,5 +88,14 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691206-115752-from-the-2026-12-06-load-revie no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-06 12:18
+  from: chaba
+  text: 'merge-sweep: merged e8503d06 (dispatch/25691206-115752-from-the-2026-12-06-load-revie from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691206-115752-from-the-2026-12-06-load-revie.md)
+    — auto-closed'
 claim:
   since: 2026-12-06 11:57
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 12:18
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691206-115752-from-the-2026-12-06-load-revie.md
