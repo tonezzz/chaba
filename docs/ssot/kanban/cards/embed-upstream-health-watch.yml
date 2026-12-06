@@ -1,7 +1,7 @@
 id: embed-upstream-health-watch
 title: Embed upstream health watch — per-upstream wins/flatline + nvidia driver drift alerts
 column: review
-updated: 2026-12-06 15:10
+updated: 2026-12-06 15:14
 brief: Pool shim /health exposes per-upstream wins/last_ms/consec/dead but nothing alerts when a primary upstream
   silently stops winning (omen GPU was dead for days via driver mismatch — embed pool degraded invisibly until queues
   hit crit). mddb-embed-probe watches queue depth only, not per-upstream contribution.
@@ -15,13 +15,17 @@ spec: 'Two checks, both read-only probes -> ops-events/board card on threshold: 
   work can tune later.'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
   runner: con01
   repo: chaba
   attempts: 1
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261206-150156-two-checks-both-read-only-prob/transcript.json
+    | devin-task-20261206-150156-two-checks-both-read-only-prob.service: Consumed 2min 5.173s CPU time, 159.9M memory
+    peak, 0B memory swap peak.'
+  verified: false
 comms:
 - at: 2026-12-06 14:58
   from: chaba
@@ -72,6 +76,13 @@ comms:
     (traffic-floored, reset-guarded), last_ms>3x primary median, dead-while-host-reachable; (b) scripts/ops/nvidia-driver-drift.py
     — tony_omen 30min job, /proc module vs dpkg userspace + userspace-split + module-not-loaded + reboot-required
     (OPS-1882 class). Both -> deduped board-api /inbox'
+- at: 2026-12-06 15:14
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261206-150156-two-checks-both-read-only-prob/transcript.json
+    | devin-task-'
+- at: 2026-12-06 15:14
+  from: chaba
+  text: ran under executor=devin provider=devin
 ref: MEM-1887
 claim:
   since: 2026-12-06 15:00
