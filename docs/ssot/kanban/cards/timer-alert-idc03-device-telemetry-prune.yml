@@ -1,7 +1,7 @@
 id: timer-alert-idc03-device-telemetry-prune
 title: Timer device-telemetry-prune on idc03 failing
 column: backlog
-updated: 2026-12-06 05:17
+updated: 2026-12-06 08:14
 priority: high
 tags:
 - timer-alert
@@ -1548,6 +1548,13 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-06 04:50) of `device-telemetry-prune.service` on `idc03` result=timeout
     — investigate journal: `journalctl --user -u device-telemetry-prune.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-06 08:14
+  from: devin
+  text: 'Fixed 2026-12-06: delete-batch under a concurrent bbolt writer runs ~2s/doc, so 100-doc chunks blew past
+    the 120s server write timeout (timed-out chunks still commit -> orphaned txs). prune.py now uses chunk 25 +
+    inter-chunk delay and a 25m budget under the 30m unit timeout. Verified live: run exited 0 (583 docs deleted,
+    stopped at budget; under the host-logs drain). Remaining backlog drains on subsequent nightly runs. Commit pushed
+    (chaba master).'
 spec: Investigate the failure of device-telemetry-prune.service on idc03, which previously exited with an error
   during a high-load window. The runner must inspect the journal via journalctl --user -u device-telemetry-prune.service
   on idc03 to verify if subsequent runs recovered successfully. Constraints are to inspect the specified host and

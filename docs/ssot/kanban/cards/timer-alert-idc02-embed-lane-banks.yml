@@ -1,7 +1,7 @@
 id: timer-alert-idc02-embed-lane-banks
 title: Timer embed-lane-banks on idc02 failing
 column: backlog
-updated: 2026-12-06 02:18
+updated: 2026-12-06 08:14
 priority: high
 tags:
 - timer-alert
@@ -502,6 +502,13 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-06 01:45) of `embed-lane-banks.service` on `idc02` result=exit-code — investigate
     journal: `journalctl --user -u embed-lane-banks.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-06 08:14
+  from: devin
+  text: 'Fixed 2026-12-06: have-set refresh pages the whole target bank (178k docs on ada-ha-bank-devin-handoff,
+    ~48min) but the run budget is 600s, so it restarted from offset 0 every hour; any transient RemoteDisconnected
+    aborted it. embed-lane.py now persists the refresh offset + appends keys to a partial file, keeps using the
+    previous have file while refreshing, and swaps in the fresh set on completion. Next run: success (exit 0). Commit
+    pushed (chaba master).'
 spec: Investigate the timeout failure of `embed-lane-banks.service` on `idc02` by inspecting the systemd user journal
   via `journalctl --user -u embed-lane-banks.service` and reviewing the CMS entry `timer-timeline-idc02`. Target
   host is `idc02`. The done-condition is verified when the root cause of the 11-26 10:06 timeout is identified and
