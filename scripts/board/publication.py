@@ -748,12 +748,38 @@ class WikiLessonSink(MediaWikiSink):
     def __init__(self, api_url: str, username: str, password: str,
                  template: str = "แม่แบบ:Education", api=None,
                  name: str = "wiki-education", surface: str = "private",
-                 namespace_prefix: str = "Education:"):
+                 namespace_prefix: str = "Education:",
+                 on_delivered=None):
         super().__init__(api_url, username, password, template=template,
                          api=api, name=name, surface=surface,
                          namespace_prefix=namespace_prefix)
         self.kinds = frozenset(("lesson",))
         self.evidence_required = False
+        # Optional post-delivery hook ev -> receipt-dict|None. board-api
+        # uses it to mirror /publish lesson events into the MDDB
+        # chaba-lessons collection — events routed straight to this sink
+        # (wiki-lesson-migrate, explicit sinks=["wiki-education"]) never
+        # pass through do_lesson, so without the hook they land in
+        # Education: but stay invisible to agent retrieval
+        # (card lessons-mddb-mirror-thin). The door's own lesson writes
+        # build this sink via _wiki_lesson_sink WITHOUT the hook — they
+        # already mirror through _lesson_mddb_write.
+        self.on_delivered = on_delivered
+
+    def publish(self, ev: dict) -> dict:
+        # _prepare_event (meta merge) runs inside super().publish and its
+        # result is what _wikitext stored — hand the SAME event to the
+        # mirror hook so sparse re-files keep preserved provenance.
+        self._last_prepared = ev
+        r = super().publish(ev)
+        if self.on_delivered is not None:
+            try:
+                extra = self.on_delivered(self._last_prepared)
+            except Exception as e:
+                extra = {"status": "failed", "reason": str(e)[:300]}
+            if extra:
+                r["mddb"] = extra
+        return r
 
     def _title(self, ev: dict) -> str:
         meta = ev.get("meta") or {}
@@ -838,16 +864,20 @@ class WikiLessonSink(MediaWikiSink):
         if all(str(meta.get(k) or "").strip()
                for k in self._MERGE_KEYS) \
                 and (meta.get("no_th") or not thai_free):
+            self._last_prepared = ev
             return ev
         old = self._existing_params(title)
         if not old:
+            self._last_prepared = ev
             return ev
         for mk, pk in self._MERGE_KEYS.items():
             if not str(meta.get(mk) or "").strip() and old.get(pk):
                 meta[mk] = str(old[pk])
         if thai_free and not meta.get("no_th") and old.get("no_th"):
             meta["no_th"] = True
-        return {**ev, "meta": meta}
+        prepared = {**ev, "meta": meta}
+        self._last_prepared = prepared
+        return prepared
 
 
 class WikiReportSink(MediaWikiSink):
