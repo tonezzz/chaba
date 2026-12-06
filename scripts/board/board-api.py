@@ -1623,11 +1623,16 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
     # the card for a manual staging edit. Runs for classified AND
     # author-pinned lanes; skipped when an executor is declared (that
     # is the author's own contract — executor=opencode cards stage
-    # their own envelopes) and whenever the plan can't derive a valid
-    # envelope (the card keeps the staged-envelope/executor=devin hold).
+    # their own envelopes).
+    # When no valid envelope can be staged, lane_envelope_fallback
+    # pins executor=devin (queue-lane-envelope-devin-fallback) instead
+    # of leaving the card held at claim forever — but only when the
+    # card carries no other lane evidence (exotic agent_profile,
+    # opencode-namespace model pin, author-staged envelope).
     if a.get("type") == "dispatch" and not a.get("executor") \
             and not a.get("lane_envelope"):
-        plan = dr.lane_envelope_plan(card, str(a.get("lane") or ""), REPO)
+        lane = str(a.get("lane") or "")
+        plan = dr.lane_envelope_plan(card, lane, REPO)
         if plan:
             a.update(plan["action"])
             comms_add(card, "chaba",
@@ -1637,6 +1642,14 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
                       f"stage={plan['envelope'].get('stage')} "
                       f"host={plan['action']['target_host']} "
                       "executor=opencode)")
+        else:
+            fb_fn = getattr(dr, "lane_envelope_fallback", None)
+            fb = fb_fn(card, lane, REPO) if fb_fn else None
+            if fb:
+                a["executor"] = fb["executor"]
+                comms_add(card, "chaba",
+                          f"lane_envelope not staged ({fb['reason']}) — "
+                          f"fell back to executor={fb['executor']}")
     return None
 
 
