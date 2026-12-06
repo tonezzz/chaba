@@ -1,0 +1,95 @@
+title: idc02 ollama :11434 consumer attribution (read-only)
+subtitle: Card idc02-ollama-consumer-attribution — who actually drives idc02's embed-lane ollama, queue correlation, reroute options
+card: idc02-ollama-consumer-attribution
+date: 2026-12-06
+host: idc02
+status: done-findings-posted
+refs:
+  - MEM-0805 (embed-pool-shim racing proxy)
+  - MEM-0788/0805 (mddb-embed local bank via shim)
+  - SYS-1082 (ollama-idc02 removed from LiteLLM routing 2026-11-07)
+
+summary: >
+  Read-only investigation (no restarts/kills). Sole live client of
+  idc02 ollama :11434 is idc03's embed-pool-shim (:11436) — 4-6
+  established conns via rootlessport across repeated ss snapshots;
+  24h journal = 62,417x POST /api/embed + a handful of /api/tags|version,
+  zero chat/generate. idc02 is a PRIMARY pool upstream next to
+  tony-omen; all mddb planes (leader :11023, cms :11027, mddb-embed
+  :11028 on idc02 itself) embed through the shim, so no consumer talks
+  to idc02 ollama directly. Queue depths live: leader 2808/4000,
+  mddb-embed(idc02) 2207/4000, cms 11/4000 — elevated but under the
+  embed-lane-banks 3000 throttle. mddb-vector-reindex lives on idc03
+  (ran 10:47-11:09, SIGTERM'd after shim 504s — pool saturated); not on
+  idc02. embed-probe is an idc03 ~12min timer, healthy. Neither runs on
+  idc02. weaviate-embedding.service does NOT use ollama — local
+  SentenceTransformer all-MiniLM-L6-v2, CPU-forced.
+
+who_connects:
+  direct: >
+    Only 100.102.134.91 (idc03 tailnet) -> 100.123.163.11:11434, via
+    rootlessport pid (container SNATs all sources to 10.0.2.100 so the
+    journal cannot distinguish clients; ss peer IP is authoritative).
+    Identified as embed-pool-shim racing connections — shim stats show
+    idc02 upstream at 28,051 wins / 465 fails / last 8.8s per embed.
+  indirect_consumers: >
+    Every MDDB plane with MDDB_EMBEDDING_API_URL=http://100.102.134.91:11436:
+    mddb leader idc03:11023, mddb-cms idc03:11027, mddb-embed idc02:11028,
+    plus scripts/search/fanout.py, scripts/mddb/vector-reindex.py,
+    scripts/ada/embed-probe.py consumers of the shim.
+  models_served: >
+    bge-m3:latest (566M F16, ctx 4096) + nomic-embed-text (137M, ctx
+    2048), both resident (KEEP_ALIVE=-1, MAX_LOADED_MODELS=2, CPU-only
+    size_vram=0). nomic loaded once 10:46 — rare; LiteLLM nomic leg
+    already moved to tony-dell (SYS-1082), ollama-idc02 is NOT in
+    LiteLLM routing.
+  cost: "ollama container ~180% CPU; idc02 load ~10.3"
+
+queue_correlation:
+  leader_11023: "depth 2808/4000 dropped=1 retried=125"
+  cms_11027: "depth 11/4000 dropped=0 retried=160"
+  mddb_embed_11028_idc02: "depth 2207/4000 dropped=0 retried=547"
+  producers: >
+    embed-lane-banks.timer on idc02 (hourly, embed-lane.py banks
+    --budget 600, queue-hi throttle 3000) feeds mddb-embed; leader
+    queue residual from this morning's reindex sweep + normal writes.
+  reindex_probe: >
+    mddb-vector-reindex.service and mddb-embed-probe.* are idc03 units —
+    absent on idc02. Reindex ran 10:47->SIGTERM 11:09 after repeated
+    shim 504 'no upstream answered in time' (pool saturation window);
+    currently inactive/failed, not running. embed-probe last run 14:04
+    exit 0, next 14:17.
+
+weaviate_embedding: >
+  weaviate-embedding.service runs scripts/embeddings/
+  embedding-service-gpu.py with EMBEDDING_MODEL=all-MiniLM-L6-v2,
+  HOST=100.123.163.11, CUDA_VISIBLE_DEVICES='' (CPU), CPUWeight=50
+  drop-in. Pure local sentence-transformers — zero ollama dependency;
+  unaffected by any ollama reroute.
+
+ssot_jobs_enum: >
+  ZERO ssot.jobs.yml units on idc02 reference 11434 or OLLAMA_HOST
+  (grep across source + rendered ~/.config/systemd/user units — only
+  ollama.container itself and retired/bak mddb-cms/mddb quadlets
+  mention 11434). Side-finding: ada-nest-heartbeat-idc02 runs
+  scripts/ops/ada-nest-heartbeat.sh which probes
+  http://127.0.0.1:11434/api/version — always fails on idc02 because
+  the quadlet publishes only 100.123.163.11:11434 (verified
+  localhost->000, tailnet->200), so heartbeats report ollama_ok=false —
+  cosmetic false-negative.
+
+reroute_recommendation: >
+  Consumer-level repointing is moot: the ONLY consumer of idc02:11434
+  is idc03's embed-pool-shim, and con01 ollama (100.72.146.39:11434,
+  bge-m3 loaded) is ALREADY a defer-tier upstream (joins race after
+  2500ms; 116 wins, last 11.6s). Promoting con01 to primary gains
+  little — con01 is 8c/23G at load ~12 with ollama ~103% CPU, slower
+  per-embed than idc02. If the goal is cutting idc02 ollama CPU, the
+  lever is the shim drop-in on idc03: demote 100.123.163.11:11434 to
+  EMBED_POOL_DEFER_UPSTREAMS (or remove it) so idc02 only serves
+  overflow. Nothing MUST stay on idc02 ollama — no local consumer
+  exists; mddb-embed:11028 and weaviate-embedding are independent of
+  it. Caveats: queues already 2.2-2.8k/4k deep so removing idc02's
+  ~28k-win capacity slows drain; verify no residual nomic-embed-text
+  direct caller before demoting (one model load at 10:46 observed);
+  health consumers must keep probing the shim :11436, not :11435/:11434.
