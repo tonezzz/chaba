@@ -1,7 +1,7 @@
 id: nesttools-phase2-thin-adapter
 title: NestTools phase 2 — thin-adapter rewrite of ada_mcp.py (ada-ocb bridge)
-column: doing
-updated: 2026-12-06 16:59
+column: review
+updated: 2026-12-06 17:33
 brief: 'Phase 2 of tool federation: replace ada_mcp.py''s reimplemented board/mddb/wiki logic with calls to the
   services that own them (board-api doors, mddb routes). The 26 ada-ocb surfaces keep their names but become proxies.'
 priority: high
@@ -147,9 +147,16 @@ comms:
     /board/* doors, thin ada_mcp.py drop-in 3786->2621/30 surfaces, ssot.tools.yml dupes resolved, card-pick is_manual_action).
     Re-verified on merged tree: board-api --selftest ok; all /board/* doors live on local instance; bridge smoke
     mcp<2 venv -> mcp_list_tools 30/30, read tools ok,'
+- at: 2026-12-06 17:33
+  from: con01
+  text: 'finished (ok): exit=0 ice: No such file or directory | devin-task-20261206-164737-design-docs-kb-agent-tool-fede.service:
+    Failed to ope'
+- at: 2026-12-06 17:33
+  from: chaba
+  text: ran under executor=devin provider=devin
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   repo: chaba
@@ -157,10 +164,11 @@ action:
   sweep:
     stale_running: 2026-12-06 16:00
     conflict_sig: 8258b6b48242|docs/ssot/infrastructure/ssot.tools.yml, scripts/board/board-api.py
-  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261206-153658-design-docs-kb-agent-tool-fede/transcript.json
-    | devin-task-20261206-153658-design-docs-kb-agent-tool-fede.service: Consumed 3min 29.175s CPU time, 621.8M
-    memory peak, 0B memory swap peak.'
+  result: 'exit=0 ice: No such file or directory | devin-task-20261206-164737-design-docs-kb-agent-tool-fede.service:
+    Failed to open /run/user/1001/systemd/transient/devin-task-20261206-164737-design-docs-kb-agent-tool-fede.service:
+    No such file or directory'
   runner: con01
+  verified: false
 claim:
   since: 2026-12-06 16:46
 requests:
