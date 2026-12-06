@@ -43,6 +43,19 @@ Env (all optional):
   MDDB_REINDEX_JOB_TIMEOUT    per-job poll deadline, secs  (default 900;
                               falls back to legacy MDDB_REINDEX_TIMEOUT)
   MDDB_REINDEX_POLL_INTERVAL  seconds between job polls    (default 15)
+  MDDB_EMBED_HEALTH_URL       embed-pool-shim /health for the pre-flight
+                              gate (default http://100.102.134.91:11436/health;
+                              empty or MDDB_REINDEX_EMBED_GATE=off disables)
+  MDDB_REINDEX_MIN_HEALTHY_UPSTREAMS  alive primaries required to launch
+                              (default 1)
+  MDDB_REINDEX_MAX_QUEUE_DEPTH  pause launches while the mddb embed queue
+                              depth is at/above this          (default 2500;
+                              0 disables the backpressure)
+  MDDB_REINDEX_QUEUE_POLL_S   seconds between queue-depth polls (default 30)
+  MDDB_REINDEX_MAX_DOCS       cap on cumulative documentCount launched per
+                              run; 0 = unlimited             (default 0 —
+                              careful: collections run smallest-first, so a
+                              cap starves the largest collections every run)
   NOTE: MDDB_REINDEX_MAX_CONCURRENT is deliberately unused — GO-054
   server-side slots need mddb >=2.19.8; deployed is 2.18.10 with
   unlimited concurrency, so this client keeps its own serialization.
@@ -68,6 +81,13 @@ LAUNCH_MARGIN_S = int(os.environ.get("MDDB_REINDEX_LAUNCH_MARGIN", "300"))
 JOB_TIMEOUT_S = int(os.environ.get("MDDB_REINDEX_JOB_TIMEOUT")
                     or os.environ.get("MDDB_REINDEX_TIMEOUT") or "900")
 POLL_INTERVAL_S = int(os.environ.get("MDDB_REINDEX_POLL_INTERVAL", "15"))
+EMBED_HEALTH_URL = os.environ.get(
+    "MDDB_EMBED_HEALTH_URL", "http://100.102.134.91:11436/health")
+MIN_HEALTHY_UPSTREAMS = int(
+    os.environ.get("MDDB_REINDEX_MIN_HEALTHY_UPSTREAMS", "1"))
+MAX_QUEUE_DEPTH = int(os.environ.get("MDDB_REINDEX_MAX_QUEUE_DEPTH", "2500"))
+QUEUE_POLL_S = int(os.environ.get("MDDB_REINDEX_QUEUE_POLL_S", "30"))
+MAX_DOCS = int(os.environ.get("MDDB_REINDEX_MAX_DOCS", "0"))
 ACTIVE_STATUSES = ("queued", "running")
 
 
@@ -129,6 +149,60 @@ def _wait_healthy() -> bool:
             pass
         time.sleep(5)
     return False
+
+
+def _embed_gate_ok() -> "tuple[bool, str]":
+    """Pre-flight embed-pool health — mddb /health circuits do NOT reflect
+    embed-pool-shim 504s (the 2026-12-06 self-DoS: probe saw
+    providers_degraded=False and this sweep pushed ~242k docs into dead
+    upstreams). Require >=MIN_HEALTHY_UPSTREAMS non-dead primaries before
+    launching jobs. MDDB_REINDEX_EMBED_GATE=off or an empty
+    MDDB_EMBED_HEALTH_URL disables the gate (non-shim embed providers).
+    """
+    if (os.environ.get("MDDB_REINDEX_EMBED_GATE", "on") == "off"
+            or not EMBED_HEALTH_URL):
+        return True, "embed gate off"
+    try:
+        h = json.loads(urllib.request.urlopen(
+            EMBED_HEALTH_URL, timeout=10).read())
+    except Exception as exc:
+        return False, f"embed health unreachable: {exc}"
+    stats = h.get("stats") or {}
+    primaries = h.get("upstreams") or []
+    alive = [u for u in primaries
+             if not (stats.get(u) or {}).get("dead")]
+    note = (f"embed pool {len(alive)}/{len(primaries)} primaries alive"
+            f" (need >={MIN_HEALTHY_UPSTREAMS})")
+    return len(alive) >= MIN_HEALTHY_UPSTREAMS, note
+
+
+def _queue_depth() -> int:
+    """Current mddb embed-queue depth, or -1 when stats are unavailable
+    (telemetry gaps must not block the sweep)."""
+    try:
+        q = (_get("/v1/vector-stats", timeout=15).get("queue") or {})
+        return int(q.get("depth", -1))
+    except Exception:
+        return -1
+
+
+def _wait_queue_capacity(launch_deadline: float) -> bool:
+    """Backpressure: hold new job launches while the embed queue is already
+    deep — a reindex job enqueues its whole collection, so launching into a
+    saturated queue is what turned the 2026-12-06 sweep into a self-DoS.
+    Returns False when the queue is still saturated at launch_deadline."""
+    if MAX_QUEUE_DEPTH <= 0:
+        return True
+    while True:
+        depth = _queue_depth()
+        if depth < 0 or depth < MAX_QUEUE_DEPTH:
+            return True
+        remaining = launch_deadline - time.time()
+        if remaining <= 0:
+            return False
+        print(f"  embed queue depth={depth} >= {MAX_QUEUE_DEPTH} — "
+              f"holding launches {min(QUEUE_POLL_S, int(remaining))}s")
+        time.sleep(min(QUEUE_POLL_S, max(1, remaining)))
 
 
 def _active_jobs() -> dict:
@@ -227,6 +301,15 @@ def main() -> int:
     if not _wait_healthy():
         print("mddb never became healthy — aborting reindex", file=sys.stderr)
         return 1
+    gate_ok, gate_note = _embed_gate_ok()
+    print(gate_note)
+    if not gate_ok:
+        _emit("vector_reindex_embed_gate",
+              f"pre-flight embed gate failed — {gate_note}; "
+              f"sweep aborted before launching any jobs")
+        print(f"embed gate failed — {gate_note}; aborting reindex",
+              file=sys.stderr)
+        return 1
     collections = sorted(
         (c for c in (_get("/v1/stats").get("collections") or [])
          if c.get("name")),
@@ -245,8 +328,10 @@ def main() -> int:
     totals = {"embedded": 0, "skipped": 0, "failed": 0}
     bad = []
     n_attached = n_launched = n_unattempted = n_deferred = 0
+    docs_launched = 0
+    embed_ok = True  # flips False if the pool degrades mid-sweep
 
-    for coll in collections:
+    for idx, coll in enumerate(collections):
         name = coll["name"]
         docs = int(coll.get("documentCount") or 0)
         rec = {"name": name, "docs": docs}
@@ -256,12 +341,34 @@ def main() -> int:
         if job is not None:
             rec["attached"] = True
             n_attached += 1
+            docs_launched += docs
             print(f"  {name}: attaching to active job {job.get('jobId')}")
         else:
             if time.time() >= launch_deadline:
                 rec["status"] = "unattempted"
                 n_unattempted += 1
                 continue
+            if MAX_DOCS > 0 and docs_launched + docs > MAX_DOCS:
+                rec["status"] = "unattempted"
+                rec["reason"] = (f"MDDB_REINDEX_MAX_DOCS={MAX_DOCS} "
+                                 f"reached ({docs_launched} docs launched)")
+                n_unattempted += 1
+                continue
+            if not _wait_queue_capacity(launch_deadline):
+                # Saturated at the launch cutoff — this and every later
+                # collection stay unattempted; the next run/timer retries.
+                rec["status"] = "unattempted"
+                rec["reason"] = (f"embed queue >= {MAX_QUEUE_DEPTH} at "
+                                 f"launch deadline — backpressure")
+                n_unattempted += 1
+                for rest in collections[idx + 1:]:
+                    results.append({"name": rest["name"],
+                                    "docs": int(rest.get("documentCount")
+                                                or 0),
+                                    "status": "unattempted",
+                                    "reason": "queue backpressure"})
+                    n_unattempted += 1
+                break
             try:
                 job = _post("/v1/vector-reindex",
                             {"collection": name, "async": True}, timeout=30)
@@ -281,6 +388,7 @@ def main() -> int:
                     continue
                 rec["attached"] = True
                 n_attached += 1
+                docs_launched += docs
                 print(f"  {name}: 409 — attaching to {job.get('jobId')}")
             except Exception as exc:
                 rec["status"] = "error"
@@ -290,6 +398,7 @@ def main() -> int:
                 continue
             else:
                 n_launched += 1
+                docs_launched += docs
 
         job_id = job.get("jobId")
         if not job_id:
@@ -303,6 +412,7 @@ def main() -> int:
             job = _poll_job(job_id, wait_deadline)
 
         st = job.get("status")
+        job_had_failures = False
         if st == "deferred":
             rec["status"] = "deferred"
             rec["reason"] = str(job.get("error"))[:200]
@@ -316,6 +426,7 @@ def main() -> int:
             rec["status"] = "failed"
             rec["reason"] = str(job.get("error") or "job failed")[:300]
             bad.append(f"{name}: {rec['reason']}")
+            job_had_failures = True
             _collection_failure(name, docs, job)
         else:
             c = _job_counts(job)
@@ -329,6 +440,7 @@ def main() -> int:
                 rec["status"] = "failed"
                 bad.append(f"{name}:{c['failed']}"
                            + (f"+{len(c['errors'])}err" if c["errors"] else ""))
+                job_had_failures = True
                 _collection_failure(name, docs, job)
             else:
                 rec["status"] = "ok"
@@ -336,6 +448,31 @@ def main() -> int:
                   f"skipped={c['skipped']} failed={c['failed']} "
                   f"totalChunks={c['totalChunks']}"
                   + (" (attached)" if rec.get("attached") else ""))
+
+        # Mid-sweep embed-pool recheck: doc-level embed failures are the
+        # earliest sign the upstreams died after the pre-flight gate passed
+        # (2026-12-06 — the sweep kept launching into a dead pool). One
+        # extra /health GET per failed collection; on degradation, stop
+        # launching — in-flight jobs finish server-side regardless.
+        if embed_ok and job_had_failures:
+            ok2, note2 = _embed_gate_ok()
+            if not ok2:
+                embed_ok = False
+                remaining = len(collections) - idx - 1
+                _emit("vector_reindex_embed_degraded",
+                      f"embed pool degraded mid-sweep after {name} — "
+                      f"{note2}; stopped launching, {remaining} "
+                      f"collection(s) left unattempted")
+                print(f"  embed pool degraded mid-sweep ({note2}) — "
+                      f"stopping launches", file=sys.stderr)
+                for rest in collections[idx + 1:]:
+                    results.append({"name": rest["name"],
+                                    "docs": int(rest.get("documentCount")
+                                                or 0),
+                                    "status": "unattempted",
+                                    "reason": "embed pool degraded mid-sweep"})
+                    n_unattempted += 1
+                break
 
     # ---- summary ops event: per-collection results + gaps explicit ----
     attempted = [r for r in results

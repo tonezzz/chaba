@@ -1,0 +1,125 @@
+---
+title: "embed-probe reindex self-DoS — gate on real embed health, not /health circuits"
+subtitle: >-
+  2026-12-06 incident: a transient vector-search HTTP 400 flapped
+  mddb-embed-probe down->up, the recovery transition kicked
+  mddb-vector-reindex (66 collections / ~242k docs) while embed-pool-shim
+  upstreams were degraded — the sweep flooded the last weak upstreams,
+  mddbd hit 87% CPU, idc03 swap-thrashed, and the litellm container wedged
+  in D-state on fuse-overlayfs (Gemini proxy :4000 down as collateral).
+  Manual fix: reindex stopped, litellm restarted.
+icon: shield-alert
+date: 2026-12-06
+card: embed-probe-reindex-self-dos
+ref: SYS-1854
+status: done
+owner: devin
+
+summary: |
+  Root cause chain confirmed and fixed in the repo (deploy pending —
+  scripts ride the normal checkout-sync; con01 unit needs
+  render-jobs --install):
+    1. embed-probe.py check_provider_health() only watched
+       gemini-ollama-proxy :11435 /health circuits. Since the 2026-11-28
+       bge-m3 migration BOTH mddb planes embed through embed-pool-shim
+       :11436 — the proxy is out of the embed path, so its circuits read
+       "none open / consec_fail=0" while the shim 504'd every batch.
+       providers_degraded=False -> the recovery transition fired
+       _kick_reindex().
+    2. The reindex sweep enqueues whole collections through a pool with
+       1-2 weak upstreams (tony-omen saturated by hermes3:8b + openjev,
+       GPU driver mismatch).
+    3. No rate-limit/backpressure existed between job submission and the
+       mddb embed queue.
+
+changes:
+  - file: scripts/ada/embed-probe.py
+    what: >-
+      New check_embed_shim() — the real embed path. GETs shim /health
+      (per-upstream dead-cooldown flags; degraded when unreachable or
+      ALL primaries dead — deferred-tier workers don't count, they're
+      trickle-only) AND fires one real POST /api/embed (tiny input,
+      20s timeout > shim's 16s race budget). Emits
+      embed_shim_degraded/embed_shim_restored ops-events on transitions.
+      providers_degraded for the reindex gate is now proxy_degraded OR
+      shim_degraded. _kick_reindex() gained two suppression gates:
+      degraded embed path, and MDDB_REINDEX_MIN_INTERVAL_S (default 6h)
+      between probe-triggered kicks — applied to BOTH the recovery and
+      the indexSize=0 wiped kick paths.
+  - file: scripts/mddb/vector-reindex.py
+    what: >-
+      Pre-flight embed gate (_embed_gate_ok): reads
+      MDDB_EMBED_HEALTH_URL (default http://100.102.134.91:11436/health —
+      con01-reachable tailnet addr), requires >=
+      MDDB_REINDEX_MIN_HEALTHY_UPSTREAMS (default 1) non-dead primaries;
+      aborts the whole sweep with a vector_reindex_embed_gate ops-event
+      before launching anything. Per-launch queue backpressure
+      (_wait_queue_capacity): holds new job launches while
+      /v1/vector-stats queue.depth >= MDDB_REINDEX_MAX_QUEUE_DEPTH
+      (default 2500; 0 disables) until the launch deadline, then marks
+      the rest unattempted. Mid-sweep recheck: after any collection
+      reports job/doc embed failures, re-runs the gate once — on
+      degradation stops launching (vector_reindex_embed_degraded event).
+      Optional MDDB_REINDEX_MAX_DOCS caps cumulative documentCount per
+      run (default 0=unlimited; documented starvation caveat — collections
+      run smallest-first so a cap starves the largest every run).
+  - file: scripts/render-jobs.py
+    what: >-
+      New optional job fields start_limit_interval + start_limit_burst
+      render StartLimitIntervalSec/StartLimitBurst into [Unit] —
+      rate-limits ALL start attempts (timer AND manual systemctl start),
+      so a flapping trigger cannot self-extend a oneshot sweep.
+      Validated as a pair.
+  - file: docs/ssot/infrastructure/ssot.jobs.yml
+    what: >-
+      mddb-vector-reindex (con01): start_limit 3 per 6h; env adds
+      MDDB_EMBED_HEALTH_URL + MDDB_REINDEX_MAX_QUEUE_DEPTH=2500.
+  - file: systemd/generated/con01/mddb-vector-reindex.service
+    what: regenerated via scripts/render-jobs.py --host con01.
+
+fix_evaluation:
+  a_probe_real_embed_health: >-
+    DONE — check_embed_shim() measures upstream liveness AND a real
+    /api/embed round-trip; queue drain rate stays covered by the existing
+    check_queue() tripwire (warn 500 / crit 3000 / drops events).
+  b_reindex_gate_and_pacing: >-
+    DONE — pre-flight embed gate + per-launch queue-depth backpressure +
+    mid-sweep degraded abort + optional MAX_DOCS. Jobs were already
+    serialized client-side (poll-to-terminal before next launch).
+  c_systemd_start_limit: >-
+    DONE for declared jobs — start_limit_interval/burst renderer support
+    + 3/6h on mddb-vector-reindex. NOTE: the idc03 hand-installed
+    mddb-vector-reindex.service that embed-probe actually kicks is NOT in
+    ssot.jobs.yml (hand unit since 2026-10-06) — it runs the same repo
+    script so it inherits the script-side gates on next checkout sync,
+    but its unit file should be codified or given an equivalent drop-in.
+  d_litellm_container: >-
+    ALREADY COVERED, residual noted — earlyoom active on idc03 since
+    2026-12-05 (earlyoom-deploy.yml), litellm has MemoryHigh=1200M/
+    MemoryMax=1600M/MemorySwapMax=3072M/OOMScoreAdjust=500
+    (idc03-memory-guard.yml) and CPUWeight=1000 gateway
+    (ssot.systemd-governance.yml). The fuse-overlayfs D-state wedge is a
+    kernel/storage stall under GLOBAL swap exhaustion — no cgroup limit
+    prevents it; removing the self-DoS trigger (a-c) removes the pressure
+    source. Residual option if it recurs: tighten litellm
+    MemorySwapMax below 3072M or add a pressure-triggered restart —
+    NOT changed here (unverifiable from this worktree).
+
+verification:
+  - "live shim /health from con01: 2/2 primaries alive, defer 1/2 — check_embed_shim() returned degraded=False, note 'upstreams=2/2alive defer=1/2 embed_probe=ok 3297ms'"
+  - "live _embed_gate_ok() from con01: (True, 'embed pool 2/2 primaries alive')"
+  - "live _queue_depth(): 4000 — queue currently saturated; the new backpressure would correctly hold launches"
+  - "python3 -m py_compile clean on both scripts; pytest tests/ops/test_render_jobs.py 34 pass, 1 pre-existing failure (generated-tree drift on idc02/idc03/tony_omen — verified identical on clean HEAD)"
+  - "render-jobs --check: OK 337 jobs, 8 hosts; con01 generated diff limited to mddb-vector-reindex.service"
+
+deploy_notes:
+  - "scripts/ada/embed-probe.py + scripts/mddb/vector-reindex.py reach hosts via chaba-repo-sync/exec checkout — no unit change needed for the script-side gates."
+  - "con01 mddb-vector-reindex.service needs `render-jobs.py --host con01 --install` (or the normal generated-units sync) for start_limit + env."
+  - "idc03 embed-probe is a hand-installed unit; QUEUE_STATE/env defaults apply as-is. EMBED_SHIM_* envs only needed if the shim moves."
+
+lessons:
+  - "mddb /health provider circuits describe gemini-ollama-proxy :11435 — since the 2026-11-28 bge-m3 migration the real embed path is embed-pool-shim :11436; any health consumer must check the shim, not the proxy."
+  - "embed-pool-shim deployed EMBED_POOL_TIMEOUT_S=16 — probe embed checks need >16s timeout or slow-but-healthy embeds false-FAIL."
+  - "Live embed queue was at depth 4000/4000 during verification — queue backpressure is not theoretical; MAX_QUEUE_DEPTH=2500 will hold reindex launches whenever the queue is already deep."
+  - "ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen (memory-recall-ablation, trip-wiki-refresh, chaba-mn01-sync) — test_render_jobs GeneratedTree fails on clean HEAD; separate card-worthy cleanup."
+  - "idc03's probe-kicked mddb-vector-reindex.service is a hand unit outside ssot.jobs.yml — script changes propagate via checkout sync but unit-level governance (start_limit) can't reach it until codified."
