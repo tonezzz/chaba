@@ -72,6 +72,18 @@ verification:
     max 39s incl. warmup), fallbacks=3/mean_conf 0.28 — same low-conf
     profile as the idc02 baseline (73/84 fallbacks, mean_conf 0.2977),
     i.e. parity not regression.
+  error_rate_watch: >-
+    first completed probe run on idc03 (11:25-11:48, load avg ~14):
+    errors=38/84 — all 30s per-case timeouts concentrated on the
+    largest-payload tail (video-*/yolo-* cards). Calm-window repro
+    (~11:50, load ~7): 5/84 errors, same tail cases, p50 3.9s (FASTER
+    than idc02's ~10-11s). idc02's own history: 0 errors across 14
+    runs + 67 on its final run (jevos disabled mid-run — expected).
+    Production classify_lane shares the 30s timeout -> heavy cards
+    degrade to fallback->devin (safe by design, cost-only). WATCH:
+    hourly probe stats on idc03 — if errors stay >~5%, follow-up on
+    classify timeout or jevos threads; do NOT re-enable idc02 for this
+    (it was flapping at the 2G ceiling).
   consumer_env: "board-api process env + all 5 runner-agent units + kanban-dispatch unit all carry JEVOS_URL=http://100.102.134.91:8017 (systemctl/proc verified)"
   post_flip_watch: >-
     lane-probe hourly stats on idc03 (~/.local/state/jev/lane-probe.jsonl)
@@ -102,3 +114,4 @@ side_findings:
   - "runner-agent.py's classify_lane is a vendored KEYWORD-ONLY copy — it never calls jevos_lane; the eval's 'fleet-wide consumer' reach was via JEV_LANE env presence, not an HTTP path. The env pins are still correct (card-prescribed) but the true :8017 HTTP consumers are board-api + kanban-dispatch (both idc03) + the probe + ad-hoc script runs."
   - "board-api.env is a declared secrets_slots entry but NOT in secrets_config/secrets_vault — env-key-set.yml is the correct governed path (its own NOTE confirms the partially-managed case)."
   - "probe timeout history on idc02 (timer-alert-idc02-jev-lane-probe, OPS-1834) — moving the probe to idc03 also removes it from the most-loaded box; watch first idc03 runs for the same 20m timeout pressure. CONFIRMED on first run: hit the 20m cap at 11:24 under jevos+probe CPU contention -> timeout raised to 45m."
+  - "idc03 jevos tail latency: p50 faster than idc02 (3.9s vs ~10-11s) but the largest-payload corpus cases can exceed the shared 30s classify/probe timeout under fleet load (5/84 calm, 38/84 at load~14). Same safe fallback->devin path as a jevos outage; hourly probe stats are the trend signal."
