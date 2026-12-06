@@ -1,7 +1,7 @@
 id: mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f
 title: 'mddb-ops compaction automation: growth-detect job + cadence decision + backup offload wiring'
 column: doing
-updated: 2026-12-06 19:39
+updated: 2026-12-06 19:43
 priority: high
 spec: 'CONTEXT (2026-12-06): mddb-ops bbolt DB compacted twice in 3 days (Dec-4: 62G->5.8G; today: 30G->3.5G via
   mddb-ops-maintenance.yml compact lane). Post-compact metrics: write tx rate UNCHANGED at ~168 tx/s — compaction
@@ -103,6 +103,10 @@ comms:
   from: devin
   text: 'Dispatch started — exploring ssot.jobs.yml job patterns, timer-catalog-audit dedup pattern, mddb-backup-offload.sh,
     and PR #320 state before writing the growth-check collector.'
+- at: 2026-12-06 19:43
+  from: devin
+  text: 'raised request layer-2-cadence-pick-keep-a-weekly-sun-0-fd585c: Layer-2 cadence pick: keep A (weekly Sun
+    06:30 compact — ALREADY LIVE on tony-dell via card mddb-ops-compaction-cadence/'
 action:
   type: dispatch
   status: running
@@ -114,3 +118,15 @@ action:
   attempts: 1
 claim:
   since: 2026-12-06 19:37
+requests:
+- id: layer-2-cadence-pick-keep-a-weekly-sun-0-fd585c
+  ask: 'Layer-2 cadence pick: keep A (weekly Sun 06:30 compact — ALREADY LIVE on tony-dell via card mddb-ops-compaction-cadence/MEM-1868,
+    next run 2026-12-13) or switch to B (threshold-only, remove weekly job)? Spec recommended B, but A shipped first
+    and the growth-check inbox note already gives B-style early warning at >15GiB/>8GiB-day/>200tx-s. Default if
+    unanswered: keep A — revisit to B only if MEM-1855 fixes make churn rare. Reply A or B.'
+  status: open
+  at: 2026-12-06 19:43
+  from: devin
+  options:
+  - proceed
+  - hold
