@@ -1,7 +1,7 @@
 id: idc03-memory-oversubscription-litellm-flap
 title: idc03 memory oversubscribed — litellm sacrificial lane flapping; free-tier LLM + lesson Thai degraded
 column: backlog
-updated: 2026-12-06 16:29
+updated: 2026-12-06 16:56
 spec: 'idc03 (15G RAM) is overcommitted: Committed_AS ~27G vs CommitLimit ~20.7G.
 
   Top consumers 2026-12-06: mddbd ~4.3G (3 procs, 19+6.8+2.4% MEM), litellm ~1.1G,
@@ -62,3 +62,17 @@ comms:
     .container.bak-20261206-gomem). Health 200, fresh RSS 579M. Expect ~200-400M
 
     steady-state saving'
+- at: 2026-12-06 16:56
+  from: devin
+  text: 'MITIGATION APPLIED 2026-12-06 ~17:00 +07 via ansible playbook idc03-memory-guard.yml (commit 889474cff30
+    + fix).
+
+
+    Changes live (verified via systemctl show memory.min):
+
+    - MemoryMin floors: litellm 1024M, mddb 2048M, mddb-cms 512M, mddb-ops 256M — biases global reclaim away from
+    hot sets; OOM-kill order unchanged (litellm/jev/runner still OOMScoreAdjust=500 victims).
+
+    - mddb GOMEMLIMIT 3200->2800MiB (restart applied).
+
+    - liveliness-guard.sh gained swap-preempt: graceful restart at swap.current>2800'
