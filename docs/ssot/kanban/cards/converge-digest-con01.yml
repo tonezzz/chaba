@@ -1,7 +1,7 @@
 id: converge-digest-con01
 title: Ansible converge digest — con01 drift (--check --diff)
 column: review
-updated: 2026-12-05 07:49
+updated: 2026-12-06 08:01
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -35,3 +35,10 @@ comms:
     skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
     change: Write user-scope governance drop-ins [systemd drop-in dir — uncodified manual override possible; codify
     or revert]\n      --- before: /home/tony/.config/systemd/user"
+- at: 2026-12-06 08:01
+  from: chaba
+  text: "[converge-check 2026-12-06 07:17] con01 — 4 playbook(s) would change:\n- ollama-models.yml: drift — 1 undeclared
+    extra(s) (strict): qwen3:8b [auto-apply skipped: verdict-only drift, no parsed changes]\n    fix: cd ~/CascadeProjects/chaba
+    && scripts/ansible-run.sh playbooks/ollama-models.yml --limit con01 -e ollama_models_apply=true\n- systemd-governance.yml:
+    error — no DRIFT-AUDIT verdict and no check-diff\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh
+    playbooks/systemd-governance.ym"
