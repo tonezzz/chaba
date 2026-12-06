@@ -1,7 +1,7 @@
 id: embed-upstream-health-watch
 title: Embed upstream health watch — per-upstream wins/flatline + nvidia driver drift alerts
 column: doing
-updated: 2026-12-06 15:46
+updated: 2026-12-06 15:51
 brief: Pool shim /health exposes per-upstream wins/last_ms/consec/dead but nothing alerts when a primary upstream
   silently stops winning (omen GPU was dead for days via driver mismatch — embed pool degraded invisibly until queues
   hit crit). mddb-embed-probe watches queue depth only, not per-upstream contribution.
@@ -138,6 +138,13 @@ comms:
     primer injected 8 lesson(s): embed-pool-shim :11436 5; [job-auto-health-idc03] nlm-queue-watch resolved — was
     a declare/install orderin; [omen-gpu-driver-mismatch] primer injected 8 lesson(s): nvidia-smi NVML mismatch;
     [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 ~15:20 (id'
+- at: 2026-12-06 15:51
+  from: devin
+  text: 'Conflict resolved + landed on dispatch/25691206-154627 (commit fb3a1905f08, not pushed — dispatcher merges).
+    Merged attempt-1 branch, kept its spec-faithful implementation: scripts/ops/embed-upstream-watch.py (wins==0-window/3x-median/dead-while-reachable
+    -> deduped /inbox) + scripts/ops/nvidia-driver-drift.py (dpkg userspace vs /proc module + reboot-required),
+    20 tests pass, render-jobs --check OK. Removed master stopgap scripts/embed|audit variants + duplicate ssot.jobs.yml
+    entries; also carri'
 ref: MEM-1887
 claim:
   since: 2026-12-06 15:45
