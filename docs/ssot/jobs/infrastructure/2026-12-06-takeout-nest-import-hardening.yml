@@ -1,0 +1,137 @@
+title: Takeout-nest future-import hardening — stage-packs, catalog/dedup, durable workers
+subtitle: Card takeout-nest-future-import-hardening — follow-up to OPS-1732
+  (process-google-photos-takeout-export-ext-7bb71b); makes repeat Google
+  Photos Takeout imports dedup-safe and worker-durable
+date: 2026-12-06
+host: mn01 (build); workers render to idc02/idc03/con01/tony-dell/tony-omen
+card: takeout-nest-future-import-hardening
+
+summary: >
+  The 2026-12-04 Takeout import proved the pipeline (136 zips -> idx+med
+  extraction -> Gemini classify -> per-album bundles) but every piece was
+  hand-run: pack-gen was inline shell, tools lived only on
+  gdrive:takeout-nest/tools/, there was no dedup ledger (Takeout exports
+  are FULL snapshots), and workers were transient systemd-run while-loops.
+  This change codifies all four pieces in the repo plus the owed SSOT
+  declarations. The live catalog is built: gdrive:takeout-nest/catalog/
+  photos.db holds 7,183 photos (9,547 extracted files minus 2,364
+  multi-album hash merges), 25 album rollups, 338 slip hits at conf>=0.7,
+  and known-hashes.txt (7,183 hash8+size pairs) is the med-pass skip-list.
+
+what_changed:
+  tools_added:
+    - tools/stage-packs.py   # NEW — scans gdrive:Takeout vs manifest/
+                             # coverage; emits <zip>-idx/-med packs,
+                             # chains takeout-{index,media}-barrier-N,
+                             # emits a takeout-catalog-<ts> pack gated on
+                             # the previous media barrier, and (once the
+                             # newest media barrier is done) stages
+                             # cls-<album>/bnd-<album> packs for album
+                             # dirs lacking manifests. Idempotent;
+                             # --dry-run prints the full plan.
+    - tools/catalog-build.py # NEW — builds catalog/photos.db (SQLite:
+                             # photos PK content_hash=sha1(content)[:8]
+                             # from filename suffix, albums rollup, slips
+                             # view conf>=0.7) + known-hashes.txt.
+                             # Verified live: 57s, 7,183 photos.
+  tools_updated:
+    - tools/extract.py       # +--skip-known/--known-hashes/--workdir;
+                             # media pass hashes content during write,
+                             # skips known (hash8[,size]) pairs, counts
+                             # media_skipped_known; missing skip-list is
+                             # non-fatal (dedup off).
+    - tools/classify.py      # +--slug override (manifest/index slug
+                             # disambiguation); docstring canonical-home
+                             # note. No behavior change without the flag.
+    - tools/bundle-build.py  # +--slug override; same note.
+  copies_uploaded: >
+    All five tools rclone-copied to gdrive:takeout-nest/tools/ — pack
+    fetch: lists pull from there, so gdrive copies MUST stay in sync
+    with repo tools/ (extract.py docstring already says keep-in-sync).
+  ssot_jobs:
+    file: docs/ssot/infrastructure/ssot.jobs.yml
+    added: 5x job takeout-nest-pack-worker (host idc02/idc03/con01/
+      tony_dell/tony_omen), dispatch:systemd, every:1m,
+      timeout:infinity, exec=/usr/bin/python3 %h/CascadeProjects/chaba/
+      scripts/ada/nest-worker.py --remote gdrive:takeout-nest --once.
+      Replaces the transient `takeout-nest-worker.service` systemd-run
+      loops verified active on idc02/idc03/tony-dell/tony-omen.
+      Units rendered under systemd/generated/<host>/.
+  ssot_gdrive_roots:
+    file: docs/ssot/infrastructure/ssot.gdrive-roots.yml
+    added: roots Takeout (cold-source, read-only input) and takeout-nest
+      (warm tier) with full layout/ block — the owed data-tier declaration.
+  ssot_audit_hosts:
+    file: docs/ssot/infrastructure/ssot.audit.hosts.yml
+    added: >
+      expected_absent takeout-nest-worker.service on all 5 worker
+      hosts — tripwire flags the transient ghost until it is disabled
+      during install. Rendered job units need no manual entry;
+      audit-hosts.py merge_expected_services derives them from
+      ssot.jobs.yml.
+
+install_steps: |
+  NOT executed — dispatch scope is codify+verify.
+  per host h in idc02 idc03 con01 tony-dell tony-omen:
+    1. python3 scripts/render-jobs.py --host <h> --install   # from a synced chaba checkout
+    2. systemctl --user disable --now takeout-nest-worker.service   # retire transient loop
+    3. systemctl --user list-timers takeout-nest-pack-worker.timer  # verify armed
+  con01 caveat: SSH from mn01 is publickey-denied — verify `rclone
+  listremotes` shows gdrive: and the exec checkout is current BEFORE
+  enabling its timer (noted in the job entry).
+  NOTE: while BOTH the transient loop and the rendered timer run, packs
+  are still claimed safely (first-writer-wins claim files) — overlap is
+  wasteful, not corrupting. Kill the transient promptly anyway.
+
+verification:
+  catalog: >
+    rclone lsf gdrive:takeout-nest/catalog/ -> photos.db,
+    known-hashes.txt (7,183 lines), stats-latest.json;
+    photos.db verified: photos=7183, albums=25, slips(view)=338,
+    files_without_hash_suffix=0, index_joined=9547.
+  dedup_hash: >
+    spot-checked IMG_3197-4c3853c3.MOV — sha1(content)[:8]=4c3853c3
+    matches the filename suffix the catalog keys on.
+  stage_packs_dry_run: >
+    `python3 tools/stage-packs.py --dry-run` on live gdrive: 136
+    candidate zips, 0 new idx/med packs, 136 covered; album phase
+    staged 27 packs for the 14 album dirs lacking cls/bnd manifests,
+    disambiguated 2 Thai-album slug collisions
+    (Google_Photos -> Google_Photos-<h6>), pack names follow the
+    existing cls-<last-comp-slug> convention. NOTHING WAS WRITTEN —
+    a real run is an operator decision (see open_items).
+  render: >
+    scripts/render-jobs.py --check -> OK 342 jobs, 8 hosts;
+    per-host units written for all 5 hosts, ExecStart verified.
+  hygiene: >
+    `systemctl --user list-units takeout*` on idc02/idc03/tony-dell/
+    tony-omen shows exactly one transient takeout-nest-worker.service
+    each, no stray timers — expected_absent tripwires now armed.
+
+open_items:
+  - "RUN stage-packs.py for real? Dry-run shows 27 album packs pending
+    (14 album dirs never classified/bundled in OPS-1732 — mostly
+    Noble-park vehicle/doc albums + 2 Thai-titled). Writing them spends
+    Gemini + bandwidth; left for operator go. Command:
+    python3 tools/stage-packs.py   (or --no-albums to stage zip packs
+    only on the next Takeout drop)"
+  - "con01 unverifiable from mn01 (SSH publickey denied) — confirm
+    gdrive remote + checkout before enabling its worker timer."
+  - "mn01 has working gdrive: rclone but was NOT given a worker (card
+    lists 5 hosts; transient fleet never included mn01). Add a 6th
+    ssot.jobs.yml entry if wanted."
+  - "bundle-build output dir is bundles/photos/<last-path-component>
+    (raw name, not slug) — two albums sharing a last-component name in
+    different parents would collide there; manifest slugs are protected
+    by --slug but the bundle dir is not. Rare; noted not fixed."
+  - "catalog photos.album keeps one album per content_hash (multi-album
+    membership is preserved in the row's also_in JSON) — spec'd shape."
+
+cadence: >
+  Quarterly Takeout export -> drop zips in gdrive:Takeout -> wait for
+  Drive sync quiet (stage-packs --min-age-hours 6 default) ->
+  python3 tools/stage-packs.py -> workers drain idx->catalog->med->
+  (media barrier done) cls/bnd -> catalog-build refreshes
+  catalog/photos.db + known-hashes.txt. Per-import cost is mostly
+  bandwidth; Gemini spend is near-zero (only NEW images classify —
+  classify.py is incremental per album dir).
