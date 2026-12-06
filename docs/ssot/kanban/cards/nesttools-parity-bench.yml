@@ -1,0 +1,55 @@
+id: nesttools-parity-bench
+title: NestTools parity benchmark — equal-access scorecard across agent lanes
+column: backlog
+updated: 2026-12-06 15:50
+brief: 'Measure whether every agent lane (ada-voice/ada-dev, ada-ocb, devin, antigravity, devnest executors) can
+  reach every NestTools capability equally, and how much each lane actually uses. Tony 2026-12-06: ''all agents
+  access the tools equally, maximize use with each agent''s proprietary customization — evaluate/benchmark this
+  too.'''
+priority: high
+tags:
+- nesttools
+- benchmark
+- eval
+spec: 'Goal: a repeatable parity scorecard for the NestTools layer (ssot.tools.yml catalog of record; design docs/kb/agent-tool-federation.md).
+
+
+  METRICS (all three required — coverage alone is not parity):
+
+  1. coverage — % of ssot.tools.yml rows reachable per lane: declared surface (surfaces:/agents: fields) vs live
+  probe (mcp_list_tools / tool manifest / agy mcp list / opencode tool list).
+
+  2. parity — same canonical task executed per lane reaches the same backend with equivalent policy-gate behavior
+  (e.g. board.kanban read works identically via ada-voice ''kanban'' decl, ada-ocb bridge tool, devin board-api
+  HTTP, agy MCP).
+
+  3. utilization — tool-call census per lane from real logs (ada tool_runner call log, devin session logs, opencode
+  logs, agy session logs): which canonical tools each lane actually invokes, call counts, failure rate. This is
+  the ''maximize use'' baseline — unused rows are candidates for surface promotion or retirement.
+
+
+  FIXTURE SUITE: one small task per tool domain (board read, board write behind confirm gate, memory.search, mddb
+  search, ha read, ha write-gated, wiki read/write, report create, lesson upsert, inbox write, image/video render
+  read-only probes, device/ACL read). Each fixture declares: prompt, required canonical tool(s), expected backend,
+  gate expectation (read vs confirmed vs owner_only), pass verifier. Reuse evals/ conventions (evals/opencode-lane/,
+  evals/kk-mac-lane/, orch-bench fixture style).
+
+
+  LANE RUNNERS (headless where possible): ada-ocb via opencode run; devin via devin CLI/dispatch on a bench card;
+  antigravity via ''agy --print/--output-format stream-json'' (eval job docs/ssot/jobs/devnest/2026-10-26-antigravity-ide-eval-mn01.yml
+  has the auth/quota notes); ada-voice lanes are realtime voice — approximate via the tools.d manifest decl check
+  + a text-mode probe if one exists, else score declared-surface only and mark voice parity ''declared-not-probed''.
+
+
+  OUTPUT: reports/nesttools-parity/<date>.{json,md} — per-lane x per-domain matrix (covered/probed/pass/fail/unused),
+  token cost per lane, top gaps. Publish via board-api /publish to Reports:NestTools-Parity like the mcp-fleet node
+  (ssot.reports.yml entry). Cadence: on-demand + weekly timer candidate.
+
+
+  DONE WHEN: one full run produces the matrix artifact for all installed lanes, every uncovered row is either carded
+  or explicitly accepted, and the fixture suite is re-runnable via a single script/ansible entry point.'
+ref: BEN-1894
+comms:
+- at: 2026-12-06 15:50
+  from: tony
+  text: card captured via board-api
