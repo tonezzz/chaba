@@ -1,7 +1,7 @@
 id: embed-pool-control-plane
 title: Embed pool control plane — SSOT upstream registry + capacity-aware racing (DevNest style)
 column: doing
-updated: 2026-12-06 14:57
+updated: 2026-12-06 14:59
 brief: 'Tony 2026-12-06: ''catalog all hosts into a single control pane so we can distribute embedding load efficiently
   and adjust it as resources becoming available, DevNest style.'' Current state: embed-pool-shim races a hardcoded
   EMBED_POOL_UPSTREAMS env (idc03 drop-ins) incl. dead kk-mac shim; no SSOT declaration, no capacity awareness.
@@ -25,6 +25,8 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 14:59
 comms:
 - at: 2026-12-06 14:47
   from: chaba
@@ -62,6 +64,10 @@ comms:
     + embed-pool-converge.yml replace the 5 hand drop-ins; rendered result == live minus dead kk-mac :11447. --check
     --diff verified clean. NOT applied: converge restarts the prod embed shim — needs -e embed_pool_apply=true approval
     (runbook in docs/ssot/jobs/infrast'
+- at: 2026-12-06 14:59
+  from: chaba
+  text: 'merge-sweep: devin-task-25691206-144856-phase-1-this-card-a-create-doc no longer active on tony-dell but
+    card still says running — sweeping its branch'
 ref: MEM-1881
 claim:
   since: 2026-12-06 14:48
