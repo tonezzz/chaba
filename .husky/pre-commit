@@ -315,6 +315,12 @@ for file in $SSOT_FILES; do
         if echo "$file" | grep -qE '(health|gpu|services|apps)\.yml$'; then
             continue
         fi
+
+        # Skip generated build outputs — not canonical SSOT docs
+        # (mirrors GENERATED_ARTIFACT_MARKERS in ssot-validate-all.mjs)
+        if echo "$file" | grep -qE '^docs/ssot/generated/'; then
+            continue
+        fi
         
         # Check for title field
         if ! grep -q '^title:' "$file"; then
