@@ -1,7 +1,7 @@
 id: jevos-consumer-flip-idc03
 title: Flip jevos consumers idc02->idc03 + retire idc02 jevos after soak — jev relocation phase 2-4
-column: review
-updated: 2026-12-06 12:44
+column: doing
+updated: 2026-12-06 12:45
 brief: GATED on jevos-authority-flip-idc03-prep merge + >=24h soak. Flip JEVOS_URL consumers + code defaults, retarget
   lane-probe, retire idc02 jevos.
 priority: medium
@@ -215,23 +215,29 @@ comms:
   from: chaba
   text: 'merge-sweep: no session/worktree found for devin-task-25691206-105745-goal-flip-all-jevos-8017- on tony-dell
     — if the work was never pushed it may be gone'
+- at: 2026-12-06 12:45
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-06 12:45
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: done
+  status: running
   lane: codemod
   lane_source: kw
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-05 18:30
     dirty: 1
     conflict_sig: 2129af0a4765|docs/ssot/infrastructure/ssot.jobs.yml
     session_gone: 2026-12-06 12:44
-  runner: tony-dell
   result: 'exit=0 1206-105745-goal-flip-all-jevos-8017-consu/transcript.json | devin-task-25691206-105745-goal-flip-all-jevos-8017-consu.service:
     Consumed 1min 20.876s CPU time over 1h 19min 44.338s wall clock time, 1.1G memory peak, 571.9M memory swap peak.'
+  runner: con01
 claim:
-  since: 2026-12-06 10:56
+  since: 2026-12-06 12:45
 auto_close:
   by: merge-sweep
   at: 2026-12-05 18:34
@@ -256,5 +262,5 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-06 queue
 review_kind: verify
-awaiting_action: true
