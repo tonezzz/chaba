@@ -59,6 +59,7 @@ STALE_UNREAD_DAYS = int(os.environ.get(
     "HOTMAIL_ARCHIVE_STALE_UNREAD_DAYS", "30"))
 MAX_MOVES = int(os.environ.get("HOTMAIL_ARCHIVE_MAX_MOVES", "800"))
 FETCH_N = int(os.environ.get("HOTMAIL_ARCHIVE_FETCH_N", "3000"))
+NOISE_DAYS = int(os.environ.get("HOTMAIL_ARCHIVE_NOISE_DAYS", "7"))
 OFF_FILE = HOME / ".config" / "hotmail-mail-archive.off"
 LOCK_FILE = "/tmp/hotmail-mail-archive.lock"
 SKIP_FILE = HOME / ".config" / "hotmail-mail-archive.skip"
@@ -82,6 +83,16 @@ RULES = [
     (["github.com"], "Notifications"),
 ]
 DEFAULT_TOPIC = "General"
+
+# Pure-noise sender domains — marketing/community digests with no
+# actionable content. Mail from these is filed after NOISE_DAYS instead
+# of AFTER_DAYS (card mail-notification-distillation, OPS-2019).
+NOISE_DOMAINS = [
+    "redditmail.com", "quora.com", "aliexpress.com", "ollama.com",
+    "notices.dropbox.com", "outreach.impact.com", "investingmail.com",
+    "enews-airfrance.com", "th.email.samsung.com", "notice.alibaba.com",
+    "github.com",
+]
 
 
 def run_graph(args, timeout=SUBPROCESS_TIMEOUT):
@@ -122,6 +133,12 @@ def skip_fresh(skip):
 def sender_of(m):
     return (((m.get("from") or {}).get("emailAddress") or {})
             .get("address") or "?").lower()
+
+
+def is_noise_sender(sender):
+    domain = sender.rsplit("@", 1)[-1]
+    return any(domain == d or domain.endswith("." + d)
+               for d in NOISE_DOMAINS)
 
 
 def topic_for(sender):
@@ -230,26 +247,39 @@ def main():
         stale = json.loads(run_graph(
             ["mail-list", "--unread", "--older-than",
              str(STALE_UNREAD_DAYS), "-n", str(FETCH_N), "--json"]))
-        # mark stale unread read first — filed, not deleted; batched.
-        # apply-mode only: dry-run must stay side-effect free.
-        if not args.dry_run:
-            stale_ids = [m["id"] for m in stale if m.get("id")]
-            for i in range(0, len(stale_ids), MOVE_CHUNK):
-                try:
-                    run_graph(["mail-mark-read",
-                               *stale_ids[i:i + MOVE_CHUNK]], timeout=120)
-                except Exception as e:
-                    print(f"  ! mark-read chunk failed: {e}",
-                          file=sys.stderr)
 
-    if not msgs and not stale:
+    # noise fast-track: NOISE_DAYS..AFTER_DAYS window, noise senders only
+    noise = []
+    if 0 < NOISE_DAYS < AFTER_DAYS:
+        win = json.loads(run_graph(
+            ["mail-list", "--newer-than", str(AFTER_DAYS),
+             "--older-than", str(NOISE_DAYS),
+             "-n", str(FETCH_N), "--json"]))
+        noise = [m for m in win if is_noise_sender(sender_of(m))]
+
+    if not args.dry_run:
+        # mark stale unread + noise-window unread read first — filed,
+        # not deleted; batched.
+        mark_ids = ([m["id"] for m in stale if m.get("id")]
+                    + [m["id"] for m in noise
+                       if m.get("id") and not m.get("isRead")])
+        for i in range(0, len(mark_ids), MOVE_CHUNK):
+            try:
+                run_graph(["mail-mark-read",
+                           *mark_ids[i:i + MOVE_CHUNK]], timeout=120)
+            except Exception as e:
+                print(f"  ! mark-read chunk failed: {e}",
+                      file=sys.stderr)
+
+    if not msgs and not stale and not noise:
         print(f"no archive candidates (read>{AFTER_DAYS}d, "
-              f"stale-unread>{STALE_UNREAD_DAYS}d)")
+              f"stale-unread>{STALE_UNREAD_DAYS}d, "
+              f"noise {NOISE_DAYS}-{AFTER_DAYS}d)")
         return 0
 
-    candidates = [m for m in msgs + stale
+    candidates = [m for m in msgs + stale + noise
                   if m.get("id") not in fresh_skip]
-    n_skipped = len(msgs) + len(stale) - len(candidates)
+    n_skipped = len(msgs) + len(stale) + len(noise) - len(candidates)
     if n_skipped:
         print(f"skip-list: {n_skipped} recent move-failures excluded "
               f"(retry after {SKIP_RETRY_DAYS}d)")
@@ -260,7 +290,8 @@ def main():
     total = sum(len(v) for v in by_dest.values())
     print(f"candidates: {total} "
           f"(read>{AFTER_DAYS}d: {len(msgs)}, "
-          f"stale-unread>{STALE_UNREAD_DAYS}d: {len(stale)})")
+          f"stale-unread>{STALE_UNREAD_DAYS}d: {len(stale)}, "
+          f"noise {NOISE_DAYS}-{AFTER_DAYS}d: {len(noise)})")
     for path in sorted(by_dest):
         print(f"  {path}: {len(by_dest[path])}")
 

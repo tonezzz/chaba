@@ -293,6 +293,12 @@ def cmd_mail_list(args):
                   - timedelta(days=args.older_than)).strftime(
                       "%Y-%m-%dT%H:%M:%SZ")
         filters.append(f"receivedDateTime lt {cutoff}")
+    if args.newer_than:
+        from datetime import datetime, timedelta, timezone
+        cutoff = (datetime.now(timezone.utc)
+                  - timedelta(days=args.newer_than)).strftime(
+                      "%Y-%m-%dT%H:%M:%SZ")
+        filters.append(f"receivedDateTime ge {cutoff}")
     if filters:
         params["$filter"] = " and ".join(filters)
     path = "me/mailFolders/" + urllib.parse.quote(args.folder) + "/messages?" \
@@ -619,6 +625,8 @@ def main():
                    help="only read messages (isRead eq true)")
     l.add_argument("--older-than", type=int, default=0, metavar="DAYS",
                    help="only messages older than N days")
+    l.add_argument("--newer-than", type=int, default=0, metavar="DAYS",
+                   help="only messages newer than N days")
     l.add_argument("-n", type=int, default=10)
     l.add_argument("--folder", default="inbox")
     l.add_argument("--json", action="store_true", help="raw JSON output")

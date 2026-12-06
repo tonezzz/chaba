@@ -1,7 +1,7 @@
 id: mddb-ops-host-logs-ingest-bbolt-tx-storm-9f2c1a
 title: 'mddb-ops: host-logs ingest tx-storm congests bbolt write path (31G file, 87% CPU)'
 column: backlog
-updated: 2026-12-06 11:54
+updated: 2026-12-06 11:24
 priority: high
 spec: 'DIAGNOSIS (2026-12-06 dig, verified live): mddb-ops :11026 bbolt DB is 31.2GB and growing ~6-17G/day. NOT
   a leak — a write-path congestion event.
@@ -68,10 +68,3 @@ comms:
 - at: 2026-12-06 11:24
   from: devin
   text: card captured via board-api
-- at: 2026-12-06 11:54
-  from: devin
-  text: 'OPTION A EXECUTED 2026-12-06 ~11:39-11:52: mddb-ops-maintenance.yml compact lane ran via ansible-run.sh.
-    Result: mddb.db 30G -> 3.5G (89% reclaim), docs 353,506 -> 354,199 preserved, /v1/ingest probe added=1 in 14ms
-    (was hanging), /v1/delete-batch clean. idc03 / free 23G -> 59G (80%% used). precompact rollback retained: mddb.db.precompact-1796531939
-    (30G, delete after ~3 stable days per playbook guidance). Playbook itself needed 3 fixes to run under ansible-run
-    (global become=True -> root had no'

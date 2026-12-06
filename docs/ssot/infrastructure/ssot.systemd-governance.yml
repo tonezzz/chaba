@@ -86,22 +86,14 @@ hosts:
       # batch extras that are services, not ssot.jobs entries
       device-telemetry: batch
   idc02:
-    # Audited 2026-12-04: ollama/mddb-ops/caddy-edge present,
+    # Audited 2026-12-04: ollama/mddb-ops/open-jev/caddy-edge present,
     # zero weights live. mddb.service is RETIRED here (MEM-1527) —
     # mddb-ops carries the datastore class.
-    # 2026-12-06 (card idc02-embed-units-governance-class): idc02 load
-    # ~11/4c + swap 80% — mddb-embed (embed-backlog drain) + ollama
-    # bge-m3 were the burners, running undeclared at weight 100.
-    # mddb-embed + weaviate-embedding are indexers (deferrable batch);
-    # query-time embeddings go through ollama/embed-pool-shim, which
-    # stay inference/gateway class. open-jev REMOVED — unit retired
-    # inactive+disabled on idc02, relocated to con01 (OPS-1828).
     job_fleet: batch
     units:
       ollama: inference
+      open-jev: inference
       mddb-ops: datastore
-      mddb-embed: batch
-      weaviate-embedding: batch
       caddy-edge: interactive
   con01:
     # Audited via dell jump 2026-12-04: ollama/mddb-follower/caddy-edge

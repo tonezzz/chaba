@@ -3475,6 +3475,48 @@ jobs:
     Manual cleanup 2026-12-06 archived 4046 + trashed 1246 automated
     unread; inbox was 11187/10648 unread -> 5896/5356. OFF SWITCH:
     `touch ~/.config/gmail-mail-archive.off`.'
+- id: gmail-mail-watch
+  name: Gmail unread-mail watch — TG digest on flagged mail + ephemeral archive
+  host: idc03
+  dispatch: systemd
+  every: 15m
+  timeout: 120s
+  env:
+    BOARD_NOTIFY_CHANNEL: tg
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-mail-watch.py
+  note: 'Card mail-notification-distillation (OPS-2019). Gmail mirror of
+    hotmail-mail-watch: polls unread inbox via scripts/gmail.py
+    (format=metadata, 4-threaded fetch, FETCH_N=200), pushes ONE
+    board_notify tg digest per hour for flagged mail (CI failures =
+    github.com + fail/error subject; Security = google/microsoft/
+    cloudflare account-security senders + security|sign-in|verify|
+    code|alert|token subject). Reported flagged mail gets UNREAD label
+    removed (stays in inbox); failed/deferred pushes stay
+    unseen+unread and retry. EPHEMERAL senders (notify.cloudflare.com
+    Access login codes) are archived immediately — INBOX+UNREAD labels
+    off, reversible, no digest. State
+    ~/.local/state/gmail-mail-watch.json. OFF SWITCH:
+    `touch ~/.config/gmail-mail-watch.off`.'
+- id: mail-ci-cardify
+  name: CI-failure mail -> kanban card comms (both mailboxes)
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 06:00:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/mail-ci-cardify.py
+  note: 'Card mail-notification-distillation (OPS-2019) item 2. Daily
+    sweep of gmail + hotmail inboxes for GitHub run-failed mail from
+    the last MAIL_CI_CARDIFY_WINDOW_H (48h). Parses trailing sha,
+    maps it via `git log -1 --format=%s` card refs ([A-Z]{2,5}-NNN),
+    posts a /comment on that card via board-api (127.0.0.1:8787), then
+    archives the mail (gmail: INBOX label off; hotmail: move to
+    Archive/Notifications, fallback well-known archive). Unmapped
+    shas are counted+skipped but still archived — the hourly TG watch
+    digest remains the timely alert path; card comms are the durable
+    record. Dedup state ~/.local/state/mail-ci-cardify.json.
+    OFF SWITCH: `touch ~/.config/mail-ci-cardify.off`.'
 - id: adobe-stock-reindex-sync
   name: Adobe Stock index rebuild + idc02 workspace sync
   host: tony_dell

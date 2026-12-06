@@ -56,6 +56,7 @@ STALE_UNREAD_DAYS = int(os.environ.get(
     "GMAIL_ARCHIVE_STALE_UNREAD_DAYS", "30"))
 MAX_MOVES = int(os.environ.get("GMAIL_ARCHIVE_MAX_MOVES", "800"))
 FETCH_N = int(os.environ.get("GMAIL_ARCHIVE_FETCH_N", "5000"))
+NOISE_DAYS = int(os.environ.get("GMAIL_ARCHIVE_NOISE_DAYS", "7"))
 OFF_FILE = HOME / ".config" / "gmail-mail-archive.off"
 LOCK_FILE = "/tmp/gmail-mail-archive.lock"
 CHUNK = 500
@@ -82,6 +83,16 @@ RULES = [
       "googlecommunityteam-noreply@google.com"], "Notifications"),
 ]
 DEFAULT_TOPIC = "General"
+
+# Pure-noise sender domains — marketing/community digests with no
+# actionable content. Mail from these is filed after NOISE_DAYS instead
+# of AFTER_DAYS (card mail-notification-distillation, OPS-2019).
+NOISE_DOMAINS = [
+    "redditmail.com", "quora.com", "aliexpress.com", "ollama.com",
+    "notices.dropbox.com", "outreach.impact.com", "investingmail.com",
+    "enews-airfrance.com", "th.email.samsung.com", "notice.alibaba.com",
+    "github.com",
+]
 
 
 def headers_of(msg):
@@ -221,10 +232,22 @@ def main():
         stale_ids = collect_ids(
             f"in:inbox is:unread older_than:{STALE_UNREAD_DAYS}d",
             FETCH_N)
-    all_ids = list(dict.fromkeys(read_ids + stale_ids))
+
+    # noise fast-track: NOISE_DAYS..AFTER_DAYS window, noise senders
+    # only — sender filter runs server-side via from:{...} OR-group.
+    noise_ids = []
+    if 0 < NOISE_DAYS < AFTER_DAYS:
+        ors = " ".join(f"from:{d}" for d in NOISE_DOMAINS)
+        noise_ids = collect_ids(
+            f"in:inbox newer_than:{AFTER_DAYS}d "
+            f"older_than:{NOISE_DAYS}d {{{ors}}}", FETCH_N)
+
+    all_ids = list(dict.fromkeys(
+        read_ids + stale_ids + noise_ids))
     if not all_ids:
         print(f"no archive candidates (read>{AFTER_DAYS}d, "
-              f"stale-unread>{STALE_UNREAD_DAYS}d)")
+              f"stale-unread>{STALE_UNREAD_DAYS}d, "
+              f"noise {NOISE_DAYS}-{AFTER_DAYS}d)")
         return 0
 
     # metadata fetch is the expensive step (1 GET/msg) — bound it to
@@ -237,7 +260,13 @@ def main():
               "to next run")
 
     metas = fetch_meta(fetch_ids)
+    noise_set = set(noise_ids)
     stale_set = set(stale_ids)
+    # noise-window unread gets UNREAD removed too — filed, not deleted
+    for m in metas:
+        if (m.get("id") in noise_set
+                and "UNREAD" in (m.get("labelIds") or [])):
+            stale_set.add(m["id"])
     by_label = {}
     for m in metas:
         mid = m.get("id")
@@ -249,7 +278,8 @@ def main():
     print(f"candidates: {total} "
           f"(ids collected: {len(all_ids)}, meta fetched: {len(metas)}, "
           f"read>{AFTER_DAYS}d: {len(read_ids)}, "
-          f"stale-unread>{STALE_UNREAD_DAYS}d: {len(stale_ids)})")
+          f"stale-unread>{STALE_UNREAD_DAYS}d: {len(stale_ids)}, "
+          f"noise {NOISE_DAYS}-{AFTER_DAYS}d: {len(noise_ids)})")
     for path in sorted(by_label):
         print(f"  {path}: {len(by_label[path])}")
 

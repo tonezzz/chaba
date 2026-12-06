@@ -100,28 +100,15 @@ def rank_l2(question: str, files: list[Path]) -> list[Path]:
     return _rank(question, files)
 
 
-def chunk_text(text: str) -> list[str]:
-    """Split a document into retrieval chunks: YAML at top-level keys,
-    markdown at headings, anything else at blank lines. Chunk-level scoring
-    measurably beats whole-file scoring on the golden set (2026-12-06:
-    L2 top-5 0.222 -> 0.389, top-1 0.111 -> 0.167) because one long file
-    dilutes a term that is concentrated in one section."""
-    parts = re.split(r"\n(?=[A-Za-z_][\w.-]*:)", text)
-    if len(parts) < 2:
-        parts = re.split(r"\n(?=#{1,3} )", text)
-    if len(parts) < 2:
-        parts = re.split(r"\n\s*\n", text)
-    return [p for p in parts if p.strip()]
-
-
 def _rank(question: str, files: list[Path]) -> list[Path]:
-    """BM25-lite, chunk-level, with a filename boost.
+    """BM25-lite over the SSOT corpus with a filename boost.
 
     Deliberately simple and deterministic: this is the baseline retriever
     the layers are measured against, not a production ranker.
     """
     import math
     qs = terms(question)
+<<<<<<< Updated upstream
     if not qs:
         return []
     docs = []
@@ -130,9 +117,14 @@ def _rank(question: str, files: list[Path]) -> list[Path]:
         hit_chunks = [c for c in cs if any(q in c for q in qs)]
         if hit_chunks:
             docs.append((p, hit_chunks))
+=======
+    docs = [(p, read_text(p).lower()) for p in files]
+    docs = [(p, t) for p, t in docs if t]
+>>>>>>> Stashed changes
     n = len(docs)
     if not n:
         return []
+<<<<<<< Updated upstream
     all_chunks = [c for _, cs in docs for c in cs]
     avgdl = _AVGDL.get("v")
     if avgdl is None:
@@ -147,13 +139,20 @@ def _rank(question: str, files: list[Path]) -> list[Path]:
     k1, b = BM25_K1, BM25_B
 
     def score(text: str) -> float:
+=======
+    avgdl = sum(len(t.split()) for _, t in docs) / n or 1
+    df = {q: sum(1 for _, t in docs if q in t) for q in qs}
+    scored = []
+    for p, text in docs:
+>>>>>>> Stashed changes
         dl = len(text.split())
-        out = 0.0
+        score = 0.0
         for q in qs:
             tf = text.count(q)
             if not tf:
                 continue
             idf = math.log(1 + (n - df[q] + 0.5) / (df[q] + 0.5))
+<<<<<<< Updated upstream
             out += idf * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * dl / avgdl))
         return out
 
@@ -163,6 +162,13 @@ def _rank(question: str, files: list[Path]) -> list[Path]:
         best += 5.0 * sum(1 for q in qs if q in p.name.lower())
         if best:
             scored.append((best, str(p), p))
+=======
+            score += idf * (tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * dl / avgdl))
+        name = p.name.lower()
+        score += 5.0 * sum(1 for q in qs if q in name)
+        if score:
+            scored.append((score, str(p), p))
+>>>>>>> Stashed changes
     scored.sort(key=lambda x: (-x[0], x[1]))
     return [p for _, _, p in scored]
 
