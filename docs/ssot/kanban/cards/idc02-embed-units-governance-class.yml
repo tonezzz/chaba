@@ -2,7 +2,7 @@ id: idc02-embed-units-governance-class
 title: Declare mddb-embed + weaviate-embedding in ssot.systemd-governance.yml (idc02) — they're the current hot
   load with no CPU class
 column: doing
-updated: 2026-12-06 12:03
+updated: 2026-12-06 12:06
 brief: idc02's CPU hot units (mddb-embed 92%, ollama llama-server 171%) are the embed backlog — mddb-embed has NO
   governance weight (runs default 100). Add declarations + apply systemd-governance.yml on idc02.
 priority: high
@@ -74,5 +74,12 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/systemd-governance.yml limit=idc02 apply=True check=False rc=0 dur=114s git=ec6d13f40f6
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-06 12:06
+  from: devin
+  text: 'DONE: ssot.systemd-governance.yml idc02 now declares mddb-embed+weaviate-embedding=batch, open-jev stale
+    entry removed; applied via ansible-run.sh (rc=0, idempotent recheck changed=0). Verified live: mddb-embed CPUWeight=50
+    active, weaviate-embedding=50 active, ollama=400/mddb-ops=2000 unchanged; orphaned open-jev.service.d drop-in
+    deleted on host. Evidence docs/ssot/jobs/infrastructure/2026-12-06-idc02-embed-governance.yml; commit 9184b7d
+    on dispatch branch.'
 claim:
   since: 2026-12-06 11:57
