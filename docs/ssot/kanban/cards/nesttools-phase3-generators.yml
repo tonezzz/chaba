@@ -1,7 +1,7 @@
 id: nesttools-phase3-generators
 title: 'NestTools phase 3 — gen-tool-surfaces.py: registry → per-lane surface generators'
 column: doing
-updated: 2026-12-06 18:20
+updated: 2026-12-06 18:33
 brief: 'Phase 3 of tool federation: scripts/gen-tool-surfaces.py emits ada-voice manifest rows + decl stubs, opencode.json
   mcp block, and devin mcpServers entries + ssot.mcp-wrappers.yml sync from ssot.tools.yml. Depends on phase 2 (OPS-1890)
   landing first.'
@@ -80,6 +80,13 @@ comms:
     manifest tools + printer builtin missing rows, WP family surfaces stale (wp_post/wp_chat_page/cpt_post/place_report
     are _ALIASES -> wp now), no timeout_s anywhere, host.status surface annotation stale, adobe_stock_qc policy
     confirmed-vs-live-read mismatch. Fixing registry first, then gen-tool-surfaces.py.'
+- at: 2026-12-06 18:33
+  from: devin
+  text: 'phase3-4 done: scripts/gen-tool-surfaces.py emits all 6 artifact types into docs/ssot/generated/tool-surfaces/
+    (ada-voice manifest+decls, ada-ocb opencode+bridge, devin mcpServers.{omen,dell}+wrappers.expected per host).
+    --check drift gate: 0 failures on both hosts (only expected asset_save/kk_places staged-drop warnings); deliberate
+    drift proven (github launcher swap -> FAIL). ssot.mcp-wrappers.yml synced to live-verified bindings (+12 rows,
+    proxy/run-llama demoted legacy). Registry: +9 backfil'
 action:
   type: dispatch
   status: running
