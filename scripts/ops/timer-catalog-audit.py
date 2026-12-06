@@ -21,6 +21,12 @@ UNKNOWN timers are the drift tail. A board-api /inbox note fires only
 when the UNKNOWN set changes (signature dedupe, state in
 ~/var/chaba/timer-catalog-audit.json).
 
+Exec-target probe (2026-12-06): for every ssot.jobs.yml job on a host,
+the first resolvable path token in `exec:` (%h/, /usr/...) is checked
+for existence over the same ssh channel. Catches "unit renders fine but
+the script moved/was deleted" — the failure mode catalog coverage can't
+see. Reported as MISSING-EXEC alongside UNKNOWN; same signature dedupe.
+
 Usage: timer-catalog-audit.py [--hosts h1,h2] [--dry-run] [--emit]
 Runs from a chaba checkout (needs docs/ssot/infrastructure/ssot.jobs.yml
 + ansible/files/). Default hosts: the 5 core linux job hosts + mn01.
@@ -131,6 +137,85 @@ def masked_timers(host: str):
         return set()
 
 
+PATH_RE = re.compile(r"(?:%h|/)[^\s'\";|&]+")
+
+# launchers/interpreters/container tooling — never the real exec target;
+# skipping them lands on the script/volume path that actually matters
+LAUNCHER_BASENAMES = {
+    "python", "python3", "bash", "sh", "zsh", "dash", "env", "timeout",
+    "nice", "ionice", "nohup", "setsid", "chrt", "taskset", "stdbuf",
+    "xargs", "parallel", "podman", "docker", "nerdctl", "systemctl",
+    "systemd-run", "sudo", "doas", "watch", "flock", "unshare", "bwrap",
+}
+
+
+def _is_launcher(path: str) -> bool:
+    return path.rsplit("/", 1)[-1] in LAUNCHER_BASENAMES
+
+
+def job_exec_targets():
+    """-> {host: {job_id: first-real-path-token}} from ssot.jobs.yml execs.
+
+    Walks exec tokens left to right; the first path token that is NOT a
+    launcher/interpreter (python3, bash, podman, systemctl...) is the
+    target — the script, playbook dir, or podman volume src. Later
+    tokens are flags/output paths that legitimately may not exist.
+    """
+    import yaml
+    doc = yaml.safe_load(JOBS_YML.read_text())
+    jobs = doc.get("jobs", doc if isinstance(doc, list) else [])
+    out = {}
+    for j in jobs:
+        host = HOST_ALIASES.get(str(j.get("host", "")), j.get("host"))
+        jid, ex = j.get("id"), str(j.get("exec", ""))
+        if not (host and jid and ex):
+            continue
+        for tok in ex.split():
+            if "=" in tok and not tok.startswith(("/", "%")):
+                continue  # VAR=value env assignment
+            m = PATH_RE.search(tok)
+            if not m:
+                continue
+            p = m.group(0).rstrip("',")
+            if "://" in p or _is_launcher(p):
+                continue
+            # podman -v src:dst:opts -> keep host-side src
+            if ":" in p and not p.startswith("%h"):
+                head = p.split(":", 1)[0]
+                if head.startswith("/"):
+                    p = head
+            out.setdefault(host, {})[jid] = p
+            break
+    return out
+
+
+def host_missing_execs(host: str, targets: dict):
+    """-> {job_id: path} for targets that do not exist on host.
+    One ssh round-trip; %h expands to the remote user's $HOME."""
+    if not targets:
+        return {}
+    lines = "".join(f"{jid}\t{p}\n" for jid, p in sorted(targets.items()))
+    script = (
+        "while IFS=$'\\t' read -r jid p; do\n"
+        "  pp=\"${p//%h/$HOME}\"\n"
+        "  [ -e \"$pp\" ] || printf 'MISSING\\t%s\\t%s\\n' \"$jid\" \"$p\"\n"
+        "done\n")
+    try:
+        r = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", host,
+             "bash", "-s"],
+            input=lines, capture_output=True, text=True,
+            timeout=60)
+    except Exception as e:
+        return {"__SSH_ERROR__": str(e)}
+    out = {}
+    for l in r.stdout.splitlines():
+        parts = l.split("\t")
+        if len(parts) == 3 and parts[0] == "MISSING":
+            out[parts[1]] = parts[2]
+    return out
+
+
 def classify(host, timers, jobs, files, masked=frozenset()):
     res = {"JOB": [], "FILE": [], "VENDOR": [], "SCRIPT": [],
            "ANSIBLE": [], "MASKED": [], "UNKNOWN": []}
@@ -163,7 +248,8 @@ def main():
     args = ap.parse_args()
 
     jobs, files = job_timers(), file_timers()
-    report = {}
+    exec_targets = job_exec_targets()
+    report, missing_exec = {}, {}
     for host in [h.strip() for h in args.hosts.split(",") if h.strip()]:
         timers = host_timers(host)
         if any(t.startswith("__SSH_ERROR__") for t in timers):
@@ -171,6 +257,9 @@ def main():
             continue
         report[host] = classify(host, timers, jobs, files,
                                 masked_timers(host))
+        me = host_missing_execs(host, exec_targets.get(host, {}))
+        if me:
+            missing_exec[host] = me
 
     unknown = {h: v["UNKNOWN"] for h, v in report.items()
                if isinstance(v, dict) and v.get("UNKNOWN")}
@@ -188,6 +277,10 @@ def main():
               f"UNKNOWN={len(v['UNKNOWN'])}")
         for t in v["UNKNOWN"]:
             print(f"      ? {t}")
+    for h, me in sorted(missing_exec.items()):
+        print(f"  {h}: MISSING-EXEC={len(me)}")
+        for jid, p in sorted(me.items()):
+            print(f"      ! {jid} -> {p}")
     if errors:
         print(f"unreachable: {', '.join(errors)}", file=sys.stderr)
 
@@ -195,7 +288,8 @@ def main():
         return 0
 
     sig = hashlib.sha256(json.dumps(
-        {h: sorted(v) for h, v in unknown.items()},
+        {"unknown": {h: sorted(v) for h, v in unknown.items()},
+         "missing_exec": {h: sorted(v.items()) for h, v in missing_exec.items()}},
         sort_keys=True).encode()).hexdigest()[:16]
     STATE.parent.mkdir(parents=True, exist_ok=True)
     last = {}
@@ -205,18 +299,28 @@ def main():
         except Exception:
             last = {}
     if last.get("sig") == sig:
-        print(f"UNKNOWN signature {sig} unchanged — no note")
+        print(f"signature {sig} unchanged — no note")
         return 0
-    if not unknown:
-        print("no UNKNOWN timers — catalog clean")
+    if not unknown and not missing_exec:
+        print("no UNKNOWN timers, no missing exec targets — catalog clean")
         STATE.write_text(json.dumps({"sig": sig}))
         return 0
-    lines = ["timer-catalog-audit: uncataloged user timers "
-             "(not ssot.jobs.yml, not ansible/files, not vendor, "
-             "not known script-installed):", ""]
-    for h, ts in sorted(unknown.items()):
-        lines.append(f"{h} ({len(ts)}):")
-        lines += [f"  - {t}" for t in ts]
+    lines = []
+    if unknown:
+        lines += ["timer-catalog-audit: uncataloged user timers "
+                  "(not ssot.jobs.yml, not ansible/files, not vendor, "
+                  "not known script-installed):", ""]
+        for h, ts in sorted(unknown.items()):
+            lines.append(f"{h} ({len(ts)}):")
+            lines += [f"  - {t}" for t in ts]
+    if missing_exec:
+        if lines:
+            lines.append("")
+        lines += ["timer-catalog-audit: job exec targets missing on host "
+                  "(unit renders, script/path gone):", ""]
+        for h, me in sorted(missing_exec.items()):
+            lines.append(f"{h} ({len(me)}):")
+            lines += [f"  - {jid} -> {p}" for jid, p in sorted(me.items())]
     body = {"text": "\n".join(lines)[:3500],
             "label": "timer-catalog-audit",
             "priority": "low",
