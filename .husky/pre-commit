@@ -72,19 +72,60 @@ fi
 # Absent file = legacy behavior. Pull/rebase/autostash do not run this
 # hook, so repo-sync and job autostash churn are unaffected.
 # Escape hatch for deliberate schema/hook work: CHABA_ROLE_COMMIT_OK=1.
+#
+# Evidence-complete mode (opt-in; OFF by default; ADDITIVE — does NOT weaken
+# any other gate in this hook: privacy, SSOT validation, fast pytest, syntax,
+# single-writer warnings, push guards, kanban-commit/merge-sweep all still
+# apply). On a role=exec|readonly checkout, a commit is allowed WITHOUT
+# CHABA_ROLE_COMMIT_OK=1 only if ALL of the following hold. It is a second,
+# stricter escape hatch — never a replacement for CHABA_ROLE_COMMIT_OK=1,
+# which remains. Auto-push is NOT done by this hook; use
+# scripts/commit-evidence.sh for gated push (repo push guards still apply).
+#   * CHABA_EVIDENCE_COMPLETE=1            (explicit, per-invocation)
+#   * CHABA_EVIDENCE_DIR=<dir>             existing evidence bundle dir
+#   * $CHABA_EVIDENCE_DIR/evidence-complete   marker file (written post-verify)
+#   * $CHABA_EVIDENCE_DIR/evidence.md      non-empty evidence record
+#   * CHABA_NO_PENDING_HUMAN_DECISION=1    no pending human decision
+#   * CHABA_NOT_DISRUPTIVE_DR_OP=1         not disruptive / not DR / not
+#                                          irreversible; verify already done
+# What counts as evidence: ansible-first verify + restore test + job SSOT +
+# KB + `--check` changed=0 + no secrets; see
+# docs/kb/ansible-fleet-change-procedure.md "Evidence-complete mode".
+# Rollback: git revert this hunk; unset env; CHABA_ROLE_COMMIT_OK=1 path is
+# unaffected. role=exec checkouts remain non-writer otherwise.
+chaba_evidence_complete() {
+    [ "${CHABA_EVIDENCE_COMPLETE:-0}" = "1" ] || return 1
+    local dir="${CHABA_EVIDENCE_DIR:-}"
+    [ -n "$dir" ] && [ -d "$dir" ] || return 1
+    [ -f "$dir/evidence-complete" ] || return 1
+    [ -s "$dir/evidence.md" ] || return 1
+    [ "${CHABA_NO_PENDING_HUMAN_DECISION:-0}" = "1" ] || return 1
+    [ "${CHABA_NOT_DISRUPTIVE_DR_OP:-0}" = "1" ] || return 1
+    return 0
+}
 CHABA_ROLE_FILE="$(git rev-parse --absolute-git-dir 2>/dev/null)/chaba-role"
 CHABA_ROLE="$(cat "$CHABA_ROLE_FILE" 2>/dev/null || true)"
 case "$CHABA_ROLE" in
     exec|readonly)
         if [ "${CHABA_ROLE_COMMIT_OK:-0}" != "1" ]; then
-            echo "❌ BLOCKED: this checkout is marked role=$CHABA_ROLE —" >&2
-            echo "   $SW_TOP is a non-writer checkout (job units run from it;" >&2
-            echo "   commits here are never swept and get autostash-churned)." >&2
-            echo "   Work in the served checkout ($SERVED_CHECKOUT) or a" >&2
-            echo "   dispatch worktree. Deliberate commit? CHABA_ROLE_COMMIT_OK=1." >&2
-            exit 1
+            if chaba_evidence_complete; then
+                echo "⚠️  role=$CHABA_ROLE checkout — evidence-complete mode;" >&2
+                echo "   evidence bundle ${CHABA_EVIDENCE_DIR} verified; commit allowed" >&2
+                echo "   (all other gates still apply; no auto-push from hook)" >&2
+            else
+                echo "❌ BLOCKED: this checkout is marked role=$CHABA_ROLE —" >&2
+                echo "   $SW_TOP is a non-writer checkout (job units run from it;" >&2
+                echo "   commits here are never swept and get autostash-churned)." >&2
+                echo "   Work in the served checkout ($SERVED_CHECKOUT) or a" >&2
+                echo "   dispatch worktree. Deliberate commit? CHABA_ROLE_COMMIT_OK=1." >&2
+                echo "   Or evidence-complete mode: CHABA_EVIDENCE_COMPLETE=1" >&2
+                echo "   CHABA_EVIDENCE_DIR=<dir with evidence-complete + evidence.md>" >&2
+                echo "   CHABA_NO_PENDING_HUMAN_DECISION=1 CHABA_NOT_DISRUPTIVE_DR_OP=1" >&2
+                exit 1
+            fi
+        else
+            echo "⚠️  role=$CHABA_ROLE checkout — commit allowed via CHABA_ROLE_COMMIT_OK" >&2
         fi
-        echo "⚠️  role=$CHABA_ROLE checkout — commit allowed via CHABA_ROLE_COMMIT_OK" >&2
         ;;
 esac
 

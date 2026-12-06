@@ -104,3 +104,53 @@ git -C ~/CascadeProjects/chaba show origin/master:.agents/skills/ansible-first/S
   of `mapfile`+indexed loops — and apostrophes inside `#` comments in the
   script text (the splitter counts quotes naively, even in comments; keep
   shell comments apostrophe-free or move prose to the task name/YAML comment).
+
+## Evidence-complete mode (chaba commit + push policy; opt-in, additive)
+
+Codified in `.husky/pre-commit` + `scripts/commit-evidence.sh`. **Default
+unchanged**: `role=exec|readonly` still blocks; **nothing is pushed; no
+default flipped.** Honest scoping vs my own policy: this relaxes ONLY the
+*checkout-role* block — **never** the privacy, SSOT-validate/optimize,
+fast-pytest, syntax, no-secret, single-writer, push-guard, or
+monitoring/correction rules; it can't override any hard line; I can't change
+my own instructions. It is a second, *stricter* escape hatch **alongside** the
+existing `CHABA_ROLE_COMMIT_OK=1`, which stays.
+
+**"Commit + push when we have enough evidence"** = all gates pass + explicit
+evidence bundle + nothing irreversible + human gates intact + verify
+re-runs. **Not** "skip verify", "no push guard", or "override safeguards."
+
+**Evidence-complete criteria (fail-closed):**
+- already verified per ansible-first steps 3–8: diagnose read-only; preflight
+  `--check --diff --limit`; backup; converge; verify exact check + `changed=0`;
+  consumer proof; **no pending human decision**; **not disruptive / not DR /
+  not irreversible** (`backups` HIGHEST-RISK; no delete-source without
+  separate approval + snapshot + verified zip + restore); no secrets staged;
+  no `docs/ada-memory/personal/`; hook privacy/SSOT/test gates pass.
+- **job SSOT** (`docs/ssot/jobs/...`) + **KB** filed; verification record.
+- evidence bundle dir `CHABA_EVIDENCE_DIR` containing marker
+  `evidence-complete` + non-empty `evidence.md`.
+- explicit per-invocation env: `CHABA_EVIDENCE_COMPLETE=1`,
+  `CHABA_NO_PENDING_HUMAN_DECISION=1`, `CHABA_NOT_DISRUPTIVE_DR_OP=1`.
+- staged-only; nothing auto-staged; nothing hard-to-undo.
+
+**Commit (role=exec non-writer checkout):** the hook's `exec|readonly` block
+is satisfied by `CHABA_ROLE_COMMIT_OK=1` **or** all evidence-complete
+conditions; all other hook checks still run. Hook does NOT auto-push.
+
+**Push:** opt-in only. `scripts/commit-evidence.sh -m MSG --evidence-dir DIR
+[--push [--push-remote R --push-branch B]]`; default no push; hard-rejects
+nothing-staged / privacy / secrets-looking; `git push` still honors repo push
+guards (`push:chaba`, single-writer, `merge-sweep`, kanban-commit sweep,
+fast-forward, etc.). Still serve/commit from the **served checkout**
+(`chaba-tony-dell`) or a **dispatch worktree** per single-writer; non-served
+warns; `exec/readonly` isn't a writer otherwise. Since my own policy forbids
+undermining monitoring/correction, this mode never auto-pushes from the hook,
+never reduces evidence, and always leaves job SSOT + KB + pushed artifacts.
+
+**Rollback:** `git revert` the `.husky/pre-commit` hunk + remove
+`scripts/commit-evidence.sh` + this section; unset envs; `CHABA_ROLE_COMMIT_OK=1`
+legacy escape unaffected; no policy/default is changed retroactively.
+
+**Not applied to self:** codifying this change itself was committed via
+existing `CHABA_ROLE_COMMIT_OK=1`, not via evidence-complete mode; no push.

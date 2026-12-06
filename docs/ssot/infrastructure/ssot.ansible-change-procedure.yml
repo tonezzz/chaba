@@ -192,3 +192,43 @@ prep_plan_apply_verify:
       - "gated apply asserts card_ref + approval"
       - "post-verify report/comment with evidence"
     success: "one prep/plan cycle (and apply only with explicit approval) with artifacts in reports/ansible-benchmark/ada-ocb-upgrade/<ts>/ and board-api evidence refs on OPS-1424"
+# --- Evidence-complete mode (chaba commit + push policy; opt-in, additive) ---
+# Codified `.husky/pre-commit` + `scripts/commit-evidence.sh`; human-readable
+# mirror: docs/kb/ansible-fleet-change-procedure.md "Evidence-complete mode".
+# Default UNCHANGED (role=exec|readonly blocks; no auto-push; nothing flipped).
+# "commit+push when enough evidence" = ALL safeguards still pass + explicit
+# evidence + nothing irreversible + human gates intact + verify re-runs;
+# NOT "skip verify"/"override". Additive second escape ALONGSIDE existing
+# CHABA_ROLE_COMMIT_OK=1 (kept). Never weakens privacy/SSOT/pytest/syntax/
+# no-secret/single-writer/push-guard/monitoring-correction or any hard line.
+# Agent cannot change its own instructions.
+evidence_complete_mode:
+  name: evidence-complete mode
+  default_off: true
+  relaxes_only: checkout-role block (role=exec|readonly), via hook OR wrapper
+  hook: .husky/pre-commit
+  wrapper: scripts/commit-evidence.sh
+  requires_all:
+    - verify_done: ansible-first preflight --check --diff --limit + converge + verify + changed=0 + consumer proof
+    - job_ssot_filed: docs/ssot/jobs/... + KB filed; verification record
+    - restore_tested_where_relevant: testzip+sha256+restore; snapshot; not DR
+    - no_pending_human_decision
+    - not_disruptive_dr_or_irreversible: backups-root safe; delete-source separate; snapshot+verified-zip+restore
+    - no_secrets_staged; no docs/ada-memory/personal; staged_only
+    - hook_gates_still_run: privacy + ssot-validate + ssot-optimize + fast-pytest + syntax + single-writer-warning
+  commit_env:
+    CHABA_EVIDENCE_COMPLETE: "1"
+    CHABA_EVIDENCE_DIR: "<dir>"          # contains marker evidence-complete + non-empty evidence.md
+    CHABA_NO_PENDING_HUMAN_DECISION: "1"
+    CHABA_NOT_DISRUPTIVE_DR_OP: "1"
+    # CHABA_ROLE_COMMIT_OK=1 remains as legacy escape
+  push:
+    opt_in_only: true
+    hook_auto_push: false
+    wrapper_flag: --push                 # + optional --push-remote/--push-branch
+    push_guards_still_apply: "push:chaba + single-writer + merge-sweep + kanban-commit + ff"
+  writer_checkout:
+    prefer_served: "chaba-tony-dell or dispatch-wt-*"
+    exec_readonly_otherwise_blocked: true
+  not_applied_to_self: true              # codifying change committed via CHABA_ROLE_COMMIT_OK=1; no push
+  rollback: git revert hunk + remove wrapper + remove this block; unset env; legacy unaffected
