@@ -1,7 +1,7 @@
 id: nesttools-phase2-thin-adapter
 title: NestTools phase 2 — thin-adapter rewrite of ada_mcp.py (ada-ocb bridge)
-column: review
-updated: 2026-12-06 17:33
+column: backlog
+updated: 2026-12-06 17:35
 brief: 'Phase 2 of tool federation: replace ada_mcp.py''s reimplemented board/mddb/wiki logic with calls to the
   services that own them (board-api doors, mddb routes). The 26 ada-ocb surfaces keep their names but become proxies.'
 priority: high
@@ -166,21 +166,27 @@ comms:
 - at: 2026-12-06 17:33
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 17:34
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; attempt limit reached, needs a human (column -> backlog)'
+- at: 2026-12-06 17:35
+  from: devin
+  text: retry requested
 action:
   type: dispatch
-  status: done
+  status: queued
   lane: devin
   lane_source: fallback
   repo: chaba
-  attempts: 2
+  attempts: 0
   sweep:
     stale_running: 2026-12-06 16:00
     conflict_sig: 8258b6b48242|docs/ssot/infrastructure/ssot.tools.yml, scripts/board/board-api.py
-  result: 'exit=0 ice: No such file or directory | devin-task-20261206-164737-design-docs-kb-agent-tool-fede.service:
-    Failed to open /run/user/1001/systemd/transient/devin-task-20261206-164737-design-docs-kb-agent-tool-fede.service:
-    No such file or directory'
-  runner: con01
-  verified: false
+    zero_commit: 2026-12-06 17:34
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 claim:
   since: 2026-12-06 16:46
 requests:
