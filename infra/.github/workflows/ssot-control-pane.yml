@@ -9,8 +9,12 @@ on:
     - cron: '0 0 * * *' # Daily evaluation
 
 jobs:
-  control-pane-eval:
+  parallel-audit-matrix:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: [infrastructure, governance, security, operations]
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
@@ -25,16 +29,17 @@ jobs:
           python3 -m pip install --upgrade pip
           pip install ansible requests pyyaml
 
-      - name: Run Control Pane Full Evaluation (Auto-Heal Profile)
+      - name: Run Domain Audit Playbook
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd infra
-          ansible-playbook ansible/playbooks/control-pane-eval.yml --extra-vars "profile=auto-heal" --diff
+          ansible-playbook ansible/playbooks/domains/${{ matrix.domain }}.yml --diff
 
-      - name: Enforce Code Quality & Dependency Gate
+      - name: Enforce Code Quality & Dependency Gate (Governance Domain)
+        if: matrix.domain == 'governance'
         run: |
           python3 -c '
           import json
@@ -52,9 +57,9 @@ jobs:
               print("⚠️ Warning: Code quality audit report not found.")
           '
 
-      - name: Upload Control Pane Audit Reports
+      - name: Upload Domain Audit Reports
         uses: actions/upload-artifact@v4
         with:
-          name: control-pane-audit-reports
+          name: audit-report-${{ matrix.domain }}
           path: infra/docs/ssot/infrastructure/*-report.json
           retention-days: 14

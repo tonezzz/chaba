@@ -1,0 +1,15 @@
+---
+- name: Domain - Infrastructure & Drift
+  hosts: localhost
+  gather_facts: true
+  tasks:
+    - name: Step 1 - Validate SSOT Intent
+      ansible.builtin.include_tasks: ../../tasks/validate-ssot.yml
+    - name: Step 2 - Gather Real-World State
+      ansible.builtin.include_tasks: ../../tasks/probe-real-state.yml
+    - name: Step 3 - Compute Diff & Dry-Run
+      ansible.builtin.include_tasks: ../../tasks/dry-run-convergence.yml
+    - name: Step 6 - Terraform Infrastructure SSOT & Drift Check
+      ansible.builtin.include_tasks: ../../tasks/terraform-validate.yml
+    - name: Step 7 - Terraform Plan Drift Evaluation
+      ansible.builtin.include_tasks: ../../tasks/terraform-drift-check.yml

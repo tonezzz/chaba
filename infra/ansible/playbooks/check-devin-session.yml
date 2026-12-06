@@ -1,0 +1,11 @@
+---
+- name: Check Devin / MacBook Agent Session State
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  vars:
+    execution_profile: "full"
+  tasks:
+    - name: Step 16 - Agent Sessions, Workspaces & Archival Audit
+      ansible.builtin.include_tasks: ../tasks/agent-session-audit.yml
+      when: execution_profile in ['full', 'auto-heal']
