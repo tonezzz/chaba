@@ -1,0 +1,113 @@
+job: nesttools-phase2-thin-adapter
+title: ada-ocb bridge phase-2 thin adapter — board views move server-side
+    behind board-api /board/* doors
+date: 2026-12-06
+domain: board
+card: nesttools-phase2-thin-adapter
+summary: >-
+  Phase 2 of agent tool federation (docs/kb/agent-tool-federation.md):
+  the ada-ocb FastMCP bridge (ada-voice opencode/ada_mcp.py) reimplemented
+  card resolution, next-card ranking, pick strategies, kanban sweep,
+  context packs, plan/handoff/preflight/start/dispatch gates and staged
+  lane-envelope building locally. All of that now lives once in
+  scripts/board/board_views.py behind new read-only board-api
+  GET /board/* doors; the bridge is a thin HTTP client for those views
+  plus the lane-local gates that must stay client-side (native-menu
+  selection tokens, confirmed two-call writes). Staged drop-in at
+  integrations/ada-voice/opencode/ada_mcp.py (3786 -> 2621 lines);
+  registry dupes marked resolved in ssot.tools.yml.
+changes:
+  - >-
+    scripts/board/board_views.py (NEW) — canonical computed board views:
+    resolve_card (exact id/ref/alias -> title substring -> scored token
+    overlap with ambiguity listing), safe_card projection, rank_next_cards,
+    pick_cards (delegates to card-pick.py), attention, kanban_sweep
+    (queue_view + doing slice), card_context_pack (card-context.py),
+    build_plan/build_handoff_preview, start_check, dispatch_check,
+    preflight receipt, and build_staged_action/envelope_draft. Staged
+    profile specs are loaded from evals/opencode-lane/profiles/<id>/
+    profile.yml (the same files the runner's check_envelope validates
+    against) instead of a mirrored _STAGED_PROFILES dict — drift now
+    fails closed at claim, never misroutes. Nothing here mutates board
+    state; board-api remains the only card-YAML reader.
+  - >-
+    scripts/board/board-api.py — import board_views; GET /board/{resolve,
+    next, pick, attention, sweep, context, plan, handoff, start-check,
+    dispatch-check, preflight, envelope-draft} routes in do_GET. All
+    read-only; envelope-draft accepts action=<json> for the draft merge.
+    POST doors unchanged (/card /comment /action /respond /lesson
+    /report /inbox /wiki/* stay the only write surface).
+  - >-
+    scripts/board/card-pick.py — exported is_manual_action() (same
+    predicate the bridge/sweep used: action.type==manual or runner
+    'unknown type manual' verdict) and the queue strategy now labels
+    manual picks 'human-only (manual action) — not runner-dispatchable'
+    (ADA-0189 parity) so CLI and bridge share one implementation.
+  - >-
+    integrations/ada-voice/opencode/ada_mcp.py (NEW drop-in) — thin
+    adapter: find_card -> GET /board/resolve; next/pick/attention/sweep/
+    context/plan/handoff/preflight/start-check/dispatch-check/
+    envelope-draft -> GET /board/*; envelope_stage keeps the two-call
+    confirmed gate + live-attempt refusal then POSTs /card
+    on_exists=queue and verifies via /board/dispatch-check; respond/
+    card_action/wiki_extension keep confirmed gates over the existing
+    POST doors; memory recall stays local composition over mddb
+    search/vector-search/fts/get + board-api /lesson fallback; ssot_get/
+    ssot_search stay on mddb routes + selector presentation; adobe
+    stock reuse/qc stay local-index/picker (no service door exists).
+    Kept verbatim: Path.cwd()->Path.home() fallback (the MCP race fix
+    on ephemeral session dirs), audit log, bridge version/meta,
+    selection-token gate. 30 @mcp.tool surfaces (card said 26 — the
+    count was stale; registry corrected).
+  - >-
+    docs/ssot/infrastructure/ssot.tools.yml — inventory counts 26->30,
+    added missing board.envelope_draft/board.envelope_stage rows,
+    dupes block: memory.search/wiki.extensions/board.* RESOLVED,
+    media.adobe_stock_qc PARTIAL (picker-backed; local index report is
+    bridge-local by design), provider note updated.
+  - >-
+    docs/kb/agent-tool-federation.md — status -> phase 2 implemented,
+    pending ada-voice merge + board-api deploy.
+classification: >-
+  (a) proxyable -> now thin: ada_plan, ada_plan_with_context,
+  ada_status, ada_next_card, ada_handoff_preview, ada_card_pick,
+  ada_kanban_sweep, ada_card_context, ada_context_pack(card leg),
+  ada_preflight, ada_start_check, ada_dispatch_check, ada_envelope_draft,
+  ada_attention. (b) legitimately local: ada_memory_search (mddb routes +
+  local devin-session files), ada_ssot_get/ada_ssot_search (mddb routes +
+  selector/excerpt presentation), ada_spend_summary (mddb get + markdown
+  parse), ada_self_verify/ada_self_test/ada_debug_opencode/ada_bridge_info
+  (bridge-local diagnostics), ada_adobe_stock_reuse/ada_adobe_stock_qc/
+  ada_adobe_stock_qc_decide (local JSON indexes + adobe-picker service),
+  ada_wiki_extensions/ada_wiki_extension (already thin POST /wiki/extension
+  + allowlist/confirmed gate). (c) dead-dupe: none — every surface has a
+  distinct contract; the dupes were implementation-level, now resolved.
+verified:
+  - >-
+    board-api --selftest ok; local instance (BOARD_API_PORT=18787)
+    answered all 12 /board/* views against the worktree card store.
+  - >-
+    Bridge smoke (mcp<2 venv, ADA_BOARD_API=http://127.0.0.1:18787):
+    mcp_list_tools -> all 30 surfaces; ada_status/ada_next_card/
+    ada_card_context/ada_kanban_sweep/ada_attention/ada_dispatch_check/
+    ada_envelope_stage(preview)/ada_card_action(preview) all ok;
+    confirmed-gated write ada_card_action(OPS-1623, hold,
+    confirmed=true) -> POST /action verified:true, card file restored
+    after.
+  - >-
+    grep-verifiable: new ada_mcp.py has no card-YAML parsing, no WP calls,
+    no mddb collection writes — mddb usage is search/vector-search/fts/
+    get only; board writes only via POST /card /respond /action
+    /wiki/extension.
+  - >-
+    envelope-draft against OPS-1623 with a full staged action returned
+    ok:true, missing_fields:[], problems:[] — profile.yml spec loading
+    verified for ops-readonly.
+notes: >-
+  Deploy path: board-api must ship /board/* first (idc03 served checkout),
+  then the ada-voice repo takes integrations/ada-voice/opencode/ada_mcp.py
+  as opencode/ada_mcp.py (tony-dell edit point -> push -> ada-ocb-bridge-sync
+  fast-forwards ~/CascadeProjects/ada-bridge). Until both land, the live
+  bridge keeps working — /board/* are additive read doors. card-pick.py
+  gained is_manual_action + human-only queue labels (CLI-visible
+  improvement, same semantics the bridge had).
