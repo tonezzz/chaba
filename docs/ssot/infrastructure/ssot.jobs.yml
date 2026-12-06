@@ -3289,6 +3289,26 @@ jobs:
     and retries. First tick reports the current flagged backlog once.
     OFF SWITCH: `touch ~/.config/hotmail-mail-watch.off` (each tick
     exits silently).'
+- id: hotmail-mail-archive
+  name: Hotmail auto-archive — read inbox mail -> Archive/<topic>/ sweep
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 04:45:00'
+  persistent: true
+  timeout: 30m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/hotmail-mail-archive.py
+  note: 'Card OPS-1873 (hotmail-auto-archive). Daily sweep moves READ
+    inbox messages older than HOTMAIL_ARCHIVE_AFTER_DAYS (default 30)
+    into the topic-major Archive/ skeleton (Archive/Finance/<sub>/<YYYY>,
+    Archive/Business|Notifications|General flat) classified by
+    sender-domain rules in the script. Unread mail NEVER moves (stays
+    actionable in inbox); per-run cap HOTMAIL_ARCHIVE_MAX_MOVES (800)
+    converges backlog over successive days; folder ids resolved via
+    mail-folder-list/childFolders and cached per run. Replaces the
+    manual Inbox Archive/YYYY tree that died ~2020 — old tree stays
+    frozen as historical archive, no migration. First backlog drain
+    ran manually 2026-12-06 (~2400 candidates). OFF SWITCH:
+    `touch ~/.config/hotmail-mail-archive.off`.'
 - id: adobe-stock-reindex-sync
   name: Adobe Stock index rebuild + idc02 workspace sync
   host: tony_dell
