@@ -1,7 +1,7 @@
 id: converge-digest-tony-dell
 title: Ansible converge digest — tony-dell drift (--check --diff)
 column: review
-updated: 2026-12-05 07:52
+updated: 2026-12-06 08:05
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -38,3 +38,15 @@ comms:
     skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
     change: Write user-scope governance drop-ins [systemd drop-in dir — uncodified manual override possible; codify
     or revert]\n      --- before: /home/tony/.config/systemd/"
+- at: 2026-12-06 08:05
+  from: chaba
+  text: '[converge-check 2026-12-06 07:17] auto-apply results on tony-dell:
+
+    - auto-apply FAILED tony-dell-base.yml@tony-dell rc=4 — left on digest'
+- at: 2026-12-06 08:05
+  from: chaba
+  text: "[converge-check 2026-12-06 07:17] tony-dell — 4 playbook(s) would change:\n- tony-dell-base.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover]\n    would
+    change: Deploy tony-owned ~/.local/bin scripts\n      --- before\n      +++ after\n      @@ -1,4 +1,4 @@\n       {\n
+    \     -    \"mode\": \"0775\",\n      +    \"mode\": \"0755\",\n           \"path\": \"/home/tony/.local/bin/mcp-debug-h3-sync.sh\"\n
+    \      }\n      …\n      --- before\n      +++ after\n      @@"
