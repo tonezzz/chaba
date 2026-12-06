@@ -1,6 +1,6 @@
 id: macbook-dispatch-push-guard
 title: tony-macbook dispatches stall at push guard — fix push path or exclude host
-column: doing
+column: done
 updated: 2026-12-06 12:35
 brief: '~19 historical defer events: ''push guard: no push:chaba label and git push --dry-run fails'' on tony-macbook.
   Runner currently inactive so impact is latent, but any dispatch routed there stalls at close-out.'
@@ -11,7 +11,7 @@ spec: 'Two options, pick one: (a) ansible playbook installs deploy key + pushurl
   reason on tony-macbook.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: tony-dell
@@ -19,6 +19,7 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-06 12:35
+  verified: true
 comms:
 - at: 2026-12-06 12:00
   from: chaba
@@ -66,6 +67,20 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691206-122513-two-options-pick-one-a-ansible no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-06 12:35
+  from: chaba
+  text: 'merge-sweep: merged 7e77352a (dispatch/25691206-122513-two-options-pick-one-a-ansible from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691206-122513-two-options-pick-one-a-ansible.md)
+    — auto-closed'
+- at: 2026-12-06 12:35
+  from: local
+  text: 'pub milestone: card verified: macbook-dispatch-push-guard on idc03 — merged 7e77352a (dispatch/25691206-122513-two-options-pick-one-a-ansible
+    from tony-dell) -> origin/master — verified — a — merged 7e77352a (dispatch/25691206-122513-two-options-pick-one-a-ansible
+    from tony-dell) -> origin/master — verified — auto-closed [evt-c65547c414c15775]'
 ref: OPS-1865
 claim:
   since: 2026-12-06 12:24
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 12:35
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691206-122513-two-options-pick-one-a-ansible.md
