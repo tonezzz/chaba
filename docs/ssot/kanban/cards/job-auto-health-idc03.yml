@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-06 06:23
+updated: 2026-12-06 09:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -604,5 +604,11 @@ comms:
     attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1 — last error:
     ''focus-inbox alerted on fail-set change'''
   req: jhs-idc03-chaba-host-ready-check-new-e0
+- at: 2026-12-06 09:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: mddb-backup (MDDB nightly backup (native /v1/backup -> ~/mddb-backups))
+    — consecutive-failures:4 — journal: 4 attempt(s), 1 success(es), consec-fail=4 — last error: ''2026-12-06 09:01:11.045667658
+    +0700 +07 m=+0.078100497 container exec 8bd2f37f9f12f3a480734a5a9f008753a337873edf49c8e34ffb669676aa8909 (image=localhost/mddb:2.1'''
+  req: jhs-idc03-mddb-backup-new-e0
 action:
   status: done
