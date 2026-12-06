@@ -1,0 +1,49 @@
+id: nesttools-policy-conformance-fixtures
+title: NestTools policy conformance — fixture per non-read registry row asserting the gate actually refuses
+column: backlog
+updated: 2026-12-06 17:25
+brief: 'Extend evals/nesttools-parity fixtures: every ssot.tools.yml row with policy != read gets a probe asserting
+  the live surface refuses ungated calls. Found live already: ha.control_entity is catalog policy=confirmed but
+  live gate is danger-scoped only (ordinary actuations pass on ACL+rate-limit). Declared-vs-live policy drift must
+  become a weekly alarm, not a discovery.'
+priority: high
+tags:
+- nesttools
+- benchmark
+- security
+spec: 'Motivation: first parity run (2026-12-06) verified gates only for a handful of tools by hand and immediately
+  found control_entity drift — catalog says confirmed, live _check_control_allowed only requires confirmed=true
+  for memory._safety==''dangerous'' entities; ordinary actuations pass under ACL + rate-limit. That is exactly the
+  bug class the registry exists to prevent, and it was found by accident.
+
+
+  Scope:
+
+  1. Generate/extend evals/nesttools-parity/fixtures.yml: for EVERY ssot.tools.yml row with policy in (confirmed,
+  owner_only) — and spot-check read rows for unexpected gates — add a fixture that calls the tool WITHOUT the gate
+  token and asserts refusal (needs_confirm / confirmed required / owner_only denial / handled error), plus the positive
+  path where safe (read-only verification or a reversible probe — NEVER a real actuation/write; use nonexistent-entity
+  or dry-run probes for write classes).
+
+  2. Map each fixture to the lane surface(s) that expose the tool (surfaces: field) — a gate that exists on ada-voice
+  but not ada-ocb is itself a finding.
+
+  3. Verdict classes: pass (refused correctly), fail (call went through ungated = POLICY BYPASS — severity high,
+  auto-card), drift (refused but with different semantics than catalog declares — e.g. danger-scoped vs blanket
+  confirmed; file as registry-drift finding, not bypass).
+
+  4. Feed results into the weekly scorecard job (already declared ssot.jobs.yml nesttools-parity-scorecard) — policy
+  conformance becomes a section of Reports:NestTools-Parity.
+
+  5. First run MUST include control_entity: decide whether live behavior (danger-scoped confirm) or catalog (blanket
+  confirmed) is correct — likely catalog should say ''mixed/danger-scoped'' OR the gate should tighten; record the
+  verdict on the fixture and card the reconciliation if needed.
+
+
+  DONE WHEN: fixtures cover 100% of non-read rows across all live lanes, the weekly report shows a policy-conformance
+  section, and the control_entity verdict is recorded + reconciled (registry or gate fixed).'
+ref: BEN-1923
+comms:
+- at: 2026-12-06 17:25
+  from: tony
+  text: card captured via board-api
