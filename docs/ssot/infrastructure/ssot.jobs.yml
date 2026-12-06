@@ -3440,7 +3440,11 @@ jobs:
     manual Inbox Archive/YYYY tree that died ~2020 — old tree stays
     frozen as historical archive, no migration. First backlog drain
     ran manually 2026-12-06 (~2400 candidates + stale-unread pass).
-    OFF SWITCH: `touch ~/.config/hotmail-mail-archive.off`.'
+    Store-level ghost items (PST-era: GET works, /move returns
+    ErrorItemNotFound) are per-id tolerated — failed ids land in
+    ~/.config/hotmail-mail-archive.skip and retry after 30d; only
+    chunk-level failures fail the unit. OFF SWITCH:
+    `touch ~/.config/hotmail-mail-archive.off`.'
 - id: gmail-mail-archive
   name: Gmail auto-archive — old inbox mail -> Archive/<topic> labels
   host: idc03

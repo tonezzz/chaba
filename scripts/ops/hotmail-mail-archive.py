@@ -270,7 +270,7 @@ def main():
         return 0
 
     cache = {}
-    moved = failed = 0
+    moved = failed = chunk_failed = 0
     for path in sorted(by_dest):
         if moved >= MAX_MOVES:
             print(f"move cap {MAX_MOVES} reached — remaining "
@@ -300,14 +300,19 @@ def main():
                     skip[bid] = now_ts
             except Exception as e:
                 failed += len(chunk)
+                chunk_failed += 1
                 print(f"  ! move chunk failed ({path}): {e}",
                       file=sys.stderr)
             if (moved + failed) % 100 < MOVE_CHUNK:
                 print(f"  progress: {moved + failed} "
                       f"(moved {moved}, failed {failed})")
     save_skip(skip)
-    print(f"moved: {moved} | failed: {failed}")
-    return 1 if failed else 0
+    print(f"moved: {moved} | failed: {failed} "
+          f"(chunk-level: {chunk_failed})")
+    # per-id failures are recorded to the skip-list (known store-level
+    # ghosts) — only chunk-level failures (folder/API errors) fail the
+    # unit, so the timer doesn't alert on handled ghost retries.
+    return 1 if chunk_failed else 0
 
 
 if __name__ == "__main__":
