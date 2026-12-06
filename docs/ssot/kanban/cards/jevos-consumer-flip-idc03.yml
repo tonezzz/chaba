@@ -1,7 +1,7 @@
 id: jevos-consumer-flip-idc03
 title: Flip jevos consumers idc02->idc03 + retire idc02 jevos after soak — jev relocation phase 2-4
 column: doing
-updated: 2026-12-06 11:01
+updated: 2026-12-06 11:02
 brief: GATED on jevos-authority-flip-idc03-prep merge + >=24h soak. Flip JEVOS_URL consumers + code defaults, retarget
   lane-probe, retire idc02 jevos.
 priority: medium
@@ -156,6 +156,10 @@ comms:
     env JEVOS_URL + jev-lane-probe retargeted host idc02->idc03 w/ explicit JEVOS_URL env; generated units re-rendered;
     ssot.devnest-lanes + ssot.audit.hosts notes updated. Live flips next: board-api.env via env-key-set, runner-agent
     jev-lane.conf drop-ins x5, kanban-dispatch dro'
+- at: 2026-12-06 11:02
+  from: chaba
+  text: ansible-run playbook playbooks/env-key-set.yml limit=idc03 apply=True check=False rc=0 dur=9s git=a5144485267
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 action:
   type: dispatch
   status: running
