@@ -111,6 +111,22 @@ notes: >-
   bridge keeps working — /board/* are additive read doors. card-pick.py
   gained is_manual_action + human-only queue labels (CLI-visible
   improvement, same semantics the bridge had).
+followup_attempt3: >-
+  2026-12-06 attempt 3 (dispatch 20261206-173802, mn01): attempt-2 branch
+  dispatch/20261206-164737 (tip 1875239f799) was still on origin but
+  unmerged — the sweep's verified gate had judged the NEW empty dispatch
+  branch, not the completed one. This attempt fast-forwarded to
+  origin/master (328926bdf35, incl. the runner-tooling pin bump
+  ad176fbffe5 that fixes the test_pin_hashes_match_sources gate failure
+  that held attempt 2) and merged 1875239f799 cleanly. All seven phase-2
+  deliverable files verified byte-identical to the attempt-2 verified
+  state; ssot.tools.yml kept master's fleet-refresh rows. Re-verified on
+  the merged tree: unittest test_runner_tooling_contract 15/15 ok,
+  tests/board board-api suite 109/109 ok, board-api --selftest ok, local
+  /board/* doors live, bridge smoke (mcp<2 venv, ADA_BOARD_API=local
+  :18787) -> mcp_list_tools 30/30, read tools ok, confirmed-gated
+  ada_card_action(hold, confirmed=true) -> POST /action verified:true
+  (stray auto-commit reset afterwards, branch = merge commit only).
 followup_attempt2: >-
   2026-12-06 attempt 2 (dispatch 20261206-164737): prior branch
   dispatch/20261206-153658 had completed the work but merge-sweep
