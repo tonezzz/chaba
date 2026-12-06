@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-chaba-pytest-suite
 title: Timer chaba-pytest-suite on tony-omen failing
 column: backlog
-updated: 2026-12-05 14:53
+updated: 2026-12-06 07:24
 priority: high
 tags:
 - timer-alert
@@ -544,6 +544,12 @@ comms:
   from: devin
   text: 'Update 14:55: forced chaba-repo-sync on omen — now at 1974d5fd7a0 containing both fixes (render units 9027e73e6c8,
     census c2c40452cc6). Next nightly pytest run is the verification.'
+- at: 2026-12-06 07:24
+  from: devin
+  text: 'Fixed 2026-12-06: nightly failure was tests/ada/test_cms_slug_derivation_drop.py + test_write_fidelity_drop.py
+    (AssertionError: patch diverged vs ada-voice checkout). Both drops had MERGED upstream then drifted, so git
+    apply -R no longer matched. _drops.check_patch now falls back to content presence (distinctive added lines)
+    -> merged. Commit 5b11b8ea017 on chaba master (pushed); verified on tony-omen in ~/.venvs/chaba-pytest: 28 passed.'
 spec: Investigate the failure of the chaba-pytest-suite.service systemd user timer on the tony-omen host, where
   the last run at 03:57 on 11-21 exited with an error code. Access the host systemd journal using `journalctl --user
   -u chaba-pytest-suite.service` and review the timer-timeline-tony-omen CMS entry to identify the root cause of

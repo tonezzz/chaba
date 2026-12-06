@@ -1,7 +1,7 @@
 id: timer-alert-idc02-jev-retrain
 title: Timer jev-retrain on idc02 failing
 column: backlog
-updated: 2026-12-05 14:36
+updated: 2026-12-06 07:24
 priority: high
 tags:
 - timer-alert
@@ -82,6 +82,13 @@ comms:
     cause is gone. Script ~/CascadeProjects/ada-voice/scripts/jev-retrain.sh exists, checkout fresh (a509df4). Timer
     is weekly (Sun 05:00) and retries naturally; deferred manual run — idc02 load ~9-10 and retrain is heavy. If
     Sunday run fails, fresh journal will have the cause.'
+- at: 2026-12-06 07:24
+  from: devin
+  text: 'Decision 2026-12-06 (Tony): retarget, not retire. Root cause reconfirmed by the 12-06 05:00 run journal:
+    [4/5] deploy to idc01 -> scp: Connection closed -> exit 255; idc01 retired 2026-11-14 (OPS-0096). Retarget PR
+    opened: tonezzz/ada-voice#29 (harvest corpus from idc03, deploy/restart jev-student on tony-omen:8780, MagicDNS
+    FQDN for health/bench, prune ckpt-bak to 2). Pending: PR merge + pull on idc02 checkout before the next Sunday
+    05:00 run.'
 spec: Investigate the failure of `jev-retrain.service` on host `idc02` which exited with an error code on 2026-11-29
   at 05:20. Access the host `idc02` and run `journalctl --user -u jev-retrain.service` to diagnose the root cause
   of the failure. Cross-reference the timeline using CMS `timer-timeline-idc02` as noted in the card. The done-condition
