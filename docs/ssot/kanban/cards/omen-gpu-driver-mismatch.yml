@@ -1,7 +1,7 @@
 id: omen-gpu-driver-mismatch
 title: 'tony-omen: fix NVIDIA driver/library mismatch — unlock GPU ollama for embed fleet'
-column: doing
-updated: 2026-12-06 15:00
+column: done
+updated: 2026-12-06 15:01
 brief: nvidia-smi on tony-omen fails 'Driver/library version mismatch' (NVML lib 595.112). ollama runs CPU-only;
   bge-m3/nomic-embed-text are pulled but GPU inference unavailable. omen is already an embed-pool upstream (100.75.102.88:11434)
   — a working GPU would make it a fast bge-m3 node for the fleet-wide embed backlog (leader 2860/4000).
@@ -13,7 +13,7 @@ spec: 'Diagnose read-only first: kernel driver version vs installed userspace (d
   shows size_vram>0 for bge-m3, embed-pool upstream latency drops. Evidence: MEM-1881 embed-pool control plane.'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
@@ -22,6 +22,7 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-06 15:00
+  verified: true
 comms:
 - at: 2026-12-06 14:47
   from: chaba
@@ -73,6 +74,20 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261206-144908-diagnose-read-only-first-kerne no longer active on mn01 but card
     still says running — sweeping its branch'
+- at: 2026-12-06 15:01
+  from: chaba
+  text: 'merge-sweep: merged 30a1d350 (dispatch/20261206-144908-diagnose-read-only-first-kerne from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-144908-diagnose-read-only-first-kerne.md)
+    — auto-closed'
+- at: 2026-12-06 15:01
+  from: local
+  text: 'pub milestone: card verified: omen-gpu-driver-mismatch on idc03 — merged 30a1d350 (dispatch/20261206-144908-diagnose-read-only-first-kerne
+    from mn01) -> origin/master — verified — auto-c — merged 30a1d350 (dispatch/20261206-144908-diagnose-read-only-first-kerne
+    from mn01) -> origin/master — verified — auto-closed [evt-0ed2eefc9b6b1638]'
 ref: OPS-1882
 claim:
   since: 2026-12-06 14:48
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 15:01
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-144908-diagnose-read-only-first-kerne.md
