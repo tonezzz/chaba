@@ -1,0 +1,23 @@
+[Unit]
+Description=Trade API — uvicorn src.legacy_api:app on 127.0.0.1:9002
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/library/trade-trade-api:latest
+ContainerName=trade-api
+# Secrets+config env extracted from live container 2026-12-06 (OPS-1935);
+# values never in repo. App also reads mounted /app/.env.
+EnvironmentFile=%h/.config/secrets/trade-api.env
+Volume=%h/CascadeProjects/trade/data:/app/data:Z
+Volume=%h/CascadeProjects/trade/config:/app/config:Z
+Volume=%h/CascadeProjects/trade/logs:/app/logs:Z
+Volume=%h/CascadeProjects/trade/.env:/app/.env:Z
+PublishPort=127.0.0.1:9002:9000
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
