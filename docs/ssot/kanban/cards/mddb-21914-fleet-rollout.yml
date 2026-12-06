@@ -1,7 +1,7 @@
 id: mddb-21914-fleet-rollout
 title: mddb fleet upgrade 2.18.10-merge -> 2.19.14-merge — staged rollout (Tony GO 2026-12-06)
-column: doing
-updated: 2026-12-06 16:09
+column: done
+updated: 2026-12-06 17:04
 brief: 'TONY APPROVED GO 2026-12-06 (supersedes manual placeholder mddb-upgrade-21914-rollout). Eval verdict: GO
   staged for replication/stability wins. Full plan in docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md — follow
   it exactly. This is a fleet-wide prod DB upgrade; work in stages, verify each bank before proceeding, stop and
@@ -56,10 +56,13 @@ action:
   type: dispatch
   repo: chaba
   lane: free_lane
-  status: running
+  status: done
   executor: devin
   runner: tony-dell
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 17:00
+  verified: true
 comms:
 - at: 2026-12-06 14:56
   from: chaba
@@ -116,6 +119,52 @@ comms:
     96e9c9f3) so the mixed-version window is clean. Expected one-time cost: fork lsn-persist marker is not upstream
     replmeta format, so follower reports fromLSN=0 -> leader refused tail, full snapshot in progress (~13G over
     tailscale). This also live-tests the open-only snapshot verify'
+- at: 2026-12-06 16:58
+  from: devin
+  text: 'STAGE 3 PASS — idc02 mddb-embed :11028 on 2.19.14-merge. Pre-backup: in-container verify stalled (tx.Check
+    11.8G on HDD, 0 reads in 6min) — pulled consistent staged .tmp to ~/mddb-backups/mddb-embed-pre-2.19.14-20261206-1610.db.gz
+    (gzip -t OK, 2.3G). Probes: health 2.19.14, write 89ms, embed round-trip vector-search hit score 0.80 (bge-m3/flat),
+    queue stats show new fields depth/dropped/retried/wait, pendingEmbeddings 0. Vector index rebuild ran ~35min
+    in background (all algorithms, no allowlist'
+- at: 2026-12-06 16:58
+  from: devin
+  text: 'STAGE 5 PASS — leader :11023 on 2.19.14-merge (d11c0c7e). Pre-backup backup-1796550150 staged .tmp pulled
+    to idc03:~/mddb-backups/mddb-leader-pre-2.19.14-20261206-1646.db.gz (gzip -t OK, 3.67G). Clean stop via manual
+    SIGTERM (container died in <1s, no SIGKILL — FREELIST_SYNC made close cheap); systemd auto-restarted on new
+    image after ~104s. Post-checks: health 2.19.14, mddb.binlog.meta sidecar created, con01 resumed TAIL not snapshot
+    (fromLSN=267911930 continued), confirmed_lsn=leader_lsn=26791'
+- at: 2026-12-06 16:59
+  from: devin
+  text: 'DONE — all 5 banks on localhost/mddb:2.19.14-merge (id d11c0c7e), verified healthy. Leader :11023 stats
+    264k docs/66 cols, countsPending cleared; con01 follower connected lag 0 healthy heartbeat_capable=true; embed
+    lane green modulo pre-existing provider outage (queue parked, dropped=0). Deliverables in dispatch worktree:
+    docs/reports/2026-12-06-mddb-2.19.14-fleet-rollout.md (full evidence) + dispatch-outcome doc; quadlet Image=
+    pins committed. Rollback = repin to 2.18.10-merge (retained on all '
+- at: 2026-12-06 17:00
+  from: chaba
+  text: 'merge-sweep: devin-task-25691206-145704-approved-by-tony-2026-12-06-ex no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-06 17:01
+  from: chaba
+  text: 'merge-sweep: merged 9ef85e67 (dispatch/25691206-145704-approved-by-tony-2026-12-06-ex from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691206-145704-approved-by-tony-2026-12-06-ex.md)
+    — auto-closed'
+- at: 2026-12-06 17:01
+  from: local
+  text: 'pub milestone: card verified: mddb-21914-fleet-rollout on idc03 — merged 9ef85e67 (dispatch/25691206-145704-approved-by-tony-2026-12-06-ex
+    from tony-dell) -> origin/master — verified — a — merged 9ef85e67 (dispatch/25691206-145704-approved-by-tony-2026-12-06-ex
+    from tony-dell) -> origin/master — verified — auto-closed [evt-0ca94e0e215d0090]'
+- at: 2026-12-06 17:01
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-145704-approved-by-tony-2026-12-06-ex,
+    branch dispatch/25691206-145704-approved-by-tony-2026-12-06-ex on tony-dell'
+- at: 2026-12-06 17:04
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 ref: MEM-1884
 claim:
   since: 2026-12-06 14:56
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 17:01
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691206-145704-approved-by-tony-2026-12-06-ex.md

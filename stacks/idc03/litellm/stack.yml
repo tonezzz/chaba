@@ -25,8 +25,16 @@ state:
 restore: >-
   run ./deploy.sh (installs quadlets, config, generates secrets env on
   first run); re-mint virtual keys if pgdata lost.
-related_cards: [llm-gateway-litellm, ada-gemini-free-tier-quota, or-key-expiry-2026-10-17]
-status: deployed
+related_cards: [llm-gateway-litellm, ada-gemini-free-tier-quota, or-key-expiry-2026-10-17, idc03-memory-oversubscription-litellm-flap]
+status: rollback
+status_note: >-
+  DORMANT since 2026-12-06 (MEM-1879): gateway relocated to idc02 —
+  canonical stack is now stacks/idc02/litellm/. All units disabled
+  here; only litellm-fwd.socket remains active as the consumer-edge
+  forwarder (100.102.134.91:4000 -> idc02). Kept as the rollback path:
+  re-enable this stack + disable litellm-fwd.socket on idc03 to revert.
+  config.yaml here is STALE (pre-OPS-1930 localhost upstreams) — do not
+  redeploy without syncing from stacks/idc02/litellm/config.yaml.
 deployed: 2026-10-11
 endpoints:
   openai: http://100.102.134.91:4000/v1

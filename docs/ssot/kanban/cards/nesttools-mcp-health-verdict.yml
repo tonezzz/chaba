@@ -1,0 +1,55 @@
+id: nesttools-mcp-health-verdict
+title: NestTools single MCP health verdict — mcp-fleet becomes the one truth, other auditors feed it
+column: backlog
+updated: 2026-12-06 17:26
+brief: 'Five overlapping MCP health surfaces can disagree: mcp-inventory.py (daily, idc03), audit-mcp-verify.yml
+  (ansible fleet), verify-all-mcp-servers.py, mcp-health MCP server, timer-alert-* auto-cards. Consolidate on one
+  verdict surface instead of competing truths.'
+priority: low
+tags:
+- nesttools
+- mcp
+- observability
+spec: 'Current auditors (verified 2026-12-06):
+
+  1. scripts/mcp-inventory.py -> reports/mcp-fleet -> wiki Reports:Fleet-MCP-Inventory (daily, declared-vs-observed
+  per host) — the declared SSOT-adjacent one, has finding_triage states.
+
+  2. ansible/playbooks/audit-mcp-verify.yml -> runs verify-all-mcp-servers.py per host, renders reports/ansible-benchmark/mcp/*.yml
+  — ansible fleet probe.
+
+  3. scripts/verify-all-mcp-servers.py — the per-host probe both #2 and possibly others use.
+
+  4. mcp-health MCP server — live health checks on demand.
+
+  5. timer-alert-* cards — auto-file on job failure (different signal: unit health, not MCP health).
+
+
+  Problem: each answers ''is MCP healthy'' slightly differently; consumers can''t tell which verdict to trust.
+
+
+  Scope:
+
+  1. Declare mcp-fleet (Reports:Fleet-MCP-Inventory) THE verdict surface for configured-vs-declared + reachability;
+  document in ssot.mcp-tools.yml or ssot.mcp.yml header which auditor owns which question (reachability vs drift
+  vs live-call success are different questions — say so explicitly rather than forcing one tool to answer all).
+
+  2. Have audit-mcp-verify.yml output feed INTO the mcp-fleet finding pipeline (or retire it if mcp-inventory --all
+  already covers the same probes — diff their coverage first; verify-all-mcp-servers.py may still be the better
+  per-host probe, in which case mcp-inventory should call IT rather than re-implementing).
+
+  3. mcp-health MCP stays the on-demand interactive checker — document that distinction (interactive probe vs scheduled
+  verdict).
+
+  4. Update ssot.mcp.yml observation block + any consumer docs (board-api write door runbook, AGENTS.md health section)
+  to name the verdict surface.
+
+
+  DONE WHEN: one paragraph in SSOT says which tool answers which MCP-health question, overlapping probes are deduplicated
+  or explicitly scoped, and no two scheduled jobs can publish contradictory ''MCP is down'' signals without a documented
+  precedence.'
+ref: OPS-1928
+comms:
+- at: 2026-12-06 17:26
+  from: tony
+  text: card captured via board-api

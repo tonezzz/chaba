@@ -51,7 +51,7 @@ edges:
       /: http://127.0.0.1:8002                    # ada-ha-tony (root repointed off ada-pi-pwa :8001, retired 2026-10-23)
       /apps/ha/ada-tony: http://127.0.0.1:8002    # ada-ha-tony backend
       /apps/ha/ada-michael: http://127.0.0.1:8003 # ada-ai-kraut backend (renamed from ada-ha-michael 2026-10-16)
-      /apps/ha/ada-dev: http://127.0.0.1:8005     # ada-dev backend (added 2026-10-08 for Chaba AI tab)
+      /apps/ha/ada-dev: http://127.0.0.1:8005     # RETIRED backend 2026-11-27 — ada-dev moved to tony-omen (SYS-0151/OPS-1511); live mount still configured on idc03 serve, proxies to dead :8005 (502). Removal pending — see jobs/mcp-tools/2026-12-06-ada-dev-lane-repoint
       /apps/ha/ada-ha: http://127.0.0.1:8006      # ada-ha-ada backend (Ada lab lane, added 2026-10-23)
       /apps/ha/ada-kk: http://127.0.0.1:8007      # ada-kk backend (Kaewta — KK member node, 2026-10-09)
       /apps/roster-shim: http://127.0.0.1:8796    # roster lane shim — /<lane>/ws per agent (devin, nest); card roster-devin-nest-shims, 2026-11-24
@@ -81,6 +81,10 @@ edges:
   #   /ada-ws/michael/* -> rewrite /apps/ha/ada-michael{uri} -> https://idc03.taila0626a.ts.net
   #   /ada-ws/dev/*     -> rewrite /apps/ha/ada-dev{uri}     -> https://idc03.taila0626a.ts.net
   # (rides the CF Access session; ws + /api/* both proxy) 2026-10-09
+  #   NOTE 2026-12-06: ada-dev backend moved to tony-omen — this public
+  #   dev-lane chain now ends at a dead idc03 mount (502). Dev lane is
+  #   tailnet-only at http://100.75.102.88:8005; repoint-vs-retire of the
+  #   public edge is an open decision (card ada-dev-lane-down-since-1127).
   # kk-ha.surf-thailand.com edge (idc02 caddy): same-origin lane
   #   /ada-ws/kk/* -> rewrite /apps/ha/ada-kk{uri} -> https://idc03.taila0626a.ts.net
   # then proxy -> https://idc03.taila0626a.ts.net:8126 (member node kk-ha)
@@ -113,7 +117,7 @@ services:
   # noted); `tailnet` = canonical address other edges proxy to.
   ada-ha-tony:    {host: idc03, listen: "127.0.0.1:8002", tailnet: "https://idc03.taila0626a.ts.net/apps/ha/ada-tony"}
   ada-ha-michael: {host: idc03, listen: "127.0.0.1:8003", tailnet: "https://idc03.taila0626a.ts.net/apps/ha/ada-michael"}
-  ada-dev:        {host: idc03, listen: "127.0.0.1:8005", tailnet: "https://idc03.taila0626a.ts.net/apps/ha/ada-dev"}
+  ada-dev:        {host: tony-omen, listen: "100.75.102.88:8005", tailnet: "http://100.75.102.88:8005", note: "migrated idc03->omen 2026-11-18 SYS-0151; idc03 twin retired 2026-11-27 OPS-1511; tailnet-IP bind, no serve mount"}
   ada-kk:         {host: idc03, listen: "127.0.0.1:8007", tailnet: "https://idc03.taila0626a.ts.net/apps/ha/ada-kk"}
   ada-ha-ada:     {host: idc03, listen: "127.0.0.1:8006", tailnet: "https://idc03.taila0626a.ts.net/apps/ha/ada-ha"}
   roster-shim:    {host: idc03, listen: "127.0.0.1:8796", tailnet: "https://idc03.taila0626a.ts.net/apps/roster-shim", note: "ada-lane ws shim for roster devin+nest contacts — stacks/services/roster-shim, card roster-devin-nest-shims"}

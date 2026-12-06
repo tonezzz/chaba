@@ -464,6 +464,23 @@ _arm_card_union_driver() {
   mkdir -p "$gd/info" 2>/dev/null || return 0
   grep -qxF "$line" "$gd/info/attributes" 2>/dev/null \
     || echo "$line" >> "$gd/info/attributes"
+
+  # jobs-union driver: ssot.jobs.yml is hand-edited source inside
+  # GENERATED_RE — raced appends were silently upstream-wins'd
+  # (OPS-1989). Union job entries by (id, host); real divergence still
+  # conflicts. Same self-arm/bootstrap pattern as card-union.
+  local jdrv="$REPO/scripts/merge-jobs-yaml.py"
+  [ -f "$jdrv" ] || {
+    selfdir="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+    jdrv="$selfdir/merge-jobs-yaml.py"
+  }
+  [ -f "$jdrv" ] && command -v python3 >/dev/null 2>&1 || return 0
+  want="python3 $jdrv %O %A %B"
+  [ "$(git config merge.jobs-union.driver 2>/dev/null)" = "$want" ] \
+    || git config merge.jobs-union.driver "$want"
+  line='docs/ssot/infrastructure/ssot.jobs.yml merge=jobs-union'
+  grep -qxF "$line" "$gd/info/attributes" 2>/dev/null \
+    || echo "$line" >> "$gd/info/attributes"
 }
 
 # Rebase could not complete (e.g. >25 conflicted steps replaying a large

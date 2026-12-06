@@ -1,0 +1,25 @@
+id: dispatch-runner-liveness-stale-run-1-log-b5d53c
+title: dispatch-runner liveness — stale-run.1.log does not mean dead runner
+column: backlog
+updated: 2026-12-06 17:13
+priority: medium
+tags:
+- dispatch
+- observability
+- infra
+spec: 'Context: 2026-12-06 — agent declared MEM-1884 runner dead because run.1.log stopped appending at 16:01; process
+  was alive (PID check) and completed stage 5. Earlier same-day dispatches DID die leaving dirty worktrees (MEM-1868/1869).
+  Two failure modes look identical from logs.
+
+
+  Do: make sweep/staleness detection key on process liveness or a heartbeat file (e.g. transcript.json mtime, acp
+  child alive) rather than run.log freshness; OR have runner write periodic heartbeat. Locate merge-sweep stale_running
+  logic (scripts/board/) and fix signal.
+
+
+  Done when: stale detection cannot false-positive on a live-but-quiet runner; verified against MEM-1884 timeline.'
+ref: OPS-1921
+comms:
+- at: 2026-12-06 17:13
+  from: tony
+  text: card captured via board-api

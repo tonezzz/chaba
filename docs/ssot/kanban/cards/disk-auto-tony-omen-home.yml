@@ -7,11 +7,11 @@ review_kind: triage
 generated: disk-trend-watch
 area: monitoring
 priority: high
-note: '98% used (10.3 GiB free) top grower 24h: /home/tony/.cache +50.4 GiB, /home/tony/.cache/nest-worker/ +50.4
+note: '98% used (9.8 GiB free) top grower 24h: /home/tony/.cache +50.4 GiB, /home/tony/.cache/nest-worker/ +50.4
   GiB'
 help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. tony-dell playbook
   (2026-10-05): mddb backups, pip/go caches, journalctl --vacuum-size, ~/.cache/yt-live-media LRU is 8GiB.'
-updated: 2026-12-06 16:44
+updated: 2026-12-06 18:42
 comms:
 - at: 2026-12-06 16:38
   from: devin
@@ -27,3 +27,18 @@ comms:
 
     .config 23G: google-chrome 9.8G + chrome-debug 1.5G + chrome-headless 1.3G = 12.6G browser profiles (cache-heavy,
     partially cleanabl'
+- at: 2026-12-06 16:58
+  from: devin
+  text: 'IN-FLIGHT 16:58: frigate archive uploading omen->gdrive per Tony. src=/home/tony/CascadeProjects/chaba/frigate
+    (8.6G, 12,712 files, NVR recordings Aug-2026, no live frigate container/service — cold data) -> gdrive:Chaba-Archive/omen-frigate-20261206/frigate
+    via rclone copy (resumable, pid 441495 on omen, log /tmp/frigate-rclone2.log, ~3.7 files/s ETA ~1h). REMAINING:
+    when log shows success — (1) rclone check src vs dest, (2) rm -rf frigate/storage on omen (keep config.yml/cameras.json/docker-com'
+- at: 2026-12-06 18:00
+  from: devin
+  text: 'FRIGATE ARCHIVE VERIFIED on gdrive: rclone check 0 differences, 12712 files, 8.53GiB. DELETE BLOCKED: frigate/storage
+    is root-owned; needs sudo rm -rf on tony-omen (+8.6G). Config kept.'
+- at: 2026-12-06 18:42
+  from: devin
+  text: 'UPDATE 2026-12-06 — /home 98% -> 86%/59G free via nest-worker-gc first run (~34G stale workspaces deleted).
+    FRIGATE still pending: storage/ verified identical on gdrive (rclone check 0 diff, 12712 files) but root-owned
+    — needs Tony: sudo rm -rf ~/CascadeProjects/chaba/frigate/storage (+8.6G more).'

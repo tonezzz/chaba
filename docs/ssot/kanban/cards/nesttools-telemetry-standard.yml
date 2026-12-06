@@ -1,0 +1,18 @@
+id: nesttools-telemetry-standard
+title: NestTools tool-call telemetry standard (mcp-audit/OTel conventions)
+column: backlog
+updated: 2026-12-06 18:28
+priority: medium
+spec: 'From Reports:NestTools-Efficiency + GitHub scan. Adopt a standard tool-call event format so utilization is
+  measured not grepped: per-call {lane, tool, ts, latency_ms, ok, error_type} emitted by each lane to a shared sink
+  (MDDB collection or JSONL->board-api). Reference impls: nyx-builds/mcp-audit (per-tool calls/latency/error-rate/cost
+  + alert rules), threadwire/mcp-telemetry (OTel GenAI gen_ai.client.tool_call spans, secret scrubbing), autotel.
+  Feeds OPS-1925 dead-tools pruning with real numbers instead of log parsing. Done: spec doc + one lane emitting
+  + census reads it.'
+note: AUD-1944 assessment finding. Devin CLI sessions.db tool_call_state already has the data for devin lane — start
+  there.
+ref: OPS-2007
+comms:
+- at: 2026-12-06 18:28
+  from: devin
+  text: card captured via board-api

@@ -1,7 +1,7 @@
 id: ada-dev-lane-down-since-1127
 title: ada-dev lane down since 2026-11-27 — restart or retire?
-column: backlog
-updated: 2026-12-06 16:33
+column: done
+updated: 2026-12-06 17:16
 brief: ada-dev.service on idc03 inactive/dead since 2026-11-27 19:42 (+07), disabled, port 8005 has no listener.
   The nesttools parity scorecard scores the whole lane 0% while it is down.
 priority: medium
@@ -30,3 +30,91 @@ comms:
 - at: 2026-12-06 16:33
   from: devin
   text: card captured via board-api
+- at: 2026-12-06 16:56
+  from: chaba
+  text: classified as codemod (kw:retire conf 1.00)
+- at: 2026-12-06 16:56
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 16:56
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.26 > 1.5)'
+- at: 2026-12-06 16:57
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.83 > 0.7)'
+- at: 2026-12-06 16:57
+  from: mn01
+  text: claimed
+- at: 2026-12-06 16:58
+  from: chaba
+  text: started devin-task-20261206-165824-found-by-nesttools-parity-benc on mn01 (dispatch)
+- at: 2026-12-06 16:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): The card lives in the chaba kanban but the fix target was the ada-voice repo
+    — c; [idc02-retire-broken-user-units] DONE + verified. netdata.service user unit was ; The unit-resurrection
+    source for "disabled but restarted" services is an uncondi; `systemctl --user is-active` inactive ≠ disabled:
+    check `is-enabled` too — a "st; mn01 still runs a disabled-but-active ada-ha-michael standby — "the lane moved
+    t; [authelia-totp-sso-pilot] primer injected 8 lesson(s): [idc03'
+- at: 2026-12-06 17:00
+  from: devin
+  text: investigating — found SYS-0151 migrated ada-dev/ada-kk-dev idc03->tony-omen 2026-11-18 and OPS-1511 (2026-11-27)
+    owner-approved stop+disable of the idc03 twins for swap reclaim. Lane is alive on omen :8005 — likely fix is
+    repointing scorecard probes, not restart/retire. verifying live now
+- at: 2026-12-06 17:06
+  from: devin
+  text: 'DONE — verdict was neither (a) nor (b): the lane MOVED. SYS-0151 migrated ada-dev/ada-kk-dev idc03->tony-omen
+    2026-11-18; OPS-1511 owner decision 2026-11-27 stop+disabled the idc03 twins for swap reclaim. Restarting idc03
+    would undo that; retiring the lane would falsify ssot.tools.yml (lane is live on omen :8005 @100.75.102.88,
+    tailnet-IP bind only). Fix = repoint scorecard probes: ADA_UNITS now carry host+bind, fixtures HA probes ->
+    no_surface (no HA backend by design), SSOT services/routes/too'
+- at: 2026-12-06 17:14
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261206-165824-found-by-nesttools-parity-benc/transcript.json
+    | devin-task-20261206-16582'
+- at: 2026-12-06 17:14
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 17:14
+  from: chaba
+  text: banked 1461 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 17:14
+  from: chaba
+  text: pushed dispatch/20261206-165824-found-by-nesttools-parity-benc to origin
+- at: 2026-12-06 17:14
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-06 17:14
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 17:15
+  from: chaba
+  text: 'merge-sweep: merged a97d9d05 (dispatch/20261206-165824-found-by-nesttools-parity-benc from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-165824-found-by-nesttools-parity-benc.md)
+    — auto-closed'
+- at: 2026-12-06 17:16
+  from: local
+  text: 'pub milestone: card verified: ada-dev-lane-down-since-1127 on idc03 — merged a97d9d05 (dispatch/20261206-165824-found-by-nesttools-parity-benc
+    from mn01) -> origin/master — verified — auto-c — merged a97d9d05 (dispatch/20261206-165824-found-by-nesttools-parity-benc
+    from mn01) -> origin/master — verified — auto-closed [evt-cc66c769c04b238a]'
+- at: 2026-12-06 17:16
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-165824-found-by-nesttools-parity-benc,
+    branch dispatch/20261206-165824-found-by-nesttools-parity-benc on mn01'
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 e/devin-dispatch/tasks/20261206-165824-found-by-nesttools-parity-benc/transcript.json | devin-task-20261206-165824-found-by-nesttools-parity-benc.service:
+    Consumed 1min 35.393s CPU time over 8min 12.658s wall clock time, 439.8M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-06 16:57
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 17:15
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-165824-found-by-nesttools-parity-benc.md

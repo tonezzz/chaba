@@ -422,7 +422,8 @@ def cmd_mail_folder_list(args):
         base += "/" + urllib.parse.quote(_folder_id(env, args.parent)) \
             + "/childFolders"
     data = graph(env, base + "?$top=200"
-                 "&$select=id,displayName,totalItemCount")
+                 "&$select=id,displayName,totalItemCount,"
+                 "unreadItemCount,childFolderCount")
     folders = data.get("value", [])
     if args.json:
         print(json.dumps(folders, indent=2))
@@ -435,16 +436,30 @@ def cmd_mail_move(args):
     env = load_env()
     dest = _folder_id(env, args.folder)
     moved = []
+    failed = []
     for mid in args.message_id:
-        msg = graph_write(env, "POST",
-                          "me/messages/" + urllib.parse.quote(mid) + "/move",
-                          {"destinationId": dest})
-        moved.append(mid)
-        if not args.json:
-            print(f"moved -> {args.folder}: {mid[:40]}...")
+        try:
+            graph_write(env, "POST",
+                        "me/messages/" + urllib.parse.quote(mid) + "/move",
+                        {"destinationId": dest})
+            moved.append(mid)
+            if not args.json:
+                print(f"moved -> {args.folder}: {mid[:40]}...")
+        except SystemExit as e:
+            # per-id fault tolerance: one poison id (e.g. store-level
+            # ErrorItemNotFound on PST-era items) must not strand the
+            # rest of the chunk. Exit nonzero at the end if any failed.
+            failed.append(mid)
+            if not args.json:
+                print(f"move FAILED {mid[:40]}...: {str(e)[:160]}")
     if args.json:
-        print(json.dumps({"moved": moved, "destination": args.folder},
-                         indent=2))
+        # machine mode: structured result, rc=0 — caller inspects
+        # moved[]/failed[] (partial failure is data, not an error).
+        print(json.dumps({"moved": moved, "failed": failed,
+                          "destination": args.folder}, indent=2))
+        return
+    if failed:
+        raise SystemExit(f"{len(failed)}/{len(args.message_id)} moves failed")
 
 
 def cmd_mail_send(args):

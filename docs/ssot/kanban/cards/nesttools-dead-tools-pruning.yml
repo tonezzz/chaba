@@ -1,0 +1,99 @@
+id: nesttools-dead-tools-pruning
+title: NestTools dead-tools report — utilization census -> per-lane surface subset proposal
+column: backlog
+updated: 2026-12-06 17:27
+brief: 'The 14d utilization census exists (parity scorecard stage 3) but nothing acts on it. Produce a dead-tools
+  report: registry rows with zero calls per lane, then a concrete per-lane subset proposal — the ''core set equal
+  + extended opt-in'' model made real. ada-voice carries ~70 decls; every decl costs prompt tokens.'
+priority: medium
+tags:
+- nesttools
+- optimization
+spec: 'Context: parity-scorecard.py utilization stage already counts tool calls per lane from ada call-logs jsonl,
+  ada-control calls.jsonl (4 ocb hosts), devin sessions.db tool_call_state. First run: ada-voice 1443 calls/36 canonical
+  tools, ada-ocb 3523 calls/24 tools — meaning roughly half the declared surface per lane is never touched in 14d.
+
+
+  Scope:
+
+  1. Extend the scorecard report (or scripts/nesttools/dead-tools.py): per lane, list canonical rows with zero observed
+  calls in the window, split into (a) never-called-anywhere (fleet-dead — retire or archive candidates), (b) called
+  on some lanes but not this one (subset candidates), (c) called but failing (reliability problem, different card).
+
+  2. Output reports/nesttools-parity/dead-tools-<date>.{json,md} + a section in the weekly report; publish rides
+  the existing /publish sink.
+
+  3. Produce a PROPOSAL, not auto-pruning: per lane, recommended core subset (union of actually-used tools + policy-required
+  reads) vs extended opt-in list. ada-voice decl token-cost estimate per removed tool (approx chars/4) so the saving
+  is quantified.
+
+  4. Cross-check before proposing removal: a tool may be rare-but-critical (owner_only emergency tools, seasonal)
+  — mark ''keep despite zero calls'' candidates explicitly; require human/agent sign-off per lane before any manifest/surface
+  edit. Pruning itself is a follow-up card per lane.
+
+  5. Known telemetry gap to document: devin MCP calls ride the mcp_call_tool meta-tool and aren''t separately metered
+  — devin utilization is a floor, note it in the report.
+
+
+  DONE WHEN: dead-tools report exists for the latest window, the per-lane subset proposal is posted as card comms
+  or a report section, and at least one lane has a concrete token-saving estimate.'
+ref: OPS-1925
+comms:
+- at: 2026-12-06 17:26
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 17:26
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-06 17:26
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-06 17:26
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 17:27
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.81 > 1.5)'
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/nesttools-dead-tools-pruning.json
+  target_host: idc02
+  lane_envelope:
+    id: nesttools-dead-tools-pruning
+    card: nesttools-dead-tools-pruning
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/nesttools-dead-tools-pruning.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+claim: {}

@@ -126,6 +126,43 @@ known_limits:
   - "weekly timer candidate: scorecard cadence is on-demand today;
     register a systemd timer when the report proves stable"
 
+delta_consumer_2026_12_06:
+  script: scripts/nesttools/parity-delta.py  # third ExecStart in the job
+  card: nesttools-scorecard-delta-findings (KNB-1924)
+  contract: |
+    Loads the two newest reports/nesttools-parity/<date>.json artifacts
+    (current vs previous dated report) and emits findings ONLY on
+    meaningful week-over-week transitions: lane coverage_pct drop >=5pp,
+    parity fixture pass->fail (or no_surface/declared->fail), lane going
+    dark (probe_failed / zero matched with declared rows), NEW
+    policy_bypass or policy_drift verdicts.
+    BEN-1923 contract: policy-conformance fixtures MUST emit a distinct
+    bypass verdict (status/verdict containing 'bypass', or
+    policy_bypass:true on the lane result) for ungated mutations —
+    plain 'fail' pages as warning parity_regress, bypass pages as
+    critical.
+  dedupe: |
+    Signature = sha256 over canonical finding identities
+    (kind/severity/lane/fixture + rounded coverage bucket) persisted in
+    ~/var/chaba/nesttools-parity-delta.json — same pattern as
+    podman-census-audit/socket-census-audit. Identical finding set ->
+    no inbox, no card. Successive >=5pp coverage drops re-page (bucket
+    changes); sub-point jitter dedupes. State always advances, so a
+    resolved-then-recurring regression pages again.
+  severity: |
+    critical = policy_bypass verdict, all_lanes_dark -> auto-card via
+    board-api /card (deterministic id nesttools-parity-bypass-<fx>-<lane>
+    / nesttools-parity-all-lanes-dark; existing card gets a comms
+    comment, done cards reopen to backlog). Everything else is
+    inbox-level via POST /inbox (label nesttools-parity-delta).
+    Producer boundary: reads artifacts only — never writes triage
+    state, card workflow fields it did not create, or fixture results.
+  verified: |
+    Seeded two-report fixture against a stub board-api: regression ->
+    exactly 1 /inbox POST; identical rerun -> 0 requests; critical
+    (bypass + all-dark) -> 1 /inbox + 2 /card creates; no-change ->
+    silent; missing previous report -> baseline no-op.
+
 status:
   done:
     - fixture suite evals/nesttools-parity/fixtures.yml (13 fixtures)
@@ -134,6 +171,8 @@ status:
     - first full run artifact reports/nesttools-parity/2026-12-06.{json,md}
     - ssot.reports.yml nesttools-parity node + publish block
       (wiki-reports / Reports:NestTools-Parity via board-api /publish)
-    - registry repairs: devin surface keys, disabled-row exclusion,
-      _ALIASES resolution in coverage
+    - registry repairs: devin surface keys, disabled-row exclusion, _ALIASES resolution in coverage
     - gaps carded: nesttools-parity-registry-drift, ada-dev-lane-down-since-1127, ada-memory-search-mddb-timeout
+    - delta consumer scripts/nesttools/parity-delta.py wired as third
+      ExecStart (card nesttools-scorecard-delta-findings) — deduped
+      /inbox findings on meaningful deltas + critical auto-card

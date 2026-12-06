@@ -1,0 +1,9 @@
+[Unit]
+Description=Fleet recall-ledger aggregation (fetch per-host ledgers -> fleet metrics) (job:recall-ledger-aggregate, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/recall-ledger-aggregate.yml
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/ansible-playbook playbooks/recall-ledger-aggregate.yml
+WorkingDirectory=%h/CascadeProjects/chaba/ansible

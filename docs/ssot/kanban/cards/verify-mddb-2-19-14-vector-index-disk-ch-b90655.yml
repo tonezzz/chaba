@@ -1,0 +1,31 @@
+id: verify-mddb-2-19-14-vector-index-disk-ch-b90655
+title: verify mddb 2.19.14 vector-index disk checkpoints (.ann) actually land
+column: backlog
+updated: 2026-12-06 17:13
+priority: high
+tags:
+- mddb
+- verification
+- vector-index
+spec: 'Context: SRCH-023 in v2.19.14 writes vector-index checkpoints to speed restarts (~117s -> ~10s claimed in
+  eval MEM-1869). After the 2026-12-06 fleet rollout, leader /app/data/.ann did not exist at ~17:15 while index
+  rebuild was still running. Checkpoints may only flush after rebuild completes or on shutdown — unverified.
+
+
+  Do (time-gated: run AFTER leader index rebuild finishes, est ~1h post-16:56 restart):
+
+  1. podman exec mddb ls -la /app/data/.ann on idc03 leader + spot-check idc02 embed.
+
+  2. If populated: note sizes, optionally restart-test ONE low-traffic bank (cms :11027) and measure boot-to-healthy
+  vs the ~35-45min rebuild we saw — that is the payoff proof.
+
+  3. If empty after rebuild+uptime: investigate checkpoint write path in mddb-fork upgrade/2.19.14 branch; card
+  upstream issue if fork bug.
+
+
+  Done when: checkpoint presence confirmed on >=2 banks OR gap carded with evidence.'
+ref: MEM-1918
+comms:
+- at: 2026-12-06 17:13
+  from: tony
+  text: card captured via board-api

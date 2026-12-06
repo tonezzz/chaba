@@ -1,0 +1,25 @@
+[Unit]
+Description=Caddy web-srv edge (public docs/media — quadlet codified 2026-12-06 OPS-1929; was hand podman-run)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=docker.io/library/caddy:latest
+ContainerName=web
+PublishPort=127.0.0.1:8099:80
+Volume=/home/tony/web-srv/docs:/srv/docs:Z
+Volume=/home/tony/web-srv/chaba-h3:/srv/public/chaba-h3:Z
+Volume=/home/tony/web-srv/yt-cache:/srv/media/yt-cache:Z
+Volume=/home/tony/web-srv/yt-corpus:/srv/media/yt-corpus:Z
+Volume=/home/tony/.config/containers/web/data:/data:Z
+Volume=/home/tony/.config/containers/web/config:/config:Z
+Volume=/home/tony/web-srv/caddy/Caddyfile:/etc/caddy/Caddyfile:Z
+Volume=/home/tony/web-srv/public:/srv/public:Z
+Exec=caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

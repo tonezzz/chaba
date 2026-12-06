@@ -1,0 +1,60 @@
+id: container-unmanaged-codify-25-running-co-01fe28
+title: 'container-unmanaged-codify: ~25 running containers have no quadlet (podman-census follow-up)'
+column: backlog
+updated: 2026-12-06 18:51
+priority: medium
+tags:
+- containers
+- quadlet
+- drift
+- ansible
+spec: 'podman-census-audit first sweep found RUNNING containers with no matching quadlet in ~/.config/containers/systemd/
+  — hand `podman run` drift bypassing the declared unit layer. Verified live 2026-12-06 ~18:00.
+
+
+  UNMANAGED running containers by host:
+
+  - idc02 (~10): mddb-ops, gods-eye-view-api, gesture-relay, vcast-real-6, vcast-real-7, mddb-lab, gracious_sanderson
+  (random-name drift!), gev-gemini, gev-cmd-relay, web
+
+  - idc03 (~5): trade-api, yomi-api, vcast-headless-2, vcast-headless-4 (+1)
+
+  - tony-dell (~3): raceman-php, chaba-postgres-16, redis (verify vs docker/quadlet first — dell may use docker)
+
+  - mn01 (~2): icloud-mcp, notebooklm-mcp, xmeye-vms-vnc
+
+  - tony-omen (1): raceman-web
+
+
+  For each: (a) if legit service → author .container quadlet from `podman inspect` (labels, env-file refs to ~/.config/secrets/,
+  volumes, host network), commit to ansible/files/<host>/containers/, cut over via container-quadlet-converge.yml
+  pattern (stop hand container -> quadlet generate -> start; preserve volumes); (b) if stale/abandoned → stop+rm
+  with evidence.
+
+
+  EXCLUDE: litellm/litellm-db on idc02 — quadlets exist (MEM-1879 migration in-flight, another session active).
+
+
+  Done when: podman-census-audit reports UNMANAGED=0 fleet-wide (or every survivor has a written justification in
+  card comms).'
+ref: OPS-1929
+comms:
+- at: 2026-12-06 17:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 18:51
+  from: devin
+  text: 'PROGRESS (commit 12a48229c54) — 7 of ~19 quadlet-ified + verified live, 1 retired.
+
+
+    KEY FINDING: 4 idc02 containers (gesture-relay, gev-gemini, gev-cmd-relay, mddb-ops) were NOT hand podman-run
+    — they had hand-written systemd .service units wrapping podman run (invisible to podman-census-audit which only
+    checks quadlets). podman rm triggered systemd Restart=which recreated them — caught mid-flight, converted properly
+    instead.
+
+
+    DONE + VERIFIED:
+
+    - idc02/web (caddy :8099) — 200
+
+    - idc02/gods-eye-vie'

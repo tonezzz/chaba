@@ -1,0 +1,19 @@
+[Unit]
+Description=raceman-web nginx (quadlet codified 2026-12-06 OPS-1929; was hand podman-run)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=docker.io/library/nginx:alpine
+ContainerName=raceman-web
+Network=host
+Volume=/home/tony/CascadeProjects/chaba-raceman:/app:Z
+Volume=/home/tony/CascadeProjects/chaba-raceman/nginx.conf:/etc/nginx/conf.d/default.conf:Z
+Exec=nginx -g daemon off;
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

@@ -51,12 +51,16 @@ TOOLS_YML = REPO / "docs/ssot/infrastructure/ssot.tools.yml"
 FIXTURES_YML = REPO / "evals/nesttools-parity/fixtures.yml"
 OUT_DIR = REPO / "reports/nesttools-parity"
 
-# Lane -> probe hosts. Voice lanes all run the same ada-voice checkout on
-# idc03; per-lane units differ only by port + env file (keys stay remote).
-ADA_HOST = "idc03"
+# Lane -> probe hosts. Voice lanes run the same ada-voice code surface but
+# on different hosts/ports; per-lane units differ by host + bind addr +
+# env file (keys stay remote). ada-dev migrated idc03 -> tony-omen
+# 2026-11-18 (SYS-0151); the idc03 twin was stop+disabled 2026-11-27
+# (OPS-1511 swap reclaim) — probing idc03:8005 scores a dead lane.
+ADA_HOST = "idc03"           # canonical checkout + prod lanes + decl probes
 ADA_UNITS = {
     "ada-voice": {"port": 8002, "env": "ada-ha-tony.env"},   # ada-ha-tony
-    "ada-dev": {"port": 8005, "env": "ada-dev.env"},          # ada-dev
+    "ada-dev": {"host": "tony-omen", "bind": "100.75.102.88",
+                "port": 8005, "env": "ada-dev.env"},          # ada-dev
 }
 OCB_HOST = "idc03"           # canonical ada-voice checkout (opencode/ada_mcp.py)
 AGY_HOST = "mn01"
@@ -158,15 +162,24 @@ def surface_maps(catalog: dict) -> dict[str, dict[str, str]]:
 
 # ------------------------------------------------------------- live probes
 
+def _unit_host(unit: dict) -> str:
+    return unit.get("host", ADA_HOST)
+
+
+def _unit_bind(unit: dict) -> str:
+    return unit.get("bind", "127.0.0.1")
+
+
 def probe_ada_tools(unit: dict) -> tuple[set[str], str]:
     """Live tool names from an ada-voice unit's /api/tools (key stays remote)."""
     port, env = unit["port"], unit["env"]
+    bind = _unit_bind(unit)
     cmd = (
         f"set -a; . \"$HOME/.config/secrets/{env}\"; set +a; "
-        f"curl -sS -m 25 http://127.0.0.1:{port}/api/tools "
+        f"curl -sS -m 25 http://{bind}:{port}/api/tools "
         f'-H "x-api-key: $ADA_API_KEY"'
     )
-    rc, out = ssh_run(ADA_HOST, cmd, timeout=40)
+    rc, out = ssh_run(_unit_host(unit), cmd, timeout=40)
     if rc != 0:
         return set(), f"probe failed rc={rc}: {out[:200]}"
     try:
@@ -565,18 +578,19 @@ def collect_coverage(lanes: list[str]) -> dict:
 
 def _ada_call(unit: dict, tool: str, args: dict, timeout: int = 60) -> dict:
     port, env = unit["port"], unit["env"]
+    bind = _unit_bind(unit)
     payload = base64.b64encode(json.dumps(
         {"tool": tool, "args": args}).encode()).decode()
     tmp = f"/tmp/parity-{os.getpid()}-{abs(hash(tool)) % 9999}.json"
     cmd = (
         f"set -a; . \"$HOME/.config/secrets/{env}\"; set +a; "
         f"printf %s '{payload}' | base64 -d > {tmp}; "
-        f"curl -sS -m 45 -X POST http://127.0.0.1:{port}/api/tools/call "
+        f"curl -sS -m 45 -X POST http://{bind}:{port}/api/tools/call "
         f"-H 'content-type: application/json' "
         f'-H "x-api-key: $ADA_API_KEY" --data-binary @{tmp}; '
         f"rm -f {tmp}"
     )
-    rc, out = ssh_run(ADA_HOST, cmd, timeout=timeout)
+    rc, out = ssh_run(_unit_host(unit), cmd, timeout=timeout)
     if rc != 0:
         return {"status": "probe_error", "detail": out[:300]}
     try:
@@ -974,8 +988,9 @@ print(json.dumps({"calls": dict(calls), "failures": dict(fails)}))
 '''
 
 
-def util_ada_voice(window_days: int) -> dict:
-    p = subprocess.run(SSH + [ADA_HOST, f"python3 - {window_days}"],
+def util_ada_calllogs(host: str, window_days: int) -> dict:
+    """function_call/function_result census from a host's ada call-logs dir."""
+    p = subprocess.run(SSH + [host, f"python3 - {window_days}"],
                        input=_CALL_LOG_REMOTE, capture_output=True,
                        text=True, timeout=180)
     try:
@@ -983,6 +998,27 @@ def util_ada_voice(window_days: int) -> dict:
     except Exception:
         return {"error": (p.stderr or p.stdout)[:300], "calls": {},
                 "failures": {}}
+
+
+def _map_calllog_census(raw: dict, smap: dict, aliases: dict,
+                        window_days: int) -> dict:
+    """as-called names -> canonical rows + failure counts."""
+    mapped, unmapped = {}, {}
+    for name, n in (raw.get("calls") or {}).items():
+        canon = name_to_canonical(name, smap, aliases)
+        key = canon or f"unmapped:{name}"
+        mapped[key] = mapped.get(key, 0) + n
+    fails = {}
+    for name, n in (raw.get("failures") or {}).items():
+        canon = name_to_canonical(name, smap, aliases)
+        key = canon or f"unmapped:{name}"
+        fails[key] = fails.get(key, 0) + n
+    return {
+        "window_days": window_days,
+        "total_calls": sum((raw.get("calls") or {}).values()),
+        "by_canonical": mapped, "failures": fails,
+        "unmapped_names": sorted(k for k in mapped if k.startswith("unmapped:")),
+    }
 
 
 _OCB_CALLS_REMOTE = r'''
@@ -1158,25 +1194,25 @@ def run_utilization(lanes: list[str], window_days: int,
 
     util = {}
     if "ada-voice" in lanes or "ada-dev" in lanes:
-        raw = util_ada_voice(window_days)
-        mapped, unmapped = {}, {}
-        for name, n in (raw.get("calls") or {}).items():
-            canon = name_to_canonical(name, ada_smap, aliases)
-            key = canon or f"unmapped:{name}"
-            mapped[key] = mapped.get(key, 0) + n
-        fails = {}
-        for name, n in (raw.get("failures") or {}).items():
-            canon = name_to_canonical(name, ada_smap, aliases)
-            key = canon or f"unmapped:{name}"
-            fails[key] = fails.get(key, 0) + n
-        util["ada-voice"] = {
-            "window_days": window_days,
-            "total_calls": sum((raw.get("calls") or {}).values()),
-            "by_canonical": mapped, "failures": fails,
-            "unmapped_names": sorted(k for k in mapped if k.startswith("unmapped:")),
-        }
-        util["ada-dev"] = {"note": "shares ada-voice call-log dir on idc03 — "
-                           "per-lane split needs session->lane attribution (follow-up)"}
+        raw = util_ada_calllogs(ADA_HOST, window_days)
+        util["ada-voice"] = _map_calllog_census(raw, ada_smap, aliases,
+                                                window_days)
+    if "ada-dev" in lanes:
+        # dev twins live on tony-omen since SYS-0151; their call-logs dir
+        # is shared by ada-dev + ada-kk-dev (same checkout/home) — the
+        # census cannot split per-lane without session->lane attribution
+        dev_host = ADA_UNITS.get("ada-dev", {}).get("host", ADA_HOST)
+        raw_dev = util_ada_calllogs(dev_host, window_days)
+        if raw_dev.get("error"):
+            util["ada-dev"] = {"note": f"call-log census failed on "
+                                       f"{dev_host}: {raw_dev['error']}"}
+        else:
+            util["ada-dev"] = _map_calllog_census(raw_dev, ada_smap,
+                                                  aliases, window_days)
+            util["ada-dev"]["note"] = (f"{dev_host} call-logs shared by "
+                                       "ada-dev + ada-kk-dev — per-lane "
+                                       "split needs session->lane "
+                                       "attribution (follow-up)")
     if "ada-ocb" in lanes:
         raw = util_ada_ocb(window_days)
         mapped, fails = {}, {}
@@ -1627,6 +1663,7 @@ def main() -> int:
     catalog = load_catalog()
     OUT_DIR.mkdir(parents=True, exist_ok=True)  # cache writes precede the report mkdir
 
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
     cache = OUT_DIR / f".{args.date}.partial.json"
     state = {"v": 2, "coverage": None, "parity": None, "utilization": None}
     if cache.exists():
@@ -1677,6 +1714,7 @@ def main() -> int:
                    sources=["docs/ssot/infrastructure/ssot.tools.yml",
                             "evals/nesttools-parity/fixtures.yml",
                             "ada-voice /api/tools + call-logs (idc03)",
+                            "ada-dev /api/tools + call-logs (tony-omen :8005)",
                             "ada-control calls.jsonl (ocb hosts)",
                             "devin sessions.db tool_call_state",
                             "agy mcp list (mn01)"])

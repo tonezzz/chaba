@@ -1,7 +1,7 @@
 id: nesttools-ansible-converge
 title: NestTools surface convergence — ansible playbooks for every lane's tool config
-column: backlog
-updated: 2026-12-06 16:45
+column: doing
+updated: 2026-12-06 18:21
 brief: 'Extend the deploy-mcp-scripts.yml pattern to every agent lane''s tool surface: devin mcp_config+mcp-scripts
   (done), opencode.json mcp blocks per runner host, agy/antigravity MCP config, ada-voice tools.d manifest. Ansible-assisted
   delivery of the ''each agent''s proprietary customization'' layer — Tony 2026-12-06.'
@@ -61,3 +61,69 @@ comms:
     design). Ansible-covered today: mcp-scripts wrappers on 5 hosts + colab run-colab-mcp.sh (this card''s first
     surface, deployed drift=no). NOT covered: devin mcp_config.json (generator exists, no converge playbook; also
     /bin/bash-on-ELF bug class for absolute-path impls), opencode.json'
+- at: 2026-12-06 17:03
+  from: devin
+  text: 'mcp_config.json converge — verify step DONE, write-mode BLOCKED on declaration gaps. Branch dispatch/20261206-165653-devin-mcp-config-converge
+    @2a75d4e5593: (1) generate-mcp-config.py now honors scope: (agent-lanes/fleet/[hosts]) — before, --host tony-dell
+    emitted omen-only servers; (2) ssot.mcp.yml mcp-gpu+mcp-weaviate base impl chaba-tony-dell->chaba (path didn''t
+    exist on omen; dell unaffected via per_host). Generated server sets now == live on both hosts (omen 22, dell
+    17). BLOCKERS before an'
+- at: 2026-12-06 17:24
+  from: devin
+  text: 'mcp_config.json declarations LANDED on master (merge 1504fa4e6d6, branch dispatch/20261206-mcp-declarations
+    @f0cac70bc35). Generator now supports allowlist: (mcp-allowlist.py proxy form), transport:, headers:; ssot.mcp.yml
+    declares the live allowlist layer (github/postgres/yomi/mcp-kornia per_host.tony_dell, playlive+alphavantage
+    base), mcp-debug omen local-backend per_host, mddb X-API-Key + HA <PRIVATE_TOKEN> placeholders. Generated-vs-live
+    diff is now ONLY: secret placeholders (converge playbo'
+- at: 2026-12-06 17:35
+  from: devin
+  text: 'mcp_config.json converge is LIVE (merge f1978f4f217). deploy-devin-mcp-config.yml + scripts/ops/mcp-config-merge.py
+    landed; wired into converge-check CONVERGES (tony-omen+tony-dell, apply var mcp_config_apply) + playbook_registry.
+    Applied 2026-12-06 ~17:35: both hosts drift=no in sync, changed=0 on recheck, backups in ~/.config/devin/mcp-backups/.
+    What converge fixed live: colab-mcp->single-instance wrapper (omen), mcp-llama LLAMA_URL idc01(retired)->idc03,
+    notebooklm dell->canonical -ssh.sh (sc'
+- at: 2026-12-06 18:03
+  from: chaba
+  text: classified as paid_frontier (kw:compare conf 1.00)
+- at: 2026-12-06 18:03
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 18:03
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.39 > 1.5)'
+- at: 2026-12-06 18:04
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-06 18:04
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 18:09
+  from: con01
+  text: claimed
+- at: 2026-12-06 18:13
+  from: chaba
+  text: started devin-task-20261206-181135-pattern-to-copy-ansible-playbo on con01 (dispatch)
+- at: 2026-12-06 18:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only,
+    c; [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, rea; [opencode-json-provider-block-not-codified]
+    primer injected 8 lesson(s): Job sec; A quadlet fix can be DOA on a second missing file: envfile-drop patched
+    the quad; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [fleet-health-check-playbook]
+    DONE 2026-12-02 — committed 3e7'
+- at: 2026-12-06 18:21
+  from: devin
+  text: 'dispatch started (con01 worktree). Survey done: devin lane already converged (deploy-devin-mcp-config.yml
+    live). Building remaining lanes — opencode.json mcp-block merge (idc02/tony-dell/tony-macbook declared; omen/mn01/idc03
+    reported-absent), antigravity ~/.gemini/config/mcp_config.json + agy-readonly server.py canonicalization (mn01
+    eval surface, dell empty), ada-voice tools.d/realtime_provider as source:generated pending OPS-1891 (no hand-maintained
+    manifest rows per spec). Single vars catalo'
+action:
+  type: dispatch
+  status: running
+  lane: paid_frontier
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-06 18:09

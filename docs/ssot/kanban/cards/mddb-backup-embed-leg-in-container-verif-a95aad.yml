@@ -1,0 +1,153 @@
+id: mddb-backup-embed-leg-in-container-verif-a95aad
+title: mddb-backup embed leg — in-container verify stalls on idc02 HDD
+column: review
+updated: 2026-12-06 18:48
+priority: high
+tags:
+- mddb
+- backup
+- idc02
+spec: 'Context: MEM-1884 stage 3 — embed bank (:11028, idc02) pre-backup in-container tx.Check on 11.8G DB read
+  0 bytes in 6min (HDD-bound); runner fell back to pulling staged .tmp and gzip -t host-side. Tonight 02:30 mddb-backup
+  is first full run on 2.19.14 — may hit same stall and time out.
+
+
+  Do: inspect backup job (ssot.jobs.yml mddb-backup / scripts) — for the embed leg decide: (a) skip in-container
+  verify when staged .tmp exists and verify host-side, (b) make verify async/non-blocking, or (c) raise timeout
+  just for HDD hosts. Prefer (a) if gzip -t + size sanity is deemed sufficient — matches what the rollout runner
+  already did manually.
+
+
+  Done when: embed-leg backup completes within timeout on idc02, or documented decision why not.'
+ref: MEM-1919
+comms:
+- at: 2026-12-06 17:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 17:16
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-06 17:16
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 17:16
+  from: tony-dell
+  text: claimed
+- at: 2026-12-06 17:16
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-06 17:17
+  from: chaba
+  text: started devin-task-25691206-171657-context-mem-1884-stage-3-embed on tony-dell (dispatch executor=claude)
+- at: 2026-12-06 17:17
+  from: chaba
+  text: 'primer injected 8 lesson(s): `/v1/backup` on multi-GB DBs: the in-container integrity check can stall for
+    man; [ada-capability-verb-wiring] primer injected 8 lesson(s): [board-api-wiki-read-s; [mddb-21914-fleet-rollout]
+    STAGE 1 PASS — cms :11027 on 2.19.14-merge. Pre-backu; Drift-defer cards are often already healed by the time
+    a dispatch lands — sha256; Duplicate job ids across hosts are precedented and safe: render_host filters by ;
+    no chaba-audit.service/chaba-audit-full.service entries exist'
+- at: 2026-12-06 17:20
+  from: devin
+  text: dispatch started — inspecting idc02 mddb-backup.sh + embed container state
+- at: 2026-12-06 17:37
+  from: devin
+  text: 'chose option (a): staged-.tmp pull + host-side verify. Root cause found: idc02 ~/mddb-backup.sh had mddb-embed
+    REMOVED from INSTANCES on 2026-11-25 (bank was gone) and was never re-added after the bank returned — embed
+    had NO nightly backup. Rewrote script (canonical: stacks/idc02/mddb-backup/mddb-backup.sh), re-added embed leg,
+    deployed to idc02. Manual run in progress now: ops leg PASS 20s (server-verified); embed leg staged 13.7G .tmp,
+    server verify stalled as expected, host-side pull running'
+- at: 2026-12-06 17:55
+  from: devin
+  text: 'Canonical stacks/idc02/mddb-backup/ committed (script+README) + ssot.jobs.yml note. Live test on idc02:
+    ops leg OK (81M server-verified); embed leg took the staged-.tmp path — in-container gzip -1 stream pull in
+    progress (~0.8G/2.3G at 17:56). Will gzip -t + ISIZE-check on completion.'
+- at: 2026-12-06 18:03
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.2931075539223523 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-06 18:42
+  from: devin
+  text: 'DONE — option (a) implemented + verified live. Canonical stacks/idc02/mddb-backup/ committed; deployed
+    to idc02:~/mddb-backup.sh. Manual run 17:28: ops leg native-verified (81M); embed leg hit the in-container verify
+    stall as predicted, script took staged .tmp -> in-container gzip -1 stream -> host gzip -t + ISIZE OK -> mddb-embed-20261206-1728.db.gz
+    (2.4G, 2,516,049,387B). Service exit 0 at 18:37. Tonight 03:30 run uses same script — done-when met. Outcome:
+    dispatch-outcome-25691206-171657-cont'
+- at: 2026-12-06 18:45
+  from: chaba
+  text: 'merge-sweep: devin-task-25691206-171657-context-mem-1884-stage-3-embed no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-06 18:45
+  from: chaba
+  text: 'merge-sweep: dispatch/25691206-171657-context-mem-1884-stage-3-embed conflicts with origin/master: docs/ssot/infrastructure/ssot.jobs.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-06 18:45
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691206-171657-context-mem-1884-stage-3-embed:
+    3 commit(s) conflict with origin/master '
+- at: 2026-12-06 18:46
+  from: tony-dell
+  text: 'finished (ok): exit=0 91206-171657-context-mem-1884-stage-3-embed/transcript.json | devin-task-25691206-171657-context-mem-1884-stage-3'
+- at: 2026-12-06 18:46
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 18:46
+  from: chaba
+  text: banked 66 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 18:46
+  from: chaba
+  text: pushed dispatch/25691206-171657-context-mem-1884-stage-3-embed to origin
+- at: 2026-12-06 18:46
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-06 18:46
+  from: chaba
+  text: auto-merged 0ead3c7a (dispatch/25691206-171657-context-mem-1884-stage-3-embed) → origin/master
+- at: 2026-12-06 18:46
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-171657-context-mem-1884-stage-3-embed,
+    branch dispatch/25691206-171657-context-mem-1884-stage-3-embed'
+- at: 2026-12-06 18:48
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''merge-conflict''] block close)'
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 18:45
+    conflict_sig: baf00417d71d|docs/ssot/infrastructure/ssot.jobs.yml
+    close_held: 2026-12-06 18:48
+  result: 'exit=0 91206-171657-context-mem-1884-stage-3-embed/transcript.json | devin-task-25691206-171657-context-mem-1884-stage-3-embed.service:
+    Consumed 1min 9.157s CPU time over 1h 25min 44.141s wall clock time, 1.2G memory peak, 468.6M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-06 17:16
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691206-171657-context-mem-1884-stage-3-embed: 3 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.jobs.yml. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691206-171657-context-mem-1884-stage-3-embed
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-06 18:45
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+review_kind: verify

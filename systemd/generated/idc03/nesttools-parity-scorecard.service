@@ -1,0 +1,10 @@
+[Unit]
+Description=NestTools parity scorecard — coverage/parity/utilization + wiki publish (job:nesttools-parity-scorecard, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-scorecard.py run
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-scorecard.py publish
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-delta.py
+WorkingDirectory=%h/CascadeProjects/chaba

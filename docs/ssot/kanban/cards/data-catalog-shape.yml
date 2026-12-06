@@ -1,0 +1,30 @@
+id: data-catalog-shape
+title: Data catalog layer — asset registry + census for analysis/report distillation
+column: doing
+updated: 2026-12-06 18:40
+brief: Catalog every data store in the estate (search indexes + kanban + lessons + focus-inbox + session caches
+  + reports) with schema hints, volume, time coverage, sensitivity, producer/consumer, and report-usability — so
+  agents can answer 'which store holds X' and distill reports without re-discovery. Extends ssot.search-indexes.yml
+  proto-catalog.
+priority: medium
+tags:
+- data,catalog,ssot
+ref: OPS-1989
+comms:
+- at: 2026-12-06 18:19
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 18:28
+  from: devin
+  text: 'OPS-1989 v1 shipped — d25edc431cd on master. ssot.data-catalog.yml: 17 assets / 5 domains with schema+sensitivity+report_use
+    metadata (the ''what exists, what it is good for'' layer; ssot.search-indexes.yml keeps the freshness contract).
+    data-census.py probes all assets read-only — first run 17/17 ok ~13s: MDDB 268,879 docs/66 col/17GB, 754 cards,
+    hotmail 77k rows, 1,981 PDFs/463MB, pdf-index 1,979 docs (1,223 ok/756 locked — grew), findings 390 files. Weekly
+    data-census@tony_dell Mon 06:45 instal'
+- at: 2026-12-06 18:40
+  from: devin
+  text: 'Follow-up: bank-data-shape CMS page live (per-bank coverage matrix; 48% PDFs enc=locked, citi/ktc/thanachart-sec
+    ~100%; kasikorn deepest; krungthai alerts current but PDFs only from 2025-02). data-census --publish upserts
+    weekly census to data-estate-census page (verified). FIXED silent-loss: docs/ssot/ is upstream-wins in git-safe-pull
+    GENERATED_RE — first jobs.yml hunk lost a rebase race; re-landed 0cc5c4a469e verified on master. Hand-edited
+    docs/ssot/*.yml can lose races the same way — consid'

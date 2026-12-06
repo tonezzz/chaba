@@ -118,18 +118,26 @@ def label_path(meta):
 
 
 def fetch_meta(ids):
-    """metadataHeaders fetch for classification; {} on failure."""
-    out = []
-    for mid in ids:
+    """metadataHeaders fetch for classification; {} on failure.
+    Threaded (4 workers) — Gmail quota is per-user-per-second (~250
+    units), metadata GETs cost ~5 units, so ~12 req/s stays far under."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(mid):
         try:
-            m = gmail.api("GET", f"messages/{mid}", {
+            return gmail.api("GET", f"messages/{mid}", {
                 "format": "metadata",
                 "metadataHeaders": ["From", "Date"]})
-            out.append(m)
         except SystemExit as e:
             print(f"  ! metadata fetch failed {mid}: {e}",
                   file=sys.stderr)
-        time.sleep(0.1)
+            return None
+
+    out = []
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        for m in ex.map(one, ids):
+            if m:
+                out.append(m)
     return out
 
 

@@ -61,6 +61,9 @@ MAX_MOVES = int(os.environ.get("HOTMAIL_ARCHIVE_MAX_MOVES", "800"))
 FETCH_N = int(os.environ.get("HOTMAIL_ARCHIVE_FETCH_N", "3000"))
 OFF_FILE = HOME / ".config" / "hotmail-mail-archive.off"
 LOCK_FILE = "/tmp/hotmail-mail-archive.lock"
+SKIP_FILE = HOME / ".config" / "hotmail-mail-archive.skip"
+SKIP_RETRY_DAYS = int(os.environ.get(
+    "HOTMAIL_ARCHIVE_SKIP_RETRY_DAYS", "30"))
 ARCHIVE_ROOT = "archive"          # well-known folder name
 _ARCHIVE_ROOT_ID = None
 MOVE_CHUNK = 20
@@ -89,6 +92,31 @@ def run_graph(args, timeout=SUBPROCESS_TIMEOUT):
             f"hotmail-graph {' '.join(args[:1])} rc={r.returncode}: "
             f"{(r.stderr or r.stdout).strip()[-300:]}")
     return r.stdout
+
+
+def load_skip():
+    """{message_id: epoch} of ids whose last move failed — retried after
+    SKIP_RETRY_DAYS. Store-level ErrorItemNotFound ghosts (PST-era items
+    that GET fine but can't move) would otherwise consume the whole
+    per-run cap forever."""
+    try:
+        return json.loads(SKIP_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def save_skip(skip):
+    try:
+        SKIP_FILE.write_text(json.dumps(skip))
+    except OSError as e:
+        print(f"  ! skip-file write failed: {e}", file=sys.stderr)
+
+
+def skip_fresh(skip):
+    now = datetime.now(timezone.utc).timestamp()
+    horizon = now - SKIP_RETRY_DAYS * 86400
+    return {i for i, ts in skip.items()
+            if isinstance(ts, (int, float)) and ts > horizon}
 
 
 def sender_of(m):
@@ -190,6 +218,9 @@ def main():
         print("another archive run holds the lock — exiting")
         return 0
 
+    skip = load_skip()
+    fresh_skip = skip_fresh(skip)
+
     msgs = json.loads(run_graph(
         ["mail-list", "--read", "--older-than", str(AFTER_DAYS),
          "-n", str(FETCH_N), "--json"]))
@@ -216,8 +247,15 @@ def main():
               f"stale-unread>{STALE_UNREAD_DAYS}d)")
         return 0
 
+    candidates = [m for m in msgs + stale
+                  if m.get("id") not in fresh_skip]
+    n_skipped = len(msgs) + len(stale) - len(candidates)
+    if n_skipped:
+        print(f"skip-list: {n_skipped} recent move-failures excluded "
+              f"(retry after {SKIP_RETRY_DAYS}d)")
+
     by_dest = {}
-    for m in msgs + stale:
+    for m in candidates:
         by_dest.setdefault(dest_path(m), []).append(m)
     total = sum(len(v) for v in by_dest.values())
     print(f"candidates: {total} "
@@ -232,7 +270,7 @@ def main():
         return 0
 
     cache = {}
-    moved = failed = 0
+    moved = failed = chunk_failed = 0
     for path in sorted(by_dest):
         if moved >= MAX_MOVES:
             print(f"move cap {MAX_MOVES} reached — remaining "
@@ -250,18 +288,31 @@ def main():
         for i in range(0, len(ids), MOVE_CHUNK):
             chunk = ids[i:i + MOVE_CHUNK]
             try:
-                run_graph(["mail-move", *chunk, "--folder", dest_id],
-                          timeout=180)
-                moved += len(chunk)
+                out = run_graph(
+                    ["mail-move", *chunk, "--folder", dest_id, "--json"],
+                    timeout=180)
+                res = json.loads(out)
+                moved += len(res.get("moved", []))
+                bad = res.get("failed", [])
+                failed += len(bad)
+                now_ts = datetime.now(timezone.utc).timestamp()
+                for bid in bad:
+                    skip[bid] = now_ts
             except Exception as e:
                 failed += len(chunk)
+                chunk_failed += 1
                 print(f"  ! move chunk failed ({path}): {e}",
                       file=sys.stderr)
             if (moved + failed) % 100 < MOVE_CHUNK:
                 print(f"  progress: {moved + failed} "
                       f"(moved {moved}, failed {failed})")
-    print(f"moved: {moved} | failed: {failed}")
-    return 1 if failed else 0
+    save_skip(skip)
+    print(f"moved: {moved} | failed: {failed} "
+          f"(chunk-level: {chunk_failed})")
+    # per-id failures are recorded to the skip-list (known store-level
+    # ghosts) — only chunk-level failures (folder/API errors) fail the
+    # unit, so the timer doesn't alert on handled ghost retries.
+    return 1 if chunk_failed else 0
 
 
 if __name__ == "__main__":
