@@ -1,7 +1,7 @@
 id: job-auto-health-mn01
 title: Job health sweep — declared-job failures on mn01
-column: done
-updated: 2026-12-04 21:23
+column: review
+updated: 2026-12-06 20:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -81,5 +81,23 @@ comms:
 - at: 2026-12-04 21:23
   from: chaba
   text: closed by chaba
+- at: 2026-12-06 20:23
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-06 20:23
+  from: chaba
+  text: '[job-health-sweep] 2 job(s) failing again on mn01 — card reopened.'
+- at: 2026-12-06 20:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on mn01: devin-dispatch-watch (Poll devin-dispatch task registry for finished
+    sessions) — timer-no-next-elapse; consecutive-failures:4 — journal: 2015 attempt(s), 2011 success(es), consec-fail=4
+    — last error: ''2026-12-06T20:19:44+07:00 WARN: mddb job/20261206-194339-diagnosis-2026-12-06-dig-verif write
+    failed (done) — will retry next run'''
+  req: jhs-mn01-devin-dispatch-watch-new-e0
+- at: 2026-12-06 20:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on mn01: job-health-sweep (Declared-job health sweep (journal consecutive-failures
+    + dead timers -> board card)) — timer-no-next-elapse — journal: 80 attempt(s), 80 success(es), consec-fail=0'
+  req: jhs-mn01-job-health-sweep-new-e0
 action:
   status: done
