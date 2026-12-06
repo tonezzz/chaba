@@ -1665,6 +1665,17 @@ GENERATED_RE = re.compile(
     os.environ.get("SAFE_PULL_GENERATED_RE", r"^docs/ssot/"))
 SESSION_SCRATCH_RE = re.compile(r"^dispatch-outcome.*\.md$")
 
+# Merge-push race (card dispatch-auto-merge-fetch-retry): kanban-commit
+# and merge-sweep move origin/<base> constantly, so a merge that passed
+# every gate can still lose the HEAD:<base> push to a non-FF rejection
+# (OPS-1803/MEM-1812/OPS-1825, 2026-12-05 — cards sat 'done' with
+# unmerged branches until merge-sweep rescued them). close_out retries
+# the whole fetch+merge+gate+push on the fresh tip up to this many total
+# attempts; a still-rejected push or a non-trivial conflict falls back to
+# the leave-for-merge-sweep path with the reason in the card comms.
+AUTO_MERGE_PUSH_ATTEMPTS = max(
+    1, int(os.environ.get("KANBAN_MERGE_PUSH_ATTEMPTS", "3")))
+
 
 def checkpoint(worktree: Path, label: str = "") -> dict:
     """Commit uncommitted leftovers in the session worktree as a
@@ -2833,9 +2844,29 @@ def close_out(card: dict) -> dict:
     if not gate["ok"]:
         return out
     # 5. merge into origin/<default> in a throwaway detached worktree,
-    #    then the fast test gate runs on the merged tree before it pushes
+    #    then the fast test gate runs on the merged tree before it pushes.
+    #    kanban-commit/merge-sweep move origin/<base> constantly — a push
+    #    rejected non-FF resyncs to the new tip (fetch + reset --hard +
+    #    rebuild the merge, same _merge_in conflict policy so the
+    #    card-union driver still applies) and retries up to
+    #    AUTO_MERGE_PUSH_ATTEMPTS total tries. A still-rejected push or a
+    #    non-trivial conflict falls back to the leave-for-merge-sweep
+    #    path with the reason in card comms (dispatch-auto-merge-
+    #    fetch-retry; OPS-1803/MEM-1812/OPS-1825, 2026-12-05).
     sh(["git", "-C", str(repo), "fetch", "-q", "origin", base], timeout=45)
     mwt = Path(tempfile.mkdtemp(prefix="dispatch-merge-"))
+
+    def _gate_fail(conflicts, merr, tests, shadows) -> None:
+        """Map a failed _merge_and_gate into out's reason keys."""
+        if shadows:
+            out["shadows"] = shadows
+        elif merr:
+            out["error"] = f"merge: {merr}"
+        elif tests and not tests.get("ok"):
+            out["test_failures"] = tests.get("failed") or ["?"]
+        else:
+            out["conflicts"] = conflicts
+
     try:
         r = sh(["git", "-C", str(repo), "worktree", "add", "--detach",
                 str(mwt), s["base_ref"]], timeout=60)
@@ -2844,52 +2875,36 @@ def close_out(card: dict) -> dict:
             return out
         mref = branch if _rev_parse(repo, f"refs/heads/{branch}") \
             else s["head"]
-        ok, conflicts, merr, tests, shadows = _merge_and_gate(
-            mwt, mref, s.get("repo_name") or "", s["base_ref"])
-        if tests:
-            out["tests"] = tests
-        if not ok:
-            if shadows:
-                out["shadows"] = shadows
-            elif merr:
-                out["error"] = f"merge: {merr}"
-            elif tests and not tests.get("ok"):
-                out["test_failures"] = tests.get("failed") or ["?"]
-            else:
-                out["conflicts"] = conflicts
-            return out
-        out["merged_sha"] = _rev_parse(mwt, "HEAD")
-        r = sh(["git", "-C", str(mwt), "push", "-q", "origin",
-                f"HEAD:{base}"], timeout=60)
-        if r.returncode != 0:
-            # remote moved between fetch and push — resync once, retry
-            sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
-               timeout=45)
-            sh(["git", "-C", str(mwt), "reset", "-q", "--hard",
-                s["base_ref"]], timeout=30)
+        push_err = ""
+        for attempt in range(1, AUTO_MERGE_PUSH_ATTEMPTS + 1):
+            if attempt > 1:
+                # remote moved between fetch and push — resync and
+                # rebuild the merge on the new tip
+                sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+                   timeout=45)
+                sh(["git", "-C", str(mwt), "reset", "-q", "--hard",
+                    s["base_ref"]], timeout=30)
             ok, conflicts, merr, tests, shadows = _merge_and_gate(
                 mwt, mref, s.get("repo_name") or "", s["base_ref"])
             if tests:
                 out["tests"] = tests
             if not ok:
-                if shadows:
-                    out["shadows"] = shadows
-                elif merr:
-                    out["error"] = f"merge: {merr}"
-                elif tests and not tests.get("ok"):
-                    out["test_failures"] = tests.get("failed") or ["?"]
-                else:
-                    out["conflicts"] = conflicts or ["<post-push resync>"]
+                _gate_fail(conflicts, merr, tests, shadows)
                 return out
             out["merged_sha"] = _rev_parse(mwt, "HEAD")
             r = sh(["git", "-C", str(mwt), "push", "-q", "origin",
                     f"HEAD:{base}"], timeout=60)
-            if r.returncode != 0:
-                out["error"] = f"push: {(r.stderr or r.stdout).strip()[:200]}"
+            if r.returncode == 0:
+                if attempt > 1:
+                    out["merge_attempts"] = attempt
+                out.update(merged=True,
+                           note=f"auto-merged {out['merged_sha'][:8]} "
+                                f"({branch}) → origin/{base}")
                 return out
-        out.update(merged=True,
-                   note=f"auto-merged {out['merged_sha'][:8]} "
-                        f"({branch}) → origin/{base}")
+            push_err = (r.stderr or r.stdout).strip()[:200]
+        out["merge_attempts"] = AUTO_MERGE_PUSH_ATTEMPTS
+        out["error"] = (f"push rejected after {AUTO_MERGE_PUSH_ATTEMPTS} "
+                        f"attempt(s) — left for merge-sweep: {push_err}")
         return out
     finally:
         sh(["git", "-C", str(repo), "worktree", "remove", "--force",
@@ -2977,6 +2992,10 @@ def close_out_notes(res: dict) -> list:
     if tests.get("skipped"):
         notes.append(f"test gate skipped: {tests['skipped']}")
     if res.get("merged"):
+        if (res.get("merge_attempts") or 1) > 1:
+            notes.append(f"merge push needed {res['merge_attempts']} "
+                         "attempts — origin/<base> moved during the "
+                         "gate (fetch+rebase retry)")
         if tests.get("timeout_override"):
             notes.append("test gate timed out — docs-only diff merged "
                          "anyway (gate: timeout-override)")

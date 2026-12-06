@@ -261,6 +261,66 @@ class Case(unittest.TestCase):
                              or "auto-merge not done" in n
                              for n in notes), notes)
 
+    # ------------------------------------------- merge-push retry (OPS-1832)
+    # dispatch-auto-merge-fetch-retry: kanban-commit/merge-sweep move
+    # origin/master between the gate pass and the HEAD:<base> push — the
+    # non-FF rejection must fetch+resync+retry, not strand the card.
+
+    def _race_origin_master(self, moves: int):
+        """Wrap dr.sh so each merge push (HEAD:<base>) first advances
+        origin/master `moves` times — deterministic non-FF rejections.
+        Returns (patcher, state); state['n'] counts injected moves."""
+        real_sh = dr.sh
+        state = {"n": 0}
+
+        def flaky(cmd, timeout=30):
+            if (cmd[:1] == ["git"] and "push" in cmd
+                    and any(str(a).startswith("HEAD:") for a in cmd)):
+                if state["n"] < moves:
+                    state["n"] += 1
+                    commit(self.main, f"racer{state['n']}.txt",
+                           f"move {state['n']}\n", f"racer {state['n']}")
+                    git(self.main, "push", "-q", "origin", "master")
+            return real_sh(cmd, timeout=timeout)
+
+        return mock.patch.object(dr, "sh", flaky), state
+
+    def test_push_rejection_retries_on_fresh_master(self):
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        patcher, _ = self._race_origin_master(1)
+        with patcher:
+            res = dr.close_out(self.card)
+        self.assertTrue(res["merged"], res)
+        self.assertEqual(res.get("merge_attempts"), 2)
+        # both the raced upstream commit and the session work landed
+        self.assertTrue(self.remote_has("master", "feature.py"))
+        self.assertTrue(self.remote_has("master", "racer1.txt"))
+        notes = dr.close_out_notes(res)
+        self.assertTrue(any("attempts" in n for n in notes), notes)
+        # idempotent: a second close-out sees the landed head and
+        # reports merged+noop — no double-merge, no new merge commit
+        res2 = dr.close_out(self.card)
+        self.assertTrue(res2.get("merged"), res2)
+        self.assertTrue(res2.get("noop"), res2)
+
+    def test_push_rejection_exhausts_attempts_for_sweep(self):
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        patcher, _ = self._race_origin_master(99)
+        with patcher:
+            res = dr.close_out(self.card)
+        self.assertFalse(res["merged"], res)
+        self.assertEqual(res.get("merge_attempts"),
+                         dr.AUTO_MERGE_PUSH_ATTEMPTS)
+        self.assertIn("push rejected", res.get("error") or "")
+        self.assertIn("merge-sweep", res.get("error") or "")
+        # the session branch still pushed — work is not stranded
+        r = git(self.main, "ls-remote", "--heads", "origin",
+                f"dispatch/{TID}")
+        self.assertIn(f"dispatch/{TID}", r.stdout)
+        self.assertFalse(self.remote_has("master", "feature.py"))
+        notes = dr.close_out_notes(res)
+        self.assertTrue(any("push rejected" in n for n in notes), notes)
+
     # ------------------------------------------- GC'd-after-merge verdict
     # kanban-selftest-71c594 run 9 (2026-12-05): merge-sweep landed the
     # branch and collected worktree+branch BEFORE close-out ran —
