@@ -1,7 +1,7 @@
 id: merge-sweep-zero-commit-gate-v2
 title: 'merge-sweep: reject zero-commit dispatch deliveries at verified gate'
-column: backlog
-updated: 2026-12-06 12:02
+column: doing
+updated: 2026-12-06 12:22
 brief: Dispatches keep exiting Result=success with 'no delivered work — nothing committed' (MEM-1785, SEC-1842 pattern);
   retries exhaust and cards strand in review. OPS-1832 fixed the merge-race class only.
 priority: high
@@ -11,10 +11,13 @@ spec: 'In scripts/board merge-sweep / verified-gate path: when a dispatch finish
   coverage. Evidence: card comms 2026-12-05/06 ''no delivered work — nothing committed'' events.'
 action:
   type: dispatch
-  status: queued
+  status: running
   task_class: repo_fix
   executor: claude
   executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-06 12:00
   from: chaba
@@ -34,4 +37,12 @@ comms:
 - at: 2026-12-06 12:02
   from: chaba
   text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-06 12:22
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-06 12:22
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 ref: OPS-1866
+claim:
+  since: 2026-12-06 12:22
