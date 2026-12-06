@@ -1,7 +1,7 @@
 id: weaviate-idc02-codify
 title: Codify weaviate service on idc02 — quadlet/unit + image pin + stale ssot.services.yml repoint
-column: backlog
-updated: 2026-12-06 15:36
+column: review
+updated: 2026-12-06 15:49
 priority: medium
 spec: 'Gap found 2026-12-06 (same hand-installed-drift class as runner-cap/embed-pool): weaviate.service on idc02
   is a HAND-WRITTEN user unit running podman run directly — no quadlet in ~/.config/containers/systemd/, image semitechnologies/weaviate:latest
@@ -21,3 +21,14 @@ comms:
 - at: 2026-12-06 15:36
   from: tony
   text: card captured via board-api
+- at: 2026-12-06 15:49
+  from: devin
+  text: 'DONE in-session 2026-12-06 (commits through dbe48dc1c78). Quadlet ansible/files/idc02/containers/weaviate.container
+    (pinned weaviate:1.40.1, was :latest) deployed via new ansible/playbooks/weaviate-converge.yml --limit idc02
+    -e weaviate_apply=true: legacy hand unit stopped, file moved to ~/.config/containers/weaviate/legacy-unit-backup/,
+    stale wants symlink removed, quadlet-generated weaviate.service active + in default.target deps (generated units
+    self-enable via [Install]). Data intact: schema'
+- at: 2026-12-06 15:49
+  from: devin
+  text: moved backlog -> review
+review_kind: verify
