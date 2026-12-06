@@ -1,0 +1,7 @@
+[Unit]
+Description=Search-index freshness audit — read-only probe of all declared indexes (OPS-1843) (job:search-index-audit, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/bash -c "cd %h/CascadeProjects/chaba/ansible && /usr/bin/ansible-playbook playbooks/search-index-audit.yml"

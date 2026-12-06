@@ -5095,6 +5095,27 @@ jobs:
 daily gold headlines (Google News RSS -> lexicon; LLM scorer via
 NEWS_SENTIMENT_SCORER=llm once the gemini proxy is healthy) into
 data/news_sentiment.csv — signal evaluation needs ~30d of history.'
+- id: search-index-audit
+  name: Search-index freshness audit — read-only probe of all declared indexes (OPS-1843)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: Mon *-*-* 06:15:00
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/ansible && /usr/bin/ansible-playbook playbooks/search-index-audit.yml"
+  note: 'OPS-1843 phase A — weekly freshness audit of every index declared
+    in docs/ssot/infrastructure/ssot.search-indexes.yml. Probes the
+    tony-dell file plane (hotmail-meta, pdf-index.db, bank-alerts, repo
+    state) plus controller-side MDDB/board-api health and gdrive index
+    objects; writes
+    reports/ansible-benchmark/search-index-audit/<ts>/summary.yml
+    (gitignored) and exits nonzero on stale/missing/error/drift — the
+    declared-job health sweep turns consecutive failures into a board
+    card. Read-only: writes nothing on any target host. Runs from
+    ansible/ so ansible.cfg supplies inventory + vault file; needs the
+    gdrive: rclone remote and ssh self-access, both already on
+    tony-dell. Disable by removing this entry or systemctl --user stop
+    chaba-search-index-audit.timer.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
