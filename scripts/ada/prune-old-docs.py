@@ -89,6 +89,16 @@ WHERE_CALL_TIMEOUT = 110  # just under the server's 120s write timeout
 # chunks of exact keys drains in ~1-3h and stays ahead of the inflow.
 BULK = {"host-logs"}
 
+# sweep_bulk delete pacing (2026-12-06, MEM-1855 tx-storm dig): un-paced
+# DELETE_CHUNK=1000 calls are the same shape that piled orphaned write
+# txs onto the single bbolt lock on 2026-11-30/12-04 — a chunk that
+# outlives the server write timeout still commits server-side. 500-doc
+# chunks + 1s spacing keep each tx short and leave ingest slots between
+# deletes; the drain-verified shape was 200 docs + 1s (~23 docs/s), so
+# ~39k/day expired drains in ~30-60min, well inside the job's 3h cap.
+BULK_DELETE_CHUNK = 500
+BULK_DELETE_DELAY = 1.0
+
 # collection -> (timestamp meta key, retention days)
 POLICY = {"host-logs": ("ts", 3)}
 ADA_INSTANCES = ("tony", "michael", "kk", "chaba", "dev",
@@ -357,7 +367,7 @@ def sweep_bulk(collection: str, ts_key: str, days: int, dry: bool,
                     f"(>{days}d on {ts_key} @{host}, export+delete-batch, "
                     f"{i}/{len(expired)} sent) in "
                     f"{time.monotonic() - t0:.0f}s; resumes next run")
-        chunk = expired[i:i + DELETE_CHUNK]
+        chunk = expired[i:i + BULK_DELETE_CHUNK]
         r = None
         for attempt in range(4):
             try:
@@ -375,7 +385,11 @@ def sweep_bulk(collection: str, ts_key: str, days: int, dry: bool,
         deleted += r.get("deleted", 0)
         notfound += r.get("notFound", r.get("not_found", 0))
         failed += r.get("failed", 0) + len(r.get("errors") or [])
-        i += DELETE_CHUNK
+        i += BULK_DELETE_CHUNK
+        # yield the bbolt write lock between chunks — see BULK_DELETE_*
+        if i < len(expired) and (deadline is None
+                                 or time.monotonic() <= deadline):
+            time.sleep(BULK_DELETE_DELAY)
     return (f"{collection}: expired {len(expired)}/{n_in}, {verb} "
             f"{deleted} (notFound {notfound}, failed {failed}, "
             f">{days}d on {ts_key} @{host}, export+delete-batch, "

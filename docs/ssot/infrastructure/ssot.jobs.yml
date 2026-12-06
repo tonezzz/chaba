@@ -4777,12 +4777,20 @@ jobs:
   dispatch: systemd
   on_calendar: '*-*-* 09:30:00'
   persistent: true
+  timeout: 3h
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/prune-old-docs.py --budget-seconds 0
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Daily MDDB old-docs prune (relocated
     to idc03, MEM-0871). Retention policy is declared in
     docs/ssot/infrastructure/ssot.mddb-retention.yml and loaded by the script at run time
     (card mddb-ops-host-logs-retention, MEM-1701 option b).
+    timeout 3h added 2026-12-06 (MEM-1855 dig) — the job had no timeout field so the
+    renderer defaulted TimeoutStartSec=300 — the 09:30 run was SIGTERMed at exactly
+    5min (export alone is ~90-160s; the host-logs delete-batch phase needs tens of
+    minutes), so the daily sweep had never completed since codification and
+    host-logs regrew to ~255k docs. Deletes are idempotent/resumable; the cap is
+    a wedge guard, not a budget (script runs --budget-seconds 0). Install after
+    merge — render-jobs.py --host idc03 --ids prune-old-docs --install.
 - id: rika-hmi-watch
   name: RK600 HMI reachability watch (2 min)
   host: idc03

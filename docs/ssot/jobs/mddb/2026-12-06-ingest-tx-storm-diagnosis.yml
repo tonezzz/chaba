@@ -1,0 +1,139 @@
+title: MEM-1855 dig-verify — mddb-ops tx-storm post-compaction state + retention-sweep timeout fix
+subtitle: verified live on idc03; root cause chain confirmed, one real bug found and fixed in repo
+icon: activity
+job: mddb-ops-ingest-tx-storm-diagnosis
+date: 2026-12-06
+host: mn01 dispatch worktree; live probes via ssh/curl to idc03
+card: mddb-ops-host-logs-ingest-bbolt-tx-storm-9f2c1a (MEM-1855)
+actor: devin (dispatch worktree dispatch/20261206-194339-diagnosis-2026-12-06-dig-verif)
+status: diagnosis verified + repo fixes committed on dispatch branch (merge-pending); install step documented
+
+live_state_verified: |
+  Probed mddb-ops :11026 directly (mn01 -> tailnet) and idc03 over ssh,
+  ~19:40-20:10 +07, AFTER the day's three compactions (30G -> 3.5G ->
+  3.26G -> 3.14G; DB now mddb.db = 3.58G and regrowing):
+  - mddb_database_size_bytes = 3.595 GB (high-water mark reset;
+    was 31.2G at dig time, 30G pre-compact)
+  - mddb-ops container CPU 3.3% (was ~87% during storm); leader mddb 38%
+  - mddb_db_write_transactions_total sampled over ~11min uptime:
+    ~3-6 write tx/s sustained (245,273 @423s -> 247,955 @1078s).
+    The dig's ~147 tx/s was a congestion-amplified burst, not steady
+    state — steady ingest math (~0.7 docs/s fleet, BATCH=5 ingest calls,
+    ~2 commits/call: doc tx + post-batch FTS tx) predicts only ~2-4 tx/s.
+  - /v1/search host-logs {"query":"","limit":5} = 3.1s (was >20s during
+    storm; done-condition p95 <5s currently met)
+  - /v1/stats: host-logs 254,911 docs / 1,286,153 meta_indices (~5/doc,
+    matches dig); device-telemetry 34,738; total 287k docs
+  - host-logs-state ship/<host> docs all fresh post-restart, failed=0
+    across idc03/omen/mn01/idc02/dell/con01 — fleet ingest healthy
+  - idc03 /home: 125G free (57% used) — disk pressure resolved by
+    compaction + precompact files pending the Sunday gate card
+  - mddb-ops uptime ~18min at probe time (third compaction restart
+    ~19:37 +07); journal clean, no write timeouts since restart
+
+root_cause_confirmation: |
+  Dig's chain holds, with one sharpening: the 147 tx/s figure cannot be
+  produced by steady ingest alone (~2-4 tx/s expected). The storm was
+  ingest + the FAILING DELETE PATH amplifying each other: every
+  deleteWhere/delete-batch call that outlived its client timeout still
+  committed server-side, stacking orphaned write txs on the single
+  bbolt lock (identical mechanism to the 2026-12-04 collapse). Retention
+  being dead (see below) meant expired docs were never removed, so
+  read-modify-write churn + page pinning grew the file to the 31G
+  high-water mark.
+
+NEW_FINDING_fixed_in_repo: |
+  prune-old-docs.service has TimeoutStartSec=300 — the ssot.jobs.yml
+  entry carried NO `timeout:` field so render-jobs.py applied its 5m
+  default. The 09:30 run was SIGTERMed at exactly 5min (journal:
+  "start operation timed out"), and the only other recorded run
+  (Dec-05 13:52, persistent catch-up) died the same way. Export alone
+  takes ~90-160s on the current DB; the host-logs delete-batch phase
+  needs tens of minutes. THE DAILY RETENTION SWEEP HAS NEVER COMPLETED
+  SINCE CODIFICATION — this is the concrete reason "retention delivered
+  but starved" (MEM-1741) and why host-logs sits at ~255k docs instead
+  of the ~120k the 3d policy implies.
+
+changes_made: |
+  1. docs/ssot/infrastructure/ssot.jobs.yml — job:prune-old-docs gains
+     `timeout: 3h` (bounded wedge guard; deletes are idempotent and the
+     script runs --budget-seconds 0 so partial progress always stands).
+     systemd/generated/idc03/prune-old-docs.service re-rendered
+     (TimeoutStartSec=10800). INSTALL AFTER MERGE on idc03:
+     render-jobs.py --host idc03 --ids prune-old-docs --install
+     (served checkout syncs hourly; the drift gate will flag until then).
+  2. scripts/ada/prune-old-docs.py — sweep_bulk now uses
+     BULK_DELETE_CHUNK=500 + BULK_DELETE_DELAY=1.0s between
+     /v1/delete-batch calls. Verified server-side (mddb-fork source on
+     tony-dell): delete-batch is ONE bolt tx per call regardless of
+     chunk size, so pacing — not chunking — is what yields the write
+     lock to ingest; 500 keeps each tx short enough to answer inside
+     the 300s write timeout under congestion. Matches the drain-verified
+     200+1s shape (~23 docs/s) scaled for steady-state ~39k/day.
+
+options_disposition: |
+  A) compact — DONE 3x today via mddb-ops-maintenance.yml lane; regrowth
+     now tracked by mddb-ops-growth-check (MEM-1870 layer 1, merged
+     PR #321) with threshold -> inbox note.
+  B) reduce ingest — NOT changed here. Steady ingest is only ~2-4 tx/s;
+     it is not the storm driver. Cadence/granularity tradeoffs
+     (interval 2h, classifier tightening, max-docs) are Tony-visible —
+     raised as a board request on the card rather than changed silently.
+     Ship BATCH stays 5: under congestion bigger batches lengthen each
+     write tx; the verified failure mode was timeout/orphan stacking,
+     which pacing (done for deletes) addresses without bigger txs.
+  C) mddb-side — VERIFIED in mddb-fork source (tony-dell
+     ~/CascadeProjects/mddb-fork @ f4c064f5): per-doc meta index is NOT
+     configurable (reindexMeta writes one idxmeta entry per
+     meta-key/value unconditionally inside the doc tx). Real levers
+     found: (i) MDDB_STORAGE_LAYOUT=per-collection (v2.19.8+, #336) —
+     host-logs churn isolated to its own bbolt file, compaction/ deletes
+     stop touching other collections; needs offline
+     `mddbd -split-collections` + env + restart — carded as request;
+     (ii) /v1/ingest options.skipFts — shipper could stop paying the
+     post-batch FTS tx per call (~half of ingest write txs); costs
+     keyword search on log content (no current consumer uses it — all
+     chaba readers use query:"" meta scans, Ada uses meta-filtered
+     listing + vector which ops can't serve anyway) — carded as request.
+  D) delete path — FIXED: the actual breakage was the 5m unit timeout,
+     not deleteWhere per se (host-logs already takes export+delete-batch
+     bulk path; device-telemetry-prune already has CHUNK=25/DELAY=0.5/
+     MAX_SECONDS pacing from today's dig).
+  E) search — VERIFIED improved post-compact (3.1s vs >20s). logs-report
+     full-collection scan is inherent (retention window ~= collection
+     size at steady state, so a ts filter would not shrink the read
+     set); the read-tx pinning was a congestion symptom, not a query
+     defect. Re-check p95 via mddb-ops-growth-check trend.
+
+done_condition_status: |
+  - DB file stable/shrinking 7d: NOT YET — regrowing ~0.4G in first hour
+    post-compact; watch via growth-check daily reports.
+  - delete-batch/deleteWhere p95 <30s: UNVERIFIED quantitatively — no
+    deletes ran during probe window (retention sweep next fires
+    2026-12-07 09:30 +07, now with the 3h cap after install).
+  - /v1/search host-logs p95 <5s: spot check 3.1s PASS; needs the
+    growth-check trend for p95.
+  - idc03 /home >50G free: PASS (125G free).
+
+verify: |
+  - unit timeout: ssh idc03 'systemctl --user cat prune-old-docs.service
+    | grep TimeoutStartSec' -> 10800 after render+install post-merge
+  - sweep completes: journalctl --user -u prune-old-docs.service
+    --since tomorrow -> "Finished" + host-logs expired/deleted line
+  - host-logs doc count: POST /v1/stats on :11026 — should fall
+    ~255k -> ~120k over the next sweeps once deletes land
+  - tx rate: /metrics mddb_db_write_transactions_total delta over
+    >=10min — healthy baseline is ~2-6/s; >50/s sustained = storm
+  - script: python3 -c "import ast; ast.parse(...)" clean; YAML loads;
+    render-jobs.py --host idc03 --ids prune-old-docs emits 3h unit
+
+lessons:
+  - "ssot.jobs.yml jobs with no `timeout:` render TimeoutStartSec=300
+    (5m default) — any job needing >5min silently dies daily. Check the
+    rendered unit, not the manifest intent."
+  - "journalctl --user -u <unit> --since today only shows TODAY — check
+    a multi-day window before claiming a timer 'never ran'."
+  - "mddb /v1/delete-batch and /v1/ingest are ONE bbolt tx per HTTP
+    call regardless of doc count — pace calls, not just chunk size."
+  - "block-style YAML notes: any ': ' inside the note text breaks the
+    file — use ' — ' instead of ': ' mid-sentence."
