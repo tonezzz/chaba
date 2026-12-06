@@ -1,7 +1,7 @@
 id: merge-sweep-zero-commit-gate-v2
 title: 'merge-sweep: reject zero-commit dispatch deliveries at verified gate'
-column: doing
-updated: 2026-12-06 12:39
+column: done
+updated: 2026-12-06 12:45
 brief: Dispatches keep exiting Result=success with 'no delivered work — nothing committed' (MEM-1785, SEC-1842 pattern);
   retries exhaust and cards strand in review. OPS-1832 fixed the merge-race class only.
 priority: high
@@ -11,7 +11,7 @@ spec: 'In scripts/board merge-sweep / verified-gate path: when a dispatch finish
   coverage. Evidence: card comms 2026-12-05/06 ''no delivered work — nothing committed'' events.'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: repo_fix
   executor: claude
   executor_source: queue
@@ -21,6 +21,7 @@ action:
   sweep:
     stale_running: 2026-12-06 12:36
     dirty: 3
+  verified: true
 comms:
 - at: 2026-12-06 12:00
   from: chaba
@@ -69,6 +70,20 @@ comms:
     unchanged; ok_b None not rescued). Zero-commit + no marker still fails with an explicit retry hint that propagates
     via last_failure -> RETRY_RAILS + card comms. TASK_RAILS tells sessions the escape hatch upfront. Commit d4ede3500c4
     on dispatch branch: merge-sweep.py, dispatch_ta'
+- at: 2026-12-06 12:45
+  from: chaba
+  text: 'merge-sweep: merged 30de53a9 (dispatch/20261206-122307-in-scripts-board-merge-sweep-v from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-122307-in-scripts-board-merge-sweep-v.md)
+    — auto-closed'
+- at: 2026-12-06 12:45
+  from: local
+  text: 'pub milestone: card verified: merge-sweep-zero-commit-gate-v2 on idc03 — merged 30de53a9 (dispatch/20261206-122307-in-scripts-board-merge-sweep-v
+    from tony-macbook) -> origin/master — verified — merged 30de53a9 (dispatch/20261206-122307-in-scripts-board-merge-sweep-v
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-79dd6644fd708d52]'
 ref: OPS-1866
 claim:
   since: 2026-12-06 12:22
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 12:45
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-122307-in-scripts-board-merge-sweep-v.md
