@@ -1,0 +1,50 @@
+id: ha-frontend-sw-file-cache-crossorigin
+title: 'Upstream: HA frontend sw-modern.js file-cache caches cross-origin unboundedly (21G observed)'
+column: backlog
+updated: 2026-12-06 19:46
+priority: medium
+tags:
+- upstream
+- home-assistant
+spec: 'VERIFIED upstream bug, needs GitHub issue on home-assistant/frontend (create_issue MCP-tool blocked by allowlist;
+  no GH API token on hosts — post manually or via a lane with api access).
+
+
+  ISSUE BODY (ready to paste):
+
+
+  Title: service-worker file-cache route caches cross-origin responses unboundedly (observed ~21 GB CacheStorage)
+
+
+  The catch-all file-cache route in src/entrypoints/service-worker.ts matches EVERY request the SW handles — including
+  cross-origin subresource requests — and its ExpirationPlugin has maxAgeSeconds but NO maxEntries. Observed: ~21
+  GB in Chrome Service Worker/CacheStorage for the HA origin, almost all file-cache entries for cross-origin content
+  (map tiles, camera/media embeds). Cache deleted; regrew on next use.
+
+
+  Root cause: neighboring routes check url.origin === location.origin (static route, authSig route) — the catch-all
+  does not. Comment says ''(on Home Assistant domain only)'' — intent documented, not enforced. Workbox default
+  cacheOkAndOpaquePlugin caches opaque cross-origin responses. Even same-origin has no cardinality bound; purgeOnQuotaError
+  only fires at quota exhaustion.
+
+
+  Suggested fix: registerRoute(({url}) => url.origin === location.origin, new StaleWhileRevalidate({cacheName:''file-cache'',
+  plugins:[new ExpirationPlugin({maxEntries:500, maxAgeSeconds:86400, purgeOnQuotaError:true})]})) — preserves documented
+  intent, stops cross-origin caching.
+
+
+  Repro: dashboard with cards loading cross-origin media (external map tiles, camera embeds); browse; DevTools>Application>Cache
+  Storage shows third-party-origin entries in file-cache.
+
+
+  Env: homeassistant:stable container; browser-agnostic. Related: issue #14836 (same file, static route too loose
+  — different route).
+
+
+  LOCAL MITIGATION already live: disk-remediate.yml Chrome SW sweep (fleet, >5GiB+apply+7d-age gate, PR #328). This
+  card tracks only the upstream report.'
+ref: HOM-2024
+comms:
+- at: 2026-12-06 19:46
+  from: tony
+  text: card captured via board-api
