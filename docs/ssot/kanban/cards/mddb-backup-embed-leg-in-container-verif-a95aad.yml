@@ -1,7 +1,7 @@
 id: mddb-backup-embed-leg-in-container-verif-a95aad
 title: mddb-backup embed leg — in-container verify stalls on idc02 HDD
-column: doing
-updated: 2026-12-06 18:45
+column: review
+updated: 2026-12-06 18:46
 priority: high
 tags:
 - mddb
@@ -84,9 +84,35 @@ comms:
   from: chaba
   text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691206-171657-context-mem-1884-stage-3-embed:
     3 commit(s) conflict with origin/master '
+- at: 2026-12-06 18:46
+  from: tony-dell
+  text: 'finished (ok): exit=0 91206-171657-context-mem-1884-stage-3-embed/transcript.json | devin-task-25691206-171657-context-mem-1884-stage-3'
+- at: 2026-12-06 18:46
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 18:46
+  from: chaba
+  text: banked 66 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 18:46
+  from: chaba
+  text: pushed dispatch/25691206-171657-context-mem-1884-stage-3-embed to origin
+- at: 2026-12-06 18:46
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-06 18:46
+  from: chaba
+  text: auto-merged 0ead3c7a (dispatch/25691206-171657-context-mem-1884-stage-3-embed) → origin/master
+- at: 2026-12-06 18:46
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-171657-context-mem-1884-stage-3-embed,
+    branch dispatch/25691206-171657-context-mem-1884-stage-3-embed'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
@@ -96,6 +122,9 @@ action:
   sweep:
     stale_running: 2026-12-06 18:45
     conflict_sig: baf00417d71d|docs/ssot/infrastructure/ssot.jobs.yml
+  result: 'exit=0 91206-171657-context-mem-1884-stage-3-embed/transcript.json | devin-task-25691206-171657-context-mem-1884-stage-3-embed.service:
+    Consumed 1min 9.157s CPU time over 1h 25min 44.141s wall clock time, 1.2G memory peak, 468.6M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-06 17:16
 requests:
@@ -117,3 +146,4 @@ requests:
     action: hold
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
+review_kind: verify
