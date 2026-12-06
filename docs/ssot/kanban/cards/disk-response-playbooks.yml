@@ -1,7 +1,7 @@
 id: disk-response-playbooks
 title: Disk-response ansible lane — dig report + gated archive-offload + cache-class handlers
 column: backlog
-updated: 2026-12-06 19:01
+updated: 2026-12-06 19:13
 priority: high
 tags:
 - ansible
@@ -30,3 +30,10 @@ comms:
     Verified live on idc02. Run: ansible-run.sh playbooks/disk-dig.yml --limit <host> from dell after repo-sync.
     REMAINING: (B) archive-offload.yml approval-gated rclone->check->delete playbook; (C) cache-class handlers (Chrome
     SW CacheStorage sweep — HOM-20'
+- at: 2026-12-06 19:13
+  from: devin
+  text: 'Part B shipped — PR #327 merged (f4785ca): ansible/playbooks/archive-offload.yml. Codifies today''s manual
+    pattern (frigate 8.6G + tier2 25G omen/idc02->gdrive): rclone copy -> rclone check --one-way MUST be clean ->
+    rm -rf prune path only. Gates: --limit mandatory, offload_apply=true required (default dry-run), offload_card
+    required for apply. offload_prune narrows delete to subdir (frigate case: archive parent, delete storage/ only).
+    Root-owned leftovers report PARTIAL never silent. Evidence JS'
