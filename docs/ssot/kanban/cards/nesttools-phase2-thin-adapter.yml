@@ -1,0 +1,46 @@
+id: nesttools-phase2-thin-adapter
+title: NestTools phase 2 — thin-adapter rewrite of ada_mcp.py (ada-ocb bridge)
+column: backlog
+updated: 2026-12-06 15:34
+brief: 'Phase 2 of tool federation: replace ada_mcp.py''s reimplemented board/mddb/wiki logic with calls to the
+  services that own them (board-api doors, mddb routes). The 26 ada-ocb surfaces keep their names but become proxies.'
+priority: high
+tags:
+- nesttools
+- ada-ocb
+- board-api
+spec: 'Design: docs/kb/agent-tool-federation.md §Migration order phase 2. Registry: docs/ssot/infrastructure/ssot.tools.yml.
+  Prior phase-1 card: agent-tool-registry-federation-ee0089 (done).
+
+
+  Context: ada-ocb lane = opencode.json -> opencode/ada_mcp.py FastMCP ''ada-control'' stdio bridge (26 tools) in
+  the ada-voice repo. Today the bridge REIMPLEMENTS board/mddb/wiki logic (card ranking, plan/preflight gates, SSOT
+  fetches) instead of proxying the owning services — drift risk, duplicated policy.
+
+
+  Scope:
+
+  1. Inventory the 26 ada_mcp tools; classify each as (a) proxyable to board-api/mddb/ha/wp service endpoints, (b)
+  legitimately local (must stay in bridge), (c) dead/duplicate of an ada-voice tools.d row.
+
+  2. Rewrite class-(a) tools as thin HTTP clients of the service doors — board-api for cards/lessons/reports/inbox/jobs
+  (POST /card /comment /action /lesson /report /inbox on https://idc03.taila0626a.ts.net:10000), mddb routes for
+  memory/wiki, ha_client for HA. Agents never hold WP/mddb creds — same rule as board-api write door (docs/kb/board-api-write-door.md).
+
+  3. Keep the exposed tool names + arg shapes stable (opencode.json and any callers depend on them); policy/confirmed
+  gates stay enforced server-side at the doors.
+
+  4. Include the MCP race fix on ephemeral session dirs noted in the design doc.
+
+  5. Update ssot.tools.yml rows for board.*/memory.*/wiki.*/media.adobe_stock_qc dupes — after the rewrite there
+  should be ONE implementation per capability; mark resolved dupes.
+
+
+  Done when: ada_mcp.py contains no reimplemented board/mddb/wiki business logic (grep-verifiable: no direct card-YAML
+  parsing, no WP calls, no mddb collection writes outside service routes), all 26 surfaces still listed via mcp_list_tools,
+  and a smoke pass of the read tools + one confirmed-gated write through the bridge succeeds.'
+ref: OPS-1890
+comms:
+- at: 2026-12-06 15:34
+  from: tony
+  text: card captured via board-api
