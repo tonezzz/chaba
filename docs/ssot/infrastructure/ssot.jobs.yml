@@ -5751,6 +5751,19 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   note: 'codified 2026-12-06 (autostart-cron-audit UNKNOWN finding) — was
     crontab "*/30 * * * *" on tony-omen. Deletes Chrome .pma telemetry
     files older than 2h under ~/.config.'
+- id: acme-cron
+  name: ACME cert renewal check (4x daily — migrated from user crontab 2026-12-06)
+  host: idc02
+  dispatch: systemd
+  on_calendar: '*-*-* 01,07,13,19:51:00'
+  persistent: true
+  timeout: 10m
+  exec: /home/tony/.acme.sh/acme.sh --cron --home /home/tony/.acme.sh
+  condition_path: /home/tony/.acme.sh/acme.sh
+  note: 'codified 2026-12-06 (autostart-cron-audit idc02 cron=1 finding) —
+    was crontab "51 1,7,13,19 * * *" on idc02. acme.sh self-install cron;
+    --cron is its documented idempotent renewal check. Cron entry removed
+    after timer verified; backup on host.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
