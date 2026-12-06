@@ -1,0 +1,16 @@
+id: litellm-migration-codify-ansible
+title: Codify litellm-on-idc02 quadlets + idc03 forwarders into ansible/ssot
+column: backlog
+updated: 2026-12-06 17:28
+priority: low
+spec: 'MEM-1879 migration was hand-applied: litellm.container + litellm-db.container + litellm-spend-hook.service
+  on idc02 (~/.config/containers/systemd + ~/.config/systemd/user), litellm-fwd.socket/service + ada-relay-fwd.socket/service
+  on idc03, spend-hook.py state. Quadlets/forwarders are not in ansible playbooks or ssot.jobs.yml — host hygiene
+  declared-or-dead risk. Codify: idc02 quadlets (new playbook or extend an existing host playbook), idc03 forwarder
+  units (could be ssot.jobs.yml entries or a small playbook), litellm-spend-hook service declaration, and document
+  the rollback path (disable forwarders, enable+start idc03 litellm stack).'
+ref: OPS-1931
+comms:
+- at: 2026-12-06 17:28
+  from: tony
+  text: card captured via board-api
