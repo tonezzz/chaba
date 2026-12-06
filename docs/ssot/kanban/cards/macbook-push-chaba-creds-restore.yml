@@ -1,0 +1,56 @@
+id: macbook-push-chaba-creds-restore
+title: Restore push:chaba on tony-macbook so dispatch can be re-enabled
+column: backlog
+updated: 2026-12-06 12:27
+brief: Follow-up to macbook-dispatch-push-guard (option a). tony-macbook's chaba checkout is fetch-only, so the
+  runner push guard fails and dispatch claims there stall at close-out. Fix = ansible playbook that installs a write-capable
+  deploy key + verifies `git push --dry-run`, then re-add push:chaba to its labels and flip the runner_fleet prose
+  back to dispatch+script. Host-state work on a laptop — apply needs Tony's approval.
+priority: low
+spec: 'Option (a) of card macbook-dispatch-push-guard — restore real push capability on tony-macbook, then re-enable
+  it for dispatch.
+
+
+  Evidence: ~19 historical ''push guard: no push:chaba label and git push --dry-run fails'' defer events on tony-macbook
+  (runner-agent push_guard_reason); card comms on macbook-dispatch-push-guard.
+
+
+  Current state (declared in ssot.kanban.yml runner_fleet, updated 2026-12-06): tony-macbook is script-only — dispatch
+  SUSPENDED until this lands.
+
+
+  Work:
+
+  1. Investigate the actual failure first: on tony-macbook, in the dispatch chaba checkout(s) (~/.local/share/devin-dispatch/repos/chaba
+  and/or ~/CascadeProjects/chaba), run `git push --dry-run origin HEAD:refs/heads/__runner-push-probe` and capture
+  why it fails (no deploy key? HTTPS remote? key lacks write access on tonezzz/chaba?). The 2026-10-14 audit noted
+  the macbook''s ada-voice clone is fetch-only with a chaba-only deploy key — check whether chaba itself has the
+  same gap.
+
+  2. Write an ansible playbook (ansible-first: reuse chaba''s ansible/ tree; tony-dell is the working controller
+  — mn01 has no ansible-playbook) that idempotently installs whatever is missing: write-scoped deploy key for the
+  chaba repo (or fix the existing key''s access), correct pushurl/insteadOf config if the remote is wrong, then
+  verify with a live `git push --dry-run`.
+
+  3. After the probe passes on-host: add push:chaba to the runner''s RUNNER_LABELS (launchd env / unit drop-in per
+  docs/kb/new-host-onboarding.md §5), mirror the label in runner_fleet prose, and flip tony-macbook''s types back
+  to dispatch+script.
+
+  4. Re-run the push probe + runner-fleet-health label-vs-probe audit to confirm zero drift.
+
+
+  Gates: credential changes and service restarts on tony-macbook need Tony''s explicit same-session approval. Do
+  NOT push the deploy key anywhere but the macbook; never commit secrets. Rollback: remove the key/label, prose
+  stays script-only.
+
+
+  Done when: `git push --dry-run` succeeds from tony-macbook for the chaba checkout, push:chaba is declared+live,
+  and runner_fleet shows tony-macbook dispatch+script again.'
+action:
+  type: dispatch
+  repo: chaba
+ref: SYS-1871
+comms:
+- at: 2026-12-06 12:27
+  from: devin
+  text: card captured via board-api
