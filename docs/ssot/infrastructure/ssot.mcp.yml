@@ -79,6 +79,25 @@ fleet_observation:
       use a named-host list to restrict a server. Unknown scope values fail
       the producer instead of silently widening what counts as missing.
   finding_states: [open, carded, suppressed]
+  # Per-lane tool coverage (card nesttools-lane-coverage-metric,
+  # 2026-12-06): the consolidate pass compares every vocab.agent_lanes
+  # entry in ssot.tools.yml against its live surface and emits
+  # {declared, observed, coverage_pct, missing[]} per lane. A lane below
+  # floor_pct — or any declared-but-unobserved row — becomes an open
+  # finding (mcp-lane-<lane>-lane-coverage); 'not-installed' lanes are
+  # excluded from the floor. Observation sources: devin -> enabled
+  # servers in ~/.config/devin/mcp_config.json unioned over
+  # agent_lane_hosts; ada-voice/ada-dev/ada-voice-guest -> the production
+  # ada-voice checkout below; ada-ocb -> enabled ada-control in
+  # opencode.json + @mcp.tool defs in opencode/ada_mcp.py; antigravity ->
+  # `agy` probe (absent = not-installed); devnest/future carry no rows
+  # by design. ADA_VOICE_REPO overrides the checkout path for tests.
+  lane_coverage:
+    floor_pct: 90
+    ada_voice:
+      host: idc03
+      path: ~/CascadeProjects/ada-voice
+    antigravity_probe_hosts: [mn01, tony_omen, tony_dell, idc02, idc03]
   # Human-owned triage of stable finding IDs (open | carded | suppressed).
   # Producers read this map and annotate findings; they never write it.
   # `suppressed` requires a reason; `until` (YYYY-MM-DD) expires it.

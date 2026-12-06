@@ -87,3 +87,70 @@ def test_suppression_needs_reason_and_expires():
 def test_no_config_is_in_report_contract():
     from lib.report import STATUSES
     assert "no-config" in STATUSES
+
+
+# --- lane coverage (nesttools-lane-coverage-metric) -------------------------
+
+def test_norm_tool_name_unifies_key_styles():
+    assert mcp.norm_tool_name("ada-control") == "ada_control"
+    assert mcp.norm_tool_name("mcp-kornia") == mcp.norm_tool_name("mcp_kornia")
+    assert mcp.norm_tool_name("Docs-Trade") == "docs_trade"
+
+
+def test_surface_candidates_parses_joined_and_pathed_surfaces():
+    cands = mcp.surface_candidates("ada_a+ada_b")
+    assert cands == [("name", "ada_a"), ("name", "ada_b")]
+    cands = mcp.surface_candidates(
+        "host_status (staged drop integrations/ada-voice)")
+    assert cands == [("name", "host_status")]
+    cands = mcp.surface_candidates(
+        "scripts/board/host_status.py <host> (CLI) or HTTP")
+    assert cands == [("path", "scripts/board/host_status.py")]
+
+
+def test_row_verdict_observed_missing_no_surface():
+    row = {"name": "x", "agents": ["devin"],
+           "surfaces": {"devin": "mcp-gpu"}}
+    assert mcp._row_verdict(row, "devin", {"mcp_gpu"})[0] == "observed"
+    assert mcp._row_verdict(row, "devin", {"other"})[0] == "missing"
+    # lane in agents but no surfaces entry -> registry gap, not a miss
+    gap = {"name": "y", "agents": ["devin"], "surfaces": {}}
+    assert mcp._row_verdict(gap, "devin", {"mcp_gpu"})[0] == "no-surface"
+    # every '+'-joined part must be observed
+    both = {"name": "z", "agents": ["ada-ocb"],
+            "surfaces": {"ada-ocb": "ada_a+ada_b"}}
+    assert mcp._row_verdict(both, "ada-ocb", {"ada_a"})[0] == "missing"
+    assert mcp._row_verdict(both, "ada-ocb", {"ada_a", "ada_b"})[0] == "observed"
+
+
+def test_row_expected_exempts_disabled_status():
+    assert mcp._row_expected({"name": "a"})
+    assert mcp._row_expected({"name": "a", "status": "operational"})
+    assert not mcp._row_expected({"name": "a", "status": "disabled"})
+
+
+def test_ada_mcp_tool_names_reads_decorated_defs():
+    text = ('@mcp.tool()\ndef ada_plan(x: str) -> str:\n    ...\n'
+            'def helper():\n    pass\n'
+            '@mcp.tool()\nasync def ada_status() -> str:\n    ...\n')
+    assert mcp.ada_mcp_tool_names(text) == {"ada_plan", "ada_status"}
+
+
+def test_ada_voice_names_splits_builtin_guest_tools_d():
+    provider = '''
+CHABA_TOOLS = {"ada_remember"}
+CHABA_ALLOW = CHABA_TOOLS | {"get_home_state", "home_status"}
+CHABA_DECLARATIONS = [
+    {"name": "ada_remember", "description": "guest-scoped remember"},
+]
+def _builtin_declarations():
+    return [
+        {"name": "get_home_state", "description": "read home"},
+        {"name": "kanban", "description": "board tool"},
+    ]
+'''
+    manifest = "tools:\n  kanban:\n    module: kanban\n  voice_fx:\n    module: voice_fx\n"
+    builtin, guest, tools_d = mcp.ada_voice_names(provider, manifest)
+    assert {"get_home_state", "kanban"} <= builtin
+    assert {"ada_remember", "get_home_state", "home_status"} <= guest
+    assert tools_d == {"kanban", "voice_fx"}
