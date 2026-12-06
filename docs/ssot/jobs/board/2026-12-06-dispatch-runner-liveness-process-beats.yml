@@ -1,0 +1,85 @@
+job: dispatch-runner-liveness-stale-run-1-log-b5d53c
+title: Stagnation-gate heartbeat keys on live process logs, not run.log freshness
+date: 2026-12-06
+domain: board
+card: dispatch-runner-liveness-stale-run-1-log-b5d53c
+summary: >-
+  The only run.log-freshness consumer that can kill a runner was the
+  Jev stagnation gate: loop-gate.state_from_taskdir computed
+  heartbeat_age_s from taskdir artifact mtimes alone (run.*.log,
+  events.jsonl, transcript.json, exit_code, needs-input.txt,
+  answers.jsonl). A devin -p session prints narration only when the
+  agent emits a message, so run.<n>.log goes silent for minutes-to-an
+  hour during long tool calls while the session is alive — the
+  2026-12-06 MEM-1884 false-stale (run.1.log quiet ~16:01-16:58 +07,
+  the runner finished stage 5 and exited 0; a HALT verdict x2 strikes
+  would have SIGTERMed it mid-rollout). heartbeat_age_s now folds in
+  the freshest mtime of the task unit's devin CLI process logs
+  (~/.local/share/devin/cli/logs/devin_*_<pid>.log for the unit
+  cgroup's pids — the same signal merge-sweep's zombie probe
+  already trusts), with artifact vs process ages split out in
+  signals so the judge can still see a quiet run.log behind a live
+  process. merge-sweep needed no change: its stale_running flag and
+  zombie idle_s already key on active devin-task units and the same
+  CLI logs — verified against the MEM-1884 comms timeline (the
+  stale_running note fired at 17:00, after the unit really exited).
+changes:
+  - >-
+    scripts/jev/loop-gate.py — new _task_unit_pids(tid) lists active
+    devin-task-<tid>.service / -fuN.service units via systemctl
+    --user, reads each unit's ControlGroup cgroup.procs (same
+    technique as merge-sweep REMOTE_ZOMBIE_PROBE; empty on
+    non-systemd/launchd hosts or dead units), and _proc_log_beats()
+    takes the freshest devin_*_<pid>.log mtimes. state_from_taskdir
+    folds proc beats into heartbeat_age_s, returns None only when
+    BOTH artifact and process evidence are absent, reports
+    signals.artifact_age_s / proc_pids / proc_log_age_s alongside the
+    combined heartbeat, and watches run*.log (now also matching the
+    opencode lanes' run.log, previously missed by run.*.log).
+    build_questions() tells the judge heartbeat_age_s already includes
+    live process logs so a quiet run.log is not read as a dead runner.
+  - >-
+    scripts/board/runner-agent.py — _job_loop_state docstring updated
+    to name the process-liveness heartbeat (no behavior change; it
+    already delegates to state_from_taskdir).
+  - >-
+    tests/test_loop_gate.py — 2 new cases: a fresh proc log beats an
+    hour-stale run.*.log (heartbeat fresh, artifact_age_s exposed) and
+    a dead/absent unit falls back to artifact-only heartbeat exactly
+    as before.
+verified:
+  - >-
+    Live end-to-end on tony-dell inside this dispatch's own unit:
+    _task_unit_pids found 31 cgroup pids, _proc_log_beats returned 2
+    devin CLI logs 0.3s fresh, state_from_taskdir reported
+    heartbeat_age_s=0.3 with proc_pids=31.
+  - >-
+    MEM-1884 timeline replay: ~/.local/share/devin/cli/logs/
+    devin_20261206-145707_4030947.log wrote every minute 09:00-10:00
+    UTC (16:00-17:00 +07) — throughout the run.1.log silence — while
+    merge-sweep's stale_running comms landed only at 17:00 post-exit.
+    Under the old code heartbeat_age_s would have read ~30-57min
+    stale; under the new code it reads <60s.
+  - >-
+    python3 -m pytest tests/test_loop_gate.py -q -> 24 passed;
+    tests/board/test_runner_agent_gate.py -> 11 passed;
+    py_compile clean on both edited scripts.
+notes:
+  - >-
+    No runner heartbeat file was added: a wrapper-touched
+    .heartbeat would prove only that the unit's bash wrapper lives —
+    it would mask a hung devin child from merge-sweep's zombie
+    idle_s (which takes the max over taskdir files) and from the
+    gate. The devin CLI's own per-pid logs are strictly stronger
+    evidence (process alive AND logging) and need no new writer.
+  - >-
+    Residual exposure, unchanged and acceptable: a single API call
+    longer than ~15min could still gap the CLI log; the gate needs
+    GATE_HALT_STRIKES=2 consecutive halt verdicts at 900s cadence, and
+    the semantic `recent` lines still argue — same tolerance
+    merge-sweep's 60min zombie-idle flag already accepts (flag-only,
+    never kills).
+  - >-
+    Non-devin executors (opencode/profile lanes) have no
+    devin_*_<pid>.log — they degrade to the previous artifact-mtime
+    behavior, no worse than before.
