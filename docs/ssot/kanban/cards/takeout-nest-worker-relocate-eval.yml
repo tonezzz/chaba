@@ -1,7 +1,7 @@
 id: takeout-nest-worker-relocate-eval
 title: Evaluate relocating takeout-nest-worker off idc02
 column: doing
-updated: 2026-12-06 14:13
+updated: 2026-12-06 14:15
 brief: idc02 carries ~40 user services at load/core ~3.35 (gate 1.5). takeout-nest-worker is a stateless batch extraction
   worker — easiest real offload candidate to con01 (8c/23GB, load 0.64/core, cap now 3) or tony-dell.
 priority: medium
@@ -19,6 +19,8 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 14:15
 comms:
 - at: 2026-12-06 14:06
   from: chaba
@@ -73,6 +75,10 @@ comms:
     — consumer audit clean), but relocation already happened: transient workers live on all 5 hosts since 12-04.
     Recommend con01>tony-dell if single-host needed; best action is finishing codification after takeout-nest-future-import-hardening
     branch merges, then render-j'
+- at: 2026-12-06 14:15
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-140953-evaluate-read-only-first-then- no longer active on con01 but card
+    still says running — sweeping its branch'
 ref: OPS-1878
 claim:
   since: 2026-12-06 14:08
