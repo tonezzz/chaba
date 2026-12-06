@@ -1,7 +1,7 @@
 id: converge-digest-idc03
 title: Ansible converge digest — idc03 drift (--check --diff)
 column: review
-updated: 2026-12-05 07:50
+updated: 2026-12-06 08:05
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -38,3 +38,15 @@ comms:
     --limit idc03 -e mddb_ops_maintenance_apply=true\n- systemd-governance.yml: error — no DRIFT-AUDIT verdict and
     no check-diff\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/systemd-governance.yml
     --limit idc03 -e systemd_governance_a"
+- at: 2026-12-06 08:05
+  from: chaba
+  text: '[converge-check 2026-12-06 07:17] auto-apply results on idc03:
+
+    - auto-applied idc03-base.yml@idc03 — verified clean (copy)'
+- at: 2026-12-06 08:05
+  from: chaba
+  text: "[converge-check 2026-12-06 07:17] idc03 — 5 playbook(s) would change:\n- jevos-service.yml: error — no
+    DRIFT-AUDIT verdict and no check-diff\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/jevos-service.yml
+    --limit idc03 -e jevos_service_apply=true\n- mddb-ops-maintenance.yml: error — no DRIFT-AUDIT verdict and no
+    check-diff\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/mddb-ops-maintenance.yml
+    --limit idc03 -e mddb_ops_maintenance_apply=true\n- sys"
