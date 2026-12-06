@@ -1,0 +1,37 @@
+id: nesttools-door-display-vcast
+title: 'NestTools: vcast/display actuation bypasses doors — cast_to_screen, cctv_wall, gev_command, camera push,
+  percussion, yt'
+column: backlog
+updated: 2026-12-06 16:49
+brief: 'SEC-1901 audit: display/screen mutations (cast, CCTV wall, GEV workspace, camera-to-display push, percussion
+  layer, yt cast) go straight to vcast/input-bridge/gev services; only lane confirm gates apply. Reversible UI state
+  — door or blanket accepted-risk.'
+priority: low
+tags:
+- nesttools
+- security
+- vcast
+- display
+- ada-voice
+spec: 'Finding from docs/reports/nesttools-write-door-audit-2026-12-06.md (card nesttools-write-door-bypass-audit,
+  SEC-1901).
+
+
+  AFFECTED: media.cast_to_screen (CONTROL_TOOLS + CAPTURE_CONFIRMED), media.cctv_wall (CAPTURE_CONFIRMED), media.gev_command
+  (CONTROL_TOOLS), media.camera_snapshot (CAPTURE_CONFIRMED only when screen=/target= pushes to display — describe
+  path is read), media.percussion (owner_only, input-bridge tony-dell), media.yt (policy=read but action=cast mutates
+  the TV — registry mislabel, see nesttools-registry-drift-202612).
+
+
+  All are reversible display/UI state on owned screens — low blast radius, but they are remote mutations with no
+  service-layer check. A vcast write door is possible (vcast services are chaba-owned) but may be over-engineering
+  for reversible UI state.
+
+
+  DONE WHEN: each row is marked door-routed or accepted-risk (reversible display state, owner/confirmed gated in-lane)
+  in ssot.tools.yml notes.'
+ref: SEC-1912
+comms:
+- at: 2026-12-06 16:49
+  from: devin
+  text: card captured via board-api

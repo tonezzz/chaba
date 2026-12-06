@@ -1,0 +1,48 @@
+id: nesttools-door-ha-actuation
+title: 'NestTools: HA actuation writes bypass doors — control_entity/tv_action/speaker.enroll + devin mcp.ha_* providers'
+column: backlog
+updated: 2026-12-06 16:49
+brief: 'SEC-1901 audit: Home Assistant writes (entity control, TV commands, speaker->person binding) go straight
+  to HA REST with the backend''s long-lived token; per-entity/per-speaker policy lives only in-lane (acl_decision
+  resolver + confirm gates). Decide door vs accepted-risk.'
+priority: medium
+tags:
+- nesttools
+- security
+- ha
+- ada-voice
+- devin
+spec: 'Finding from docs/reports/nesttools-write-door-audit-2026-12-06.md (card nesttools-write-door-bypass-audit,
+  SEC-1901).
+
+
+  AFFECTED: ha.control_entity (CONTROL_TOOLS + _CONFIRM_RE + confirm_token + ACL control_allowed/acl_decision; guest
+  lane keeps light/media verbs), media.tv_action (HA rest_command.tv_action), speaker.enroll (writes HA person binding
+  + local voiceprint), devin providers mcp.ha_home / mcp.ha_mn_ha_dev / mcp.ha_michael (HA MCP servers — full entity/service
+  control, no per-tool policy), mcp.google_home_lan (device control adjacent).
+
+
+  CURRENT BOUNDARY: the in-lane acl_decision() resolver (control_policies domain lists + device-grants.json overlay
+  + per-bank allowed_tools; ada_ops action=acl_explain traces it) plus voice confirm gates. That IS a real authorization
+  layer — but it lives inside ada-voice; a new lane or a bypassed gate has nothing server-side. Devin-lane HA MCP
+  calls bypass the ACL entirely (devin = operator lane, but dispatch sessions share the config).
+
+
+  OPTIONS:
+
+  (a) HA write-proxy door (board-api /ha or dedicated service) that holds HA tokens and enforces per-identity entity
+  policy server-side — biggest lift, real boundary.
+
+  (b) Accepted-risk + documentation: declare acl_decision the HA policy boundary for voice lanes; restrict devin
+  mcp.ha_* allowlists to read tools or route mutations through a checked path.
+
+  (c) Per-lane HA tokens — authenticates the lane but gives NO per-entity/per-speaker policy; insufficient alone.
+
+
+  DONE WHEN: each HA-mutating surface has a recorded verdict (door / accepted-risk-with-reason / restricted-allowlist)
+  in ssot.tools.yml notes or a follow-on card.'
+ref: SEC-1910
+comms:
+- at: 2026-12-06 16:49
+  from: devin
+  text: card captured via board-api

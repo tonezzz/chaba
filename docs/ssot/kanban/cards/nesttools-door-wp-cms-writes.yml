@@ -1,0 +1,47 @@
+id: nesttools-door-wp-cms-writes
+title: 'NestTools: WP/CMS writes bypass the unified door — ada-voice holds wp-boards.env and writes WP REST directly'
+column: backlog
+updated: 2026-12-06 16:49
+brief: 'SEC-1901 audit finding: cms.publish_page/cms.edit (confirmed) and the read-declared WP mutators all write
+  WordPress via backend/wp_client + wp-boards.env ON the ada backends — the exact credential posture board-api was
+  built to eliminate. Route WP writes through a door.'
+priority: high
+tags:
+- nesttools
+- security
+- board-api
+- wp-boards
+- ada-voice
+spec: 'Finding from docs/reports/nesttools-write-door-audit-2026-12-06.md (card nesttools-write-door-bypass-audit,
+  SEC-1901).
+
+
+  EVIDENCE: integrations/ada-voice staged sources show tools.d modules (cpt_post.py, wp_update.py, wp_read.py) doing
+  `from backend import wp_client as wp` with WP_SITE_URL/WP_APP_USER/WP_APP_PASSWORD from wp-boards.env on the backend
+  host. cms_publish_page/cms_edit (realtime_provider builtins, CMS_WRITE_TOOLS + pending-confirm) write wp-boards
+  the same way. board-api owns /lesson /job /report /inbox /publish /wiki/* but has NO door for arbitrary WP posts/pages/CPT
+  records — so the voice CMS surface bypasses the unified mutation door entirely.
+
+
+  AFFECTED ROWS (ssot.tools.yml): cms.publish_page, cms.edit (policy=confirmed, lane-only); plus policy=read mutators
+  on the same path: cms.wp_post, cms.cpt_post, cms.chat_page, cms.place_report, cms.trip_calendar, places.lookup(public=),
+  the merged `wp` writer and `wp_update` (latter absent from registry — see nesttools-registry-drift-202612).
+
+
+  FIX DIRECTION (pick at design time):
+
+  (a) Extend board-api with a /cms or /wp door — member-persona posts, CPT records (expense/contact/reminder/asset/place/trip),
+  page publish/update — owning wp-boards.env server-side; agents never hold WP creds (same rule as /lesson). Then
+  migrate tools.d writers + cms_publish_page/cms_edit to call the door and strip wp-boards.env from ada backends.
+
+  (b) Interim: document accepted-risk — ada-voice is a service holding service creds like any backend; but this
+  contradicts the write-door doctrine and leaves member-facing WP writes gated only by lane UX.
+
+
+  DONE WHEN: every WP-mutating tool reaches WP through board-api (or an explicitly accepted-risk note per tool),
+  and no ada backend env carries WP_APP_PASSWORD.'
+ref: SEC-1909
+comms:
+- at: 2026-12-06 16:49
+  from: devin
+  text: card captured via board-api

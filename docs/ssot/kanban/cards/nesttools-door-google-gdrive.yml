@@ -1,0 +1,39 @@
+id: nesttools-door-google-gdrive
+title: 'NestTools: Google Calendar/Tasks + Drive writes bypass doors — cal.write, cal.tasks, docs.drive, docs.archive'
+column: backlog
+updated: 2026-12-06 16:49
+brief: 'SEC-1901 audit: calendar/tasks/gdrive mutations use OAuth tokens held on the ada backend; CALENDAR_WRITE_TOOLS/DRIVE_TOOLS
+  + confirm gates are in-lane only. No door exists for Google writes.'
+priority: low
+tags:
+- nesttools
+- security
+- google
+- gdrive
+- calendar
+- ada-voice
+spec: 'Finding from docs/reports/nesttools-write-door-audit-2026-12-06.md (card nesttools-write-door-bypass-audit,
+  SEC-1901).
+
+
+  AFFECTED: cal.write (calendar_write: create/delete/shift — CALENDAR_WRITE_TOOLS + confirmed + ADA_READ_ONLY honored
+  in-lane), cal.tasks (tasks add/done/move — same gate family), docs.drive (drive search/show/get/update — DRIVE_TOOLS
+  + DRIVE_CONFIRMED per-action, owner-tier), docs.archive (documents bank + gdrive archive/print leg — DOC_TOOLS
+  + DOC_CONFIRMED).
+
+
+  Google OAuth refresh tokens live on the ada backend hosts; writes go straight to Google APIs. Per-provider aggregation
+  (calendar_providers.py registry) is config, not policy enforcement.
+
+
+  OPTIONS: (a) google-api door service holding OAuth and enforcing write policy; (b) accepted-risk — Tony''s own
+  calendar/drive, owner-tier gated, low sensitivity vs HA/WP; (c) split: calendar/tasks accepted-risk, drive update
+  door-required.
+
+
+  DONE WHEN: each row has a recorded verdict.'
+ref: SEC-1913
+comms:
+- at: 2026-12-06 16:49
+  from: devin
+  text: card captured via board-api
