@@ -5783,39 +5783,80 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     was crontab "51 1,7,13,19 * * *" on idc02. acme.sh self-install cron;
     --cron is its documented idempotent renewal check. Cron entry removed
     after timer verified; backup on host.'
-- id: nest-scratch-gc-idc02
-  name: nest-worker scratch GC (idc02)
-  host: idc02
-  dispatch: systemd
-  every: 6h
-  timeout: 30m
-  cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-scratch-gc.py
-  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-scratch-gc.py'
-  note: 'OPS-1905 safety net — deletes ~/.cache/nest-worker/scratch-* dirs
-    older than 24h with no live process reference. The classify.py SIGTERM
-    fix stops new leaks; this GC catches in-flight old-code jobs, kill -9,
-    and regressions. Emergency sweep 2026-12-06 freed 13G here alone.'
-- id: nest-scratch-gc-con01
-  name: nest-worker scratch GC (con01)
+- id: nest-worker-gc
+  name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
   host: con01
   dispatch: systemd
-  every: 6h
+  on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
+  persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-scratch-gc.py
-  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-scratch-gc.py'
-  note: 'OPS-1905 safety net — see nest-scratch-gc-idc02.'
-- id: nest-scratch-gc-dell
-  name: nest-worker scratch GC (tony-dell)
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py
+  note: 'OPS-1805 / card nest-worker-cache-ttl-policy (2026-12-06). GC for
+    ~/.cache/nest-worker — two tiers, both gated on no-live-process
+    (/proc cmdline scan) + newest-mtime-in-tree older than TTL:
+    scratch-*/cls-* dirs (incl. cls-* leaked album dirs nested inside
+    scratch workdirs — the OPS-1905 classify.py timeout leak) at 24h,
+    all other job workspaces (bench models, HF prestages, takeout-*)
+    at 14d per card recommendation. Reports -> reports/nest-worker-gc/.
+    con01 dry-run 2026-12-06: would-free 58.2GiB (img-gen-bench 31G +
+    qwen3-8b-hf-prestage 28G), live cls-Archive correctly skipped.
+    6-hourly bounds leak accumulation (~13G per timed-out album).
+    Supersedes the nest-scratch-gc-* entries (OPS-1905 lane, same
+    rebase window): this script covers their scratch-* scope AND
+    nested cls-* leaks + 14d workspace tier, on 5 hosts not 3.
+    nest-scratch-gc.py left in repo; its units prune on next
+    render-jobs --install. Fleet-shared; no-ops where dir absent.'
+- id: nest-worker-gc
+  name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
+  host: idc02
+  dispatch: systemd
+  on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py
+  note: 'OPS-1805 / card nest-worker-cache-ttl-policy (2026-12-06) —
+    see con01 entry for full spec; fleet-shared identical unit.'
+- id: nest-worker-gc
+  name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py
+  note: 'OPS-1805 / card nest-worker-cache-ttl-policy (2026-12-06) —
+    see con01 entry for full spec; fleet-shared identical unit.'
+- id: nest-worker-gc
+  name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
   host: tony_dell
   dispatch: systemd
-  every: 6h
+  on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
+  persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-scratch-gc.py
-  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-scratch-gc.py'
-  note: 'OPS-1905 safety net — see nest-scratch-gc-idc02.'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py
+  note: 'OPS-1805 / card nest-worker-cache-ttl-policy (2026-12-06) —
+    see con01 entry for full spec; fleet-shared identical unit.'
+- id: nest-worker-gc
+  name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py
+  note: 'OPS-1805 / card nest-worker-cache-ttl-policy (2026-12-06) —
+    see con01 entry for full spec; fleet-shared identical unit. omen
+    nest-worker = 113G (2026-12-06) — second-biggest after con01.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
