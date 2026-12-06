@@ -1,0 +1,46 @@
+id: nesttools-lane-identity-contract
+title: NestTools lane-identity contract — one-page spec for how each lane asserts session identity to doors
+column: backlog
+updated: 2026-12-06 17:26
+brief: 'PREREQUISITE for OPS-1891 generators: lanes assert identity differently today (voice speaker_id/secondary_allowed,
+  dispatch runner, agy account, opencode session, devin session). Define the contract NOW so generators bake it
+  once — SEC-1901 (write-door bypass audit, done) has the findings to start from.'
+priority: high
+tags:
+- nesttools
+- design
+- security
+spec: 'Why now: OPS-1891 gen-tool-surfaces.py will generate per-lane surface configs including how identity/policy
+  context reaches doors. If the contract isn''t decided first, generators bake whatever exists and every surface
+  regenerates later. SEC-1901 (nesttools-write-door-bypass-audit, merged 9d560545) produced the enforcement-point
+  table — start from its findings.
+
+
+  Deliverable: docs/kb/lane-identity-contract.md — one page, decision-ready:
+
+  1. Identity classes per lane: ada-voice (speaker_id -> owner/secondary/guest via voiceprint+ACL), ada-voice-guest
+  (CHABA_ALLOW allowlist, no identity), ada-dev (dev instance, same code), ada-ocb (opencode session — what identity
+  does it assert today?), devin (dispatch runner identity — card claim context? machine identity?), antigravity
+  (agy account — consumer Google login, no fleet identity), devnest executors (lane-scoped: kk_mac_local bounded,
+  nlm_batch artifact-only, paid_frontier via devin/opencode executor).
+
+  2. What each door needs: board-api doors currently check confirmed/identity how? Read board-api.py auth path +
+  tool_runner gates + ada_mcp gates and document the ACTUAL assertion mechanism per lane today (not the ideal).
+
+  3. The contract proposal: minimal viable — e.g. X-Actor/Lane headers or signed session tokens doors can verify;
+  which lanes get owner-tier, which max out at secondary, which are read-only-by-construction. Explicitly mark what
+  CANNOT be asserted (agy consumer account -> treat as secondary/anonymous).
+
+  4. Open questions listed, not guessed: e.g. can opencode sessions carry a per-card claim token? does board-api
+  already accept any actor header?
+
+  5. Link from docs/kb/agent-tool-federation.md + comment on OPS-1891 when done.
+
+
+  DONE WHEN: the doc exists, every agent_lanes vocab entry has an identity class + assertion mechanism (or ''none
+  — read-only''), and OPS-1891 has a comms pointer to it.'
+ref: SEC-1926
+comms:
+- at: 2026-12-06 17:26
+  from: tony
+  text: card captured via board-api
