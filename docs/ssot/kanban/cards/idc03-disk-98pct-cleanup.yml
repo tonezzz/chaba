@@ -1,7 +1,7 @@
 id: idc03-disk-98pct-cleanup
 title: idc03 / at 98% (7.3G free of 290G) — container storage + journal pressure
-column: backlog
-updated: 2026-12-06 11:36
+column: done
+updated: 2026-12-06 16:35
 brief: '2026-12-06: df shows / 98% used, 7.3G avail. Contributes to fuse-overlayfs D-state wedges (litellm container
   twice today) and general I/O pressure. Likely podman overlay growth + journal + mddb data.'
 priority: medium
@@ -15,3 +15,16 @@ comms:
 - at: 2026-12-06 11:36
   from: tony
   text: card captured via board-api
+- at: 2026-12-06 16:35
+  from: devin
+  text: 'RESOLVED 2026-12-06 ~16:45 +07. / now 65% (104G free, was 98%/7.3G at filing). Causes found: (1) Google
+    Photos Archive classify job (cls-Archive, nest-worker) leaked 4 stale 13G scratch dirs — classify.py rmtree(ignore_errors=True)
+    silently failed under disk pressure; job still running on cls-u5ob_odu past its 6h timeout. (2) mddb-ops compaction
+    rollback files (user MEM-1868 gates now cap retention at newest 1). Deleted the 4 stale dirs with Tony approval
+    (~52G). FOLLOW-UP worth carding: classif'
+- at: 2026-12-06 16:35
+  from: tony
+  text: moved backlog -> done
+action:
+  status: done
+claim: {}
