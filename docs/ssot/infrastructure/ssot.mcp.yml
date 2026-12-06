@@ -537,12 +537,15 @@ servers:
     name: Colab Pack Control Plane
     description: Submit/status/result and managed-session queue control for an already-started consumer Colab T4; no runtime provisioning
     implementation: python3 /home/tony/CascadeProjects/chaba/mcp-servers/mcp-colab/server.py
-    wrapper: none
+    wrapper: mcp-single-instance.sh
     pattern: mcp-colab/server.py
     filter: none
-    single_instance: false
+    single_instance: true
     status: operational
     scope: agent-lanes
+    per_host:
+      tony_dell:
+        implementation: python3 /home/tony/CascadeProjects/chaba-tony-dell/mcp-servers/mcp-colab/server.py
     config_files:
     - devin: true
     - windsurf: false
@@ -552,22 +555,33 @@ servers:
       controls only managed Drive sessions and cannot enumerate uninstrumented account
       sessions. No Colab Enterprise/GCP runtime provisioning.
 
+      Wrapper/pattern verified against live config 2026-12-06 (both agent-lane
+      hosts run mcp-single-instance.sh + pattern mcp-colab/server.py). Live
+      tony-dell points at the chaba-tony-dell mirror path — per_host override
+      codifies that; the base path is the exec checkout used on tony-omen.
+      server.py itself is repo code, kept current by chaba-repo-sync.
+
       '
   colab-mcp:
     name: Colab MCP (official, kernel-level)
     description: Google's official Colab MCP - kernel-level access; complements the chaba mcp-colab fleet/queue control plane (OPS-0808)
-    implementation: /home/tony/.local/venvs/colab-test/bin/uvx
-    wrapper: none
-    args:
-    - git+https://github.com/googlecolab/colab-mcp
+    implementation: /home/tony/.local/venvs/colab-test/bin/uvx git+https://github.com/googlecolab/colab-mcp
+    wrapper: run-colab-mcp.sh
     filter: none
-    single_instance: false
+    single_instance: true
     status: operational
     scope: [tony_omen]
     config_files:
     - devin: true
     - windsurf: false
-    notes: 'Declared 2026-11-20 from live config; omen only (dell/macbook use the separate chaba mcp-colab).'
+    notes: 'Declared 2026-11-20 from live config; omen only (dell/macbook use the separate chaba mcp-colab).
+      2026-12-06: delivery moved under ansible-assisted convergence (card
+      nesttools-ansible-converge) — run-colab-mcp.sh lives in
+      ansible/files/mcp-scripts/ and is deployed by deploy-mcp-scripts.yml
+      (tony-omen matrix). The wrapper execs the colab-test venv uvx with the
+      same git+ URL the live config used; COLAB_MCP_UVX overrides the path.
+      Live omen mcp_config.json still invokes uvx directly — it converges
+      to the wrapper form on the next generate-mcp-config.py run.'
   context7:
     name: Context7 Documentation
     description: Up-to-date library/framework/SDK/API documentation (official remote MCP)
