@@ -1,7 +1,7 @@
 id: legacy-cron-jobs-audit
 title: 'legacy cron stragglers: dell beacon+adobe-stock, omen 5 jobs, con01 staticroute — verify live vs superseded'
 column: doing
-updated: 2026-12-06 14:01
+updated: 2026-12-06 14:05
 brief: Phase-3 audit found unmanaged cron entries on 3 hosts. Each needs a keep/codify/retire verdict.
 priority: medium
 tags:
@@ -51,6 +51,13 @@ comms:
     DONE — earlyoom live on idc03 via repo-declared config. ; [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27
     16:50 +07 (read-only, c; [adhoc-timer-fleet-codify] primer injected 8 lesson(s): [runner-auto-con01] ANSI; [ansible-worktree-audit-alert]
     RE-AUDIT 2026-11-27 ~15:20 (id'
+- at: 2026-12-06 14:05
+  from: devin
+  text: 'audit in progress — live state verified: dell tony-dell.sh beacon POSTs to chaba.h3 /api/report which now
+    404s (static-only Plesk; fleet device-telemetry beacon live on dell instead) => dead, retire. dell adobe-stock
+    lane-watcher+inbox-processor live but cron-only (picker-server systemd unit active) => codify to ssot.jobs.yml.
+    omen 5 cron entries already ansible-declared in tony-omen-services.yml; snap-boot-verify script self-removed
+    after OPS-1323 PASS 2026-12-01 => dead entry, retire from play'
 action:
   type: dispatch
   status: running
