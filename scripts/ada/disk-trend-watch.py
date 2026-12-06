@@ -499,9 +499,13 @@ def upsert_alert_card(path: Path, host: str, mount: str, state: str,
         else "medium",
         "note": reason + (" " + note_extra if note_extra else ""),
         "help": ("Free space or slow the growth — check the top growers in "
-                 "reports/disk-trend/disk-trend.yml. tony-dell playbook "
-                 "(2026-10-05): mddb backups, pip/go caches, journalctl "
-                 "--vacuum-size, ~/.cache/yt-live-media LRU is 8GiB."),
+                 "reports/disk-trend/disk-trend.yml. Responder loop "
+                 "(OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit "
+                 "<host> for the whale-hunt report, 2) disk-remediate.yml "
+                 "--check then -e disk_remediate_apply=true for rebuildable "
+                 "caches (uv/pip/journal/Chrome-SW/devin sessions.db), "
+                 "3) archive-offload.yml for archival candidates "
+                 "(rclone copy -> check -> delete, approval-gated)."),
         "updated": opened,
     })
     if path.exists() and card == load_card(path):
