@@ -36,6 +36,7 @@ edges:
     kind: tailscale-serve          # tailnet TLS edge in front of the web caddy
     mounts:
       /: http://127.0.0.1:80                      # web container (all /apps/* routes)
+      ":8443": http://127.0.0.1:3000              # openchamber web (ada-ocb iframe lane; was live-but-undeclared until OPS-1929 wipe-restore 2026-12-06)
       ":8446": http://127.0.0.1:9091              # authelia portal (forward-auth SSO pilot, card authelia-totp-sso-pilot)
       # Retired (OPS-0754, 2026-10-20 — serve config was wiped; census found
       # nothing local left to proxy):
