@@ -37,6 +37,7 @@ import datetime
 import importlib.util
 import json
 import os
+import re
 import sys
 import urllib.request
 from pathlib import Path
@@ -65,6 +66,8 @@ DISPATCH_DIR = Path(
 WINDOW_H = 24
 MAX_LINES = 9          # voice/SMS-length contract, incl. [tag] + link
 TOP_N = 3              # items named per section
+GOLD_TOPIC = "Gold-Morning-Review"
+GOLD_SLUG = "lesson-733a046818c1"  # fallback if topic lookup misses
 
 _LOCAL = datetime.datetime.now().astimezone().tzinfo
 
@@ -106,9 +109,43 @@ def education_due() -> dict:
         due, _up = mod.bucket_rows(
             rows, datetime.date.today().isoformat())
         return {"count": len(due),
-                "topics": [r["topic"] for r in due[:TOP_N]]}
+                "topics": [r["topic"] for r in due[:TOP_N]],
+                "_rows": rows}
     except Exception as e:
         return {"error": str(e)[:80]}
+
+
+def gold_status(rows: list | None) -> dict | None:
+    """One-line gold brief parsed from the Education:Gold-Morning-Review
+    lesson wikitext (OPS-1858). Returns None on any failure — the line
+    is supplementary and never blocks the brief."""
+    try:
+        slug = GOLD_SLUG
+        for r in rows or []:
+            if r.get("topic") == GOLD_TOPIC and r.get("slug"):
+                slug = r["slug"]
+                break
+        req = urllib.request.Request(
+            f"{API_BASE}/lesson",
+            data=json.dumps({"op": "get", "source": "wiki",
+                             "slug": slug}).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            d = json.load(r)
+        c = d.get("content") or ""
+        bias = re.search(r"'''Bias:\s*(.*?)'''", c)
+        spot = re.search(r"baht-gold spot:\s*'''฿([\d,]+)/BG'''", c)
+        floor = re.search(r"GATA floor ฿[\d,]+\s*\(([^)]+)\)", c)
+        pnl = re.search(r"recent-3 P&amp;L @ spot:\s*'''\$?"
+                        r"([+\-]?[\d,]+)'''", c)
+        if not (bias and spot):
+            return None
+        return {"bias": bias.group(1).strip(),
+                "spot": spot.group(1),
+                "floor": floor.group(1).strip() if floor else "",
+                "pnl": pnl.group(1) if pnl else ""}
+    except Exception:
+        return None
 
 
 def load_cards() -> list[dict]:
@@ -206,7 +243,7 @@ def health_flags() -> list[str]:
 # ---------------------------------------------------------------- render
 
 def render(edu: dict, reqs: list, outcomes: dict,
-           flags: list[str]) -> str:
+           flags: list[str], gold: dict | None = None) -> str:
     today = datetime.date.today().strftime("%a %Y-%m-%d")
     lines = [f"[ada] morning brief — {today}"]
 
@@ -233,6 +270,14 @@ def render(edu: dict, reqs: list, outcomes: dict,
         first = f[0][:45]
         line += f" — {first}" + (f" +{len(f) - 1}" if len(f) > 1 else "")
     lines.append(line)
+
+    if gold:
+        g = f"Gold: {gold['bias']} · ฿{gold['spot']}/BG"
+        if gold["floor"]:
+            g += f" ({gold['floor']} vs floor)"
+        if gold["pnl"]:
+            g += f" · P&L {gold['pnl']}"
+        lines.append(g[:120])
 
     if flags:
         lines.append("Health: " + "; ".join(flags[:TOP_N]))
@@ -280,8 +325,9 @@ def main() -> int:
         print(f"warn: card sources failed ({e})", file=sys.stderr)
         reqs, outcomes = [], {"done": [], "failed": []}
     flags = health_flags()
+    gold = gold_status(edu.get("_rows") if isinstance(edu, dict) else None)
 
-    text = render(edu, reqs, outcomes, flags)
+    text = render(edu, reqs, outcomes, flags, gold)
     if a.print_only:
         print(f"--- -> {SEND_URL} ---\n{text}")
         return 0
