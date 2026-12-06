@@ -1,7 +1,7 @@
 id: takeout-nest-future-import-hardening
 title: Takeout-nest future-import hardening — stage-packs, catalog, dedup, durable workers
 column: review
-updated: 2026-12-06 12:45
+updated: 2026-12-06 14:13
 brief: 'Make the takeout-nest pipeline repeatable for future Google Photos Takeout exports: auto-stage packs for
   new zips, build the SQLite catalog as dedup ledger, add hash-skip to extraction, and declare permanent nest workers
   in SSOT.'
@@ -136,6 +136,13 @@ comms:
   from: chaba
   text: 'merge-sweep: no session/worktree found for devin-task-20261206-112009-fo on mn01 — if the work was never
     pushed it may be gone'
+- at: 2026-12-06 14:13
+  from: devin
+  text: 'From takeout-nest-worker-relocate-eval (OPS-1878): your 5x takeout-nest-pack-worker ssot.jobs.yml entries
+    are the ONLY codification of the live transient takeout-nest-worker.service loops running on idc02/idc03/con01/tony-dell/tony-omen
+    since 2026-12-04 — merging this branch unblocks render-jobs --install + transient-loop retirement fleet-wide.
+    Caveat found during eval: pack needs.disk_gb understates real scratch — cls-Archive declares 12G but each attempt
+    materializes ~13G and 4 concurrent atte'
 action:
   type: dispatch
   status: done
