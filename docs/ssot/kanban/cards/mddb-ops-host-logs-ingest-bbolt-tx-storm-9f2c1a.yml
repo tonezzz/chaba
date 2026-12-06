@@ -1,7 +1,7 @@
 id: mddb-ops-host-logs-ingest-bbolt-tx-storm-9f2c1a
 title: 'mddb-ops: host-logs ingest tx-storm congests bbolt write path (31G file, 87% CPU)'
 column: doing
-updated: 2026-12-06 19:43
+updated: 2026-12-06 19:58
 priority: high
 spec: 'DIAGNOSIS (2026-12-06 dig, verified live): mddb-ops :11026 bbolt DB is 31.2GB and growing ~6-17G/day. NOT
   a leak — a write-path congestion event.
@@ -102,6 +102,13 @@ comms:
     FINAL: fix verified live fleet-wide. Al; [mddb-ops-host-logs-400k-expired-docs-del-e01433] primer injected 8
     lesson(s): b; [runner-fleet-health-host-regex-gap] [triage] Live evidence 2026-11-25: health.f; [mddb-ops-host-logs-retention]
     picked up. live state: mddb-op'
+- at: 2026-12-06 19:58
+  from: devin
+  text: 'dig-verify done. Live post-compact state healthy: DB 3.6G (was 31G), mddb-ops CPU 3%, write tx ~3-6/s (storm
+    147/s was congestion-amplified, not steady ingest ~2-4/s), /v1/search host-logs 3.1s, /home 125G free. NEW BUG
+    FOUND+FIXED: prune-old-docs.service renders TimeoutStartSec=300 (no timeout field in ssot.jobs.yml) — every
+    recorded run SIGTERMed at 5min, retention sweep has NEVER completed since codification; that is why host-logs
+    sits at 255k docs. Fix: timeout 3h in ssot.jobs.yml + sweep_bu'
 action:
   type: dispatch
   status: running
