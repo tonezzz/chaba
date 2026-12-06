@@ -1,0 +1,32 @@
+id: srch-023-checkpoint-coverage-flat-quanti-7c6707
+title: 'SRCH-023 checkpoint coverage: flat,quantized banks get no .ann benefit — decide accept vs enable persistable
+  algos'
+column: backlog
+updated: 2026-12-06 19:50
+priority: low
+tags:
+- mddb
+- vector-index
+- decision
+spec: 'Verified 2026-12-06 (card verify-mddb-2-19-14-vector-index-disk-ch-b90655, job doc docs/ssot/jobs/mddb/2026-12-06-vector-index-checkpoint-verify.yml):
+  v2.19.14-mem1904 vector-index checkpoints work — idc02 embed has /app/data/mddb.db.ann/ (22 files, 116.9MB) and
+  its 19:36 boot read ~20 collections from checkpoint at 51-282ms each. BUT only idc02 embed benefits: it is the
+  ONLY bank without MDDB_VECTOR_ALGORITHMS=flat,quantized. idc03 leader :11023, cms :11027, ops :11026 and con01
+  follower all restrict to flat,quantized — neither searcher implements vec.Persistable (upstream design: flat/binary
+  indexes ARE their vectors), so annStamp()==0 and the checkpoint writer skips/removes every collection. Zero .ann
+  artifacts on those banks, confirmed in code + on disk ~25min after index load.
+
+
+  Impact assessment: leader index rebuild was ~40s (266k docs/65 cols), cms ~10s (17.7k) — the ~35-45min restart
+  figure from earlier was embedding catch-up, not index build. So the coverage gap costs little today; it matters
+  only if restart downtime grows or algorithms are re-enabled.
+
+
+  Options: (a) ACCEPT — document that SRCH-023 payoff is embed-lane-only under current config; (b) enable hnsw (Persistable,
+  no k-means training) on leader/cms to gain checkpoint coverage at RAM/build cost; (c) request upstream make QuantizedVectorIndex
+  Persistable — bigger win since quantized is the disk-only path we actually use.'
+ref: MEM-2025
+comms:
+- at: 2026-12-06 19:50
+  from: tony
+  text: card captured via board-api

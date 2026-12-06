@@ -1,7 +1,7 @@
 id: verify-mddb-2-19-14-vector-index-disk-ch-b90655
 title: verify mddb 2.19.14 vector-index disk checkpoints (.ann) actually land
 column: doing
-updated: 2026-12-06 19:41
+updated: 2026-12-06 19:50
 priority: high
 tags:
 - mddb
@@ -63,6 +63,13 @@ comms:
 - at: 2026-12-06 19:41
   from: devin
   text: 'dispatch started on con01: checking .ann checkpoints on idc03 leader + idc02 embed'
+- at: 2026-12-06 19:50
+  from: devin
+  text: 'DONE — checkpoints verified working, coverage gap carded as MEM-2025. Findings: (1) real path is /app/data/mddb.db.ann/
+    not /app/data/.ann — spec path was wrong. (2) idc02 embed: 22 .ann files 116.9MB; 19:36 boot read ~20 collections
+    from checkpoint at 51-282ms each = SRCH-023 payoff proven live (3 collections self-healed: partial/missing ->
+    rebuilt). (3) idc03 leader/cms/ops + con01 follower: ZERO .ann — structural, not a bug: MDDB_VECTOR_ALGORITHMS=flat,quantized
+    leaves no Persistable searcher'
 action:
   type: dispatch
   status: running
