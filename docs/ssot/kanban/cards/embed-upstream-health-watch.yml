@@ -1,7 +1,7 @@
 id: embed-upstream-health-watch
 title: Embed upstream health watch — per-upstream wins/flatline + nvidia driver drift alerts
 column: review
-updated: 2026-12-06 15:14
+updated: 2026-12-06 15:15
 brief: Pool shim /health exposes per-upstream wins/last_ms/consec/dead but nothing alerts when a primary upstream
   silently stops winning (omen GPU was dead for days via driver mismatch — embed pool degraded invisibly until queues
   hit crit). mddb-embed-probe watches queue depth only, not per-upstream contribution.
@@ -26,6 +26,8 @@ action:
     | devin-task-20261206-150156-two-checks-both-read-only-prob.service: Consumed 2min 5.173s CPU time, 159.9M memory
     peak, 0B memory swap peak.'
   verified: false
+  sweep:
+    stale_running: 2026-12-06 15:15
 comms:
 - at: 2026-12-06 14:58
   from: chaba
@@ -97,6 +99,10 @@ comms:
 - at: 2026-12-06 15:14
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 15:15
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-150156-two-checks-both-read-only-prob no longer active on con01 but card
+    still says running — sweeping its branch'
 ref: MEM-1887
 claim:
   since: 2026-12-06 15:00
