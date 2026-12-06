@@ -5463,7 +5463,11 @@ jobs:
   timeout: infinity
   exec: '%h/mddb-backup.sh'
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Same id
-    as the idc03 job — idc02 backs up its own mddb instance.'
+    as the idc03 job — idc02 backs up its own mddb instances
+    (mddb-ops:11025 + mddb-embed:11028). 2026-12-06 (MEM-1919): canonical
+    script now stacks/idc02/mddb-backup/mddb-backup.sh — embed leg takes
+    the staged .tmp + host-side gzip -t when the in-container verify
+    stalls on the ~13G HDD DB; filecopy fallback capped at 2G.'
 
 - id: ada-standby-sync
   name: Daily ada-pi standby refresh on mn01 (03:15, 15min before canary)
