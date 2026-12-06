@@ -1,7 +1,7 @@
 id: litellm-liveliness-watchdog
 title: LiteLLM liveliness watchdog — :4000 wedge went silent >1h (OPS-1808)
-column: review
-updated: 2026-12-06 11:06
+column: backlog
+updated: 2026-12-06 12:41
 brief: 'OPS-1808: litellm gateway on idc03 accepted TCP but served zero requests for ~65min; detected only when
   embed-lane-news timed out. A 5-min /health/liveliness probe timer would catch this class immediately.'
 priority: medium
@@ -171,19 +171,19 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=0 dur=92s git=b5fcb3567b1
     host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-06 12:41
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
-  attempts: 2
-  result: 'exit=0 covered or repeated. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261205-161822-add-a-small-timer-job-ssot-job/transcript.json
-    | devin-task-20261205-161822-add-a-small-timer-job-ssot-job.service: Consumed 22.042s CPU time.'
+  attempts: 0
   last_failure: 'exit=137 sk-20261205-155825-add-a-small-timer-job-ssot-job.service: Failed with result ''exit-code''.
     | devin-task-20261205-155825-add-a-small-timer-job-ssot-job.service: Consumed 15.887s CPU time over 8min 37.871s
     wall clock time, 354.2M memory peak.'
-  runner: con01
   sweep:
     stale_running: 2026-12-05 16:18
     no_repo: 2026-12-05 16:18
@@ -208,4 +208,3 @@ requests:
   escalated_at: 2026-12-06 04:31
   answer: proceed
 review_kind: verify
-awaiting_action: true
