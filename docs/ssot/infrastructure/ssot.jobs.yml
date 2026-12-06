@@ -5199,6 +5199,63 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.'
     gdrive: rclone remote and ssh self-access, both already on
     tony-dell. Disable by removing this entry or systemctl --user stop
     search-index-audit.timer.'
+- id: findings-sync
+  name: Info-find findings sync — ship session caches to gdrive (OPS-1843)
+  host: macbook
+  dispatch: systemd
+  on_calendar: '*-*-* 05:40:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/search/findings-sync.sh
+  condition_path: '%h/CascadeProjects/chaba/scripts/search/findings-sync.sh'
+  note: 'OPS-1843 phase C — rclone-copies this host''s
+    ~/.cache/devin/info-find/**/sessions/*/{audit.ndjson,*.json} to
+    gdrive:search-index/findings/<host>/ (structure preserved,
+    incremental). No-ops when the cache dir is absent; local TTL GC is
+    opt-in via --gc-days and NOT used here — findings are durable by
+    design. One entry per session-capable host; add hosts as Devin
+    sessions land on them.'
+- id: findings-sync
+  name: Info-find findings sync — ship session caches to gdrive (OPS-1843)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 05:40:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/search/findings-sync.sh
+  condition_path: '%h/CascadeProjects/chaba/scripts/search/findings-sync.sh'
+  note: 'OPS-1843 phase C — see macbook entry. tony-dell runs headless
+    dispatches, so its info-find cache is the highest-volume source.'
+- id: findings-sync
+  name: Info-find findings sync — ship session caches to gdrive (OPS-1843)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 05:40:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/search/findings-sync.sh
+  condition_path: '%h/CascadeProjects/chaba/scripts/search/findings-sync.sh'
+  note: 'OPS-1843 phase C — see macbook entry.'
+- id: findings-sync
+  name: Info-find findings sync — ship session caches to gdrive (OPS-1843)
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 05:40:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/search/findings-sync.sh
+  condition_path: '%h/CascadeProjects/chaba/scripts/search/findings-sync.sh'
+  note: 'OPS-1843 phase C — see macbook entry.'
+- id: findings-sync
+  name: Info-find findings sync — ship session caches to gdrive (OPS-1843)
+  host: mn01
+  dispatch: systemd
+  on_calendar: '*-*-* 05:40:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/search/findings-sync.sh
+  condition_path: '%h/CascadeProjects/chaba/scripts/search/findings-sync.sh'
+  note: 'OPS-1843 phase C — see macbook entry.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
