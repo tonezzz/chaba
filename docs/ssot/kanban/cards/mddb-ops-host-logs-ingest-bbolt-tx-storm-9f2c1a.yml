@@ -1,7 +1,7 @@
 id: mddb-ops-host-logs-ingest-bbolt-tx-storm-9f2c1a
 title: 'mddb-ops: host-logs ingest tx-storm congests bbolt write path (31G file, 87% CPU)'
 column: doing
-updated: 2026-12-06 19:42
+updated: 2026-12-06 19:43
 priority: high
 spec: 'DIAGNOSIS (2026-12-06 dig, verified live): mddb-ops :11026 bbolt DB is 31.2GB and growing ~6-17G/day. NOT
   a leak — a write-path congestion event.
@@ -92,6 +92,16 @@ comms:
 - at: 2026-12-06 19:42
   from: mn01
   text: claimed
+- at: 2026-12-06 19:43
+  from: chaba
+  text: started devin-task-20261206-194339-diagnosis-2026-12-06-dig-verif on mn01 (dispatch executor=devin)
+- at: 2026-12-06 19:43
+  from: chaba
+  text: 'primer injected 8 lesson(s): mddb deleteWhere re-evaluates the meta filter over the WHOLE collection per
+    call; bbolt files never shrink on delete — retention (truncate/maxRevisions/deleteWher; [log-shipper-mddb-heartbeat-timeout-fix]
+    FINAL: fix verified live fleet-wide. Al; [mddb-ops-host-logs-400k-expired-docs-del-e01433] primer injected 8
+    lesson(s): b; [runner-fleet-health-host-regex-gap] [triage] Live evidence 2026-11-25: health.f; [mddb-ops-host-logs-retention]
+    picked up. live state: mddb-op'
 action:
   type: dispatch
   status: running
