@@ -1,7 +1,7 @@
 id: mddb-ops-host-logs-ingest-bbolt-tx-storm-9f2c1a
 title: 'mddb-ops: host-logs ingest tx-storm congests bbolt write path (31G file, 87% CPU)'
-column: doing
-updated: 2026-12-06 19:58
+column: review
+updated: 2026-12-06 20:00
 priority: high
 spec: 'DIAGNOSIS (2026-12-06 dig, verified live): mddb-ops :11026 bbolt DB is 31.2GB and growing ~6-17G/day. NOT
   a leak — a write-path congestion event.
@@ -113,15 +113,34 @@ comms:
   from: devin
   text: 'raised request mem-1855-options-b-c-need-your-pick-dig-83212e: MEM-1855 options B/C need your pick (dig-verify
     complete, safe fixes already committed): (1) INGEST RATE — steady state '
+- at: 2026-12-06 20:00
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261206-194339-diagnosis-2026-12-06-dig-verif/transcript.json
+    | devin-task-20261206-1'
+- at: 2026-12-06 20:00
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 20:00
+  from: chaba
+  text: pushed dispatch/20261206-194339-diagnosis-2026-12-06-dig-verif to origin
+- at: 2026-12-06 20:00
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-06 20:00
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: mn01
   repo: chaba
   attempts: 1
+  result: 'exit=0 share/devin-dispatch/tasks/20261206-194339-diagnosis-2026-12-06-dig-verif/transcript.json | devin-task-20261206-194339-diagnosis-2026-12-06-dig-verif.service:
+    Consumed 33.603s CPU time over 15min 30.429s wall clock time, 354.1M memory peak.'
+  verified: false
 claim:
   since: 2026-12-06 19:42
 requests:
@@ -141,3 +160,4 @@ requests:
   options:
   - proceed
   - hold
+review_kind: verify
