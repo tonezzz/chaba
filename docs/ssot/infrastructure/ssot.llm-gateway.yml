@@ -1,10 +1,16 @@
-title: LLM Gateway (LiteLLM on idc03)
+title: LLM Gateway (LiteLLM on idc02, edge-forwarded via idc03)
 subtitle: Single API point for all LLM calls — job-class routing, ordered fallbacks, virtual keys, spend ledger
 icon: "\U0001f9e1"
 version: 1
 card: llm-gateway-litellm
 status: deployed
 deployed: "2026-10-11"
+host_note: >-
+  Backend moved idc03 -> idc02 2026-12-06 (MEM-1879 — idc03 memory
+  overcommit OOM-killed the proxy). Consumers still hit
+  100.102.134.91:4000 unchanged: litellm-fwd.socket on idc03 proxyds to
+  idc02 100.123.163.11:4000. Rollback = disable litellm-fwd.socket +
+  enable the idc03 stack (stacks/idc03/litellm/, OPS-1931 playbook).
 
 endpoint:
   base: http://100.102.134.91:4000
@@ -12,7 +18,9 @@ endpoint:
   gemini_native: http://100.102.134.91:4000/v1beta   # routed endpoint — model aliasing + fallbacks apply
   gemini_passthrough: http://100.102.134.91:4000/gemini # provider-native forward, still spend-logged
   admin_ui: http://100.102.134.91:4000/ui
-  bind: tailnet-only (host net, --host 100.102.134.91); idc03 public IP never serves :4000
+  bind: >-
+    tailnet-only. Gateway binds idc02 host net --host 100.123.163.11:4000;
+    consumer surface stays idc03 :4000 via litellm-fwd proxyd.
 
 auth:
   master_key: "~/.config/secrets/litellm.env (LITELLM_MASTER_KEY) — admin only, never in client env"
@@ -128,9 +136,10 @@ providers:
   openrouter: "openrouter/<id> via OPENROUTER_API_KEY (weekly-rotated; :free variants for vision/bench)"
   ollama: "ollama_chat/* + ollama/* @ http://100.102.134.91:11434 — llama3.2:3b, moondream, nomic-embed-text. Env converged by ansible/playbooks/ollama-tune.yml (quadlet): NUM_PARALLEL=2, KEEP_ALIVE=30m, MAX_LOADED_MODELS=3"
   ollama-kkmac: >-
-    ollama_chat/* @ http://127.0.0.1:11447 on idc03 —
-    kkmac-admission-shim.service, an Ada Nest admission gate in front of
-    kkmac-ollama-tunnel.service (:11445 -> kk-mac:11434). Reuses
+    ollama_chat/* @ http://100.102.134.91:11447 reached from idc02 —
+    upstream-fwd-11447 proxyd on idc03 -> kkmac-admission-shim :11447
+    (Ada Nest gate, unchanged on idc03 localhost) -> kkmac-ollama-tunnel
+    :11445 -> kk-mac:11434. Reuses
     scripts/devnest/kk_mac_admission.snapshot(): 503s instantly when the
     heartbeat is stale (>900s), ollama unhealthy, disk <20G, load above
     the per-core ceiling, max(cpu_temp_c,gpu_temp_c) >55C (the HOLD), or
@@ -164,21 +173,23 @@ providers:
     direct/local consumers only — env via ansible/playbooks/ollama-tune.yml
     (NUM_PARALLEL=2, KEEP_ALIVE=-1, MAX_LOADED_MODELS=2; MEM-1576 pin).
   ollama-tonydell: >-
-    ollama_chat/* + ollama/* @ http://127.0.0.1:11446 on idc03 —
-    ssh tunnel tonydell-ollama-tunnel.service -> tony-dell:11434
-    (loopback-bound, same pattern as kkmac-ollama-tunnel). Serves
-    qwen2.5:7b-instruct (chat-local, ollama-qwen7b) +
-    nomic-embed-text (ollama-nomic-embed LB leg). 8c/14G batch host.
+    ollama_chat/* + ollama/* @ http://100.68.142.13:11446 reached from
+    idc02 — ollama-tailnet-fwd.{socket,service} on tony-dell proxyds
+    tailnet :11446 -> 127.0.0.1:11434 (OPS-1930; replaced the idc03 ssh
+    -L tunnel — dell sshd refuses idc02 forwarding). Serves
+    qwen2.5:7b-instruct (chat-local, ollama-qwen7b) + nomic-embed-text +
+    llama3.2:3b (ollama-nomic-embed LB leg). 8c/14G batch host.
     Route dies when tony-dell sleeps — chat-local keeps its
     llama3.2@ollama fallback; embed leg failures surface as LB errors.
     Env via ansible/playbooks/ollama-tune.yml: NUM_PARALLEL=2, KEEP_ALIVE=30m, MAX_LOADED_MODELS=2 (2026-12-04).
   colab: >-
-    ollama_chat/gemma3:12b @ http://127.0.0.1:11434 — ephemeral Colab T4 worker,
-    reverse-SSH'd onto idc03 loopback by scripts/colab/colab-serve-worker.ipynb
-    (keypair authorized on colabtun@idc03: nologin + permitopen :11434 only).
-    Deployed as model colab-gemma3, chain entry just before ollama-llama3.2 —
-    when the session dies the chains fall through, zero regression. First
-    verified end-to-end 2026-10-12.
+    ollama_chat/gemma3:12b @ http://100.102.134.91:11448 reached from
+    idc02 — upstream-fwd-11448 proxyd on idc03 -> idc03 loopback :11434,
+    where the ephemeral Colab T4 worker is reverse-SSH'd by
+    scripts/colab/colab-serve-worker.ipynb (keypair on colabtun@idc03:
+    nologin + permitopen :11434 only). Model colab-gemma3, chain entry
+    just before ollama-llama3.2 — dead session falls through, zero
+    regression. First verified end-to-end 2026-10-12.
 
 google_ai_pro:
   status: "verified 2026-11-06"
@@ -194,7 +205,8 @@ google_ai_pro:
     subscription quota. Consumer-side benefits now in use: 5 TB storage,
     higher NotebookLM limits (nlm/notebooklm MCP, devin-extract-sessions).
 
-# canonical routing table — mirrors stacks/idc03/litellm/config.yaml
+# canonical routing table — mirrors stacks/idc02/litellm/config.yaml
+# (idc03 copy at stacks/idc03/litellm/ is the disabled rollback stack)
 # (model_name = what callers send; chain = ordered upstream fallbacks)
 # 2026-12-04 reorder (card litellm-fallback-reorder-free-legs-20261204,
 # incident ADA-1720): $0-capable legs now precede paid or-* legs.
@@ -305,7 +317,7 @@ batch_opt_in:
   enable_example: >-
     job env_file (e.g. devin-bank-distill on idc02): add
     GEMINI_BASE_URL=http://100.102.134.91:4000 and point GEMINI_API_KEY
-    at LITELLM_KEY_CHABA (~/.config/secrets/litellm-keys.env on idc03).
+    at LITELLM_KEY_CHABA (~/.config/secrets/litellm-keys.env on idc02 — gateway host since 2026-12-06).
     Default remains direct-Google — opt-in per job.
 
 free_lane_aliases:
