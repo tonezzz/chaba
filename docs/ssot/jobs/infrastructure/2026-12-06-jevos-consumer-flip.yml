@@ -49,7 +49,7 @@ consumer_flip:
   jev_lane_probe:
     host: "idc02 -> idc03"
     mechanism: "ssot.jobs.yml job retargeted (host + name + note) with explicit env.JEVOS_URL=http://100.102.134.91:8017; rendered units installed on idc03 (scp of systemd/generated/idc03/jev-lane-probe.{service,timer} — identical to what render-jobs.py --install produces post-merge); idc02's jev-lane-probe.timer disabled --now; stale generated/idc02/jev-lane-probe.* removed from repo"
-    proof: "timer enabled+active on idc03, next run 12:00 +07; manual start 11:04 running (84 cases ~12min)"
+    proof: "timer enabled+active on idc03, next run 12:00 +07; first manual run 11:04 hit the inherited 20m TimeoutStartSec at 11:24 (probe+jevos share the 4 vCPU — 84 sequential ~10-15s POSTs) -> timeout bumped to 45m in ssot.jobs.yml, unit re-installed, second manual run started ~11:26"
   ad_hoc_scripts:
     files: "scripts/board/dispatch_repos.py JEVOS default + scripts/jev/{code-decision.py,code-decision-eval.py,loop-gate.py} + scripts/ops/decision-arena.py — hardcoded default http://100.123.163.11:8017 -> http://100.102.134.91:8017"
     note: "scripts/jev/lane-corpus-build.py + lane-classify-probe.py + card-triage.py inherit dispatch_repos.JEVOS — no edit needed. Propagates to all checkouts via merge -> repo-sync (served chaba-tony-dell ~15min, exec checkouts hourly, new dispatch worktrees immediately)."
@@ -101,4 +101,4 @@ side_findings:
   - "idc02 jev-lane.conf had no trailing newline — blind >> append glued JEVOS_URL onto the OPENCODE_LANES line (caught by systemctl show diff, rewritten clean). Lesson: append env lines with a leading-newline guard or rewrite the file."
   - "runner-agent.py's classify_lane is a vendored KEYWORD-ONLY copy — it never calls jevos_lane; the eval's 'fleet-wide consumer' reach was via JEV_LANE env presence, not an HTTP path. The env pins are still correct (card-prescribed) but the true :8017 HTTP consumers are board-api + kanban-dispatch (both idc03) + the probe + ad-hoc script runs."
   - "board-api.env is a declared secrets_slots entry but NOT in secrets_config/secrets_vault — env-key-set.yml is the correct governed path (its own NOTE confirms the partially-managed case)."
-  - "probe timeout history on idc02 (timer-alert-idc02-jev-lane-probe, OPS-1834) — moving the probe to idc03 also removes it from the most-loaded box; watch first idc03 runs for the same 20m timeout pressure."
+  - "probe timeout history on idc02 (timer-alert-idc02-jev-lane-probe, OPS-1834) — moving the probe to idc03 also removes it from the most-loaded box; watch first idc03 runs for the same 20m timeout pressure. CONFIRMED on first run: hit the 20m cap at 11:24 under jevos+probe CPU contention -> timeout raised to 45m."

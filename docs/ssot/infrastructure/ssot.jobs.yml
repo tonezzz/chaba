@@ -489,7 +489,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 20m
+  timeout: 45m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/jev/lane-classify-probe.py --emit-mddb --stats-out
     %h/.local/state/jev/lane-probe.jsonl
@@ -508,8 +508,11 @@ jobs:
     actually routes through. JEVOS_URL is set explicitly (not left to the dispatch_repos.JEVOS default) so the
     probe tracks the declared authority, not whatever a stale checkout default says. Exits nonzero when every
     case errors (dead jevos = visible failure, not silent success). Corpus rebuild:
-    scripts/jev/lane-corpus-build.py. Install: render-jobs.py --host idc03 --ids jev-lane-probe --install
-    after the manifest merges + repo-syncs to idc03''s exec checkout.'
+    scripts/jev/lane-corpus-build.py. timeout 20m->45m 2026-12-06 — first idc03 run hit
+    the 20m cap: probe + jevos inference share the same 4 vCPU and each case is a
+    sequential ~10-15s POST (84 cases). Install: render-jobs.py --host idc03
+    --ids jev-lane-probe --install after the manifest merges + repo-syncs to
+    idc03''s exec checkout (units already scp-installed live 2026-12-06).'
 - id: doc-mirror
   name: Hourly doc-archive -> HA www mirror (runs on con01 since 2026-10-22)
   host: con01
