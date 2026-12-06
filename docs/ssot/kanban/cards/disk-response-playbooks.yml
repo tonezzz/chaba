@@ -1,7 +1,7 @@
 id: disk-response-playbooks
 title: Disk-response ansible lane — dig report + gated archive-offload + cache-class handlers
 column: doing
-updated: 2026-12-06 19:43
+updated: 2026-12-06 19:44
 priority: high
 tags:
 - ansible
@@ -93,6 +93,10 @@ comms:
     root-owned leftovers now escalate via -e disk_escalate_card board comment (never silent). Chrome SW sweep was
     already in. disk-auto card help + runbook updated to the 3-command loop (disk-dig -> disk-remediate -> archive-offload).
     Verified: syntax-ch'
+- at: 2026-12-06 19:44
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-193730-today-s-manual-disk-crisis-loo no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -102,5 +106,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 19:44
 claim:
   since: 2026-12-06 19:35
