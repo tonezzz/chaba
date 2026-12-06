@@ -2157,11 +2157,12 @@ jobs:
   dispatch: systemd
   on_calendar: '*-*-* 02:30:00'
   persistent: true
-  timeout: 45m
+  timeout: 90m
   exec: '%h/mddb-backup.sh'
-  note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — 15m was too
-    tight for three multi-GB instances under load (2026-12-06 run killed
-    mid-leader at 1.5G of a ~2G gz); 45m covers a slow full sweep.'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1). 2026-12-06:
+    15m -> 45m -> 90m. The leader alone takes ~16m; with mddb-ops at 26G
+    the full three-instance sweep cannot fit in 45m under load. 90m still
+    ends before the 04:20 device-telemetry-prune timer.'
 - id: mddb-memory-standard
   name: Ada memory standard check — every 6h
   host: idc03
