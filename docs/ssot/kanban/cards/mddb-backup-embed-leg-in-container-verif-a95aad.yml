@@ -76,6 +76,14 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691206-171657-context-mem-1884-stage-3-embed no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-06 18:45
+  from: chaba
+  text: 'merge-sweep: dispatch/25691206-171657-context-mem-1884-stage-3-embed conflicts with origin/master: docs/ssot/infrastructure/ssot.jobs.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-06 18:45
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691206-171657-context-mem-1884-stage-3-embed:
+    3 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: running
@@ -87,5 +95,25 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-06 18:45
+    conflict_sig: baf00417d71d|docs/ssot/infrastructure/ssot.jobs.yml
 claim:
   since: 2026-12-06 17:16
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691206-171657-context-mem-1884-stage-3-embed: 3 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.jobs.yml. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691206-171657-context-mem-1884-stage-3-embed
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-06 18:45
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
