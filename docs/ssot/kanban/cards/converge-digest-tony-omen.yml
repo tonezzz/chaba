@@ -1,7 +1,7 @@
 id: converge-digest-tony-omen
 title: Ansible converge digest — tony-omen drift (--check --diff)
 column: review
-updated: 2026-12-05 08:00
+updated: 2026-12-06 08:14
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -62,6 +62,20 @@ comms:
 - at: 2026-12-05 08:00
   from: chaba
   text: "[converge-check 2026-12-05 07:17] tony-omen — 2 playbook(s) would change:\n- tony-omen-services.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [secrets env — ansible diff is scrubbed ($REDACTED$); compare rendered vs live manually]]\n
+    \   would change: Write yomi-api secrets env file [secrets env — ansible diff is scrubbed ($REDACTED$); compare
+    rendered vs live manually]\n      --- before: /home/tony"
+- at: 2026-12-06 08:14
+  from: chaba
+  text: '[converge-check 2026-12-06 07:17] auto-apply results on tony-omen:
+
+    - auto-applied tony-omen-base.yml@tony-omen — verified clean (copy)
+
+    - auto-applied tony-omen-user-services.yml@tony-omen but drift remains (recheck=error)'
+- at: 2026-12-06 08:14
+  from: chaba
+  text: "[converge-check 2026-12-06 07:17] tony-omen — 5 playbook(s) would change:\n- tony-omen-services.yml: drift
     — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
     skipped: manual-pattern [secrets env — ansible diff is scrubbed ($REDACTED$); compare rendered vs live manually]]\n
     \   would change: Write yomi-api secrets env file [secrets env — ansible diff is scrubbed ($REDACTED$); compare
