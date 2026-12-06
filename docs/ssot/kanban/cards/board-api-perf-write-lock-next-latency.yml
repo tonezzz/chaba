@@ -1,7 +1,7 @@
 id: board-api-perf-write-lock-next-latency
 title: 'board-api perf: write-lock saturation + /board/next latency under fleet load'
 column: doing
-updated: 2026-12-06 20:01
+updated: 2026-12-06 20:03
 priority: medium
 spec: 'Observed live 2026-12-06 during AUD-1944 card filing: POST /card + /comment returned {"error":"board write
   lock saturated — retry"} repeatedly and one 20s client timeout; kanban-commit cycle + dispatch + agent writes
@@ -68,6 +68,15 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691206-195242-observed-live-2026-12-06-durin no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-06 20:03
+  from: chaba
+  text: 'merge-sweep: dispatch/25691206-195242-observed-live-2026-12-06-durin conflicts with origin/master: Command
+    ''[''git'', ''-C'', ''/tmp/merge-sweep-4k_tsr7d'', ''merge'', ''--no-ff'', ''--no-edit'', ''da7eaac2777fbc2d7e7359af043302e4debf7d64'']''
+    timed out after 90 seconds — merge aborted, card stays for human resolution'
+- at: 2026-12-06 20:03
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691206-195242-observed-live-2026-12-06-durin:
+    2 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: running
@@ -79,5 +88,28 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-06 20:01
+    conflict_sig: da7eaac2777f|Command '['git', '-C', '/tmp/merge-sweep-4k_tsr7d', 'merge', '--no-ff', '--no-edit',
+      'da7eaac2777fbc2d7e7359af043302e4debf7d64']' timed out after 90 seconds
 claim:
   since: 2026-12-06 19:51
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691206-195242-observed-live-2026-12-06-durin: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: Command ''[''git'', ''-C'', ''/tmp/merge-sweep-4k_tsr7d'', ''merge'',
+    ''--no-ff'', ''--no-edit'', ''da7eaac2777fbc2d7e7359af043302e4debf7d64'']'' timed out after 90 seconds. Merge
+    tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691206-195242-observed-live-2026-12-06-durin by hand, or
+    retry/abandon the card.'
+  status: open
+  at: 2026-12-06 20:03
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
