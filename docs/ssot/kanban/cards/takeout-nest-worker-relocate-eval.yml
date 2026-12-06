@@ -1,7 +1,7 @@
 id: takeout-nest-worker-relocate-eval
 title: Evaluate relocating takeout-nest-worker off idc02
-column: backlog
-updated: 2026-12-06 14:07
+column: doing
+updated: 2026-12-06 14:08
 brief: idc02 carries ~40 user services at load/core ~3.35 (gate 1.5). takeout-nest-worker is a stateless batch extraction
   worker — easiest real offload candidate to con01 (8c/23GB, load 0.64/core, cap now 3) or tony-dell.
 priority: medium
@@ -12,10 +12,13 @@ spec: 'Evaluate (read-only first, then propose): (1) what takeout-nest-worker co
   run. Do NOT migrate until consumer audit confirms no idc02-local inputs.'
 action:
   type: dispatch
-  status: queued
+  status: running
   task_class: verify_only
   executor: claude
   executor_source: queue
+  runner: con01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-06 14:06
   from: chaba
@@ -40,4 +43,9 @@ comms:
 - at: 2026-12-06 14:07
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 14:08
+  from: con01
+  text: claimed
 ref: OPS-1878
+claim:
+  since: 2026-12-06 14:08
