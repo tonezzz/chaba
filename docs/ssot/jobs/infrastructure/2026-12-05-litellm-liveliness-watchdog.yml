@@ -79,6 +79,20 @@ install:
   - "chaba-repo-sync picks up the script on the next hourly sync (idc03 15-min cadence)"
   - "first alert card litellm-liveliness-alert is created lazily on the first real episode — not at install"
 
+coexistence:
+  litellm-liveliness-guard: >
+    A TEMPORARY stopgap (ssot.jobs.yml#litellm-liveliness-guard, marked
+    REMOVE when the permanent watchdog decision lands) already probes the
+    same URL every 5min on idc03 and auto-restarts litellm.service after
+    2 consecutive failures, max 8 restarts/day. This watchdog is the
+    alerting layer on top: the guard restarts silently (only journal +
+    timer-alert noise on exit-1 runs); the watchdog files the deduped
+    board card so episodes are visible on the board. Live evidence
+    2026-12-06 ~12:50 +07: wedge recurred ~10min after guard restart #6
+    of the day — restart buys minutes, not hours, which argues the wedge
+    mechanism is not (only) the weekly heap ratchet and that detection
+    + board visibility matters more than another restart.
+
 open_decisions:
   auto_remediation: >
     Board request raised 2026-12-05 on litellm-liveliness-watchdog:
