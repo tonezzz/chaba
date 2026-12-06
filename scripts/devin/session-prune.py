@@ -39,9 +39,11 @@ import argparse
 import json
 import os
 import re
+import shutil
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -240,27 +242,65 @@ def keep_reason(row: dict, task_id: str | None, tasks: dict, repos: dict) -> str
     return None
 
 
+SNAP_PREFIX = "session-prune-"
+SNAP_STALE_S = 3600  # sweep snapshot dirs orphaned by killed runs
+
+
+def _sweep_stale_snaps(parents: list[Path]) -> None:
+    """Remove session-prune snapshot dirs left behind by killed runs.
+
+    Covers both the legacy tmpfs location (/tmp/session-prune-*) — a leaked
+    6.2G snap.db there filled tmpfs and crash-looped the desktop renderer on
+    2026-12-06 — and the current DB-dir location.
+    """
+    now = time.time()
+    for base in parents:
+        try:
+            entries = list(base.glob(f"{SNAP_PREFIX}*"))
+        except OSError:
+            continue
+        for d in entries:
+            try:
+                if now - d.stat().st_mtime > SNAP_STALE_S:
+                    shutil.rmtree(d, ignore_errors=True)
+            except OSError:
+                pass
+
+
 def quick_check(db: Path) -> str:
     """quick_check the DB.
 
-    sessions.db is GBs on a busy HDD here — a live check takes many minutes.
-    Snapshot via the sqlite backup API into tmpfs (consistent under WAL
-    writers) and check that instead; identical corruption coverage at a
-    fraction of the wall-clock cost. Falls back to a live check when the
-    snapshot cannot be made (e.g. tmpfs too small).
+    sessions.db is GBs — a live check takes many minutes. Snapshot via the
+    sqlite backup API into a temp dir on the DB's own filesystem and check
+    that instead; identical corruption coverage at a fraction of the
+    wall-clock cost. The snapshot is disk-backed, not tmpfs: a multi-GB
+    tmpfs copy eats RAM/swap and, when /tmp fills, has crashed the desktop
+    renderer (2026-12-06). Falls back to a live check when the snapshot
+    cannot be made (e.g. disk too small).
     """
-    import tempfile
-    snap = Path(tempfile.mkdtemp(prefix="session-prune-")) / "snap.db"
+    _sweep_stale_snaps([db.parent, Path(tempfile.gettempdir())])
+
+    snap_dir = None
+    snap = db
     try:
-        src = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-        dst = sqlite3.connect(str(snap))
+        db_bytes = db.stat().st_size
+        free = shutil.disk_usage(db.parent).free
+    except OSError:
+        db_bytes, free = 0, 0
+    # 10% headroom over the DB size for the backup's journal/WAL growth.
+    if free >= int(db_bytes * 1.1):
         try:
-            src.backup(dst)
-        finally:
-            src.close()
-            dst.close()
-    except Exception:
-        snap = db  # fall back to checking the live file
+            snap_dir = Path(tempfile.mkdtemp(prefix=SNAP_PREFIX, dir=db.parent))
+            snap = snap_dir / "snap.db"
+            src = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            dst = sqlite3.connect(str(snap))
+            try:
+                src.backup(dst)
+            finally:
+                src.close()
+                dst.close()
+        except Exception:
+            snap = db  # fall back to checking the live file
     try:
         conn = sqlite3.connect(f"file:{snap}?mode=ro", uri=True)
         try:
@@ -270,12 +310,10 @@ def quick_check(db: Path) -> str:
         finally:
             conn.close()
     finally:
-        if snap != db:
-            try:
-                snap.unlink()
-                snap.parent.rmdir()
-            except OSError:
-                pass
+        # snap_dir is tracked separately from snap so cleanup runs on every
+        # path — including a failed backup that fell back to the live DB.
+        if snap_dir is not None:
+            shutil.rmtree(snap_dir, ignore_errors=True)
 
 
 def delete_sessions(db: Path, ids: list[str]) -> None:
