@@ -1,7 +1,7 @@
 id: openjev-relocate-to-con01
 title: Relocate open-jev gemma-3-4b :8777 from idc02 to con01 + repoint noul-gate/ADA_COMMAND_LLM_URL consumers
-column: review
-updated: 2026-12-06 10:02
+column: backlog
+updated: 2026-12-06 10:16
 brief: Tony-approved option 1. Provision con01 (~8G model), dual-run verify, flip 3 Ada-lane secrets envs + noul-gate
   + nest-overview, retire idc02 copy. Biggest MEM-1812 win (~4.4G).
 priority: high
@@ -65,8 +65,7 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: done
-  runner: tony-dell
+  status: queued
   attempts: 1
   sweep:
     stale_running: 2026-12-05 21:03
@@ -74,7 +73,6 @@ action:
     session_gone: 2026-12-05 21:15
   result: 'exit=0 1205-161620-goal-relocate-open-jev-service/transcript.json | devin-task-25691205-161620-goal-relocate-open-jev-service.service:
     Consumed 4min 24.854s CPU time over 4h 45min 21.363s wall clock time, 1.1G memory peak, 492.5M memory swap peak.'
-  verified: false
 ref: OPS-1828
 comms:
 - at: 2026-12-05 16:13
@@ -211,6 +209,12 @@ comms:
 - at: 2026-12-06 10:02
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-06 10:16
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-06 10:16
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 4.82 > 1.5)'
 claim:
   since: 2026-12-05 16:15
 requests:
@@ -234,5 +238,5 @@ requests:
   suggested: resolve — let devin resolve the conflict and land it ★
   escalated_at: 2026-12-06 09:16
   answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-06 queue
 review_kind: verify
-awaiting_action: true
