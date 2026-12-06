@@ -1,7 +1,7 @@
 id: nesttools-parity-registry-drift
 title: NestTools registry drift — scorecard gaps to remediate
 column: backlog
-updated: 2026-12-06 16:33
+updated: 2026-12-06 16:42
 brief: First nesttools-parity scorecard run (reports/nesttools-parity/2026-12-06) found declared-vs-live drift across
   lanes. Remediate or explicitly accept each item.
 priority: medium
@@ -49,3 +49,10 @@ comms:
 - at: 2026-12-06 16:33
   from: devin
   text: card captured via board-api
+- at: 2026-12-06 16:42
+  from: devin
+  text: 'Additional drift found while fixing the ha-write-gate fixture: ha.control_entity is catalog policy=confirmed,
+    but live _check_control_allowed only requires confirmed=true for entities the memory safety map marks dangerous
+    — ordinary switches/booleans actuate under ACL+rate-limit alone (verified: input_boolean.cast_enabled toggled
+    with no confirm, restored after). No dangerous entity exists on tony-ha today so the danger-confirm branch is
+    unprobeable. Decide: keep policy=confirmed as conservative'
