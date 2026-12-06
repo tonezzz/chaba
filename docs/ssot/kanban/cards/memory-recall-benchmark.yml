@@ -1,7 +1,7 @@
 id: memory-recall-benchmark
 title: Memory recall efficiency benchmark (layered + distilled)
 column: backlog
-updated: 2026-12-06 13:20
+updated: 2026-12-06 15:19
 brief: 'Evidence harness for recall efficiency across Chaba L0-L3 + distilled notes: golden Q->pointer set, per-layer
   ablations, token/latency/stale metrics, weekly rollup feeding the repeat-asks register.'
 priority: medium
@@ -60,3 +60,16 @@ comms:
     keep standard defaults k1=1.2 b=0.75 and spend effort on retrieval structure, not parameters. Router arm (L0,
     L2 only on miss): 0.583 tune / 0.5 heldout; cost 44k chars/case whole-file vs 20.9k with snippet payload ->
     L2 cost is a snippet-size problem, so return matched chunks, not'
+- at: 2026-12-06 15:19
+  from: devin
+  text: 'Progress 2026-12-06 (round 3):
+
+    - L0 budget reallocated by measured truncation: project soft 1500 -> 3000 recovered the write-path split + unified
+    mutation door lines (diff-verified); devin L0 5233 -> 6832 chars, well under the 12000 soft cap. Remaining 4
+    dropped lines noted (publication layer, exec-checkout sync at 4500).
+
+    - inject events now carry per-section truncated counts, so future budget decisions use data.
+
+    - Golden set 18 -> 22 verified cases.
+
+    - v7 ablation on 22 cases: L0=0.409, L1=0.227'
