@@ -1,0 +1,33 @@
+id: kk-mac-agent-local-primary-path-unavailable
+title: 'kk-mac agent-local primary path unavailable (admission shim denying: heartbeat_stale + force_deny)'
+column: backlog
+updated: 2026-12-06 07:05
+priority: high
+tags:
+- kk-mac
+- ollama
+- agent-local
+- ops
+- admission-shim
+spec: "## Summary\nThe kk-mac agent-local primary LLM path is unavailable. The idc03 admission shim is up but denies
+  all admission, and kk-mac itself is unreachable on tailnet; the fallback tunnel is inactive.\n\n## Impact\n- agent-local
+  primary leg is down/degraded.\n- Fallbacks depend on Gemini / Cloudflare / OpenRouter; OR key also reported over
+  limit (compounding fallback risk).\n\n## Evidence (read-only lanes/models verification, infra, 2026-12-06)\n-
+  Admission shim (idc03, 127.0.0.1:11447 -> kk-mac 100.108.217.17:11434): active but denying admission.\n  Response:
+  {\"ok\":true,\"admission\":{\"eligible\":false,\"reasons\":[\"heartbeat_stale\",\"force_deny\"],\"heartbeat_age_s\":81661.7,...}}
+  (admitted=1 denied=39926).\n- Direct kk-mac 100.108.217.17:11434/api/tags: unreachable.\n- kkmac-ollama-tunnel.service:
+  inactive (expected disabled fallback).\n\n## Suggested next checks / actions\n1. Confirm kk-mac is online on tailnet
+  (100.108.217.17 reachable? last seen?).\n2. Restore kk-mac Ollama reachability on :11434 (service running, bind,
+  firewall/tailnet path).\n3. Investigate heartbeat source for the admission shim — why heartbeat_age_s ~81661s
+  (stale); restart/fix the heartbeat producer.\n4. Review/clear `force_deny` reason in admission shim config/state
+  (confirm intended vs stuck).\n5. Confirm kkmac-ollama-tunnel.service state/policy (inactive expected?) and whether
+  it should be used as fallback.\n6. After restore: verify /api/tags on kk-mac and shim admission flips eligible=true;
+  confirm agent-local primary leg healthy.\n7. Separately track OR key over-limit since fallbacks are impacted.\n\n##
+  Owner / routing\n- Owner: ops/infra (kk-mac is a member device; may need KK coordination for on-device restart).\n-
+  Related: kkmac-ollama-04017-upgrade, kkmac-ollama-tunnel, nest-queue-health-kk-coverage."
+note: Filed from read-only lanes/models verification session (infra repo), 2026-12-06. No host mutations performed.
+ref: OPS-1850
+comms:
+- at: 2026-12-06 07:05
+  from: tony
+  text: card captured via board-api
