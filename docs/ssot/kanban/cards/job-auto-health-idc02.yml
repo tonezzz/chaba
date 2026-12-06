@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-06 13:23
+updated: 2026-12-06 19:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -393,5 +393,14 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: unit:jev-lane-probe (undeclared unit jev-lane-probe) — undeclared-job-unit:
     installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move drift)'
   req: jhs-idc02-unit:jev-lane-probe-new-e0
+- at: 2026-12-06 19:24
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc02 (2 job(s)):
+
+    - ansible-audit-board: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-06)
+
+    - dispatch-wt-clean: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since 2026-12-06)'
+  req: jhs-idc02-summary-2026-12-06
 action:
   status: done

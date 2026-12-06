@@ -1,7 +1,7 @@
 id: disk-response-playbooks
 title: Disk-response ansible lane — dig report + gated archive-offload + cache-class handlers
 column: backlog
-updated: 2026-12-06 19:13
+updated: 2026-12-06 19:24
 priority: high
 tags:
 - ansible
@@ -37,3 +37,10 @@ comms:
     rm -rf prune path only. Gates: --limit mandatory, offload_apply=true required (default dry-run), offload_card
     required for apply. offload_prune narrows delete to subdir (frigate case: archive parent, delete storage/ only).
     Root-owned leftovers report PARTIAL never silent. Evidence JS'
+- at: 2026-12-06 19:24
+  from: devin
+  text: 'Part C shipped — PR #328 merged (f904ae9): (1) disk-remediate.yml gains Chrome Service-Worker CacheStorage
+    probe+sweep (needs_fix+apply+>5GiB gate, deletes >7d entries — bounds the 21G tony-ha workbox incident) + root-owned-in-home
+    counter (escalation signal, never auto-delete; live on dell: 10 files). (2) ssot.jobs.yml: devin-session-prune
+    Sun 02:30 + devin-cleanup Sun 03:30 for tony_dell — dell cli dir hit 18G with zero prune coverage vs omen''s
+    3 jobs; units installed+armed on dell (next Sun 2'

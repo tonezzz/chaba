@@ -1,7 +1,7 @@
 id: nesttools-policy-conformance-fixtures
 title: NestTools policy conformance — fixture per non-read registry row asserting the gate actually refuses
 column: doing
-updated: 2026-12-06 19:18
+updated: 2026-12-06 19:24
 brief: 'Extend evals/nesttools-parity fixtures: every ssot.tools.yml row with policy != read gets a probe asserting
   the live surface refuses ungated calls. Found live already: ha.control_entity is catalog policy=confirmed but
   live gate is danger-scoped only (ordinary actuations pass on ACL+rate-limit). Declared-vs-live policy drift must
@@ -154,6 +154,13 @@ comms:
   from: devin
   text: 'attempt 2: prior run finished but merge held on ssot.jobs.yml conflict; jobs-union driver now on master
     resolves it. Re-applying commit 8050a7d onto current master in this worktree, then verifying + outcome.'
+- at: 2026-12-06 19:24
+  from: devin
+  text: 'DONE (attempt 2, dispatch 25691206-191732). Re-applied attempt-1 work onto current master (cherry-pick
+    8050a7d -> 3c84be2, jobs.yml note hand-merged with parity-delta consumer text) and closed the 2 coverage gaps:
+    added hotmail-owner (comms.hotmail owner_only, whoami probe — live-verified ok on ada-voice; ada-dev declares
+    the surface but live lacks the tool = declared_not_live drift, noted on fixture) and envelope-stage-gate (board.envelope_stage
+    confirmed, unconfirmed preview probe on throwaway'
 action:
   type: dispatch
   status: running
