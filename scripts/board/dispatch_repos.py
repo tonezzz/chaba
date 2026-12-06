@@ -302,7 +302,7 @@ DEVIN_LANE_MODELS = {
 }
 LANE_EXECUTORS = {"codemod": "script", "manual": None,
                 "nlm_batch": "nlm_batch"}
-JEVOS = os.environ.get("JEVOS_URL", "http://100.123.163.11:8017")
+JEVOS = os.environ.get("JEVOS_URL", "http://100.102.134.91:8017")
 
 # The jevos lane question + state shape, shared verbatim with
 # scripts/jev/lane-classify-probe.py — the hourly drift probe replays

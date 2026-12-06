@@ -2432,7 +2432,7 @@ hosts:
       - {name: michael-ha-via-omen-tunnel.service, type: service, scope: user, note: "SSH relay to michael-ha through tony-omen (:18123)"}
       - {name: litellm-spend-hook.service, type: service, scope: user, note: "LiteLLM spend webhook receiver + OR panel JSON API"}
       - {name: jevos.service, type: service, scope: user, expected_state: active,
-         note: "RUNNING on idc03 again since 2026-12-05 04:30 +07 (clean stop+start, unit enabled, :8017 listening, Result=success) — dual-active with idc02 (OPS-1511 swap target, active since 2026-12-04 20:53). Rebound to tailnet 100.102.134.91:8017 --threads 2 on 2026-12-05 (card jevos-authority-flip-idc03-prep, phase 0-1 of OPS-1825 relocation) — genuinely tailnet-reachable now; unit file codified in ansible/playbooks/jevos-service.yml. idc02 remains authoritative until the gated consumer flip."}
+         note: "PRIMARY since 2026-12-06 (card jevos-consumer-flip-idc03 / OPS-1827, jev relocation phases 2-4): all :8017 consumers flipped — JEVOS_URL=http://100.102.134.91:8017 in board-api.env + runner-agent jev-lane.conf drop-ins fleet-wide + kanban-dispatch/jev-lane-probe job env; dispatch_repos.JEVOS code default now idc03. Running since 2026-12-05 04:30 +07 (clean stop+start, unit enabled, tailnet :8017 listening, Result=success, NRestarts=0, MemoryCurrent ~640MB vs 1.6G cap). Tailnet-reachable since 2026-12-05 (ExecStart 'jev serve --host 100.102.134.91 --port 8017 --threads 2', unit codified in ansible/playbooks/jevos-service.yml, card jevos-authority-flip-idc03-prep). idc02's copy disabled same day — warm standby (unit file + ~/jev-bench checkout kept ~7d rollback)."}
       - {name: devnest-tg-relay.service, type: service, scope: user, note: "DevNest Telegram relay (capture + card commands)"}
       - {name: chaba-redis.service, type: service, scope: user, note: "podman quadlet chaba-redis active on idc03 (supersedes redis.service)"}
       - {name: chaba-postgres.service, type: service, scope: user, note: "podman quadlet chaba-postgres-16 active on idc03 (supersedes chaba-postgres-16.service)"}
@@ -2654,7 +2654,8 @@ hosts:
         expected_state: inactive
         critical: false
         note: "RETIRED 2026-11-30 11:02 under card MEM-1527 (Tony approved 'proceed'): read-only follower stopped, quadlet renamed mddb.container.retired-20261130-no-consumers, unit LoadState=not-found, watchdog timer disabled. 5.5G data kept as rollback; con01 is the sole healthy follower. The 2026-11-27 lifecycle fix kept it stable until retirement (job 2026-11-27-idc02-mddb-follower-lifecycle-fix); see job 2026-11-30-idc02-watchdog-retired.yml. Re-enable only if the follower is restored."
-      - {name: jevos.service, type: service, scope: user, note: "JevOS v5 decision lane — relocated to idc02 by the 2026-11-27 swap-placement work (OPS-1511); active on idc02 per 2026-11-30 census"}
+      - {name: jevos.service, type: service, scope: user, expected_state: inactive,
+         note: "RETIRED to warm standby 2026-12-06 (card jevos-consumer-flip-idc03 / OPS-1827): consumers flipped to idc03:8017, unit disabled via 'systemctl --user disable --now' after verification. Unit file + ~/jev-bench checkout intentionally kept ~7 days as rollback (reclaim was ~2G memcg on this pressured host). Was the flapping copy — NRestarts=3 at the 2G MemoryMax ceiling. Rollback: systemctl --user enable --now jevos.service + flip JEVOS_URL back to http://100.123.163.11:8017."}
       - name: chaba-repo-sync.timer
         type: timer
         scope: user
