@@ -162,6 +162,30 @@ CONVERGES = [
      "mcp_config_apply"),
     ("playbooks/deploy-devin-mcp-config.yml", "tony-dell",
      "mcp_config_apply"),
+    # deploy-nesttools-surfaces.yml converges the remaining NestTools
+    # lane surfaces declared in playbooks/vars/nesttools-surfaces.yml:
+    # opencode.json mcp section merges (idc02/tony-dell/tony-macbook),
+    # macbook mcp-debug allowlist file, agy mcp_config.json mcpServers
+    # section + agy-readonly server.py (mn01/tony-dell), and the
+    # ada-voice tools.d manifest generated surface (idc03/tony-omen —
+    # SURFACE-PENDING until OPS-1891 gen-tool-surfaces.py lands; the
+    # entries are pre-wired so coverage activates automatically).
+    # Section+generated installs are apply-gated on nesttools_apply;
+    # file copies are the converge itself. One aggregate canonical
+    # DRIFT-AUDIT line per host. con01 declares no surface — not listed.
+    # Codified 2026-12-06.
+    ("playbooks/deploy-nesttools-surfaces.yml", "idc02",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "tony-dell",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "tony-macbook",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "mn01",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "idc03",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "tony-omen",
+     "nesttools_apply"),
     # search-index-converge.yml converges the OPS-1843 search-index
     # producer substrate on tony-dell — work dirs (file) + bank-harvest
     # venv (command-class: detected but never auto-applied, correct —
@@ -343,6 +367,12 @@ DIGEST_ONLY_PLAYBOOKS = frozenset({
     # container-quadlet-converge moves residue files and daemon-reloads
     # the user manager; neither is visible to --check.
     "playbooks/container-quadlet-converge.yml",
+    # deploy-nesttools-surfaces apply runs json-section-merge.py via
+    # command on the controller and installs merged JSON that can carry
+    # live-preserved secrets — outside the module whitelist, and every
+    # surface task sits behind include_tasks (unmapped by pmap anyway).
+    # Drift is detected + carded; repair stays manual via ansible-run.sh.
+    "playbooks/deploy-nesttools-surfaces.yml",
 })
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these
