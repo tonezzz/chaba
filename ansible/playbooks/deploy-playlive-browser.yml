@@ -1,0 +1,220 @@
+---
+# deploy-playlive-browser.yml — converge the PlayLive browser lane on GUI
+# hosts: local playlived daemon (~/.local/playlive) + dedicated headless
+# Chrome with CDP (~/.config/playlive-chrome, cloned Google-login profile).
+#
+# Why (card nesttools-ansible-converge / colab-mcp connect, 2026-12-06):
+# colab-mcp's open_colab_browser_connection opens its bridge tab through
+# Python webbrowser -> $BROWSER. chrome-cdp-open.sh routes that URL into the
+# per-profile-singleton automation Chrome, where playlive (already a
+# cataloged, ansible-deployed MCP) can click "Connect" and run cells —
+# the missing primitive that made the Colab lane manual-only. The same CDP
+# Chrome serves every playlive chrome-live session declared in
+# docs/ssot/infrastructure/playlive-hosts.yml.
+#
+# Opt-in per host: only hosts with an entry in playlive_browser_lanes are
+# converged (inventory group playlive_browser should mirror the map —
+# keep them in sync). Ports MUST match playlive-hosts.yml `hosts.*.cdp`.
+#
+# Profile clone is one-shot (marker file); --force re-sync exists via
+# chrome-cdp-profile.sh but is never run by this playbook. Service
+# enable --now and npm install are gated on playlive_browser_apply —
+# converge-check runs --check only, and auto-apply stays off for GUI
+# side-effects; units still start at next graphical login via
+# WantedBy=default.target.
+#
+# Usage (from ansible/ on the controller — tony-dell):
+#   ansible-playbook playbooks/deploy-playlive-browser.yml --check --diff
+#   ansible-playbook playbooks/deploy-playlive-browser.yml \
+#       -e playlive_browser_apply=true --limit tony-macbook
+
+- name: Converge PlayLive browser lane
+  hosts: playlive_browser
+  gather_facts: true
+  become: false
+  serial: 1
+  any_errors_fatal: false
+
+  vars:
+    playlive_src_dir: "{{ playbook_dir }}/../../mcp-servers/mcp-playlive"
+    playlive_bin_dir: "{{ ansible_facts.env.HOME }}/.local/bin"
+    playlive_daemon_dir: "{{ ansible_facts.env.HOME }}/.local/playlive"
+    playlive_unit_dir: "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+    playlive_browser_apply: false
+
+    # Per-host lane map — the ansible-side catalog. cdp_port must equal the
+    # host's `cdp:` entry in playlive-hosts.yml; daemon_port is this host's
+    # local playlived (referenced by per_host.<host>.playlive_url there).
+    playlive_browser_lanes:
+      tony-macbook:
+        cdp_port: 9228
+        daemon_port: 9231
+        node_bin: /home/tony/.local/bin/node
+      # tony-omen: playlive-chrome.service already exists hand-managed on
+      #   :9223 (restored 2026-11-25); adopt into this playbook in a
+      #   follow-up — do not double-bind the port.
+      # tony-dell: :9222 is the playwright verification lane (different
+      #   profile, no Google login) — not this lane.
+      # mn01/idc0x: no GUI Chrome lane declared.
+
+  tasks:
+    - name: Resolve lane vars for this host
+      ansible.builtin.set_fact:
+        lane: "{{ playlive_browser_lanes[inventory_hostname] }}"
+      when: inventory_hostname in playlive_browser_lanes
+
+    - name: End host when no lane is declared
+      ansible.builtin.meta: end_host
+      when: inventory_hostname not in playlive_browser_lanes
+
+    - name: Precheck — Chrome stable + node + default profile present
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /usr/bin/google-chrome-stable
+        - "{{ lane.node_bin }}"
+        - "{{ ansible_facts.env.HOME }}/.config/google-chrome/Default/Preferences"
+      register: lane_precheck
+
+    - name: End host when the GUI prerequisites are missing
+      ansible.builtin.debug:
+        msg: >-
+          SKIP {{ inventory_hostname }}: missing {{
+          lane_precheck.results | selectattr('stat.exists', 'equalto', false)
+          | map(attribute='item') | join(', ') }} — no GUI Chrome lane here.
+      when: >-
+        lane_precheck.results
+        | selectattr('stat.exists', 'equalto', false) | list | length > 0
+
+    - name: End host after precheck skip
+      ansible.builtin.meta: end_host
+      when: >-
+        lane_precheck.results
+        | selectattr('stat.exists', 'equalto', false) | list | length > 0
+
+    - name: Ensure playlive dirs exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ playlive_bin_dir }}"
+        - "{{ playlive_daemon_dir }}"
+        - "{{ playlive_unit_dir }}"
+
+    - name: Install chrome-cdp-profile.sh (profile cloner)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/playlive/chrome-cdp-profile.sh"
+        dest: "{{ playlive_bin_dir }}/chrome-cdp-profile.sh"
+        mode: "0755"
+
+    - name: Install chrome-cdp-open.sh (BROWSER= helper)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/playlive/chrome-cdp-open.sh"
+        dest: "{{ playlive_bin_dir }}/chrome-cdp-open.sh"
+        mode: "0755"
+
+    - name: Deploy playlived sources
+      ansible.builtin.copy:
+        src: "{{ playlive_src_dir }}/{{ item }}"
+        dest: "{{ playlive_daemon_dir }}/{{ item }}"
+        mode: "0644"
+      loop:
+        - playlived.mjs
+        - package.json
+      register: playlive_src
+
+    - name: Install playlive-chrome.service user unit
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../files/playlive/playlive-chrome.service.j2"
+        dest: "{{ playlive_unit_dir }}/playlive-chrome.service"
+        mode: "0644"
+      vars:
+        playlive_cdp_port: "{{ lane.cdp_port }}"
+      register: chrome_unit
+
+    - name: Install playlived.service user unit
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../files/playlive/playlived.service.j2"
+        dest: "{{ playlive_unit_dir }}/playlived.service"
+        mode: "0644"
+      vars:
+        playlive_daemon_port: "{{ lane.daemon_port }}"
+        playlive_node_bin: "{{ lane.node_bin }}"
+      register: daemon_unit
+
+    - name: Clone Google-login profile into playlive-chrome (one-shot)
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.env.HOME }}/.config/playlive-chrome/.chaba-clone-marker"
+      register: clone_marker
+
+    - name: Run profile clone
+      ansible.builtin.command: >-
+        {{ playlive_bin_dir }}/chrome-cdp-profile.sh playlive-chrome
+      when: not clone_marker.stat.exists
+      changed_when: true
+
+    - name: Ensure daemon node_modules present (npm install)
+      ansible.builtin.command:
+        cmd: >-
+          /bin/bash -lc 'cd {{ playlive_daemon_dir }} &&
+          PATH={{ lane.node_bin | dirname }}:$PATH npm install --omit=dev'
+      args:
+        creates: "{{ playlive_daemon_dir }}/node_modules/playwright/package.json"
+      when: playlive_browser_apply | bool
+
+    - name: Reload systemd user units
+      ansible.builtin.command: systemctl --user daemon-reload
+      when: chrome_unit is changed or daemon_unit is changed or playlive_src is changed
+
+    - name: Enable playlive user units
+      ansible.builtin.command: >-
+        systemctl --user enable playlive-chrome.service playlived.service
+      register: units_enabled
+      changed_when: "'Created symlink' in units_enabled.stdout"
+
+    - name: Start/restart playlive services on apply
+      ansible.builtin.command: >-
+        systemctl --user restart playlive-chrome.service playlived.service
+      when: playlive_browser_apply | bool
+      register: services_started
+      failed_when: false
+
+    - name: Report service start failures
+      ansible.builtin.debug:
+        msg: >-
+          service start failed on {{ inventory_hostname }} (rc={{
+          services_started.rc }}): {{ services_started.stderr | default('') }}
+          — units are enabled and will start at next graphical login.
+      when: >-
+        playlive_browser_apply | bool and
+        (services_started is failed or services_started.rc | default(0) != 0)
+
+    - name: Verify CDP endpoint (read-only probe)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ lane.cdp_port }}/json/version"
+        method: GET
+        timeout: 5
+        status_code: [200]
+      register: cdp_probe
+      failed_when: false
+      changed_when: false
+
+    - name: Verify playlived health (read-only probe)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ lane.daemon_port }}/health"
+        method: GET
+        timeout: 5
+        status_code: [200]
+      register: daemon_probe
+      failed_when: false
+      changed_when: false
+
+    - name: Lane status
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} playlive lane: cdp={{ lane.cdp_port }}
+          ({{ 'UP' if cdp_probe.status is defined else 'down' }}),
+          playlived={{ lane.daemon_port }}
+          ({{ 'UP' if daemon_probe.status is defined else 'down' }}),
+          apply={{ playlive_browser_apply | bool }}

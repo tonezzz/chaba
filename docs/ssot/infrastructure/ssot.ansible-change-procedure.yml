@@ -64,6 +64,7 @@ playbook_registry:
   converge-ocb-services.yml: "audit-only fleet converge of ssot.audit.hosts.yml; -e apply=true to enforce"
   embed-pool-converge.yml: "converge embed-pool-shim.service env drop-ins to ssot.embed-pool.yml (rendered by scripts/embed-pool-render.py); -e embed_pool_apply=true, restarts the shim"
   deploy-devin-mcp-config.yml: "converge ~/.config/devin/mcp_config.json onto ssot.mcp.yml (generate-mcp-config.py + ops/mcp-config-merge.py secret-preserving merge); audit-only by default, -e mcp_config_apply=true to write; agent lanes tony-omen/tony-dell"
+  deploy-playlive-browser.yml: "converge PlayLive browser lane (local playlived + headless CDP Chrome on cloned Google-login profile) for playlive_browser inventory hosts; ports must match playlive-hosts.yml; -e playlive_browser_apply=true to npm-install + start services (GUI side-effects, never auto-applied)"
 
 workflow:
   - step: 1
