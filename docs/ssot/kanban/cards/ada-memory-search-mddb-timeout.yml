@@ -1,0 +1,31 @@
+id: ada-memory-search-mddb-timeout
+title: ada_memory_search timing out (8s) — memory bank store degraded
+column: backlog
+updated: 2026-12-06 16:33
+brief: 'Parity scorecard fixture memory-search fails on ada-voice: bank search times out at 8s, circuit breaker
+  opened (retry_after ~157s). MDDB /health reports healthy — the memory-bank collection path specifically is slow/unreachable.'
+priority: medium
+tags:
+- ada-voice
+- mddb
+- memory
+- nesttools-parity
+spec: 'Observed 2026-12-06 ~16:2x +07 via scripts/nesttools/parity-scorecard.py parity run and direct /api/tools/call
+  probes on ada-ha-tony:8002.
+
+
+  Evidence: tool returns {"degraded": true, "error": "memory bank search timed out (8s) — store is slow/unreachable"}
+  then CircuitOpen "OUTAGE — ada_memory_search is failing for this session (timeout, 2 failures in 120s)". MDDB
+  http://100.102.134.91:11023/health = healthy/durable. mddb-search fixture (cms_read action=search) passes — so
+  base MDDB is fine; the memory-bank search path (banks/collections used by ada_memory_search, possibly :11027 or
+  a large collection) is the slow leg.
+
+
+  Investigate: which MDDB endpoint/collection ada_memory_search queries, its latency, whether a bank grew pathologically,
+  and whether the 8s tool timeout is too tight for the current store size. Affects ada-voice + ada-dev lanes (memory.search
+  canonical row).'
+ref: MEM-1900
+comms:
+- at: 2026-12-06 16:33
+  from: devin
+  text: card captured via board-api
