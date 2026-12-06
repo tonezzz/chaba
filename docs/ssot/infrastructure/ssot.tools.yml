@@ -58,9 +58,14 @@ vocab:
     ada-ocb: OpenCode bridge lane — opencode.json -> opencode/ada_mcp.py FastMCP "ada-control" (stdio)
     devin: Devin CLI/Desktop + dispatch runners — ~/.config/devin/mcp_config.json + wrapper scripts
     antigravity: Google Antigravity IDE + agy CLI — eval-stage (mn01 eval 2026-10-26, docs/ssot/jobs/devnest/2026-10-26-antigravity-ide-eval-mn01.yml);
-      probed 2026-12-06 on mn01 — agy 1.4.7 only host with it installed; `agy mcp list` empty, `agy plugin list` empty,
-      remote-control daemon inactive; MCP config store ~/.gemini/config/mcp_config.json (empty). No tool rows —
-      when servers are added via `agy mcp add` they become provider rows here. Card OPS-1889
+      probed 2026-12-06 on mn01 — agy 1.4.7 only host with it installed; `agy plugin list` empty,
+      remote-control daemon inactive; MCP config store ~/.gemini/config/mcp_config.json. Card OPS-1889.
+      2026-12-06 (OPS-1927, card nesttools-antigravity-decide) — 3 read-only MCP servers wired via
+      `agy mcp add` — ssot/board/mddb surfaces of mcp-servers/agy-readonly/server.py (deployed
+      mn01:~/.local/share/agy-readonly/); tool catalog verified in
+      ~/.gemini/antigravity-cli/mcp/*.json. First prompt still blocked — consumer OAuth (oauth-personal)
+      never completed AND gemini-api-key auth hits free-tier 429 / paid 402 — see job doc
+      docs/ssot/jobs/devnest/2026-12-06-antigravity-agy-readonly-mcp-mn01.yml
     devnest: NOT a tool surface — the dispatch/router plane (runner-agent + lanes in ssot.devnest-lanes.yml); its executors reuse the devin
       (mcp_config.json) and ada-ocb (ada_mcp.py) surfaces above, so it carries no rows of its own by design
       (confirmed 2026-12-06 — do not invent devnest tool rows)
@@ -77,8 +82,8 @@ inventory:
     realtime_provider builtins: 36 native decls + ada_camera_snapshot + 3 guest-scoped CHABA_DECLARATIONS (re-decls of remember/search/enroll)
     ada_mcp.py: 26 FastMCP tools (stdio ada-control for ada-ocb/OpenCode)
     devin mcp_config.json: 23 servers on tony_omen (22 operational + google-home disabled), 17 on tony_dell (2026-12-06 fleet probe)
-    antigravity agy: 0 MCP servers configured (mn01, 2026-12-06) — eval-stage, nothing to row yet
-  coverage: 118 registry rows covering 31 tools.d + 37 native decls (+3 guest re-decls) + 26 ada_mcp + 23 devin providers
+    antigravity agy: 3 MCP servers configured (mn01, 2026-12-06) — agy-readonly read-only surfaces (mcp.agy_ssot/board/mddb rows); first prompt pending Google sign-in
+  coverage: 121 registry rows covering 31 tools.d + 37 native decls (+3 guest re-decls) + 26 ada_mcp + 23 devin providers + 3 antigravity read-only providers (eval-stage)
   dupes:
   - memory.search — ada-voice builtin AND ada_mcp ada_memory_search (separate impl; bridge reimplements bank+lesson search)
   - wiki.extensions — tools.d wiki_extension AND ada_mcp ada_wiki_extensions/ada_wiki_extension (list vs mutate ops)
@@ -1752,3 +1757,39 @@ tools:
   source: ada-voice:opencode/opencode.json
   notes: ada-voice opencode/ada_mcp.py (FastMCP ada-control); the ada-ocb bridge itself; 26 tools inventoried above; reimplements board/mddb/wiki
     logic — phase-2 thin-adapter rewrite
+- name: mcp.agy_ssot
+  kind: provider
+  sig: per-tool via mcp_list_tools
+  policy: read
+  backend: chaba mcp-servers/agy-readonly (ssot_grep, ssot_read over local docs/ssot)
+  transport: stdio-mcp
+  agents:
+  - antigravity
+  surfaces:
+    antigravity: ssot
+  source: mn01:~/.local/share/agy-readonly/server.py (--surface ssot)
+  notes: read-only by construction — no write tools exist; eval-stage lane, first prompt pending sign-in (OPS-1927)
+- name: mcp.agy_board
+  kind: provider
+  sig: per-tool via mcp_list_tools
+  policy: read
+  backend: board-api read door idc03:10000 (board_get — GET-only path allowlist)
+  transport: stdio-mcp
+  agents:
+  - antigravity
+  surfaces:
+    antigravity: board
+  source: mn01:~/.local/share/agy-readonly/server.py (--surface board)
+  notes: read-only by construction; path allowlist /card/<id>, /queue, /cards, /host-status
+- name: mcp.agy_mddb
+  kind: provider
+  sig: per-tool via mcp_list_tools
+  policy: read
+  backend: mddb /v1/search + /v1/vector-search idc03:11023 (mddb_search, mddb_vector_search)
+  transport: stdio-mcp
+  agents:
+  - antigravity
+  surfaces:
+    antigravity: mddb
+  source: mn01:~/.local/share/agy-readonly/server.py (--surface mddb)
+  notes: read-only by construction; tailnet-unauthenticated HTTP API — deliberately NOT the :9000/mcp X-API-Key surface (that key carries write tools)
