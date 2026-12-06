@@ -1,7 +1,7 @@
 id: mddb-ops-compaction-cadence
 title: mddb-ops scheduled compaction cadence — bbolt file never shrinks on delete, regrew 5.8G->30G in 2 days
 column: doing
-updated: 2026-12-06 12:40
+updated: 2026-12-06 12:45
 brief: 'Declare and deploy a recurring mddb-ops compaction job so the bbolt file stops growing unboundedly. Retention
   bounds doc count and daily restart clears RSS/freelist pressure, but ONLY -compact-db reclaims bytes. Ops DB regrew
   5.8G->~30G in ~2 days post-Dec-4 compaction; idc03 /home is at 92%/24G free. Compaction lane already exists and
@@ -63,6 +63,7 @@ action:
   sweep:
     stale_running: 2026-12-06 12:36
     dirty: 5
+    conflict_sig: 3044e08d7463|ansible/playbooks/mddb-ops-maintenance.yml
 ref: MEM-1868
 comms:
 - at: 2026-12-06 12:11
@@ -139,5 +140,32 @@ comms:
     mddb-backup-offload wired weekly Sun 10:00 on idc03 (KEEP_LOCAL=1). Timer armed on idc02, first run tomorrow
     08:45. Remaining scope for this card: Layer 2 cadence decision (weekly vs threshold-triggered vs autonomous)
     — recommend threshold-triggered via th'
+- at: 2026-12-06 12:45
+  from: chaba
+  text: 'merge-sweep: dispatch/20261206-122543-goal-recurring-gated-mddb-ops- conflicts with origin/master: ansible/playbooks/mddb-ops-maintenance.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-06 12:45
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261206-122543-goal-recurring-gated-mddb-ops-:
+    2 commit(s) conflict with origin/master '
 claim:
   since: 2026-12-06 12:24
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261206-122543-goal-recurring-gated-mddb-ops-: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: ansible/playbooks/mddb-ops-maintenance.yml. Merge tony-macbook:/home/tony/CascadeProjects/dispatch-wt-20261206-122543-goal-recurring-gated-mddb-ops-
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-06 12:45
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
