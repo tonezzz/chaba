@@ -4219,6 +4219,21 @@ jobs:
     ~/.local/share/chaba/recall/ (runtime state, not a canonical sink);
     the golden set is validated by the same script with --validate-golden.
     Runs weekly after ada-memory-distill (Sun 09:45).'
+- id: recall-ledger-aggregate
+  name: Fleet recall-ledger aggregation (fetch per-host ledgers -> fleet metrics)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: 'Sun *-*-* 11:00:00'
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/recall-ledger-aggregate.yml'
+  exec: /usr/bin/ansible-playbook playbooks/recall-ledger-aggregate.yml
+  note: 'Memory-recall benchmark (card memory-recall-benchmark, MEM-1852).
+    Fetches the per-host recall ledgers (session_capture hosts) read-only
+    into ~/.local/share/chaba/recall/fleet/ and rolls them up with
+    scripts/chaba/recall-fleet-rollup.py (dedupe by event_id, per-host +
+    fleet citation rates). Runs weekly after the idc03 ablation (Sun 10:30).'
 - id: chaba-render-memory
   name: Periodic Chaba memory context render
   host: idc03
