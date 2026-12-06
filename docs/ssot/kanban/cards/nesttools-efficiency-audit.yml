@@ -1,0 +1,32 @@
+id: nesttools-efficiency-audit
+title: NestTools per-tool efficiency audit — ansible data collection + wiki assessment
+column: doing
+updated: 2026-12-06 18:13
+priority: high
+spec: 'Tony 2026-12-06: assess efficiency of each NestTools tool, produce pros/cons + improvement suggestions, document
+  all in wiki, iterate. Ansible-assisted: integrate collection into ansible data pipeline (reports/ansible-benchmark
+  pattern), not ad-hoc ssh.
+
+
+  Deliverables:
+
+  1. ansible/playbooks/nesttools-audit.yml — read-only fleet gather per host: agent config surfaces present (devin
+  mcp_config, opencode.json, windsurf, codeium, agy), lane surface facts (ada-voice manifest/decl counts, ada_mcp.py
+  tool count, opencode ada-control bridge), MCP liveness via verify-all-mcp-servers.py --json (audit-mcp-verify
+  pattern), tool-backend reachability probes (board-api /board/next, mddb health, HA), utilization signals (call-log
+  presence/recency where cheap). Artifacts -> reports/ansible-benchmark/nesttools/<ts>/<host>.yml + summary.yml.
+  complement NOT duplicate mcp-inventory.py (L1/L2 MCP surface) and parity-scorecard (weekly lane probes).
+
+  2. Assessment doc -> wiki Reports:NestTools-Efficiency via /wiki/page — per tool-family efficiency (coverage x
+  liveness x utilization x policy-conformance), pros/cons, improvements.
+
+  3. Improvement cards filed from findings; iteration loop declared (job or on-demand cadence).
+
+
+  Done: playbook merged + one real read-only run with artifacts; wiki page live; findings carded.'
+note: Session devin-cli tony-macbook 2026-12-06. Feeds OPS-1895 ansible converge + OPS-1925 dead-tools pruning.
+ref: AUD-1944
+comms:
+- at: 2026-12-06 18:13
+  from: devin
+  text: card captured via board-api
