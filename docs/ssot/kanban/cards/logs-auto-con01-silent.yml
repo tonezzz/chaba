@@ -1,12 +1,14 @@
 id: logs-auto-con01-silent
-title: logs `con01` silent 5h
-brief: 'The log digest flagged something worth a look: logs `con01` silent 5h. Read the note, then fix it or close
-  the card.'
-column: done
+title: logs `con01` never shipped state
+brief: 'The log digest flagged something worth a look: logs `con01` never shipped state. Read the note, then fix
+  it or close the card.'
+column: review
 review_kind: triage
 generated: logs-kanban
 program: logs-digest
-priority: high
-note: 'Auto-recovered 2026-12-04: `con01-silent` condition cleared — shipper healthy again.'
-help: Check ada-review-refresh.service on tony-omen and whether the host was removed from --hosts.
-updated: '2026-12-04'
+priority: medium
+note: con01 is in the shipper's host list but has no host-logs-state doc — the shipper never reported (added to
+  fleet but not wired? ssh?)
+help: Run `log-shipper.py --hosts con01 --dry-run` from tony-omen; if the ssh probe fails, check tailscale auth
+  (browser link).
+updated: '2026-12-06'
