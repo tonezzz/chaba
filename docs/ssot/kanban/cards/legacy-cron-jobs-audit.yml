@@ -1,0 +1,44 @@
+id: legacy-cron-jobs-audit
+title: 'legacy cron stragglers: dell beacon+adobe-stock, omen 5 jobs, con01 staticroute — verify live vs superseded'
+column: backlog
+updated: 2026-12-06 13:59
+brief: Phase-3 audit found unmanaged cron entries on 3 hosts. Each needs a keep/codify/retire verdict.
+priority: medium
+tags:
+- cron
+- ansible
+- audit
+- cleanup
+spec: 'From AUD-1874 findings comment (2026-12-06):
+
+  1) tony-dell ''* * * * * ~/chaba/tony-dell.sh'' — 60s beacon POST with hardcoded token; check if superseded by
+  beacon-agent fleet mechanism; if live, move script+token to ansible-managed secrets slot.
+
+  2) tony-dell adobe-stock lane-watcher.py (15min) + inbox-processor.py (5min) crontab — codify into ssot.jobs.yml
+  or retire if systemd equivalents exist.
+
+  3) tony-omen 5 cron entries (system-maintenance.mjs, backup-configs.sh, verify-docs.sh, BrowserMetrics cleaner,
+  snap-boot-verify) — check each against ssot.jobs.yml for double-scheduling; retire superseded, codify survivors.
+
+  4) con01 /etc/cron.d/staticroute @reboot ip-route workaround — declare in ansible (files/con01/ + base playbook
+  task) since it''s load-bearing network config.
+
+  Done when every entry is either declared in ansible or removed with reason recorded.'
+ref: AUD-1875
+comms:
+- at: 2026-12-06 13:59
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-06 13:59
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-06 13:59
+  from: devin
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+claim: {}
