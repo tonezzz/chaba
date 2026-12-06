@@ -1,7 +1,7 @@
 id: jevos-consumer-flip-idc03
 title: Flip jevos consumers idc02->idc03 + retire idc02 jevos after soak — jev relocation phase 2-4
 column: doing
-updated: 2026-12-06 12:54
+updated: 2026-12-06 13:08
 brief: GATED on jevos-authority-flip-idc03-prep merge + >=24h soak. Flip JEVOS_URL consumers + code defaults, retarget
   lane-probe, retire idc02 jevos.
 priority: medium
@@ -241,6 +241,13 @@ comms:
     — master timer-catalog-audit codified the live idc03 unit as a second entry while attempt-1 retargeted the original;
     kept single canonical idc03 entry (45m, JEVOS_URL pinned), dedup noted in entry note. kanban-dispatch env keeps
     both KANBAN_MAX_LOAD_PC=0.7 (OPS-1859) + JEVO'
+- at: 2026-12-06 13:08
+  from: devin
+  text: 'DONE — conflict resolved and branch ready to land. Recovered attempt-1 work from origin/dispatch/25691206-105745
+    (live flip was already fully applied; only the merge was lost to merge-sweep). Resolved: ssot.jobs.yml duplicate
+    jev-lane-probe (master timer-catalog-audit had codified the live idc03 unit as a 2nd entry — kept single canonical
+    idc03/45m/JEVOS_URL entry, dedup noted); kanban-dispatch env keeps KANBAN_MAX_LOAD_PC=0.7 + JEVOS_URL; idc03
+    generated units re-rendered + installed live (OPS-'
 action:
   type: dispatch
   status: running
