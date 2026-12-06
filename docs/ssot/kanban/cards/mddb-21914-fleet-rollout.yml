@@ -1,7 +1,7 @@
 id: mddb-21914-fleet-rollout
 title: mddb fleet upgrade 2.18.10-merge -> 2.19.14-merge — staged rollout (Tony GO 2026-12-06)
 column: doing
-updated: 2026-12-06 15:26
+updated: 2026-12-06 15:35
 brief: 'TONY APPROVED GO 2026-12-06 (supersedes manual placeholder mddb-upgrade-21914-rollout). Eval verdict: GO
   staged for replication/stability wins. Full plan in docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md — follow
   it exactly. This is a fleet-wide prod DB upgrade; work in stages, verify each bank before proceeding, stop and
@@ -87,6 +87,12 @@ comms:
     replication heartbeat ported onto GO-050 batched apply, config allowlist, Dockerfile). Drop-list confirmed subsumed:
     blrotate→binlog_retention.go, lsn-persist→replication_position.go. Image localhost/mddb:2.19.14-merge built
     (86MB, reports 2.19.14). Full go test ./... running; then '
+- at: 2026-12-06 15:35
+  from: devin
+  text: 'Build phase done: upgrade/2.19.14 @ 078b9f1b, full go test ./... green, localhost/mddb:2.19.14-merge (f04e7e2c095f)
+    loaded on idc03+idc02+con01; 2.18.10-merge retained everywhere for rollback. Pre-checks: 404 audit clean (ada-voice
+    vector_search already falls back to listing on any error; chaba probes all target existing collections), MDDB_REPLICATION_SECRET
+    confirmed on leader env. Starting Stage 1: cms :11027.'
 ref: MEM-1884
 claim:
   since: 2026-12-06 14:56
