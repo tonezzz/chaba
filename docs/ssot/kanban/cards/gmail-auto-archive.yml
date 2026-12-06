@@ -1,0 +1,23 @@
+id: gmail-auto-archive
+title: 'gmail-auto-archive: topic-based archive job + fleet token slot'
+column: backlog
+updated: 2026-12-06 16:46
+brief: 'Mirror of hotmail-auto-archive (OPS-1873) for tonezzzz@gmail.com. Assessment+cleanup done 2026-12-06; remaining:
+  vault slot for ada-gmail-token.json (JSON format, gmail.modify+send scopes now consented), fleet job host, daily
+  auto-archive timer (archive=remove INBOX label, reversible), sender-domain rules YAML.'
+priority: medium
+tags:
+- gmail
+- mail
+spec: 'Token: ~/.config/secrets/ada-gmail-token.json on tony-dell (client_id 517766007004-*, scopes gmail.readonly+modify+send
+  as of 2026-12-06). Client: scripts/gmail.py (batchModify, quota-paced). Cleanup pass archived 4046 + trashed 1246
+  automated unread; inbox now 5896 total/5356 unread. Unlike Hotmail Graph DELETE, Gmail trash recovers 30d and
+  archive is fully reversible. Phase 3: declare vault slot (rotating refresh token — see secrets-vault-sync parse_rotating
+  env-format limitation; JSON token needs handling like ada-google-calendar-token.json precedent), pick job host
+  (idc03 like hotmail), write scripts/ops/gmail-mail-archive.py mirroring hotmail-mail-archive.py rules, declare
+  timer in ssot.jobs.yml.'
+ref: OPS-1908
+comms:
+- at: 2026-12-06 16:46
+  from: tony
+  text: card captured via board-api
