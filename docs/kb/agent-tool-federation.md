@@ -118,15 +118,26 @@ mis-declare a tool to a model but cannot grant a write the door refuses.
    proxies. Registry rows for `board.*`, `wiki.extensions`,
    `media.adobe_stock_qc` then describe one implementation, not two.
    Includes the MCP race fix on ephemeral session dirs.
-3. **Phase 3 — generators:** `scripts/gen-tool-surfaces.py` emits (a)
-   ada-voice manifest rows + builtin decl stubs from registry rows, (b)
-   `opencode.json` mcp block, (c) devin `mcpServers` entries +
-   `ssot.mcp-wrappers.yml` sync. Generated blocks carry
-   `# generated from ssot.tools.yml — do not edit` markers; hand-edits
-   outside markers stay legal during transition.
-4. **Phase 4 — adopt:** ada-voice loads manifest from generated output;
-   drift CI diffs live surfaces vs registry (tools-lint extension).
-   T2 read-only MCP additions to `opencode.json` land here.
+3. **Phase 3 — generators (landed 2026-12-06, OPS-1891):**
+   `scripts/gen-tool-surfaces.py` emits (a) ada-voice manifest rows +
+   builtin decl stubs from registry rows, (b) `opencode.json` mcp block,
+   (c) devin `mcpServers` entries + `ssot.mcp-wrappers.yml` sync.
+   Generated blocks carry `# generated from ssot.tools.yml — do not
+   edit` markers; hand-edits outside markers stay legal during
+   transition. Artifacts live in `docs/ssot/generated/tool-surfaces/`
+   (per-host `mcpServers.<host>.json` + `mcp-wrappers.expected.<host>.yml`
+   for tony_omen/tony_dell). `--check` is the drift gate: it diffs
+   generated output against live surfaces (ada-voice manifest/decls,
+   opencode.json, ada_mcp.py bridge, devin mcp_config.json,
+   ssot.mcp-wrappers.yml bindings + ansible pool coverage) and fails on
+   mismatches; secret-ish keys, header/env values and `<PRIVATE_*>`
+   URL tails are normalized before comparison so secret rotation never
+   reads as drift.
+4. **Phase 4 — adopt (partial):** drift CI exists as the `--check`
+   mode above; remaining work is wiring it into tools-lint/CI and having
+   ada-voice actually load manifest rows from generated output (today
+   the artifacts are review references, not consumed). T2 read-only MCP
+   additions to `opencode.json` land here.
 
 ## Non-goals / boundaries
 

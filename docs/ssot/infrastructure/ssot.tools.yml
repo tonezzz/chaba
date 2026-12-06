@@ -111,6 +111,7 @@ tools:
   req: image_dir
   policy: read
   secondary: true
+  timeout_s: 60
   backend: local:chaba-checkout evaluator (also served via Kornia MCP)
   transport: native-decl
   agents:
@@ -126,6 +127,7 @@ tools:
   sig: action,choice,id,column,text,evidence,ask,options,suggested,title,note,priority,request_id,answer,report,limit,expected_updated,confirmed,confirm_token
   policy: read
   secondary: true
+  timeout_s: 180
   backend: board-api
   transport: native-decl
   agents:
@@ -141,6 +143,7 @@ tools:
   sig: action,feature,enabled
   policy: read
   secondary: true
+  timeout_s: 5
   backend: local:~/.config/ada/voice-fx.json
   transport: native-decl
   agents:
@@ -155,6 +158,7 @@ tools:
   sig: action,device,limit,hours,interval_s,channel,gev_pin
   policy: owner_only
   secondary: false
+  timeout_s: 30
   backend: ha + mddb:device-telemetry
   transport: native-decl
   agents:
@@ -169,6 +173,7 @@ tools:
   sig: action,identity,entity_id
   policy: owner_only
   secondary: false
+  timeout_s: 10
   backend: local:~/.config/ada/device-grants.json overlay on control_policies
   transport: native-decl
   agents:
@@ -183,6 +188,7 @@ tools:
   sig: action,path,name,person,display_name,rename_to,seconds
   policy: read
   secondary: true
+  timeout_s: 60
   backend: 'local: speaker_id ECAPA store + ha person bindings'
   transport: native-decl
   agents:
@@ -198,6 +204,7 @@ tools:
   req: kind
   policy: read
   secondary: true
+  timeout_s: 20
   backend: trade-api (tony-dell) -> trade postgres
   transport: native-decl
   agents:
@@ -213,6 +220,9 @@ tools:
   req: prompt
   policy: read
   secondary: false
+  timeout_s: 120
+  manifest_extras:
+    daily_cap_usd: 2.0
   backend: imagen2-api (tony-dell /apps/imagen2) | sdcpp local (tony-omen :8399)
   transport: native-decl
   agents:
@@ -232,8 +242,9 @@ tools:
 - name: media.adobe_stock_qc
   kind: tool
   sig: action,asset,decision,note
-  policy: confirmed
+  policy: read
   secondary: false
+  timeout_s: 30
   backend: picker-server (tony-dell :8777 -> rclone/GDrive)
   transport: native-decl + stdio-mcp
   agents:
@@ -245,12 +256,20 @@ tools:
     ada-dev: ada_adobe_stock
     ada-ocb: ada_adobe_stock_qc+ada_adobe_stock_qc_decide
   source: ada-voice:backend/tools.d/ada_adobe_stock.py
-  notes: decide op records TONY choice only; ada-ocb binding via ada_mcp.py -> adobe-picker service (thin adapter 2026-12-06)
+  notes: decide op records TONY choice only; ada-ocb binding via ada_mcp.py -> adobe-picker service (thin adapter 2026-12-06).
+    policy corrected confirmed->read 2026-12-06 OPS-1891 — live manifest is
+    read + secondary_allowed false and decide posts to the picker door
+    (/api/qc-decision) with no in-module confirm — mutation authority
+    lives at the picker service, matching the read-policy manifest
+    precedent (trip_calendar public= gate).
 - name: media.render_video
   kind: tool
   sig: prompt,ref_url,secs,aspect,res,operation
   policy: read
   secondary: false
+  timeout_s: 220
+  manifest_extras:
+    daily_cap_usd: 5.0
   backend: veo-api + wp-boards upload
   transport: native-decl
   agents:
@@ -264,6 +283,7 @@ tools:
   kind: tool
   policy: read
   secondary: true
+  timeout_s: 10
   backend: mddb:eye detections docs
   transport: native-decl
   agents:
@@ -279,6 +299,7 @@ tools:
   sig: action,name,person,ha_person
   policy: owner_only
   secondary: false
+  timeout_s: 15
   backend: local member-key store + pwa /i/<tok> landing
   transport: native-decl
   agents:
@@ -293,6 +314,7 @@ tools:
   sig: style,mood,instruments,action
   policy: owner_only
   secondary: false
+  timeout_s: 10
   backend: input-bridge (tony-dell /api/input-bridge)
   transport: native-decl
   agents:
@@ -308,6 +330,7 @@ tools:
   req: url
   policy: read
   secondary: true
+  timeout_s: 90
   backend: playlived headless chrome (tony-dell :9230)
   transport: native-decl
   agents:
@@ -323,6 +346,7 @@ tools:
   req: path_or_url
   policy: read
   secondary: true
+  timeout_s: 60
   backend: local doc archive + gemini lane extraction
   transport: native-decl
   agents:
@@ -337,6 +361,7 @@ tools:
   sig: slug,start,end,title,keywords,public,confirmed
   policy: read
   secondary: true
+  timeout_s: 120
   backend: chaba scripts/ada/trip-calendar.py -> cms pages
   transport: native-decl
   agents:
@@ -351,20 +376,26 @@ tools:
   sig: url,place,ask,lang
   policy: read
   secondary: true
+  timeout_s: 60
   backend: nominatim + wp-boards public post
   transport: native-decl
   agents:
   - ada-voice
   - ada-dev
   surfaces:
-    ada-voice: place_report
-    ada-dev: place_report
+    ada-voice: wp
+    ada-dev: wp
+  module: wp
   source: ada-voice:backend/tools.d/place_report.py
+  notes: exposed as wp(action=place) since the 2026-11-24 WP-writer
+    consolidation (place_report is an _ALIASES row -> wp); surface name
+    corrected 2026-12-06 OPS-1891
 - name: places.lookup
   kind: tool
   sig: query,place_id,lat,lon,limit,lang,public,confirmed
   policy: read
   secondary: true
+  timeout_s: 60
   backend: google places api (new) + lane cms place dossier
   transport: native-decl
   agents:
@@ -380,49 +411,62 @@ tools:
   req: person,title,content
   policy: read
   secondary: true
+  timeout_s: 60
   backend: wp-boards via wp_client
   transport: native-decl
   agents:
   - ada-voice
   - ada-dev
   surfaces:
-    ada-voice: wp_post
-    ada-dev: wp_post
+    ada-voice: wp
+    ada-dev: wp
+  module: wp
   source: ada-voice:backend/tools.d/wp_post.py
+  notes: exposed as wp(action=post) since the 2026-11-24 WP-writer
+    consolidation; surface name corrected 2026-12-06 OPS-1891
 - name: cms.chat_page
   kind: tool
   sig: member,lane,parent,slug,status
   req: member,lane
   policy: read
   secondary: true
+  timeout_s: 60
   backend: wp-boards via wp_client
   transport: native-decl
   agents:
   - ada-voice
   - ada-dev
   surfaces:
-    ada-voice: wp_chat_page
-    ada-dev: wp_chat_page
+    ada-voice: wp
+    ada-dev: wp
+  module: wp
   source: ada-voice:backend/tools.d/wp_chat_page.py
+  notes: exposed as wp(action=chat_page) since the 2026-11-24 WP-writer
+    consolidation; surface name corrected 2026-12-06 OPS-1891
 - name: cms.cpt_post
   kind: tool
   policy: read
   secondary: true
+  timeout_s: 60
   backend: wp-boards CPTs via wp_client
   transport: native-decl
   agents:
   - ada-voice
   - ada-dev
   surfaces:
-    ada-voice: cpt_post
-    ada-dev: cpt_post
+    ada-voice: wp
+    ada-dev: wp
+  module: wp
   source: ada-voice:backend/tools.d/cpt_post.py
+  notes: exposed as wp(action=record) since the 2026-11-24 WP-writer
+    consolidation; surface name corrected 2026-12-06 OPS-1891
 - name: devnest.news
   kind: tool
   sig: title,body,summary,source_url,source_published_at,wiki_title,desk,geo_scope,topic,parent,country,region,private_wiki_title,review_revid,diagnosis_id,card_ref
   req: title,body,summary,source_url,source_published_at,wiki_title,desk,geo_scope,topic,parent
   policy: confirmed
   secondary: false
+  timeout_s: 60
   backend: board-api (owns validation/idempotency/retry)
   transport: native-decl
   agents:
@@ -438,6 +482,7 @@ tools:
   req: wiki_title
   policy: read
   secondary: false
+  timeout_s: 60
   backend: board-api
   transport: native-decl
   agents:
@@ -453,6 +498,7 @@ tools:
   req: private_wiki_title,public_wiki_title
   policy: read
   secondary: false
+  timeout_s: 60
   backend: board-api
   transport: native-decl
   agents:
@@ -468,6 +514,7 @@ tools:
   req: action
   policy: confirmed
   secondary: false
+  timeout_s: 120
   backend: board-api (wiki creds stay on service host)
   transport: native-decl + stdio-mcp
   agents:
@@ -484,6 +531,7 @@ tools:
   kind: tool
   policy: read
   secondary: true
+  timeout_s: 20
   backend: rikacloud-api (external)
   transport: native-decl
   agents:
@@ -498,6 +546,7 @@ tools:
   sig: action,chat,date,title
   policy: read
   secondary: true
+  timeout_s: 120
   backend: mddb journal + cms review surface
   transport: native-decl
   agents:
@@ -513,6 +562,7 @@ tools:
   req: topic,content
   policy: confirmed
   secondary: false
+  timeout_s: 60
   backend: board-api /lesson -> WP lesson CPT + mddb chaba-lessons
   transport: native-decl
   agents:
@@ -528,6 +578,7 @@ tools:
   req: action,card_reference
   policy: read
   secondary: false
+  timeout_s: 30
   backend: backend.ada_opencode_control (in-process)
   transport: native-decl
   agents:
@@ -543,6 +594,7 @@ tools:
   req: card_reference,task,approval_receipt,approval_issued_at,approval_expires_at
   policy: confirmed
   secondary: false
+  timeout_s: 45
   backend: backend.ada_opencode_control + board-api
   transport: native-decl
   agents:
@@ -556,6 +608,7 @@ tools:
   kind: tool
   policy: confirmed
   secondary: false
+  timeout_s: 120
   backend: backend.ada_opencode_control + board-api
   transport: native-decl
   agents:
@@ -569,6 +622,7 @@ tools:
   kind: tool
   policy: read
   secondary: true
+  timeout_s: 20
   backend: nest-queue-health snapshot (tony-dell web)
   transport: native-decl
   agents:
@@ -578,6 +632,151 @@ tools:
     ada-voice: nest_status
     ada-dev: nest_status
   source: ada-voice:backend/tools.d/nest_status.py
+- name: agent.capabilities
+  kind: tool
+  sig: topic
+  policy: read
+  secondary: true
+  timeout_s: 5
+  backend: local:backend/data/ada-tools-snapshot.json (chaba
+    scripts/ada/tools-commands-catalog.py, deploy-shipped)
+  transport: native-decl
+  agents:
+  - ada-voice
+  - ada-dev
+  surfaces:
+    ada-voice: ada_capabilities
+    ada-dev: ada_capabilities
+  source: ada-voice:backend/tools.d/ada_capabilities.py
+  notes: what-can-you-do read path — answers from the deploy snapshot,
+    never recomputes live (card ada-capabilities-verb-wiring)
+- name: agent.consult
+  kind: tool
+  sig: question,context,context_class,consult_model
+  req: question,context,context_class
+  policy: read
+  secondary: false
+  timeout_s: 180
+  manifest_extras:
+    instances:
+    - ada-dev
+  backend: gemini_pool consult tier (allowlisted consult_model aliases,
+    ADA_CONSULT_MODEL)
+  transport: native-decl
+  agents:
+  - ada-dev
+  surfaces:
+    ada-dev: ada_consult
+  source: ada-voice:backend/tools.d/ada_consult.py
+  notes: read-only second opinion from a stronger model — never
+    execution authority; manifest instances:[ada-dev] (ada-dev lane dead
+    since 2026-11-27, OPS-1511)
+- name: ops.fleet_jobs
+  kind: tool
+  sig: focus
+  policy: read
+  secondary: true
+  timeout_s: 10
+  backend: mddb ada-cms-pages fleet-jobs-report page (chaba
+    fleet-jobs-report job, idc03, ~4h cadence)
+  transport: native-decl
+  agents:
+  - ada-voice
+  - ada-dev
+  surfaces:
+    ada-voice: ada_fleet_jobs
+    ada-dev: ada_fleet_jobs
+  source: ada-voice:backend/tools.d/ada_fleet_jobs.py
+  notes: how-are-jobs report-verb — one MDDB /get + freshness gate,
+    never live-computes (card ada-voice-fleet-jobs-verb)
+- name: device.gesture_controls
+  kind: tool
+  sig: op,confirmed,confirm_token
+  policy: read
+  secondary: true
+  timeout_s: 15
+  backend: desk companion REST API (ada-pi host, ADA_PI_URL default
+    http://idc02:8000)
+  transport: native-decl
+  agents:
+  - ada-voice
+  - ada-dev
+  surfaces:
+    ada-voice: gesture_controls
+    ada-dev: gesture_controls
+  source: ada-voice:backend/tools.d/gesture_controls.py
+  notes: YOLO-pose desk-companion arm/disarm + settings drawer; honest-empty
+    when companion unreachable (OPS-0683 rebuild)
+- name: comms.hotmail
+  kind: tool
+  sig: action,query,message_id,full,days,limit,folder,path
+  req: action
+  policy: owner_only
+  secondary: false
+  timeout_s: 90
+  backend: chaba scripts/hotmail-graph.py -> MS Graph (OAuth2 refresh
+    token in ~/.config/secrets/hotmail-graph.env — never in registry)
+  transport: native-decl
+  agents:
+  - ada-voice
+  - ada-dev
+  surfaces:
+    ada-voice: hotmail_mail
+    ada-dev: hotmail_mail
+  source: ada-voice:backend/tools.d/hotmail_mail.py
+  notes: Tony's personal M365 mailbox/calendar/tasks/contacts/OneDrive —
+    owner_only (card hotmail-mailbox-consumer ADA-1802)
+- name: media.map_embed
+  kind: tool
+  sig: places,route,kind,chain,title,center,zoom,size,maptype
+  policy: read
+  secondary: true
+  timeout_s: 60
+  backend: google maps urls + static maps / nominatim keyless fallback
+  transport: native-decl
+  agents:
+  - ada-voice
+  - ada-dev
+  surfaces:
+    ada-voice: map_embed
+    ada-dev: map_embed
+  source: ada-voice:backend/tools.d/map_embed.py
+  notes: deterministic POI-pin/route snippet builder for CMS pages —
+    writes nothing itself (card map-embed-tool)
+- name: wiki.read
+  kind: tool
+  sig: title,mode
+  req: title
+  policy: read
+  secondary: false
+  timeout_s: 60
+  backend: board-api /wiki read doors (bot login — member-wiki
+    namespaces are Lockdown-protected)
+  transport: native-decl
+  agents:
+  - ada-voice
+  - ada-dev
+  surfaces:
+    ada-voice: wiki_read
+    ada-dev: wiki_read
+  source: ada-voice:backend/tools.d/wiki_read.py
+- name: wiki.search
+  kind: tool
+  sig: query,limit
+  req: query
+  policy: read
+  secondary: false
+  timeout_s: 90
+  backend: board-api /wiki/search (spec'd, 404 today) -> mddb
+    chaba-lessons vector + /report search fallback, deduped on wiki title
+  transport: native-decl
+  agents:
+  - ada-voice
+  - ada-dev
+  surfaces:
+    ada-voice: wiki_search
+    ada-dev: wiki_search
+  source: ada-voice:backend/tools.d/wiki_search.py
 - name: avatar.facial_expression
   kind: tool
   sig: expression
@@ -919,6 +1118,7 @@ tools:
   sig: name,description,media_url,bank
   policy: read
   secondary: false
+  timeout_s: 60
   backend: LINE media archive persona-assets/ + mddb bank doc (meta.image_url)
   transport: native-decl
   agents:
@@ -1181,6 +1381,27 @@ tools:
     ada-dev: ada_camera_snapshot
   source: ada-voice:backend/realtime_provider.py
   notes: 'CAPTURE_CONFIRMED: gated only when pushing to display (screen=/target=); describe path open'
+- name: device.printer
+  kind: tool
+  sig: action,queue,job_id,op,target,confirmed,confirm_token
+  req: action
+  policy: read
+  secondary: false
+  backend: CUPS on the print host via scripts/ada-cups-helper.py
+    (narrow helper — never an arbitrary command channel)
+  transport: native-decl
+  agents:
+  - ada-voice
+  - ada-dev
+  surfaces:
+    ada-voice: printer
+    ada-dev: printer
+  source: ada-voice:backend/realtime_provider.py
+  notes: status|jobs|verify are free reads; action=repair
+    (release|retry|cancel ONE queued job) is confirmed-gated; whole tool
+    owner-tier — SECONDARY_BLOCKED + PRINTER_TOOLS
+    (ada-printer-diagnostics-safe-repair, 2026-11-23). Row added
+    2026-12-06 OPS-1891 — was live-undeclared.
 - name: board.plan
   kind: tool
   sig: ada_plan(card_reference,selection_confirmation,selection_token)
@@ -1243,6 +1464,7 @@ tools:
   sig: host_status(host)
   policy: read
   secondary: true
+  timeout_s: 45
   backend: board-api GET /host-status?host= (live ada-nest heartbeats +
     kk_mac lane probe + nest-mgr page + runner claims first; board
     records carry "as of Xh ago" tags; telemetry/board contradictions
@@ -1251,17 +1473,19 @@ tools:
   agents:
   - ada-voice
   - ada-dev
-  - ada-ocb
   - devin
   surfaces:
-    ada-voice: host_status (staged drop integrations/ada-voice)
-    ada-ocb: host_status (staged drop integrations/ada-voice)
+    ada-voice: host_status
+    ada-dev: host_status
     devin: scripts/board/host_status.py <host> (CLI) or HTTP
   source: chaba:scripts/board/host_status.py +
     chaba:scripts/board/board-api.py /host-status +
     integrations/ada-voice/backend/tools.d/host_status.py
   notes: THE surface for "is X up / what is X processing" asks — board
     comms quoted as current state is the OPS-1045 failure mode.
+    ada-ocb has no bridge tool for this (verified 2026-12-06 — the
+    30-tool ada-control surface carries no host_status); surfaces
+    corrected under OPS-1891.
 - name: board.next_card
   kind: tool
   sig: ada_next_card()
@@ -1785,6 +2009,14 @@ tools:
   surfaces:
     ada-ocb: ada_control
   source: ada-voice:opencode/opencode.json
+  opencode:
+    server_key: ada-control
+    type: local
+    command:
+    - python3
+    - .opencode/ada_mcp.py
+    enabled: true
+    timeout_ms: 120000
   notes: ada-voice opencode/ada_mcp.py (FastMCP ada-control); the ada-ocb bridge itself; 30 tools inventoried above;
     phase-2 thin adapter landed 2026-12-06 (nesttools-phase2-thin-adapter) — board views proxied via board-api
     /board/* (scripts/board/board_views.py), mddb reads via mddb routes, writes via board-api doors; staged drop-in
