@@ -1,7 +1,7 @@
 id: omen-gpu-driver-mismatch
 title: 'tony-omen: fix NVIDIA driver/library mismatch — unlock GPU ollama for embed fleet'
 column: done
-updated: 2026-12-06 15:01
+updated: 2026-12-06 15:09
 brief: nvidia-smi on tony-omen fails 'Driver/library version mismatch' (NVML lib 595.112). ollama runs CPU-only;
   bge-m3/nomic-embed-text are pulled but GPU inference unavailable. omen is already an embed-pool upstream (100.75.102.88:11434)
   — a working GPU would make it a fast bge-m3 node for the fleet-wide embed backlog (leader 2860/4000).
@@ -93,6 +93,12 @@ comms:
   text: 'FULLY RESOLVED: stale driver branches purged via ansible ad-hoc (nvidia-dkms-580, nvidia-kernel-common-580,
     nvidia-utils-580, libnvidia-compute-580, nvidia-utils-535 — all 580/535 remnants). Verified post-purge: driver
     595.112.07, zero stale packages, bge-m3 GPU-resident. OPS-1882 complete.'
+- at: 2026-12-06 15:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 15:09
+  from: chaba
+  text: banked 1422 outcome lesson(s) → devin-handoff bank
 ref: OPS-1882
 claim:
   since: 2026-12-06 14:48
