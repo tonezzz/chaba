@@ -1,7 +1,7 @@
 id: idc03-load-gate-and-sampler-check
 title: Verify runner load-gate sheds dispatch claims on saturated hosts + host-loads sampler freshness
 column: backlog
-updated: 2026-12-06 11:42
+updated: 2026-12-06 11:57
 brief: idc03 ran load ~20/4cores while dispatches still claimed cards (OPS-1827/1832 ran 11:01) despite runner_max_load_pc=0.7
   in host_vars — check whether the gate works as intended. Also verify chaba-host-loads sampler output is fresh
   (the declared fleet-load surface).
@@ -31,3 +31,15 @@ comms:
 - at: 2026-12-06 11:42
   from: devin
   text: card captured via board-api
+- at: 2026-12-06 11:57
+  from: chaba
+  text: classified as free_lane (jevos conf 0.60)
+- at: 2026-12-06 11:57
+  from: devin
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: jevos
+claim: {}
