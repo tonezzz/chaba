@@ -230,7 +230,12 @@ def main():
             "tx_total": sample.get("tx_total")}
 
     if args.emit:
-        if state.get("alert_sig") != sig:
+        # Post on a real transition only: a threshold trip, a change in
+        # the trip set, or recovery after a trip. A quiet first run
+        # (alert_sig unset, no trips) must not post "back under
+        # thresholds" — that phrasing only makes sense after an alert.
+        prev_sig = state.get("alert_sig")
+        if prev_sig != sig and (trips or prev_sig):
             if trips:
                 lines = ["mddb-growth-check: mddb-ops thresholds tripped:", ""]
                 lines += [f"- {k}: {v}" for k, v in sorted(trips.items())]
