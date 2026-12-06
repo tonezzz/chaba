@@ -1,7 +1,7 @@
 id: takeout-nest-future-import-hardening
 title: Takeout-nest future-import hardening — stage-packs, catalog, dedup, durable workers
-column: doing
-updated: 2026-12-06 12:36
+column: review
+updated: 2026-12-06 12:37
 brief: 'Make the takeout-nest pipeline repeatable for future Google Photos Takeout exports: auto-stage packs for
   new zips, build the SQLite catalog as dedup ledger, add hash-skip to extraction, and declare permanent nest workers
   in SSOT.'
@@ -100,9 +100,22 @@ comms:
   from: chaba
   text: 'merge-sweep: worktree dispatch-wt-20261206-112009-follow-up-to-ops-1732-process- on mn01 still dirty —
     6 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-06 12:37
+  from: mn01
+  text: 'finished (ok): exit=0 vin-dispatch/tasks/20261206-112009-follow-up-to-ops-1732-process-/transcript.json
+    | devin-task-20261206-112009-fo'
+- at: 2026-12-06 12:37
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 12:37
+  from: chaba
+  text: 'session-end checkpoint 828d9f1b: 6 leftover file(s) committed'
+- at: 2026-12-06 12:37
+  from: chaba
+  text: banked 296 outcome lesson(s) → devin-handoff bank
 action:
   type: dispatch
-  status: running
+  status: done
   lane: paid_frontier
   lane_source: kw
   runner: mn01
@@ -111,5 +124,8 @@ action:
   sweep:
     stale_running: 2026-12-06 12:36
     dirty: 6
+  result: 'exit=0 vin-dispatch/tasks/20261206-112009-follow-up-to-ops-1732-process-/transcript.json | devin-task-20261206-112009-follow-up-to-ops-1732-process-.service:
+    Consumed 5min 27.391s CPU time over 1h 10min 51.061s wall clock time, 654.1M memory peak.'
 claim:
   since: 2026-12-06 11:19
+review_kind: verify
