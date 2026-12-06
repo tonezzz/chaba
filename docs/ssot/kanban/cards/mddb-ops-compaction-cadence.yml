@@ -1,7 +1,7 @@
 id: mddb-ops-compaction-cadence
 title: mddb-ops scheduled compaction cadence — bbolt file never shrinks on delete, regrew 5.8G->30G in 2 days
 column: doing
-updated: 2026-12-06 12:33
+updated: 2026-12-06 12:36
 brief: 'Declare and deploy a recurring mddb-ops compaction job so the bbolt file stops growing unboundedly. Retention
   bounds doc count and daily restart clears RSS/freelist pressure, but ONLY -compact-db reclaims bytes. Ops DB regrew
   5.8G->~30G in ~2 days post-Dec-4 compaction; idc03 /home is at 92%/24G free. Compaction lane already exists and
@@ -61,7 +61,7 @@ action:
   runner: tony-macbook
   attempts: 1
   sweep:
-    stale_running: 2026-12-06 12:33
+    stale_running: 2026-12-06 12:36
     dirty: 5
 ref: MEM-1868
 comms:
@@ -117,6 +117,14 @@ comms:
   text: 'merge-sweep: devin-task-20261206-122543-goal-recurring-gated-mddb-ops- no longer active on tony-macbook
     but card still says running — sweeping its branch'
 - at: 2026-12-06 12:33
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261206-122543-goal-recurring-gated-mddb-ops- on tony-macbook still
+    dirty — 5 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-06 12:36
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-122543-goal-recurring-gated-mddb-ops- no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-06 12:36
   from: chaba
   text: 'merge-sweep: worktree dispatch-wt-20261206-122543-goal-recurring-gated-mddb-ops- on tony-macbook still
     dirty — 5 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
