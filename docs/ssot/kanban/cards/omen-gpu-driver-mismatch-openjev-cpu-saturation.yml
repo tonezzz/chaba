@@ -1,7 +1,7 @@
 id: omen-gpu-driver-mismatch-openjev-cpu-saturation
 title: 'tony-omen: NVML driver/library mismatch + CPU saturation degrading embed/chat upstreams'
-column: backlog
-updated: 2026-12-06 14:56
+column: done
+updated: 2026-12-06 16:33
 brief: '2026-12-06: tony-omen load hit 14.8 — llama-server (hermes3:8b bench legs) at 420% CPU @ 2.8 t/s, two openjev
   torch CPU servers (gemma-3-4b @128% since Dec01, gemma-3-1b @35%), nvidia-smi fails ''Driver/library version mismatch''
   (NVML 595.112). Embed pool lost its best upstream -> idc03 embed queue backed up -> embed-probe flapped -> reindex
@@ -26,3 +26,27 @@ comms:
     races again. This card still owns the CPU-saturation half: openjev torch CPU servers (:8777 gemma-3-4b @~128%,
     :8778/:8779 gemma-3-1b), SIGSTOPped bench-edu-manage.py PIDs 494904/547358, missing concurrency cap. Evidence:
     docs/ssot/jobs/infrastructure/2026-12-06-omen-nvidia-595-mi'
+- at: 2026-12-06 16:33
+  from: devin
+  text: 'RESOLVED-BY-REBOOT 2026-12-06 ~14:51 +07: tony-omen rebooted (uptime 1:41 at 16:32).
+
+    nvidia-smi now works: driver 595.112.07 open kernel, GTX 1650 detected,
+
+    CUDA 13.2. llama-server PID 353704 holds 2626MiB VRAM — CUDA0 buffers +
+
+    KV cache confirmed in ollama logs. GPU inference restored (partial offload
+
+    on 4GB card — VRAM tight, models evict under concurrent load, but real
+
+    GPU accel vs the prior pure-CPU 2.8t/s).
+
+
+    Also resolved in reboot: the 3 wedged ansible-launched bench-edu-manage
+
+    runs died w'
+- at: 2026-12-06 16:33
+  from: tony
+  text: moved backlog -> done
+action:
+  status: done
+claim: {}
