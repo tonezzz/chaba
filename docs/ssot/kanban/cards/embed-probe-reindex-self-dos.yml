@@ -1,7 +1,7 @@
 id: embed-probe-reindex-self-dos
 title: 'embed-probe reindex trigger self-DoS: gate on real embed health, not /health circuits'
 column: doing
-updated: 2026-12-06 11:43
+updated: 2026-12-06 11:45
 brief: '2026-12-06 incident: mddb-embed-probe flapped up->down->up on a transient vector-search HTTP 400, kicked
   mddb-vector-reindex (66 collections / ~242k docs) while embed upstreams were degraded. Sweep flooded remaining
   upstreams (tony-omen ollama saturated by hermes3:8b + openjev CPU + GPU driver mismatch), mddbd hit 87% CPU, idc03
@@ -66,6 +66,10 @@ comms:
     proxy OR shim degraded. (b Vacuous) vector-reindex.py gained pre-flight embed gate, per-launch queue backpressure
     (depth>=2500), mid-sweep degraded abort, MAX_DOCS cap. (c Vacuous) render-jobs.py start_limit support; con01
     unit now StartLimit 3/6h + gate env. (d Vacuous) already covere
+- at: 2026-12-06 11:45
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-111335-root-cause-chain-1-embed-probe no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -74,5 +78,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 11:45
 claim:
   since: 2026-12-06 11:12
