@@ -3424,8 +3424,10 @@ jobs:
   dispatch: systemd
   on_calendar: '*-*-* 04:45:00'
   persistent: true
-  timeout: 30m
+  timeout: 45m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/hotmail-mail-archive.py
+  env:
+    HOTMAIL_ARCHIVE_MAX_MOVES: '2500'
   note: 'Card OPS-1873 (hotmail-auto-archive). Daily sweep moves READ
     inbox messages older than HOTMAIL_ARCHIVE_AFTER_DAYS (default 30)
     into the topic-major Archive/ skeleton (Archive/Finance/<sub>/<YYYY>,
@@ -3434,8 +3436,9 @@ jobs:
     HOTMAIL_ARCHIVE_STALE_UNREAD_DAYS (default 30, 0 disables) is
     marked read then filed the same way — stale unread is archived,
     never deleted; recent unread always stays in inbox (Tony-approved
-    2026-12-06). Per-run cap HOTMAIL_ARCHIVE_MAX_MOVES (800) converges
-    backlog over successive days; folder ids resolved via
+    2026-12-06). Per-run cap HOTMAIL_ARCHIVE_MAX_MOVES=2500 (env) —
+    ~20min of sequential Graph POSTs fits the 45m timeout; backlog
+    converges over successive days; folder ids resolved via
     mail-folder-list/childFolders and cached per run. Replaces the
     manual Inbox Archive/YYYY tree that died ~2020 — old tree stays
     frozen as historical archive, no migration. First backlog drain
@@ -3451,8 +3454,10 @@ jobs:
   dispatch: systemd
   on_calendar: '*-*-* 05:15:00'
   persistent: true
-  timeout: 30m
+  timeout: 45m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-mail-archive.py
+  env:
+    GMAIL_ARCHIVE_MAX_MOVES: '3000'
   note: 'Card OPS-1908 (gmail-auto-archive). Daily sweep for
     tonezzzz@gmail.com via scripts/gmail.py (token
     ~/.config/secrets/ada-gmail-token.json — format:raw secrets slot,
@@ -3464,7 +3469,9 @@ jobs:
     (Finance/* gets year suffix). Archive = reversible: mail stays in
     All Mail; nothing is ever trashed by this job. Metadata fetch is
     capped at 2x MAX_MOVES per run (Gmail per-message GET is the quota
-    cost); per-run cap GMAIL_ARCHIVE_MAX_MOVES (800) converges backlog.
+    cost — fetch is 4-threaded, ~12 req/s stays under the per-user
+    limit); per-run cap GMAIL_ARCHIVE_MAX_MOVES=3000 (env) — ~6000
+    metadata GETs ≈ 10min + batchModify chunks fits the 45m timeout.
     Manual cleanup 2026-12-06 archived 4046 + trashed 1246 automated
     unread; inbox was 11187/10648 unread -> 5896/5356. OFF SWITCH:
     `touch ~/.config/gmail-mail-archive.off`.'
