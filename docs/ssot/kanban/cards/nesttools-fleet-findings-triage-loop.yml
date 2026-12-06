@@ -1,0 +1,44 @@
+id: nesttools-fleet-findings-triage-loop
+title: NestTools fleet-findings triage loop — open MCP findings need a consumer, not just a wiki page
+column: backlog
+updated: 2026-12-06 16:44
+brief: mcp-inventory.py emits findings with states open/carded/suppressed but the producer deliberately never writes
+  triage or cards — 'open' findings only surface on a wiki page nobody is paged to read. Close the detect->act loop.
+priority: medium
+tags:
+- nesttools
+- mcp
+- observability
+spec: 'Current loop (verified 2026-12-06): mcp-fleet-report job (idc03, daily) -> reports/mcp-fleet -> /publish
+  -> wiki Reports:Fleet-MCP-Inventory. Findings carry finding_triage states read from ssot.mcp.yml fleet_observation.finding_triage
+  — but NOTHING consumes ''open'' findings automatically. A finding can sit open indefinitely; only a human reading
+  the wiki notices.
+
+
+  Options (pick at implementation, decision-assist applies):
+
+  A. Auto-card: severity=high (or configurable floor) open findings -> board-api /card into backlog with finding_id
+  + evidence links, deduped by finding_id (stable per host+kind). Low/medium stay report-only.
+
+  B. Digest fold-in: add open-findings count + top-N to an existing daily digest (review-digest or report-watch)
+  — cheapest, no new cards, but still relies on a human reading.
+
+  C. Hybrid: auto-card only severity=critical, digest the rest.
+
+
+  Recommendation: C — matches the fleet''s existing pattern (timer-alert-* cards auto-file for job failures; this
+  is the same shape for inventory drift).
+
+
+  Constraints: producer stays read-only wrt triage state (never writes finding_triage or card workflow fields —
+  that''s the declared boundary); card creation goes through board-api /card only; suppressed findings never re-card;
+  a finding already ''carded'' in triage must not duplicate (check finding_triage[].card before posting).
+
+
+  DONE WHEN: a seeded test finding flows detect -> card (or digest line) end-to-end, dedup verified across two runs,
+  and ssot.jobs.yml mcp-fleet-report entry (or a sibling job) documents the new consumer step.'
+ref: OPS-1907
+comms:
+- at: 2026-12-06 16:44
+  from: tony
+  text: card captured via board-api
