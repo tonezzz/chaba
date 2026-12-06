@@ -1,0 +1,139 @@
+---
+# host-config-census.yml — read-only fleet host-local static-config census.
+#
+# Card host-config-drift-audit-phase3 (AUD-1874) — phase-3 coverage gap
+# after the catalog stack (home/fs/process/local-bin). Same
+# collector -> playbook -> reports/ pattern as local-bin-census.yml.
+#
+# Per host, scripts/ops/host-config-census.py emits JSON covering six
+# surfaces: shell rc files (vs /etc/skel), packages (dpkg/apt-mark/pipx/
+# pip), ssh authorized_keys + host identities, firewall state
+# (ufw/nft/iptables/firewalld + tailscale serve/funnel), cron
+# (per-user crontabs + /etc/cron.*), and /etc/logrotate.d customs.
+#
+# Unlike local-bin-census this census NEEDS root for full fidelity
+# (ufw rules, other users' crontabs, /root/.ssh) — the collector task
+# runs with become:true and falls back to an unprivileged run per host
+# when become auth fails. Privileged sections degrade to partial data,
+# never to a failed census.
+#
+# The play gathers per-host JSON to reports/host-config-drift/raw/
+# <host>.json on the controller; classification vs repo declarations
+# (ansible files, group_vars, ssot.security.*, ssh-mesh model) is a
+# separate step — scripts/ops/host-config-drift-report.py — so this
+# playbook stays a pure collector.
+#
+# Read-only audit: the collector only stats/reads/hashes; `--check`
+# still runs it (same contract as the other census playbooks).
+# Unreachable/become-failed hosts are recorded, not failed.
+#
+#   ansible-playbook playbooks/host-config-census.yml
+#   ansible-playbook playbooks/host-config-census.yml --check --diff
+#   ansible-playbook playbooks/host-config-census.yml --limit idc03
+#   ansible-playbook playbooks/host-config-census.yml \
+#     -e hcc_out_dir=/tmp/hcc-out    # override report dir (dispatch runs)
+#
+# Artifacts: reports/host-config-drift/raw/<host>.json
+#            (classified <host>.json + summary.md come from
+#             scripts/ops/host-config-drift-report.py)
+
+- name: Host-config census — read-only fleet static-config survey
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+
+  vars:
+    # census_user/census_home overridable per host via host_vars;
+    # defaults mirror the inventory ansible_user (all Linux targets
+    # are tony@/home/tony today).
+    census_user: "{{ hostvars[inventory_hostname].census_user | default(hostvars[inventory_hostname].ansible_user | default('tony')) }}"
+    census_home: "{{ hostvars[inventory_hostname].census_home | default('/home/' ~ (hostvars[inventory_hostname].ansible_user | default('tony'))) }}"
+    hcc_out_dir: "{{ playbook_dir }}/../../reports/host-config-drift"
+    census_script: "{{ playbook_dir }}/../../scripts/ops/host-config-census.py"
+
+  tasks:
+    - name: Stage the collector on the remote (tmp only; cleaned by ansible)
+      ansible.builtin.copy:
+        src: "{{ census_script }}"
+        dest: "/tmp/host-config-census-{{ inventory_hostname }}.py"
+        mode: "0755"
+      check_mode: no
+      ignore_unreachable: true
+
+    - name: Run host-config census collector (privileged — full surface)
+      block:
+        - name: Collector as root (ufw rules, all crontabs, /root/.ssh)
+          ansible.builtin.shell: >-
+            python3 /tmp/host-config-census-{{ inventory_hostname }}.py
+            --home {{ census_home }} --user {{ census_user }}
+          become: true
+          register: hcc_census
+          changed_when: false
+          check_mode: no
+          ignore_unreachable: true
+      rescue:
+        - name: Collector fallback — unprivileged (partial surface)
+          ansible.builtin.shell: >-
+            python3 /tmp/host-config-census-{{ inventory_hostname }}.py
+            --home {{ census_home }} --user {{ census_user }}
+          become: false
+          register: hcc_census
+          changed_when: false
+          failed_when: false
+          check_mode: no
+          ignore_unreachable: true
+
+    - name: Stash collector stdout
+      ansible.builtin.set_fact:
+        hcc_census_stdout: "{{ (hcc_census.stdout | default('')) | trim }}"
+      when: hcc_census is defined
+      ignore_unreachable: true
+
+    - name: Parse collector JSON
+      ansible.builtin.set_fact:
+        hcc_census_doc: "{{ hcc_census_stdout | from_json }}"
+      when:
+        - hcc_census_stdout is defined
+        - hcc_census_stdout is match('^\\{')
+      ignore_unreachable: true
+
+    - name: Record collector failure as error doc
+      ansible.builtin.set_fact:
+        hcc_census_doc:
+          host: "{{ inventory_hostname }}"
+          error: >-
+            {{ (hcc_census_stdout
+                | default(hcc_census.stderr | default('no output')))[:300] }}
+      when:
+        - hcc_census_stdout is defined
+        - hcc_census_stdout is not match('^\\{')
+      ignore_unreachable: true
+
+    # --- controller-side consolidation: runs once, delegated to localhost
+    # so --limit can't filter it out (same pattern as local-bin-census) ---
+
+    - name: Ensure the raw report dir exists
+      ansible.builtin.file:
+        path: "{{ hcc_out_dir }}/raw"
+        state: directory
+        mode: "0755"
+      check_mode: no
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write per-host raw collector JSON
+      ansible.builtin.copy:
+        dest: "{{ hcc_out_dir }}/raw/{{ item }}.json"
+        mode: "0644"
+        content: >-
+          {{ hostvars[item].hcc_census_doc
+             | default({'host': item, 'unreachable': true})
+             | to_nice_json }}
+      loop: "{{ groups['all']
+                | difference(groups['macos'] | default([]))
+                | difference(groups['disabled'] | default([]))
+                | sort }}"
+      loop_control:
+        label: "{{ item }}"
+      delegate_to: localhost
+      run_once: true

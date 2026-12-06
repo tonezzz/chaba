@@ -54,6 +54,12 @@
   vars:
     tony_macbook_base_apply: false
     mb_files: "{{ playbook_dir }}/../files/tony-macbook"
+    # Codified shell rc files (host-config-drift-audit-phase3, 2026-12-06):
+    # name -> mode. Live copies under files/tony-macbook/home-rc/ are
+    # verbatim census captures (reports/host-config-drift/tony-macbook.json);
+    # only files genuinely customized vs /etc/skel are codified.
+    mb_rc_files:
+      .bashrc: "0644"
     mb_etc_targets:
       - /etc/modules-load.d/brcmfmac.conf
       - /etc/modules-load.d/brcmfmac-wcc.conf
@@ -240,6 +246,68 @@
       ansible.builtin.debug:
         msg: "brcm-wifi-reprobe.service is-{{ mb_reprobe_state.stdout | default('?') }}"
 
+    # --- shell rc codify (host-config-drift-audit-phase3) ---------------
+    - name: Stat codified shell-rc files (controller-side)
+      ansible.builtin.stat:
+        path: "{{ mb_files }}/home-rc/{{ item.key }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      delegate_to: localhost
+      register: mb_rc_local_stat
+      loop: "{{ mb_rc_files | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+
+    - name: Resolve expected shell-rc checksums
+      ansible.builtin.set_fact:
+        mb_rc_expected: >-
+          {%- set ns = namespace(d={}) -%}
+          {%- for r in mb_rc_local_stat.results -%}
+          {%- set _ = ns.d.update({r.item.key: r.stat.checksum | default('absent')}) -%}
+          {%- endfor -%}
+          {{ ns.d }}
+
+    - name: Stat remote shell rc files (read-only report)
+      ansible.builtin.stat:
+        path: "/home/tony/{{ item.key }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      register: mb_rc_stat
+      loop: "{{ mb_rc_files | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      check_mode: false
+
+    - name: Resolve shell rc drift list
+      ansible.builtin.set_fact:
+        mb_rc_drift_files: >-
+          {%- set ns = namespace(list=[]) -%}
+          {%- for r in mb_rc_stat.results -%}
+          {%- set exp = mb_rc_expected[r.item.key] | default('absent') -%}
+          {%- if (not r.stat.exists) or (r.stat.checksum != exp) -%}
+          {%- set ns.list = ns.list + [r.item.key] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.list }}
+
+    - name: Report shell rc drift
+      ansible.builtin.debug:
+        msg: >-
+          shell rc: {{ 'in sync' if (mb_rc_drift_files | length) == 0
+                      else (mb_rc_drift_files | join(', ')) ~ ' drifted' }}
+
+    - name: Deploy codified shell rc files
+      ansible.builtin.copy:
+        src: "{{ mb_files }}/home-rc/{{ item.key }}"
+        dest: "/home/tony/{{ item.key }}"
+        owner: tony
+        group: tony
+        mode: "{{ item.value }}"
+      loop: "{{ mb_rc_files | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      when: tony_macbook_base_apply | bool
+
     - name: Resolve /etc drift count
       ansible.builtin.set_fact:
         mb_etc_missing: >-
@@ -253,8 +321,8 @@
       ansible.builtin.debug:
         msg: >-
           DRIFT-AUDIT playbook=tony-macbook-base.yml host={{ inventory_hostname }}
-          drift={{ 'yes' if (mb_etc_missing | int) > 0 else 'no' }}
-          detail={{ (mb_etc_missing | int) ~ ' /etc target(s) missing' if (mb_etc_missing | int) > 0 else 'in sync' }}
+          drift={{ 'yes' if ((mb_etc_missing | int) > 0 or (mb_rc_drift_files | default([]) | length) > 0) else 'no' }}
+          detail={{ (((mb_etc_missing | int) ~ ' /etc target(s) missing') if (mb_etc_missing | int) > 0 else '') ~ ((', ' ~ (mb_rc_drift_files | default([]) | length) ~ ' shell-rc file(s) drifted') if (mb_rc_drift_files | default([]) | length) > 0 else '') if (((mb_etc_missing | int) > 0) or (mb_rc_drift_files | default([]) | length) > 0) else 'in sync' }}
 
   handlers:
     - name: reload systemd
