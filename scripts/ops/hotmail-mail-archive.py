@@ -199,14 +199,17 @@ def main():
         stale = json.loads(run_graph(
             ["mail-list", "--unread", "--older-than",
              str(STALE_UNREAD_DAYS), "-n", str(FETCH_N), "--json"]))
-        # mark stale unread read first — filed, not deleted; batched
-        stale_ids = [m["id"] for m in stale if m.get("id")]
-        for i in range(0, len(stale_ids), MOVE_CHUNK):
-            try:
-                run_graph(["mail-mark-read",
-                           *stale_ids[i:i + MOVE_CHUNK]], timeout=120)
-            except Exception as e:
-                print(f"  ! mark-read chunk failed: {e}", file=sys.stderr)
+        # mark stale unread read first — filed, not deleted; batched.
+        # apply-mode only: dry-run must stay side-effect free.
+        if not args.dry_run:
+            stale_ids = [m["id"] for m in stale if m.get("id")]
+            for i in range(0, len(stale_ids), MOVE_CHUNK):
+                try:
+                    run_graph(["mail-mark-read",
+                               *stale_ids[i:i + MOVE_CHUNK]], timeout=120)
+                except Exception as e:
+                    print(f"  ! mark-read chunk failed: {e}",
+                          file=sys.stderr)
 
     if not msgs and not stale:
         print(f"no archive candidates (read>{AFTER_DAYS}d, "
