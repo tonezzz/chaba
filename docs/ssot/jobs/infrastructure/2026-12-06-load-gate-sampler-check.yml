@@ -38,10 +38,10 @@ check_1_runner_load_gate:
         pass: "load gate: load5/cpu > 1.0 — not claiming". 176 gated passes
         since 06:00, zero claims today on idc03.
     - the_1101_sessions: >-
-      OPS-1827 (jevos-consumer-flip-idc03) and OPS-1832
-      (dispatch-auto-merge-fetch-retry) were claimed+started on tony-dell at
-      ~11:00-11:01 (card comms: "tony-dell claimed" / "started devin-task-...
-      on tony-dell"). tony-dell's own load was within its gate.
+        OPS-1827 (jevos-consumer-flip-idc03) and OPS-1832
+        (dispatch-auto-merge-fetch-retry) were claimed+started on tony-dell at
+        ~11:00-11:01 (card comms: "tony-dell claimed" / "started devin-task-...
+        on tony-dell"). tony-dell's own load was within its gate.
   residual_finding: >-
     kanban-dispatch's load gate is a SEPARATE env var (KANBAN_MAX_LOAD_PC,
     default 1.0) from runner-agent's RUNNER_MAX_LOAD_PC — the ansible
@@ -71,21 +71,26 @@ check_1_runner_load_gate:
 
 check_2_host_loads_sampler:
   verdict: FRESH — not stale, no card needed.
-  job: chaba-host-loads (ssot.jobs.yml -> host: idc02, every 5min)
+  job: "chaba-host-loads (ssot.jobs.yml -> host: idc02, every 5min)"
   evidence:
-    - systemctl --user list-timers on idc02: chaba-host-loads.timer fired
+    - >-
+      systemctl --user list-timers on idc02: chaba-host-loads.timer fired
       11:59:07, next 12:04:07 (+07) — on cadence.
-    - Last run 11:59:22+07: both ExecStart steps status=0/SUCCESS
+    - >-
+      Last run 11:59:22+07: both ExecStart steps status=0/SUCCESS
       (host-loads.py then install into stacks/web + ~/web-srv data dirs).
-    - reports/host-loads/host-loads.yml generated_at 11:59:22, 9 hosts
+    - >-
+      reports/host-loads/host-loads.yml generated_at 11:59:22, 9 hosts
       sampled, 7/9 reachable (kk-mac + michael-ha unreachable — expected,
       meta.host-loads.yml status:delta records them).
-    - Published copies identical mtime 11:59 in both
+    - >-
+      Published copies identical mtime 11:59 in both
       ~/CascadeProjects/chaba/stacks/web/public/apps/system-report/data/
       and ~/web-srv/public/apps/system-report/data/ — the Host loads page
       reads data ~5min old at most.
 notes:
-  - idc03 load at check time: 9.87/8.69/10.99 on 4 vCPU — still elevated;
+  - >-
+    idc03 load at check time: 9.87/8.69/10.99 on 4 vCPU — still elevated;
     both gates correctly still engaged.
   - Two independent claim paths exist on idc03 (runner-agent +
     kanban-dispatch); they share the card flock/claim fields so double-
