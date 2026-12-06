@@ -2157,9 +2157,11 @@ jobs:
   dispatch: systemd
   on_calendar: '*-*-* 02:30:00'
   persistent: true
-  timeout: 15m
+  timeout: 45m
   exec: '%h/mddb-backup.sh'
-  note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — 15m was too
+    tight for three multi-GB instances under load (2026-12-06 run killed
+    mid-leader at 1.5G of a ~2G gz); 45m covers a slow full sweep.'
 - id: mddb-memory-standard
   name: Ada memory standard check — every 6h
   host: idc03

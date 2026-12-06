@@ -27,7 +27,11 @@ case "$MODE" in
       --exclude "go/pkg" --exclude ".local/share/containers"
       --exclude ".vscode" --exclude "snap"
       --exclude "containers/mddb/data" --exclude "containers/postgres/data"
-      --exclude "containers/weaviate/data" --exclude "/etc/ufw" --exclude "/etc/xrdp")
+      --exclude "containers/weaviate/data" --exclude "/etc/ufw" --exclude "/etc/xrdp"
+      --exclude "$HOME/.config/containers/mddb/data"
+      --exclude "$HOME/.config/containers/postgres/data"
+      --exclude "$HOME/.config/containers/weaviate/data"
+      --exclude "$HOME/.local/share/chaba/retired")
     TAGS="--tag home"
     ;;
   *) echo "bad mode $MODE"; exit 2 ;;
