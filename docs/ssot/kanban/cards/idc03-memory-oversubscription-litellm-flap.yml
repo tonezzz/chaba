@@ -1,7 +1,7 @@
 id: idc03-memory-oversubscription-litellm-flap
 title: idc03 memory oversubscribed — litellm sacrificial lane flapping; free-tier LLM + lesson Thai degraded
 column: backlog
-updated: 2026-12-06 14:14
+updated: 2026-12-06 16:29
 spec: 'idc03 (15G RAM) is overcommitted: Committed_AS ~27G vs CommitLimit ~20.7G.
 
   Top consumers 2026-12-06: mddbd ~4.3G (3 procs, 19+6.8+2.4% MEM), litellm ~1.1G,
@@ -43,3 +43,22 @@ comms:
 - at: 2026-12-06 14:14
   from: tony
   text: card captured via board-api
+- at: 2026-12-06 16:29
+  from: devin
+  text: 'DIAGNOSIS COMPLETE + first diet applied.
+
+
+    Memory map (cgroup MemoryCurrent): mddb 2.2G (GOMEMLIMIT=3000, cap 4.5G),
+
+    mddb-cms 1.05G (was), litellm 1.2G (AT cap), jevos 816M, ada-ai-kraut 812M
+
+    (active — polled every ~5min, NOT idle), board-api 562M, litellm-db postgres
+
+    only 72M (not a factor). Committed_AS 27G > CommitLimit 20.7G.
+
+
+    DONE: mddb-cms GOMEMLIMIT 2000->1500MiB (quadlet edit + restart, backup
+
+    .container.bak-20261206-gomem). Health 200, fresh RSS 579M. Expect ~200-400M
+
+    steady-state saving'
