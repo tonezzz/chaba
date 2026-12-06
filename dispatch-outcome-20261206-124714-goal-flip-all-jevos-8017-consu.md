@@ -57,20 +57,19 @@ this attempt (con01) did exactly that.
   normal (kw-dominated, one fallback→devin, one jevos) — no fallback spike.
 - Manual probe spot-check (--limit 5, load ~5): 0 errors, p50 4.3s.
 
-## Watch item (carried from attempt 1, NOT a rollback trigger)
+## Watch item (RESOLVED favorably — 13:00 run at baseline)
 
 Hourly probe stats on idc03 (`~/.local/state/jev/lane-probe.jsonl`):
 - 11:48 run (load ~14): errors=38/84 — 30s per-case timeouts on the
   largest-payload tail.
 - 12:36 run: errors=64/84, p50 10.7s — heavier contention window.
-- Calm repro + 13:00-run trend is the signal. Errors are load-correlated
-  timeouts, not jevos faults; production classify_lane shares the 30s
-  timeout → heavy cards degrade to fallback→devin (safe, cost-only).
-  Per the evidence doc: if errors stay >~5% sustained, follow-up on
-  classify timeout or jevos threads — do NOT re-enable idc02 (it was
-  flapping at the 2G ceiling). Candidate follow-up card if the trend
-  persists: raise probe/classify timeout or pin jevos CPU affinity on
-  idc03.
+- **13:00 run (load ~7.7): errors=0/84, acc=0.5833, p50=5.2s — exact
+  parity with the idc02-era baseline (acc 0.5833, err 0, p50 3.4-11.5s).**
+  The error spikes are load-correlated 30s timeouts, not jevos faults.
+- Production classify_lane shares the 30s timeout → heavy cards degrade
+  to fallback→devin (safe, cost-only). Residual watch: if sustained
+  >~5% errors recur, follow-up on classify timeout or jevos threads —
+  do NOT re-enable idc02 (it was flapping at the 2G ceiling).
 
 ## Rollback
 
