@@ -1,7 +1,7 @@
 id: embed-upstream-health-watch
 title: Embed upstream health watch — per-upstream wins/flatline + nvidia driver drift alerts
 column: review
-updated: 2026-12-06 15:09
+updated: 2026-12-06 15:10
 brief: Pool shim /health exposes per-upstream wins/last_ms/consec/dead but nothing alerts when a primary upstream
   silently stops winning (omen GPU was dead for days via driver mismatch — embed pool degraded invisibly until queues
   hit crit). mddb-embed-probe watches queue depth only, not per-upstream contribution.
@@ -65,6 +65,13 @@ comms:
     ~412ms/91k wins; kk-mac defer-tier excluded by design; nonzero feeds existing timer-alert->card pipeline. nvidia-driver-drift
     on tony_omen hourly — first run green kernel=userspace=595.112.07, would have caught the days-long silent CPU-fallback.
     Scripts scripts/embed/embed-upstre'
+- at: 2026-12-06 15:10
+  from: devin
+  text: 'Done (commit ed2eb0eaf28 + outcome doc 35963c61890 on dispatch branch, not pushed). Built both probes:
+    (a) scripts/ops/embed-upstream-watch.py — idc03 15min job, per-PRIMARY shim /health flags wins==0-over-window
+    (traffic-floored, reset-guarded), last_ms>3x primary median, dead-while-host-reachable; (b) scripts/ops/nvidia-driver-drift.py
+    — tony_omen 30min job, /proc module vs dpkg userspace + userspace-split + module-not-loaded + reboot-required
+    (OPS-1882 class). Both -> deduped board-api /inbox'
 ref: MEM-1887
 claim:
   since: 2026-12-06 15:00
