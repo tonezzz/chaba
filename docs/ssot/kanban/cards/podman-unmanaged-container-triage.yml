@@ -1,0 +1,48 @@
+id: podman-unmanaged-container-triage
+title: Podman UNMANAGED container triage — quadlet-ify / declare / retire (~21 running)
+column: backlog
+updated: 2026-12-06 17:37
+priority: medium
+program: fleet-census
+tags:
+- containers
+- quadlets
+- census
+- drift
+spec: 'Triage each UNMANAGED container and land one of three outcomes per item. (1) QUADLET-IFY: podman inspect
+  -> write .container quadlet mirroring current run args (env, volumes, ports, restart policy) into stacks/<host>/<name>/
+  canonical, install to ~/.config/containers/systemd/, systemctl --user daemon-reload + restart container under
+  quadlet management, verify quadlet-catalog-audit still MATCH. (2) DECLARE: if intentionally hand-run (lab/experimental),
+  add to podman-census-audit allowlist with a note. (3) RETIRE: podman rm if dead weight.
+
+
+  INVENTORY (first sweep 2026-12-06):
+
+  idc03 (5): chaba-postgres-16 [INFRA - postgres for chaba, quadlet-ify first], trade-api, yomi-api, vcast-headless-2,
+  vcast-headless-4
+
+  idc02 (10): gesture-relay, gev-cmd-relay, gev-gemini, gods-eye-view-api, gracious_sanderson [random name - inspect],
+  mddb-lab, mddb-ops, vcast-real-6, vcast-real-7, web
+
+  tony-dell (3): focused_sutherland [random name - inspect], redis, web
+
+  tony-omen (1): raceman-web
+
+  mn01 (2): icloud-mcp, xmeye-vms-vnc
+
+
+  CONSTRAINTS: never expose secret values in artifacts (inspect env may contain secrets - redact); quadlet-ify changes
+  restart semantics (podman restart -> systemd restart) so verify consumer surfaces after each migration; do infra-critical
+  first (chaba-postgres-16, redis, yomi-api).'
+note: 'podman-census-audit (daily 09:15 ICT idc03) flags running containers with no matching ~/.config/containers/systemd/*.container
+  quadlet — hand podman-run drift that bypasses the quadlet catalog. All flagged containers show RestartPolicy=no
+  (die permanently on crash/reboot) and no compose-project labels. First sweep 2026-12-06 inventory below. Per-container
+  decision needed: quadlet-ify (capture podman inspect -> .container canonical in stacks/<host>/), declare hand-managed
+  exception in the audit, '
+help: 'Audit: scripts/ops/podman-census-audit.py (daily 09:15 ICT). Quadlet canonicals: stacks/<host>/<svc>/ + stacks/services/.
+  Quadlet catalog audit resolves basenames host-preferring. Lesson: Education:Fleet-Timer-Quadlet-Cataloging-2026-12-06.'
+ref: OPS-1935
+comms:
+- at: 2026-12-06 17:37
+  from: devin
+  text: card captured via board-api
