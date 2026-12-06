@@ -1,7 +1,7 @@
 id: ada-dev-lane-down-since-1127
 title: ada-dev lane down since 2026-11-27 — restart or retire?
 column: doing
-updated: 2026-12-06 16:58
+updated: 2026-12-06 17:00
 brief: ada-dev.service on idc03 inactive/dead since 2026-11-27 19:42 (+07), disabled, port 8005 has no listener.
   The nesttools parity scorecard scores the whole lane 0% while it is down.
 priority: medium
@@ -55,6 +55,11 @@ comms:
     source for "disabled but restarted" services is an uncondi; `systemctl --user is-active` inactive ≠ disabled:
     check `is-enabled` too — a "st; mn01 still runs a disabled-but-active ada-ha-michael standby — "the lane moved
     t; [authelia-totp-sso-pilot] primer injected 8 lesson(s): [idc03'
+- at: 2026-12-06 17:00
+  from: devin
+  text: investigating — found SYS-0151 migrated ada-dev/ada-kk-dev idc03->tony-omen 2026-11-18 and OPS-1511 (2026-11-27)
+    owner-approved stop+disable of the idc03 twins for swap reclaim. Lane is alive on omen :8005 — likely fix is
+    repointing scorecard probes, not restart/retire. verifying live now
 action:
   type: dispatch
   status: running
