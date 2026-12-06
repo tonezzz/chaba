@@ -85,16 +85,22 @@ def save_state(state):
 
 
 def card_for_sha(sha):
-    """Card ref from the commit subject of <sha>, or None."""
+    """Card ref near <sha>, or None. GitHub mails carry the PR/head sha
+    which is often a merge commit ("Merge commit ... into HEAD") or a
+    deleted-branch sha — walk back through ~15 subjects so the feature
+    commits carrying card refs win."""
     try:
         r = subprocess.run(
-            ["git", "-C", str(REPO), "log", "-1",
+            ["git", "-C", str(REPO), "log", "-n", "15",
              "--format=%s", sha],
             capture_output=True, text=True, timeout=30)
         if r.returncode != 0:
             return None
-        m = CARD_RE.search(r.stdout.strip())
-        return m.group(0) if m else None
+        for subj in r.stdout.splitlines():
+            m = CARD_RE.search(subj)
+            if m:
+                return m.group(0)
+        return None
     except Exception:
         return None
 
