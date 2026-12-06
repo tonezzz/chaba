@@ -1,7 +1,7 @@
 id: jevos-consumer-flip-idc03
 title: Flip jevos consumers idc02->idc03 + retire idc02 jevos after soak — jev relocation phase 2-4
 column: doing
-updated: 2026-12-06 11:02
+updated: 2026-12-06 11:25
 brief: GATED on jevos-authority-flip-idc03-prep merge + >=24h soak. Flip JEVOS_URL consumers + code defaults, retarget
   lane-probe, retire idc02 jevos.
 priority: medium
@@ -160,6 +160,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/env-key-set.yml limit=idc03 apply=True check=False rc=0 dur=9s git=a5144485267
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-06 11:25
+  from: devin
+  text: 'FLIP EXECUTED + idc02 jevos RETIRED. Live: board-api.env JEVOS_URL (proc-env verified), runner-agent jev-lane.conf
+    drop-ins x5, kanban-dispatch+jev-lane-probe units on idc03, idc02 jevos.service disable --now (warm rollback
+    kept: unit file + ~/jev-bench ~7d). Repo commit 41836513+388b654b: code defaults -> idc03:8017, ssot.jobs/devnest-lanes/audit.hosts
+    updated, generated units re-rendered, evidence doc filed. Probe first run hit 20m timeout on loaded idc03 ->
+    bumped 45m, re-run in progress. idc'
 action:
   type: dispatch
   status: running
