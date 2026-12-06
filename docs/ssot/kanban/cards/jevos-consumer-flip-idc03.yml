@@ -1,7 +1,7 @@
 id: jevos-consumer-flip-idc03
 title: Flip jevos consumers idc02->idc03 + retire idc02 jevos after soak — jev relocation phase 2-4
 column: doing
-updated: 2026-12-06 12:17
+updated: 2026-12-06 12:20
 brief: GATED on jevos-authority-flip-idc03-prep merge + >=24h soak. Flip JEVOS_URL consumers + code defaults, retarget
   lane-probe, retire idc02 jevos.
 priority: medium
@@ -178,6 +178,14 @@ comms:
     outcome dispatch-outcome-25691206-105745-goal-flip-all-jevos-8017-consu.md. Verified: all consumers carry JEVOS_URL=idc03:8017
     (board-api proc env, 5x runner-agent drop-ins, kanban-dispatch+jev-lane-probe units on idc03); probe parity
     confirmed (p50 3.9s vs idc02 ~10-11s'
+- at: 2026-12-06 12:20
+  from: chaba
+  text: 'merge-sweep: dispatch/25691206-105745-goal-flip-all-jevos-8017-consu conflicts with origin/master: docs/ssot/infrastructure/ssot.jobs.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-06 12:20
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691206-105745-goal-flip-all-jevos-8017-consu:
+    4 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: running
@@ -188,6 +196,7 @@ action:
   sweep:
     stale_running: 2026-12-05 18:30
     dirty: 1
+    conflict_sig: 2129af0a4765|docs/ssot/infrastructure/ssot.jobs.yml
   runner: tony-dell
 claim:
   since: 2026-12-06 10:56
@@ -195,3 +204,22 @@ auto_close:
   by: merge-sweep
   at: 2026-12-05 18:34
   note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-182653-goal-flip-all-jevos-8017-consu.md
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691206-105745-goal-flip-all-jevos-8017-consu: 4 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.jobs.yml. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691206-105745-goal-flip-all-jevos-8017-consu
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-06 12:20
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
