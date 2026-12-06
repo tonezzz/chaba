@@ -1,0 +1,20 @@
+[Unit]
+Description=bserver web dashboard (rootless podman) — migrated from tony-dell 2026-10-17 OPS-0725; tailnet-only bind (was host-net 0.0.0.0)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=localhost/bserver:latest
+ContainerName=bserver
+PublishPort=100.123.163.11:8092:8092
+PublishPort=100.123.163.11:8443:8443
+PublishPort=127.0.0.1:8092:8092
+PublishPort=127.0.0.1:8443:8443
+Volume=/home/tony/CascadeProjects/chaba/stacks/web/bserver-www:/srv/www:ro
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

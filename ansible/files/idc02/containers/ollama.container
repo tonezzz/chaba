@@ -1,0 +1,32 @@
+[Unit]
+Description=Ollama local LLM — embed lane (bge-m3, nomic-embed-text)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Environment=OLLAMA_KV_CACHE_TYPE=q8_0
+Environment=OLLAMA_FLASH_ATTENTION=1
+Image=docker.io/ollama/ollama:latest
+ContainerName=ollama
+PublishPort=100.123.163.11:11434:11434
+Volume=ollama-data:/root/.ollama
+# 2 slots so concurrent /api/embed calls interleave instead of
+# head-of-line blocking behind each other.
+Environment=OLLAMA_NUM_PARALLEL=2
+# 2026-12-02 (MEM-1576): MAX_LOADED_MODELS 1->2 + KEEP_ALIVE -1. The SYS-1082
+# clamp assumed chat models (qwen2.5:7b) co-resident; LiteLLM routing to
+# idc02 was removed and the model list is now embed-only (bge-m3 ~1.2G +
+# nomic ~0.3G). MAX_LOADED_MODELS=1 evicted bge-m3 on every nomic call and
+# KEEP_ALIVE=5m force cold-reloaded it each storm — that thrash is why the
+# embed-pool-shim dropped this host. Both models now stay resident (~1.5G
+# of 15G) so embeds never cold-load.
+Environment=OLLAMA_MAX_LOADED_MODELS=2
+Environment=OLLAMA_KEEP_ALIVE=-1
+
+[Service]
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=70
+
+[Install]
+WantedBy=default.target

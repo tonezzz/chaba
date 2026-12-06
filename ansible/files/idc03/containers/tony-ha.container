@@ -1,0 +1,33 @@
+# Quadlet Container Unit - tony-ha
+# Managed by Ansible - DO NOT EDIT DIRECTLY
+# Generated: 2026-11-26T02:17:00Z
+
+[Unit]
+Description=tony-ha container
+Documentation=https://github.com/tony/chaba-ansible
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/homeassistant/home-assistant:stable
+Environment=TZ=Asia/Bangkok
+Volume=/home/tony/.config/home-assistant:/config:Z
+Network=host
+PublishPort=127.0.0.1:8123:8123
+HealthCmd=curl -sf http://127.0.0.1:8123/
+HealthInterval=60s
+HealthTimeout=15s
+HealthRetries=3
+AutoUpdate=local
+Pull=missing
+Label=managed-by=ansible
+Label=project=chaba
+Label=host=idc03
+
+[Service]
+Restart=on-failure
+Environment=TZ=Asia/Bangkok
+
+[Install]
+WantedBy=default.target
+# Requires loginctl enable-linger tony

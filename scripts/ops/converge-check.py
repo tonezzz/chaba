@@ -289,6 +289,23 @@ CONVERGES = [
     ("playbooks/caddy-converge.yml", "con01", "caddy_apply"),
     ("playbooks/caddy-converge.yml", "tony-omen", "caddy_apply"),
     ("playbooks/caddy-converge.yml", "mn01", "caddy_apply"),
+    # container-quadlet-converge.yml converges ~/.config/containers/
+    # systemd/ quadlet files to ansible/files/<host>/containers/ (the
+    # active *.container/*.network set; .secret files stay on-host via
+    # the secrets boundary) + sweeps dead residue (.bak/.retired/
+    # .disabled/.parked/~/_backup) to a dated backup dir. Copy +
+    # user daemon-reload on change only — no container restarts, so a
+    # changed quadlet takes effect on next natural restart. DIGEST-ONLY:
+    # file moves + daemon-reload are side effects --check cannot fully
+    # see; repair stays manual via ansible-run.sh.
+    ("playbooks/container-quadlet-converge.yml", "idc02",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "idc03",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "con01",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "tony-omen",
+     "quadlet_apply"),
 ]
 
 # Playbooks whose apply path carries side effects the per-task module
@@ -309,6 +326,9 @@ DIGEST_ONLY_PLAYBOOKS = frozenset({
     # caddy-converge reloads/restarts live edge proxies; a bad Caddyfile
     # takes routes down and --check cannot see reload side effects.
     "playbooks/caddy-converge.yml",
+    # container-quadlet-converge moves residue files and daemon-reloads
+    # the user manager; neither is visible to --check.
+    "playbooks/container-quadlet-converge.yml",
 })
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these
