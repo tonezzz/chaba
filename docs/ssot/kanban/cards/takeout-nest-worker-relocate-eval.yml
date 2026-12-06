@@ -1,0 +1,26 @@
+id: takeout-nest-worker-relocate-eval
+title: Evaluate relocating takeout-nest-worker off idc02
+column: backlog
+updated: 2026-12-06 14:06
+brief: idc02 carries ~40 user services at load/core ~3.35 (gate 1.5). takeout-nest-worker is a stateless batch extraction
+  worker — easiest real offload candidate to con01 (8c/23GB, load 0.64/core, cap now 3) or tony-dell.
+priority: medium
+spec: 'Evaluate (read-only first, then propose): (1) what takeout-nest-worker consumes/produces — input dirs, MDDB
+  banks, secrets env, repo path; (2) whether work is host-pinned (input files local to idc02?) or queue-driven (can
+  run anywhere); (3) target host recommendation con01 vs tony-dell with resource check; (4) if movable: declare
+  in ssot.jobs.yml host field + render-jobs --install on target + disable on idc02 via unit-lifecycle, verify first
+  run. Do NOT migrate until consumer audit confirms no idc02-local inputs.'
+action:
+  type: dispatch
+  status: queued
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-06 14:06
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-06 14:06
+  from: tony
+  text: card captured via board-api
+ref: OPS-1878
