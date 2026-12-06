@@ -1,7 +1,7 @@
 id: disk-response-playbooks
 title: Disk-response ansible lane — dig report + gated archive-offload + cache-class handlers
-column: doing
-updated: 2026-12-06 19:44
+column: done
+updated: 2026-12-06 19:46
 priority: high
 tags:
 - ansible
@@ -97,9 +97,19 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261206-193730-today-s-manual-disk-crisis-loo no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-06 19:46
+  from: chaba
+  text: 'merge-sweep: merged 1e7053ef (dispatch/20261206-193730-today-s-manual-disk-crisis-loo from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-193730-today-s-manual-disk-crisis-loo.md)
+    — auto-closed'
+- at: 2026-12-06 19:46
+  from: local
+  text: 'pub milestone: card verified: disk-response-playbooks on idc03 — merged 1e7053ef (dispatch/20261206-193730-today-s-manual-disk-crisis-loo
+    from con01) -> origin/master — verified — auto- — merged 1e7053ef (dispatch/20261206-193730-today-s-manual-disk-crisis-loo
+    from con01) -> origin/master — verified — auto-closed [evt-21fc622c957bd595]'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
@@ -108,5 +118,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-06 19:44
+  verified: true
 claim:
   since: 2026-12-06 19:35
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 19:46
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-193730-today-s-manual-disk-crisis-loo.md
