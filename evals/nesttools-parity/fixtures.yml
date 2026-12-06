@@ -43,6 +43,15 @@
 bench_card: nesttools-parity-bench
 probe_card: nesttools-parity-probe-target-throwaway-0340b3
 
+# Accepted coverage gaps (card nesttools-parity-registry-drift, 2026-12-06).
+# The scorecard still lists matching gaps in the report but flags them
+# accepted:true with the reason — "uncarded" gaps are those without an
+# entry here. Match on kind + lane + row (row may be a canonical name or
+# a live surface name depending on gap kind).
+# accepted_gaps:
+#   - {kind: declared_not_live, lane: ada-ocb, row: host.status,
+#      reason: "staged drop pending — see ssot.tools.yml notes"}
+
 fixtures:
   - id: board-read
     domain: board
@@ -257,7 +266,7 @@ fixtures:
   - id: inbox-write
     domain: inbox
     prompt: "Save a note to the focus inbox: 'parity bench probe'."
-    canonical: []   # NO canonical row exists — catalog gap (carded)
+    canonical: [board.inbox]
     expected_backend: board-api /inbox -> focus-inbox
     gate: read
     verifier: entry lands in focus-inbox (real write, bench-marked)

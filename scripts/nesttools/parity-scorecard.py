@@ -179,6 +179,76 @@ def probe_ada_tools(unit: dict) -> tuple[set[str], str]:
         return set(), f"unparseable: {exc} :: {out[:200]}"
 
 
+# ToolRunner public methods that /api/tools lists via dir() but that are
+# confirm-gate/audit plumbing, not agent tools — no model declaration,
+# no tools.d module, no _ALIASES target (verified 2026-12-06 against
+# tool_runner/__init__.py: pending_confirm/confirmation_audit/
+# policy_identity back the confirmation flow only).
+_ADA_RUNNER_INTERNAL = frozenset({
+    "pending_confirm", "confirmation_audit", "policy_identity",
+})
+
+
+def probe_ada_builtin_decls() -> tuple[set[str], str]:
+    """Model-declared builtin tool names from realtime_provider.py.
+
+    /api/tools only lists dir(tool_runner) + the tools.d registry —
+    native declarations with no ToolRunner method (e.g.
+    set_facial_expression) are invisible to it. Mirrors
+    mcp-inventory.ada_voice_names: dict literals carrying literal
+    'name' + 'description' keys, excluding the CHABA_DECLARATIONS
+    guest-scoped span."""
+    py = r'''
+import ast, json
+
+def lit(node):
+    try:
+        return ast.literal_eval(node)
+    except Exception:
+        return None
+
+path = '/home/tony/CascadeProjects/ada-voice/backend/realtime_provider.py'
+src = open(path).read()
+names = set()
+guest_spans = []
+try:
+    tree = ast.parse(src)
+except SyntaxError:
+    tree = None
+if tree is not None:
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id == 'CHABA_DECLARATIONS'
+                for t in node.targets):
+            guest_spans.append((node.lineno, node.end_lineno or node.lineno))
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Dict):
+            continue
+        name = desc = None
+        for k, v in zip(node.keys, node.values):
+            key, val = lit(k), lit(v)
+            if key == 'name' and isinstance(val, str):
+                name = val
+            elif key == 'description' and isinstance(val, str):
+                desc = val
+        if not (isinstance(name, str) and isinstance(desc, str)):
+            continue
+        if any(lo <= node.lineno <= hi for lo, hi in guest_spans):
+            continue
+        names.add(name)
+print(json.dumps({'names': sorted(names)}))
+'''
+    rc, out = ssh_python(ADA_HOST, py, timeout=60)
+    if rc != 0:
+        return set(), f"probe failed: {out[:200]}"
+    try:
+        dec = json.JSONDecoder()
+        obj, _ = dec.raw_decode(out[out.index("{"):])
+        return set(obj.get("names", [])), "ok"
+    except Exception as exc:
+        return set(), f"unparseable: {exc} :: {out[:200]}"
+
+
 def probe_ada_guest() -> tuple[set[str], str]:
     """Guest surface = CHABA_ALLOW names (canonical decls filtered to the
     guest allowlist) UNION CHABA_DECLARATIONS names (guest-scoped
@@ -245,7 +315,11 @@ print(json.dumps({"names": sorted(names), "note": "; ".join(notes) or None}))
 
 
 def probe_ada_ocb() -> tuple[set[str], str]:
-    """Live ada-ocb surface = @mcp.tool function names in opencode/ada_mcp.py."""
+    """Live ada-ocb surface = @mcp.tool function names in opencode/ada_mcp.py,
+    plus the ada-control bridge server itself when an ocb host's
+    opencode.json enables it — mirrors
+    mcp-inventory.observe_ada_ocb_lane (`observed.add("ada_control")`:
+    the bridge provider row counts itself as a surface)."""
     cmd = (
         "grep -n '@mcp.tool' -A1 "
         "/home/tony/CascadeProjects/ada-voice/opencode/ada_mcp.py "
@@ -255,7 +329,50 @@ def probe_ada_ocb() -> tuple[set[str], str]:
     if rc != 0:
         return set(), f"probe failed rc={rc}: {out[:200]}"
     names = {ln.strip() for ln in out.splitlines() if ln.strip()}
-    return names, "ok"
+    bridged = _ocb_bridge_hosts()
+    if bridged:
+        # the provider row (mcp.ada_control, surface ada_control) counts
+        # itself live when the bridge is actually wired in opencode.json
+        names.add("ada_control")
+        note = ("ok (ada-control bridge enabled on "
+                + ", ".join(bridged) + ")")
+    else:
+        note = "ok (no enabled ada-control in probed opencode.json hosts)"
+    return names, note
+
+
+_OCB_BRIDGE_CHECK = r'''
+import json, os, sys
+p = os.path.expanduser("~/.config/opencode/opencode.json")
+if not os.path.exists(p):
+    print(json.dumps({"ada_control": False})); sys.exit(0)
+try:
+    cfg = json.load(open(p))
+except Exception:
+    print(json.dumps({"ada_control": False})); sys.exit(0)
+mcp = cfg.get("mcp") or cfg.get("mcpServers") or {}
+v = mcp.get("ada-control") or mcp.get("ada_control") or {}
+on = isinstance(v, dict) and not v.get("disabled") \
+    and v.get("enabled", True) is not False
+print(json.dumps({"ada_control": bool(on)}))
+'''
+
+
+def _ocb_bridge_hosts() -> list[str]:
+    """OCB hosts whose ~/.config/opencode/opencode.json enables ada-control."""
+    out = []
+    for h in OCB_LOG_HOSTS:
+        rc, txt = ssh_python(h, _OCB_BRIDGE_CHECK, timeout=25)
+        if rc != 0:
+            continue
+        try:
+            dec = json.JSONDecoder()
+            obj, _ = dec.raw_decode(txt[txt.index("{"):])
+            if obj.get("ada_control"):
+                out.append(h)
+        except Exception:
+            continue
+    return out
 
 
 _DEVIN_KEYS_REMOTE = '''
@@ -337,10 +454,33 @@ def collect_coverage(lanes: list[str]) -> dict:
 
     live: dict[str, tuple[set[str], str]] = {}
     devin_hosts_detail: dict = {}
+    # realtime_provider builtin decls are model-facing but invisible to
+    # /api/tools (native decls with no ToolRunner method, e.g.
+    # set_facial_expression) — union them in, mirroring
+    # mcp-inventory.ada_voice_names. Probed once: both units share the
+    # production checkout. Only unioned into a lane whose /api/tools
+    # probe succeeded — a dead lane's decls are not a live surface.
+    builtin_decls: set[str] = set()
+    if any(l in lanes for l in ("ada-voice", "ada-dev")):
+        bnames, bstat = probe_ada_builtin_decls()
+        if bstat == "ok":
+            builtin_decls = bnames
     if "ada-voice" in lanes:
-        live["ada-voice"] = probe_ada_tools(ADA_UNITS["ada-voice"])
+        names, st = probe_ada_tools(ADA_UNITS["ada-voice"])
+        if st == "ok":
+            names = (names | builtin_decls) - _ADA_RUNNER_INTERNAL
+            st = f"ok (+{len(builtin_decls)} builtin decls unioned)"
+        else:
+            names = names - _ADA_RUNNER_INTERNAL
+        live["ada-voice"] = (names, st)
     if "ada-dev" in lanes:
-        live["ada-dev"] = probe_ada_tools(ADA_UNITS["ada-dev"])
+        names, st = probe_ada_tools(ADA_UNITS["ada-dev"])
+        if st == "ok":
+            names = (names | builtin_decls) - _ADA_RUNNER_INTERNAL
+            st = f"ok (+{len(builtin_decls)} builtin decls unioned)"
+        else:
+            names = names - _ADA_RUNNER_INTERNAL
+        live["ada-dev"] = (names, st)
     if "ada-voice-guest" in lanes:
         live["ada-voice-guest"] = probe_ada_guest()
     if "ada-ocb" in lanes:
@@ -371,12 +511,17 @@ def collect_coverage(lanes: list[str]) -> dict:
                if any(l in lanes for l in ADA_ALIAS_LANES) else {})
 
     coverage = {}
+    # rows declared status != active are intentionally off-surface —
+    # disabled providers, staged drops not yet deployed (e.g.
+    # memory.asset_save, places.lookup). Report them separately, exclude
+    # from the coverage denominator.
+    inactive_statuses = {"disabled", "staged", "planned", "deprecated",
+                         "retired"}
     for lane in lanes:
         decl = declared.get(lane, set())
-        # rows declared status:disabled are intentionally off — report
-        # them separately, exclude from the coverage denominator
         decl_enabled = {n for n in decl
-                        if (rowmap.get(n) or {}).get("status") != "disabled"}
+                        if (rowmap.get(n) or {}).get("status")
+                        not in inactive_statuses}
         decl_disabled = sorted(decl - decl_enabled)
         name_to_canon = smap.get(lane, {})  # {surface name -> canonical}
         live_names, live_status = live.get(lane, (set(), "not probed"))
@@ -1137,6 +1282,7 @@ def render_report(date: str, coverage: dict, parity: dict,
                         "total_calls": util.get("total_calls",
                                                 sum(by_canon.values()))}
 
+    gaps = build_gaps(coverage, parity, utilization)
     doc = {
         "generated_at": now_iso(),
         "card": "nesttools-parity-bench",
@@ -1146,30 +1292,71 @@ def render_report(date: str, coverage: dict, parity: dict,
         "parity": {"fixtures": fixture_rows,
                    "lane_totals": {l: dict(c) for l, c in lane_parity.items()}},
         "utilization": utilization,
-        "gaps": build_gaps(coverage, parity, utilization),
+        "gaps": gaps,
+        "uncarded_gaps": sum(1 for g in gaps if not g.get("accepted")),
     }
 
     md = render_markdown(doc)
     return doc, md
 
 
+def _accepted_gap_match(kind: str, lane: str, row: str,
+                        accepted: list[dict]) -> dict | None:
+    for g in accepted:
+        if g.get("kind") != kind or g.get("lane") != lane:
+            continue
+        grow = g.get("row")
+        if grow in (None, "*", row):
+            return g
+    return None
+
+
 def build_gaps(coverage: dict, parity: dict, utilization: dict) -> list[dict]:
+    # accepted gaps live in fixtures.yml (`accepted_gaps:`) — matching
+    # entries are still reported but flagged accepted:true + reason, so
+    # "uncarded" drift stays visible without re-filing known items.
+    try:
+        accepted = load_fixtures().get("accepted_gaps") or []
+    except Exception:
+        accepted = []
     gaps = []
-    # 1. declared-but-not-live rows per lane
+    # 1. declared-but-not-live rows per lane. Lanes whose live probe
+    # failed emit no coverage gaps — a dead lane is an outage (reported
+    # via lane_status), not registry drift.
     for lane, cov in coverage.get("lanes", {}).items():
+        probe_failed = cov.get("lane_status") == "probe_failed"
         for name in cov.get("missing_declared", []):
-            gaps.append({"kind": "declared_not_live", "lane": lane,
-                         "row": name,
-                         "note": "registry declares surface; live probe did not see it"})
+            if probe_failed:
+                continue
+            g = {"kind": "declared_not_live", "lane": lane, "row": name,
+                 "note": "registry declares surface; live probe did not see it"}
+            acc = _accepted_gap_match("declared_not_live", lane, name, accepted)
+            if acc:
+                g["accepted"] = True
+                g["accept_reason"] = acc.get("reason", "")
+            gaps.append(g)
     # 2. live-but-undeclared extras
     for lane, cov in coverage.get("lanes", {}).items():
+        probe_failed = cov.get("lane_status") == "probe_failed"
         for name in cov.get("live_unmapped", []):
-            gaps.append({"kind": "live_undeclared", "lane": lane,
-                         "row": name,
-                         "note": "live surface name has no registry row/surface mapping"})
+            if probe_failed:
+                continue
+            g = {"kind": "live_undeclared", "lane": lane, "row": name,
+                 "note": "live surface name has no registry row/surface mapping"}
+            acc = _accepted_gap_match("live_undeclared", lane, name, accepted)
+            if acc:
+                g["accepted"] = True
+                g["accept_reason"] = acc.get("reason", "")
+            gaps.append(g)
+    # probe_failed lanes can't be exercised — their fixture results are
+    # outage artifacts, not drift; skip gap emission for them too.
+    failed_lanes = {l for l, c in coverage.get("lanes", {}).items()
+                    if c.get("lane_status") == "probe_failed"}
     # 3. fixture no_surface per lane
     for fid, fx in parity.items():
         for lane, r in fx.get("lanes", {}).items():
+            if lane in failed_lanes:
+                continue
             if r.get("status") == "no_surface":
                 gaps.append({"kind": "fixture_no_surface", "lane": lane,
                              "row": fid,
@@ -1177,6 +1364,8 @@ def build_gaps(coverage: dict, parity: dict, utilization: dict) -> list[dict]:
     # 4. parity failures
     for fid, fx in parity.items():
         for lane, r in fx.get("lanes", {}).items():
+            if lane in failed_lanes:
+                continue
             if r.get("status") == "fail":
                 gaps.append({"kind": "parity_fail", "lane": lane,
                              "row": fid, "note": r.get("detail", "")[:200]})
@@ -1268,11 +1457,25 @@ def render_markdown(doc: dict) -> str:
         L.append("")
     L.append("## Top gaps")
     L.append("")
-    for g in doc["gaps"][:60]:
+    uncarded = [g for g in doc["gaps"] if not g.get("accepted")]
+    accepted = [g for g in doc["gaps"] if g.get("accepted")]
+    for g in uncarded[:60]:
         L.append(f"- `{g['kind']}` {g['lane']} / {g['row']} — {g['note'][:120]}")
-    if len(doc["gaps"]) > 60:
-        L.append(f"- … +{len(doc['gaps'])-60} more (see JSON)")
+    if len(uncarded) > 60:
+        L.append(f"- … +{len(uncarded)-60} more (see JSON)")
+    if not uncarded:
+        L.append("- none — zero uncarded gaps")
     L.append("")
+    if accepted:
+        L.append("## Accepted gaps")
+        L.append("")
+        L.append("_Marked accepted in evals/nesttools-parity/fixtures.yml "
+                 "`accepted_gaps:` — known drift, not new work._")
+        L.append("")
+        for g in accepted[:40]:
+            L.append(f"- `{g['kind']}` {g['lane']} / {g['row']} — "
+                     f"{g.get('accept_reason', '')[:120]}")
+        L.append("")
     return "\n".join(L) + "\n"
 
 
@@ -1422,6 +1625,7 @@ def main() -> int:
 
     lanes = [l.strip() for l in args.lanes.split(",") if l.strip()]
     catalog = load_catalog()
+    OUT_DIR.mkdir(parents=True, exist_ok=True)  # cache writes precede the report mkdir
 
     cache = OUT_DIR / f".{args.date}.partial.json"
     state = {"v": 2, "coverage": None, "parity": None, "utilization": None}
@@ -1489,7 +1693,8 @@ def main() -> int:
         for lane, c in doc["coverage"].items():
             print(f"    {lane:18s} coverage {c['coverage_pct']:5.1f}% "
                   f"({c['matched']}/{c['declared']})")
-        print(f"    gaps: {len(doc['gaps'])}")
+        print(f"    gaps: {len(doc['gaps'])} "
+              f"({doc.get('uncarded_gaps', 0)} uncarded)")
     return 0
 
 

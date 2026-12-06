@@ -1,0 +1,140 @@
+title: NestTools parity registry-drift remediation — first scorecard gaps closed
+subtitle: kanban card nesttools-parity-registry-drift — every declared-vs-live
+  gap from reports/nesttools-parity/2026-12-06 remediated or accepted;
+  coverage rerun shows 100% on all reachable lanes, zero uncarded gaps
+icon: gauge
+
+planning:
+  goal: |
+    First parity-scorecard run (card nesttools-parity-bench) surfaced
+    declared_not_live / live_undeclared drift between
+    docs/ssot/infrastructure/ssot.tools.yml and the live probes, plus one
+    catalog gap (no canonical row owned focus-inbox writes). Remediate or
+    mark-accepted every gap so a rerun shows zero uncarded drift.
+
+processing:
+  status: done
+  last_updated: "2026-12-06"
+
+findings_and_fixes:
+  ada_voice_declared_not_live:
+    - "avatar.facial_expression — set_facial_expression IS a real model
+      declaration (realtime_provider.py builtin decl) but invisible to
+      /api/tools, which only lists dir(tool_runner) + tools.d registry.
+      Fixed the probe, not the registry: parity-scorecard now unions
+      builtin decl names (AST extraction mirroring
+      mcp-inventory.ada_voice_names) into the ada-voice/ada-dev live set."
+    - "cms.wp_post / cms.cpt_post / cms.place_report / cms.chat_page —
+      consolidated 2026-11-24 into the single `wp` tool
+      (ada-tool-consolidation-merge-overlapping-615ba9); old names survive
+      only as tool_runner._ALIASES rows. Replaced the 4 catalog rows with
+      one cms.wp row (surface wp, source tools.d/wp.py)."
+    - "memory.asset_save + places.lookup — staged drops
+      (integrations/ada-voice; cards persona-photo-store / kk-places-tool
+      OPS-0506) never deployed to the live ada-voice checkout. Rows kept
+      with status:staged; coverage now excludes non-active statuses
+      (disabled/staged/planned/deprecated/retired) from the denominator —
+      same convention mcp-inventory EXPECTED_ROW_STATUSES already used."
+  ada_voice_live_undeclared:
+    - "9 real tools backfilled as catalog rows: wiki.read (wiki_read),
+      wiki.search (wiki_search), media.map_embed (map_embed),
+      sys.gesture_controls (gesture_controls), sys.printer (printer —
+      native decl + ToolRunner method), agent.capabilities
+      (ada_capabilities), ops.fleet_jobs (ada_fleet_jobs),
+      comms.hotmail_mail (hotmail_mail, owner_only), agent.consult
+      (ada_consult — manifest instances=[ada-dev], dev lane only)."
+    - "wp covered by the new cms.wp row above."
+    - "confirmation_audit / pending_confirm / policy_identity — NOT tools:
+      ToolRunner confirm-gate plumbing leaking into /api/tools via
+      dir(). Scorecard now subtracts the verified _ADA_RUNNER_INTERNAL set
+      for ada lanes instead of cataloging plumbing as tools."
+  ada_ocb:
+    - "host.status — bridge wrapper is staged drop 19, never deployed;
+      removed ada-ocb (and devin) from the row's agents, surfaces now
+      ada-voice/ada-dev only, reachability notes record the pending drop
+      + devin HTTP/CLI door (same model as board.* rows)."
+    - "mcp.ada_control self-row — decided YES it counts itself, mirroring
+      mcp-inventory.observe_ada_ocb_lane (observed.add('ada_control')):
+      probe_ada_ocb now adds ada_control when an enabled ada-control
+      bridge exists in a probed host's ~/.config/opencode/opencode.json
+      (live on idc02 + tony-dell)."
+    - "ada_envelope_draft / ada_envelope_stage — real @mcp.tool defs
+      (phase-2 thin adapter); backfilled board.envelope_draft +
+      board.envelope_stage rows."
+  devin:
+    - "host.status — surfaces.devin was a descriptive CLI/HTTP string,
+      not an mcp_config key. Removed devin agent/surface (HTTP doors are
+      not packaged surfaces — board.kanban precedent); fixture
+      host-status-read still proves the door."
+    - "mcp-focus — RETIRED 2026-10-26 in ssot.mcp.yml but still enabled
+      in tony-macbook mcp_config.json; removed the server key (backup at
+      mcp_config.json.bak-20261206 on the host)."
+    - "michael-dev — undeclared key on macbook; verified same mn01:9585
+      backend as mn-ha-dev → added as compound surface alias
+      'mn-ha-dev+michael-dev' on mcp.ha_mn_ha_dev + ssot.mcp.yml note."
+    - "colab — macbook bare `colab` key is the uvx googlecolab/colab-mcp
+      upstream (args verified) = colab-mcp on omen → compound surface
+      'colab-mcp+colab' on mcp.colab_upstream + ssot.mcp.yml note; mcp.colab
+      note disambiguates macbook's `colab` is NOT the chaba mcp-colab row."
+  catalog_gap:
+    - "board.inbox row added (kind: tool, transport: http, agents: [] —
+      no packaged lane surface; board-api POST /inbox ->
+      docs/ssot/focus-inbox/*.yml). fixtures.yml inbox-write canonical
+      [] -> [board.inbox]."
+
+scorecard_fixes:
+  - "probe_ada_builtin_decls(): union realtime_provider builtin decl
+    names into ada-voice/ada-dev live sets (only when /api/tools probe
+    ok — a dead lane's decls are not a live surface)."
+  - "_ADA_RUNNER_INTERNAL frozenset subtracted from ada-lane /api/tools
+    names (confirm-gate plumbing, not agent tools)."
+  - "probe_ada_ocb(): adds ada_control self-surface when an ocb host's
+    opencode.json enables the bridge (mirrors mcp-inventory)."
+  - "collect_coverage(): non-active row statuses (disabled/staged/
+    planned/deprecated/retired) excluded from the declared denominator."
+  - "build_gaps(): lanes with lane_status=probe_failed emit no coverage
+    or fixture gaps — a dead lane is an outage (lane_status reports it),
+    not registry drift. This is what keeps ada-dev-lane-down-since-1127
+    from flooding the gap list."
+  - "accepted_gaps mechanism: fixtures.yml accepted_gaps: entries
+    {kind,lane,row,reason} flag matching gaps accepted:true; report shows
+    an Accepted gaps section + uncarded_gaps count. Empty today — every
+    gap was remediated rather than accepted."
+  - "bugfix: OUT_DIR.mkdir before .partial.json cache writes (coverage
+    stage crashed FileNotFoundError on a fresh checkout)."
+
+verification:
+  coverage_rerun: |
+    python3 scripts/nesttools/parity-scorecard.py coverage ->
+    ada-voice 100% (74/74) · ada-dev probe_failed (lane down, carded
+    separately — gaps suppressed by design) · ada-voice-guest 100%
+    (9/9) · ada-ocb 100% (29/29) · devin 100% (22/22) ·
+    antigravity n/a · gaps: 0 (0 uncarded)
+  artifacts: reports/nesttools-parity/2026-12-06.{json,md} (gitignored —
+    regenerate via the runner)
+
+side_effects:
+  - "mcp-inventory lane coverage improves for free: host.status no longer
+    claims ada-ocb/devin surfaces it can't serve; staged rows were already
+    exempt via EXPECTED_ROW_STATUSES."
+  - "tools-commands-catalog stale_registry_surfaces still (correctly)
+    flags asset_save/kk_places until the staged drops deploy — snapshot
+    regenerates on next deploy-ada.sh run."
+
+status:
+  done:
+    - "ssot.tools.yml: 4 WP rows -> cms.wp; +11 rows (board.inbox,
+      board.envelope_draft/stage, wiki.read/search, media.map_embed,
+      sys.gesture_controls/printer, agent.capabilities/consult,
+      ops.fleet_jobs, comms.hotmail_mail); staged status on
+      memory.asset_save + places.lookup; host.status reachability fix;
+      devin key aliases on mcp.ha_mn_ha_dev + mcp.colab_upstream;
+      inventory header/gaps updated (118 -> 127 rows)"
+    - "ssot.mcp.yml: michael-dev + colab key-alias notes"
+    - "fixtures.yml: inbox-write canonical [board.inbox] + accepted_gaps
+      mechanism (empty)"
+    - "parity-scorecard.py: builtin-decl union, runner-plumbing exclusion,
+      ocb self-count, inactive-status exclusion, probe_failed gap skip,
+      accepted_gaps, OUT_DIR mkdir bugfix"
+    - "tony-macbook mcp_config.json: retired mcp-focus removed"
+    - "coverage rerun: zero uncarded declared_not_live/live_undeclared"
