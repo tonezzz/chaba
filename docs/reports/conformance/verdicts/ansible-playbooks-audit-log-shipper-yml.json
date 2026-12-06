@@ -1,0 +1,28 @@
+{
+  "unit": "ansible/playbooks/audit-log-shipper.yml",
+  "slug": "ansible-playbooks-audit-log-shipper-yml",
+  "audited_at": "2026-12-06T21:55:00+07:00",
+  "auditor": "devin",
+  "verdict": "debt",
+  "purpose": "Read-only fleet audit of the log-shipper user units: probes installed unit files, timer state, last-run result, script sha256, linger and journald readability per host, then renders verdict reports vs ssot.jobs.yml / systemd/generated / ssot.log-digest-standard.yml.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Strictly read-only on hosts (probe runs under check_mode:no so --check --diff still gets real data; only controller report files are written) — conforms to the read-only-diagnosis exclusion.",
+    "SSOT authority chain is correct: expected lanes come from ssot.jobs.yml, rendered-unit drift vs systemd/generated/, host coverage vs ssot.log-digest-standard.yml bars.fleet.hosts, offline_ok handling vs ssot.audit.hosts.yml — the declare-verify symmetry the change procedure demands.",
+    "Controller self-detect (hostname -I/-f vs ansible_host) with ansible_connection=local avoids the ssh-to-self failure (OPS-0019) — documented and overridable via self_host.",
+    "board_notify opt-in with fp= dedupe, fp=cleared resolution comment, and an audit_fail_on_verdict CI gate that fails only on fail/unreachable/error (drift stays report-only) — matches the artifact/board-comment contract.",
+    "Header honestly documents the known 2026-11-23 baseline drift (idc02 timeout 30m vs 600s generated, con01 missing from bars.fleet.hosts) instead of hiding it."
+  ],
+  "drift_or_risk": [
+    "Latent secret-leak pattern vs the 'no secret values in logs/artifacts' gate: the embedded probe builds env-mismatch findings as 'k mis-routed: live=<value> expected=<value>' — it echoes BOTH the live unit's Environment value and the ssot.jobs.yml expected value into the finding text, which lands in reports/ansible-benchmark/log-shipper/<host>.yml. Today every shipper env value is a non-secret MDDB URL and reports/ is gitignored, so nothing sensitive is currently exposed — but any future secret-bearing env key on a shipper job would be written verbatim into the artifact. Should compare presence/hash or redact values (e.g. report only key name + match/mismatch).",
+    "Minor: probe stderr truncation to 160 chars is fine, but ship_probe 'error' path stores raw stderr[:160] into the report — same class of concern if a probe ever echoes env."
+  ],
+  "followups": [
+    {"kind": "card", "ref": "conformance-sweep-20261206 findings", "note": "Redact env values in log-shipper probe findings (hash or key-only) before any shipper job gains a secret env var."}
+  ],
+  "evidence": "yaml.safe_load parse OK (1 play); templates/log-shipper-audit.j2, ssot.jobs.yml shipper env blocks (verified all values are MDDB URLs, non-secret), ssot.log-digest-standard.yml, systemd/generated/<host>/ dirs all present; embedded python probe read line-by-line for the env-echo path."
+}

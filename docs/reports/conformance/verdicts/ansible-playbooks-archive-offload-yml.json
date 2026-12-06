@@ -1,0 +1,28 @@
+{
+  "unit": "ansible/playbooks/archive-offload.yml",
+  "slug": "ansible-playbooks-archive-offload-yml",
+  "audited_at": "2026-12-06T21:45:00+07:00",
+  "auditor": "devin",
+  "verdict": "conformant",
+  "purpose": "Verified archive-then-delete for disk whales: rclone copy -> rclone check --one-way (must be 0 differences) -> rm -rf prune path, with per-host evidence JSON and optional board-api /comment on a named card.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Read-only by default: offload_apply=false; the apply path is doubly gated (offload_apply + mandatory offload_card for the evidence trail) — matches the gated-apply contract in ssot.ansible-change-procedure.yml prep_plan_apply_verify.",
+    "--limit is asserted mandatory inside the play (ansible_limit check) plus src/dst presence asserts — enforces the target_policy 'always --limit' rule mechanically, not just by convention.",
+    "Verify-before-delete is structural: rclone check --one-way must report clean or the play fails BEFORE any rm; PARTIAL remainder is measured and surfaced, never silent success — exceeds the verification_standard consumer-proof bar for a destructive op.",
+    "Rollback is the remote copy itself and is stated in the header; usage examples go through scripts/ansible-run.sh, satisfying the run_ledger mandate for mutating runs.",
+    "Artifacts land in the canonical reports/ansible-benchmark/archive-offload/<ts>/ root per artifact_contract; board writes go only through board-api /comment (no card YAML edits); board_api_base/board_from vars match var_contract.common.",
+    "Controller-side evidence write is delegate_to localhost + run_once over ansible_play_hosts, so --limit runs still emit full per-host JSON."
+  ],
+  "drift_or_risk": [
+    "Minor: not listed in the curated playbook_registry (registry is explicitly non-exhaustive, so not drift — but a destructive playbook arguably merits a registry line).",
+    "Minor: under --check with offload_apply=true the command/shell tasks are skipped, so check_clean evaluates false and the play fails spuriously at 'Abort delete when check is not clean'; documented usage only covers dry-run and real run, but the prep/plan --check --diff stage of the standard workflow would hit this.",
+    "Minor: the run_once board-api comment interpolates inventory_hostname, so on a multi-host --limit only the first host's name appears in the comment text (per-host JSONs are correct)."
+  ],
+  "followups": [],
+  "evidence": "yaml.safe_load parse OK (1 play, hosts all:!macos:!disabled); all referenced vars/board endpoints cross-checked against ssot.ansible-change-procedure.yml gates + artifact_contract; ansible-playbook unavailable on this host so no --syntax-check (same limitation noted in prior verdicts is controller-side)."
+}
