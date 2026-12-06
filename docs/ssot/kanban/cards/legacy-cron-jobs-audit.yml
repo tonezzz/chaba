@@ -1,6 +1,6 @@
 id: legacy-cron-jobs-audit
 title: 'legacy cron stragglers: dell beacon+adobe-stock, omen 5 jobs, con01 staticroute — verify live vs superseded'
-column: backlog
+column: doing
 updated: 2026-12-06 13:59
 brief: Phase-3 audit found unmanaged cron entries on 3 hosts. Each needs a keep/codify/retire verdict.
 priority: medium
@@ -35,10 +35,17 @@ comms:
 - at: 2026-12-06 13:59
   from: devin
   text: queued for processing
+- at: 2026-12-06 13:59
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   task_class: verify_only
   executor: claude
   executor_source: queue
-claim: {}
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-06 13:59
