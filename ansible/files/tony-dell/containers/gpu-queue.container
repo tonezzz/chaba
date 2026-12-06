@@ -1,0 +1,40 @@
+# managed by ansible-fleet:deploy-gpu-queue — do not edit by hand
+# Credentials live in %h/.config/secrets/gpu-queue.env (0600), never here.
+[Unit]
+Description=gpu-queue container
+Documentation=https://github.com/tonezzz/ansible-fleet
+After=network-online.target chaba-postgres-16.service
+Wants=network-online.target chaba-postgres-16.service
+
+[Container]
+Image=docker.io/library/node:22-alpine
+ContainerName=gpu-queue
+WorkingDir=/app
+EnvironmentFile=%h/.config/secrets/gpu-queue.env
+Environment=GPU_QUEUE_PORT=3001
+Environment=GPU_QUEUE_HOST=0.0.0.0
+Environment=GPU_LLAMA_URL=http://100.75.102.88:8008
+Environment=GPU_IMAGEN2_URL=http://100.75.102.88:8000
+Environment=GPU_TXT2VID_URL=http://100.75.102.88:8002
+Volume=/home/tony/CascadeProjects/chaba-tony-dell/scripts/gpu-queue:/app:Z,ro
+Network=host
+PublishPort=100.68.142.13:3001:3001
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:3001/health || exit 1
+HealthInterval=30s
+HealthTimeout=10s
+HealthRetries=3
+AutoUpdate=local
+Pull=missing
+# containers.conf sets a log tag with the k8s-file driver; conmon rejects that
+# combination, so use journald explicitly for this container.
+LogDriver=journald
+Label=managed-by=ansible
+Label=project=chaba
+Label=host=tony-dell
+Exec=npm start
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
