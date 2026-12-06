@@ -1,0 +1,18 @@
+id: devin-session-audit-coverage
+title: 'Session-audit coverage metric: track sessions audited vs total per window'
+column: backlog
+updated: 2026-12-06 19:38
+brief: 'devin-session-audit files misses but emits no coverage numbers. Add sessions_in_window / sessions_audited
+  / sessions_with_capture_evidence to the audit report (CMS page + ssot.focus.sessions.yml or a small metric), so
+  capture-discipline regressions are visible instead of anecdotal. Pairs with cli-summaries-prune: pruning is gated
+  on the audit marker, so coverage drift directly affects what can be safely deleted.'
+priority: low
+spec: 'In the devin-session-audit skill flow (scripts or ~/.local/share/session-audit install): count summaries
+  with mtime in window, count those actually read/verified, count sessions whose summary shows capture evidence
+  (lesson/card/ssot refs). Emit in the audit CMS report frontmatter/body and append a row to ssot.focus.sessions.yml
+  or capture-metrics input. Cheap: all data already in the summaries dir + marker file.'
+ref: AUD-2023
+comms:
+- at: 2026-12-06 19:38
+  from: tony
+  text: card captured via board-api

@@ -1,7 +1,7 @@
 id: nest-classify-scratch-leak
 title: classify.py leaks ~13G scratch dir per timed-out/failed album
-column: backlog
-updated: 2026-12-06 17:54
+column: done
+updated: 2026-12-06 19:38
 priority: high
 spec: 'Found 2026-12-06 during SYS-1857 disk cleanup: takeout-nest classify.py uses tempfile.mkdtemp(prefix=cls-,
   dir=workdir); shutil.rmtree(work, ignore_errors=True) at ~line 266 only runs on success path. Timed-out/interrupted
@@ -28,3 +28,8 @@ comms:
     kills python WITHOUT running finally -> inner cls-* (full ~13G album extraction) leaks inside scratch-cls-<album>/.
     Fix deployed to canonical: SIGTERM/SIGINT -> SystemExit(128+sig) handler so finally executes on timeout. Verified:
     py_compile OK, rclone copyto to gdrive:takeout-nest'
+- at: 2026-12-06 19:38
+  from: devin
+  text: closed by devin
+action:
+  status: done
