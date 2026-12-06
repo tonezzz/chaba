@@ -400,8 +400,11 @@ class FleetCapabilitiesTest(unittest.TestCase):
         self.assertIn("ada", fleet["idc03"]["labels"])
         self.assertIn("container", fleet["idc03"]["types"])
         self.assertIn("push:chaba", fleet["tony-dell"]["labels"])
-        # macbook declares dispatch+script only (no podman)
+        # macbook declares script only — dispatch suspended 2026-12-06
+        # (card macbook-dispatch-push-guard: no push:chaba creds)
         self.assertNotIn("container",
+                         fleet["tony-macbook"]["types"])
+        self.assertNotIn("dispatch",
                          fleet["tony-macbook"]["types"])
 
     def test_kkmac_is_declared(self):
