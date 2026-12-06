@@ -82,6 +82,15 @@ def validate(man):
                 )
         if j.get("dispatch") == "systemd" and "on_calendar" not in j and "every" not in j:
             errs.append(f"{jid}: systemd jobs need on_calendar: or every:")
+        sli, slb = j.get("start_limit_interval"), j.get("start_limit_burst")
+        if (sli is None) != (slb is None):
+            errs.append(f"{jid}: start_limit_interval and start_limit_burst must be set together")
+        if sli is not None:
+            try:
+                dur_s(sli)
+                int(slb)
+            except (ValueError, TypeError):
+                errs.append(f"{jid}: bad start_limit values {sli!r}/{slb!r}")
     return errs
 
 
@@ -98,6 +107,13 @@ def render_service(j, man):
     ]
     if j.get("on_failure"):
         lines.append(f"OnFailure={esc(j['on_failure'])}")
+    # start_limit_interval/start_limit_burst -> StartLimitIntervalSec/
+    # StartLimitBurst in [Unit]: rate-limits ALL start attempts (timer AND
+    # manual `systemctl start`), so a flapping trigger can't crash-loop or
+    # self-extend a oneshot sweep (2026-12-06 embed-probe reindex DoS).
+    if j.get("start_limit_interval") is not None:
+        lines.append(f"StartLimitIntervalSec={systemd_dur(j['start_limit_interval'])}")
+        lines.append(f"StartLimitBurst={int(j['start_limit_burst'])}")
     # condition_path: string or list — unit is skipped (not failed) when
     # absent; for jobs whose ExecStart lands via a not-yet-merged branch.
     cp = j.get("condition_path")

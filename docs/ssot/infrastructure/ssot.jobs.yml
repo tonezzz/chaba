@@ -562,11 +562,15 @@ jobs:
   on_calendar: '*-*-* 05:40:00'
   persistent: true
   timeout: 45m
+  start_limit_interval: 6h
+  start_limit_burst: 3
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mddb/vector-reindex.py
   env:
     MDDB_BASE_URL: http://100.102.134.91:11023
     MDDB_REINDEX_HEALTH_WAIT: '1200'
     MDDB_REINDEX_TIMEOUT: '1800'
+    MDDB_EMBED_HEALTH_URL: http://100.102.134.91:11436/health
+    MDDB_REINDEX_MAX_QUEUE_DEPTH: '2500'
   note: >-
     POST-driven sweep against the idc03 leader — re-embeds docs whose stored
     vectors were dropped (provider outage, queue overflow) so the RAM index
@@ -576,6 +580,13 @@ jobs:
     via mddb-vector-reindex.service(.d) — lost with that host 2026-10-12;
     declared here 2026-10-22 (OPS-0763). Same script stays wired to
     mddb.service ExecStartPost + mddb-embed-probe on idc03.
+    2026-12-06 (embed-probe-reindex-self-dos): the script gained a
+    pre-flight embed-pool gate (MDDB_EMBED_HEALTH_URL -> embed-pool-shim
+    /health, aborts when <1 primary upstream alive), per-launch queue
+    backpressure (holds while embed queue depth >= 2500), a mid-sweep
+    degraded abort after any collection reports embed failures, and an
+    optional MDDB_REINDEX_MAX_DOCS cap. start_limit 3/6h bounds manual +
+    timer starts so a flapping trigger cannot self-extend the sweep.
 - id: mddb-ops-daily-restart
   name: MDDB ops-bank daily restart — bbolt freelist/RSS hygiene
   host: idc03
