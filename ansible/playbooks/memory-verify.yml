@@ -1,0 +1,153 @@
+---
+# memory-verify.yml -- read-only Chaba memory-context verification.
+#
+# Checks, per session_capture host (tony-dell, tony-omen, idc03 -- the hosts
+# that run the chaba-render-memory timer):
+#   1. ~/.local/share/chaba/context.md exists and is fresh (render timer
+#      runs every 15 min; default staleness gate 2h)
+#   2. rendered size is within the profile hard limit declared in
+#      docs/ssot/chaba/ssot.chaba.memory.yml
+#   3. the required `agent` section is present
+#   4. memory-report.json carries no render errors and no over-hard profile
+#   5. chaba-render-memory.timer is active
+#   6. the recall ledger (if present) is a readable append-only file
+#
+# Read-only: nothing is written on any host. Failures are plain asserts, so
+# the ansible-audit-board wrapper marks the unit failed (timer-sentinel
+# alerts as usual).
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/memory-verify.yml
+#   ansible-playbook playbooks/memory-verify.yml --limit idc03
+#   ansible-playbook playbooks/memory-verify.yml -e memory_max_age_hours=6
+
+- name: Verify Chaba memory context (read-only)
+  hosts: session_capture
+  gather_facts: false
+  become: false
+  vars:
+    memory_max_age_hours: 2
+    memory_repo_root: "{{ playbook_dir }}/../.."
+    memory_cfg: "{{ lookup('ansible.builtin.file', memory_repo_root + '/docs/ssot/chaba/ssot.chaba.memory.yml') | from_yaml }}"
+    memory_hard_limit: >-
+      {{ (memory_cfg.render.profiles.devin.limits | default({})).hard | default(20000) }}
+
+  tasks:
+    - name: Probe memory state (single round-trip, JSON out)
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, os, subprocess, time
+        home = os.path.expanduser("~")
+        d = os.path.join(home, ".local/share/chaba")
+        def stat(p):
+            try:
+                s = os.stat(p)
+                return {"exists": True, "age_s": int(time.time() - s.st_mtime),
+                        "chars": s.st_size}
+            except OSError:
+                return {"exists": False}
+        def sh(c):
+            try:
+                return subprocess.run(["bash", "-c", c], capture_output=True,
+                                      text=True, timeout=20).stdout.strip()
+            except Exception:
+                return ""
+        out = {"context": stat(os.path.join(d, "context.md")),
+               "report": stat(os.path.join(d, "memory-report.json")),
+               "immediate": stat(os.path.join(d, "immediate.yml")),
+               "recall_ledger": stat(os.path.join(d, "recall/recall-events.jsonl")),
+               "timer": sh("systemctl --user is-active chaba-render-memory.timer 2>/dev/null || true"),
+               "service_result": sh("systemctl --user show chaba-render-memory.service -p Result --value 2>/dev/null || true"),
+               "service_exit_epoch": sh("t=$(systemctl --user show chaba-render-memory.service -p ExecMainExitTimestamp --value 2>/dev/null); [ -n \"$t\" ] && date -d \"$t\" +%s || true")}
+        ctx = os.path.join(d, "context.md")
+        if out["context"]["exists"]:
+            txt = open(ctx, encoding="utf-8", errors="replace").read()
+            out["context_chars"] = len(txt)
+            out["sections"] = [l[3:].strip() for l in txt.splitlines()
+                               if l.startswith("## ")]
+        rep = os.path.join(d, "memory-report.json")
+        if out["report"]["exists"]:
+            try:
+                r = json.load(open(rep))
+                out["errors"] = r.get("errors", [])
+                out["over_hard"] = r.get("over_hard", [])
+                out["dropped"] = r.get("dropped", [])
+            except Exception as e:
+                out["report_parse_error"] = str(e)
+        print(json.dumps(out))
+        PYEOF
+      args:
+        executable: /bin/bash
+      register: memory_probe
+      changed_when: false
+
+    - name: Parse probe
+      ansible.builtin.set_fact:
+        memory_state: "{{ memory_probe.stdout | from_json }}"
+
+    - name: Show memory state
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: context {{ 'ok' if memory_state.context.exists else 'MISSING' }}
+          ({{ memory_state.context_chars | default(0) }} chars,
+          age {{ ((memory_state.context.age_s | default(0)) / 3600) | round(1) }}h),
+          timer={{ memory_state.timer }},
+          errors={{ memory_state.errors | default([]) | length }},
+          over_hard={{ memory_state.over_hard | default([]) }}
+
+    - name: Context file must exist
+      ansible.builtin.assert:
+        that: memory_state.context.exists
+        fail_msg: "context.md missing on {{ inventory_hostname }} -- chaba-render-memory never ran or failed"
+
+    # Freshness is the LAST RUN's, not the file's mtime: render-memory runs
+    # with --if-stale, so an unchanged context is deliberately not rewritten
+    # (mtime can be days old while the timer is perfectly healthy).
+    - name: Render service must have succeeded
+      ansible.builtin.assert:
+        that: memory_state.service_result in ['success', '']
+        fail_msg: >-
+          chaba-render-memory.service Result={{ memory_state.service_result }}
+          on {{ inventory_hostname }}
+
+    - name: Render service must have run recently
+      ansible.builtin.assert:
+        that: >-
+          (memory_state.service_exit_epoch | default('') | string | length == 0)
+          or ((now_epoch | int) - (memory_state.service_exit_epoch | int) <= (memory_max_age_hours | int) * 3600)
+        fail_msg: >-
+          chaba-render-memory last ran {{ ((now_epoch | int) - (memory_state.service_exit_epoch | int)) | int }}s ago
+          on {{ inventory_hostname }} (gate {{ memory_max_age_hours }}h)
+      vars:
+        now_epoch: "{{ lookup('pipe', 'date +%s') }}"
+
+    - name: Context must fit the profile hard limit
+      ansible.builtin.assert:
+        that: memory_state.context_chars <= (memory_hard_limit | int)
+        fail_msg: >-
+          context.md on {{ inventory_hostname }} is {{ memory_state.context_chars }} chars,
+          over the {{ memory_hard_limit }}-char devin hard limit
+
+    - name: Required agent section must be present
+      ansible.builtin.assert:
+        that: "'agent' in (memory_state.sections | default([]))"
+        fail_msg: "context.md on {{ inventory_hostname }} has no 'agent' section"
+
+    - name: Render report must be clean
+      ansible.builtin.assert:
+        that:
+          - memory_state.errors | default([]) | length == 0
+          - memory_state.over_hard | default([]) | length == 0
+        fail_msg: >-
+          memory-report.json on {{ inventory_hostname }}: errors={{ memory_state.errors | default([]) }}
+          over_hard={{ memory_state.over_hard | default([]) }}
+
+    - name: Render timer must be active
+      ansible.builtin.assert:
+        that: memory_state.timer == 'active'
+        fail_msg: "chaba-render-memory.timer is '{{ memory_state.timer }}' on {{ inventory_hostname }}"
+
+    - name: Recall ledger (when present) must be readable
+      ansible.builtin.assert:
+        that: (not memory_state.recall_ledger.exists) or (memory_state.recall_ledger.chars > 0)
+        fail_msg: "recall ledger exists but is empty on {{ inventory_hostname }}"

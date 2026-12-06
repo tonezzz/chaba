@@ -1,0 +1,53 @@
+title: Recall Golden Set
+subtitle: Curated question -> canonical-ref cases for the memory recall ablation
+icon: "🎯"
+version: 1
+as_of: 2026-12-06
+description: >-
+  Golden question -> canonical-ref set for the memory recall ablation
+  (card memory-recall-benchmark, MEM-1852). Each case is a real question
+  shape with a verified canonical SSOT answer location and the distinctive
+  term(s) that must appear in the answer. Curated by checking the ref
+  actually contains the term; do NOT tune cases against ablation results
+  (that would contaminate the eval). Add cases; keep existing ones stable.
+cases:
+  - id: deploy-lock
+    question: "Where is the deploy lock for the power flow card?"
+    domain: home-assistant
+    expect_ref: docs/ssot/infrastructure/ssot.devin-claims.yml
+    expect_terms: ["pfg-deploy.lock"]
+  - id: release-soak
+    question: "What does soak_until mean for a release?"
+    domain: kanban
+    expect_ref: docs/ssot/infrastructure/ssot.release-lifecycle.yml
+    expect_terms: ["soak_until"]
+  - id: host-tailscale-address
+    question: "How do I find a host's Tailscale address?"
+    domain: infra
+    expect_ref: docs/ssot/infrastructure/ssot.values.yml
+    expect_terms: ["tailscale"]
+  - id: fleet-secrets
+    question: "Where are fleet secrets declared?"
+    domain: security
+    expect_ref: docs/ssot/infrastructure/ssot.secrets.yml
+    expect_terms: ["secrets"]
+  - id: memory-layers
+    question: "What are the Chaba memory layers?"
+    domain: chaba
+    expect_ref: docs/ssot/chaba/ssot.chaba.memory.yml
+    expect_terms: ["L0"]
+  - id: telemetry-retention
+    question: "How long is device telemetry retained?"
+    domain: infra
+    expect_ref: docs/ssot/infrastructure/ssot.mddb-retention.yml
+    expect_terms: ["device-telemetry"]
+  - id: board-api-host
+    question: "Which component hosts the board API?"
+    domain: board
+    expect_ref: docs/ssot/infrastructure/ssot.tools.yml
+    expect_terms: ["board-api"]
+  - id: mddb-leader
+    question: "Which service runs the MDDB leader?"
+    domain: infra
+    expect_ref: docs/ssot/infrastructure/ssot.services.yml
+    expect_terms: ["mddb"]
