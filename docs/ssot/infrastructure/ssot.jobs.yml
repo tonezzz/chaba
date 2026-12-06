@@ -3581,6 +3581,28 @@ jobs:
     reads — verify the first scheduled run lands before trusting the
     timer. Declare only — install the unit with render-jobs.py --host
     idc03 --install after review.'
+- id: nesttools-efficiency-audit
+  name: NestTools per-host efficiency audit (ansible -> benchmark artifacts)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: Sun *-*-* 06:00:00 Asia/Bangkok
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  exec: /usr/bin/ansible-playbook playbooks/nesttools-audit.yml
+  note: 'Card nesttools-efficiency-audit (AUD-1944) — weekly cadence for the
+    per-host NestTools gather playbook (agent config surfaces, lane surface
+    facts, utilization signals, backend reachability). Read-only; artifacts
+    land in reports/ansible-benchmark/nesttools-audit/<ts>/ on the controller
+    (gitignored — consumed by the Reports:NestTools-Efficiency assessment,
+    re-run cadence per that page). Complements mcp-inventory L1/L2,
+    audit-mcp-verify liveness and parity-scorecard lane probes — does NOT
+    duplicate them. tony_dell is the canonical ansible controller
+    (ansible-playbook on PATH, converge timer). kk-mac reports unreachable
+    by design (ssh disabled, member device). First manual run
+    2026-12-06T112310Z from tony-macbook: 8 probed, 0 errors. Declare only —
+    install with render-jobs.py --host tony_dell --install after review;
+    verify first scheduled run lands.'
 - id: chaba-pytest-suite
   name: chaba full pytest suite (nightly)
   host: tony_omen

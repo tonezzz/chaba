@@ -1,0 +1,20 @@
+{# nesttools-audit-summary.j2 — run-level rollup for one nesttools-audit pass.
+   Context: benchmark_report_ts, benchmark_out, hostvars, benchmark_hosts,
+   nesttools_probed_hosts, nesttools_failed_hosts, nesttools_error_hosts. #}
+run_ts: {{ benchmark_report_ts }}
+artifact_dir: {{ benchmark_out }}
+hosts:
+{%- for h in benchmark_hosts %}
+  {{ h }}:
+    snapshot: {{ 'yes' if (hostvars[h].nesttools_snapshot is defined) else 'no' }}
+    unreachable: {{ hostvars[h].nesttools_snapshot.unreachable | default(false) | to_json }}
+    error: {{ hostvars[h].nesttools_snapshot.error | default('') | to_json }}
+{%- endfor %}
+probed: {{ nesttools_probed_hosts | to_json }}
+unreachable_hosts: {{ nesttools_failed_hosts | to_json }}
+error_hosts: {{ nesttools_error_hosts | to_json }}
+notes: >-
+  Read-only gather. Per-host detail in <host>.yml next to this file.
+  Feeds the NestTools efficiency assessment (card
+  nesttools-efficiency-audit); complements mcp-inventory L1/L2,
+  audit-mcp-verify liveness, and parity-scorecard lane probes.
