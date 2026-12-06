@@ -28,6 +28,8 @@ action:
   verified: false
   sweep:
     stale_running: 2026-12-06 15:15
+    conflict_sig: 35963c618906|systemd/generated/idc03/embed-upstream-watch.service, systemd/generated/idc03/embed-upstream-watch.timer,
+      systemd/generated/tony_omen/nvidia-driver-drift.service, systemd/generated/tony_omen/nvidia-driver-drift.timer
 comms:
 - at: 2026-12-06 14:58
   from: chaba
@@ -103,7 +105,37 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261206-150156-two-checks-both-read-only-prob no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-06 15:15
+  from: chaba
+  text: 'merge-sweep: dispatch/20261206-150156-two-checks-both-read-only-prob conflicts with origin/master: systemd/generated/idc03/embed-upstream-watch.service,
+    systemd/generated/idc03/embed-upstream-watch.timer, systemd/generated/tony_omen/nvidia-driver-drift.service,
+    systemd/generated/tony_omen/nvidia-driver-drift.timer — merge aborted, card stays for human resolution'
+- at: 2026-12-06 15:15
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261206-150156-two-checks-both-read-only-prob:
+    2 commit(s) conflict with origin/master '
 ref: MEM-1887
 claim:
   since: 2026-12-06 15:00
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261206-150156-two-checks-both-read-only-prob: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: systemd/generated/idc03/embed-upstream-watch.service, systemd/generated/idc03/embed-upstream-watch.timer,
+    systemd/generated/tony_omen/nvidia-driver-drift.service, systemd/generated/tony_omen/nvidia-driver-drift.timer.
+    Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261206-150156-two-checks-both-read-only-prob by hand, or
+    retry/abandon the card.'
+  status: open
+  at: 2026-12-06 15:15
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
