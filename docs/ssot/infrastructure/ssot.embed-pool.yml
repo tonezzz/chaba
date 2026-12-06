@@ -96,13 +96,17 @@ hosts:
     port: 11434
     models: [bge-m3:latest, nomic-embed-text:latest]
     gpu: false                   # cpu-only VPS
-    role: primary
+    role: overflow
     enabled: true
     note: >-
-      Promoted deferred->primary 2026-12-04 (MEM-1576 follow-up):
-      deferred-only flapped because every slow call fanned out to ALL
-      deferred legs and saturated its 2 embed slots. Runs embed-only
-      models, MAX_LOADED_MODELS=2 + KEEP_ALIVE=-1 (~0.5-3s warm).
+      Demoted primary->overflow 2026-12-06 (MEM-1880): omen's GTX 1650 came
+      back post driver-fix and wins ~91k races at ~300-400ms, leaving
+      idc02's CPU ollama burning ~180% CPU at ~12.8s/embed — the single
+      biggest contributor to idc02's dispatch-blocking load (~3.3/core vs
+      1.5 gate). Overflow keeps it as a relief valve: joins only after
+      defer_after_ms when primaries stall, instead of racing every call.
+      Re-promote only if omen loses GPU capacity. Runs embed-only models,
+      MAX_LOADED_MODELS=2 + KEEP_ALIVE=-1 (~0.5-3s warm).
 
   con01:
     tailnet_ip: 100.72.146.39
