@@ -1,7 +1,7 @@
 id: nesttools-policy-conformance-fixtures
 title: NestTools policy conformance — fixture per non-read registry row asserting the gate actually refuses
 column: review
-updated: 2026-12-06 18:34
+updated: 2026-12-06 19:07
 brief: 'Extend evals/nesttools-parity fixtures: every ssot.tools.yml row with policy != read gets a probe asserting
   the live surface refuses ungated calls. Found live already: ha.control_entity is catalog policy=confirmed but
   live gate is danger-scoped only (ordinary actuations pass on ACL+rate-limit). Declared-vs-live policy drift must
@@ -123,6 +123,17 @@ comms:
   from: chaba
   text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261206-173556-motivation-first-parity-run-20:
     2 commit(s) conflict with origin/master '
+- at: 2026-12-06 19:07
+  from: devin
+  text: 'merge conflict cleared: jobs-union driver now on master auto-resolved ssot.jobs.yml — verified locally
+    (merged job set == exact union of both parents, 377 (id,host) pairs, zero loss). Merged origin/master into dispatch/20261206-173556-motivation-first-parity-run-20
+    and pushed (1d798e67f2a) — branch is now merge-clean for sweep.'
+- at: 2026-12-06 19:07
+  from: devin
+  text: 'answered merge-conflict: resolve'
+- at: 2026-12-06 19:07
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 action:
   type: dispatch
   status: done
@@ -147,7 +158,7 @@ requests:
   ask: 'merge-sweep can''t land dispatch/20261206-173556-motivation-first-parity-run-20: 2 commit(s) conflict with
     origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.jobs.yml. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261206-173556-motivation-first-parity-run-20
     by hand, or retry/abandon the card.'
-  status: open
+  status: answered
   at: 2026-12-06 18:34
   from: chaba
   options:
@@ -161,3 +172,5 @@ requests:
     action: hold
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve
+awaiting_action: true
