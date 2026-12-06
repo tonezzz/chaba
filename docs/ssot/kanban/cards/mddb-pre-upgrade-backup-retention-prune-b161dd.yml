@@ -1,0 +1,25 @@
+id: mddb-pre-upgrade-backup-retention-prune-b161dd
+title: mddb pre-upgrade backup retention — prune *-pre-* snapshots after soak
+column: backlog
+updated: 2026-12-06 17:13
+priority: medium
+tags:
+- mddb
+- backup
+- retention
+spec: 'Context: MEM-1884 rollout pulled 6 pre-2.19.14 backups (~4.4G idc03 ~/mddb-backups + ~2.3G idc02). No prune
+  rule exists; idc03 /home hit 92% earlier this week.
+
+
+  Do: add retention for upgrade/rollback snapshots — keep each *-pre-<version>-* backup until (a) rollout card closed
+  + 7d soak AND (b) at least the newest pre-upgrade backup per bank always retained. Implement where backup retention
+  already lives (check scripts/ + ssot for mddb-backup retention; likely extend that job or a small prune pass in
+  mddb-ops-maintenance.yml style). Declarative, gated, logged.
+
+
+  Done when: rule declared in SSOT, prune path verified dry-run, first auto-prune scheduled or manual-verified.'
+ref: MEM-1917
+comms:
+- at: 2026-12-06 17:13
+  from: tony
+  text: card captured via board-api

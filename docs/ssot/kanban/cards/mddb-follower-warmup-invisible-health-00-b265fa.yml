@@ -1,0 +1,24 @@
+id: mddb-follower-warmup-invisible-health-00-b265fa
+title: mddb follower warmup invisible — health=000 for ~45min during index rebuild
+column: backlog
+updated: 2026-12-06 17:13
+priority: low
+tags:
+- mddb
+- observability
+- upstream
+spec: 'Context: con01 follower on 2.19.14 served connection-refused/000 for ~45-60min while rebuilding vector indexes
+  from stored vectors (no checkpoint on first boot). Monitors/consumers cannot distinguish warming from dead.
+
+
+  Do: upstream-worthy improvement — /health should return 503 with status=initializing during warmup, or add /ready
+  endpoint; alternatively document a warmup grace in monitoring. Evaluate in mddb-fork (upstream repo) — small patch
+  if API shape allows.
+
+
+  Done when: recommendation posted (upstream issue link or fork patch carded).'
+ref: MEM-1920
+comms:
+- at: 2026-12-06 17:13
+  from: tony
+  text: card captured via board-api

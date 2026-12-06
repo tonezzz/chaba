@@ -1,0 +1,26 @@
+id: mddb-backup-embed-leg-in-container-verif-a95aad
+title: mddb-backup embed leg — in-container verify stalls on idc02 HDD
+column: backlog
+updated: 2026-12-06 17:13
+priority: high
+tags:
+- mddb
+- backup
+- idc02
+spec: 'Context: MEM-1884 stage 3 — embed bank (:11028, idc02) pre-backup in-container tx.Check on 11.8G DB read
+  0 bytes in 6min (HDD-bound); runner fell back to pulling staged .tmp and gzip -t host-side. Tonight 02:30 mddb-backup
+  is first full run on 2.19.14 — may hit same stall and time out.
+
+
+  Do: inspect backup job (ssot.jobs.yml mddb-backup / scripts) — for the embed leg decide: (a) skip in-container
+  verify when staged .tmp exists and verify host-side, (b) make verify async/non-blocking, or (c) raise timeout
+  just for HDD hosts. Prefer (a) if gzip -t + size sanity is deemed sufficient — matches what the rollout runner
+  already did manually.
+
+
+  Done when: embed-leg backup completes within timeout on idc02, or documented decision why not.'
+ref: MEM-1919
+comms:
+- at: 2026-12-06 17:13
+  from: tony
+  text: card captured via board-api
