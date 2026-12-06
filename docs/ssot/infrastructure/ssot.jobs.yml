@@ -2577,6 +2577,28 @@ jobs:
     12 canonicals synced to live + 11 per-host dirs batch-2; first
     full sweep 48/48 MATCH. Deduped board-api /inbox note on UNKNOWN
     set change only.'
+- id: secrets-slot-audit
+  name: Secrets slot audit - fleet ~/.config/secrets census vs ansible declarations
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 08:45:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ops/secrets-slot-audit.py
+  note: 'secrets-slot-audit (2026-12-06) - third census probe after
+    timer/quadlet audits. Declared secrets_slots (host_vars/*/vars.yml)
+    vs live files under ~/.config/secrets, names+modes only - NEVER
+    contents (secrets policy). Classes: MISSING (declared, absent -
+    consumers hard-fail; secrets-converge --check flags it but nothing
+    runs that on schedule), MODE-DRIFT (!=0600), UNDECLARED (live file,
+    no slot - converge-invisible; secrets-backup whole-dir tar still
+    covers it), ARCHIVED (attic/archive/from-* cold storage - excluded
+    from actionable set). First sweep: missing=0 mode-drift=0 all 6
+    hosts; ~34 live undeclared files surfaced (litellm-ocb.env,
+    authelia*.env, ha-michael-dev.env, */keys.json, ansible-vault-password,
+    *.bak-* repoint leftovers) - declare slots or document hand-managed.
+    Deduped board-api /inbox note on classified-set change only.'
 - id: chaba-lessons-due
   name: Education due-review queue + index -> wiki Education:Due/Index + WP page
   host: idc03
