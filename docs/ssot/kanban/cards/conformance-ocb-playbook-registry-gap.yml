@@ -1,7 +1,7 @@
 id: conformance-ocb-playbook-registry-gap
 title: 'conformance: ada-ocb companion playbooks missing from playbook_registry (+ dead ocb_ssot_raw fact)'
 column: doing
-updated: 2026-12-06 11:50
+updated: 2026-12-06 11:59
 brief: 'Found by the first conformance-sweep slice: the ada-ocb playbook family is real, working code but only ada-ocb-upgrade.yml
   is declared in ssot.ansible-change-procedure playbook_registry — the locate step of the ansible workflow points
   agents at that registry.'
@@ -79,6 +79,13 @@ comms:
 - at: 2026-12-06 11:50
   from: devin
   text: 'dispatched: inspecting ocb playbook family + registry SSOT'
+- at: 2026-12-06 11:59
+  from: devin
+  text: 'done in worktree dispatch/20261206-114948: (1) playbook_registry now lists all 6 ocb playbooks + curated-scope
+    note in ssot.ansible-change-procedure.yml; (2) dead ocb_ssot_raw set_fact removed from ada-ocb-preflight.yml;
+    (3) duplicated benchmark_host_report Jinja extracted to tasks/ada-ocb-benchmark-report.yml shared by preflight+verify
+    (verify keeps edge_http via ocb_report_include_edge_check). Verified: syntax-check clean + render-tested all
+    branches with throwaway local inventory. Trail: docs'
 action:
   type: dispatch
   status: running
