@@ -1,7 +1,7 @@
 id: embed-probe-reindex-self-dos
 title: 'embed-probe reindex trigger self-DoS: gate on real embed health, not /health circuits'
 column: doing
-updated: 2026-12-06 11:13
+updated: 2026-12-06 11:43
 brief: '2026-12-06 incident: mddb-embed-probe flapped up->down->up on a transient vector-search HTTP 400, kicked
   mddb-vector-reindex (66 collections / ~242k docs) while embed upstreams were degraded. Sweep flooded remaining
   upstreams (tony-omen ollama saturated by hermes3:8b + openjev CPU + GPU driver mismatch), mddbd hit 87% CPU, idc03
@@ -59,6 +59,13 @@ comms:
     injected 8 lesson(s): [tony-dell-memory-pressure-; [tony-omen-nvidia-driver-mismatch] primer injected 8 lesson(s):
     embed-pool-shim ; embed-pool-shim :11436 504s on 1500-char batches when upstreams are cold/degrade; [timer-alert-idc03-mddb-embed-probe]
     RESOLVED 2026-11-27: roo'
+- at: 2026-12-06 11:43
+  from: devin
+  text: Root cause confirmed + fixes implemented on dispatch branch (commit d924443). (a Vacuous) embed-probe.py
+    now checks embed-pool-shim :11436 directly — upstream dead-flags + one real /api/embed probe; reindex gate =
+    proxy OR shim degraded. (b Vacuous) vector-reindex.py gained pre-flight embed gate, per-launch queue backpressure
+    (depth>=2500), mid-sweep degraded abort, MAX_DOCS cap. (c Vacuous) render-jobs.py start_limit support; con01
+    unit now StartLimit 3/6h + gate env. (d Vacuous) already covere
 action:
   type: dispatch
   status: running
