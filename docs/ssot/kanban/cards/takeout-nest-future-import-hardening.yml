@@ -1,7 +1,7 @@
 id: takeout-nest-future-import-hardening
 title: Takeout-nest future-import hardening — stage-packs, catalog, dedup, durable workers
 column: doing
-updated: 2026-12-06 12:30
+updated: 2026-12-06 12:31
 brief: 'Make the takeout-nest pipeline repeatable for future Google Photos Takeout exports: auto-stage packs for
   new zips, build the SQLite catalog as dedup ledger, add hash-skip to extraction, and declare permanent nest workers
   in SSOT.'
@@ -77,6 +77,13 @@ comms:
     new; extract.py +--skip-known; classify/bundle-build +--slug. stage-packs --dry-run vs live gdrive verified
     (0 new zip packs, 136 covered; 27 album packs pending for 14 never-classified albums — NOT written, operator
     decision). 5x takeout-nest-pack-worker jobs declared in '
+- at: 2026-12-06 12:31
+  from: devin
+  text: 'DONE — committed 722f9cd5365 on dispatch branch (20 files). All 4 pieces: stage-packs.py + catalog-build.py
+    new in repo tools/ (canonical; also uploaded to gdrive:takeout-nest/tools/); extract.py --skip-known verified
+    (sha1-hash8 == filename suffix spot-checked); catalog/photos.db LIVE — 7,183 photos/25 albums/338 slips + known-hashes.txt;
+    5x takeout-nest-pack-worker jobs in ssot.jobs.yml rendered for idc02/idc03/con01/tony-dell/tony-omen. Owed items
+    done: Takeout+takeout-nest declared in ssot.g'
 action:
   type: dispatch
   status: running
