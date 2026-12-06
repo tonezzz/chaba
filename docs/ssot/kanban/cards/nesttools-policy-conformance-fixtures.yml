@@ -1,7 +1,7 @@
 id: nesttools-policy-conformance-fixtures
 title: NestTools policy conformance — fixture per non-read registry row asserting the gate actually refuses
-column: doing
-updated: 2026-12-06 18:32
+column: review
+updated: 2026-12-06 18:33
 brief: 'Extend evals/nesttools-parity fixtures: every ssot.tools.yml row with policy != read gets a probe asserting
   the live surface refuses ungated calls. Found live already: ha.control_entity is catalog policy=confirmed but
   live gate is danger-scoped only (ordinary actuations pass on ACL+rate-limit). Declared-vs-live policy drift must
@@ -96,9 +96,16 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261206-173556-motivation-first-parity-run-20 no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-06 18:33
+  from: con01
+  text: 'finished (ok): exit=0 ice: No such file or directory | devin-task-20261206-173556-motivation-first-parity-run-20.service:
+    Failed to ope'
+- at: 2026-12-06 18:33
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -107,5 +114,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-06 18:32
+  result: 'exit=0 ice: No such file or directory | devin-task-20261206-173556-motivation-first-parity-run-20.service:
+    Failed to open /run/user/1001/systemd/transient/devin-task-20261206-173556-motivation-first-parity-run-20.service:
+    No such file or directory'
+  verified: false
 claim:
   since: 2026-12-06 17:34
+review_kind: verify
