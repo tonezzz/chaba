@@ -400,7 +400,9 @@
           # assert below remains the real gate.
           retries: 20
           delay: 15
-          until: (mddb_ops_stats_post.json.collections | default([]) | length) > 0
+          until: >-
+            (mddb_ops_stats_post.json.collections | default([]) | length) > 0
+            and (mddb_ops_stats_post.json.totalDocuments | default(0) | int) > 0
           tags: [compact]
 
         - name: compact | Assert no documents lost
@@ -409,9 +411,13 @@
               # tolerance: delete batches already in flight when the
               # baseline was read can commit after service stop — observed
               # ~2.8k docs on 2026-12-06. 2% still catches real loss.
+              # NB: mddb_ops_docs_pre is a string (set_fact template) —
+              # coerce with | int or the arithmetic silently mis-evaluates
+              # (seen 2026-12-06: 296069->294936 false-failed).
               - >-
                 (mddb_ops_stats_post.json.totalDocuments | int) >=
-                (mddb_ops_docs_pre - (mddb_ops_docs_pre * 0.02 | int))
+                ((mddb_ops_docs_pre | int) -
+                 (((mddb_ops_docs_pre | int) * 0.02) | int))
             fail_msg: >-
               doc count dropped {{ mddb_ops_docs_pre }} ->
               {{ mddb_ops_stats_post.json.totalDocuments }} (>2%) —
