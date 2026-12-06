@@ -204,6 +204,14 @@ CONVERGES = [
     # (a wrong upstream list 504s all mddb embed traffic).
     ("playbooks/embed-pool-converge.yml", "idc03",
      "embed_pool_apply"),
+    # weaviate-converge.yml converges the weaviate quadlet on idc02
+    # (OPS-1892 — was a hand-written podman-run unit). Copy-only +
+    # daemon-reload/restart-on-change, same model as
+    # mddb-ops-maintenance. The one-time legacy-unit cutover tasks are
+    # gated on weaviate_apply AND legacy-unit presence — post-migration
+    # they are no-ops even if auto-apply fires.
+    ("playbooks/weaviate-converge.yml", "idc02",
+     "weaviate_apply"),
     # emergency-watchdog.yml converges the per-host autonomous watchdog
     # (scripts/ops/emergency-watchdog.py + user timer, apply-gated on
     # emergency_watchdog_apply). Safety infra that can STOP services —

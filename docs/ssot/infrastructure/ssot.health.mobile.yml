@@ -189,14 +189,18 @@ services:
   - id: weaviate
     name: Weaviate
     type: http
-    url: "{profile}/api/weaviate/v1/nodes"
+    url: "http://100.123.163.11:8084/v1/nodes"
     expected_status: 200
     timeout: 5
     category: datastore
     profiles:
       - home
       - mobile
-    note: "Weaviate container runs on tony_dell:8084; Caddy on tony_omen proxies /api/weaviate/ to 100.68.142.42:8084"
+    note: "Direct tailnet probe (2026-12-06 OPS-1892): the old {profile}/api/weaviate/* path 404'd — mobile {profile} resolves to omen:8520 python app which has no weaviate route (tailscale serve :443 -> 127.0.0.1:8520, not caddy). Container on idc02 since 2026-10-19; quadlet ansible/playbooks/weaviate-converge.yml."
+    host: idc02
+    recovery_actions:
+      - "Check unit: ssh idc02 systemctl --user status weaviate.service"
+      - "Restart: ssh idc02 systemctl --user restart weaviate.service"
   - id: mddb-api
     name: MDDB API
     type: http
@@ -376,7 +380,7 @@ services:
       - mobile
     host: tony_omen
     disabled: true
-    note: "Indexing runs on tony-omen to use the GPU embedding service. It writes to the Weaviate container on tony-dell:8084 via WEAVIATE_URL=http://tony-dell:8084. Check: systemctl --user status weaviate-index.timer"
+    note: "Indexing runs on tony-omen to use the GPU embedding service. It writes to the Weaviate container on idc02 (100.123.163.11:8084). Check: systemctl --user status weaviate-index.timer"
   - id: cpu-frequency-monitor
     name: CPU Frequency Monitor
     type: systemd
