@@ -1,0 +1,28 @@
+id: embed-probe-reindex-self-dos
+title: 'embed-probe reindex trigger self-DoS: gate on real embed health, not /health circuits'
+column: backlog
+updated: 2026-12-06 10:54
+brief: '2026-12-06 incident: mddb-embed-probe flapped up->down->up on a transient vector-search HTTP 400, kicked
+  mddb-vector-reindex (66 collections / ~242k docs) while embed upstreams were degraded. Sweep flooded remaining
+  upstreams (tony-omen ollama saturated by hermes3:8b + openjev CPU + GPU driver mismatch), mddbd hit 87% CPU, idc03
+  swap-thrashed, litellm container entered D-state on fuse-overlayfs — Gemini proxy (:4000) fully wedged as collateral.
+  Manual fix applied: stopped reindex + restarted litellm (now healthy, gemini-2.5-flash-lite OK).'
+priority: high
+tags:
+- infra
+- mddb
+spec: 'Root cause chain: (1) embed-probe.py check_provider_health() reads mddb /health provider circuits (circuits_open=none
+  consec_fail=0) which do NOT reflect embed-pool-shim 504s — providers_degraded=False so the recovery transition
+  _kick_reindex() fires. (2) Reindex enqueues ~242k docs through a pool with 1-2 weak upstreams. (3) No rate-limit/backpressure
+  between reindex job submission and embed queue. Fixes to evaluate: (a) probe should measure real embed success
+  (queue drain rate / recent job failure ratio from shim or mddbd metrics) instead of circuits; (b) reindex service
+  needs MDDB_REINDEX_MAX_DOCS or per-collection pacing + pre-flight embed-health gate (probe upstreams, abort if
+  <N healthy); (c) systemd: consider Restart=no or start-limit on mddb-vector-reindex so crash-loop cannot self-extend;
+  (d) litellm container: host memory/swap exhaustion wedges fuse-overlayfs — add earlyoom pressure signal or container
+  CPUWeight. Evidence: journalctl mddb-embed-probe 10:34 transition + reindex trigger; litellm journal ClientDisconnect
+  storm; tony-omen load 14.8 with llama-server 420% CPU.'
+ref: SYS-1854
+comms:
+- at: 2026-12-06 10:54
+  from: tony
+  text: card captured via board-api
