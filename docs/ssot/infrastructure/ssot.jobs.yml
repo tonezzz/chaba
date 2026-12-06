@@ -2139,6 +2139,29 @@ jobs:
     (reads litellm-db via podman exec, unaffected by the proxy restart).
     Script health-gates on :4000/health/liveliness; condition_path skips
     cleanly if the exec checkout has not synced the script yet.
+- id: litellm-liveliness-watchdog
+  name: LiteLLM liveliness watchdog (:4000 wedge probe -> deduped board card)
+  host: idc03
+  dispatch: systemd
+  every: 5min
+  timeout: 2m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/litellm/liveliness-watchdog.py
+  note: 'card litellm-liveliness-watchdog (OPS-1809; incident OPS-1808
+    2026-12-05 — :4000 accepted TCP but served zero requests ~65min,
+    silent until embed-lane-news timed out). Probes
+    http://100.102.134.91:4000/health/liveliness with a 10s curl timeout;
+    after 2 consecutive failures (~10min) creates/reopens the deduped
+    board-api card litellm-liveliness-alert and comments the probe detail;
+    recovery posts a closing comment. Does NOT restart litellm.service —
+    auto-remediation is gated behind a card decision; the
+    consecutive_failures counter in
+    ~/.local/state/litellm-liveliness-watchdog/state.json is the hook.
+    Exits 1 on probe failure so the unit failure is also visible to
+    timer-sentinel/job-health-sweep. Env overrides: LITELLM_LIVELINESS_URL,
+    LITELLM_PROBE_TIMEOUT_S, LITELLM_ALERT_AFTER, LITELLM_WATCHDOG_STATE,
+    BOARD_API. Install after merge:
+    scripts/render-jobs.py --host idc03 --ids litellm-liveliness-watchdog
+    --install.'
 - id: merge-sweep
   name: Kanban merge-sweep (every ~15min — fetch dispatch branches off runners that cannot reach GitHub)
   host: idc03
