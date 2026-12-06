@@ -1,7 +1,7 @@
 id: nesttools-scorecard-delta-findings
 title: NestTools scorecard delta consumer — lane coverage drops auto-inbox like timer-alerts
 column: doing
-updated: 2026-12-06 17:53
+updated: 2026-12-06 18:00
 brief: Weekly parity scorecard now runs (ssot.jobs.yml nesttools-parity-scorecard) but nothing consumes deltas —
   a lane dropping 95%->80% coverage sits silent in a wiki table. Add a delta->finding step so regressions page like
   timer-alert-* cards do.
@@ -82,6 +82,10 @@ comms:
     ONE deduped board-api /inbox note (sig state ~/var/chaba/nesttools-parity-delta.json, census-audit pattern)
     only on: coverage drop >=5pp, parity pass->fail, lane dark, NEW policy_bypass/drift verdicts. Critical (bypass,
     all-lanes-dark) auto-files backlog card via /card w/ determini'
+- at: 2026-12-06 18:00
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-173738-context-parity-scorecard-py-ru no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -90,5 +94,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 18:00
 claim:
   since: 2026-12-06 17:36
