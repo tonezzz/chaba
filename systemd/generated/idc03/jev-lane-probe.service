@@ -1,5 +1,5 @@
 [Unit]
-Description=Jev lane-classify probe — hourly jevos accuracy/drift vs labeled corpus (runs on idc02, targets idc02:8017) (job:jev-lane-probe, rendered from ssot.jobs.yml — do not edit)
+Description=Jev lane-classify probe — hourly jevos accuracy/drift vs labeled corpus (runs on idc03, targets idc03:8017) (job:jev-lane-probe, rendered from ssot.jobs.yml — do not edit)
 ConditionPathExists=%h/CascadeProjects/chaba/scripts/jev/lane-classify-probe.py
 
 [Service]
@@ -8,3 +8,4 @@ TimeoutStartSec=1200
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/jev/lane-classify-probe.py --emit-mddb --stats-out %h/.local/state/jev/lane-probe.jsonl
 WorkingDirectory=%h/CascadeProjects/chaba
 Environment="MDDB_BASE_URL=http://100.102.134.91:11023/v1"
+Environment="JEVOS_URL=http://100.102.134.91:8017"

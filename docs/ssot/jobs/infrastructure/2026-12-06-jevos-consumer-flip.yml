@@ -1,0 +1,104 @@
+title: "jevos consumer flip idc02->idc03 + idc02 jevos retired to warm standby"
+subtitle: "Phase 2-4 of the OPS-1825 jev relocation: all :8017 consumers repointed to idc03, idc02's flapping copy disabled (card jevos-consumer-flip-idc03 / OPS-1827)"
+icon: git-branch
+version: 1
+last_updated: "2026-12-06"
+maintainer: devin
+card: jevos-consumer-flip-idc03
+parent_report: docs/ssot/jobs/infrastructure/2026-12-05-jev-relocation-eval.yml
+prep_report: docs/ssot/jobs/infrastructure/2026-12-05-jevos-idc03-authority-prep.yml
+
+gate:
+  spec_gate: "prep card merged (e3329ffc) AND >=24h clean dual-run soak"
+  soak_actual: "~19h at flip time (soak started 2026-12-05 ~16:20 +07)"
+  waiver: >-
+    GATE WAIVED BY TONY 2026-12-06 ~11:20 +07 (card comms 10:56) — "flip
+    NOW, don't wait for the full 24h". Evidence behind the waiver: both
+    instances /health 200 ready, same jevos-v5 fingerprint d6c9958f;
+    idc03 jevos cold-restarted 04:30 (swap-reclaim) and MemoryCurrent
+    under real inference = ~640-710MB vs MemoryMax=1.6G (~2.5x headroom —
+    the 1.6G-cap worry resolved; idc02's ~2G was pressure-inflated, not
+    model size).
+
+dig_at: "2026-12-06T11:05+07"
+method: >-
+  card comms + live probes (tailnet /health both instances), consumer
+  map re-verified by grep (dispatch_repos.JEVOS default + JEVOS_URL env
+  readers), systemctl --user cat/show on all 5 runner hosts + idc03
+  board-api/kanban-dispatch, governed env edit via
+  playbooks/env-key-set.yml, hand drop-in edits on runner-agent
+  jev-lane.conf (no converge owner — verified by grep), rendered-unit
+  install on idc03, then disable --now on idc02.
+
+consumer_flip:
+  board_api:
+    host: idc03
+    unit: chaba-board-api.service
+    mechanism: "EnvironmentFile ~/.config/secrets/board-api.env — JEVOS_URL=http://100.102.134.91:8017 added via scripts/ansible-run.sh playbooks/env-key-set.yml --limit idc03 -e env_key_apply=true -e card_id=jevos-consumer-flip-idc03 -e restart_units=chaba-board-api.service (backup written, unit restarted, end-state asserted)"
+    proof: "tr '\\0' '\\n' </proc/<MainPID>/environ shows JEVOS_URL=http://100.102.134.91:8017; service active, :8787 /health 200"
+    note: "queue-time classify_lane (BOARD_CLASSIFY_AT_QUEUE=1 default) is the highest-volume jevos consumer — every kw-miss dispatch card consults it"
+  kanban_dispatch:
+    host: idc03
+    unit: kanban-dispatch.service (rendered from ssot.jobs.yml)
+    mechanism: "env.JEVOS_URL added to the job manifest + unit re-rendered and installed on idc03 (systemctl --user show Environment confirms JEV_LANE=1 + JEVOS_URL)"
+  runner_agents:
+    hosts: [idc03, idc02, tony-omen, tony-dell, mn01]
+    mechanism: "Environment=JEVOS_URL=http://100.102.134.91:8017 appended to ~/.config/systemd/user/runner-agent.service.d/jev-lane.conf + daemon-reload on each (con01 has no JEV_LANE — untouched). .bak-20261206 sibling kept on tony-dell/idc02."
+    note: "runner-agent's lane classifier is keyword-only (vendored lockstep copy) — it does not call jevos directly today; the env pin is the card-prescribed belt for any dr.* path that does (kk_mac_route/claude_route/lane_envelope_plan imports) and for spawned-task env inheritance."
+    proof: "systemctl --user show runner-agent.service -p Environment on all 5 hosts shows JEVOS_URL=http://100.102.134.91:8017"
+  jev_lane_probe:
+    host: "idc02 -> idc03"
+    mechanism: "ssot.jobs.yml job retargeted (host + name + note) with explicit env.JEVOS_URL=http://100.102.134.91:8017; rendered units installed on idc03 (scp of systemd/generated/idc03/jev-lane-probe.{service,timer} — identical to what render-jobs.py --install produces post-merge); idc02's jev-lane-probe.timer disabled --now; stale generated/idc02/jev-lane-probe.* removed from repo"
+    proof: "timer enabled+active on idc03, next run 12:00 +07; manual start 11:04 running (84 cases ~12min)"
+  ad_hoc_scripts:
+    files: "scripts/board/dispatch_repos.py JEVOS default + scripts/jev/{code-decision.py,code-decision-eval.py,loop-gate.py} + scripts/ops/decision-arena.py — hardcoded default http://100.123.163.11:8017 -> http://100.102.134.91:8017"
+    note: "scripts/jev/lane-corpus-build.py + lane-classify-probe.py + card-triage.py inherit dispatch_repos.JEVOS — no edit needed. Propagates to all checkouts via merge -> repo-sync (served chaba-tony-dell ~15min, exec checkouts hourly, new dispatch worktrees immediately)."
+
+ssot_updates:
+  - "docs/ssot/infrastructure/ssot.jobs.yml — kanban-dispatch env.JEVOS_URL; jev-lane-probe host idc02->idc03 + env + note"
+  - "docs/ssot/infrastructure/ssot.devnest-lanes.yml — JEVOS_URL env_gates note now names idc03:8017 primary / idc02 standby"
+  - "docs/ssot/infrastructure/ssot.audit.hosts.yml — idc03 jevos.service note -> PRIMARY; idc02 jevos.service expected_state inactive + RETIRED-to-warm-standby note with rollback"
+  - "docs/ssot/infrastructure/ssot.host-capacity.yml — checked, does not reference the :8017 lane (only open-jev :8777) — no change"
+  - "systemd/generated/idc03/{kanban-dispatch.service,jev-lane-probe.service,jev-lane-probe.timer} regenerated; systemd/generated/idc02/jev-lane-probe.* deleted"
+
+verification:
+  producer: >-
+    idc03:8017 /health 200 ready, fingerprint d6c9958f (same jevos-v5 as
+    idc02); NRestarts=0 since 04:30 restart; MemoryCurrent ~710MB under
+    probe load vs 1.6G cap.
+  surface_probe: >-
+    lane-classify-probe.py --base-url http://100.102.134.91:8017 --limit 3
+    from the dispatch worktree: n=3 errors=0, real inference (p50 8.9s,
+    max 39s incl. warmup), fallbacks=3/mean_conf 0.28 — same low-conf
+    profile as the idc02 baseline (73/84 fallbacks, mean_conf 0.2977),
+    i.e. parity not regression.
+  consumer_env: "board-api process env + all 5 runner-agent units + kanban-dispatch unit all carry JEVOS_URL=http://100.102.134.91:8017 (systemctl/proc verified)"
+  post_flip_watch: >-
+    lane-probe hourly stats on idc03 (~/.local/state/jev/lane-probe.jsonl)
+    + card lane_source stamps — jevos=/fallback= mix should match the
+    idc02-era baseline; a fallback spike or probe errors = rollback
+    signal. 48h watch is a monitoring continuation, not a gate — the
+    flip itself is verified.
+
+retirement:
+  idc02_jevos: >-
+    systemctl --user disable --now jevos.service — inactive/dead,
+    NRestarts frozen at 3, ~2G memcg headroom reclaimed on the pressured
+    host. Unit file + ~/jev-bench checkout + model weights KEPT as warm
+    rollback for ~7 days (re-enable = systemctl --user enable --now
+    jevos.service; consumers flip back via JEVOS_URL or the same env
+    files — stateless, no data migration).
+  idc02_probe: "jev-lane-probe.timer disable --now — it would fail hourly against the dead :8017 until the idc03 install; coverage continues on idc03 instead"
+  verified_after: "idc02:8017 connection refused; idc03:8017 ready; idc02 MemAvailable improved"
+
+rollback: >-
+  stateless service — re-enable idc02 jevos.service and/or repoint
+  JEVOS_URL back to http://100.123.163.11:8017 in board-api.env +
+  jev-lane.conf drop-ins + ssot.jobs.yml env; code default revert is a
+  one-line change per file. No data migration either direction.
+
+side_findings:
+  - "idc02 jev-lane.conf had no trailing newline — blind >> append glued JEVOS_URL onto the OPENCODE_LANES line (caught by systemctl show diff, rewritten clean). Lesson: append env lines with a leading-newline guard or rewrite the file."
+  - "runner-agent.py's classify_lane is a vendored KEYWORD-ONLY copy — it never calls jevos_lane; the eval's 'fleet-wide consumer' reach was via JEV_LANE env presence, not an HTTP path. The env pins are still correct (card-prescribed) but the true :8017 HTTP consumers are board-api + kanban-dispatch (both idc03) + the probe + ad-hoc script runs."
+  - "board-api.env is a declared secrets_slots entry but NOT in secrets_config/secrets_vault — env-key-set.yml is the correct governed path (its own NOTE confirms the partially-managed case)."
+  - "probe timeout history on idc02 (timer-alert-idc02-jev-lane-probe, OPS-1834) — moving the probe to idc03 also removes it from the most-loaded box; watch first idc03 runs for the same 20m timeout pressure."
