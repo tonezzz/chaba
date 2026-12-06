@@ -1,7 +1,7 @@
 id: idc03-load-gate-and-sampler-check
 title: Verify runner load-gate sheds dispatch claims on saturated hosts + host-loads sampler freshness
-column: doing
-updated: 2026-12-06 12:19
+column: review
+updated: 2026-12-06 12:43
 brief: idc03 ran load ~20/4cores while dispatches still claimed cards (OPS-1827/1832 ran 11:01) despite runner_max_load_pc=0.7
   in host_vars — check whether the gate works as intended. Also verify chaba-host-loads sampler output is fresh
   (the declared fleet-load surface).
@@ -65,9 +65,16 @@ comms:
   from: chaba
   text: 'merge-sweep: worktree dispatch-wt-20261206-115835-two-read-only-checks-from-the- on con01 still dirty —
     26 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-06 12:43
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261206-115835-two-read-only-checks-from-the-/transcript.json
+    | devin-task-2'
+- at: 2026-12-06 12:43
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: jevos
   runner: con01
@@ -76,5 +83,10 @@ action:
   sweep:
     stale_running: 2026-12-06 12:19
     dirty: 26
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261206-115835-two-read-only-checks-from-the-/transcript.json
+    | devin-task-20261206-115835-two-read-only-checks-from-the-.service: Consumed 1min 17.089s CPU time, 205.4M
+    memory peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-06 11:57
+review_kind: verify
