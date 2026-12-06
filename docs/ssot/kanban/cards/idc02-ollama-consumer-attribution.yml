@@ -1,0 +1,28 @@
+id: idc02-ollama-consumer-attribution
+title: 'idc02 load: attribute ollama :11434 consumers + embed queue state'
+column: backlog
+updated: 2026-12-06 14:06
+brief: 'idc02 saturated at load5/core ~3.35 (gate 1.5): llama-server 175% CPU + mddbd 91%. mddb-embed already uses
+  remote embed endpoint 100.102.134.91:11436, so local ollama demand comes from elsewhere — identify it before rerouting
+  to con01''s idle ollama.'
+priority: high
+spec: 'Read-only investigation on idc02 (do NOT restart/kill anything): (1) who connects to ollama :11434 — ss -tnp
+  established + journal of ollama.service for request paths/models; (2) correlate with embed queue depths (leader/cms
+  banks ~3013/701 of 4000 earlier) and whether mddb-vector-reindex or embed-probe is running; (3) check weaviate-embedding.service
+  backend config — does it call local ollama? (4) enumerate ssot.jobs.yml units on idc02 whose exec/env references
+  11434 or OLLAMA_HOST=localhost; (5) recommend which consumers can repoint to con01 ollama (tailnet IP, port 11434)
+  vs which must stay local. Output: card comms findings + optional follow-up card for the reroute.'
+action:
+  type: dispatch
+  status: queued
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-06 14:06
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-06 14:06
+  from: tony
+  text: card captured via board-api
+ref: OPS-1876
