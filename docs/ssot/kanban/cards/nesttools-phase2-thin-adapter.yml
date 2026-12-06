@@ -1,7 +1,7 @@
 id: nesttools-phase2-thin-adapter
 title: NestTools phase 2 — thin-adapter rewrite of ada_mcp.py (ada-ocb bridge)
 column: review
-updated: 2026-12-06 16:11
+updated: 2026-12-06 16:19
 brief: 'Phase 2 of tool federation: replace ada_mcp.py''s reimplemented board/mddb/wiki logic with calls to the
   services that own them (board-api doors, mddb routes). The 26 ada-ocb surfaces keep their names but become proxies.'
 priority: high
@@ -101,6 +101,14 @@ comms:
 - at: 2026-12-06 16:11
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 16:19
+  from: chaba
+  text: 'merge-sweep: dispatch/20261206-153658-design-docs-kb-agent-tool-fede conflicts with origin/master: docs/ssot/infrastructure/ssot.tools.yml,
+    scripts/board/board-api.py — merge aborted, card stays for human resolution'
+- at: 2026-12-06 16:19
+  from: chaba
+  text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/20261206-153658-design-docs-kb-agent-tool-fede:
+    1 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: done
@@ -111,7 +119,7 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-06 16:00
-    conflict_sig: 8258b6b48242|docs/ssot/infrastructure/ssot.tools.yml
+    conflict_sig: 8258b6b48242|docs/ssot/infrastructure/ssot.tools.yml, scripts/board/board-api.py
   result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261206-153658-design-docs-kb-agent-tool-fede/transcript.json
     | devin-task-20261206-153658-design-docs-kb-agent-tool-fede.service: Consumed 3min 29.175s CPU time, 621.8M
     memory peak, 0B memory swap peak.'
@@ -125,6 +133,25 @@ requests:
     by hand, or retry/abandon the card.'
   status: open
   at: 2026-12-06 16:00
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+- id: merge-conflict-2
+  ask: 'merge-sweep can''t land dispatch/20261206-153658-design-docs-kb-agent-tool-fede: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.tools.yml, scripts/board/board-api.py.
+    Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261206-153658-design-docs-kb-agent-tool-fede by hand, or
+    retry/abandon the card.'
+  status: open
+  at: 2026-12-06 16:19
   from: chaba
   options:
   - id: resolve
