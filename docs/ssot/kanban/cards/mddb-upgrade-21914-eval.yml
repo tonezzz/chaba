@@ -1,0 +1,51 @@
+id: mddb-upgrade-21914-eval
+title: mddb v2.18.10 -> v2.19.14 upgrade evaluation — write-path/delete-batch improvements for ops-bank incident
+  class
+column: backlog
+updated: 2026-12-06 12:11
+brief: 'Read-only evaluation of the pending mddb upgrade (all banks report current=2.18.10, latest=v2.19.14 available).
+  Flagged 2026-12-03 on mddb-ops-52gb card: ''may include write-path improvements — evaluate together''. Never picked
+  up. Relevant incident class: delete-batch does one bbolt tx per doc (~3/s ceiling), deleteWhere ~55/min, freelist
+  bloat regrows DB file — the whole Dec 3-6 mddb-ops degradation arc.'
+priority: medium
+tags:
+- mddb
+- upgrade
+- evaluation
+- idc03
+spec: 'GOAL: decide go/no-go on upgrading mddb fleet 2.18.10 -> v2.19.14, with a staged rollout plan if yes.
+
+
+  SCOPE (read-only research + recommendation; NO deployment):
+
+  1. Pull the mddb changelog/releases v2.18.10..v2.19.14 (upstream repo — find it via the container image localhost/mddb
+  or SSOT; web search github mddb releases if needed). Identify anything touching: delete-batch/bulk delete, deleteWhere,
+  freelist/compaction, write timeouts, embedding pipeline, backup endpoints.
+
+  2. Map findings to our incident class: would the upgrade reduce delete-path cost, add TTL/bulk-delete, improve
+  freelist handling, or change backup behavior? Cite changelog entries.
+
+  3. If GO: propose staged rollout — order banks by blast radius (cms :11027 first -> ops :11026 -> leader :11023
+  -> idc02 embed :11028), per-bank rollback (quadlet image pin), verification probes (write/delete latency, embed
+  lane, /v1/stats sanity), and whether compaction cadence card mddb-ops-compaction-cadence changes the urgency.
+
+  4. If NO-GO or WAIT: say why and what version/feature to watch for.
+
+
+  DELIVERABLE: findings + recommendation as a comment on THIS card (and a short docs/reports/ note if substantial).
+  Card closes on the recommendation, not on deployment — deployment is a follow-up card if GO.
+
+
+  CONTEXT: fleet runs quadlet containers image localhost/mddb:2.18.10-merge (idc02 embed) — check actual image tags
+  per bank in ssot.audit.hosts.yml / ansible before assuming uniform version. Leader :11023 DB 12.9G, ops :11026
+  ~30G, cms :11027 small.'
+action:
+  type: dispatch
+  repo: chaba
+  lane: free_lane
+  status: queued
+ref: MEM-1869
+comms:
+- at: 2026-12-06 12:11
+  from: tony
+  text: card captured via board-api
