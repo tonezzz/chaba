@@ -5879,6 +5879,22 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   note: 'OPS-1805 / card nest-worker-cache-ttl-policy (2026-12-06) —
     see con01 entry for full spec; fleet-shared identical unit. omen
     nest-worker = 113G (2026-12-06) — second-biggest after con01.'
+- id: data-census
+  name: Data census — snapshot estate shape for catalog (OPS-1989)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: Mon *-*-* 06:45:00
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/search/data-census.py --publish
+  condition_path: '%h/CascadeProjects/chaba/scripts/search/data-census.py'
+  note: 'OPS-1989 — weekly census over ssot.data-catalog.yml assets;
+    writes reports/data-catalog/<ts>/{census.yml,census.md} (gitignored,
+    local snapshot) and upserts the data-estate-census CMS page via
+    board-api /report. Runs 30min after search-index-audit so both
+    freshness contract and estate shape land together. Read-only;
+    per-asset errors degrade, never fail the unit (publish failure
+    does — a silently stale page is worse than a failed run).'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

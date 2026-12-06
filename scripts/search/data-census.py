@@ -339,6 +339,9 @@ def main():
                     help="output dir (default reports/data-catalog/<ts>)")
     ap.add_argument("--timeout", type=int, default=45)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--publish", action="store_true",
+                    help="upsert the census.md to board-api /report "
+                         "(slug data-estate-census)")
     args = ap.parse_args()
 
     import yaml
@@ -383,7 +386,28 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     (out / "census.yml").write_text(
         yaml.safe_dump(doc, sort_keys=False, allow_unicode=True))
-    (out / "census.md").write_text(render_md(doc))
+    md = render_md(doc)
+    (out / "census.md").write_text(md)
+
+    if args.publish:
+        payload = {
+            "title": f"Data Estate Census — {doc['generated'][:10]}",
+            "slug": "data-estate-census",
+            "content_md": md,
+            "meta": {"source": "data-census.py", "card": "OPS-1989",
+                     "host": doc["host"],
+                     "artifact": str(out / "census.yml")},
+        }
+        req = urllib.request.Request(
+            f"{BOARD}/report", data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                pub = json.loads(r.read())
+            print(f"  published -> {pub.get('slug', 'data-estate-census')}")
+        except Exception as e:
+            print(f"  ! publish failed: {e}", file=sys.stderr)
+            return 1
 
     if args.json:
         print(json.dumps(doc, indent=2, ensure_ascii=False))
