@@ -1,6 +1,6 @@
 id: idc02-ollama-consumer-attribution
 title: 'idc02 load: attribute ollama :11434 consumers + embed queue state'
-column: backlog
+column: doing
 updated: 2026-12-06 14:06
 brief: 'idc02 saturated at load5/core ~3.35 (gate 1.5): llama-server 175% CPU + mddbd 91%. mddb-embed already uses
   remote embed endpoint 100.102.134.91:11436, so local ollama demand comes from elsewhere — identify it before rerouting
@@ -14,10 +14,13 @@ spec: 'Read-only investigation on idc02 (do NOT restart/kill anything): (1) who 
   vs which must stay local. Output: card comms findings + optional follow-up card for the reroute.'
 action:
   type: dispatch
-  status: queued
+  status: running
   task_class: verify_only
   executor: claude
   executor_source: queue
+  runner: con01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-06 14:06
   from: chaba
@@ -31,4 +34,9 @@ comms:
 - at: 2026-12-06 14:06
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 1.63 > 0.7)'
+- at: 2026-12-06 14:06
+  from: con01
+  text: claimed
 ref: OPS-1876
+claim:
+  since: 2026-12-06 14:06
