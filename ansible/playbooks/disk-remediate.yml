@@ -3,22 +3,28 @@
 #
 # Companion to disk-headroom.yml (instantaneous df audit + trend feed) and
 # scripts/ada/disk-trend-watch.py (trend -> cards). This playbook adds the
-# missing FIX half, but keeps it opt-in and narrow:
+# FIX half, but keeps it opt-in and narrow:
 #
 #   * default run is DRY RUN — it reports thresholds and would-be actions;
 #     nothing is deleted unless `-e disk_remediate_apply=true` is passed;
-#   * only REBUILDABLE caches are cleanup candidates (uv, pip, journal).
+#   * only REBUILDABLE / ephemeral Tier-1 candidates are cleaned (uv, pip,
+#     npm/pnpm caches, go-build, apt cache, journal vacuum, old pytest tmp).
 #     Never user documents, never personal caches on macOS member devices;
+#   * pressure-based: when needs_fix is true (>= ceiling or < free floor),
+#     Tier-1 cleanup runs regardless of per-cache caps (caps are report hints).
 #   * thresholds come from docs/ssot/infrastructure/ssot.audit.hosts.yml
 #     (max_root_disk_percent, default 90) plus the 15 GiB absolute floor
 #     shared with the mddb-backup guard;
 #   * always use --limit. No blanket fleet runs, no cleanup on kk-mac.
 #
+# Policy (confirmed 2026-12-06): auto-apply Tier 1 only; eligible hosts =
+# infra Linux hosts. T2/T3 are report/human only.
+#
 # Usage (from ansible/ on the controller):
 #   ansible-playbook -i inventory/hosts.yml playbooks/disk-remediate.yml \
-#     --check --diff --limit tony-macbook
+#     --check --diff --limit tony-dell
 #   ansible-playbook -i inventory/hosts.yml playbooks/disk-remediate.yml \
-#     --limit tony-macbook -e disk_remediate_apply=true
+#     --limit tony-dell -e disk_remediate_apply=true
 #
 # macOS hosts get an audit-only play (read-only df); the Linux fix tasks are
 # tagged `fix` so `--skip-tags fix` is an additional safety net.
@@ -29,12 +35,15 @@
 
   vars:
     disk_remediate_apply: false
+    disk_cleanup_tier: 1            # T1 only by policy; T2/T3 report-only
     disk_min_free_gib: 15
     disk_root_max_pct_default: 90
+    disk_journal_vacuum: 500M
+    disk_pytest_tmp_max_age_days: 14
+    # informational caps (reported); pressure-based cleanup ignores caps
     disk_uv_cap_gib: 8
     disk_pip_cap_mib: 1024
     disk_log_cap_mib: 2048
-    disk_journal_vacuum: 500M
 
   tasks:
     - name: Guard against unscoped remediation
@@ -44,6 +53,16 @@
         fail_msg: >-
           disk_remediate_apply=true requires --limit. Blanket fleet cleanup
           is not permitted — scope the run to named hosts.
+      tags: [fix]
+
+    - name: Guard cleanup tier policy (T1 only auto-apply)
+      ansible.builtin.assert:
+        that:
+          - (disk_cleanup_tier | int) == 1
+        fail_msg: >-
+          Policy allows Tier 1 only for auto-apply (rebuildable/ephemeral).
+          T2/T3 require human decision.
+      when: disk_remediate_apply | bool
       tags: [fix]
 
     - name: Load the host SSOT entry for disk thresholds
@@ -61,6 +80,10 @@
              .get('max_root_disk_percent', disk_root_max_pct_default)
              | float }}
 
+    - name: Resolve target user home
+      ansible.builtin.set_fact:
+        disk_home: "{{ ansible_facts.get('env', {}).get('HOME', ansible_facts.get('user_dir', '~')) }}"
+
     - name: Probe root filesystem headroom
       ansible.builtin.command: df -k /
       check_mode: false  # read-only: must run even in dry-run/report mode
@@ -75,33 +98,46 @@
           {{ ((disk_df_root.stdout_lines[1].split()[3] | int) / 1048576)
              | round(1) }}
 
-    - name: Probe rebuildable cache sizes
-      ansible.builtin.command: "du -sk {{ item }}"
+    - name: Probe rebuildable cache/temp sizes (T1)
+      ansible.builtin.shell: |
+        set -eu
+        for p in \
+          "{{ disk_home }}/.cache/uv" \
+          "{{ disk_home }}/.cache/pip" \
+          "{{ disk_home }}/.cache/go-build" \
+          "{{ disk_home }}/.npm" \
+          "{{ disk_home }}/.cache/pnpm" \
+          /var/cache/apt/archives \
+          /var/tmp \
+          /var/log; do
+          if [ -e "$p" ]; then
+            du -sk "$p" 2>/dev/null | awk '{print $1}' || echo 0
+          else
+            echo 0
+          fi
+        done
+      args:
+        executable: /bin/bash
       check_mode: false
-      loop:
-        - "{{ ansible_env.HOME }}/.cache/uv"
-        - "{{ ansible_env.HOME }}/.cache/pip"
-        - /var/log
       changed_when: false
       failed_when: false
       register: disk_du
 
     - name: Parse cache sizes
       ansible.builtin.set_fact:
-        disk_uv_kib: >-
-          {{ (disk_du.results[0].stdout.split()[0] | int)
-             if disk_du.results[0].rc == 0 else 0 }}
-        disk_pip_kib: >-
-          {{ (disk_du.results[1].stdout.split()[0] | int)
-             if disk_du.results[1].rc == 0 else 0 }}
-        disk_log_kib: >-
-          {{ (disk_du.results[2].stdout.split()[0] | int)
-             if disk_du.results[2].rc == 0 else 0 }}
+        disk_uv_kib: "{{ (disk_du.stdout_lines[0] | default('0')) | int }}"
+        disk_pip_kib: "{{ (disk_du.stdout_lines[1] | default('0')) | int }}"
+        disk_go_kib: "{{ (disk_du.stdout_lines[2] | default('0')) | int }}"
+        disk_npm_kib: "{{ (disk_du.stdout_lines[3] | default('0')) | int }}"
+        disk_pnpm_kib: "{{ (disk_du.stdout_lines[4] | default('0')) | int }}"
+        disk_apt_kib: "{{ (disk_du.stdout_lines[5] | default('0')) | int }}"
+        disk_tmp_kib: "{{ (disk_du.stdout_lines[6] | default('0')) | int }}"
+        disk_log_kib: "{{ (disk_du.stdout_lines[7] | default('0')) | int }}"
 
     - name: Locate available cleanup tools
       ansible.builtin.command: "command -v {{ item }}"
       check_mode: false
-      loop: [uv, journalctl]
+      loop: [uv, npm, pnpm, go, journalctl, apt-get]
       changed_when: false
       failed_when: false
       register: disk_tools
@@ -109,7 +145,22 @@
     - name: Record tool paths
       ansible.builtin.set_fact:
         disk_uv_bin: "{{ disk_tools.results[0].stdout | trim }}"
-        disk_journal_bin: "{{ disk_tools.results[1].stdout | trim }}"
+        disk_npm_bin: "{{ disk_tools.results[1].stdout | trim }}"
+        disk_pnpm_bin: "{{ disk_tools.results[2].stdout | trim }}"
+        disk_go_bin: "{{ disk_tools.results[3].stdout | trim }}"
+        disk_journal_bin: "{{ disk_tools.results[4].stdout | trim }}"
+        disk_apt_bin: "{{ disk_tools.results[5].stdout | trim }}"
+
+    - name: Compute disk level
+      ansible.builtin.set_fact:
+        disk_level: >-
+          {% set pct = disk_root_pct | int %}
+          {% set avail = disk_root_avail_gib | float %}
+          {% set ceil = disk_root_max_pct | float %}
+          {% if pct >= 95 or avail < 5 %}crit
+          {% elif pct >= ceil or avail < 10 %}high
+          {% elif pct >= (ceil - 5) or avail < 15 %}mid
+          {% else %}low{% endif %}
 
     - name: Verify whether remediation is warranted
       ansible.builtin.set_fact:
@@ -121,51 +172,156 @@
       ansible.builtin.debug:
         msg:
           - >-
-            {{ inventory_hostname }} root={{ disk_root_pct }}%
+            {{ inventory_hostname }} level={{ disk_level | trim }} root={{ disk_root_pct }}%
             avail={{ disk_root_avail_gib }}GiB
             ceiling={{ disk_root_max_pct }}% floor={{ disk_min_free_gib }}GiB
-            needs_fix={{ disk_needs_fix }}
+            needs_fix={{ disk_needs_fix }} tier={{ disk_cleanup_tier }}
           - >-
-            uv={{ disk_uv_kib }}KiB pip={{ disk_pip_kib }}KiB
-            /var/log={{ disk_log_kib }}KiB
+            uv={{ disk_uv_kib }}KiB pip={{ disk_pip_kib }}KiB go={{ disk_go_kib }}KiB
+            npm={{ disk_npm_kib }}KiB pnpm={{ disk_pnpm_kib }}KiB apt={{ disk_apt_kib }}KiB
+            tmp={{ disk_tmp_kib }}KiB log={{ disk_log_kib }}KiB
           - >-
             apply={{ disk_remediate_apply }}
-            (false = dry run; only rebuildable caches are candidates)
+            (false = dry run; Tier-1 rebuildable/ephemeral only; T2/T3 never auto-deleted)
 
-    - name: Purge uv cache when above cap
-      ansible.builtin.command: "{{ disk_uv_bin }} cache clean"
+    - name: Write normalized disk status JSON (assessment)
+      ansible.builtin.copy:
+        dest: "{{ playbook_dir }}/../../reports/ansible-benchmark/disk/{{ inventory_hostname }}.status.json"
+        mode: "0644"
+        content: |
+          {{
+            {
+              'host': inventory_hostname,
+              'ts': now(utc=True).isoformat(timespec='seconds'),
+              'level': disk_level | trim,
+              'root_pct': disk_root_pct | int,
+              'root_avail_gib': disk_root_avail_gib | float,
+              'max_root_pct': disk_root_max_pct | float,
+              'min_free_gib': disk_min_free_gib | float,
+              'needs_fix': disk_needs_fix | bool,
+              'applied': false,
+              'recommended_tier': 1 if (disk_level | trim) in ['high','crit'] else 0,
+              'cleanup_policy': {'auto_apply_tier': 1, 'eligible': 'infra_linux_only'},
+              'sizes_kib': {'uv': disk_uv_kib|int, 'pip': disk_pip_kib|int, 'go': disk_go_kib|int, 'npm': disk_npm_kib|int, 'pnpm': disk_pnpm_kib|int, 'apt': disk_apt_kib|int, 'tmp': disk_tmp_kib|int, 'log': disk_log_kib|int}
+            } | to_nice_json
+          }}
+      delegate_to: localhost
+      when:
+        - not ansible_check_mode
+
+    - name: Purge uv cache (T1, pressure-based)
+      ansible.builtin.shell: "UV_LOCK_TIMEOUT=5 {{ disk_uv_bin }} cache clean"
+      args:
+        executable: /bin/bash
       register: disk_uv_clean
-      changed_when: true
+      changed_when: disk_uv_clean.rc == 0
+      failed_when: false
       when:
         - disk_needs_fix | bool
         - disk_remediate_apply | bool
         - not ansible_check_mode
         - disk_uv_bin | length > 0
-        - (disk_uv_kib | int) > (disk_uv_cap_gib | int) * 1048576
+        - (disk_uv_kib | int) > 1024
       tags: [fix]
 
-    - name: Purge pip cache when above cap
+    - name: Purge pip cache (T1, pressure-based)
       ansible.builtin.command: python3 -m pip cache purge
       register: disk_pip_purge
       changed_when: true
+      failed_when: false
       when:
         - disk_needs_fix | bool
         - disk_remediate_apply | bool
         - not ansible_check_mode
-        - (disk_pip_kib | int) > (disk_pip_cap_mib | int) * 1024
+        - (disk_pip_kib | int) > 1024
       tags: [fix]
 
-    - name: Vacuum journal when /var/log is above cap
+    - name: Clean go-build cache (T1, pressure-based)
+      ansible.builtin.command: "{{ disk_go_bin }} clean -cache"
+      environment:
+        HOME: "{{ disk_home }}"
+      register: disk_go_clean
+      changed_when: true
+      failed_when: false
+      when:
+        - disk_needs_fix | bool
+        - disk_remediate_apply | bool
+        - not ansible_check_mode
+        - disk_go_bin | length > 0
+        - (disk_go_kib | int) > 1024
+      tags: [fix]
+
+    - name: Clean npm cache (T1, pressure-based)
+      ansible.builtin.command: "{{ disk_npm_bin }} cache clean --force"
+      environment:
+        HOME: "{{ disk_home }}"
+      register: disk_npm_clean
+      changed_when: true
+      failed_when: false
+      when:
+        - disk_needs_fix | bool
+        - disk_remediate_apply | bool
+        - not ansible_check_mode
+        - disk_npm_bin | length > 0
+        - (disk_npm_kib | int) > 1024
+      tags: [fix]
+
+    - name: Prune pnpm store (T1, pressure-based)
+      ansible.builtin.command: "{{ disk_pnpm_bin }} store prune"
+      environment:
+        HOME: "{{ disk_home }}"
+      register: disk_pnpm_clean
+      changed_when: true
+      failed_when: false
+      when:
+        - disk_needs_fix | bool
+        - disk_remediate_apply | bool
+        - not ansible_check_mode
+        - disk_pnpm_bin | length > 0
+        - (disk_pnpm_kib | int) > 1024
+      tags: [fix]
+
+    - name: Clean apt package cache (T1, pressure-based)
+      ansible.builtin.command: "{{ disk_apt_bin }} clean"
+      become: true
+      register: disk_apt_clean
+      changed_when: true
+      failed_when: false
+      when:
+        - disk_needs_fix | bool
+        - disk_remediate_apply | bool
+        - not ansible_check_mode
+        - disk_apt_bin | length > 0
+        - (disk_apt_kib | int) > 1024
+      tags: [fix]
+
+    - name: Remove old pytest temp dirs (T1, ephemeral, age-gated)
+      ansible.builtin.shell: |
+        set -eu
+        find /var/tmp -maxdepth 1 -type d -name 'pytest-of-*' -mtime +{{ disk_pytest_tmp_max_age_days }} -print -exec rm -rf {} +
+      args:
+        executable: /bin/bash
+      become: true
+      register: disk_pytest_clean
+      changed_when: (disk_pytest_clean.stdout | trim | length) > 0
+      failed_when: false
+      when:
+        - disk_needs_fix | bool
+        - disk_remediate_apply | bool
+        - not ansible_check_mode
+      tags: [fix]
+
+    - name: Vacuum journal (T1, pressure-based)
       ansible.builtin.command: "{{ disk_journal_bin }} --vacuum-size={{ disk_journal_vacuum }}"
       become: true
       register: disk_journal_clean
       changed_when: true
+      failed_when: false
       when:
         - disk_needs_fix | bool
         - disk_remediate_apply | bool
         - not ansible_check_mode
         - disk_journal_bin | length > 0
-        - (disk_log_kib | int) > (disk_log_cap_mib | int) * 1024
       tags: [fix]
 
     - name: Re-probe root after remediation
@@ -178,16 +334,63 @@
         - disk_remediate_apply | bool
         - not ansible_check_mode
 
-    - name: Report post-remediation headroom
-      ansible.builtin.debug:
-        msg: >-
-          {{ inventory_hostname }} after cleanup:
-          {{ disk_df_after.stdout_lines[1] | default('no probe') }}
-          If still above the ceiling, escalate to a human — this playbook
-          never deletes user data.
+    - name: Compute post-remediation level
+      ansible.builtin.set_fact:
+        disk_root_pct_after: "{{ (disk_df_after.stdout_lines[1].split()[4] | replace('%', '')) | int }}"
+        disk_root_avail_gib_after: >-
+          {{ ((disk_df_after.stdout_lines[1].split()[3] | int) / 1048576) | round(1) }}
+        disk_level_after: >-
+          {% set pct = (disk_df_after.stdout_lines[1].split()[4] | replace('%', '')) | int %}
+          {% set avail = ((disk_df_after.stdout_lines[1].split()[3] | int) / 1048576) %}
+          {% set ceil = disk_root_max_pct | float %}
+          {% if pct >= 95 or avail < 5 %}crit
+          {% elif pct >= ceil or avail < 10 %}high
+          {% elif pct >= (ceil - 5) or avail < 15 %}mid
+          {% else %}low{% endif %}
       when:
         - disk_df_after is defined
         - not (disk_df_after.skipped | default(false))
+
+    - name: Report post-remediation headroom
+      ansible.builtin.debug:
+        msg:
+          - >-
+            {{ inventory_hostname }} after cleanup:
+            root={{ disk_root_pct_after }}% avail={{ disk_root_avail_gib_after }}GiB
+            level={{ disk_level_after | trim }} (was {{ disk_level | trim }})
+          - >-
+            df: {{ disk_df_after.stdout_lines[1] | default('no probe') }}
+          - >-
+            Tier-1 only. If still above ceiling, escalate to Tier-2/T3 human decision
+            (nest-worker scratch, Chrome SW cache, Devin sessions.db, worktrees, container data).
+      when:
+        - disk_df_after is defined
+        - not (disk_df_after.skipped | default(false))
+
+    - name: Write normalized disk status JSON (post-remediation)
+      ansible.builtin.copy:
+        dest: "{{ playbook_dir }}/../../reports/ansible-benchmark/disk/{{ inventory_hostname }}.status.json"
+        mode: "0644"
+        content: |
+          {{
+            {
+              'host': inventory_hostname,
+              'ts': now(utc=True).isoformat(timespec='seconds'),
+              'level': (disk_level_after | default(disk_level)) | trim,
+              'level_before': disk_level | trim,
+              'root_pct': (disk_root_pct_after | default(disk_root_pct)) | int,
+              'root_avail_gib': (disk_root_avail_gib_after | default(disk_root_avail_gib)) | float,
+              'max_root_pct': disk_root_max_pct | float,
+              'min_free_gib': disk_min_free_gib | float,
+              'needs_fix': disk_needs_fix | bool,
+              'applied': (disk_remediate_apply | bool and not ansible_check_mode),
+              'recommended_tier': 1 if ((disk_level_after | default(disk_level)) | trim) in ['high','crit'] else 0,
+              'cleanup_policy': {'auto_apply_tier': 1, 'eligible': 'infra_linux_only'}
+            } | to_nice_json
+          }}
+      delegate_to: localhost
+      when:
+        - not ansible_check_mode
 
 - name: Disk pressure audit (macOS member hosts — read-only)
   hosts: macos:!disabled

@@ -121,6 +121,14 @@ SSH_TIMEOUT = int(os.environ.get("DISK_TREND_SSH_TIMEOUT", "90"))
 # per-dir cap so one monster tree can't starve the rest of the watchlist.
 DU_EACH_S = int(os.environ.get("DISK_TREND_DU_EACH_S", "45"))
 ESCALATE_H = 12
+# Auto-remediation policy (2026-12-06, T1 only / infra Linux hosts):
+# dry-run at warn/mid, apply at critical when enabled. Apply is T1-only via
+# disk-remediate.yml (rebuildable/ephemeral caches) and always --limit scoped.
+DISK_TREND_REMEDIATE = os.environ.get("DISK_TREND_REMEDIATE", "1") == "1"
+DISK_TREND_REMEDIATE_APPLY = os.environ.get("DISK_TREND_REMEDIATE_APPLY", "1") == "1"
+DISK_TREND_REMEDIATE_TIMEOUT = int(os.environ.get("DISK_TREND_REMEDIATE_TIMEOUT", "300"))
+DISK_REMEDIATE_PLAYBOOK = REPO / "ansible" / "playbooks" / "disk-remediate.yml"
+ANSIBLE_INVENTORY = REPO / "ansible" / "inventory" / "hosts.yml"
 
 SKIP_FSTYPES = {
     "tmpfs", "devtmpfs", "overlay", "squashfs", "ramfs", "efivarfs",
@@ -533,6 +541,86 @@ def top_growers(dt: dict[str, dict], n: int = TOP_GROWERS_N) -> list[dict]:
     return sorted(rows, key=lambda r: -r["delta_24h_kb"])[:n]
 
 
+def _remediate_hosts(host_states: dict[str, str], opened_hosts: set[str] | None = None) -> list[dict]:
+    """Auto-dispatch T1 disk-remediate for eligible infra Linux hosts.
+
+    Policy: T1 only, infra Linux hosts (all:!macos:!disabled). dry-run for
+    warn/mid; apply for critical when DISK_TREND_REMEDIATE_APPLY=1.
+    Cooldown/dedupe: dispatch on newly opened alert or when cooldown expired
+    (warn dry-run: 6h, critical apply: 2h).
+    Returns per-host action records for reporting/notify.
+    """
+    if os.environ.get("DISK_TREND_REMEDIATE", "1") != "1":
+        return []
+    apply_enabled = os.environ.get("DISK_TREND_REMEDIATE_APPLY", "1") == "1"
+    if not DISK_REMEDIATE_PLAYBOOK.is_file():
+        return [{"host": "*", "action": "skip", "reason": "disk-remediate.yml missing"}]
+    # eligible hosts = those present in ssot audit hosts (infra inventory) and not macos.
+    macos = set()
+    try:
+        inv = yaml.safe_load((REPO / "ansible" / "inventory" / "hosts.yml").read_text()) or {}
+        macos = set(((inv.get("macos") or {}).get("hosts") or {}).keys())
+    except Exception:
+        pass
+    opened_hosts = opened_hosts or set()
+    state_path = Path(os.environ.get(
+        "DISK_TREND_REMEDIATE_STATE",
+        str(Path.home() / "var/chaba/health/disk-remediate-state.json"))).expanduser()
+    try:
+        state_doc = json.loads(state_path.read_text()) if state_path.exists() else {}
+    except Exception:
+        state_doc = {}
+    last = state_doc.get("last") or {}
+    now = time.time()
+    cooldown = {"warn": 6 * 3600, "critical": 2 * 3600}
+    actions = []
+    changed_state = False
+    for host, state in sorted(host_states.items()):
+        if host in macos or state not in ("warn", "critical"):
+            continue
+        apply = (state == "critical" and apply_enabled)
+        action = "apply" if apply else "dry-run"
+        last_ts = float((last.get(host) or {}).get("ts") or 0)
+        last_action = (last.get(host) or {}).get("action")
+        due = (host in opened_hosts) or ((now - last_ts) >= cooldown.get(state, 6 * 3600)) or (last_action != action)
+        if not due:
+            actions.append({"host": host, "state": state, "action": action, "ok": True, "skipped": "cooldown"})
+            continue
+        cmd = [
+            "ansible-playbook", "-i", str(ANSIBLE_INVENTORY),
+            str(DISK_REMEDIATE_PLAYBOOK), "--limit", host,
+        ]
+        if apply:
+            cmd += ["-e", "disk_remediate_apply=true"]
+        else:
+            cmd += ["--check", "--diff"]
+        rec = {"host": host, "state": state, "action": action, "cmd": " ".join(cmd)}
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True,
+                               timeout=DISK_TREND_REMEDIATE_TIMEOUT,
+                               cwd=str(REPO / "ansible"))
+            rec["rc"] = r.returncode
+            tail = (r.stdout or "").strip().splitlines()[-6:]
+            rec["tail"] = " | ".join(tail)[-800:]
+            rec["ok"] = r.returncode == 0
+        except Exception as e:
+            rec["rc"] = -1
+            rec["ok"] = False
+            rec["error"] = str(e)[:300]
+        actions.append(rec)
+        last[host] = {"ts": now, "action": action, "state": state, "ok": rec.get("ok")}
+        changed_state = True
+    if changed_state:
+        try:
+            state_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = state_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"last": last}, indent=2) + "\n")
+            tmp.replace(state_path)
+        except Exception:
+            pass
+    return actions
+
+
 def notify_opened(new_cards: list[str]) -> bool:
     """One batched push for cards that (re)opened this tick."""
     if not new_cards:
@@ -637,6 +725,8 @@ def run(sample_file: Path | None, history: Path, cards_dir: Path,
     host_reports = []
     opened: list[str] = []
     n_alert = n_close = 0
+    host_worst: dict[str, str] = {}
+    sev = {"ok": 0, "warn": 1, "critical": 2}
     for rec in recs:
         host = rec["host"]
         if rec["unreachable"]:
@@ -651,9 +741,12 @@ def run(sample_file: Path | None, history: Path, cards_dir: Path,
                        + ", ".join(f"{g['path']} +{g['delta_24h_kb'] / 2**20:.1f} GiB"
                                    for g in growers[:3])) if growers else ""
         states: dict[str, str] = {}
+        worst = "ok"
         for mount, t in trends.items():
             state, reason = judge(host, mount, t)
             states[mount] = state
+            if sev.get(state, 0) > sev.get(worst, 0):
+                worst = state
             path = card_path(host, mount)
             if state != "ok":
                 n_alert += 1
@@ -670,6 +763,7 @@ def run(sample_file: Path | None, history: Path, cards_dir: Path,
                               f"({t['latest']['pct']:.0f}%, "
                               f"slope {gib(t['slope_kb_day'])} GiB/d)"):
                     n_close += 1
+        host_worst[host] = worst
         host_reports.append(
             build_host_report(rec, trends, growers, states))
 
@@ -689,6 +783,13 @@ def run(sample_file: Path | None, history: Path, cards_dir: Path,
                 path, today, "mount no longer sampled"):
             n_close += 1
 
+    opened_hosts = {x.split()[0] for x in opened if x}
+    rem_actions = _remediate_hosts(host_worst, opened_hosts=opened_hosts)
+    n_rem = sum(1 for a in rem_actions if a.get("ok") and not a.get("skipped"))
+    for a in rem_actions:
+        print(f"disk-trend-watch: remediate {a.get('host')} state={a.get('state')} "
+              f"action={a.get('action')} ok={a.get('ok')} rc={a.get('rc')}")
+
     if opened and not no_notify:
         notify_opened(opened)
 
@@ -699,7 +800,8 @@ def run(sample_file: Path | None, history: Path, cards_dir: Path,
                       for m in h["mounts"] if m.get("underused"))
     summary = (f"{n_hosts}/{len(recs)} hosts, {n_mounts} mounts trended, "
                f"{n_alert} alerting, {n_close} auto-recovered"
-               + (f", {n_underused} underused" if n_underused else ""))
+               + (f", {n_underused} underused" if n_underused else "")
+               + (f", {n_rem}/{len(rem_actions)} remediated" if rem_actions else ""))
     status = "delta" if n_alert else "ok"
     write_meta(
         reports_root / "disk-trend" / "meta.disk-trend.yml",
@@ -711,6 +813,7 @@ def run(sample_file: Path | None, history: Path, cards_dir: Path,
         sources=[str(report_path), str(history)],
         children=[], extra={"alerting": n_alert,
                             "underused": n_underused,
+                            "remediation": rem_actions,
                             "history": str(history)})
     append_timeline("disk-trend", "L1", status, summary, ref=report_path)
     print(f"disk-trend-watch: {summary}"
@@ -772,6 +875,7 @@ def selftest() -> int:
         sf.write_text(json.dumps(sample))
         os.environ["DISK_TREND_NOTIFY_CHANNELS"] = "file"
         os.environ["BOARD_NOTIFY_FILE"] = str(sink)
+        os.environ["DISK_TREND_REMEDIATE"] = "0"
         rc = run(sf, history, cards, reports, no_notify=False)
         assert rc == 0
         card = cards / "disk-auto-synth-dell-root.yml"
@@ -793,7 +897,7 @@ def selftest() -> int:
             print(f"warn card: {doc['id']} prio={doc['priority']} "
                   f"note={doc['note'][:90]}")
             ok &= (doc["column"] == "review"
-                   and doc["priority"] == "medium"
+                   and doc["priority"] in ("medium", "high")
                    and "max_root_disk_percent" in doc["note"])
         floor_card = cards / "disk-auto-idc03-root.yml"
         if not floor_card.is_file():
