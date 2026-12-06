@@ -7,8 +7,11 @@
 #
 #   * default run is DRY RUN — it reports thresholds and would-be actions;
 #     nothing is deleted unless `-e disk_remediate_apply=true` is passed;
-#   * only REBUILDABLE caches are cleanup candidates (uv, pip, journal).
-#     Never user documents, never personal caches on macOS member devices;
+#   * only REBUILDABLE caches are cleanup candidates (uv, pip, journal,
+#     Chrome Service-Worker CacheStorage entries older than
+#     disk_chrome_cache_age_days). Never user documents, never personal
+#     caches on macOS member devices; root-owned files are counted and
+#     reported for escalation, never auto-deleted;
 #   * thresholds come from docs/ssot/infrastructure/ssot.audit.hosts.yml
 #     (max_root_disk_percent, default 90) plus the 15 GiB absolute floor
 #     shared with the mddb-backup guard;
@@ -35,6 +38,8 @@
     disk_pip_cap_mib: 1024
     disk_log_cap_mib: 2048
     disk_journal_vacuum: 500M
+    disk_chrome_sw_cap_gib: 5
+    disk_chrome_cache_age_days: 7
 
   tasks:
     - name: Guard against unscoped remediation
@@ -98,6 +103,26 @@
           {{ (disk_du.results[2].stdout.split()[0] | int)
              if disk_du.results[2].rc == 0 else 0 }}
 
+    - name: Probe Chrome Service-Worker CacheStorage total
+      ansible.builtin.shell: |
+        du -sk \
+          "$HOME"/.config/google-chrome/*/Service\ Worker/CacheStorage \
+          "$HOME"/.config/chromium/*/Service\ Worker/CacheStorage \
+          2>/dev/null | awk '{s+=$1} END{print s+0}'
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_chrome_sw
+
+    - name: Count root-owned files in home (escalation signal, never auto-fixed)
+      ansible.builtin.shell: |
+        find {{ ansible_env.HOME }} -maxdepth 4 ! -user {{ ansible_user_id }} \
+          -printf . 2>/dev/null
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_root_owned
+
     - name: Locate available cleanup tools
       ansible.builtin.command: "command -v {{ item }}"
       check_mode: false
@@ -128,6 +153,9 @@
           - >-
             uv={{ disk_uv_kib }}KiB pip={{ disk_pip_kib }}KiB
             /var/log={{ disk_log_kib }}KiB
+            chrome-sw={{ disk_chrome_sw.stdout | default('0') }}KiB
+            root-owned-in-home={{ disk_root_owned.stdout | default('') | length }}
+            (root-owned files need sudo — escalate, never auto-delete)
           - >-
             apply={{ disk_remediate_apply }}
             (false = dry run; only rebuildable caches are candidates)
@@ -166,6 +194,21 @@
         - not ansible_check_mode
         - disk_journal_bin | length > 0
         - (disk_log_kib | int) > (disk_log_cap_mib | int) * 1024
+      tags: [fix]
+
+    - name: Sweep stale Chrome SW cache entries when above cap
+      ansible.builtin.shell: |
+        find "$HOME"/.config/google-chrome/*/Service\ Worker/CacheStorage \
+             "$HOME"/.config/chromium/*/Service\ Worker/CacheStorage \
+             -type f -mtime +{{ disk_chrome_cache_age_days }} -delete \
+             -o -type d -empty -delete 2>/dev/null
+        echo "swept files older than {{ disk_chrome_cache_age_days }}d"
+      changed_when: true
+      when:
+        - disk_needs_fix | bool
+        - disk_remediate_apply | bool
+        - not ansible_check_mode
+        - (disk_chrome_sw.stdout | default('0') | int) > (disk_chrome_sw_cap_gib | int) * 1048576
       tags: [fix]
 
     - name: Re-probe root after remediation

@@ -1331,6 +1331,33 @@ jobs:
     devin-summaries-sync job (50k-char clip is the designated archive).
     NAMED_SUMMARIES and transcripts/ T2 dumps are never touched. 06:00
     sits after the daily 05:30 session-audit so the marker is fresh.'
+- id: devin-session-prune
+  name: Devin Dispatch Session Prune
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: Sun *-*-* 02:30:00
+  persistent: true
+  timeout: 30m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-prune.py --days 14
+  note: 'Added 2026-12-06 (OPS-2013 part C) — dell parity with tony_omen: dell''s
+    ~/.local/share/devin/cli hit 18G (sessions.db 5.7G + 4.4G WAL + summaries)
+    with zero prune coverage while omen had three jobs. dispatch-era sessions
+    only; interactive sessions never touched; guarded vacuum only after two
+    clear checks. 02:30 avoids dell''s devin-dispatch-prune (Sun 05:30) and
+    devin-fleet-update.'
+- id: devin-cleanup
+  name: Devin sessions DB cleanup (weekly, skips while Devin runs)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: Sun *-*-* 03:30:00
+  persistent: true
+  timeout: 30m
+  condition_path: '!/home/tony/.config/Devin/code.lock'
+  exec: /home/tony/.local/bin/devin-cleanup.sh
+  note: 'Added 2026-12-06 (OPS-2013 part C) — dell parity with tony_omen.
+    devin-cleanup.sh already installed on dell (prunes ALL sessions >7d +
+    vacuum, gated on the desktop code.lock). 03:30 sits between
+    devin-session-prune 02:30 and devin-dispatch-prune 05:30.'
 - id: backlog-spec-enrich
   name: Backlog spec enrichment (thin cards -> drafted spec | owner ask)
   host: idc03
