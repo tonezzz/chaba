@@ -1267,7 +1267,13 @@ jobs:
     dumps grep-able transcript
     .md to ~/.local/share/devin/transcripts/ (T2 archive for hybrid
     recall) and preserves any existing ## Artifacts section even when a
-    run cannot re-mine it (sticky enrichment). Recall side:
+    run cannot re-mine it (sticky enrichment). Since 2026-12-06 the
+    clip()ed middle of >50k-char files is archived as <key>.ovf-N
+    companion docs (meta part_of/overflow_index, same supersede status
+    as parent, stale chunks GCd); Mddb.list_docs now paginates /search
+    offset pages — the server caps at 1000/page and the old single
+    limit=5000 call silently truncated, re-adding docs every run.
+    Recall side:
     scripts/devin/session/session_recall.py — T1 mddb vector-search +
     T2 sqlite FTS5 over the transcript/summaries dirs, wired into
     notebooklm-recall.sh (deploy both to ~/.config/devin/scripts/).'
@@ -1328,7 +1334,8 @@ jobs:
     devin/<sid> exists in ada-ha-bank-devin-tony (paginated /search —
     single-call limit silently truncates at 1000). MDDB unreachable =>
     zero deletes (fail-safe). Content lives on in MDDB via the hourly
-    devin-summaries-sync job (50k-char clip is the designated archive).
+    devin-summaries-sync job (50k-char main doc + .ovf-N middle chunks
+    since 2026-12-06; files pruned before that keep head+tail only).
     NAMED_SUMMARIES and transcripts/ T2 dumps are never touched. 06:00
     sits after the daily 05:30 session-audit so the marker is fresh.'
 - id: devin-session-prune

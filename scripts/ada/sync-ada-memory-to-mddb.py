@@ -199,9 +199,25 @@ class Mddb:
     def list_docs(self, collection: str) -> list[dict]:
         # Banks with >1000 docs (devin-tony is ~2000) silently truncated —
         # unsynced-looking docs got re-added every run, burning an embed
-        # call each. 5000 covers current collections; revisit paging if
-        # any bank grows past it.
-        return self._post("/search", {"collection": collection, "limit": 5000})
+        # call each. The server caps a page at 1000 regardless of `limit`,
+        # so page with offset until a short page (verified 2026-12-06:
+        # limit=5000 still returned exactly 1000).
+        out: list[dict] = []
+        offset = 0
+        page_size = 1000
+        while True:
+            page = self._post("/search", {
+                "collection": collection, "limit": page_size,
+                "offset": offset})
+            docs = page if isinstance(page, list) else (
+                page.get("results") or page.get("documents") or [])
+            if not docs:
+                break
+            out.extend(docs)
+            offset += len(docs)
+            if len(docs) < page_size:
+                break
+        return out
 
     def add(self, collection: str, key: str, content: str, meta: dict) -> None:
         self._post("/add", {"collection": collection, "key": key,
