@@ -137,3 +137,53 @@ reads:
   standard_file: this file — prune-old-docs.py loads `sweeps:` at run
     time; threshold changes are config, not code. Built-in constants in
     the script are the fallback when the file is absent.
+
+backup_files:
+  scope: |
+    Filesystem snapshot retention under ~/mddb-backups on the backup
+    hosts — a different surface from the per-collection doc sweeps
+    above. Two filename classes live in that dir:
+      nightly       <instance>-<yyyymmdd>-<hhmm>.db.gz — written by
+                    mddb-backup.sh; bounded by KEEP_COPIES per instance
+                    + whole-dir cap (stacks/idc03/mddb/mddb-backup.sh)
+                    and the weekly mddb-backup-offload to idc02.
+      pre_upgrade   <instance>-pre-<version>-<yyyymmdd>-<hhmm>.db.gz —
+                    taken manually before a version upgrade as the
+                    rollback snapshot. Matches NEITHER the per-instance
+                    "$c"-2* glob NOR the offload glob, so without this
+                    section it accumulates forever (MEM-1917: six
+                    ~6.7G files from the 2.19.14 rollout; idc03 /home
+                    hit 92% the same week).
+  pre_upgrade:
+    enforced_by: job:mddb-pre-upgrade-prune
+    script: scripts/mddb/pre-upgrade-backup-prune.py
+    soak_days: 7
+    keep_newest_per_bank: true
+    dirs_by_host:
+      idc03: ["~/mddb-backups"]
+      idc02: ["~/mddb-backups", "~/mddb-backups-idc03"]
+    instance_aliases:
+      mddb-leader: mddb
+    card_match:
+      id_contains: version_digits
+      keywords: [mddb, upgrade, rollout]
+      closed_columns: [done]
+      require_all_done: true
+    unresolved: keep
+    rule: |
+      A *-pre-* snapshot is deletable only when ALL hold:
+        1. it is NOT the newest pre-upgrade file for its bank (name
+           prefix before "-pre-", after instance_aliases) inside the
+           same scanned dir — the newest per bank is always retained;
+        2. every rollout card matching the file's version digits is
+           closed (column in closed_columns; cards under
+           kanban/cards/archive/ count as done);
+        3. soak_days have elapsed since the LATER of the file's mtime
+           and the newest matched card's `updated` stamp — the snapshot
+           survives the rollout close plus a soak window.
+      Card lookup: docs/ssot/kanban/cards/**/*.yml in the local repo
+      checkout (<=15min stale vs board-api — irrelevant at 7d soak);
+      board-api GET /cards only when no checkout is present. No match /
+      unreachable => KEEP.
+      Script default is dry-run; the declared jobs pass --apply and
+      --notify (one /comment per matched rollout card per prune run).

@@ -2411,6 +2411,25 @@ jobs:
     remote copy before any local delete, board-api alert on failure.
     Directly increases compaction headroom (backup dir ~24G). First
     run moves ~20G — expect ~30-60min over tailscale.'
+- id: mddb-pre-upgrade-prune
+  name: Prune pre-upgrade mddb backup snapshots past card-close+soak
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 05:15:00'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mddb/pre-upgrade-backup-prune.py --apply --notify
+  note: 'MEM-1917 / card mddb-pre-upgrade-backup-retention-prune-b161dd
+    (2026-12-06). Rule declared in ssot.mddb-retention.yml
+    backup_files.pre_upgrade: *-pre-<version>-* snapshots in
+    ~/mddb-backups match neither mddb-backup.sh KEEP_COPIES nor the
+    offload glob. Prune gates: not-newest-per-bank always kept, every
+    version-matched rollout card done, 7d soak since later of file
+    mtime/card updated; unresolved => keep. Dry-run by default — this
+    job passes --apply --notify (posts /comment on matched cards).
+    05:15 sits after the 02:30 backup window (90m cap) and the
+    04:20/04:30 prune+restart jobs; file-only, never touches live DBs.'
 - id: mddb-memory-standard
   name: Ada memory standard check — every 6h
   host: idc03
@@ -5464,6 +5483,23 @@ jobs:
   exec: '%h/mddb-backup.sh'
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Same id
     as the idc03 job — idc02 backs up its own mddb instance.'
+- id: mddb-pre-upgrade-prune
+  name: Prune pre-upgrade mddb backup snapshots past card-close+soak
+  host: idc02
+  dispatch: systemd
+  on_calendar: '*-*-* 05:10:00'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mddb/pre-upgrade-backup-prune.py --apply --notify
+  note: 'MEM-1917 / card mddb-pre-upgrade-backup-retention-prune-b161dd
+    (2026-12-06) — idc02 leg of the same declared rule
+    (ssot.mddb-retention.yml backup_files.pre_upgrade). Covers
+    ~/mddb-backups (embed pre-upgrade snapshot lives here) AND
+    ~/mddb-backups-idc03 (offload archive dir — pre-* files only land
+    there if the offload glob ever widens). Same gates as idc03:
+    newest-per-bank kept, rollout cards done, 7d soak, unresolved =>
+    keep. 05:10 after the 03:30 backup window; file-only.'
 
 - id: ada-standby-sync
   name: Daily ada-pi standby refresh on mn01 (03:15, 15min before canary)

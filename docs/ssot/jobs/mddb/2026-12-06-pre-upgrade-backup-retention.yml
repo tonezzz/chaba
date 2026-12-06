@@ -1,0 +1,104 @@
+title: MDDB pre-upgrade backup retention — *-pre-* snapshots pruned after card-close + 7d soak
+subtitle: declarative rule in ssot.mddb-retention.yml, enforced by scripts/mddb/pre-upgrade-backup-prune.py on daily timers (idc03 05:15, idc02 05:10)
+icon: database
+job: mddb-pre-upgrade-backup-retention-prune
+card: mddb-pre-upgrade-backup-retention-prune-b161dd (MEM-1917)
+date: 2026-12-06
+host: idc03 + idc02 (dispatch worktree on mn01)
+actor: devin (dispatch worktree dispatch-wt-20261206-171729-context-mem-1884-rollout-pulle)
+status: merged-pending — rule declared, prune path verified dry-run + live --apply on synthetic files; timers render-committed, install follows merge + repo-sync + render-jobs --install
+
+context: |
+  MEM-1884 (mddb 2.19.14 fleet rollout, card mddb-21914-fleet-rollout,
+  closed done 2026-12-06 17:04) pulled six pre-upgrade backups:
+  idc03 ~/mddb-backups holds mddb-cms/mddb-ops/mddb-leader
+  -pre-2.19.14-*.db.gz (~4.3G) and idc02 ~/mddb-backups holds
+  mddb-embed-pre-2.19.14-*.db.gz (2.3G). idc03 /home hit 92% the same
+  week. No prune rule existed: the names match neither mddb-backup.sh's
+  per-instance "$c"-2* KEEP_COPIES glob nor the mddb-backup-offload
+  glob, so they were invisible to both retention layers (verified live
+  2026-12-06 — the offload script builds its list from the same
+  "$c"-2*.db.gz glob, so pre-* files never leave idc03 either).
+
+policy_declared: |
+  docs/ssot/infrastructure/ssot.mddb-retention.yml gained a
+  `backup_files.pre_upgrade` section (the file already owns MDDB
+  retention declarations). Rule: a *-pre-<version>-* snapshot is
+  deletable only when ALL hold —
+    1. NOT the newest pre-upgrade file for its bank (prefix before
+       "-pre-", after instance_aliases; mddb-leader -> mddb because the
+       rollout named the leader snapshot differently from the nightly
+       instance name) within the same scanned dir — newest per bank is
+       always retained;
+    2. every rollout card matching the version digits (card id contains
+       e.g. "21914", id/title matches mddb|upgrade|rollout) is
+       column:done — cards under kanban/cards/archive/ count as done;
+    3. soak_days=7 elapsed since the LATER of file mtime and the newest
+       matched card's `updated` stamp.
+  Unresolvable card state => KEEP (fail-safe). Script default is
+  dry-run; jobs pass --apply --notify.
+
+deliverables: |
+  - scripts/mddb/pre-upgrade-backup-prune.py — scans dirs (per-host map
+    in the SSOT section: idc03 ~/mddb-backups; idc02 ~/mddb-backups +
+    ~/mddb-backups-idc03 offload archive), parses *-pre-* names, groups
+    per bank, applies the three gates, deletes only on --apply, logs
+    every decision, --notify posts one /comment per matched rollout
+    card. Card lookup reads the local checkout's kanban/cards tree
+    (board-api only when no checkout exists — a scheduled run never
+    depends on board-api uptime).
+  - ssot.jobs.yml: mddb-pre-upgrade-prune on idc03 (*-*-* 05:15) and
+    idc02 (*-*-* 05:10) — after each host's backup window, file-only,
+    10m timeout.
+  - Rendered units committed: systemd/generated/{idc02,idc03}/
+    mddb-pre-upgrade-prune.{service,timer}; per-host catalogs
+    docs/ssot/generated/jobs.{idc02,idc03}.yml regenerated. The same
+    render pass also refreshed pre-existing manifest drift
+    (gmail-mail-archive, deploy-window, embed-upstream-watch,
+    jev-lane-probe removal on idc02; adobe-stock/mddb-ops-compact/
+    recall-ledger-aggregate on tony_dell/tony_omen catalogs) — the
+    known jobs-render drift noted in past dispatch pitfalls.
+  - tests/mddb/test_pre_upgrade_backup_prune.py — 14 unittest cases:
+    filename parsing (dashed versions, .UNVERIFIED, nightly exclusion),
+    newest-per-bank protection, done/open/unresolved card gates, soak
+    math (later-of file+card), bank aliasing, apply deletes only
+    eligible. `python3 -m unittest tests.mddb.test_pre_upgrade_backup_prune`
+
+verification: |
+  - Unit: 14/14 pass (mn01, python3.12 unittest — no pytest on host).
+  - Local fixture dry-run: nightly files ignored, 3 pre-* files kept as
+    newest-per-bank, mddb-leader aliased to bank mddb, unmatched
+    versions kept (repo-cards:nomatch), done-card+soak path reaches
+    PRUNE only with --soak-days 0 override.
+  - LIVE idc03 dry-run (script scp'd to /tmp, CHABA_REPO=~/CascadeProjects/
+    chaba): found the 3 real files (0.54G/3.42G/0.37G), all keep
+    newest-per-bank. Live --apply --soak-days 0 on synthetic files in
+    /tmp/prune-live-test deleted ONLY the non-newest file and kept the
+    newest — end-to-end delete path proven on the real host; soak-gated
+    run correctly reported eligible 2026-12-13 17:04.
+  - LIVE idc02 dry-run: scanned ~/mddb-backups + ~/mddb-backups-idc03,
+    found mddb-embed-pre-2.19.14 (2.14G), keep newest-per-bank.
+  - ssot.jobs.yml validates: `render-jobs.py --check` OK 362 jobs/8
+    hosts; generated tree == render output (jobs-render-drift clean
+    for file sets; catalogs regenerated).
+
+expected_first_prune: |
+  NONE immediately — every current *-pre-* file is the newest for its
+  bank, which is always retained by rule. The 2.19.14 set (~6.7G) is
+  the standing rollback floor until a NEWER pre-upgrade backup appears
+  per bank; then the older one becomes eligible after its own
+  card-close + 7d soak. If the current set needs to go sooner, that is
+  a manual Tony decision (delete or offload), not this rule's job.
+  Follow-up worth carding: pre-* files are also invisible to
+  mddb-backup-offload, so they never reach the idc02 archive tier —
+  either widen the offload glob (host-local script, not in repo) or
+  accept local-only retention.
+
+verify: |
+  - after merge + repo-sync: ssh idc03 'cd ~/CascadeProjects/chaba &&
+    python3 scripts/mddb/pre-upgrade-backup-prune.py' — expect the same
+    keep-newest lines; then `render-jobs.py --host idc03 --ids
+    mddb-pre-upgrade-prune --install` (and idc02) to arm the timers.
+  - journal: journalctl --user -u mddb-pre-upgrade-prune.service shows
+    per-file keep/prune decisions daily.
+  - tests: python3 -m unittest tests.mddb.test_pre_upgrade_backup_prune
