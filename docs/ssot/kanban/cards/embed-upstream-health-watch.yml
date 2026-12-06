@@ -1,7 +1,7 @@
 id: embed-upstream-health-watch
 title: Embed upstream health watch — per-upstream wins/flatline + nvidia driver drift alerts
-column: doing
-updated: 2026-12-06 15:51
+column: review
+updated: 2026-12-06 15:58
 brief: Pool shim /health exposes per-upstream wins/last_ms/consec/dead but nothing alerts when a primary upstream
   silently stops winning (omen GPU was dead for days via driver mismatch — embed pool degraded invisibly until queues
   hit crit). mddb-embed-probe watches queue depth only, not per-upstream contribution.
@@ -15,20 +15,20 @@ spec: 'Two checks, both read-only probes -> ops-events/board card on threshold: 
   work can tune later.'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261206-150156-two-checks-both-read-only-prob/transcript.json
-    | devin-task-20261206-150156-two-checks-both-read-only-prob.service: Consumed 2min 5.173s CPU time, 159.9M memory
-    peak, 0B memory swap peak.'
+  result: 'exit=0 ision=822c87761f8587395b3e1a04b5386b2611252cd1, org.opencontainers.image.version=1.11.0) | devin-task-25691206-154627-two-checks-both-read-only-prob.service:
+    Consumed 1min 9.596s CPU time over 4min 51.676s wall clock time, 1.5G memory peak.'
   sweep:
     stale_running: 2026-12-06 15:15
     conflict_sig: 35963c618906|systemd/generated/idc03/embed-upstream-watch.service, systemd/generated/idc03/embed-upstream-watch.timer,
       systemd/generated/tony_omen/nvidia-driver-drift.service, systemd/generated/tony_omen/nvidia-driver-drift.timer
   runner: tony-dell
+  verified: true
 comms:
 - at: 2026-12-06 14:58
   from: chaba
@@ -145,6 +145,35 @@ comms:
     -> deduped /inbox) + scripts/ops/nvidia-driver-drift.py (dpkg userspace vs /proc module + reboot-required),
     20 tests pass, render-jobs --check OK. Removed master stopgap scripts/embed|audit variants + duplicate ssot.jobs.yml
     entries; also carri'
+- at: 2026-12-06 15:58
+  from: tony-dell
+  text: 'finished (ok): exit=0 ision=822c87761f8587395b3e1a04b5386b2611252cd1, org.opencontainers.image.version=1.11.0)
+    | devin-task-25691206-15'
+- at: 2026-12-06 15:58
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 15:58
+  from: chaba
+  text: banked 146 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 15:58
+  from: chaba
+  text: pushed dispatch/25691206-154627-two-checks-both-read-only-prob to origin
+- at: 2026-12-06 15:58
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-06 15:58
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-06 15:58
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_runner_tooling_contract.py::ToolingPinTest::test_pin_hashes_match_sources'
+- at: 2026-12-06 15:58
+  from: chaba
+  text: auto-merged a673e727 (dispatch/25691206-154627-two-checks-both-read-only-prob) → origin/master
+- at: 2026-12-06 15:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-154627-two-checks-both-read-only-prob,
+    branch dispatch/25691206-154627-two-checks-both-read-only-prob'
 ref: MEM-1887
 claim:
   since: 2026-12-06 15:45
