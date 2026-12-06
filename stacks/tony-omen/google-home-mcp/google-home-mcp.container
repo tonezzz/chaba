@@ -1,0 +1,22 @@
+[Unit]
+Description=Google Home LAN MCP server (rootless podman) on tony-dell
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Container]
+Image=localhost/google-home-mcp:latest
+ContainerName=google-home-mcp
+Network=host
+Environment=BIND_HOST=100.75.102.88
+Environment=PORT=8004
+Environment=CAST_HOSTS=192.168.2.85
+Environment=CACHE_PATH=/data/known-devices.json
+Volume=/home/tony/.local/share/google-home-mcp:/data:Z
+AutoUpdate=local
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

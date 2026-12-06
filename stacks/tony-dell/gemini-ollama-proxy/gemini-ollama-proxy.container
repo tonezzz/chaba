@@ -1,0 +1,63 @@
+# Quadlet Container Unit - gemini-ollama-proxy
+# Managed by Ansible - DO NOT EDIT DIRECTLY
+# Generated: 2026-11-26T02:17:00Z
+
+[Unit]
+Description=gemini-ollama-proxy container
+Documentation=https://github.com/tony/chaba-ansible
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/library/node:22-alpine
+Exec=node proxy.mjs
+WorkingDir=/app
+Environment=GEMINI_EMBEDDING_MODEL=gemini-embedding-2
+Environment=GEMINI_EMBEDDING_FALLBACK_MODEL=gemini-embedding-001
+Environment=GEMINI_API_KEY_FILE=/run/secrets/gemini-api-key
+Environment=MDDB_OPS_URL=http://100.102.134.91:11023
+Environment=ADA_OPS_COLLECTION=ada-ha-events-tony
+Environment=EMBED_FAIL_ALERT_AFTER=3
+Environment=OPS_ALERT_MIN_MS=900000
+Environment=OR_FALLBACK_DAILY_CAP=5000
+Environment=PAID_GEMINI_HOURLY_CAP=150
+Environment=PAID_GEMINI_DAILY_CAP=2000
+Environment=FREE_GEMINI_HOURLY_BUDGET=1000
+Environment=FREE_GEMINI_BULK_DAILY_BUDGET=5000
+Environment=PAID_GEMINI_BULK_ALLOW=0
+Environment=GEMINI_PROXY_HOST=127.0.0.1
+EnvironmentFile=/home/tony/.config/secrets/mddb-gemini.env
+Secret=gemini-api-key,target=/run/secrets/gemini-api-key
+Volume=/home/tony/CascadeProjects/chaba/scripts/mddb/gemini-ollama-proxy.mjs:/app/proxy.mjs:Z,ro
+Volume=/home/tony/.config/containers/mddb/proxy:/app/data:Z
+Network=host
+PublishPort=100.68.142.13:11435:11435
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:11435/health || exit 1
+HealthInterval=60s
+HealthTimeout=15s
+HealthRetries=3
+AutoUpdate=local
+Pull=missing
+Label=managed-by=ansible
+Label=project=chaba
+Label=host=tony-dell
+
+[Service]
+Restart=on-failure
+Environment=GEMINI_EMBEDDING_MODEL=gemini-embedding-2
+Environment=GEMINI_EMBEDDING_FALLBACK_MODEL=gemini-embedding-001
+Environment=GEMINI_API_KEY_FILE=/run/secrets/gemini-api-key
+Environment=MDDB_OPS_URL=http://100.102.134.91:11023
+Environment=ADA_OPS_COLLECTION=ada-ha-events-tony
+Environment=EMBED_FAIL_ALERT_AFTER=3
+Environment=OPS_ALERT_MIN_MS=900000
+Environment=OR_FALLBACK_DAILY_CAP=5000
+Environment=PAID_GEMINI_HOURLY_CAP=150
+Environment=PAID_GEMINI_DAILY_CAP=2000
+Environment=FREE_GEMINI_HOURLY_BUDGET=1000
+Environment=FREE_GEMINI_BULK_DAILY_BUDGET=5000
+Environment=PAID_GEMINI_BULK_ALLOW=0
+Environment=GEMINI_PROXY_HOST=127.0.0.1
+
+[Install]
+WantedBy=default.target
