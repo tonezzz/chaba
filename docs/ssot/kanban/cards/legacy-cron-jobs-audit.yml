@@ -1,7 +1,7 @@
 id: legacy-cron-jobs-audit
 title: 'legacy cron stragglers: dell beacon+adobe-stock, omen 5 jobs, con01 staticroute — verify live vs superseded'
 column: doing
-updated: 2026-12-06 14:05
+updated: 2026-12-06 14:15
 brief: Phase-3 audit found unmanaged cron entries on 3 hosts. Each needs a keep/codify/retire verdict.
 priority: medium
 tags:
@@ -58,6 +58,18 @@ comms:
     lane-watcher+inbox-processor live but cron-only (picker-server systemd unit active) => codify to ssot.jobs.yml.
     omen 5 cron entries already ansible-declared in tony-omen-services.yml; snap-boot-verify script self-removed
     after OPS-1323 PASS 2026-12-01 => dead entry, retire from play'
+- at: 2026-12-06 14:15
+  from: devin
+  text: 'DONE — all 9 flagged entries resolved (commit 10a4473fa94 on dispatch branch, not pushed):
+
+
+    1) dell tony-dell.sh beacon: RETIRED — /api/report endpoint 404s (chaba.h3 static-only); device-telemetry beacon
+    already covers host status. Cron line + hardcoded-token script removed live.
+
+    2) dell adobe-stock lane-watcher+inbox-processor: CODEDIFIED to ssot.jobs.yml (systemd, 15m/5m) — units installed
+    on dell, timers verified firing, orphaned cron lines removed. Dell crontab now empty.
+
+    3) omen 5 entries:'
 action:
   type: dispatch
   status: running
