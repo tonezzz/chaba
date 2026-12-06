@@ -1,7 +1,7 @@
 id: board-api-perf-write-lock-next-latency
 title: 'board-api perf: write-lock saturation + /board/next latency under fleet load'
 column: doing
-updated: 2026-12-06 19:56
+updated: 2026-12-06 20:01
 priority: medium
 spec: 'Observed live 2026-12-06 during AUD-1944 card filing: POST /card + /comment returned {"error":"board write
   lock saturated — retry"} repeatedly and one 20s client timeout; kanban-commit cycle + dispatch + agent writes
@@ -64,6 +64,10 @@ comms:
     views{} latency+hit/miss. Write side needed no change — /lock-stats already had wait/hold/timeout/phase telemetry
     (live: /comment 31/422 timeouts during incident, episodic). Sharding/batching documented as rejected in docs/kb/board-api-perf-slo.md.
     Selftest ok; commit 841ecbd on di'
+- at: 2026-12-06 20:01
+  from: chaba
+  text: 'merge-sweep: devin-task-25691206-195242-observed-live-2026-12-06-durin no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -73,5 +77,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 20:01
 claim:
   since: 2026-12-06 19:51
