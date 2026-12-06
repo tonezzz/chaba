@@ -1,7 +1,7 @@
 id: mddb-add-content-md-silent-empty
 title: MDDB /add accepts content_md but stores empty doc with HTTP 200
 column: backlog
-updated: 2026-12-06 16:36
+updated: 2026-12-06 19:09
 priority: medium
 spec: 'Observed 2026-12-05/06 while filing gold lessons: POST /add with content_md (instead of the correct content
   field) returns 200 but stores an empty/tiny document — no error, silent data loss. Should either accept+map content_md
@@ -12,3 +12,17 @@ comms:
 - at: 2026-12-06 16:36
   from: tony
   text: card captured via board-api
+- at: 2026-12-06 19:09
+  from: devin
+  text: 'MEM-1904 root-caused + fixed upstream.
+
+
+    ROOT CAUSE: HTTP /v1/add (and /v1/add-batch, /v1/ingest) decode AddRequest.ContentMD with json tag contentMd
+    (camelCase); MCP/proto surfaces use content_md. Unknown key -> ContentMD="" -> addDocumentEx stores empty doc
+    -> 200. Reproduced live on idc03 leader: POST /v1/add {content_md:...} -> 200 storing contentMd:"" (repro doc
+    deleted after).
+
+
+    FIX: github.com/tonezzz/mddb PR #1 (branch fix/content-md-alias-mem1904, 3 commits):
+
+    - new services/mddbd/content_'
