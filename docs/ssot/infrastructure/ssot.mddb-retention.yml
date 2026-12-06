@@ -2,8 +2,9 @@ title: MDDB Retention Policy
 subtitle: Per-collection doc-count bounds for the MDDB banks — declared here, enforced by scripts/ada/prune-old-docs.py (job:prune-old-docs, idc03 daily 09:30)
 icon: database
 version: 1
-last_updated: "2026-12-04"
-card: mddb-ops-host-logs-retention (MEM-1741, MEM-1701 option b)
+last_updated: "2026-12-06"
+card: mddb-ops-host-logs-retention (MEM-1741, MEM-1701 option b);
+  compaction cadence mddb-ops-compaction-cadence (MEM-1868)
 
 purpose: |
   Append-only MDDB collections grow forever without a declared bound.
@@ -34,6 +35,19 @@ mechanism:
     (docs/ssot/jobs/infrastructure/2026-11-29-mddb-fleet-retention.yml).
     bbolt files never shrink on delete — retention stops growth;
     byte reclaim needs mddbd -compact-db (offline) or export/import.
+  compaction: |
+    Byte reclaim is scheduled, not manual (MEM-1868, 2026-12-06):
+    job:mddb-ops-compact (ssot.jobs.yml) runs the ansible compact lane
+    (playbooks/mddb-ops-maintenance.yml --tags compact) on tony_dell
+    every Sun 06:30 +07 against mddb-ops :11026 only. The lane's
+    pre-flight gates skip-with-reason (health, conflicting units,
+    host-logs-drain, df >= 2x DB + 10GiB, stats baseline); post-checks
+    verify health/docs/write-probe/df. Each run leaves
+    mddb.db.precompact-<ts> as rollback and prunes all but the newest —
+    retention for rollback files is "keep newest 1, delete older on next
+    successful compaction" (the unbounded leftovers caused the
+    2026-12-06 disk incident). Leader :11023 and cms :11027 are NOT yet
+    on this cadence — same growth shape, evaluate after ops proves out.
 
 banks:
   leader:
