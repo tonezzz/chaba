@@ -219,6 +219,10 @@ jobs:
     schedule: "*-*-* *:07/5:00"
     dispatch: "systemd"
     persistent: true
+  - id: deploy-window
+    schedule: "every 30min"
+    dispatch: "systemd"
+    persistent: true
   - id: device-telemetry-prune
     schedule: "*-*-* 04:20:00"
     dispatch: "systemd"
@@ -240,6 +244,10 @@ jobs:
   - id: embed-lane-news
     schedule: "every 1h"
     dispatch: "systemd"
+  - id: embed-upstream-watch
+    schedule: "every 15min"
+    dispatch: "systemd"
+    persistent: true
   - id: findings-sync
     schedule: "*-*-* 05:40:00"
     dispatch: "systemd"
@@ -257,6 +265,14 @@ jobs:
     persistent: true
   - id: gemini-wallet-watch
     schedule: "*-*-* *:47:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: gmail-mail-archive
+    schedule: "*-*-* 05:15:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: hotmail-mail-archive
+    schedule: "*-*-* 04:45:00"
     dispatch: "systemd"
     persistent: true
   - id: hotmail-mail-watch
@@ -338,6 +354,10 @@ jobs:
     persistent: true
   - id: mddb-ops-daily-restart
     schedule: "*-*-* 04:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: mddb-pre-upgrade-prune
+    schedule: "*-*-* 05:15:00"
     dispatch: "systemd"
     persistent: true
   - id: mddb-restart
@@ -449,12 +469,20 @@ jobs:
     schedule: "*-*-* *:11:00"
     dispatch: "systemd"
     persistent: true
+  - id: socket-census-audit
+    schedule: "*-*-* 09:00:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: timer-catalog-audit
     schedule: "*-*-* 08:10:00 Asia/Bangkok"
     dispatch: "systemd"
     persistent: true
   - id: usage-feed-push
     schedule: "every 15m"
+    dispatch: "systemd"
+    persistent: true
+  - id: verify-closeout
+    schedule: "every 15min"
     dispatch: "systemd"
     persistent: true
   - id: voice-burn-ledger
