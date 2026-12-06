@@ -1,0 +1,40 @@
+id: delete-mddb-ops-precompact-20261206-rollback
+title: delete mddb-ops precompact-20261206 rollback (30G) on idc03 — after Sunday stable window
+column: backlog
+updated: 2026-12-06 12:34
+brief: 'Time-gated deletion of the 30G pre-compaction rollback left by the 2026-12-06 mddb-ops compaction (PR #320
+  lane, MEM-1855).'
+priority: medium
+tags:
+- mddb
+- cleanup
+- idc03
+- scheduled
+spec: 'File: /home/tony/.config/containers/mddb-ops/data/mddb.db.precompact-1796531939 on idc03 (inside the quadlet
+  volume mount; container-uid file). Created 2026-12-06 ~11:39 ICT when the compact lane swapped live mddb.db (30G
+  -> 3.5G).
+
+
+  GATE: not before Sun 2026-12-13 00:00 +07 (7 stable days). Pre-flight before rm:
+
+  1) curl -sf http://100.102.134.91:11026/health -> 200
+
+  2) /v1/stats totalDocuments within ~5% of post-compaction baseline ~310,698 (growth ok; shrink >5% = investigate
+  first)
+
+  3) >=2 successful mddb-ops backups AFTER 2026-12-06 (check ~/mddb-backups timestamps; note mddb-backup.service
+  timed out 2026-12-06 ~11:25 — verify it recovered)
+
+  4) df /home shows ~30G reclaimed
+
+
+  Emergency early-delete allowed if /home free < 50G (same clause as the 20261204 card).
+
+  Delete ONLY the .precompact-* file — never mddb.db or .db.gz backups.
+
+  Rollback value already low: bbolt copy is page-verbatim, doc count verified, 14ms write probe post-compact.'
+ref: MEM-1872
+comms:
+- at: 2026-12-06 12:34
+  from: devin
+  text: card captured via board-api
