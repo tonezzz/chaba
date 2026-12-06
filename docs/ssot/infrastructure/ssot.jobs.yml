@@ -478,37 +478,18 @@ jobs:
     Cadence hourly -> daily 2026-12-03 (card jev-bench-covers-wrong-lane, option c) — endpoint :8778 is the gemma-3-1b
     student pre-filter, not the production router — production lane classification falls through to jevos on
     idc02:8017 (classify_lane, JEV_LANE=1 on the idc02 runner-agent) and card stamps show kw=260 / fallback=105 /
-    jevos=13, so ~432 of ~480 daily :8778 calls were the bench measuring a lane nobody routes through. The lane
+    jevos=13, so ~432 of ~480 daily :8778 calls were the bench measuring a lane nobody routes through. (jevos
+    authority moved idc02:8017 -> idc03:8017 on 2026-12-06, card
+    jevos-consumer-flip-idc03.) The lane
     that DOES route cards is now probed hourly by job jev-lane-probe; the student bench stays daily as a
     pre-filter health signal. meta.target on bench/jev-* docs already records which endpoint was measured.
-- id: jev-lane-probe
-  name: Jev lane-classify probe — hourly jevos accuracy/drift vs labeled corpus (runs on idc02, targets idc02:8017)
-  host: idc02
-  dispatch: systemd
-  on_calendar: hourly
-  persistent: true
-  timeout: 20m
-  cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/jev/lane-classify-probe.py --emit-mddb --stats-out
-    %h/.local/state/jev/lane-probe.jsonl
-  condition_path: '%h/CascadeProjects/chaba/scripts/jev/lane-classify-probe.py'
-  env:
-    MDDB_BASE_URL: http://100.102.134.91:11023/v1
-  note: 'card jev-bench-covers-wrong-lane (option c, 2026-12-03) — replays scripts/jev/lane-classify-cases.jsonl
-    (84 labeled cards: explicit human lanes + kw/router-rule lanes + jevos-baseline answers captured at build
-    time) through the exact payload production sends — dispatch_repos.LANE_QUESTIONS/lane_state/jevos_lane are
-    imported, not copied, so classifier wording changes can''t silently diverge the probe. Emits bench/jevcls-<ts>
-    docs to ada-ha-scenario-reports (the score series for the lane that actually routes cards) + appends a stats
-    line to ~/.local/state/jev/lane-probe.jsonl. JEVOS_URL unset on purpose — probe uses dispatch_repos.JEVOS,
-    the same default the idc02 runner-agent classifies with. Exits nonzero when every case errors (dead jevos
-    = visible failure, not silent success). Corpus rebuild: scripts/jev/lane-corpus-build.py.'
 - id: jev-lane-probe
   name: Jev lane-classify probe — hourly jevos accuracy/drift vs labeled corpus (runs on idc03, targets idc03:8017)
   host: idc03
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 20m
+  timeout: 45m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/jev/lane-classify-probe.py --emit-mddb --stats-out
     %h/.local/state/jev/lane-probe.jsonl
@@ -516,12 +497,25 @@ jobs:
   env:
     MDDB_BASE_URL: http://100.102.134.91:11023/v1
     JEVOS_URL: http://100.102.134.91:8017
-  note: 'idc03 variant (2026-12-06) — idc03 runs its own jevos.service
-    (:8017, verified active); probe replays the same labeled corpus against
-    the local endpoint. JEVOS_URL set explicitly (unlike idc02 which relies
-    on dispatch_repos.JEVOS default) so the probe cannot silently drift to
-    a remote jevos if defaults change. Codified from the live unit that was
-    rendered-but-uncataloged — timer-catalog-audit UNKNOWN.'
+  note: 'card jev-bench-covers-wrong-lane (option c, 2026-12-03) — replays scripts/jev/lane-classify-cases.jsonl
+    (84 labeled cards: explicit human lanes + kw/router-rule lanes + jevos-baseline answers captured at build
+    time) through the exact payload production sends — dispatch_repos.LANE_QUESTIONS/lane_state/jevos_lane are
+    imported, not copied, so classifier wording changes can''t silently diverge the probe. Emits bench/jevcls-<ts>
+    docs to ada-ha-scenario-reports (the score series for the lane that actually routes cards) + appends a stats
+    line to ~/.local/state/jev/lane-probe.jsonl. Retargeted idc02->idc03 + JEVOS_URL pinned 2026-12-06
+    (card jevos-consumer-flip-idc03 / OPS-1827, jev relocation phase 2-4): jevos authority moved to
+    idc03:8017 and idc02''s copy is retired to warm standby — the probe now measures the endpoint production
+    actually routes through. JEVOS_URL is set explicitly (not left to the dispatch_repos.JEVOS default) so the
+    probe tracks the declared authority, not whatever a stale checkout default says. Exits nonzero when every
+    case errors (dead jevos = visible failure, not silent success). Corpus rebuild:
+    scripts/jev/lane-corpus-build.py. timeout 20m->45m 2026-12-06 — first idc03 run hit
+    the 20m cap: probe + jevos inference share the same 4 vCPU and each case is a
+    sequential ~10-15s POST (84 cases). Install: render-jobs.py --host idc03
+    --ids jev-lane-probe --install after the manifest merges + repo-syncs to
+    idc03''s exec checkout (units already scp-installed live 2026-12-06).
+    Canonical entry — a same-day timer-catalog-audit pass briefly codified
+    the live idc03 unit as a duplicate entry (stale 20m timeout); deduped
+    at merge 2026-12-06.'
 - id: litellm-liveliness-guard
   name: LiteLLM liveliness probe every 5min (TEMPORARY — OPS-1809)
   host: idc03
@@ -2116,6 +2110,7 @@ jobs:
   env:
     JEV_LANE: '1'
     KANBAN_MAX_LOAD_PC: '0.7'
+    JEVOS_URL: 'http://100.102.134.91:8017'
   cwd: '%h/CascadeProjects/chaba-tony-dell'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/kanban-dispatch.py
   note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — live had
