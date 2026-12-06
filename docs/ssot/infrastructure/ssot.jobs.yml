@@ -2809,6 +2809,25 @@ jobs:
     set itself is the report). First sweep: idc03 wild=3, dell wild=5,
     omen wild=16, mn01 wild=1, con01 wild=0. Deduped board-api
     /inbox note on listener-set change only.'
+- id: podman-census-audit
+  name: Podman census audit - fleet containers vs quadlet declarations
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 09:15:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ops/podman-census-audit.py
+  note: 'podman-census-audit (2026-12-06) - fifth census probe, roadmap
+    surface #4. podman ps -a + ~/.config/containers/systemd/*.container
+    names per host over ssh. Classes: RUNNING / DEAD (Exited/Created/
+    Dead - quadlet-only hygiene wants declared-or-dead; dead containers
+    accumulate disk + hide failures) / RESTARTING / UNMANAGED (running
+    container with no matching quadlet - hand podman run drift that
+    bypasses the quadlet catalog). First sweep: idc02 DEAD=4
+    UNMANAGED=10, con01 DEAD=7, dell DEAD=1 UNMANAGED=3, omen DEAD=1
+    UNMANAGED=1, idc03 UNMANAGED=5, mn01 UNMANAGED=2. Deduped board-api
+    /inbox note on classified-set change only.'
 - id: chaba-lessons-due
   name: Education due-review queue + index -> wiki Education:Due/Index + WP page
   host: idc03
