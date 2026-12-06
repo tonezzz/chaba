@@ -3555,7 +3555,7 @@ jobs:
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba'
   exec:
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-scorecard.py run
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-scorecard.py run --auto-card
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-scorecard.py publish
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-delta.py
   note: 'Card nesttools-parity-bench (BEN-1894) — weekly cadence was declared
@@ -3565,7 +3565,12 @@ jobs:
     bridges, devin mcp_config.json per host, antigravity agy), renders
     reports/nesttools-parity/<date>.{json,md} (gitignored — the wiki page is
     the durable surface), then upserts Reports:NestTools-Parity via board-api
-    /publish sinks=[wiki-reports,board]. Third exec line is the delta
+    /publish sinks=[wiki-reports,board]. Policy conformance (card
+    nesttools-policy-conformance-fixtures, 2026-12-06): fixtures cover
+    every confirmed/owner_only/mixed catalog row; gate-expect failures
+    are POLICY BYPASS verdicts auto-carded via --auto-card (one
+    nesttools-bypass-<row> card per row, recurrence = comment). Third
+    exec line is the delta
     consumer (card nesttools-scorecard-delta-findings): parity-delta.py
     diffs the two newest <date>.json artifacts and posts ONE deduped
     board-api /inbox note (signature state ~/var/chaba/
