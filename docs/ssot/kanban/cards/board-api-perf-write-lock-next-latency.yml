@@ -1,0 +1,22 @@
+id: board-api-perf-write-lock-next-latency
+title: 'board-api perf: write-lock saturation + /board/next latency under fleet load'
+column: backlog
+updated: 2026-12-06 18:35
+priority: medium
+spec: 'Observed live 2026-12-06 during AUD-1944 card filing: POST /card + /comment returned {"error":"board write
+  lock saturated — retry"} repeatedly and one 20s client timeout; kanban-commit cycle + dispatch + agent writes
+  all serialize on ONE flock for every card mutation. Read side: GET /board/next answered 200 everywhere but took
+  0.8-2.3s vs 0.06s for 404 routes — next-card computation scans the full board per call, and kanban-dispatch likely
+  polls it.
+
+
+  Improve: (a) measure lock hold time + contention rate (add timing to board-api or a probe job); (b) materialize/cache
+  next-card result invalidated on card writes; (c) consider batching card mutations or per-card lock sharding if
+  contention grows; (d) document expected SLO (writes p95, next p95) so degradation is visible. Done: metrics collected
+  + one optimization landed or documented as acceptable.'
+note: AUD-1944 session evidence. Complements board-api accept-loop wedge card (availability) — this is throughput/latency.
+ref: KNB-2010
+comms:
+- at: 2026-12-06 18:35
+  from: devin
+  text: card captured via board-api

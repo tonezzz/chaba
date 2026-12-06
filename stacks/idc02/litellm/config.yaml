@@ -1,0 +1,629 @@
+# LiteLLM proxy config — single LLM API point on idc03.
+# Routing table SSOT: docs/ssot/infrastructure/ssot.llm-gateway.yml
+# Env (all via ~/.config/secrets on idc03, never committed):
+#   GEMINI_API_KEY_PAID / GEMINI_API_KEY_FREE  (gemini-keys.env)
+#   GEMINI_FREE_KEYS_01..04                    (mddb-gemini.env — free-leg pool)
+#   OPENROUTER_API_KEY                          (mddb-gemini.env)
+#   OPENROUTER_BENCH_API_KEY                   (litellm.env — bench/eval or-* chat routes)
+#   LITELLM_MASTER_KEY / DATABASE_URL           (litellm.env)
+
+model_list:
+  # ── real Gemini names ────────────────────────────────────────────
+  # Ada calls these unchanged over /v1beta (GOOGLE_GEMINI_BASE_URL) or
+  # /v1 — the gateway owns provider choice + fallback.
+  - model_name: gemini-2.5-flash
+    litellm_params:
+      model: gemini/gemini-2.5-flash
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  # gemini-2.5-flash-free removed 2026-11-20: the free-key project gets
+  # 404 "no longer available to new users" for the 2.5 family. The free
+  # tier now lives on gemini-3.5-flash-lite-free only.
+  - model_name: or-gemini-2.5-flash
+    litellm_params:
+      model: openrouter/google/gemini-2.5-flash
+      api_key: os.environ/OPENROUTER_BENCH_API_KEY
+      api_base: https://openrouter.ai/api/v1
+
+  - model_name: gemini-2.5-flash-lite
+    litellm_params:
+      model: gemini/gemini-2.5-flash-lite
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  - model_name: or-gemini-2.5-flash-lite
+    litellm_params:
+      model: openrouter/google/gemini-2.5-flash-lite
+      api_key: os.environ/OPENROUTER_BENCH_API_KEY
+      api_base: https://openrouter.ai/api/v1
+
+  - model_name: gemini-3.5-flash
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  # free-tier legs pool across GEMINI_FREE_KEYS_01..04 (mddb-gemini.env
+  # dedicated pool, verified 200 on gemini-3.5-flash-lite 2026-12-03)
+  # plus _09/_10 (added 2026-12-04, Tony-approved): _09 = dev free key
+  # (...2K7CmQ), _10 = michael-lane free key (...VPnw). These are other
+  # lanes' keys — fleet traffic shares their quota; Tony manages lane
+  # capacity himself. Slots _05.._08 stay empty until keys are minted
+  # in new AI Studio projects (quota is per-project, not per-key).
+  # Duplicate model_name entries are LiteLLM deployments of one model —
+  # the router load-balances and per-deployment allowed_fails/cooldown
+  # parks a 429'd key while siblings serve.
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_01
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_02
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_03
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_04
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_09
+  - model_name: gemini-3.5-flash-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_FREE_KEYS_10
+  - model_name: or-gemini-3.5-flash
+    litellm_params:
+      model: openrouter/google/gemini-3.5-flash
+      api_key: os.environ/OPENROUTER_BENCH_API_KEY
+      api_base: https://openrouter.ai/api/v1
+  - model_name: gemini-3.5-flash-lite
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  - model_name: gemini-3.5-flash-lite-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_01
+  - model_name: gemini-3.5-flash-lite-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_02
+  - model_name: gemini-3.5-flash-lite-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_03
+  - model_name: gemini-3.5-flash-lite-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_04
+  - model_name: gemini-3.5-flash-lite-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_09
+  - model_name: gemini-3.5-flash-lite-free
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_FREE_KEYS_10
+  - model_name: or-gemini-3.5-flash-lite
+    litellm_params:
+      model: openrouter/google/gemini-3.5-flash-lite
+      api_key: os.environ/OPENROUTER_BENCH_API_KEY
+      api_base: https://openrouter.ai/api/v1
+
+  # ── supervised strong-model benchmark routes ────────────────────
+  - model_name: or-claude-fable-5.1
+    litellm_params:
+      model: openrouter/anthropic/claude-fable-5.1
+      api_key: os.environ/OPENROUTER_BENCH_API_KEY
+      api_base: https://openrouter.ai/api/v1
+  - model_name: or-gemini-3.1-pro-preview
+    litellm_params:
+      model: openrouter/google/gemini-3.1-pro-preview
+      api_key: os.environ/OPENROUTER_BENCH_API_KEY
+      api_base: https://openrouter.ai/api/v1
+  # native Gemini strong-tier (OPS-1039 answered route: gemini-3-pro) —
+  # paid key primary, free key fallback variant, OR variant above.
+  - model_name: gemini-3.1-pro
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  - model_name: gemini-3.1-pro-free
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_FREE_KEYS_01
+  - model_name: gemini-3.1-pro-free
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_FREE_KEYS_02
+  - model_name: gemini-3.1-pro-free
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_FREE_KEYS_03
+  - model_name: gemini-3.1-pro-free
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_FREE_KEYS_04
+  - model_name: gemini-3.1-pro-free
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_FREE_KEYS_09
+  - model_name: gemini-3.1-pro-free
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_FREE_KEYS_10
+
+  # ── local ollama (tailnet bind on idc03, host-net reachable) ─────
+  # timeout:120 on both legs (2026-12-03): single-slot CPU ollama does
+  # ~4 tok/s — queued /api/chat requests held slots 10-28min while
+  # callers timed out at 10min and retried (37 conns, load ~45, OOM).
+  # Cap each attempt so a doomed request frees the slot in 2min; ollama
+  # aborts in-flight work on client disconnect.
+  # 2026-12-04 (ADA-1697): repointed off idc03-local ollama
+  # (100.102.134.91:11434, CPU-only llama-server) to tony-omen ollama
+  # (100.75.102.88:11434, GTX 1650) — idc03 CPU saturation was stalling
+  # mddb-ops /v1/add writes fleet-wide. Both models already pulled on
+  # omen; moondream pulled same day. idc03 ollama stays up for direct
+  # consumers + nomic-embed legs below.
+  - model_name: ollama-llama3.2
+    litellm_params:
+      model: ollama_chat/llama3.2:3b
+      api_base: http://100.75.102.88:11434
+      timeout: 120
+  - model_name: ollama-moondream
+    litellm_params:
+      model: ollama_chat/moondream
+      api_base: http://100.75.102.88:11434
+      timeout: 120
+
+  # idc02 ollama removed from LiteLLM routing 2026-11-07 (SYS-1082):
+  # chat-local/qwen7b -> tony-dell tunnel, nomic-embed LB leg ->
+  # tony-dell; idc02 ollama stays up for direct/local consumers only.
+  # kk-mac ollama binds 0.0.0.0 on the tailnet (100.108.217.17:11434)
+  # since 2026-11-19 — adanest net.adanest.ollama.plist; free local
+  # compute, member device — route dies with the host. api_base points
+  # at kkmac-admission-shim.service (:11447) — an Ada Nest healthcheck
+  # gate that 503s instantly when kk-mac is stale/hot/busy so the router
+  # fails fast to the paid leg instead of queueing on a busy member
+  # device (card kk-mac-gateway-admission-shim, 2026-11-14). Fallback:
+  # kkmac-ollama-tunnel.service (:11445 ssh -L -> kk-mac:11434) stays
+  # installed-but-disabled — only for a loopback-bind rollback.
+  # 2026-11-30: kk-mac legs restricted to qwen3:8b only. The 19/24 GB
+  # qwen2.5:32b leg drove the GPU to 69C and free memory to 10% within one
+  # pass (job SSOT 2026-11-30-kkmac-thermal-control-live-deploy.yml); larger
+  # legs (qwen3:30b, gpt-oss:20b, qwen2.5vl:7b, llama3.2:3b) are also off
+  # the member device. All kk-mac traffic goes through the admission shim.
+  - model_name: ollama-qwen38b-kkmac
+    litellm_params:
+      model: ollama_chat/qwen3:8b
+      api_base: http://100.102.134.91:11447
+  # tony-dell ollama via declared ssh tunnel on idc03
+  # (tonydell-ollama-tunnel.service: 127.0.0.1:11446 -> tony-dell:11434;
+  # SYS-1082 — chat-local compute off idc02 onto the batch host)
+  - model_name: ollama-qwen7b
+    litellm_params:
+      model: ollama_chat/qwen2.5:7b-instruct
+      api_base: http://100.68.142.13:11446
+
+  # -- agent-local — OPS-1363: free_lane agentic dispatch alias (GATE PASS
+  # 2026-11-25, p1-info-find-agent-local-test 16/16 @ $0). kk-mac leg-1 via
+  # the admission shim is qwen3:8b since 2026-11-30 — the former 32b leg
+  # drove the GPU to 69C. Fast-fail 15s keeps fallthrough prompt.
+  - model_name: agent-local
+    litellm_params:
+      model: ollama_chat/qwen3:8b
+      api_base: http://100.102.134.91:11447
+      timeout: 15  # fail fast: kkmac unavailable -> fallback qwen7b
+
+  # ── OpenRouter :free tier (KNB-0932 Cline lane — zero-cost upstreams) ──
+  - model_name: or-free-nemotron-nano
+    litellm_params:
+      model: openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free
+      api_key: os.environ/OPENROUTER_API_KEY
+      api_base: https://openrouter.ai/api/v1
+  - model_name: or-free-gemma31b
+    litellm_params:
+      model: openrouter/google/gemma-4-31b-it:free
+      api_key: os.environ/OPENROUTER_API_KEY
+      api_base: https://openrouter.ai/api/v1
+
+  # ── colab GPU worker (scripts/colab/colab-serve-worker.ipynb) ─────
+  # ollama on a Colab T4, reverse-SSH'd onto idc03 loopback :11434 by
+  # colabtun@ (nologin, permitopen-only). Ephemeral by design — when the
+  # session dies the chain falls through to ollama-llama3.2.
+  - model_name: colab-gemma3
+    litellm_params:
+      model: ollama_chat/gemma3:12b
+      api_base: http://100.102.134.91:11448
+
+  # ── image gen/edit (nano-banana) — paid-only upstreams, no free ──
+  - model_name: gemini-3.1-flash-image
+    litellm_params:
+      model: gemini/gemini-3.1-flash-image
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  - model_name: gemini-3.1-flash-lite-image
+    litellm_params:
+      model: gemini/gemini-3.1-flash-lite-image
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  - model_name: or-gemini-3.1-flash-image
+    litellm_params:
+      model: openrouter/google/gemini-3.1-flash-image
+      api_key: os.environ/OPENROUTER_API_KEY
+      api_base: https://openrouter.ai/api/v1
+
+  # ── embeddings — gemini vector space ONLY ────────────────────────
+  # OR-Vertex and direct Gemini produce identical 768d vectors
+  # (cosine 1.000, verified by embed-bench). ollama/nomic-embed-text
+  # is a DIFFERENT space — never a silent fallback for retrieval.
+  - model_name: gemini-embedding-2
+    litellm_params:
+      model: gemini/gemini-embedding-2
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  - model_name: or-gemini-embedding-2
+    litellm_params:
+      model: openrouter/google/gemini-embedding-2
+      api_key: os.environ/OPENROUTER_API_KEY
+      api_base: https://openrouter.ai/api/v1
+      extra_body:
+        provider: {order: ["Google"], allow_fallbacks: false}
+  - model_name: ollama-nomic-embed
+    litellm_params:
+      model: ollama/nomic-embed-text
+      api_base: http://100.102.134.91:11434
+  - model_name: ollama-nomic-embed
+    litellm_params:
+      model: ollama/nomic-embed-text
+      api_base: http://100.68.142.13:11446
+
+  # ── job classes (call these names; SSOT owns the chains) ─────────
+  - model_name: tool-call
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  # eval/judge lane (card gemini-eval-judge-lane, 2026-11-26): paid
+  # gemini-3.5-flash-lite primary for NEW bulk eval/judge work only.
+  # Quota source: GCP Console paid tier-2, 350k req/day/model
+  # (gen-lang-client-0694401188), ~1 used at capture. App-level daily
+  # ceiling EVAL_JUDGE_DAILY_MAX=10000 lives client-side in
+  # scripts/litellm/eval-budget.py; virtual key budget $10/30d.
+  - model_name: eval-judge
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  - model_name: chat
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  # Isolated Ada consult aliases. Each has exactly one provider target and
+  # deliberately has no router_settings fallback entry.
+  - model_name: consult-flash
+    litellm_params:
+      model: gemini/gemini-3.5-flash
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  - model_name: consult-pro
+    litellm_params:
+      model: gemini/gemini-3.1-pro-preview
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  - model_name: consult-claude
+    litellm_params:
+      model: openrouter/anthropic/claude-fable-5.1
+      api_key: os.environ/OPENROUTER_API_KEY
+      api_base: https://openrouter.ai/api/v1
+  - model_name: summary
+    litellm_params:
+      model: ollama_chat/qwen3:8b
+      api_base: http://100.102.134.91:11447
+      timeout: 120
+  - model_name: voice-aux
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  - model_name: classify
+    litellm_params:
+      model: ollama_chat/qwen3:8b
+      api_base: http://100.102.134.91:11447
+      timeout: 120
+  - model_name: chat-local
+    litellm_params:
+      model: ollama_chat/qwen2.5:7b-instruct
+      api_base: http://100.68.142.13:11446
+      timeout: 120
+  - model_name: bench
+    litellm_params:
+      model: ollama_chat/qwen3:8b
+      api_base: http://100.102.134.91:11447
+      timeout: 120
+  - model_name: image
+    litellm_params:
+      model: gemini/gemini-3.1-flash-image
+      api_key: os.environ/GEMINI_API_KEY_PAID
+  - model_name: vision
+    litellm_params:
+      model: openrouter/google/gemma-4-31b-it:free
+      api_key: os.environ/OPENROUTER_API_KEY
+      api_base: https://openrouter.ai/api/v1
+  - model_name: embedding
+    litellm_params:
+      model: openrouter/google/gemini-embedding-2
+      api_key: os.environ/OPENROUTER_API_KEY
+      api_base: https://openrouter.ai/api/v1
+      extra_body:
+        provider: {order: ["Google"], allow_fallbacks: false}
+
+  # ── Cloudflare Workers AI — free neuron tier (added 2026-11-13) ──
+  # OpenAI-compatible endpoint; CF_API_WORKER_TOKEN + CF_API_ACCOUNT_ID
+  # in cloudflare.env. Reasoning models emit reasoning_content — merged
+  # into content so opencode/clients see plain text.
+  # 2026-11-20 upstream deprecation wave: llama-3.1-8b-instruct-fp8,
+  # qwen3-30b-a3b-fp8 and nemotron-3-120b-a12b now answer 410. The three
+  # routes below are repointed to replacements probed live the same day
+  # and renamed to the real model they serve.
+  - model_name: cf-llama-70b
+    litellm_params:
+      model: openai/@cf/meta/llama-3.3-70b-instruct-fp8-fast
+      api_base: https://api.cloudflare.com/client/v4/accounts/ea384314a1d3abf699998fe0b4b2adad/ai/v1
+      api_key: os.environ/CF_API_WORKER_TOKEN
+    model_info:
+      max_input_tokens: 24000
+      max_output_tokens: 8192
+  - model_name: cf-qwen38-27b
+    litellm_params:
+      model: openai/@cf/qwen/qwen3.8-27b
+      api_base: https://api.cloudflare.com/client/v4/accounts/ea384314a1d3abf699998fe0b4b2adad/ai/v1
+      api_key: os.environ/CF_API_WORKER_TOKEN
+      merge_reasoning_content_in_choices: true
+    model_info:
+      max_input_tokens: 262144
+      max_output_tokens: 8192
+  - model_name: cf-gpt-oss-120b
+    litellm_params:
+      model: openai/@cf/openai/gpt-oss-120b
+      api_base: https://api.cloudflare.com/client/v4/accounts/ea384314a1d3abf699998fe0b4b2adad/ai/v1
+      api_key: os.environ/CF_API_WORKER_TOKEN
+    model_info:
+      max_input_tokens: 128000
+      max_output_tokens: 8192
+      merge_reasoning_content_in_choices: true
+
+  - model_name: cf-llama4-scout
+    litellm_params:
+      model: openai/@cf/meta/llama-4-scout-17b-16e-instruct
+      api_base: https://api.cloudflare.com/client/v4/accounts/ea384314a1d3abf699998fe0b4b2adad/ai/v1
+      api_key: os.environ/CF_API_WORKER_TOKEN
+    model_info:
+      max_input_tokens: 131000
+      max_output_tokens: 8192
+  - model_name: cf-embed-m3
+    litellm_params:
+      model: openai/@cf/baai/bge-m3
+      api_base: https://api.cloudflare.com/client/v4/accounts/ea384314a1d3abf699998fe0b4b2adad/ai/v1
+      api_key: os.environ/CF_API_WORKER_TOKEN
+
+  - model_name: cf-mistral-small
+    litellm_params:
+      model: openai/@cf/mistralai/mistral-small-3.1-24b-instruct
+      api_base: https://api.cloudflare.com/client/v4/accounts/ea384314a1d3abf699998fe0b4b2adad/ai/v1
+      api_key: os.environ/CF_API_WORKER_TOKEN
+    model_info:
+      max_input_tokens: 128000
+      max_output_tokens: 8192
+  - model_name: cf-gemma4-26b
+    litellm_params:
+      model: openai/@cf/google/gemma-4-26b-a4b-it
+      api_base: https://api.cloudflare.com/client/v4/accounts/ea384314a1d3abf699998fe0b4b2adad/ai/v1
+      api_key: os.environ/CF_API_WORKER_TOKEN
+      merge_reasoning_content_in_choices: true
+    model_info:
+      max_input_tokens: 256000
+      max_output_tokens: 8192
+
+  # ── OpenRouter :free additions — zero-cost upstreams ────────────
+  - model_name: or-free-nemotron-ultra
+    litellm_params:
+      model: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+      api_key: os.environ/OPENROUTER_API_KEY
+      api_base: https://openrouter.ai/api/v1
+  - model_name: or-free-nemotron-35
+    litellm_params:
+      model: openrouter/nvidia/nemotron-3.5-lightning:free
+      api_key: os.environ/OPENROUTER_API_KEY
+      api_base: https://openrouter.ai/api/v1
+  # or-free-north-code removed 2026-11-20: OpenRouter 404s it ("no
+  # provider serves this model anymore").
+
+  # ── OpenRouter paid cheap-code lane (OPS-1256, card ───────────────
+  # rainy-day-spend-decisions): DeepSeek V4 Flash as the cheap code
+  # brain — $0.09/M in, $0.18/M out (~$0.05-0.11 per bench session).
+  # Called explicitly (litellm/or-deepseek-v4-flash) by the
+  # agent-cost-bench config.* corpus; not in any job-class chain.
+  - model_name: or-deepseek-v4-flash
+    litellm_params:
+      model: openrouter/deepseek/deepseek-v4-flash
+      api_key: os.environ/OPENROUTER_BENCH_API_KEY
+      api_base: https://openrouter.ai/api/v1
+
+router_settings:
+  # ordered fallbacks per deployed model_name.
+  # 2026-12-04 reorder (card litellm-fallback-reorder-free-legs-20261204,
+  # incident ADA-1720): degraded chains used to hit paid or-* legs before
+  # any $0 compute, so an outage burned OR money first. Now $0-capable
+  # legs lead or precede paid or-* legs per class:
+  #   - agentic (tool-call, agent-local, gemini-3.5-flash-lite, chat):
+  #     paid/free/or-gemini quality order kept; cf-qwen38-27b +
+  #     cf-gpt-oss-120b PASSED a live tool_calls eval through the gateway
+  #     (2026-12-04) so they sit before the first paid or-* leg; local
+  #     ollama legs stay between or-* and the colab/llama3.2 tail;
+  #     or-free-* excluded here (unproven tool-calling, shared daily cap).
+  #   - batch/non-agentic (summary, classify, bench, voice-aux,
+  #     chat-local): $0 leads — google-free pool, cf-*, local ollama,
+  #     or-free-*, then paid gemini, then paid or-*, then tail.
+  #     chat-local stays $0-only (free-lane contract, no paid legs).
+  #   - real-name dead chains (gemini-2.5-flash/-lite): same $0-first
+  #     treatment so stale callers get a live leg instead of guaranteed
+  #     failure on retired upstreams.
+  # or-free-* legs are dict-pinned with disable_fallbacks:true — litellm
+  # resolves fallbacks recursively, so a bare or-free-* leg would expand
+  # into its own [summary] escape mid-chain and short-circuit the
+  # explicit order (same reason eval-judge pins its legs). gemini-3.5-
+  # flash-lite legs are pinned likewise so they don't drag their own
+  # chain (lite-free/or-gemini/colab/llama3.2) forward. `summary` stays
+  # bare inside chat + or-free-* chains — the recursion into the
+  # reordered summary chain IS the intended escape hatch.
+  # ollama-llama3.2 stays dead last (~4 tok/s CPU, 120s cap); colab-
+  # gemma3 stays second-to-last (ephemeral, usually dead).
+  fallbacks:
+    - gemini-2.5-flash: [gemini-3.5-flash-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-2.5-flash, ollama-qwen7b, colab-gemma3, ollama-llama3.2]
+    # ADA_TEXT_MODEL trial 2026-11-27: or-free-nemotron-35 is a
+    # standalone $0 alias with no native chain. On OR :free cap/errors,
+    # fall back to the existing `summary` chain — local qwen3:8b
+    # (kk-mac shim) then gemini-3.5-flash-lite free/paid legs — so
+    # text-relay turns degrade instead of failing hard.
+    - or-free-nemotron-35: [summary]
+    # The OpenRouter :free daily cap (`free-models-per-day-high-balance`)
+    # is account-wide, so every or-free-* alias hard-fails together until
+    # 00:00Z. Give the other deployed free aliases the same `summary`
+    # escape hatch: local qwen3:8b (:11447) first, then its own chain
+    # through colab-gemma3 / ollama-llama3.2 — no paid-first assumption.
+    - or-free-gemma31b: [summary]
+    - or-free-nemotron-nano: [summary]
+    - or-free-nemotron-ultra: [summary]
+    - tool-call: [gemini-3.5-flash-lite-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash-lite, ollama-qwen38b-kkmac, ollama-qwen7b, colab-gemma3, ollama-llama3.2]
+    # eval-judge: paid-first, local last, FAIL CLOSED — deliberately NO
+    # :free / or-free-* / gemini-*-free legs (the OPS-1255 429 path this
+    # lane exists to avoid). Dict legs carry disable_fallbacks:true:
+    # litellm 1.105 resolves fallbacks recursively, so a bare
+    # `gemini-3.5-flash-lite` leg would expand into ITS OWN chain
+    # (gemini-3.5-flash-lite-free first) on failure — a silent free-tier
+    # retry. Pinning each leg disables nested expansion; the effective
+    # chain is exactly these three hops, then the caller errors out.
+    - eval-judge:
+      - model: gemini-3.5-flash-lite
+        disable_fallbacks: true
+      - model: ollama-qwen38b-kkmac
+        disable_fallbacks: true
+      - model: colab-gemma3
+        disable_fallbacks: true
+    - agent-local:
+      - gemini-3.5-flash-lite-free
+      - model: gemini-3.5-flash-lite
+        disable_fallbacks: true
+      - cf-qwen38-27b
+      - cf-gpt-oss-120b
+      - or-gemini-3.5-flash-lite
+      - ollama-qwen7b
+      - ollama-llama3.2
+      - colab-gemma3  # paid flash-lite ahead of local 7B/3B: local legs 265s+ / no S1 tool-call artifact (OPS-1363); cf pair inserted 2026-12-04 ahead of paid or-* only
+    # `chat` is a class alias: virtual keys allowlist classes, not the raw
+    # legs below. Keys that omit the free/local legs (ada-dev-2, bench)
+    # 403 on every hop, so the paid primary's monthly cap ends the turn at
+    # 429. Insert `summary` — a class both keys allow, landing on local
+    # qwen3:8b — ahead of the colab/ollama terminal legs. Keep it behind
+    # the paid/free tiers so chat service tier is preserved.
+    - chat: [gemini-3.5-flash-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash, gemini-3.5-flash-lite-free, or-gemini-3.5-flash-lite, summary, colab-gemma3, ollama-llama3.2]
+    - gemini-3.5-flash-lite: [gemini-3.5-flash-lite-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash-lite, ollama-qwen38b-kkmac, ollama-qwen7b, colab-gemma3, ollama-llama3.2]
+    - summary:
+      - gemini-3.5-flash-lite-free
+      - cf-qwen38-27b
+      - cf-gpt-oss-120b
+      - ollama-qwen7b
+      - model: or-free-nemotron-35
+        disable_fallbacks: true
+      - model: or-free-nemotron-nano
+        disable_fallbacks: true
+      - model: or-free-gemma31b
+        disable_fallbacks: true
+      - model: or-free-nemotron-ultra
+        disable_fallbacks: true
+      - model: gemini-3.5-flash-lite
+        disable_fallbacks: true
+      - or-gemini-3.5-flash-lite
+      - colab-gemma3
+      - ollama-llama3.2
+    - voice-aux:
+      - gemini-3.5-flash-lite-free
+      - cf-qwen38-27b
+      - cf-gpt-oss-120b
+      - ollama-qwen7b
+      - model: or-free-nemotron-35
+        disable_fallbacks: true
+      - model: or-free-nemotron-nano
+        disable_fallbacks: true
+      - model: or-free-gemma31b
+        disable_fallbacks: true
+      - model: or-free-nemotron-ultra
+        disable_fallbacks: true
+      - or-gemini-3.5-flash-lite
+      - colab-gemma3
+      - ollama-llama3.2
+    - gemini-2.5-flash-lite: [gemini-3.5-flash-lite-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-2.5-flash-lite, ollama-qwen7b, colab-gemma3, ollama-llama3.2]
+    - classify:
+      - gemini-3.5-flash-lite-free
+      - cf-qwen38-27b
+      - cf-gpt-oss-120b
+      - ollama-qwen7b
+      - model: or-free-nemotron-35
+        disable_fallbacks: true
+      - model: or-free-nemotron-nano
+        disable_fallbacks: true
+      - model: or-free-gemma31b
+        disable_fallbacks: true
+      - model: or-free-nemotron-ultra
+        disable_fallbacks: true
+      - model: gemini-3.5-flash-lite
+        disable_fallbacks: true
+      - or-gemini-3.5-flash-lite
+      - colab-gemma3
+      - ollama-llama3.2
+    - chat-local:
+      - ollama-qwen38b-kkmac
+      - cf-qwen38-27b
+      - cf-gpt-oss-120b
+      - model: or-free-nemotron-35
+        disable_fallbacks: true
+      - model: or-free-nemotron-nano
+        disable_fallbacks: true
+      - model: or-free-gemma31b
+        disable_fallbacks: true
+      - model: or-free-nemotron-ultra
+        disable_fallbacks: true
+      - ollama-llama3.2
+      - colab-gemma3
+    - bench:
+      - gemini-3.5-flash-lite-free
+      - cf-qwen38-27b
+      - cf-gpt-oss-120b
+      - ollama-qwen7b
+      - model: or-free-nemotron-35
+        disable_fallbacks: true
+      - model: or-free-nemotron-nano
+        disable_fallbacks: true
+      - model: or-free-gemma31b
+        disable_fallbacks: true
+      - model: or-free-nemotron-ultra
+        disable_fallbacks: true
+      - model: gemini-3.5-flash-lite
+        disable_fallbacks: true
+      - or-gemini-3.5-flash-lite
+      - colab-gemma3
+      - ollama-llama3.2
+    - image: [gemini-3.1-flash-lite-image, or-gemini-3.1-flash-image]
+    - gemini-3.1-flash-image: [gemini-3.1-flash-lite-image, or-gemini-3.1-flash-image]
+    - vision: [ollama-moondream]
+    - embedding: [gemini-embedding-2]
+    - gemini-embedding-2: [or-gemini-embedding-2]
+  allowed_fails: 2
+  cooldown_time: 60
+  num_retries: 1
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  database_url: os.environ/DATABASE_URL
+
+litellm_settings:
+  success_callback: ["generic_api"]   # -> spend-hook :18001
+  failure_callback: ["generic_api"]
+  drop_params: true
+  callbacks: ["custom_callbacks.proxy_handler_instance", "custom_callbacks.cf_content_handler_instance"]
+  # proxy-wide spend cap — belt over the per-virtual-key budgets
+  max_budget: 120
+  budget_duration: 30d

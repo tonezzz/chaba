@@ -3424,8 +3424,10 @@ jobs:
   dispatch: systemd
   on_calendar: '*-*-* 04:45:00'
   persistent: true
-  timeout: 30m
+  timeout: 45m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/hotmail-mail-archive.py
+  env:
+    HOTMAIL_ARCHIVE_MAX_MOVES: '2500'
   note: 'Card OPS-1873 (hotmail-auto-archive). Daily sweep moves READ
     inbox messages older than HOTMAIL_ARCHIVE_AFTER_DAYS (default 30)
     into the topic-major Archive/ skeleton (Archive/Finance/<sub>/<YYYY>,
@@ -3434,8 +3436,9 @@ jobs:
     HOTMAIL_ARCHIVE_STALE_UNREAD_DAYS (default 30, 0 disables) is
     marked read then filed the same way — stale unread is archived,
     never deleted; recent unread always stays in inbox (Tony-approved
-    2026-12-06). Per-run cap HOTMAIL_ARCHIVE_MAX_MOVES (800) converges
-    backlog over successive days; folder ids resolved via
+    2026-12-06). Per-run cap HOTMAIL_ARCHIVE_MAX_MOVES=2500 (env) —
+    ~20min of sequential Graph POSTs fits the 45m timeout; backlog
+    converges over successive days; folder ids resolved via
     mail-folder-list/childFolders and cached per run. Replaces the
     manual Inbox Archive/YYYY tree that died ~2020 — old tree stays
     frozen as historical archive, no migration. First backlog drain
@@ -3451,8 +3454,10 @@ jobs:
   dispatch: systemd
   on_calendar: '*-*-* 05:15:00'
   persistent: true
-  timeout: 30m
+  timeout: 45m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-mail-archive.py
+  env:
+    GMAIL_ARCHIVE_MAX_MOVES: '3000'
   note: 'Card OPS-1908 (gmail-auto-archive). Daily sweep for
     tonezzzz@gmail.com via scripts/gmail.py (token
     ~/.config/secrets/ada-gmail-token.json — format:raw secrets slot,
@@ -3464,7 +3469,9 @@ jobs:
     (Finance/* gets year suffix). Archive = reversible: mail stays in
     All Mail; nothing is ever trashed by this job. Metadata fetch is
     capped at 2x MAX_MOVES per run (Gmail per-message GET is the quota
-    cost); per-run cap GMAIL_ARCHIVE_MAX_MOVES (800) converges backlog.
+    cost — fetch is 4-threaded, ~12 req/s stays under the per-user
+    limit); per-run cap GMAIL_ARCHIVE_MAX_MOVES=3000 (env) — ~6000
+    metadata GETs ≈ 10min + batchModify chunks fits the 45m timeout.
     Manual cleanup 2026-12-06 archived 4046 + trashed 1246 automated
     unread; inbox was 11187/10648 unread -> 5896/5356. OFF SWITCH:
     `touch ~/.config/gmail-mail-archive.off`.'
@@ -3574,6 +3581,28 @@ jobs:
     reads — verify the first scheduled run lands before trusting the
     timer. Declare only — install the unit with render-jobs.py --host
     idc03 --install after review.'
+- id: nesttools-efficiency-audit
+  name: NestTools per-host efficiency audit (ansible -> benchmark artifacts)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: Sun *-*-* 06:00:00 Asia/Bangkok
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  exec: /usr/bin/ansible-playbook playbooks/nesttools-audit.yml
+  note: 'Card nesttools-efficiency-audit (AUD-1944) — weekly cadence for the
+    per-host NestTools gather playbook (agent config surfaces, lane surface
+    facts, utilization signals, backend reachability). Read-only; artifacts
+    land in reports/ansible-benchmark/nesttools-audit/<ts>/ on the controller
+    (gitignored — consumed by the Reports:NestTools-Efficiency assessment,
+    re-run cadence per that page). Complements mcp-inventory L1/L2,
+    audit-mcp-verify liveness and parity-scorecard lane probes — does NOT
+    duplicate them. tony_dell is the canonical ansible controller
+    (ansible-playbook on PATH, converge timer). kk-mac reports unreachable
+    by design (ssh disabled, member device). First manual run
+    2026-12-06T112310Z from tony-macbook: 8 probed, 0 errors. Declare only —
+    install with render-jobs.py --host tony_dell --install after review;
+    verify first scheduled run lands.'
 - id: chaba-pytest-suite
   name: chaba full pytest suite (nightly)
   host: tony_omen
@@ -5776,39 +5805,96 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     was crontab "51 1,7,13,19 * * *" on idc02. acme.sh self-install cron;
     --cron is its documented idempotent renewal check. Cron entry removed
     after timer verified; backup on host.'
-- id: nest-scratch-gc-idc02
-  name: nest-worker scratch GC (idc02)
-  host: idc02
-  dispatch: systemd
-  every: 6h
-  timeout: 30m
-  cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-scratch-gc.py
-  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-scratch-gc.py'
-  note: 'OPS-1905 safety net — deletes ~/.cache/nest-worker/scratch-* dirs
-    older than 24h with no live process reference. The classify.py SIGTERM
-    fix stops new leaks; this GC catches in-flight old-code jobs, kill -9,
-    and regressions. Emergency sweep 2026-12-06 freed 13G here alone.'
-- id: nest-scratch-gc-con01
-  name: nest-worker scratch GC (con01)
+- id: nest-worker-gc
+  name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
   host: con01
   dispatch: systemd
-  every: 6h
+  on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
+  persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-scratch-gc.py
-  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-scratch-gc.py'
-  note: 'OPS-1905 safety net — see nest-scratch-gc-idc02.'
-- id: nest-scratch-gc-dell
-  name: nest-worker scratch GC (tony-dell)
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py
+  note: 'OPS-1805 / card nest-worker-cache-ttl-policy (2026-12-06). GC for
+    ~/.cache/nest-worker — two tiers, both gated on no-live-process
+    (/proc cmdline scan) + newest-mtime-in-tree older than TTL:
+    scratch-*/cls-* dirs (incl. cls-* leaked album dirs nested inside
+    scratch workdirs — the OPS-1905 classify.py timeout leak) at 24h,
+    all other job workspaces (bench models, HF prestages, takeout-*)
+    at 14d per card recommendation. Reports -> reports/nest-worker-gc/.
+    con01 dry-run 2026-12-06: would-free 58.2GiB (img-gen-bench 31G +
+    qwen3-8b-hf-prestage 28G), live cls-Archive correctly skipped.
+    6-hourly bounds leak accumulation (~13G per timed-out album).
+    Supersedes the nest-scratch-gc-* entries (OPS-1905 lane, same
+    rebase window): this script covers their scratch-* scope AND
+    nested cls-* leaks + 14d workspace tier, on 5 hosts not 3.
+    nest-scratch-gc.py left in repo; its units prune on next
+    render-jobs --install. Fleet-shared; no-ops where dir absent.'
+- id: nest-worker-gc
+  name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
+  host: idc02
+  dispatch: systemd
+  on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py
+  note: 'OPS-1805 / card nest-worker-cache-ttl-policy (2026-12-06) —
+    see con01 entry for full spec; fleet-shared identical unit.'
+- id: nest-worker-gc
+  name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py
+  note: 'OPS-1805 / card nest-worker-cache-ttl-policy (2026-12-06) —
+    see con01 entry for full spec; fleet-shared identical unit.'
+- id: nest-worker-gc
+  name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
   host: tony_dell
   dispatch: systemd
-  every: 6h
+  on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
+  persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-scratch-gc.py
-  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-scratch-gc.py'
-  note: 'OPS-1905 safety net — see nest-scratch-gc-idc02.'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py
+  note: 'OPS-1805 / card nest-worker-cache-ttl-policy (2026-12-06) —
+    see con01 entry for full spec; fleet-shared identical unit.'
+- id: nest-worker-gc
+  name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py
+  note: 'OPS-1805 / card nest-worker-cache-ttl-policy (2026-12-06) —
+    see con01 entry for full spec; fleet-shared identical unit. omen
+    nest-worker = 113G (2026-12-06) — second-biggest after con01.'
+- id: data-census
+  name: Data census — snapshot estate shape for catalog (OPS-1989)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: Mon *-*-* 06:45:00
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/search/data-census.py --publish
+  condition_path: '%h/CascadeProjects/chaba/scripts/search/data-census.py'
+  note: 'OPS-1989 — weekly census over ssot.data-catalog.yml assets;
+    writes reports/data-catalog/<ts>/{census.yml,census.md} (gitignored,
+    local snapshot) and upserts the data-estate-census CMS page via
+    board-api /report. Runs 30min after search-index-audit so both
+    freshness contract and estate shape land together. Read-only;
+    per-asset errors degrade, never fail the unit (publish failure
+    does — a silently stale page is worse than a failed run).'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

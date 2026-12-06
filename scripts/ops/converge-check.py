@@ -316,6 +316,10 @@ CONVERGES = [
      "quadlet_apply"),
     ("playbooks/container-quadlet-converge.yml", "tony-omen",
      "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "tony-dell",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "mn01",
+     "quadlet_apply"),
 ]
 
 # Playbooks whose apply path carries side effects the per-task module

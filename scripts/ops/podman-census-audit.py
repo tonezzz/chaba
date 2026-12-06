@@ -39,8 +39,16 @@ BOARD_API = (os.environ.get("BOARD_API")
              or "https://idc03.taila0626a.ts.net:10000").rstrip("/")
 DEFAULT_HOSTS = ["idc02", "idc03", "con01", "tony-dell", "tony-omen", "mn01"]
 
+# Running containers intentionally NOT quadlet-managed (OPS-1935 triage
+# 2026-12-06): vcast worker pools are spawned/destroyed by the vcast
+# system; mddb-lab is a lab-tier instance by convention. fnmatch globs.
+UNMANAGED_ALLOWLIST = {
+    "idc02": ["vcast-*", "mddb-lab"],
+    "idc03": ["vcast-*"],
+}
+
 REMOTE = (
-    "podman ps -a --format '{{.Names}}|{{.Status}}|{{.Image}}' 2>/dev/null; "
+    "podman ps -a --format '{{.Names}}|{{.Status}}|{{.Image}}|{{.CreatedAt}}' 2>/dev/null; "
     "echo '---QUADLETS---'; "
     "for f in ~/.config/containers/systemd/*.container; do "
     "b=$(basename \"$f\" .container); "
@@ -73,7 +81,8 @@ def host_census(host: str):
             out["quadlets"].append(b if not cn else f"{b}|{cn}")
         else:
             name, _, rest = line.partition("|")
-            status, _, image = rest.partition("|")
+            status, _, rest2 = rest.partition("|")
+            image, _, created = rest2.partition("|")
             s = status.lower()
             if s.startswith("up"):
                 cls = "RESTARTING" if "starting" in s and "unhealthy" in s else "RUNNING"
@@ -84,7 +93,7 @@ def host_census(host: str):
             else:
                 cls = "OTHER"
             out["containers"][name] = {"class": cls, "status": status,
-                                       "image": image}
+                                       "image": image, "created": created}
     # managed names: quadlet basename AND ContainerName= override, plus
     # systemd- prefixed variants (e.g. chaba-postgres.container declares
     # ContainerName=chaba-postgres-16 — basename matching alone
@@ -95,9 +104,36 @@ def host_census(host: str):
         for n in {b, cn or b}:
             managed_names.add(n)
             managed_names.add("systemd-" + n)
+    import re as _re
+    from datetime import datetime as _dt, timezone as _tz
+    rand_name = _re.compile(r"^[a-z]+_[a-z]+$")
+    import fnmatch as _fn
+    allow = UNMANAGED_ALLOWLIST.get(host, [])
     for name, c in out["containers"].items():
         if c["class"] in ("RUNNING", "RESTARTING"):
-            c["managed"] = name in managed_names
+            c["managed"] = (name in managed_names
+                            or any(_fn.fnmatchcase(name, p) for p in allow))
+            # ephemeral: docker-random name (adjective_noun) created <2h ago
+            # — CI/dispatch churn, not drift (OPS-1935 triage 2026-12-06)
+            if (not c["managed"]) and rand_name.match(name):
+                try:
+                    # podman CreatedAt: "YYYY-MM-DD HH:MM:SS.nsec +ZZZZ +ZZ"
+                    raw = c.get("created", "")
+                    m = _re.match(r"(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})"
+                                  r".*?([+-])(\d{2})(\d{2})", raw)
+                    if m:
+                        from datetime import timedelta as _td
+                        sign = 1 if m.group(3) == "+" else -1
+                        tz = _tz(_td(hours=sign * int(m.group(4)),
+                                     minutes=sign * int(m.group(5))))
+                        ts = _dt.strptime(m.group(1) + " " + m.group(2),
+                                          "%Y-%m-%d %H:%M:%S").replace(tzinfo=tz)
+                        age_h = (_dt.now(_tz.utc) - ts).total_seconds() / 3600
+                        if age_h < 2:
+                            c["class"] = "EPHEMERAL"
+                            c["managed"] = True
+                except Exception:
+                    pass
     return out
 
 

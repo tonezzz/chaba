@@ -1,7 +1,7 @@
 id: container-unmanaged-codify-25-running-co-01fe28
 title: 'container-unmanaged-codify: ~25 running containers have no quadlet (podman-census follow-up)'
 column: backlog
-updated: 2026-12-06 17:28
+updated: 2026-12-06 18:51
 priority: medium
 tags:
 - containers
@@ -42,3 +42,19 @@ comms:
 - at: 2026-12-06 17:28
   from: tony
   text: card captured via board-api
+- at: 2026-12-06 18:51
+  from: devin
+  text: 'PROGRESS (commit 12a48229c54) — 7 of ~19 quadlet-ified + verified live, 1 retired.
+
+
+    KEY FINDING: 4 idc02 containers (gesture-relay, gev-gemini, gev-cmd-relay, mddb-ops) were NOT hand podman-run
+    — they had hand-written systemd .service units wrapping podman run (invisible to podman-census-audit which only
+    checks quadlets). podman rm triggered systemd Restart=which recreated them — caught mid-flight, converted properly
+    instead.
+
+
+    DONE + VERIFIED:
+
+    - idc02/web (caddy :8099) — 200
+
+    - idc02/gods-eye-vie'

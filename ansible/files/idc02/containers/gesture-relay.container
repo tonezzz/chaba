@@ -1,0 +1,28 @@
+[Unit]
+Description=Gesture relay — WS fan-out (quadlet codified 2026-12-06 OPS-1929; was hand systemd unit)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=localhost/gesture-relay:latest
+ContainerName=gesture-relay
+PublishPort=100.123.163.11:8794:8794
+Environment=GESTURE_RELAY_HOST=0.0.0.0
+Environment=GESTURE_RELAY_PORT=8794
+HealthCmd=python3 /app/healthcheck.py
+HealthInterval=30s
+HealthRetries=5
+HealthStartPeriod=15s
+HealthTimeout=10s
+Exec=python3 relay.py
+WorkingDir=/app
+
+[Service]
+Restart=always
+RestartSec=10
+TimeoutStopSec=70
+Type=notify
+NotifyAccess=all
+
+[Install]
+WantedBy=default.target

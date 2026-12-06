@@ -1,0 +1,25 @@
+id: nesttools-audit-findings-consumer
+title: nesttools-audit findings consumer — benchmark artifacts reach no agent memory today
+column: backlog
+updated: 2026-12-06 18:34
+priority: medium
+spec: 'Gap found 2026-12-06: reports/ansible-benchmark/** is gitignored L0 evidence with ZERO consumers — no script
+  reads it back. Ansible findings only reach agents via (a) board_notify card comments (opt-in per playbook), (b)
+  config-drift-audit-style auto-cards on DRIFT-AUDIT verdict lines, (c) publish->wiki. nesttools-audit.yml emits
+  none of these — its findings sit on the controller until someone reads them.
+
+
+  Fix (parity-delta.py pattern): scripts/nesttools/audit-delta.py — diff consecutive nesttools-audit/<ts>/ runs,
+  post ONE deduped board-api /inbox note on meaningful transitions (host newly unreachable, backend route_ok flip,
+  agent config surface appeared/lost, utilization source gone stale>7d), severity=critical auto-files card. State
+  file signature-deduped. Wire as third exec line on the nesttools-efficiency-audit job (idc03? no — tony_dell where
+  artifacts live).
+
+
+  Done: consumer merged, job exec updated, first delta note verified on board.'
+note: AUD-1944 follow-up. Same pattern as nesttools-scorecard-delta-findings (KNB-1924).
+ref: AUD-2009
+comms:
+- at: 2026-12-06 18:34
+  from: devin
+  text: card captured via board-api
