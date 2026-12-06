@@ -1,7 +1,7 @@
 id: host-config-drift-audit-phase3
 title: 'host-config drift audit phase-3: shell rc, packages, ssh keys, firewall, cron — last unmanaged static surface'
 column: doing
-updated: 2026-12-06 13:59
+updated: 2026-12-06 14:40
 brief: 'Final coverage gap after catalog stack (home/fs/process/local-bin all done): host-local static config that
   no playbook or catalog owns.'
 priority: low
@@ -84,6 +84,13 @@ comms:
     CRON — actionable stragglers:
 
     - tony-dell: ''* * * * * ~/ch'
+- at: 2026-12-06 14:40
+  from: devin
+  text: 'CENSUS COMPLETE + CODEDIFY VERIFIED. Codified shell-rc (files/<host>/home-rc/ verbatim + *-base.yml drift
+    blocks, gated on *_base_apply): idc02 .bashrc; idc03 .bashrc; mn01 .bashrc/.profile/.zshrc(0664); tony-dell
+    .bashrc/.profile/.zshrc; tony-macbook .bashrc; tony-omen .profile/.zshrc(0664). con01 stock — nothing to codify.
+    Verified report-mode from tony-dell controller: all 6 playbooks shell rc: in sync, changed=0, 0 failed. FINDINGS
+    (report-only per spec): (1) SECURITY tony-omen ~/.bashrc has'
 action:
   type: dispatch
   status: running
