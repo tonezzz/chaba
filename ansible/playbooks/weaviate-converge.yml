@@ -70,6 +70,21 @@
       changed_when: true
       register: weaviate_legacy_moved
 
+    - name: Remove stale wants symlink pointing at the moved legacy unit
+      ansible.builtin.file:
+        path: '/home/tony/.config/systemd/user/default.target.wants/weaviate.service'
+        state: absent
+      when:
+        - weaviate_apply | bool
+        - weaviate_legacy_moved is changed
+      changed_when: true
+      # The old unit was enabled via a symlink into the unit file we just
+      # moved — it dangles otherwise. The quadlet's own [Install]
+      # WantedBy=default.target makes the generator emit the boot linkage
+      # under /run/user/*/systemd/generator/ (verified: list-dependencies
+      # default.target includes weaviate.service). Generated units cannot
+      # be `systemctl enable`d ("transient or generated") — start only.
+
     - name: Reload user systemd when quadlet changed or legacy unit moved
       ansible.builtin.command: systemctl --user daemon-reload
       environment:
@@ -77,8 +92,8 @@
       when: weaviate_quadlet.changed or weaviate_legacy_moved is changed
       changed_when: true
 
-    - name: Enable + start quadlet-generated weaviate.service
-      ansible.builtin.command: systemctl --user enable --now weaviate.service
+    - name: Start quadlet-generated weaviate.service
+      ansible.builtin.command: systemctl --user start weaviate.service
       environment:
         XDG_RUNTIME_DIR: '/run/user/{{ ansible_user_uid }}'
       when:
