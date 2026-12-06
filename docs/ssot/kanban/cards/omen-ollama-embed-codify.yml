@@ -1,0 +1,30 @@
+id: omen-ollama-embed-codify
+title: Codify omen ollama embed tuning — keepalive/warm/parallel drop-ins are hand-installed drift
+column: backlog
+updated: 2026-12-06 14:58
+brief: 'omen''s ollama.service is hand-managed: unit + 10-keepalive.conf (OLLAMA_KEEP_ALIVE=-1, pins bge-m3 405MB
+  VRAM) + 20-warm.conf (ExecStartPost warmup, cold load ~14s loses every 8s embed race) + OLLAMA_NUM_PARALLEL=2/MAX_LOADED_MODELS=2
+  + ~/.local/bin/ollama-warm-bge.sh — none declared in ansible/SSOT. Rebuild loses them and omen silently stops
+  contributing to the embed pool (the exact incident the comments document).'
+priority: high
+spec: 'Codify via ansible (ansible-first): (a) decide owning surface — extend tony-omen-services.yml or a small
+  ollama unit playbook; render the drop-ins from ansible/files/tony-omen/ templates so they are declared state;
+  (b) move ollama-warm-bge.sh into ansible/files/tony-omen/local-bin/ + declare in local-bin manifest/census; (c)
+  declare required models (bge-m3, nomic-embed-text) — idempotent ''ollama list || ollama pull'' task so rebuilds
+  restore them; (d) verify: systemctl --user cat shows drop-ins, embed call <500ms, /api/ps shows bge-m3 size_vram>0;
+  (e) declare-verify symmetry: update ssot.audit.hosts.yml/ssot.jobs.yml expected state in same change. Do NOT touch
+  OLLAMA_HOST binding without checking tailnet-only intent (currently 0.0.0.0:11434 — verify firewall/tailnet scoping
+  is deliberate).'
+action:
+  type: dispatch
+  status: queued
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-06 14:58
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-06 14:58
+  from: tony
+  text: card captured via board-api
+ref: MEM-1886
