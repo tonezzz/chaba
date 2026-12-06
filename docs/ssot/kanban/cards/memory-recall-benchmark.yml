@@ -1,7 +1,7 @@
 id: memory-recall-benchmark
 title: Memory recall efficiency benchmark (layered + distilled)
 column: backlog
-updated: 2026-12-06 10:33
+updated: 2026-12-06 10:58
 brief: 'Evidence harness for recall efficiency across Chaba L0-L3 + distilled notes: golden Q->pointer set, per-layer
   ablations, token/latency/stale metrics, weekly rollup feeding the repeat-asks register.'
 priority: medium
@@ -29,3 +29,16 @@ comms:
     contain the expected term; do not tune against results).
 
     3) Ablation: scripts/chaba/recall-ablation'
+- at: 2026-12-06 10:58
+  from: devin
+  text: 'Second pass 2026-12-06 (pushed):
+
+    - Golden set 8 -> 18 cases, with --validate-golden rot guard (18 cases, 0 problems).
+
+    - L2 ranker upgraded to BM25-lite + filename boost.
+
+    - NEW distilled arm D over the 925 draft notes (docs/ada-memory/inbox). Result: D hit 0.167 with 0.0 marginal
+    gain over L0 -> distilled notes do not help technical recall today (they are mostly personal/voice facts). Union
+    L0+L1+L2+D = 0.611.
+
+    - Capture loop closed: capture-event.py now mirrors handoff refs into the recall ledger'
