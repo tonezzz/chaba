@@ -4867,6 +4867,36 @@ def _lesson_mddb_delete(slug: str):
         return {"status": "failed", "reason": str(e)[:300]}
 
 
+def _lesson_publish_mirror(ev: dict, env: dict) -> dict:
+    """chaba-lessons mirror for kind=lesson events delivered through the
+    /publish wiki-education sink (WikiLessonSink.on_delivered). do_lesson
+    dual-writes already; this closes the gap for callers that publish
+    straight to Education: — wiki-lesson-migrate --apply and explicit
+    sinks=["wiki-education"] — which previously landed wiki pages with
+    NO mirror doc (card lessons-mddb-mirror-thin). ev is the sink's
+    post-merge event, so preserved meta rides along on sparse re-files.
+    The slug formula matches do_lesson/_lesson_from_wiki_page so the
+    doc upserts the same key the door would."""
+    meta = dict(ev.get("meta") or {})
+    topic = str(meta.get("topic") or ev.get("title") or "").strip()
+    if not topic:
+        raise ValueError("lesson mirror needs meta.topic or title")
+    slug = "lesson-" + hashlib.md5(
+        topic.lower().encode()).hexdigest()[:12]
+    wiki_title = str(meta.get("wiki_title") or "").strip() or \
+        pub.lesson_wiki_title(topic)
+    fmt = str(meta.get("format") or "html").strip().lower()
+    if fmt not in ("html", "wikitext"):
+        fmt = "html"
+    return _lesson_mddb_write(
+        slug, topic, str(meta.get("level") or "intro"),
+        str(meta.get("lesson_source") or meta.get("source")
+            or ev.get("source") or "chat"),
+        ev.get("body") or "", meta,
+        wiki_title=wiki_title,
+        url=_wiki_page_url(env, wiki_title), store="wiki", fmt=fmt)
+
+
 def _lesson_wiki_write(topic: str, level: str, source: str,
                        content: str, meta: dict, fmt: str = "html"):
     """Education: dual-write behind WIKI_EDUCATION_WRITE=dual in the wiki
@@ -5818,7 +5848,9 @@ def _pub_sinks(frm: str) -> dict:
                 template=wiki_env.get("WIKI_EDUCATION_TEMPLATE",
                                        "แม่แบบ:Education"),
                 namespace_prefix=wiki_env.get("WIKI_EDUCATION_PREFIX",
-                                              "Education:"))
+                                              "Education:"),
+                on_delivered=lambda ev: _lesson_publish_mirror(
+                    ev, wiki_env))
             sinks["wiki-reports"] = pub.WikiReportSink(
                 wiki_api, wiki_env["WIKI_USER"], wiki_env["WIKI_PASSWORD"],
                 template=wiki_env.get("WIKI_REPORT_TEMPLATE",
