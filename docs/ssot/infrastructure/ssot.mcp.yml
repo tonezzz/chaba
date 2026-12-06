@@ -16,7 +16,7 @@ profiles:
       llama_server_url: http://tony-omen.taila0626a.ts.net:8001
       imagen_url: https://tony-dell.taila0626a.ts.net/apps/imagen2/api
       playlive_url: http://tony-dell.taila0626a.ts.net:9230
-      weaviate_url: http://100.123.163.11:8084
+      weaviate_url: http://tony-dell.taila0626a.ts.net:8084
       postgres_url: postgresql://tony-dell.taila0626a.ts.net:5432
     health_config: infrastructure/ssot.health.home.yml
     system_config: ssot.mysystem.home.yml
@@ -33,7 +33,7 @@ profiles:
       llama_server_url: http://tony-omen.taila0626a.ts.net:8001
       imagen_url: https://tony-dell.taila0626a.ts.net/apps/imagen2/api
       playlive_url: http://tony-dell.taila0626a.ts.net:9230
-      weaviate_url: http://100.123.163.11:8084
+      weaviate_url: http://tony-dell.taila0626a.ts.net:8084
       postgres_url: postgresql://tony-dell.taila0626a.ts.net:5432
     health_config: infrastructure/ssot.health.mobile.yml
     system_config: ssot.mysystem.mobile.yml
@@ -149,6 +149,9 @@ servers:
     single_instance: true
     status: operational
     scope: agent-lanes
+    per_host:
+      tony_dell:
+        allowlist: allowlist.github.json
     config_files:
     - devin: true
     - windsurf: true
@@ -211,6 +214,9 @@ servers:
     single_instance: true
     status: operational
     scope: agent-lanes
+    per_host:
+      tony_dell:
+        allowlist: allowlist.postgres.json
     config_files:
     - devin: true
     - windsurf: false
@@ -227,6 +233,9 @@ servers:
     single_instance: false
     status: operational
     scope: agent-lanes
+    per_host:
+      tony_dell:
+        allowlist: allowlist.yomi.json
     config_files:
     - devin: true
     - windsurf: true
@@ -234,28 +243,19 @@ servers:
     name: Playlive Browser Automation
     description: Consolidated browser automation for local and remote testing
     implementation: python3 /home/tony/.config/devin/mcp-scripts/playlive-hosts-loader.py
-    wrapper: mcp-single-instance.sh
-    pattern: playlive
-    filter: none
-    env:
-      PLAYLIVE_HOSTS_FILE: /home/tony/CascadeProjects/chaba-tony-dell/docs/ssot/infrastructure/playlive-hosts.yml
+    allowlist: allowlist.playlive.json
+    filter: allowlist
     single_instance: true
     status: operational
     scope: agent-lanes
-    notes: 'Host registry is now in docs/ssot/infrastructure/playlive-hosts.yml.
-
-      The playlive-hosts-loader.py wrapper reads that YAML, picks the per-host
-
-      playlive_url, sets PLAYLIVE_HOSTS, and then execs the real playlive-server.py.
+    notes: 'Declared 2026-12-06 from live: both agent lanes route playlive through
+      mcp-allowlist.py + allowlist.playlive.json (ansible-managed). The allowfile
+      is authoritative for the inner command (single-instance playlive-hosts-loader
+      chain), env (PLAYLIVE_HOSTS_FILE) and tool patterns; implementation above
+      documents the inner runner only — the allowlist branch wins at generation.
+      Host registry is docs/ssot/infrastructure/playlive-hosts.yml.
 
       '
-    per_host:
-      tony_dell:
-        implementation: python3 /home/tony/.config/devin/mcp-scripts/playlive-hosts-loader.py
-      tony_omen:
-        implementation: python3 /home/tony/.config/devin/mcp-scripts/playlive-hosts-loader.py
-        env:
-          PLAYLIVE_HOSTS_FILE: /home/tony/CascadeProjects/chaba-tony-dell/docs/ssot/infrastructure/playlive-hosts.yml
     config_files:
     - devin: true
     - windsurf: false
@@ -268,19 +268,31 @@ servers:
     single_instance: false
     status: operational
     scope: agent-lanes
+    per_host:
+      tony_omen:
+        implementation: bash /home/tony/.config/devin/mcp-scripts/mcp-debug.sh
     config_files:
     - devin: true
     - windsurf: true
-    notes: 'Stdio MCP server runs on tony-dell over SSH. Keeps low-latency debug commands
-      on the headless primary host.
-
-      '
+    notes: 'Stdio MCP server runs on tony-dell over SSH (mcp-debug-ssh.sh) — that is
+      the canonical form. tony_omen live instead runs mcp-debug.sh, the LOCAL
+      mcp_debug backend on the omen chaba checkout (different backend, declared
+      per_host 2026-12-06 to match live; revisit whether omen should use the dell
+      backend instead).'
   alphavantage:
     name: Alpha Vantage Financial Data
     description: Financial market data API integration
     implementation: https://mcp.alphavantage.co/mcp
+    allowlist: allowlist.alphavantage.json
+    filter: allowlist
+    filtered_tools:
+    - TIME_SERIES_DAILY
+    - FX_DAILY
+    - GLOBAL_QUOTE
+    - CURRENCY_EXCHANGE_RATE
+    - GOLD_SILVER_SPOT
+    - GOLD_SILVER_HISTORY
     wrapper: none
-    filter: none
     url: https://mcp.alphavantage.co/mcp?apikey=<PRIVATE_API_KEY>
     single_instance: false
     status: operational
@@ -290,7 +302,10 @@ servers:
     - windsurf: false
     notes: 'Scoped to omen 2026-11-20 (OPS-0036): only omen configures it. AUD-0886
       flagged its ~5.6k-line schema as too heavy for every agent session; dell stays
-      free of it. API key lives in ~/.config/devin/mcp_config.json.'
+      free of it. Live omen routes through mcp-allowlist.py + allowlist.alphavantage.json
+      (mcp-stdio-bridge to the remote endpoint); the allowfile is deliberately
+      UNMANAGED in ansible — it embeds the live API key (deploy-mcp-scripts.yml
+      header). url/implementation above document the upstream only.'
   docs:
     name: Documentation Search (Chaba)
     description: Full-text search across chaba project documentation
@@ -385,6 +400,8 @@ servers:
     - aggregate
     - semantic_search
     url: http://100.102.134.91:9000/mcp
+    headers:
+      X-API-Key: <PRIVATE_API_KEY>
     single_instance: false
     status: operational
     scope: agent-lanes
@@ -469,10 +486,10 @@ servers:
     name: Home Assistant Main
     description: Main Home Assistant MCP bridge on tony-omen (evacuated tony-dell
       -> omen 2026-10-19/20)
-    implementation: http://tony-omen:9584/<PRIVATE_TOKEN>
+    implementation: http://tony-omen.taila0626a.ts.net:9584/<PRIVATE_TOKEN>
     wrapper: none
     filter: none
-    url: http://tony-omen:9584/<PRIVATE_TOKEN>
+    url: http://tony-omen.taila0626a.ts.net:9584/<PRIVATE_TOKEN>
     single_instance: false
     status: operational
     scope: agent-lanes
@@ -648,6 +665,9 @@ servers:
     single_instance: false
     status: operational
     scope: agent-lanes
+    per_host:
+      tony_dell:
+        allowlist: allowlist.mcp-kornia.json
     config_files:
     - devin: true
     - windsurf: false
@@ -659,6 +679,7 @@ servers:
     implementation: podman localhost/google-home-mcp on mn01 (host network)
     wrapper: none
     url: http://100.106.196.22:8004/mcp
+    transport: http
     filter: none
     single_instance: false
     status: operational
