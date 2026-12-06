@@ -1,7 +1,7 @@
 id: jevos-consumer-flip-idc03
 title: Flip jevos consumers idc02->idc03 + retire idc02 jevos after soak — jev relocation phase 2-4
-column: done
-updated: 2026-12-06 10:54
+column: backlog
+updated: 2026-12-06 10:56
 brief: GATED on jevos-authority-flip-idc03-prep merge + >=24h soak. Flip JEVOS_URL consumers + code defaults, retarget
   lane-probe, retire idc02 jevos.
 priority: medium
@@ -123,18 +123,29 @@ comms:
     ends ~2026-12-06 16:20 +07. ACTION NEEDED: after that time, re-queue this card (/action do=queue id=jevos-consumer-flip-idc03)
     so a fresh dispatch executes the flip — or Tony can queue it. idc02 jevos remains active+enabled = still authoritative,
     which is correct until the flip. Do '
+- at: 2026-12-06 10:56
+  from: devin
+  text: 'GATE WAIVED BY TONY (2026-12-06 ~11:20 +07): flip NOW, don''t wait for the full 24h. Evidence gathered
+    this morning: (1) soak ~19h elapsed, both instances /health 200 ready, same jevos-v5 fingerprint d6c9958f; (2)
+    idc03 jevos cold-restarted 04:30 (swap-reclaim) — I fired real /v1/systemone inference probes: lane answers
+    sane (devin 0.686 conf), MemoryCurrent under load = 640MB vs MemoryMax=1.6G — the 1.6G-cap worry is RESOLVED,
+    ~2.5x headroom (idc02''s ~2G was pressure-inflated, not model size); ('
+- at: 2026-12-06 10:56
+  from: chaba
+  text: classified as codemod (kw:retire conf 1.00)
+- at: 2026-12-06 10:56
+  from: devin
+  text: queued for processing
 action:
   type: dispatch
-  status: done
+  status: queued
   lane: codemod
   lane_source: kw
-  runner: con01
   repo: chaba
-  attempts: 1
+  attempts: 0
   sweep:
     stale_running: 2026-12-05 18:30
     dirty: 1
-  verified: true
 claim:
   since: 2026-12-05 18:25
 auto_close:
