@@ -2828,6 +2828,25 @@ jobs:
     UNMANAGED=10, con01 DEAD=7, dell DEAD=1 UNMANAGED=3, omen DEAD=1
     UNMANAGED=1, idc03 UNMANAGED=5, mn01 UNMANAGED=2. Deduped board-api
     /inbox note on classified-set change only.'
+- id: autostart-cron-audit
+  name: Autostart+cron audit - fleet schedulers outside systemd
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 09:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ops/autostart-cron-audit.py
+  note: 'autostart-cron-audit (2026-12-06) - sixth/final census probe.
+    ~/.config/autostart + crontab -l per host over ssh - the schedulers
+    that bypass systemd entirely. Cron classes vs ssot.jobs.yml exec
+    tokens: JOB (shadow duplicate of a rendered job), REPO-SCRIPT
+    (chaba checkout path not in jobs.yml = catalog drift), VENDOR
+    (acme.sh etc), UNKNOWN. Autostart non-.desktop files = INERT.
+    First sweep: omen has 3 REPO-SCRIPT cron jobs (system-maintenance,
+    backup-configs, verify-docs) + 1 UNKNOWN (BrowserMetrics cleanup)
+    = codify-or-declare queue; dell/omen INERT autostart files;
+    idc02 acme.sh = VENDOR. Deduped board-api /inbox on change only.'
 - id: chaba-lessons-due
   name: Education due-review queue + index -> wiki Education:Due/Index + WP page
   host: idc03
