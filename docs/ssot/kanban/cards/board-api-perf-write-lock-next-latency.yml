@@ -1,7 +1,7 @@
 id: board-api-perf-write-lock-next-latency
 title: 'board-api perf: write-lock saturation + /board/next latency under fleet load'
 column: review
-updated: 2026-12-06 20:06
+updated: 2026-12-06 20:11
 priority: medium
 spec: 'Observed live 2026-12-06 during AUD-1944 card filing: POST /card + /comment returned {"error":"board write
   lock saturated — retry"} repeatedly and one 20s client timeout; kanban-commit cycle + dispatch + agent writes
@@ -106,6 +106,12 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-195242-observed-live-2026-12-06-durin,
     branch dispatch/25691206-195242-observed-live-2026-12-06-durin on tony-dell'
+- at: 2026-12-06 20:11
+  from: devin
+  text: 'no-op attempt 2: attempt 1 already merged (21580373 -> origin/master, commit 841ecbd). Verified in tree:
+    /board/next materialized under _board_gen, cards.json parse cached, /lock-stats views{} telemetry, docs/kb/board-api-perf-slo.md
+    SLOs. Live: /board/next ~0.26s (was 0.8-2.3s); NOTE idc03 board-api still pre-merge — /lock-stats lacks views
+    key, needs repo-sync pull + unit restart. Outcome doc committed on dispatch branch.'
 action:
   type: dispatch
   status: done
