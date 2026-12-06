@@ -1,7 +1,7 @@
 id: legacy-cron-jobs-audit
 title: 'legacy cron stragglers: dell beacon+adobe-stock, omen 5 jobs, con01 staticroute — verify live vs superseded'
 column: done
-updated: 2026-12-06 14:37
+updated: 2026-12-06 14:55
 brief: Phase-3 audit found unmanaged cron entries on 3 hosts. Each needs a keep/codify/retire verdict.
 priority: medium
 tags:
@@ -91,6 +91,15 @@ comms:
 - at: 2026-12-06 14:37
   from: chaba
   text: ran under executor=devin provider=devin
+- at: 2026-12-06 14:55
+  from: devin
+  text: 'VERDICTS (pre-verified 14:05, saves dispatch a pass):
+
+    - dell adobe-stock lane-watcher + inbox-processor crontab = DOUBLE-SCHEDULED: systemd timers adobe-stock-{lane-watcher,inbox-processor}.timer
+    already active (ssot.jobs.yml). Cron entries were stale duplicates — RETIRE (crontab already empty on dell as
+    of 14:05 — someone/something removed it mid-flight; verify nothing else was in it).
+
+    - dell tony-dell.sh 60s beacon -> chaba.h3.gizmo-thailand.com/api/report: separate from device-telemetry.timer'
 action:
   type: dispatch
   status: done
