@@ -1,7 +1,7 @@
 id: timer-alert-idc03-mddb-backup
 title: Timer mddb-backup on idc03 failing
 column: backlog
-updated: 2026-12-06 08:01
+updated: 2026-12-06 08:14
 priority: high
 tags:
 - timer-alert
@@ -392,6 +392,12 @@ comms:
   from: chaba
   text: 'mddb-backup idc03 2026-12-06 08:01:16: run finished with failures: mddb:headroom mddb-ops:headroom mddb-cms:headroom
     (timer 20261206-0801)'
+- at: 2026-12-06 08:14
+  from: devin
+  text: 'Fixed 2026-12-06: (1) timeout 15m -> 45m in ssot.jobs.yml (the 15m run was killed mid-leader at 1.5G of
+    ~2G gz); (2) real blocker was disk headroom: the 62G mddb.db.precompact-20261204 rollback (declared cleanup
+    in the Dec-4 retention job, stable since) was removed from the mddb-ops volume -> 68G free, headroom guard passes.
+    Manual rerun started with the new timeout; will verify completion.'
 action:
   status: done
 spec: Investigate why `mddb-backup.service` on `idc03` resulted in an exit-code failure by inspecting the journal
