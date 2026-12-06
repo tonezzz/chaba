@@ -1,0 +1,63 @@
+title: board-api perf — /board/next materialization + cards.json parse cache + view telemetry
+subtitle: gen-keyed read cache invalidated by card-file signatures; SLO doc + sharding decision
+icon: gauge
+version: 1
+
+card: board-api-perf-write-lock-next-latency
+date: 2026-12-06
+dispatch: dispatch-wt-25691206-195242-observed-live-2026-12-06-durin
+ops: KNB-2010
+
+summary: |
+  Observed live 2026-12-06 during AUD-1944 card filing: POST /card +
+  /comment returned "board write lock saturated — retry" repeatedly
+  plus one 20s client timeout; GET /board/next answered 200 everywhere
+  but took 0.8-2.3s vs ~0.06s for 404 routes.
+
+  Write-side telemetry already existed (/lock-stats paths block —
+  wait/hold histograms, timeouts, in-flock load/save/card_path_ms phase
+  attribution, 120s hold watchdog with stack dump). Live snapshot at
+  filing time: /comment 31/422 timeouts, /card 11/148, /action 5/158 —
+  episodic saturation around the ~15-min kanban-commit cycle, not a
+  steady-state failure.
+
+  Read side had no cache: every /board/next re-parsed the ~5MB
+  cards.json AND re-scanned every card's text through
+  rank_next_cards, per call.
+
+changes: |
+  scripts/board/board-api.py:
+  - load_cards() caches the cards.json payload parse keyed on file
+    signature (mtime/ctime/ino/size) — one stat per call instead of a
+    ~5MB read+json.loads on every /cards and /board/* request.
+  - load_cards() now maintains _board_gen: a counter bumped whenever
+    the set of card-file signatures changes, whoever wrote them
+    (board-api flock, kanban-commit, merge-sweep, hand edits — the
+    signature diff sees all of them, no TTL, no coupling).
+  - GET /board/next caches rank_next_cards output under _board_gen;
+    response gains "cache": "hit"|"miss". First call after any card
+    write recomputes; repeat polls are load_cards-only.
+  - /lock-stats gains a "views" block (n/total_ms/max_ms + hit/miss
+    tags) so computed-view latency is measurable live.
+
+  docs/kb/board-api-perf-slo.md (new): SLO table (write wait p95 <2s,
+  write 503 rate <1%/day, hold p95 <1s, /board/next p95 <300ms hit /
+  <1.5s miss), where to measure, escalation triggers, and the
+  sharding/batching decision.
+
+decision: |
+  Spec item (c) — NO per-card lock sharding, NO write batching.
+  Rationale: /tmp/board-api.lock is shared with out-of-process writers
+  (kanban-commit.sh, git-safe-pull.sh, dispatch rails) that board-api
+  cannot shard; multi-card invariants (verify_action_write,
+  commit_async batching, queue ordering, on_exists) assume one
+  serialization point; holds are already minimized (commits post-lock)
+  and 503+retry_after is the designed backpressure every caller
+  retries. Contention is episodic. Revisit trigger: sustained >1 day
+  timeout rate >2% or wait p95 >5s → then a write-behind queue for
+  comms-only mutations (/comment, /inbox), not sharding.
+
+verify: |
+  curl -s https://idc03.taila0626a.ts.net:10000/lock-stats
+  curl -s 'https://idc03.taila0626a.ts.net:10000/board/next'  # "cache" field
+  python3 scripts/board/board-api.py --selftest

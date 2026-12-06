@@ -6073,16 +6073,66 @@ CARDS_MAX_LIMIT = 1000
 _card_read_cache = {}
 _card_read_lock = threading.Lock()
 
+# cards.json payload parse cache — the rendered dump is ~5MB; re-reading
+# + re-parsing it on every load_cards() call was a fixed ~100ms+ tax on
+# every /cards and /board/* request. Keyed on the file signature so any
+# renderer rewrite invalidates it (board-api-perf-write-lock-next-latency).
+_cards_json_cache = {"sig": None, "payload": {}}
+
+# Board generation — bumped by load_cards() whenever the set of card-file
+# signatures changes, regardless of which process wrote them (board-api,
+# kanban-commit, merge-sweep, hand edits). Read-side materializations
+# (e.g. /board/next) key their cache on this instead of wall-clock TTLs,
+# so external writers invalidate correctly with no coupling.
+_board_gen = 0
+_board_sig = {}
+
+# /board/next materialization — rank_next_cards scans every card's text
+# (~0.5-2s on a full board); the result only changes when the board does,
+# so cache it under _board_gen. Writes from ANY process bust it via the
+# signature diff in load_cards.
+_next_view = {"gen": None, "result": None}
+_next_view_mu = threading.Lock()
+
+# Read-side latency telemetry — /lock-stats already histograms the write
+# flock; this gives the same visibility for computed views so the
+# /board/next SLO (docs/kb/board-api-perf-slo.md) is checkable live.
+_view_stats = {}
+_view_stats_mu = threading.Lock()
+
+
+def _view_stat(path: str, ms: float, tag: str = "") -> None:
+    with _view_stats_mu:
+        st = _view_stats.setdefault(
+            path, {"n": 0, "total_ms": 0.0, "max_ms": 0.0})
+        st["n"] += 1
+        st["total_ms"] = round(st["total_ms"] + ms, 1)
+        st["max_ms"] = max(st["max_ms"], round(ms, 1))
+        if tag:
+            st[tag] = st.get(tag, 0) + 1
+
 
 def load_cards() -> dict:
     """Current canonical cards with legacy rendered board metadata.
     Unreadable canonical sources fail explicitly, never as stale/empty data."""
+    global _board_gen, _board_sig
     try:
-        payload = json.loads(CARDS_JSON.read_text()) or {}
-    except (OSError, ValueError):
-        payload = {}
-    if not isinstance(payload, dict):
-        payload = {}
+        jsig = (lambda s: (s.st_mtime_ns, s.st_ctime_ns,
+                           s.st_ino, s.st_size))(CARDS_JSON.stat())
+    except OSError:
+        jsig = None
+    if jsig is not None and _cards_json_cache["sig"] == jsig:
+        payload = _cards_json_cache["payload"]
+    else:
+        try:
+            payload = json.loads(CARDS_JSON.read_text()) or {}
+        except (OSError, ValueError):
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        if jsig is not None:
+            _cards_json_cache["sig"] = jsig
+            _cards_json_cache["payload"] = payload
     if not CARD_DIR.is_dir():
         raise OSError("canonical card directory missing")
     with _card_read_lock:
@@ -6101,6 +6151,10 @@ def load_cards() -> dict:
             cards.append(card)
         _card_read_cache.clear()
         _card_read_cache.update(current)
+        sig_now = {p: s for p, (s, _card) in current.items()}
+        if sig_now != _board_sig:
+            _board_sig = sig_now
+            _board_gen += 1
     return dict(payload, cards=cards)
 
 
@@ -6585,10 +6639,13 @@ class H(BaseHTTPRequestHandler):
         if path == "/lock-stats":
             with _lock_stats_mu:
                 snap = json.loads(json.dumps(_lock_stats))
+            with _view_stats_mu:
+                views = json.loads(json.dumps(_view_stats))
             return self._send(200, {
                 "ok": True,
                 "buckets_s": list(_LOCK_STAT_BUCKETS),
                 "paths": snap,
+                "views": views,
                 "held_now": _lock_holds_snapshot(),
                 "lock_hold_alert_s": LOCK_HOLD_ALERT_S})
         if path.startswith("/board/"):
@@ -6637,10 +6694,25 @@ class H(BaseHTTPRequestHandler):
                     "ok": True, "operation": "resolve",
                     "card": bv.safe_card(card)})
             if path == "/board/next":
-                ranked = bv.rank_next_cards(self._board_cards())
+                t_view = time.monotonic()
+                cards = self._board_cards()
+                gen = _board_gen
+                with _next_view_mu:
+                    hit = (_next_view["gen"] == gen
+                           and _next_view["result"] is not None)
+                    ranked = _next_view["result"] if hit else None
+                if ranked is None:
+                    ranked = bv.rank_next_cards(cards)
+                    with _next_view_mu:
+                        _next_view["gen"] = gen
+                        _next_view["result"] = ranked
+                _view_stat("/board/next",
+                           (time.monotonic() - t_view) * 1000,
+                           "hit" if hit else "miss")
                 return self._send(200, {
                     "ok": True, "operation": "next",
                     "cards": ranked,
+                    "cache": "hit" if hit else "miss",
                     "mutations_performed": []})
             if path == "/board/pick":
                 strategy = _q1(q, "strategy", "sweep").strip() or "sweep"
