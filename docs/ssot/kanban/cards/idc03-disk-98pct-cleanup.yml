@@ -1,0 +1,17 @@
+id: idc03-disk-98pct-cleanup
+title: idc03 / at 98% (7.3G free of 290G) — container storage + journal pressure
+column: backlog
+updated: 2026-12-06 11:36
+brief: '2026-12-06: df shows / 98% used, 7.3G avail. Contributes to fuse-overlayfs D-state wedges (litellm container
+  twice today) and general I/O pressure. Likely podman overlay growth + journal + mddb data.'
+priority: medium
+tags:
+- infra
+- idc03
+spec: Run podman system prune (stopped containers/dangling), journalctl --vacuum-size=500M, check mddb data dir
+  + backups rotation. Verify nothing important before prune.
+ref: SYS-1857
+comms:
+- at: 2026-12-06 11:36
+  from: tony
+  text: card captured via board-api

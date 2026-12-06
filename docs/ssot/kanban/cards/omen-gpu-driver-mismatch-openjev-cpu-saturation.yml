@@ -1,0 +1,21 @@
+id: omen-gpu-driver-mismatch-openjev-cpu-saturation
+title: 'tony-omen: NVML driver/library mismatch + CPU saturation degrading embed/chat upstreams'
+column: backlog
+updated: 2026-12-06 11:36
+brief: '2026-12-06: tony-omen load hit 14.8 — llama-server (hermes3:8b bench legs) at 420% CPU @ 2.8 t/s, two openjev
+  torch CPU servers (gemma-3-4b @128% since Dec01, gemma-3-1b @35%), nvidia-smi fails ''Driver/library version mismatch''
+  (NVML 595.112). Embed pool lost its best upstream -> idc03 embed queue backed up -> embed-probe flapped -> reindex
+  self-DoS -> litellm wedged. Two stale bench-edu-manage.py runs (SIGSTOPped, resumable) were the proximate CPU
+  hog.'
+priority: high
+tags:
+- infra
+- tony-omen
+spec: Fix GPU driver mismatch (reboot or driver reinstall — check pending kernel/driver update), decide whether
+  openjev CPU servers should be GPU-pinned or rate-limited, and give bench-edu-manage.py a concurrency cap. Stopped
+  bench PIDs 494904/547358 on omen (SIGSTOP — SIGCONT to resume).
+ref: SYS-1856
+comms:
+- at: 2026-12-06 11:36
+  from: tony
+  text: card captured via board-api
