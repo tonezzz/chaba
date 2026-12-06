@@ -1,7 +1,7 @@
 id: mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f
 title: 'mddb-ops compaction automation: growth-detect job + cadence decision + backup offload wiring'
 column: backlog
-updated: 2026-12-06 19:34
+updated: 2026-12-06 19:35
 priority: high
 spec: 'CONTEXT (2026-12-06): mddb-ops bbolt DB compacted twice in 3 days (Dec-4: 62G->5.8G; today: 30G->3.5G via
   mddb-ops-maintenance.yml compact lane). Post-compact metrics: write tx rate UNCHANGED at ~168 tx/s — compaction
@@ -63,6 +63,13 @@ comms:
 - at: 2026-12-06 19:34
   from: tony
   text: queued for processing
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.64 > 1.5)'
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
 action:
   type: dispatch
   status: queued
