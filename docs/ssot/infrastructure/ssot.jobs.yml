@@ -3550,6 +3550,7 @@ jobs:
   exec:
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-scorecard.py run
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-scorecard.py publish
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-delta.py
   note: 'Card nesttools-parity-bench (BEN-1894) — weekly cadence was declared
     "on-demand + weekly timer candidate" in ssot.reports.yml#nesttools-parity;
     this entry closes that loop. Deterministic — no LLM. Probes live lane
@@ -3557,11 +3558,22 @@ jobs:
     bridges, devin mcp_config.json per host, antigravity agy), renders
     reports/nesttools-parity/<date>.{json,md} (gitignored — the wiki page is
     the durable surface), then upserts Reports:NestTools-Parity via board-api
-    /publish sinks=[wiki-reports,board]. First run 2026-12-06: devin 100%
-    effective, ada-voice 90.1%, ada-ocb 92.9%, guest 100%, antigravity 0%.
-    Runner needs ssh reach to lane hosts + remote secrets reads — verify the
-    first scheduled run lands before trusting the timer. Declare only —
-    install the unit with render-jobs.py --host idc03 --install after review.'
+    /publish sinks=[wiki-reports,board]. Third exec line is the delta
+    consumer (card nesttools-scorecard-delta-findings): parity-delta.py
+    diffs the two newest <date>.json artifacts and posts ONE deduped
+    board-api /inbox note (signature state ~/var/chaba/
+    nesttools-parity-delta.json, podman-census-audit pattern) only on
+    meaningful transitions — lane coverage drop >=5pp, parity pass->fail,
+    new policy_bypass/drift verdicts (BEN-1923 contract: bypass verdicts
+    must be distinct from plain fail to page as critical), lane going
+    dark. severity=critical (policy bypass, all-lanes-dark) also auto-files
+    a backlog card via /card with a deterministic id. Producer boundary:
+    reads artifacts only, never writes triage state. First run 2026-12-06:
+    devin 100% effective, ada-voice 90.1%, ada-ocb 92.9%, guest 100%,
+    antigravity 0%. Runner needs ssh reach to lane hosts + remote secrets
+    reads — verify the first scheduled run lands before trusting the
+    timer. Declare only — install the unit with render-jobs.py --host
+    idc03 --install after review.'
 - id: chaba-pytest-suite
   name: chaba full pytest suite (nightly)
   host: tony_omen
