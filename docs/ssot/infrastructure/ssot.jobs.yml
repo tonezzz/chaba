@@ -502,6 +502,41 @@ jobs:
     line to ~/.local/state/jev/lane-probe.jsonl. JEVOS_URL unset on purpose — probe uses dispatch_repos.JEVOS,
     the same default the idc02 runner-agent classifies with. Exits nonzero when every case errors (dead jevos
     = visible failure, not silent success). Corpus rebuild: scripts/jev/lane-corpus-build.py.'
+- id: jev-lane-probe
+  name: Jev lane-classify probe — hourly jevos accuracy/drift vs labeled corpus (runs on idc03, targets idc03:8017)
+  host: idc03
+  dispatch: systemd
+  on_calendar: hourly
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/jev/lane-classify-probe.py --emit-mddb --stats-out
+    %h/.local/state/jev/lane-probe.jsonl
+  condition_path: '%h/CascadeProjects/chaba/scripts/jev/lane-classify-probe.py'
+  env:
+    MDDB_BASE_URL: http://100.102.134.91:11023/v1
+    JEVOS_URL: http://100.102.134.91:8017
+  note: 'idc03 variant (2026-12-06) — idc03 runs its own jevos.service
+    (:8017, verified active); probe replays the same labeled corpus against
+    the local endpoint. JEVOS_URL set explicitly (unlike idc02 which relies
+    on dispatch_repos.JEVOS default) so the probe cannot silently drift to
+    a remote jevos if defaults change. Codified from the live unit that was
+    rendered-but-uncataloged — timer-catalog-audit UNKNOWN.'
+- id: litellm-liveliness-guard
+  name: LiteLLM liveliness probe every 5min (TEMPORARY — OPS-1809)
+  host: idc03
+  dispatch: systemd
+  every: 5m
+  timeout: 2m
+  exec: '%h/.local/bin/litellm-liveliness-guard.sh'
+  note: 'TEMPORARY overnight stopgap (card OPS-1809, installed 2026-12-05,
+    codified 2026-12-06): probes /health/liveliness every 5min, restarts
+    litellm.service after 2 consecutive failures, max 8 restarts/day.
+    Exists because the 2026-12-04 gateway wedge (accept-queue full, health
+    dead ~40min) produced no alert. REMOVE when the permanent watchdog
+    decision lands: delete this entry + render-jobs --install to drop the
+    units, or systemctl --user disable --now litellm-liveliness-guard.timer
+    for a manual stop.'
 - id: doc-mirror
   name: Hourly doc-archive -> HA www mirror (runs on con01 since 2026-10-22)
   host: con01
