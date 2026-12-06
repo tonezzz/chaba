@@ -1,7 +1,7 @@
 id: dispatch-runner-liveness-stale-run-1-log-b5d53c
 title: dispatch-runner liveness — stale-run.1.log does not mean dead runner
 column: doing
-updated: 2026-12-06 19:59
+updated: 2026-12-06 20:03
 priority: medium
 tags:
 - dispatch
@@ -54,6 +54,10 @@ comms:
     the Jev stagnation gate: loop-gate.state_from_taskdir heartbeat_age_s read taskdir artifact mtimes only, so
     a quiet-but-alive runner (run.1.log silent 16:01-16:58 during stage 5) could feed a stale heartbeat to the judge
     and eat a HALT SIGTERM. Fix: heartbeat now folds in fre'
+- at: 2026-12-06 20:03
+  from: chaba
+  text: 'merge-sweep: devin-task-25691206-195326-context-2026-12-06-agent-decla no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -62,5 +66,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-06 20:03
 claim:
   since: 2026-12-06 19:52
