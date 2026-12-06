@@ -234,9 +234,10 @@ def main():
     (DATA / "morning_brief.md").write_text(md)
     BRIEFS.mkdir(exist_ok=True)
     (BRIEFS / f"{last_date}.md").write_text(md)
-    (DATA / "brief_lesson.html").write_text(render_html(snap, bias, reasons))
+    wt = render_wikitext(snap, bias, reasons)
+    (DATA / "brief_lesson.wikitext").write_text(wt)
     print(f"snapshot -> data/tech_snapshot.json, morning_brief.md "
-          f"({last_date}), brief_lesson.html | bias={bias}")
+          f"({last_date}), brief_lesson.wikitext | bias={bias}")
     return 0
 
 
@@ -327,66 +328,73 @@ def render_md(s, bias, reasons):
     return "\n".join(L)
 
 
-def render_html(s, bias, reasons):
-    """Compact HTML for the Education lesson body."""
+def render_wikitext(s, bias, reasons):
+    """Wikitext for the Education page — filed via lesson-add --format
+    wikitext (stores verbatim; the html->wikitext converter flattens
+    pipe tables into run-on text)."""
     p = s["position"]
-    out = [f"<h3>Gold morning brief — {s['date']}</h3>",
-           f"<p><b>Bias: {bias}</b> — {'; '.join(reasons)}</p>",
-           "<h4>Price</h4><ul>",
-           f"<li>XAU/USD <b>${s['xau_usd']:,.2f}</b> | USD/THB "
-           f"{s['usd_thb']:.2f}</li>",
-           f"<li>96.5% baht-gold spot: <b>฿{p['spot_thb_per_bg']:,.0f}/BG</b>"
-           f" (${p['spot_usd_per_bg']:,.2f}/BG) | GATA floor "
-           f"฿{p['assoc_floor_thb']:,.0f} ({p['spot_vs_floor_pct']:+.1f}%)</li>",
-           "</ul><h4>Technicals</h4><table border='1' "
-           "style='border-collapse:collapse'>",
-           "<tr><th>indicator</th><th>value</th><th>read</th></tr>"]
+    L = [f"=== Gold morning brief — {s['date']} ===", "",
+         f"'''Bias: {bias}''' — {'; '.join(reasons)}", "",
+         "=== Price ===", "",
+         f"* XAU/USD '''${s['xau_usd']:,.2f}''' | USD/THB "
+         f"{s['usd_thb']:.2f} ({s['thb_asof']})",
+         f"* 96.5% baht-gold spot: '''฿{p['spot_thb_per_bg']:,.0f}/BG''' "
+         f"(${p['spot_usd_per_bg']:,.2f}/BG) | GATA floor "
+         f"฿{p['assoc_floor_thb']:,.0f} ({p['spot_vs_floor_pct']:+.1f}%)",
+         "", "=== Technicals ===", "",
+         '{| class="wikitable" style="font-size:0.9em"',
+         "! indicator !! value !! read"]
     for n in (20, 50, 100, 200):
         d = s["sma_dist_pct"][f"vs_sma{n}"]
-        out.append(f"<tr><td>vs SMA{n}</td><td>{d:+.1f}%</td>"
-                   f"<td>{'above' if d > 0 else 'below'}</td></tr>")
+        L.append(f"|-\n| vs SMA{n} || {d:+.1f}% || "
+                 f"{'above' if d > 0 else 'below'}")
     r14 = s["rsi14"]
-    out += [
-        f"<tr><td>RSI14</td><td>{r14}</td><td>"
-        f"{'oversold' if r14 < 30 else 'overbought' if r14 > 70 else 'neutral'}</td></tr>",
-        f"<tr><td>MACD hist</td><td>{s['macd']['hist']}</td><td>"
-        f"{'positive' if s['macd']['hist'] > 0 else 'negative'}</td></tr>",
-        f"<tr><td>Bollinger %B</td><td>{s['bollinger_pctB']}</td><td>"
-        f"{'upper half' if s['bollinger_pctB'] > 0.5 else 'lower half'}</td></tr>",
-        f"<tr><td>52w position</td><td>{s['range_52w']['pos_pct']}%</td>"
-        f"<td>${s['range_52w']['low']:,.0f}–${s['range_52w']['high']:,.0f}</td></tr>",
-        f"<tr><td>ann. vol (20d)</td><td>{s['vol20_ann_pct']}%</td><td>"
-        f"{'high' if s['vol20_ann_pct'] > 20 else 'normal' if s['vol20_ann_pct'] > 12 else 'low'}</td></tr>",
-        f"<tr><td>returns</td><td colspan='2'>5d {s['returns']['5d']:+.1f}% / "
-        f"20d {s['returns']['20d']:+.1f}% / 120d {s['returns']['120d']:+.1f}%</td></tr>",
-        "</table>",
-        f"<h4>Regime</h4><p>{s['regime'].get('state', '?')} "
-        "<i>(trend rule)</i></p>"]
+    L += [
+        f"|-\n| RSI14 || {r14} || "
+        f"{'oversold' if r14 < 30 else 'overbought' if r14 > 70 else 'neutral'}",
+        f"|-\n| MACD hist || {s['macd']['hist']} || "
+        f"{'positive' if s['macd']['hist'] > 0 else 'negative'}",
+        f"|-\n| Bollinger %B || {s['bollinger_pctB']} || "
+        f"{'upper half' if s['bollinger_pctB'] > 0.5 else 'lower half'}",
+        f"|-\n| 52w position || {s['range_52w']['pos_pct']}% || "
+        f"${s['range_52w']['low']:,.0f}–${s['range_52w']['high']:,.0f}",
+        f"|-\n| ann. vol (20d) || {s['vol20_ann_pct']}% || "
+        f"{'high' if s['vol20_ann_pct'] > 20 else 'normal' if s['vol20_ann_pct'] > 12 else 'low'}",
+        f"|-\n| returns || colspan=\"2\" | 5d {s['returns']['5d']:+.1f}% / "
+        f"20d {s['returns']['20d']:+.1f}% / 120d {s['returns']['120d']:+.1f}%",
+        "|}", "",
+        "=== Regime ===", "",
+        f"{s['regime'].get('state', '?')} ''(trend rule: close vs SMA200 "
+        "+ SMA50>SMA200)''", ""]
     hmm_probs = s["regime"].get("hmm_probs") or {}
     if hmm_probs:
-        out.append("<p><i>HMM (experimental): "
-                   f"{s['regime'].get('hmm_state', '?')} — " +
-                   ", ".join(f"{k} {v:.0%}" for k, v in hmm_probs.items())
-                   + "</i></p>")
-    out.append("<h4>Macro (FRED)</h4><ul>")
+        L.append("''HMM (experimental, returns+vol): "
+                 f"{s['regime'].get('hmm_state', '?')} — " +
+                 ", ".join(f"{k} {v:.0%}" for k, v in hmm_probs.items()) + "''")
+        L.append("")
+    L += ["=== Macro (FRED) ===", ""]
     for k, v in s["macro"].items():
-        out.append(f"<li>{k}: {v['value']}% ({v['date']}), "
-                   f"20d {v['chg20d_bp']:+.0f}bp</li>")
-    out.append("</ul><h4>Model + position</h4><ul>")
-    out.append(f"<li>THB→XAU lab last-30 acc: "
-               f"{(s['model'].get('last30_acc') or 0) * 100:.1f}% "
-               f"(gate &gt;60%)</li>")
-    out.append(f"<li>News sentiment: {s['sentiment'].get('score', 'n/a')} "
-               f"({s['sentiment'].get('date', '')})</li>")
-    out.append(f"<li>~{p['bg_held']:.0f} BG held; recent-3 P&amp;L @ spot: "
-               f"<b>${p['recent3_pnl_spot_usd']:+,.0f}</b> "
-               f"(฿{p['recent3_pnl_spot_thb']:+,.0f})</li>")
-    out.append(f"<li>Spot {p['spot_vs_floor_pct']:+.1f}% vs GATA buy-back "
-               f"floor — check YLG in-app S-quote before selling</li></ul>")
-    out.append("<p><i>Auto-generated by experiments/gold-thb-usd-causality/"
-               "tech_snapshot.py — research surface, not financial advice."
-               "</i></p>")
-    return "\n".join(out)
+        L.append(f"* {k}: {v['value']}% ({v['date']}), "
+                 f"20d {v['chg20d_bp']:+.0f}bp")
+    L += ["", "''real10y = gold's key headwind; rising = bearish''", "",
+          "=== Model + position ===", "",
+          f"* THB→XAU lab last-30 acc: "
+          f"{(s['model'].get('last30_acc') or 0) * 100:.1f}% "
+          f"(gate &gt;60%)",
+          f"* News sentiment: {s['sentiment'].get('score', 'n/a')} "
+          f"({s['sentiment'].get('date', '')})",
+          f"* ~{p['bg_held']:.0f} BG held; recent-3 P&amp;L @ spot: "
+          f"'''${p['recent3_pnl_spot_usd']:+,.0f}''' "
+          f"(฿{p['recent3_pnl_spot_thb']:+,.0f})",
+          f"* Spot {p['spot_vs_floor_pct']:+.1f}% vs GATA buy-back floor — "
+          "check YLG in-app S-quote before selling", "",
+          "''Auto-generated by experiments/gold-thb-usd-causality/"
+          "tech_snapshot.py — research surface, not financial advice."
+          " Related: [[Education:Gold-Technical-Indicators-Field-Guide]], "
+          "[[Education:Gold-Macro-Drivers-FRED]], "
+          "[[Education:Gold-Lab-THB-Causality-How-To-Read]], "
+          "[[Education:Thai-Gold-Baht-Weight-965-Pricing]]''"]
+    return "\n".join(L)
 
 
 if __name__ == "__main__":
