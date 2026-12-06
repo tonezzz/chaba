@@ -2505,6 +2505,23 @@ jobs:
   exec: '%h/.local/share/ada-scenario-runner/scenario-suite-run.sh tools'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-3) — prod lane,
     paid-allow sentinel gate fails CLOSED (BEN-0573).'
+- id: quadlet-catalog-audit
+  name: Quadlet catalog audit - fleet .container files vs stacks/ canonicals
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 08:30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ops/quadlet-catalog-audit.py
+  note: 'quadlet-catalog (2026-12-06) - sibling of timer-catalog-audit:
+    every live ~/.config/containers/systemd/*.container classified
+    MATCH / DRIFT / UNKNOWN against canonical resolution
+    stacks/<host>/<svc>/ -> stacks/services/<svc>/ -> ansible/files/<host>/.
+    Codified 2026-12-06: 11 live-only quadlets into stacks/ batch-1,
+    12 canonicals synced to live + 11 per-host dirs batch-2; first
+    full sweep 48/48 MATCH. Deduped board-api /inbox note on UNKNOWN
+    set change only.'
 - id: chaba-lessons-due
   name: Education due-review queue + index -> wiki Education:Due/Index + WP page
   host: idc03
