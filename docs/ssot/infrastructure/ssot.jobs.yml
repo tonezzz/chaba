@@ -1046,6 +1046,45 @@ jobs:
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/retry-storm-watch.py --checks cpu,logs
   note: 'card ops-retry-storm-detection — container checks only; MDDB
     queue leg runs on idc03 where the leader lives.'
+- id: embed-upstream-watch
+  name: Embed-pool per-upstream watch (wins flatline / slow / dead-while-reachable -> inbox)
+  host: idc03
+  dispatch: systemd
+  every: 15min
+  persistent: true
+  timeout: 2m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/embed-upstream-watch.py
+  env:
+    EMBED_SHIM_HEALTH_URL: http://100.102.134.91:11436/health
+  note: 'card embed-upstream-health-watch (MEM-1887) — per-PRIMARY-upstream
+    probe of embed-pool-shim /health: wins==0 over the sample window
+    (traffic-floored), last_ms > 3x primary median, dead==true while the
+    host still accepts TCP (ollama up but embeds failing = GPU/driver
+    regression signature, OPS-1882 class). Deferred overflow legs are
+    excluded by design. Findings -> deduped board-api /inbox 12h per
+    condition, never Telegram; exit 0 on completed check (OPS-0581).
+    State ~/.local/state/embed-upstream-watch.json. All thresholds env-
+    tunable (EMBED_WATCH_*) for MEM-1881 capacity work. Trail doc
+    docs/ssot/jobs/monitoring/2026-12-06-embed-upstream-health-watch.yml.'
+- id: nvidia-driver-drift
+  name: NVIDIA driver drift check (kernel module vs userspace + reboot-required -> inbox)
+  host: tony_omen
+  dispatch: systemd
+  every: 30min
+  persistent: true
+  timeout: 2m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nvidia-driver-drift.py
+  note: 'card embed-upstream-health-watch (MEM-1887) — OPS-1882 class:
+    userspace nvidia 595.112 vs loaded kernel module 595.99 silently
+    killed NVML for days while CUDA kept working. Compares
+    /proc/driver/nvidia/version module vs modal dpkg userspace version,
+    flags userspace split (partial upgrade), module-not-loaded, and
+    /var/run/reboot-required pending with nvidia/kernel packages.
+    nvidia-smi probe is detail-only (its NVML error is quoted into the
+    alert). Findings -> deduped board-api /inbox 24h per condition;
+    exit 0 on completed check. Fleet-safe: exits silently on hosts with
+    no nvidia driver. State ~/.local/state/nvidia-driver-drift.json.
+    Trail doc docs/ssot/jobs/monitoring/2026-12-06-embed-upstream-health-watch.yml.'
 - id: job-health-sweep
   name: Declared-job health sweep (journal consecutive-failures + dead timers -> board card)
   host: con01
@@ -5491,40 +5530,6 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/search/findings-sync.sh
   condition_path: '%h/CascadeProjects/chaba/scripts/search/findings-sync.sh'
   note: 'OPS-1843 phase C — see macbook entry.'
-- id: embed-upstream-watch
-  name: Embed pool upstream health watch — 15min degrade detector (MEM-1887)
-  host: idc03
-  dispatch: systemd
-  every: 15m
-  timeout: 2m
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-upstream-watch.py
-  condition_path: '%h/CascadeProjects/chaba/scripts/embed/embed-upstream-watch.py'
-  env:
-    EMBED_POOL_HEALTH_URL: http://100.102.134.91:11436/health
-  note: 'MEM-1887 — closes the silent-degradation loop behind the 2026-12-06
-    embed starvation: omen GPU driver mismatch ran unnoticed for days while
-    queues pinned at crit. Polls the pool shim /health; exits 2 when a PRIMARY
-    upstream is dead, has consec>=30 fails, or last_ms>8000 (healthy omen GPU
-    ~300ms, saturated idc02 was 12.8s). Defer-tier (kk-mac) excluded by design.
-    Nonzero exit feeds the existing timer-alert -> card pipeline — no new
-    alerting code. Tunables: EMBED_WATCH_SLOW_MS / _CONSEC_FAILS /
-    _TIMEOUT_S / _HEALTH_URL. Verified live 2026-12-06: correctly FAILs on
-    idc02 last_ms=12810 while omen wins at ~300ms.'
-- id: nvidia-driver-drift
-  name: NVIDIA kernel-vs-userspace driver drift check — hourly (MEM-1887)
-  host: tony_omen
-  dispatch: systemd
-  every: 1h
-  persistent: true
-  timeout: 2m
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/audit/nvidia-driver-drift.py
-  condition_path: '%h/CascadeProjects/chaba/scripts/audit/nvidia-driver-drift.py'
-  note: 'MEM-1887 — the exact failure that killed omen GPU embedding: userspace
-    libs upgraded to 595.112.07 while kernel module stayed 595.99.02; NVML
-    refused, ollama silently ran CPU-only for days. Compares
-    /proc/driver/nvidia/version module version vs nvidia-smi driver_version;
-    exits 2 on mismatch or NVML failure. No-ops (rc 0) on non-GPU hosts.
-    Verified live on omen 2026-12-06 post-reboot: kernel=userspace=595.112.07.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
