@@ -5491,25 +5491,43 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/search/findings-sync.sh
   condition_path: '%h/CascadeProjects/chaba/scripts/search/findings-sync.sh'
   note: 'OPS-1843 phase C — see macbook entry.'
-embed_pool:
-  ssot: docs/ssot/infrastructure/ssot.embed-pool.yml
-  note: 'embed-pool-shim.service (idc03 :11436 — the single funnel for ALL
-    mddb embed traffic) is NOT a jobs.yml entry: it is a persistent service,
-    not a scheduled job. Its upstream membership (EMBED_POOL_UPSTREAMS /
-    EMBED_POOL_DEFER_UPSTREAMS) is declared in ssot.embed-pool.yml and
-    rendered by scripts/embed-pool-render.py -> drop-in
-    zzzzzz-embed-pool-ssot.conf via ansible/playbooks/embed-pool-converge.yml
-    (card embed-pool-control-plane, 2026-12-06). Phase 2 adds per-host
-    capacity producers (embed_ready + load/core + queue_depth) so the shim
-    weights/races by capacity; Phase 3 dynamic join/leave. Consumers that
-    embed through the pool: mddb leader :11023, mddb-embed :11028 (idc02),
-    mddb-cms :11027 — vector-stats queue depth on those is the consumer
-    proof surface.'
+- id: embed-upstream-watch
+  name: Embed pool upstream health watch — 15min degrade detector (MEM-1887)
+  host: idc03
+  dispatch: systemd
+  every: 15m
+  timeout: 2m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-upstream-watch.py
+  condition_path: '%h/CascadeProjects/chaba/scripts/embed/embed-upstream-watch.py'
+  env:
+    EMBED_POOL_HEALTH_URL: http://100.102.134.91:11436/health
+  note: 'MEM-1887 — closes the silent-degradation loop behind the 2026-12-06
+    embed starvation: omen GPU driver mismatch ran unnoticed for days while
+    queues pinned at crit. Polls the pool shim /health; exits 2 when a PRIMARY
+    upstream is dead, has consec>=30 fails, or last_ms>8000 (healthy omen GPU
+    ~300ms, saturated idc02 was 12.8s). Defer-tier (kk-mac) excluded by design.
+    Nonzero exit feeds the existing timer-alert -> card pipeline — no new
+    alerting code. Tunables: EMBED_WATCH_SLOW_MS / _CONSEC_FAILS /
+    _TIMEOUT_S / _HEALTH_URL. Verified live 2026-12-06: correctly FAILs on
+    idc02 last_ms=12810 while omen wins at ~300ms.'
+- id: nvidia-driver-drift
+  name: NVIDIA kernel-vs-userspace driver drift check — hourly (MEM-1887)
+  host: tony_omen
+  dispatch: systemd
+  every: 1h
+  persistent: true
+  timeout: 2m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/audit/nvidia-driver-drift.py
+  condition_path: '%h/CascadeProjects/chaba/scripts/audit/nvidia-driver-drift.py'
+  note: 'MEM-1887 — the exact failure that killed omen GPU embedding: userspace
+    libs upgraded to 595.112.07 while kernel module stayed 595.99.02; NVML
+    refused, ollama silently ran CPU-only for days. Compares
+    /proc/driver/nvidia/version module version vs nvidia-smi driver_version;
+    exits 2 on mismatch or NVML failure. No-ops (rc 0) on non-GPU hosts.
+    Verified live on omen 2026-12-06 post-reboot: kernel=userspace=595.112.07.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
-- scripts/embed-pool-render.py
-- ansible/playbooks/embed-pool-converge.yml
 - systemd/generated/
 - docs/ssot/infrastructure/ssot.night-jobs.tony-dell.yml
 - docs/ssot/infrastructure/ssot.night-jobs.tony-omen.yml
