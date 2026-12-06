@@ -1,6 +1,6 @@
 id: queue-lane-envelope-devin-fallback
 title: 'queue-time: auto-pin executor=devin when lane_envelope cannot stage'
-column: doing
+column: done
 updated: 2026-12-06 13:00
 brief: free_lane cards with no stageable action.lane_envelope sit held indefinitely (lane_envelope_plan returns
   None for non-chaba repos, host/subject pins, disabled profiles, bad task_class, mutation intent). ~56 historical
@@ -13,7 +13,7 @@ spec: 'In dispatch_repos.lane_envelope_plan / board-api queue path: when a dispa
   but action.lane_envelope is not staged''.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
@@ -22,6 +22,7 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-06 13:00
+  verified: true
 comms:
 - at: 2026-12-06 11:59
   from: chaba
@@ -75,6 +76,20 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261206-122629-in-dispatch-repos-lane-envelop no longer active on tony-omen but
     card still says running — sweeping its branch'
+- at: 2026-12-06 13:00
+  from: chaba
+  text: 'merge-sweep: merged 8f735d4e (dispatch/20261206-122629-in-dispatch-repos-lane-envelop from tony-omen) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-122629-in-dispatch-repos-lane-envelop.md)
+    — auto-closed'
+- at: 2026-12-06 13:00
+  from: local
+  text: 'pub milestone: card verified: queue-lane-envelope-devin-fallback on idc03 — merged 8f735d4e (dispatch/20261206-122629-in-dispatch-repos-lane-envelop
+    from tony-omen) -> origin/master — verified — a — merged 8f735d4e (dispatch/20261206-122629-in-dispatch-repos-lane-envelop
+    from tony-omen) -> origin/master — verified — auto-closed [evt-9244974c6040d7b4]'
 ref: OPS-1864
 claim:
   since: 2026-12-06 12:25
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 13:00
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-122629-in-dispatch-repos-lane-envelop.md
