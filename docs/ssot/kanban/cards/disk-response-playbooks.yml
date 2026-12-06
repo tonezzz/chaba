@@ -1,0 +1,25 @@
+id: disk-response-playbooks
+title: Disk-response ansible lane — dig report + gated archive-offload + cache-class handlers
+column: backlog
+updated: 2026-12-06 18:49
+priority: high
+tags:
+- ansible
+- disk
+- capacity
+spec: 'Today''s manual disk-crisis loop (dig -> classify active/stale -> reclaim or archive -> verify -> card) ran
+  4x across omen/idc02/con01/dell. Existing ansible covers detect (disk-headroom.yml, disk-trend-watch.py -> disk-auto
+  cards) and safe-cache fix (disk-remediate.yml: uv/pip/journal only). GAPS to codify: (A) disk-dig.yml READ-ONLY
+  whale-hunt playbook — per-host top-dir du + live-process cross-ref + mtime -> reports/disk-dig/<host>.json; automates
+  the manual diagnosis, dispatchable per-host. (B) archive-offload.yml APPROVAL-GATED — encode the verified frigate/tier2
+  pattern: rclone copy -> rclone check (0-diff gate) -> delete source; requires -e offload_apply=true + -e offload_card=<id>
+  + --limit; NEVER deletes without check pass; gdrive remote presence preflight. (C) cache-class handlers beyond
+  rebuildable-caches: Chrome Service Worker CacheStorage sweep (HA PWA 21G lesson 2026-12-06 — cache regrows, needs
+  cap or sweep), devin sessions.db prune only when db not in use (fuser gate; VACUUM needs headroom), root-owned
+  dirs -> escalate-to-Tony path not silent fail. DONE WHEN: disk-auto card -> responder runs disk-dig for diagnosis,
+  disk-remediate for caches, archive-offload for archival candidates — three commands instead of manual ssh+du sessions.'
+ref: OPS-2013
+comms:
+- at: 2026-12-06 18:49
+  from: tony
+  text: card captured via board-api
