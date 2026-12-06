@@ -3548,7 +3548,7 @@ jobs:
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba'
   exec:
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-scorecard.py run
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-scorecard.py run --auto-card
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/parity-scorecard.py publish
   note: 'Card nesttools-parity-bench (BEN-1894) — weekly cadence was declared
     "on-demand + weekly timer candidate" in ssot.reports.yml#nesttools-parity;
@@ -3557,7 +3557,12 @@ jobs:
     bridges, devin mcp_config.json per host, antigravity agy), renders
     reports/nesttools-parity/<date>.{json,md} (gitignored — the wiki page is
     the durable surface), then upserts Reports:NestTools-Parity via board-api
-    /publish sinks=[wiki-reports,board]. First run 2026-12-06: devin 100%
+    /publish sinks=[wiki-reports,board]. Policy conformance (card
+    nesttools-policy-conformance-fixtures, 2026-12-06): fixtures cover
+    every confirmed/owner_only/mixed catalog row; gate-expect failures
+    are POLICY BYPASS verdicts auto-carded via --auto-card (one
+    nesttools-bypass-<row> card per row, recurrence = comment). First run
+    2026-12-06: devin 100%
     effective, ada-voice 90.1%, ada-ocb 92.9%, guest 100%, antigravity 0%.
     Runner needs ssh reach to lane hosts + remote secrets reads — verify the
     first scheduled run lands before trusting the timer. Declare only —

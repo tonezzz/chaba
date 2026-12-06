@@ -44,7 +44,7 @@ vocab:
     read: callable without confirmation
     confirmed: requires confirmed=true (voice confirm gate or two-call/native-menu gate) or a selection/handoff token
     owner_only: owner-tier only — denied outright to non-owner identities
-    mixed: provider rows — per-tool policy inside the server
+    mixed: policy varies inside the surface — provider rows carry per-tool policy inside the server; tool rows carry a conditional gate (per-action or per-entity scope, e.g. ha.control_entity danger-scoped confirm)
   secondary: mirrors tools.d manifest secondary_allowed — whether an identified non-owner (secondary) voice/session may call it. Absent = not
     applicable to that lane.
   transport:
@@ -603,7 +603,7 @@ tools:
   kind: tool
   sig: entity_id,on,action,source,confirmed,confirm_token
   req: entity_id
-  policy: confirmed
+  policy: mixed
   secondary: false
   backend: ha
   transport: native-decl
@@ -616,7 +616,16 @@ tools:
     ada-dev: control_entity
     ada-voice-guest: control_entity
   source: ada-voice:backend/realtime_provider.py
-  notes: CONTROL_TOOLS; guest allow keeps light/media verbs only
+  notes: >-
+    CONTROL_TOOLS; guest allow keeps light/media verbs only.
+    2026-12-06 (nesttools-policy-conformance-fixtures): relabeled
+    confirmed -> mixed — _check_control_allowed requires
+    confirmed=true/confirm_token ONLY for entities the memory safety map
+    marks 'dangerous' (object_id-prefix inheritance included); ordinary
+    actuations pass under entity ACL + rate limits. Verified live: no
+    dangerous entity exists on tony-ha, so the confirm branch is real
+    but rarely exercised. Was `confirmed` — the blanket label was the
+    drift the parity fixtures were built to catch.
 - name: ha.search
   kind: tool
   sig: query,kind,limit,hours
