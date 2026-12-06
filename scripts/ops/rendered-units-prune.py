@@ -61,8 +61,9 @@ def main():
         if args.dry_run:
             print(f"would remove {p.name}")
             continue
-        # stop timer/service first so nothing fires mid-delete
-        subprocess.run(["systemctl", "--user", "stop", p.stem],
+        # stop by full unit name — p.stem would resolve foo.timer to
+        # foo.service and leave the timer active (learned OPS-1938 run)
+        subprocess.run(["systemctl", "--user", "stop", p.name],
                        capture_output=True, timeout=30)
         try:
             p.unlink()
@@ -80,6 +81,25 @@ def main():
 
     if removed and not args.dry_run:
         subprocess.run(["systemctl", "--user", "daemon-reload"],
+                       capture_output=True, timeout=30)
+        # units deleted while active stay loaded until stopped — sweep
+        # any loaded unit whose fragment path no longer exists
+        out = subprocess.run(
+            ["systemctl", "--user", "list-units", "--type=timer",
+             "--type=service", "--all", "--no-legend"],
+            capture_output=True, text=True, timeout=60).stdout
+        import re
+        for m in set(re.findall(r"[^\s]+\.(?:timer|service)", out)):
+            fp = subprocess.run(
+                ["systemctl", "--user", "show", m, "-p", "FragmentPath",
+                 "--value"],
+                capture_output=True, text=True, timeout=15).stdout.strip()
+            if fp and not Path(fp).exists():
+                subprocess.run(["systemctl", "--user", "stop", m],
+                               capture_output=True, timeout=30)
+        subprocess.run(["systemctl", "--user", "daemon-reload"],
+                       capture_output=True, timeout=30)
+        subprocess.run(["systemctl", "--user", "reset-failed"],
                        capture_output=True, timeout=30)
 
     print(f"rendered-units-prune[{args.host_key}]: expected={len(expected)} "
