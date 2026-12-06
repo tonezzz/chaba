@@ -1,0 +1,17 @@
+id: embed-pool-capacity-aware-racing
+title: Embed pool Phase 2 — capacity producers + capacity-weighted racing
+column: backlog
+updated: 2026-12-06 14:55
+priority: medium
+spec: 'Phase 2 of embed-pool-control-plane (MEM-1881), after Phase 1 landed (ssot.embed-pool.yml + embed-pool-render.py
+  + embed-pool-converge.yml). (a) Per-host capacity producers reusing the nest-mgr/kk_mac_capacity_producer pattern,
+  publishing embed_ready + load/core + queue_depth for every enabled host in ssot.embed-pool.yml. (b) embed-pool-shim
+  weights/races by published capacity instead of pure first-200-wins (e.g. skip or deprioritize saturated upstreams;
+  keep dead-cooldown as the hard floor). (c) Consumer proof unchanged: /v1/vector-stats depth trending down on mddb
+  leader :11023 + mddb-embed :11028 (idc02). Phase 3 (dynamic join/leave) is a further follow-up — do not fold it
+  in here.'
+ref: MEM-1883
+comms:
+- at: 2026-12-06 14:55
+  from: devin
+  text: card captured via board-api
