@@ -1,0 +1,68 @@
+id: mddb-21914-fleet-rollout
+title: mddb fleet upgrade 2.18.10-merge -> 2.19.14-merge — staged rollout (Tony GO 2026-12-06)
+column: backlog
+updated: 2026-12-06 14:56
+brief: 'TONY APPROVED GO 2026-12-06 (supersedes manual placeholder mddb-upgrade-21914-rollout). Eval verdict: GO
+  staged for replication/stability wins. Full plan in docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md — follow
+  it exactly. This is a fleet-wide prod DB upgrade; work in stages, verify each bank before proceeding, stop and
+  card on any anomaly.'
+priority: high
+tags:
+- mddb
+- upgrade
+- fleet
+- prod-change
+- approved
+spec: 'APPROVED BY TONY 2026-12-06. Execute the staged rollout in docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md:
+
+
+  PRE-REQ: rebuild localhost/mddb:2.19.14-merge on tony-dell from mddb-fork rebased onto upstream v2.19.14; drop
+  blrotate + lsn-persist fork patches (upstream GO-050 covers both); KEEP MDDB_VECTOR_ALGORITHMS allowlist + embed
+  breaker/fail-fast (verify vs new embed queue park-instead-of-drop semantics — saturating writes must park, not
+  drop); run fork test suite; podman save|ssh podman load per host. Keep 2.18.10-merge images on every host = instant
+  rollback.
+
+
+  BEFORE STARTING: grep chaba scripts + ada-voice for searches of possibly-empty collections (2.19.14 returns 404
+  on missing collection, was 200-empty — audit probes/scripts that may rely on empty-200). Confirm MDDB_REPLICATION_SECRET
+  present on leader side env.
+
+
+  STAGE ORDER (blast radius ascending; replication followers BEFORE leader):
+
+  1. cms :11027 (canary — small DB, no replication): /v1/health version=2.19.14, /v1/stats sane+countsPending, write
+  probe <2s, delete probe on throwaway collection, embed round-trip, confirm cms writers unaffected by 404 change.
+
+  2. ops :11026 (~3.1G post-compaction): same probes + write latency vs ~40-56ms baseline; confirm MDDB_FREELIST_SYNC
+  honored; watch first daily restart + tonight''s backup compatibility.
+
+  3. idc02 embed :11028: embed-lane probe critical — queue-park regression test.
+
+  4. Replication followers (con01 standby, idc02 follower if active): upgrade+restart BEFORE leader; verify /v1/replication/status
+  healthy, lag_ms real-time, batched apply keeping up.
+
+  5. Leader :11023 (12.9G) LAST — CLEAN stop only (unclean = full-snapshot resync fleet-wide). Post-checks: followers
+  resume tail not snapshot, replication lag ~0, binlog .meta sidecar created, AcknowledgeLSN auth accepted.
+
+
+  PER-BANK: take /v1/backup (listable via GET /v1/backups in 2.19.x) before first 2.19.x start. Rollback per bank
+  = repin quadlet Image=2.18.10-merge + daemon-reload + restart.
+
+
+  DONE WHEN: all 5 banks on 2.19.14-merge verified healthy (probes above), replication lag ~0, embed lane green,
+  evidence comments per stage. If any stage fails: roll back that bank, comment evidence, stop — do not proceed
+  to next stage.'
+action:
+  type: dispatch
+  repo: chaba
+  lane: free_lane
+  status: queued
+  executor: devin
+comms:
+- at: 2026-12-06 14:56
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-06 14:56
+  from: tony
+  text: card captured via board-api
+ref: MEM-1884
