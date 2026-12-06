@@ -1,7 +1,7 @@
 id: mddb-ops-compaction-cadence
 title: mddb-ops scheduled compaction cadence — bbolt file never shrinks on delete, regrew 5.8G->30G in 2 days
 column: doing
-updated: 2026-12-06 12:25
+updated: 2026-12-06 12:28
 brief: 'Declare and deploy a recurring mddb-ops compaction job so the bbolt file stops growing unboundedly. Retention
   bounds doc count and daily restart clears RSS/freelist pressure, but ONLY -compact-db reclaims bytes. Ops DB regrew
   5.8G->~30G in ~2 days post-Dec-4 compaction; idc03 /home is at 92%/24G free. Compaction lane already exists and
@@ -91,5 +91,11 @@ comms:
     never shrink on delete — retention stops growth; byte recla; runbook docs/kb/mddb-user-guide-usage.md: Edit
     SSOT configuration — vim /home/to; bbolt compaction wins are transient without maxRevisions: cms db regrew 2.4G→22G;
     [lesson-audit-scheduled] [polish-pass] polish pass DONE (disp'
+- at: 2026-12-06 12:28
+  from: devin
+  text: 'picked up. Plan: extend existing mddb-ops-maintenance.yml compact lane with skip-with-reason gates + probe/df/rollback-retention
+    post-checks; declare mddb-ops-compact job in ssot.jobs.yml on tony_dell (Sun 06:30 +07, ansible controller);
+    render units; verified manual run; deploy timer to dell. Note: DB already compacted today 11:39 (30G->3.77G),
+    31G precompact rollback present; drain still running (~52k keys left) so first gate run will exercise skip path.'
 claim:
   since: 2026-12-06 12:24
