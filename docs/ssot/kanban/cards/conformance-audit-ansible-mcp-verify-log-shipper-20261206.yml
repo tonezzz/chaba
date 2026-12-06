@@ -1,0 +1,28 @@
+id: conformance-audit-ansible-mcp-verify-log-shipper-20261206
+title: 'Conformance findings: audit-mcp-verify macos drift + audit-log-shipper env-value echo'
+column: backlog
+updated: 2026-12-06 21:33
+spec: 'From conformance sweep card conformance-sweep-20261206 (verdicts in docs/reports/conformance/verdicts/ansible-playbooks-audit-{mcp-verify,log-shipper}-yml.json):
+
+
+  1) ansible/playbooks/audit-mcp-verify.yml play 1 targets all:!disabled which INCLUDES the macos group (kk-mac,
+  member device, ssh_enabled:false, often offline). Unreachable -> summary unreachable -> counted in mcp_alert_hosts
+  -> board_notify=true files false drift on ansible-mcp-verify-alert. Every sibling audit uses all:!macos:!disabled.
+  Fix: change hosts pattern or add offline_ok carve-out.
+
+
+  2) Same file localhost play hardcodes the 3 canonical HA MCP URLs incl. private_ tokens inline; ssot.home-assistant.mcp.yml
+  is the declared authority — source from SSOT instead of duplicating.
+
+
+  3) ansible/playbooks/audit-log-shipper.yml embedded probe echoes live+expected env VALUES into findings (k mis-routed:
+  live=.. expected=..). Currently only non-secret MDDB URLs and reports are gitignored, but any future secret env
+  var on a shipper job would be written verbatim into the artifact — violates the no-secret-values-in-artifacts
+  gate. Fix: compare presence/hash or key-name-only.'
+action:
+  type: manual
+ref: AUD-2031
+comms:
+- at: 2026-12-06 21:33
+  from: devin
+  text: card captured via board-api

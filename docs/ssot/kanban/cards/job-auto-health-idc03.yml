@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-06 22:26
+updated: 2026-12-06 23:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -746,5 +746,18 @@ comms:
     — journal: 128 attempt(s), 117 success(es), consec-fail=11 — last error: ''conmon 423851c8c18f645a7eb8 <nwarn>:
     Failed to open cgroups file: /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/user.slice/libpod-423851c8c18f645a'''
   req: jhs-idc03-yomi-update-active-new-e0
+- at: 2026-12-06 23:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — consecutive-failures:5
+    — journal: 122 attempt(s), 111 success(es), consec-fail=5 — last error: ''runner-fleet-health: 8 hosts failing,
+    0 ok, 0 cards auto-closed, 0 queued cards unsatisfiable (8 hosts)'''
+  req: jhs-idc03-kanban-sync-new-e4
+- at: 2026-12-06 23:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: served-checkout-watchdog (Served-checkout divergence watchdog
+    (idc03 writer health)) — consecutive-failures:3 — journal: 31 attempt(s), 27 success(es), consec-fail=3 — last
+    error: ''alert suppressed (dedupe): 35755 dirty/untracked paths (threshold 50) — writer churn is normally single
+    digits.'''
+  req: jhs-idc03-served-checkout-watchdog-new-e0
 action:
   status: done
