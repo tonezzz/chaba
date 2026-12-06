@@ -15,6 +15,16 @@
 # .service files are never copied). The 99-cpu-priority.conf drop-ins are
 # owned by systemd-governance.yml and intentionally not duplicated here.
 #
+# 2026-12-06 (card omen-ollama-embed-codify): ollama.service.d drop-ins
+# codified — 10-keepalive.conf (OLLAMA_KEEP_ALIVE=-1 embed pin),
+# 20-warm.conf (ExecStartPost -> ~/.local/bin/ollama-warm-bge.sh, script
+# itself deployed by tony-omen-base.yml), models-path.conf
+# (OLLAMA_MODELS=/data/ollama-models). All three were hand-installed
+# drift; a rebuild lost them and omen silently dropped out of the embed
+# pool. 60-chaba-ollama-tune.conf stays owned by ollama-tune.yml — this
+# playbook manages ONLY the three files listed in omen_user_dropins and
+# never touches the rest of the .d/ dir.
+#
 # Default run is a read-only report (check mode safe). Converge needs:
 #   ansible-playbook playbooks/tony-omen-user-services.yml --limit tony-omen \
 #     -e tony_omen_user_services_apply=true
@@ -36,6 +46,17 @@
     omen_user_containers_src: "{{ playbook_dir }}/../files/tony-omen/containers"
     omen_user_unit_dest: /home/tony/.config/systemd/user
     omen_user_container_dest: /home/tony/.config/containers/systemd
+    omen_user_dropin_dest: /home/tony/.config/systemd/user/ollama.service.d
+    # ollama.service.d drop-ins owned by THIS playbook (verbatim codify of
+    # the 2026-11-24 hand installs, card omen-ollama-embed-codify).
+    # 60-chaba-ollama-tune.conf = ollama-tune.yml; 99-cpu-priority.conf =
+    # systemd-governance.yml — both intentionally absent here.
+    omen_user_dropin_src: >-
+      {{ playbook_dir }}/../files/tony-omen/user-units/ollama.service.d
+    omen_user_dropins:
+      - 10-keepalive.conf
+      - 20-warm.conf
+      - models-path.conf
     omen_user_unit_files:
       - ollama.service
       - gpu-llama-worker.service
@@ -102,6 +123,28 @@
       register: omen_unit_copies
       tags: [units]
 
+    - name: Ensure ollama.service.d drop-in directory exists
+      ansible.builtin.file:
+        path: "{{ omen_user_dropin_dest }}"
+        state: directory
+        owner: tony
+        group: tony
+        mode: "0755"
+      tags: [dropins]
+
+    - name: Install ollama.service.d drop-ins
+      ansible.builtin.copy:
+        src: "{{ omen_user_dropin_src }}/{{ item }}"
+        dest: "{{ omen_user_dropin_dest }}/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      loop: "{{ omen_user_dropins }}"
+      loop_control:
+        label: "{{ item }}"
+      register: omen_dropin_copies
+      tags: [dropins]
+
     - name: Install podman quadlets
       ansible.builtin.copy:
         src: "{{ omen_user_containers_src }}/{{ item }}"
@@ -118,9 +161,11 @@
       changed_when: >-
         (omen_unit_copies.results | default([]) | selectattr('changed')
          | list | length > 0) or
+        (omen_dropin_copies.results | default([]) | selectattr('changed')
+         | list | length > 0) or
         (omen_container_copies.results | default([]) | selectattr('changed')
          | list | length > 0)
-      tags: [units, containers]
+      tags: [units, containers, dropins]
 
     - name: Enable user units (apply only — never restart)
       ansible.builtin.command: >-
@@ -146,4 +191,24 @@
       ansible.builtin.debug:
         msg: "{{ item.item }}: {{ item.stdout_lines | default([]) | join('') }}"
       loop: "{{ omen_unit_state.results | default([]) }}"
+      tags: [report]
+
+    - name: Stat codified ollama.service.d drop-ins (read-only)
+      ansible.builtin.stat:
+        path: "{{ omen_user_dropin_dest }}/{{ item }}"
+      loop: "{{ omen_user_dropins }}"
+      loop_control:
+        label: "{{ item }}"
+      register: omen_dropin_stat
+      changed_when: false
+      tags: [report]
+
+    - name: Report drop-in presence
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.item }} ->
+          {{ 'present' if item.stat.exists else 'MISSING (embed pin/warm path at risk)' }}
+      loop: "{{ omen_dropin_stat.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item }}"
       tags: [report]

@@ -986,7 +986,21 @@ hosts:
           OpenAI-compatible API verified on tailnet 100.75.102.88:11434/v1/models
           (200, 2026-11-30). Old omen-llamacpp provider targeted 127.0.0.1:8780,
           now open-jev/YOLO — llama.cpp/qwen3-coder lane retired; local LLM
-          management is via ollama.service and the omen-ollama health check."}
+          management is via ollama.service and the omen-ollama health check.
+          ollama.service.d drop-in ownership (2026-12-06, card
+          omen-ollama-embed-codify): 10-keepalive.conf (KEEP_ALIVE=-1 embed
+          pin) + 20-warm.conf (ExecStartPost warm bge-m3) + models-path.conf
+          (OLLAMA_MODELS=/data/ollama-models) are codified verbatim in
+          ansible/files/tony-omen/user-units/ollama.service.d/ and deployed
+          by playbooks/tony-omen-user-services.yml; warm script
+          ~/.local/bin/ollama-warm-bge.sh codified in
+          ansible/files/tony-omen/local-bin/ via tony-omen-base.yml;
+          60-chaba-ollama-tune.conf owned by ollama-tune.yml;
+          99-cpu-priority.conf owned by systemd-governance.yml.
+          OLLAMA_HOST=0.0.0.0:11434 is deliberate — ufw INPUT DROP scopes
+          it tailnet-only in practice (LAN 192.168.2.86/192.168.0.100
+          :11434 unreachable from tony-dell 2026-12-06; LiteLLM leg uses
+          tailnet IP). Do not tighten the bind."}
       - {name: open-jev.service, type: service, scope: user}
       - {name: open-jev-student.service, type: service, scope: user}
       - {name: playlived.service, type: service, scope: user}

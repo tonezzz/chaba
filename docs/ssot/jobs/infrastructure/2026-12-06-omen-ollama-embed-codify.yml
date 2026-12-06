@@ -1,0 +1,120 @@
+id: jobs/infrastructure/2026-12-06-omen-ollama-embed-codify
+title: omen ollama embed tuning codified — drop-ins + warm script + model catalog declared
+card: omen-ollama-embed-codify
+ref: MEM-1886
+date: 2026-12-06
+host: con01 (ansible controller), tony-omen (target — read-only verify, no apply)
+session: devin-dispatch 20261206-150011-codify-via-ansible-ansible-fir
+status: implemented — merges with this dispatch branch
+
+summary: >-
+  tony-omen's ollama.service was hand-managed drift: the embed-lane
+  drop-ins and warm script that keep omen contributing to the embed pool
+  existed only on the host — a rebuild would silently drop omen from
+  embed rotation (the exact 2026-11-29 OPS-1521 incident class). All of
+  it is now declared ansible state, byte-identical to live.
+
+findings:
+  live_state: >-
+    ~/.config/systemd/user/ollama.service.d/ held FIVE drop-ins:
+    10-keepalive.conf + 20-warm.conf + models-path.conf (hand-installed
+    2026-11-24, undocumented), 60-chaba-ollama-tune.conf (already managed
+    by playbooks/ollama-tune.yml — NUM_PARALLEL=2, KEEP_ALIVE=-1,
+    MAX_LOADED_MODELS=2, FLASH_ATTENTION=1, KV_CACHE_TYPE=q8_0) and
+    99-cpu-priority.conf (systemd-governance.yml). models-path.conf
+    (OLLAMA_MODELS=/data/ollama-models) was NOT in the card brief but is
+    the same drift class — without it a rebuild points ollama at an empty
+    ~/.ollama/models and the whole catalog silently re-pulls ~14GB to the
+    wrong path. Codified it too.
+  warm_script: >-
+    ~/.local/bin/ollama-warm-bge.sh (1841B, sha256 35e7508b…) — waits for
+    the API, POSTs /api/embed to preload bge-m3, always exits 0 so a stuck
+    warm can't restart-loop ollama.service. ExecStartPost target of
+    20-warm.conf.
+  ollama_host_binding: >-
+    OLLAMA_HOST=0.0.0.0:11434 verified deliberate — ufw is active with
+    DEFAULT_INPUT_POLICY=DROP; from tony-dell (same LAN, 192.168.2.67)
+    both omen LAN IPs (192.168.2.86, 192.168.0.100) :11434 time out,
+    while tailnet consumers (idc03 embed-pool-shim, LiteLLM leg
+    100.75.102.88:11434) connect fine. 0.0.0.0 bind + ufw = tailnet-only
+    in practice. Bind NOT touched; note recorded on the audit.hosts.yml
+    ollama.service entry.
+  models: >-
+    bge-m3:latest + nomic-embed-text:latest were ALREADY declared in
+    docs/ssot/infrastructure/ssot.ollama-models.yml under tony-omen and
+    enforced by playbooks/ollama-models.yml (ollama_managed group) —
+    idempotent /api/tags diff -> /api/pull for missing declared models.
+    Verified live: live=8 declared=8 missing=[] extras=[] drift=no. The
+    card's "ollama list || ollama pull" requirement is satisfied by this
+    declared catalog path; no new task needed.
+
+decision: >-
+  Owning surface = playbooks/tony-omen-user-services.yml (the playbook
+  that already owns the user-unit layer incl. ollama.service itself) —
+  NOT tony-omen-services.yml (system units + crontab) and NOT a new
+  playbook. Drop-ins live at
+  ansible/files/tony-omen/user-units/ollama.service.d/ mirroring the
+  systemd layout; the play copies ONLY the three listed files so the
+  ollama-tune.yml and systemd-governance.yml drop-ins in the same .d/
+  dir are untouched. Deploy tasks are ungated like the unit copies
+  (converge-check CONVERGES auto-apply handles the trivial 0664->0644
+  mode tighten on live); enablement stays apply-gated. Warm script went
+  to ansible/files/tony-omen/local-bin/ + omen_userbin_scripts in
+  tony-omen-base.yml — the established local-bin census codify pattern
+  (census auto-classifies it ansible-files via the basename scan).
+
+artifacts:
+  - ansible/files/tony-omen/user-units/ollama.service.d/{10-keepalive,20-warm,models-path}.conf
+    — verbatim scp copies, sha256-verified identical to live.
+  - ansible/files/tony-omen/local-bin/ollama-warm-bge.sh — verbatim,
+    mode 0755 (deploy task sets 0755).
+  - ansible/playbooks/tony-omen-user-services.yml — omen_user_dropins
+    var, drop-in dir ensure + copy tasks (tag dropins), daemon-reload
+    changed_when extended, read-only stat/presence report.
+  - ansible/playbooks/tony-omen-base.yml — ollama-warm-bge.sh added to
+    omen_userbin_scripts + header note.
+  - docs/ssot/infrastructure/ssot.audit.hosts.yml — tony-omen
+    ollama.service note now records the full drop-in ownership map +
+    the OLLAMA_HOST tailnet-only verdict.
+
+verify:
+  ansible_check_diff: >-
+    scripts/ansible-run.sh playbooks/tony-omen-user-services.yml
+    --limit tony-omen --check --diff -> ok=8 changed=1 unreachable=0
+    failed=0. Only delta: drop-in file mode 0664->0644 (content
+    byte-identical; live files were hand-created with umask 002).
+    Auto-applies via converge-check CONVERGES.
+  ansible_check_diff_base: >-
+    scripts/ansible-run.sh playbooks/tony-omen-base.yml --limit tony-omen
+    --check --diff -> ok=16 changed=0 failed=0 (apply-gated tasks skip
+    under --check; ollama-warm-bge.sh present in the deploy list).
+    Pre-existing unrelated drift=yes: 1 junk .bak file in
+    runner-agent.service.d (not this card's scope).
+  model_catalog: >-
+    scripts/ansible-run.sh playbooks/ollama-models.yml --limit tony-omen
+    -> "live=8 declared=8 missing=[] extras=[]", DRIFT-AUDIT drift=no.
+  live_proof: >-
+    systemctl --user cat ollama.service shows all five drop-ins;
+    POST /api/embed bge-m3 = 200 in 0.413s (<500ms); /api/ps shows
+    bge-m3:latest size_vram=664000265 (>0, resident); ollama 0.40.3.
+
+rollback: >-
+  Repo-side: revert this commit. Host-side (if ever applied): delete
+  the three drop-ins + ~/.local/bin/ollama-warm-bge.sh, then
+  systemctl --user daemon-reload. KEEP_ALIVE=-1 is also set by
+  60-chaba-ollama-tune.conf so the embed pin survives drop-in removal;
+  removing 20-warm.conf only loses the ExecStartPost preload.
+
+lessons:
+  - ansible connects to inventory ansible_host (tailnet IP), not the
+    ssh-config alias — con01's known_hosts had 'tony-omen' but not
+    100.75.102.88, so ansible failed host-key verification until the IP
+    keys were appended (verified identical to the alias entries first).
+  - Verbatim codify (no 'Managed by' header) keeps --check --diff at
+    zero content delta; managed headers belong on generated content.
+  - systemd drop-in dirs accumulate files owned by DIFFERENT playbooks
+    (ollama-tune, systemd-governance, this one) — copy tasks must name
+    files, never sync the whole .d/ directory.
+  - ufw INPUT DROP made omen's 0.0.0.0:11434 tailnet-only in practice —
+    verify reachability from a LAN peer before assuming a wildcard bind
+    is exposed.
