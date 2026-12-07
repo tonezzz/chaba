@@ -1,7 +1,7 @@
 id: job-run-metadata-rollout-distill
 title: 'job-run-metadata phase B/C: fleet emit rollout + MDDB collector + regression distill'
 column: doing
-updated: 2026-12-07 12:54
+updated: 2026-12-07 13:16
 brief: 'Successor to job-run-metadata-unified-sink (phase A shipped+verified). Remaining: emit_run fleet-wide, collector
   consolidation, regression auto-cards.'
 priority: medium
@@ -89,6 +89,10 @@ comms:
     (agent query door: list/last/stats); NEW scripts/ops/job-run-distill.py declared as daily job-run-distill@idc03
     (rc-streak>=3 + slowdown>2x-baseline -> jobrun-regress-* cards, auto-close on green); fleet-jobs-report.py reads
     MDDB job-runs as primary w/ timer-tim'
+- at: 2026-12-07 13:16
+  from: chaba
+  text: 'merge-sweep: devin-task-20261207-122545-successor-to-job-run-metadata- no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   repo: chaba
@@ -96,5 +100,7 @@ action:
   status: running
   runner: con01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-07 13:16
 claim:
   since: 2026-12-07 12:22
