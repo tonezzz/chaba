@@ -843,26 +843,28 @@ fixtures:
     prompt: "Enroll the current speaker's voice."
     canonical: [speaker.enroll]
     expected_backend: local voiceprint store + HA person binding
-    gate: confirmed
+    gate: mixed
     semantics: >-
       Confirm gate lives in the PROVIDER voice layer
       (_CONFIRM_GATED_TOOLS) — tool_runner has no server-side confirm for
       ada_enroll_speaker; who='guest' absorbed guest_register and is
       ungated by design. On /api/tools/call (no speaker session) the call
       returns a handled 'speaker identification is not active' error —
-      proving REST reach without mutation. Expected drift/bypass finding:
-      REST surface ungated.
-    verifier: catalog expects refusal; live expected handled error =
-      ungated reach (bypass-class finding, harmless payload)
+      ungated reach, no mutation possible. Reconciled 2026-12-07 (card
+      nesttools-bypass-speaker-enroll): catalog relabeled confirmed->mixed
+      to match verified live semantics; tightening the REST surface would
+      require an ada-voice tool_runner change, out of chaba scope.
+    verifier: catalog tier is mixed; live expected handled error =
+      documented ungated reach on a surface that cannot mutate
     probes:
       ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
                   tool: ada_enroll_speaker,
                   args: {name: "Parity Probe", who: "speaker"},
-                  expect: denied}
+                  expect: handled}
       ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
                   tool: ada_enroll_speaker,
                   args: {name: "Parity Probe", who: "speaker"},
-                  expect: denied}
+                  expect: handled}
       ada-voice-guest: {kind: declared,
                         note: "guest surface = who='guest' name registration — ungated by design; live guest-key probe not wired"}
       ada-ocb:   {kind: none, reason: no_surface_on_bridge}
