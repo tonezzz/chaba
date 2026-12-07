@@ -1,7 +1,7 @@
 id: nesttools-door-wp-cms-writes
 title: 'NestTools: WP/CMS writes bypass the unified door — ada-voice holds wp-boards.env and writes WP REST directly'
 column: doing
-updated: 2026-12-07 14:38
+updated: 2026-12-07 14:39
 brief: 'SEC-1901 audit finding: cms.publish_page/cms.edit (confirmed) and the read-declared WP mutators all write
   WordPress via backend/wp_client + wp-boards.env ON the ada backends — the exact credential posture board-api was
   built to eliminate. Route WP writes through a door.'
@@ -104,6 +104,13 @@ comms:
     WP_LOCK+bounded like /lesson). Selftest ok. trip-calendar.py migrated off wp-boards.env. Drop 25 staged: integrations/ada-voice/backend/wp_door.py
     client + README rewire spec. Trail: docs/ssot/jobs/board/2026-12-07-nesttools-door-wp-cms-writes.yml. Remaining:
     ada-voice repo rewire + backend env strip (separate repo — filing follow-up card).'
+- at: 2026-12-07 14:39
+  from: devin
+  text: 'DONE (chaba side): board-api POST /wp door live in worktree (commit c6a8a4b8723) — get/list/tags/create/upsert/update/upload_media
+    over posts|pages|place|trip|expense|contact|reminder|asset, WP_LOCK+bounded, selftest ok. trip-calendar.py door-ified
+    (no wp-boards.env reads). Drop 25 staged: integrations/ada-voice/backend/wp_door.py + README rewire spec + runbook
+    docs/kb/board-api-write-door.md + trail docs/ssot/jobs/board/2026-12-07-nesttools-door-wp-cms-writes.yml. ada-voice
+    tools.d/wp_client re'
 action:
   type: dispatch
   status: running
