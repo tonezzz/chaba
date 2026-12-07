@@ -2317,18 +2317,12 @@ jobs:
   dispatch: systemd
   every: 15min
   persistent: true
-  timeout: 20m
   nice: 10
   cwd: '%h/CascadeProjects/chaba-tony-dell'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/merge-sweep.py
   note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — live had
     OnBootSec=2min + AccuracySec=1min; rendered gives OnBootSec=1min
-    and default accuracy is already 1min, so no semantic loss.
-    timeout 20m added 2026-12-07 (re-applied — first landing was
-    clobbered by a jobs-union merge: same-key divergence takes theirs,
-    and a stale branch entry won). Undeclared meant the 5min renderer
-    default; ~15 cards x ssh probes across 7-8 hosts timed out ~half
-    of all runs.'
+    and default accuracy is already 1min, so no semantic loss.'
 - id: verify-closeout
   name: 'Verify-closeout runner (structured verify contract: post-merge checks -> board-api /verify-close)'
   host: idc03
@@ -3740,9 +3734,7 @@ jobs:
   persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba/ansible'
-  exec:
-  - /usr/bin/ansible-playbook playbooks/nesttools-audit.yml
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/audit-delta.py
+  exec: /usr/bin/ansible-playbook playbooks/nesttools-audit.yml
   note: 'Card nesttools-efficiency-audit (AUD-1944) — weekly cadence for the
     per-host NestTools gather playbook (agent config surfaces, lane surface
     facts, utilization signals, backend reachability). Read-only; artifacts
@@ -3753,18 +3745,9 @@ jobs:
     duplicate them. tony_dell is the canonical ansible controller
     (ansible-playbook on PATH, converge timer). kk-mac reports unreachable
     by design (ssh disabled, member device). First manual run
-    2026-12-06T112310Z from tony-macbook: 8 probed, 0 errors. Second exec
-    line is the delta consumer (card nesttools-audit-findings-consumer,
-    AUD-2009): audit-delta.py diffs the two newest <ts>/ runs and posts ONE
-    deduped board-api /inbox note (signature state ~/var/chaba/
-    nesttools-audit-delta.json, parity-delta pattern) on meaningful
-    transitions — host newly dark, backend route_ok flip / fleet-wide
-    backend outage, agent config surface appeared/lost, utilization
-    source stale>7d or gone. severity=critical (hosts_dark,
-    backend_fleet_down) auto-files a backlog card via /card. First run
-    posts a one-time baseline note of current-state findings. Declare
-    only — install with render-jobs.py --host tony_dell --install after
-    review; verify first scheduled run lands.'
+    2026-12-06T112310Z from tony-macbook: 8 probed, 0 errors. Declare only —
+    install with render-jobs.py --host tony_dell --install after review;
+    verify first scheduled run lands.'
 - id: chaba-pytest-suite
   name: chaba full pytest suite (nightly)
   host: tony_omen
@@ -6208,6 +6191,41 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     tony_dell entry note for full semantics. idc03 reads its own
     job-health-sweep state + mcp-fleet reports locally; drift and
     nesttools sources come from tony_dell over ssh.'
+- id: chrome-sw-cache-gc
+  name: Chrome Service-Worker CacheStorage cap sweep (HA PWA workbox bound)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/chrome-sw-cache-gc.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/chrome-sw-cache-gc.py
+  note: 'Card ha-pwa-workbox-cache-cap (HOM-2012, 2026-12-06 disk
+    emergency): Chrome Default profile CacheStorage for
+    tony-ha.surf-thailand.com hit ~21G in one workbox file-cache bucket —
+    upstream HA frontend bug (no maxEntries on the catch-all route,
+    cross-origin caching; upstream report tracked on card
+    ha-frontend-sw-file-cache-crossorigin). disk-remediate.yml has a
+    reactive sweep but only runs on-demand during disk pressure; this job
+    is the proactive bound. 6-hourly: total CacheStorage >5GiB triggers
+    phase1 delete of >7d entries then phase2 oldest-first trim to cap;
+    index leveldb dirs and files <1h old are never touched. Reports ->
+    reports/chrome-sw-cache-gc/. No-ops where no CacheStorage exists.'
+- id: chrome-sw-cache-gc
+  name: Chrome Service-Worker CacheStorage cap sweep (HA PWA workbox bound)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/chrome-sw-cache-gc.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/chrome-sw-cache-gc.py
+  note: 'Card ha-pwa-workbox-cache-cap (HOM-2012) — see the tony_dell
+    entry note for full semantics. omen is the other Linux desktop
+    browsing the HA PWA; the script no-ops where no CacheStorage dirs
+    exist, so the unit is safe fleet-wide.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

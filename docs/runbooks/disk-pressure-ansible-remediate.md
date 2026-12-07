@@ -88,7 +88,7 @@ exactly what happened with `disk-auto-macbook-root` and
 | `~/.cache/uv` | 8 GiB | `uv cache clean` (rebuildable via `uv sync` / `uv pip install`) |
 | `~/.cache/pip` | 1 GiB | `python3 -m pip cache purge` |
 | `/var/log` (journal) | 2 GiB | `journalctl --vacuum-size=500M` |
-| Chrome `Service Worker/CacheStorage` | 5 GiB total | `find -mtime +7d -delete` (HA PWA lesson 2026-12-06: cache regrows — sweep is recurring, not one-shot) |
+| Chrome `Service Worker/CacheStorage` | 5 GiB total | `find -mtime +7d -delete` (HA PWA lesson 2026-12-06: cache regrows — sweep is recurring, not one-shot). Proactive bound: `chrome-sw-cache-gc` job (6-hourly on tony_dell/tony_omen) trims to 5 GiB cap even without disk pressure — see `docs/ssot/jobs/infrastructure/2026-12-07-chrome-sw-cache-gc.yml` |
 | `~/.local/share/devin/cli/sessions.db` (+wal/shm) | needs-fix only | `VACUUM` after `wal_checkpoint(TRUNCATE)` — **double-gated**: `fuser` must show no live process AND post-cleanup avail must exceed db size + `disk_devin_vacuum_headroom_gib` (default 2 GiB; VACUUM needs ~1× db temp space) |
 
 Never user documents. Never personal caches on macOS member devices. Root-owned
