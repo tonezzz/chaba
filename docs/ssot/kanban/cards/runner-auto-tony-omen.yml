@@ -8,34 +8,39 @@ generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: high
-note: 'Failing: chaba clone 851 commits behind origin/master (limit 200); runner-agent: checkout sha 818411773b384c8d
-  != pin 13cca2f6b0c46300 — chaba clone is stale/divergent; ~/.local/bin/runner-agent sha 818411773b384c8d != pin
-  13cca2f6b0c46300 — installed build is stale; ~/.local/bin/runner-agent sha 818411773b384c8d != repo 13cca2f6b0c46300
-  — installed copy drifted; redeploy. Info: chaba origin is fetch-only (by design — no push creds); merge-sweep
-  salvage path verified; ada-voice: push probe ok — declare push:ada-voice in RUNNER_LABELS for the fast path (live
-  probe still gates); sunsynk-card: push probe ok — declare push:sunsynk-card in RUNNER_LABELS for the fast path
-  (live probe still gates); no mddb-fork checkout — host can''t take action.repo=mddb-fork cards; no gods-eye-view
-  checkout — host can''t take action.repo=gods-eye-view cards; repos.conf missing — devin-dispatch builtin repo
-  tabl'
+note: 'Failing: ~/.local/bin/job-run sha 36c1a49a0a3b1ef5 != repo 9de2f66a8329847d (scripts/devin/job-run.sh) —
+  installed copy drifted; redeploy via manual (repo-canonical scripts/devin/job-run.sh). If the host copy is intentionally
+  ahead, port it into the repo FIRST; ~/.local/bin/devin-usage sha 17fb5db6bd97c225 != repo e4d8f1354f48a49b (scripts/devin/devin-usage.py)
+  — installed copy drifted; redeploy via manual (repo-canonical scripts/devin/devin-usage.py). If the host copy
+  is intentionally ahead, port it into the repo FIRST; ~/.local/bin/prune-devin-sessions.sh sha 4c0549a5c2cd1b9d
+  != repo 068136d124f80a29 (scripts/prune-devin-sessions.sh) — installed copy drifted; redeploy via manual (repo-canonical
+  scripts/prune-devin-sessions.sh). If the host copy is intentionally ahead, port it into the repo FIRST; ~/.local/bin/staleness-sentinel.sh
+  sha 10fe35d4bfae761a != repo 9efae1939b6d9aaf (scripts/'
 help: 'Per-check fixes:
 
-  - clone-stale: ssh <host> ''git -C ~/CascadeProjects/chaba pull --ff-only'' — stale clones crash runner-agent
-  on missing dispatch_repos helpers (idc01, 860 behind).
+  - local-bin: A ~/.local/bin script declared in scripts/devin/local-bin-deploys.manifest.json differs from its
+  repo source at origin/master (or a required deploy is missing). Converge via the entry''s deploy path — the ansible
+  playbook for ansible-managed entries, or scp the repo source for ''manual'' entries. If the installed copy is
+  intentionally ahead of repo, port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07
+  desktop-standard.sh power-profile regression).
 
-  - tool-pin: A deployed tool''s sha differs from the pin read from origin/master (scripts/devin/runner-tooling.manifest.json).
-  Refresh the checkout FIRST (git -C ~/CascadeProjects/chaba pull --ff-only), then run scripts/devin/sync-runner-tools.sh.
-  If the checkout matches the pin but the install does not, the sync was skipped — check the sync-runner-tools journal
-  line (dirty source / no pin / never-downgrade). Do not edit the manifest on a host; bump it in the same commit
-  as the tool.
+  - local-bin: A ~/.local/bin script declared in scripts/devin/local-bin-deploys.manifest.json differs from its
+  repo source at origin/master (or a required deploy is missing). Converge via the entry''s deploy path — the ansible
+  playbook for ansible-managed entries, or scp the repo source for ''manual'' entries. If the installed copy is
+  intentionally ahead of repo, port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07
+  desktop-standard.sh power-profile regression).
 
-  - tool-pin: A deployed tool''s sha differs from the pin read from origin/master (scripts/devin/runner-tooling.manifest.json).
-  Refresh the checkout FIRST (git -C ~/CascadeProjects/chaba pull --ff-only), then run scripts/devin/sync-runner-tools.sh.
-  If the checkout matches the pin but the install does not, the sync was skipped — check the sync-runner-tools journal
-  line (dirty source / no pin / never-downgrade). Do not edit the manifest on a host; bump it in the same commit
-  as the tool.
+  - local-bin: A ~/.local/bin script declared in scripts/devin/local-bin-deploys.manifest.json differs from its
+  repo source at origin/master (or a required deploy is missing). Converge via the entry''s deploy path — the ansible
+  playbook for ansible-managed entries, or scp the repo source for ''manual'' entries. If the installed copy is
+  intentionally ahead of repo, port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07
+  desktop-standard.sh power-profile regression).
 
-  - runner-agent: Usually self-heals within one chaba-repo-sync tick (sync-runner-tools.sh via git-safe-pull). Manual:
-  scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent && ssh <host> chmod +x ~/.local/bin/runner-agent'
+  - local-bin: A ~/.local/bin script declared in scripts/devin/local-bin-deploys.manifest.json differs from its
+  repo source at origin/master (or a required deploy is missing). Converge via the entry''s deploy path — the ansible
+  playbook for ansible-managed entries, or scp the repo source for ''manual'' entries. If the installed copy is
+  intentionally ahead of repo, port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07
+  desktop-standard.sh power-profile regression).'
 updated: '2026-12-06'
 comms:
 - at: 2026-11-26 20:59
