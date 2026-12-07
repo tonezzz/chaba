@@ -1,0 +1,66 @@
+id: agent-meta-tools-collapse
+title: Collapse agent.* meta-tools into single agent.info surface
+column: backlog
+updated: 2026-12-07 16:17
+priority: low
+tags:
+- nesttools
+- optimization
+spec: 'From Reports:NestTools-Efficiency (access/sys/audio/agent family, 17 rows): agent.* meta-tools (persona,
+  self_test, self_verify, bridge_info, resolve_action) consume decl space for self-reference on every voice session.
+  Task: collapse into one agent.info tool with an action param in ssot.tools.yml registry rows; keep backward-compat
+  aliases during transition; regenerate surfaces via scripts/gen-tool-surfaces.py; measure decl-token delta. Done:
+  registry updated, generated surfaces regenerated, --check clean, token savings noted in comms.'
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/agent-meta-tools-collapse.json
+  target_host: idc02
+  lane_envelope:
+    id: agent-meta-tools-collapse
+    card: agent-meta-tools-collapse
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/agent-meta-tools-collapse.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+comms:
+- at: 2026-12-07 16:17
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-07 16:17
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-07 16:17
+  from: tony
+  text: card captured via board-api
+ref: OPS-2054
