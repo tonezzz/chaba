@@ -4296,13 +4296,16 @@ def _th_cache_put(h: str, th: str) -> None:
 # $0-only Thai-translation model chain (2026-12-07): gemini free-tier
 # quotas are per-model per-project, so a single-model pin dies whenever
 # that bucket caps. Every leg below is free-tier or local — the scoped
-# mddb key has no paid-model access by design (KNB-1076). Local ollama
-# precedes or-free-nemotron-35: nemotron is a reasoning model (~4k
-# completion tokens on a trivial prompt) and can blow the 12s timeout
-# on long lessons; it stays as the last $0 resort.
+# mddb key has no paid-model access by design (KNB-1076).
+# or-free-nemotron-35 was dropped 2026-12-07: a reasoning model that
+# burned ~4k tokens and answered "Hello world" in 22s — it can never
+# fit the 12s budget on real content. Local ollama legs are gated to
+# short content (_TH_LOCAL_MAX): measured on a loaded tony-dell they
+# exceed 45s even on ~300-char prompts, so on lesson-length HTML they
+# only burn the synchronous write-path budget and return "".
 _TH_MODELS = ["gemini-3.5-flash-lite-free", "gemini-3.5-flash-free",
-              "gemini-3.1-pro-free", "ollama-qwen7b",
-              "or-free-nemotron-35"]
+              "gemini-3.1-pro-free", "ollama-qwen7b", "ollama-llama3.2"]
+_TH_LOCAL_MAX = 1500  # chars; ollama legs skip longer content
 
 
 def _gemini_thai(html_text: str) -> str:
@@ -4336,6 +4339,9 @@ def _gemini_thai(html_text: str) -> str:
         # Do not fall through to a paid provider when the free tier is capped.
         th = ""
         for model in _TH_MODELS:
+            if (model.startswith("ollama-")
+                    and len(html_text) > _TH_LOCAL_MAX):
+                continue
             th = (_gemini_mod.generate(
                 prompt, model, key=key, base_url_override=base,
                 timeout=12, max_attempts=1,
