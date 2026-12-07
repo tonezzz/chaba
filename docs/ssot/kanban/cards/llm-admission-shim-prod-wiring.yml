@@ -1,7 +1,7 @@
 id: llm-admission-shim-prod-wiring
 title: Wire llm-admission-shim into prod LiteLLM local legs
-column: review
-updated: 2026-12-07 16:21
+column: done
+updated: 2026-12-07 17:03
 brief: 'SYS-2056 delivered a LIVE gated shim on idc03 (:11450 idc03-ollama / :11451 tony-dell / :11452 omen) — verified
   admit/deny/recover, 503 in 5-12ms, ~1ms pass-through. Nothing routes through it in prod yet (soak used a temp
   bench alias, reverted). This card repoints the LiteLLM local ollama legs at the shim ports so saturation sheds
@@ -122,6 +122,19 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261207-134847-precondition-read-sys-2056-out no longer active on mn01 but card
     still says running — sweeping its branch'
+- at: 2026-12-07 17:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261207-134847-precondition-read-sys-2056-out,
+    branch dispatch/20261207-134847-precondition-read-sys-2056-out on mn01'
+- at: 2026-12-07 17:03
+  from: chaba
+  text: 'merge-sweep: dispatch/20261207-134847-precondition-read-sys-2056-out already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261207-134847-precondition-read-sys-2056-out.md) — auto-closed'
+- at: 2026-12-07 17:03
+  from: local
+  text: 'pub milestone: card verified: llm-admission-shim-prod-wiring on idc03 — dispatch/20261207-134847-precondition-read-sys-2056-out
+    already in origin/master — verified — auto-closed — dispatch/20261207-134847-precondition-read-sys-2056-out
+    already in origin/master — verified — auto-closed [evt-b67a775125b462f3]'
 action:
   type: dispatch
   status: done
@@ -132,9 +145,13 @@ action:
   attempts: 1
   result: 'exit=0 are/devin-dispatch/tasks/20261207-134847-precondition-read-sys-2056-out/transcript.json | devin-task-20261207-134847-precondition-read-sys-2056-out.service:
     Consumed 56.997s CPU time over 2h 28min 9.626s wall clock time, 628.3M memory peak.'
-  verified: false
+  verified: true
   sweep:
     stale_running: 2026-12-07 16:21
 claim:
   since: 2026-12-07 13:47
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 17:03
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261207-134847-precondition-read-sys-2056-out.md
