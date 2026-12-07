@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-08 04:25
+updated: 2026-12-08 05:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1136,5 +1136,19 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: chaba-kanban-archive — was failing (zero-successes:1 attempt(s),
     0 success(es) in journal window), now green.'
   req: jhs-idc03-chaba-kanban-archive-rec-e1
+- at: 2026-12-08 05:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-board-render (Kanban board render sweep (60s — catches edits
+    not made via the API)) — timer-no-next-elapse — journal: 1492 attempt(s), 1492 success(es), consec-fail=0'
+  req: jhs-idc03-chaba-board-render-new-e4
+- at: 2026-12-08 05:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: device-telemetry-prune — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc03-device-telemetry-prune-rec-e3
+- at: 2026-12-08 05:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-kanban-sync-rec-e8
 action:
   status: done
