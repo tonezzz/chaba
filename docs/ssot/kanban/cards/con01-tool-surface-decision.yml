@@ -1,7 +1,7 @@
 id: con01-tool-surface-decision
 title: 'Decision: con01 runner host has zero agent MCP configs — by design or gap?'
 column: review
-updated: 2026-12-07 17:34
+updated: 2026-12-07 17:38
 priority: low
 spec: 'nesttools-audit: con01 shows 0 agent config surfaces (no devin mcp_config, no opencode mcp, no windsurf/codeium)
   yet runs dispatch jobs and has ada-voice checkout (stale, 20 modules). If dispatch runners are meant to have tool
@@ -87,6 +87,15 @@ comms:
 - at: 2026-12-07 17:34
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 17:38
+  from: chaba
+  text: 'merge-sweep: dispatch/20261207-172314-nesttools-audit-con01-shows-0- conflicts with origin/master: Command
+    ''[''git'', ''-C'', ''/tmp/merge-sweep-m7hchq9o'', ''merge'', ''--no-ff'', ''--no-edit'', ''01646e6da380484908924a418c865cc1017c71bc'']''
+    timed out after 90 seconds — merge aborted, card stays for human resolution'
+- at: 2026-12-07 17:38
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261207-172314-nesttools-audit-con01-shows-0-:
+    2 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: done
@@ -96,7 +105,9 @@ action:
   repo: chaba
   attempts: 1
   sweep:
-    stale_running: 2026-12-07 17:34
+    stale_running: 2026-12-07 17:35
+    conflict_sig: 01646e6da380|Command '['git', '-C', '/tmp/merge-sweep-m7hchq9o', 'merge', '--no-ff', '--no-edit',
+      '01646e6da380484908924a418c865cc1017c71bc']' timed out after 90 seconds
   result: 'exit=0 re/devin-dispatch/tasks/20261207-172314-nesttools-audit-con01-shows-0-/transcript.json | devin-task-20261207-172314-nesttools-audit-con01-shows-0-.service:
     Consumed 1min 6.040s CPU time over 8min 40.836s wall clock time, 535.8M memory peak.'
   verified: false
@@ -118,4 +129,24 @@ requests:
   options:
   - proceed
   - hold
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261207-172314-nesttools-audit-con01-shows-0-: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: Command ''[''git'', ''-C'', ''/tmp/merge-sweep-m7hchq9o'', ''merge'',
+    ''--no-ff'', ''--no-edit'', ''01646e6da380484908924a418c865cc1017c71bc'']'' timed out after 90 seconds. Merge
+    mn01:/home/tony/CascadeProjects/dispatch-wt-20261207-172314-nesttools-audit-con01-shows-0- by hand, or retry/abandon
+    the card.'
+  status: open
+  at: 2026-12-07 17:38
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
 review_kind: verify
