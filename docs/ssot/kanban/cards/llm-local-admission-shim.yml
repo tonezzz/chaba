@@ -1,0 +1,155 @@
+id: llm-local-admission-shim
+title: 'LLM lane: admission shim for local ollama legs (generalize kkmac pattern)'
+column: review
+updated: 2026-12-07 12:39
+brief: 'Generalize the kkmac-admission-shim load-gate pattern to the local ollama LLM legs (idc03 :11434, tony-dell
+  :11446, omen :11434). Motivation: 2026-12-07 omen hit load ~67 during a bench with no gate — static LiteLLM chains
+  can''t see saturation, prod starved. Build a shim (embed-pool-shim architecture: one front on idc03, per-upstream
+  gates) that 503s fast when load/core > ceiling or queue depth high, so chains fall to next leg. Build + dry-run
+  + ONE-leg soak only — prod chain rewiring is a follow-up card after Tony sees evidence.'
+priority: high
+tags:
+- ml
+- infra
+- llm
+spec: 'CONTEXT: LiteLLM gateway (idc02 :4000, edge idc03 :4000 via litellm-fwd) routes job-class chains whose local
+  legs are static: ollama @ idc03:11434, ollama-tonydell @ :11446 (proxyd->127.0.0.1:11434), ollama-kkmac (already
+  gated by kkmac-admission-shim :11447 — the reference implementation), colab @ :11448. Incident 2026-12-07: omen
+  load ~67/12 cores during TEI bench; ollama embed+chat legs kept receiving traffic because nothing sheds load.
+  ssot.llm-gateway.yml has the chain table; scripts/devnest/kk_mac_admission.snapshot() is the gate logic to mirror;
+  embed-pool-shim (scripts/embed-pool-render.py + ssot.embed-pool.yml) is the fleet-front architecture to mirror.
+
+
+  BUILD:
+
+  - One admission shim service (suggest idc03 user unit, e.g. llm-admission-shim :11450-ish free port — check ssot
+  port allocations) that proxies OpenAI-compatible /v1/* to a declared upstream set {idc03-ollama, tony-dell-ollama,
+  omen-ollama} with per-upstream env/SSOT-declared gates.
+
+  - Gate signals per upstream (declare in a new ssot.llm-admission.yml or extend ssot.embed-pool pattern): load1-per-core
+  ceiling (suggest ~1.5, tune from netdata history), ollama /api/ps resident-model count, optional disk/mem floors,
+  optional temp where readable. Fail-fast 503 with reason (same contract as kkmac shim so LiteLLM fallbacks trigger
+  naturally).
+
+  - SSOT-first: declare upstreams + thresholds in ssot, render env drop-in via a renderer script (copy embed-pool-render.py
+  pattern), converge via ansible playbook + converge-check pair.
+
+  - Health endpoint exposing per-upstream gate state (like kkmac shim /health snapshot).
+
+
+  BENCH/VERIFY (no prod impact):
+
+  - Dry-run on each host: idle -> pass-through 200; artificially loaded (stress-ng or renice a CPU hog) -> 503 fast
+  (<100ms) with correct reason; recovered -> pass-through again.
+
+  - Measure added latency on pass-through path (target <10ms p95 on tailnet).
+
+  - Soak ONE leg only: repoint ONE low-risk LiteLLM alias leg (suggest ollama-tonydell or a bench-only alias — NOT
+  chat/tool-call prod chains) at the shim for a few hours; verify fallbacks engage correctly under induced load,
+  then REVERT the leg and report. Do NOT rewire prod chains in this card.
+
+
+  DELIVERABLES: shim code + systemd unit + ansible playbook + ssot declaration + bench JSON + outcome doc + follow-up
+  card recommendation (which legs to gate, thresholds). Follow host-hygiene rules (declared unit, secrets via ~/.config/secrets,
+  quadlets-only where containerized — a python http proxy can be a plain user unit like embed-pool-shim).'
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 ice: No such file or directory | devin-task-20261207-112200-context-litellm-gateway-idc02-.service:
+    Failed to open /run/user/1001/systemd/transient/devin-task-20261207-112200-context-litellm-gateway-idc02-.service:
+    No such file or directory'
+  verified: false
+comms:
+- at: 2026-12-07 11:07
+  from: chaba
+  text: classified as paid_frontier (kw:bench  conf 1.00)
+- at: 2026-12-07 11:07
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 11:07
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 8.98 > 0.7)'
+- at: 2026-12-07 11:08
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.48 > 1.5)'
+- at: 2026-12-07 11:08
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.28 > 1.6)'
+- at: 2026-12-07 11:08
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 11:09
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 11:09
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 11:09
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-07 11:18
+  from: con01
+  text: claimed
+- at: 2026-12-07 11:23
+  from: chaba
+  text: started devin-task-20261207-112200-context-litellm-gateway-idc02- on con01 (dispatch)
+- at: 2026-12-07 11:23
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; [idc03-load-gate-and-sampler-check] primer injected 8 lesson(s): idc02''s kanban-; [ollama-fleet-tune-bench-ansible]
+    Gated apply COMPLETE on all 4 hosts, verify gr; embed-pool-shim :11436 504s on 1500-char batches when upstreams
+    are cold/degrade; [idc02-embed-units-governance-class] primer injected 8 lesson(s): idc02''s kanban; [ollama-fleet-tune-bench-ansible]
+    primer injected 8 lesson(s)'
+- at: 2026-12-07 11:25
+  from: devin
+  text: dispatch started on con01 — exploring reference impls (kkmac shim, embed-pool), building ssot+shim+renderer+playbook
+- at: 2026-12-07 11:49
+  from: devin
+  text: 'build done in worktree: ssot.llm-admission.yml (3 upstreams :11450-11452) + llm-admission-shim.py (multi-listener
+    gated proxy, kkmac 503 contract) + llm-admission-render.py + llm-admission-converge.yml + unit. Local dry-run
+    on con01 verified: idle 200, induced load -> 503 load_high in <60ms, dead upstream -> 503 upstream_unreachable,
+    ssh-probe gates live. Deploying to idc03 next.'
+- at: 2026-12-07 11:59
+  from: devin
+  text: 'bench phase: shim live on idc03 (:11450/:11451/:11452). All 3 gate paths verified — idc03-ollama denying
+    under real load (~35/4c), tony-dell denying under induced 12-hog stress (lpc 1.65>1.5, ssh probe), omen verified
+    via force-deny file. Deny 503 from idc02 backend: 5-12ms cached. Now: dell recovery check, then 1-leg LiteLLM
+    soak via temp bench-dell-shim alias.'
+- at: 2026-12-07 12:13
+  from: devin
+  text: 'DONE. llm-admission-shim live on idc03 (:11450 idc03-ollama / :11451 tony-dell / :11452 omen), SSOT-declared
+    gates (load/core 1.5, resident models, mem/disk/temp), fail-closed 503 contract same as kkmac :11447. Verified:
+    idc03 leg denying under REAL load, dell full admit->deny(12 hogs)->recover cycle, omen via force-deny; deny
+    503 = 5-12ms cached from idc02; ~1ms pass-through overhead. LiteLLM soak: temp bench-dell-shim alias -> admit
+    200, force-deny -> fallback chain 200 (denied+2/proxied+0), t'
+- at: 2026-12-07 12:39
+  from: con01
+  text: 'finished (ok): exit=0 ice: No such file or directory | devin-task-20261207-112200-context-litellm-gateway-idc02-.service:
+    Failed to ope'
+- at: 2026-12-07 12:39
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 12:39
+  from: chaba
+  text: pushed dispatch/20261207-112200-context-litellm-gateway-idc02- to origin
+- at: 2026-12-07 12:39
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-07 12:39
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+ref: SYS-2056
+claim:
+  since: 2026-12-07 11:18
+review_kind: verify

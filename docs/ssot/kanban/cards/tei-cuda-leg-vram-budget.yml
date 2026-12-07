@@ -1,0 +1,111 @@
+id: tei-cuda-leg-vram-budget
+title: TEI-CUDA leg + omen VRAM budget — GPU embed bench follow-up to SYS-2038
+column: backlog
+updated: 2026-12-07 12:38
+brief: 'Follow-up to SYS-2038 (tei-hf-serving-eval). Preconditions verified live 2026-12-07: nvidia-container-toolkit
+  1.20.2 IS installed on tony-omen and ~3GB VRAM was free (GTX 1650 4GB; Ollama bge-m3 pinned at ~0.6GiB). Three
+  work items: (1) deploy TEI CUDA image as second quadlet and run the three-way bench (Ollama-GPU vs TEI-CPU vs
+  TEI-CUDA) — only if SYS-2038 Phase B parity passes (min cosine >= 0.999); (2) VRAM budget cleanup — finite keep_alive
+  on chat models so phi3/llama3.2 don''t pin ~4GB alongside the embed pin; (3) evaluate ADA_VISION moondream-on-GPU
+  flip (proven-not-deployed blocker was '
+priority: medium
+blocked_by: tei-hf-serving-eval
+tags:
+- ml
+- infra
+- gpu
+spec: 'CONTEXT: SYS-2038 deployed TEI CPU image (text-embeddings-inference:cpu-1.10.1) on tony-omen :11439 and is
+  benching vs Ollama bge-m3. Live probe 2026-12-07 ~09:23 ICT: nvidia-container-toolkit 1.20.2 installed (/usr/bin/nvidia-ctk
+  present), GTX 1650 4096MiB with ~2978MiB free, Ollama bge-m3 resident ~0.6GiB VRAM. GPU util was 100% transient
+  during bench.
+
+
+  PRECONDITION: run only after SYS-2038 reports. Abort CUDA leg if Phase B parity min-cosine < 0.999 (vector spaces
+  differ -> no pool admission regardless of speed).
+
+
+  ITEM 1 — TEI-CUDA leg:
+
+  - Deploy second rootless quadlet tei-embed-bge-m3-cuda: Image=ghcr.io/huggingface/text-embeddings-inference:cuda-<pinned,
+  match repo TEI version>, --model-id BAAI/bge-m3, HF cache volume (share or separate from CPU leg — decide by disk),
+  tailnet bind :11440 (verify free), --gpus equivalent for podman (DataVolume/Volume + Device nvidia.com/gpu=all
+  or CDI — check how other GPU quadlets on omen declare it; ollama.container is the reference).
+
+  - VRAM check before start: need ~1.2-1.5GB for bge-m3 CUDA + workspace; confirm >=2GB free AFTER ollama''s pinned
+  models. If not, STOP and report — do not evict prod pins for a bench.
+
+  - Bench: reuse scripts/ada/embed-bench.py pattern / the tei-vs-ollama-eval.py the SYS-2038 session wrote (find
+  it in its dispatch outcome/branch). Three-way: ollama-gpu vs tei-cpu vs tei-cuda — warm p50/p95 latency, batch
+  throughput embed/s at 32/100, cold start, VRAM/RSS. Same corpus incl. Thai slice.
+
+  - Deliverable: append results to the SYS-2038 report or new reports/tei-eval-cuda-<date>.md; recommend pool admission
+  yes/no.
+
+
+  ITEM 2 — VRAM budget cleanup (repo + ansible, not live hand-edits):
+
+  - Problem: OLLAMA_KEEP_ALIVE=-1 + MAX_LOADED_MODELS=2 on omen can pin phi3 (2.0GiB) + llama3.2:3b (1.9GiB) ~4.5GB
+  -> offload thrash on a 4GB card. Embed pin (bge-m3) is intended; chat models should release.
+
+  - Change: per-model keep_alive — embed models stay -1; chat/vision models get finite keep_alive (suggest 10-15m)
+  via Modelfile or request-level keep_alive, whichever ollama supports cleanly. Encode in ansible/playbooks/ollama-tune.yml
+  + ssot.ollama-models.yml.
+
+  - Declare a VRAM budget block (extend ssot.embed-pool.yml host notes or ssot.gpu.yml — reconcile the stale 2026-07
+  ''one GPU workload at a time'' policy which predates the ollama fleet): total 4096MiB, embed pin ~0.6GiB, TEI-CUDA
+  ~1.5GiB if adopted, chat models ephemeral.
+
+
+  ITEM 3 — ADA_VISION moondream-on-GPU evaluation (decision support, no flip):
+
+  - ssot.model-routing.yml ada-vision-describe is ''proven-not-deployed'': sidecar exists (backend/vision_describe.py,
+  ADA_VISION_MODE), blocker was ~20s CPU cold inference on idc03 4vCPU. moondream:latest (1.6GiB) is already pulled
+  on omen and fits GPU.
+
+  - Measure: warm + cold describe latency for a sample of cam-frame images via omen ollama /v1/chat/completions
+  model=moondream vs the idc03 CPU path. If warm <2s, recommend flip (ADA_VISION_BASE_URL -> omen tailnet :11434/v1,
+  dummy key) as a follow-up card — it moves routine vision describes off Gemini t3 quota onto t1-local, per the
+  routing policy.
+
+
+  CONSTRAINTS: bench-only scope same as SYS-2038 — no embed-pool-shim/mddb/LiteLLM prod changes; adoption is a separate
+  card after Tony sees numbers. Pin image tags. Secrets via ~/.config/secrets/. Respect host load gates — if omen
+  load/core >1.5 sustained, defer bench windows. Thai in every eval set.'
+ref: SYS-2041
+comms:
+- at: 2026-12-07 09:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 11:41
+  from: chaba
+  text: classified as paid_frontier (kw:bench  conf 1.00)
+- at: 2026-12-07 11:41
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 11:41
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 5.23 > 1.5)'
+- at: 2026-12-07 11:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 7.85 > 0.7)'
+- at: 2026-12-07 11:46
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-07 11:49
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.59 > 1.6)'
+- at: 2026-12-07 11:55
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-07 12:16
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.78 > 0.7)'
+- at: 2026-12-07 12:38
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+action:
+  type: dispatch
+  status: queued
+  lane: paid_frontier
+  lane_source: kw
+claim: {}

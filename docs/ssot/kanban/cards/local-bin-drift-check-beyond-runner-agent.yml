@@ -1,0 +1,112 @@
+id: local-bin-drift-check-beyond-runner-agent
+title: Extend installed-vs-repo drift check beyond runner-agent.py to ~/.local/bin deploys
+column: review
+updated: 2026-12-07 12:48
+brief: desktop-standard.sh on tony-macbook had drifted AHEAD of repo (power-profile block deployed, absent in repo)
+  — a repo-driven redeploy would have regressed the host. runner-agent.py already has a drift-defer check; extend
+  the pattern.
+priority: medium
+tags:
+- drift
+- ansible
+spec: 'Evidence (2026-12-07): ~/.local/bin/desktop-standard.sh on tony-macbook contained a power-profile section
+  missing from scripts/devin/desktop-standard.sh in repo — discovered during Thai-keyboard fix; repo copy was behind,
+  next deploy would have silently removed power profiling. runner-agent.py drift is already detected (''installed
+  runner-agent drifted from repo — redeploy it'' comms defers). Goal: enumerate which ~/.local/bin scripts are deployed
+  from repo sources (desktop-standard.sh, display-scale-check.sh, incident-capture, etc.), add the same drift check,
+  and reconcile desktop-standard.sh deploy path (ansible tony-macbook-base.yml vs manual copy). Done: drift check
+  covers the enumerated set; desktop-standard.sh has a single canonical deploy path; any host where deployed !=
+  repo surfaces as a comms defer like runner-agent does.'
+ref: OPS-2047
+comms:
+- at: 2026-12-07 09:39
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 11:45
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-07 11:45
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 11:46
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 8.25 > 0.7)'
+- at: 2026-12-07 11:46
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 5.62 > 1.5)'
+- at: 2026-12-07 11:47
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-07 11:49
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.59 > 1.6)'
+- at: 2026-12-07 11:55
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-07 12:16
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.78 > 0.7)'
+- at: 2026-12-07 12:23
+  from: tony-dell
+  text: claimed
+- at: 2026-12-07 12:25
+  from: chaba
+  text: started devin-task-25691207-122400-evidence-2026-12-07-local-bin- on tony-dell (dispatch)
+- at: 2026-12-07 12:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): Check `sha256sum` of BOTH `~/.local/bin/runner-agent` and `<exec checkout>/scrip;
+    Drift-defer cards are often already healed by the time a dispatch lands — sha256; line-chat-timeline''s live
+    unit runs `~/.local/bin/` copy, not the repo path — re; Drift flags flap transiently: chaba-repo-sync updates
+    the checkout copy, and unt; Deploy note: hosts need the new file via their chaba checkout sync (chaba-repo-s;
+    [runner-tooling-drift-recurs-installed-ru-3aad1e] DONE (optio'
+- at: 2026-12-07 12:41
+  from: devin
+  text: 'progress: manifest scripts/devin/local-bin-deploys.manifest.json written (66 repo->~/.local/bin deploys
+    enumerated across fleet); tony-macbook-base.yml now canonically deploys desktop-standard.sh/display-scale-check/incident-capture.sh;
+    runner-fleet-health.py probe+judge extended to flag installed!=repo as local-bin violations on runner-auto-<host>
+    cards; contract+judge tests added (11 pass). Live drift already visible: devin-usage, prune-devin-sessions.sh,
+    job-run, staleness-sentinel.sh, kk-ext'
+- at: 2026-12-07 12:43
+  from: devin
+  text: 'done: 66 repo->~/.local/bin deploys registered in scripts/devin/local-bin-deploys.manifest.json; runner-fleet-health.py
+    now judges installed!=repo per declared host -> local-bin violations on runner-auto-<host> cards (same channel
+    as tool-pin drift; leaf scripts cannot gate claims like runner-agent._self_stale_check). desktop-standard.sh/display-scale-check/incident-capture.sh
+    now deploy canonically via ansible tony-macbook-base.yml. Tests: tests/devin/test_local_bin_deploys.py 11+66
+    subtests pa'
+- at: 2026-12-07 12:48
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691207-122400-evidence-2026-12-07-local-bin-/transcript.json | devin-task-25691207-122400-evidence-2026-12-07-l'
+- at: 2026-12-07 12:48
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 12:48
+  from: chaba
+  text: pushed dispatch/25691207-122400-evidence-2026-12-07-local-bin- to origin
+- at: 2026-12-07 12:48
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-07 12:48
+  from: chaba
+  text: auto-merged fbbb58d1 (dispatch/25691207-122400-evidence-2026-12-07-local-bin-) → origin/master
+- at: 2026-12-07 12:48
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691207-122400-evidence-2026-12-07-local-bin-,
+    branch dispatch/25691207-122400-evidence-2026-12-07-local-bin-'
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 25691207-122400-evidence-2026-12-07-local-bin-/transcript.json | devin-task-25691207-122400-evidence-2026-12-07-local-bin-.service:
+    Consumed 2min 7.679s CPU time over 19min 15.997s wall clock time, 1.3G memory peak, 491.7M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-07 12:23
+review_kind: verify
