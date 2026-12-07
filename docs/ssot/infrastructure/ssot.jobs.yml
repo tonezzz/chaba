@@ -2317,12 +2317,18 @@ jobs:
   dispatch: systemd
   every: 15min
   persistent: true
+  timeout: 20m
   nice: 10
   cwd: '%h/CascadeProjects/chaba-tony-dell'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/merge-sweep.py
   note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — live had
     OnBootSec=2min + AccuracySec=1min; rendered gives OnBootSec=1min
-    and default accuracy is already 1min, so no semantic loss.'
+    and default accuracy is already 1min, so no semantic loss.
+    timeout 20m added 2026-12-07 (re-applied — first landing was
+    clobbered by a jobs-union merge: same-key divergence takes theirs,
+    and a stale branch entry won). Undeclared meant the 5min renderer
+    default; ~15 cards x ssh probes across 7-8 hosts timed out ~half
+    of all runs.'
 - id: verify-closeout
   name: 'Verify-closeout runner (structured verify contract: post-merge checks -> board-api /verify-close)'
   host: idc03
