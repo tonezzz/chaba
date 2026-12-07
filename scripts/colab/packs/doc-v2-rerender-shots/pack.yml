@@ -61,11 +61,30 @@ prep: |
   pip install "huggingface_hub<1.0" 2>&1 | tail -5
   python3 -c "import huggingface_hub as h,sys; v=h.__version__; print('hub',v); sys.exit(0 if v.startswith('0.') else 1)"
 run: |
-  import os, time, gc, subprocess, shutil
+  import os, sys, time, gc, subprocess, shutil, importlib
   import torch
   for _v in ('model', 'pipe'):
       globals().pop(_v, None)
   gc.collect(); torch.cuda.empty_cache()
+
+  # runner.py is one long-lived process: an earlier pack (e.g.
+  # thai-asr-bench's HF download) can leave huggingface_hub 1.x in
+  # sys.modules even though prep already downgraded disk to <1.0 —
+  # diffusers then dies on resolve_revision (2026-12-07, two passes).
+  # Purge stale modules and verify the version actually imported.
+  def _hub_major():
+      for _m in [m for m in sys.modules
+                 if m.split('.')[0] in ('huggingface_hub', 'diffusers')]:
+          sys.modules.pop(_m, None)
+      importlib.invalidate_caches()
+      import huggingface_hub
+      return int(huggingface_hub.__version__.split('.')[0])
+  if _hub_major() >= 1:
+      subprocess.run([sys.executable, '-m', 'pip', 'install', '-q',
+                      'huggingface_hub<1.0'], check=False)
+      if _hub_major() >= 1:
+          raise RuntimeError('huggingface_hub>=1.0 survives downgrade — '
+                             'diffusers needs <1.0 (resolve_revision)')
   from diffusers import LTXPipeline, LTXImageToVideoPipeline
   from diffusers.utils import export_to_video, load_image
 

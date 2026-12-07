@@ -19,19 +19,35 @@ needs:
   ram_gb: 4
   disk_gb: 8       # model snapshot ~3GB + fixtures
   egress_only_ok: true
-timeout_s: 1200
+timeout_s: 2400
 artifacts:
   - packs/thai-asr-bench/out/asr-results.json
   - packs/thai-asr-bench/out/asr-results.md
 prep: |
-  # av>=13 required: faster-whisper's decode_audio passes
-  # metadata_errors to av.open (added in PyAV 13); Colab's preinstalled
-  # av is older — run failed TypeError on 2026-12-07.
-  pip install -q faster-whisper "av>=13"
+  # cuBLAS/cuDNN cu12 for ctranslate2: Colab ships CUDA 13 only and
+  # faster-whisper's CUDA backend dlopens libcublas.so.12 (run failed
+  # 'Library libcublas.so.12 is not found' 2026-12-07). --target keeps
+  # the cu12 wheels OUT of site-packages — a plain install would put
+  # libcudnn.so.9 over torch cu13's same-sonamed file.
+  pip install -q --target=$HOME/cupt12 nvidia-cublas-cu12 \
+      nvidia-cudnn-cu12 nvidia-cuda-runtime-cu12
+  pip install -q faster-whisper
   python -c "from huggingface_hub import snapshot_download; snapshot_download('Systran/faster-whisper-large-v3'); print('faster-whisper-large-v3 staged')"
 run: |
-  import json, os, re, time, unicodedata, wave, yaml
+  import json, os, re, time, unicodedata, wave, yaml, glob, ctypes
   import numpy as np
+
+  # Preload the cu12 nvidia libs from ~/cupt12 (RTLD_GLOBAL) so
+  # ctranslate2's dlopen('libcublas.so.12') resolves. Load order:
+  # runtime -> blas -> dnn (dnn depends on both).
+  for pat in ('cuda_runtime', 'cublas', 'cudnn'):
+      for so in sorted(glob.glob(os.path.expanduser(
+              f'~/cupt12/nvidia/{pat}/lib/*.so.*'))):
+          try:
+              ctypes.CDLL(so, mode=ctypes.RTLD_GLOBAL)
+          except OSError:
+              pass
+
   from faster_whisper import WhisperModel
 
   INP = os.path.join(PACK_DIR, 'inputs')
@@ -70,7 +86,19 @@ run: |
         prev = cur
     return prev[-1] / len(r)
 
-  model = WhisperModel('large-v3', device='cuda', compute_type='float16')
+  # CUDA first (T4); ctranslate2 can still fail on missing sonames —
+  # fall back to CPU int8 rather than losing the whole bench. `dev`
+  # is recorded in the summary so results stay honest about backend.
+  try:
+      model = WhisperModel('large-v3', device='cuda',
+                           compute_type='float16')
+      dev = 'cuda/T4'
+  except Exception as e:
+      print(f'cuda init failed ({type(e).__name__}: {e}) — '
+            'cpu int8 fallback', flush=True)
+      model = WhisperModel('large-v3', device='cpu',
+                           compute_type='int8')
+      dev = 'cpu/int8'
 
   results = []
   for fx in manifest:
@@ -109,7 +137,7 @@ run: |
 
   th = [r for r in results if r['lang'] == 'th']
   en = [r for r in results if r['lang'] == 'en']
-  summary = {'model': 'faster-whisper-large-v3', 'device': 'cuda/T4',
+  summary = {'model': 'faster-whisper-large-v3', 'device': dev,
              'ts': time.time(),
              'thai': agg(th), 'english_control': agg(en),
              'fixtures': results}
@@ -117,7 +145,7 @@ run: |
   with open(os.path.join(OUT, 'asr-results.json'), 'w') as f:
       json.dump(summary, f, indent=2, ensure_ascii=False)
 
-  md = ['# thai-asr-bench — faster-whisper large-v3 (T4)', '',
+  md = [f'# thai-asr-bench — faster-whisper large-v3 ({dev})', '',
         f"- Thai: n={summary['thai'].get('n',0)} "
         f"mean_cer={summary['thai'].get('mean_cer')} "
         f"exact={summary['thai'].get('exact_rate')}",
