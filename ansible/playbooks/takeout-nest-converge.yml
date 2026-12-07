@@ -1,0 +1,81 @@
+---
+# takeout-nest-converge.yml — codify takeout-nest-worker.service.
+#
+# The takeout-nest extraction fleet ran as a systemd-run TRANSIENT
+# unit, hand-launched 2026-12-04 ~18:48 on all 4 worker hosts —
+# identical ExecStart, no [Install], FragmentPath under
+# /run/user/*/systemd/transient/, gone on reboot. This playbook
+# installs the canonical file unit from
+# ansible/files/<host>/user-units/ and enables it for persistence.
+#
+# NO restart, deliberately: the transient unit is live work (pack
+# claims + in-flight classify.py runs). `systemctl --user enable`
+# only writes the wants symlink — the file unit takes over on the
+# transient's next stop or host reboot. A converge-time restart
+# would SIGTERM the whole cgroup, rmtree ~13G of per-run scratch per
+# active album, and cost a ~26min re-download per pack (OPS-2077
+# evidence). If a restart is ever needed, do it between claims.
+#
+# Usage (controller = tony-dell or any ansible host):
+#   ansible-playbook playbooks/takeout-nest-converge.yml --check --diff
+#   scripts/ansible-run.sh playbooks/takeout-nest-converge.yml
+# Rollback: `systemctl --user disable takeout-nest-worker.service`,
+# remove ~/.config/systemd/user/takeout-nest-worker.service,
+# daemon-reload, re-create the transient via systemd-run (see git
+# history of this playbook for the exact transient ExecStart).
+
+- name: takeout-nest converge — canonical worker unit + enable
+  hosts: takeout_nest_workers
+  gather_facts: true
+  become: false
+
+  vars:
+    unit_name: takeout-nest-worker.service
+    unit_src: "{{ playbook_dir }}/../files/{{ inventory_hostname }}/user-units/{{ unit_name }}"
+    unit_dest: "{{ ansible_user_dir }}/.config/systemd/user/{{ unit_name }}"
+
+  tasks:
+    - name: Deploy canonical takeout-nest-worker unit file
+      ansible.builtin.copy:
+        src: "{{ unit_src }}"
+        dest: "{{ unit_dest }}"
+        mode: '0644'
+      register: unit_write
+      notify: Reload user systemd
+
+    - name: Flush daemon-reload before enable
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check current enablement
+      ansible.builtin.command: systemctl --user is-enabled {{ unit_name }}
+      register: unit_pre
+      changed_when: false
+      failed_when: false
+
+    - name: Enable worker unit for boot persistence (no restart)
+      ansible.builtin.command: systemctl --user enable {{ unit_name }}
+      when: unit_pre.stdout.strip() != 'enabled'
+
+    - name: Verify unit is enabled
+      ansible.builtin.command: systemctl --user is-enabled {{ unit_name }}
+      register: unit_enabled
+      changed_when: false
+      failed_when: unit_enabled.stdout.strip() != 'enabled'
+
+    - name: Report worker state (transient keeps running until next stop)
+      ansible.builtin.command: >-
+        systemctl --user show {{ unit_name }} -p ActiveState,UnitFileState,FragmentPath --value
+      register: unit_state
+      changed_when: false
+
+    - name: Show converge result
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: file={{ unit_write.dest }}
+          changed={{ unit_write.changed }} enabled={{ unit_enabled.stdout.strip() }}
+          state={{ unit_state.stdout_lines | join(' / ') }}
+
+  handlers:
+    - name: Reload user systemd
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: true

@@ -1,0 +1,23 @@
+[Unit]
+Description=takeout-nest extraction worker
+After=network-online.target
+
+# Canonical unit — was a systemd-run TRANSIENT unit launched by hand
+# 2026-12-04 ~18:48 on all 4 hosts (identical ExecStart, no [Install],
+# gone on reboot). Codified 2026-12-07 (OPS-2077 lane). The running
+# transient keeps going until its next stop/reboot — `systemctl --user
+# enable` gives persistence WITHOUT restarting in-flight pack work
+# (classify.py runs are claim-resumable but a stop rmtrees ~13G of
+# per-run scratch and costs a ~26min album re-download).
+#
+# If the ExecStart below ever needs to change, change it HERE and run
+# playbooks/takeout-nest-converge.yml — do not hand-edit live units.
+
+[Service]
+ExecStart=/usr/bin/bash -c "while true; do python3 $$HOME/CascadeProjects/chaba/scripts/ada/nest-worker.py --remote gdrive:takeout-nest --once; sleep 60; done"
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=120
+
+[Install]
+WantedBy=default.target
