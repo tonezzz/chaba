@@ -1,7 +1,7 @@
 id: focus-inbox-render-handoff-flood
 title: 'focus-inbox flood: render-handoff-inbox dedup bugs + ~280k junk files cleanup'
 column: doing
-updated: 2026-12-07 16:38
+updated: 2026-12-07 17:07
 brief: '2026-12-07 incident: render-handoff-inbox.py (devin-dispatch-watch tail on mn01) flooded board-api /inbox
   at ~3 writes/sec for hours — 280k+ focus-inbox files, kanban-commit wedged 40min+ in its YAML guard, served checkout
   70 commits behind. Root causes fixed on master 9748d7c2518 (stable content hash excl. volatile date, incremental
@@ -73,6 +73,13 @@ comms:
     exclusion) + spam deletion (7214a5aa40e, 114k files) already on master; worktree shows ~9.0k residual inbox
     files (8.9k dated entries Sep30→today, 106 handoff-*, 0 lesson/job/answer). Now reviewing retention-sweep options
     + ada-ha-bank-devin-handoff doc growth/GC.'
+- at: 2026-12-07 17:07
+  from: devin
+  text: 'DONE (b)+(c) + root-cause fix, commit 2fb5546b0ea on dispatch branch. Bank flood root cause: bank_outcome_lessons
+    globbed ALL dispatch-outcome*.md in the worktree — dispatch worktrees inherit ~981 committed outcome docs from
+    master, so every close-out re-banked ~1.5k lesson/<tid>/<n> dupes (~99% of the 251k). Fixed: harvest now scoped
+    to the session''s own docs (untracked + 3-dot diff vs origin/master) + 50-line cap. Retention: focus-inbox-sweep.py
+    (new) rides kanban-commit — age>30d every tick +'
 action:
   type: dispatch
   status: running
