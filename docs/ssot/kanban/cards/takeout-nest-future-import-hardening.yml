@@ -1,7 +1,7 @@
 id: takeout-nest-future-import-hardening
 title: Takeout-nest future-import hardening — stage-packs, catalog, dedup, durable workers
 column: doing
-updated: 2026-12-07 15:59
+updated: 2026-12-07 16:00
 brief: 'Make the takeout-nest pipeline repeatable for future Google Photos Takeout exports: auto-stage packs for
   new zips, build the SQLite catalog as dedup ledger, add hash-skip to extraction, and declare permanent nest workers
   in SSOT.'
@@ -189,6 +189,13 @@ comms:
     re-inserted WITH emit_run:true per 2026-12-07 convention). audit.hosts.yml unioned (takeout tripwires + OPS-1930
     litellm entries). Generated units re-rendered via render-jobs.py — takeout units gained ExecStopPost emit hook;
     also fixed stale gold-th'
+- at: 2026-12-07 16:00
+  from: devin
+  text: 'FINAL: resolved tree is on dispatch/25691207-154925-follow-up-to-ops-1732-process- @ 3fdda62c7f8 (pushed)
+    — merge-sweep resolves THIS session id (newest devin-task comms), so the landing vehicle is this branch, not
+    the old one. Verified by test-merge into latest origin/master d25896fb30de: ZERO conflicts. Branch carries:
+    original 4-piece work (tools/stage-packs.py, catalog-build.py, extract.py --skip-known, classify/bundle-build
+    --slug), 5x takeout-nest-pack-worker jobs+units w/ emit_run, gdrive'
 action:
   type: dispatch
   status: running
