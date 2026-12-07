@@ -2022,6 +2022,27 @@ hosts:
           saturated idc02's 2 slots -> 16s timeouts -> 504 during queue
           drains. Local idc03 ollama stays OUT of the pool (~16-36s/embed
           on the 15GiB hot box). Timeout 16s (OPS-1521), defer 2500ms."
+      - name: llm-admission-shim.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: "Per-upstream load-gated proxy for local ollama LLM legs
+          (card llm-local-admission-shim, 2026-12-07) — one tailnet
+          listener per enabled upstream from
+          docs/ssot/infrastructure/ssot.llm-admission.yml:
+          100.102.134.91:11450 idc03-ollama (probe local), :11451
+          tony-dell-ollama (probe ssh:tony-dell), :11452 omen-ollama
+          (probe ssh:tony-omen). 503s fast with reason (load_high,
+          mem_low, disk_low, temp_*, upstream_unreachable,
+          too_many_resident_models, force_deny) so LiteLLM legs fall to
+          the next chain entry — same contract as kkmac-admission-shim
+          :11447. Built after the 2026-12-07 omen saturation (~67/12
+          cores, nothing shed load). Env + drop-in rendered by
+          scripts/llm-admission-render.py via ansible/playbooks/
+          llm-admission-converge.yml; GET /health on any listener =
+          per-upstream gate snapshot. NO LiteLLM leg points at it yet —
+          chain repointing is the follow-up rollout card."
       - name: mddb-panel.service
         type: service
         scope: user

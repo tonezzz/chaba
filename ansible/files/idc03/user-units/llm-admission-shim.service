@@ -1,0 +1,18 @@
+[Unit]
+Description=llm-admission-shim — per-upstream load-gated proxy for local ollama LLM legs (card llm-local-admission-shim)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# LLM_ADM_UPSTREAMS + scalars arrive via the rendered drop-in
+# (~/.config/systemd/user/llm-admission-shim.service.d/
+# zzzzzz-llm-admission-ssot.conf -> EnvironmentFile=
+# ~/.config/llm-admission-shim/upstreams.env) — converged by
+# ansible/playbooks/llm-admission-converge.yml from
+# docs/ssot/infrastructure/ssot.llm-admission.yml. Do not hand-edit env.
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/litellm/llm-admission-shim.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

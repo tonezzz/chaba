@@ -1,0 +1,170 @@
+# ssot.llm-admission.yml — llm-admission-shim upstream registry + gate thresholds.
+#
+# GAP closed 2026-12-07 (card llm-local-admission-shim / SYS-2056):
+# LiteLLM's local ollama legs are STATIC api_base entries — when a host
+# saturates (omen hit load ~67/12 cores during a TEI bench on 2026-12-07)
+# nothing sheds load and prod chains keep queueing slow calls. This file
+# is the single declaration of every gated local-ollama upstream; the
+# shim (scripts/litellm/llm-admission-shim.py, unit
+# llm-admission-shim.service on idc03) binds ONE tailnet listener per
+# enabled upstream so LiteLLM legs keep their per-leg fallback semantics:
+# a denied leg 503s fast and the router falls to the next chain entry —
+# the same contract kkmac-admission-shim :11447 already proves.
+#
+# Consumers:
+#   - scripts/llm-admission-render.py --host idc03  -> drop-in + env plan
+#     JSON (same renderer->playbook pattern as embed-pool-render.py)
+#   - ansible/playbooks/llm-admission-converge.yml -> writes the unit,
+#     the env file and the rendered drop-in, restarts the shim
+#     (gated on llm_admission_apply=true)
+#   - scripts/ops/converge-check.py               -> drift detection pair
+#
+# Port allocation: 11450-11452 on idc03 tailnet IP — verified free
+# 2026-12-07 (ss -tln shows 11434-11436, 11445-11448 only). Block reserved
+# for this shim; do not reuse for other services.
+#
+# Upstream fields:
+#   listen:       "tailnet_ip:port" the shim binds for THIS upstream.
+#                 LiteLLM legs repoint api_base here.
+#   upstream:     real ollama base URL the listener proxies to.
+#   probe:        host-signal source for the gates:
+#                   local            — shim reads its own /proc (shim host)
+#                   ssh:<ansible-host>— read-only `ssh host sh -s` probe
+#                                      (load1, cores, mem, disk, temp_mc)
+#                   http:<url>       — GET expecting the same keys as JSON
+#                                      (reserved for capacity producers)
+#                   none             — no host gates; only upstream_ok
+#   enabled:      false = declared but NOT bound (flip + converge to add)
+#
+# Gate thresholds (all optional; absent = gate off):
+#   max_load_per_core:    deny load_high when load1/cpu_cores exceeds this
+#                         (default 1.5 — the 2026-12-07 incident ceiling;
+#                         tune from netdata history per host)
+#   max_resident_models:  deny too_many_resident_models when ollama
+#                         /api/ps lists more loaded models than this
+#   min_mem_avail_mb:     deny mem_low below this MemAvailable
+#   min_disk_free_gb:     deny disk_low below this free space on /
+#   max_temp_c:           deny temp_high above this (only when the probe
+#                         reports temp_mc — "where readable")
+#
+# Every upstream is ALSO gated on upstream_ok: the shim's /api/ps probe
+# must answer within probe_timeout_s or the leg 503s upstream_unreachable
+# (fail closed — a dead upstream would fail the call anyway, just slower).
+#
+# Deny contract (identical shape to kkmac-admission-shim so LiteLLM
+# fallbacks engage unchanged):
+#   503 {"error":{"message":"llm-admission denied (<name>): <reasons>",
+#        "type":"admission_denied","code":"llm_admission_denied",
+#        "reasons":[...],"upstream":"<name>"}}
+# Drain switch per upstream: touch the file at deny_file (default
+# $XDG_RUNTIME_DIR/llm-admission-shim/<name>.deny) -> 503s on the next
+# gate re-probe (<= cache_s). Ephemeral by design — runtime dir clears
+# on logout/reboot, so a stale deny cannot survive a restart.
+# GET /health (or /healthz) on ANY listener returns the full per-upstream
+# gate snapshot + counters — never gated.
+#
+# Non-goals (follow-up card llm-local-admission-rollout): rewiring the
+# LiteLLM chain legs onto these listeners is a SEPARATE approved step —
+# this card ships the shim + one bench-only soak leg only.
+
+title: LLM Admission Shim — per-upstream load gates for local ollama legs
+subtitle: >-
+  One shim on idc03, one gated listener per local ollama upstream;
+  503-fail-fast so LiteLLM chains shed saturated hosts
+icon: layers
+version: 1
+created: 2026-12-07
+status: deployed
+ref: "card llm-local-admission-shim (SYS-2056) — build + bench + 1-leg soak"
+
+shim:
+  host: idc03                                # ansible inventory name
+  bind_ip: 100.102.134.91                    # idc03 tailnet IP (litellm on idc02 reaches it)
+  unit: llm-admission-shim.service
+  scope: user
+  unit_src: ansible/files/idc03/user-units/llm-admission-shim.service
+  script: scripts/litellm/llm-admission-shim.py
+  dropin_dir: /home/tony/.config/systemd/user/llm-admission-shim.service.d
+  # Must sort AFTER any hand-managed env drop-in — systemd applies
+  # Environment=/EnvironmentFile= lines in filename order.
+  dropin: zzzzzz-llm-admission-ssot.conf
+  env_file: /home/tony/.config/llm-admission-shim/upstreams.env
+  cache_s: 5                  # LLM_ADM_CACHE_S — gate snapshot TTL per upstream
+  probe_timeout_s: 4          # LLM_ADM_PROBE_TIMEOUT_S — ssh/http//api/ps budget
+  upstream_timeout_s: 130     # LLM_ADM_UPSTREAM_TIMEOUT_S — above LiteLLM's 120s leg timeout
+  defaults:
+    max_load_per_core: 1.5
+    min_mem_avail_mb: 1024
+    min_disk_free_gb: 5
+  renderer: scripts/llm-admission-render.py
+  converge_playbook: ansible/playbooks/llm-admission-converge.yml
+  legacy_dropins: []          # none yet — first deploy is clean
+
+hosts:
+  idc03-ollama:
+    listen: "100.102.134.91:11450"
+    upstream: "http://100.102.134.91:11434"   # tailnet bind — 127.0.0.1:11434 refused
+    probe: local
+    cpu_cores: 4               # informational; local probe reads os.cpu_count()
+    max_load_per_core: 1.5
+    max_resident_models: 3     # MAX_LOADED_MODELS=3 per ollama-tune
+    min_mem_avail_mb: 1500     # 15GiB box is chronically pressured — tighter floor
+    enabled: true
+    note: >-
+      Local leg behind litellm ollama/* (nomic-embed LB leg) + ollama_chat/*
+      llama3.2 tail legs. idc03 routinely runs load1/core >4 (dispatch +
+      edge + mddb on 4 vCPU) — expect this gate to DENY most of the time;
+      that IS the shed-load intent. Repoint only after the follow-up
+      rollout card reviews which chains can tolerate always-fallback.
+
+  tony-dell-ollama:
+    listen: "100.102.134.91:11451"
+    upstream: "http://100.68.142.13:11446"     # dell tailnet fwd -> 127.0.0.1:11434
+    probe: "ssh:tony-dell"
+    cpu_cores: 8
+    max_load_per_core: 1.5
+    max_resident_models: 3     # MAX_LOADED_MODELS=2 + slack
+    min_mem_avail_mb: 1024
+    enabled: true
+    note: >-
+      qwen2.5:7b-instruct (chat-local primary, ollama-qwen7b leg) +
+      nomic-embed-text + llama3.2:3b. Batch host, 8c/14G. Soak leg for
+      this card (bench-only alias) — prod repoint is the follow-up card.
+
+  omen-ollama:
+    listen: "100.102.134.91:11452"
+    upstream: "http://100.75.102.88:11434"     # omen tailnet bind, GTX 1650
+    probe: "ssh:tony-omen"
+    cpu_cores: 12
+    max_load_per_core: 1.5
+    max_resident_models: 4
+    min_mem_avail_mb: 2048     # workstation — keep headroom for the owner
+    enabled: true
+    note: >-
+      The 2026-12-07 incident host (load ~67 during TEI bench, nothing
+      shed). ollama-llama3.2/ollama-moondream legs + embed-pool primary
+      racer. Member device is owner-first: gates shed ADMITTED traffic
+      only; direct consumers (embed-pool) are unaffected until the
+      rollout card repoints them.
+
+  # Declared-but-disabled candidates (flip enabled + converge to add):
+  colab-ollama:
+    listen: "100.102.134.91:11453"
+    upstream: "http://100.102.134.91:11448"     # ephemeral T4 worker fwd
+    probe: none                              # ephemeral — reachability only
+    max_load_per_core: null
+    enabled: false
+    disabled_reason: >-
+      Ephemeral Colab worker — dies with the session anyway; the chain's
+      next leg already covers it. Port 11453 reserved in the block.
+    note: gemma3:12b chat leg tail.
+
+  kk-mac-ollama:
+    listen: null                            # already gated — see below
+    upstream: "http://127.0.0.1:11447"
+    probe: none
+    enabled: false
+    disabled_reason: >-
+      ALREADY gated by kkmac-admission-shim :11447 (heartbeat + thermal +
+      node-busy gates, card kk-mac-gateway-admission-shim). Do NOT
+      double-gate — litellm ollama-kkmac legs keep pointing at :11447.
