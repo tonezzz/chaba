@@ -5,4 +5,5 @@ Description=OpenCode models live-verify - probe picker maps, auto-toggle dead mo
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/verify-opencode-models.py --probe-all-routes
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job opencode-models-verify --host idc03 --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba

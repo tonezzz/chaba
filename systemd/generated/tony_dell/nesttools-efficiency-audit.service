@@ -6,4 +6,5 @@ Type=oneshot
 TimeoutStartSec=1800
 ExecStart=/usr/bin/ansible-playbook playbooks/nesttools-audit.yml
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/audit-delta.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job nesttools-efficiency-audit --host tony_dell --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba/ansible

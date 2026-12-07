@@ -5,3 +5,4 @@ Description=WP ops heartbeat (5 min) (job:wp-heartbeat, rendered from ssot.jobs.
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=%h/.local/bin/wp-heartbeat.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job wp-heartbeat --host idc03 --unit %n

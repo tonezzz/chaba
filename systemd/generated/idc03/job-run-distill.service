@@ -1,0 +1,9 @@
+[Unit]
+Description=Job-run regression distill -> auto-cards on slowdown/rc-streak (job:job-run-distill, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-run-distill.py --days 14
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job job-run-distill --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

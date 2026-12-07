@@ -5,4 +5,5 @@ Description=Sync ada-control bridge checkout to origin/main (15 min) (job:ada-oc
 Type=oneshot
 TimeoutStartSec=120
 ExecStart=/usr/bin/env bash %h/CascadeProjects/ada-voice/scripts/sync-ocb-bridge.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ada-ocb-bridge-sync --host idc02 --unit %n
 WorkingDirectory=%h/CascadeProjects/ada-voice

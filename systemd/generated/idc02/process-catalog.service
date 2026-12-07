@@ -6,4 +6,5 @@ ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/process-catalog.y
 Type=oneshot
 TimeoutStartSec=900
 ExecStart=/usr/bin/ansible-playbook playbooks/process-catalog.yml -e board_notify=true
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job process-catalog --host idc02 --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba/ansible

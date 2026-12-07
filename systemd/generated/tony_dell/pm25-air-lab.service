@@ -1,0 +1,8 @@
+[Unit]
+Description=PM2.5 air-quality lab — daily collect + brief lesson upsert (job:pm25-air-lab, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/pm25-lab && python3 collect.py && python3 snapshot.py; python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Air-Quality-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/pm25-lab/data/brief_lesson.wikitext --format wikitext || true"
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job pm25-air-lab --host tony_dell --unit %n

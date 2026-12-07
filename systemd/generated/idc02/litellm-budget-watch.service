@@ -6,5 +6,6 @@ ConditionPathExists=%h/CascadeProjects/chaba/scripts/litellm/budget-watch.py
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/litellm/budget-watch.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job litellm-budget-watch --host idc02 --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba
 EnvironmentFile=%h/.config/secrets/litellm.env

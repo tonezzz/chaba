@@ -5,3 +5,4 @@ Description=SSH reachability canary for tony-dell (LAN + tailnet) (job:ssh-canar
 Type=oneshot
 TimeoutStartSec=90
 ExecStart=%h/CascadeProjects/chaba/scripts/ops/ssh-canary.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ssh-canary --host tony_omen --unit %n

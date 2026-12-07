@@ -5,3 +5,4 @@ Description=Staleness sentinel sweep every 10 min (job:staleness-sentinel, rende
 Type=oneshot
 TimeoutStartSec=120
 ExecStart=%h/CascadeProjects/chaba/scripts/ops/staleness-sentinel.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job staleness-sentinel --host tony_dell --unit %n

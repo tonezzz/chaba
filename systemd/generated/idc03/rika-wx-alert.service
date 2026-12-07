@@ -5,3 +5,4 @@ Description=RK600 weather alert poll (60s) (job:rika-wx-alert, rendered from sso
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/rika-wx-alert.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job rika-wx-alert --host idc03 --unit %n

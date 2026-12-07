@@ -5,4 +5,5 @@ Description=cam-wall thumbnail refresh — VPS lane (every 30s) (job:cam-wall-pu
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=%h/.venvs/camwall/bin/python3 %h/CascadeProjects/chaba/scripts/cam-wall/cam-wall-pull.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job cam-wall-pull-vps --host idc02 --unit %n
 EnvironmentFile=%h/.config/camwall.env

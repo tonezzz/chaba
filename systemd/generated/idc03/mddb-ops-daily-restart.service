@@ -5,3 +5,4 @@ Description=MDDB ops-bank daily restart — bbolt freelist/RSS hygiene (job:mddb
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=/usr/bin/bash %h/CascadeProjects/chaba/scripts/mddb/ops-daily-restart.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job mddb-ops-daily-restart --host idc03 --unit %n

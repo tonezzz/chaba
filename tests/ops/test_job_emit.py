@@ -48,6 +48,17 @@ def test_metrics_missing_source_returns_empty():
     assert je._metrics(job, "j") == {}
 
 
+def test_metrics_oversize_value_marked(tmp_path):
+    src = tmp_path / "latest.json"
+    src.write_text(json.dumps({"fat": {"blob": "x" * 40000}, "ok": 1}))
+    job = {"emit_metrics": ["fat", "ok"],
+           "emit_metrics_from": str(src)}
+    out = je._metrics(job, "j")
+    assert out["ok"] == 1
+    assert out["fat"]["_omitted"] == "oversize"
+    assert out["fat"]["bytes"] > je.MAX_METRIC_VALUE_BYTES
+
+
 def test_systemctl_not_found_returns_empty(monkeypatch):
     class R:
         stdout = ("LoadState=not-found\nResult=success\n"
