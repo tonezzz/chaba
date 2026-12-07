@@ -1,0 +1,25 @@
+{
+  "unit": "ansible/playbooks/become-smoke.yml",
+  "slug": "ansible-playbooks-become-smoke-yml",
+  "audited_at": "2026-12-07T22:05:00+07:00",
+  "auditor": "devin",
+  "verdict": "conformant",
+  "purpose": "Minimal become regression check: runs `id -u` with become:true on every targeted host and asserts uid 0. Created for OPS-1597 (sudo-rs hosts needed ansible_become_exe=sudo.ws because ansible-core <2.21 misses the sudo-rs password prompt).",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Does exactly one thing and asserts it: command id -u + assert stdout=='0' with a fail_msg naming the got value — a clean producer+consumer proof for privilege escalation.",
+    "Read-only and side-effect free (changed_when:false, gather_facts:false); safe to run anywhere become is expected.",
+    "Correctly relies on the declared mechanism rather than working around it: the sudo-rs fix lives in ansible/inventory/group_vars/sudo_rs.yml (ansible_become_exe: sudo.ws) which this playbook exercises end-to-end — verified historically 2026-12-01 (docs/ssot/jobs/ops/2026-12-01-ansible-sudo-rs-become-fix.yml: pre-fix 12s timeout, post-fix pass).",
+    "Card trail is complete: born from card ansible-become-broken-on-sudo-rs-hosts-t-4df119, ansible-lint clean at creation."
+  ],
+  "drift_or_risk": [
+    "hosts: all with NO !disabled/!macos exclusion — a bare run targets idc01 (disabled, ssh dead since 2026-10-12) and kk-mac (macos group, ssh disabled pending KK sign-off); both will be unreachable and, with no ignore_unreachable, mark the play failed. The change-procedure target_policy ('always --limit or an explicit inventory group; never a blanket all: run') makes this survivable in practice — the intended use is `--limit <host>` per the job doc — but `hosts: all:!disabled:!macos` would be more consistent with every sibling audit playbook.",
+    "No registry/job entry — it is a manual regression probe, which is appropriate; noting only because sibling audits are all registered or jobbed."
+  ],
+  "followups": [],
+  "evidence": "yaml.safe_load parse OK (1 play, 2 tasks); cross-checked group_vars/sudo_rs.yml (ansible_become_exe: sudo.ws) and inventory groups (disabled: idc01, macos: kk-mac) confirming the blanket-run exposure; job doc docs/ssot/jobs/ops/2026-12-01-ansible-sudo-rs-become-fix.yml records the live verification."
+}
