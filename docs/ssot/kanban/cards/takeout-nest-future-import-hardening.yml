@@ -1,7 +1,7 @@
 id: takeout-nest-future-import-hardening
 title: Takeout-nest future-import hardening — stage-packs, catalog, dedup, durable workers
-column: review
-updated: 2026-12-07 15:36
+column: doing
+updated: 2026-12-07 15:48
 brief: 'Make the takeout-nest pipeline repeatable for future Google Photos Takeout exports: auto-stage packs for
   new zips, build the SQLite catalog as dedup ledger, add hash-skip to extraction, and declare permanent nest workers
   in SSOT.'
@@ -166,14 +166,19 @@ comms:
   from: chaba
   text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/20261206-112009-follow-up-to-ops-1732-process-:
     2 commit(s) conflict with origin/master '
+- at: 2026-12-07 15:48
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-07 15:48
+  from: tony-dell
+  text: claimed
 action:
   type: dispatch
-  status: done
+  status: running
   lane: paid_frontier
   lane_source: kw
-  runner: mn01
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-06 12:36
     dirty: 6
@@ -182,8 +187,9 @@ action:
       systemd/generated/idc02/trip-wiki-refresh.service, systemd/generated/idc03/memory-recall-ablation.service
   result: 'exit=0 vin-dispatch/tasks/20261206-112009-follow-up-to-ops-1732-process-/transcript.json | devin-task-20261206-112009-follow-up-to-ops-1732-process-.service:
     Consumed 5min 27.391s CPU time over 1h 10min 51.061s wall clock time, 654.1M memory peak.'
+  runner: tony-dell
 claim:
-  since: 2026-12-06 11:19
+  since: 2026-12-07 15:48
 review_kind: verify
 requests:
 - id: merge-conflict
@@ -206,6 +212,7 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-07 queue
 - id: merge-conflict-2
   ask: 'merge-sweep can''t land dispatch/20261206-112009-follow-up-to-ops-1732-process-: 2 commit(s) conflict with
     origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.audit.hosts.yml, docs/ssot/infrastructure/ssot.jobs.yml,
@@ -226,4 +233,3 @@ requests:
     action: hold
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
-awaiting_action: true
