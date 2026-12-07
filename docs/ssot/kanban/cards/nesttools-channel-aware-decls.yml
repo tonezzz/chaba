@@ -1,7 +1,7 @@
 id: nesttools-channel-aware-decls
 title: Channel-aware tool declarations — text lanes stop loading voice-only tools
-column: doing
-updated: 2026-12-07 17:22
+column: review
+updated: 2026-12-07 17:25
 priority: medium
 tags:
 - nesttools
@@ -19,7 +19,7 @@ spec: 'Tony direction 2026-12-07: don''t load tools when the lane will not use t
   drift gate covers per-channel artifacts.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -28,6 +28,9 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-07 17:22
+  result: 'exit=0  org.opencontainers.image.created=2026-08-25T14:04:43.052Z) | devin-task-25691207-165837-tony-direction-2026-12-07-don-.service:
+    Consumed 2min 24.065s CPU time over 20min 4.517s wall clock time, 1006.5M memory peak, 640.4M memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-07 16:27
   from: chaba
@@ -84,6 +87,33 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691207-165837-tony-direction-2026-12-07-don- no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-07 17:25
+  from: tony-dell
+  text: 'finished (ok): exit=0  org.opencontainers.image.created=2026-08-25T14:04:43.052Z) | devin-task-25691207-165837-tony-direction-2026-12-0'
+- at: 2026-12-07 17:25
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-07 17:25
+  from: chaba
+  text: banked 51 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 17:25
+  from: chaba
+  text: pushed dispatch/25691207-165837-tony-direction-2026-12-07-don- to origin
+- at: 2026-12-07 17:25
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-07 17:25
+  from: chaba
+  text: auto-merged 9791c68e (dispatch/25691207-165837-tony-direction-2026-12-07-don-) → origin/master
+- at: 2026-12-07 17:25
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691207-165837-tony-direction-2026-12-07-don-,
+    branch dispatch/25691207-165837-tony-direction-2026-12-07-don-'
 ref: OPS-2058
 claim:
   since: 2026-12-07 16:57
+review_kind: verify
