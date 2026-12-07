@@ -1,7 +1,7 @@
 id: embed-pool-degraded-ollama-fleet
 title: embed-pool degraded — 1 healthy upstream, embed retry storm heating idc03
 column: done
-updated: 2026-12-03 10:30
+updated: 2026-12-07 15:26
 brief: 'Found while digging MEM-1646 follow-up (device-telemetry-prune delete-batch timeout 2026-12-02 04:28). embed-pool-shim
   :11436 is running degraded: only ONE primary upstream (100.75.102.88:11434, last embed 13.3s), deferred tier 100.123.163.11
   (~8.3s) + 100.72.146.39 (0 wins ever) + kk-mac shim (99 consec fails, parked — kk-mac offline). Pool timeout_s=16;
@@ -45,5 +45,12 @@ comms:
 - at: 2026-12-03 10:30
   from: devin
   text: closed by devin
+- at: 2026-12-07 15:26
+  from: devin
+  text: '2026-12-07 15:20 verified state: embed capacity is effectively SINGLE-HOST — idc02 (100.123.163.11:11434)
+    is the only working upstream: shim stats show 837 wins / 0 fails but last_ms=12149 (~12s/embed, sharing GPU
+    with litellm+LLM traffic). Omen (primary) wedged 0 wins; idc03-local ollama, kkmac, dell tunnel all timing out.
+    Shim 504s when upstream latency + omen defer exceeds TIMEOUT_S=16. mddb-cms embed queue draining slowly behind
+    circuit breaker; new docs store fine but stay unsearchable unti'
 action:
   status: done
