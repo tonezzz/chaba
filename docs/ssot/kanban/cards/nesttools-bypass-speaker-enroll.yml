@@ -1,7 +1,7 @@
 id: nesttools-bypass-speaker-enroll
 title: 'Policy bypass: speaker.enroll ungated on ada-dev, ada-voice'
-column: backlog
-updated: 2026-12-07 14:13
+column: doing
+updated: 2026-12-07 14:14
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error err=; ada-dev: status=error err=. Auto-filed by scripts/nesttools/parity-scorecard.py --auto-card.
   Reconcile: tighten the lane gate or relabel the registry row.'
@@ -52,14 +52,21 @@ comms:
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 14:14
+  from: con01
+  text: claimed
 spec: Ensure that the `speaker.enroll` policy is ungated on the `ada-dev` and `ada-voice` environments. Deploy the
   necessary changes to the `chaba` repository on the `tony-omen` host. Verify that the policy bypass is active by
   checking the `chaba` board for the updated card status and confirming that the `speaker.enroll` policy is no longer
   gated on the specified environments.
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
-claim: {}
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-07 14:14
