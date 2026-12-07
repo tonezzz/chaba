@@ -60,11 +60,17 @@ prep: |
   test -s /tmp/qwen3-8b-hf/config.json
   python3 - <<'PY'
   import importlib.util, subprocess, sys
-  mods = ("torch", "transformers", "bitsandbytes", "accelerate")
+  mods = ("torch", "transformers", "accelerate")
   if any(importlib.util.find_spec(m) is None for m in mods):
       subprocess.check_call([sys.executable, "-m", "pip", "install", "-q",
-                             "transformers==4.51.3", "bitsandbytes==0.45.5",
-                             "accelerate==1.6.0"])
+                             "transformers==4.51.3", "accelerate==1.6.0"])
+  # bitsandbytes is variant-sensitive: a preinstalled CPU-only wheel
+  # satisfies find_spec but dies at NF4 load
+  # (libbitsandbytes_cpu.so: cquantize_blockwise_fp16_nf4 — seen
+  # 2026-12-07 on Colab). Always force the pinned multi-backend build.
+  subprocess.check_call([sys.executable, "-m", "pip", "install", "-q",
+                         "--force-reinstall", "--no-deps",
+                         "bitsandbytes==0.45.5"])
   PY
   python3 -c "import torch, transformers, bitsandbytes; assert torch.cuda.is_available()"
 run_sh: |
