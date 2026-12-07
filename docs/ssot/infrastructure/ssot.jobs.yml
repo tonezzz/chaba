@@ -3734,7 +3734,9 @@ jobs:
   persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba/ansible'
-  exec: /usr/bin/ansible-playbook playbooks/nesttools-audit.yml
+  exec:
+  - /usr/bin/ansible-playbook playbooks/nesttools-audit.yml
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/audit-delta.py
   note: 'Card nesttools-efficiency-audit (AUD-1944) — weekly cadence for the
     per-host NestTools gather playbook (agent config surfaces, lane surface
     facts, utilization signals, backend reachability). Read-only; artifacts
@@ -3745,9 +3747,18 @@ jobs:
     duplicate them. tony_dell is the canonical ansible controller
     (ansible-playbook on PATH, converge timer). kk-mac reports unreachable
     by design (ssh disabled, member device). First manual run
-    2026-12-06T112310Z from tony-macbook: 8 probed, 0 errors. Declare only —
-    install with render-jobs.py --host tony_dell --install after review;
-    verify first scheduled run lands.'
+    2026-12-06T112310Z from tony-macbook: 8 probed, 0 errors. Second exec
+    line is the delta consumer (card nesttools-audit-findings-consumer,
+    AUD-2009): audit-delta.py diffs the two newest <ts>/ runs and posts ONE
+    deduped board-api /inbox note (signature state ~/var/chaba/
+    nesttools-audit-delta.json, parity-delta pattern) on meaningful
+    transitions — host newly dark, backend route_ok flip / fleet-wide
+    backend outage, agent config surface appeared/lost, utilization
+    source stale>7d or gone. severity=critical (hosts_dark,
+    backend_fleet_down) auto-files a backlog card via /card. First run
+    posts a one-time baseline note of current-state findings. Declare
+    only — install with render-jobs.py --host tony_dell --install after
+    review; verify first scheduled run lands.'
 - id: chaba-pytest-suite
   name: chaba full pytest suite (nightly)
   host: tony_omen
