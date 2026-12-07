@@ -1,7 +1,7 @@
 id: timer-alert-idc03-board-invariants
 title: Timer board-invariants on idc03 failing
 column: backlog
-updated: 2026-12-07 17:03
+updated: 2026-12-07 19:29
 priority: high
 tags:
 - timer-alert
@@ -96,6 +96,12 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-07 16:37) of `board-invariants.service` on `idc03` result=timeout — investigate
     journal: `journalctl --user -u board-invariants.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-07 19:29
+  from: devin
+  text: 'ROOT CAUSE FOUND + FIXED (2026-12-07 19:3x): not a scan bug — idc03 CPU saturation (load ~25 on 4 cores,
+    cpu pressure ~90%) starved the unit at governance batch weight cpu/io=50. Script needs ~16s CPU; at starved
+    share it blew TimeoutStartSec=120 every run (4/4 today). Reclassified batch->interactive in ssot.systemd-governance.yml
+    (commit 47ebcd2424e), drop-ins applied live — CPUWeight=1000 verified. Systemic card: OPS-2068.'
 action:
   status: done
 spec: Investigate the recurring timeout failure of board-invariants.service on host idc03 by inspecting its user
