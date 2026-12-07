@@ -1,0 +1,91 @@
+title: repo-sync-recover.yml probe covers every declared chaba checkout (served/readonly/job), recovery stays exec-only
+subtitle: stamped chaba-* discovery in the probe; attention labels per checkout; tooling_refresh extended to all healthy checkouts
+icon: git-branch
+version: 1
+date: 2026-12-07
+card: repo-sync-recover-probe-misses-served-ch-3e3eb4
+host: fleet (playbook targets all:!disabled:!macos; runs from idc02 systemd units)
+playbook: ansible/playbooks/repo-sync-recover.yml
+
+summary: |
+  The repo-sync-recover probe watched only the canonical exec checkout
+  ~/CascadeProjects/chaba per host, so on 2026-12-07 the idc03 SERVED
+  writer ~/CascadeProjects/chaba-tony-dell sat diverged 93-ahead/8-behind
+  for hours while the exec checkout probed clean and kanban-commit failed
+  every ~15min tick with "pull needs manual resolution". The probe now
+  discovers every declared long-lived chaba checkout on each host and
+  classifies each one independently: canonical exec path plus every
+  ~/CascadeProjects/chaba* clone that carries a <gitdir>/chaba-role stamp
+  AND the repo marker files (scripts/git-safe-pull.sh + docs/ssot/). The
+  .git-as-directory test excludes linked worktrees (.git file); the stamp
+  + marker test excludes sibling chaba-* projects that are different
+  repos (raceman/kbman/h3). Recovery is unchanged — still exec-checkout-
+  only: non-exec checkouts are classified, reported and board-alerted,
+  never auto-pulled (the served writer self-heals via kanban-commit;
+  job/readonly checkouts have their own sync lanes — auto-rescuing their
+  WIP would race their owners). Report files now carry a `checkouts:`
+  array with per-checkout class/role/behind/ahead, attention labels are
+  per-checkout (`chaba-tony-dell=diverged`), and the summary fingerprint
+  includes all attention checkouts across hosts.
+
+verified_run: |
+  ansible-playbook --syntax-check + --list-tasks clean (RC=0). The
+  embedded probe python was extracted and run standalone against
+  fabricated repos under /tmp/cptest covering all classes: clean-behind,
+  wip-behind, diverged (93/8 clone of the incident shape), ahead-only,
+  on-branch, bad-origin, missing, plus a linked worktree (.git file —
+  correctly excluded), an unstamped chaba-* dir and a stamped
+  different-repo dir (both correctly excluded). A live probe run against
+  con01's real exec checkout returned wip-behind behind=134 with full
+  fetch+status working. tooling_refresh python verified end-to-end on
+  the same fixture set: refreshed tooling files on healthy served/job
+  clones, skipped files that exist locally-untracked or locally-modified,
+  and skipped checkouts in diverged/on-branch classes. Not run against
+  the live fleet from the dispatch worktree (no push/deploy authority;
+  first real exercise is the 06:45 ansible-repo-sync-report timer).
+
+decisions:
+  - >-
+    Discovery key = chaba-role stamp + repo markers, NOT a hardcoded
+    path list. The role map lives in AGENTS.md prose and drifts; the
+    stamp is machine-readable, written by install-hooks.sh at checkout
+    creation, and every declared long-lived checkout already carries
+    one. A future new served/readonly/job checkout is probed the day it
+    is stamped — no playbook edit needed.
+  - >-
+    Recovery deliberately stays canonical-only. The card asked for
+    probe coverage; auto-recovering non-exec checkouts would race
+    kanban-commit (served), chaba-repo-sync.job checkouts and the
+    readonly mirror's own sync lane. served-checkout-watchdog.py
+    thresholds (behind>50 / ahead>200) still miss small divergences —
+    that lane is complementary and unchanged; repo-sync-recover now
+    catches ANY ahead+behind divergence regardless of size.
+  - >-
+    Probe fetches origin on every discovered checkout (best-effort,
+    90s cap, GIT_TERMINAL_PROMPT=0). Fetch is read-only w.r.t. worktree
+    and safe during an in-progress rebase; transient 'stuck' class on
+    the served writer during a kanban-commit safe-pull window is
+    accepted snapshot noise (daily cadence makes collision unlikely).
+  - >-
+    tooling_refresh targets every checkout classed
+    current/clean-behind/wip-behind — including the served writer, whose
+    kanban-commit pulls through git-safe-pull.sh every ~15min, making a
+    stale copy there the highest-value refresh target. Local-modified
+    and locally-present-untracked tooling files are never clobbered
+    (same rule as before, now per-checkout).
+
+lessons:
+  - >-
+    ansible's shell/command arg splitter treats an apostrophe inside a
+    python heredoc comment as an unbalanced quote and fails with a
+    cryptic templating error — keep apostrophes out of comments inside
+    `shell: |` + heredoc blocks, or pass the script via stdin file.
+  - >-
+    Linked git worktrees carry a .git FILE not a directory — `test -d
+    .git` is the cheap discriminator for "real clone" vs worktree when
+    enumerating checkouts.
+  - >-
+    hostvars facts set under `when:` on a per-host task are simply
+    absent on skipped/failed hosts — summary expressions must guard
+    with `selectattr('x','defined')` before truthiness, or empty-string
+    fingerprints leak into join() output.
