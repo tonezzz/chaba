@@ -1,10 +1,10 @@
 id: nesttools-bypass-speaker-enroll
 title: 'Policy bypass: speaker.enroll ungated on ada-dev, ada-voice'
 column: backlog
-updated: 2026-12-06 18:19
-brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage
-  — ada-voice: status=error err=; ada-dev: status=error err=. Auto-filed by scripts/nesttools/parity-scorecard.py
-  --auto-card. Reconcile: tighten the lane gate or relabel the registry row.'
+updated: 2026-12-07 13:48
+brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
+  status=error err=; ada-dev: status=error err=. Auto-filed by scripts/nesttools/parity-scorecard.py --auto-card.
+  Reconcile: tighten the lane gate or relabel the registry row.'
 priority: high
 tags:
 - nesttools
@@ -18,7 +18,23 @@ comms:
 - at: 2026-12-07 13:24
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: Ensure that the `speaker.enroll` policy is ungated on the `ada-dev` and `ada-voice` environments.
-  Deploy the necessary changes to the `chaba` repository on the `tony-omen` host. Verify that the policy
-  bypass is active by checking the `chaba` board for the updated card status and confirming that the `speaker.enroll`
-  policy is no longer gated on the specified environments.
+- at: 2026-12-07 13:48
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-07 13:48
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-07 13:48
+  from: devin
+  text: queued for processing
+spec: Ensure that the `speaker.enroll` policy is ungated on the `ada-dev` and `ada-voice` environments. Deploy the
+  necessary changes to the `chaba` repository on the `tony-omen` host. Verify that the policy bypass is active by
+  checking the `chaba` board for the updated card status and confirming that the `speaker.enroll` policy is no longer
+  gated on the specified environments.
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}
