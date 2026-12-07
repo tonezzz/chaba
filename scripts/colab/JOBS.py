@@ -305,10 +305,12 @@ JOBS = [
     # ---- 3. shared deps — packs may still declare their own prep ----------
     {"name": "deps", "scope": "env",
      "prep": "apt-get install -y -qq zstd >/dev/null 2>&1 || true;"
-             # huggingface-hub pinned <1.0: Colab's preinstalled diffusers
-             # imports resolve_revision (removed in hub 1.x) — unpinned
-             # install broke doc-v2-rerender-shots 2026-12-07.
-             " pip install -q pyyaml 'huggingface-hub<1.0'",
+             # huggingface-hub pinned >=1.26: Colab's diffusers imports
+             # resolve_revision — a hub 1.26+ API absent from 0.x AND
+             # early 1.x (Colab ships the latter). The earlier <1.0 pin
+             # was the wrong direction; corrected 2026-12-07 after
+             # doc-v2-rerender-shots failed 3 passes on it.
+             " pip install -q pyyaml 'huggingface-hub>=1.26,<2'",
      "run": "import yaml,huggingface_hub;"
             "print('deps ok: pyyaml',yaml.__version__)"},
 

@@ -50,16 +50,15 @@ prep: |
   if ls "$DEST/models--Lightricks--LTX-Video"/snapshots/*/transformer/*.safetensors >/dev/null 2>&1; then
     echo "weights present — snapshot_download skipped"
   else
-    pip install -q "huggingface_hub<1.0"
+    pip install -q "huggingface_hub>=1.26,<2"
     python -c "from huggingface_hub import snapshot_download; snapshot_download('Lightricks/LTX-Video',ignore_patterns=['text_encoder/*','tokenizer/*','*.bin','*fp8*','*gguf*'])"
   fi
-  # Colab's diffusers needs resolve_revision (hub<1.0); deps job may have
-  # left hub 1.x (fixed in JOBS.py but this pack can't wait a boot).
-  # Verified downgrade: silent pip failures masked by missing set -e
-  # cost a full pass on 2026-12-07 — show pip output and assert the
-  # major version so a stuck 1.x fails PREP loudly instead of run.
-  pip install "huggingface_hub<1.0" 2>&1 | tail -5
-  python3 -c "import huggingface_hub as h,sys; v=h.__version__; print('hub',v); sys.exit(0 if v.startswith('0.') else 1)"
+  # Colab's diffusers needs resolve_revision — a huggingface_hub
+  # **1.26+** API (added 2026-07, never existed in 0.x). Colab ships an
+  # earlier 1.x without it. Earlier <1.0 downgrade attempts were the
+  # wrong direction (2026-12-07): hub01 now pins >=1.26,<2 instead.
+  pip install "huggingface_hub>=1.26,<2" 2>&1 | tail -5
+  python3 -c "from huggingface_hub import resolve_revision; import huggingface_hub as h; print('hub',h.__version__)"
 run: |
   import os, sys, time, gc, subprocess, shutil, importlib
   import torch
@@ -67,29 +66,25 @@ run: |
       globals().pop(_v, None)
   gc.collect(); torch.cuda.empty_cache()
 
-  # diffusers needs huggingface_hub<1.0 (resolve_revision, removed in
-  # 1.x). pip's install scheme on Colab is unreliable — pass-4 showed
-  # `python3 -c` seeing 0.36.2 while the runner process still resolved
-  # 1.x from dist-packages. Install into a private --target dir and
-  # pin it at sys.path[0]: deterministic regardless of pip scheme or
-  # the runner's site config. Runner is long-lived, so also purge
-  # stale sys.modules entries (an earlier pack's hub 1.x import
-  # poisoned this pass on 2026-12-07).
-  _HUBDIR = os.path.expanduser('~/hub01')
-  if not os.path.exists(os.path.join(_HUBDIR, 'huggingface_hub',
-                                     '__init__.py')):
-      subprocess.run([sys.executable, '-m', 'pip', 'install', '-q',
-                      '--target', _HUBDIR, '--no-deps',
-                      'huggingface_hub<1.0'], check=True)
+  # diffusers needs huggingface_hub>=1.26 (resolve_revision — added in
+  # hub 1.26, absent from both 0.x AND early 1.x; Colab ships the
+  # latter). pip's install scheme on Colab is unreliable — pass-4/5/6
+  # showed `python3 -c` and the runner resolving different installs.
+  # Install into a private --target dir pinned at sys.path[0]:
+  # deterministic regardless of pip scheme or runner site config.
+  # Runner is long-lived, so also purge stale sys.modules entries.
+  _HUBDIR = os.path.expanduser('~/hub02')
+  subprocess.run([sys.executable, '-m', 'pip', 'install', '-q',
+                  '--target', _HUBDIR, '--no-deps',
+                  'huggingface_hub>=1.26,<2'], check=True)
   sys.path.insert(0, _HUBDIR)
   for _m in [m for m in sys.modules
              if m.split('.')[0] in ('huggingface_hub', 'diffusers')]:
       sys.modules.pop(_m, None)
   importlib.invalidate_caches()
   import huggingface_hub as _hub
+  from huggingface_hub import resolve_revision  # noqa: F401 — proves >=1.26
   print(f'hub pin: {_hub.__version__} @ {_hub.__file__}', flush=True)
-  assert int(_hub.__version__.split('.')[0]) < 1, \
-      f'huggingface_hub {_hub.__version__} >= 1.0 — diffusers needs <1.0'
   from diffusers import LTXPipeline, LTXImageToVideoPipeline
   from diffusers.utils import export_to_video, load_image
 
