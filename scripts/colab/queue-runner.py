@@ -572,7 +572,14 @@ try:
                     # until that prep exits. None when nothing is pending.
                     ns['QUEUE_PENDING'] = pending
                     ns['QUEUE_STATE'] = state
-                    exec(compile(job['run'], f'<{name}>', 'exec'), ns)
+                    try:
+                        exec(compile(job['run'], f'<{name}>', 'exec'), ns)
+                    except SystemExit as e:
+                        # pack run: raised SystemExit to signal failure —
+                        # convert to a job FAIL, don't kill the runner
+                        # (2026-12-07: doc-v2-rerender-shots' failed-shots
+                        # exit took down the whole queue mid-pass).
+                        raise RuntimeError(f'pack SystemExit: {e.code}')
             finally:
                 signal.alarm(0)
             dt = time.time() - t0
