@@ -143,7 +143,8 @@ def _systemctl_show(unit: str) -> dict:
         r = subprocess.run(
             ["systemctl", "--user", "show", unit, "-p",
              "LoadState,Result,ExecMainStatus,ActiveEnterTimestamp,"
-             "ExecMainExitTimestamp,InactiveEnterTimestamp,InvocationID"],
+             "ExecMainStartTimestamp,ExecMainExitTimestamp,"
+             "InactiveEnterTimestamp,InvocationID"],
             capture_output=True, text=True, timeout=10)
         out = {}
         for line in r.stdout.splitlines():
@@ -180,7 +181,10 @@ def _envelope_systemd(job_id: str, host: str, unit: str) -> dict:
         rc = int(rc_raw) if rc_raw != "" else None
     except ValueError:
         rc = None
-    t0 = _parse_ts(show.get("ActiveEnterTimestamp", ""))
+    # oneshot units never populate ActiveEnterTimestamp — the main
+    # process start/exit pair is the real run window.
+    t0 = (_parse_ts(show.get("ExecMainStartTimestamp", ""))
+          or _parse_ts(show.get("ActiveEnterTimestamp", "")))
     t1 = (_parse_ts(show.get("ExecMainExitTimestamp", ""))
           or _parse_ts(show.get("InactiveEnterTimestamp", "")))
     now = _now()
