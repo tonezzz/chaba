@@ -12,10 +12,12 @@ mddb-ops-host-logs-retention). The built-in POLICY below is only a
 fallback for running outside a repo checkout. Summary of the declared
 policy: host-logs 3d on mddb-ops :11026 (bulk export+delete-batch) +
 14d residue on the leader, ada-ha-events-*/snapshots-* 30d on both ops
-bases. Deliberately NOT pruned: ada-ha-scenario-reports and
-ops-digests are authored artifacts (each doc is a report), and every
-ada-ha-bank-* / kb-* / chaba-* / cms collection is bounded by
-maxRevisions instead.
+bases, ada-ha-bank-devin-handoff job//answer//lesson/ ledger prefixes
+30d/180d (scoped bulk rules — key_prefixes/meta_any, 2026-12-07).
+Deliberately NOT pruned: ada-ha-scenario-reports and
+ops-digests are authored artifacts (each doc is a report), spec/memory
+keys of every bank collection, and every other ada-ha-bank-* / kb-* /
+chaba-* / cms collection is bounded by maxRevisions instead.
 
   prune-old-docs.py             # sweep all collections in the policy
   prune-old-docs.py --dry-run   # count what would be deleted
@@ -150,6 +152,17 @@ def _ssot_entries() -> list | None:
             days = int(days)
         ts_key = s.get("ts_key") or "ts"
         path = s.get("path") or "auto"
+        # Optional scoping (added 2026-12-07 for ada-ha-bank-devin-handoff
+        # ledger prefixes): key_prefixes limits deletion to docs whose key
+        # starts with one of the prefixes; meta_any requires the doc's
+        # meta[field] list to intersect the allowed values (e.g. terminal
+        # job statuses only — running docs are live state, never swept).
+        # Scoped entries MUST use path=bulk: deleteWhere/search have no
+        # key-prefix predicate, and an unscoped fallback would delete
+        # out-of-scope docs (specs, memory) — the bulk path is the only
+        # one that applies the scope client-side per doc.
+        key_prefixes = s.get("key_prefixes")
+        meta_any = s.get("meta_any")
         for bank in s.get("banks") or []:
             base = BANK_URLS.get(bank)
             if not base:
@@ -159,7 +172,9 @@ def _ssot_entries() -> list | None:
             for name in names:
                 out.append({"collection": name, "base": base,
                             "ts_key": ts_key, "days": days,
-                            "path": path})
+                            "path": path,
+                            "key_prefixes": key_prefixes,
+                            "meta_any": meta_any})
     return out or None
 
 
@@ -286,15 +301,42 @@ def sweep_where(collection: str, ts_key: str, days: int, dry: bool,
             f"{calls} calls{tail}) in {time.monotonic() - t0:.0f}s")
 
 
-def sweep_bulk(collection: str, ts_key: str, days: int, dry: bool,
+def _rule_hit(d: dict, rule: dict, cutoff: str) -> bool:
+    """Client-side scope check for one bulk rule against an exported doc.
+    key_prefixes limits to key namespaces; meta_any requires the doc's
+    meta[field] to intersect the allowed values (absent field fails —
+    unclassifiable docs are never deletion candidates)."""
+    prefixes = rule.get("key_prefixes")
+    if prefixes:
+        key = d.get("key") or ""
+        if not any(key.startswith(p) for p in prefixes):
+            return False
+    meta_any = rule.get("meta_any") or {}
+    meta = d.get("meta") or {}
+    for field, allowed in meta_any.items():
+        vals = meta.get(field) or []
+        if isinstance(vals, str):
+            vals = [vals]
+        allowed_s = {str(a) for a in allowed}
+        if not ({str(v) for v in vals} & allowed_s):
+            return False
+    ts = (meta.get(rule["ts_key"]) or [""])[0]
+    return bool(ts) and ts < cutoff
+
+
+def sweep_bulk(collection: str, rules: list, dry: bool,
                base: str, deadline: float | None) -> str | None:
-    """Export->filter->delete-batch path for BULK collections. Returns
-    the summary line, or None when /v1/export does not exist (404) so
-    the caller can fall back. Deletes are per-chunk commits, so a budget
-    or failure mid-drain loses nothing — the next run re-exports and
-    re-matches whatever expired docs remain (notFound is counted, not
-    failed)."""
-    cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    """Export->filter->delete-batch path for BULK collections. `rules` is
+    the list of sweep entries sharing this (collection, base) — one
+    export serves all of them and a doc is expired when ANY rule's
+    scope+cutoff matches (union deleted once). Returns the summary line,
+    or None when /v1/export does not exist (404) so the caller can fall
+    back. Deletes are per-chunk commits, so a budget or failure mid-drain
+    loses nothing — the next run re-exports and re-matches whatever
+    expired docs remain (notFound is counted, not failed)."""
+    cutoffs = [(r, (datetime.now(timezone.utc)
+                    - timedelta(days=r["days"])).isoformat())
+               for r in rules]
     t0 = time.monotonic()
     host = base.split("//", 1)[-1].split("/", 1)[0]
     # Export is read-only and idempotent, but the server can kill a long
@@ -302,11 +344,12 @@ def sweep_bulk(collection: str, ts_key: str, days: int, dry: bool,
     # 62G DB 2026-12-04; IncompleteRead under congestion). Retry the WHOLE
     # export — each attempt rebuilds `expired` from scratch.
     expired: list[dict] = []
+    per_rule = [0] * len(rules)
     n_in = 0
     export_s = 0.0
     last_err = "unknown"
     for attempt in range(3):
-        expired, n_in = [], 0
+        expired, per_rule, n_in = [], [0] * len(rules), 0
         t_export = time.monotonic()
         try:
             req = urllib.request.Request(
@@ -322,7 +365,7 @@ def sweep_bulk(collection: str, ts_key: str, days: int, dry: bool,
                         return (f"{collection}: budget reached during "
                                 f"export — {n_in} docs scanned, "
                                 f"{len(expired)} expired "
-                                f"(>{days}d on {ts_key} @{host}); "
+                                f"(rules={len(rules)} @{host}); "
                                 f"resumes next run")
                     line = raw.strip()
                     if not line:
@@ -332,10 +375,12 @@ def sweep_bulk(collection: str, ts_key: str, days: int, dry: bool,
                         d = json.loads(line)
                     except json.JSONDecodeError:
                         continue
-                    ts = ((d.get("meta") or {}).get(ts_key) or [""])[0]
-                    if ts and ts < cutoff:
-                        expired.append({"key": d["key"],
-                                        "lang": d.get("lang", "en")})
+                    for i, (r, cutoff) in enumerate(cutoffs):
+                        if _rule_hit(d, r, cutoff):
+                            per_rule[i] += 1
+                            expired.append({"key": d["key"],
+                                            "lang": d.get("lang", "en")})
+                            break
             export_s = time.monotonic() - t_export
             break
         except urllib.error.HTTPError as e:
@@ -353,18 +398,18 @@ def sweep_bulk(collection: str, ts_key: str, days: int, dry: bool,
         return (f"{collection}: export failed — {last_err} "
                 f"(bulk sweep skipped; deleteWhere not attempted at "
                 f"this scale)")
+    rule_note = ",".join(f"r{i}={c}" for i, c in enumerate(per_rule))
     verb = "would delete" if dry else "deleted"
     if dry:
-        return (f"{collection}: expired {len(expired)}/{n_in}, "
-                f"would delete {len(expired)} "
-                f"(>{days}d on {ts_key} @{host}, export+delete-batch, "
-                f"export {export_s:.0f}s)")
+        return (f"{collection}: expired {len(expired)}/{n_in} "
+                f"({rule_note}; export+delete-batch, "
+                f"export {export_s:.0f}s @{host})")
     deleted = notfound = failed = calls = 0
     i = 0
     while i < len(expired):
         if deadline is not None and time.monotonic() > deadline:
             return (f"{collection}: budget reached — deleted {deleted} "
-                    f"(>{days}d on {ts_key} @{host}, export+delete-batch, "
+                    f"({rule_note}; export+delete-batch, "
                     f"{i}/{len(expired)} sent) in "
                     f"{time.monotonic() - t0:.0f}s; resumes next run")
         chunk = expired[i:i + BULK_DELETE_CHUNK]
@@ -392,8 +437,8 @@ def sweep_bulk(collection: str, ts_key: str, days: int, dry: bool,
             time.sleep(BULK_DELETE_DELAY)
     return (f"{collection}: expired {len(expired)}/{n_in}, {verb} "
             f"{deleted} (notFound {notfound}, failed {failed}, "
-            f">{days}d on {ts_key} @{host}, export+delete-batch, "
-            f"{calls} calls, export {export_s:.0f}s) in "
+            f"{rule_note}; export+delete-batch, "
+            f"{calls} calls, export {export_s:.0f}s @{host}) in "
             f"{time.monotonic() - t0:.0f}s")
 
 
@@ -496,17 +541,50 @@ def main() -> int:
     # run". 0 disables the cap (the idc03 standalone timer uses this).
     deadline = time.monotonic() + budget if budget > 0 else None
     no_where: set[str] = set()   # bases already proven to lack deleteWhere
+    # Bulk entries sharing (collection, base) ride ONE export — added
+    # 2026-12-07 when ada-ha-bank-devin-handoff got two scoped rules;
+    # per-entry exports of a 250k-doc collection would triple the cost.
+    bulk_groups: dict[tuple, list] = {}
+    for e in entries():
+        if e["path"] == "bulk":
+            bulk_groups.setdefault((e["collection"], e["base"]),
+                                   []).append(e)
+    done_groups: set[tuple] = set()
     for e in entries():
         coll, base = e["collection"], e["base"]
         if only and only not in coll:
             continue
         host = base.split("//", 1)[-1].split("/", 1)[0]
         if e["path"] == "bulk":
-            res = sweep_bulk(coll, e["ts_key"], e["days"], dry, base,
-                             deadline)
+            gkey = (coll, base)
+            if gkey in done_groups:
+                continue
+            done_groups.add(gkey)
+            rules = bulk_groups[gkey]
+            res = sweep_bulk(coll, rules, dry, base, deadline)
             if res is not None:
                 print(res)
                 continue
+            if any(r.get("key_prefixes") or r.get("meta_any")
+                   for r in rules):
+                # deleteWhere/search cannot express key-prefix or
+                # meta-value scope — an unscoped fallback would delete
+                # out-of-scope docs (handoff specs, memory). Skip loudly
+                # instead; the next run retries the export path.
+                print(f"{coll}: /v1/export unavailable — scoped bulk "
+                      f"sweep skipped (no safe fallback)")
+                continue
+            for r in rules:
+                if host not in no_where:
+                    res = sweep_where(coll, r["ts_key"], r["days"], dry,
+                                      base, deadline)
+                    if res is not None:
+                        print(res)
+                        continue
+                    no_where.add(host)
+                print(sweep(coll, r["ts_key"], r["days"], dry, base,
+                            deadline))
+            continue
         if host not in no_where:
             res = sweep_where(coll, e["ts_key"], e["days"], dry, base,
                               deadline)

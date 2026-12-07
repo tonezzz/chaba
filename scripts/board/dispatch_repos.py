@@ -2669,6 +2669,65 @@ def _outcome_lesson_lines(text: str) -> list:
     return out
 
 
+def _session_outcome_texts(s: dict) -> list:
+    """dispatch-outcome*.md content belonging to THIS session only —
+    untracked files in a live worktree plus names the session's own
+    commits added vs the base ref (three-dot diff, so merge-ins from
+    master don't count). Master carries ~1k committed outcome docs;
+    the old worktree-wide glob harvested ALL of them under every tid
+    (~1.5k bank docs per close-out — the 2026-12-07
+    ada-ha-bank-devin-handoff flood: 235k lesson/ docs, ~99%
+    re-banked duplicates)."""
+    wt = s.get("worktree")
+    repo_root = s.get("repo_root")
+    branch = s.get("branch")
+    default = s.get("default_branch") or "master"
+    names: set = set()
+    root = None
+    rev = "HEAD"
+
+    def _diff_names(r: Path, ref_rev: str) -> set:
+        for base in (f"origin/{default}", default):
+            d = sh(["git", "-C", str(r), "diff", "--name-only",
+                    "--diff-filter=ACMR", f"{base}...{ref_rev}", "--",
+                    "dispatch-outcome*.md"], timeout=30)
+            if d.returncode == 0:
+                return set((d.stdout or "").split())
+        return set()
+
+    via_show = False
+    if wt:
+        root = Path(wt)
+        st = sh(["git", "-C", str(root), "status", "--porcelain",
+                 "--", "dispatch-outcome*.md"], timeout=30)
+        for ln in (st.stdout or "").splitlines():
+            if ln.startswith("?? "):
+                names.add(ln[3:].strip().strip('"'))
+        names |= _diff_names(root, "HEAD")
+    if not names and repo_root and branch:
+        # worktree gone (or yielded nothing) — outcome docs ride the
+        # session branch; read them off the ref.
+        root = Path(repo_root)
+        rev = branch
+        via_show = True
+        names = _diff_names(root, rev)
+    if root is None:
+        return []
+    out = []
+    for name in sorted(names):
+        try:
+            if not via_show:
+                out.append((root / name).read_text(errors="replace"))
+            else:
+                rr = sh(["git", "-C", str(root), "show",
+                         f"{rev}:{name}"], timeout=30)
+                if rr.returncode == 0:
+                    out.append(rr.stdout or "")
+        except Exception:
+            continue
+    return out
+
+
 def bank_outcome_lessons(card: dict, s: dict) -> dict:
     """Bank the session outcome doc's `lessons:` lines into the
     devin-handoff mddb collection — one doc per line keyed
@@ -2682,29 +2741,14 @@ def bank_outcome_lessons(card: dict, s: dict) -> dict:
     if not tid:
         return {"ran": False}
     try:
-        texts = []
-        wt = s.get("worktree")
-        if wt:
-            for p in sorted(Path(wt).glob("dispatch-outcome*.md")):
-                try:
-                    texts.append(p.read_text(errors="replace"))
-                except Exception:
-                    continue
-        if not texts and s.get("repo_root") and s.get("branch"):
-            # worktree already gone — outcome docs ride the session
-            # branch (SESSION_SCRATCH_RE); read them off the ref.
-            r = sh(["git", "-C", str(s["repo_root"]), "ls-tree", "-r",
-                    "--name-only", s["branch"]], timeout=30)
-            for name in sorted((r.stdout or "").splitlines()):
-                if not SESSION_SCRATCH_RE.match(name):
-                    continue
-                rr = sh(["git", "-C", str(s["repo_root"]), "show",
-                         f"{s['branch']}:{name}"], timeout=30)
-                if rr.returncode == 0:
-                    texts.append(rr.stdout or "")
+        texts = _session_outcome_texts(s)
         lines = []
         for t in texts:
             lines += _outcome_lesson_lines(t)
+        # guard rail: a malformed lessons: block (or several session
+        # outcome docs) must not turn one close-out into hundreds of
+        # bank writes — the primer only reads the newest ~500 anyway.
+        lines = lines[:50]
         if not lines:
             return {"ran": True, "docs": 0}
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")

@@ -322,6 +322,24 @@ git_lock_retry() {
 # clear it now so this tick commits normally. Live locks are untouched.
 recover_stale_index_lock || true
 
+# Focus-inbox retention (card focus-inbox-render-handoff-flood,
+# 2026-12-07): inbox entries are transient by design — nothing used to
+# remove them (~9k top-level files in ~10 weeks, incl. ~3.6k repost
+# duplicates from the renderer dedup bug). Age sweep runs every tick
+# (filename-date only, sub-second); the content-dedupe pass runs once a
+# day — it parses only filename-slug groups with >1 member, so steady
+# state costs ~0. Deletions are staged by the `git add` loop below and
+# ride the normal generated-paths commit. Best-effort: a sweep failure
+# must never wedge the board commit.
+python3 scripts/board/focus-inbox-sweep.py \
+    --inbox docs/ssot/focus-inbox >/dev/null 2>&1 || true
+_inbox_dedupe_stamp="$gitdir/focus-inbox-dedupe-$(date +%F)"
+if [ ! -f "$_inbox_dedupe_stamp" ]; then
+    python3 scripts/board/focus-inbox-sweep.py \
+        --inbox docs/ssot/focus-inbox --dedupe >/dev/null 2>&1 \
+        && touch "$_inbox_dedupe_stamp" || true
+fi
+
 for d in docs/ssot/kanban/ docs/ssot/focus-inbox/ stacks/web/public/apps/board/ docs/reports/education-maintenance/ docs/reports/lesson-audit/; do
     [ -d "$d" ] && git_lock_retry git add "$d" ":(exclude)${PROTECTED_PATH}" >/dev/null 2>&1 || true
 done
