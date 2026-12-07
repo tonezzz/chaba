@@ -1,7 +1,7 @@
 id: superseded-branch-audit-content-diff-vs-552ebf
 title: superseded-branch audit — content-diff vs master, not just rev-count (dispatch-merged-branch-prune gap)
-column: review
-updated: 2026-12-07 14:22
+column: doing
+updated: 2026-12-07 15:48
 priority: low
 tags:
 - git
@@ -32,12 +32,11 @@ spec: 'SUPERSEDED-BRANCH AUDIT — close the gap in dispatch-merged-branch-prune
   paths handled; weekly cadence alongside dispatch-merged-branch-prune.'
 action:
   type: dispatch
-  status: done
+  status: running
   task_class: verify_only
   executor: claude
   executor_source: queue
-  runner: mn01
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-05 15:00
     dirty: 1
@@ -48,6 +47,7 @@ action:
   result: 'exit=0 /devin-dispatch/tasks/20261205-142932-superseded-branch-audit-close-/transcript.json | devin-task-20261205-142932-superseded-branch-audit-close-.service:
     Consumed 12min 29.540s CPU time over 25min 2.053s wall clock time, 593.9M memory peak.'
   repo: chaba
+  runner: con01
 comms:
 - at: 2026-12-05 13:29
   from: chaba
@@ -170,9 +170,15 @@ comms:
   text: 'merge-sweep: landing devin-task-20261205-142932-superseded-branch-audit-close- failed: worktree add: Command
     ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-k8qojt8o'',
     ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-07 15:48
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-07 15:48
+  from: con01
+  text: claimed
 ref: AUD-1806
 claim:
-  since: 2026-12-05 14:28
+  since: 2026-12-07 15:48
 review_kind: verify
 requests:
 - id: merge-conflict
@@ -194,4 +200,4 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
-awaiting_action: true
+  executed: 2026-12-07 queue
