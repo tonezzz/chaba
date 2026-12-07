@@ -1,7 +1,7 @@
 id: ada-scenario-smoke-failure-loop-burning-fe82b2
 title: ada-scenario-smoke failure loop burning omen GPU — 21k HTTP 400s since Dec-06 driver fix
-column: done
-updated: 2026-12-07 17:35
+column: backlog
+updated: 2026-12-07 18:50
 priority: high
 action:
   type: dispatch
@@ -14,13 +14,9 @@ action:
     embeds (embed requests >40s during bench windows). Suspects: driver-fix changed GPU offload layers, or hermes3:8b
     simply doesn''t fit 4GB and the suite needs a smaller model (llama3.2:1b/3b, qwen3:0.6b already pulled on omen)
     or reduced cadence (hourly timer x 7000s budget = near-continuous).'
-  status: done
-  runner: tony-dell
+  status: queued
   repo: chaba
-  attempts: 1
-  result: 'exit=0 25691207-164954-ada-scenario-smoke-failure-loo/transcript.json | devin-task-25691207-164954-ada-scenario-smoke-failure-loo.service:
-    Consumed 1min 10.226s CPU time over 34min 3.174s wall clock time, 1.3G memory peak, 430.5M memory swap peak.'
-  verified: true
+  attempts: 0
   sweep:
     stale_running: 2026-12-07 17:34
     session_gone: 2026-12-07 17:34
@@ -110,6 +106,16 @@ comms:
 - at: 2026-12-07 17:35
   from: chaba
   text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-07 18:50
+  from: devin
+  text: 'REOPEN — false close. merge-sweep auto-closed this when the dispatch session vanished without pushed work
+    (''no session/worktree found — work may be gone''). Verified STILL BROKEN 2026-12-07 ~18:40: omen ollama logged
+    107 HTTP 400s in the last 15min on /api/chat; ada-scenario-smoke container still Up 2h on idc03; GPU now 1%/28MiB
+    because hermes3 unloads between requests then reloads (worse churn). No fix commits on master — only board-api
+    comment commits. Re-queuing for a fresh dispatch.'
+- at: 2026-12-07 18:50
+  from: devin
+  text: retry requested
 claim:
   since: 2026-12-07 16:49
 review_kind: verify
