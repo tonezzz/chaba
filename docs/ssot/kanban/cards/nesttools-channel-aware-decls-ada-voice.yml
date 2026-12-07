@@ -1,0 +1,28 @@
+id: nesttools-channel-aware-decls-ada-voice
+title: 'ada-voice: filter builtin+tools.d decls by session channel'
+column: backlog
+updated: 2026-12-07 17:18
+priority: medium
+tags:
+- nesttools
+- ada-voice
+- optimization
+spec: 'Follow-on to nesttools-channel-aware-decls (chaba side merged): apply the channel-aware decl filter in ada-voice
+  backend/realtime_provider.py. Registry+generator already emit docs/ssot/generated/tool-surfaces/ada-voice/channel-decls.yml
+  (channel -> sorted decl names; voice=77, telegram/line/web=75). Spec + ready-to-apply patch: chaba docs/ssot/jobs/mcp-tools/2026-12-07-nesttools-channel-aware-decls.yml
+  (ada_voice_patch_spec). Summary: add _channel_decl_exclusions() helper (reads channel-decls.yml via ~/CascadeProjects/chaba,
+  env ADA_CHANNEL_DECLS_YML override, embedded fallback {set_facial_expression, voice_fx} for telegram/tg/line/web);
+  in _session_config after the ADA_INCLUDED/EXCLUDED computation and before self._excluded_tools, when NOT included:
+  excluded |= _channel_decl_exclusions(self.channel or ''voice'' normalized tg->telegram). Env allowlist stays the
+  override. OpenRouterTextProvider inherits free via the _session_config probe. Verify: _session_config decl names
+  diff voice vs telegram = {set_facial_expression, voice_fx}; live telegram session logs 2 fewer lane tools.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+  lane: free_lane
+ref: ADA-2064
+comms:
+- at: 2026-12-07 17:18
+  from: devin
+  text: card captured via board-api
