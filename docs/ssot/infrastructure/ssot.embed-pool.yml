@@ -156,15 +156,23 @@ hosts:
   tony-dell:
     tailnet_ip: 100.68.142.13
     port: 11434
-    models: [nomic-embed-text:latest]   # no bge-m3 pulled — wrong vector space
-    gpu: false
+    upstream: http://127.0.0.1:11446  # idc03 ssh -L tunnel -> dell ollama;
+                                       # direct tailnet bind unreachable
+                                       # (ollama listens loopback-only)
+    models: [bge-m3:latest, nomic-embed-text:latest]
+    gpu: false                   # i7-6700 8-thread CPU
     role: overflow
-    enabled: false
-    disabled_reason: >-
-      Not pool-eligible: serves nomic-embed-text (768d) only, ollama binds
-      loopback 127.0.0.1:11434 (tailnet path is the :11446 ssh tunnel).
-      Would need bge-m3 pulled + a tailnet bind before joining.
-    note: Embedding backend for idc03 LiteLLM via tonydell-ollama-tunnel.
+    enabled: true                # re-enabled 2026-12-07: bge-m3 pulled,
+                                 # tunnel path verified (Host must stay
+                                 # 127.0.0.1 — tailscale-IP Host gets 403)
+    note: >-
+      Third overflow tier, added after the 2026-12-07 embed storm left
+      idc02 as sole working upstream (~12s/embed, 837 wins). Warm embed
+      ~0.1s / cold ~10-26s on i7-6700. Failure mode is safe: tunnel death
+      = conn refused = shim dead-marks and moves on. Dell is also a
+      dispatch host — overflow joins only after defer_after_ms, absorbing
+      drain load when primaries stall. Embedding backend for idc03
+      LiteLLM via tonydell-ollama-tunnel.
 
   macbook:
     tailnet_ip: 100.77.76.112
