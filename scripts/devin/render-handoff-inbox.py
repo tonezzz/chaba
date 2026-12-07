@@ -170,10 +170,17 @@ def main() -> int:
     live: dict[str, dict] = {}
     for doc in docs:
         key = doc.get("key") or ""
+        meta = doc.get("meta") or {}
         # job/<id> and answer/<id> are dispatch-ledger records, not specs.
-        if key.startswith(("job/", "answer/")):
+        # lesson/<tid>/<n> docs are the cross-repo lesson bank
+        # (dispatch_repos.bank_outcome_lessons, meta.kind=lesson) — they
+        # share this collection for lesson_primer but are not handoff
+        # specs; rendering them flooded /inbox (2026-12-07).
+        if key.startswith(("job/", "answer/", "lesson/")):
             continue
-        status = (_first(doc.get("meta"), "status") or "active").lower()
+        if "lesson" in _all(meta, "kind"):
+            continue
+        status = (_first(meta, "status") or "active").lower()
         if key and status not in DEAD_STATES:
             live[key] = doc
 
