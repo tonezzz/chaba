@@ -11,8 +11,7 @@ Hotmail: 362 folders total. Gmail: 33 labels. Both mailboxes assessed during the
 | zz-Legacy-Archive (2012-2020) | 284 | 19,479 | 0 | legacy-archive |
 | Archive | 27 | 15,845 | 1135 | auto-archive |
 | Archive | 1 | 568 | 20 | other |
-| Inbox | 24 | 1,192 | 582 | inbox-subfolder |
-| Inbox | 1 | 814 | 115 | system |
+| Inbox | ~~24~~ 2 | ~~1,192~~ ~814 | ~~582~~ ~115 | consolidated 2026-12-07 |
 | Sent Items | 1 | 851 | 0 | system |
 | Drafts | 1 | 601 | 17 | system |
 | Drafts | 7 | 84 | 1 | other |
@@ -112,3 +111,14 @@ Unwanted, Ads, Henning.
   hotmail-mail-archive 04:45 + gmail-mail-archive 05:15 (read>30d, 7d-noise window),
   mail-ci-cardify 06:00, mail-finance-digest Mon 07:30.
 - tony-dell: bank-statement-harvest monthly (5th 04:00) → pdf-index.db + txns.db.
+
+## 2026-12-07 inbox consolidation (post-catalog)
+
+Verdict pass on Inbox subfolders (10-msg sender/subject sample each) + execution:
+- 1,144 record mails moved to Archive taxonomy: Banks&Bills→Finance/Bank-Statements,
+  billings/shopping/accounting→Finance/Receipts-Invoices, NSP/Air Inside→Business/Infrastructure,
+  misc→General. All marked read.
+- 45 Facebook-notification items → Deleted Items (recoverable).
+- Emptied trees deleted: Inbox/{2021,2022,2023,2024}, ___Inbox.FaceBook.
+- Unread sweep: 1,135 stale unread in Archive/{Business/Infrastructure,Notifications} marked read.
+- Kept: Inbox/0_2027/2027 CapTown trip (current), Inbox root (automation-managed).
