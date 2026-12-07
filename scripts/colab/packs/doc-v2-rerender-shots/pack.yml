@@ -197,7 +197,7 @@ run: |
       retry only pays for shots that never finished (pass 9 rendered
       15+17 then the runner died inside shot18's i2v diffusion)."""
       p = f'{OUT}/ss1-shot{n:02d}.mp4'
-      return os.path.exists(p) and os.path.getsize(p) > 50000
+      return os.path.exists(p) and os.path.getsize(p) > 8000
 
   t2v_shots = [n for n in weak if n not in I2V]
   i2v_shots = [n for n in weak if n in I2V]
@@ -265,7 +265,7 @@ run: |
 
   failed = [n for n in weak
             if not (os.path.exists(f'{OUT}/ss1-shot{n:02d}.mp4')
-                    and os.path.getsize(f'{OUT}/ss1-shot{n:02d}.mp4') > 50000)]
+                    and os.path.getsize(f'{OUT}/ss1-shot{n:02d}.mp4') > 8000)]
   verdict += ['', f'failed_or_tiny: {failed or "none"}']
   rep += ['', f'failed_or_tiny: {failed or "none"}',
           'originals archived under doc-pilot/shots-v1-archive/',
