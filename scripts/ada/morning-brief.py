@@ -68,6 +68,8 @@ MAX_LINES = 9          # voice/SMS-length contract, incl. [tag] + link
 TOP_N = 3              # items named per section
 GOLD_TOPIC = "Gold-Morning-Review"
 GOLD_SLUG = "lesson-733a046818c1"  # fallback if topic lookup misses
+AIR_TOPIC = "Air-Quality-Morning-Review"
+AIR_SLUG = "lesson-94e2616bc1a5"   # deterministic topic slug
 
 _LOCAL = datetime.datetime.now().astimezone().tzinfo
 
@@ -147,6 +149,40 @@ def gold_status(rows: list | None) -> dict | None:
                 "pnl": pnl.group(1) if pnl else ""}
     except Exception as e:
         print(f"warn: gold status failed ({e})", file=sys.stderr)
+        return None
+
+
+def air_status() -> dict | None:
+    """One-line air-quality brief parsed from the
+    Education:Air-Quality-Morning-Review lesson wikitext AIRDATA| line
+    (experiments/pm25-lab). Returns None on any failure — supplementary,
+    never blocks the brief."""
+    try:
+        req = urllib.request.Request(
+            f"{API_BASE}/lesson",
+            data=json.dumps({"op": "get", "source": "wiki",
+                             "slug": AIR_SLUG}).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            d = json.load(r)
+        m = re.search(r"AIRDATA\|([^\n]+)", d.get("content") or "")
+        if not m:
+            print("warn: air status parse miss — lesson format drift?",
+                  file=sys.stderr)
+            return None
+        parts = {}
+        worst = ""
+        for tok in m.group(1).split("|"):
+            if "=" in tok:
+                k, v = tok.split("=", 1)
+                parts[k.strip()] = v.strip()
+        cities = [c for c in ("bkk", "cnx", "kk") if c in parts]
+        if not cities:
+            return None
+        return {"cities": cities, "parts": parts,
+                "worst": parts.get("worst", "")}
+    except Exception as e:
+        print(f"warn: air status failed ({e})", file=sys.stderr)
         return None
 
 
@@ -245,7 +281,8 @@ def health_flags() -> list[str]:
 # ---------------------------------------------------------------- render
 
 def render(edu: dict, reqs: list, outcomes: dict,
-           flags: list[str], gold: dict | None = None) -> str:
+           flags: list[str], gold: dict | None = None,
+           air: dict | None = None) -> str:
     today = datetime.date.today().strftime("%a %Y-%m-%d")
     lines = [f"[ada] morning brief — {today}"]
 
@@ -280,6 +317,16 @@ def render(edu: dict, reqs: list, outcomes: dict,
         if gold["pnl"]:
             g += f" · P&L {gold['pnl']}"
         lines.append(g[:120])
+
+    if air:
+        p = air["parts"]
+        names = {"bkk": "BKK", "cnx": "CNX", "kk": "KK"}
+        arrows = {"up": "▲", "down": "▼", "flat": "→"}
+        seg = []
+        for c in air["cities"]:
+            aqi, band, tr = p[c].split("/")
+            seg.append(f"{names[c]} {aqi} {band} {arrows.get(tr, tr)}")
+        lines.append(("Air: " + " · ".join(seg))[:120])
 
     if flags:
         lines.append("Health: " + "; ".join(flags[:TOP_N]))
@@ -328,8 +375,9 @@ def main() -> int:
         reqs, outcomes = [], {"done": [], "failed": []}
     flags = health_flags()
     gold = gold_status(edu.get("_rows") if isinstance(edu, dict) else None)
+    air = air_status()
 
-    text = render(edu, reqs, outcomes, flags, gold)
+    text = render(edu, reqs, outcomes, flags, gold, air)
     if a.print_only:
         print(f"--- -> {SEND_URL} ---\n{text}")
         return 0
