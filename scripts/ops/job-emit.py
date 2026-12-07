@@ -48,6 +48,7 @@ Env: JOB_RUNS_JSONL (override sink path), MDDB_CMS_URL/MDDB_BASE
 import argparse
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -165,9 +166,13 @@ def _parse_ts(s: str):
     if not s or s in ("n/a", "0"):
         return None
     try:
-        # systemd prints "Mon 2026-12-07 10:00:00 +07" — strip weekday
-        return datetime.strptime(s.split(" ", 1)[1],
-                                 "%Y-%m-%d %H:%M:%S %z")
+        # systemd prints "Mon 2026-12-07 10:00:00 +07" — strip weekday;
+        # %z rejects a bare ±HH offset, normalize to ±HH:MM first.
+        body = s.split(" ", 1)[1]
+        m = re.search(r"([+-]\d{2})$", body)
+        if m:
+            body = body[:m.start()] + m.group(1) + ":00"
+        return datetime.strptime(body, "%Y-%m-%d %H:%M:%S %z")
     except Exception:
         return None
 
