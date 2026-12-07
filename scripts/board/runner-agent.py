@@ -3536,7 +3536,7 @@ def start_kk_mac_lane(card: dict, unit: str) -> tuple:
             return "", "", wterr
         base = f"origin/{ent.get('default_branch') or 'master'}"
         sh(["git", "-C", str(root), "fetch", "-q", "origin",
-            ent.get('default_branch') or 'master'], timeout=60)
+            ent.get('default_branch') or 'master'], timeout=300)
         r = sh(["git", "-C", str(root), "worktree", "add", "-B", branch,
                 str(worktree), base], timeout=120)
         if r.returncode:
@@ -4021,7 +4021,7 @@ def _start_opencode_lane(card: dict, lane: str, unit: str) -> tuple:
             return "", "", wterr
         base = f"origin/{ent.get('default_branch') or 'master'}"
         sh(["git", "-C", str(root), "fetch", "-q", "origin",
-            ent.get('default_branch') or 'master'], timeout=60)
+            ent.get('default_branch') or 'master'], timeout=300)
         r = sh(["git", "-C", str(root), "worktree", "add", "-B", branch,
                 str(worktree), base], timeout=120)
         if r.returncode:
