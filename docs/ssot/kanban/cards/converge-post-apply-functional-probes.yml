@@ -1,0 +1,19 @@
+id: converge-post-apply-functional-probes
+title: 'converge playbooks: post-apply functional probes (verify-by-surface for ansible)'
+column: backlog
+updated: 2026-12-07 20:13
+brief: '2026-12-07 evidence: postgre-DNS quadlet bug — live quadlet file MATCHED canonical so drift detection saw
+  nothing, but OPS-1935 codification had silently dropped the DNS alias the old hand-unit carried -> yomi-api ENOTFOUND
+  ~1 day unnoticed (caught by timer-alert, not converge). File-diff drift cannot catch semantic migration loss.
+  Build: a post-apply probe layer for converge playbooks — after copy/daemon-reload tasks, run surface checks per
+  unit type: quadlet -> podman exec <ctr> getent hosts <declared alias> + HTTP health; job units -> systemctl list-timers
+  next-elapse + last-trigger Result;'
+priority: medium
+tags:
+- ops
+- ansible
+ref: OPS-2078
+comms:
+- at: 2026-12-07 20:13
+  from: tony
+  text: card captured via board-api
