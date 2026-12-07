@@ -1,7 +1,7 @@
 id: nest-worker-pack-timeout-leaks-classify-44ba9d
 title: nest-worker pack-timeout leaks classify.py orphans — 4 zombie runners burned LiteLLM calls for 27h
 column: doing
-updated: 2026-12-07 20:14
+updated: 2026-12-07 20:19
 priority: high
 tags:
 - nest-worker
@@ -50,6 +50,13 @@ comms:
     kills only the direct child — a `sleep` grandchild k; [yomi-idc03-active-refresh-cgroup-oom] Duplicate dispatch
     (20261127-184834) veri; A card''s "likely also affects X" hypothesis needs a live check: timer-sentinel r; Dead-without-evidence
     runs (RuntimeMaxSec/SIGKILL/failed rt_l'
+- at: 2026-12-07 20:19
+  from: devin
+  text: 'BRIDGE LIVE 2026-12-07 ~20:20 +07: nest-orphan-reaper job deployed fleet-wide (commit eb9492b31e7) — 30-min
+    sweep on the 4 takeout-nest-worker hosts (idc03/tony_dell/con01/idc02), SIGTERMs pack-tool procs with deleted
+    cwd or dead wrapper parent, SIGKILL after 10s grace. Orphan lifetime now bounded to ≤30min instead of 27h; orphan
+    rmtree still reclaims the ~13G/run scratch. Verified: units rendered+enabled+active on all 4, manual service
+    run clean (no orphans post-cleanup). RETIRE this job once t'
 action:
   type: dispatch
   status: running
