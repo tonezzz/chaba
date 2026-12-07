@@ -1,0 +1,24 @@
+id: ada-scenario-runner-staged-drift-auto-stage
+title: ada-scenario-runner staged files drift — auto-stage on repo-sync (gate fix sat undeployed ~1.5h)
+column: backlog
+updated: 2026-12-07 19:05
+brief: 'install.sh staging is manual: ac83c56 merged 17:31 but idc03''s staged provider-gate stayed the Nov-25 copy
+  until hand-installed 18:53; the 17:17 hourly fire fail-looped ~1h38m in between. Same drift caused the 12-day
+  --live-url divergence this card fixed.'
+priority: medium
+tags:
+- ops
+- ada
+spec: 'Goal: staged copies under ~/.local/share/ada-scenario-runner/ (scenario-provider-gate.py, chaba_event.py,
+  scenario-suite-run.sh) refresh automatically when the repo files change, without a full install.sh (image rebuild
+  + timer re-arm is overkill for script-only changes). Suggested: extend install.sh with a --stage-only mode (skip
+  podman build + cp quadlets) and invoke it from idc03''s chaba-repo-sync ExecStartPost when scripts/ada/scenario-provider-gate.py
+  or scenario-suite-run.sh changed in the pull; or a systemd.path unit watching the repo paths. Constraint from
+  install.sh comments: staged copies exist so a stale/divergent repo checkout never breaks weekly suites — keep
+  staging, just automate it. Verify: touch repo gate -> next repo-sync -> staged file mtime updates; smoke ExecCondition
+  picks it up.'
+ref: OPS-2067
+comms:
+- at: 2026-12-07 19:05
+  from: tony
+  text: card captured via board-api
