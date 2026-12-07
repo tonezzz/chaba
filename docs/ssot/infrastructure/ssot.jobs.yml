@@ -6049,6 +6049,37 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     them under Archive/Finance/* (30d) or the 7d noise rule. Digest is
     the review surface; raw mail becomes redundant. OFF SWITCH:
     `touch ~/.config/mail-finance-digest.off`.'
+- id: repo-sync-recover-report
+  name: Repo-sync recover audit (daily report, board-alerts on attention hosts)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 06:45:00'
+  persistent: true
+  timeout: 30m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  exec: /usr/bin/ansible-playbook playbooks/repo-sync-recover.yml -e board_notify=true
+  note: 'Added 2026-12-07 — OPS-1737 decision option A. Daily READ-ONLY audit of
+    every exec checkout (diverged/stuck/ahead-only/on-branch/bad-origin/missing);
+    posts to card ansible-repo-sync-recover ONLY when attention hosts or
+    recoveries exist. tony_dell is the canonical scheduled-ansible controller
+    (ansible-run.sh doc). Report artifacts land in
+    reports/ansible-benchmark/repo-sync-recover/. 06:45 avoids the 05:30-07:00
+    job cluster.'
+- id: repo-sync-recover
+  name: Repo-sync recover apply (weekly, rescue-WIP + pull)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: Sun *-*-* 07:00:00 Asia/Bangkok
+  persistent: true
+  timeout: 45m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  exec: /usr/bin/ansible-playbook playbooks/repo-sync-recover.yml -e recover=true -e board_notify=true
+  note: 'Added 2026-12-07 — OPS-1737 decision option A. Weekly APPLY: clean-behind
+    and wip-behind checkouts get git-safe-pull; tracked WIP is rescued to
+    rescue/<host>-wip-<epoch> branches (push, bundle fallback) first. stuck/
+    diverged/ahead-only/on-branch/bad-origin are NEVER auto-touched — they
+    become board attention items for dispatch/manual fix (e.g. OPS-2039
+    dell 12v854 divergence). Sun 07:00 per the card''s recommended slot.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
