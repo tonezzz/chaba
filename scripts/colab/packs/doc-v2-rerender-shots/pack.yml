@@ -53,12 +53,16 @@ prep: |
     pip install -q "huggingface_hub>=1.26,<2"
     python -c "from huggingface_hub import snapshot_download; snapshot_download('Lightricks/LTX-Video',ignore_patterns=['text_encoder/*','tokenizer/*','*.bin','*fp8*','*gguf*'])"
   fi
-  # Colab's diffusers needs resolve_revision — a huggingface_hub
-  # **1.26+** API (added 2026-07, never existed in 0.x). Colab ships an
-  # earlier 1.x without it. Earlier <1.0 downgrade attempts were the
-  # wrong direction (2026-12-07): hub01 now pins >=1.26,<2 instead.
-  pip install "huggingface_hub>=1.26,<2" 2>&1 | tail -5
-  python3 -c "from huggingface_hub import resolve_revision; import huggingface_hub as h; print('hub',h.__version__)"
+  # Colab's diffusers needs resolve_revision (hub>=1.26) but Colab's
+  # transformers 4.x hard-requires hub<1.0 — deadlock. transformers 5.x
+  # is the hub-1.x/2.x-compatible line (5.26 wants hub>=2.4). Install
+  # the coherent pair into ~/hub02 (--target: pip's system scheme on
+  # Colab proved unreliable — run sees different site-packages than
+  # `python3 -c`). timeout-bounded + verified here so a hang/failure
+  # lands in THIS prep log, not silently inside run (2026-12-07: an
+  # unbounded pip --target in run wedged the whole queue 50min).
+  timeout 900 pip install --target=$HOME/hub02 'huggingface_hub>=1.30,<3' 'transformers>=5,<6' 2>&1 | tail -10
+  python3 -c "import sys; sys.path.insert(0,'$HOME/hub02'); import transformers, huggingface_hub as h; from huggingface_hub import resolve_revision; print('hub02 ok:', transformers.__version__, h.__version__)"
 run: |
   import os, sys, time, gc, subprocess, shutil, importlib
   import torch
@@ -67,27 +71,27 @@ run: |
   gc.collect(); torch.cuda.empty_cache()
 
   # diffusers (Colab's, new) needs huggingface_hub>=1.26 for
-  # resolve_revision — but transformers (Colab's, old 4.x) hard-requires
-  # hub<1.0, and the LTX pipeline imports transformers. One hub can't
-  # satisfy both: install hub 1.30+ AND transformers 5.x (the first
-  # transformers line compatible with hub 1.x) into the same private
-  # --target dir with deps, pinned at sys.path[0]. Deterministic
-  # regardless of pip scheme or runner site config; purge stale
-  # sys.modules (runner is long-lived — 2026-12-07 pass-4 poisoning).
+  # resolve_revision; transformers 4.x needs hub<1.0 — deadlock.
+  # prep installs the coherent transformers-5.x + hub pair into
+  # ~/hub02; pin it at sys.path[0] (bypasses Colab's unreliable pip
+  # scheme AND the runner's site config) and purge stale sys.modules —
+  # the runner is long-lived and an earlier pack's imports poisoned
+  # this pass on 2026-12-07. NO pip here: an unbounded pip --target in
+  # run wedged the queue 50min; prep owns installs, run fails fast.
   _HUBDIR = os.path.expanduser('~/hub02')
-  subprocess.run([sys.executable, '-m', 'pip', 'install', '-q',
-                  '--target', _HUBDIR,
-                  'huggingface_hub>=1.30,<2', 'transformers>=5,<6'],
-                 check=True)
+  assert os.path.isdir(os.path.join(_HUBDIR, 'transformers', '__init__.py')), \
+      'hub02 missing/incomplete — prep did not finish (see prep log)'
   sys.path.insert(0, _HUBDIR)
   for _m in [m for m in sys.modules
              if m.split('.')[0] in ('huggingface_hub', 'diffusers',
                                     'transformers', 'tokenizers')]:
       sys.modules.pop(_m, None)
   importlib.invalidate_caches()
+  import transformers as _tf
   import huggingface_hub as _hub
-  from huggingface_hub import resolve_revision  # noqa: F401 — proves >=1.26
-  print(f'hub pin: {_hub.__version__} @ {_hub.__file__}', flush=True)
+  from huggingface_hub import resolve_revision  # noqa: F401 — proves new enough
+  print(f'hub02 pin: transformers {_tf.__version__} '
+        f'hub {_hub.__version__} @ {_hub.__file__}', flush=True)
   from diffusers import LTXPipeline, LTXImageToVideoPipeline
   from diffusers.utils import export_to_video, load_image
 

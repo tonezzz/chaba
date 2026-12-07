@@ -33,7 +33,12 @@ prep: |
   export TMPDIR=$HOME/tmp && mkdir -p $TMPDIR
   nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true
   free -g | head -2
-  ./start-here.sh --yes --model qwen-image-2.1 --backend cuda --dir $MODEL_DIR 2>&1 | tail -15
+  # timeout-bounded: an unbounded start-here wedged pass-8's prep for
+  # 60min (2026-12-07) — engine OOM path is ~5min, anything longer is
+  # a hang, not work. rc=124 -> loud PREP FAILED via set -e... except
+  # the tail pipeline masks rc, so check explicitly below.
+  timeout 2400 ./start-here.sh --yes --model qwen-image-2.1 --backend cuda --dir $MODEL_DIR 2>&1 | tail -15
+  [ "${PIPESTATUS[0]}" = "0" ] || { echo "start-here failed/timeout rc=${PIPESTATUS[0]}" >&2; exit 1; }
   ./c/coli stop >/dev/null 2>&1 || true
   nohup ./c/coli serve > $HOME/colibri-img-t4-serve.log 2>&1 &
   # fail loud, but poll: a 33GB engine load can take minutes. A dead
