@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily clean-behind ff-only checkout recovery (job:ansible-repo-sync-recover-ff, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/repo-sync-recover.yml
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1200
+ExecStart=/usr/bin/ansible-playbook playbooks/repo-sync-recover.yml -e recover=true -e recover_scope=ff-only -e board_notify=true
+WorkingDirectory=%h/CascadeProjects/chaba/ansible

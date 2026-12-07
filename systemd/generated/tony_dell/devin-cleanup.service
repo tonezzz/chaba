@@ -1,0 +1,8 @@
+[Unit]
+Description=Devin sessions DB cleanup (weekly, skips while Devin runs) (job:devin-cleanup, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=!/home/tony/.config/Devin/code.lock
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/home/tony/.local/bin/devin-cleanup.sh

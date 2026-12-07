@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily sync-tooling refresh (patch git-safe-pull et al from origin/master) (job:ansible-repo-sync-tooling, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/repo-sync-recover.yml
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1200
+ExecStart=/usr/bin/ansible-playbook playbooks/repo-sync-recover.yml -e tooling_refresh=true
+WorkingDirectory=%h/CascadeProjects/chaba/ansible

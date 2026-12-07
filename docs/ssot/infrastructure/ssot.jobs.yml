@@ -4453,7 +4453,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 5m
+  timeout: 15m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4465,7 +4465,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 5m
+  timeout: 15m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4477,7 +4477,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 5m
+  timeout: 15m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4489,7 +4489,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 5m
+  timeout: 15m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4501,13 +4501,44 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 5m
+  timeout: 15m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Hourly chaba checkout sync (git-safe-pull
     --rebase --autostash); job-exec checkouts depend on it. idc02/mn01 had declared-but-unmanaged units.
     macbook offline at verify time — spec mirrors fleet siblings.
+- id: chaba-repo-sync
+  name: 15-min chaba checkout sync (git-safe-pull)
+  host: tony_dell
+  dispatch: systemd
+  every: 15m
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
+  note: 'Codified 2026-12-07 — live unit ran rendered-marker but had NO
+    manifest entry (dropped/never committed to generated/); spec mirrors
+    live cadence (OnBootSec+OnUnitActiveSec=15min, hand-merged into the
+    rendered timer). Exec checkout on the primary job host — 15-min not
+    hourly because dispatch closeouts + kanban churn land here. timeout
+    raised 5m->15m fleet-wide same day (con01 wedge: catch-up pulls need
+    headroom).'
+- id: chaba-repo-sync
+  name: 15-min chaba checkout sync (git-safe-pull)
+  host: idc03
+  dispatch: systemd
+  every: 15m
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
+  note: 'Codified 2026-12-07 — was a fully HAND-WRITTEN unit (installed
+    2026-10-09, custom description, no rendered marker) despite audit
+    notes claiming job-rendered. Spec mirrors live: exec checkout
+    ~/CascadeProjects/chaba (the served writer chaba-tony-dell syncs via
+    kanban-commit instead), 15-min self-rescheduling cadence, also fired
+    by kanban-commit ExecStartPost.'
 - id: chaba-render-memory
   name: Periodic Chaba memory context render
   host: tony_dell
@@ -4584,7 +4615,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 5m
+  timeout: 15m
   cwd: '%h/CascadeProjects/chaba-tony-dell'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -5004,6 +5035,44 @@ jobs:
     on-branch checkouts; those surface as board attention alerts from
     the daily report job. First fleet run 2026-12-04 synced all seven
     reachable exec checkouts (card OPS-1737).'
+- id: ansible-repo-sync-tooling
+  name: Daily sync-tooling refresh (patch git-safe-pull et al from origin/master)
+  host: idc02
+  dispatch: systemd
+  on_calendar: '*-*-* 06:50:00 Asia/Bangkok'
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/repo-sync-recover.yml'
+  exec: /usr/bin/ansible-playbook playbooks/repo-sync-recover.yml -e tooling_refresh=true
+  note: 'Added 2026-12-07 — con01 wedge postmortem. Fetches origin and
+    overwrites scripts/git-safe-pull.sh, git-safe-push.sh,
+    reconcile-local-conflicts.py, merge-card-yaml.py with their
+    origin/master blobs WHEN the worktree copy is clean-vs-HEAD — the
+    sync tool repairs itself through ansible even while the sync path
+    is broken (the 78f9577f8c4 perf fix sat unreachable inside the repo
+    con01 could not pull). Never touches locally-modified files; runs
+    between the 06:45 report and 06:55 ff-recover so a refreshed script
+    is in place before recovery needs it. No board_notify — the report
+    job owns alerting.'
+- id: ansible-repo-sync-recover-ff
+  name: Daily clean-behind ff-only checkout recovery
+  host: idc02
+  dispatch: systemd
+  on_calendar: '*-*-* 06:55:00 Asia/Bangkok'
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/repo-sync-recover.yml'
+  exec: /usr/bin/ansible-playbook playbooks/repo-sync-recover.yml -e recover=true -e recover_scope=ff-only -e board_notify=true
+  note: 'Added 2026-12-07 — daily CLEAN-BEHIND lane (recover_scope=ff-only):
+    plain git merge --ff-only, no locks/autostash/collision-scan, falls
+    back to git-safe-pull.sh only when ff is impossible. wip-behind
+    stays on the weekly full-recover lane so daily passes create zero
+    rescue-branch noise. Keeps divergence from ever accumulating to the
+    size where the sync script itself wedges (con01 978-behind,
+    2026-12-07). Runs after tooling-refresh so a stale sync script is
+    patched first.'
 - id: home-catalog
   name: Weekly /home/tony catalog -> reports/home-catalog + board report
   host: idc02
