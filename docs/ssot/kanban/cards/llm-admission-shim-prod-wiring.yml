@@ -1,7 +1,7 @@
 id: llm-admission-shim-prod-wiring
 title: Wire llm-admission-shim into prod LiteLLM local legs
 column: doing
-updated: 2026-12-07 13:51
+updated: 2026-12-07 14:07
 brief: 'SYS-2056 delivered a LIVE gated shim on idc03 (:11450 idc03-ollama / :11451 tony-dell / :11452 omen) — verified
   admit/deny/recover, 503 in 5-12ms, ~1ms pass-through. Nothing routes through it in prod yet (soak used a temp
   bench alias, reverted). This card repoints the LiteLLM local ollama legs at the shim ports so saturation sheds
@@ -78,6 +78,13 @@ comms:
     shim active on idc03, idc02->shim reachability confirmed on all 3 ports, live idc02 config.yaml md5-identical
     to stacks/idc02 repo copy. Pilot = tony-dell provider group (chat-local + ollama-qwen7b + nomic-embed dell leg
     :11446 -> shim :11451). Cutting over next.'
+- at: 2026-12-07 14:07
+  from: devin
+  text: 'PILOT LIVE: tony-dell provider group repointed — chat-local + ollama-qwen7b + nomic-embed(dell) api_base
+    :11446 -> shim :11451 on idc02 live config + repo copy (md5 in sync), litellm restarted ~13:58 +07. Verified:
+    chat-local EN 200 (28.7s), TH 200 (88.7s), ollama-qwen7b 200, nomic-embed 200; force-deny -> chat-local fell
+    back through chain to 200 via ollama-llama3.2 (shim denied+38, 503 retryable confirmed); recovery clean. Soak
+    monitoring started (60s samples on idc03). Remaining legs (idc03 :'
 action:
   type: dispatch
   status: running
