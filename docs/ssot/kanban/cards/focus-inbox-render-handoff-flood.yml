@@ -1,7 +1,7 @@
 id: focus-inbox-render-handoff-flood
 title: 'focus-inbox flood: render-handoff-inbox dedup bugs + ~280k junk files cleanup'
-column: backlog
-updated: 2026-12-07 16:32
+column: doing
+updated: 2026-12-07 16:33
 brief: '2026-12-07 incident: render-handoff-inbox.py (devin-dispatch-watch tail on mn01) flooded board-api /inbox
   at ~3 writes/sec for hours — 280k+ focus-inbox files, kanban-commit wedged 40min+ in its YAML guard, served checkout
   70 commits behind. Root causes fixed on master 9748d7c2518 (stable content hash excl. volatile date, incremental
@@ -54,9 +54,16 @@ comms:
 - at: 2026-12-07 16:32
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 5.51 > 0.7)'
+- at: 2026-12-07 16:33
+  from: mn01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: fallback
-claim: {}
+  runner: mn01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-07 16:33
