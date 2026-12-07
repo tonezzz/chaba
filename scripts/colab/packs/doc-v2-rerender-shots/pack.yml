@@ -61,8 +61,15 @@ prep: |
   # `python3 -c`). timeout-bounded + verified here so a hang/failure
   # lands in THIS prep log, not silently inside run (2026-12-07: an
   # unbounded pip --target in run wedged the whole queue 50min).
-  timeout 900 pip install --target=$HOME/hub02 'huggingface_hub>=1.30,<3' 'transformers>=5,<6' 2>&1 | tail -10
-  python3 -c "import sys; sys.path.insert(0,'$HOME/hub02'); import transformers, huggingface_hub as h; from huggingface_hub import resolve_revision; print('hub02 ok:', transformers.__version__, h.__version__)"
+  # Resolve ~ via python (pwd fallback), NOT $HOME: the Colab kernel env
+  # can lack HOME — shell $HOME then expands empty (/hub02 at fs root)
+  # while python expanduser falls back to pwd (/root/hub02), so prep
+  # "succeeded" into a dir run can't see (burned pass 7, 2026-12-07).
+  HUBDIR=$(python3 -c 'import os;print(os.path.expanduser("~/hub02"))')
+  echo "hub02 target: $HUBDIR (HOME=${HOME:-<unset>})"
+  rm -rf /hub02 2>/dev/null || true   # stray from the $HOME-unset pass
+  timeout 900 pip install --target="$HUBDIR" 'huggingface_hub>=1.30,<3' 'transformers>=5,<6' 2>&1 | tail -10
+  python3 -c "import sys; sys.path.insert(0,'$HUBDIR'); import transformers, huggingface_hub as h; from huggingface_hub import resolve_revision; print('hub02 ok:', transformers.__version__, h.__version__)"
 run: |
   import os, sys, time, gc, subprocess, shutil, importlib
   import torch
@@ -80,7 +87,8 @@ run: |
   # run wedged the queue 50min; prep owns installs, run fails fast.
   _HUBDIR = os.path.expanduser('~/hub02')
   assert os.path.isdir(os.path.join(_HUBDIR, 'transformers', '__init__.py')), \
-      'hub02 missing/incomplete — prep did not finish (see prep log)'
+      f'hub02 missing/incomplete at {_HUBDIR} ' \
+      f'(HOME={os.environ.get("HOME")!r}) — prep did not finish (see prep log)'
   sys.path.insert(0, _HUBDIR)
   for _m in [m for m in sys.modules
              if m.split('.')[0] in ('huggingface_hub', 'diffusers',
