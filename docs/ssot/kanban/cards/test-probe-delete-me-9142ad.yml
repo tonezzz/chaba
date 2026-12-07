@@ -1,7 +1,7 @@
 id: test-probe-delete-me-9142ad
 title: test-probe-delete-me
-column: review
-updated: 2026-12-07 18:45
+column: doing
+updated: 2026-12-07 18:49
 ref: OPS-2056
 comms:
 - at: 2026-12-07 16:24
@@ -78,24 +78,29 @@ comms:
 - at: 2026-12-07 18:45
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-07 18:49
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-07 18:49
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: done
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
-  runner: mn01
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'exit=0 .local/share/devin-dispatch/tasks/20261207-171914-test-probe-delete-me-rails-you/transcript.json
     | devin-task-20261207-171914-test-probe-delete-me-rails-you.service: Consumed 2.933s CPU time over 16.322s wall
     clock time, 202.7M memory peak.'
-  verified: false
   sweep:
     conflict_sig: 46f913780570|Command '['git', '-C', '/tmp/merge-sweep-e0qxb725', 'merge', '--no-ff', '--no-edit',
       '46f91378057040dbdef5090056caa2ecd7fecdd3']' timed out after 90 seconds
+  runner: con01
 claim:
-  since: 2026-12-07 17:18
+  since: 2026-12-07 18:49
 review_kind: verify
 requests:
 - id: merge-conflict
@@ -119,4 +124,4 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
-awaiting_action: true
+  executed: 2026-12-07 queue
