@@ -1,7 +1,7 @@
 id: job-run-metadata-rollout-distill
 title: 'job-run-metadata phase B/C: fleet emit rollout + MDDB collector + regression distill'
 column: doing
-updated: 2026-12-07 13:16
+updated: 2026-12-07 13:17
 brief: 'Successor to job-run-metadata-unified-sink (phase A shipped+verified). Remaining: emit_run fleet-wide, collector
   consolidation, regression auto-cards.'
 priority: medium
@@ -93,6 +93,16 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261207-122545-successor-to-job-run-metadata- no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-07 13:17
+  from: chaba
+  text: 'merge-sweep: dispatch/20261207-122545-successor-to-job-run-metadata- conflicts with origin/master: docs/ssot/infrastructure/ssot.jobs.yml,
+    systemd/generated/idc02/fleet-restic-backup.service, systemd/generated/idc03/fleet-restic-backup.service, systemd/generated/idc03/line-chat-timeline.service,
+    systemd/generated/idc03/mddb-backup-offload.service, systemd/generated/idc03/rika-wx-alert.service, systemd/generated/macbook/devin-watchdog.service,
+    systemd/generated/mn01/devin-dispatch-watch.service, '
+- at: 2026-12-07 13:17
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261207-122545-successor-to-job-run-metadata-:
+    2 commit(s) conflict with origin/master '
 action:
   type: dispatch
   repo: chaba
@@ -102,5 +112,32 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-07 13:16
+    conflict_sig: 553a99a482dc|docs/ssot/infrastructure/ssot.jobs.yml, systemd/generated/idc02/fleet-restic-backup.service,
+      systemd/generated/idc03/fleet-restic-backup.service, systemd/generated/idc03/line-chat-timeline.service, systemd/generated/idc03/mddb-backup-offload.service,
+      systemd/generated/idc03/rika-wx-alert.service, systemd/generated/macbook/devin-watchdog.service, systemd/generated/mn01/devin-dispatch-watch.service,
+      systemd/generated/mn01/fleet-restic-backup.service, systemd/generated/tony_dell/chaba-dell-health-agent.service
 claim:
   since: 2026-12-07 12:22
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261207-122545-successor-to-job-run-metadata-: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.jobs.yml, systemd/generated/idc02/fleet-restic-backup.service,
+    systemd/generated/idc03/fleet-restic-backup.service, systemd/generated/idc03/line-chat-timeline.service, systemd/generated/idc03/mddb-backup-offload.service,
+    systemd/generated/idc03/rika-wx-alert.service, systemd/generated/macbook/devin-watchdog.service, systemd/generated/mn01/devin-dispatch-watch.service,
+    systemd/generated/mn01/fleet-restic-backup.service, systemd/generated/tony_dell/chaba-dell-health-agent.service.
+    Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261207-122545-successor-to-job-run-metadata- by hand, or
+    retry/abandon the card.'
+  status: open
+  at: 2026-12-07 13:17
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
