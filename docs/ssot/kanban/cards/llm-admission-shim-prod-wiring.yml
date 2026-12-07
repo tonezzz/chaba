@@ -1,7 +1,7 @@
 id: llm-admission-shim-prod-wiring
 title: Wire llm-admission-shim into prod LiteLLM local legs
 column: doing
-updated: 2026-12-07 13:47
+updated: 2026-12-07 13:48
 brief: 'SYS-2056 delivered a LIVE gated shim on idc03 (:11450 idc03-ollama / :11451 tony-dell / :11452 omen) — verified
   admit/deny/recover, 503 in 5-12ms, ~1ms pass-through. Nothing routes through it in prod yet (soak used a temp
   bench alias, reverted). This card repoints the LiteLLM local ollama legs at the shim ports so saturation sheds
@@ -62,6 +62,16 @@ comms:
 - at: 2026-12-07 13:47
   from: mn01
   text: claimed
+- at: 2026-12-07 13:48
+  from: chaba
+  text: started devin-task-20261207-134847-precondition-read-sys-2056-out on mn01 (dispatch)
+- at: 2026-12-07 13:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; [ollama-fleet-tune-bench-ansible] Gated apply COMPLETE on all 4 hosts, verify gr; [omen-maintenance-preflight-back-up-ha-st-b3738f]
+    Dispatch started on tony-macbo; [omen-ollama-model-zoo-dedupe] primer injected 8 lesson(s): [ollama-fleet-tune-b;
+    KK-Mac free memory oscillates (80%↔30%) as external consumers load/unload models; [ansible-host-software-alert]
+    [batch A 19:10 +07] Resolved — '
 action:
   type: dispatch
   status: running
