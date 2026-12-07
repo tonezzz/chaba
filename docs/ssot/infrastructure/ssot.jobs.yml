@@ -5362,14 +5362,17 @@ jobs:
   cwd: '%h/CascadeProjects/chaba/ansible'
   condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/repo-sync-recover.yml'
   exec: /usr/bin/ansible-playbook playbooks/repo-sync-recover.yml -e board_notify=true
-  note: 'Daily READ-ONLY drift report for every host''s exec checkout
-    (repo-sync-recover.yml without recover). Classes each checkout
+  note: 'Daily READ-ONLY drift report for every declared chaba checkout
+    on every host (repo-sync-recover.yml without recover) — canonical
+    exec checkout PLUS every role-stamped ~/CascadeProjects/chaba* clone
+    (served/readonly/job), added 2026-12-07 after the idc03 served-writer
+    93/8 divergence went unprobed for hours. Classes each checkout
     current/clean-behind/wip-behind/diverged/stuck/on-branch/missing and
     writes per-host reports to reports/ansible-benchmark/repo-sync-recover/.
-    board_notify only fires a card when attention hosts exist
-    (stuck/diverged/ahead-only/on-branch/missing) — routine clean-behind
-    drift between hourly repo-sync runs stays silent. Schedule chosen
-    2026-12-04 (card OPS-1737 option A).'
+    board_notify only fires a card when attention checkouts exist
+    (stuck/diverged/ahead-only/on-branch/bad-origin/missing or
+    behind>200) — routine clean-behind drift between hourly repo-sync
+    runs stays silent. Schedule chosen 2026-12-04 (card OPS-1737 option A).'
 - id: ansible-repo-sync-recover
   name: Weekly chaba exec-checkout auto-recovery
   host: idc02
@@ -5381,11 +5384,14 @@ jobs:
   cwd: '%h/CascadeProjects/chaba/ansible'
   condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/repo-sync-recover.yml'
   exec: /usr/bin/ansible-playbook playbooks/repo-sync-recover.yml -e recover=true -e board_notify=true
-  note: 'Weekly MUTATING recovery for exec checkouts stuck in
-    clean-behind/wip-behind (repo-sync.timer cannot pull a dirty
-    checkout). WIP is committed to rescue/<host>-wip-<epoch> branches —
-    pushed to origin where creds exist, git-bundle fallback into the
-    report dir otherwise — then master is fast-forwarded via
+  note: 'Weekly MUTATING recovery — canonical exec checkout
+    (~/CascadeProjects/chaba) only, still clean-behind/wip-behind
+    (repo-sync.timer cannot pull a dirty checkout). Non-exec checkouts
+    (served/readonly/job) are probed+alerted but never auto-recovered —
+    the served writer self-heals via kanban-commit, job/readonly have
+    their own sync lanes. WIP is committed to rescue/<host>-wip-<epoch>
+    branches — pushed to origin where creds exist, git-bundle fallback
+    into the report dir otherwise — then master is fast-forwarded via
     git-safe-pull.sh and verified against origin/master. Never touches
     merge/rebase-in-progress, index.lock, diverged, ahead-only or
     on-branch checkouts; those surface as board attention alerts from
@@ -5408,10 +5414,13 @@ jobs:
     origin/master blobs WHEN the worktree copy is clean-vs-HEAD — the
     sync tool repairs itself through ansible even while the sync path
     is broken (the 78f9577f8c4 perf fix sat unreachable inside the repo
-    con01 could not pull). Never touches locally-modified files; runs
-    between the 06:45 report and 06:55 ff-recover so a refreshed script
-    is in place before recovery needs it. No board_notify — the report
-    job owns alerting.'
+    con01 could not pull). Extended same day to EVERY healthy checkout
+    (current/clean-behind/wip-behind) incl. the idc03 served writer —
+    kanban-commit pulls through git-safe-pull.sh every ~15min so a
+    stale copy there is the highest-value refresh target. Never touches
+    locally-modified files; runs between the 06:45 report and 06:55
+    ff-recover so a refreshed script is in place before recovery needs
+    it. No board_notify — the report job owns alerting.'
 - id: ansible-repo-sync-recover-ff
   name: Daily clean-behind ff-only checkout recovery
   host: idc02
@@ -5423,14 +5432,15 @@ jobs:
   cwd: '%h/CascadeProjects/chaba/ansible'
   condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/repo-sync-recover.yml'
   exec: /usr/bin/ansible-playbook playbooks/repo-sync-recover.yml -e recover=true -e recover_scope=ff-only -e board_notify=true
-  note: 'Added 2026-12-07 — daily CLEAN-BEHIND lane (recover_scope=ff-only):
-    plain git merge --ff-only, no locks/autostash/collision-scan, falls
-    back to git-safe-pull.sh only when ff is impossible. wip-behind
-    stays on the weekly full-recover lane so daily passes create zero
-    rescue-branch noise. Keeps divergence from ever accumulating to the
-    size where the sync script itself wedges (con01 978-behind,
-    2026-12-07). Runs after tooling-refresh so a stale sync script is
-    patched first.'
+  note: 'Added 2026-12-07 — daily CLEAN-BEHIND lane (recover_scope=ff-only)
+    on the canonical exec checkout: plain git merge --ff-only, no
+    locks/autostash/collision-scan, falls back to git-safe-pull.sh only
+    when ff is impossible. wip-behind stays on the weekly full-recover
+    lane so daily passes create zero rescue-branch noise. Keeps
+    divergence from ever accumulating to the size where the sync script
+    itself wedges (con01 978-behind, 2026-12-07). Non-exec checkouts
+    remain report+alert only (see ansible-repo-sync-report). Runs after
+    tooling-refresh so a stale sync script is patched first.'
 - id: home-catalog
   name: Weekly /home/tony catalog -> reports/home-catalog + board report
   host: idc02
