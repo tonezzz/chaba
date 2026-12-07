@@ -1,7 +1,7 @@
 id: ada-scenario-smoke-failure-loop-burning-fe82b2
 title: ada-scenario-smoke failure loop burning omen GPU — 21k HTTP 400s since Dec-06 driver fix
-column: doing
-updated: 2026-12-07 17:23
+column: review
+updated: 2026-12-07 17:31
 priority: high
 action:
   type: dispatch
@@ -14,10 +14,13 @@ action:
     embeds (embed requests >40s during bench windows). Suspects: driver-fix changed GPU offload layers, or hermes3:8b
     simply doesn''t fit 4GB and the suite needs a smaller model (llama3.2:1b/3b, qwen3:0.6b already pulled on omen)
     or reduced cadence (hourly timer x 7000s budget = near-continuous).'
-  status: running
+  status: done
   runner: tony-dell
   repo: chaba
   attempts: 1
+  result: 'exit=0 25691207-164954-ada-scenario-smoke-failure-loo/transcript.json | devin-task-25691207-164954-ada-scenario-smoke-failure-loo.service:
+    Consumed 1min 10.226s CPU time over 34min 3.174s wall clock time, 1.3G memory peak, 430.5M memory swap peak.'
+  verified: true
 ref: ADA-2059
 comms:
 - at: 2026-12-07 16:34
@@ -67,5 +70,32 @@ comms:
     master 12d). Fix committed ac83c56: ported --live-url remote mode + new REST canary (1 tiny chat completion/run;
     dead chain -> upstream-dead -> skip-quota, zero sessions). Killed runaway bench-edu-manage hermes3:8b on idc02
     (omen GPU now 0%/62MiB). Verified: 17 tests pass + live dry-run'
+- at: 2026-12-07 17:31
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691207-164954-ada-scenario-smoke-failure-loo/transcript.json | devin-task-25691207-164954-ada-scenario-smoke-fa'
+- at: 2026-12-07 17:31
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 17:31
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 17:31
+  from: chaba
+  text: pushed dispatch/25691207-164954-ada-scenario-smoke-failure-loo to origin
+- at: 2026-12-07 17:31
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-07 17:31
+  from: chaba
+  text: auto-merged ad2de05f (dispatch/25691207-164954-ada-scenario-smoke-failure-loo) → origin/master
+- at: 2026-12-07 17:31
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691207-164954-ada-scenario-smoke-failure-loo,
+    branch dispatch/25691207-164954-ada-scenario-smoke-failure-loo'
 claim:
   since: 2026-12-07 16:49
+review_kind: verify
