@@ -1943,8 +1943,12 @@ Full ada-voice suite green at merge: 2076 passed / 5 skipped;
 
 ## Drop 25 — board-api `/wp` door + `backend/wp_door.py` client (SEC-1901)
 
-**Status (2026-12-07): door live in chaba; ada-voice rewire pending —
-card `nesttools-door-wp-cms-writes` / follow-up rewire card.**
+**Status (2026-12-07): writers rewired — card
+`cms-wp-client-door-bypass` landed the tools.d half on ada-voice
+dispatch branch `dispatch/25691207-161845-wp-door` (commit 7b0d221,
+unmerged). Remaining: `wp_read`/`wp_update`/`cms_publish_page`/
+`cms_edit` + env-strip stay with `nesttools-ada-voice-wp-door-rewire`
+(SEC-2048).**
 
 ### Why
 
@@ -2017,8 +2021,27 @@ The staged drop is the client; the actual migration happens in
    the door once those two paths are rewired; `trip_calendar.py`'s
    chaba-side half is already door-ified.
 
+### Rewire landed (cms-wp-client-door-bypass, 2026-12-07)
+
+Chose Option B for the consolidated surface: `backend/wp_door.py` is
+in ada-voice and every tools.d write path imports it — `wp_post`,
+`wp_chat_page`, `cpt_post`, `place_report`, and
+`ada_render_video`'s render_job log. No `wp_client` import remains in
+`backend/tools.d/`; the four writer modules stay as `wp` action=
+implementation seats. `person=` replaces `ensure_tag` (server-side
+ensure-create); slug `upsert` preserves cpt contact/asset idempotency
+and the chat-page parent ensure; cpt_post keeps its meta degrade
+ladder (saved_by → all meta on `rest_invalid_meta`). Live-verified on
+idc03's door: posts id 9703, contact 9704, `chat/web-tony` page 9706
+(create+update), place 9709; render_job rides a local board-api with
+the new allowlist entry. board-api side added `render_job` to
+`WP_POST_TYPES` plus a fix for `_fields`/`tags` comma double-encoding
+found live (route params now carry comma-values raw).
+
 ### Verified
 
 board-api `--selftest` ok (route-aware `/wp` fake: validation,
 get/list/tags/create/upsert/update/upload_media); trip-calendar.py
 `--help` clean, no `wp-boards.env`/`WP_APP_PASSWORD` reads remain.
+ada-voice: 2076 tests passed, `scripts/tool-lint.py` clean; per-tool
+live verify above.

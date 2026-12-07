@@ -5975,14 +5975,18 @@ def do_wp_comment(body: dict, frm: str) -> dict:
 # tools.d writers, cms_publish_page/cms_edit, trip-calendar.py) never
 # hold wp-boards.env — the same rule /lesson set for the lesson CPT,
 # generalized to the member CMS surface. Post types are allowlisted to
-# the agent-writable set; types with dedicated doors (lesson, nest_job,
-# report, news, activity, ops_error, render_job, score, repeat_ask,
-# xlate, bench, cam, ops-event) are refused — those writers stay on
-# their own doors. Policy tiers (confirmed/owner_only) remain lane-side
-# per the write-door audit's identity contract; the door enforces
-# transport identity + payload shape.
+# the agent-writable set; render_job joined 2026-12-07 (card
+# cms-wp-client-door-bypass) so ada_render_video's ops log stops being
+# the last tools.d wp_client write — its only "door" was the
+# render-job-record.py CLI, unreachable from the voice lane. Types with
+# real dedicated doors (lesson, nest_job, report, news, activity,
+# ops_error, score, repeat_ask, xlate, bench, cam, ops-event) are
+# refused — those writers stay on their own doors. Policy tiers
+# (confirmed/owner_only) remain lane-side per the write-door audit's
+# identity contract; the door enforces transport identity + payload
+# shape.
 
-WP_POST_TYPES = {"posts", "pages", "place", "trip",
+WP_POST_TYPES = {"posts", "pages", "place", "trip", "render_job",
                  "expense", "contact", "reminder", "asset"}
 WP_TYPE_ALIASES = {"post": "posts", "page": "pages"}
 WP_WRITE_STATUSES = {"draft", "pending", "private", "publish", "trash"}
@@ -6250,7 +6254,13 @@ def _wp_get(body: dict, frm: str) -> dict:
     pid = body.get("id")
     slug = _wp_slug(body.get("slug"))
     fields = str(body.get("fields") or "").strip()
-    fqs = ("&_fields=" + urllib.parse.quote(fields)) if fields else ""
+    if fields and not re.match(r"^[a-zA-Z0-9_,]{1,400}$", fields):
+        raise ValueError("fields must be a comma list of field names")
+    # _fields goes on the route RAW (commas intact): wp_api's outer
+    # quote() encodes them once; pre-encoding here double-encodes and
+    # WP sees a literal "id%2Cslug" field name -> empty rows (found
+    # live 2026-12-07, card cms-wp-client-door-bypass).
+    fqs = ("&_fields=" + fields) if fields else ""
     if pid not in (None, ""):
         route = f"/wp/v2/{ptype}/{_wp_id(body)}{fqs}"
         r = wp_api(route)
@@ -6272,10 +6282,13 @@ def _wp_list(body: dict, frm: str) -> dict:
         per_page = int(body.get("per_page") or 20)
     except (TypeError, ValueError):
         raise ValueError("per_page must be an int")
+    fields = (str(body.get("fields") or "").strip()
+              or WP_LIST_FIELDS)
+    if not re.match(r"^[a-zA-Z0-9_,]{1,400}$", fields):
+        raise ValueError("fields must be a comma list of field names")
     params: dict[str, Any] = {
         "per_page": max(1, min(per_page, WP_LIST_MAX)),
         "status": _wp_read_status(body.get("status")),
-        "_fields": str(body.get("fields") or "").strip() or WP_LIST_FIELDS,
     }
     if body.get("page") not in (None, ""):
         try:
@@ -6287,8 +6300,14 @@ def _wp_list(body: dict, frm: str) -> dict:
         if v not in (None, ""):
             params[k] = v
     tags = _wp_tag_ids(body, ensure=False)
+    # Comma-joined values (_fields, tags) go on the route RAW — see the
+    # _wp_get note: urlencode + wp_api's outer quote() double-encodes
+    # commas and WP sees a literal "a%2Cb" -> empty result sets.
+    raw_params = ""
     if tags:
-        params["tags"] = ",".join(str(t) for t in tags)
+        raw_params += "&tags=" + ",".join(str(t) for t in tags)
+    if fields:
+        raw_params += "&_fields=" + fields
     orderby = str(body.get("orderby") or "").strip()
     if orderby:
         if not WP_ORDERBY_RE.match(orderby):
@@ -6299,7 +6318,8 @@ def _wp_list(body: dict, frm: str) -> dict:
         if order not in ("asc", "desc"):
             raise ValueError("order must be asc|desc")
         params["order"] = order
-    route = f"/wp/v2/{ptype}&" + urllib.parse.urlencode(params)
+    route = (f"/wp/v2/{ptype}&" + urllib.parse.urlencode(params)
+             + raw_params)
     r = wp_api(route)
     rows = r if isinstance(r, list) else []
     return {"message": f"{len(rows)} {ptype}", "op": "list",
@@ -6450,7 +6470,7 @@ def do_wp(body: dict, frm: str) -> dict:
       upload_media  {filename, content_b64, mime?, alt?}
 
     post_type is the WP REST base allowlist (posts/pages/place/trip/
-    expense/contact/reminder/asset). status defaults private on create
+    render_job/expense/contact/reminder/asset). status defaults private on create
     (private-first); updates keep the existing status unless told
     otherwise. tags/person resolve to tag ids server-side (ensure on
     writes, read-only lookup on reads)."""
