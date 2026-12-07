@@ -1404,7 +1404,7 @@ jobs:
   persistent: true
   timeout: 30m
   condition_path: '!/home/tony/.config/Devin/code.lock'
-  exec: /home/tony/.local/bin/devin-cleanup.sh
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/devin-cleanup.py
   note: 'Added 2026-12-06 (OPS-2013 part C) — dell parity with tony_omen.
     devin-cleanup.sh already installed on dell (prunes ALL sessions >7d +
     vacuum, gated on the desktop code.lock). 03:30 sits between
@@ -1543,7 +1543,7 @@ jobs:
   dispatch: systemd   # dispatcher->systemd 2026-10-29 (OPS-0790)
   every: 5m
   timeout: 60s
-  exec: '%h/.local/bin/health-snapshot.sh'
+  exec: '%h/CascadeProjects/chaba/scripts/health-snapshot.sh'
   note: monitors this host — must stay on tony_dell
 - id: network-scan-tony
   name: Tony LAN Network Scan
@@ -2509,8 +2509,8 @@ jobs:
   on_calendar: 'Sun *-*-* 10:00:00 Asia/Bangkok'
   persistent: true
   timeout: 90m
-  exec: '%h/.local/bin/mddb-backup-offload.sh'
-  condition_path: '%h/.local/bin/mddb-backup-offload.sh'
+  exec: '%h/CascadeProjects/chaba/scripts/mddb/mddb-backup-offload.sh'
+  condition_path: '%h/CascadeProjects/chaba/scripts/mddb/mddb-backup-offload.sh'
   note: 'MEM-1870 layer 3 (2026-12-06) — wires the declared-but-unwired
     mddb-backup-offload.sh (script header said pending Tony''s go;
     Tony approved via MEM-1870 "process it here"). Weekly after the
@@ -2603,7 +2603,7 @@ jobs:
   on_calendar: '*-*-* 04:45:00'
   persistent: true
   timeout: 30m
-  exec: '%h/.local/bin/fleet-restic-backup.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
     — staggered per host to avoid hammering the dell sdb target;
     live had TimeoutStartSec=infinity, capped at 30m.'
@@ -2614,7 +2614,7 @@ jobs:
   on_calendar: '*-*-* 04:30:00'
   persistent: true
   timeout: 30m
-  exec: '%h/.local/bin/fleet-restic-backup.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
     — staggered per host to avoid hammering the dell sdb target;
     live had TimeoutStartSec=infinity, capped at 30m.'
@@ -2625,7 +2625,7 @@ jobs:
   on_calendar: '*-*-* 05:00:00'
   persistent: true
   timeout: 30m
-  exec: '%h/.local/bin/fleet-restic-backup.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
     — staggered per host to avoid hammering the dell sdb target;
     live had TimeoutStartSec=infinity, capped at 30m.'
@@ -2636,7 +2636,7 @@ jobs:
   on_calendar: '*-*-* 05:30:00'
   persistent: true
   timeout: 30m
-  exec: '%h/.local/bin/fleet-restic-backup.sh'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
     — staggered per host to avoid hammering the dell sdb target;
     live had TimeoutStartSec=infinity, capped at 30m.'
@@ -2646,7 +2646,7 @@ jobs:
   dispatch: systemd
   every: 10min
   timeout: 2m
-  exec: '%h/.local/bin/staleness-sentinel.sh'
+  exec: '%h/CascadeProjects/chaba/scripts/ops/staleness-sentinel.sh'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
     live had OnBootSec=2min + redundant Unit= line; rendered gives
     OnBootSec=1min.'
@@ -2665,7 +2665,7 @@ jobs:
   dispatch: systemd
   on_calendar: '*:0/5'
   persistent: true
-  exec: '%h/.local/bin/devin-dispatch-watch'
+  exec: '%h/CascadeProjects/chaba/scripts/devin/devin-dispatch-watch.sh'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared).'
 - id: devin-dispatch-watch
   name: Poll devin-dispatch task registry for finished sessions
@@ -2676,7 +2676,7 @@ jobs:
   env:
     HA_URL: 'https://tony-omen.taila0626a.ts.net:8123'
     EVENT_SSH: 'tony-dell-lan'
-  exec: '%h/.local/bin/devin-dispatch-watch'
+  exec: '%h/CascadeProjects/chaba/scripts/devin/devin-dispatch-watch.sh'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
     mn01 variant carries HA_URL + EVENT_SSH env overrides.'
 - id: ada-embed-bench
@@ -4440,7 +4440,7 @@ jobs:
   dispatch: systemd
   on_calendar: '*:0/10'
   persistent: true
-  exec: '%h/.local/bin/devin-desktop-watchdog.sh'
+  exec: '%h/CascadeProjects/chaba/scripts/devin/devin-desktop-watchdog.sh'
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Devin desktop watchdog every 10
     min.
@@ -4450,7 +4450,7 @@ jobs:
   dispatch: systemd
   on_calendar: '*:0/10'
   persistent: true
-  exec: '%h/.local/bin/devin-desktop-watchdog.sh'
+  exec: '%h/CascadeProjects/chaba/scripts/devin/devin-desktop-watchdog.sh'
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Devin desktop watchdog every 10
     min.
@@ -4460,7 +4460,7 @@ jobs:
   dispatch: systemd
   on_calendar: '*:0/10'
   persistent: true
-  exec: '%h/.local/bin/devin-desktop-watchdog.sh'
+  exec: '%h/CascadeProjects/chaba/scripts/devin/devin-desktop-watchdog.sh'
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Devin desktop watchdog every 10
     min. macbook offline at verify time — spec mirrors fleet siblings.
@@ -4863,7 +4863,7 @@ jobs:
   host: idc03
   dispatch: systemd
   every: 5min
-  exec: '%h/.local/bin/line-chat-timeline.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/line-chat-timeline.py
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. LINE chat timeline sync every 5
     min; no Persistent in hand unit — kept off.
@@ -4923,7 +4923,7 @@ jobs:
   host: idc03
   dispatch: systemd
   every: '60'
-  exec: '%h/.local/bin/rika-wx-alert.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/rika-wx-alert.py
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. RK600 weather alert poll every 60s;
     hand OnBootSec=90s vs rendered 1min — accepted drift.
@@ -5466,7 +5466,7 @@ jobs:
   persistent: true
   timeout: infinity
   condition_path: '!/home/tony/.config/Devin/code.lock'
-  exec: /home/tony/.local/bin/devin-cleanup.sh
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/devin-cleanup.py
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
 - id: focus-dispatcher
   name: Focus dispatcher for chaba (every 30min)
@@ -5673,7 +5673,7 @@ jobs:
   dispatch: systemd
   every: 5m
   timeout: infinity
-  exec: /home/tony/.local/bin/chaba-dell-health-agent.py
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/host/tony-dell/chaba-dell-health-agent.py
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
     OnBootSec=1min + OnUnitActiveSec=5min, no Persistent — rendered
     every:5m is byte-equivalent.'
@@ -5743,7 +5743,7 @@ jobs:
   on_calendar: '*-*-* *:23/15:00'
   persistent: true
   timeout: infinity
-  exec: /home/tony/.local/bin/cms-h3-publish.sh
+  exec: '%h/CascadeProjects/chaba/scripts/host/tony-dell/cms-h3-publish.sh'
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
 - id: devin-dispatch-prune
   name: Weekly prune of merged dispatch/* branches + worktrees (Sun 05:30)
@@ -5752,7 +5752,7 @@ jobs:
   on_calendar: 'Sun *-*-* 05:30:00'
   persistent: true
   timeout: infinity
-  exec: '%h/.local/bin/devin-dispatch-prune'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/devin/devin-dispatch-prune.sh
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
     RandomizedDelaySec=30min has no renderer equivalent — codified
     without it (fires at exactly 05:30 + Persistent catch-up).'
@@ -5784,7 +5784,7 @@ jobs:
   dispatch: systemd
   every: 5m
   timeout: 1m
-  exec: /home/tony/.local/bin/tony-dell-mcp-health.sh
+  exec: '%h/CascadeProjects/chaba/scripts/tony-dell-mcp-health.sh'
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
     OnBootSec=3min collapses to rendered 1min; live Unit= line was
     redundant (same-name default) — dropped; no Persistent live.'
@@ -5794,7 +5794,7 @@ jobs:
   dispatch: systemd
   every: 2m
   timeout: 1m
-  exec: /home/tony/.local/bin/tony-dell-monitor.sh
+  exec: '%h/CascadeProjects/chaba/scripts/tony-dell-monitor.sh'
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
     OnBootSec=2min collapses to rendered 1min; redundant Unit= line
     dropped; no Persistent live.'

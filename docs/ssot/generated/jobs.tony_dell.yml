@@ -95,6 +95,10 @@ jobs:
     schedule: "*:0/15"
     dispatch: "systemd"
     persistent: true
+  - id: chaba-repo-sync
+    schedule: "every 15m"
+    dispatch: "systemd"
+    persistent: true
   - id: chaba-report-watch
     schedule: "every 30m"
     dispatch: "systemd"
@@ -131,6 +135,10 @@ jobs:
     schedule: "*-*-* 21:30:00"
     dispatch: "systemd"
     persistent: true
+  - id: data-census
+    schedule: "Mon *-*-* 06:45:00"
+    dispatch: "systemd"
+    persistent: true
   - id: dell-restic-check
     schedule: "*-*-01 01:30:00"
     dispatch: "systemd"
@@ -147,12 +155,24 @@ jobs:
     schedule: "Sun *-*-* 06:00:00"
     dispatch: "systemd"
     persistent: true
+  - id: devin-cleanup
+    schedule: "Sun *-*-* 03:30:00"
+    dispatch: "systemd"
+    persistent: true
   - id: devin-dispatch-prune
     schedule: "Sun *-*-* 05:30:00"
     dispatch: "systemd"
     persistent: true
   - id: devin-fleet-update
     schedule: "*-*-* 05:40:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: devin-session-hide
+    schedule: "hourly"
+    dispatch: "systemd"
+    persistent: true
+  - id: devin-session-prune
+    schedule: "Sun *-*-* 02:30:00"
     dispatch: "systemd"
     persistent: true
   - id: devin-taskdir-prune
@@ -235,6 +255,14 @@ jobs:
   - id: nest-queue-health
     schedule: "every 2m"
     dispatch: "systemd"
+  - id: nest-worker-gc
+    schedule: "*-*-* 00,06,12,18:10:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
+  - id: nesttools-efficiency-audit
+    schedule: "Sun *-*-* 06:00:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: net-wedge-watchdog
     schedule: "every 15min"
     dispatch: "systemd"
