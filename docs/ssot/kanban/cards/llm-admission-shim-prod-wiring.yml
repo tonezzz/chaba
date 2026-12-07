@@ -1,0 +1,46 @@
+id: llm-admission-shim-prod-wiring
+title: Wire llm-admission-shim into prod LiteLLM local legs
+column: backlog
+updated: 2026-12-07 13:46
+brief: 'SYS-2056 delivered a LIVE gated shim on idc03 (:11450 idc03-ollama / :11451 tony-dell / :11452 omen) — verified
+  admit/deny/recover, 503 in 5-12ms, ~1ms pass-through. Nothing routes through it in prod yet (soak used a temp
+  bench alias, reverted). This card repoints the LiteLLM local ollama legs at the shim ports so saturation sheds
+  load to the next chain leg automatically — the fix for the 2026-12-07 omen load-67 incident class. Staged rollout:
+  one leg first (suggest ollama-tonydell or the weakest leg), soak, then remaining legs. Update ssot.llm-gateway.yml
+  provider URLs + live config.yaml via '
+priority: high
+tags:
+- ml
+- infra
+- llm
+spec: 'PRECONDITION: read SYS-2056 outcome (docs/reports or dispatch-outcome) + ssot.llm-admission.yml for gate
+  thresholds. The shim is LIVE on idc03 already — this card only rewires consumers.
+
+
+  ROLLOUT (staged, reversible at each step):
+
+  1. Repoint ONE leg first — recommend ollama-tonydell (chat-local/qwen7b + nomic + llama3.2 legs) or whichever
+  leg has the cheapest blast radius. Change LiteLLM config.yaml model entries from direct upstream URLs to the shim
+  port (e.g. http://127.0.0.1:11451/v1 on idc02? NOTE: shim listens on idc03 tailnet IPs — LiteLLM runs on idc02,
+  so upstream URL = http://100.102.134.91:1145x/v1 — verify reachability + auth passthrough first).
+
+  2. Soak 2-4h: verify normal traffic passes (~1ms overhead), induce/observe a deny -> confirm chain falls to next
+  leg (fallback works because 503 = LiteLLM retryable upstream error — VERIFY this assumption on the pilot leg before
+  proceeding).
+
+  3. If clean: repoint remaining local legs (ollama idc03 :11434 -> :11450, omen legs -> :11452). Keep kk-mac leg
+  as-is (already gated by its own shim — do not double-gate).
+
+  4. Update ssot.llm-gateway.yml providers section + ssot.llm-admission.yml consumer map; run verify-litellm-gateway.yml
+  gate.
+
+
+  ROLLBACK: each leg revert = config URL back to direct upstream + litellm restart; document per-leg.
+
+  CONSTRAINTS: no gate threshold changes in this card (tune later with data); keep shim fail-closed semantics; Thai/EN
+  traffic both flow through — spot-check ada voice-aux + chat-local lanes post-cutover.'
+ref: SYS-2043
+comms:
+- at: 2026-12-07 13:46
+  from: tony
+  text: card captured via board-api
