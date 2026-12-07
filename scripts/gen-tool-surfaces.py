@@ -51,10 +51,16 @@ blocks stay legal during the transition.
   artifacts    committed files under --out-dir must equal a fresh
                generation (artifact drift).
   ada-voice    live backend/tools.d/manifest.yml + realtime_provider.py
-               decls vs generated rows (--ada-voice-repo, default
-               ~/CascadeProjects/ada-voice).
+               decls vs generated rows. Fleet ada-voice clones DRIFT
+               (nesttools-checkout-drift audit 2026-12-06: tools.d
+               modules 20-41/host) — the drift gate must NOT trust
+               whatever checkout the runner sits in. Canonical live
+               surface = the idc03 production checkout, pinned via
+               --ada-voice-host (default idc03 for --check; pass
+               --ada-voice-repo to check a local checkout instead).
   ada-ocb      live opencode/opencode.json mcp block + @mcp.tool names
-               in opencode/ada_mcp.py (--opencode-json, --ada-mcp).
+               in opencode/ada_mcp.py (same source as ada-voice, or
+               --opencode-json / --ada-mcp local overrides).
   devin        live mcp_config.json (--mcp-config) server keys +
                normalized entries, and ssot.mcp-wrappers.yml bindings.
 
@@ -73,6 +79,7 @@ Usage:
   gen-tool-surfaces.py --check              # drift gate vs live surfaces
   gen-tool-surfaces.py --check --json       # machine-readable report
   gen-tool-surfaces.py --host tony_omen --profile home
+  gen-tool-surfaces.py --surface ada-voice --outdir <dir>   # emit subset
 """
 from __future__ import annotations
 
@@ -82,6 +89,7 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -109,6 +117,29 @@ CHANNELS = ("voice", "telegram", "line", "web")
 
 def load_yaml(path: Path) -> dict[str, Any]:
     return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
+def _ast_decl_names(source: str) -> set[str]:
+    """Declaration dict names in python source — same heuristic as
+    ada-voice scripts/tool-lint.py decl_details (name + description/
+    parameters/parameters_json_schema keys)."""
+    names: set[str] = set()
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Dict):
+            continue
+        keys = {}
+        for k, v in zip(node.keys, node.values):
+            if isinstance(k, ast.Constant) and isinstance(k.value, str):
+                keys[k.value] = v
+        nm = keys.get("name")
+        if not (isinstance(nm, ast.Constant) and isinstance(nm.value, str)):
+            continue
+        if not ({"description", "parameters", "parameters_json_schema"}
+                & keys.keys()):
+            continue
+        names.add(nm.value)
+    return names
 
 
 def surface_names(spec: Any) -> list[str]:
@@ -533,27 +564,85 @@ def gmc_host(host: str) -> str:
 
 # ------------------------------------------------------------- drift check
 
-def _ast_decl_names(path: Path) -> set[str]:
-    """Declaration dict names in a python file — same heuristic as
-    ada-voice scripts/tool-lint.py decl_details (name + description/
-    parameters/parameters_json_schema keys)."""
+def _mcp_tool_names(source: str) -> set[str]:
+    """Function names decorated with @mcp.tool / @tool in ada_mcp.py
+    source — the ada-ocb bridge's live tool surface."""
     names: set[str] = set()
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Dict):
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
-        keys = {}
-        for k, v in zip(node.keys, node.values):
-            if isinstance(k, ast.Constant) and isinstance(k.value, str):
-                keys[k.value] = v
-        nm = keys.get("name")
-        if not (isinstance(nm, ast.Constant) and isinstance(nm.value, str)):
-            continue
-        if not ({"description", "parameters", "parameters_json_schema"}
-                & keys.keys()):
-            continue
-        names.add(nm.value)
+        for dec in node.decorator_list:
+            f = dec.func if isinstance(dec, ast.Call) else dec
+            if (isinstance(f, ast.Attribute) and f.attr == "tool"
+                    ) or (isinstance(f, ast.Name) and f.id == "tool"):
+                names.add(node.name)
     return names
+
+
+def _ssh_cat(host: str, path: str, timeout: int = 20) -> str:
+    """Read a remote file over ssh (BatchMode — key auth only, no
+    prompts). Raises OSError on any failure."""
+    p = subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
+         host, "cat", "--", path],
+        capture_output=True, text=True, timeout=timeout)
+    if p.returncode != 0:
+        raise OSError(
+            (p.stderr or "").strip()[:200] or f"ssh rc={p.returncode}")
+    return p.stdout
+
+
+# repo-relative live surfaces the drift gate compares against
+ADA_VOICE_LIVE_FILES = (
+    "backend/tools.d/manifest.yml",
+    "backend/realtime_provider.py",
+    "opencode/opencode.json",
+    "opencode/ada_mcp.py",
+)
+
+
+def _ada_live_texts(args) -> tuple[dict[str, str | None], str]:
+    """Fetch the ada-voice live surface files for the drift gate.
+
+    Returns ({relpath: text|None}, source-description). Source is the
+    canonical checkout pinned by --ada-voice-host (ssh — fleet clones
+    drift, see nesttools-checkout-drift), or the local --ada-voice-repo
+    checkout. Explicit --opencode-json/--ada-mcp local overrides still
+    win for their files.
+    """
+    out: dict[str, str | None] = {}
+    if args.ada_voice_host:
+        src = (f"ssh://{args.ada_voice_host}"
+               " ~/CascadeProjects/ada-voice")
+        for rel in ADA_VOICE_LIVE_FILES:
+            try:
+                out[rel] = _ssh_cat(
+                    args.ada_voice_host,
+                    f"~/CascadeProjects/ada-voice/{rel}")
+            except Exception:
+                out[rel] = None
+    else:
+        av = Path(args.ada_voice_repo).expanduser()
+        src = str(av)
+        for rel in ADA_VOICE_LIVE_FILES:
+            p = av / rel
+            try:
+                out[rel] = p.read_text(encoding="utf-8")
+            except OSError:
+                out[rel] = None
+    if args.opencode_json:
+        p = Path(args.opencode_json)
+        try:
+            out["opencode/opencode.json"] = p.read_text(encoding="utf-8")
+        except OSError:
+            out["opencode/opencode.json"] = None
+    if args.ada_mcp:
+        p = Path(args.ada_mcp)
+        try:
+            out["opencode/ada_mcp.py"] = p.read_text(encoding="utf-8")
+        except OSError:
+            out["opencode/ada_mcp.py"] = None
+    return out, src
 
 
 _SECRET_KEY_RE = re.compile(
@@ -642,12 +731,14 @@ def drift_check(args, reg, mcp, artifacts) -> dict[str, Any]:
         elif f.read_text(encoding="utf-8") != text:
             report["failures"].append(f"artifact drift: {rel}")
 
-    # -- ada-voice live surfaces
-    av = Path(args.ada_voice_repo).expanduser()
-    manifest_path = av / "backend/tools.d/manifest.yml"
-    provider_path = av / "backend/realtime_provider.py"
-    if manifest_path.exists():
-        live_tools = (load_yaml(manifest_path).get("tools") or {})
+    # -- ada-voice live surfaces (canonical checkout pinned by
+    # --ada-voice-host; fleet clones drift — never assume uniformity)
+    live_texts, live_src = _ada_live_texts(args)
+
+    manifest_text = live_texts.get("backend/tools.d/manifest.yml")
+    if manifest_text is not None:
+        live_tools = ((yaml.safe_load(manifest_text) or {})
+                      .get("tools") or {})
         gen_manifest = ada_manifest_rows(reg)
         for name, live in sorted(live_tools.items()):
             gen = gen_manifest.get(name)
@@ -665,10 +756,12 @@ def drift_check(args, reg, mcp, artifacts) -> dict[str, Any]:
             "live": len(live_tools), "generated": len(gen_manifest)}
     else:
         report["warnings"].append(
-            f"ada-voice repo not found at {av} — manifest/decl checks skipped")
+            f"ada-voice manifest not readable at {live_src} "
+            "— manifest check skipped")
 
-    if provider_path.exists():
-        live_names = _ast_decl_names(provider_path)
+    provider_text = live_texts.get("backend/realtime_provider.py")
+    if provider_text is not None:
+        live_names = _ast_decl_names(provider_text)
         gen_names = {d["name"] for d in ada_decl_rows(reg)}
         for n in sorted(live_names - gen_names):
             report["failures"].append(
@@ -679,10 +772,9 @@ def drift_check(args, reg, mcp, artifacts) -> dict[str, Any]:
         report["checks"]["ada-voice.decls"] = {
             "live": len(live_names), "generated": len(gen_names)}
 
-    ocp_path = Path(args.opencode_json) if args.opencode_json else \
-        av / "opencode/opencode.json"
-    if ocp_path.exists():
-        live = json.loads(ocp_path.read_text(encoding="utf-8"))
+    ocp_text = live_texts.get("opencode/opencode.json")
+    if ocp_text is not None:
+        live = json.loads(ocp_text)
         gen = opencode_mcp_block(reg)["mcp"]
         live_mcp = live.get("mcp") or {}
         for k in sorted(set(live_mcp) | set(gen)):
@@ -698,20 +790,12 @@ def drift_check(args, reg, mcp, artifacts) -> dict[str, Any]:
         report["checks"]["ada-ocb.opencode"] = {
             "live": sorted(live_mcp), "generated": sorted(gen)}
     else:
-        report["warnings"].append(f"opencode.json not found at {ocp_path}")
+        report["warnings"].append(
+            f"opencode.json not readable at {live_src} — skipped")
 
-    mcp_path = Path(args.ada_mcp) if args.ada_mcp else \
-        av / "opencode/ada_mcp.py"
-    if mcp_path.exists():
-        bridge_names = set()
-        for node in ast.walk(ast.parse(mcp_path.read_text(
-                encoding="utf-8"))):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                for dec in node.decorator_list:
-                    f = dec.func if isinstance(dec, ast.Call) else dec
-                    if (isinstance(f, ast.Attribute) and f.attr == "tool"
-                            ) or (isinstance(f, ast.Name) and f.id == "tool"):
-                        bridge_names.add(node.name)
+    mcp_text = live_texts.get("opencode/ada_mcp.py")
+    if mcp_text is not None:
+        bridge_names = _mcp_tool_names(mcp_text)
         gen_names = {t["name"] for t in ocb_tool_rows(reg)}
         for n in sorted(bridge_names - gen_names):
             report["failures"].append(
@@ -722,7 +806,8 @@ def drift_check(args, reg, mcp, artifacts) -> dict[str, Any]:
         report["checks"]["ada-ocb.bridge"] = {
             "live": len(bridge_names), "generated": len(gen_names)}
     else:
-        report["warnings"].append(f"ada_mcp.py not found at {mcp_path}")
+        report["warnings"].append(
+            f"ada_mcp.py not readable at {live_src} — skipped")
 
     # -- devin live surfaces
     gen_servers = devin_servers(reg, mcp, args.host, args.profile)
@@ -815,20 +900,33 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true",
                     help="drift gate: artifacts + live surfaces vs registry")
-    ap.add_argument("--out-dir", default=str(DEFAULT_OUT),
+    ap.add_argument("--out-dir", "--outdir", dest="out_dir",
+                    default=str(DEFAULT_OUT),
                     help="artifact output root "
                          f"(default {DEFAULT_OUT})")
+    ap.add_argument("--surface", choices=["all", "ada-voice", "ada-ocb",
+                                          "devin"], default="all",
+                    help="emit only one lane's artifacts "
+                         "(ada-voice|ada-ocb|devin; default all)")
     ap.add_argument("--host", default="tony_omen",
                     help="devin-lane host for scope/per_host resolution "
                          "(default tony_omen — richest agent-lane surface)")
     ap.add_argument("--profile", default=None,
                     help="ssot.mcp.yml profile (default: generation.default_profile)")
-    ap.add_argument("--ada-voice-repo", default=str(ADA_VOICE),
-                    help="ada-voice checkout for drift checks")
+    ap.add_argument("--ada-voice-repo", default=None,
+                    help="local ada-voice checkout for drift checks "
+                         "(default: canonical --ada-voice-host pin)")
+    ap.add_argument("--ada-voice-host", default=None,
+                    help="ssh host whose ~/CascadeProjects/ada-voice is "
+                         "the canonical live surface for --check drift "
+                         "(default idc03 — fleet clones drift, card "
+                         "nesttools-checkout-drift)")
     ap.add_argument("--opencode-json", default=None,
-                    help="live opencode.json path (default <ada-voice-repo>/opencode/opencode.json)")
+                    help="live opencode.json path (default: canonical "
+                         "ada-voice source)")
     ap.add_argument("--ada-mcp", default=None,
-                    help="live ada_mcp.py path (default <ada-voice-repo>/opencode/ada_mcp.py)")
+                    help="live ada_mcp.py path (default: canonical "
+                         "ada-voice source)")
     ap.add_argument("--mcp-config", default=None,
                     help="live devin mcp_config.json path")
     ap.add_argument("--wrappers", default=None,
@@ -845,7 +943,20 @@ def main() -> int:
         mcp.get("generation") or {}).get("default_profile", "home")
     args.profile = profile
 
+    # canonical pin: --check compares against the idc03 production
+    # checkout unless an explicit local repo/host override is given —
+    # fleet ada-voice clones drift (tools.d 20-41 modules/host), so the
+    # runner's own checkout is never assumed canonical.
+    if args.ada_voice_host is None and args.ada_voice_repo is None:
+        if args.check:
+            args.ada_voice_host = "idc03"
+        else:
+            args.ada_voice_repo = str(ADA_VOICE)
+
     artifacts = emit_all(reg, mcp, args.host, profile)
+    if args.surface != "all":
+        artifacts = {rel: v for rel, v in artifacts.items()
+                     if rel.split("/", 1)[0] == args.surface}
 
     if args.check:
         report = drift_check(args, reg, mcp, artifacts)
