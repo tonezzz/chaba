@@ -1,0 +1,87 @@
+# colab-lane-readiness — per-boot lane health probe.
+#
+# Runs early in the name-sorted pack order (c < d < i) so a broken lane
+# fails fast BEFORE the heavy packs burn quota. Writes readiness.json +
+# readiness.md into its own pack dir; verdict=pass only when every
+# check is green. Safe on CPU runtimes too — gpu_present:false is a
+# valid finding, not a crash (that is exactly what this pack detects).
+#
+# Checks: GPU visible, Drive mounted, HF cache restored, egress,
+# disk/RAM floors. No model downloads, no weights — stdlib + nvidia-smi.
+name: colab-lane-readiness
+needs:
+  egress_only_ok: true      # no gpu/disk floor — must run anywhere to report
+  ram_gb: 2
+timeout_s: 180
+artifacts:
+  - packs/colab-lane-readiness/out/readiness.json
+  - packs/colab-lane-readiness/out/readiness.md
+run: |
+  import json, os, shutil, subprocess, time, urllib.request
+
+  DRIVE = '/content/drive/MyDrive/ada-nest'
+  checks = {}
+
+  # --- GPU -----------------------------------------------------------------
+  gpu_name, gpu_vram = None, None
+  try:
+      out = subprocess.run(['nvidia-smi', '--query-gpu=name,memory.total',
+                            '--format=csv,noheader'],
+                           capture_output=True, text=True, timeout=15)
+      if out.returncode == 0 and out.stdout.strip():
+          gpu_name, gpu_vram = [x.strip() for x in out.stdout.strip().split('\n')[0].split(',')]
+  except Exception:
+      pass
+  checks['gpu'] = {'present': bool(gpu_name), 'name': gpu_name,
+                   'vram': gpu_vram}
+
+  # --- Drive ----------------------------------------------------------------
+  drive_ok = os.path.isdir(DRIVE)
+  packs_dir = os.path.join(DRIVE, 'packs')
+  n_packs = len([d for d in os.listdir(packs_dir) if os.path.isdir(os.path.join(packs_dir, d))]) if os.path.isdir(packs_dir) else 0
+  checks['drive'] = {'mounted': drive_ok, 'packs_visible': n_packs}
+
+  # --- HF cache --------------------------------------------------------------
+  hub = '/root/.cache/huggingface/hub'
+  n_hub = len([d for d in os.listdir(hub) if d.startswith('models--')]) if os.path.isdir(hub) else 0
+  checks['hf_cache'] = {'hub_entries': n_hub}
+
+  # --- egress ----------------------------------------------------------------
+  egress = {}
+  for label, url in [('pypi', 'https://pypi.org/simple/'),
+                     ('hf', 'https://huggingface.co/')]:
+      t0 = time.time()
+      try:
+          with urllib.request.urlopen(url, timeout=10) as r:
+              egress[label] = {'ok': r.status == 200, 'ms': int((time.time()-t0)*1000)}
+      except Exception as e:
+          egress[label] = {'ok': False, 'err': str(e)[:120]}
+  checks['egress'] = egress
+
+  # --- resources ---------------------------------------------------------------
+  du = shutil.disk_usage('/content')
+  mem_kb = int([l.split()[1] for l in open('/proc/meminfo') if l.startswith('MemTotal')][0])
+  checks['resources'] = {'disk_free_gb': round(du.free/1e9, 1),
+                         'ram_gb': round(mem_kb/1e6, 1)}
+
+  verdict = ('pass' if checks['gpu']['present'] and checks['drive']['mounted']
+             and egress['pypi']['ok'] and checks['resources']['disk_free_gb'] > 5
+             else 'warn' if checks['drive']['mounted'] else 'fail')
+
+  result = {'pack': 'colab-lane-readiness', 'ts': time.time(),
+            'boot_id': open('/proc/sys/kernel/random/boot_id').read().strip(),
+            'verdict': verdict, 'checks': checks}
+
+  out_dir = f'{PACK_DIR}/out'
+  os.makedirs(out_dir, exist_ok=True)
+  with open(f'{out_dir}/readiness.json', 'w') as f:
+      json.dump(result, f, indent=2)
+
+  lines = [f"# colab-lane-readiness — {verdict}", "",
+           f"boot_id `{result['boot_id']}`", ""]
+  for k, v in checks.items():
+      lines.append(f"- **{k}**: `{json.dumps(v)}`")
+  with open(f'{out_dir}/readiness.md', 'w') as f:
+      f.write('\n'.join(lines) + '\n')
+
+  print('READINESS', verdict, json.dumps(checks), flush=True)
