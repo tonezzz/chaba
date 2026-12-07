@@ -187,6 +187,16 @@ HELP = {
         "branches (relay salvages them, but the host is a liability). "
         "Give it a push-capable deploy key per repo and declare "
         "push:<repo> in RUNNER_LABELS, or drop it from the fleet.",
+    "local-bin":
+        "A ~/.local/bin script declared in scripts/devin/"
+        "local-bin-deploys.manifest.json differs from its repo source "
+        "at origin/master (or a required deploy is missing). Converge "
+        "via the entry's deploy path — the ansible playbook for "
+        "ansible-managed entries, or scp the repo source for 'manual' "
+        "entries. If the installed copy is intentionally ahead of "
+        "repo, port it back into the repo FIRST — never redeploy over "
+        "a newer host copy (the 2026-12-07 desktop-standard.sh "
+        "power-profile regression).",
 }
 
 
@@ -317,7 +327,8 @@ out["repos"] = repos
 # stale install (the 2026-11-20 Jules half-purge pattern — master had
 # deleted jules.py but still shipped 107 Jules refs in runner-agent.py).
 # The probe has just fetched origin above, so this is today's reference.
-pins = {"ok": False, "tools": {}, "sources": {}, "checkout": {}, "err": ""}
+pins = {"ok": False, "tools": {}, "sources": {}, "checkout": {},
+        "dests": {}, "err": ""}
 try:
     prc, pso, pse = run(["git", "-C", str(HOME / "CascadeProjects/chaba"),
                          "show", "origin/master:scripts/devin/"
@@ -766,6 +777,41 @@ def judge(host: str, d: dict, refsha: dict) -> tuple[list, list]:
                 v.append(("tool-pin",
                           f"~/.local/bin/{label} sha {got_inst} != pin "
                           f"{want} — installed build is stale"))
+
+    # ~/.local/bin deploy registry (local-bin-drift-check-beyond-
+    # runner-agent): every manifest entry whose declared hosts include
+    # this host. want = sha256 of the repo blob at origin/master,
+    # computed probe-side; got = installed file sha. An entry absent
+    # from the registry is by definition host-local and unjudged.
+    lb = d.get("local_bin") or {}
+    if not lb.get("ok"):
+        notes.append("local-bin deploy manifest unreadable from "
+                     f"origin/master ({lb.get('err') or 'missing'})")
+    else:
+        for key, e in (lb.get("entries") or {}).items():
+            if host not in (e.get("hosts") or []):
+                continue
+            label = e.get("dest") or key
+            src = e.get("source") or "?"
+            if not e.get("want"):
+                notes.append(f"~/.local/bin/{label}: source {src} "
+                             f"unreadable at origin/master — drift "
+                             f"unjudged")
+                continue
+            if not e.get("exists"):
+                if e.get("required"):
+                    v.append(("local-bin",
+                              f"~/.local/bin/{label} missing — declared "
+                              f"repo deploy ({src}; {e.get('deploy') or '?'})"))
+                continue
+            if e.get("got") and e["got"] != e["want"]:
+                dep = e.get("deploy") or "its deploy path"
+                v.append(("local-bin",
+                          f"~/.local/bin/{label} sha {e['got']} != repo "
+                          f"{e['want']} ({src}) — installed copy drifted; "
+                          f"redeploy via {dep}. If the host copy is "
+                          f"intentionally ahead, port it into the repo "
+                          f"FIRST"))
 
     for key, label in (("runner_agent", "runner-agent"),
                        ("devin_dispatch", "devin-dispatch")):
