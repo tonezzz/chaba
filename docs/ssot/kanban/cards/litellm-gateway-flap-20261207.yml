@@ -1,0 +1,21 @@
+id: litellm-gateway-flap-20261207
+title: LiteLLM gateway flapping — upstream legs saturated, long prompts time out
+column: backlog
+updated: 2026-12-07 20:06
+brief: '2026-12-07: gateway 100.102.134.91:4000 accepted small chat-local calls ~11:5x then degraded — even 20-token
+  prompts on chat-local/classify/gemini-3.5-flash-lite-free hung >4min; ~30k-char prompts time out at 300s. litellm
+  container on idc02 restarted ~11:49 (Prisma migrate). session-mining.py failed 3x (6/6 batches). Affects all chat-local
+  consumers: news-digest, wp-comment-sync, kanban-brief, session-mining.'
+priority: high
+tags:
+- ops
+- litellm
+- gateway
+spec: Probe each upstream leg (qwen2.5:7b@ollama-tonydell dies when dell sleeps, qwen3:8b@ollama-kkmac, colab-gemma3,
+  cf-*/or-free) and check litellm container logs on idc02 for fallback-chain behavior. Consider caller timeout/batch-size
+  guidance for mining-sized prompts.
+ref: OPS-2074
+comms:
+- at: 2026-12-07 20:06
+  from: tony
+  text: card captured via board-api
