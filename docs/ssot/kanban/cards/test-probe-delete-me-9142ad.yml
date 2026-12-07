@@ -1,7 +1,7 @@
 id: test-probe-delete-me-9142ad
 title: test-probe-delete-me
 column: review
-updated: 2026-12-07 17:21
+updated: 2026-12-07 17:53
 ref: OPS-2056
 comms:
 - at: 2026-12-07 16:24
@@ -63,6 +63,15 @@ comms:
 - at: 2026-12-07 17:21
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 17:53
+  from: chaba
+  text: 'merge-sweep: dispatch/20261207-171914-test-probe-delete-me-rails-you conflicts with origin/master: Command
+    ''[''git'', ''-C'', ''/tmp/merge-sweep-e0qxb725'', ''merge'', ''--no-ff'', ''--no-edit'', ''46f91378057040dbdef5090056caa2ecd7fecdd3'']''
+    timed out after 90 seconds — merge aborted, card stays for human resolution'
+- at: 2026-12-07 17:53
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261207-171914-test-probe-delete-me-rails-you:
+    1 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: done
@@ -76,6 +85,30 @@ action:
     | devin-task-20261207-171914-test-probe-delete-me-rails-you.service: Consumed 2.933s CPU time over 16.322s wall
     clock time, 202.7M memory peak.'
   verified: false
+  sweep:
+    conflict_sig: 46f913780570|Command '['git', '-C', '/tmp/merge-sweep-e0qxb725', 'merge', '--no-ff', '--no-edit',
+      '46f91378057040dbdef5090056caa2ecd7fecdd3']' timed out after 90 seconds
 claim:
   since: 2026-12-07 17:18
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261207-171914-test-probe-delete-me-rails-you: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: Command ''[''git'', ''-C'', ''/tmp/merge-sweep-e0qxb725'', ''merge'',
+    ''--no-ff'', ''--no-edit'', ''46f91378057040dbdef5090056caa2ecd7fecdd3'']'' timed out after 90 seconds. Merge
+    mn01:/home/tony/CascadeProjects/dispatch-wt-20261207-171914-test-probe-delete-me-rails-you by hand, or retry/abandon
+    the card.'
+  status: open
+  at: 2026-12-07 17:53
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
