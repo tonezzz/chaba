@@ -23,6 +23,15 @@ mkdir -p ~/.config/containers/systemd ~/.config/systemd/user \
 # stale/divergent repo checkout must never break the weekly suites.
 install -m 0755 "$HERE/scenario-suite-run.sh" \
     ~/.local/share/ada-scenario-runner/scenario-suite-run.sh
+# The smoke quadlet's ExecCondition reads the staged provider gate (and
+# its chaba_event helper) from the same dir — stage both so a deploy
+# refreshes them instead of drifting (2026-12-07: the staged copy had
+# --live-url remote mode that master lacked for 12 days).
+REPO_ROOT="$(cd "$HERE/../../.." && pwd)"
+install -m 0755 "$REPO_ROOT/scripts/ada/scenario-provider-gate.py" \
+    ~/.local/share/ada-scenario-runner/scenario-provider-gate.py
+install -m 0755 "$REPO_ROOT/scripts/ada/chaba_event.py" \
+    ~/.local/share/ada-scenario-runner/chaba_event.py 2>/dev/null || true
 cp "$HERE"/ada-scenario-*.container ~/.config/containers/systemd/
 cp "$HERE"/ada-scenario-*.service "$HERE"/ada-scenario-*.timer \
    "$HERE"/ada-spend-ledger.service "$HERE"/ada-spend-ledger.timer \
