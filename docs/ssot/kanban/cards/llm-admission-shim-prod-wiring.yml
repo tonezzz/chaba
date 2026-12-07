@@ -1,7 +1,7 @@
 id: llm-admission-shim-prod-wiring
 title: Wire llm-admission-shim into prod LiteLLM local legs
 column: doing
-updated: 2026-12-07 16:06
+updated: 2026-12-07 16:16
 brief: 'SYS-2056 delivered a LIVE gated shim on idc03 (:11450 idc03-ollama / :11451 tony-dell / :11452 omen) — verified
   admit/deny/recover, 503 in 5-12ms, ~1ms pass-through. Nothing routes through it in prod yet (soak used a temp
   bench alias, reverted). This card repoints the LiteLLM local ollama legs at the shim ports so saturation sheds
@@ -92,6 +92,13 @@ comms:
     OOM-flap, load ~13/4c) — restarted 16:06. FOUND ISSUE: ollama-nomic-embed is a 2-deployment LB; idc03 leg denies
     ~always (lpc 4-5) and LiteLLM surfaces the 503 to clients instead of failing over same-name — testing failover
     semantics before deciding whether to keep idc03 leg gated'
+- at: 2026-12-07 16:16
+  from: devin
+  text: 'DONE — llm-admission-shim prod wiring complete. 6/7 local legs gated on idc03 shim: dell group -> :11451
+    (chat-local, qwen7b, nomic-embed dep2), omen -> :11452 (llama3.2, moondream, cache-pilot). kk-mac stays :11447,
+    colab :11448. EXCEPTION: nomic-embed dep1 reverted to direct :11434 — idc03 chronically denies (>1.5 load/core)
+    and LiteLLM does NOT fail over same-name deployments for /v1/embeddings, so gated leg caused client 503s. Pilot
+    soaked ~2h clean incl. real deny->fallback proof (EN+TH OK,'
 action:
   type: dispatch
   status: running
