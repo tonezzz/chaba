@@ -1,0 +1,28 @@
+id: paper-trade-new-ideas-gold-strategy-oos-c5cc03
+title: 'Paper-trade: new-ideas gold strategy, OOS window to Oct-2027'
+column: doing
+updated: 2026-12-07 16:20
+brief: 'Tony 2026-12-07: evaluate the new-ideas strategy (NOT the lab walkforward) on history, then paper-trade
+  forward. Stated horizon: history through end-Oct, test start 1-Nov, evaluate through Oct-2027. Interpretation:
+  in-sample sanity through 2026-10-31, paper ledger from 2026-11-01 (backfilled — data exists) running daily until
+  Oct-2027 scoring. Simulated ledger only, zero real money.'
+spec: 'STRATEGY v1 (draft — Tony can veto params): instrument = 1 troy oz XAU valued in THB (xau_usd close x usd_thb
+  close). Daily decision after US close.
+
+  FLAT->BUY: 5d XAU ret <= 0 AND USD/THB <= its 20d median (baht relatively strong = cheap THB-gold) AND USD/THB
+  < 34.85 (no weak-baht breakout).
+
+  LONG->SELL gold leg: 5d XAU ret > +3% (spike) -> sell into strength; any USD proceeds convert USD->THB within
+  21 calendar days (OPS-2049 rule: USD/THB drifts -1.51% by 90d post-spike). If USD/THB > 20d median at sale, convert
+  immediately (double tailwind).
+
+  REGIME OVERRIDE: USD/THB daily close > 34.85 = weak-baht regime -> hold gold-THB (bid); close < 30.90 = strong-baht
+  regime -> prefer flat/accumulate, do not sell gold-THB cheap.
+
+  P&L in THB per oz; ledger logs daily signals + position + mark-to-market. Invented params flagged: 20d median
+  gate, 21d conversion deadline, 34.85/30.90 regime lines (from 2025-26 range).'
+ref: OPS-2055
+comms:
+- at: 2026-12-07 16:20
+  from: devin
+  text: card captured via board-api
