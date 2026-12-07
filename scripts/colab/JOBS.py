@@ -305,7 +305,10 @@ JOBS = [
     # ---- 3. shared deps — packs may still declare their own prep ----------
     {"name": "deps", "scope": "env",
      "prep": "apt-get install -y -qq zstd >/dev/null 2>&1 || true;"
-             " pip install -q pyyaml huggingface-hub",
+             # huggingface-hub pinned <1.0: Colab's preinstalled diffusers
+             # imports resolve_revision (removed in hub 1.x) — unpinned
+             # install broke doc-v2-rerender-shots 2026-12-07.
+             " pip install -q pyyaml 'huggingface-hub<1.0'",
      "run": "import yaml,huggingface_hub;"
             "print('deps ok: pyyaml',yaml.__version__)"},
 

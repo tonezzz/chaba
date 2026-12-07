@@ -24,15 +24,33 @@ prep: |
   CLB=$HOME/colibri
   [ -d $CLB/.git ] || git clone --depth 1 https://github.com/JustVugg/colibri $CLB
   cd $CLB
-  mkdir -p $PACK_DIR/model
+  # Model on LOCAL disk, not $PACK_DIR (Drive FUSE): DriveFS page cache is
+  # not reclaimable under pressure — the engine was SIGKILL'd by the OOM
+  # killer mid-load on 2026-12-07. ext4 cache reclaims; the disk-streaming
+  # question this pack exists to answer is still tested.
+  MODEL_DIR=$HOME/img-model-t4
+  mkdir -p $MODEL_DIR
   export TMPDIR=$HOME/tmp && mkdir -p $TMPDIR
   nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true
-  ./start-here.sh --yes --model qwen-image-2.1 --backend cuda --dir $PACK_DIR/model 2>&1 | tail -15
+  free -g | head -2
+  ./start-here.sh --yes --model qwen-image-2.1 --backend cuda --dir $MODEL_DIR 2>&1 | tail -15
   ./c/coli stop >/dev/null 2>&1 || true
   nohup ./c/coli serve > $HOME/colibri-img-t4-serve.log 2>&1 &
-  sleep 30
-  curl -sf http://127.0.0.1:8000/v1/models >/dev/null \
-    && echo COLIBRI-IMG-T4-SERVE-OK || tail -20 $HOME/colibri-img-t4-serve.log
+  # fail loud, but poll: a 33GB engine load can take minutes. A dead
+  # serve must fail PREP, not burn the run phase on 20 refused
+  # connections (silent rc=0 via tail/|| masked the OOM on 2026-12-07).
+  ok=""
+  for i in $(seq 1 36); do
+    sleep 5
+    curl -sf http://127.0.0.1:8000/v1/models >/dev/null && { ok=1; break; }
+  done
+  if [ -n "$ok" ]; then
+    echo COLIBRI-IMG-T4-SERVE-OK
+  else
+    echo "SERVE FAILED after ~3min — last log:" >&2
+    tail -20 $HOME/colibri-img-t4-serve.log >&2 || true
+    exit 1
+  fi
 run: |
   import os, json, time, base64, urllib.request, threading, subprocess
 
