@@ -1,7 +1,7 @@
 id: focus-inbox-render-handoff-flood
 title: 'focus-inbox flood: render-handoff-inbox dedup bugs + ~280k junk files cleanup'
 column: review
-updated: 2026-12-07 17:09
+updated: 2026-12-07 17:22
 brief: '2026-12-07 incident: render-handoff-inbox.py (devin-dispatch-watch tail on mn01) flooded board-api /inbox
   at ~3 writes/sec for hours — 280k+ focus-inbox files, kanban-commit wedged 40min+ in its YAML guard, served checkout
   70 commits behind. Root causes fixed on master 9748d7c2518 (stable content hash excl. volatile date, incremental
@@ -99,6 +99,11 @@ comms:
 - at: 2026-12-07 17:09
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 17:22
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261207-163418-cleanup-options-for-the-inbox- failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-7m0q1rmq'',
+    ''origin/master'']'' timed out after 60 seconds'
 action:
   type: dispatch
   status: done
@@ -110,6 +115,8 @@ action:
   result: 'exit=0 /devin-dispatch/tasks/20261207-163418-cleanup-options-for-the-inbox-/transcript.json | devin-task-20261207-163418-cleanup-options-for-the-inbox-.service:
     Consumed 2min 24.340s CPU time over 33min 42.049s wall clock time, 871.1M memory peak.'
   verified: false
+  sweep:
+    merge_err: 2026-12-07 17:22
 claim:
   since: 2026-12-07 16:33
 review_kind: verify
