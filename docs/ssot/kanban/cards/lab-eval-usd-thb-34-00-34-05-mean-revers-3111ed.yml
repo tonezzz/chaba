@@ -1,0 +1,22 @@
+id: lab-eval-usd-thb-34-00-34-05-mean-revers-3111ed
+title: 'Lab eval: USD/THB 34.00-34.05 mean-reversion + decoupled-FCD conversion + VAR/Granger session split'
+column: doing
+updated: 2026-12-07 15:20
+brief: 'Test three hypotheses on the gold-thb-usd-causality dataset (experiments/gold-thb-usd-causality). A: P(USD/THB
+  closes >=0.10 lower within 24-72h | intraday high touches 34.00-34.05 while 5d XAU return >= 0). B: for dates
+  with 5d XAU gain >+3%, compare instant THB conversion vs decoupled FCD+limit strategy. C: VAR/Granger on dln XAU,
+  DXY, USD/THB split Asia vs US session. Requested by Tony 2026-12-07 in chaba session (tony-macbook).'
+spec: 'Hypothesis A (intraday mean reversion): probability that USD/THB closes at least 0.10 THB lower within 24-72h
+  whenever an intraday high touches 34.00-34.05 while 5-day XAU/USD return is flat or positive.
+
+  Hypothesis B (decoupled vs instant conversion): for every historical date where 5-day XAU/USD gained >+3%, compare
+  Strategy 1 (Instant THB): GoldUSD x Spot USD/THB_t vs Strategy 2 (Decoupled Limit + FCD): GoldUSD x (1 + r_FCD
+  * dt/365) x min(Max USD/THB_[t,t+90], Target Rate).
+
+  Hypothesis C (Granger/VAR): 2-3 variable VAR on dln(XAU/USD), dln(DXY), dln(USD/THB), split Asian vs US session
+  hours to isolate Thai physical-gold flow from Fed/DXY shocks.'
+ref: OPS-2049
+comms:
+- at: 2026-12-07 15:20
+  from: devin
+  text: card captured via board-api
