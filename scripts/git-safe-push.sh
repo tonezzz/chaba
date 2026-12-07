@@ -6,6 +6,10 @@
 # standard retry loop: safe-pull (rebase+autostash, generated paths
 # upstream-wins) then push, up to N attempts.
 #
+# Detached HEAD (dispatch worktrees): pushes HEAD:<target> resolved from
+# the upstream branch or the remote's default branch; fails fast if
+# neither is resolvable.
+#
 # Usage:  git-safe-push.sh [repo-dir]
 # Env:    SAFE_PUSH_ATTEMPTS   retry count (default 4)
 #         SAFE_PULL_UPSTREAM   upstream ref (default: @{upstream})
@@ -33,9 +37,33 @@ REMOTE="$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/n
 REMOTE="${REMOTE:-origin}"
 BRANCH="$(git branch --show-current)"
 
+if [ -n "$BRANCH" ]; then
+  PUSH_SPEC="$BRANCH"
+else
+  # Detached HEAD (dispatch worktrees): `git branch --show-current` is
+  # empty, so pushing "$BRANCH" would run `git push origin ''` and burn
+  # every retry on safe-pull. Resolve the target instead: the upstream
+  # branch if HEAD tracks one, else the remote's default branch
+  # (refs/remotes/<remote>/HEAD symref). Push HEAD:<target> explicitly.
+  UPSTREAM="$(git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}' 2>/dev/null)"
+  if [ -n "$UPSTREAM" ]; then
+    REMOTE="${UPSTREAM%%/*}"
+    DEST="${UPSTREAM#*/}"
+    PUSH_SPEC="HEAD:$DEST"
+  else
+    DEST="$(git symbolic-ref --short "refs/remotes/$REMOTE/HEAD" 2>/dev/null | sed "s|^$REMOTE/||")"
+    if [ -z "$DEST" ]; then
+      echo "git-safe-push: detached HEAD and no upstream/default-branch target resolvable." >&2
+      echo "git-safe-push: push manually, e.g. 'git push $REMOTE HEAD:master'" >&2
+      exit 1
+    fi
+    PUSH_SPEC="HEAD:$DEST"
+  fi
+fi
+
 for i in $(seq 1 "$ATTEMPTS"); do
-  if git push -q "$REMOTE" "$BRANCH" 2>/dev/null; then
-    echo "git-safe-push: pushed $BRANCH -> $REMOTE (attempt $i)"
+  if git push -q "$REMOTE" "$PUSH_SPEC" 2>/dev/null; then
+    echo "git-safe-push: pushed $PUSH_SPEC -> $REMOTE (attempt $i)"
     exit 0
   fi
   echo "git-safe-push: push raced upstream, rebasing (attempt $i/$ATTEMPTS)" >&2
