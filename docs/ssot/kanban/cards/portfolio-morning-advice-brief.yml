@@ -1,0 +1,42 @@
+id: portfolio-morning-advice-brief
+title: Daily morning buy/sell advice for all assets -> TG brief (gold, KAsset funds, SET50/SET, USD/THB)
+column: backlog
+updated: 2026-12-07 20:15
+brief: 'Tony asked (2026-12-07): ''give me advice for buy&sell and other strategies for all my asset every morning''.
+  Extend the existing gold-only morning line into a per-asset advice brief delivered in Ada''s TG morning brief.'
+priority: medium
+program: ai-workforce
+tags:
+- market-data
+- morning-brief
+spec: 'ARCHITECTURE (existing pattern, reuse don''t reinvent): gold-thb-usd-lab job (tony_dell 06:30) already runs
+  tech_snapshot.py -> brief_lesson.wikitext -> lesson-add.py upserts Education:Gold-Morning-Review; scripts/ada/morning-brief.py
+  parses that lesson and renders one gold line into the TG brief (OPS-1858). Air quality uses the same lesson-parse
+  pattern (Education:Air-Quality-Morning-Review). DO THE SAME for a portfolio brief.
+
+
+  WORK:
+
+  1. Producer: new script (experiments/gold-thb-usd-causality/portfolio_snapshot.py or sibling) that computes per-asset
+  advice lines daily AFTER collect: gold-THB (reuse paper_trade.py signal state: FLAT/LONG + trigger distances +
+  sell-window status), K-FIXED-A + K-WPBALANCED NAV (vs 50/200d MA, 20d return, drawdown — simple v1 rules, document
+  them), TDEX/SET50 + SET index when OPS-2070 lands sources (trend + drawdown), USD/THB level vs 30.90/34.85 regime
+  lines.
+
+  2. Output: upsert Education:Portfolio-Morning-Review lesson wikitext with a parseable block (e.g. ASSET|name|advice|key-number
+  lines) via lesson-add.py --format wikitext, chained into the 06:30 job or a 06:45 job after fetch_funds.py.
+
+  3. Consumer: extend scripts/ada/morning-brief.py with a portfolio_status() parser (same try/except-never-block
+  pattern as gold_status) rendering 1 line per asset into the TG brief.
+
+  4. v1 signal honesty: advice = trend/positioning hints, NOT trade instructions; every line carries its rule so
+  Tony can veto params (same flag as OPS-2055 invented params).
+
+
+  DEPENDS ON: OPS-2070 (fund/SET data durable + daily job) for fund/equity inputs; gold side already live. Deliverable
+  = TG lines live each morning.'
+ref: OPS-2080
+comms:
+- at: 2026-12-07 20:15
+  from: tony
+  text: card captured via board-api
