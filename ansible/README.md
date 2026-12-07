@@ -384,7 +384,7 @@ ansible-playbook playbooks/ubuntu_desktop.yml --limit tony-omen
 
 - **`portable` (`mn01`, `tony-macbook`)**: Excluded from `baseline` because laptops sleep/leave the tailnet.
   - Ad-hoc / targeted runs **must** pass `--limit mn01` (or `--limit tony-macbook`) so an offline laptop does not fail other hosts noisily.
-  - Scheduled fleet audits (`disk-headroom.yml`, `verify-host-software.yml`, `audit-mcp-verify.yml`) and `deploy-runner-agent.yml` use `ignore_unreachable: true` (or a separate `portable:!disabled` play) to tolerate sleeping hosts.
+  - Scheduled fleet audits (`disk-headroom.yml`, `verify-host-software.yml`) and `deploy-runner-agent.yml` use `ignore_unreachable: true` (or a separate `portable:!disabled` play) to tolerate sleeping hosts. `audit-mcp-verify.yml` is manual-only since 2026-12-07 (the scheduled MCP verdict moved to job `mcp-fleet-report` — see `ssot.mcp.yml` `fleet_observation.verdict_ownership`).
 - **`macos` (`kk-mac`)**: Excluded from Linux `baseline` and systemd/apt plays via `!macos`.
   - Uses `inventory/group_vars/macos.yml` (minimal `ansible_gather_subset`, `launchd` instead of systemd, Homebrew instead of `apt`, `common_packages: []`).
   - `kk-mac` currently has `ssh_enabled: false` (member device, pending KK sign-off).

@@ -3675,22 +3675,33 @@ jobs:
     artifact Ada''s report verb reads — docs/kb/ada-report-verb-contract.md).
     Declare only — install with render-jobs.py --host idc03 --install.'
 - id: mcp-fleet-report
-  name: Fleet MCP inventory observation + L2 rollup
+  name: Fleet MCP inventory observation + live probe + L2 rollup
   host: idc03
   dispatch: systemd
   every: 24h
+  timeout: 45m
   exec:
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mcp-inventory.py --all
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mcp-inventory.py --consolidate --publish
-  note: 'Card KNB-0019. Deterministic — no LLM. Writes append-only L0 artifacts
-    plus per-host metas under reports/mcp-inventory/, renders the L2
-    reports/mcp-fleet/MCP-FLEET-REPORT.{md,wiki}, then upserts one stable
-    Reports:Fleet-MCP-Inventory page via board-api /publish with
-    sinks=[wiki-reports,board]. Durable lessons are filed once via POST /lesson
-    to Education:. Infrastructure: writes go through the board-api
-    /wiki/page door (prefix allowlisted 2026-11-20, card
-    wiki-page-door-infrastructure-namespace). Declare only — install
-    the unit with render-jobs.py --host idc03 --install after review.'
+  note: 'Card KNB-0019 + nesttools-mcp-health-verdict (2026-12-07). Deterministic
+    — no LLM. Writes append-only L0 artifacts plus per-host metas under
+    reports/mcp-inventory/, runs the live-call probe
+    (verify-all-mcp-servers.py --json on each reachable host''s devin
+    mcp_config.json surface, locally or over SSH in the exec checkout;
+    --no-probe skips it for drift-only runs) and lands live-probe-*
+    findings, renders the L2 reports/mcp-fleet/MCP-FLEET-REPORT.{md,wiki},
+    then upserts one stable Reports:Fleet-MCP-Inventory page via
+    board-api /publish with sinks=[wiki-reports,board]. Durable lessons
+    are filed once via POST /lesson to Education:. Infrastructure:
+    writes go through the board-api /wiki/page door (prefix allowlisted
+    2026-11-20, card wiki-page-door-infrastructure-namespace). This job
+    is THE scheduled MCP-health verdict — declared-vs-configured drift,
+    host reachability AND live-call success (ssot.mcp.yml
+    fleet_observation.verdict_ownership); the ansible audit-mcp-verify
+    playbook is manual-only since 2026-12-07. timeout raised to 45m for
+    the live probes (per-host cap 240s, MCP_INVENTORY_PROBE_TIMEOUT).
+    Declare only — install the unit with render-jobs.py --host idc03
+    --install after review.'
 - id: nesttools-parity-scorecard
   name: NestTools parity scorecard — coverage/parity/utilization + wiki publish
   host: idc03
@@ -4973,12 +4984,16 @@ jobs:
   exec: /usr/bin/env bash %h/CascadeProjects/chaba/scripts/ops/ansible-audit-board.sh
   note: 'CANONICAL fleet audit lane (2026-12-04 lane dedup). Wrapper
     scripts/ops/ansible-audit-board.sh runs two repo-vs-repo/artifact
-    drift gates then the nine read-only
+    drift gates then the eight read-only
     board-notified playbooks — audit-stale-checkouts, audit-runner-tools,
     audit-fleet-services, disk-headroom, verify-host-software,
-    audit-log-shipper, audit-mcp-verify, audit-worktrees, memory-verify — each
+    audit-log-shipper, audit-worktrees, memory-verify — each
     independently (rc=4 unreachable tolerated per play; unit fails only
-    if any playbook errors). Phase-0 = scripts/ansible/ssot-inventory-parity.py
+    if any playbook errors). audit-mcp-verify was removed 2026-12-07
+    (card nesttools-mcp-health-verdict): its verify-all-mcp-servers.py
+    probe now runs inside job mcp-fleet-report so
+    Reports:Fleet-MCP-Inventory is the single scheduled MCP-health
+    verdict; the playbook remains manual-only. Phase-0 = scripts/ansible/ssot-inventory-parity.py
     (inventory<->SSOT, card ansible-ssot-parity-loader-gates);
     phase-1 = scripts/ops/jobs-render-drift.py (ssot.jobs.yml ->
     committed generated units/catalogs + installed unit bytes per host,

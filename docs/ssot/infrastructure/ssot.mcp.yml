@@ -122,7 +122,62 @@ fleet_observation:
     unreachable with no missing-server findings — unobserved is not missing.
     A reachable host with no MCP client configs is reported as no-config
     (informational, not drift) — an infra host without an agent lane is not
-    a declaration violation.
+    a declaration violation. Each L1 artifact also carries `live_probe`:
+    the verify-all-mcp-servers.py --json result for the host's devin
+    mcp_config.json surface (ran/skipped/error, per-server ok, plus
+    failing_expected and unprobed_expected) — see verdict_ownership.
+  # Which auditor answers which MCP-health question (card
+  # nesttools-mcp-health-verdict, 2026-12-07). These are DIFFERENT
+  # questions — no single tool answers all of them, and mcp-fleet is the
+  # only SCHEDULED verdict surface. When surfaces disagree, mcp-fleet
+  # wins for fleet MCP health.
+  verdict_ownership:
+    declared_vs_configured:
+      question: Is each in-scope declared server present on the host's agent config surfaces?
+      owner: >-
+        mcp-fleet — scripts/mcp-inventory.py --all/--consolidate (daily
+        job mcp-fleet-report on idc03), published to
+        Reports:Fleet-MCP-Inventory. THE verdict for drift.
+    host_reachability:
+      question: Can the producer observe the host's config surfaces at all?
+      owner: >-
+        mcp-fleet — unreachable hosts are reported unreachable with no
+        missing-server findings (unobserved is not missing).
+    live_call:
+      question: Does each configured server answer MCP initialize + tools/list?
+      owner: >-
+        verify-all-mcp-servers.py — invoked PER HOST by
+        scripts/mcp-inventory.py (local or SSH into the host's exec
+        checkout); results land as live_probe data + live-probe-*
+        findings in the same mcp-fleet report. Covers the devin
+        mcp_config.json surface only — windsurf/codeium/opencode entries
+        are config-observed, never live-probed. The ansible
+        audit-mcp-verify.yml playbook runs the identical probe for
+        MANUAL/ad-hoc checks (removed from ansible-audit-board
+        2026-12-07); ansible-benchmark/mcp/*.yml artifacts are
+        diagnostic, not a verdict.
+    service_health:
+      question: Are the endpoints/services in ssot.health.* up right now?
+      owner: >-
+        mcp-health MCP server — interactive on-demand probe of
+        ssot.health.* services (ports, containers, HTTP). NOT a
+        scheduled verdict and NOT MCP-protocol verification of the
+        configured fleet.
+    unit_health:
+      question: Did a scheduled job/timer itself fail?
+      owner: >-
+        timer-sentinel -> timer-alert-* cards — job/unit health, a
+        different signal from MCP health.
+    precedence: >-
+      mcp-fleet is THE scheduled verdict for fleet MCP health — drift,
+      reachability, and live-call success in one report with human-owned
+      finding triage. mcp-health answers interactive service-health
+      questions. timer-alert-* answers unit failures. No two scheduled
+      jobs publish contradictory 'MCP is down' signals: the only
+      scheduled MCP-protocol probe is mcp-inventory's live-probe pass.
+      Non-declared hosts (tony-macbook, kk-mac, con01 — outside
+      fleet_observation.hosts) carry no fleet verdict; probe them
+      ad-hoc with audit-mcp-verify.yml.
   hosts:
     tony_omen: {ssh: tony-omen, role: primary-workstation}
     tony_dell: {ssh: tony-dell, role: headless-primary}
@@ -461,6 +516,11 @@ servers:
 
       See ssot.improvements.yml for detailed implementation plan
 
+      Interactive/on-demand service-health probe — NOT the scheduled
+      MCP-fleet verdict. For "is MCP healthy" use mcp-fleet
+      (fleet_observation.verdict_ownership, card
+      nesttools-mcp-health-verdict).
+
       '
   mcp-focus:
     name: Focus Manager
@@ -763,6 +823,19 @@ scripts:
   utilities:
     switch-profile: switch-profile.sh
 decisions:
+  mcp_health_verdict_2026_12_07:
+    card: nesttools-mcp-health-verdict
+    title: Single MCP health verdict — mcp-fleet owns drift + reachability + live-call
+    decision: >-
+      mcp-fleet (scripts/mcp-inventory.py -> Reports:Fleet-MCP-Inventory)
+      is THE scheduled MCP-health verdict surface. The producer now runs
+      verify-all-mcp-servers.py --json per reachable host (devin
+      mcp_config.json surface) and emits live-probe-* findings; the
+      ansible audit-mcp-verify playbook is manual-only (removed from
+      ansible-audit-board). mcp-health stays the interactive service
+      probe; timer-alert-* stays the unit-health signal. Question->tool
+      map + precedence: fleet_observation.verdict_ownership.
+    job_trail: docs/ssot/jobs/mcp-tools/2026-12-07-mcp-health-verdict.yml
   fleet_audit_2026_10_26:
     card: AUD-0886
     report: devin-kb docs/tools/mcp-fleet-audit.md
