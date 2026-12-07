@@ -1,7 +1,7 @@
 id: lesson-polish-run
 title: 'lesson-polish: Fable pass on audit-flagged lessons (auto-queued)'
-column: review
-updated: 2026-12-06 07:59
+column: done
+updated: 2026-12-07 12:02
 brief: Auto-queued by chaba-lessons-audit when R1/R3/R4 flags > 0 — the Fable polish pass; standing card, re-armed
   each audit run (AUD-0831 loop).
 priority: medium
@@ -37,16 +37,19 @@ action:
   repo: chaba
   executor: devin
   status: done
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-11-27 07:59
     dirty: 5
     session_gone: 2026-11-27 08:10
     stalled_claim: 2026-11-28 18:26
     stalled_claim_escalated: 2026-11-28 20:44
-  result: 'exit=0 share/devin-dispatch/tasks/20261206-074104-recurring-lesson-polish-pass-q/transcript.json | devin-task-20261206-074104-recurring-lesson-polish-pass-q.service:
-    Consumed 13.301s CPU time over 14min 22.259s wall clock time, 532.1M memory peak.'
-  runner: mn01
+    merge_err: 2026-12-07 08:52
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261207-074314-recurring-lesson-polish-pass-q/transcript.json
+    | devin-task-20261207-074314-recurring-lesson-polish-pass-q.service: Consumed 1min 54.211s CPU time, 301.4M
+    memory peak, 0B memory swap peak.'
+  runner: con01
+  verified: true
 ref: OPS-1477
 comms:
 - at: 2026-11-27 07:41
@@ -898,8 +901,94 @@ comms:
 - at: 2026-12-06 07:59
   from: chaba
   text: 'worktree kept: dirty — 5 uncommitted file(s)'
+- at: 2026-12-07 07:40
+  from: chaba
+  text: re-spawned from report page
+- at: 2026-12-07 07:40
+  from: chaba
+  text: 'lesson-audit 2026-12-07: 6 lesson(s) with R1/R3/R4 flags -> new-flags (lesson-polish-run)
+
+    flagged:
+
+    - `lesson-24fc5aef9410` Gold-Technical-Indicators-Field-Guide — `R3:no-pointer`
+
+    - `lesson-9d62a8a70731` merge-sweep-premature-close-gated-cards — `R3:no-pointer`
+
+    - `lesson-a9832f331308` Gold-Lab-THB-Causality-How-To-Read — `R3:no-pointer`
+
+    - `lesson-e05e9a107305` Host standard utilities baseline (Ansible) — `R3:no-pointer`
+
+    - `lesson-e05e9a107305` Host standard utilities baseline (Ansible) — `R3:no-p'
+- at: 2026-12-07 07:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.72 > 1.5)'
+- at: 2026-12-07 07:40
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 7.22 > 0.7)'
+- at: 2026-12-07 07:40
+  from: con01
+  text: claimed
+- at: 2026-12-07 07:44
+  from: chaba
+  text: started devin-task-20261207-074314-recurring-lesson-polish-pass-q on con01 (dispatch executor=devin)
+- at: 2026-12-07 07:44
+  from: chaba
+  text: 'primer injected 8 lesson(s): [lesson-audit-scheduled] DONE (dispatch branch, unpushed): lessons-audit.py
+    rewr; [lesson-audit-scheduled] [verify 2026-11-27] Polish pass completed. Logs landed ; [lesson-audit-scheduled]
+    lesson-polish-run 2026-11-28 pass BLOCKED: 15 R1/R3/R4 ; [lesson-audit-scheduled] lesson-polish-run 2026-12-02
+    pass DONE: 7 R1/R3/R4 flag; [lesson-audit-scheduled] lesson-polish-run 2026-12-03 pass DONE: 166 R1/R3/R4 fl;
+    [lesson-polish-run] polish pass started (attempt 2): refreshe'
+- at: 2026-12-07 07:45
+  from: devin
+  text: 'polish pass started (dispatch 20261207-074314, attempt 2): refreshing flags via op:list content=1; prior-attempt
+    failure was a YAML syntax error in the trail file — will validate before commit this time'
+- at: 2026-12-07 07:53
+  from: devin
+  text: 'polish pass DONE (dispatch 20261207-074314, attempt 2) — write path healthy, 5/5 re-files landed + 1 dup
+    repaired, zero failures.
+
+
+    BEFORE: 265 rows / 79 flagged / 6 polish-flagged rows = 5 unique slugs (all R3:no-pointer, 0 R1/R4; sig 1e1465b6cfcd6a77
+    — same as 07:40 audit).
+
+
+    DUP FOUND+REPAIRED: lesson-e05e9a107305 minted by TWO Education: pages — canonical ''Host Standard Utilities
+    Baseline (Ansible)'' (flattened body) + stray kebab-title page (proper wikitable + stray duplicated {{แม่แบบ:Educati'
+- at: 2026-12-07 08:27
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261207-074314-recurring-lesson-polish-pass-q/transcript.json
+    | devin-task-2'
+- at: 2026-12-07 08:27
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 08:27
+  from: chaba
+  text: banked 76 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 08:27
+  from: chaba
+  text: pushed dispatch/20261207-074314-recurring-lesson-polish-pass-q to origin
+- at: 2026-12-07 08:27
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-07 08:27
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 08:52
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261207-074314-recurring-lesson-polish-pass-q failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-2ls6jt7l'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-07 12:02
+  from: chaba
+  text: 'merge-sweep: merged d2f7b113 (dispatch/20261207-074314-recurring-lesson-polish-pass-q from con01) -> origin/master
+    — marked verified (exit_code=0; 6 file(s) changed vs base) — auto-closed'
+- at: 2026-12-07 12:02
+  from: local
+  text: 'pub milestone: card verified: lesson-polish-run on idc03 — merged d2f7b113 (dispatch/20261207-074314-recurring-lesson-polish-pass-q
+    from con01) -> origin/master — verified — auto- — merged d2f7b113 (dispatch/20261207-074314-recurring-lesson-polish-pass-q
+    from con01) -> origin/master — verified — auto-closed [evt-84fece1f2eac8716]'
 claim:
-  since: 2026-12-06 07:40
+  since: 2026-12-07 07:40
 review_kind: verify
 note: '[verify 2026-11-27] Polish logs had landed in MDDB but audit reports conflicted; re-ran audit (0 R1/R3/R4),
   regenerated reports + lesson-polish-after-2026-11-27.json (edd946f654), posted before/after to both cards.'
@@ -938,5 +1027,5 @@ requests:
   executed: 2026-11-30 none
 auto_close:
   by: merge-sweep
-  at: 2026-12-05 08:34
-  note: verified — evidence checks green, closing itself
+  at: 2026-12-07 12:02
+  note: verified — exit_code=0; 6 file(s) changed vs base

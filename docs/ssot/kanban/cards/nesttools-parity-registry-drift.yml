@@ -1,7 +1,7 @@
 id: nesttools-parity-registry-drift
 title: NestTools registry drift — scorecard gaps to remediate
-column: review
-updated: 2026-12-07 10:44
+column: done
+updated: 2026-12-07 11:56
 brief: First nesttools-parity scorecard run (reports/nesttools-parity/2026-12-06) found declared-vs-live drift across
   lanes. Remediate or explicitly accept each item.
 priority: medium
@@ -204,6 +204,33 @@ comms:
     gap kind AND this card''s _accepted_gap_match/accepted_gaps/uncarded_gaps; merged build_gaps signature takes
     policy_rows + loads accepted_gaps. Verified: ast.parse clean, 28 parity tests pass, synthetic build_gaps emits
     all 4 gap kinds. merge-sweep shou'
+- at: 2026-12-07 11:27
+  from: devin
+  text: 'root cause of the verify stall found+fixed: merge-sweep task_id_for returned the comms-truncated tid ...nesttoo
+    (finish-report text cap) instead of ...nesttools-parit — no worktree/branch resolved, session_gone already stamped,
+    silent False every pass for ~16h. Fix d3950ca230e on master extends truncated tids to the full run id (render-board
+    parity). Branch tip a9750cd9b1b is already an ancestor of origin/master — next sweep after repo-sync should
+    stamp verified and auto-close.'
+- at: 2026-12-07 11:34
+  from: devin
+  text: 'landed manually: dispatch/25691206-191622-source-reports-nesttools-parit merged to master as a9c140db282.
+    Only conflict was scripts/nesttools/parity-scorecard.py — resolved as union: kept BEN-1923''s policy_conformance/_policy_summary/policy_bypass
+    gap kind AND this card''s _accepted_gap_match/accepted_gaps/uncarded_gaps; merged build_gaps signature takes
+    policy_rows + loads accepted_gaps. Verified: ast.parse clean, 28 parity tests pass, synthetic build_gaps emits
+    all 4 gap kinds. merge-sweep shou'
+- at: 2026-12-07 11:56
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-191622-source-reports-nesttools-parit,
+    branch dispatch/25691206-191622-source-reports-nesttools-parit on tony-dell'
+- at: 2026-12-07 11:56
+  from: chaba
+  text: 'merge-sweep: dispatch/25691206-191622-source-reports-nesttools-parit already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-25691206-191622-source-reports-nesttools-parit.md) — auto-closed'
+- at: 2026-12-07 11:56
+  from: local
+  text: 'pub milestone: card verified: nesttools-parity-registry-drift on idc03 — dispatch/25691206-191622-source-reports-nesttools-parit
+    already in origin/master — verified — auto-closed — dispatch/25691206-191622-source-reports-nesttools-parit
+    already in origin/master — verified — auto-closed [evt-513daa4ca3c2ad08]'
 action:
   type: dispatch
   status: done
@@ -218,7 +245,7 @@ action:
   result: 'exit=0 5691206-191622-source-reports-nesttools-parit/transcript.json | devin-task-25691206-191622-source-reports-nesttools-parit.service:
     Consumed 2min 47.678s CPU time over 18min 52.831s wall clock time, 1.1G memory peak, 552.3M memory swap peak.'
   runner: tony-dell
-  verified: false
+  verified: true
 claim:
   since: 2026-12-06 19:15
 requests:
@@ -244,3 +271,7 @@ requests:
   answer: resolve
   executed: 2026-12-06 queue (already running)
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 11:56
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691206-191622-source-reports-nesttools-parit.md
