@@ -84,6 +84,13 @@ hosts:
       tony-ha: interactive
       michael-ha-via-omen-tunnel: interactive
       ada-stt: interactive
+      # board-correctness hygiene — must-complete scans; at batch=50 they
+      # starved to 0% success under 2026-12-07 saturation (load ~25 on 4
+      # cores, CPU pressure ~90%): invariants killed at TimeoutStartSec=120
+      # every run, janitor ticks timing out at 300s. Tiny CPU footprint,
+      # interactive weight costs ~nothing but lets them finish.
+      board-invariants: interactive
+      board-janitor: interactive
       # batch extras that are services, not ssot.jobs entries
       device-telemetry: batch
   idc02:
