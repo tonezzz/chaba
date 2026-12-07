@@ -1,7 +1,7 @@
 id: mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f
 title: 'mddb-ops compaction automation: growth-detect job + cadence decision + backup offload wiring'
 column: review
-updated: 2026-12-07 13:19
+updated: 2026-12-07 13:42
 priority: high
 spec: 'CONTEXT (2026-12-06): mddb-ops bbolt DB compacted twice in 3 days (Dec-4: 62G->5.8G; today: 30G->3.5G via
   mddb-ops-maintenance.yml compact lane). Post-compact metrics: write tx rate UNCHANGED at ~168 tx/s — compaction
@@ -142,6 +142,12 @@ comms:
 - at: 2026-12-07 13:19
   from: chaba
   text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-07 13:42
+  from: tony
+  text: 'answered layer-2-cadence-pick-keep-a-weekly-sun-0-fd585c: proceed'
+- at: 2026-12-07 13:42
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 action:
   type: dispatch
   status: done
@@ -163,10 +169,12 @@ requests:
     next run 2026-12-13) or switch to B (threshold-only, remove weekly job)? Spec recommended B, but A shipped first
     and the growth-check inbox note already gives B-style early warning at >15GiB/>8GiB-day/>200tx-s. Default if
     unanswered: keep A — revisit to B only if MEM-1855 fixes make churn rare. Reply A or B.'
-  status: open
+  status: answered
   at: 2026-12-06 19:43
   from: devin
   options:
   - proceed
   - hold
   escalated_at: 2026-12-07 13:19
+  answer: proceed
+awaiting_action: true
