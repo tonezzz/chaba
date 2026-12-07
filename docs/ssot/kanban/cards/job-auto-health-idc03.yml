@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-07 19:29
+updated: 2026-12-07 21:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1018,5 +1018,38 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:4), now green.'
   req: jhs-idc03-chaba-tony-ideas-rec-e7
+- at: 2026-12-07 21:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-kanban-brief (Kanban Eisenhower brief + T2 auto-close ->
+    CMS kanban-brief) — consecutive-failures:3 — journal: 44 attempt(s), 23 success(es), consec-fail=3 — last error:
+    ''kanban-brief: published (162 cards scored)'''
+  req: jhs-idc03-chaba-kanban-brief-new-e5
+- at: 2026-12-07 21:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-standard-drift (Standard-drift digest -> CMS standard-drift)
+    — consecutive-failures:3 — journal: 22 attempt(s), 6 success(es), consec-fail=3 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-standard-drift-new-e3
+- at: 2026-12-07 21:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-tony-ideas (Tony ideas/decisions harvest -> CMS tony-ideas)
+    — consecutive-failures:3 — journal: 45 attempt(s), 3 success(es), consec-fail=3 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-tony-ideas-new-e7
+- at: 2026-12-07 21:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: embed-lane-lessons (Embed lane — lesson CPT vectors (nomic) refresh)
+    — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1
+    — last error: ''  store lessons-nomic.jsonl: 1408 present, 53 to embed'''
+  req: jhs-idc03-embed-lane-lessons-new-e0
+- at: 2026-12-07 21:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: superseded-branch-audit (Superseded-branch audit (content-diff
+    vs master, report-only)) — units-missing:superseded-branch-audit.service,superseded-branch-audit.timer'
+  req: jhs-idc03-superseded-branch-audit-new-e0
+- at: 2026-12-07 21:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-deploy-preflight-rec-e3
 action:
   status: done
