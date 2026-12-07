@@ -16,6 +16,11 @@ Volume=%h/CascadeProjects/chaba-tony-dell:/home/tony/CascadeProjects/chaba-tony-
 WorkingDir=/home/tony/CascadeProjects/chaba-tony-dell/scripts/yomi
 Exec=node /home/tony/CascadeProjects/chaba-tony-dell/scripts/yomi/yomi-api.mjs
 PublishPort=127.0.0.1:3000:3000
+# postgre alias: containers bypass host dnsmasq-postgre (tony-dell:5353);
+# canonical target per ssot.host-roles dns_aliases + tony-dell
+# dnsmasq/postgre.conf. Without this POSTGRES_HOST=postgre -> ENOTFOUND.
+# NOTE: quadlet 'AddHost=' is unsupported on podman 4.9.3 — PodmanArgs it is.
+PodmanArgs=--add-host postgre:100.102.134.91
 
 [Service]
 Restart=always

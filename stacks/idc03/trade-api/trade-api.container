@@ -14,6 +14,10 @@ Volume=%h/CascadeProjects/trade/config:/app/config:Z
 Volume=%h/CascadeProjects/trade/logs:/app/logs:Z
 Volume=%h/CascadeProjects/trade/.env:/app/.env:Z
 PublishPort=127.0.0.1:9002:9000
+# postgre alias: same as yomi-api — DB_HOST=postgre needs the dnsmasq
+# alias target; containers don't see host dnsmasq-postgre.
+# NOTE: quadlet 'AddHost=' is unsupported on podman 4.9.3 — PodmanArgs it is.
+PodmanArgs=--add-host postgre:100.102.134.91
 
 [Service]
 Restart=always
