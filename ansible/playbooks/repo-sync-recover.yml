@@ -181,7 +181,7 @@
         executable: /bin/bash
       register: tooling_result
       when:
-        - tooling_refresh | bool
+        - tooling_refresh | default(false) | bool
         - (recover_class | default('')) in ['current', 'clean-behind', 'wip-behind']
       changed_when: false
       failed_when: false
