@@ -83,6 +83,29 @@ def is_live(path: Path, cmdlines) -> bool:
     return any(needle in cl for cl in cmdlines)
 
 
+def orphaned_procs(root: Path):
+    """Pids whose cwd is a deleted dir under root — pack-run orphans
+    (OPS-2077: subprocess timeout killed only the `sh -c` wrapper,
+    classify.py reparented to systemd --user with a deleted cwd). Their
+    cmdlines still hold the live-gate, so they are reported separately:
+    the nest-worker reaper is what actually kills them; GC only needs
+    to see them."""
+    root_b = os.fsencode(str(root))
+    out = []
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            cwd = os.readlink(f"/proc/{pid}/cwd")
+        except OSError:
+            continue
+        if cwd.endswith(" (deleted)"):
+            base = os.fsencode(cwd[:-len(" (deleted)")])
+            if base == root_b or base.startswith(root_b + b"/"):
+                out.append(int(pid))
+    return out
+
+
 def newest_mtime(path: Path, budget: int):
     """Max mtime anywhere under path (files+dirs), bounded by budget.
     Returns (mtime, scanned, truncated)."""
@@ -210,6 +233,7 @@ def main():
     report = {"ts": dt_now(), "root": str(root), "dry_run": args.dry_run,
               "ttl_scratch_h": SCRATCH_TTL_S / 3600,
               "ttl_job_d": JOB_TTL_S / 86400,
+              "orphaned_procs": orphaned_procs(root),
               "totals": totals, "entries": results}
     (REPORT_DIR / "latest.json").write_text(json.dumps(report, indent=2))
     with open(REPORT_DIR / "stats.jsonl", "a") as f:
