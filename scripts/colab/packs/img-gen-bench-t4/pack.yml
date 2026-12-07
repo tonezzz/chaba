@@ -21,6 +21,15 @@ artifacts:
   - packs/img-gen-bench-t4/out/img-gen-report.md
 prep: |
   set -e
+  # std-T4 (13.6GB RAM) cannot hold the 33GB qwen-image engine — OOM
+  # SIGKILL confirmed twice on 2026-12-07, local ext4 AND Drive. Fail
+  # fast BEFORE the 33GB pull (~17min/pass of pure waste otherwise);
+  # needs a high-RAM runtime — tracked on card colab-t4-next-jobs.
+  MEMAV=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
+  if [ "$MEMAV" -lt 40 ]; then
+    echo "SKIP: ${MEMAV}GB RAM available — qwen-image needs a high-RAM runtime" >&2
+    exit 1
+  fi
   CLB=$HOME/colibri
   [ -d $CLB/.git ] || git clone --depth 1 https://github.com/JustVugg/colibri $CLB
   cd $CLB
@@ -35,10 +44,11 @@ prep: |
   free -g | head -2
   # timeout-bounded: an unbounded start-here wedged pass-8's prep for
   # 60min (2026-12-07) — engine OOM path is ~5min, anything longer is
-  # a hang, not work. rc=124 -> loud PREP FAILED via set -e... except
-  # the tail pipeline masks rc, so check explicitly below.
-  timeout 2400 ./start-here.sh --yes --model qwen-image-2.1 --backend cuda --dir $MODEL_DIR 2>&1 | tail -15
-  [ "${PIPESTATUS[0]}" = "0" ] || { echo "start-here failed/timeout rc=${PIPESTATUS[0]}" >&2; exit 1; }
+  # a hang, not work. POSIX sh only (prep runs under /bin/sh — a
+  # PIPESTATUS bashism broke rc handling on pass 7, "Bad substitution").
+  timeout 2400 ./start-here.sh --yes --model qwen-image-2.1 --backend cuda --dir $MODEL_DIR > $HOME/start-here-t4.log 2>&1 \
+    || { rc=$?; tail -15 $HOME/start-here-t4.log; echo "start-here failed/timeout rc=$rc" >&2; exit 1; }
+  tail -15 $HOME/start-here-t4.log
   ./c/coli stop >/dev/null 2>&1 || true
   nohup ./c/coli serve > $HOME/colibri-img-t4-serve.log 2>&1 &
   # fail loud, but poll: a 33GB engine load can take minutes. A dead
