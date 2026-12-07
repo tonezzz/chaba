@@ -1,7 +1,7 @@
 id: superseded-branch-audit-content-diff-vs-552ebf
 title: superseded-branch audit — content-diff vs master, not just rev-count (dispatch-merged-branch-prune gap)
 column: review
-updated: 2026-12-07 19:03
+updated: 2026-12-07 19:07
 priority: low
 tags:
 - git
@@ -41,7 +41,7 @@ action:
     stale_running: 2026-12-05 15:00
     dirty: 1
     no_repo: 2026-12-05 15:15
-    conflict_sig: 47dcb0d8c5fe|Command '['git', '-C', '/tmp/merge-sweep-1yw_xhu_', 'merge', '--no-ff', '--no-edit',
+    conflict_sig: 47dcb0d8c5fe|Command '['git', '-C', '/tmp/merge-sweep-00rwuc__', 'merge', '--no-ff', '--no-edit',
       '47dcb0d8c5fe0eace99909955d024d2fad13dcf4']' timed out after 90 seconds
     repo_repaired: 2026-12-07 13:21
     merge_err: 2026-12-07 14:22
@@ -236,6 +236,15 @@ comms:
   from: chaba
   text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/20261207-155044-superseded-branch-audit-close-:
     3 commit(s) conflict with origin/master '
+- at: 2026-12-07 19:07
+  from: chaba
+  text: 'merge-sweep: dispatch/20261207-155044-superseded-branch-audit-close- conflicts with origin/master: Command
+    ''[''git'', ''-C'', ''/tmp/merge-sweep-00rwuc__'', ''merge'', ''--no-ff'', ''--no-edit'', ''47dcb0d8c5fe0eace99909955d024d2fad13dcf4'']''
+    timed out after 90 seconds — merge aborted, card stays for human resolution'
+- at: 2026-12-07 19:07
+  from: chaba
+  text: 'raised request merge-conflict-3: merge-sweep can''t land dispatch/20261207-155044-superseded-branch-audit-close-:
+    3 commit(s) conflict with origin/master '
 ref: AUD-1806
 claim:
   since: 2026-12-07 15:48
@@ -269,6 +278,26 @@ requests:
     the card.'
   status: open
   at: 2026-12-07 19:03
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+- id: merge-conflict-3
+  ask: 'merge-sweep can''t land dispatch/20261207-155044-superseded-branch-audit-close-: 3 commit(s) conflict with
+    origin/master in chaba — conflicted paths: Command ''[''git'', ''-C'', ''/tmp/merge-sweep-00rwuc__'', ''merge'',
+    ''--no-ff'', ''--no-edit'', ''47dcb0d8c5fe0eace99909955d024d2fad13dcf4'']'' timed out after 90 seconds. Merge
+    con01:/home/tony/CascadeProjects/dispatch-wt-20261207-155044-superseded-branch-audit-close- by hand, or retry/abandon
+    the card.'
+  status: open
+  at: 2026-12-07 19:07
   from: chaba
   options:
   - id: resolve
