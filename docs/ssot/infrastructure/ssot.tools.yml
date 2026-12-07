@@ -1226,7 +1226,7 @@ tools:
   kind: tool
   sig: who,name,ha_person,display_name,confirmed
   req: name
-  policy: confirmed
+  policy: mixed
   secondary: false
   backend: speaker store + ha person
   transport: native-decl
@@ -1239,7 +1239,12 @@ tools:
     ada-dev: ada_enroll_speaker
     ada-voice-guest: ada_enroll_speaker
   source: ada-voice:backend/realtime_provider.py
-  notes: guest variant who=guest; secondary-blocked
+  notes: "guest variant who=guest; secondary-blocked. mixed (2026-12-07,
+    card nesttools-bypass-speaker-enroll): confirm gate lives only in the
+    provider voice layer (_CONFIRM_GATED_TOOLS) — /api/tools/call has no
+    speaker session so who='speaker' calls return a handled 'speaker
+    identification is not active' error (ungated reach, no mutation), and
+    who='guest' is ungated by design."
 - name: cal.read
   kind: tool
   sig: action,day,days,query,calendar
