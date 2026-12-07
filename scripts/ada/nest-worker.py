@@ -336,6 +336,188 @@ def verify_artifacts(spec, remote_root):
     return True, ''
 
 
+class PackTimeout(Exception):
+    """A pack prep/run step exceeded timeout_s — process group killed."""
+
+
+def _group_alive(pgid):
+    try:
+        os.killpg(pgid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
+def _pid_dead(pid):
+    """True when pid is gone or a zombie (orphans reparent to
+    systemd --user which reaps them; zombies hold nothing)."""
+    try:
+        with open(f'/proc/{pid}/stat') as f:
+            return f.read().rsplit(')', 1)[1].split()[0] == 'Z'
+    except OSError:
+        return True
+
+
+def _kill_group(p, term_grace=90, kill_grace=15):
+    """SIGTERM the child's whole process group, wait for handlers to
+    clean up (pack tools rmtree their own scratch on TERM — classify.py
+    frees ~13G per album), then SIGKILL survivors. Only meaningful with
+    start_new_session — the child's pgid equals its pid."""
+    try:
+        os.killpg(p.pid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        pass
+    deadline = time.time() + term_grace
+    while _group_alive(p.pid) and time.time() < deadline:
+        try:
+            p.wait(timeout=0.5)
+        except subprocess.TimeoutExpired:
+            pass
+        else:
+            time.sleep(0.5)   # direct child reaped; poll for grandchildren
+    if _group_alive(p.pid):
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        deadline = time.time() + kill_grace
+        while _group_alive(p.pid) and time.time() < deadline:
+            time.sleep(0.2)
+    try:
+        p.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def run_timed(argv, timeout_s, env=None, cwd=None, shell=False):
+    """subprocess.run(timeout=) equivalent that kills the whole process
+    GROUP on timeout. Plain subprocess.run kills only the direct child —
+    a `sh -c` wrapper's grandchildren (e.g. tools/classify.py) survive,
+    reparent to systemd --user and keep running against a deleted
+    workdir, still spending API calls (OPS-2077)."""
+    p = subprocess.Popen(argv, shell=shell, env=env, cwd=cwd,
+                         start_new_session=True)
+    try:
+        return subprocess.CompletedProcess(argv, p.wait(timeout=timeout_s))
+    except subprocess.TimeoutExpired:
+        _kill_group(p)
+        raise PackTimeout(f'timeout {timeout_s}s — process group killed')
+    except BaseException:
+        # e.g. KeyboardInterrupt — the child is in its own session now,
+        # so it would NOT see the terminal's SIGINT; kill the group
+        _kill_group(p)
+        raise
+
+
+def _proc_cmdline(pid):
+    try:
+        with open(f'/proc/{pid}/cmdline', 'rb') as f:
+            return f.read().decode('utf-8', 'replace')
+    except OSError:
+        return None
+
+
+def _proc_ppid(pid):
+    try:
+        with open(f'/proc/{pid}/status') as f:
+            for ln in f:
+                if ln.startswith('PPid:'):
+                    return int(ln.split()[1])
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _proc_cwd(pid):
+    try:
+        return os.readlink(f'/proc/{pid}/cwd')
+    except OSError:
+        return None
+
+
+def reap_orphans():
+    """SIGTERM orphaned pack-run processes before claiming new work.
+
+    A pack timeout used to kill only the `sh -c` wrapper; the real tool
+    (classify.py) was reparented to systemd --user, kept a deleted cwd,
+    kept making API calls and pinned ~13G scratch that the GC live-proc
+    gate then protected (OPS-2077: 4 orphans, ~38G, up to 27h of
+    duplicate vision spend). Victim = process whose cwd sits under
+    WORKDIR and either the cwd was deleted (a later run_pack rmtree'd
+    the pack dir under it) or no ancestor is a nest-worker — i.e. its
+    spawner is gone. Legit pack children chain up to a live
+    nest-worker.py (this process included)."""
+    if not os.path.isdir('/proc'):
+        return                      # macOS has no procfs — reaper is Linux-only
+    me = os.getpid()
+    pids = [int(p) for p in os.listdir('/proc') if p.isdigit()]
+    if not pids:
+        return
+
+    def worker_ancestor(pid):
+        seen = set()
+        while pid and pid not in seen:
+            seen.add(pid)
+            if pid == me:
+                return True
+            cmd = _proc_cmdline(pid)
+            if cmd and 'nest-worker.py' in cmd:
+                return True
+            pid = _proc_ppid(pid)
+        return False
+
+    victims = []
+    for pid in pids:
+        if pid == me:
+            continue
+        cwd = _proc_cwd(pid)
+        if not cwd:
+            continue
+        deleted = cwd.endswith(' (deleted)')
+        base = cwd[:-len(' (deleted)')] if deleted else cwd
+        if base != WORKDIR and not base.startswith(WORKDIR + '/'):
+            continue
+        cmd = _proc_cmdline(pid) or ''
+        # only reap plausible pack children — a stray shell parked in
+        # the cache dir is not ours to kill
+        if WORKDIR not in cmd and 'nest-worker' not in cmd:
+            continue
+        if deleted or not worker_ancestor(pid):
+            victims.append(pid)
+    if not victims:
+        return
+
+    def comm(pid):
+        try:
+            with open(f'/proc/{pid}/comm') as f:
+                return f.read().strip()
+        except OSError:
+            return '?'
+
+    say(f'reaper: terminating {len(victims)} orphan(s): '
+        + ', '.join(f'{p}:{comm(p)}' for p in victims[:10]))
+    for pid in victims:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            pass
+    deadline = time.time() + 120   # tools rmtree ~13G on TERM — be patient
+    while time.time() < deadline:
+        if all(_pid_dead(p) for p in victims):
+            break
+        time.sleep(1)
+    for pid in victims:
+        if not _pid_dead(pid):
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+    say(f'reaper: {sum(1 for p in victims if _pid_dead(p))}/'
+        f'{len(victims)} gone')
+
+
 def run_pack(name, spec, remote_root):
     """Local execution of one claimed pack. Returns (ok, info)."""
     local = f'{WORKDIR}/{name}'
@@ -367,13 +549,17 @@ def run_pack(name, spec, remote_root):
 
     env = dict(os.environ, NEST_ROOT=local, PACK_DIR=local)
     pyexe = sys.executable
+    timeout_s = int(spec.get('timeout_s') or 3600)
     if spec.get('venv'):
         # PEP-668 hosts (dell/omen) block system pip — per-pack venv keeps
         # pack preps working identically to Colab's permissive env.
         venv = f'{local}/.venv'
         if not os.path.exists(venv):
-            r = subprocess.run([sys.executable, '-m', 'venv', venv],
-                               env=env, timeout=300)
+            try:
+                r = run_timed([sys.executable, '-m', 'venv', venv], 300,
+                              env=env)
+            except PackTimeout:
+                return False, 'venv create timeout'
             if r.returncode != 0:
                 return False, 'venv create failed'
         pyexe = f'{venv}/bin/python'
@@ -381,35 +567,43 @@ def run_pack(name, spec, remote_root):
 
     if spec.get('prep'):
         say(f'  prep: {spec["prep"][:80]}')
-        r = subprocess.run(spec['prep'], shell=True, env=env,
-                           cwd=local, timeout=int(spec.get('timeout_s') or 3600))
+        try:
+            r = run_timed(spec['prep'], timeout_s, env=env, cwd=local,
+                          shell=True)
+        except PackTimeout as e:
+            return False, f'prep {e}'
         if r.returncode != 0:
             return False, f'prep rc={r.returncode}'
 
     t0 = time.time()
-    if spec.get('run_sh'):
-        r = subprocess.run(spec['run_sh'], shell=True, env=env, cwd=local,
-                           timeout=int(spec.get('timeout_s') or 3600))
-        if r.returncode != 0:
-            return False, f'run_sh rc={r.returncode}'
-    elif spec.get('venv'):
-        # run in venv: wrap source with the same injected globals so pack
-        # code is byte-identical to the Colab exec path
-        hdr = (f"PACK_DIR={local!r}\nNEST_ROOT={local!r}\n"
-               f"import os\n")
-        open(f'{local}/_run.py', 'w').write(hdr + spec['run'])
-        r = subprocess.run([pyexe, '_run.py'], env=env, cwd=local,
-                           timeout=int(spec.get('timeout_s') or 3600))
-        if r.returncode != 0:
-            return False, f'run rc={r.returncode}'
-    else:
-        ns = {'PACK_DIR': local, 'NEST_ROOT': local}
-        try:
-            exec(compile(spec['run'], f'<{name}>', 'exec'), ns)
-        except Exception as e:
-            import traceback
-            traceback.print_exc()
-            return False, f'run: {e}'
+    try:
+        if spec.get('run_sh'):
+            r = run_timed(spec['run_sh'], timeout_s, env=env, cwd=local,
+                          shell=True)
+            if r.returncode != 0:
+                return False, f'run_sh rc={r.returncode}'
+        elif spec.get('venv'):
+            # run in venv: wrap source with the same injected globals so pack
+            # code is byte-identical to the Colab exec path
+            hdr = (f"PACK_DIR={local!r}\nNEST_ROOT={local!r}\n"
+                   f"import os\n")
+            open(f'{local}/_run.py', 'w').write(hdr + spec['run'])
+            r = run_timed([pyexe, '_run.py'], timeout_s, env=env,
+                          cwd=local)
+            if r.returncode != 0:
+                return False, f'run rc={r.returncode}'
+        else:
+            ns = {'PACK_DIR': local, 'NEST_ROOT': local}
+            try:
+                exec(compile(spec['run'], f'<{name}>', 'exec'), ns)
+            except Exception as e:
+                import traceback
+                traceback.print_exc()
+                return False, f'run: {e}'
+    except PackTimeout as e:
+        # terminal like any other run failure — an unbounded retry would
+        # re-burn the whole timeout_s budget (and API spend) every pass
+        return False, str(e)
     dt = time.time() - t0
 
     # push everything back (out/, report.md, refs stay local — pack
@@ -456,6 +650,7 @@ def main():
     WORKER = f'{host}-{os.getpid()}'
     CAPS = caps()
     say(f'nest-worker {WORKER} caps={CAPS}')
+    reap_orphans()
 
     t0 = time.time()
     candidates, releases, inventory, meta = plan_pass(
@@ -478,6 +673,7 @@ def main():
         rc('deletefile', f'{args.remote}/packs/{d}/claim/{c}', check=False)
         index_event(args.remote, d, 'release', f'stale claim {c}')
     for d, spec in candidates:
+        reap_orphans()
         pdir = f'{args.remote}/packs/{d}'
         # requires is re-evaluated at claim time: a dependency finished
         # mid-pass (by this pass or another worker) unblocks dependents —
