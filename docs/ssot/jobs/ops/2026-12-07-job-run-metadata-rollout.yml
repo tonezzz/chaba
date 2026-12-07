@@ -12,9 +12,9 @@ summary: |
 
 what_changed:
   manifest: |
-    docs/ssot/infrastructure/ssot.jobs.yml — emit_run: true on ALL 393
+    docs/ssot/infrastructure/ssot.jobs.yml — emit_run: true on ALL 396
     jobs (every job is dispatch: systemd; ExecStopPost covers oneshot
-    .service units, timers need nothing). emit_metrics added on 14 job
+    .service units, timers need nothing). emit_metrics added on 16 job
     entries that already write parseable stats:
       - nest-worker-gc x5 hosts: totals.{deleted,failed,bytes_freed,
         skipped_live,skipped_fresh} from reports/nest-worker-gc/
@@ -35,6 +35,12 @@ what_changed:
         data/network-scan/tony-ha-scan.json
       - job-run-distill (new job, idc03, daily 06:20 +07): self-
         describes findings/cards_created/comments/recovered.
+      - chrome-sw-cache-gc x2 (tony_dell+tony_omen, added on master
+        after the phase-B branch was cut — attempt-2 merge added
+        these): status, total_bytes, totals.{deleted,bytes_freed,
+        failed} from reports/chrome-sw-cache-gc/latest.json (default
+        path). pm25-air-lab (also new on master) writes only a
+        wikitext brief — emit_run only, no parseable stats.
   job_emit: |
     scripts/ops/job-emit.py — MAX_METRIC_VALUE_BYTES=16384 guard: a
     declared metric whose JSON form exceeds the cap degrades to
@@ -81,6 +87,20 @@ timeline_jsonl_decision: |
   append_timeline stays the ops-event sink. No migration, no
   schema merge — kind=job-run vs kind=ansible-run already
   discriminates inside job-runs itself.
+
+attempt2_merge: |
+  Attempt 1 (dispatch/20261207-122545) shipped this work but
+  merge-sweep hit conflicts: master had added chrome-sw-cache-gc,
+  pm25-air-lab and the ~/.local/bin->scripts/ exec-path migration
+  (SYS-2046) since the branch base. Attempt 2 cherry-picked
+  358d17b661a onto current master: ssot.jobs.yml resolved as a
+  text-level 3-way merge (git merge-file — single conflict hunk at
+  EOF where both sides appended jobs; kept master's 3 new jobs +
+  job-run-distill, emit_run added to the new jobs), then
+  systemd/generated + docs/ssot/generated fully regenerated via
+  render-jobs.py + render-jobs-catalog.py rather than hand-merging
+  rendered files. Regeneration also landed pm25-air-lab's never-
+  rendered units (latent drift the old branch couldn't see).
 
 scale_notes: |
   /v1/search has offset paging, no keyset (docs/ssot/jobs/mddb/
