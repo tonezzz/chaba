@@ -1,0 +1,36 @@
+id: colab-t4-next-jobs
+title: Colab T4 next-job assessment — ASR bench, VLM probe, embed bake-off, lane doctor
+column: backlog
+updated: 2026-12-07 10:41
+brief: Candidate real jobs for the Colab T4 pack lane, assessed 2026-12-07 against ssot.devnest-lanes.yml task_classes
+  vs existing pack coverage. Lane is live; packs submit via colab_pack_submit (server runs on tony-dell — local_dir
+  must be a dell path).
+priority: medium
+tags:
+- devnest
+- colab
+spec: 'Coverage audit: embeddings/image-gen/i2v/LLM-eval/splat/doc-pipeline all have DONE packs. Gaps vs declared
+  task_classes (''batch/async GPU: bench lanes, embeddings, image gen, ASR, i2v''):
+
+
+  1. Thai ASR bench (STRONGEST — task_classes lists ASR, zero ASR packs exist). Fixtures ready: scripts/voice-bench/fixtures/th-*.wav
+  + en-*.wav (chat/cmd/qry categories). Run faster-whisper large-v3 or parakeet-tdt-0.6b-v2 on T4, score WER vs
+  known transcripts, compare vs Ada''s current ASR path. Directly serves the voice pipeline.
+
+  2. VLM caption probe — Qwen2-VL/LLaVA on Drive image assets for auto-captioning (edu/content pipeline); partial
+  precedent in kk-video image-conditioning-probe.
+
+  3. Embedding bake-off — bge-m3 vs current embed model on the retrieval fixture; feeds embed-pool-capacity-aware-racing.
+
+  4. Thai OCR bench — PaddleOCR/Tesseract on Thai doc fixtures (doc pipeline adjacent; pdf-text-diff precedent).
+
+
+  Lane readiness notes: packs scan ONCE at runner launch (queue-runner.py load_packs) — new submissions run next
+  boot/relaunch, not mid-queue. colab-lane-readiness pack (merged 1fa00790196) is the per-boot probe, queued on
+  Drive. Consider a scripts/colab/colab-lane-doctor.sh automating the runbook prereq checks (units/keyring/CDP)
+  — ansible-converge later.'
+ref: OPS-2034
+comms:
+- at: 2026-12-07 10:41
+  from: tony
+  text: card captured via board-api
