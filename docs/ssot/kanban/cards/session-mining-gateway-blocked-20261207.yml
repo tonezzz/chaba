@@ -1,0 +1,23 @@
+id: session-mining-gateway-blocked-20261207
+title: session-mining.py blocked by gateway capacity — needs smaller batches or different lane
+column: backlog
+updated: 2026-12-07 20:06
+brief: 'scripts/devin/session-mining.py (DEV-2022, on master 9bc0ba44559) failed 3 consecutive runs 2026-12-07:
+  run1 hit MDDB :11023 404 (mddb stalled), run2-3 all 6 LLM batches failed — chat-local 90s timeout, ~30k-char prompts
+  (5 sessions x 6000 chars) cannot complete on current lanes even at timeout=300 (verified: classify lane also times
+  out at 180s on ~30k chars). Script correctly refuses to publish empty reports. Card OPS-2074 tracks the gateway-side
+  problem; this card is the caller-side fix.'
+priority: medium
+tags:
+- devin
+- session-mining
+- blocked
+spec: 'Options: (a) --batch 1-2 --chars 2000-3000 (~4-6k prompts, ~30-60 calls for 30 sessions — slow but feasible);
+  (b) --model classify|summary lane with free gemini legs; (c) wait for gateway recovery then run with defaults;
+  (d) make timeout/batch CLI-tunable per-run env. Once a run produces findings, decide cadence and declare a scheduled
+  job in ssot.jobs.yml (DEV-2022).'
+ref: DEV-2076
+comms:
+- at: 2026-12-07 20:06
+  from: tony
+  text: card captured via board-api
