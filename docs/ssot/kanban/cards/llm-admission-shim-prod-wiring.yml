@@ -1,7 +1,7 @@
 id: llm-admission-shim-prod-wiring
 title: Wire llm-admission-shim into prod LiteLLM local legs
 column: review
-updated: 2026-12-07 16:19
+updated: 2026-12-07 16:21
 brief: 'SYS-2056 delivered a LIVE gated shim on idc03 (:11450 idc03-ollama / :11451 tony-dell / :11452 omen) — verified
   admit/deny/recover, 503 in 5-12ms, ~1ms pass-through. Nothing routes through it in prod yet (soak used a temp
   bench alias, reverted). This card repoints the LiteLLM local ollama legs at the shim ports so saturation sheds
@@ -118,6 +118,10 @@ comms:
 - at: 2026-12-07 16:19
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 16:21
+  from: chaba
+  text: 'merge-sweep: devin-task-20261207-134847-precondition-read-sys-2056-out no longer active on mn01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: done
@@ -129,6 +133,8 @@ action:
   result: 'exit=0 are/devin-dispatch/tasks/20261207-134847-precondition-read-sys-2056-out/transcript.json | devin-task-20261207-134847-precondition-read-sys-2056-out.service:
     Consumed 56.997s CPU time over 2h 28min 9.626s wall clock time, 628.3M memory peak.'
   verified: false
+  sweep:
+    stale_running: 2026-12-07 16:21
 claim:
   since: 2026-12-07 13:47
 review_kind: verify
