@@ -7,6 +7,10 @@
    @ai-sdk) send content as an array of parts. For `cf-*` model groups we
    flatten all-text part arrays into a single string and ensure every message
    carries a `content` field. Non-text parts are left untouched.
+3. Response-cache pilot gate (card litellm-response-cache-pilot): with
+   litellm_settings.cache enabled the router injects caching=True into
+   every call, so this hook strips cache read AND write for every model
+   except the cache-pilot alias.
 """
 from litellm.integrations.custom_logger import CustomLogger
 
@@ -58,5 +62,36 @@ class _CFContentFlatten(CustomLogger):
         return data
 
 
+class _ResponseCacheGate(CustomLogger):
+    """Per-model response-cache gate for the cache pilot.
+
+    litellm_settings.cache: true makes litellm.cache exist, which flips the
+    router's cache_responses=True and injects caching=True into EVERY routed
+    call (litellm 1.112.x router_rust sets "caching" before **kwargs, so a
+    request-level caching:false wins). Job classes are session- or
+    judge-sensitive and must never serve a stale response, so this hook
+    forces caching off for every model except the pilot alias:
+
+    - data["caching"] = False        -> _caching_requested() is False -> no read
+    - data["cache"] = {no-cache,no-store} -> also blocks the write path
+      (should_store_result_in_cache only honors cache.no-store, NOT
+      caching:false — without it every fleet response would still be
+      stored in the in-memory cache and waste the bounded 200-slot budget)
+
+    cache-pilot requests pass through untouched: the router's injected
+    caching=True applies and a caller may still opt out per-request.
+    """
+
+    _CACHEABLE_MODELS = frozenset({"cache-pilot"})
+
+    async def async_pre_call_hook(self, user_api_key_dict, cache, data, call_type):
+        if str(data.get("model", "")) in self._CACHEABLE_MODELS:
+            return data
+        data["caching"] = False
+        data["cache"] = {"no-cache": True, "no-store": True}
+        return data
+
+
 proxy_handler_instance = _GroqReasoningStrip()
 cf_content_handler_instance = _CFContentFlatten()
+cache_gate_handler_instance = _ResponseCacheGate()
