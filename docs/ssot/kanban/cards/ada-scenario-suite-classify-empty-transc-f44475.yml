@@ -1,0 +1,27 @@
+id: ada-scenario-suite-classify-empty-transc-f44475
+title: 'ada scenario suite: classify empty-transcript provider outages + bench model-fit guard'
+column: backlog
+updated: 2026-12-07 17:23
+priority: medium
+spec: 'Follow-ups from ada-scenario-smoke-failure-loop-burning-fe82b2 (2026-12-07):
+
+
+  1. ada-voice scripts/scenario-report.py + scenario-live.py: when every turn returns an empty transcript because
+  the upstream LLM chain is dead (LiteLLM 429/400 cascade), scenarios record plain fail — the 2-consecutive quota/infra
+  sentinel never trips, so a total provider outage burns ~2h x all scenarios per fire. Classify connect-level/empty-transcript-during-provider-outage
+  as infra (or emit a distinct provider-dead signal scenario-live can stamp).
+
+
+  2. chaba scripts/bench-edu-manage.py: no model-fit or max-duration guard — --ollama-model hermes3:8b on omen''s
+  4GB GTX 1650 CPU-offloaded at ~4tok/s and ran 3.5h+ generating ~20k HTTP 400s on omen:11434 before being killed.
+  Add a preflight (model size vs VRAM / expected tok/s floor) or --max-duration, and prefer llama3.2:3b/qwen3:0.6b
+  on that host.
+
+
+  3. Optional: LiteLLM fallback-chain review — during total outage each text turn walks every leg incl. omen ollama;
+  consider circuit-breaking or trimming dead legs in stacks/idc02/litellm/config.yaml.'
+ref: ADA-2065
+comms:
+- at: 2026-12-07 17:23
+  from: tony
+  text: card captured via board-api
