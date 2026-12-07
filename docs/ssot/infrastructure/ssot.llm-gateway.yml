@@ -338,7 +338,11 @@ batch_opt_in:
     Default remains direct-Google — opt-in per job.
 
 response_cache:
-  status: "pilot live on cache-pilot only (2026-12-07, card litellm-response-cache-pilot)"
+  status: >-
+    staged rollout live (2026-12-07): _CACHEABLE_MODELS =
+    {cache-pilot, classify, summary} — stage 1 of
+    litellm-cache-prod-enable. bench/chat-local pending the 24-48h
+    readout; chat/tool-call/agent-local/eval-judge/voice-aux never.
   mechanism: >-
     litellm_settings.cache=true + cache_params{type:local, ttl:300,
     supported_call_types:[acompletion]} in stacks/idc02/litellm/config.yaml.
@@ -346,13 +350,14 @@ response_cache:
     so no new service; bounded 200 items x <=1MB, wiped on every restart.
     Once litellm.cache exists the router injects caching=True into EVERY
     call (router_rust sets "caching" before **kwargs), so per-model safety
-    is enforced by custom_callbacks._ResponseCacheGate: every model except
-    cache-pilot gets caching:false (blocks reads) + cache:{no-cache,
-    no-store} (blocks writes — should_store_result_in_cache ignores
-    caching:false). supported_call_types pins acompletion so embeddings/
+    is enforced by custom_callbacks._ResponseCacheGate: every model
+    outside _CACHEABLE_MODELS gets caching:false (blocks reads) +
+    cache:{no-cache, no-store} (blocks writes —
+    should_store_result_in_cache ignores caching:false).
+    supported_call_types pins acompletion so embeddings/
     responses/rerank/transcription can never cache even if the hook is
-    bypassed. Cache keys namespace by model_group, so cache-pilot entries
-    cannot collide with same-upstream aliases.
+    bypassed. Cache keys namespace by model_group, so entries cannot
+    collide across aliases sharing an upstream.
   ttl_reasoning: >-
     300s: the idempotent batch lanes this cache exists for (classify,
     summary, bench, chat-local slices) re-run or retry within minutes;
@@ -378,6 +383,14 @@ response_cache:
     qdrant) SKIP — no redis/qdrant in stack; embedding-backed variant
     could reuse cf-embed-m3/bge-m3 but that is a build, not a flag —
     carded separately if wanted.
+    STAGE 1 DONE 2026-12-07 (litellm-cache-prod-enable): classify+summary
+    added to _CACHEABLE_MODELS. Traffic reality check at enable time:
+    classify alias has ~zero gateway calls (doc-ingest classify does not
+    route through model=classify), summary ~23 calls/14d, while
+    chat-local carries ~3.1k calls/14d (kanban-brief llm_why,
+    news-digest, wp-comment-sync) — the 24-48h readout should weigh
+    chat-local on its own volume, not wait for classify/summary data
+    that will not arrive.
   pilot_metrics: >-
     Verified 2026-12-07 12:04-12:07 +07 (job SSOT
     docs/ssot/jobs/infrastructure/2026-12-07-litellm-response-cache-pilot.yml).

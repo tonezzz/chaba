@@ -7,10 +7,11 @@
    @ai-sdk) send content as an array of parts. For `cf-*` model groups we
    flatten all-text part arrays into a single string and ensure every message
    carries a `content` field. Non-text parts are left untouched.
-3. Response-cache pilot gate (card litellm-response-cache-pilot): with
-   litellm_settings.cache enabled the router injects caching=True into
-   every call, so this hook strips cache read AND write for every model
-   except the cache-pilot alias.
+3. Response-cache gate (cards litellm-response-cache-pilot,
+   litellm-cache-prod-enable): with litellm_settings.cache enabled the
+   router injects caching=True into every call, so this hook strips cache
+   read AND write for every model outside the staged _CACHEABLE_MODELS
+   set (cache-pilot pilot alias + classify/summary job classes).
 """
 from litellm.integrations.custom_logger import CustomLogger
 
@@ -63,14 +64,14 @@ class _CFContentFlatten(CustomLogger):
 
 
 class _ResponseCacheGate(CustomLogger):
-    """Per-model response-cache gate for the cache pilot.
+    """Per-model response-cache gate for the staged cache rollout.
 
     litellm_settings.cache: true makes litellm.cache exist, which flips the
     router's cache_responses=True and injects caching=True into EVERY routed
     call (litellm 1.112.x router_rust sets "caching" before **kwargs, so a
     request-level caching:false wins). Job classes are session- or
     judge-sensitive and must never serve a stale response, so this hook
-    forces caching off for every model except the pilot alias:
+    forces caching off for every model outside _CACHEABLE_MODELS:
 
     - data["caching"] = False        -> _caching_requested() is False -> no read
     - data["cache"] = {no-cache,no-store} -> also blocks the write path
@@ -78,11 +79,16 @@ class _ResponseCacheGate(CustomLogger):
       caching:false — without it every fleet response would still be
       stored in the in-memory cache and waste the bounded 200-slot budget)
 
-    cache-pilot requests pass through untouched: the router's injected
+    Cacheable requests pass through untouched: the router's injected
     caching=True applies and a caller may still opt out per-request.
+    Staged order per ssot.llm-gateway.yml response_cache: classify+summary
+    enabled 2026-12-07 (card litellm-cache-prod-enable); bench/chat-local
+    evaluate after the 24-48h readout; chat/tool-call/agent-local/
+    eval-judge/voice-aux are NEVER cacheable without a per-request opt-in
+    design (session corruption / judge independence).
     """
 
-    _CACHEABLE_MODELS = frozenset({"cache-pilot"})
+    _CACHEABLE_MODELS = frozenset({"cache-pilot", "classify", "summary"})
 
     async def async_pre_call_hook(self, user_api_key_dict, cache, data, call_type):
         if str(data.get("model", "")) in self._CACHEABLE_MODELS:
