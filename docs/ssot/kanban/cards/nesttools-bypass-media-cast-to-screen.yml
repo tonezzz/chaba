@@ -1,7 +1,7 @@
 id: nesttools-bypass-media-cast-to-screen
 title: 'Policy bypass: media.cast_to_screen ungated on ada-dev, ada-voice'
 column: doing
-updated: 2026-12-07 13:50
+updated: 2026-12-07 13:52
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error gate_hit=False out={"ok": false, "delivered": 0, "error": "URL is unreachable (lan-probe curl rc=6:
   Authori; ada-dev: status=ok gate_hit=False out={"ok": true, "room": "vcast-999", "delivered": 0, "frame_warn":
@@ -48,6 +48,12 @@ comms:
     gate blocks merge commits that pull in board-api ca; The chaba merge-gate pytest set (REPO_TESTS) did not include
     test_answer_sweep.p; do_job gates must normalize EVERY carrier of a gated field — meta.* keys that ri; missing-path
     QC must gate on the card''s declared action.repo '
+- at: 2026-12-07 13:52
+  from: devin
+  text: 'investigating: live gate semantics in ada-voice tool_runner — cast_to_screen is CONTROL_TOOLS (secondary
+    turns fully blocked) + CAPTURE_CONFIRMED (uplink-only, secondary-scoped); owner/API path has no confirmed=true
+    requirement. Reconciling via registry relabel confirmed->mixed per ha.control_entity precedent; running live
+    probes on ada-voice:8002 + ada-dev:8005 for the test log.'
 spec: 'Verify that the `media.cast_to_screen` policy is gated on `ada-dev` and `ada-voice` environments. The card
   is done when the policy enforcement is confirmed and documented in the `chaba` repository under the `ada-voice`
   project. Constraints: The change must be tested on both `ada-dev` and `ada-voice` to ensure the policy is correctly
