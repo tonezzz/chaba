@@ -1,7 +1,7 @@
 id: focus-inbox-render-handoff-flood
 title: 'focus-inbox flood: render-handoff-inbox dedup bugs + ~280k junk files cleanup'
 column: doing
-updated: 2026-12-07 16:34
+updated: 2026-12-07 16:38
 brief: '2026-12-07 incident: render-handoff-inbox.py (devin-dispatch-watch tail on mn01) flooded board-api /inbox
   at ~3 writes/sec for hours — 280k+ focus-inbox files, kanban-commit wedged 40min+ in its YAML guard, served checkout
   70 commits behind. Root causes fixed on master 9748d7c2518 (stable content hash excl. volatile date, incremental
@@ -67,6 +67,12 @@ comms:
     checkpoint failed: commit: ⚠️ single-writer: docs/s; conformance-frontier record syncs verdict files BEFORE
     applying --verdict, so ha; The card lives in the chaba kanban but the fix target was the ada-voice repo — c;
     Attempt-1 dispatches that fix state OUTSIDE the repo still fa'
+- at: 2026-12-07 16:38
+  from: devin
+  text: 'dispatch picked up cleanup-options spec. State so far: flood fixes (9748d7c2518 dedup, 5c751e8b57f lesson/
+    exclusion) + spam deletion (7214a5aa40e, 114k files) already on master; worktree shows ~9.0k residual inbox
+    files (8.9k dated entries Sep30→today, 106 handoff-*, 0 lesson/job/answer). Now reviewing retention-sweep options
+    + ada-ha-bank-devin-handoff doc growth/GC.'
 action:
   type: dispatch
   status: running
