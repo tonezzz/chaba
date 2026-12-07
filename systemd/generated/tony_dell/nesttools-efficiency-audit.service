@@ -1,0 +1,9 @@
+[Unit]
+Description=NestTools per-host efficiency audit (ansible -> benchmark artifacts) (job:nesttools-efficiency-audit, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/ansible-playbook playbooks/nesttools-audit.yml
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/audit-delta.py
+WorkingDirectory=%h/CascadeProjects/chaba/ansible

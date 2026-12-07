@@ -4,12 +4,12 @@
 run_ts: {{ benchmark_report_ts }}
 artifact_dir: {{ benchmark_out }}
 hosts:
-{%- for h in benchmark_hosts %}
+{% for h in benchmark_hosts %}
   {{ h }}:
     snapshot: {{ 'yes' if (hostvars[h].nesttools_snapshot is defined) else 'no' }}
     unreachable: {{ hostvars[h].nesttools_snapshot.unreachable | default(false) | to_json }}
     error: {{ hostvars[h].nesttools_snapshot.error | default('') | to_json }}
-{%- endfor %}
+{% endfor %}
 probed: {{ nesttools_probed_hosts | to_json }}
 unreachable_hosts: {{ nesttools_failed_hosts | to_json }}
 error_hosts: {{ nesttools_error_hosts | to_json }}

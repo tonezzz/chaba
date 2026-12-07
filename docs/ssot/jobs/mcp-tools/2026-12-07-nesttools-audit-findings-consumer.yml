@@ -1,0 +1,108 @@
+title: NestTools audit findings consumer — benchmark artifacts reach agents
+subtitle: kanban card nesttools-audit-findings-consumer (AUD-2009) —
+  scripts/nesttools/audit-delta.py diffs consecutive
+  reports/ansible-benchmark/nesttools-audit/<ts>/ runs into ONE deduped
+  board-api /inbox note; wired as second ExecStart on
+  nesttools-efficiency-audit (tony_dell)
+icon: radar
+
+planning:
+  goal: |
+    Gap found 2026-12-06: reports/ansible-benchmark/** is gitignored L0
+    evidence with ZERO consumers — no script reads it back.
+    nesttools-audit.yml emits no board_notify comments, no auto-cards,
+    no wiki publish — its findings sat on the controller until someone
+    read them. Parity with nesttools-scorecard-delta-findings
+    (parity-delta.py): a deterministic consumer that turns run-over-run
+    artifact deltas into deduped board-api /inbox notes.
+
+processing:
+  status: done
+  last_updated: "2026-12-07"
+
+consumer_contract:
+  script: scripts/nesttools/audit-delta.py
+  inputs: |
+    reports/ansible-benchmark/nesttools-audit/<ts>/<host>.yml +
+    summary.yml. <ts> = %Y%m%dT%H%M%SZ. A run dir is eligible with >=1
+    parseable <host>.yml; summary.yml is parsed best-effort (pre-fix
+    runs render it as INVALID YAML — template whitespace bug fixed in
+    nesttools-audit-summary.j2; consumer falls back to host files).
+    snapshot:no hosts (--limit partial runs) map to 'unprobed' and
+    never produce findings — a coverage gap is not a host fact.
+  findings: |
+    host_dark (ok->unreachable/error; warning, info for EXPECTED_DARK
+    = kk-mac/tony-macbook/mn01 portable+member hosts) · hosts_dark
+    (>=half of previously-ok managed hosts newly dark — critical,
+    supersedes host_dark) · host_recovered (info) · host_joined /
+    host_missing (info) · backend_lost (reachable->unreachable or
+    route_ok true->false per host+backend — warning) · backend_back
+    (info) · backend_fleet_down (same backend not-ok on EVERY reporter
+    — critical, supersedes that backend's backend_lost) ·
+    agent_surface_lost/up (agent client config present flip —
+    warning/info) · agent_servers_changed (MCP server-name set diff —
+    info; names only, playbook never collects config bodies) ·
+    util_stale (utilization source fresh->>7d, bucketed by weeks-stale
+    — warning) · util_lost (source existed->gone — warning) ·
+    util_back (genuine recovery only — info).
+  baseline: |
+    Single eligible run on disk -> ONE baseline note of current-state
+    findings (host_dark, backend_lost, util_stale, fleet aggregates;
+    agent-surface and util_lost need a previous run to mean anything)
+    so the first scheduled run proves the pipe. --no-baseline-note
+    suppresses; state dedupe keeps it once per artifact history.
+  dedupe: |
+    Signature = sha256 over canonical finding identities
+    (kind/severity/host/backend/surface/source + util_stale bucket)
+    persisted in ~/var/chaba/nesttools-audit-delta.json (env
+    AUDIT_DELTA_STATE). Identical finding set -> no inbox, no card.
+    State always advances so resolved-then-recurring transitions
+    re-page. Producer boundary: reads artifacts only — never writes
+    triage state, card workflow fields it did not create, or playbook
+    output.
+  severity: |
+    critical = hosts_dark, backend_fleet_down -> auto-card via
+    board-api /card (deterministic ids nesttools-audit-hosts-dark /
+    nesttools-audit-backend-fleet-<label>; existing card gets a comms
+    comment, done cards reopen to backlog). Everything else inbox-level
+    via POST /inbox (label nesttools-audit-delta, session
+    nesttools-efficiency-audit).
+  job_wiring: |
+    ssot.jobs.yml nesttools-efficiency-audit exec is now a list:
+    ansible-playbook playbooks/nesttools-audit.yml THEN
+    python3 %h/CascadeProjects/chaba/scripts/nesttools/audit-delta.py
+    (oneshot chain — delta runs only when the playbook succeeds).
+    host stays tony_dell where the artifacts live. Job remains
+    declare-only — install with render-jobs.py --host tony_dell
+    --install after review.
+
+verified_2026_12_07:
+  - "Two real playbook runs from the dispatch worktree (8 probed,
+    kk-mac unreachable by design, 0 errors): run 25691207T040227Z"
+  - "Delta T2-vs-T1 on identical fleet state -> 0 findings, no post"
+  - "Baseline run -> exactly 1 /inbox POST (http 200); focus-inbox file
+    2026-12-07-110304-nesttools-audit-delta.yml confirmed on idc03
+    served checkout — 4 real findings: kk-mac host_dark(info),
+    mn01 ada_call_logs stale 1391.7h, tony-macbook ada_call_logs stale
+    282.6h, tony-omen ada_control_calls stale 398.7h"
+  - "Immediate rerun -> dup suppressed, no second note"
+  - "tests/ops/test_audit_delta.py: 28 tests pin host/backend/agent/
+    util transitions, aggregates, baseline mode, signature dedupe"
+  - "render-jobs.py --host tony_dell renders 2x ExecStart correctly;
+    generated units committed under systemd/generated/tony_dell/"
+
+incidental_fix:
+  - "ansible/playbooks/templates/nesttools-audit-summary.j2 emitted
+    INVALID YAML — {%- for/- endfor %} whitespace stripping collapsed
+    host entries onto single lines (error: \"\"  idc02:). Removed the
+    dashes; verified summary.yml now yaml.safe_load-parses. Any
+    consumer (this one included) would have failed on every run."
+
+status:
+  done:
+    - consumer scripts/nesttools/audit-delta.py + 28-test suite
+    - job exec updated (2nd ExecStart) + note documents consumer
+    - first delta note verified on board (baseline, 4 findings)
+    - summary.yml template YAML bug fixed
+    - pending: render-jobs --install on tony_dell + first scheduled
+      run (job still declare-only per its note)
