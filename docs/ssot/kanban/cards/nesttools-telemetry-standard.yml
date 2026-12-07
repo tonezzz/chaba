@@ -1,7 +1,7 @@
 id: nesttools-telemetry-standard
 title: NestTools tool-call telemetry standard (mcp-audit/OTel conventions)
 column: doing
-updated: 2026-12-07 16:31
+updated: 2026-12-07 16:36
 priority: medium
 spec: 'From Reports:NestTools-Efficiency + GitHub scan. Adopt a standard tool-call event format so utilization is
   measured not grepped: per-call {lane, tool, ts, latency_ms, ok, error_type} emitted by each lane to a shared sink
@@ -55,6 +55,12 @@ comms:
     auto-merge not done: push rejected after 3 atte; `~/var/chaba/reports/timeline.jsonl` is the *reports* timeline
     (ok/delta/status ; board-api can wedge with main thread stuck in Thread.start() under load — journa; valid_lanes()
     at the board-api write door = LANE_MODELS ∪ LAN'
+- at: 2026-12-07 16:36
+  from: devin
+  text: 'started — design: canonical tool_call event {v,lane,host,tool,ts,latency_ms,ok,error_type,event_id} ->
+    append-only JSONL sink ~/var/chaba/reports/tool-calls.jsonl (per-host, CHABA_TOOL_CALLS_LOG overridable); v1
+    emitter = devin lane via sessions.db tool_call_state; census = scripts/nesttools/tool-events.py census + parity-scorecard
+    utilization reads the sink'
 action:
   type: dispatch
   status: running
