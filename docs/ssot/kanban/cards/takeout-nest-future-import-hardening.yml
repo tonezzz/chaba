@@ -1,7 +1,7 @@
 id: takeout-nest-future-import-hardening
 title: Takeout-nest future-import hardening — stage-packs, catalog, dedup, durable workers
 column: review
-updated: 2026-12-07 13:41
+updated: 2026-12-07 15:36
 brief: 'Make the takeout-nest pipeline repeatable for future Google Photos Takeout exports: auto-stage packs for
   new zips, build the SQLite catalog as dedup ledger, add hash-skip to extraction, and declare permanent nest workers
   in SSOT.'
@@ -157,6 +157,15 @@ comms:
 - at: 2026-12-07 13:41
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-07 15:36
+  from: chaba
+  text: 'merge-sweep: dispatch/20261206-112009-follow-up-to-ops-1732-process- conflicts with origin/master: docs/ssot/infrastructure/ssot.audit.hosts.yml,
+    docs/ssot/infrastructure/ssot.jobs.yml, systemd/generated/idc02/trip-wiki-refresh.service, systemd/generated/idc03/memory-recall-ablation.service
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-07 15:36
+  from: chaba
+  text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/20261206-112009-follow-up-to-ops-1732-process-:
+    2 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: done
@@ -169,7 +178,8 @@ action:
     stale_running: 2026-12-06 12:36
     dirty: 6
     session_gone: 2026-12-06 12:45
-    conflict_sig: 828d9f1bb590|docs/ssot/infrastructure/ssot.audit.hosts.yml, docs/ssot/infrastructure/ssot.jobs.yml
+    conflict_sig: 828d9f1bb590|docs/ssot/infrastructure/ssot.audit.hosts.yml, docs/ssot/infrastructure/ssot.jobs.yml,
+      systemd/generated/idc02/trip-wiki-refresh.service, systemd/generated/idc03/memory-recall-ablation.service
   result: 'exit=0 vin-dispatch/tasks/20261206-112009-follow-up-to-ops-1732-process-/transcript.json | devin-task-20261206-112009-follow-up-to-ops-1732-process-.service:
     Consumed 5min 27.391s CPU time over 1h 10min 51.061s wall clock time, 654.1M memory peak.'
 claim:
@@ -196,4 +206,24 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
+- id: merge-conflict-2
+  ask: 'merge-sweep can''t land dispatch/20261206-112009-follow-up-to-ops-1732-process-: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.audit.hosts.yml, docs/ssot/infrastructure/ssot.jobs.yml,
+    systemd/generated/idc02/trip-wiki-refresh.service, systemd/generated/idc03/memory-recall-ablation.service. Merge
+    mn01:/home/tony/CascadeProjects/dispatch-wt-20261206-112009-follow-up-to-ops-1732-process- by hand, or retry/abandon
+    the card.'
+  status: open
+  at: 2026-12-07 15:36
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
 awaiting_action: true
