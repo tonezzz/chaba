@@ -25,7 +25,7 @@ prep: |
   # SIGKILL confirmed twice on 2026-12-07, local ext4 AND Drive. Fail
   # fast BEFORE the 33GB pull (~17min/pass of pure waste otherwise);
   # needs a high-RAM runtime — tracked on card colab-t4-next-jobs.
-  MEMAV=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
+  MEMAV=$(awk '/MemAvailable/{print int($2/1048576)}' /proc/meminfo)
   if [ "$MEMAV" -lt 40 ]; then
     echo "SKIP: ${MEMAV}GB RAM available — qwen-image needs a high-RAM runtime" >&2
     exit 1
