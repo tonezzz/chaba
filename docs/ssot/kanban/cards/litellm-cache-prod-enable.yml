@@ -1,7 +1,7 @@
 id: litellm-cache-prod-enable
 title: Enable LiteLLM response cache on classify+summary aliases (staged)
 column: backlog
-updated: 2026-12-07 13:46
+updated: 2026-12-07 13:47
 brief: 'SYS-2058 proved the cache works: cache-pilot alias live on idc02 litellm, replay hit = 0.001s vs 14-59s
   misses, gate forces caching:false on non-pilot models, TTL 300s local. ssot.llm-gateway.yml response_cache section
   has the staged enable order: classify + summary FIRST (idempotent batch lanes), then evaluate chat-local; NEVER
@@ -38,3 +38,16 @@ comms:
 - at: 2026-12-07 13:46
   from: tony
   text: card captured via board-api
+- at: 2026-12-07 13:47
+  from: chaba
+  text: auto-routed to executor=claude (task_class=repo_fix)
+- at: 2026-12-07 13:47
+  from: devin
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  task_class: repo_fix
+  executor: claude
+  executor_source: queue
+claim: {}
