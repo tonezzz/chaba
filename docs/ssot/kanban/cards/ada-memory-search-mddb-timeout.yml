@@ -1,7 +1,7 @@
 id: ada-memory-search-mddb-timeout
 title: ada_memory_search timing out (8s) — memory bank store degraded
-column: doing
-updated: 2026-12-07 22:30
+column: backlog
+updated: 2026-12-07 22:31
 brief: 'Parity scorecard fixture memory-search fails on ada-voice: bank search times out at 8s, circuit breaker
   opened (retry_after ~157s). MDDB /health reports healthy — the memory-bank collection path specifically is slow/unreachable.'
 priority: medium
@@ -78,9 +78,21 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-ada-memory-search-mddb-timeout-1796657404 no longer active on idc02 but card still
     says running — sweeping its branch'
+- at: 2026-12-07 22:31
+  from: idc02
+  text: 'finished (failed): exit=2 ed read-only profile. | devin-task-ada-memory-search-mddb-timeout-1796657404.service:
+    Main process exited, code=e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-07 22:31
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; attempt limit reached, needs a human'
+- at: 2026-12-07 22:31
+  from: chaba
+  text: 'idc02 retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -122,12 +134,16 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  result: 'start failed: OpenCode worktree setup: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba'',
-    ''fetch'', ''-q'', ''origin'', ''master'']'' timed out after 60 seconds'
-  last_failure: 'start failed: OpenCode worktree setup: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba'',
-    ''fetch'', ''-q'', ''origin'', ''master'']'' timed out after 60 seconds'
+  result: 'exit=2 ed read-only profile. | devin-task-ada-memory-search-mddb-timeout-1796657404.service: Main process
+    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ada-memory-search-mddb-timeout-1796657404.service:
+    Failed with result ''exit-code''.'
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   runner: idc02
   sweep:
     stale_running: 2026-12-07 22:30
+    zero_commit: 2026-12-07 22:31
+  verified: false
 claim:
   since: 2026-12-07 22:30
+awaiting_action: true
