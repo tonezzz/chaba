@@ -40,7 +40,7 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
 | **`/opencode-command`** | `{op: preview\|validate\|publish\|sync\|verify, name: ada, content?, confirm?, expect_sha?}` | allowlisted OpenCode command file — canonical write + commit queue + atomic idc02 deploy + sha verify (runbook: `docs/kb/opencode-command-publisher.md`) |
 | **`/wiki/page`** | `{title|wiki_title, wikitext|text, summary?}` | guarded raw wiki page write — `Education:`/`Reports:`/`Infrastructure:` titles + configured support templates only |
 | **`/wiki/extension`** | `{action: list\|install\|enable\|disable, name?, confirm?}` | MediaWiki extension control via wiki-side Springboard — allowlisted names only, `confirm:true` on mutations, Special:Version + receipt per change |
-| **`/wp`** | `{op, post_type?, ...}` — `get`/`list`/`tags` reads, `create`/`upsert`/`update`/`upload_media` writes | wp-boards REST content door (card `nesttools-door-wp-cms-writes`) — posts/pages/place/trip/expense/contact/reminder/asset; agents never hold WP creds |
+| **`/wp`** | `{op, post_type?, ...}` — `get`/`list`/`tags` reads, `create`/`upsert`/`update`/`upload_media` writes | wp-boards REST content door (card `nesttools-door-wp-cms-writes`) — posts/pages/place/trip/render_job/expense/contact/reminder/asset; agents never hold WP creds |
 
 ## Endpoint notes
 
@@ -62,10 +62,12 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
     required — update-or-create by slug) · `update` (same + `id`
     required) · `upload_media {filename, content_b64, mime?, alt?}`.
   - **post_type** is the WP REST base, allowlisted to
-    `posts|pages|place|trip|expense|contact|reminder|asset`
-    (singular `post`/`page` accepted). Types with dedicated doors —
+    `posts|pages|place|trip|render_job|expense|contact|reminder|asset`
+    (singular `post`/`page` accepted; `render_job` added
+    2026-12-07 for the ada_render_video ops log — card
+    `cms-wp-client-door-bypass`). Types with dedicated doors —
     `lesson`, `nest_job`, `report`, `news`, `activity`, `ops_error`,
-    `render_job`, `score`, `repeat_ask`, `xlate`, `bench`, `cam`,
+    `score`, `repeat_ask`, `xlate`, `bench`, `cam`,
     `ops-event` — are refused; their writers stay on `/lesson`,
     `/job`, `/report`, `/publish`.
   - **Private-first:** `status` defaults to `private` on create and
