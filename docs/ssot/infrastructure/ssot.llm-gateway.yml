@@ -138,7 +138,19 @@ providers:
   gemini-paid: "gemini/* via GEMINI_API_KEY_PAID (billing project — no 20/day wall)"
   gemini-free: "gemini/* via GEMINI_API_KEY_FREE (free tier — 20 req/day/model; use only as fallback)"
   openrouter: "openrouter/<id> via OPENROUTER_API_KEY (weekly-rotated; :free variants for vision/bench)"
-  ollama: "ollama_chat/* + ollama/* @ http://100.102.134.91:11434 — llama3.2:3b, moondream, nomic-embed-text. Env converged by ansible/playbooks/ollama-tune.yml (quadlet): NUM_PARALLEL=2, KEEP_ALIVE=30m, MAX_LOADED_MODELS=3"
+  ollama: >-
+    ollama/nomic-embed-text @ http://100.102.134.91:11434 DIRECT (embed
+    LB leg 1 of 2; sibling = gated tony-dell leg). Briefly wired through
+    llm-admission-shim :11450 on 2026-12-07 then reverted same day
+    (card llm-admission-shim-prod-wiring): idc03 is chronically
+    load1/core >1.5 so the gate denies ~always, and LiteLLM surfaces a
+    denied same-name deployment's 503 to embedding callers instead of
+    failing over in-request — embed-lane.py pins this model and fails
+    hard, so the gated leg caused intermittent client 503s. The :11450
+    listener stays live for future consumers (see ssot.llm-admission.yml
+    consumer map). Env via ansible/playbooks/ollama-tune.yml (quadlet):
+    NUM_PARALLEL=2, KEEP_ALIVE=30m, MAX_LOADED_MODELS=3. (Chat models
+    llama3.2/moondream moved to omen 2026-12-04 — see ollama-omen.)
   ollama-kkmac: >-
     ollama_chat/* @ http://100.102.134.91:11447 reached from idc02 —
     upstream-fwd-11447 proxyd on idc03 -> kkmac-admission-shim :11447
@@ -177,15 +189,32 @@ providers:
     direct/local consumers only — env via ansible/playbooks/ollama-tune.yml
     (NUM_PARALLEL=2, KEEP_ALIVE=-1, MAX_LOADED_MODELS=2; MEM-1576 pin).
   ollama-tonydell: >-
-    ollama_chat/* + ollama/* @ http://100.68.142.13:11446 reached from
+    ollama_chat/* + ollama/* @ llm-admission-shim :11451 (idc03 tailnet
+    100.102.134.91) -> upstream http://100.68.142.13:11446 reached from
     idc02 — ollama-tailnet-fwd.{socket,service} on tony-dell proxyds
     tailnet :11446 -> 127.0.0.1:11434 (OPS-1930; replaced the idc03 ssh
-    -L tunnel — dell sshd refuses idc02 forwarding). Serves
-    qwen2.5:7b-instruct (chat-local, ollama-qwen7b) + nomic-embed-text +
-    llama3.2:3b (ollama-nomic-embed LB leg). 8c/14G batch host.
+    -L tunnel — dell sshd refuses idc02 forwarding). Repointed at the
+    shim 2026-12-07 ~13:58 +07 (card llm-admission-shim-prod-wiring,
+    pilot leg): api_base was the direct :11446, now :11451. GATED:
+    load1/core>1.5, resident>3, mem<1024MB, disk<5GB -> fast 503 sheds
+    to the next chain leg. Serves qwen2.5:7b-instruct (chat-local
+    primary, ollama-qwen7b fallback leg) + nomic-embed-text
+    (ollama-nomic-embed LB leg 2). 8c/14G batch host.
     Route dies when tony-dell sleeps — chat-local keeps its
     llama3.2@ollama fallback; embed leg failures surface as LB errors.
     Env via ansible/playbooks/ollama-tune.yml: NUM_PARALLEL=2, KEEP_ALIVE=30m, MAX_LOADED_MODELS=2 (2026-12-04).
+  ollama-omen: >-
+    ollama_chat/* + ollama/* @ llm-admission-shim :11452 (idc03 tailnet
+    100.102.134.91) -> upstream http://100.75.102.88:11434 (tony-omen
+    tailnet bind, GTX 1650). Repointed at the shim 2026-12-07 (card
+    llm-admission-shim-prod-wiring); api_base was the direct
+    100.75.102.88:11434 since ADA-1697 (2026-12-04, off saturated idc03
+    CPU). GATED: load1/core>1.5, resident>4, mem<2048MB — the
+    2026-12-07 omen load-67 incident class now sheds. Serves
+    llama3.2:3b (ollama-llama3.2 chain tail + cache-pilot alias) +
+    moondream (vision fallback). Member device is owner-first: gates
+    shed ADMITTED traffic only — embed-pool and other direct consumers
+    are unaffected.
   colab: >-
     ollama_chat/gemma3:12b @ http://100.102.134.91:11448 reached from
     idc02 — upstream-fwd-11448 proxyd on idc03 -> idc03 loopback :11434,

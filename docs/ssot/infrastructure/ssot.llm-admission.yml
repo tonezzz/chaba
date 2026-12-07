@@ -66,6 +66,54 @@
 # Non-goals (follow-up card llm-local-admission-rollout): rewiring the
 # LiteLLM chain legs onto these listeners is a SEPARATE approved step —
 # this card ships the shim + one bench-only soak leg only.
+#
+# CONSUMER MAP (added 2026-12-07, card llm-admission-shim-prod-wiring —
+# staged prod rollout; per-leg rollback = api_base back to the direct
+# upstream URL + `systemctl --user restart litellm.service` on idc02):
+#   LiteLLM runs on idc02 (quadlet litellm.service); its config.yaml
+#   api_base entries point at the shim listeners on the idc03 tailnet IP
+#   (100.102.134.91:1145x). Repo copy = stacks/idc02/litellm/config.yaml,
+#   kept byte-identical to live ~/.config/litellm/config.yaml on idc02.
+#
+#   tony-dell-ollama :11451  (repointed 2026-12-07 ~13:58 +07, PILOT):
+#     - chat-local            primary ollama_chat/qwen2.5:7b-instruct
+#     - ollama-qwen7b         fallback leg in tool-call/agent-local/
+#                             gemini-3.5-flash-lite/summary/voice-aux/
+#                             classify/bench/gemini-2.5-flash*/chains
+#     - ollama-nomic-embed    deployment 2 of 2 (LB with idc03 leg)
+#   omen-ollama :11452       (repointed 2026-12-07, soak-verified):
+#     - ollama-llama3.2       chain tail in most job classes
+#     - ollama-moondream      vision fallback leg
+#     - cache-pilot           response-cache pilot alias (single leg)
+#
+#   EXCEPTION — idc03-ollama :11450 has NO LiteLLM consumer:
+#     ollama-nomic-embed deployment 1 was briefly wired to :11450 then
+#     REVERTED to direct :11434 (~16:11 +07 same day). Reason: idc03 is
+#     chronically load1/core >1.5 so the gate denies ~always, and
+#     LiteLLM does NOT fail over same-model_name deployments within a
+#     request for /v1/embeddings — the denied leg's 503 reached callers
+#     (verified live: 2x503 then 200 after 60s cooldown parked the leg).
+#     embed-lane.py pins ollama-nomic-embed and fails hard on error, so
+#     an always-denying gated leg = intermittent client 503s for zero
+#     shed benefit. The :11450 listener stays bound for future
+#     single-leg consumers; revisit if LiteLLM gains intra-group
+#     failover for embeddings.
+#
+#   NOT repointed (by design):
+#     - all kk-mac legs @ :11447 — already gated by kkmac-admission-shim;
+#       double-gating would nest two admission layers
+#     - colab-gemma3 @ :11448 — ephemeral Colab worker fwd; shim
+#       colab-ollama stays declared-disabled (dies with the session
+#       anyway, next chain leg covers it)
+#
+#   Rollback per leg: set that deployment's api_base back to the direct
+#   upstream (http://100.68.142.13:11446 dell / http://100.75.102.88:11434
+#   omen / http://100.102.134.91:11434 idc03) in BOTH the live idc02
+#   config and stacks/idc02/litellm/config.yaml, then restart
+#   litellm.service (~2-3min boot). Emergency blanket rollback: disable
+#   llm-admission-shim.service on idc03 — legs then 503 upstream_
+#   unreachable and chains fall through (fail-closed, but every local
+#   leg is dead — prefer per-leg config rollback).
 
 title: LLM Admission Shim — per-upstream load gates for local ollama legs
 subtitle: >-
