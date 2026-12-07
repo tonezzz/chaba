@@ -54,6 +54,10 @@ SERIES = {
     "gld.csv": ("GLD", "close", None),       # SPDR gold ETF — flow proxy
     "dxy.csv": ("DX-Y.NYB", "close", None),  # ICE dollar index
     "vix.csv": ("^VIX", "close", None),      # equity risk sentiment
+    "zq.csv": ("ZQ=F", "close", None),       # fed funds futures -> policy path
+    "gdx.csv": ("GDX", "close", None),       # gold miners ETF -> leverage gauge
+    "spx.csv": ("^GSPC", "close", None),     # S&P 500 -> risk benchmark
+    "hg.csv": ("HG=F", "close", None),       # copper -> growth proxy
 }
 
 BOOTSTRAP_DAYS = 365 * 12  # ~12y for new files (covers 2014+ aligned range)
@@ -65,6 +69,9 @@ FRED_SERIES = {
     "fedfunds.csv": "DFF",
     "breakeven10y.csv": "T10YIE",
     "fed_balance.csv": "WALCL",             # Fed balance sheet (weekly)
+    "dgs2.csv": "DGS2",                      # 2y nominal -> 2s10s curve
+    "dfii5.csv": "DFII5",                    # 5y TIPS real yield
+    "t5yie.csv": "T5YIE",                    # 5y breakeven inflation
 }
 
 

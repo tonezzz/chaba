@@ -40,6 +40,13 @@ DAILY = {
     "dxy.csv": ("DX-Y.NYB", "1d", False),
     "vix.csv": ("VIX", "1d", False),
     "fed_balance.csv": ("WALCL", "1d", False),
+    "zq.csv": ("ZQ=F", "1d", False),
+    "gdx.csv": ("GDX", "1d", False),
+    "spx.csv": ("GSPC", "1d", False),
+    "hg.csv": ("HG=F", "1d", False),
+    "dgs2.csv": ("DGS2", "1d", False),
+    "dfii5.csv": ("DFII5", "1d", False),
+    "t5yie.csv": ("T5YIE", "1d", False),
 }
 INTRADAY = {
     "gc_f_5m.csv": ("GC=F", "5m"),
