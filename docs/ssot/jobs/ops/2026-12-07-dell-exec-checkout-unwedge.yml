@@ -1,0 +1,55 @@
+title: tony-dell exec checkout divergence fix — unwedged 12v854, restored repo-sync timer
+subtitle: stale autostash-pop conflict + undeclared chaba-repo-sync unit pruned as foreign
+icon: 🔧
+id: 2026-12-07-dell-exec-checkout-unwedge
+status: done
+owner: devin-dispatch
+project: chaba
+card: exec-checkout-dell-diverged-854-stuck
+started: '2026-12-07'
+completed: '2026-12-07'
+host: tony_dell
+checkout: /home/tony/CascadeProjects/chaba
+
+incident:
+  symptom: >
+    chaba-repo-sync journal printed "upstream already in HEAD — skipped
+    pull" while the checkout was 12 ahead / 854 behind origin/master;
+    exec jobs ran ~1 day stale code.
+  wedge_cause: >
+    A git-safe-pull autostash pop at 2026-12-06 ~19:23 left an unmerged
+    index entry (docs/ssot/jobs/kanban/2026-10-06-lesson-qc.yml, stages
+    1/2/3) plus staged+unstaged job outputs. The checkout's own
+    (854-commit-old) git-safe-pull lacked the pop-conflict resolver, so
+    the dirty state persisted. Once origin/master moved past HEAD the
+    ancestor check still passed on stale fetches/reflog ordering until
+    new upstream commits landed, at which point _pull_needed correctly
+    wanted a pull but the dirty index blocked every attempt.
+  amplifier: >
+    chaba-repo-sync was never declared for host tony_dell in
+    ssot.jobs.yml (hand-installed unit + tony-dell-cadence.conf
+    drop-in). A rendered-units-prune sweep at 2026-12-06 18:20 deleted
+    the timer+service as undeclared, so nothing re-synced the checkout
+    even when safe-pull could run. secrets-vault-sync (declared,
+    hourly) kept committing vault.yml rotations locally — 12 commits —
+    and its git-safe-push could never converge.
+
+fix_applied:
+  - resolved unmerged lesson-qc.yml to HEAD (generated job report; stash@{0} autostash retained for forensics)
+  - committed staged+worktree job outputs (experiments/gold-thb-usd-causality data, stacks/web/public/apps/ha/ssot.ui.ha.yml) as 21eb857c915
+  - merged origin/master (9e6cb4c59ed): zero conflicts — vault.yml took local side correctly because merge-base vault.yml == upstream vault.yml (upstream untouched since divergence; local commits strictly newer)
+  - ran scripts/git-safe-pull.sh: exit 0, rebased 13 local commits onto freshest upstream
+  - restored ~/.config/systemd/user/chaba-repo-sync.{service,timer} on tony-dell (rendered-spec content, marker included), enabled timer; verified service run exit 0 "upstream already in HEAD", next fire +15min via existing cadence drop-in
+  - declared chaba-repo-sync host: tony_dell in ssot.jobs.yml (this commit) so the next rendered-units-prune keeps it
+  - ran scripts/secrets-vault-sync.py on tony-dell: committed fresh idc03 rotating vars and git-safe-push pushed master -> origin attempt 1 — all backlog flushed
+
+verified:
+  - git rev-list --left-right --count HEAD...origin/master => 0 0
+  - git-safe-pull.sh exit 0 (no-op path) and via systemd unit exit 0
+  - secrets-vault-sync -> git-safe-push pushed to origin
+  - systemctl --user list-timers chaba-repo-sync.timer shows NEXT +15min
+
+followups:
+  - other units vanished in the same 18:20 sweep (devin-session-prune, mddb-pre-upgrade-prune, prune-old-docs, device-telemetry-prune, ansible-repo-sync-report, devin-cli-summaries-prune, ansible-repo-sync-recover) — all foreign-pollution units correctly removed EXCEPT devin-session-prune which IS declared for tony_dell and has since been regenerated (timer scheduled Sun 02:30). No action needed.
+  - 3 untracked focus-inbox kanban-sync-failed reports left in the checkout (single-writer rule blocks committing them from exec checkout; harmless — timestamped unique names).
+  - systemic gap: exec checkouts accumulate local commits (vault-sync, job outputs) that only flush when a push-path job runs; consider a declared push/janitor job or safe-pull push-mode for exec checkouts.
