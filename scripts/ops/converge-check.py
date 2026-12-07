@@ -246,6 +246,13 @@ CONVERGES = [
     # (a wrong upstream list 504s all mddb embed traffic).
     ("playbooks/embed-pool-converge.yml", "idc03",
      "embed_pool_apply"),
+    # llm-admission-converge.yml converges llm-admission-shim.service
+    # (unit + env file + drop-in) to ssot.llm-admission.yml
+    # (scripts/llm-admission-render.py). Same .d/ MANUAL_PATTERNS
+    # posture — a wrong listen/upstream pair blackholes a LiteLLM leg,
+    # so drift is detected here and auto-apply stays blocked.
+    ("playbooks/llm-admission-converge.yml", "idc03",
+     "llm_admission_apply"),
     # weaviate-converge.yml converges the weaviate quadlet on idc02
     # (OPS-1892 — was a hand-written podman-run unit). Copy-only +
     # daemon-reload/restart-on-change, same model as
