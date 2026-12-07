@@ -52,10 +52,13 @@ but the landing vehicle is `dispatch/25691207-154925-...`.
   shows the merge commit `0d65b234e64` + docs commit on top of
   `origin/master` — head contains master, so the sweep's `--no-ff` merge
   has merge-base == master tip: zero content conflicts possible.
-- merge-sweep runs on idc03 every ~15min; next pass should merge, run the
-  verified gate (unit exit=0 evidence + dispatch-outcome file + changed
-  files all present), stamp verified, and drain the card per its
-  auto-close rules.
+- merge-sweep runs on idc03 every ~15min and explicitly SKIPS cards whose
+  resolved session is still active (`st == "running" and tid in active`),
+  so the merge happens on the first pass after this session exits —
+  expected, not a stall. It then merges, runs the verified gate (unit
+  exit=0 evidence + this dispatch-outcome file + changed files all
+  present), stamps verified, and drains the card per its auto-close
+  rules.
 - Card comms has the full trail; final state check:
   `curl -s https://idc03.taila0626a.ts.net:10000/cards | python3 -c "..."`
   for column/action.verified.
