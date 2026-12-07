@@ -24,7 +24,10 @@ artifacts:
   - packs/thai-asr-bench/out/asr-results.json
   - packs/thai-asr-bench/out/asr-results.md
 prep: |
-  pip install -q faster-whisper
+  # av>=13 required: faster-whisper's decode_audio passes
+  # metadata_errors to av.open (added in PyAV 13); Colab's preinstalled
+  # av is older — run failed TypeError on 2026-12-07.
+  pip install -q faster-whisper "av>=13"
   python -c "from huggingface_hub import snapshot_download; snapshot_download('Systran/faster-whisper-large-v3'); print('faster-whisper-large-v3 staged')"
 run: |
   import json, os, re, time, unicodedata, yaml
