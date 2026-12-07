@@ -4297,10 +4297,12 @@ def _th_cache_put(h: str, th: str) -> None:
 # quotas are per-model per-project, so a single-model pin dies whenever
 # that bucket caps. Every leg below is free-tier or local — the scoped
 # mddb key has no paid-model access by design (KNB-1076). Local ollama
-# is the always-up floor; OpenRouter :free resets 00:00Z.
+# precedes or-free-nemotron-35: nemotron is a reasoning model (~4k
+# completion tokens on a trivial prompt) and can blow the 12s timeout
+# on long lessons; it stays as the last $0 resort.
 _TH_MODELS = ["gemini-3.5-flash-lite-free", "gemini-3.5-flash-free",
-              "gemini-3.1-pro-free", "or-free-nemotron-35",
-              "ollama-qwen7b"]
+              "gemini-3.1-pro-free", "ollama-qwen7b",
+              "or-free-nemotron-35"]
 
 
 def _gemini_thai(html_text: str) -> str:
