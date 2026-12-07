@@ -1,7 +1,7 @@
 id: board-api-commit-gave-up-silent-write-loss
 title: board-api writes accepted but commit gave up -> silent card-write loss
 column: backlog
-updated: 2026-12-07 18:37
+updated: 2026-12-07 19:29
 brief: '2026-12-07 incident: during morning churn (~10:25-14:00, focus-inbox/lesson-file flood + kanban-commit pressure),
   board-api logged ''commit gave up on <card>.yml after 60 tries — sweep owns it'' for search-flow-converge, data-catalog-shape,
   generated-re-narrow-hand-edited-ssot. Writes returned ok/verified:true to callers but never reached origin — card
@@ -16,3 +16,10 @@ comms:
 - at: 2026-12-07 18:37
   from: tony
   text: card captured via board-api
+- at: 2026-12-07 19:29
+  from: devin
+  text: 'ROOT CAUSE LINK (2026-12-07 19:3x): the commit-storm was downstream of a wedged git-safe-pull on the served
+    checkout — held /tmp/board-api.lock for 4.5h inside card-column-guard.py (~2500 per-card git-show subprocesses,
+    NO overall timeout, starved at weight-50 on saturated CPU). All board writes 503''d at the 25s lock wait; board-api''s
+    commit path gave up after 60 tries -> the silent loss this card covers. Killed the wedged guard 19:28, lock
+    released, writes flowing again. card-column-guard needs'
