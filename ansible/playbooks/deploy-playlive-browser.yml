@@ -185,11 +185,59 @@
       when: lane.colab_t4_connect | default(false) | bool
       register: colab_unit
 
+    # --- gnome-keyring auto-unlock (Chrome os_crypt on XFCE/CRD) ---
+    # CRD sessions never PAM-unlock the login keyring; without this Chrome's
+    # gnome-libsecret backend gets an ephemeral key and cookies die on every
+    # restart. See docs/kb/chrome-linux-oscrypt-keyring.md
+    # The password lives ONLY in ~/.config/secrets/gnome-keyring-unlock.env
+    # (GNOME_KEYRING_PASSWORD=..., chmod 600) — created by hand per host,
+    # never in git/ansible.
+    - name: Install gnome-keyring-secrets-unlock.sh wrapper
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/playlive/gnome-keyring-secrets-unlock.sh"
+        dest: "{{ playlive_bin_dir }}/gnome-keyring-secrets-unlock.sh"
+        mode: "0755"
+
+    - name: Install gnome-keyring-daemon.service unlock drop-in
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/playlive/gnome-keyring-daemon-unlock.conf"
+        dest: "{{ playlive_unit_dir }}/gnome-keyring-daemon.service.d/10-unlock.conf"
+        mode: "0644"
+      register: keyring_dropin
+
+    - name: Install dbus-activation shadow for org.freedesktop.secrets
+      ansible.builtin.template:
+        src: "{{ playbook_dir }}/../files/playlive/org.freedesktop.secrets.service.j2"
+        dest: "{{ ansible_facts.env.HOME }}/.local/share/dbus-1/services/org.freedesktop.secrets.service"
+        mode: "0644"
+
+    - name: Stat gnome-keyring-unlock.env (host-local secret)
+      ansible.builtin.stat:
+        path: "{{ ansible_facts.env.HOME }}/.config/secrets/gnome-keyring-unlock.env"
+      register: keyring_env_stat
+
+    - name: Fail when keyring password file missing (apply)
+      ansible.builtin.fail:
+        msg: >-
+          Missing {{ ansible_facts.env.HOME }}/.config/secrets/gnome-keyring-unlock.env —
+          create it with 'GNOME_KEYRING_PASSWORD=<login-keyring password>' (chmod 600).
+          The keyring password is a per-host secret, never committed.
+      when: playlive_browser_apply | bool and not keyring_env_stat.stat.exists
+
+    - name: Warn when keyring password file missing (check)
+      ansible.builtin.debug:
+        msg: "MISSING gnome-keyring-unlock.env — keyring will stay locked until created"
+      when: not (playlive_browser_apply | bool) and not keyring_env_stat.stat.exists
+
+    - name: Restart gnome-keyring-daemon.service on apply when drop-in changed
+      ansible.builtin.command: systemctl --user try-restart gnome-keyring-daemon.service
+      when: playlive_browser_apply | bool and keyring_dropin is changed
+
     - name: Reload systemd user units
       ansible.builtin.command: systemctl --user daemon-reload
       when: >-
         chrome_unit is changed or daemon_unit is changed or
-        playlive_src is changed or
+        playlive_src is changed or keyring_dropin is changed or
         (colab_unit is defined and colab_unit is changed)
 
     - name: Enable playlive user units

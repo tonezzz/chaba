@@ -62,6 +62,52 @@ Caveat: a manually started `--unlock` daemon is **not** systemd-managed —
 it dies on reboot/logout. Boot-persistent unlock (PAM/CRD session) is a
 separate open item.
 
+## Boot persistence (solved 2026-12-07 — CRD sessions never PAM-unlock)
+
+The machine rebooted overnight; the keyring came back **locked**, Chrome
+ran ~5 h signed-out, and `Restart=on-failure` didn't restart it after a
+clean exit — the whole Colab lane silently died. Fix, all ansible-deployed
+by `deploy-playlive-browser.yml`:
+
+- **`~/.local/bin/gnome-keyring-secrets-unlock.sh`** — wrapper that reads
+  the password from `~/.config/secrets/gnome-keyring-unlock.env`
+  (`GNOME_KEYRING_PASSWORD=`, chmod 600, host-local secret never in git)
+  and `exec`s `gnome-keyring-daemon "$@" --unlock`.
+- **`~/.config/systemd/user/gnome-keyring-daemon.service.d/10-unlock.conf`**
+  — drop-in replacing the vendor `ExecStart` with the wrapper
+  (`%h`/`%t` specifiers keep it host-agnostic). The unit is
+  `WantedBy=graphical-session-pre.target`, so it wins the
+  `org.freedesktop.secrets` name race before the autostart/dbus squatters.
+- **`~/.local/share/dbus-1/services/org.freedesktop.secrets.service`** —
+  shadow of the vendor dbus service file, same wrapper, as a fallback
+  activation path.
+
+Gotchas learned the hard way:
+
+- **`--start` is incompatible with `--unlock`** — the vendor dbus service
+  file uses `--start`; appending `--unlock` makes the daemon exit with
+  "The --start option is incompatible with --unlock". Drop `--start`.
+- A second `gnome-keyring-daemon --unlock` **cannot** unlock a keyring
+  owned by an already-running daemon — it must BE the name owner. Kill
+  squatters (`pkill -f '[g]nome-keyring-daemon.*components=.*secrets'`)
+  then start `gnome-keyring-daemon.service` so the drop-in path wins.
+- The session bus runs `dbus-daemon --systemd-activation` — user-level
+  `~/.local/share/dbus-1/services/` shadowing may be ignored; the systemd
+  drop-in is the reliable path.
+- `playlive-chrome.service` uses `Restart=always` (not on-failure) —
+  Chrome exiting 0 (window closed, session teardown) must not kill the
+  lane.
+
+Verify after boot:
+
+```bash
+busctl --user call org.freedesktop.secrets \
+  /org/freedesktop/secrets/collection/login \
+  org.freedesktop.DBus.Properties Get ss \
+  org.freedesktop.Secret.Collection Locked   # -> v b false
+pgrep -af gnome-keyring-daemon               # -> ... --unlock in argv
+```
+
 ## Diagnostics that saved time
 
 - Cookie crypto version = first 3 bytes of `encrypted_value` in
