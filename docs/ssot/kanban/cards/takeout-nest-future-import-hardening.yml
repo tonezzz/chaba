@@ -1,7 +1,7 @@
 id: takeout-nest-future-import-hardening
 title: Takeout-nest future-import hardening — stage-packs, catalog, dedup, durable workers
 column: review
-updated: 2026-12-07 18:45
+updated: 2026-12-07 18:49
 brief: 'Make the takeout-nest pipeline repeatable for future Google Photos Takeout exports: auto-stage packs for
   new zips, build the SQLite catalog as dedup ledger, add hash-skip to extraction, and declare permanent nest workers
   in SSOT.'
@@ -212,9 +212,12 @@ comms:
 - at: 2026-12-07 18:45
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-07 18:49
+  from: chaba
+  text: 'answer-sweep: ''queue'' deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
 action:
   type: dispatch
-  status: done
+  status: failed
   lane: paid_frontier
   lane_source: kw
   repo: chaba
@@ -228,6 +231,7 @@ action:
   result: 'exit=0 25691207-154925-follow-up-to-ops-1732-process-/transcript.json | devin-task-25691207-154925-follow-up-to-ops-1732-process-.service:
     Consumed 1min 5.978s CPU time over 33min 54.986s wall clock time, 1.9G memory peak, 667.4M memory swap peak.'
   runner: tony-dell
+  last_failure: attempt cap reached (2/2) — /action do=retry re-arms it
 claim:
   since: 2026-12-07 15:48
 review_kind: verify
