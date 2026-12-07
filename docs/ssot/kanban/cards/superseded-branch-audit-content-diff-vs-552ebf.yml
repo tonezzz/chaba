@@ -1,7 +1,7 @@
 id: superseded-branch-audit-content-diff-vs-552ebf
 title: superseded-branch audit — content-diff vs master, not just rev-count (dispatch-merged-branch-prune gap)
-column: doing
-updated: 2026-12-07 16:05
+column: review
+updated: 2026-12-07 16:24
 priority: low
 tags:
 - git
@@ -32,7 +32,7 @@ spec: 'SUPERSEDED-BRANCH AUDIT — close the gap in dispatch-merged-branch-prune
   paths handled; weekly cadence alongside dispatch-merged-branch-prune.'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
@@ -45,10 +45,12 @@ action:
     repo_repaired: 2026-12-07 13:21
     merge_err: 2026-12-07 14:22
     session_gone: 2026-12-07 15:49
-  result: 'exit=0 /devin-dispatch/tasks/20261205-142932-superseded-branch-audit-close-/transcript.json | devin-task-20261205-142932-superseded-branch-audit-close-.service:
-    Consumed 12min 29.540s CPU time over 25min 2.053s wall clock time, 593.9M memory peak.'
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261207-155044-superseded-branch-audit-close-/transcript.json
+    | devin-task-20261207-155044-superseded-branch-audit-close-.service: Consumed 11min 30.204s CPU time, 1.0G memory
+    peak, 0B memory swap peak.'
   repo: chaba
   runner: con01
+  verified: false
 comms:
 - at: 2026-12-05 13:29
   from: chaba
@@ -205,6 +207,22 @@ comms:
     pytest pass, render-jobs --check OK on all 7 hosts, live smoke audit on con01 wrote latest.{json,md} with class/superseded_by
     evidence. Commits 976e7a35a8a + 08ea36b3e99 + outcome doc on dispatch/20261207-155044-superseded-branch-audit-close-.
     Phase 2 auto-remove still needs'
+- at: 2026-12-07 16:24
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261207-155044-superseded-branch-audit-close-/transcript.json
+    | devin-task-'
+- at: 2026-12-07 16:24
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-07 16:24
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 16:24
+  from: chaba
+  text: pushed dispatch/20261207-155044-superseded-branch-audit-close- to origin
+- at: 2026-12-07 16:24
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
 ref: AUD-1806
 claim:
   since: 2026-12-07 15:48
