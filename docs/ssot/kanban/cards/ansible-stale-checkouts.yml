@@ -629,6 +629,10 @@ comms:
   from: devin
   text: 'raised request tony-macbook-chaba-exec-checkout-is-stal-99f3c1: tony-macbook chaba exec checkout is stale/dirty
     (dirty; behind=19, ahead=0, dirty=4). How should it be brought current? '
+- at: 2026-12-08 06:31
+  from: devin
+  text: 'raised request tony-omen-chaba-exec-checkout-is-stale-d-313fdd: tony-omen chaba exec checkout is stale/dirty
+    (dirty; behind=19, ahead=0, dirty=85). How should it be brought current? No'
 requests:
 - id: idc02-chaba-exec-checkout-is-stale-dirty-02eca1
   ask: idc02 chaba exec checkout is stale/dirty (dirty; behind=29, ahead=0, dirty=18). How should it be brought
@@ -1613,6 +1617,20 @@ requests:
     (recommended, reversible)
 - id: tony-macbook-chaba-exec-checkout-is-stal-99f3c1
   ask: tony-macbook chaba exec checkout is stale/dirty (dirty; behind=19, ahead=0, dirty=4). How should it be brought
+    current? No work will be destroyed.
+  status: open
+  at: 2026-12-08 06:31
+  from: devin
+  options:
+  - stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner (recommended,
+    reversible)
+  - commit-wip — commit dirty work on a branch, then bring checkout current; preserves work in history
+  - leave — accept stale checkout on this host for now; exclude from stale audit until resolved
+  - abandon — discard dirty work and hard-reset to origin/master (destructive, explicit approval required)
+  suggested: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
+    (recommended, reversible)
+- id: tony-omen-chaba-exec-checkout-is-stale-d-313fdd
+  ask: tony-omen chaba exec checkout is stale/dirty (dirty; behind=19, ahead=0, dirty=85). How should it be brought
     current? No work will be destroyed.
   status: open
   at: 2026-12-08 06:31
