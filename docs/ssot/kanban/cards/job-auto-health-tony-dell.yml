@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-08 00:23
+updated: 2026-12-08 02:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -117,3 +117,19 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: tony-dell-monitor — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-tony_dell-tony-dell-monitor-rec-e2
+- at: 2026-12-08 02:23
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on tony_dell (12 job(s)):
+
+    - aihub-credit-usage-sweep: consecutive-failures:7 (consec=7, failing since 2026-12-06)
+
+    - chaba-fleet-status: units-missing:chaba-fleet-status.service,chaba-fleet-status.timer (consec=0, failing since
+    2026-12-07)
+
+    - chrome-sw-cache-gc: units-missing:chrome-sw-cache-gc.service,chrome-sw-cache-gc.timer (consec=0, failing since
+    2026-12-07)
+
+    - cms-h3-publish: timer-no-next-elapse (consec=0, failing since 2026-12-07)
+
+    - devnest-capacity-'
+  req: jhs-tony_dell-summary-2026-12-08
