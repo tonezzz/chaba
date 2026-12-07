@@ -19,7 +19,14 @@ Emits, under --out-dir (default docs/ssot/generated/tool-surfaces/):
       declarations (rows whose source is realtime_provider.py). Full
       JSON schemas stay at the decl source (registry is not a schema
       mirror); the stub carries name/policy/secondary/guest_scoped/sig
-      so drift CI and phase-4 adoption have a baseline.
+      so drift CI and phase-4 adoption have a baseline. Rows carrying a
+      `channels:` restriction emit it on the stub.
+  ada-voice/channel-decls.yml — per-session-channel declaration subsets
+      (card nesttools-channel-aware-decls): channel -> sorted exposed
+      decl names (builtin decl names + tools.d manifest keys share this
+      namespace). realtime_provider unions the complement into its
+      env-derived excluded set; ADA_INCLUDED_TOOLS/ADA_EXCLUDED_TOOLS
+      stay the operator override.
   ada-ocb/opencode.mcp.json         — the opencode.json `mcp` block for
       the ada-ocb lane, from provider rows carrying an `opencode:`
       mapping (currently just mcp.ada_control).
@@ -92,6 +99,11 @@ JSON_MARKER = "ssot.tools.yml — do not edit"
 
 POLICY_RANK = {"read": 0, "confirmed": 1, "owner_only": 2, "mixed": 1}
 
+# Session channels a tool decl can be scoped to (ssot.tools.yml
+# vocab.channels; realtime_provider self.channel values — None/'voice'
+# is the full-duplex Live audio lane).
+CHANNELS = ("voice", "telegram", "line", "web")
+
 
 # ---------------------------------------------------------------- registry
 
@@ -122,6 +134,21 @@ def lane_surface(row: dict[str, Any], lane: str) -> str | None:
 
 def is_tools_d_row(row: dict[str, Any]) -> bool:
     return "tools.d/" in str(row.get("source") or "")
+
+
+def row_channels(row: dict[str, Any]) -> list[str]:
+    """Session channels the row's decl may load on — absent `channels:`
+    means every channel (registry vocab.channels)."""
+    chans = row.get("channels")
+    if chans is None:
+        return list(CHANNELS)
+    out = [str(c).strip().lower() for c in chans]
+    bad = [c for c in out if c not in CHANNELS]
+    if bad:
+        raise ValueError(
+            f"{row.get('name')}: unknown channels {bad} "
+            f"(vocab: {', '.join(CHANNELS)})")
+    return out
 
 
 def manifest_module(row: dict[str, Any]) -> str:
@@ -205,8 +232,34 @@ def ada_decl_rows(reg: dict[str, Any]) -> list[dict[str, Any]]:
             "sig": row.get("sig"),
             "req": row.get("req"),
             "source": row.get("source"),
+            "channels": row.get("channels"),
         })
     return sorted(out, key=lambda d: d["name"])
+
+
+def ada_channel_decls(reg: dict[str, Any]) -> dict[str, list[str]]:
+    """channel -> sorted exposed decl names served on that channel.
+
+    Names are the DECLARED surface names — builtin decl names and tools.d
+    manifest keys share one namespace (that is what realtime_provider's
+    `excluded` set matches on). A row restricted by `channels:` drops out
+    of the channels it does not list; absent `channels:` serves all.
+    """
+    out: dict[str, set[str]] = {c: set() for c in CHANNELS}
+    for row in reg.get("tools", []):
+        if row.get("kind") != "tool" or row.get("status") == "disabled":
+            continue
+        agents = set(row.get("agents") or [])
+        if not agents & {"ada-voice", "ada-dev", "ada-voice-guest"}:
+            continue
+        surf = (lane_surface(row, "ada-voice")
+                or lane_surface(row, "ada-dev")
+                or lane_surface(row, "ada-voice-guest"))
+        if not surf:
+            continue
+        for ch in row_channels(row):
+            out[ch].add(surf)
+    return {c: sorted(names) for c, names in out.items()}
 
 
 def ocb_tool_rows(reg: dict[str, Any]) -> list[dict[str, Any]]:
@@ -412,8 +465,29 @@ def emit_all(reg: dict[str, Any], mcp: dict[str, Any], host: str,
             dlines.append(f"  sig: {d['sig']}")
         if d.get("req"):
             dlines.append(f"  req: {d['req']}")
+        if d.get("channels"):
+            dlines.append("  channels:")
+            dlines += [f"  - {c}" for c in d["channels"]]
     files["ada-voice/realtime_provider.decls.yml"] = (
         "\n".join(dlines) + "\n", "yaml")
+
+    chan = ada_channel_decls(reg)
+    clines = [MARKER,
+              "# per-session-channel declaration subsets — the names a",
+              "# channel's session may declare (builtin decls + tools.d",
+              "# manifest keys; voice-only rows drop out of text",
+              "# channels). realtime_provider unions the complement into",
+              "# its env-derived excluded set on top of",
+              "# ADA_EXCLUDED_TOOLS/ADA_INCLUDED_TOOLS (env stays the",
+              "# operator override). Registry rows carry `channels:`;",
+              "# absent means every channel. Card",
+              "# nesttools-channel-aware-decls.",
+              "decls:"]
+    for c in CHANNELS:
+        clines.append(f"  {c}:")
+        clines += [f"  - {n}" for n in chan[c]]
+    files["ada-voice/channel-decls.yml"] = (
+        "\n".join(clines) + "\n", "yaml")
 
     ocp = opencode_mcp_block(reg)
     files["ada-ocb/opencode.mcp.json"] = (

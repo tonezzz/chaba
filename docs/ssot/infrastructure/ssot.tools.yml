@@ -65,6 +65,22 @@ vocab:
       (mcp_config.json) and ada-ocb (ada_mcp.py) surfaces above, so it carries no rows of its own by design
       (confirmed 2026-12-06 — do not invent devnest tool rows)
     future: reserved — new agents inherit this registry via the generators in docs/kb/agent-tool-federation.md
+  channels:
+    voice: full-duplex Gemini Live audio session (PWA /ws, no ?channel=) — the default surface when a row omits `channels`
+    telegram: tg_relay text lane (?channel=telegram|tg)
+    line: line_relay text lane (?channel=line)
+    web: boards webchat text lane (?channel=web)
+    note: >-
+      Session-channel axis (card nesttools-channel-aware-decls, Tony
+      direction 2026-12-07): a row's `channels` lists the session channels
+      whose decl set may include it; absent = every channel. Text
+      channels have no mic/speaker/avatar path, so audio- or
+      avatar-bound tools stay voice-only and text lanes stop paying their
+      decl tokens. Orthogonal to `agents` (which names lanes) and to
+      secondary/guest scoping. realtime_provider applies the per-channel
+      exclusion on top of ADA_EXCLUDED_TOOLS/ADA_INCLUDED_TOOLS (env stays
+      the operator override); generated map lives at
+      docs/ssot/generated/tool-surfaces/ada-voice/channel-decls.yml.
   backends:
     board-api: https://idc03.taila0626a.ts.net:10000 (also /apps/board-api via tony-dell Caddy) — unified mutation door
     mddb: idc03 :11023 memory / :11027 cms / :9000 mcp — per collection
@@ -204,6 +220,8 @@ tools:
   sig: action,feature,enabled
   policy: read
   secondary: true
+  channels:
+  - voice
   timeout_s: 5
   backend: local:~/.config/ada/voice-fx.json
   transport: native-decl
@@ -259,6 +277,8 @@ tools:
     ada-voice: speaker_profiles
     ada-dev: speaker_profiles
   source: ada-voice:backend/tools.d/speaker_profiles.py
+  notes: stays on all channels (2026-12-07 channel pass) — match/re-enroll
+    need session voice but list/remove/alias/rename are text-safe admin
 - name: market.quote
   kind: tool
   sig: kind,currency
@@ -385,6 +405,8 @@ tools:
     ada-voice: percussion
     ada-dev: percussion
   source: ada-voice:backend/tools.d/percussion.py
+  notes: stays on all channels (2026-12-07 channel pass) — drives the
+    sonify page's own audio surface, not the session voice path
 - name: web.screenshot
   kind: tool
   sig: url,full_page,slug
@@ -874,6 +896,8 @@ tools:
   req: expression
   policy: read
   secondary: true
+  channels:
+  - voice
   backend: 'local: UI expression state'
   transport: native-decl
   agents:
@@ -1303,7 +1327,9 @@ tools:
     provider voice layer (_CONFIRM_GATED_TOOLS) — /api/tools/call has no
     speaker session so who='speaker' calls return a handled 'speaker
     identification is not active' error (ungated reach, no mutation), and
-    who='guest' is ungated by design."
+    who='guest' is ungated by design. Stays on all channels (2026-12-07
+    channel pass) — who='speaker' needs session audio but who='guest'
+    name-binding works on text lanes."
 - name: cal.read
   kind: tool
   sig: action,day,days,query,calendar
