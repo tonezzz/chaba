@@ -1,7 +1,7 @@
 id: litellm-cache-prod-enable
 title: Enable LiteLLM response cache on classify+summary aliases (staged)
-column: doing
-updated: 2026-12-07 15:20
+column: review
+updated: 2026-12-07 15:30
 brief: 'SYS-2058 proved the cache works: cache-pilot alias live on idc02 litellm, replay hit = 0.001s vs 14-59s
   misses, gate forces caching:false on non-pilot models, TTL 300s local. ssot.llm-gateway.yml response_cache section
   has the staged enable order: classify + summary FIRST (idempotent batch lanes), then evaluate chat-local; NEVER
@@ -116,9 +116,15 @@ comms:
   from: chaba
   text: 'merge-sweep: no session/worktree found for devin-task-25691207-142049-precondition-read-sys-2058-out on
     tony-dell — if the work was never pushed it may be gone'
+- at: 2026-12-07 15:30
+  from: tony-dell
+  text: 'finished (ok): exit=0 1207-142049-precondition-read-sys-2058-out/transcript.json | devin-task-25691207-142049-precondition-read-sys-205'
+- at: 2026-12-07 15:30
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-high
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: repo_fix
   executor: devin
   attempts: 1
@@ -128,5 +134,9 @@ action:
   sweep:
     stale_running: 2026-12-07 15:20
     session_gone: 2026-12-07 15:20
+  result: 'exit=0 1207-142049-precondition-read-sys-2058-out/transcript.json | devin-task-25691207-142049-precondition-read-sys-2058-out.service:
+    Consumed 1min 35.130s CPU time over 30min 31.605s wall clock time, 1007.2M memory peak, 685.1M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-07 14:20
+review_kind: verify
