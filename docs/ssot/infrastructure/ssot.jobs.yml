@@ -1479,19 +1479,122 @@ jobs:
     untouched. On-demand deep clean: systemctl --user start devin-session-prune.service
     or ansible-playbook ansible/playbooks/devin-session-prune-now.yml.'
 - id: devin-cleanup
-  name: Devin sessions DB cleanup (weekly, skips while Devin runs)
+  name: Devin sessions DB cleanup (weekly; deletes run while Devin is up)
   host: tony_dell
   dispatch: systemd
   emit_run: true
   on_calendar: Sun *-*-* 03:30:00
   persistent: true
   timeout: 30m
-  condition_path: '!/home/tony/.config/Devin/code.lock'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/devin-cleanup.py
   note: 'Added 2026-12-06 (OPS-2013 part C) — dell parity with tony_omen.
     devin-cleanup.sh already installed on dell (prunes ALL sessions >7d +
     vacuum, gated on the desktop code.lock). 03:30 sits between
-    devin-session-prune 02:30 and devin-dispatch-prune 05:30.'
+    devin-session-prune 02:30 and devin-dispatch-prune 05:30.
+    2026-12-07 (card devin-sessions-db-prune): condition_path on code.lock
+    REMOVED — devin-desktop runs ~24/7 so the gate made this job dead code
+    fleet-wide (it never once completed a delete pass). Deletes are ordinary
+    WAL transactions, safe under a live desktop; the script''s VACUUM is now
+    best-effort (skips when the db is busy — devin-vacuum-idle owns
+    compaction). Chunked deletes (25 sessions/commit) also fix the
+    2026-12-06 SIGTERM mid-run (3.7G peak) — a timeout kill now resumes
+    next week instead of rolling back everything.'
+- id: devin-vacuum-idle
+  name: Devin sessions.db idle-window vacuum (patient waiter)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 00,06,12,18:10:00'
+  persistent: true
+  timeout: 8h
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-prune.py --vacuum-only --vacuum-wait 19800
+  note: 'Added 2026-12-07 (card devin-sessions-db-prune, AUD-1944 #5). Fires
+    4x/day; each run waits up to 5.5h for two consecutive clear checks (no
+    devin-desktop/devin acp process AND no fuser on sessions.db), then runs
+    vacuum-devin-db.sh (consistent .backup -> VACUUM -> integrity_check ->
+    backup rotation). Replaces the never-firing 90s vacuum attempt inside
+    the weekly session-prune — every weekly run logged "vacuum: skipped
+    (devin/db still open)". Windows cover ~22h/day in 5.5h stretches; any
+    idle gap inside a window triggers the vacuum. 2026-12-07 census:
+    tony_dell sessions.db 5.7G with 4.2G freelist — one successful vacuum
+    reclaims most of it.'
+- id: devin-vacuum-idle
+  name: Devin sessions.db idle-window vacuum (patient waiter)
+  host: macbook
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 00,06,12,18:10:00'
+  persistent: true
+  timeout: 8h
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-prune.py --vacuum-only --vacuum-wait 19800
+  note: 'Added 2026-12-07 (card devin-sessions-db-prune, AUD-1944 #5) — see
+    tony_dell entry. NOTE: session-prune.py''s clear-check uses fuser, which
+    macOS lacks — the pgrep devin-desktop/devin-acp probe is the real gate
+    there (a stray non-devin reader could slip the fuser half, but
+    vacuum-devin-db.sh re-checks pgrep and sqlite itself refuses a locked
+    vacuum). macbook sessions.db auto_vacuum=FULL, so the weekly
+    devin-cleanup deletes reclaim space without needing this vacuum — this
+    job is the belt-and-suspenders compactor for whatever freelist remains.
+    fuser-missing caveat: verify first live run on macbook.'
+- id: devin-vacuum-idle
+  name: Devin sessions.db idle-window vacuum (patient waiter)
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 00,06,12,18:10:00'
+  persistent: true
+  timeout: 8h
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-prune.py --vacuum-only --vacuum-wait 19800
+  note: 'Added 2026-12-07 (card devin-sessions-db-prune, AUD-1944 #5) — see
+    tony_dell entry. Omen had the same starvation (5.8G db, every weekly
+    vacuum skipped while devin ran).'
+- id: devin-session-prune
+  name: Devin Dispatch Session Prune
+  host: macbook
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Sun *-*-* 03:00:00
+  persistent: true
+  timeout: 30m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-prune.py --days 14
+  note: 'Codified 2026-12-07 (card devin-sessions-db-prune) — was a
+    hand-installed timer live on macbook but absent from jobs.yml (drift).
+    Spec mirrors the live unit. dispatch-era sessions only; interactive
+    untouched; guarded vacuum after two clear checks (the patient
+    devin-vacuum-idle job owns real compaction).'
+- id: devin-session-hide
+  name: Devin Dispatch Session Hide
+  host: macbook
+  dispatch: systemd
+  emit_run: true
+  on_calendar: hourly
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-prune.py --hide-finished
+  note: 'Added 2026-12-07 — hourly UI hygiene parity with tony_dell/tony_omen:
+    marks FINISHED dispatch-era sessions hidden=1 (no deletes, no vacuum).
+    macbook runs dispatch tasks (devin-dispatch-watch.timer is live) but
+    lacked this job, so finished dispatch sessions stayed visible in the
+    session list until the weekly prune.'
+- id: devin-cleanup
+  name: Devin sessions DB cleanup (weekly; deletes run while Devin is up)
+  host: macbook
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Sun *-*-* 04:00:00
+  persistent: true
+  timeout: 2h
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/devin-cleanup.py
+  note: 'Codified 2026-12-07 (card devin-sessions-db-prune) — replaces the
+    hand-installed unit that execd ~/.local/bin/prune-devin-sessions.sh 7.
+    That script was doubly dead on macOS: it needs GNU sqlite3+fuser+stat
+    (none exist on macOS — exits "sqlite3 is not installed") and its
+    ConditionPathExists=!code.lock skipped it anyway since devin-desktop
+    runs ~24/7. devin-cleanup.py is pure-python sqlite3 — works on macOS;
+    deletes are WAL-safe under a live desktop; VACUUM is best-effort.
+    macbook sessions.db has auto_vacuum=FULL so the >7d deletes reclaim
+    file space without an explicit vacuum. timeout 2h: first run deletes
+    ~5.5G of >7d message_nodes (449k rows measured 2026-12-07).'
 - id: backlog-spec-enrich
   name: Backlog spec enrichment (thin cards -> drafted spec | owner ask)
   host: idc03
@@ -5835,16 +5938,19 @@ jobs:
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/render-report-feed.py --output /tmp/chaba-report.json --host tony-dell
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
 - id: devin-cleanup
-  name: Devin sessions DB cleanup (weekly, skips while Devin runs)
+  name: Devin sessions DB cleanup (weekly; deletes run while Devin is up)
   host: tony_omen
   dispatch: systemd
   emit_run: true
   on_calendar: 'Sun *-*-* 04:00:00'
   persistent: true
   timeout: infinity
-  condition_path: '!/home/tony/.config/Devin/code.lock'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/devin-cleanup.py
-  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).
+    2026-12-07 (card devin-sessions-db-prune): condition_path on code.lock
+    REMOVED — same dead-gate fix as tony_dell; deletes are WAL-safe under a
+    live desktop, VACUUM is best-effort (devin-vacuum-idle owns compaction),
+    deletes are chunked so a timeout kill resumes next run.'
 - id: focus-dispatcher
   name: Focus dispatcher for chaba (every 30min)
   host: tony_omen

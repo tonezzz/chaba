@@ -16,6 +16,8 @@
 #   * the sessions.db VACUUM is double-gated: fuser must show no process
 #     holds the db AND post-cleanup headroom must exceed db size +
 #     disk_devin_vacuum_headroom_gib (VACUUM needs ~1x db temp space);
+#     a consistent sqlite-backup copy is written to sessions.db.pre-vacuum
+#     immediately before VACUUM (added 2026-12-07 — live-db safety);
 #   * thresholds come from docs/ssot/infrastructure/ssot.audit.hosts.yml
 #     (max_root_disk_percent, default 90) plus the 15 GiB absolute floor
 #     shared with the mddb-backup guard;
@@ -272,11 +274,13 @@
         - disk_df_after is defined
         - not (disk_df_after.skipped | default(false))
 
-    - name: VACUUM devin sessions.db (idle + headroom gated)
+    - name: VACUUM devin sessions.db (idle + headroom gated, backup first)
       ansible.builtin.command: >-
-        timeout 900 python3 -c "import sqlite3,sys;
-        p=sys.argv[1]; c=sqlite3.connect(p);
+        timeout 1800 python3 -c "import sqlite3,sys;
+        p=sys.argv[1]; c=sqlite3.connect(p, timeout=120);
+        c.execute('PRAGMA busy_timeout=120000');
         c.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+        b=sqlite3.connect(p+'.pre-vacuum'); c.backup(b); b.close();
         c.execute('VACUUM'); c.close()"
         "{{ ansible_env.HOME }}/{{ disk_devin_db_rel }}"
       register: disk_vacuum

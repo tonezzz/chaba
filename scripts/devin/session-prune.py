@@ -32,7 +32,14 @@ via scripts/lib/report.py so the cleanup is auditable.
 
 Usage:
   session-prune.py [--days N] [--dry-run] [--db PATH] [--tasks-dir DIR]
-                   [--no-vacuum] [--vacuum-wait SECONDS] [--json]
+                   [--no-vacuum] [--vacuum-wait SECONDS] [--vacuum-only]
+                   [--json]
+
+--vacuum-only skips all session classification/deletes (and the expensive
+quick_check snapshot) and only runs the guarded vacuum — the idle-window
+waiter used by the devin-vacuum-idle jobs. Pair with a large
+--vacuum-wait (e.g. 19800) so a daily timer can patiently wait out busy
+windows; the wait loop is two pgrep+fuser probes every 15s.
 """
 from __future__ import annotations
 
@@ -500,6 +507,9 @@ def main() -> int:
     ap.add_argument("--vacuum-wait", type=int, default=90,
                     help="max seconds to wait for two clear checks before skipping vacuum")
     ap.add_argument("--vacuum-script", type=Path, default=None)
+    ap.add_argument("--vacuum-only", action="store_true",
+                    help="skip deletes/quick_check; only wait for an idle "
+                         "window and run the guarded vacuum")
     ap.add_argument("--skip-check", action="store_true",
                     help="bypass the pre-prune quick_check (not recommended)")
     ap.add_argument("--json", action="store_true")
@@ -509,6 +519,27 @@ def main() -> int:
     if not db.is_file():
         print(f"error: {db} not found", file=sys.stderr)
         return 2
+
+    if args.vacuum_only:
+        if args.dry_run:
+            print(f"dry-run: would wait up to {args.vacuum_wait}s for an "
+                  "idle window, then run the guarded vacuum")
+            return 0
+        v = guarded_vacuum(db, args.vacuum_wait,
+                           args.vacuum_script or find_vacuum())
+        result = {"vacuum_only": True, "vacuum": v}
+        if db == DEFAULT_DB:
+            append_timeline(
+                NODE, LAYER,
+                "error" if v.get("ran") and v.get("rc") != 0 else "ok",
+                "vacuum-only: " + ("ran" if v.get("ran") else "skipped")
+                + (f" rc={v.get('rc')}" if v.get("rc") is not None else "")
+                + (f" ({v.get('reason')})" if v.get("reason") else ""))
+        if args.json:
+            print(json.dumps(result, indent=2, default=str))
+        else:
+            print("vacuum-only: " + json.dumps(v, default=str))
+        return 1 if v.get("ran") and v.get("rc") != 0 else 0
 
     if args.hide_finished:
         res = hide_finished(db, args.tasks_dir.expanduser(), args.dry_run)
