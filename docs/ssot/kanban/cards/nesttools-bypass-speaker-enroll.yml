@@ -1,7 +1,7 @@
 id: nesttools-bypass-speaker-enroll
 title: 'Policy bypass: speaker.enroll ungated on ada-dev, ada-voice'
 column: doing
-updated: 2026-12-07 14:16
+updated: 2026-12-07 14:18
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error err=; ada-dev: status=error err=. Auto-filed by scripts/nesttools/parity-scorecard.py --auto-card.
   Reconcile: tighten the lane gate or relabel the registry row.'
@@ -65,6 +65,11 @@ comms:
     primer injected 8 lesson(s): verify_contains/v; 12 tests/board failures on this host are environmental, not
     code: missing genera; The chaba merge-gate pytest set (REPO_TESTS) did not include test_answer_sweep.p; The
     unit-resurrection source for "disabled but restarted" ser'
+- at: 2026-12-07 14:18
+  from: devin
+  text: 'investigating: catalog row speaker.enroll policy=confirmed but REST /api/tools/call has no speaker session
+    so the provider-layer confirm gate never engages — probe returns handled error = bypass-class. Reconciling via
+    registry relabel (mixed) per card brief option B; tightening would need an ada-voice change outside chaba scope.'
 spec: Ensure that the `speaker.enroll` policy is ungated on the `ada-dev` and `ada-voice` environments. Deploy the
   necessary changes to the `chaba` repository on the `tony-omen` host. Verify that the policy bypass is active by
   checking the `chaba` board for the updated card status and confirming that the `speaker.enroll` policy is no longer
