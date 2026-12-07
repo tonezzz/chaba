@@ -95,7 +95,8 @@
 # Env:    SAFE_PULL_UPSTREAM          upstream ref (default: @{upstream}
 #                                     or origin/master)
 #         SAFE_PULL_GENERATED_RE      regex of upstream-wins paths
-#                                     (default: ^docs/ssot/)
+#                                     (default: producer-owned paths
+#                                     under docs/ssot/ — see GENERATED_RE)
 #         SAFE_PULL_AUTOSTASH_GC_DAYS drop autostash entries older than
 #                                     N days (default 7; 0 disables GC)
 #         SAFE_PULL_STASH_ARCHIVE     patch archive dir for dropped
@@ -199,7 +200,19 @@ for _st in rebase-merge rebase-apply; do
       && echo "git-safe-pull: cleared phantom $_st state -> ${_st}.phantom-$TS" >&2
   fi
 done
-GENERATED_RE="${SAFE_PULL_GENERATED_RE:-^docs/ssot/|^reports/SSOT_OPTIMIZATION_WARNINGS\.json$|^stacks/web/public/apps/ha/ssot\.ui\.ha\.yml$}"
+# Upstream-wins set = PRODUCER-OWNED paths only (OPS-2018, 2026-12-07).
+# The old ^docs/ssot/ blanket silently dropped hand-edited SSOT source
+# on rebase races — it ate the data-census manifest entry (OPS-1989)
+# and job entries before jobs-union existed. Hand-edited files
+# (ssot.*.yml, infrastructure/, apps/, decisions/, *.md rules) now get
+# normal merge semantics: a same-file-both-sides race is a VISIBLE
+# conflict (merge fallback aborts, .local-conflict-* preserved,
+# reconcile flags the alert card) instead of silent loss. Low churn on
+# those files makes stalls rare; jobs-union/card-union drivers cover
+# the two hot append-mostly YAMLs. kanban/cards/ stays upstream-wins
+# as last-resort pressure valve behind the card-union driver — a
+# pathological card conflict must not stall every checkout's pull.
+GENERATED_RE="${SAFE_PULL_GENERATED_RE:-^docs/ssot/generated/|^docs/ssot/jobs/|^docs/ssot/focus-inbox/|^docs/ssot/kanban/cards/|^reports/SSOT_OPTIMIZATION_WARNINGS\.json$|^stacks/web/public/apps/ha/ssot\.ui\.ha\.yml$}"
 GC_DAYS="${SAFE_PULL_AUTOSTASH_GC_DAYS:-7}"
 ARCHIVE_DIR="${SAFE_PULL_STASH_ARCHIVE:-$HOME/.local/share/chaba-stash-archive}"
 

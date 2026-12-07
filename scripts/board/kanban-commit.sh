@@ -36,11 +36,12 @@
 set -uo pipefail
 REPO="${KANBAN_REPO:-$HOME/CascadeProjects/chaba-tony-dell}"
 # Kept in sync with git-safe-pull.sh's default GENERATED_RE plus the
-# board statics path: the writer checkout also has non-kanban producers
-# (dev-system assess, host-roles writers) whose files collide on every
-# autostash pop — a narrow kanban-only regex left those "for manual
-# merge" and wedged the tree + spammed the ops-guard card each cycle.
-GENERATED_RE='^(docs/ssot/|reports/SSOT_OPTIMIZATION_WARNINGS\.json$|stacks/web/public/apps/board/|docs/reports/education-maintenance/|docs/reports/lesson-audit/)'
+# writer checkout's own producer paths (board statics, education/lesson
+# report dirs). Narrowed 2026-12-07 (OPS-2018): the ^docs/ssot/ blanket
+# upstream-wins'd hand-edited SSOT source on pull races — silent local
+# loss (data-census manifest, job entries). Producer-owned paths only
+# now; hand-edited files surface as visible conflicts instead.
+GENERATED_RE='^(docs/ssot/generated/|docs/ssot/jobs/|docs/ssot/focus-inbox/|docs/ssot/kanban/cards/|reports/SSOT_OPTIMIZATION_WARNINGS\.json$|stacks/web/public/apps/board/|docs/reports/education-maintenance/|docs/reports/lesson-audit/)'
 # Auto-writer ownership boundary (incidents 4af10b4c5c and 56aac6476c):
 # this sweep owns GENERATED board state only. It must never commit code or
 # the hand-maintained SSOT prose — both used to ride in from a stale writer
