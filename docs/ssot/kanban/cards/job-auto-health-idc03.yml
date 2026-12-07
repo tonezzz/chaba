@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-07 16:25
+updated: 2026-12-07 17:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -963,5 +963,30 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: merge-sweep — was failing (consecutive-failures:6), now green.'
   req: jhs-idc03-merge-sweep-rec-e3
+- at: 2026-12-07 17:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: board-janitor (Board Janitor Tick (runs all kanban sweeps)) —
+    consecutive-failures:5 — journal: 94 attempt(s), 33 success(es), consec-fail=5 — last error: ''Failed with result
+    ''timeout'''''
+  req: jhs-idc03-board-janitor-new-e4
+- at: 2026-12-07 17:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-board-render (Kanban board render sweep (60s — catches edits
+    not made via the API)) — timer-no-next-elapse — journal: 1395 attempt(s), 1395 success(es), consec-fail=0'
+  req: jhs-idc03-chaba-board-render-new-e1
+- at: 2026-12-07 17:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: merge-sweep (Kanban merge-sweep (every ~15min — fetch dispatch
+    branches off runners that cannot reach GitHub)) — consecutive-failures:6 — journal: 94 attempt(s), 53 success(es),
+    consec-fail=6 — last error: ''Failed with result ''timeout'''''
+  req: jhs-idc03-merge-sweep-new-e3
+- at: 2026-12-07 17:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: embed-lane-news — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-embed-lane-news-rec-e6
+- at: 2026-12-07 17:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: kanban-dispatch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-kanban-dispatch-rec-e1
 action:
   status: done
