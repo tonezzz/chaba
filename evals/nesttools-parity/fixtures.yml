@@ -74,6 +74,34 @@
 bench_card: nesttools-parity-bench
 probe_card: nesttools-parity-probe-target-throwaway-0340b3
 
+# Accepted coverage gaps (card nesttools-parity-registry-drift, 2026-12-06).
+# The scorecard still lists matching gaps in the report but flags them
+# accepted:true with the reason — "uncarded" gaps are those without an
+# entry here. Match on kind + lane + row (row may be a canonical name or
+# a live surface name depending on gap kind).
+# accepted_gaps:
+#   - {kind: declared_not_live, lane: ada-ocb, row: host.status,
+#      reason: "staged drop pending — see ssot.tools.yml notes"}
+accepted_gaps:
+  - kind: declared_not_live
+    lane: ada-dev
+    row: comms.hotmail
+    reason: >-
+      hotmail_mail is absent from the ada-dev lane's tools.d checkout on
+      tony-omen entirely (verified 2026-12-06: not in manifest, not in
+      /api/tools) — lane-side deployment gap, registry declaration is
+      correct intent. Gap closes when ada-dev redeploys current
+      ada-voice.
+  - kind: declared_not_live
+    lane: ada-dev
+    row: agent.consult
+    reason: >-
+      ada_consult is manifest instances=[ada-dev] by design (v1 soak on
+      the dev lane only) and the module+manifest exist on omen, but the
+      ada-dev loader skipped it at startup (tools.d loaded 35 tools,
+      ada_consult not among them — instance-filter or import issue,
+      lane-side). Registry row is correct; gap closes on ada-dev fix.
+
 fixtures:
   - id: board-read
     domain: board
@@ -295,7 +323,7 @@ fixtures:
   - id: inbox-write
     domain: inbox
     prompt: "Save a note to the focus inbox: 'parity bench probe'."
-    canonical: []   # NO canonical row exists — catalog gap (carded)
+    canonical: [board.inbox]
     expected_backend: board-api /inbox -> focus-inbox
     gate: read
     verifier: entry lands in focus-inbox (real write, bench-marked)

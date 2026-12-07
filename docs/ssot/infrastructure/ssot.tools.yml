@@ -73,12 +73,19 @@ vocab:
     vcast: screen/display services on tony-dell
 inventory:
   sources:
-    tools.d manifest: 31 modules (backend/tools.d/manifest.yml + DECLARATION/TOOL dicts)
-    realtime_provider builtins: 36 native decls + ada_camera_snapshot + 3 guest-scoped CHABA_DECLARATIONS (re-decls of remember/search/enroll)
-    ada_mcp.py: 30 FastMCP tools (stdio ada-control for ada-ocb/OpenCode)
+    tools.d manifest: 38 entries (backend/tools.d/manifest.yml + DECLARATION/TOOL dicts;
+      31 at the 2026-11-18 inventory — wiki_read/wiki_search/gesture_controls/map_embed/
+      ada_capabilities/ada_fleet_jobs/hotmail_mail/ada_consult/wp added since, rows
+      backfilled 2026-12-06 under nesttools-parity-registry-drift / phase-3)
+    realtime_provider builtins: 37 native decls (incl. printer + set_facial_expression
+      — the latter is in-process cosmetic, invisible to /api/tools) + 3 guest-scoped
+      CHABA_DECLARATIONS (re-decls of remember/search/enroll)
+    ada_mcp.py: 30 FastMCP tools (stdio ada-control for ada-ocb/OpenCode; incl.
+      ada_envelope_draft/ada_envelope_stage — rows backfilled 2026-12-06)
     devin mcp_config.json: 23 servers on tony_omen (22 operational + google-home disabled), 17 on tony_dell (2026-12-06 fleet probe)
     antigravity agy: 0 MCP servers configured (mn01, 2026-12-06) — eval-stage, nothing to row yet
-  coverage: 120 registry rows (96 tools + 24 providers) — per-source counts in inventory.sources
+  coverage: 130 registry rows covering 38 tools.d + 37 native decls (+3 guest re-decls)
+    + 30 ada_mcp + 23 devin providers + board.inbox HTTP door — per-source counts in inventory.sources
   dupes:
   - memory.search — RESOLVED 2026-12-06 under nesttools-phase2-thin-adapter — ada-voice builtin memory.search and ada-ocb
     ada_memory_search are different surfaces (voice builtin vs bridge recall composer over mddb chaba-lessons /
@@ -99,6 +106,12 @@ inventory:
   gaps:
   - ada-voice lanes have no board.plan/preflight/start_check/dispatch_check — those gates exist only in ada_mcp (ada-ocb)
   - devin lane reaches board.* only via board-api HTTP directly, no packaged tool surface
+  - focus-inbox writes have no packaged lane surface either — board.inbox row documents
+    the board-api POST /inbox door (devin parity-fixture proven); declare a surface when
+    a lane grows an inbox tool
+  - asset_save (memory.asset_save) and kk_places (places.lookup) are staged drops that
+    never deployed to the live ada-voice checkout — rows kept with status:staged,
+    excluded from coverage until the drops land
   - google-home provider disabled in mcp_config.json (oauth) — kept as status=disabled row
   - per-host opencode.json surfaces differ by design and get NO rows (2026-12-06 decision) — runner/job hosts carry the
     ada-control bridge (injected by OpenChamber — suppressed finding mcp-tony-dell/mcp-idc02-undeclared-configured),
@@ -138,6 +151,19 @@ tools:
     ada-dev: kanban
   source: ada-voice:backend/tools.d/kanban.py
   notes: absorbs ada_board_write alias; authority matrix in-module
+- name: board.inbox
+  kind: tool
+  sig: label,priority,text,tags
+  policy: read
+  secondary: true
+  backend: board-api POST /inbox -> docs/ssot/focus-inbox/*.yml
+  transport: http
+  agents: []
+  source: chaba:scripts/board/board-api.py /inbox (do_inbox)
+  notes: focus-inbox write door — no packaged lane surface yet (devin
+    parity fixture inbox-write proves the HTTP door; ada lanes have no
+    inbox tool). Declare surfaces when a lane grows an inbox tool.
+    Catalog gap closed 2026-12-06 (nesttools-parity-registry-drift).
 - name: audio.voice_fx
   kind: tool
   sig: action,feature,enabled
@@ -405,6 +431,12 @@ tools:
     ada-voice: kk_places
     ada-dev: kk_places
   source: ada-voice:backend/tools.d/kk_places.py
+  status: staged
+  notes: staged drop integrations/ada-voice (card kk-places-tool, OPS-0506) never
+    deployed to the live ada-voice checkout — no module/decl/alias on idc03 as of
+    2026-12-06 (ada-tools-snapshot flags it under stale_registry_surfaces). Excluded
+    from coverage until the drop lands; flip to active then. Maps-adjacent live
+    capability today is media.map_embed.
 - name: cms.wp_post
   kind: tool
   sig: person,title,content,publish,media_url
@@ -1137,7 +1169,13 @@ tools:
     ada-voice: asset_save
     ada-dev: asset_save
   source: ada-voice:backend/tools.d/asset_save.py
-  notes: "card persona-photo-store (2026-11-24) — writes ride the ada_remember ACL + staged-writes lane (pending route 'asset'); confirmed-policy banks refuse in-tool; recall side is _doc_to_hit image_url + ada_memory_search top-level promote -> relay _images_from"
+  status: staged
+  notes: "card persona-photo-store (2026-11-24) — staged drop integrations/ada-voice
+    never deployed to the live ada-voice checkout (no module/decl on idc03 as of
+    2026-12-06; ada-tools-snapshot flags it under stale_registry_surfaces). Excluded
+    from coverage until the drop lands; flip to active then. Partial live
+    successor: wp action=record kind=asset writes asset CPTs on boards WP (different
+    sink — no persona-photo memory-bank path)."
 - name: agent.ops
   kind: tool
   sig: action,node,bank,key,outcome,note,source,reset,collection,product,url,mode,topic,depth,identity,entity_id,tool,confirmed,confirm_token
@@ -1482,19 +1520,22 @@ tools:
   agents:
   - ada-voice
   - ada-dev
-  - devin
   surfaces:
     ada-voice: host_status
     ada-dev: host_status
-    devin: scripts/board/host_status.py <host> (CLI) or HTTP
   source: chaba:scripts/board/host_status.py +
     chaba:scripts/board/board-api.py /host-status +
-    integrations/ada-voice/backend/tools.d/host_status.py
+    ada-voice:backend/tools.d/host_status.py
   notes: THE surface for "is X up / what is X processing" asks — board
     comms quoted as current state is the OPS-1045 failure mode.
-    ada-ocb has no bridge tool for this (verified 2026-12-06 — the
-    30-tool ada-control surface carries no host_status); surfaces
-    corrected under OPS-1891.
+    Reachability (2026-12-06 registry-drift pass) — live on
+    ada-voice/ada-dev via tools.d host_status. ada-ocb bridge wrapper is
+    a staged drop (integrations/ada-voice drop 19) never deployed — no
+    agent until it lands (OPS-1891 had already corrected the ada-ocb
+    surface away). devin reaches it via scripts/board/
+    host_status.py CLI or board-api /host-status HTTP — no packaged mcp
+    surface, same model as board.* rows (parity fixture host-status-read
+    proves the HTTP door).
 - name: board.next_card
   kind: tool
   sig: ada_next_card()
@@ -1635,7 +1676,9 @@ tools:
   surfaces:
     ada-ocb: ada_envelope_draft
   source: ada-voice:opencode/ada_mcp.py
-  notes: ada_envelope_draft:read-only staged-envelope builder; specs sourced from profile.yml server-side
+  notes: ada_envelope_draft:read-only staged-envelope builder; specs sourced
+    from profile.yml server-side. Row backfilled 2026-12-06
+    (nesttools-parity-registry-drift).
 - name: board.envelope_stage
   kind: tool
   sig: ada_envelope_stage(card_reference,action,confirmed)
@@ -1647,7 +1690,9 @@ tools:
   surfaces:
     ada-ocb: ada_envelope_stage
   source: ada-voice:opencode/ada_mcp.py
-  notes: ada_envelope_stage:mutation; two-call confirmation gate; refuses while queued/running
+  notes: ada_envelope_stage:mutation; two-call confirmation gate; refuses
+    while queued/running. Row backfilled 2026-12-06
+    (nesttools-parity-registry-drift).
 - name: ops.spend_summary
   kind: tool
   sig: ada_spend_summary()
@@ -1918,9 +1963,11 @@ tools:
   agents:
   - devin
   surfaces:
-    devin: mn-ha-dev
+    devin: mn-ha-dev+michael-dev
   source: ~/.config/devin/mcp_config.json
-  notes: remote http mcp (server key mn-ha-dev); token-in-URL
+  notes: remote http mcp (server key mn-ha-dev on omen/dell, michael-dev on
+    tony-macbook — same mn01:9585 backend, key alias recorded 2026-12-06);
+    token-in-URL
 - name: mcp.ha_michael
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -1991,9 +2038,12 @@ tools:
   agents:
   - devin
   surfaces:
-    devin: colab-mcp
+    devin: colab-mcp+colab
   source: ~/.config/devin/mcp_config.json
-  notes: uvx git+ googlecolab/colab-mcp via ansible/files/mcp-scripts/run-colab-mcp.sh (server key colab-mcp); wrapper deployed by deploy-mcp-scripts.yml 2026-12-06
+  notes: uvx git+ googlecolab/colab-mcp via ansible/files/mcp-scripts/run-colab-mcp.sh
+    (server key colab-mcp on omen, colab on tony-macbook — same upstream,
+    key alias recorded 2026-12-06); wrapper deployed by
+    deploy-mcp-scripts.yml 2026-12-06
 - name: mcp.colab
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2006,7 +2056,8 @@ tools:
     devin: mcp-colab
   source: ~/.config/devin/mcp_config.json
   notes: chaba mcp-servers/mcp-colab/server.py (server key mcp-colab); distinct from colab_upstream — collision resolved 2026-12-06
-    (config keys are mcp-colab vs colab-mcp, disambiguated under OPS-0808)
+    (config keys are mcp-colab vs colab-mcp/colab, disambiguated under OPS-0808;
+    macbook's bare `colab` key is the uvx upstream = colab_upstream, NOT this row)
 - name: mcp.ada_control
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2026,7 +2077,8 @@ tools:
     - .opencode/ada_mcp.py
     enabled: true
     timeout_ms: 120000
-  notes: ada-voice opencode/ada_mcp.py (FastMCP ada-control); the ada-ocb bridge itself; 30 tools inventoried above;
+  notes: ada-voice opencode/ada_mcp.py (FastMCP ada-control); the ada-ocb bridge itself; 30 tools inventoried above
+    (incl. ada_envelope_draft/ada_envelope_stage — rows backfilled 2026-12-06);
     phase-2 thin adapter landed 2026-12-06 (nesttools-phase2-thin-adapter) — board views proxied via board-api
     /board/* (scripts/board/board_views.py), mddb reads via mddb routes, writes via board-api doors; staged drop-in
     at chaba integrations/ada-voice/opencode/ada_mcp.py pending ada-voice merge
