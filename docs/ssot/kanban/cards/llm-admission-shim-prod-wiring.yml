@@ -1,7 +1,7 @@
 id: llm-admission-shim-prod-wiring
 title: Wire llm-admission-shim into prod LiteLLM local legs
 column: doing
-updated: 2026-12-07 13:48
+updated: 2026-12-07 13:51
 brief: 'SYS-2056 delivered a LIVE gated shim on idc03 (:11450 idc03-ollama / :11451 tony-dell / :11452 omen) — verified
   admit/deny/recover, 503 in 5-12ms, ~1ms pass-through. Nothing routes through it in prod yet (soak used a temp
   bench alias, reverted). This card repoints the LiteLLM local ollama legs at the shim ports so saturation sheds
@@ -72,6 +72,12 @@ comms:
     Dispatch started on tony-macbo; [omen-ollama-model-zoo-dedupe] primer injected 8 lesson(s): [ollama-fleet-tune-b;
     KK-Mac free memory oscillates (80%↔30%) as external consumers load/unload models; [ansible-host-software-alert]
     [batch A 19:10 +07] Resolved — '
+- at: 2026-12-07 13:51
+  from: devin
+  text: 'dispatch started on mn01 — preconditions read (SYS-2056 outcome + ssot.llm-admission). Live state verified:
+    shim active on idc03, idc02->shim reachability confirmed on all 3 ports, live idc02 config.yaml md5-identical
+    to stacks/idc02 repo copy. Pilot = tony-dell provider group (chat-local + ollama-qwen7b + nomic-embed dell leg
+    :11446 -> shim :11451). Cutting over next.'
 action:
   type: dispatch
   status: running
