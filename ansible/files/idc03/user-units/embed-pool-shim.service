@@ -1,0 +1,25 @@
+# Canonical copy of ~/.config/systemd/user/embed-pool-shim.service on idc03.
+# 2026-12-07: PAUSED (stopped + disabled) during the mddb embed retry storm —
+# every ollama upstream was degraded (>8s/embed, kkmac dead, omen wedged), so
+# the shim's 8s/upstream timeouts amplified the storm to idc03 load ~30/4cores.
+# With the shim down, mddb embed attempts fail fast (~1ms conn refused) and the
+# provider circuit breaker pauses retries; queue drained ~1900 -> ~40.
+# RE-ENABLE when the ollama embed fleet is healthy again:
+#   systemctl --user enable --now embed-pool-shim.service
+# then verify: curl -X POST http://100.102.134.91:11436/api/embed ... <10s
+# Tracking: card embed-pool-degraded-ollama-fleet; auto pause/resume is the
+# embed-pool-capacity-aware-racing follow-up.
+[Unit]
+Description=embed-pool-shim — ollama /api/embed racing proxy for mddb banks (MEM-0805)
+After=network-online.target
+
+[Service]
+Environment=EMBED_POOL_ADDR=100.102.134.91:11436
+Environment=EMBED_POOL_TIMEOUT_S=8
+Environment=EMBED_POOL_UPSTREAMS=http://100.102.134.91:11434,http://100.123.163.11:11434,http://100.75.102.88:11434,http://100.72.146.39:11434,http://127.0.0.1:11447
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/nest/embed-pool-shim.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
