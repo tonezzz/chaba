@@ -6,3 +6,4 @@ ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/memory-pressure-d
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/bin/bash -c 'cd %h/CascadeProjects/chaba/ansible && /usr/bin/ansible-playbook -i inventory/hosts.yml playbooks/memory-pressure-dig.yml --limit tony-dell -c local -e mem_trend_file=%h/.local/state/mem-trend/mem-trend.jsonl'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job mem-trend-tony-dell --host tony_dell --unit %n

@@ -5,3 +5,4 @@ Description=Chaba tony-dell health agent snapshot (every 5min) (job:chaba-dell-h
 Type=oneshot
 TimeoutStartSec=infinity
 ExecStart=/home/tony/.local/bin/chaba-dell-health-agent.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job chaba-dell-health-agent --host tony_dell --unit %n

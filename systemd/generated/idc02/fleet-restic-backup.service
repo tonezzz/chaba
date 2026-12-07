@@ -5,3 +5,4 @@ Description=Daily fleet restic backup to tony-dell sdb (rebuild set) (job:fleet-
 Type=oneshot
 TimeoutStartSec=1800
 ExecStart=%h/.local/bin/fleet-restic-backup.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job fleet-restic-backup --host idc02 --unit %n

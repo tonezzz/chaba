@@ -5,3 +5,4 @@ Description=Publish public CMS pages to chaba.h3 every 15min (job:cms-h3-publish
 Type=oneshot
 TimeoutStartSec=infinity
 ExecStart=/home/tony/.local/bin/cms-h3-publish.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job cms-h3-publish --host tony_dell --unit %n

@@ -56,18 +56,23 @@ conventions:
     conventions.
 
     '
-  emit_run: 'systemd jobs only — true wires an ExecStopPost hook
+  emit_run: 'systemd jobs — true wires an ExecStopPost hook
     (scripts/ops/job-emit.py) that appends the run envelope {job_id,
     host, ts_start/end, duration_s, rc, service_result, metrics} to
     %h/var/chaba/reports/job-runs.jsonl and mirrors it to the MDDB
     job-runs collection. Best-effort: emit failure never fails the job.
-    Phase A of job-run-metadata-unified-sink; opt-in per job.
+    Fleet-wide since 2026-12-07 (job-run-metadata-rollout-distill);
+    every declared job carries it. Readers: scripts/lib/jobruns.py,
+    scripts/ops/job-runs.py (query), job-run-distill.py (regressions),
+    fleet-jobs-report.py (collector).
 
     '
   emit_metrics: 'list of keys lifted into the run envelope''s metrics
     object — requires emit_run or implies it. Values are read from
     emit_metrics_from (or the default reports/<job_id>/latest.json /
-    stats.jsonl-last-line); dotted keys walk one nesting level.
+    stats.jsonl-last-line); dotted keys walk arbitrary nesting; a
+    value serializing over 16KiB degrades to an {_omitted: oversize}
+    marker. Declare only for jobs that already write parseable stats.
 
     '
   emit_metrics_from: 'optional path to a JSON metrics file for
@@ -77,6 +82,7 @@ jobs:
   name: Ada Jobs — verify lane (micro-entity ADA-1091)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:17/30:00'
   persistent: true
   timeout: 15m
@@ -94,6 +100,7 @@ jobs:
   name: Ada lane retention — tony (+shared scopes)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 04:15:00'
   persistent: true
   timeout: 2h
@@ -108,6 +115,7 @@ jobs:
   name: Ada lane retention — kk
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 04:30:00'
   persistent: true
   timeout: 1h
@@ -121,6 +129,7 @@ jobs:
   name: Ada lane retention — michael
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 04:45:00'
   persistent: true
   timeout: 1h
@@ -134,6 +143,7 @@ jobs:
   name: Ada lane retention — dev lanes
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 04:00:00'
   persistent: true
   timeout: 30m
@@ -149,6 +159,7 @@ jobs:
   name: Ada memory merge proposals (weekly recommend)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 10:30:00'
   persistent: true
   timeout: 20m
@@ -168,6 +179,7 @@ jobs:
   name: Memory-inspect pages — per-lane bank snapshots into CMS (daily)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:40:00'
   persistent: true
   timeout: 15m
@@ -185,6 +197,7 @@ jobs:
   name: Overnight Assessment
   host: idc03   # moved 2026-10-16/17 OPS-0725
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 02:00:00'
   persistent: true
   timeout: 30m
@@ -193,6 +206,7 @@ jobs:
   name: Chaba Overnight Focus Review
   host: idc03   # moved 2026-10-16/17 OPS-0725
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 03:00:00'
   persistent: true
   timeout: 20m
@@ -205,6 +219,7 @@ jobs:
   name: SSOT Optimization Snapshot
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 03:30:00'
   persistent: true
   timeout: 10m
@@ -216,6 +231,7 @@ jobs:
   name: HA Config Backup
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 03:30:00'
   persistent: true
   timeout: 10m
@@ -225,6 +241,7 @@ jobs:
   name: GH Radar — daily GitHub repo news digest
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07:20:00'
   persistent: true
   timeout: 30m
@@ -247,6 +264,7 @@ jobs:
   name: Chaba Audit Suite (weekly)
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 02:00:00
   persistent: true
   timeout: 1h
@@ -264,6 +282,7 @@ jobs:
   name: Chaba Audit Suite (monthly full)
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-1..7 03:00:00
   persistent: true
   timeout: 2h
@@ -282,6 +301,7 @@ jobs:
   name: Chaba System Report
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 06:45:00'
   persistent: true
   timeout: 15m
@@ -316,6 +336,7 @@ jobs:
   name: Host-loads sampler (fleet load/mem/disk -> system-report monitor page)
   host: idc02
   dispatch: systemd
+  emit_run: true
   every: 5min
   timeout: 2m
   exec:
@@ -341,6 +362,7 @@ jobs:
   name: yt-live media cache -> CMS cached-videos-report
   host: idc03   # moved 2026-10-17 OPS-0725 (served-path writer)
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:02/30:00'
   persistent: true
   timeout: 15m  # 2m was timing out under board-api/CMS congestion (2026-11-12 sweep)
@@ -351,6 +373,7 @@ jobs:
   name: Starboard catalogs tracker -> CMS page
   host: idc03   # moved 2026-10-16/17 OPS-0725
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:05/30:00'
   persistent: true
   timeout: 15m  # 2m was timing out under board-api/CMS congestion (2026-11-12 sweep)
@@ -361,6 +384,7 @@ jobs:
   name: Kanban Eisenhower brief + T2 auto-close -> CMS kanban-brief
   host: idc03   # moved 2026-10-16/17 OPS-0725
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:09/30:00'
   persistent: true
   timeout: 5m
@@ -386,6 +410,7 @@ jobs:
   name: Daily unattended-run digest -> reports/ + Telegram milestone
   host: idc03   # writer checkout — sees committed card state
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 08:30:00'
   persistent: true
   timeout: 10m
@@ -404,6 +429,7 @@ jobs:
   name: Tony ideas/decisions harvest -> CMS tony-ideas
   host: idc03   # moved 2026-10-17 OPS-0725 (served-path writer)
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:13/30:00'
   persistent: true
   timeout: 5m
@@ -421,6 +447,7 @@ jobs:
   name: CMS registry command-generator sweeper (the missing regen lane)
   host: idc03   # moved 2026-10-17 OPS-0725 (served-path writer)
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:03:00'
   persistent: true
   timeout: 10m
@@ -436,6 +463,7 @@ jobs:
   name: Standard-drift digest -> CMS standard-drift
   host: idc03   # moved 2026-10-17 OPS-0725 (served-path writer)
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:07:00'
   persistent: true
   timeout: 5m
@@ -452,6 +480,7 @@ jobs:
   name: Nest topology bench + nest-bench CMS trend refresh
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: Mon *-*-* 04:30
   persistent: true
   timeout: 2h
@@ -476,6 +505,7 @@ jobs:
   name: Jev decision bench — daily noul/choice accuracy vs jev-student (runs on con01, targets tony-omen)
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:10:00'
   persistent: true
   timeout: 30m
@@ -503,6 +533,7 @@ jobs:
   name: Jev lane-classify probe — hourly jevos accuracy/drift vs labeled corpus (runs on idc03, targets idc03:8017)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: hourly
   persistent: true
   timeout: 45m
@@ -536,6 +567,7 @@ jobs:
   name: LiteLLM liveliness probe every 5min (TEMPORARY — OPS-1809)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 5m
   timeout: 2m
   exec: '%h/.local/bin/litellm-liveliness-guard.sh'
@@ -551,6 +583,7 @@ jobs:
   name: Hourly doc-archive -> HA www mirror (runs on con01 since 2026-10-22)
   host: con01
   dispatch: systemd
+  emit_run: true
   every: 1h
   persistent: true
   timeout: 60m
@@ -569,6 +602,7 @@ jobs:
   name: MDDB vector reindex — daily re-embed sweep for dropped embeddings
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:40:00'
   persistent: true
   timeout: 45m
@@ -601,6 +635,7 @@ jobs:
   name: MDDB ops-bank daily restart — bbolt freelist/RSS hygiene
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:30:00'
   persistent: true
   timeout: 10m
@@ -617,6 +652,7 @@ jobs:
   name: MDDB weekly restart — all banks, bbolt freelist/RSS hygiene
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 05:00:00'
   persistent: true
   timeout: 15m
@@ -633,6 +669,7 @@ jobs:
   name: MDDB ops-bank weekly compaction — bbolt byte reclaim (MEM-1868)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 06:30:00 Asia/Bangkok'
   persistent: true
   timeout: 3h
@@ -669,6 +706,7 @@ jobs:
   name: Embed lane — news title vectors (nomic) refresh
   host: idc03
   dispatch: systemd   # dispatcher->systemd 2026-10-29 (OPS-0790)
+  emit_run: true
   every: 1h
   timeout: 5m
   cwd: '%h/CascadeProjects/chaba'
@@ -691,6 +729,7 @@ jobs:
   name: Embed lane — lesson CPT vectors (nomic) refresh
   host: idc03
   dispatch: systemd   # dispatcher->systemd 2026-10-29 (OPS-0790)
+  emit_run: true
   every: 1d
   timeout: 10m
   cwd: '%h/CascadeProjects/chaba'
@@ -709,6 +748,7 @@ jobs:
   name: Embed lane — MDDB bank sync into mddb-embed (bge-m3)
   host: idc02
   dispatch: systemd   # dispatcher->systemd 2026-10-29 (OPS-0790)
+  emit_run: true
   every: 1h
   timeout: 15m
   cwd: '%h/CascadeProjects/chaba'
@@ -735,6 +775,7 @@ jobs:
   name: Device telemetry beacon (lost-device locate)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/5'
   persistent: true
   timeout: 30s
@@ -748,6 +789,7 @@ jobs:
   name: Device telemetry -> tony-ha sensor mirror
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/5'
   persistent: true
   timeout: 60s
@@ -771,6 +813,7 @@ jobs:
   name: Device telemetry -> ada-ha sensor mirror
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/5'
   persistent: true
   timeout: 60s
@@ -790,6 +833,7 @@ jobs:
   name: Device telemetry retention prune (7d)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:20:00'
   persistent: true
   timeout: 30m
@@ -805,6 +849,7 @@ jobs:
   name: Devin dispatch task-dir GC
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:40:00'
   persistent: true
   timeout: 10m
@@ -818,6 +863,7 @@ jobs:
   name: Devin dispatch task-dir GC
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:40:00'
   persistent: true
   timeout: 10m
@@ -830,6 +876,7 @@ jobs:
   name: Daily Brief (morning+evening)
   host: idc03   # moved 2026-10-17 OPS-0725 (served-path writer)
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07,19:05:00'
   persistent: true
   timeout: 10m
@@ -842,6 +889,7 @@ jobs:
   name: QC Scoreboard (morning+evening)
   host: idc03   # moved 2026-10-16/17 OPS-0725
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07,19:20:00'
   persistent: true
   timeout: 10m
@@ -855,6 +903,7 @@ jobs:
   name: Deploy-preflight gate (merged cards -> Tony approval -> prod deploy)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:07/5:00'
   persistent: true
   timeout: 25m
@@ -874,6 +923,7 @@ jobs:
   name: Board invariants scan (every 4h)
   host: idc03   # moved 2026-10-16/17 OPS-0725
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 00,04,08,12,16,20:35:00'
   persistent: true
   timeout: 2m
@@ -892,6 +942,7 @@ jobs:
   name: tailscale-serve watchdog (hourly)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:23:00'
   persistent: true
   timeout: 1m
@@ -906,6 +957,7 @@ jobs:
   name: Edge upstream audit — serve mounts + caddy reverse_proxy dead-port sweep (hourly)
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:41:00'
   persistent: true
   timeout: 5m
@@ -927,6 +979,7 @@ jobs:
   name: System-report freshness watchdog (stale-data / host-down alert)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: 'hourly'
   persistent: true
   timeout: 2m
@@ -941,6 +994,7 @@ jobs:
   name: Served-checkout divergence watchdog (idc03 writer health)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:11:00'
   persistent: true
   timeout: 2m
@@ -956,6 +1010,7 @@ jobs:
   name: Ada scenario-runner deployed drift check (idc03)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:19:00'
   persistent: true
   timeout: 2m
@@ -975,6 +1030,7 @@ jobs:
   name: Netdata fleet nodes watchdog (streaming child drop-out)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15min
   persistent: true
   timeout: 60s
@@ -991,6 +1047,7 @@ jobs:
   name: Retry-storm / hot-container watch (podman CPU + log sigs + MDDB queue)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 10min
   persistent: true
   timeout: 4m
@@ -1012,6 +1069,7 @@ jobs:
   name: Retry-storm / hot-container watch (podman CPU + log sigs)
   host: idc02
   dispatch: systemd
+  emit_run: true
   every: 10min
   persistent: true
   timeout: 4m
@@ -1023,6 +1081,7 @@ jobs:
   name: Retry-storm / hot-container watch (podman CPU + log sigs)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 10min
   persistent: true
   timeout: 4m
@@ -1034,6 +1093,7 @@ jobs:
   name: Retry-storm / hot-container watch (podman CPU + log sigs)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 10min
   persistent: true
   timeout: 4m
@@ -1045,6 +1105,7 @@ jobs:
   name: Retry-storm / hot-container watch (podman CPU + log sigs)
   host: mn01
   dispatch: systemd
+  emit_run: true
   every: 10min
   persistent: true
   timeout: 4m
@@ -1056,6 +1117,7 @@ jobs:
   name: Retry-storm / hot-container watch (podman CPU + log sigs)
   host: con01
   dispatch: systemd
+  emit_run: true
   every: 10min
   persistent: true
   timeout: 4m
@@ -1066,6 +1128,7 @@ jobs:
   name: Embed-pool per-upstream watch (wins flatline / slow / dead-while-reachable -> inbox)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15min
   persistent: true
   timeout: 2m
@@ -1086,6 +1149,7 @@ jobs:
   name: NVIDIA driver drift check (kernel module vs userspace + reboot-required -> inbox)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 30min
   persistent: true
   timeout: 2m
@@ -1105,6 +1169,7 @@ jobs:
   name: Declared-job health sweep (journal consecutive-failures + dead timers -> board card)
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:23:00'
   persistent: true
   timeout: 10m
@@ -1128,6 +1193,7 @@ jobs:
   name: Declared-job health sweep (journal consecutive-failures + dead timers -> board card)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:23:00'
   persistent: true
   timeout: 10m
@@ -1139,6 +1205,7 @@ jobs:
   name: Declared-job health sweep (journal consecutive-failures + dead timers -> board card)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:23:00'
   persistent: true
   timeout: 10m
@@ -1152,6 +1219,7 @@ jobs:
   name: Declared-job health sweep (journal consecutive-failures + dead timers -> board card)
   host: mn01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:23:00'
   persistent: true
   timeout: 10m
@@ -1163,6 +1231,7 @@ jobs:
   name: Declared-job health sweep (journal consecutive-failures + dead timers -> board card)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:23:00'
   persistent: true
   timeout: 10m
@@ -1174,6 +1243,7 @@ jobs:
   name: Timer timeline sweep (collects all hosts' timer/service states)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 15min
   persistent: true
   timeout: 5m
@@ -1188,6 +1258,7 @@ jobs:
   name: Timer sentinel — fires timer-alert-* cards on suspicious timer state
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 10min
   persistent: true
   timeout: 3m
@@ -1204,6 +1275,7 @@ jobs:
   name: Podman lock-wedge watchdog (probe + stale-lock self-heal)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 2min
   timeout: 2m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/podman-lock-watchdog.py
@@ -1219,6 +1291,7 @@ jobs:
   name: Network wedge watchdog (LAN-dead/tailscale-alive NM self-heal)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 15min
   timeout: 6m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/net-wedge-watchdog.py
@@ -1243,6 +1316,7 @@ jobs:
   name: Kraut rain-event watch (mn-ha)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:11,41:00'
   persistent: true
   timeout: 2m
@@ -1257,6 +1331,7 @@ jobs:
   name: Weather bake-off daily report + snapshot (mn-ha)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07:40:00'
   persistent: true
   timeout: 5m
@@ -1270,6 +1345,7 @@ jobs:
   name: Devin Summaries Sync
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:45:00'
   persistent: true
   timeout: 10m
@@ -1297,6 +1373,7 @@ jobs:
   name: Ada session audit (transcripts -> friction -> CMS/focus/corpus)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:30:00'
   persistent: true
   timeout: 15m
@@ -1324,6 +1401,7 @@ jobs:
   name: Devin Dispatch Session Prune
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 03:00:00
   persistent: true
   timeout: 30m
@@ -1337,6 +1415,7 @@ jobs:
   name: Devin Dispatch Session Hide
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: hourly
   persistent: true
   timeout: 10m
@@ -1351,6 +1430,7 @@ jobs:
   name: Devin CLI Summaries Prune
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 06:00:00
   persistent: true
   timeout: 15m
@@ -1372,6 +1452,7 @@ jobs:
   name: Devin Dispatch Session Prune
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 02:30:00
   persistent: true
   timeout: 30m
@@ -1386,6 +1467,7 @@ jobs:
   name: Devin Dispatch Session Hide
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: hourly
   persistent: true
   timeout: 10m
@@ -1400,6 +1482,7 @@ jobs:
   name: Devin sessions DB cleanup (weekly, skips while Devin runs)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 03:30:00
   persistent: true
   timeout: 30m
@@ -1413,6 +1496,7 @@ jobs:
   name: Backlog spec enrichment (thin cards -> drafted spec | owner ask)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 01,07,13,19:20:00'
   persistent: true
   timeout: 15m
@@ -1435,6 +1519,7 @@ jobs:
   name: Yomi + PostgreSQL Backup
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: daily
   persistent: true
   timeout: 30m
@@ -1447,6 +1532,7 @@ jobs:
   name: Yomi Update All
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:27:00'
   persistent: true
   timeout: 10m
@@ -1459,6 +1545,7 @@ jobs:
   name: Xiaomi Token Refresh
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: daily
   persistent: true
   timeout: 5m
@@ -1474,6 +1561,7 @@ jobs:
   name: Xiaomi Cam IP Resolve
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 5min
   timeout: 2m
   exec: /usr/bin/python3 %h/.config/go2rtc/xiaomi-cam-resolve.py
@@ -1491,6 +1579,7 @@ jobs:
   name: Cam Frame Refresh
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 5s
   timeout: 10s
   exec: '%h/.config/home-assistant/update-cam-frame.sh'
@@ -1499,6 +1588,7 @@ jobs:
   name: Cam Snapshot -> WP cam CPT
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:2/15:00'
   persistent: true
   timeout: 5m
@@ -1520,6 +1610,7 @@ jobs:
   name: Yomi Update Active
   host: idc03
   dispatch: systemd   # dispatcher->systemd 2026-10-29 (OPS-0790)
+  emit_run: true
   every: 15m
   timeout: 15m
   exec: /usr/bin/podman run --rm --name yomi-update-active --network=container:yomi-api -v %h/CascadeProjects/chaba-tony-dell:%h/CascadeProjects/chaba-tony-dell:Z
@@ -1534,6 +1625,7 @@ jobs:
   name: MCP Debug H3 Sync
   host: tony_dell
   dispatch: systemd   # dispatcher->systemd 2026-10-29 (OPS-0790)
+  emit_run: true
   every: 10m
   timeout: 60s
   exec: '%h/.local/bin/mcp-debug-h3-sync.sh'
@@ -1541,6 +1633,7 @@ jobs:
   name: Tony-Dell Health Snapshot
   host: tony_dell
   dispatch: systemd   # dispatcher->systemd 2026-10-29 (OPS-0790)
+  emit_run: true
   every: 5m
   timeout: 60s
   exec: '%h/.local/bin/health-snapshot.sh'
@@ -1549,6 +1642,10 @@ jobs:
   name: Tony LAN Network Scan
   host: tony_dell
   dispatch: systemd   # dispatcher->systemd 2026-10-29 (OPS-0790)
+  emit_run: true
+  emit_metrics:
+  - host_count
+  emit_metrics_from: '%h/CascadeProjects/chaba/data/network-scan/tony-ha-scan.json'
   every: 15m
   timeout: 120s
   exec: '%h/CascadeProjects/chaba/venv/bin/python3 scripts/network-scan.py --push'
@@ -1568,6 +1665,7 @@ jobs:
   name: Flood news CMS refresh
   host: con01
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 10m
@@ -1583,6 +1681,7 @@ jobs:
   name: Flood situation alert push (severity watchdog -> HA/ntfy)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 5m
@@ -1598,6 +1697,7 @@ jobs:
   name: Flood Hub gauge status poll -> MDDB (idc01, key IP-locked)
   host: idc01
   dispatch: systemd
+  emit_run: true
   every: 1h
   persistent: true
   timeout: 10m
@@ -1615,6 +1715,7 @@ jobs:
   name: KB audit chain (weekly)
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 04:00:00
   persistent: true
   timeout: 30m
@@ -1625,6 +1726,7 @@ jobs:
   name: Devin bank distill (weekly)
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 10:15:00
   persistent: true
   timeout: 30m
@@ -1642,6 +1744,7 @@ jobs:
   name: Kanban <-> CMS sync (xmatch)
   host: idc03   # moved 2026-10-16/17 OPS-0725
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:0/15:00'
   exec: '%h/CascadeProjects/chaba-kanban-sync/scripts/ada/kanban-sync.sh'
   timeout: 10m
@@ -1663,6 +1766,7 @@ jobs:
   name: Log shipper (local journald -> MDDB host-logs)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:05:00'
   persistent: true
   timeout: 45m
@@ -1679,6 +1783,7 @@ jobs:
   name: Log shipper (local journald -> MDDB host-logs)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:15:00'
   persistent: true
   timeout: 45m
@@ -1690,6 +1795,7 @@ jobs:
   name: Log shipper (local journald -> MDDB host-logs)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:25:00'
   persistent: true
   timeout: 45m
@@ -1702,6 +1808,7 @@ jobs:
   name: Log shipper (local journald -> MDDB host-logs)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:35:00'
   persistent: true
   timeout: 45m
@@ -1715,6 +1822,7 @@ jobs:
   name: Log shipper (local journald -> MDDB host-logs)
   host: mn01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:45:00'
   persistent: true
   timeout: 45m
@@ -1726,6 +1834,7 @@ jobs:
   name: Log shipper (local journald -> MDDB host-logs)
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:55:00'
   persistent: true
   timeout: 45m
@@ -1738,6 +1847,7 @@ jobs:
   name: Log shipper pull — michael-ha via ha-cli
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:08:00'
   persistent: true
   timeout: 45m
@@ -1753,6 +1863,7 @@ jobs:
   name: Log shipper — severe kinds fast lane
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:12:00'
   persistent: true
   timeout: 45m
@@ -1764,6 +1875,7 @@ jobs:
   name: Log shipper — severe kinds fast lane
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:22:00'
   persistent: true
   timeout: 45m
@@ -1775,6 +1887,7 @@ jobs:
   name: Log shipper — severe kinds fast lane
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:32:00'
   persistent: true
   timeout: 45m
@@ -1787,6 +1900,7 @@ jobs:
   name: Log shipper — severe kinds fast lane
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:42:00'
   persistent: true
   timeout: 45m
@@ -1800,6 +1914,7 @@ jobs:
   name: Log shipper — severe kinds fast lane
   host: mn01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:52:00'
   persistent: true
   timeout: 45m
@@ -1811,6 +1926,7 @@ jobs:
   name: Log shipper — severe kinds fast lane
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:02:00'
   persistent: true
   timeout: 45m
@@ -1823,6 +1939,7 @@ jobs:
   name: Log shipper severe pull — michael-ha via ha-cli
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:19:00'
   persistent: true
   timeout: 45m
@@ -1836,6 +1953,7 @@ jobs:
   name: Report distill (L1 bank -> L2 domain digests)
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:00:00'
   persistent: true
   timeout: 30m
@@ -1851,6 +1969,7 @@ jobs:
   name: Board Janitor Tick (runs all kanban sweeps)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 5m
@@ -1864,6 +1983,7 @@ jobs:
   name: Media inbox page family (tony lane)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 5m
@@ -1881,6 +2001,7 @@ jobs:
   name: Media inbox page family (kk lane)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 5m
@@ -1897,6 +2018,7 @@ jobs:
   name: House timeline page family (rollup + leaves + qc)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 1h
   persistent: true
   timeout: 5m
@@ -1917,6 +2039,7 @@ jobs:
   name: Voice burn ledger (all lanes)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 5m
@@ -1932,6 +2055,7 @@ jobs:
   name: Model fleet speed bench (cheap tiers)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 05:15
   persistent: true
   timeout: 30m
@@ -1945,6 +2069,7 @@ jobs:
   name: OpenCode models sync — provider map + profile allowlist drift check
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:37:00'
   persistent: true
   timeout: 5m
@@ -1976,6 +2101,7 @@ jobs:
   name: OpenCode models sync — provider map + profile allowlist drift check
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:41:00'
   persistent: true
   timeout: 5m
@@ -1991,6 +2117,7 @@ jobs:
   name: OpenCode models sync — provider map + profile allowlist drift check
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:43:00'
   persistent: true
   timeout: 5m
@@ -2005,6 +2132,7 @@ jobs:
   name: OpenCode models sync — provider map + profile allowlist drift check
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:47:00'
   persistent: true
   timeout: 5m
@@ -2019,6 +2147,7 @@ jobs:
   name: OpenCode models sync — provider map + profile allowlist drift check
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:49:00'
   persistent: true
   timeout: 5m
@@ -2036,6 +2165,7 @@ jobs:
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:20:00'
   persistent: true
   timeout: 10m
@@ -2057,6 +2187,7 @@ jobs:
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:24:00'
   persistent: true
   timeout: 10m
@@ -2078,6 +2209,7 @@ jobs:
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:28:00'
   persistent: true
   timeout: 10m
@@ -2099,6 +2231,7 @@ jobs:
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:32:00'
   persistent: true
   timeout: 10m
@@ -2120,6 +2253,7 @@ jobs:
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:36:00'
   persistent: true
   timeout: 10m
@@ -2141,6 +2275,7 @@ jobs:
   name: OpenCode models status -> wiki page ocb-models-status (daily 06:30)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 06:30:00'
   persistent: true
   timeout: 10m
@@ -2158,6 +2293,7 @@ jobs:
   name: Free-models feed - daily ClawLabsAI models.json diff vs LiteLLM routes
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07:50:00 Asia/Bangkok'
   persistent: true
   timeout: 5m
@@ -2194,6 +2330,7 @@ jobs:
   name: Kanban board render sweep (60s — catches edits not made via the API)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 1min
   cwd: '%h/CascadeProjects/chaba-tony-dell'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/board-render-guard.py
@@ -2204,6 +2341,7 @@ jobs:
   name: Kanban lab review sweep (weekly — nothing stales in Lab)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Mon *-*-* 09:00:00'
   persistent: true
   cwd: '%h/CascadeProjects/chaba-tony-dell'
@@ -2213,6 +2351,7 @@ jobs:
   name: Board publication outbox drain (board-api owned sinks)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 5min
   persistent: true
   timeout: 3m
@@ -2224,6 +2363,7 @@ jobs:
   name: Kanban action drain (every 2 min)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 2min
   env:
     JEV_LANE: '1'
@@ -2242,6 +2382,7 @@ jobs:
   name: key-watch — credential expiry/quota monitor every 6h + on boot
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 00,06,12,18:10:00'
   persistent: true
   timeout: 10m
@@ -2257,6 +2398,7 @@ jobs:
   name: Daily LiteLLM spend ledger to CMS (07:10 +07 — off the 05:55 bench chain)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07:10:00'
   persistent: true
   after: 'network-online.target litellm.service'
@@ -2268,6 +2410,7 @@ jobs:
   name: LiteLLM weekly restart — glibc heap/swap hygiene
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 06:30:00 Asia/Bangkok'
   persistent: true
   timeout: 10m
@@ -2292,6 +2435,7 @@ jobs:
   name: LiteLLM liveliness watchdog (:4000 wedge probe -> deduped board card)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 5min
   timeout: 2m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/litellm/liveliness-watchdog.py
@@ -2315,6 +2459,7 @@ jobs:
   name: Kanban merge-sweep (every ~15min — fetch dispatch branches off runners that cannot reach GitHub)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15min
   persistent: true
   timeout: 20m
@@ -2333,6 +2478,7 @@ jobs:
   name: 'Verify-closeout runner (structured verify contract: post-merge checks -> board-api /verify-close)'
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15min
   persistent: true
   timeout: 15m
@@ -2353,6 +2499,7 @@ jobs:
   name: 'Review-sweep (re-verify mechanical review cards -> close proven, annotate verdict changes)'
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 12:00:00'
   persistent: true
   timeout: 20m
@@ -2370,6 +2517,7 @@ jobs:
   name: 'Deploy-window batch converge (verify deploy_hosts -> repo-sync + ONE render-jobs --install per host)'
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 30min
   persistent: true
   timeout: 20m
@@ -2388,6 +2536,7 @@ jobs:
   name: Secrets env backup (nightly 03:00)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 03:00:00'
   persistent: true
   timeout: 15m
@@ -2398,6 +2547,7 @@ jobs:
   name: Ops health report every 15min
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:0/15:00'
   persistent: true
   timeout: 2m
@@ -2413,6 +2563,7 @@ jobs:
   name: cam-wall thumbnail refresh — VPS lane (every 30s)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:*:00/30'
   persistent: true
   timeout: 10m
@@ -2423,6 +2574,7 @@ jobs:
   name: Hourly Gemini paid-wallet watch
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:47:00'
   persistent: true
   exec: "%h/CascadeProjects/ada-voice/.venv/bin/python3 %h/CascadeProjects/chaba/scripts/ada/gemini-wallet-watch.py --env-file %h/.config/secrets/gemini-keys.env"
@@ -2432,6 +2584,7 @@ jobs:
   name: Hourly flood-news refresh
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: hourly
   persistent: true
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-flood-fetch.py
@@ -2440,6 +2593,7 @@ jobs:
   name: Nightly Obsidian vault backup
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 03:00:00'
   persistent: true
   timeout: 15m
@@ -2449,6 +2603,7 @@ jobs:
   name: Mirror Yomi digests to MDDB (15min after hourly export)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:15'
   persistent: true
   timeout: 10m
@@ -2460,6 +2615,7 @@ jobs:
   name: MDDB nightly backup (native /v1/backup -> ~/mddb-backups)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 02:30:00'
   persistent: true
   timeout: 90m
@@ -2506,6 +2662,7 @@ jobs:
   name: mddb-backups offload idc03 -> idc02 (keep newest-1 local)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 10:00:00 Asia/Bangkok'
   persistent: true
   timeout: 90m
@@ -2524,6 +2681,7 @@ jobs:
   name: Prune pre-upgrade mddb backup snapshots past card-close+soak
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:15:00'
   persistent: true
   timeout: 10m
@@ -2543,6 +2701,7 @@ jobs:
   name: Ada memory standard check — every 6h
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 0,6,12,18:37:00'
   persistent: true
   timeout: 3m
@@ -2555,6 +2714,7 @@ jobs:
   name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 04:30:00'
   persistent: true
   exec: '%h/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh'
@@ -2564,6 +2724,7 @@ jobs:
   name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 04:30:00'
   persistent: true
   exec: '%h/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh'
@@ -2573,6 +2734,7 @@ jobs:
   name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 04:30:00'
   persistent: true
   exec: '%h/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh'
@@ -2582,6 +2744,7 @@ jobs:
   name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 04:30:00'
   persistent: true
   exec: '%h/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh'
@@ -2591,6 +2754,7 @@ jobs:
   name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
   host: mn01
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 04:30:00'
   persistent: true
   exec: '%h/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh'
@@ -2600,6 +2764,7 @@ jobs:
   name: Daily fleet restic backup to tony-dell sdb (rebuild set)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:45:00'
   persistent: true
   timeout: 30m
@@ -2611,6 +2776,7 @@ jobs:
   name: Daily fleet restic backup to tony-dell sdb (rebuild set)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:30:00'
   persistent: true
   timeout: 30m
@@ -2622,6 +2788,7 @@ jobs:
   name: Daily fleet restic backup to tony-dell sdb (rebuild set)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:00:00'
   persistent: true
   timeout: 30m
@@ -2633,6 +2800,7 @@ jobs:
   name: Daily fleet restic backup to tony-dell sdb (rebuild set)
   host: mn01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:30:00'
   persistent: true
   timeout: 30m
@@ -2644,6 +2812,11 @@ jobs:
   name: Staleness sentinel sweep every 10 min
   host: tony_dell
   dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - stale_count
+  - stale_units
+  emit_metrics_from: '%h/var/chaba/health/staleness-latest.json'
   every: 10min
   timeout: 2m
   exec: '%h/.local/bin/staleness-sentinel.sh'
@@ -2654,6 +2827,11 @@ jobs:
   name: Staleness sentinel sweep every 10 min
   host: tony_omen
   dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - stale_count
+  - stale_units
+  emit_metrics_from: '%h/var/chaba/health/staleness-latest.json'
   every: 10min
   timeout: 2m
   exec: '%h/CascadeProjects/chaba/scripts/ops/staleness-sentinel.sh'
@@ -2663,6 +2841,7 @@ jobs:
   name: Poll devin-dispatch task registry for finished sessions
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/5'
   persistent: true
   exec: '%h/.local/bin/devin-dispatch-watch'
@@ -2671,6 +2850,7 @@ jobs:
   name: Poll devin-dispatch task registry for finished sessions
   host: mn01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/5'
   persistent: true
   env:
@@ -2683,6 +2863,7 @@ jobs:
   name: Embedding benchmark — Gemini vs OpenRouter (weekly)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sat *-*-* 06:00:00'
   persistent: true
   timeout: 15m
@@ -2701,6 +2882,7 @@ jobs:
   name: Free-tier Gemini Live canary — one minimal connect/hour to map real quota ceiling
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:17:00'
   persistent: true
   exec: '%h/CascadeProjects/ada-voice/.venv/bin/python3 %h/CascadeProjects/chaba/scripts/ada/gemini-live-canary.py --env-file %h/.config/secrets/gemini-keys.env --key-var GEMINI_API_KEY_FREE'
@@ -2709,6 +2891,7 @@ jobs:
   name: Ada memory distill backstop (session summaries -> draft memory candidates)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 09:45:00'
   persistent: true
   timeout: 10m
@@ -2720,6 +2903,7 @@ jobs:
   name: Ada bank-recall drift report (journal scores -> chaba-events on tripwire)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 09:00:00'
   persistent: true
   timeout: 10m
@@ -2730,6 +2914,7 @@ jobs:
   name: Ada recall-miss gap report (journal misses -> draft gap notes)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 09:30:00'
   persistent: true
   timeout: 10m
@@ -2739,6 +2924,7 @@ jobs:
   name: Ada memory vault <-> MDDB sync (export voice inbox, push vault, voice conflicts auto-resolve)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:17:00'
   persistent: true
   timeout: 10m
@@ -2752,6 +2938,7 @@ jobs:
   name: Weekly Ada memory-bank recall canary (known-answer questions)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 04:30:00'
   persistent: true
   timeout: 10m
@@ -2765,6 +2952,7 @@ jobs:
   name: Ada live-scenario benchmark — casting suite (weekly + daily via ada-bench-casting OnSuccess)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sat *-*-* 05:55:00'
   persistent: true
   timeout: 9000s
@@ -2786,6 +2974,7 @@ jobs:
   name: Ada live-scenario benchmark — cms suite (weekly Tue, dev lane)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Tue *-*-* 05:55:00'
   persistent: true
   timeout: 5400s
@@ -2807,6 +2996,7 @@ jobs:
   name: Ada live-scenario benchmark — memory suite (weekly Wed, prod lane)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Wed *-*-* 05:55:00'
   persistent: true
   timeout: 5400s
@@ -2826,6 +3016,7 @@ jobs:
   name: Ada live-scenario benchmark — reports suite (weekly Thu, dev lane)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Thu *-*-* 05:55:00'
   persistent: true
   timeout: 5400s
@@ -2846,6 +3037,7 @@ jobs:
   name: Ada live-scenario benchmark — research suite (weekly Mon, dev lane)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Mon *-*-* 05:55:00'
   persistent: true
   timeout: 5400s
@@ -2866,6 +3058,7 @@ jobs:
   name: Ada live-scenario benchmark — tools suite (weekly Fri, prod lane)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Fri *-*-* 05:55:00'
   persistent: true
   timeout: 5400s
@@ -2885,6 +3078,7 @@ jobs:
   name: Quadlet catalog audit - fleet .container files vs stacks/ canonicals
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 08:30:00 Asia/Bangkok'
   persistent: true
   timeout: 10m
@@ -2902,6 +3096,7 @@ jobs:
   name: Secrets slot audit - fleet ~/.config/secrets census vs ansible declarations
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 08:45:00 Asia/Bangkok'
   persistent: true
   timeout: 10m
@@ -2924,6 +3119,7 @@ jobs:
   name: Socket census audit - fleet TCP listeners vs bind exposure
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 09:00:00 Asia/Bangkok'
   persistent: true
   timeout: 10m
@@ -2941,6 +3137,7 @@ jobs:
   name: Podman census audit - fleet containers vs quadlet declarations
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 09:15:00 Asia/Bangkok'
   persistent: true
   timeout: 10m
@@ -2960,6 +3157,7 @@ jobs:
   name: Autostart+cron audit - fleet schedulers outside systemd
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 09:30:00 Asia/Bangkok'
   persistent: true
   timeout: 10m
@@ -2979,6 +3177,7 @@ jobs:
   name: Education due-review queue + index -> wiki Education:Due/Index + WP page
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07:30:00'
   persistent: true
   timeout: 5m
@@ -3000,6 +3199,13 @@ jobs:
   name: Education CPT policy audit (R1/R3/R4) -> report
   host: idc03
   dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - total
+  - flagged
+  - get_errors
+  - polish.decision
+  emit_metrics_from: '%h/CascadeProjects/chaba-tony-dell/docs/reports/lesson-audit/latest.json'
   on_calendar: '*-*-* 07:40:00'
   persistent: true
   timeout: 10m
@@ -3029,6 +3235,15 @@ jobs:
   name: Education consolidated maintenance report (audit+drift+due+trend)
   host: idc03
   dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - totals.lessons
+  - totals.flagged
+  - totals.get_failures
+  - policy.compliance
+  - drift.drifted
+  - reviews.due
+  emit_metrics_from: '%h/CascadeProjects/chaba-tony-dell/docs/reports/education-maintenance/latest.json'
   on_calendar: '*-*-* 07:50:00'
   persistent: true
   timeout: 15m
@@ -3055,6 +3270,7 @@ jobs:
   name: R7 host software readiness probe
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 06:00:00'
   persistent: true
   timeout: 10m
@@ -3070,6 +3286,7 @@ jobs:
   name: BGE education shadow refresh (lesson sync + snapshot + report)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07:00:00'
   persistent: true
   timeout: 30m
@@ -3094,6 +3311,7 @@ jobs:
   name: Lesson drift check — trade docs mtime vs lesson modified
   host: tony_dell
   dispatch: systemd   # dispatcher->systemd 2026-10-29 (OPS-0790)
+  emit_run: true
   every: 1d
   timeout: 90s
   cwd: '%h/CascadeProjects/chaba'
@@ -3110,6 +3328,7 @@ jobs:
   name: Ada tool/stream errors -> WP ops_error posts
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 5m
@@ -3139,6 +3358,7 @@ jobs:
   name: Ada tool executions -> WP activity posts
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 5m
@@ -3161,6 +3381,7 @@ jobs:
   name: WP member comments -> suggestion lanes + dev-board classify
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 2m
@@ -3184,6 +3405,7 @@ jobs:
   name: Ada lane transcripts -> WP timeline (mn-ha)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 2m
@@ -3197,6 +3419,7 @@ jobs:
   name: News situation sweep + situations index refresh
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:45:00'
   persistent: true
   timeout: 3m
@@ -3215,6 +3438,7 @@ jobs:
   name: AI/model/provider morning brief (private WP page)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 08:00:00'
   persistent: true
   timeout: 10m
@@ -3236,6 +3460,7 @@ jobs:
   name: Usage feed exporter -> idc02 edge
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 3m
@@ -3257,6 +3482,7 @@ jobs:
   name: LiteLLM budget watch — near-cap warn/alert per virtual key
   host: idc02
   dispatch: systemd
+  emit_run: true
   every: 1h
   persistent: true
   timeout: 5m
@@ -3280,6 +3506,7 @@ jobs:
   name: Consumer canary — retired-hostname audit of live surfaces
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 6h
   persistent: true
   timeout: 10m
@@ -3300,6 +3527,7 @@ jobs:
   name: JevNest KK-Mac capacity producer
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 5m
   timeout: 4m
   persistent: false
@@ -3315,6 +3543,7 @@ jobs:
   name: DevNest shared capacity broker
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 5m
   timeout: 5m
   persistent: false
@@ -3330,6 +3559,7 @@ jobs:
   name: Ada Nest heartbeat — tony-dell
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 5m
   timeout: 30s
   exec: /bin/sh %h/CascadeProjects/chaba/scripts/ops/ada-nest-heartbeat.sh
@@ -3341,6 +3571,7 @@ jobs:
   name: Ada Nest heartbeat — idc02
   host: idc02
   dispatch: systemd
+  emit_run: true
   every: 5m
   timeout: 30s
   exec: /bin/sh %h/CascadeProjects/chaba/scripts/ops/ada-nest-heartbeat.sh
@@ -3349,6 +3580,7 @@ jobs:
   name: Ada Nest heartbeat — idc03
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 5m
   timeout: 30s
   exec: /bin/sh %h/CascadeProjects/chaba/scripts/ops/ada-nest-heartbeat.sh
@@ -3357,6 +3589,7 @@ jobs:
   name: Ada Nest heartbeat — tony-omen
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 5m
   timeout: 30s
   exec: /bin/sh %h/CascadeProjects/chaba/scripts/ops/ada-nest-heartbeat.sh
@@ -3365,6 +3598,7 @@ jobs:
   name: Nest queue health snapshot — ada-nest + kk-llm + video + KK worker
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 2m
   timeout: 3m
   persistent: false
@@ -3378,6 +3612,7 @@ jobs:
   name: Queue mgr — mirror ada-nest Drive queue to WP nest_job
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 5m
   timeout: 3m
   persistent: false
@@ -3397,6 +3632,7 @@ jobs:
   name: DevNest durable report feed
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 15m
   timeout: 3m
   persistent: false
@@ -3409,6 +3645,7 @@ jobs:
   name: JevNest KK-LLM lane metrics rollup
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 15m
   timeout: 5m
   persistent: false
@@ -3425,6 +3662,7 @@ jobs:
   name: Nest queue watch — TG notify on pack claim/done/fail
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15m  # slowed from 1m 2026-11-09 (ops-1244a): ada-nest queue dormant 10+d; OFF switch unchanged
   timeout: 60s
   env:
@@ -3446,6 +3684,7 @@ jobs:
   name: Ada Telegram webhook registration monitor
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 5m
   persistent: true
   timeout: 30s
@@ -3466,6 +3705,7 @@ jobs:
   name: Kanban watch — TG notify on card state changes
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 5m
   timeout: 90s
   env:
@@ -3484,6 +3724,7 @@ jobs:
   name: Devin dispatch watch — TG notify on job-ledger state changes
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 5m
   timeout: 60s
   env:
@@ -3507,6 +3748,7 @@ jobs:
   name: Hotmail unread-mail watch — TG digest on flagged mail
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15m
   timeout: 120s
   env:
@@ -3531,6 +3773,7 @@ jobs:
   name: Hotmail auto-archive — read inbox mail -> Archive/<topic>/ sweep
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:45:00'
   persistent: true
   timeout: 45m
@@ -3561,6 +3804,7 @@ jobs:
   name: Gmail auto-archive — old inbox mail -> Archive/<topic> labels
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:15:00'
   persistent: true
   timeout: 45m
@@ -3588,6 +3832,7 @@ jobs:
   name: Gmail unread-mail watch — TG digest on flagged mail + ephemeral archive
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15m
   timeout: 120s
   env:
@@ -3611,6 +3856,7 @@ jobs:
   name: CI-failure mail -> kanban card comms (both mailboxes)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 06:00:00'
   persistent: true
   timeout: 15m
@@ -3630,6 +3876,7 @@ jobs:
   name: Adobe Stock index rebuild + idc02 workspace sync
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 1h
   persistent: true
   timeout: 10m
@@ -3644,6 +3891,7 @@ jobs:
   name: Adobe Stock render-lane watcher (auto-land completions)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 20m
@@ -3658,6 +3906,7 @@ jobs:
   name: Adobe Stock picker-inbox processor
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 5m
   persistent: true
   timeout: 15m
@@ -3672,6 +3921,7 @@ jobs:
   name: Fleet jobs deterministic aggregator
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 4h
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/fleet-jobs-report.py
   note: 'deterministic — no LLM. Reads timer-timeline CMS rollup (MDDB),
@@ -3684,6 +3934,7 @@ jobs:
   name: Fleet MCP inventory observation + L2 rollup
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 24h
   exec:
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mcp-inventory.py --all
@@ -3701,6 +3952,7 @@ jobs:
   name: NestTools parity scorecard — coverage/parity/utilization + wiki publish
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: Mon *-*-* 05:30:00 Asia/Bangkok
   persistent: true
   timeout: 30m
@@ -3736,6 +3988,7 @@ jobs:
   name: NestTools per-host efficiency audit (ansible -> benchmark artifacts)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 06:00:00 Asia/Bangkok
   persistent: true
   timeout: 30m
@@ -3769,6 +4022,7 @@ jobs:
   name: chaba full pytest suite (nightly)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 03:30:00'
   persistent: true
   timeout: 2h
@@ -3784,6 +4038,7 @@ jobs:
   name: Ada transcript deep-archive to NotebookLM (weekly)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 05:15:00
   persistent: true
   timeout: 1h
@@ -3805,6 +4060,7 @@ jobs:
   name: Ada proactive morning brief -> Tony TG DM
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07:35:00'
   persistent: true
   timeout: 2m
@@ -3822,6 +4078,7 @@ jobs:
   name: Wiki talk-page watch — classify + signed Ada auto-reply
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:07/15:00'
   persistent: true
   timeout: 20m
@@ -3852,6 +4109,7 @@ jobs:
   name: Capture ledger harvest + Phase D metrics refresh (daily)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:30:00'
   persistent: true
   timeout: 10m
@@ -3879,6 +4137,7 @@ jobs:
   name: Ansible runner-tool drift guard (read-only fleet check)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07:10:00'
   persistent: true
   timeout: 15m
@@ -3899,6 +4158,7 @@ jobs:
   name: Ansible disk headroom guard (fleet disk probe -> board card)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   enabled: false
   on_calendar: '*-*-* 07:25:00'
   persistent: true
@@ -3920,6 +4180,7 @@ jobs:
   name: Ansible fleet service audit (ssot health diff -> board card)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   enabled: false
   on_calendar: '*-*-* 07:40:00'
   persistent: true
@@ -3950,6 +4211,7 @@ jobs:
   name: Ansible stale-checkout audit (exec checkout drift -> board card)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   enabled: false
   on_calendar: '*-*-* 08:10:00'
   persistent: true
@@ -3968,6 +4230,7 @@ jobs:
   name: Ansible SSH mesh contract gate (declared access vs live probes)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 08:30:00'
   persistent: true
   timeout: 15m
@@ -3983,6 +4246,7 @@ jobs:
   name: Ansible host-software capability audit (ssot.host-software -> board card)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   enabled: false
   on_calendar: '*-*-* 08:50:00'
   persistent: true
@@ -4000,6 +4264,7 @@ jobs:
   name: Ansible log-shipper audit (unit/timer/journal drift -> board card)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   enabled: false
   on_calendar: '*-*-* 09:10:00'
   persistent: true
@@ -4017,6 +4282,7 @@ jobs:
   name: Ansible fleet MCP server verification (per-host probe -> board card)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   enabled: false
   on_calendar: '*-*-* 09:30:00'
   persistent: true
@@ -4035,6 +4301,7 @@ jobs:
   name: Ansible worktree/checkout hygiene audit (-> board card)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   enabled: false
   on_calendar: '*-*-* 09:50:00'
   persistent: true
@@ -4053,6 +4320,7 @@ jobs:
   name: Devin CLI + Desktop fleet self-update (verify + auto-rollback)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:40:00'
   persistent: true
   timeout: 45m
@@ -4082,6 +4350,7 @@ jobs:
   name: Ansible host-config drift audit (report-mode playbook sweep -> board card)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 06:47:00'
   persistent: true
   timeout: 20m
@@ -4159,6 +4428,7 @@ jobs:
   name: SSOT-vs-code conformance sweep (frontier next N -> nightly dispatch card)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 21:30:00'
   persistent: true
   timeout: 10m
@@ -4192,6 +4462,7 @@ jobs:
   name: Git worktree prune audit (dispatch-wt / linked worktrees, dry-run)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07:10:00'
   persistent: true
   timeout: 20m
@@ -4215,6 +4486,7 @@ jobs:
   name: Declared-timer health converge (failed fleet units -> restart)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07:30:00'
   persistent: true
   timeout: 15m
@@ -4236,6 +4508,7 @@ jobs:
   name: NotebookLM deep-tier watch (dead-queue growth + RPC 502 rate)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 06:20:00'
   persistent: true
   timeout: 10m
@@ -4257,6 +4530,7 @@ jobs:
   name: AI Hub Devin usage dump freshness (bridge capture staleness)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 00/6:17:00'
   persistent: true
   timeout: 5m
@@ -4278,6 +4552,11 @@ jobs:
   name: AI Hub credit/usage sweep (AI Studio + GCP billing/quotas + Devin usage)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - status
+  - capture_wait_seconds
+  emit_metrics_from: '~/.local/state/aihub-sweep/latest.json'
   on_calendar: '*-*-* 02/6:41:00'
   persistent: true
   timeout: 10m
@@ -4299,6 +4578,7 @@ jobs:
   name: Memory trend snapshot (tony-dell memory-pressure-dig)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:17:00'
   persistent: true
   timeout: 5m
@@ -4317,6 +4597,7 @@ jobs:
   name: Runner tools converge (pinned tools check/apply/audit)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: 0/2:05:00
   persistent: true
   timeout: 15m
@@ -4329,6 +4610,7 @@ jobs:
   name: Runner tools converge (pinned tools check/apply/audit)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: 0/2:05:00
   persistent: true
   timeout: 15m
@@ -4341,6 +4623,7 @@ jobs:
   name: Runner tools converge (pinned tools check/apply/audit)
   host: mn01
   dispatch: systemd
+  emit_run: true
   on_calendar: 0/2:05:00
   persistent: true
   timeout: 15m
@@ -4353,6 +4636,7 @@ jobs:
   name: Runner tools converge (pinned tools check/apply/audit)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 0/2:05:00
   persistent: true
   timeout: 15m
@@ -4365,6 +4649,7 @@ jobs:
   name: Runner tools converge (pinned tools check/apply/audit)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: 0/2:05:00
   persistent: true
   timeout: 15m
@@ -4377,6 +4662,7 @@ jobs:
   name: Runner tools converge (pinned tools check/apply/audit)
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: 0/2:05:00
   persistent: true
   timeout: 15m
@@ -4389,6 +4675,7 @@ jobs:
   name: Runner tools converge (pinned tools check/apply/audit)
   host: macbook
   dispatch: systemd
+  emit_run: true
   on_calendar: 0/2:05:00
   persistent: true
   timeout: 15m
@@ -4402,6 +4689,7 @@ jobs:
   name: Devin dispatch task-dir GC
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:40:00'
   persistent: true
   timeout: 10m
@@ -4414,6 +4702,7 @@ jobs:
   name: Devin dispatch task-dir GC
   host: mn01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:40:00'
   persistent: true
   timeout: 10m
@@ -4426,6 +4715,7 @@ jobs:
   name: Devin dispatch task-dir GC
   host: macbook
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:40:00'
   persistent: true
   timeout: 10m
@@ -4438,6 +4728,7 @@ jobs:
   name: Devin desktop watchdog
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/10'
   persistent: true
   exec: '%h/.local/bin/devin-desktop-watchdog.sh'
@@ -4448,6 +4739,7 @@ jobs:
   name: Devin desktop watchdog
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/10'
   persistent: true
   exec: '%h/.local/bin/devin-desktop-watchdog.sh'
@@ -4458,6 +4750,7 @@ jobs:
   name: Devin desktop watchdog
   host: macbook
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/10'
   persistent: true
   exec: '%h/.local/bin/devin-desktop-watchdog.sh'
@@ -4468,6 +4761,7 @@ jobs:
   name: Hourly chaba checkout sync (git-safe-pull)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: hourly
   persistent: true
   timeout: 5m
@@ -4480,6 +4774,7 @@ jobs:
   name: Hourly chaba checkout sync (git-safe-pull)
   host: mn01
   dispatch: systemd
+  emit_run: true
   on_calendar: hourly
   persistent: true
   timeout: 5m
@@ -4492,6 +4787,7 @@ jobs:
   name: Hourly chaba checkout sync (git-safe-pull)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: hourly
   persistent: true
   timeout: 5m
@@ -4504,6 +4800,7 @@ jobs:
   name: Hourly chaba checkout sync (git-safe-pull)
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: hourly
   persistent: true
   timeout: 5m
@@ -4516,6 +4813,7 @@ jobs:
   name: Hourly chaba checkout sync (git-safe-pull)
   host: macbook
   dispatch: systemd
+  emit_run: true
   on_calendar: hourly
   persistent: true
   timeout: 5m
@@ -4529,6 +4827,7 @@ jobs:
   name: 15-min chaba checkout sync (git-safe-pull)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 15m
@@ -4545,6 +4844,7 @@ jobs:
   name: 15-min chaba checkout sync (git-safe-pull)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 15m
@@ -4560,6 +4860,7 @@ jobs:
   name: Periodic Chaba memory context render
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/15'
   persistent: true
   timeout: 2m
@@ -4572,6 +4873,7 @@ jobs:
   name: Periodic Chaba memory context render
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/15'
   persistent: true
   timeout: 2m
@@ -4584,6 +4886,7 @@ jobs:
   name: Memory recall ablation (L0/L1/L2/distilled hit rate over the golden set)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 10:30:00'
   persistent: true
   timeout: 10m
@@ -4603,6 +4906,7 @@ jobs:
   name: Fleet recall-ledger aggregation (fetch per-host ledgers -> fleet metrics)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 11:00:00'
   persistent: true
   timeout: 15m
@@ -4618,6 +4922,7 @@ jobs:
   name: Periodic Chaba memory context render
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/15'
   persistent: true
   timeout: 2m
@@ -4630,6 +4935,7 @@ jobs:
   name: Hourly frozen served-checkout mirror sync
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: hourly
   persistent: true
   timeout: 5m
@@ -4643,6 +4949,7 @@ jobs:
   name: Pull rendered board statics from idc03
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 2min
   exec:
   - /usr/bin/rsync -a --delete -e "ssh -F /dev/null -i %h/.ssh/id_ed25519 -o BatchMode=yes -o ConnectTimeout=10
@@ -4659,6 +4966,7 @@ jobs:
   name: Refresh kk-mac model status annotation (OpenChamber picker)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 1min
   timeout: 30s
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/kk_mac_model_status.py
@@ -4669,6 +4977,7 @@ jobs:
   name: Nightly runner-agent convergence (checksum-gated ansible redeploy)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 03:30:00'
   persistent: true
   timeout: 5m
@@ -4681,6 +4990,7 @@ jobs:
   name: Dell Restic Critical
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 03:30:00'
   persistent: true
   timeout: 2h
@@ -4693,6 +5003,7 @@ jobs:
   name: Dell Restic Home
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 02:00:00
   persistent: true
   timeout: 2h
@@ -4705,6 +5016,7 @@ jobs:
   name: Dell Restic Offsite
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 06:00:00
   persistent: true
   timeout: 2h
@@ -4716,6 +5028,7 @@ jobs:
   name: Monthly restic integrity check (all /dell-backup repos)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-01 01:30:00'
   persistent: true
   timeout: 6h
@@ -4733,6 +5046,7 @@ jobs:
   name: Reapply 900s screen blank on physical seat :1
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 15min
   persistent: true
   exec: /bin/sh -c 'xset s 900 900 && xset s blank && xset -dpms'
@@ -4746,6 +5060,7 @@ jobs:
   name: Daily market snapshot (06:45 ICT, before daily-brief)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 06:45:00'
   persistent: true
   timeout: 5m
@@ -4757,6 +5072,7 @@ jobs:
   name: Nightly ARP inventory scan
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:00:00'
   persistent: true
   cwd: '%h/CascadeProjects/chaba'
@@ -4767,6 +5083,7 @@ jobs:
   name: Daily open-jev swap reclaim check
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:00:00'
   persistent: true
   exec: /home/tony/.local/bin/open-jev-reclaim.sh
@@ -4777,6 +5094,7 @@ jobs:
   name: Ada voice-burn watchdog (hourly at :35)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:35:00'
   persistent: true
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/burn-watch.py
@@ -4786,6 +5104,7 @@ jobs:
   name: Daily spend ledger (23:50 + post-smoke refreshes)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 23:50:00'
   persistent: true
   timeout: 5m
@@ -4801,6 +5120,7 @@ jobs:
   name: Incremental kanban dispatch top-up (15 min)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 15min
   timeout: 10m
   exec: /usr/bin/python3 /home/tony/CascadeProjects/chaba-tony-dell/scripts/board/auto_dispatch_batch.py
@@ -4811,6 +5131,7 @@ jobs:
   name: Weekly kanban archive digest -> Education lesson
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 05:10:00
   persistent: true
   exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/archive-digest.py
@@ -4821,6 +5142,7 @@ jobs:
   name: Daily kanban archive sweep (verified done >7d)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:20:00'
   persistent: true
   exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/archive-done.py --apply
@@ -4831,6 +5153,7 @@ jobs:
   name: Chaba nag — repeat pending-decision pushes
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/30'
   persistent: true
   exec: /usr/bin/python3 /home/tony/CascadeProjects/chaba-tony-dell/scripts/chaba-nag.py
@@ -4841,6 +5164,7 @@ jobs:
   name: Repeat-ask -> WP sync (15 min)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/15'
   persistent: true
   cwd: '%h/CascadeProjects/chaba'
@@ -4852,6 +5176,7 @@ jobs:
   name: Report-graph watcher (30 min)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 30min
   persistent: true
   exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/report/report-watch.py --quiet
@@ -4862,6 +5187,7 @@ jobs:
   name: LINE chat -> WP timeline sync (5 min)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 5min
   exec: '%h/.local/bin/line-chat-timeline.py'
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4871,6 +5197,7 @@ jobs:
   name: Hourly OpenRouter credits snapshot
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: hourly
   persistent: true
   timeout: 1m
@@ -4883,6 +5210,7 @@ jobs:
   name: Weekly OpenRouter key expiry watch
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: Mon 08:00
   persistent: true
   exec: '%h/.local/bin/or-key-watch.py'
@@ -4893,6 +5221,7 @@ jobs:
   name: Daily mddb retention sweep
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 09:30:00'
   persistent: true
   timeout: 3h
@@ -4913,6 +5242,7 @@ jobs:
   name: RK600 HMI reachability watch (2 min)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: '120'
   exec: '%h/.local/bin/rika-hmi-watch.sh'
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4922,6 +5252,7 @@ jobs:
   name: RK600 weather alert poll (60s)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: '60'
   exec: '%h/.local/bin/rika-wx-alert.py'
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4931,6 +5262,7 @@ jobs:
   name: WP ops heartbeat (5 min)
   host: idc03
   dispatch: systemd
+  emit_run: true
   every: 5min
   persistent: true
   exec: '%h/.local/bin/wp-heartbeat.py'
@@ -4940,6 +5272,7 @@ jobs:
   name: Hourly WP news digest (:20)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:20:00'
   persistent: true
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-digest.py
@@ -4950,6 +5283,7 @@ jobs:
   name: Hourly WP news fetch
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: hourly
   persistent: true
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-fetch.py
@@ -4959,6 +5293,7 @@ jobs:
   name: Sync ada-control bridge checkout to origin/main (15 min)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:0/15:00'
   persistent: true
   timeout: 2m
@@ -4971,6 +5306,7 @@ jobs:
   name: Ada OpenCode bridge answer-quality eval (6-hourly)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 0/6:20:00'
   persistent: true
   timeout: 10m
@@ -4983,6 +5319,7 @@ jobs:
   name: Daily ansible read-only audits -> board-api
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 06:30:00 Asia/Bangkok'
   persistent: true
   timeout: 20m
@@ -5018,6 +5355,7 @@ jobs:
   name: Daily chaba exec-checkout drift report -> board-api
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 06:45:00 Asia/Bangkok'
   persistent: true
   timeout: 15m
@@ -5036,6 +5374,7 @@ jobs:
   name: Weekly chaba exec-checkout auto-recovery
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 07:00:00 Asia/Bangkok
   persistent: true
   timeout: 30m
@@ -5056,6 +5395,7 @@ jobs:
   name: Daily sync-tooling refresh (patch git-safe-pull et al from origin/master)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 06:50:00 Asia/Bangkok'
   persistent: true
   timeout: 20m
@@ -5076,6 +5416,7 @@ jobs:
   name: Daily clean-behind ff-only checkout recovery
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 06:55:00 Asia/Bangkok'
   persistent: true
   timeout: 20m
@@ -5094,6 +5435,7 @@ jobs:
   name: Weekly /home/tony catalog -> reports/home-catalog + board report
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 06:00:00 Asia/Bangkok'
   persistent: true
   timeout: 30m
@@ -5118,6 +5460,11 @@ jobs:
   name: Weekly fleet filesystem catalog (phase 2) -> reports/fs-catalog + board report
   host: idc02
   dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - hosts
+  - delta
+  emit_metrics_from: '%h/CascadeProjects/chaba/reports/fs-catalog/stats.jsonl'
   on_calendar: 'Sun *-*-* 07:15:00 Asia/Bangkok'
   persistent: true
   timeout: 30m
@@ -5160,6 +5507,11 @@ jobs:
   name: Daily fleet process census -> reports/process-catalog + board report
   host: idc02
   dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - hosts
+  - delta
+  emit_metrics_from: '%h/CascadeProjects/chaba/reports/process-catalog/stats.jsonl'
   on_calendar: '*-*-* 06:30:00 Asia/Bangkok'
   persistent: true
   timeout: 15m
@@ -5188,6 +5540,10 @@ jobs:
   name: Weekly fleet ~/.local/bin census -> reports/local-bin + board report
   host: idc02
   dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - hosts
+  emit_metrics_from: '%h/CascadeProjects/chaba/reports/local-bin/stats.jsonl'
   on_calendar: 'Sun *-*-* 06:20:00 Asia/Bangkok'
   persistent: true
   timeout: 15m
@@ -5217,6 +5573,7 @@ jobs:
   name: Daily GDrive backup offload (mddb dumps)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:30:00'
   persistent: true
   exec: '%h/.local/bin/gdrive-backup.sh'
@@ -5233,6 +5590,7 @@ jobs:
   name: Daily Cape Town trip wiki + calendar refresh (Drive sources -> QC -> upload)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 06:30:00'
   persistent: true
   timeout: 30m
@@ -5245,6 +5603,7 @@ jobs:
   name: Hourly web-srv content sync from idc03
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/15:00'
   persistent: true
   exec:
@@ -5264,6 +5623,7 @@ jobs:
   name: WP watch (5 min)
   host: idc02
   dispatch: systemd
+  emit_run: true
   every: 5min
   persistent: true
   exec: '%h/.local/bin/wp-watch.py'
@@ -5275,6 +5635,7 @@ jobs:
   name: Refresh kk-mac model status annotation (OpenChamber picker)
   host: idc02
   dispatch: systemd
+  emit_run: true
   every: 1min
   timeout: 30s
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/kk_mac_model_status.py
@@ -5286,6 +5647,7 @@ jobs:
   name: Rotating secrets env->vault sync (SEC-1801)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: hourly
   persistent: true
   timeout: 5m
@@ -5317,6 +5679,7 @@ jobs:
   name: Poll GitHub Actions for CI failures (focus-inbox alerts)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 5m
@@ -5328,6 +5691,7 @@ jobs:
   name: Nightly Ada memory bank MDDB backup
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 04:30:00'
   persistent: true
   timeout: infinity
@@ -5338,6 +5702,7 @@ jobs:
   name: Weekly mirror of MDDB bank backups to mn01
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 05:00:00'
   persistent: true
   timeout: infinity
@@ -5347,6 +5712,7 @@ jobs:
   name: Hourly Ada memory health checks (NLM auth, inbox age)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:45:00'
   persistent: true
   timeout: infinity
@@ -5356,6 +5722,7 @@ jobs:
   name: Nightly Ada memory rollup (session -> daily/weekly/monthly)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 03:45:00'
   persistent: true
   timeout: infinity
@@ -5366,6 +5733,7 @@ jobs:
   name: Weekly Ada memory staleness sweep
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 10:00:00'
   persistent: true
   timeout: infinity
@@ -5375,6 +5743,7 @@ jobs:
   name: Daily consume of pending Ada staleness verdicts
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 08:30:00'
   persistent: true
   timeout: infinity
@@ -5384,6 +5753,7 @@ jobs:
   name: Daily refresh of the ada-review corpus + digest
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 08:45:00'
   persistent: true
   on_failure: 'ada-report-fail@%p.service'
@@ -5394,6 +5764,7 @@ jobs:
   name: Regenerate app health checks from apps.yml (daily)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: daily
   persistent: true
   timeout: infinity
@@ -5404,6 +5775,7 @@ jobs:
   name: Host-side cast pipeline audit (runaway guard)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 5m
   persistent: true
   timeout: infinity
@@ -5414,6 +5786,7 @@ jobs:
   name: Quasi-live tony-ha panel cast to TONY-TV (every 60s)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 1m
   timeout: infinity
   exec: '%h/.local/bin/cast-ha-selected.sh'
@@ -5426,6 +5799,7 @@ jobs:
   name: Chaba KB quality and categorization audit (Sun 04:00)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 04:00:00'
   persistent: true
   timeout: infinity
@@ -5439,6 +5813,7 @@ jobs:
   name: Daily rsync of chaba repo to mn01 audit checkout
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 02:30:00'
   persistent: true
   timeout: infinity
@@ -5453,6 +5828,7 @@ jobs:
   name: Hourly refresh of the chaba-home Report feed
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: hourly
   persistent: true
   timeout: 2m
@@ -5462,6 +5838,7 @@ jobs:
   name: Devin sessions DB cleanup (weekly, skips while Devin runs)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 04:00:00'
   persistent: true
   timeout: infinity
@@ -5472,6 +5849,7 @@ jobs:
   name: Focus dispatcher for chaba (every 30min)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:00/30'
   persistent: true
   timeout: infinity
@@ -5490,6 +5868,7 @@ jobs:
   name: Overnight focus review for chaba
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 03:00:00'
   persistent: true
   timeout: 20m
@@ -5509,6 +5888,7 @@ jobs:
   name: Weekly HA fabric CMS report refresh
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: weekly
   persistent: true
   timeout: infinity
@@ -5518,6 +5898,7 @@ jobs:
   name: Periodic mcp-health snapshot (no desktop notifications)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: infinity
@@ -5530,6 +5911,7 @@ jobs:
   name: Daily mn-ha-dev entity parity audit
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 06:15'
   persistent: true
   timeout: infinity
@@ -5541,6 +5923,7 @@ jobs:
   name: Sync Chaba KB into the NotebookLM notebook (daily)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: daily
   persistent: true
   timeout: infinity
@@ -5551,6 +5934,7 @@ jobs:
   name: Weekly AI edge feed -> CMS ai-edge-report page (Mon 06:00)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Mon *-*-* 06:00'
   persistent: true
   timeout: 5m
@@ -5561,6 +5945,7 @@ jobs:
   name: Weekly per-host secrets sweep (Sun 04:00)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun 04:00'
   persistent: true
   timeout: infinity
@@ -5570,6 +5955,7 @@ jobs:
   name: SSH reachability canary for tony-dell (LAN + tailnet)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 1m
   timeout: 90s
   exec: '%h/CascadeProjects/chaba/scripts/ops/ssh-canary.sh'
@@ -5579,6 +5965,7 @@ jobs:
   name: SSH mesh sync — pubkey + hostkey distribution (weekly)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: weekly
   persistent: true
   timeout: infinity
@@ -5588,6 +5975,7 @@ jobs:
   name: Sync Chaba SSOT into MDDB (daily)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: daily
   persistent: true
   timeout: infinity
@@ -5599,6 +5987,7 @@ jobs:
   name: Save last ip_cam_65 frame every 5 seconds
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 5s
   timeout: infinity
   exec: /bin/bash /home/tony/.config/home-assistant/update-cam-frame.sh
@@ -5610,6 +5999,7 @@ jobs:
   name: Wake remote screens when local activity resumes (tony-omen)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 20s
   timeout: 20s
   exec: '%h/.local/bin/wake-screens-on-activity.sh'
@@ -5619,6 +6009,7 @@ jobs:
   name: Daily GTA page snapshot into Wayback Machine (16:00 +07)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 16:00:00'
   persistent: true
   timeout: infinity
@@ -5628,6 +6019,7 @@ jobs:
   name: Weaviate Automatic Indexer (daily 02:00)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 02:00:00'
   persistent: true
   timeout: 3h
@@ -5648,6 +6040,7 @@ jobs:
   name: Weekly digest-of-digests -> CMS page digest-weekly (Mon 07:00)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Mon *-*-* 07:00:00'
   persistent: true
   timeout: infinity
@@ -5658,6 +6051,7 @@ jobs:
   name: CMS report reflector (hourly — CMS-published reports keep meta fresh)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 1h
   persistent: true
   timeout: infinity
@@ -5671,6 +6065,7 @@ jobs:
   name: Chaba tony-dell health agent snapshot (every 5min)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 5m
   timeout: infinity
   exec: /home/tony/.local/bin/chaba-dell-health-agent.py
@@ -5681,6 +6076,7 @@ jobs:
   name: Chaba nag — push pending decisions to LINE until cleared (30min)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*:0/30'
   persistent: true
   timeout: infinity
@@ -5690,6 +6086,7 @@ jobs:
   name: Report-graph watcher — flags error/missing/sustained-delta nodes (30min)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 30m
   persistent: true
   timeout: infinity
@@ -5700,6 +6097,7 @@ jobs:
   name: Chaba edge route health probe (every 5min — dead-upstream tripwire)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 5m
   persistent: true
   timeout: infinity
@@ -5713,6 +6111,7 @@ jobs:
   name: Weekly regen of services-by-host CMS pages (Sun 05:30)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 05:30:00'
   persistent: true
   on_failure: chaba-services-regen-fail.service
@@ -5725,6 +6124,7 @@ jobs:
   name: Chaba layered reporting chain (daily 06:45)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 06:45:00'
   persistent: true
   timeout: 15m
@@ -5740,6 +6140,7 @@ jobs:
   name: Publish public CMS pages to chaba.h3 every 15min
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:23/15:00'
   persistent: true
   timeout: infinity
@@ -5749,6 +6150,7 @@ jobs:
   name: Weekly prune of merged dispatch/* branches + worktrees (Sun 05:30)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 05:30:00'
   persistent: true
   timeout: infinity
@@ -5760,6 +6162,7 @@ jobs:
   name: HA invalid-auth watch (every 15min)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 15m
   persistent: true
   timeout: 3m
@@ -5771,6 +6174,7 @@ jobs:
   name: Ops percussion state feed (every minute)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 1m
   timeout: infinity
   cwd: /home/tony/CascadeProjects/chaba-tony-dell
@@ -5782,6 +6186,7 @@ jobs:
   name: Query tony-omen mcp-health critical score (every 5min)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 5m
   timeout: 1m
   exec: /home/tony/.local/bin/tony-dell-mcp-health.sh
@@ -5792,6 +6197,7 @@ jobs:
   name: Tony Dell 24/7 cross-host monitor (every 2min, observe-only)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   every: 2m
   timeout: 1m
   exec: /home/tony/.local/bin/tony-dell-monitor.sh
@@ -5803,6 +6209,7 @@ jobs:
   name: cam-wall thumbnail refresh — VPS lane (every 30s)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* *:*:00/30'
   persistent: true
   timeout: 10m
@@ -5814,6 +6221,7 @@ jobs:
   name: CMS -> www static publish (every 15min)
   host: idc02
   dispatch: systemd
+  emit_run: true
   every: 15m
   timeout: infinity
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/cms-publish-site.py --all
@@ -5823,6 +6231,7 @@ jobs:
   name: MDDB nightly backup on idc02 (native /v1/backup -> ~/mddb-backups)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 03:30:00'
   persistent: true
   timeout: infinity
@@ -5833,6 +6242,7 @@ jobs:
   name: Prune pre-upgrade mddb backup snapshots past card-close+soak
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:10:00'
   persistent: true
   timeout: 10m
@@ -5851,6 +6261,7 @@ jobs:
   name: Daily ada-pi standby refresh on mn01 (03:15, 15min before canary)
   host: mn01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 03:15:00'
   persistent: true
   timeout: infinity
@@ -5861,6 +6272,7 @@ jobs:
   name: Bank statement PDF harvest — monthly Graph sweep + decrypt -> gdrive (OPS-1797)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-05 04:00:00'
   persistent: true
   timeout: 4h
@@ -5882,6 +6294,7 @@ jobs:
   name: Gold/THB/USD causality lab — daily collect + walk-forward rescore
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 06:30:00'
   persistent: true
   timeout: 1h
@@ -5914,6 +6327,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Search-index freshness audit — read-only probe of all declared indexes (OPS-1843)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: Mon *-*-* 06:15:00
   persistent: true
   timeout: 15m
@@ -5935,6 +6349,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Info-find findings sync — ship session caches to gdrive (OPS-1843)
   host: macbook
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:40:00'
   persistent: true
   timeout: 10m
@@ -5952,6 +6367,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Info-find findings sync — ship session caches to gdrive (OPS-1843)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:40:00'
   persistent: true
   timeout: 10m
@@ -5963,6 +6379,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Info-find findings sync — ship session caches to gdrive (OPS-1843)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:40:00'
   persistent: true
   timeout: 10m
@@ -5973,6 +6390,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Info-find findings sync — ship session caches to gdrive (OPS-1843)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:40:00'
   persistent: true
   timeout: 10m
@@ -5983,6 +6401,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Info-find findings sync — ship session caches to gdrive (OPS-1843)
   host: mn01
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 05:40:00'
   persistent: true
   timeout: 10m
@@ -5993,6 +6412,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: System maintenance sweep (daily 03:00 — migrated from user crontab 2026-12-06)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 03:00:00'
   persistent: true
   timeout: 30m
@@ -6005,6 +6425,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Backup configs (daily 03:00 — migrated from user crontab 2026-12-06)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 03:00:00'
   persistent: true
   timeout: 15m
@@ -6016,6 +6437,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Docs verification (weekly Sun 02:00 — migrated from user crontab 2026-12-06)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: 'Sun *-*-* 02:00:00'
   persistent: true
   timeout: 15m
@@ -6027,6 +6449,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: BrowserMetrics stale-file cleanup (every 30min — migrated from user crontab 2026-12-06)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   every: 30min
   timeout: 5m
   exec: /usr/bin/find %h/.config -maxdepth 2 -type f -name 'BrowserMetrics-*.pma' -mmin +120 -delete
@@ -6037,6 +6460,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: ACME cert renewal check (4x daily — migrated from user crontab 2026-12-06)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 01,07,13,19:51:00'
   persistent: true
   timeout: 10m
@@ -6050,6 +6474,13 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
   host: con01
   dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - totals.deleted
+  - totals.failed
+  - totals.bytes_freed
+  - totals.skipped_live
+  - totals.skipped_fresh
   on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
   persistent: true
   timeout: 30m
@@ -6075,6 +6506,13 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
   host: idc02
   dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - totals.deleted
+  - totals.failed
+  - totals.bytes_freed
+  - totals.skipped_live
+  - totals.skipped_fresh
   on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
   persistent: true
   timeout: 30m
@@ -6087,6 +6525,13 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
   host: idc03
   dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - totals.deleted
+  - totals.failed
+  - totals.bytes_freed
+  - totals.skipped_live
+  - totals.skipped_fresh
   on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
   persistent: true
   timeout: 30m
@@ -6099,6 +6544,13 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
   host: tony_dell
   dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - totals.deleted
+  - totals.failed
+  - totals.bytes_freed
+  - totals.skipped_live
+  - totals.skipped_fresh
   on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
   persistent: true
   timeout: 30m
@@ -6111,6 +6563,13 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated
   host: tony_omen
   dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - totals.deleted
+  - totals.failed
+  - totals.bytes_freed
+  - totals.skipped_live
+  - totals.skipped_fresh
   on_calendar: '*-*-* 00,06,12,18:10:00 Asia/Bangkok'
   persistent: true
   timeout: 30m
@@ -6124,6 +6583,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Data census — snapshot estate shape for catalog (OPS-1989)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: Mon *-*-* 06:45:00
   persistent: true
   timeout: 15m
@@ -6140,6 +6600,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Weekly finance-mail digest — banks/receipts -> TG + mark read
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: Mon *-*-* 07:30:00
   persistent: true
   timeout: 15m
@@ -6164,6 +6625,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Fleet status rollup for chaba memory (worst-first -> ~/.local/share/chaba/fleet-status.md)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07:35:00'
   persistent: true
   timeout: 10m
@@ -6186,6 +6648,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Fleet status rollup for chaba memory (worst-first -> ~/.local/share/chaba/fleet-status.md)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07:35:00'
   persistent: true
   timeout: 10m
@@ -6199,6 +6662,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Fleet status rollup for chaba memory (worst-first -> ~/.local/share/chaba/fleet-status.md)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: '*-*-* 07:35:00'
   persistent: true
   timeout: 10m
@@ -6208,6 +6672,33 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     tony_dell entry note for full semantics. idc03 reads its own
     job-health-sweep state + mcp-fleet reports locally; drift and
     nesttools sources come from tony_dell over ssh.'
+- id: job-run-distill
+  name: Job-run regression distill -> auto-cards on slowdown/rc-streak
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  emit_metrics:
+  - findings
+  - cards_created
+  - comments
+  - recovered
+  on_calendar: '*-*-* 06:20:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-run-distill.py --days 14
+  note: 'Card job-run-metadata-rollout-distill phase C (2026-12-07).
+    Daily distill over the MDDB job-runs collection (scripts/lib/
+    jobruns.py): rc-streak >=3 consecutive failures and slowdown >2x
+    median-baseline on successful runs file ONE review card per
+    (job_id, host) — jobrun-regress-<job>-<host> — with signature-
+    deduped comments, recovery notes and auto-close when green
+    (job-health-sweep lifecycle). expected_alert_exit jobs own their
+    rc semantics and are exempt from rc-streak only. Runs on idc03
+    where board-api loopback lives; emit_metrics read
+    reports/job-run-distill/latest.json (default path). Declare +
+    render only — install with render-jobs.py --host idc03 --ids
+    job-run-distill --install after merge + repo-sync.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

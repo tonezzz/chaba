@@ -5,3 +5,4 @@ Description=Weekly dispatch worktree cleanup (retain 7d, salvage dirty) (job:dis
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=%h/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job dispatch-wt-clean --host idc02 --unit %n

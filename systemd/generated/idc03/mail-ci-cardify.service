@@ -5,3 +5,4 @@ Description=CI-failure mail -> kanban card comms (both mailboxes) (job:mail-ci-c
 Type=oneshot
 TimeoutStartSec=900
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/mail-ci-cardify.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job mail-ci-cardify --host idc03 --unit %n

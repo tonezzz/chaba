@@ -5,6 +5,7 @@ Description=Daily spend ledger (23:50 + post-smoke refreshes) (job:ada-spend-led
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/spend-ledger.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ada-spend-ledger --host idc03 --unit %n
 WorkingDirectory=%h/CascadeProjects/ada-voice
 EnvironmentFile=%h/.config/secrets/ada-ha-tony.env
 Environment="MDDB_BASE_URL=http://100.102.134.91:11023/v1"

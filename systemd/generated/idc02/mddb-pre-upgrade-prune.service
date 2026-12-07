@@ -5,4 +5,5 @@ Description=Prune pre-upgrade mddb backup snapshots past card-close+soak (job:md
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/mddb/pre-upgrade-backup-prune.py --apply --notify
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job mddb-pre-upgrade-prune --host idc02 --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba

@@ -6,4 +6,5 @@ ConditionPathExists=%h/CascadeProjects/chaba/ansible/playbooks/repo-sync-recover
 Type=oneshot
 TimeoutStartSec=1200
 ExecStart=/usr/bin/ansible-playbook playbooks/repo-sync-recover.yml -e tooling_refresh=true
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ansible-repo-sync-tooling --host idc02 --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba/ansible

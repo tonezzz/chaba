@@ -5,3 +5,4 @@ Description=Declared-job health sweep (journal consecutive-failures + dead timer
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-health-sweep.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job job-health-sweep --host mn01 --unit %n

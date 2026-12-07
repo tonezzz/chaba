@@ -7,4 +7,5 @@ Wants=network-online.target
 Type=oneshot
 TimeoutStartSec=900
 ExecStart=/bin/bash -c 'cd /home/tony/CascadeProjects/chaba-tony-dell && /usr/bin/python3 scripts/audit-hosts.py --all --cards || true; /usr/bin/python3 scripts/audit-hosts.py --consolidate; /usr/bin/python3 scripts/home-assistant/command-truth.py --cards || true; /usr/bin/python3 scripts/report-system.py' >> /home/tony/CascadeProjects/chaba-tony-dell/logs/system-report.log 2>&1
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job chaba-system-report --host tony_dell --unit %n
 WorkingDirectory=/home/tony/CascadeProjects/chaba-tony-dell

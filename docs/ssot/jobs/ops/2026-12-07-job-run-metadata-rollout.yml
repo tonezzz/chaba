@@ -1,0 +1,104 @@
+title: job-run-metadata phase B/C — fleet emit rollout + collector + distill + inject
+subtitle: Card job-run-metadata-rollout-distill — successor to job-run-metadata-unified-sink (phase A)
+date: 2026-12-07
+card: job-run-metadata-rollout-distill
+
+summary: |
+  Phase A (schema + scripts/ops/job-emit.py + ExecStopPost wiring +
+  ansible-ledger bridge + MDDB job-runs mirror + 3-job pilot) merged
+  and live-verified. This phase makes emit_run universal, points the
+  fleet report at the new plane, adds regression distill, and gives
+  agents a query door — no SSH probes needed for job health.
+
+what_changed:
+  manifest: |
+    docs/ssot/infrastructure/ssot.jobs.yml — emit_run: true on ALL 393
+    jobs (every job is dispatch: systemd; ExecStopPost covers oneshot
+    .service units, timers need nothing). emit_metrics added on 14 job
+    entries that already write parseable stats:
+      - nest-worker-gc x5 hosts: totals.{deleted,failed,bytes_freed,
+        skipped_live,skipped_fresh} from reports/nest-worker-gc/
+        latest.json (default path)
+      - process-catalog / fs-catalog / local-bin-census (idc02):
+        hosts + delta from reports/<dir>/stats.jsonl last line —
+        the fleet snapshot rides inside metrics.hosts
+      - aihub-credit-usage-sweep (tony_dell): status,
+        capture_wait_seconds from ~/.local/state/aihub-sweep/
+        latest.json
+      - staleness-sentinel x2: stale_count, stale_units from
+        ~/var/chaba/health/staleness-latest.json
+      - chaba-education-report + chaba-lessons-audit (idc03): report
+        scalars from the chaba-tony-dell served checkout (explicit
+        emit_metrics_from — cross-checkout paths are fine, %h expands
+        on the emitting host)
+      - network-scan-tony (tony_dell): host_count from
+        data/network-scan/tony-ha-scan.json
+      - job-run-distill (new job, idc03, daily 06:20 +07): self-
+        describes findings/cards_created/comments/recovered.
+  job_emit: |
+    scripts/ops/job-emit.py — MAX_METRIC_VALUE_BYTES=16384 guard: a
+    declared metric whose JSON form exceeds the cap degrades to
+    {_omitted: oversize, bytes: n} instead of bloating every envelope
+    (the catalog jobs' metrics.hosts dicts are the reason this
+    exists).
+  collector: |
+    scripts/fleet-jobs-report.py — new "Job Runs (MDDB job-runs)"
+    section via scripts/lib/jobruns.py: 24h window, per-host
+    runs/failures table, failing-envelope detail rows. Primary source
+    going forward; the timer-timeline rollup stays as the
+    declared-vs-observed fallback and source errors degrade to a
+    warning, never a missing section.
+  distill: |
+    scripts/ops/job-run-distill.py (declared as job-run-distill@idc03,
+    daily) — groups envelopes by (job_id, host); rc-streak >=3
+    trailing failures and slowdown >2x median-of-earlier-successful-
+    runs (>=6 baseline samples, >=5s absolute delta) file ONE review
+    card per pair: jobrun-regress-<job>-<host>. Signature-deduped
+    comments (~20h heartbeat), RECOVERED comment + auto-close when
+    green — job-health-sweep lifecycle. expected_alert_exit jobs
+    (aihub-credit-usage-sweep) are exempt from rc-streak only; their
+    rc is a severity channel owned by their own alert lane.
+  inject: |
+    scripts/ops/job-runs.py — agent query door over MDDB job-runs:
+    `list` (filters --job/--host/--kind/--since/--failures),
+    `last <job>` (skip-if-fresh primitive: ts_end/duration_s/rc for
+    consumers deciding whether to probe), `stats` (per-job runs/
+    failures/median duration). lib/jobruns.py is the shared client
+    (offset-paged /v1/search, envelope parse, is_failure verdict).
+
+timeline_jsonl_decision: |
+  DECISION (spec item 5): job-runs does NOT subsume
+  ~/var/chaba/reports/timeline.jsonl. The file is already
+  multi-schema by design — dispatcher result_record rows
+  {name,command,ok,exit_code,duration_ms} AND ops-timeline events
+  {ts,node,layer,status,summary,ref} coexist because they are
+  different producers answering different questions (per-run result
+  vs report-registry state). The job-run envelope is a THIRD
+  namespace: systemd ExecStopPost metadata for ssot.jobs.yml jobs.
+  Collector rule: read each file/collection for its own contract —
+  fleet-jobs-report uses timer-timeline rollup for declared-vs-
+  observed state AND job-runs for run outcomes; lib/report.py's
+  append_timeline stays the ops-event sink. No migration, no
+  schema merge — kind=job-run vs kind=ansible-run already
+  discriminates inside job-runs itself.
+
+scale_notes: |
+  /v1/search has offset paging, no keyset (docs/ssot/jobs/mddb/
+  2026-11-26-sweep-pagination-keyset.yml). fetch_runs scans up to
+  JOBRUNS_MAX_PAGES*1000 docs (default 40k) then filters client-side
+  — fine at current volume (~2-3k envelopes/day fleet-wide once
+  rollout lands; ~2 weeks of runway). When the collection outgrows
+  the cap, add a meta-dim time index or a rollup collection rather
+  than raising the cap blindly.
+
+verify: |
+  - python3 scripts/render-jobs.py --check  (manifest valid)
+  - python3 -m pytest tests/ops/test_render_jobs.py
+    tests/ops/test_job_emit.py tests/ops/test_jobruns.py
+    tests/test_fleet_jobs_report.py
+  - python3 scripts/ops/job-runs.py stats --since 72h   (live MDDB)
+  - python3 scripts/ops/job-run-distill.py --days 3 --dry-run
+  - grep ExecStopPost systemd/generated/<host>/<job>.service
+  - Post-merge rollout: repo-sync each exec checkout, then
+    render-jobs.py --host <h> --install per host (units are
+    declared+rendered here; install is the standard post-merge step).
