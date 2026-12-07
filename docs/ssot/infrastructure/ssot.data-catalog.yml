@@ -132,7 +132,7 @@ assets:
     title: Lessons (Education store)
     domain: knowledge
     kind: http-api+git
-    location: "MDDB chaba-lessons collection; WP lesson CPT via board-api /lesson; scripts/lesson-add.py"
+    location: "MDDB chaba-lessons collection on the CMS content plane (:11027 — NOT the :11023 leader, which holds a 2-doc stub); WP lesson CPT via board-api /lesson; scripts/lesson-add.py"
     access: "MDDB search chaba-lessons; POST /lesson {op:list|get, source:mddb}"
     schema:
       grain: one lesson per topic slug (upsert by topic)
@@ -145,7 +145,7 @@ assets:
     report_use: >-
       Knowledge-retention metrics — topics covered, re-ask rate,
       level distribution. Feeds education reports.
-    census: {probe: mddb_stats, params: {collection: "chaba-lessons"}}
+    census: {probe: mddb_stats, params: {collection: "chaba-lessons", base: "http://100.102.134.91:11027"}}
 
   - id: reports-corpus
     title: Reports corpus (docs/reports + ada-cms-pages)
@@ -157,7 +157,7 @@ assets:
       grain: one report/page per slug
       fields: [title, sections, generated timestamp, source job]
       time_field: file mtime / doc timestamps
-    volume: {hint: "docs/reports gitignored generated + committed reports; ada-cms-pages ~15 docs/478 revs"}
+    volume: {hint: "docs/reports gitignored generated + committed reports; ada-cms-pages SPLIT across planes — ~15 docs on :11023 leader vs ~1807 on :11027 CMS (2026-12-07)"}
     sensitivity: private
     producer: "report jobs (fleet-jobs-report, parity, night-jobs), /report writes"
     consumers: [dashboard, CMS, digests]

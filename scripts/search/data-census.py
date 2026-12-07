@@ -80,9 +80,16 @@ def _load_catalog(path):
 # ----------------------------------------------------------------- probes
 
 def p_mddb_stats(asset, params, timeout):
-    data = http_json(f"{MDDB}/v1/stats", payload={}, timeout=timeout)
+    # params.base overrides the plane — collections are partitioned
+    # across mddbd instances (leader :11023 vs cms content plane :11027);
+    # a collection name on the wrong plane reads as ~empty (OPS-2015:
+    # chaba-lessons censused 2 docs on the leader, real corpus is 271
+    # on the CMS plane).
+    base = (params.get("base") or MDDB).rstrip("/")
+    data = http_json(f"{base}/v1/stats", payload={}, timeout=timeout)
     cols = data.get("collections") or []
     stats = {
+        "plane": base,
         "database_size_bytes": data.get("databaseSize"),
         "collections": len(cols),
         "total_docs": sum(c.get("documentCount") or 0 for c in cols),
