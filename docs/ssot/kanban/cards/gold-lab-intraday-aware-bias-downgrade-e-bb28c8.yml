@@ -1,0 +1,37 @@
+id: gold-lab-intraday-aware-bias-downgrade-e-bb28c8
+title: 'gold-lab: intraday-aware bias downgrade (early warning before daily close)'
+column: backlog
+updated: 2026-12-07 16:24
+spec: 'Merge intraday session data into the daily bias call so the lesson can warn BEFORE the daily close confirms
+  a bounce failure.
+
+
+  Current state: tech_snapshot.py call_bias() uses only daily returns — bounce = (5d > +2%) and (20d < -3%). A day
+  like 2026-12-07 (Asia session -1.4%, bounce under pressure) doesn''t change the label until 5d decays below +2%,
+  which lags by 1-3 sessions.
+
+
+  Proposal: after intraday.py runs, compute an early-warning overlay:
+
+  - If daily bias is ''HOLD — bounce inside downtrend'' AND today''s intraday shows Asia+London sessions both negative
+  with price below yesterday''s close -> annotate the lesson with ''bounce failing — confirm at NY close'' (not
+  a new bias label; an addendum flag).
+
+  - Keep the deterministic daily bias unchanged — the flag is supplementary like the warn instrumentation.
+
+
+  Inputs already exist: intraday.py computes session_pnl() and INTRADAY| machine line; tech_snapshot.py call_bias()
+  produces the label. Merge point: intraday.py post-processing brief_lesson.wikitext to append a flag line.
+
+
+  Done-condition: brief_lesson.wikitext shows the flag on a failing-bounce day; no flag on normal days; bias label
+  itself unchanged.
+
+
+  Context: session 2026-12-07 — user asked ''so HOLD isn''t it?'' after Asia-session selloff; the downgrade path
+  exists but lags by days. Lesson filed: Education:Trading-Timeframe-Framework-Day-Intraday.'
+ref: OPS-2057
+comms:
+- at: 2026-12-07 16:24
+  from: devin
+  text: card captured via board-api
