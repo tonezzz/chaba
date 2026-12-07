@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-07 14:23
+updated: 2026-12-07 15:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -67,3 +67,22 @@ comms:
   text: '[job-health-sweep] NEW failure on con01: chaba-repo-sync (Hourly chaba checkout sync (git-safe-pull)) —
     consecutive-failures:3 — journal: 49 attempt(s), 17 success(es), consec-fail=3 — last error: ''Terminated'''
   req: jhs-con01-chaba-repo-sync-new-e1
+- at: 2026-12-07 15:23
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on con01 (5 job(s)):
+
+    - audit-edge-upstreams: consecutive-failures:21 (consec=21, failing since 2026-12-06)
+
+    - chaba-system-report: consecutive-failures:4 (consec=4, failing since 2026-12-06)
+
+    - devin-bank-distill: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-06)
+
+    - doc-mirror: timer-no-next-elapse (consec=0, failing since 2026-12-07)
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)'
+  req: jhs-con01-summary-2026-12-07
+- at: 2026-12-07 15:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on con01: chaba-repo-sync — was failing (consecutive-failures:3), now green.'
+  req: jhs-con01-chaba-repo-sync-rec-e2
