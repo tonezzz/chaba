@@ -1,0 +1,18 @@
+id: idc03-cpu-saturation-starves-batch-fleet
+title: idc03 CPU saturation starves weight-50 job fleet — root cause of today's timer-alert wave
+column: backlog
+updated: 2026-12-07 19:29
+brief: '2026-12-07 evidence: idc03 (4 cores) load ~25, cpu pressure avg300=90%, mddbd pegged 98% CPU for 7h+, mddb
+  /v1/search handlers taking 34-48s vs 30s write timeout. systemd-governance batch class (weight 50) starves ~89
+  job units — board-invariants killed at TimeoutStartSec=120 every run, board-janitor ~50% ticks timing out, plus
+  timer-alert cards for ada-memory-sync/ada-scenario-research/chaba-bge-education-shadow/chaba-education-report/chaba-kanban-archive/chaba-nag/focus-dispatcher-overnight/mddb-backup/merge-sweep/prune-old-docs/served-checkout-watchdog/yomi-update-active.
+  Cascade found live'
+priority: medium
+tags:
+- ops
+- idc03
+ref: OPS-2068
+comms:
+- at: 2026-12-07 19:29
+  from: tony
+  text: card captured via board-api
