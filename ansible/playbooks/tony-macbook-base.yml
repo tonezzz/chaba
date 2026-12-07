@@ -29,6 +29,13 @@
 #     local-bin-census-inventory-local-bin-fle-68ebd7); watchdog deploys
 #     from scripts/devin/ (repo-canonical), the other two from
 #     files/tony-macbook/local-bin/.
+#   ~/.local/bin/{desktop-standard.sh,display-scale-check,
+#     incident-capture.sh} -> scripts/devin/ repo-canonical copies
+#     (2026-12-07, card local-bin-drift-check-beyond-runner-agent —
+#     desktop-standard.sh had been a manual copy that drifted AHEAD of
+#     repo with the power-profile block; ansible is now the single
+#     canonical deploy path, tracked in
+#     scripts/devin/local-bin-deploys.manifest.json).
 #   xfconf keyboard-layout channel (us,th + grp:win_space_toggle) ->
 #     Thai input in the XFCE/CRD session, desktop-standard.sh parity
 #     (2026-12-07 — GNOME input-sources alone never reached XFCE;
@@ -195,6 +202,40 @@
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../../scripts/devin/devin-desktop-watchdog.sh"
         dest: /home/tony/.local/bin/devin-desktop-watchdog.sh
+        owner: tony
+        group: tony
+        mode: "0755"
+      when: tony_macbook_base_apply | bool
+
+    # desktop-standard / display-scale-check / incident-capture were
+    # manual ~/.local/bin copies until 2026-12-07 — desktop-standard.sh
+    # drifted AHEAD of repo (power-profile block) and a repo-driven
+    # redeploy would have regressed the host. scripts/devin/ is the
+    # single canonical source now; drift is audited by
+    # scripts/devin/local-bin-deploys.manifest.json via
+    # runner-fleet-health.py.
+    - name: Deploy desktop-standard script (repo-canonical source)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../scripts/devin/desktop-standard.sh"
+        dest: /home/tony/.local/bin/desktop-standard.sh
+        owner: tony
+        group: tony
+        mode: "0755"
+      when: tony_macbook_base_apply | bool
+
+    - name: Deploy display-scale-check script (repo-canonical source)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../scripts/devin/display-scale-check.sh"
+        dest: /home/tony/.local/bin/display-scale-check
+        owner: tony
+        group: tony
+        mode: "0755"
+      when: tony_macbook_base_apply | bool
+
+    - name: Deploy incident-capture script (repo-canonical source)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../scripts/devin/incident-capture.sh"
+        dest: /home/tony/.local/bin/incident-capture.sh
         owner: tony
         group: tony
         mode: "0755"

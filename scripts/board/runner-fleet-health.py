@@ -327,6 +327,7 @@ try:
             pins["tools"][key] = (val.get("sha256") or "")[:16]
             rel = val.get("source") or ""
             pins["sources"][key] = rel
+            pins["dests"][key] = val.get("dest") or ""
             pins["checkout"][key] = sha(HOME / "CascadeProjects/chaba" / rel)
         pins["ok"] = bool(pins["tools"])
     else:
@@ -335,13 +336,70 @@ except Exception as ex:
     pins["err"] = (f"{type(ex).__name__}: {ex}")[:160]
 out["tool_pins"] = pins
 
-# installed dispatch executables — deployed as single-file copies
+# ~/.local/bin deploy registry — repo->bin copies outside the runner
+# tooling pin set (card local-bin-drift-check-beyond-runner-agent,
+# OPS-2047): ansible/files pools, playbook-deployed scripts, and
+# repo-canonical manual installs (desktop-standard.sh et al). Expected
+# content is read from origin/master — never the host's possibly-stale
+# checkout — same rule as tool_pins above. Judge-side filters entries
+# by the manifest's per-entry hosts list.
+lb = {"ok": False, "err": "", "entries": {}}
+try:
+    mrc, mso, mse = run(
+        ["git", "-C", str(HOME / "CascadeProjects/chaba"),
+         "show", "origin/master:scripts/devin/"
+                 "local-bin-deploys.manifest.json"], timeout=30)
+    if mrc != 0:
+        lb["err"] = (mse or mso or "")[:160]
+    else:
+        chaba_dir = HOME / "CascadeProjects/chaba"
+
+        def blob_sha(rel):
+            # sha256[:16] of a repo blob at origin/master. Bytes, not
+            # text — run() strips stdout which would corrupt the hash.
+            try:
+                r = subprocess.run(
+                    ["git", "-C", str(chaba_dir), "show",
+                     "origin/master:" + rel],
+                    capture_output=True, timeout=30)
+            except Exception:
+                return None
+            if r.returncode != 0:
+                return None
+            return hashlib.sha256(r.stdout).hexdigest()[:16]
+
+        for key, ent in (json.loads(mso).get("deploys") or {}).items():
+            dest = ent.get("dest") or ""
+            src = ent.get("source") or ""
+            dst = HOME / ".local/bin" / dest if dest else None
+            lb["entries"][key] = {
+                "dest": dest, "source": src,
+                "hosts": ent.get("hosts") or [],
+                "required": bool(ent.get("required")),
+                "deploy": ent.get("deploy") or "",
+                "want": blob_sha(src) if src else None,
+                "exists": bool(dst is not None and dst.exists()),
+                "got": sha(dst) if (dst is not None and dst.exists())
+                       else None,
+            }
+        lb["ok"] = True
+except Exception as ex:
+    lb["err"] = (f"{type(ex).__name__}: {ex}")[:160]
+out["local_bin"] = lb
+
+# installed dispatch executables — deployed as single-file copies.
+# Every pinned tool is hashed so the tool-pin check below covers the
+# whole manifest, not just the two claim-critical tools; syntax checks
+# stay limited to runner_agent/devin_dispatch (the ones whose parse
+# failure actually strands claims).
 inst = {}
-for key, path in (("runner_agent", HOME / ".local/bin/runner-agent"),
-                  ("devin_dispatch", HOME / ".local/bin/devin-dispatch")):
+for key, dest in (pins.get("dests") or {}).items():
+    if not dest:
+        continue
+    path = HOME / ".local/bin" / dest
     e = {"path": str(path), "exists": path.exists(),
          "exec": os.access(path, os.X_OK), "sha": sha(path)}
-    if e["exists"]:
+    if e["exists"] and key in ("runner_agent", "devin_dispatch"):
         if key == "runner_agent":
             rc, so, se = run([sys.executable, "-c",
                               "import sys;compile(open(sys.argv[1]).read(),"
