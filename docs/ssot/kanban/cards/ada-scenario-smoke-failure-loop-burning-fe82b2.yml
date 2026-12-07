@@ -1,7 +1,7 @@
 id: ada-scenario-smoke-failure-loop-burning-fe82b2
 title: ada-scenario-smoke failure loop burning omen GPU — 21k HTTP 400s since Dec-06 driver fix
 column: doing
-updated: 2026-12-07 19:04
+updated: 2026-12-07 19:05
 priority: high
 action:
   type: dispatch
@@ -137,6 +137,13 @@ comms:
     stopped the doomed run at 18:55, timer re-fire at 18:55:29 exercised the REAL ExecCondition: upstream-dead ->
     skip-quota on 50/50 scenarios, zero sessions. omen /api/chat = 0 since 18:56; GPU now only bge-m3 embed catch-up.
     Filing follow-up card for auto-staging.'
+- at: 2026-12-07 19:05
+  from: devin
+  text: 'DONE (deploy-gap closeout). Prior fix was merged but never activated — staged gate on idc03 was still the
+    Nov-25 copy, so the 17:17 fire fail-looped ~1h38m until I stopped it 18:55. Hand-staged new gate+chaba_event.py
+    (rollback: .bak-20261207), both subsequent hourly fires (18:55, 19:00) exited exec-condition upstream-dead ->
+    skip-quota, zero sessions. omen /api/chat=0 since 18:56; GPU only bge-m3 embed catch-up. Job trail updated (deploy_note->DEPLOYED).
+    Follow-up carded: OPS-2067 auto-stage ru'
 claim:
   since: 2026-12-07 18:51
 review_kind: verify
