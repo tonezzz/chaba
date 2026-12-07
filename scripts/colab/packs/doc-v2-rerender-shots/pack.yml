@@ -66,20 +66,23 @@ run: |
       globals().pop(_v, None)
   gc.collect(); torch.cuda.empty_cache()
 
-  # diffusers needs huggingface_hub>=1.26 (resolve_revision — added in
-  # hub 1.26, absent from both 0.x AND early 1.x; Colab ships the
-  # latter). pip's install scheme on Colab is unreliable — pass-4/5/6
-  # showed `python3 -c` and the runner resolving different installs.
-  # Install into a private --target dir pinned at sys.path[0]:
-  # deterministic regardless of pip scheme or runner site config.
-  # Runner is long-lived, so also purge stale sys.modules entries.
+  # diffusers (Colab's, new) needs huggingface_hub>=1.26 for
+  # resolve_revision — but transformers (Colab's, old 4.x) hard-requires
+  # hub<1.0, and the LTX pipeline imports transformers. One hub can't
+  # satisfy both: install hub 1.30+ AND transformers 5.x (the first
+  # transformers line compatible with hub 1.x) into the same private
+  # --target dir with deps, pinned at sys.path[0]. Deterministic
+  # regardless of pip scheme or runner site config; purge stale
+  # sys.modules (runner is long-lived — 2026-12-07 pass-4 poisoning).
   _HUBDIR = os.path.expanduser('~/hub02')
   subprocess.run([sys.executable, '-m', 'pip', 'install', '-q',
-                  '--target', _HUBDIR, '--no-deps',
-                  'huggingface_hub>=1.26,<2'], check=True)
+                  '--target', _HUBDIR,
+                  'huggingface_hub>=1.30,<2', 'transformers>=5,<6'],
+                 check=True)
   sys.path.insert(0, _HUBDIR)
   for _m in [m for m in sys.modules
-             if m.split('.')[0] in ('huggingface_hub', 'diffusers')]:
+             if m.split('.')[0] in ('huggingface_hub', 'diffusers',
+                                    'transformers', 'tokenizers')]:
       sys.modules.pop(_m, None)
   importlib.invalidate_caches()
   import huggingface_hub as _hub
