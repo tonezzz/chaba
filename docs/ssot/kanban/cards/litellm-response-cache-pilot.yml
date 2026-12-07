@@ -1,7 +1,7 @@
 id: litellm-response-cache-pilot
 title: 'LLM lane: LiteLLM response-cache pilot on bench alias'
 column: review
-updated: 2026-12-07 12:49
+updated: 2026-12-07 13:18
 brief: 'Enable LiteLLM response caching as a pilot on a BENCH/dev alias only (never chat/tool-call — stale answers
   corrupt sessions). Goal: measure hit rate + latency saved on repetitive classify/summary/batch-replay traffic
   before any prod decision. Config lives stacks/idc02/litellm/config.yaml (live gateway on idc02 :4000, edge idc03
@@ -57,6 +57,8 @@ action:
     Failed to open /run/user/1001/systemd/transient/devin-task-20261207-112757-context-litellm-gateway-idc02-.service:
     No such file or directory'
   verified: false
+  sweep:
+    session_gone: 2026-12-07 13:18
 comms:
 - at: 2026-12-07 11:07
   from: chaba
@@ -134,6 +136,10 @@ comms:
 - at: 2026-12-07 12:49
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 13:18
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261207-112757-context-litellm-gateway-idc02- on
+    con01 — if the work was never pushed it may be gone'
 ref: SYS-2058
 claim:
   since: 2026-12-07 11:25
