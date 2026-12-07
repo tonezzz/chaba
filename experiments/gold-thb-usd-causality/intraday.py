@@ -29,7 +29,8 @@ def load(fname):
             try:
                 rows.append({"ts": int(r["ts"]), "o": float(r["open"]),
                              "h": float(r["high"]), "l": float(r["low"]),
-                             "c": float(r["close"])})
+                             "c": float(r["close"]),
+                             "v": float(r.get("volume") or 0)})
             except (ValueError, KeyError):
                 continue
     rows.sort(key=lambda r: r["ts"])
@@ -57,6 +58,49 @@ def session_pnl(rows, days_back_ts):
                     break
         prev_c = r["c"]
     return {k: (math.exp(v) - 1) * 100 for k, v in agg.items()}
+
+
+def session_volume(rows, cutoff):
+    """Volume share % by UTC session since cutoff."""
+    agg = {n: 0.0 for n, _, _ in SESSIONS}
+    for r in rows:
+        if r["ts"] < cutoff or not r.get("v"):
+            continue
+        hr = datetime.fromtimestamp(r["ts"], timezone.utc).hour
+        for name, lo, hi in SESSIONS:
+            if lo <= hr < hi:
+                agg[name] += r["v"]
+                break
+    tot = sum(agg.values())
+    return {k: v / tot * 100 for k, v in agg.items()} if tot else {}
+
+
+def down_vol_share(rows, cutoff):
+    """% of volume transacted on down-close bars since cutoff."""
+    up = down = 0.0
+    for r in rows:
+        if r["ts"] < cutoff or not r.get("v"):
+            continue
+        if r["c"] < r["o"]:
+            down += r["v"]
+        else:
+            up += r["v"]
+    return down / (up + down) * 100 if up + down else None
+
+
+def vol_anomaly(rows, now_ts):
+    """Last-24h volume / mean of prior 20 daily volumes."""
+    v24 = sum(r.get("v", 0) for r in rows
+              if now_ts - 86400 <= r["ts"] <= now_ts)
+    daily = []
+    for d in range(1, 21):
+        lo, hi = now_ts - (d + 1) * 86400, now_ts - d * 86400
+        daily.append(sum(r.get("v", 0) for r in rows
+                         if lo <= r["ts"] < hi))
+    # baseline = full sessions only (weekends/partials run ~5-30k vs
+    # 120-200k contracts) so the ratio means 'vs a real trading day'
+    daily = [x for x in daily if x > 50000]
+    return v24 / (sum(daily) / len(daily)) if daily and v24 else None
 
 
 def realized_vol(rows, window_s):
@@ -145,6 +189,20 @@ def main() -> int:
     streak = streak_down(h1[-200:])
     streak_str = f"{streak} consecutive down 1h bars" if streak >= 3 else "none"
 
+    # volume structure (5m bars carry contracts; spot has none)
+    sess_vol = session_volume(m5, now_ts - 5 * 86400)
+    dvol = down_vol_share(m5, now_ts - 5 * 86400)
+    v24x = vol_anomaly(m5, now_ts)
+    vol_line = None
+    if sess_vol:
+        order = [n for n, _, _ in SESSIONS]
+        vol_line = " · ".join(
+            f"{n} {sess_vol.get(n, 0):.0f}%" for n in order)
+        if dvol is not None:
+            vol_line += f" · down-bar share {dvol:.0f}%"
+        if v24x is not None:
+            vol_line += f" · last-24h vol {v24x:.1f}x avg"
+
     lines = [
         "",
         "== Intraday (GC=F futures, UTC) ==",
@@ -154,6 +212,7 @@ def main() -> int:
         f"* 5d P&L by session: {sess_str}",
         f"* Realized vol (5m): {vol_str}",
         f"* Momentum: {streak_str}",
+        *((f"* Volume (5d): {vol_line}",) if vol_line else ()),
         "",
         "Sessions UTC: Asia 00-07 · London 07-12 · NY 12-21 · Late 21-24. "
         "Futures ~23h/day, Sun-Fri.",
@@ -162,7 +221,9 @@ def main() -> int:
         f"px={f0(px)}|r24={r24:.1f}|r5d={r5d:.1f}|dd20={dd20:.1f}|"
         f"hi20={f0(hi20)}|lo20={f0(lo20)}|"
         f"sess={'/'.join(f'{k}:{v:.1f}' for k, v in sess.items())}|"
-        f"vol={(f'{vol_now:.1f}' if vol_now else '?')}|streak={streak}",
+        f"vol={(f'{vol_now:.1f}' if vol_now else '?')}|streak={streak}|"
+        f"dvol={(f'{dvol:.0f}' if dvol is not None else '?')}|"
+        f"v24={(f'{v24x:.1f}' if v24x is not None else '?')}",
         "",
     ]
     block = "\n".join(lines)
