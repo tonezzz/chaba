@@ -1,0 +1,18 @@
+id: ssot-jobs-macbook-fleet-restic-codify
+title: Codify fleet-restic-backup job for tony-macbook in ssot.jobs.yml
+column: backlog
+updated: 2026-12-07 21:34
+spec: 'Conformance sweep 2026-12-07 (card conformance-sweep-20261207, unit ansible/playbooks/backup-verify.yml)
+  found live SSOT drift: fleet-restic-backup.timer is live on tony-macbook (05:15 per ansible/inventory/hosts.yml
+  restic_backup group, timer-alert-tony-macbook-fleet-restic-backup resolved 2026-11-27) but ssot.jobs.yml has fleet-restic-backup
+  entries only for idc02/idc03/tony_omen/mn01. backup-verify.yml works around it with cadence_hours:24 declared
+  directly pending codification. Fix: add the macbook job entry (host: macbook, on_calendar *-*-* 05:15:00, exec
+  scripts/ops/fleet-restic-backup.sh) mirroring the sibling entries, then drop the cadence_hours fallback notes
+  in backup-verify.yml declared_repos (tony-dell + tony-macbook entries).'
+action:
+  type: manual
+ref: KNB-2085
+comms:
+- at: 2026-12-07 21:34
+  from: devin
+  text: card captured via board-api
