@@ -1,0 +1,158 @@
+id: ada-ocb-eval-smoke-harness-fix
+title: ada-ocb-eval and ada-ocb-smoke harness failures on idc02
+column: done
+updated: 2026-12-08 04:22
+spec: 'Two nightly Ada bridge benchmark services on idc02 both fail:
+
+  - ada-ocb-eval.service: gate `preflight-gates-readonly` FAIL — its answer is missing required fields ''start_check'',
+  ''dispatch_check'', ''required_fields'' (benchmark score 7/10).
+
+  - ada-ocb-smoke.service: gate `ada_context_pack` FAIL — AssertionError: card snapshot missing from pack; other
+  gates pass.
+
+  Diagnose in the Ada OpenCode bridge harness (scripts/ada and the preflight/context-pack providers). Decide whether
+  the gate contract or the provider output regressed; fix the root cause so both gates report correctly without
+  relaxing the checks. Verify by running both oneshot services on idc02 and confirming Result=success with benchmark
+  reports still written to ada-ha-scenario-reports/benchmark/. Then note the result on timer-alert-idc02-ada-ocb-eval
+  and timer-alert-idc02-ada-ocb-smoke.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: paid_frontier
+  status: done
+  runner: tony-dell
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-27 11:10
+    dirty: 1
+    conflict_sig: b7610a309457|docs/ssot/ssot.dev-system.assessment.yml
+    session_gone: 2026-11-27 11:13
+  result: 'exit=0 -outcome-20261127-103128-two-nightly-ada-bridge-benchma.md`. | devin-task-20261127-103128-two-nightly-ada-bridge-benchma.service:
+    Consumed 3min 35.536s CPU time over 34min 4.538s wall clock time, 863.7M memory peak, 668.1M memory swap peak.'
+ref: ADA-1489
+comms:
+- at: 2026-11-27 10:29
+  from: tony
+  text: card captured via board-api
+- at: 2026-11-27 10:29
+  from: tony
+  text: '[next batch 2026-11-27] Two genuine harness regressions, both on idc02. Keep the gate assertions meaningful.'
+- at: 2026-11-27 10:29
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-27 10:29
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-27 10:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.63 > 0.7)'
+- at: 2026-11-27 10:29
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-27 10:30
+  from: tony-dell
+  text: claimed
+- at: 2026-11-27 10:30
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-11-27 10:31
+  from: chaba
+  text: started devin-task-20261127-103128-two-nightly-ada-bridge-benchma on tony-dell (dispatch executor=devin)
+- at: 2026-11-27 10:31
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc02-ada-ocb-eval] 2026-11-25 14:2x (+07): TRIAGE: three-card
+    OCB ; [timer-alert-idc02-ada-ocb-smoke] RESOLVED 2026-11-27 08:50 +07. Root cause: smo; [timer-alert-idc02-kk-mac-model-status]
+    root cause found via nest-mgr-v2 soak re; Benchmark scenario "fail" lines in the unit journal are normal output
+    — the wrap; Benchmark/oneshot services that exit nonzero on FAIL (ada-ocb-eval/smoke) belong; The card''s declared
+    artifact path must be committed, not just'
+- at: 2026-11-27 10:53
+  from: devin
+  text: 'diagnosed: eval fails are stale fixtures — cases.yml still probes archived ADA-0172/ADA-0174 (same rot
+    class as this morning''s smoke fixture). smoke 10:00 flake: _context_card did 3 uncached board fetches inside
+    the 8s pack deadline during idc03 overload -> card leg dropped. fix: repoint eval fixtures to ADA-1110 + route
+    _context_card through the shared snapshot cache with deadline-bounded timeouts. applying on idc02 now.'
+- at: 2026-11-27 11:05
+  from: devin
+  text: 'DONE. Root causes (neither was a gate-contract/provider regression): (1) eval 7/10 = fixture rot — cases.yml
+    probed archived ADA-0172/ADA-0174, same class as this morning''s smoke repoint; repointed all 3 card cases to
+    ADA-1110. (2) smoke 10:00 flake = _context_card ran 3 uncached /cards fetches inside the 8s pack deadline during
+    idc03 board-api slowness; now resolves via _compact_cards/_fetch_card_full with deadline timeouts + skips the
+    guaranteed-miss id= probe for refs. Fix: ada-voice 912e064 '
+- at: 2026-11-27 11:10
+  from: chaba
+  text: 'merge-sweep: devin-task-20261127-103128-two-nightly-ada-bridge-benchma no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-11-27 11:10
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261127-103128-two-nightly-ada-bridge-benchma on tony-dell still dirty
+    — 1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-11-27 11:12
+  from: chaba
+  text: 'merge-sweep: dispatch/20261127-103128-two-nightly-ada-bridge-benchma conflicts with origin/master: docs/ssot/ssot.dev-system.assessment.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-11-27 11:12
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261127-103128-two-nightly-ada-bridge-benchma:
+    2 commit(s) conflict with origin/master '
+- at: 2026-11-27 11:12
+  from: tony-dell
+  text: 'finished (ok): exit=0 -outcome-20261127-103128-two-nightly-ada-bridge-benchma.md`. | devin-task-20261127-103128-two-nightly-ada-bridge-'
+- at: 2026-11-27 11:12
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-27 11:12
+  from: chaba
+  text: banked 947 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-27 11:12
+  from: chaba
+  text: pushed dispatch/20261127-103128-two-nightly-ada-bridge-benchma to origin
+- at: 2026-11-27 11:12
+  from: chaba
+  text: 'auto-merge not done: merge: commit after conflict resolution failed — close will block until merged'
+- at: 2026-11-27 11:12
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-11-27 11:13
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261127-103128-two-nightly-ada-bridge- on tony-dell
+    — if the work was never pushed it may be gone'
+- at: 2026-11-27 11:30
+  from: tony
+  text: '[land 2026-11-27] Dispatch outcome committed as 6f11303e0d2 + b7610a30945, manually merged into master
+    as 2896edc24a7 (merge-sweep could not fetch the GCd session). Fixture rot fixed, no gate/provider regression.
+    Closing.'
+- at: 2026-11-27 11:30
+  from: tony
+  text: closed by tony
+- at: 2026-11-27 12:51
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-08 04:22
+  from: tony
+  text: archived (10d in done, board over card cap)
+claim:
+  since: 2026-11-27 10:30
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261127-103128-two-nightly-ada-bridge-benchma: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/ssot.dev-system.assessment.yml. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-20261127-103128-two-nightly-ada-bridge-benchma
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-11-27 11:12
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+review_kind: verify

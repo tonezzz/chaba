@@ -1,0 +1,149 @@
+id: gemini-proxy-live-repo-divergence
+title: 'gemini-ollama-proxy: reconcile live idc03 variant with repo (uncommitted free-key ring + embed gateway)'
+column: done
+updated: 2026-12-08 04:22
+priority: medium
+tags:
+- mddb
+- embedding
+- resilience
+- drift
+spec: 'Reconcile the two proxy variants. Repo master scripts/mddb/gemini-ollama-proxy.mjs (sha256 d58adf9b59ce608b7db0e681671d16b51370e1086c76cd7038d4e05cd52a1fda)
+  has: paid leg + caps (verified), free-lane hourly/bulk budgets, bulk lane markers, single free key + circuit.
+  Live idc03 file has: paid leg + caps (verified live env PAID_GEMINI_DAILY_CAP=2000, PAID_GEMINI_HOURLY_CAP=150),
+  free-key ring (~6 effective keys = ~6x free quota), LiteLLM gateway leg — but no budgets. The ansible-regenerated
+  quadlet (~/.config/containers/systemd/gemini-ollama-proxy.container, generated 2026-11-26T02:17Z, managed-by=ansible)
+  now mounts the REPO file at /app/proxy.mjs — so the NEXT gemini-ollama-proxy.service restart silently swaps live->repo
+  code: loses the free-key ring (~6x free daily quota -> more paid spend, still capped) and the gateway leg; gains
+  the budgets. Options: (a) commit the live variant''s ring+gateway work into repo master on top of budgets, redeploy
+  from repo; (b) port budgets into the live variant and commit that; (c) accept repo version as canonical and document
+  the quota loss. DO NOT restart the unit until decided — restart triggers the swap. Probe harness used for verification:
+  dispatch worktree .dispatch-scratch/probe-paid-leg.mjs + fetch-intercept.mjs (node --import fetch rewrite of generativelanguage.googleapis.com
+  -> local mock; live file hardcodes the API base, no GEMINI_API_BASE env).'
+note: 'Found during gemini-proxy-paid-last-resort-leg verify (2026-11-26). The RUNNING proxy on idc03 (~/.config/containers/mddb/proxy/gemini-ollama-proxy.mjs,
+  sha256 a8c3df805614b191009bb2990a72922734d248d66c470e9a4e6f481b8bb275ba, deployed 2026-11-25 19:15, container
+  Up since then) runs a variant that exists NOWHERE in git: free-key ring (GEMINI_API_KEY + GEMINI_FREE_KEYS_01..10
+  env, per-key circuit breakers, health free_keys:6) + LiteLLM embed-gateway leg (EMBED_GATEWAY_BASE/LITELLM_KEY
+  -> litellm:e'
+ref: MEM-1464
+comms:
+- at: 2026-11-26 23:29
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-26 23:31
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-11-26 23:31
+  from: chaba
+  text: queued for processing
+- at: 2026-11-26 23:31
+  from: chaba
+  text: '[auto-dispatch] wave 23 (2026-11-26 23:31): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-11-26 23:32
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-26 23:32
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-11-26 23:34
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-26 23:45
+  from: mn01
+  text: claimed
+- at: 2026-11-26 23:45
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-11-26 23:47
+  from: chaba
+  text: started devin-task-20261126-234625-reconcile-the-two-proxy-varian on mn01 (dispatch)
+- at: 2026-11-26 23:47
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gemini-eval-judge-lane] primer injected 8 lesson(s): Job secrets pattern:
+    `env_; Drift flags flap transiently: chaba-repo-sync updates the checkout copy, and unt; [kk-places-tool] [verify
+    2026-11-26] VERIFIED — chaba-repo half re-landed on ori; A dispatch that edits files OUTSIDE its worktree (live
+    /home/tony/ansible on idc; Mock-deployment evals have a verification blind spot: both agents "passed" stack;
+    Single-file bind mounts + `sed -i` = stale config inside cont'
+- at: 2026-11-27 00:12
+  from: devin
+  text: 'Merged live variant into repo master (option a): free-key ring + LiteLLM gateway leg landed on top of free-lane
+    budgets. scripts/mddb/gemini-ollama-proxy.mjs sha256 c2a618cb91fe...; new tests/embed/test_gemini_proxy_ring_gateway.mjs
+    2/2 + budget suite 3/3 pass; job record docs/ssot/jobs/mddb/2026-11-26-gemini-proxy-variant-reconcile.yml. CRITICAL
+    extra finding: the regenerated quadlet dropped EnvironmentFile=mddb-gemini.env — next unit restart loses ALL
+    secret env (free ring, paid key, gateway) '
+- at: 2026-11-27 00:13
+  from: devin
+  text: 'DONE. Commits b1aca5f9a1 (merged proxy + ring/gateway tests + SSOT note + job record) and 3992c5d0a9 (outcome
+    doc) on dispatch/20261126-234625-reconcile-the-two-proxy-varian. Follow-up carded: gemini-proxy-quadlet-envfile-drop
+    (MEM-1469) — quadlet template must restore EnvironmentFile before ANY unit restart.'
+- at: 2026-11-27 00:13
+  from: chaba
+  text: 'merge-sweep: devin-task-20261126-234625-reconcile-the-two-proxy-varian no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-11-27 00:13
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261126-234625-reconcile-the-two-proxy-varian on mn01 still dirty —
+    2 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-11-27 00:14
+  from: mn01
+  text: 'finished (ok): exit=0  Full details in `dispatch-outcome-20261126-234625-reconcile-the-two-proxy-varian.md`.
+    | devin-task-20261126-2346'
+- at: 2026-11-27 00:14
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-11-27 00:14
+  from: chaba
+  text: 'session-end checkpoint 6655a7d7: 2 leftover file(s) committed'
+- at: 2026-11-27 00:14
+  from: chaba
+  text: banked 43 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-27 00:14
+  from: chaba
+  text: pushed dispatch/20261126-234625-reconcile-the-two-proxy-varian to origin
+- at: 2026-11-27 00:14
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 5a9ab7187c)
+
+    Updating files:  18% (3237/17463)
+
+    Updating files:  19% (3318/17463)
+
+    Updating files:  20% (3493/17463)
+
+    Updating files:  21% (3668/17463)
+
+    Updating files:  2 — close will block until merged'
+- at: 2026-11-27 00:14
+  from: chaba
+  text: 'worktree kept: dirty — 1 uncommitted file(s)'
+- at: 2026-11-27 09:39
+  from: tony
+  text: '[verify 2026-11-27] Reconciled: merged dispatch/20261126-234625-reconcile-the-two-proxy-varian (c95bf71eb8),
+    adding the live free-key ring + LiteLLM gateway leg to repo with 2/2 passing tests. Live proxy still differs
+    byte-wise because the repo file also carries master budget gates; no host restart/redeploy done. Redeploy tracked
+    separately if byte parity is required.'
+- at: 2026-11-27 09:39
+  from: tony
+  text: closed by tony
+- at: 2026-12-08 04:22
+  from: tony
+  text: archived (10d in done, board over card cap)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  model: swe-2-flash-medium
+  runner: mn01
+  attempts: 1
+  sweep:
+    stale_running: 2026-11-27 00:13
+    dirty: 2
+  result: 'exit=0  Full details in `dispatch-outcome-20261126-234625-reconcile-the-two-proxy-varian.md`. | devin-task-20261126-234625-reconcile-the-two-proxy-varian.service:
+    Consumed 1min 879ms CPU time over 26min 36.431s wall clock time, 532.5M memory peak.'
+claim:
+  since: 2026-11-26 23:45
+review_kind: verify

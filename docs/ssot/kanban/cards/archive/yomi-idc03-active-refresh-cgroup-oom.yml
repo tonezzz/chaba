@@ -1,0 +1,109 @@
+id: yomi-idc03-active-refresh-cgroup-oom
+title: 'MEM-1508: idc03 yomi-api cgroup OOM loop from active refresh sweep'
+column: done
+updated: 2026-12-08 04:22
+brief: yomi-api 2 GiB cgroup is hit repeatedly by yomi-update-active refresh of top-20 chats; mcpb/run.mjs browser
+  worker grows to ~2 GiB on heavy chats. 9 CONSTRAINT_MEMCG kills 18:00-18:44.
+priority: high
+tags:
+- idc03
+- yomi
+- oom
+- memory
+spec: 'Keep --memory=2g cap; bound work: reduce MAX_ACTIVE, add per-chat unread/action ceiling, cap mcpb node heap
+  via NODE_OPTIONS; deploy with Ansible; verify a full refresh with zero cgroup kills.'
+ref: MEM-1510
+comms:
+- at: 2026-11-27 18:46
+  from: tony
+  text: card captured via board-api
+- at: 2026-11-27 18:47
+  from: chaba
+  text: classified as devin (fallback conf 0.32)
+- at: 2026-11-27 18:47
+  from: chaba
+  text: queued for processing
+- at: 2026-11-27 18:47
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.49 > 0.7)'
+- at: 2026-11-27 18:47
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
+- at: 2026-11-27 18:47
+  from: chaba
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-11-27 18:47
+  from: chaba
+  text: '[auto-dispatch] wave 32 (2026-11-27 18:47): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-11-27 18:47
+  from: tony-dell
+  text: claimed
+- at: 2026-11-27 18:47
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-11-27 18:48
+  from: chaba
+  text: started devin-task-20261127-184834-keep-memory-2g-cap-bound-work- on tony-dell (dispatch)
+- at: 2026-11-27 18:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mddb-idc03-oom-coldstart-publisher-window] DIAGNOSIS+FIXES (dispatch con01):
+    (a; [ansible-chaba-stale-quadlet-inventory] primer injected 8 lesson(s): [ansible-ve; [ansible-verify-host-software-r7]
+    Full-fleet run 2026-11-23 (controller tony-ome; [camwall-retire-to-wiki] primer injected 8 lesson(s): no chaba-audit.service/cha;
+    [idle-qa-and-backups-idc] primer injected 8 lesson(s): no chaba-audit.service/ch; Card specs written from journal
+    symptoms can misattribute whi'
+- at: 2026-11-27 18:56
+  from: chaba
+  text: 'FIXED + VERIFIED 2026-11-27 18:56 +07 on idc03. Deployed ansible/playbooks/idc03-yomi-refresh-bounds.yml
+    (check mode clean, real run ok=14 changed=6 failed=0, pinned sha256 verified, timestamped backups in /home/tony/.local/share/chaba-backups/idc03-yomi-refresh-bounds/<tag>/).
+    Bounded work: MAX_ACTIVE 20->5; getChatMessages pages 200->5, messages 20k->500, media 10 with concurrency 2;
+    NODE_OPTIONS=--max-old-space-size=1536 in yomi-api.env and container restarted. 18:54 timer tick refreshed 5
+    he'
+- at: 2026-11-27 18:56
+  from: chaba
+  text: closed by chaba
+- at: 2026-11-27 18:58
+  from: chaba
+  text: Committed as 1d696bf948c on an ops/idc03-yomi-refresh-bounds worktree, fast-forward merged to master and
+    pushed to origin/master. Worktree and branch cleaned up.
+- at: 2026-11-27 19:00
+  from: chaba
+  text: 'SSOT record added: docs/ssot/jobs/infrastructure/2026-11-27-idc03-yomi-refresh-bounds.yml (commit b0d60633709,
+    SSOT validation passed). origin/master now at b0d60633709; both temporary worktrees/branches cleaned up.'
+- at: 2026-11-27 19:17
+  from: devin
+  text: 'Duplicate dispatch (20261127-184834) verified the parallel-session fix live: card was closed 18:56 with
+    commits 1d696bf948c+b0d60633709 on origin/master; idc03 container memory.events oom_kill=0, zero CONSTRAINT_MEMCG
+    kills since 18:50:55 restart, 18:54 sweep clean. Found one residual spec gap: NODE_OPTIONS=1536 in yomi-api.env
+    never reaches run.mjs — MCP StdioClientTransport only inherits a safe env subset (HOME/PATH/...), so the mcpb
+    worker heap stayed uncapped. Landed the missing piece on dis'
+- at: 2026-11-27 19:26
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-11-27 19:26
+  from: chaba
+  text: banked 1040 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-27 19:26
+  from: chaba
+  text: pushed dispatch/20261127-184834-keep-memory-2g-cap-bound-work- to origin
+- at: 2026-11-27 19:26
+  from: chaba
+  text: "auto-merge not done: push: To https://github.com/tonezzz/chaba.git\n ! [rejected]                HEAD ->
+    master (fetch first)\nerror: failed to push some refs to 'https://github.com/tonezzz/chaba.git'\nhint: Updates
+    were rejected  — close will block until merged"
+- at: 2026-11-27 19:26
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261127-184834-keep-memory-2g-cap-bound-work-,
+    branch dispatch/20261127-184834-keep-memory-2g-cap-bound-work-'
+- at: 2026-12-08 04:22
+  from: tony
+  text: archived (10d in done, board over card cap)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  attempts: 1
+claim:
+  since: 2026-11-27 18:47

@@ -1,0 +1,45 @@
+id: timer-alert-tony-macbook-fleet-restic-backup
+title: Timer fleet-restic-backup on tony-macbook failing
+column: done
+updated: 2026-12-08 04:22
+priority: high
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: 'Last run (11-27 09:06) of `fleet-restic-backup.service` on `tony-macbook` result=exit-code — investigate
+  journal: `journalctl --user -u fleet-restic-backup.service` on the host. See CMS `timer-timeline-tony-macbook`.'
+ref: SYS-1479
+comms:
+- at: 2026-11-27 09:25
+  from: devin
+  text: card captured via board-api
+- at: 2026-11-27 09:35
+  from: devin
+  text: '[still suspicious] Last run (11-27 09:06) of `fleet-restic-backup.service` on `tony-macbook` result=exit-code
+    — investigate journal: `journalctl --user -u fleet-restic-backup.service` on the host. See CMS `timer-timeline-tony-macbook`.'
+- at: 2026-11-27 09:57
+  from: devin
+  text: 'RESOLVED 2026-11-27 (card restic-backup-intermittent-exit-fix-unpinned / OPS-1486). The 11-27 09:06 exit-1
+    was a Persistent-timer catch-up 14s after boot before Tailscale was up — ssh to tony-dell: Network is unreachable.
+    fleet-restic-backup.sh on tony-macbook now waits <=180s for the repo host and retries restic 4x with backoff
+    + DIAGNOSIS logging. Verified: 4 consecutive manual runs Result=success; snapshot 65c3694b present in /dell-backup/restic-fleet/tony-macbook.
+    Safe to close — next schedu'
+- at: 2026-11-27 10:05
+  from: devin
+  text: '[auto-resolved] last run result=success at 11-27 09:53 — closing (timer-sentinel KNB-0577)'
+- at: 2026-11-27 10:05
+  from: tony
+  text: closed by tony
+- at: 2026-11-27 10:08
+  from: tony
+  text: '[cleanup 2026-11-27] Live verify: fleet-restic-backup.service Result=success on tony-macbook after OPS-1486
+    fix auto-merged (5129b132). Closing.'
+- at: 2026-11-27 10:08
+  from: tony
+  text: closed by tony
+- at: 2026-12-08 04:22
+  from: tony
+  text: archived (10d in done, board over card cap)
+action:
+  status: done
