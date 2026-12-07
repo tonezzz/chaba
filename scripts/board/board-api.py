@@ -3367,11 +3367,12 @@ def valid_lanes() -> set:
 def do_card_set(card: dict, body: dict, frm: str) -> str:
     """POST /card-set — the routing-field door (card
     board-api-card-lane-executor-edit): corrects action.lane,
-    action.executor and tags on an EXISTING card without hand-editing
-    YAML. Refused while the card is running or claimed; runs under the
-    request flock so it can't race a claim. Field-ownership rule:
-    workflow fields (column, requests, comms) are NOT admitted here —
-    producers must not use this door on them."""
+    action.executor, action.model and tags on an EXISTING card without
+    hand-editing YAML. Refused while the card is running or claimed;
+    runs under the request flock so it can't race a claim.
+    Field-ownership rule: workflow fields (column, requests, comms)
+    are NOT admitted here — producers must not use this door on
+    them."""
     # Routing fields live on dispatch actions only. A card with no
     # action block (or a non-dispatch one) must be armed via /card first
     # — _ensure_act would otherwise fabricate an action block here and
@@ -3393,10 +3394,11 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     if not isinstance(s, dict) or not s:
         raise ValueError("set must be a non-empty object "
                          "{lane?, executor?, tags?}")
-    bad = set(s) - {"lane", "executor", "tags"}
+    bad = set(s) - {"lane", "executor", "model", "tags"}
     if bad:
         raise ValueError(
-            f"set only admits lane|executor|tags (got {sorted(bad)}) — "
+            f"set only admits lane|executor|model|tags "
+            f"(got {sorted(bad)}) — "
             "workflow fields move via /action")
 
     # validate everything first — a rejected edit must not half-apply
@@ -3413,6 +3415,23 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         if ex and ex not in dr.EXECUTORS:
             raise ValueError(
                 f"action.executor must be one of {sorted(dr.EXECUTORS)}")
+    mn = None
+    if "model" in s:
+        mn = str(s["model"] or "").strip()
+        if mn and not dr.MODEL_ID_RE.match(mn):
+            raise ValueError(
+                "action.model must be a model id "
+                "([a-zA-Z0-9._/-], max 80)")
+        # namespace contract (devin-executor-model-routing): the pick
+        # must resolve for the executor this edit leaves on the card —
+        # a litellm/* id on a devin-bound claim dies 'Unknown model'
+        # inside the unit, so refuse it at the door instead.
+        eff_ex = ex if "executor" in s else str(a.get("executor") or "")
+        if mn and not dr.model_valid_for_executor(mn, eff_ex or "devin"):
+            raise ValueError(
+                f"model {mn!r} doesn't resolve for executor="
+                f"{eff_ex or 'devin'!r} — litellm/* ids need the "
+                "opencode executor; devin takes bare model ids")
     if "tags" in s:
         t = s["tags"]
         cur = card.get("tags")
@@ -3466,6 +3485,13 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         # classifier auto-route provenance (executor_source semantics
         # mirror lane_source above)
         a.pop("executor_source", None)
+    if "model" in s:
+        if mn:
+            a["model"] = mn
+            changed.append(f"model={mn}")
+        else:
+            a.pop("model", None)
+            changed.append("model cleared")
     if "tags" in s:
         card["tags"] = new_tags
         changed.append("tags")
@@ -7732,6 +7758,33 @@ def _selftest() -> None:
     do_card_set(scard, {"set": {"executor": "devin"},
                         "reason": "pin devin after jules EOL"}, "devin")
     assert scard["action"]["executor"] == "devin"
+    # set model — namespace-validated against the EFFECTIVE executor
+    # (lane-cost-guard: pin a free devin model so cost never depends on
+    # a host's config.json default)
+    do_card_set(scard, {"set": {"model": "swe-2-high"},
+                        "reason": "pin free devin model"}, "devin")
+    assert scard["action"]["model"] == "swe-2-high"
+    # a litellm/* id on a devin-bound card dies 'Unknown model' inside
+    # the unit — refused at the door
+    rejects(lambda: do_card_set(
+        scard, {"set": {"model": "litellm/or-claude-fable-5.1"},
+                "reason": "x"}, "devin"),
+        "doesn't resolve for executor")
+    # flipping executor in the SAME call re-validates the namespace —
+    # the litellm id is legal once executor=opencode
+    do_card_set(scard, {"set": {"executor": "opencode",
+                                "model": "litellm/agent-local"},
+                        "reason": "opencode free lane"}, "devin")
+    assert scard["action"]["model"] == "litellm/agent-local"
+    rejects(lambda: do_card_set(
+        scard, {"set": {"model": "bad model!"}, "reason": "x"}, "devin"),
+        "model id")
+    do_card_set(scard, {"set": {"model": ""}, "reason": "unpin model"},
+                "devin")
+    assert "model" not in scard["action"]
+    # back to devin for the remaining assertions
+    do_card_set(scard, {"set": {"executor": "devin"},
+                        "reason": "restore devin"}, "devin")
     # tags — add/remove form and wholesale replace
     do_card_set(scard,
                 {"set": {"tags": {"add": ["dispatch", "fix"],
@@ -7770,7 +7823,7 @@ def _selftest() -> None:
         "action.executor must be one of")
     rejects(lambda: do_card_set(
         scard, {"set": {"column": "doing"}, "reason": "x"}, "devin"),
-        "only admits lane|executor|tags")
+        "only admits lane|executor|model|tags")
     rejects(lambda: do_card_set(
         scard, {"set": {"tags": ["x"]}}, "devin"), "reason required")
     rejects(lambda: do_card_set(scard, {"reason": "x"}, "devin"),

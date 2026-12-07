@@ -188,13 +188,15 @@ def main() -> int:
 
     cs = sub.add_parser(
         "card-set",
-        help="edit routing fields (lane/executor/tags) on an existing "
-             "card via POST /card-set")
+        help="edit routing fields (lane/executor/model/tags) on an "
+             "existing card via POST /card-set")
     cs.add_argument("id")
     cs.add_argument("--lane", default=None,
                     help="new action.lane; '' clears it")
     cs.add_argument("--executor", default=None,
                     help="new action.executor; '' clears it")
+    cs.add_argument("--model", default=None,
+                    help="new action.model; '' clears it")
     cs.add_argument("--tags", default=None,
                     help="comma list — replaces card tags wholesale")
     cs.add_argument("--tag-add", default=None,
@@ -270,6 +272,8 @@ def main() -> int:
                 s["lane"] = args.lane
             if args.executor is not None:
                 s["executor"] = args.executor
+            if args.model is not None:
+                s["model"] = args.model
             if args.tags is not None:
                 s["tags"] = [t.strip() for t in args.tags.split(",")
                              if t.strip()]
@@ -282,8 +286,8 @@ def main() -> int:
                                if t.strip()]}
             if not s:
                 raise ValueError(
-                    "nothing to set — pass --lane/--executor/--tags/"
-                    "--tag-add/--tag-remove")
+                    "nothing to set — pass --lane/--executor/--model/"
+                    "--tags/--tag-add/--tag-remove")
             out = call("POST", "/card-set",
                        {"id": args.id, "from": args.frm,
                         "set": s, "reason": args.reason}, ssh)
