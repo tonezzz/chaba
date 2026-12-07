@@ -40,8 +40,63 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
 | **`/opencode-command`** | `{op: preview\|validate\|publish\|sync\|verify, name: ada, content?, confirm?, expect_sha?}` | allowlisted OpenCode command file — canonical write + commit queue + atomic idc02 deploy + sha verify (runbook: `docs/kb/opencode-command-publisher.md`) |
 | **`/wiki/page`** | `{title|wiki_title, wikitext|text, summary?}` | guarded raw wiki page write — `Education:`/`Reports:`/`Infrastructure:` titles + configured support templates only |
 | **`/wiki/extension`** | `{action: list\|install\|enable\|disable, name?, confirm?}` | MediaWiki extension control via wiki-side Springboard — allowlisted names only, `confirm:true` on mutations, Special:Version + receipt per change |
+| **`/wp`** | `{op, post_type?, ...}` — `get`/`list`/`tags` reads, `create`/`upsert`/`update`/`upload_media` writes | wp-boards REST content door (card `nesttools-door-wp-cms-writes`) — posts/pages/place/trip/expense/contact/reminder/asset; agents never hold WP creds |
 
 ## Endpoint notes
+
+- **`/wp` — the wp-boards content door** (card
+  `nesttools-door-wp-cms-writes`, SEC-1901): the SEC-1901 audit found
+  ada-voice's WP writers (`wp_post`, `wp_update`, `cpt_post`,
+  `wp_chat_page`, `cms_publish_page`, `cms_edit`, and the read-declared
+  `wp_read`/`cms_read` WP leg) all holding `wp-boards.env` on the
+  backend hosts and calling WP REST directly — the exact credential
+  posture this door exists to eliminate. `POST /wp` is the generalized
+  version of `/lesson`: one op-dispatched endpoint covering every
+  agent-writable post type.
+  - **Ops:** `get {post_type, id|slug, fields?}` · `list
+    {post_type, slug?|search?|status?|tags?|person?|parent?|
+    per_page?|page?|orderby?|order?|fields?}` · `tags
+    {slug|name|search}` (read-only) · `create {post_type, title?,
+    slug?, content?|content_html?, status?, meta?, parent?,
+    featured_media?, tags?|person?}` · `upsert` (same + `slug`
+    required — update-or-create by slug) · `update` (same + `id`
+    required) · `upload_media {filename, content_b64, mime?, alt?}`.
+  - **post_type** is the WP REST base, allowlisted to
+    `posts|pages|place|trip|expense|contact|reminder|asset`
+    (singular `post`/`page` accepted). Types with dedicated doors —
+    `lesson`, `nest_job`, `report`, `news`, `activity`, `ops_error`,
+    `render_job`, `score`, `repeat_ask`, `xlate`, `bench`, `cam`,
+    `ops-event` — are refused; their writers stay on `/lesson`,
+    `/job`, `/report`, `/publish`.
+  - **Private-first:** `status` defaults to `private` on create and
+    upsert-create; `publish`/`draft`/`pending`/`trash` are explicit
+    opt-ins. On `update`/`upsert`-update an absent `status` leaves the
+    current status alone — a meta-only edit never demotes a published
+    post.
+  - **Content:** `content_html` passes through verbatim (callers that
+    already build HTML); `content` is plain text → `<p>`/`<br>`
+    paragraphs server-side. Cap 200 KB.
+  - **meta** is a string map (keys `^[a-z][a-z0-9_]{0,60}$`, ≤40 keys,
+    ≤4 KB values) — shape-validated here; the chaba-boards plugin's
+    registered-meta table stays the semantic gate (unregistered keys
+    400 with `rest_invalid_meta`, same as today).
+  - **tags/person** resolve name → tag id server-side: ensure-create
+    on writes (`wp.ensure_tag` semantics), read-only lookup on `list`
+    (a missing tag is a 400, never a silent create).
+  - **`upload_media`** takes base64 bytes (≤15 MiB, `BOARD_API_WP_MEDIA_
+    MAX_BYTES`), posts binary to `/wp/v2/media`, and returns
+    `{id, source_url}` for `featured_media` on a follow-up write;
+    `alt` sets `alt_text` best-effort.
+  - **Identity:** same as every remote door — transport identity +
+    self-asserted `from` ∈ {devin, ada, chaba, tony}. The `confirmed`/
+    `owner_only` tiers stay lane-side per the audit's identity
+    contract; the door cannot tell Tony's voice from a secondary
+    speaker's. `op:"upsert"` is naturally idempotent (slug-keyed);
+    `op:"create"` is not — callers that retry must upsert.
+  - **Client:** ada-voice lanes call it through `backend/wp_door.py`
+    (staged drop `integrations/ada-voice`, Drop 25); chaba-side callers
+    like `scripts/ada/trip-calendar.py` POST directly with
+    `BOARD_API`/`WP_DOOR_FROM` envs.
 
 - **`/card-set` — the routing-field door** (card
   `board-api-card-lane-executor-edit`): corrects `action.lane`,

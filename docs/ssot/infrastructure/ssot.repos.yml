@@ -2,7 +2,7 @@ title: Dispatch Repo Registry — domains, ownership, routing hints
 subtitle: Canonical repo-domain map for dispatch whitelist + spec writers
 icon: git-branch
 version: 1
-last_updated: "2026-12-01"
+last_updated: "2026-12-06"
 card: dispatch-repos-ownership-and-routing-ssot
 
 purpose: >
@@ -104,3 +104,12 @@ sync:
     repos.conf is per-host by design (kk-mac ships chaba-only);
     sync-runner-tools.sh reports name/branch diffs as notes, never
     rewrites. Canonical conf is the template for full-set hosts.
+  alias_note: >
+    2026-12-06 (dispatch-repos-ownership-and-routing-ssot retry):
+    canonical conf gained the `ada-pi` alias line (-> ada-voice path,
+    main) — con01's installed repos.conf already carried it, so the
+    canonical file was the drifted side. devin-dispatch.sh's no-conf
+    bash fallback gained gods-eye-view + ada-pi to match. Aliases are
+    not separate repos: dispatch_repos.canon_repo() maps them onto the
+    canonical REPO_META entry, and the registry test compares conf
+    names after canonicalization.

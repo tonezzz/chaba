@@ -1,0 +1,84 @@
+title: MDDB Embed Storm + Board Write Outage — Lessons (2026-12-07)
+subtitle: idc03 load-30 incident — embed retry storm, stale git lock, and the codify gaps it exposed
+icon: 🧠
+ideas:
+  - Record the embed-storm kill chain and why env-based mddb config changes silently don't apply
+  - Record the stale index.lock -> board-api 503 signature and the dispatch-claim card-file pattern
+
+sections:
+  - title: Embed Storm Anatomy
+    icon: 🔥
+    layout: list
+    items:
+      - label: The chain
+        text: |
+          Provider dead (Gemini 402/429 AND all ollama upstreams >8s/embed)
+          -> embed-pool-shim races dead upstreams at EMBED_POOL_TIMEOUT_S=8 each
+          -> mddb embed jobs fail, requeue (MDDB_EMBEDDING_JOB_MAX_ATTEMPTS=50)
+          -> mddbd pegs ~1 core for hours + /v1/search hits 30s write timeouts
+          -> every job touching mddb/board-api dies on TimeoutStartSec
+          -> ~20 timer-alert cards that are ONE incident, not 20 bugs.
+      - label: The kill chain that worked
+        text: |
+          1. systemctl --user stop embed-pool-shim.service — embeds fail in
+             ~1ms (conn refused) instead of 8-30s upstream timeouts.
+          2. mddb provider circuit breaker opens (120s backoff) — retries pause.
+          3. Queue drained ~1900 -> ~40; load 30 -> ~15 within minutes.
+          Shim is now stopped+disabled (canonical unit:
+          ansible/files/idc03/user-units/embed-pool-shim.service). Re-enable
+          only when the ollama embed fleet is healthy.
+      - label: mddb config trap — env does NOT override stored config
+        text: |
+          "vector search enabled, source: stored config" — provider/model/dims
+          live in /v1/embedding-configs (bge-m3-local isDefault). Env vars only
+          seed defaults; MDDB_EMBEDDING_PROVIDER=none is NOT honored in 2.19.14
+          (EMBEDDING_AUTODETECT falls back to API_URL -> ollama; embeds kept
+          running after restart). Valid providers: openai|ollama|cohere|voyage|
+          lexical — NEVER switch provider on a live bank (vector-space
+          corruption; lexical is a different space entirely). Real disable =
+          strip ALL MDDB_EMBEDDING_* env (mddb-ops pattern) or manage configs
+          via GET/PUT /v1/embedding-configs/{id}.
+
+  - title: Board Write Outage Signature
+    icon: 🔒
+    layout: list
+    items:
+      - label: Stale .git/index.lock -> all board-api writes 503
+        text: |
+          Served checkout ~/CascadeProjects/chaba-tony-dell/.git/index.lock,
+          0 bytes, no holder (SIGTERM leftover from an overloaded-host kill).
+          GETs kept working (card files read directly) while every POST
+          /action|/comment 503'd — looks like board-api down, is actually a
+          git lock. Diagnose: fuser <lock> empty + no git procs + age >10min
+          -> rm is safe. Check this FIRST when writes fail but reads pass.
+      - label: POST /action is commit-then-respond — 503 can mean success
+        text: |
+          Several queue/close POSTs returned 503/timeout yet the cards showed
+          "already queued"/"already running" on retry — the write committed
+          before the response died (queued commit worker + flock under load).
+          Always re-GET the card before assuming a write failed; never
+          blindly re-POST mutations.
+
+  - title: Triage Patterns That Saved Time
+    icon: 🧭
+    layout: list
+    items:
+      - label: timer-alert-* clusters are usually one incident
+        text: |
+          ~35 timer-alert cards on 2026-12-07 traced to the single idc03
+          embed storm. Verify the shared cause (host load, one dead
+          dependency) before treating cards individually; post the
+          incident-link comm on each so nobody re-triages.
+      - label: Dispatch claim removes card files from master — not data loss
+        text: |
+          Queued cards vanish from /card/<id> and master while a dispatch
+          branch works them; files reappear when merge-sweep lands the
+          branch (done cards keep their files, e.g. ansible-backup-verify).
+          Check for dispatch-outcome-*.md / jobs/kanban records before
+          declaring a card lost.
+      - label: gemini-wallet-watch semantics
+        text: |
+          DEFAULT_KEY_VARS = paid lane keys only (PAID/TONY/KK/MICHAEL);
+          FREE opt-in via --key-var. 429/quota verdicts log but never alert
+          or fail the unit — exit 1 fires ONLY on verdict=credit (402).
+          Post-topup it self-recovers and sends ✅ recovery notices.

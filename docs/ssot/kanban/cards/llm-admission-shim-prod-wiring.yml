@@ -1,0 +1,97 @@
+id: llm-admission-shim-prod-wiring
+title: Wire llm-admission-shim into prod LiteLLM local legs
+column: doing
+updated: 2026-12-07 14:07
+brief: 'SYS-2056 delivered a LIVE gated shim on idc03 (:11450 idc03-ollama / :11451 tony-dell / :11452 omen) — verified
+  admit/deny/recover, 503 in 5-12ms, ~1ms pass-through. Nothing routes through it in prod yet (soak used a temp
+  bench alias, reverted). This card repoints the LiteLLM local ollama legs at the shim ports so saturation sheds
+  load to the next chain leg automatically — the fix for the 2026-12-07 omen load-67 incident class. Staged rollout:
+  one leg first (suggest ollama-tonydell or the weakest leg), soak, then remaining legs. Update ssot.llm-gateway.yml
+  provider URLs + live config.yaml via '
+priority: high
+tags:
+- ml
+- infra
+- llm
+spec: 'PRECONDITION: read SYS-2056 outcome (docs/reports or dispatch-outcome) + ssot.llm-admission.yml for gate
+  thresholds. The shim is LIVE on idc03 already — this card only rewires consumers.
+
+
+  ROLLOUT (staged, reversible at each step):
+
+  1. Repoint ONE leg first — recommend ollama-tonydell (chat-local/qwen7b + nomic + llama3.2 legs) or whichever
+  leg has the cheapest blast radius. Change LiteLLM config.yaml model entries from direct upstream URLs to the shim
+  port (e.g. http://127.0.0.1:11451/v1 on idc02? NOTE: shim listens on idc03 tailnet IPs — LiteLLM runs on idc02,
+  so upstream URL = http://100.102.134.91:1145x/v1 — verify reachability + auth passthrough first).
+
+  2. Soak 2-4h: verify normal traffic passes (~1ms overhead), induce/observe a deny -> confirm chain falls to next
+  leg (fallback works because 503 = LiteLLM retryable upstream error — VERIFY this assumption on the pilot leg before
+  proceeding).
+
+  3. If clean: repoint remaining local legs (ollama idc03 :11434 -> :11450, omen legs -> :11452). Keep kk-mac leg
+  as-is (already gated by its own shim — do not double-gate).
+
+  4. Update ssot.llm-gateway.yml providers section + ssot.llm-admission.yml consumer map; run verify-litellm-gateway.yml
+  gate.
+
+
+  ROLLBACK: each leg revert = config URL back to direct upstream + litellm restart; document per-leg.
+
+  CONSTRAINTS: no gate threshold changes in this card (tune later with data); keep shim fail-closed semantics; Thai/EN
+  traffic both flow through — spot-check ada voice-aux + chat-local lanes post-cutover.'
+ref: SYS-2043
+comms:
+- at: 2026-12-07 13:46
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 13:47
+  from: chaba
+  text: classified as paid_frontier (kw:bench  conf 1.00)
+- at: 2026-12-07 13:47
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 13:47
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-07 13:47
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.43 > 1.5)'
+- at: 2026-12-07 13:47
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.11 > 0.7)'
+- at: 2026-12-07 13:47
+  from: mn01
+  text: claimed
+- at: 2026-12-07 13:48
+  from: chaba
+  text: started devin-task-20261207-134847-precondition-read-sys-2056-out on mn01 (dispatch)
+- at: 2026-12-07 13:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; [ollama-fleet-tune-bench-ansible] Gated apply COMPLETE on all 4 hosts, verify gr; [omen-maintenance-preflight-back-up-ha-st-b3738f]
+    Dispatch started on tony-macbo; [omen-ollama-model-zoo-dedupe] primer injected 8 lesson(s): [ollama-fleet-tune-b;
+    KK-Mac free memory oscillates (80%↔30%) as external consumers load/unload models; [ansible-host-software-alert]
+    [batch A 19:10 +07] Resolved — '
+- at: 2026-12-07 13:51
+  from: devin
+  text: 'dispatch started on mn01 — preconditions read (SYS-2056 outcome + ssot.llm-admission). Live state verified:
+    shim active on idc03, idc02->shim reachability confirmed on all 3 ports, live idc02 config.yaml md5-identical
+    to stacks/idc02 repo copy. Pilot = tony-dell provider group (chat-local + ollama-qwen7b + nomic-embed dell leg
+    :11446 -> shim :11451). Cutting over next.'
+- at: 2026-12-07 14:07
+  from: devin
+  text: 'PILOT LIVE: tony-dell provider group repointed — chat-local + ollama-qwen7b + nomic-embed(dell) api_base
+    :11446 -> shim :11451 on idc02 live config + repo copy (md5 in sync), litellm restarted ~13:58 +07. Verified:
+    chat-local EN 200 (28.7s), TH 200 (88.7s), ollama-qwen7b 200, nomic-embed 200; force-deny -> chat-local fell
+    back through chain to 200 via ollama-llama3.2 (shim denied+38, 503 retryable confirmed); recovery clean. Soak
+    monitoring started (60s samples on idc03). Remaining legs (idc03 :'
+action:
+  type: dispatch
+  status: running
+  lane: paid_frontier
+  lane_source: kw
+  runner: mn01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-07 13:47

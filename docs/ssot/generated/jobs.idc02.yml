@@ -2,6 +2,10 @@ title: Scheduled jobs — idc02
 generated: true  # DO NOT EDIT — rendered by scripts/render-jobs-catalog.py from ssot.jobs.yml
 source: docs/ssot/infrastructure/ssot.jobs.yml
 jobs:
+  - id: acme-cron
+    schedule: "*-*-* 01,07,13,19:51:00"
+    dispatch: "systemd"
+    persistent: true
   - id: ada-nest-heartbeat-idc02
     schedule: "every 5m"
     dispatch: "systemd"
@@ -21,8 +25,16 @@ jobs:
     schedule: "Sun *-*-* 07:00:00 Asia/Bangkok"
     dispatch: "systemd"
     persistent: true
+  - id: ansible-repo-sync-recover-ff
+    schedule: "*-*-* 06:55:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: ansible-repo-sync-report
     schedule: "*-*-* 06:45:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
+  - id: ansible-repo-sync-tooling
+    schedule: "*-*-* 06:50:00 Asia/Bangkok"
     dispatch: "systemd"
     persistent: true
   - id: cam-wall-pull-vps
@@ -70,10 +82,6 @@ jobs:
     schedule: "Sun *-*-* 06:00:00 Asia/Bangkok"
     dispatch: "systemd"
     persistent: true
-  - id: jev-lane-probe
-    schedule: "hourly"
-    dispatch: "systemd"
-    persistent: true
   - id: job-health-sweep
     schedule: "*-*-* *:23:00"
     dispatch: "systemd"
@@ -81,6 +89,18 @@ jobs:
   - id: kk-mac-model-status
     schedule: "every 1min"
     dispatch: "systemd"
+  - id: litellm-budget-watch
+    schedule: "every 1h"
+    dispatch: "systemd"
+    persistent: true
+  - id: litellm-ledger
+    schedule: "*-*-* 07:10:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: litellm-restart
+    schedule: "Sun *-*-* 06:30:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: local-bin-census
     schedule: "Sun *-*-* 06:20:00 Asia/Bangkok"
     dispatch: "systemd"
@@ -95,6 +115,18 @@ jobs:
     persistent: true
   - id: mddb-backup
     schedule: "*-*-* 03:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: mddb-ops-growth-check
+    schedule: "*-*-* 08:45:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
+  - id: mddb-pre-upgrade-prune
+    schedule: "*-*-* 05:10:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: nest-worker-gc
+    schedule: "*-*-* 00,06,12,18:10:00 Asia/Bangkok"
     dispatch: "systemd"
     persistent: true
   - id: opencode-models-sync
@@ -119,6 +151,10 @@ jobs:
     persistent: true
   - id: runner-tools-converge
     schedule: "0/2:05:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: trip-wiki-refresh
+    schedule: "*-*-* 06:30:00"
     dispatch: "systemd"
     persistent: true
   - id: web-srv-sync

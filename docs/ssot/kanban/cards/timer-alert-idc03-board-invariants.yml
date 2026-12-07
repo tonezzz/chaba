@@ -1,7 +1,7 @@
 id: timer-alert-idc03-board-invariants
 title: Timer board-invariants on idc03 failing
 column: done
-updated: 2026-12-04 20:47
+updated: 2026-12-07 12:42
 priority: high
 tags:
 - timer-alert
@@ -59,6 +59,30 @@ comms:
   from: devin
   text: '[auto-resolved] last run result=success at 12-04 20:35 — closing (timer-sentinel KNB-0577)'
 - at: 2026-12-04 20:47
+  from: tony
+  text: closed by tony
+- at: 2026-12-07 00:43
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-07 00:43
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-07 00:37) of `board-invariants.service` on `idc03` result=timeout
+    — investigate journal: `journalctl --user -u board-invariants.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-07 00:52
+  from: devin
+  text: '[still suspicious] Last run (12-07 00:37) of `board-invariants.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u board-invariants.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-07 11:47
+  from: devin
+  text: '2026-12-07 triage: STILL FAILING — but this is ONE incident, not 20 bugs. idc03 load ~30 on 4 cores: mddb
+    embed retry storm (queue depth ~1900, jobs retry x50) because gemini-ollama-proxy upstream is 402/429 (prepaid
+    depleted, card gemini-prepaid-depleted-20261204) AND all ollama embed upstreams are >8s/embed (kkmac dead, dell
+    tunnel 404). Services die on TimeoutStartSec under starvation. Also found+fixed: stale .git/index.lock on served
+    checkout was 503ing all board-api writes — removed. Cards '
+- at: 2026-12-07 12:42
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-07 12:36 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-07 12:42
   from: tony
   text: closed by tony
 action:

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 import tempfile
 import time
@@ -219,6 +220,57 @@ class TaskdirStateTest(unittest.TestCase):
             st = self.lg.state_from_taskdir(td)
             self.assertEqual(st["iterations"], 4)
             self.assertTrue(st["signals"]["exit_code"] is False)
+
+    def test_live_proc_log_beats_stale_artifacts(self):
+        """MEM-1884 false-stale: run.*.log quiet for ~1h while the devin
+        CLI child kept logging — heartbeat must follow the process,
+        not the narration log."""
+        with tempfile.TemporaryDirectory() as td, \
+                tempfile.TemporaryDirectory() as ld:
+            p = Path(td)
+            now = time.time()
+            stale = now - 3600
+            (p / "meta.json").write_text(json.dumps({"card": "c"}))
+            runlog = p / "run.1.log"
+            runlog.write_text("stage 4 in progress\n")
+            os.utime(runlog, (stale, stale))
+            os.utime(p / "meta.json", (stale, stale))
+            cli_log = Path(ld) / "devin_20261206-145707_12345.log"
+            cli_log.write_text("still working\n")
+            saved = (self.lg._task_unit_pids, self.lg.CLI_LOG_DIR)
+            try:
+                self.lg._task_unit_pids = lambda tid: [12345]
+                self.lg.CLI_LOG_DIR = Path(ld)
+                st = self.lg.state_from_taskdir(td, now=now)
+            finally:
+                self.lg._task_unit_pids, self.lg.CLI_LOG_DIR = saved
+            self.assertIsNotNone(st)
+            # artifact is an hour stale, process log is fresh — the
+            # heartbeat must report the fresh process beat
+            self.assertLess(st["heartbeat_age_s"], 60)
+            self.assertGreater(st["signals"]["artifact_age_s"], 3000)
+            self.assertLess(st["signals"]["proc_log_age_s"], 60)
+            self.assertEqual(st["signals"]["proc_pids"], 1)
+
+    def test_no_proc_evidence_keeps_artifact_heartbeat(self):
+        """Dead/absent unit -> no cgroup pids -> heartbeat falls back
+        to artifact mtimes exactly as before."""
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td)
+            now = time.time()
+            stale = now - 7200
+            (p / "run.1.log").write_text("old\n")
+            os.utime(p / "run.1.log", (stale, stale))
+            saved = self.lg._task_unit_pids
+            try:
+                self.lg._task_unit_pids = lambda tid: []
+                st = self.lg.state_from_taskdir(td, now=now)
+            finally:
+                self.lg._task_unit_pids = saved
+            self.assertIsNotNone(st)
+            self.assertGreater(st["heartbeat_age_s"], 7000)
+            self.assertEqual(st["signals"]["proc_pids"], 0)
+            self.assertIsNone(st["signals"]["proc_log_age_s"])
 
 
 class BackendsTest(unittest.TestCase):

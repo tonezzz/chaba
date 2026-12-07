@@ -7,8 +7,15 @@
 #
 #   * default run is DRY RUN — it reports thresholds and would-be actions;
 #     nothing is deleted unless `-e disk_remediate_apply=true` is passed;
-#   * only REBUILDABLE caches are cleanup candidates (uv, pip, journal).
-#     Never user documents, never personal caches on macOS member devices;
+#   * only REBUILDABLE caches are cleanup candidates (uv, pip, journal,
+#     Chrome Service-Worker CacheStorage entries older than
+#     disk_chrome_cache_age_days, devin sessions.db VACUUM). Never user
+#     documents, never personal caches on macOS member devices;
+#     root-owned files are counted and escalated to the board
+#     (disk_escalate_card), never auto-deleted;
+#   * the sessions.db VACUUM is double-gated: fuser must show no process
+#     holds the db AND post-cleanup headroom must exceed db size +
+#     disk_devin_vacuum_headroom_gib (VACUUM needs ~1x db temp space);
 #   * thresholds come from docs/ssot/infrastructure/ssot.audit.hosts.yml
 #     (max_root_disk_percent, default 90) plus the 15 GiB absolute floor
 #     shared with the mddb-backup guard;
@@ -35,6 +42,13 @@
     disk_pip_cap_mib: 1024
     disk_log_cap_mib: 2048
     disk_journal_vacuum: 500M
+    disk_chrome_sw_cap_gib: 5
+    disk_chrome_cache_age_days: 7
+    disk_devin_db_rel: ".local/share/devin/cli/sessions.db"
+    disk_devin_vacuum_headroom_gib: 2
+    disk_escalate_card: ""
+    board_api_base: "https://idc03.taila0626a.ts.net:10000"
+    board_from: "devin"
 
   tasks:
     - name: Guard against unscoped remediation
@@ -98,6 +112,57 @@
           {{ (disk_du.results[2].stdout.split()[0] | int)
              if disk_du.results[2].rc == 0 else 0 }}
 
+    - name: Probe Chrome Service-Worker CacheStorage total
+      ansible.builtin.shell: |
+        du -sk \
+          "$HOME"/.config/google-chrome/*/Service\ Worker/CacheStorage \
+          "$HOME"/.config/chromium/*/Service\ Worker/CacheStorage \
+          2>/dev/null | awk '{s+=$1} END{print s+0}'
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_chrome_sw
+
+    - name: Probe devin sessions.db size (db + wal)
+      ansible.builtin.shell: |
+        tot=0
+        for f in "{{ ansible_env.HOME }}/{{ disk_devin_db_rel }}" \
+                 "{{ ansible_env.HOME }}/{{ disk_devin_db_rel }}-wal" \
+                 "{{ ansible_env.HOME }}/{{ disk_devin_db_rel }}-shm"; do
+          [ -f "$f" ] && tot=$((tot + $(stat -c %s "$f" 2>/dev/null || echo 0)))
+        done
+        echo "DEVIN_DB_BYTES=$tot"
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_devin_db
+
+    - name: Probe whether sessions.db is in use (fuser gate)
+      ansible.builtin.command: >
+        fuser "{{ ansible_env.HOME }}/{{ disk_devin_db_rel }}"
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_devin_fuser
+
+    - name: Count root-owned files in home (escalation signal, never auto-fixed)
+      ansible.builtin.shell: |
+        find {{ ansible_env.HOME }} -maxdepth 4 ! -user {{ ansible_user_id }} \
+          -printf . 2>/dev/null
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: disk_root_owned
+
+    - name: Record sessions.db size + lock state + root-owned count
+      ansible.builtin.set_fact:
+        disk_devin_db_bytes: >-
+          {{ (disk_devin_db.stdout | default('')
+             | regex_search('DEVIN_DB_BYTES=\\d+') | default('=0'))
+             | regex_replace('^[A-Z_]+=|[^0-9]', '', 'g') | int(0) }}
+        disk_devin_db_in_use: "{{ disk_devin_fuser.rc | default(1) | int == 0 }}"
+        disk_root_owned_count: "{{ disk_root_owned.stdout | default('') | length }}"
+
     - name: Locate available cleanup tools
       ansible.builtin.command: "command -v {{ item }}"
       check_mode: false
@@ -128,6 +193,13 @@
           - >-
             uv={{ disk_uv_kib }}KiB pip={{ disk_pip_kib }}KiB
             /var/log={{ disk_log_kib }}KiB
+            chrome-sw={{ disk_chrome_sw.stdout | default('0') }}KiB
+            devin-db={{ (disk_devin_db_bytes | default(0) / 1048576)
+              | round(1) }}MiB
+            (sessions.db in_use={{ disk_devin_db_in_use | default('?') }}
+            — VACUUM only when idle + headroom allows)
+            root-owned-in-home={{ disk_root_owned_count | default(0) }}
+            (root-owned files need sudo — escalate, never auto-delete)
           - >-
             apply={{ disk_remediate_apply }}
             (false = dry run; only rebuildable caches are candidates)
@@ -168,6 +240,21 @@
         - (disk_log_kib | int) > (disk_log_cap_mib | int) * 1024
       tags: [fix]
 
+    - name: Sweep stale Chrome SW cache entries when above cap
+      ansible.builtin.shell: |
+        find "$HOME"/.config/google-chrome/*/Service\ Worker/CacheStorage \
+             "$HOME"/.config/chromium/*/Service\ Worker/CacheStorage \
+             -type f -mtime +{{ disk_chrome_cache_age_days }} -delete \
+             -o -type d -empty -delete 2>/dev/null
+        echo "swept files older than {{ disk_chrome_cache_age_days }}d"
+      changed_when: true
+      when:
+        - disk_needs_fix | bool
+        - disk_remediate_apply | bool
+        - not ansible_check_mode
+        - (disk_chrome_sw.stdout | default('0') | int) > (disk_chrome_sw_cap_gib | int) * 1048576
+      tags: [fix]
+
     - name: Re-probe root after remediation
       ansible.builtin.command: df -k /
       check_mode: false
@@ -178,16 +265,76 @@
         - disk_remediate_apply | bool
         - not ansible_check_mode
 
+    - name: Parse post-cleanup headroom for the VACUUM gate
+      ansible.builtin.set_fact:
+        disk_avail_after_kib: "{{ disk_df_after.stdout_lines[1].split()[3] | int }}"
+      when:
+        - disk_df_after is defined
+        - not (disk_df_after.skipped | default(false))
+
+    - name: VACUUM devin sessions.db (idle + headroom gated)
+      ansible.builtin.command: >-
+        timeout 900 python3 -c "import sqlite3,sys;
+        p=sys.argv[1]; c=sqlite3.connect(p);
+        c.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+        c.execute('VACUUM'); c.close()"
+        "{{ ansible_env.HOME }}/{{ disk_devin_db_rel }}"
+      register: disk_vacuum
+      changed_when: true
+      when:
+        - disk_needs_fix | bool
+        - disk_remediate_apply | bool
+        - not ansible_check_mode
+        - (disk_devin_db_bytes | int) > 0
+        - not (disk_devin_db_in_use | bool)
+        - >-
+          {{ (disk_avail_after_kib | default(0) | int) / 1048576
+             > ((disk_devin_db_bytes | default(0) | int) / 1073741824)
+               + (disk_devin_vacuum_headroom_gib | float) }}
+      tags: [fix]
+
+    - name: Re-probe root after sessions.db VACUUM
+      ansible.builtin.command: df -k /
+      check_mode: false
+      changed_when: false
+      register: disk_df_after_vacuum
+      when:
+        - disk_vacuum is changed
+
     - name: Report post-remediation headroom
       ansible.builtin.debug:
         msg: >-
           {{ inventory_hostname }} after cleanup:
-          {{ disk_df_after.stdout_lines[1] | default('no probe') }}
+          {{ (disk_df_after_vacuum.stdout_lines[1]
+              if (disk_df_after_vacuum is defined
+                  and not (disk_df_after_vacuum.skipped | default(false)))
+              else disk_df_after.stdout_lines[1])
+             | default('no probe') }}
           If still above the ceiling, escalate to a human — this playbook
           never deletes user data.
       when:
         - disk_df_after is defined
         - not (disk_df_after.skipped | default(false))
+
+    - name: Escalate root-owned leftovers to the board (never silent)
+      ansible.builtin.uri:
+        url: "{{ board_api_base }}/comment"
+        method: POST
+        body_format: json
+        body:
+          id: "{{ disk_escalate_card }}"
+          from: "{{ board_from }}"
+          text: >-
+            disk-remediate [{{ inventory_hostname }}]:
+            {{ disk_root_owned_count | int }} root-owned files under
+            {{ ansible_env.HOME }} need sudo/human cleanup — cache
+            handlers cannot touch them (apply={{ disk_remediate_apply }}).
+        status_code: [200, 201]
+      delegate_to: localhost
+      failed_when: false
+      when:
+        - disk_escalate_card | length > 0
+        - (disk_root_owned_count | default(0) | int) > 0
 
 - name: Disk pressure audit (macOS member hosts — read-only)
   hosts: macos:!disabled

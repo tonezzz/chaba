@@ -1,0 +1,144 @@
+"""Unit tests for embed-upstream-watch — window math + finding legs.
+
+The watch's value is in NOT false-alerting: deferred legs are excluded,
+quiet windows can't fire wins==0, and counter resets skip the delta leg.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+SCRIPT = REPO / "scripts" / "ops" / "embed-upstream-watch.py"
+
+spec = importlib.util.spec_from_file_location("embed_upstream_watch", SCRIPT)
+mod = importlib.util.module_from_spec(spec)
+sys.modules["embed_upstream_watch"] = mod
+spec.loader.exec_module(mod)
+
+OMEN = "http://100.75.102.88:11434"
+IDC02 = "http://100.123.163.11:11434"
+CON01 = "http://100.72.146.39:11434"
+
+
+def health(omen_w=100, idc02_w=100, omen_ms=500, idc02_ms=2000,
+           omen_dead=False, idc02_dead=False):
+    return {
+        "ok": True,
+        "upstreams": [OMEN, IDC02],
+        "defer_upstreams": [CON01],
+        "stats": {
+            OMEN: {"wins": omen_w, "fails": 3, "last_ms": omen_ms,
+                   "consec": 0, "dead": omen_dead},
+            IDC02: {"wins": idc02_w, "fails": 1, "last_ms": idc02_ms,
+                    "consec": 0, "dead": idc02_dead},
+            CON01: {"wins": 50, "fails": 1, "last_ms": 11000,
+                    "consec": 0, "dead": False},
+        },
+    }
+
+
+def conds(findings):
+    return {c for c, _, _ in findings}
+
+
+class WindowDeltas(unittest.TestCase):
+    def test_single_sample_no_deltas(self):
+        st = {}
+        mod.check(health(), st)
+        deltas, total, reset = mod.window_deltas(st["samples"])
+        self.assertEqual(deltas, {})
+        self.assertEqual(total, 0)
+        self.assertFalse(reset)
+
+    def test_counter_reset_flagged(self):
+        st = {}
+        mod.check(health(omen_w=500), st)
+        mod.check(health(omen_w=10), st)   # shim restarted, counters reset
+        _, _, reset = mod.window_deltas(st["samples"])
+        self.assertTrue(reset)
+
+    def test_ring_capped(self):
+        st = {}
+        for _ in range(mod.WINDOW_TICKS + 3):
+            mod.check(health(), st)
+        self.assertEqual(len(st["samples"]), mod.WINDOW_TICKS)
+
+
+class FindingLegs(unittest.TestCase):
+    def setUp(self):
+        self._tcp = mod.tcp_reachable
+        self._ver = mod.ollama_version
+        mod.tcp_reachable = lambda u: True
+        mod.ollama_version = lambda u: "ollama 0.12.0"
+
+    def tearDown(self):
+        mod.tcp_reachable = self._tcp
+        mod.ollama_version = self._ver
+
+    def test_quiet_window_no_wins_zero(self):
+        st = {}
+        for _ in range(3):
+            finds = mod.check(health(), st)   # zero traffic delta
+        self.assertNotIn("wins-zero:" + OMEN.split("//")[1].split(":")[0],
+                         conds(finds))
+
+    def test_wins_zero_fires_with_traffic(self):
+        st = {}
+        for i in range(3):
+            mod.check(health(idc02_w=100 + 15 * i), st)
+        finds = mod.check(health(idc02_w=145), st)
+        # omen won nothing while idc02+con01 served >= MIN_WINS requests
+        self.assertIn("wins-zero:100.75.102.88", conds(finds))
+
+    def test_wins_zero_skipped_on_counter_reset(self):
+        st = {}
+        for i in range(3):
+            mod.check(health(omen_w=100 + i, idc02_w=100 + 15 * i), st)
+        mod.check(health(omen_w=5, idc02_w=200), st)  # omen counter reset
+        finds = mod.check(health(omen_w=5, idc02_w=215), st)
+        self.assertNotIn("wins-zero:100.75.102.88", conds(finds))
+
+    def test_slow_leg_needs_three_primaries(self):
+        # With exactly 2 primaries the leg is mathematically dead: the
+        # slower last_ms can never exceed 3x the mean of the pair.
+        st = {}
+        finds = mod.check(health(omen_ms=500, idc02_ms=20000), st)
+        self.assertNotIn("slow:100.123.163.11", conds(finds))
+        # Three primaries: median of [400, 900, 20000] = 900, 3x = 2700.
+        third = "http://100.99.99.99:11434"
+        h = health(omen_ms=400, idc02_ms=900)
+        h["upstreams"].append(third)
+        h["stats"][third] = {"wins": 10, "fails": 0, "last_ms": 20000,
+                             "consec": 0, "dead": False}
+        st = {}
+        finds = mod.check(h, st)
+        self.assertIn("slow:100.99.99.99", conds(finds))
+        # deferred con01 last_ms=11000 must NOT enter the fleet median —
+        # if it did the median would be ~9000 and nothing would flag.
+        self.assertFalse(any("100.72.146.39" in t for _, _, t in finds))
+
+    def test_dead_while_reachable_fires(self):
+        st = {}
+        finds = mod.check(health(omen_dead=True), st)
+        self.assertIn("dead-reachable:100.75.102.88", conds(finds))
+
+    def test_dead_and_unreachable_not_flagged(self):
+        mod.tcp_reachable = lambda u: False
+        st = {}
+        finds = mod.check(health(omen_dead=True), st)
+        self.assertNotIn("dead-reachable:100.75.102.88", conds(finds))
+
+    def test_deferred_never_evaluated(self):
+        st = {}
+        h = health(omen_dead=True, idc02_dead=True)
+        h["stats"][CON01]["dead"] = True
+        finds = mod.check(h, st)
+        self.assertFalse(any("100.72.146.39" in c for c in conds(finds)))
+
+
+if __name__ == "__main__":
+    unittest.main()

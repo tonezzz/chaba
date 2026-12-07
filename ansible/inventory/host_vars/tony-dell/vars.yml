@@ -27,6 +27,10 @@ secrets_slots:
   consumers:
   - dell-restic-critical.service
   - dell-restic-home.service
+- name: ada-gmail-token.json
+  format: raw
+  consumers:
+  - gmail-mail-archive.service
 - name: ada-google-calendar-token.json
   format: raw
   consumers: []
@@ -149,6 +153,31 @@ secrets_slots:
 - name: openchamber.env
   consumers:
   - openchamber.service
+- name: litellm-ocb.env
+  consumers:
+  - openchamber.service
+
+- name: authelia.env
+  consumers:
+  - authelia.container
+
+- name: authelia-login.env
+  consumers:
+  - authelia.container
+  - authelia-deploy.yml
+
+- name: ha-michael-dev.env
+  consumers: []
+
+- name: ada-google-photos-token.json
+  format: raw
+  consumers: []
+
+- name: ansible-vault-password
+  format: raw
+  consumers:
+  - ansible-controller
+
 host_role:
   description: Secondary workstation and primary headless browser target
   tags:

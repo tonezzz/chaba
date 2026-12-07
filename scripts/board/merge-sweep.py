@@ -50,7 +50,8 @@ For each card in doing/review with action.type=dispatch:
      verified anyway): verified=True requires (a) the devin-task unit
      exited 0 per the best surviving evidence (task-dir exit_code >
      meta.result > unit/journal > card finish report), (b) the branch
-     changed files vs base or carries dispatch-outcome-<tid>.md, and
+     changed files vs base, carries dispatch-outcome-<tid>.md, or the
+     session declared 'no-op: <reason>' in card comms, and
      (c) the card's auto_done_when checks pass (a self verified_true
      counts the a+b verdict; anything else failing defers the stamp to
      kanban-act — the work still merges), and (d) the head is PROVABLY
@@ -161,6 +162,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import card_io
 import dispatch_repos as dr
+import verify_contract as vc
 try:
     import waiting_cards as wc
 except Exception:
@@ -800,7 +802,11 @@ def _verdict_notify(cid: str, detail: str, event: str = "verified") -> None:
 #       > the card's own finish report;
 #   (b) the branch actually changed files vs base, or left a
 #       dispatch-outcome-<tid>.md in its tree (research tasks whose only
-#       deliverable is the doc);
+#       deliverable is the doc), or the session declared the no-op in
+#       card comms ('no-op: <reason>' — 'nothing needed doing' IS the
+#       deliverable; merge-sweep-zero-commit-gate-v2, the 2026-12-05/06
+#       'no delivered work' retry-burns were legit no-ops with no way
+#       to say so);
 #   (c) the card's auto_done_when checks pass — a self 'verified_true'
 #       entry counts the a+b gate itself; a failing/unrunnable contract
 #       defers to kanban-act rather than failing the attempt;
@@ -874,6 +880,36 @@ def _containing_merge(repo: Path, head: str, base_tip: str) -> str:
                    head, par], timeout=30).returncode == 0
                for par in p[2:]):
             return p[1]
+    return ""
+
+
+_NOOP_RE = re.compile(
+    r"^[ \t>*#-]*no-?op[ \t]*:[ \t]*(\S[^\n]*)", re.I | re.M)
+
+
+def noop_reason(card: dict) -> str:
+    """The current attempt's declared no-op justification, '' when the
+    session didn't claim one.
+
+    A dispatch that legitimately produced nothing — the spec was
+    already satisfied, the finding was 'nothing to change', the run
+    was a pure investigation whose answer lives in comms — declares it
+    as 'no-op: <reason>'; the verified gate counts that declaration as
+    the (b) deliverable instead of burning retries on an empty branch.
+
+    Scanned newest-first and stopped at the latest 'started
+    devin-task-' comms line, so a previous attempt's marker can't
+    excuse a later empty run — the attempt boundary is the same one
+    task_id_for/runner_for resolve sessions by. The marker must open
+    a comms line: the gate's own retry-hint text quotes 'no-op:
+    <reason>' mid-sentence and must never self-match."""
+    for m in reversed(card.get("comms") or []):
+        text = str(m.get("text") or "")
+        if "started devin-task-" in text:
+            break
+        hit = _NOOP_RE.search(text)
+        if hit:
+            return hit.group(1).strip()[:200]
     return ""
 
 
@@ -967,10 +1003,22 @@ def verify_gate(card: dict, probe: dict, repo: Path, head: str,
     """The (a) exit / (b) deliverable / (c) auto_done_when conjunction.
     Returns {"verify"|"fail"|"hold"|"defer": True, "why": ...}."""
     ok_b, why_b = produced_work(repo, head, base_tip, m, tid)
+    if ok_b is False:
+        # a provably-empty delivery still verifies when the session
+        # declared the no-op in card comms — the marker IS the
+        # deliverable. ok_b None ('can't reconstruct the diff') is NOT
+        # rescued: an unaccountable merged head wants a human, not a
+        # self-declared excuse.
+        noop = noop_reason(card)
+        if noop:
+            ok_b, why_b = True, f"no-op declared — {noop}"
     ok_a, why_a = unit_exit(probe, card)
     if ok_b is False:
         return {"fail": True, "zero_commit": True,
-                "why": f"no delivered work — {why_b}; unit: {why_a}"}
+                "why": f"no delivered work — {why_b}; unit: {why_a}; "
+                       "retry hint: land a deliverable, or post "
+                       "'no-op: <reason>' to card comms when the "
+                       "session legitimately produced nothing"}
     if ok_a is False and not m["ancestor"]:
         return {"fail": True,
                 "why": f"unit did not exit 0 ({why_a}) — unmerged "
@@ -1355,6 +1403,32 @@ def gc_runner_worktree(card: dict, runner: str, probe: dict,
     return True
 
 
+def _comms_task_id(card: dict) -> str:
+    """Newest devin-task-<id> mentioned in card comms, extended to the
+    full run id when the newest mention is a comms-truncated prefix of
+    it. '' when no comms carry an id.
+
+    finish/sweep comms are text-capped, so the newest mention can be a
+    strict prefix of the same run's full id that its 'started
+    devin-task-<id>' line recorded (OPS-1898: the sweep probed
+    '...nesttoo' forever while '...nesttools-parit' sat merged on
+    master). Different attempts differ at the timestamp/epoch and
+    never prefix-match — render-board._task_id_for parity."""
+    tids = []
+    for m in reversed([m for m in (card.get("comms") or [])
+                       if isinstance(m, dict)]):
+        hit = TASK_ID_RE.search(str(m.get("text") or ""))
+        if hit and hit.group(1) not in tids:
+            tids.append(hit.group(1))
+    if not tids:
+        return ""
+    best = tids[0]
+    for t in tids:
+        if len(t) > len(best) and t.startswith(best):
+            best = t
+    return best
+
+
 def task_id_for(card: dict, runner: str) -> str:
     """action.task_id -> claim.session -> comms 'devin-task-<id>' line ->
     runner-agent state.json on the runner host."""
@@ -1368,10 +1442,9 @@ def task_id_for(card: dict, runner: str) -> str:
     # newest comms first — a retried card's earlier attempt ids are dead;
     # the latest devin-task line is the live session (ADA-0242: the sweep
     # kept probing attempt-1's dirty worktree after attempt-2 landed)
-    for m in reversed(card.get("comms") or []):
-        hit = TASK_ID_RE.search(str(m.get("text") or ""))
-        if hit:
-            return hit.group(1)
+    tid = _comms_task_id(card)
+    if tid:
+        return tid
     return runner_task_ids(runner).get(card.get("id") or "", "")
 
 
@@ -1425,6 +1498,13 @@ def close_hold_reason(card: dict) -> str:
         blockers.append("ask")
     if blockers:
         return f"open request(s) {blockers} block close"
+    if vc.is_structured(card):
+        # OPS-1893: a card carrying the structured verify: contract is
+        # never auto-closed here — verify-closeout runs the checks from
+        # the exec checkout post-repo-sync and closes (or holds) via
+        # /verify-close. This hold parks it in review in the meantime.
+        return ("verify: pending — verify-closeout owns the close "
+                "(post-merge checks)")
     return ""
 
 
@@ -2123,13 +2203,7 @@ def main(cards=None) -> int:
         tid = str(a.get("task_id") or _claim(c)
                   .get("session") or "")
         if not tid:
-            for m in reversed(c.get("comms") or []):
-                if not isinstance(m, dict):
-                    continue
-                hit = TASK_ID_RE.search(str(m.get("text") or ""))
-                if hit:
-                    tid = hit.group(1)
-                    break
+            tid = _comms_task_id(c)
         if tid:
             by_tid[tid] = c
         r = str(a.get("runner") or "").strip()

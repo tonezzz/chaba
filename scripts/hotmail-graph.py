@@ -282,8 +282,25 @@ def cmd_mail_list(args):
         "$orderby": "receivedDateTime desc",
         "$select": "id,subject,from,receivedDateTime,isRead,hasAttachments",
     }
+    filters = []
     if args.unread:
-        params["$filter"] = "isRead eq false"
+        filters.append("isRead eq false")
+    if args.read:
+        filters.append("isRead eq true")
+    if args.older_than:
+        from datetime import datetime, timedelta, timezone
+        cutoff = (datetime.now(timezone.utc)
+                  - timedelta(days=args.older_than)).strftime(
+                      "%Y-%m-%dT%H:%M:%SZ")
+        filters.append(f"receivedDateTime lt {cutoff}")
+    if args.newer_than:
+        from datetime import datetime, timedelta, timezone
+        cutoff = (datetime.now(timezone.utc)
+                  - timedelta(days=args.newer_than)).strftime(
+                      "%Y-%m-%dT%H:%M:%SZ")
+        filters.append(f"receivedDateTime ge {cutoff}")
+    if filters:
+        params["$filter"] = " and ".join(filters)
     path = "me/mailFolders/" + urllib.parse.quote(args.folder) + "/messages?" \
         + urllib.parse.urlencode(params)
     msgs = graph_list(env, path, args.n)
@@ -338,8 +355,8 @@ def _folder_id(env, name):
     """Resolve a mail folder name to its Graph id (well-known names pass through)."""
     well_known = {"inbox", "drafts", "sentitems", "deleteditems",
                   "junkemail", "outbox", "archive"}
-    if name.lower() in well_known:
-        return name.lower()
+    if name.lower() in well_known or len(name) > 60:
+        return name.lower() if name.lower() in well_known else name
     q = urllib.parse.quote(f"displayName eq '{name}'")
     data = graph(env, f"me/mailFolders?$filter={q}&$top=1&$select=id,displayName")
     folders = data.get("value", [])
@@ -376,24 +393,79 @@ def cmd_mail_delete(args):
 
 def cmd_mail_folder_create(args):
     env = load_env()
-    folder = graph_write(env, "POST", "me/mailFolders",
-                         {"displayName": args.name})
+    if args.parent:
+        # childFolders endpoint — parentFolderId on POST /me/mailFolders
+        # is ignored (folders always land at root)
+        parent = _folder_id(env, args.parent)
+        folder = graph_write(
+            env, "POST",
+            "me/mailFolders/" + urllib.parse.quote(parent) + "/childFolders",
+            {"displayName": args.name})
+    else:
+        folder = graph_write(env, "POST", "me/mailFolders",
+                             {"displayName": args.name})
     if args.json and folder[1]:
         print(json.dumps(folder[1], indent=2))
     else:
         print(f"created folder: {args.name}")
 
 
+def cmd_mail_folder_delete(args):
+    env = load_env()
+    for name in args.folder:
+        fid = _folder_id(env, name)
+        graph_write(env, "DELETE", "me/mailFolders/" + urllib.parse.quote(fid))
+        if not args.json:
+            print(f"deleted folder: {name}")
+    if args.json:
+        print(json.dumps({"deleted": args.folder}, indent=2))
+
+
+def cmd_mail_folder_list(args):
+    env = load_env()
+    base = "me/mailFolders"
+    if args.parent:
+        base += "/" + urllib.parse.quote(_folder_id(env, args.parent)) \
+            + "/childFolders"
+    data = graph(env, base + "?$top=200"
+                 "&$select=id,displayName,totalItemCount,"
+                 "unreadItemCount,childFolderCount")
+    folders = data.get("value", [])
+    if args.json:
+        print(json.dumps(folders, indent=2))
+    else:
+        for f in folders:
+            print(f"{f.get('displayName','?')}  ({f.get('totalItemCount',0)})")
+
+
 def cmd_mail_move(args):
     env = load_env()
     dest = _folder_id(env, args.folder)
-    msg = graph_write(env, "POST",
-                      "me/messages/" + urllib.parse.quote(args.message_id) + "/move",
-                      {"destinationId": dest})
-    if args.json and msg[1]:
-        print(json.dumps(msg[1], indent=2))
-    else:
-        print(f"moved -> {args.folder}")
+    moved = []
+    failed = []
+    for mid in args.message_id:
+        try:
+            graph_write(env, "POST",
+                        "me/messages/" + urllib.parse.quote(mid) + "/move",
+                        {"destinationId": dest})
+            moved.append(mid)
+            if not args.json:
+                print(f"moved -> {args.folder}: {mid[:40]}...")
+        except SystemExit as e:
+            # per-id fault tolerance: one poison id (e.g. store-level
+            # ErrorItemNotFound on PST-era items) must not strand the
+            # rest of the chunk. Exit nonzero at the end if any failed.
+            failed.append(mid)
+            if not args.json:
+                print(f"move FAILED {mid[:40]}...: {str(e)[:160]}")
+    if args.json:
+        # machine mode: structured result, rc=0 — caller inspects
+        # moved[]/failed[] (partial failure is data, not an error).
+        print(json.dumps({"moved": moved, "failed": failed,
+                          "destination": args.folder}, indent=2))
+        return
+    if failed:
+        raise SystemExit(f"{len(failed)}/{len(args.message_id)} moves failed")
 
 
 def cmd_mail_send(args):
@@ -549,6 +621,12 @@ def main():
 
     l = sub.add_parser("mail-list", help="list messages")
     l.add_argument("--unread", action="store_true")
+    l.add_argument("--read", action="store_true",
+                   help="only read messages (isRead eq true)")
+    l.add_argument("--older-than", type=int, default=0, metavar="DAYS",
+                   help="only messages older than N days")
+    l.add_argument("--newer-than", type=int, default=0, metavar="DAYS",
+                   help="only messages newer than N days")
     l.add_argument("-n", type=int, default=10)
     l.add_argument("--folder", default="inbox")
     l.add_argument("--json", action="store_true", help="raw JSON output")
@@ -581,11 +659,26 @@ def main():
 
     fc = sub.add_parser("mail-folder-create", help="create a mail folder")
     fc.add_argument("name")
+    fc.add_argument("--parent", default=None,
+                    help="parent folder name or id")
     fc.add_argument("--json", action="store_true", help="raw JSON output")
     fc.set_defaults(fn=cmd_mail_folder_create)
 
-    mm = sub.add_parser("mail-move", help="move a message to a folder")
-    mm.add_argument("message_id")
+    fd = sub.add_parser("mail-folder-delete",
+                        help="delete mail folders by name or id")
+    fd.add_argument("folder", nargs="+")
+    fd.add_argument("--json", action="store_true", help="raw JSON output")
+    fd.set_defaults(fn=cmd_mail_folder_delete)
+
+    fl = sub.add_parser("mail-folder-list",
+                        help="list mail folders (optionally children of --parent)")
+    fl.add_argument("--parent", default=None,
+                    help="parent folder name or id")
+    fl.add_argument("--json", action="store_true", help="raw JSON output")
+    fl.set_defaults(fn=cmd_mail_folder_list)
+
+    mm = sub.add_parser("mail-move", help="move messages to a folder")
+    mm.add_argument("message_id", nargs="+")
     mm.add_argument("--folder", required=True)
     mm.add_argument("--json", action="store_true", help="raw JSON output")
     mm.set_defaults(fn=cmd_mail_move)

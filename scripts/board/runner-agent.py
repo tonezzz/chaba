@@ -3536,7 +3536,7 @@ def start_kk_mac_lane(card: dict, unit: str) -> tuple:
             return "", "", wterr
         base = f"origin/{ent.get('default_branch') or 'master'}"
         sh(["git", "-C", str(root), "fetch", "-q", "origin",
-            ent.get('default_branch') or 'master'], timeout=60)
+            ent.get('default_branch') or 'master'], timeout=300)
         r = sh(["git", "-C", str(root), "worktree", "add", "-B", branch,
                 str(worktree), base], timeout=120)
         if r.returncode:
@@ -4021,7 +4021,7 @@ def _start_opencode_lane(card: dict, lane: str, unit: str) -> tuple:
             return "", "", wterr
         base = f"origin/{ent.get('default_branch') or 'master'}"
         sh(["git", "-C", str(root), "fetch", "-q", "origin",
-            ent.get('default_branch') or 'master'], timeout=60)
+            ent.get('default_branch') or 'master'], timeout=300)
         r = sh(["git", "-C", str(root), "worktree", "add", "-B", branch,
                 str(worktree), base], timeout=120)
         if r.returncode:
@@ -5578,11 +5578,12 @@ def claim_pass(st: dict) -> bool:
 
 def _job_loop_state(cid: str, ent: dict, card: dict):
     """Loop-state for the stagnation probe: heartbeat (freshest
-    taskdir/journal write) + recent outputs. Dispatch jobs sample the
-    devin-dispatch taskdir (run.*.log / events.jsonl / transcript);
-    other unit types fall back to the unit journal tail. Returns the
-    probe's normalized state dict, or None when nothing is
-    sampleable."""
+    taskdir/journal write AND the task unit's live devin CLI process
+    logs — process liveness, so a quiet-but-alive runner can't read
+    as dead; MEM-1884 false-stale 2026-12-06) + recent outputs.
+    Dispatch jobs sample the devin-dispatch taskdir; other unit types
+    fall back to the unit journal tail. Returns the probe's
+    normalized state dict, or None when nothing is sampleable."""
     lg = lg_module()
     if lg is None:
         return None

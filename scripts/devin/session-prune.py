@@ -20,8 +20,9 @@ Keep guards (a candidate is retained when any holds):
   * the worktree is gone but the recorded dispatch branch still holds commits
     not reachable from the repo base.
 
-After deletes, the existing guarded vacuum is run — but only after the
-devin-vacuum-when-closed.sh two-clear-checks logic passes (no
+After deletes, a best-effort WAL checkpoint runs (online, shrinks the -wal
+file between vacuums), then the existing guarded vacuum — but only after
+the devin-vacuum-when-closed.sh two-clear-checks logic passes (no
 'devin-desktop|devin acp' process AND no fuser on sessions.db, twice
 consecutively). When Devin keeps the DB open the vacuum is skipped; the next
 run picks it up.
@@ -354,6 +355,26 @@ def wait_for_clear(db: Path, timeout_s: int, interval: int = 15,
     return False
 
 
+def wal_checkpoint(db: Path) -> dict:
+    """Best-effort WAL checkpoint — flushes the WAL into the main DB file
+    online (no Devin shutdown needed; concurrent readers are fine). Without
+    it the -wal file grows unboundedly between weekly vacuums (dell hit
+    4.6G on 2026-12-06). TRUNCATE resets the WAL to zero bytes when it can;
+    a busy reader just makes this a no-op for the next run."""
+    try:
+        conn = sqlite3.connect(str(db), timeout=10)
+        try:
+            conn.execute("PRAGMA busy_timeout=10000")
+            row = conn.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+            # row = (busy, log_frames, checkpointed_frames)
+            return {"ran": True, "busy": bool(row[0]),
+                    "log": row[1], "checkpointed": row[2]}
+        finally:
+            conn.close()
+    except Exception as exc:
+        return {"ran": False, "reason": str(exc)}
+
+
 def find_vacuum() -> Path | None:
     for cand in (REPO / "scripts/devin/session/vacuum-devin-db.sh",
                  HOME / ".config/devin/scripts/vacuum-devin-db.sh"):
@@ -457,6 +478,8 @@ def hide_finished(db: Path, tasks_dir: Path, dry_run: bool) -> dict:
                 NODE, LAYER, "error" if errors else "ok",
                 f"hid {len(hide)} finished dispatch sessions" +
                 (f" ({len(errors)} errors)" if errors else ""))
+    if hide:
+        wal_checkpoint(db)
     return {"hidden": hide, "skipped": skip, "errors": errors}
 
 
@@ -560,6 +583,8 @@ def main() -> int:
             except Exception as exc:
                 result.setdefault("errors", []).append(f"{r['id']}: {exc}")
 
+        result["checkpoint"] = wal_checkpoint(db)
+
         if not args.no_vacuum:
             result["vacuum"] = guarded_vacuum(
                 db, args.vacuum_wait, args.vacuum_script or find_vacuum())
@@ -590,6 +615,10 @@ def main() -> int:
               f"{time.strftime('%Y-%m-%d', time.localtime(r['last_activity_at']))} "
               f"{r['reason']}  {(r['title'] or 'untitled')[:50]}")
         v = result["vacuum"]
+        cp = result.get("checkpoint") or {}
+        cp_s = (f"checkpoint busy={cp.get('busy')} {cp.get('checkpointed')}/{cp.get('log')}"
+                if cp.get("ran") else f"checkpoint skipped ({cp.get('reason', '?')})")
+        print(f"{cp_s}")
         print(f"vacuum: {'ran rc=' + str(v.get('rc')) if v.get('ran') else 'skipped (' + v.get('reason', '') + ')'}")
         for line in v.get("output_tail") or []:
             print(f"  {line}")

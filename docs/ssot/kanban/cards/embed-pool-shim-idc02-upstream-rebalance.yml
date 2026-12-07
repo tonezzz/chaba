@@ -1,0 +1,57 @@
+id: embed-pool-shim-idc02-upstream-rebalance
+title: 'embed-pool-shim: rebalance idc02 ollama upstream to cut idc02 CPU'
+column: review
+updated: 2026-12-06 15:32
+priority: medium
+tags:
+- embed
+- mddb
+- idc02
+- con01
+spec: 'Context (card idc02-ollama-consumer-attribution, 2026-12-06): idc02 ollama :11434 has exactly ONE consumer
+  — idc03 embed-pool-shim :11436, where it is a PRIMARY upstream next to tony-omen. It burns ~180% CPU on idc02
+  (load ~10.3) serving 28k wins at ~8.8s/embed. con01 ollama (100.72.146.39:11434, bge-m3 loaded) is already a defer-tier
+  upstream (116 wins, 11.6s/embed — correctly overflow-only on its loaded 8c/23G host).
+
+
+  Task: on idc03, edit the embed-pool-shim.service.d drop-in so 100.123.163.11:11434 moves from EMBED_POOL_UPSTREAMS
+  (primary) to EMBED_POOL_DEFER_UPSTREAMS (or is removed entirely — decide based on whether idc02 should remain
+  a relief valve). systemctl --user daemon-reload && restart embed-pool-shim.service on idc03 (this IS a restart
+  — needs the normal change window, not this read-only card).
+
+
+  Pre-flight before applying:
+
+  - Confirm embed queues have drained or accept slower drain: leader :11023 was 2808/4000, mddb-embed idc02:11028
+  was 2207/4000 at investigation time; embed-lane-banks throttles at 3000.
+
+  - Verify no residual direct nomic-embed-text caller of idc02:11434 (one model load observed 10:46; LiteLLM nomic
+  leg is on tony-dell since SYS-1082).
+
+  - After change, watch shim /health stats + vector-stats queue depths for 24h; expect idc02 wins -> ~0 (defer)
+  or upstream removed.
+
+
+  Also fix while in the area (separate small commit ok): ada-nest-heartbeat.sh svc_ollama probes http://127.0.0.1:11434/api/version
+  which always fails on hosts where ollama publishes only the tailnet IP (idc02 verified: localhost=000, 100.123.163.11=200)
+  — heartbeats report ollama_ok=false falsely. Probe the tailnet IP or /api/version on the bound addr instead.
+
+
+  Done when: shim config reflects the decision, queues drain without dropped growth, idc02 ollama CPU drops, heartbeat
+  ollama_ok reports true on idc02.'
+ref: MEM-1880
+comms:
+- at: 2026-12-06 14:16
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-06 15:32
+  from: devin
+  text: 'DONE in-session 2026-12-06 via the declared path (no hand-edit): ssot.embed-pool.yml idc02 role primary->overflow
+    (commit 95800cc0581), then ansible/playbooks/embed-pool-converge.yml --limit idc03 -e embed_pool_apply=true
+    — wrote zzzzzz-embed-pool-ssot.conf, removed all 5 legacy drop-ins, restarted shim, post-assert ''live pool
+    membership matches ssot'' PASSED. Live /health: primary=[omen GPU only], defer=[idc02, con01], kk-mac excluded
+    entirely (enabled:false). idc02 already won 3 overflow races '
+- at: 2026-12-06 15:32
+  from: devin
+  text: moved backlog -> review
+review_kind: verify

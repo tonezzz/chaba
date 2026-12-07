@@ -7,10 +7,30 @@ Part of the layered reporting standard (docs/ssot/infrastructure/ssot.reports.ym
   configs present on one host (Devin / Windsurf / Codeium / OpenCode), compares
   them with the declared servers in ssot.mcp.yml, probes running processes,
   then writes an L0 artifact + meta.yml via scripts/lib/report.py::write_meta.
+  When the host is reachable it also runs the live-call probe —
+  ``scripts/verify-all-mcp-servers.py --json`` on the host's devin
+  ``mcp_config.json`` surface, locally or over SSH in the host's exec
+  checkout — and turns failures on in-scope declared servers into
+  ``live-probe-*`` findings (card nesttools-mcp-health-verdict: this is
+  the ONE scheduled MCP-health verdict; the ansible audit-mcp-verify
+  lane ran the same probe until 2026-12-07 and is now manual-only).
+  ``--no-probe`` skips the live pass for quick drift checks.
 * ``--all``           run the L1 producer for every host declared in
   ssot.mcp.yml (local read for this host, SSH probe for the rest).
 * ``--consolidate``   L2 domain ``mcp-fleet``. Renders
   reports/mcp-fleet/MCP-FLEET-REPORT.md + meta.yml from the L1 metas/artifacts.
+  Also runs the lane-coverage pass (card nesttools-lane-coverage-metric):
+  every ``vocab.agent_lanes`` entry in ssot.tools.yml is compared against
+  its live observation surface — devin -> per-host mcp_config.json on the
+  agent-lane hosts, ada-voice/ada-dev/ada-voice-guest -> the production
+  ada-voice checkout (tools.d manifest + realtime_provider declarations +
+  CHABA_ALLOW), ada-ocb -> opencode.json ``ada-control`` bridge hosts +
+  ada_mcp.py ``@mcp.tool`` defs, antigravity -> ``agy`` probe (absent =
+  'not installed', never a finding), devnest/future -> router/reserved
+  planes with no rows by design. Per-lane {declared, observed,
+  coverage_pct, missing[]} lands in the report, meta.yml ``extra.lanes``
+  and the findings pipeline (coverage below ``lane_coverage.floor_pct``
+  or any declared-but-unobserved row -> open finding).
 
 Expected sets are computed from `fleet_observation.scope_model` in
 ssot.mcp.yml: a server's `scope` (fleet | agent-lanes | [named hosts]) decides
@@ -27,6 +47,7 @@ Cards: KNB-0019 (fleet-mcp-inventory-report-wiki-edu), OPS-0025
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import re
@@ -50,8 +71,26 @@ from lib.report import (  # noqa: E402
 )
 
 SSOT_MCP = REPO / "docs" / "ssot" / "infrastructure" / "ssot.mcp.yml"
+SSOT_TOOLS = REPO / "docs" / "ssot" / "infrastructure" / "ssot.tools.yml"
 L1_DIR = REPO / "reports" / "mcp-inventory"
 L2_DIR = REPO / "reports" / "mcp-fleet"
+
+# Live-call probe (card nesttools-mcp-health-verdict). verify-all is the
+# better per-host probe — MCP initialize + tools/list per configured
+# server — so the producer calls IT rather than re-implementing. The
+# probe covers the devin mcp_config.json surface only; windsurf/codeium/
+# opencode entries stay config-observed, never live-probed.
+VERIFY_SCRIPT = "scripts/verify-all-mcp-servers.py"
+PROBE_TIMEOUT = int(os.environ.get("MCP_INVENTORY_PROBE_TIMEOUT", "240"))
+_SKIP_PROBE_JSON = json.dumps(
+    {"ok": True, "skipped": "no chaba checkout or verify script",
+     "servers": {}, "ok_count": 0, "total": 0})
+_REMOTE_PROBE_CMD = (
+    'CO="$HOME/CascadeProjects/chaba"; '
+    'if [ ! -f "$CO/scripts/verify-all-mcp-servers.py" ]; then '
+    "printf '%s\\n' '" + _SKIP_PROBE_JSON + "'; "
+    'else cd "$CO" && timeout ' + str(PROBE_TIMEOUT) +
+    ' python3 scripts/verify-all-mcp-servers.py --json; fi')
 
 # Agent config surfaces declared in ssot.tools.yml (agent_lanes).
 CONFIG_PATHS = {
@@ -172,6 +211,116 @@ def running_processes(host: str) -> list[str]:
     return lines[:200]
 
 
+# --- live-call probe (verify-all-mcp-servers.py) ----------------------------
+
+def _parse_probe_json(text: str):
+    """verify-all --json prints one JSON doc; tolerate stray output lines."""
+    text = (text or "").strip()
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except ValueError:
+        pass
+    for line in reversed(text.splitlines()):
+        line = line.strip()
+        if line.startswith("{"):
+            try:
+                return json.loads(line)
+            except ValueError:
+                continue
+    return None
+
+
+def live_probe(host: str) -> dict:
+    """Run verify-all-mcp-servers.py --json against the host's devin config.
+
+    Local fast-path runs this checkout's copy; remote hosts run it over
+    SSH inside their exec checkout (~/CascadeProjects/chaba) — the same
+    invocation the retired audit-mcp-verify ansible lane used. Never
+    raises: a probe that cannot run is data (``error``), not a crash.
+    """
+    if is_local(host):
+        try:
+            p = subprocess.run(
+                [sys.executable, str(REPO / VERIFY_SCRIPT), "--json"],
+                capture_output=True, text=True, timeout=PROBE_TIMEOUT,
+                cwd=str(REPO))
+            rc, out = p.returncode, p.stdout or ""
+        except subprocess.TimeoutExpired:
+            return {"ran": False, "error": f"probe timeout {PROBE_TIMEOUT}s"}
+        except OSError as exc:
+            return {"ran": False, "error": f"probe spawn failed: {exc}"}
+    else:
+        rc, out = run_remote(host, _REMOTE_PROBE_CMD,
+                             timeout=PROBE_TIMEOUT + 30)
+        if rc == 124 and not out:
+            return {"ran": False, "error": f"probe timeout {PROBE_TIMEOUT}s"}
+    data = _parse_probe_json(out)
+    if not isinstance(data, dict):
+        tail = (out or "").strip()[-200:]
+        return {"ran": False,
+                "error": f"no JSON from probe (rc={rc}): {tail}"}
+    servers = {}
+    for name, res in (data.get("servers") or {}).items():
+        if not isinstance(res, dict):
+            continue
+        entry = {"ok": bool(res.get("ok"))}
+        for key in ("error", "tool_count", "status", "attempts"):
+            if res.get(key) is not None:
+                entry[key] = res[key]
+        servers[str(name)] = entry
+    return {
+        "ran": True,
+        "skipped": data.get("skipped"),
+        "ok": data.get("ok"),
+        "ok_count": data.get("ok_count"),
+        "total": data.get("total"),
+        "disabled": data.get("disabled") or [],
+        "servers": servers,
+        "error": None,
+    }
+
+
+def probe_failures(live: dict, declared: dict, expected) -> list:
+    """In-scope declared servers that failed the live probe, sorted.
+
+    Only servers declared for this host with an expected status count —
+    the same gate missing-active uses. Failures on undeclared or
+    retired/blocked servers stay in the artifact as data; the drift side
+    is already covered by undeclared-configured / missing-active.
+    """
+    if not live or not live.get("ran") or live.get("skipped"):
+        return []
+    return sorted(
+        name for name, res in (live.get("servers") or {}).items()
+        if not res.get("ok")
+        and name in declared
+        and str(declared[name].get("status")) in expected)
+
+
+def live_probe_findings(fleet: dict, host: str, live: dict,
+                        declared: dict, expected, today: str) -> list:
+    """live-probe-* findings for one host (stable IDs via make_finding)."""
+    findings = []
+    if not live:
+        return findings
+    if live.get("error"):
+        findings.append(make_finding(
+            fleet, host, "live-probe-error", "warn",
+            f"live MCP probe could not run: {str(live['error'])[:160]}",
+            [], today))
+        return findings
+    failing = probe_failures(live, declared, expected)
+    if failing:
+        findings.append(make_finding(
+            fleet, host, "live-probe-fail", "warn",
+            "in-scope declared servers failed the live "
+            "initialize/tools-list probe",
+            failing, today))
+    return findings
+
+
 def observation_config(ssot: dict) -> dict:
     return ssot.get("fleet_observation") or {}
 
@@ -269,19 +418,20 @@ def make_finding(fleet: dict, host: str, kind: str, severity: str,
 
 # --- L1 producer ------------------------------------------------------------
 
-def produce_host(ssot: dict, host: str, force_local: bool = False) -> dict:
+def produce_host(ssot: dict, host: str, force_local: bool = False,
+                 probe: bool = True) -> dict:
     global is_local
     if force_local:
         real_is_local = is_local
         is_local = lambda h: True  # noqa: E731 - scoped override for this call
     try:
-        return _produce_host(ssot, host)
+        return _produce_host(ssot, host, probe=probe)
     finally:
         if force_local:
             is_local = real_is_local
 
 
-def _produce_host(ssot: dict, host: str) -> dict:
+def _produce_host(ssot: dict, host: str, probe: bool = True) -> dict:
     fleet = observation_config(ssot)
     today = datetime.now().astimezone().date().isoformat()
     stamp = datetime.now().astimezone().strftime("%Y%m%dT%H%M%S")
@@ -340,6 +490,39 @@ def _produce_host(ssot: dict, host: str) -> dict:
             "configured on a client surface but not declared for this host",
             extra, today))
 
+    # Live-call probe (card nesttools-mcp-health-verdict): the scheduled
+    # fleet liveness verdict lives here — verify-all-mcp-servers.py
+    # --json on the host's devin mcp_config.json surface. Unreachable
+    # hosts are never probed; a probe that cannot run is recorded as
+    # data (and a warn finding) rather than silently reading as "ok".
+    live = live_probe(host) if (reachable and probe) else None
+    if live is not None:
+        findings += live_probe_findings(fleet, host, live, declared,
+                                        expected, today)
+        failing_expected = probe_failures(live, declared, expected)
+        live_alert = bool(failing_expected) or bool(live.get("error"))
+        if live_alert and status == "ok":
+            status = "delta"
+        if failing_expected:
+            summary += (f"; {len(failing_expected)} in-scope server(s) "
+                        "failed the live probe")
+    probe_names = set((live or {}).get("servers") or {})
+    unprobed_expected = sorted(
+        n for n in active_declared
+        if n in configured and n not in probe_names) \
+        if live and live.get("ran") and not live.get("skipped") else []
+    if live is None:
+        live_art = {"ran": False,
+                    "skipped": "host unreachable" if not reachable
+                    else "probe disabled (--no-probe)"}
+    else:
+        live_art = dict(live)
+    live_art["surface"] = "devin mcp_config.json"
+    live_art["failing_expected"] = probe_failures(live, declared, expected) \
+        if live else []
+    live_art["unprobed_expected"] = unprobed_expected
+    live_art = redact(live_art)
+
     scope = {
         "default": str((fleet.get("scope_model") or {}).get("default") or
                        "agent-lanes"),
@@ -362,6 +545,7 @@ def _produce_host(ssot: dict, host: str) -> dict:
         "missing_active": missing_active,
         "undeclared_configured": extra,
         "findings": findings,
+        "live_probe": live_art,
         "declared": declared,
         "configs": configs,
         "running_process_hints": procs,
@@ -390,11 +574,515 @@ def _produce_host(ssot: dict, host: str) -> dict:
             "missing_active": missing_active,
             "undeclared_configured": extra,
             "findings": findings,
+            "live_probe": {
+                "ran": bool(live_art.get("ran")),
+                "skipped": live_art.get("skipped"),
+                "error": live_art.get("error"),
+                "ok": live_art.get("ok"),
+                "ok_count": live_art.get("ok_count"),
+                "total": live_art.get("total"),
+                "failing_expected": live_art.get("failing_expected") or [],
+                "unprobed_expected": live_art.get("unprobed_expected") or [],
+            },
         },
     )
     append_timeline(f"mcp-inventory/{host}", "L1", status, summary,
                     ref=str(art_path.relative_to(REPO)))
     return artifact
+
+
+# --- lane coverage (NestTools per-lane metric, card nesttools-lane-coverage-metric) --
+
+def norm_tool_name(value) -> str:
+    """Canonical comparison form: config keys use '-', surfaces use '_'."""
+    return re.sub(r"[^a-z0-9]+", "_", str(value).lower()).strip("_")
+
+
+def read_text_remote(host: str, path: str, timeout: int = 15):
+    """cat a file on a host (local fast-path); None when absent/unreachable."""
+    if is_local(host):
+        p = Path(os.path.expanduser(path))
+        try:
+            return p.read_text(errors="replace")
+        except OSError:
+            return None
+    rc, out = run_remote(host, "cat %s 2>/dev/null" % path, timeout=timeout)
+    return out if rc == 0 and out.strip() else None
+
+
+def surface_candidates(spec) -> list[tuple[str, str]]:
+    """Declared lane surface -> (kind, value) observation candidates.
+
+    Surfaces are '+'-joined name lists, sometimes with a parenthetical
+    note ('host_status (staged drop ...)') or a repo path
+    ('scripts/board/host_status.py <host> (CLI) or HTTP'). Anything that
+    is neither a bare identifier nor a .py path is unobservable.
+    """
+    out = []
+    for part in str(spec or "").split("+"):
+        part = re.sub(r"\s*\(.*?\)", "", part).strip()
+        if not part:
+            continue
+        m = re.search(r"([A-Za-z0-9_./-]+\.py)\b", part)
+        if m:
+            out.append(("path", m.group(1)))
+        elif re.fullmatch(r"[A-Za-z0-9_.-]+", part):
+            out.append(("name", part))
+        else:
+            out.append(("text", part))
+    return out
+
+
+def _ast_literal(node):
+    try:
+        return ast.literal_eval(node)
+    except Exception:
+        return None
+
+
+def ada_voice_names(provider_text: str, manifest_text: str):
+    """Live ada-voice surface names from checkout file contents.
+
+    Returns (builtin, guest, tools_d) name sets. Mirrors the AST approach
+    of scripts/ada/tools-commands-catalog.py: a decl is a dict literal
+    carrying literal 'name' + 'description' keys; dicts inside the
+    CHABA_DECLARATIONS assignment span are the guest-scoped re-decls.
+    tools_d names come from the manifest `tools:` keys (the registered
+    drop-in surface).
+    """
+    builtin, guest = set(), set()
+    try:
+        tree = ast.parse(provider_text)
+    except SyntaxError:
+        tree = None
+    if tree is not None:
+        guest_spans = []
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and any(
+                    isinstance(t, ast.Name) and t.id == "CHABA_DECLARATIONS"
+                    for t in node.targets):
+                guest_spans.append((node.lineno, node.end_lineno or node.lineno))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Dict):
+                continue
+            name = desc = None
+            for k, v in zip(node.keys, node.values):
+                key = _ast_literal(k)
+                if key == "name" and isinstance(_ast_literal(v), str):
+                    name = _ast_literal(v)
+                elif key == "description" and isinstance(_ast_literal(v), str):
+                    desc = _ast_literal(v)
+            if not (isinstance(name, str) and isinstance(desc, str)):
+                continue
+            if any(lo <= node.lineno <= hi for lo, hi in guest_spans):
+                guest.add(name)
+            else:
+                builtin.add(name)
+        # CHABA_ALLOW gates which builtin decls a guest session actually
+        # gets; CHABA_DECLARATIONS re-declares the memory trio guest-scoped.
+        allow = _chaba_allow(tree)
+        if allow:
+            guest |= allow
+    tools_d = set()
+    try:
+        data = yaml.safe_load(manifest_text) or {}
+        tools_d = {str(k) for k in (data.get("tools") or {})}
+    except Exception:
+        pass
+    return builtin, guest, tools_d
+
+
+def _chaba_allow(tree) -> set:
+    """Evaluate CHABA_TOOLS | {...} -> the guest lane allowlist."""
+    def eval_set(node, env):
+        if isinstance(node, ast.Set):
+            out = set()
+            for elt in node.elts:
+                v = _ast_literal(elt)
+                if isinstance(v, str):
+                    out.add(v)
+            return out
+        if isinstance(node, ast.Name):
+            return set(env.get(node.id) or set())
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+            return eval_set(node.left, env) | eval_set(node.right, env)
+        return set()
+
+    env = {}
+    wanted = {"CHABA_TOOLS", "CHABA_ALLOW"}
+    for node in tree.body:
+        if not isinstance(node, ast.Assign):
+            continue
+        for target in node.targets:
+            if isinstance(target, ast.Name) and target.id in wanted:
+                env[target.id] = eval_set(node.value, env)
+    return env.get("CHABA_ALLOW") or set()
+
+
+def ada_mcp_tool_names(text: str) -> set:
+    """@mcp.tool()-decorated def names in opencode/ada_mcp.py."""
+    names = set()
+    for m in re.finditer(
+            r"@mcp\.tool[^)]*\)\s*\r?\n\s*(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(",
+            text or ""):
+        names.add(m.group(1))
+    return names
+
+
+def _lane_cfg(ssot: dict) -> dict:
+    return (observation_config(ssot).get("lane_coverage") or {})
+
+
+def _ada_voice_target(ssot: dict):
+    """(host, path) of the checkout whose tool surface is 'live'.
+
+    Production ada-voice runs from idc03; ADA_VOICE_REPO overrides with a
+    local checkout path for tests/offline runs.
+    """
+    local = os.environ.get("ADA_VOICE_REPO")
+    if local:
+        return None, local
+    cfg = _lane_cfg(ssot)
+    lane = cfg.get("ada_voice") or {}
+    return (str(lane.get("host") or "idc03"),
+            str(lane.get("path") or "~/CascadeProjects/ada-voice"))
+
+
+def _read_checkout_file(host, path: str, rel: str):
+    """Read <path>/<rel> from the ada-voice checkout (local or remote)."""
+    if host is None:
+        try:
+            return (Path(os.path.expanduser(path)) / rel) \
+                .read_text(errors="replace")
+        except OSError:
+            return None
+    return read_text_remote(host, f"{path}/{rel}", timeout=20)
+
+
+def observe_ada_voice_lanes(ssot: dict) -> dict:
+    """Observed surface names for ada-voice / ada-dev / ada-voice-guest.
+
+    The production checkout on idc03 is the live surface (tony-dell's is
+    the edit point and can drift ahead/behind). ADA_VOICE_REPO reads a
+    local checkout instead.
+    """
+    host, path = _ada_voice_target(ssot)
+    manifest = _read_checkout_file(host, path, "backend/tools.d/manifest.yml")
+    provider = _read_checkout_file(host, path, "backend/realtime_provider.py")
+    if provider is None and manifest is None:
+        return {"status": "unreachable",
+                "note": f"ada-voice checkout unreadable at {host or path}"}
+    builtin, guest, tools_d = ada_voice_names(provider or "", manifest or "")
+    voice = builtin | tools_d
+    return {
+        "status": "ok",
+        "host": host or "local",
+        "path": path,
+        "observed": {
+            "ada-voice": voice,
+            "ada-dev": voice,   # same code surface, separate deploy
+            # guest sessions see CHABA_ALLOW builtin decls + the
+            # CHABA_DECLARATIONS re-decls; tools.d tools are not in the
+            # guest allowlist.
+            "ada-voice-guest": guest,
+        },
+        "counts": {"builtin": len(builtin), "guest": len(guest),
+                   "tools_d": len(tools_d)},
+        "note": "tools.d manifest keys + realtime_provider declarations "
+                "+ CHABA_ALLOW/CHABA_DECLARATIONS (guest)",
+    }
+
+
+def config_servers_detail(host: str, rel_path: str):
+    """(present, {server: enabled}) for one MCP config file on one host.
+
+    Tolerates the mcpServers/servers/mcp key drift like
+    server_names_from_config, and honours explicit disabled/enabled:false
+    entries — a disabled server is configured but not callable.
+    """
+    text = read_text_remote(host, rel_path, timeout=10)
+    if text is None:
+        return False, {}
+    try:
+        data = json.loads(text)
+    except (ValueError, TypeError):
+        return True, {}
+    node = None
+    if isinstance(data, dict):
+        for key in ("mcpServers", "servers", "mcp"):
+            if isinstance(data.get(key), dict):
+                node = data[key]
+                break
+    out = {}
+    for name, spec in (node or {}).items():
+        enabled = True
+        if isinstance(spec, dict):
+            if spec.get("disabled") or spec.get("enabled") is False:
+                enabled = False
+        out[str(name)] = enabled
+    return True, out
+
+
+def observe_devin_lane(ssot: dict) -> dict:
+    """Enabled devin mcp_config.json servers, union over agent-lane hosts.
+
+    Lane-level coverage is 'the lane can call it somewhere'; per-host
+    presence is kept in per_host so host-vs-host gaps stay visible
+    (per-host drift is already an L1 finding — this lane metric compares
+    lanes, not hosts).
+    """
+    hosts = ((observation_config(ssot).get("scope_model") or {})
+             .get("agent_lane_hosts") or [])
+    per_host, observed = {}, set()
+    for host in hosts:
+        present, servers = config_servers_detail(host, CONFIG_PATHS["devin"])
+        enabled = sorted(n for n, ok in servers.items() if ok)
+        per_host[host] = {"present": present, "enabled": enabled}
+        observed |= {norm_tool_name(n) for n in enabled}
+    if not any(h["present"] for h in per_host.values()):
+        return {"status": "unreachable",
+                "note": "no agent-lane host answered its devin config",
+                "per_host": per_host}
+    return {"status": "ok", "per_host": per_host,
+            "observed": observed,
+            "note": "union of enabled servers across agent-lane hosts; "
+                    "per-host gaps in per_host"}
+
+
+def observe_ada_ocb_lane(ssot: dict, ada_voice: dict) -> dict:
+    """ada-control bridge hosts (opencode.json) + ada_mcp.py tool defs."""
+    bridge_hosts, per_host = [], {}
+    for host in (ssot.get("hosts") or {}):
+        present, servers = config_servers_detail(host, CONFIG_PATHS["opencode"])
+        bridged = any(norm_tool_name(n) == "ada_control" and ok
+                      for n, ok in servers.items())
+        per_host[host] = {"present": present, "ada_control": bridged}
+        if bridged:
+            bridge_hosts.append(host)
+    if not bridge_hosts:
+        return {"status": "not-installed",
+                "note": "no host carries an enabled ada-control bridge in "
+                        "opencode.json",
+                "per_host": per_host}
+    if ada_voice.get("status") != "ok":
+        return {"status": "unreachable",
+                "note": "bridge live but the ada-voice checkout is "
+                        "unreadable",
+                "per_host": per_host}
+    host, path = _ada_voice_target(ssot)
+    text = _read_checkout_file(host, path, "opencode/ada_mcp.py")
+    tools = ada_mcp_tool_names(text or "")
+    observed = {norm_tool_name(n) for n in tools}
+    observed.add("ada_control")  # the bridge server itself is a surface
+    return {"status": "ok", "bridge_hosts": bridge_hosts,
+            "per_host": per_host, "observed": observed,
+            "tool_count": len(tools),
+            "note": "tools from the production ada-voice checkout's "
+                    "opencode/ada_mcp.py; bridge presence per opencode.json"}
+
+
+def observe_antigravity_lane(ssot: dict) -> dict:
+    """`agy` probe: absent everywhere = 'not installed', never a finding."""
+    cfg_hosts = (_lane_cfg(ssot).get("antigravity_probe_hosts")
+                 or list((ssot.get("hosts") or {}).keys()))
+    installed, observed, per_host = [], set(), {}
+    for host in cfg_hosts:
+        if is_local(host):
+            has = subprocess.run(
+                ["sh", "-c", "command -v agy >/dev/null 2>&1"],
+                timeout=6).returncode == 0
+        else:
+            rc, _ = run_remote(host, "command -v agy >/dev/null 2>&1",
+                               timeout=6)
+            has = rc == 0
+        names = []
+        if has:
+            installed.append(host)
+            _, servers = config_servers_detail(
+                host, "~/.gemini/config/mcp_config.json")
+            names = sorted(n for n, ok in servers.items() if ok)
+            observed |= {norm_tool_name(n) for n in names}
+        per_host[host] = {"agy": has, "servers": names}
+    if not installed:
+        return {"status": "not-installed",
+                "note": "agy not installed on any probed host",
+                "per_host": per_host}
+    return {"status": "ok", "installed_hosts": installed,
+            "per_host": per_host, "observed": observed,
+            "note": "observed = ~/.gemini/config/mcp_config.json server keys "
+                    "on hosts with agy"}
+
+
+def _row_verdict(row: dict, lane: str, observed_names) -> tuple[str, list]:
+    """Classify one registry row for a lane.
+
+    Returns (verdict, missing_parts): 'observed' | 'missing' | 'no-surface'.
+    observed_names is a set of raw or normalized surface names — comparison
+    normalizes both sides. A '+'-joined surface is covered only when every
+    part is observed; 'path' candidates count when the repo file exists.
+    """
+    spec = (row.get("surfaces") or {}).get(lane)
+    if spec is None:
+        if lane in (row.get("agents") or []):
+            return "no-surface", ["lane in agents: but no surfaces entry"]
+        return "missing", []
+    cands = surface_candidates(spec)
+    if not cands:
+        return "no-surface", [f"unparseable surface {spec!r}"]
+    observed_n = {norm_tool_name(n) for n in observed_names}
+    missing = []
+    for kind, value in cands:
+        if kind == "path":
+            if not _repo_file_exists(value):
+                missing.append(value)
+        elif kind == "name":
+            if norm_tool_name(value) not in observed_n:
+                missing.append(value)
+        else:
+            missing.append(value)
+    return ("missing" if missing else "observed"), missing
+
+
+# Row statuses that expect a live surface; anything else (e.g. the
+# intentionally-disabled mcp.google_home provider) is exempt from coverage.
+EXPECTED_ROW_STATUSES = {"active", "operational"}
+
+
+def _row_expected(row: dict) -> bool:
+    return str(row.get("status") or "active") in EXPECTED_ROW_STATUSES
+
+
+def lane_coverage(ssot: dict) -> tuple[dict, list]:
+    """Per-lane declared-vs-observed coverage over ssot.tools.yml rows."""
+    registry = load_yaml_safe(SSOT_TOOLS)
+    rows = registry.get("tools") or []
+    lanes_cfg = _lane_cfg(ssot)
+    floor = float(lanes_cfg.get("floor_pct") or 90)
+    vocab = ((registry.get("vocab") or {}).get("agent_lanes") or {})
+    fleet = observation_config(ssot)
+    findings = []
+    today = datetime.now().astimezone().date().isoformat()
+
+    lane_rows = {
+        lane: [r for r in rows
+               if lane in (r.get("agents") or [])
+               or lane in (r.get("surfaces") or {})]
+        for lane in vocab
+    }
+    needed = {lane for lane, rs in lane_rows.items()
+              if any(_row_expected(r) for r in rs)}
+
+    # Observers run lazily — a lane with no expected rows (antigravity
+    # today, devnest/future by design) costs no probes.
+    observers = {}
+    ada_voice = None
+    if needed & {"ada-voice", "ada-dev", "ada-voice-guest", "ada-ocb"}:
+        ada_voice = observe_ada_voice_lanes(ssot)
+        for lane in ("ada-voice", "ada-dev", "ada-voice-guest"):
+            if lane in needed:
+                observers[lane] = ada_voice
+    if "devin" in needed:
+        observers["devin"] = observe_devin_lane(ssot)
+    if "ada-ocb" in needed:
+        observers["ada-ocb"] = observe_ada_ocb_lane(
+            ssot, ada_voice or observe_ada_voice_lanes(ssot))
+    if "antigravity" in needed:
+        observers["antigravity"] = observe_antigravity_lane(ssot)
+
+    result = {}
+    for lane in vocab:
+        rs = lane_rows[lane]
+        exempt = sorted(n for n in (r.get("name") for r in rs
+                                    if not _row_expected(r)) if n)
+        expected_rows = [r for r in rs if _row_expected(r)]
+        entry = {"declared": len(rs), "exempt": exempt, "observed": 0,
+                 "coverage_pct": None, "missing": [], "no_surface": [],
+                 "status": "no-rows", "hosts": [], "note": ""}
+        if not rs:
+            entry["note"] = ("no registry rows — router/reserved plane "
+                             "by design" if lane in ("devnest", "future")
+                             else "no registry rows declared for this lane")
+            result[lane] = entry
+            continue
+        if not expected_rows:
+            entry["status"] = "exempt"
+            entry["note"] = ("all declared rows are non-active status "
+                             f"({', '.join(exempt)}) — excluded from floor")
+            result[lane] = entry
+            continue
+
+        obs = observers.get(lane)
+        if obs is None:
+            entry["status"] = "no-observer"
+            entry["note"] = "lane has rows but no observation source"
+            result[lane] = entry
+            findings.append(make_finding(
+                fleet, lane, "lane-no-observer", "warn",
+                f"{len(expected_rows)} expected rows but no live "
+                "observation source",
+                [r["name"] for r in expected_rows if r.get("name")], today))
+            continue
+
+        status = obs.get("status") or "ok"
+        entry["status"] = status
+        entry["hosts"] = (obs.get("bridge_hosts") or obs.get("installed_hosts")
+                          or ([obs.get("host")] if obs.get("host") else [])
+                          or sorted((obs.get("per_host") or {}).keys()))
+        entry["note"] = obs.get("note") or ""
+        if status in ("not-installed", "no-rows"):
+            entry["note"] = entry["note"] or (
+                "not installed on any probed host — excluded from floor")
+            result[lane] = entry
+            continue
+        if status != "ok":
+            result[lane] = entry
+            findings.append(make_finding(
+                fleet, lane, "lane-unreachable", "warn",
+                f"observation failed ({status}) — {entry['note']}",
+                [], today))
+            continue
+
+        lane_obs = obs.get("observed") or set()
+        if isinstance(lane_obs, dict):
+            lane_obs = lane_obs.get(lane) or set()
+        missing, no_surface, covered = [], [], 0
+        for row in expected_rows:
+            verdict, _evidence = _row_verdict(row, lane, lane_obs)
+            if verdict == "observed":
+                covered += 1
+            elif verdict == "no-surface":
+                no_surface.append(row.get("name"))
+                missing.append(row.get("name"))
+            else:
+                missing.append(row.get("name"))
+        entry["observed"] = covered
+        entry["missing"] = sorted(m for m in missing if m)
+        entry["no_surface"] = sorted(n for n in no_surface if n)
+        denom = len(expected_rows)
+        entry["coverage_pct"] = round(100.0 * covered / denom, 1) \
+            if denom else None
+        result[lane] = entry
+
+        below_floor = (entry["coverage_pct"] is not None
+                       and entry["coverage_pct"] < floor)
+        if missing or below_floor:
+            findings.append(make_finding(
+                fleet, lane, "lane-coverage", "warn",
+                f"coverage {entry['coverage_pct']}% "
+                f"({covered}/{denom} expected rows), floor {floor:g}%"
+                + (f"; missing: {', '.join(entry['missing'][:12])}"
+                   + (" ..." if len(entry["missing"]) > 12 else "")
+                   if entry["missing"] else ""),
+                entry["missing"], today))
+    return result, findings
+
+
+def _repo_file_exists(rel: str) -> bool:
+    """A surface naming a repo path counts as observed when the file exists."""
+    rel = rel.lstrip("/")
+    if not ("/" in rel or rel.endswith(".py")):
+        return False
+    return (REPO / rel).exists()
 
 
 # --- L2 rollup --------------------------------------------------------------
@@ -417,6 +1105,7 @@ def consolidate(ssot: dict) -> dict:
             "scope": extra.get("scope") or {},
             "missing_active": extra.get("missing_active") or [],
             "findings": extra.get("findings") or [],
+            "live": extra.get("live_probe") or {},
         })
 
     registry = load_yaml_safe(REPO / "docs" / "ssot" / "infrastructure"
@@ -429,18 +1118,33 @@ def consolidate(ssot: dict) -> dict:
     for r in rows:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
     findings = [f for r in rows for f in r["findings"]]
+
+    # Lane coverage (card nesttools-lane-coverage-metric): declared
+    # ssot.tools.yml rows vs each agent lane's live surface.
+    lanes, lane_findings = lane_coverage(ssot)
+    findings += lane_findings
+
     triage_counts = {}
     for f in findings:
         state = str((f.get("triage") or {}).get("state") or "open")
         triage_counts[state] = triage_counts.get(state, 0) + 1
     drift = [r for r in rows if r["status"] in ("delta", "unreachable", "error")]
     # "no-config" is informational: the host answered but runs no agent lane.
-    status = "delta" if drift else "ok"
+    # live-probe-* findings are the scheduled liveness verdict — they flip
+    # the rollup to delta exactly like drift does (card
+    # nesttools-mcp-health-verdict).
+    live_alerts = [f for f in findings
+                   if str(f.get("kind") or "").startswith("live-probe-")]
+    status = "delta" if (drift or lane_findings or live_alerts) else "ok"
+    lane_bits = ", ".join(
+        f"{lane} {e['coverage_pct']}%"
+        for lane, e in lanes.items() if e.get("coverage_pct") is not None)
     headline = (f"{len(rows)} hosts observed; "
                 f"{len(drift)} with findings "
                 f"({', '.join(f'{k}={v}' for k, v in sorted(counts.items()))}); "
                 f"{len(findings)} findings "
-                f"({', '.join(f'{k}={v}' for k, v in sorted(triage_counts.items()))})")
+                f"({', '.join(f'{k}={v}' for k, v in sorted(triage_counts.items()))})"
+                + (f"; lanes: {lane_bits}" if lane_bits else ""))
 
     fleet = observation_config(ssot)
     model = fleet.get("scope_model") or {}
@@ -489,6 +1193,88 @@ def consolidate(ssot: dict) -> dict:
         wiki.append(f"| {r['host']} || {r['status']} || {r['configured']} "
                     f"|| {in_scope_n} || {r['summary']}")
     wiki.append("|}")
+
+    lane_floor = float((_lane_cfg(ssot).get("floor_pct") or 90))
+    md += ["", "## Lane coverage", "",
+           "Declared `ssot.tools.yml` rows vs each agent lane's live "
+           f"surface; floor {lane_floor:g}%. Lanes reported "
+           "'not-installed'/'no-rows' are excluded from the floor. "
+           "Lane coverage is union-across-hosts for multi-host lanes — "
+           "per-host gaps stay visible in the L1 findings above.", "",
+           "| Lane | Status | Declared | Observed | Coverage | Missing |",
+           "|---|---|---:|---:|---:|---|"]
+    wiki += ["", "== Lane coverage ==", "",
+             "Declared <code>ssot.tools.yml</code> rows vs each agent "
+             f"lane's live surface; floor {lane_floor:g}%. Lanes reported "
+             "'not-installed'/'no-rows' are excluded from the floor. "
+             "Lane coverage is union-across-hosts for multi-host lanes.", "",
+             '{| class="wikitable"',
+             "! Lane !! Status !! Declared !! Observed !! Coverage !! Missing"]
+    for lane, e in lanes.items():
+        pct = (f"{e['coverage_pct']}%" if e.get("coverage_pct") is not None
+               else "—")
+        miss = e.get("missing") or []
+        missing = (", ".join(miss[:10])
+                   + (f" +{len(miss) - 10} more" if len(miss) > 10 else "")
+                   ) if miss else "—"
+        note = f" ({e['note']})" if e.get("note") and \
+            e.get("status") in ("not-installed", "no-rows", "unreachable") else ""
+        declared = (f"{e['declared']} ({len(e.get('exempt') or [])} exempt)"
+                    if e.get("exempt") else str(e["declared"]))
+        md.append(f"| {lane} | {e['status']}{note} | {declared} | "
+                  f"{e['observed']} | {pct} | {missing} |")
+        wiki.append("|-")
+        wiki.append(f"| {lane} || {e['status']}{note} || {declared} "
+                    f"|| {e['observed']} || {pct} || {missing}")
+    wiki.append("|}")
+
+    md += ["", "## Live-call probe", "",
+           "Per-host `verify-all-mcp-servers.py --json` — MCP "
+           "initialize + tools/list against the host's devin "
+           "`mcp_config.json` surface, run by this producer. This is the "
+           "scheduled fleet liveness verdict (card "
+           "nesttools-mcp-health-verdict); the ansible "
+           "audit-mcp-verify playbook runs the same probe for manual "
+           "ad-hoc checks only. Failures on in-scope declared servers "
+           "surface as `live-probe-*` findings; `unprobed` counts "
+           "expected servers configured only on non-devin surfaces.",
+           "",
+           "| Host | Probe | OK | Failing (in-scope) | Unprobed |",
+           "|---|---|---:|---|---:|"]
+    wiki += ["", "== Live-call probe ==", "",
+             "Per-host <code>verify-all-mcp-servers.py --json</code> — MCP "
+             "initialize + tools/list against the host's devin "
+             "<code>mcp_config.json</code> surface, run by this producer. "
+             "This is the scheduled fleet liveness verdict (card "
+             "nesttools-mcp-health-verdict). Failures on in-scope "
+             "declared servers surface as <code>live-probe-*</code> "
+             "findings.", "",
+             '{| class="wikitable"',
+             "! Host !! Probe !! OK !! Failing (in-scope) !! Unprobed"]
+    for r in rows:
+        lv = r.get("live") or {}
+        if lv.get("error"):
+            probe_state = f"error ({str(lv['error'])[:60]})"
+            ok_s = fail_s = unprobed_s = "—"
+        elif lv.get("skipped") or not lv.get("ran"):
+            probe_state = (f"skipped ({lv.get('skipped') or 'not run'})"
+                           if lv.get("skipped") else "not probed")
+            ok_s = fail_s = unprobed_s = "—"
+        else:
+            lv_ok = lv.get("ok")
+            if lv_ok is None and lv.get("total") is not None:
+                lv_ok = lv.get("ok_count") == lv.get("total")
+            probe_state = "ok" if lv_ok else "degraded"
+            ok_s = f"{lv.get('ok_count')}/{lv.get('total')}"
+            fail_s = ", ".join(lv.get("failing_expected") or []) or "—"
+            unprobed_s = str(len(lv.get("unprobed_expected") or []))
+        md.append(f"| {r['host']} | {probe_state} | {ok_s} | {fail_s} "
+                  f"| {unprobed_s} |")
+        wiki.append("|-")
+        wiki.append(f"| {r['host']} || {probe_state} || {ok_s} || {fail_s} "
+                    f"|| {unprobed_s}")
+    wiki.append("|}")
+
     md += ["", "## Findings", "",
            "Triage state is human-owned in ssot.mcp.yml "
            "(open | carded | suppressed); producers only annotate it.", ""]
@@ -538,6 +1324,21 @@ def consolidate(ssot: dict) -> dict:
         inputs_at=inputs,
         extra={"hosts": len(rows), "counts": counts,
                "triage_counts": triage_counts,
+               "lanes": lanes,
+               "lane_floor_pct": lane_floor,
+               "live_probe": {
+                   "hosts_ran": sum(1 for r in rows
+                                    if (r.get("live") or {}).get("ran")
+                                    and not (r.get("live") or {}).get("skipped")),
+                   "hosts_skipped": sum(1 for r in rows
+                                        if (r.get("live") or {}).get("skipped")),
+                   "hosts_error": sum(1 for r in rows
+                                      if (r.get("live") or {}).get("error")),
+                   "failing": {
+                       r["host"]: (r["live"].get("failing_expected") or [])
+                       for r in rows
+                       if (r.get("live") or {}).get("failing_expected")},
+               },
                "finding_ids": [f["id"] for f in findings],
                "chars": len("\n".join(md))},
     )
@@ -622,6 +1423,9 @@ def main() -> int:
                     help="upsert the rendered report into Reports: via board-api")
     ap.add_argument("--local", action="store_true",
                     help="read local config paths even for another host name")
+    ap.add_argument("--no-probe", action="store_true",
+                    help="skip the live-call probe (verify-all-mcp-servers.py) "
+                         "for quick drift-only runs")
     args = ap.parse_args()
     if not (args.host or args.all or args.consolidate or args.publish):
         ap.error("give --host, --all, --consolidate and/or --publish")
@@ -634,7 +1438,8 @@ def main() -> int:
     if args.host or args.all:
         targets = hosts if args.all else [args.host]
         for h in targets:
-            art = produce_host(ssot, h, force_local=args.local)
+            art = produce_host(ssot, h, force_local=args.local,
+                               probe=not args.no_probe)
             print(f"{h}: {art['status']} — {len(art['configured'])} configured "
                   f"({len(art['missing_active'])} active declared missing)")
     if args.consolidate:

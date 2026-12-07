@@ -60,6 +60,11 @@ Rails: you are processing kanban card '{id}' (docs/ssot/kanban/cards/{id}.yml).
   `python3 scripts/ci/card-pipeline.py {id} --api {api}` near the end —
   it audits your worktree diff and records benchmark before/after on the
   card (docs/ssot/ssot.ci.yml).
+- If the task legitimately produces no commits (already done upstream,
+  investigation found nothing to change, spec satisfied), post
+  'no-op: <reason>' as its own card comms line — merge-sweep's verified
+  gate accepts it as the deliverable. A zero-commit finish with no
+  marker fails the gate and burns a retry.
 - End your dispatch-outcome doc with a `lessons:` list — 0-5 short
   gotcha lines (one `- ` item each; `lessons: []` if none). The dispatch
   primer harvests them into the next run's KNOWN_PITFALLS block.

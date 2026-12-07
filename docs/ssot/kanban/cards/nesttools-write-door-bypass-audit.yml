@@ -1,0 +1,134 @@
+id: nesttools-write-door-bypass-audit
+title: NestTools write-door bypass audit — which mutating tools skip service-layer policy
+column: done
+updated: 2026-12-06 17:04
+brief: Audit every mutating tool across lanes (ssot.tools.yml policy=confirmed|owner_only rows) and verify each
+  resolves to a service door that enforces policy server-side. Lane-local gates are UX, never the security boundary
+  — Tony 2026-12-06 design direction.
+priority: medium
+tags:
+- nesttools
+- security
+- board-api
+spec: 'Doctrine (docs/kb/agent-tool-federation.md): ''policy enforcement stays at the service layer — the registry
+  declares, it does not enforce.'' board-api doors already enforce for cards/lessons/jobs/reports/inbox. This card
+  finds the leaks.
+
+
+  Scope:
+
+  1. From ssot.tools.yml, list every row with policy != read (confirmed, owner_only, mixed) — ~how many, per lane.
+
+  2. For each, trace the actual enforcement point: board-api door / tool_runner gate / ada_mcp two-call gate / manifest
+  tier / NONE. Produce a table: canonical tool -> lane -> enforcement point -> verdict (door-enforced | lane-only
+  | none).
+
+  3. Flag every ''lane-only'' or ''none'' mutating path — those are the bypasses. For each, either (a) card the
+  fix to route through a door, or (b) mark accepted-risk with reason if the tool is genuinely local-only (e.g. voice_fx
+  writes a local JSON — acceptable, note it).
+
+  4. Identity contract question to resolve and document: lanes carry different identity contexts (voice speaker
+  ID / secondary_allowed, dispatch runner, agy account, opencode session). Define how a door accepts lane-asserted
+  identity — this contract feeds OPS-1890/OPS-1891.
+
+
+  Output: docs/reports/nesttools-write-door-audit-<date>.md + findings carded; summary comms on this card. DONE
+  WHEN every non-read row has a verdict and every bypass is carded or accepted-risked.'
+ref: SEC-1901
+comms:
+- at: 2026-12-06 16:35
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 16:37
+  from: chaba
+  text: classified as devin (fallback conf 0.18)
+- at: 2026-12-06 16:37
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 16:37
+  from: con01
+  text: claimed
+- at: 2026-12-06 16:38
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-06 16:39
+  from: chaba
+  text: started devin-task-20261206-163918-doctrine-docs-kb-agent-tool-fe on con01 (dispatch)
+- at: 2026-12-06 16:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): runbook docs/kb/agent-tool-federation.md: Agent tool federation — canonical
+    regi; `lane_gate.py review` run from the dispatch worktree both writes the dated promo; [superseded-branch-audit-content-diff-vs-552ebf]
+    primer injected 8 lesson(s): [k; "Only en/th supported" was never the MDDB store — verify the store layer first;
+    ; Editing scripts/board/dispatch_repos.py requires bumping its sha256 in scripts/d; Lane stage is host-local
+    (~/.local/state/opencode-lane) and s'
+- at: 2026-12-06 16:45
+  from: devin
+  text: 'audit in progress: 53 non-read rows extracted (29 tools + 24 providers); enforcement traced via board-api.py
+    doors, ada-tools-commands catalog, staged tools.d sources, mcp-servers/*. Early split: 5 door-enforced (devnest.news,
+    wiki.extensions, edu.lesson, dev.opencode_dispatch, ops.sweep, board.respond, board.card_action), rest lane-only;
+    writing report + filing finding cards next.'
+- at: 2026-12-06 16:50
+  from: devin
+  text: 'DONE — audit complete. 53 non-read rows verdicted in docs/reports/nesttools-write-door-audit-2026-12-06.md:
+    8 door-enforced, lane-only mutators carded SEC-1909..1915 + OPS-1916 (registry drift), local-only paths accepted-risk
+    in-report. Headline leak: WP/CMS writes hold wp-boards.env on ada backends and bypass board-api entirely (SEC-1909,
+    high). Identity contract for OPS-1890/1891 documented: transport+shape at doors today, lane-asserted actor envelope
+    (auth=transport|asserted|signed) proposed '
+- at: 2026-12-06 16:59
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261206-163918-doctrine-docs-kb-agent-tool-fe/transcript.json
+    | devin-task-2'
+- at: 2026-12-06 16:59
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 16:59
+  from: chaba
+  text: 'session-end checkpoint 1b4b8317: 1 leftover file(s) committed'
+- at: 2026-12-06 16:59
+  from: chaba
+  text: pushed dispatch/20261206-163918-doctrine-docs-kb-agent-tool-fe to origin
+- at: 2026-12-06 16:59
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_runner_tooling_contract.py::ToolingPinTest::test_pin_hashes_match_sources'
+- at: 2026-12-06 16:59
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 17:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-163918-doctrine-docs-kb-agent-tool-fe no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 17:04
+  from: chaba
+  text: 'merge-sweep: merged 9d560545 (dispatch/20261206-163918-doctrine-docs-kb-agent-tool-fe from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-163918-doctrine-docs-kb-agent-tool-fe.md)
+    — auto-closed'
+- at: 2026-12-06 17:04
+  from: local
+  text: 'pub milestone: card verified: nesttools-write-door-bypass-audit on idc03 — merged 9d560545 (dispatch/20261206-163918-doctrine-docs-kb-agent-tool-fe
+    from con01) -> origin/master — verified — auto- — merged 9d560545 (dispatch/20261206-163918-doctrine-docs-kb-agent-tool-fe
+    from con01) -> origin/master — verified — auto-closed [evt-f713ed46ee04c88c]'
+- at: 2026-12-06 17:04
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-163918-doctrine-docs-kb-agent-tool-fe,
+    branch dispatch/20261206-163918-doctrine-docs-kb-agent-tool-fe on con01'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261206-163918-doctrine-docs-kb-agent-tool-fe/transcript.json
+    | devin-task-20261206-163918-doctrine-docs-kb-agent-tool-fe.service: Consumed 1min 11.975s CPU time, 445.5M
+    memory peak, 0B memory swap peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-06 17:02
+claim:
+  since: 2026-12-06 16:37
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 17:04
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-163918-doctrine-docs-kb-agent-tool-fe.md

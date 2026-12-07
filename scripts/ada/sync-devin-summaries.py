@@ -62,6 +62,11 @@ COLLECTION = "ada-ha-bank-devin-tony"
 # the session usually lands.
 MAX_CHARS = 50_000
 HEAD_FRACTION = 0.6
+# Middle omitted by clip() is archived as companion docs <key>.ovf-N
+# (<=MAX_CHARS each, meta part_of=<key>) so nothing is lost — recall
+# still hits the main doc; chunks surface on deep/keyword queries.
+# Capped so a pathological multi-MB dump can't flood the bank.
+MAX_OVERFLOW_DOCS = 40
 
 # history_*.md dumps open with "=== MESSAGE 0 - System ===" holding the
 # session preamble (<available_skills> or <system_info>) — near-identical
@@ -211,6 +216,29 @@ def clip(text: str) -> str:
     return text[:head] + marker + text[-tail:]
 
 
+def overflow_pieces(full: str) -> list[str]:
+    """The middle clip() omits, split into <=MAX_CHARS pieces.
+
+    Mirrors clip()'s head/tail split exactly so head+pieces+tail
+    reconstructs the source (minus the marker). Empty when the file
+    fits in one doc."""
+    if len(full) <= MAX_CHARS:
+        return []
+    head = int(MAX_CHARS * HEAD_FRACTION)
+    tail = MAX_CHARS - head - 128
+    middle = full[head:len(full) - tail]
+    if not middle:
+        return []
+    pieces = [middle[i:i + MAX_CHARS]
+              for i in range(0, len(middle), MAX_CHARS)]
+    if len(pieces) > MAX_OVERFLOW_DOCS:
+        dropped = len(middle) - MAX_OVERFLOW_DOCS * MAX_CHARS
+        pieces = pieces[:MAX_OVERFLOW_DOCS]
+        pieces[-1] += (f"\n\n[... overflow archive truncated: "
+                       f"{dropped} more chars not archived ...]")
+    return pieces
+
+
 def iter_docs(src_dir: Path):
     """Yield (file, key, meta_overrides) for every source doc."""
     for f in sorted(src_dir.glob("history_*.md")):
@@ -289,6 +317,9 @@ def main() -> int:
     ap.add_argument("--no-transcripts", action="store_true",
                     help="skip the T2 transcript .md dump "
                          f"({TRANSCRIPT_DIR})")
+    ap.add_argument("--no-overflow", action="store_true",
+                    help="do not archive the clip()ed middle as "
+                         "<key>.ovf-N companion docs")
     ap.add_argument("--transcript-dir", type=Path, default=TRANSCRIPT_DIR,
                     help="T2 archive dir for grep-able transcript dumps")
     args = ap.parse_args()
@@ -298,6 +329,8 @@ def main() -> int:
     chains = _chain_supersedes(args.dir)
 
     added = skipped = empty = unchanged = total = 0
+    expected_ovf: dict[str, set] = {}
+    processed_keys: set[str] = set()
     for f, key, extra_meta in iter_docs(args.dir):
         if args.dedupe_only:
             break
@@ -306,7 +339,12 @@ def main() -> int:
         if not text:
             empty += 1
             continue
-        body = clip(_strip_preamble(text))
+        full = _strip_preamble(text)
+        body = clip(full)
+        pieces = [] if args.no_overflow else overflow_pieces(full)
+        ovf_keys = [f"{key}.ovf-{i + 1}" for i in range(len(pieces))]
+        expected_ovf[key] = set(ovf_keys)
+        processed_keys.add(key)
         if args.enrich and key.startswith("devin-session/"):
             body = enriched(body, key.split("/", 1)[1])
         mtime = datetime.fromtimestamp(f.stat().st_mtime).date().isoformat()
@@ -318,9 +356,6 @@ def main() -> int:
             tail = _artifacts_tail(old.get("contentMd") or "")
             if tail:
                 body = body.rstrip() + tail
-        if old and (old.get("contentMd") or "") == body:
-            unchanged += 1
-            continue
         meta = {
             "kind": ["note"],
             "status": ["active"],
@@ -336,22 +371,81 @@ def main() -> int:
         if sid and sid in chains:
             meta["status"] = ["superseded"]
             meta["superseded_by"] = [f"devin/{chains[sid]}"]
-        print(f"  {'(dry) ' if args.dry_run else ''}{'~' if old else '+'} {key} "
-              f"({len(body)} chars, {mtime})")
-        if not args.dry_run:
-            if args.max_writes and added >= args.max_writes:
-                print(f"  … write cap {args.max_writes} reached — "
-                      "rerun to continue the backlog")
-                break
+
+        def _cap_hit() -> bool:
+            return bool(args.max_writes and added >= args.max_writes)
+
+        def _add(dkey: str, dbody: str, dmeta: dict) -> bool:
+            """One doc write honoring dry-run/write-cap/write-delay.
+            Returns False when the write failed."""
+            nonlocal added, skipped
+            if args.dry_run:
+                added += 1
+                return True
+            if _cap_hit():
+                return True  # capped — caller checks _cap_hit to break
             try:
-                mddb.add(COLLECTION, key, body, meta)
+                mddb.add(COLLECTION, dkey, dbody, dmeta)
             except Exception as exc:
-                print(f"  ! {key} failed ({exc}) — continuing")
+                print(f"  ! {dkey} failed ({exc}) — continuing")
                 skipped += 1
-                continue
+                return False
             if args.write_delay:
                 time.sleep(args.write_delay)
-        added += 1
+            added += 1
+            return True
+
+        if old and (old.get("contentMd") or "") == body:
+            unchanged += 1
+        else:
+            print(f"  {'(dry) ' if args.dry_run else ''}{'~' if old else '+'} {key} "
+                  f"({len(body)} chars, {mtime})")
+            if not _cap_hit():
+                _add(key, body, meta)
+
+        # Overflow companions: the middle clip() omitted, one doc per
+        # <=MAX_CHARS piece. Written even when the main doc is unchanged —
+        # first deploy run has unchanged mains but no ovf docs yet.
+        for ovf_key, piece in zip(ovf_keys, pieces):
+            oold = remote.get(ovf_key)
+            piece_body = (f"<!-- overflow of {key}: middle omitted by the "
+                          f"{MAX_CHARS}-char clip; reconstruct with head + "
+                          f"these chunks + tail -->\n\n{piece}")
+            if oold and (oold.get("contentMd") or "") == piece_body:
+                continue
+            ovf_meta = dict(meta)
+            ovf_meta["part_of"] = [key]
+            ovf_meta["overflow_index"] = [ovf_key.rsplit("-", 1)[1]]
+            print(f"  {'(dry) ' if args.dry_run else ''}"
+                  f"{'~' if oold else '+'} {ovf_key} ({len(piece_body)} chars)")
+            if _cap_hit():
+                break
+            _add(ovf_key, piece_body, ovf_meta)
+            if _cap_hit():
+                break
+        if _cap_hit():
+            print(f"  … write cap {args.max_writes} reached — "
+                  "rerun to continue the backlog")
+            break
+
+    # Stale overflow docs: remote .ovf-* keys whose parent was processed
+    # this run but which are no longer expected (file shrank, chunk
+    # count dropped). Scoped to processed parents so foreign ovf docs
+    # are never touched. Skipped under --no-overflow: those runs don't
+    # manage the ovf namespace at all.
+    if not args.no_overflow:
+        stale = sorted(
+            k for k in remote
+            if ".ovf-" in k
+            and k.split(".ovf-", 1)[0] in processed_keys
+            and k not in expected_ovf.get(k.split(".ovf-", 1)[0], ()))
+        for k in stale:
+            print(f"  {'(dry) ' if args.dry_run else ''}- stale overflow {k}")
+            if not args.dry_run:
+                try:
+                    mddb.delete(COLLECTION, k)
+                except Exception as exc:
+                    print(f"  ! {k} delete failed ({exc}) — continuing")
 
     # T2 archive pass: dump grep-able transcript .md for every
     # devin-session/* session while it still exists in sessions.db —
@@ -388,6 +482,33 @@ def main() -> int:
                 mddb.add(COLLECTION, pkey, old.get("contentMd") or "", meta)
             except Exception as exc:
                 print(f"  ! {pkey} supersede failed ({exc}) — continuing")
+                continue
+        sup += 1
+
+    # Overflow companions inherit their parent's superseded status —
+    # otherwise recall surfaces stale ancestors through .ovf-* docs.
+    for k, oold in list(remote.items()):
+        if ".ovf-" not in k:
+            continue
+        parent = k.split(".ovf-", 1)[0]
+        if not parent.startswith("devin/"):
+            continue
+        sid = parent[len("devin/"):]
+        if sid not in chains:
+            continue
+        tip_sid = chains[sid]
+        meta = dict(oold.get("meta") or {})
+        if meta.get("status") == ["superseded"]:
+            continue
+        meta["status"] = ["superseded"]
+        meta["superseded_by"] = [f"devin/{tip_sid}"]
+        print(f"  {'(dry) ' if args.dry_run else ''}supersede {k} "
+              f"-> devin/{tip_sid}")
+        if not args.dry_run:
+            try:
+                mddb.add(COLLECTION, k, oold.get("contentMd") or "", meta)
+            except Exception as exc:
+                print(f"  ! {k} supersede failed ({exc}) — continuing")
                 continue
         sup += 1
 

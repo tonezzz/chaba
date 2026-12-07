@@ -1,0 +1,49 @@
+id: nesttools-registry-drift-202612
+title: NestTools registry drift — missing ada-voice rows (wp writer, wp_update, wiki_read, printer…) + read-labeled
+  mutators
+column: backlog
+updated: 2026-12-06 16:49
+brief: 'SEC-1901 audit side-finding: ssot.tools.yml (inventoried 2026-11-18) misses live ada-voice tools added since
+  (wp merged writer, wp_update confirmed-mutating, wiki_read/search, printer, gesture_controls, ada_consult, ada_fleet_jobs,
+  map_embed, wp_read) and labels several mutating tools policy=read.'
+priority: medium
+tags:
+- nesttools
+- ssot
+- registry
+- drift
+spec: 'Side-finding from docs/reports/nesttools-write-door-audit-2026-12-06.md (card nesttools-write-door-bypass-audit,
+  SEC-1901). Registry coverage note says ''re-run inventory before trusting counts'' — the 2026-11-27 tools catalog
+  (docs/kb/ada-tools-commands.md, ada-voice@c9a2f01) shows drift.
+
+
+  MISSING ROWS (live surface, no registry entry):
+
+  - `wp` — merged boards-WP writer (action=post|record|place|...) — MUTATING, declared read in catalog.
+
+  - `wp_update` — tools.d, manifest policy=confirmed — MUTATING, absent entirely.
+
+  - `wp_read`, `wiki_read`, `wiki_search` — board-api/wp reads.
+
+  - `printer` (exec — CUPS diagnostics + safe repair actions), `gesture_controls` (exec), `ada_capabilities`, `ada_consult`
+  (exec, 180s), `ada_fleet_jobs`, `map_embed` (exec read).
+
+
+  MISLABELED policy=read BUT MUTATES (manifest rationale ''member-visible/reversible''): board.kanban (mutates via
+  board-api door — safe but wrong label), cms.wp_post, cms.cpt_post, cms.chat_page, cms.place_report, cms.trip_calendar,
+  places.lookup(public=), audio.voice_fx, media.yt (cast), media.vcast_gesture (mode=), comms.chat_send (photo=/doc=),
+  memory.asset_save, ha.confidence (status/safety write carve-out), agent.persona (set/reset).
+
+
+  FIX: re-inventory ada-voice surface into ssot.tools.yml (or extend scripts/mcp-inventory/tools-commands-catalog
+  to emit registry diffs); relabel mutating reads as `mixed` or add a `mutates: true` flag so phase-3 generators
+  (OPS-1891) don''t mis-declare policy to new lanes.
+
+
+  DONE WHEN: every live ada-voice tool has a registry row with correct policy/mutates marking, and drift CI (phase
+  4) would catch the next addition.'
+ref: OPS-1916
+comms:
+- at: 2026-12-06 16:49
+  from: devin
+  text: card captured via board-api

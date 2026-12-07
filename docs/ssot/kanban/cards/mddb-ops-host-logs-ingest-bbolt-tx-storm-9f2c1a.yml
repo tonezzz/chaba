@@ -1,0 +1,191 @@
+id: mddb-ops-host-logs-ingest-bbolt-tx-storm-9f2c1a
+title: 'mddb-ops: host-logs ingest tx-storm congests bbolt write path (31G file, 87% CPU)'
+column: review
+updated: 2026-12-07 13:19
+priority: high
+spec: 'DIAGNOSIS (2026-12-06 dig, verified live): mddb-ops :11026 bbolt DB is 31.2GB and growing ~6-17G/day. NOT
+  a leak — a write-path congestion event.
+
+
+  EVIDENCE:
+
+  - mddb_db_write_transactions_total=3.35M over 6.3h uptime = ~147 write tx/s sustained; container pinned ~87% CPU
+
+  - host-logs collection: 319k docs, 1.61M meta_indices (~5/doc), 62k revisions — dominates the DB
+
+  - Fleet log-shipper ingest ~58k docs/day (idc03 8.3k/12h, omen 8.2k, mn01 6k, idc02 3.4k, dell 2.6k, con01 0.6k)
+  — hourly per host, --max-docs 2000, classifier-filtered journald
+
+  - device-telemetry beacon ~12 runs/hr on idc03 writing append-only hist docs (key=idc03/<epoch>)
+
+  - /v1/search on host-logs hangs >20s even limit=5 no-query (1851 meta-mode searches served); slow reads hold bbolt
+  read txs open
+
+  - Deletes time out (device-telemetry-prune, prune-old-docs: remote-end-closed/deleteWhere hangs) — they queue
+  behind the tx stream; bbolt is single-writer
+
+  - Retention NOT yet helping: prune-old-docs found expired=0 (>14d window); at 58k/day the window holds ~800k docs
+  — pressure GROWS until retention can delete, and deletes are the failing path
+
+  - bbolt never shrinks file: 31G = high-water mark of allocated pages; live data likely only a few GB — mostly
+  churn/freelist-pinned pages
+
+
+  ROOT-CAUSE CHAIN: ingest rate × ~5 meta-index writes/doc → 147 tx/s → write queue saturation → deletes/searches
+  stall → read txs pin pages → file grows → disk pressure (idc03 /home hit 98% today, cleaned to 92%/24G free).
+
+
+  OPTIONS (pick/combine):
+
+  A) IMMEDIATE RECLAIM: re-run mddbd -compact-db on mddb-ops (proven: 74G→13G on Dec-4). Requires stopping mddb-ops
+  (~min downtime); consumers (health probes, shipper, watchdog) should backoff — verify first. Reclaims ~25G+, resets
+  high-water mark. Does NOT fix churn — file regrows.
+
+  B) REDUCE INGEST: (b1) shipper interval hourly→2h fleet-wide (halves ingest, halves log granularity); (b2) tighten
+  classifier kinds; (b3) lower --max-docs 2000→500; (b4) shipper batching is already BATCH — check if batch size
+  can grow to cut per-doc tx overhead.
+
+  C) MDDB-SIDE: check if meta-index set per doc is configurable (5/doc is heavy — likely host/unit/priority/kind/ts
+  fields); fewer indices = fewer tx writes/doc. Check mddb version/changelog for write-batch or async-commit options.
+
+  D) DELETE PATH: chunked retention deletes (e.g. 500 docs/tx, off-peak window) so they interleave with ingest instead
+  of one giant tx; plus client timeouts raised.
+
+  E) SEARCH: add default time-window/filter to host-logs queries so meta searches do not hold long read txs (page
+  pinning → file growth).
+
+
+  DONE-CONDITION: DB file stable or shrinking over 7d; delete-batch/deleteWhere p95 <30s; /v1/search host-logs p95
+  <5s; idc03 /home >50G free sustained.
+
+
+  RELATED: MEM-1840 (write-path degradation parent — this is its root cause), MEM-1741 (retention, delivered but
+  starved), MEM-1795 (precompact cleanup, done), disk-emergency cleanup 2026-12-06.'
+note: Filed from live dig on idc03. Parent card MEM-1840 closed with diagnosis comments; this card carries the full
+  evidence chain + options. Recommend A (compact) first for disk runway, then B/C to fix the rate.
+ref: MEM-1855
+comms:
+- at: 2026-12-06 11:24
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-06 19:41
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-06 19:41
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-06 19:41
+  from: tony
+  text: queued for processing
+- at: 2026-12-06 19:41
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.27 > 0.7)'
+- at: 2026-12-06 19:41
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.10 > 0.7)'
+- at: 2026-12-06 19:42
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-06 19:42
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.36 > 1.5)'
+- at: 2026-12-06 19:42
+  from: mn01
+  text: claimed
+- at: 2026-12-06 19:43
+  from: chaba
+  text: started devin-task-20261206-194339-diagnosis-2026-12-06-dig-verif on mn01 (dispatch executor=devin)
+- at: 2026-12-06 19:43
+  from: chaba
+  text: 'primer injected 8 lesson(s): mddb deleteWhere re-evaluates the meta filter over the WHOLE collection per
+    call; bbolt files never shrink on delete — retention (truncate/maxRevisions/deleteWher; [log-shipper-mddb-heartbeat-timeout-fix]
+    FINAL: fix verified live fleet-wide. Al; [mddb-ops-host-logs-400k-expired-docs-del-e01433] primer injected 8
+    lesson(s): b; [runner-fleet-health-host-regex-gap] [triage] Live evidence 2026-11-25: health.f; [mddb-ops-host-logs-retention]
+    picked up. live state: mddb-op'
+- at: 2026-12-06 19:58
+  from: devin
+  text: 'dig-verify done. Live post-compact state healthy: DB 3.6G (was 31G), mddb-ops CPU 3%, write tx ~3-6/s (storm
+    147/s was congestion-amplified, not steady ingest ~2-4/s), /v1/search host-logs 3.1s, /home 125G free. NEW BUG
+    FOUND+FIXED: prune-old-docs.service renders TimeoutStartSec=300 (no timeout field in ssot.jobs.yml) — every
+    recorded run SIGTERMed at 5min, retention sweep has NEVER completed since codification; that is why host-logs
+    sits at 255k docs. Fix: timeout 3h in ssot.jobs.yml + sweep_bu'
+- at: 2026-12-06 19:58
+  from: devin
+  text: 'raised request mem-1855-options-b-c-need-your-pick-dig-83212e: MEM-1855 options B/C need your pick (dig-verify
+    complete, safe fixes already committed): (1) INGEST RATE — steady state '
+- at: 2026-12-06 20:00
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261206-194339-diagnosis-2026-12-06-dig-verif/transcript.json
+    | devin-task-20261206-1'
+- at: 2026-12-06 20:00
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 20:00
+  from: chaba
+  text: pushed dispatch/20261206-194339-diagnosis-2026-12-06-dig-verif to origin
+- at: 2026-12-06 20:00
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-06 20:00
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 22:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-194339-diagnosis-2026-12-06-dig-verif,
+    branch dispatch/20261206-194339-diagnosis-2026-12-06-dig-verif on mn01'
+- at: 2026-12-06 22:04
+  from: chaba
+  text: 'merge-sweep: dispatch/20261206-194339-diagnosis-2026-12-06-dig-verif already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261206-194339-diagnosis-2026-12-06-dig-verif.md) — held
+    in review (open request(s) [''mem-1855-options-b-c-need-your''] block close)'
+- at: 2026-12-06 22:04
+  from: local
+  text: 'pub milestone: card verified: mddb-ops-host-logs-ingest-bbolt-tx-storm-9f2c1a on idc03 — dispatch/20261206-194339-diagnosis-2026-12-06-dig-verif
+    already in origin/master — verified — held in review (open reque — dispatch/20261206-194339-diagnosis-2026-12-06-dig-verif
+    already in origin/master — verified — held in review (open request(s) [''mem-1855-options-b-c-need-your''] [evt-37e3d413b73dcc1d]'
+- at: 2026-12-06 22:05
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261206-194339-diagnosis-2026-12-06-dig-verif on
+    mn01 — if the work was never pushed it may be gone'
+- at: 2026-12-06 22:21
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''mem-1855-options-b-c-need-your''] block close)'
+- at: 2026-12-07 13:19
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 share/devin-dispatch/tasks/20261206-194339-diagnosis-2026-12-06-dig-verif/transcript.json | devin-task-20261206-194339-diagnosis-2026-12-06-dig-verif.service:
+    Consumed 33.603s CPU time over 15min 30.429s wall clock time, 354.1M memory peak.'
+  verified: true
+  sweep:
+    session_gone: 2026-12-06 22:05
+    close_held: 2026-12-06 22:21
+claim:
+  since: 2026-12-06 19:42
+requests:
+- id: mem-1855-options-b-c-need-your-pick-dig-83212e
+  ask: 'MEM-1855 options B/C need your pick (dig-verify complete, safe fixes already committed): (1) INGEST RATE
+    — steady state is only ~2-4 write tx/s so cadence cuts are optional; if you want margin anyway, shipper interval
+    hourly->2h halves ingest but halves log granularity. Recommend: keep hourly. (2) MDDB_STORAGE_LAYOUT=per-collection
+    on mddb-ops — isolates host-logs churn into its own bbolt file (compact/delete stops touching other collections);
+    needs offline mddbd -split-collections + env + restart (~min downtime, same as compact lane). Recommend: yes,
+    next maintenance window. (3) shipper ingest options.skipFts=true — removes the post-batch FTS tx per call (~half
+    of ingest write txs); costs keyword search on log content (no current consumer uses it — all readers are meta
+    scans). Recommend: yes. (4) shipper BATCH 5->25 — fewer txs but longer write-lock hold under congestion; recommend:
+    leave at 5, pacing already added to deletes. Reply with picks e.g. "2+3 yes, rest no".'
+  status: open
+  at: 2026-12-06 19:58
+  from: devin
+  options:
+  - proceed
+  - hold
+  escalated_at: 2026-12-07 13:19
+review_kind: verify

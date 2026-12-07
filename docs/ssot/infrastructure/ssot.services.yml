@@ -276,19 +276,27 @@ tony-dell:
     note: Nginx listens on tony-omen:8083 and serves the raceman app plus yt-live media; the old dell listener is gone. PHP locations fastcgi_pass to the dell backend at 100.68.142.13:9001 (repointed from dead 127.0.0.1:9001 on 2026-11-25 — see card raceman-php-placement-decision).
   weaviate:
     container: weaviate
-    image: docker.io/semitechnologies/weaviate:latest
+    host: idc02
+    image: docker.io/semitechnologies/weaviate:1.40.1
     runtime: rootless podman
     port: 8080
-    host_port: 0.0.0.0:8084
-    tailscale_serve: --bg --tcp 8084 127.0.0.1:8084
-    caddy_upstream: 100.68.142.13:8084
+    host_port: 100.123.163.11:8084
+    caddy_upstream: 100.123.163.11:8084
     data_volume: /home/tony/.config/containers/weaviate/data
     quadlet:
       container_unit: ~/.config/containers/systemd/weaviate.container
       service_unit: ~/.config/systemd/user/weaviate.service
-    depends_on: chaba-postgres-16
-    status: implemented (2026-08-17)
-    note: Migrated from tony-omen; data (~40MB) copied to tony-dell. Port 8084 was chosen to avoid the legacy chaba-funnel service on 8082 (chaba-funnel is now decommissioned). yomi-api WEAVIATE_URL updated to http://100.68.142.13:8084.
+    converge_playbook: ansible/playbooks/weaviate-converge.yml
+    status: implemented (2026-08-17); repointed tony-dell->idc02 2026-10-19 (OPS-0725); quadlet-codified 2026-12-06 (OPS-1892)
+    note: >-
+      Vector DB for YomiMessage + SSOTDocument + GeminiTest collections
+      (vectorizer=none — clients supply vectors). Binds tailnet IP only.
+      Consumers: weaviate-index job (omen daily 02:00, GPU embeddings ->
+      SSOTDocument), weaviate-search.service on omen (:3002, hybrid search
+      API, WEAVIATE_URL already -> idc02), Caddy /api/weaviate/* ->
+      100.123.163.11:8084. Was a hand-written podman-run unit until
+      OPS-1892 — now ansible/files/idc02/containers/weaviate.container via
+      weaviate-converge.yml. Image pinned 1.40.1 (was :latest).
   mcp-debug-cors:
     service: mcp-debug-cors.service
     host: tony_dell
@@ -1063,17 +1071,17 @@ mn01:
     note: "Backend is /home/tony/CascadeProjects/ada-voice/pwa_server.py, ADA_INSTANCE_ID=kk. FIRST per-instance lane: own admin key + own issued-keys file (ada-ha-kk-keys.json) — the model ssot.home-assistant.instances.yml secrets: blocks now generalize to all lanes; store dir convention idc03:~/.config/secrets/kk-ha/. Gemini: own paid key kaewta-paid.env (gemini-ada-kk) under `gemini-tier paid`; REST side-calls via LITELLM_KEY_KK virtual key."
   ada-dev:
     service: ada-dev.service
-    host: idc03
+    host: tony-omen
     port: 8005
-    host_port: 127.0.0.1:8005
+    host_port: 100.75.102.88:8005
     purpose: Ada dev/lab instance — isolated lane for scenarios, benches, dispatch experiments
-    status: active (created 2026-09-28)
+    status: active (created 2026-09-28; migrated idc03 -> tony-omen 2026-11-18 SYS-0151; idc03 twin stop+disabled 2026-11-27 OPS-1511 swap reclaim — do NOT re-enable on idc03)
     env_file: "~/.config/secrets/ada-dev.env"
     domain: dev
     upstream_ha: none — all HOME_ASSISTANT_* vars removed; HA/camera/actuation tools excluded
     excluded_tools: "get_habit_status, report_habit_observation, control_entity, control_cover, press_button, control_media_player, tv_action, gev_command, cctv_snapshot, cctv_wall, ada_camera_snapshot, get_home_state, list_home_devices, search_home_devices, ada_ha_* (full set)"
     banks: "dev-scratch (ada-ha-bank-dev-scratch) per ssot.apps.ada-memory-banks.yml — the sole write target for dev/staging instances; prod banks mount read-only via instances_readonly once ada-voice supports it (card ada-memory-dev-lane-runtime). Live registry also carried hand-added dev-lab/dev-bench/dev-dispatch (ada-dev-*) — drift vs SSOT, dropped on next render; collections stay in MDDB."
-    note: "ADA_INSTANCE_ID=dev; shares the ada-ha-tony ADA_API_KEY; exclusion strips tool declarations (model can't see them) — /api/tools still lists all server-side. Live-verified 2026-09-28: asked to write tony-projects, it correctly answered 'available banks are dev bench, dev dispatch, dev lab'. First scenario run: memory_confirm_gate ws://127.0.0.1:8005/ws."
+    note: "ADA_INSTANCE_ID=dev; shares the ada-ha-tony ADA_API_KEY; exclusion strips tool declarations (model can't see them) — /api/tools still lists all server-side. Live-verified 2026-09-28: asked to write tony-projects, it correctly answered 'available banks are dev bench, dev dispatch, dev lab'. First scenario run: memory_confirm_gate ws://127.0.0.1:8005/ws. On tony-omen the unit binds the tailnet IP only (uvicorn --host 100.75.102.88) — reach it as http://100.75.102.88:8005, loopback refuses; no tailscale-serve mount exists for the lane."
   google-home-mcp:
     service: google-home-mcp.service
     host: mn01

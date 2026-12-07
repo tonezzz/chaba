@@ -1,0 +1,160 @@
+id: nesttools-parity-bench
+title: NestTools parity benchmark — equal-access scorecard across agent lanes
+column: done
+updated: 2026-12-07 15:27
+brief: 'Measure whether every agent lane (ada-voice/ada-dev, ada-ocb, devin, antigravity, devnest executors) can
+  reach every NestTools capability equally, and how much each lane actually uses. Tony 2026-12-06: ''all agents
+  access the tools equally, maximize use with each agent''s proprietary customization — evaluate/benchmark this
+  too.'''
+priority: high
+tags:
+- nesttools
+- benchmark
+- eval
+spec: 'Goal: a repeatable parity scorecard for the NestTools layer (ssot.tools.yml catalog of record; design docs/kb/agent-tool-federation.md).
+
+
+  METRICS (all three required — coverage alone is not parity):
+
+  1. coverage — % of ssot.tools.yml rows reachable per lane: declared surface (surfaces:/agents: fields) vs live
+  probe (mcp_list_tools / tool manifest / agy mcp list / opencode tool list).
+
+  2. parity — same canonical task executed per lane reaches the same backend with equivalent policy-gate behavior
+  (e.g. board.kanban read works identically via ada-voice ''kanban'' decl, ada-ocb bridge tool, devin board-api
+  HTTP, agy MCP).
+
+  3. utilization — tool-call census per lane from real logs (ada tool_runner call log, devin session logs, opencode
+  logs, agy session logs): which canonical tools each lane actually invokes, call counts, failure rate. This is
+  the ''maximize use'' baseline — unused rows are candidates for surface promotion or retirement.
+
+
+  FIXTURE SUITE: one small task per tool domain (board read, board write behind confirm gate, memory.search, mddb
+  search, ha read, ha write-gated, wiki read/write, report create, lesson upsert, inbox write, image/video render
+  read-only probes, device/ACL read). Each fixture declares: prompt, required canonical tool(s), expected backend,
+  gate expectation (read vs confirmed vs owner_only), pass verifier. Reuse evals/ conventions (evals/opencode-lane/,
+  evals/kk-mac-lane/, orch-bench fixture style).
+
+
+  LANE RUNNERS (headless where possible): ada-ocb via opencode run; devin via devin CLI/dispatch on a bench card;
+  antigravity via ''agy --print/--output-format stream-json'' (eval job docs/ssot/jobs/devnest/2026-10-26-antigravity-ide-eval-mn01.yml
+  has the auth/quota notes); ada-voice lanes are realtime voice — approximate via the tools.d manifest decl check
+  + a text-mode probe if one exists, else score declared-surface only and mark voice parity ''declared-not-probed''.
+
+
+  OUTPUT: reports/nesttools-parity/<date>.{json,md} — per-lane x per-domain matrix (covered/probed/pass/fail/unused),
+  token cost per lane, top gaps. Publish via board-api /publish to Reports:NestTools-Parity like the mcp-fleet node
+  (ssot.reports.yml entry). Cadence: on-demand + weekly timer candidate.
+
+
+  DONE WHEN: one full run produces the matrix artifact for all installed lanes, every uncovered row is either carded
+  or explicitly accepted, and the fixture suite is re-runnable via a single script/ansible entry point.'
+ref: BEN-1894
+comms:
+- at: 2026-12-06 15:50
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 15:50
+  from: chaba
+  text: classified as paid_frontier (kw:benchmark conf 1.00)
+- at: 2026-12-06 15:50
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 15:50
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.16 > 0.7)'
+- at: 2026-12-06 15:50
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.14 > 1.5)'
+- at: 2026-12-06 15:50
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-06 15:50
+  from: con01
+  text: claimed
+- at: 2026-12-06 15:52
+  from: devin
+  text: dispatch started (con01 worktree). Exploring ssot.tools.yml + agent-tool-federation design before building
+    the parity scorecard.
+- at: 2026-12-06 15:53
+  from: chaba
+  text: started devin-task-20261206-155215-goal-a-repeatable-parity-score on con01 (dispatch)
+- at: 2026-12-06 15:53
+  from: chaba
+  text: 'primer injected 8 lesson(s): "The render_job writer" is NOT in chaba — writers are ada-voice tools; chaba
+    onl; ops-remote-read artifact contract needs all 8 fields incl. failure_class; lane a; [ada-capability-verb-wiring]
+    primer injected 8 lesson(s): [board-api-wiki-read-s; The archived KNB-1029 artifact lives in evals/opencode-lane/reports/2026-11-07-s;
+    The card lives in the chaba kanban but the fix target was the ada-voice repo — c; timer-alert cards re-queue
+    the same stale spec (runner-agent '
+- at: 2026-12-06 16:20
+  from: devin
+  text: 'scorecard v2 fixes verified: guest probe now extracts CHABA_ALLOW+CHABA_DECLARATIONS (12 names), devin
+    surfaces.devin corrected to real mcp_config keys (13 rows), confirm_flow two-call gate proven live on wiki_extension,
+    render probe uses provider=local bogus-job handled-error. Running full scorecard now.'
+- at: 2026-12-06 16:46
+  from: nesttools-parity
+  text: 'pub report: NestTools parity scorecard 2026-12-06 — NestTools parity scorecard — 2026-12-06
+
+
+    Card <code>nesttools-parity-bench</code> · catalog rows: ''''''118'''''' · utilization window: 14d · generated
+    by <code>scrip [evt-a6726e0e770d5125]'
+- at: 2026-12-06 16:46
+  from: devin
+  text: 'DONE — repeatable scorecard landed. Runner scripts/nesttools/parity-scorecard.py (coverage+parity+utilization+publish),
+    13 fixtures in evals/nesttools-parity/, ssot.reports.yml nesttools-parity node. First run: ada-voice 90.1%,
+    guest 100%, ocb 92.9%, devin 95.7% raw/100% effective; parity ada-voice 11p/1f (memory.search = real MDDB timeout),
+    devin 12p, ocb 5p. ada-dev dead since 11-27 (env, not defect). Published Reports:NestTools-Parity (evt-a6726e0e770d5125).
+    Carded: nesttools-parity-registry-'
+- at: 2026-12-06 16:49
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-155215-goal-a-repeatable-parity-score no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 16:50
+  from: chaba
+  text: 'merge-sweep: merged 466248ea (dispatch/20261206-155215-goal-a-repeatable-parity-score from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-155215-goal-a-repeatable-parity-score.md)
+    — auto-closed'
+- at: 2026-12-06 16:50
+  from: local
+  text: 'pub milestone: card verified: nesttools-parity-bench on idc03 — merged 466248ea (dispatch/20261206-155215-goal-a-repeatable-parity-score
+    from con01) -> origin/master — verified — auto- — merged 466248ea (dispatch/20261206-155215-goal-a-repeatable-parity-score
+    from con01) -> origin/master — verified — auto-closed [evt-9f934add8ee12cc1]'
+- at: 2026-12-06 16:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-155215-goal-a-repeatable-parity-score,
+    branch dispatch/20261206-155215-goal-a-repeatable-parity-score on con01'
+- at: 2026-12-06 16:51
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 16:51
+  from: chaba
+  text: banked 151 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 17:22
+  from: devin
+  text: 'Weekly cadence closed: ssot.jobs.yml now declares nesttools-parity-scorecard on idc03 (Mon 05:30 ICT, run
+    + publish -> Reports:NestTools-Parity), commit 4c55bbb3b3b. Declare-only per convention — unit installs via
+    render-jobs.py --host idc03 --install after review. First scheduled run needs a verify pass (ssh reach + remote
+    secrets reads from idc03).'
+- at: 2026-12-07 15:27
+  from: nesttools-parity
+  text: 'pub report: NestTools parity scorecard 2026-12-07 — NestTools parity scorecard — 2026-12-07
+
+
+    Card <code>nesttools-parity-bench</code> · catalog rows: ''''''130'''''' · utilization window: 14d · generated
+    by <code>scrip [evt-27118f2fcc6158fc]'
+action:
+  type: dispatch
+  status: done
+  lane: paid_frontier
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 16:49
+  verified: true
+claim:
+  since: 2026-12-06 15:50
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 16:50
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-155215-goal-a-repeatable-parity-score.md

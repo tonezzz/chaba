@@ -79,8 +79,31 @@ miss — do not bundle.
 date +%FT%T > ~/.local/share/devin/session-audit-marker
 ```
 
+### 8. Coverage metric (AUD-2023)
+
+Capture-discipline must be measurable, not anecdotal — and
+`devin-cli-summaries-prune` deletes local summaries gated on this
+marker, so coverage drift directly affects what can be safely pruned.
+
+Count and report three numbers for the window:
+
+- `sessions_in_window` — summaries with mtime > previous marker
+- `sessions_audited` — of those, how many you actually read/extracted
+  an artifact ledger from (should equal sessions_in_window; anything
+  less is itself a finding)
+- `sessions_with_capture_evidence` — sessions whose summary shows a
+  durable sink (lesson/card/ssot.focus/focus-inbox/commit reference);
+  a cheap heuristic is grepping each summary for
+  `lesson|card|ssot|focus-inbox|commit`
+
+Emit the triple into the audit CMS report body (and the user reply).
+If `sessions_with_capture_evidence / sessions_audited` drops below
+~50% over consecutive audits, file a card — the finish-and-close
+capture sweep is being skipped at scale.
+
 ## Output
 
 Report: sessions audited, artifacts verified, misses found (with card IDs
-filed), sessions that checked out clean. No misses = say so explicitly —
-silent-clean is a valid finding.
+filed), sessions that checked out clean, and the coverage triple
+(`in_window / audited / with_capture_evidence`). No misses = say so
+explicitly — silent-clean is a valid finding.

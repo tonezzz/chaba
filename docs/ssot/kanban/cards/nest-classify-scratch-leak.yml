@@ -1,0 +1,41 @@
+id: nest-classify-scratch-leak
+title: classify.py leaks ~13G scratch dir per timed-out/failed album
+column: done
+updated: 2026-12-06 19:39
+priority: high
+spec: 'Found 2026-12-06 during SYS-1857 disk cleanup: takeout-nest classify.py uses tempfile.mkdtemp(prefix=cls-,
+  dir=workdir); shutil.rmtree(work, ignore_errors=True) at ~line 266 only runs on success path. Timed-out/interrupted
+  jobs leak the full album extraction (~13G each). cls-Archive leaked 4 stale dirs (~52G) before Tony approved deletion;
+  cls-u5ob_odu also running past its 21600s timeout. Fix: wrap work lifecycle in try/finally or atexit so scratch
+  is removed on timeout/exception; optionally add a scratch-dir GC (delete cls-* dirs not owned by a live PID).
+  File: tools/classify.py in takeout-nest repo / served checkout.'
+ref: OPS-1905
+comms:
+- at: 2026-12-06 16:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 17:37
+  from: devin
+  text: 'idc02 disk hit 98% (6.1G free) 2026-12-06 ~19:00 — .cache/nest-worker=72G, dominated by leaked scratch-cls-*
+    dirs (scratch-cls-Archive=13G etc). Emergency-swept 45 scratch dirs older than 24h = freed 13G (now 94%/19G
+    free). ACTIVE job exempted: scratch-cls-Photos_from_2025 (59G, classify.py x4 running — the current album, left
+    untouched). Confirms leak is ongoing: every timed-out/failed album leaves its scratch dir. TTL/auto-clean still
+    needed per this card + nest-worker-cache-ttl-policy.'
+- at: 2026-12-06 17:54
+  from: devin
+  text: 'FIXED 2026-12-06 ~19:30 — correction to the card diagnosis: canonical gdrive:takeout-nest/tools/classify.py
+    ALREADY had try/finally+rmtree (inner cls-* mkdtemp was cleaned). Real leak: pack timeouts send SIGTERM which
+    kills python WITHOUT running finally -> inner cls-* (full ~13G album extraction) leaks inside scratch-cls-<album>/.
+    Fix deployed to canonical: SIGTERM/SIGINT -> SystemExit(128+sig) handler so finally executes on timeout. Verified:
+    py_compile OK, rclone copyto to gdrive:takeout-nest'
+- at: 2026-12-06 19:38
+  from: devin
+  text: closed by devin
+- at: 2026-12-06 19:39
+  from: devin
+  text: 'Verified+closed 2026-12-06 ~20:00: canonical gdrive:takeout-nest/tools/classify.py carries the fix (_sigterm
+    handler L22-31, SIGTERM/SIGINT->SystemExit so try/finally rmtree runs). CAVEAT: 4 in-flight jobs run PRE-FIX
+    copies bundled 11:59 (cls-Archive con01+omen, cls-Photos_from_2025 idc02, cls-Photos_from_2026 dell) — they
+    will leak ~13G each on timeout; nest-worker-gc 24h TTL reclaims automatically. Next pack build pulls fixed tools.'
+action:
+  status: done

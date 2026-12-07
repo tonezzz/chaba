@@ -390,6 +390,27 @@ def timer_problems(jid: str) -> tuple[list[str], dict]:
     info["timer_active"] = ac or f"rc={rc}"
     if ac in ("inactive", "failed") or (rc != 0 and not ac):
         probs.append(f"timer-inactive:{ac or 'unknown'}")
+    elif ac == "active":
+        # active-but-elapsed passes is-active yet never fires again —
+        # the 2026-12-06 idc02 opencode-models-verify wedge sat
+        # 'active (elapsed)' with Trigger: n/a for 30h while the unit
+        # logged 'Cannot add dependency job, bad unit file setting'.
+        # Unset elapses render as realtime='' + monotonic='infinity'
+        # (same signature as a nonexistent unit) — a declared recurring
+        # job must carry a next elapse on at least one clock.
+        _rc2, props = systemctl_user(
+            "show", f"{jid}.timer",
+            "-p", "NextElapseUSecRealtime", "-p", "NextElapseUSecMonotonic")
+        kv = dict(l.split("=", 1) for l in props.splitlines()
+                  if "=" in l)
+        rt = (kv.get("NextElapseUSecRealtime") or "").strip()
+        mt = (kv.get("NextElapseUSecMonotonic") or "").strip()
+        rt_ok = rt not in ("", "0")
+        mt_ok = mt not in ("", "0", "infinity")
+        info["timer_next_elapse"] = rt if rt_ok else (
+            mt if mt_ok else "none")
+        if not (rt_ok or mt_ok):
+            probs.append("timer-no-next-elapse")
     return probs, info
 
 

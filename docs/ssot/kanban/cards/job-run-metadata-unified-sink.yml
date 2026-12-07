@@ -1,0 +1,45 @@
+id: job-run-metadata-unified-sink
+title: 'job-run-metadata: unified run-metadata emit -> MDDB job-runs + tracked jsonl (collect/consolidate/distill/inject)'
+column: backlog
+updated: 2026-12-06 16:36
+brief: 'Tony 2026-12-06: ansible-assisted assessment of metadata flow — no run-metadata schema exists; each job
+  emits its own shape across 6 sinks.'
+priority: medium
+tags:
+- observability
+- metadata
+- mddb
+- ssot.jobs
+- architecture
+spec: 'PROBLEM: run metadata is fragmented — journals (rotating), reports/*.json (gitignored host-local), ssot.jobs.yml
+  note: fields (bloat), card comms, MDDB banks, focus-inbox. No uniform schema -> cross-job analytics is grep-and-pray;
+  stats.jsonl series aren''t durable/fleet-visible; journal root-causes die on rotation.
+
+
+  DESIGN: standard emit contract for every ssot.jobs.yml job.
+
+  1) SCHEMA: {job_id, host, ts_start, ts_end, duration_s, rc, unit_result, key_metrics{}} appended as JSONL to a
+  TRACKED reports/job-runs.jsonl (committed via existing sync paths, not gitignored) AND mirrored to MDDB collection
+  ''job-runs'' on :11023. Implement as scripts/ops/job-emit.py + systemd ExecStopPost hook pattern declared in render-jobs.py
+  output (zero per-job code for simple jobs).
+
+  2) CONSOLIDATE: one collector (extend fleet-jobs-report.py) reads MDDB job-runs instead of parsing 6 sink types.
+
+  3) DISTILL: duration_s/rc trends -> auto-card on regression (job slowing 2x baseline, rc!=0 streak). Feeds digest
+  + timer-alert cards with real metrics.
+
+  4) INJECT: agents query job-runs for health instead of SSH probes; render-jobs could read last-run state for skip-if-fresh
+  scheduling.
+
+  5) ANSIBLE: role/files declare the emit wrapper; ssot.jobs.yml gains optional ''emit_metrics: [...]'' key listing
+  metric names the wrapper extracts.
+
+
+  Phases: (a) schema+job-emit.py+pilot on 3 jobs (mddb-growth-check, timer-catalog-audit, converge-check), (b) render-jobs
+  ExecStopPost wiring + fleet rollout, (c) MDDB mirror + fleet-jobs-report consolidation + regression alerts. Backward
+  compatible — jobs without emit_metrics emit rc/duration only.'
+ref: MEM-1903
+comms:
+- at: 2026-12-06 16:36
+  from: devin
+  text: card captured via board-api

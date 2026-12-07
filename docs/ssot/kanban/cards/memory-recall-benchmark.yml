@@ -1,7 +1,7 @@
 id: memory-recall-benchmark
 title: Memory recall efficiency benchmark (layered + distilled)
 column: backlog
-updated: 2026-12-06 10:58
+updated: 2026-12-06 16:03
 brief: 'Evidence harness for recall efficiency across Chaba L0-L3 + distilled notes: golden Q->pointer set, per-layer
   ablations, token/latency/stale metrics, weekly rollup feeding the repeat-asks register.'
 priority: medium
@@ -42,3 +42,41 @@ comms:
     L0+L1+L2+D = 0.611.
 
     - Capture loop closed: capture-event.py now mirrors handoff refs into the recall ledger'
+- at: 2026-12-06 12:07
+  from: devin
+  text: 'Improvement ideas ranked by evidence (2026-12-06), one already validated:
+
+    1. [DONE, measured] Chunk-level L2 ranking: hit 0.222 -> 0.278, union 0.667, payload 50k -> 33k (commit pushed).
+
+    2. Golden set scale-up: 18 cases is +/-11% noise; add multi-ref answers and no-answer cases to measure false-confident
+    rate before tuning thresholds.
+
+    3. L0 budget reallocation: per-section citation is now instrumented - allocate section budgets by measured citation,
+    prune never-cited sections (many render 0 char'
+- at: 2026-12-06 13:20
+  from: devin
+  text: 'Held-out tuning done 2026-12-06: 12/6 split (6 domain-stratified heldout cases). Grid k1 x b: flat surface,
+    best 0.333 on tune vs 0.25 for the defaults (a 1-case difference, noise), heldout 0.333 either way. Decision:
+    keep standard defaults k1=1.2 b=0.75 and spend effort on retrieval structure, not parameters. Router arm (L0,
+    L2 only on miss): 0.583 tune / 0.5 heldout; cost 44k chars/case whole-file vs 20.9k with snippet payload ->
+    L2 cost is a snippet-size problem, so return matched chunks, not'
+- at: 2026-12-06 15:19
+  from: devin
+  text: 'Progress 2026-12-06 (round 3):
+
+    - L0 budget reallocated by measured truncation: project soft 1500 -> 3000 recovered the write-path split + unified
+    mutation door lines (diff-verified); devin L0 5233 -> 6832 chars, well under the 12000 soft cap. Remaining 4
+    dropped lines noted (publication layer, exec-checkout sync at 4500).
+
+    - inject events now carry per-section truncated counts, so future budget decisions use data.
+
+    - Golden set 18 -> 22 verified cases.
+
+    - v7 ablation on 22 cases: L0=0.409, L1=0.227'
+- at: 2026-12-06 16:03
+  from: devin
+  text: 'Fleet-wide ledger aggregation DONE 2026-12-06: new ansible/playbooks/recall-ledger-aggregate.yml fetches
+    each session_capture host ledger read-only into ~/.local/share/chaba/recall/fleet/ and scripts/chaba/recall-fleet-rollup.py
+    merges (dedupe by event_id) into fleet-metrics.{md,json}. Verified live: 39 events (tony-dell 30, tony-omen
+    6, idc03 3). Weekly job recall-ledger-aggregate (tony-dell, Sun 11:00). First cost-share read: sessions 26.5%,
+    project 17.5%, home 16.4% of all injected L0 chars -'

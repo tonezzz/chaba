@@ -1,0 +1,72 @@
+---
+title: "SRCH-023 vector-index checkpoints (.ann) — fleet verification"
+subtitle: >-
+  2026-12-06 post-rollout check of v2.19.14-mem1904: checkpoints confirmed
+  working on idc02 embed (write + read proven); idc03 leader/cms/ops and
+  con01 follower structurally cannot have them — MDDB_VECTOR_ALGORITHMS=
+  flat,quantized leaves zero Persistable searchers, so annStamp()==0 and
+  the writer removes/skips every collection. Not a fork bug: upstream
+  Persistable covers hnsw/ivf/pq/opq/sq/sq4 only; flat and the quantized
+  store are "their vectors" by design.
+icon: database-check
+date: 2026-12-06
+card: verify-mddb-2-19-14-vector-index-disk-ch-b90655
+ref: MEM-1918
+status: done
+owner: devin
+
+summary: |
+  Card spec guessed the checkpoint path as /app/data/.ann — the real path
+  is <db>.ann, i.e. /app/data/mddb.db.ann/ (single-file layout) or
+  <collection>.db.ann inside /app/data/mddb.db.d/ (per-collection layout).
+
+  Evidence collected ~19:41-19:55 +07, after the mem1904 rollout restarts
+  (idc03 cms 19:33:50, ops 19:37:00, leader 19:40:18; idc02 embed ~19:36;
+  con01 follower ~19:32 — all SIGTERM->SIGKILL unclean except where noted):
+
+  - idc02 mddb-embed :11028 (NO MDDB_VECTOR_ALGORITHMS -> all indexes):
+    /app/data/mddb.db.ann/ populated — 22 files, 116.9MB, per-collection
+    .ann (largest ada-ha-bank-devin-handoff ~12MB, one .tmp leftover from
+    the SIGKILLed previous run). Boot at ~19:36 logged "vector indexes
+    read from their checkpoint" for ~20 collections at 51-282ms each —
+    the SRCH-023 payoff, live. Exceptions self-healed: ada-cms-pages
+    partial (checkpoint lacked pq/opq sections -> rebuilt those),
+    ada-ha-bank-devin-tony rebuilt (no checkpoint), devin-handoff .tmp
+    orphan. Index load still running at check time (24%, ETA ~27min —
+    devin-tony is ~162k of 214k vectors).
+  - idc03 mddb :11023 leader (flat,quantized): zero .ann artifacts ~25min
+    after "vector index loaded" (266,870 docs / 65 collections in ~40s).
+    Code path explains it: persistables() is empty -> annStamp()==0 ->
+    checkpointCollection takes the forget+remove branch. /v1/vector-stats
+    indexPersistence.enabled=true — the feature is on, there is simply
+    nothing persistable to write.
+  - idc03 mddb-cms :11027, mddb-ops :11026, con01 mddb-follower : same
+    flat,quantized env -> same structural no-op. cms index load this boot
+    was ~10s (17.7k docs) — the earlier ~35-45min figure was embedding
+    catch-up, not index build, so no restart-test was run (it could not
+    demonstrate checkpoint benefit anyway).
+
+  Write path (mddb-fork services/mddbd/vector_persist_checkpoint.go on
+  fix/content-md-alias-mem1904): startCheckpoints() after first vector
+  load; runCheckpoints ticks every 2s; a collection is due when its
+  indexes changed and either 300s (MDDB_VECTOR_INDEX_CHECKPOINT_INTERVAL_SEC)
+  passed or 50000 vector writes landed (MDDB_VECTOR_INDEX_CHECKPOINT_
+  CHANGES) with >=10s spacing and <=5% duty cycle; collections still in
+  the GO-047 trainer queue are skipped until trained or shutdown;
+  stopCheckpoints() on clean shutdown flushes all changed collections.
+  Unclean stop (SIGKILL after 10s StopTimeout — seen on leader/cms this
+  rollout) skips the flush but periodic writes still cover it.
+
+findings:
+  - "Checkpoint presence confirmed on 1 of 5 prod banks (idc02 embed). The other four run MDDB_VECTOR_ALGORITHMS=flat,quantized — by upstream design neither index is Persistable, so SRCH-023 yields them nothing. Coverage gap carded (see card ref)."
+  - "Card spec path correction: checkpoints live at /app/data/mddb.db.ann/, not /app/data/.ann."
+  - "Leader unclean stop at 19:40 triggered full snapshot resync on con01 follower (eval-predicted behaviour); con01 was still catching up at check time."
+  - "idc02 embed checkpoint reads were ~50-282ms/collection vs rebuild; three collections lacked usable checkpoints and rebuilt — checkpoint freshness depends on the periodic writer having run since last change."
+
+verification: |
+  podman exec <ctr> ls /app/data/mddb.db.ann/ on idc02 (22 files, 116.9MB)
+  journalctl --user -u mddb-embed.service | grep "read from their checkpoint"
+  podman inspect <ctr> env | grep MDDB_VECTOR_ALGORITHMS (flat,quantized on
+  idc03 x3 + con01; unset on idc02 embed)
+  curl :11023/v1/vector-stats -> indexPersistence.enabled=true,
+  indexTraining absent (training complete), collections stats pending.

@@ -168,6 +168,14 @@ Endpoints (after prefix strip):
                     scripts/wp-boards/ensure-agent-users.py) — agents
                     never hold WP creds; the comment posts with
                     status=approve so it skips the hold queue.
+  POST /wp       {op, ...} — the wp-boards content door (card
+                    nesttools-door-wp-cms-writes): get|list|tags reads
+                    and create|upsert|update|upload_media writes over
+                    the agent-writable post types (posts/pages/place/
+                    trip/expense/contact/reminder/asset). Agents never
+                    hold WP creds — wp-boards.env stays on this host.
+                    status defaults private on create; upsert keys on
+                    slug; tags/person resolve server-side.
   POST /publish  {canonical PublicationEvent} — provider-neutral
                   publication door (card devnest-publication-adapter-layer,
                   scripts/board/publication.py): one event fans out to
@@ -264,6 +272,7 @@ import hashlib
 import hmac
 import http.client
 import json
+import mimetypes
 import os
 import queue
 import re
@@ -292,6 +301,8 @@ import board_notify as bn
 import host_status as hs
 import publication as pub
 import opencode_command as opc
+import board_views as bv
+import verify_contract as vc
 
 # libyaml: same emit/parse semantics as the pure-Python safe pair,
 # ~10-20x faster — a pure-Python round-trip on fat cards measured
@@ -1623,11 +1634,16 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
     # the card for a manual staging edit. Runs for classified AND
     # author-pinned lanes; skipped when an executor is declared (that
     # is the author's own contract — executor=opencode cards stage
-    # their own envelopes) and whenever the plan can't derive a valid
-    # envelope (the card keeps the staged-envelope/executor=devin hold).
+    # their own envelopes).
+    # When no valid envelope can be staged, lane_envelope_fallback
+    # pins executor=devin (queue-lane-envelope-devin-fallback) instead
+    # of leaving the card held at claim forever — but only when the
+    # card carries no other lane evidence (exotic agent_profile,
+    # opencode-namespace model pin, author-staged envelope).
     if a.get("type") == "dispatch" and not a.get("executor") \
             and not a.get("lane_envelope"):
-        plan = dr.lane_envelope_plan(card, str(a.get("lane") or ""), REPO)
+        lane = str(a.get("lane") or "")
+        plan = dr.lane_envelope_plan(card, lane, REPO)
         if plan:
             a.update(plan["action"])
             comms_add(card, "chaba",
@@ -1637,6 +1653,14 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
                       f"stage={plan['envelope'].get('stage')} "
                       f"host={plan['action']['target_host']} "
                       "executor=opencode)")
+        else:
+            fb_fn = getattr(dr, "lane_envelope_fallback", None)
+            fb = fb_fn(card, lane, REPO) if fb_fn else None
+            if fb:
+                a["executor"] = fb["executor"]
+                comms_add(card, "chaba",
+                          f"lane_envelope not staged ({fb['reason']}) — "
+                          f"fell back to executor={fb['executor']}")
     return None
 
 
@@ -1757,6 +1781,103 @@ def do_action(card: dict, verb: str, frm: str) -> str:
             comms_add(card, "chaba", reason)
         return "back to backlog"
     raise ValueError(f"unknown verb {verb}")
+
+
+def do_verify_close(card: dict, body: dict, frm: str) -> str:
+    """POST /verify-close — verify-closeout.py's result door
+    (OPS-1893 / goal-driven-auto-closeout-pipeline).
+
+    The runner executes the card's structured verify: checks from the
+    exec checkout post-repo-sync and posts {results:[{id, ok, evidence,
+    at}]}. This handler re-checks vc.close_gate() UNDER the card flock —
+    lane / recoverability / review_kind / open-request gates can't be
+    raced between the runner's read and this write — then either closes
+    (all checks green) or holds in review naming the failing checks.
+    Never silent done: a verify fail always lands review + comms.
+    """
+    results = body.get("results")
+    if not isinstance(results, list) or not results:
+        raise ValueError("results must be a non-empty list of "
+                         "{id, ok, evidence, at}")
+    norm, seen = [], set()
+    for i, r in enumerate(results):
+        if not isinstance(r, dict) or not str(r.get("id") or "").strip():
+            raise ValueError(f"results[{i}] needs {{id, ok, evidence}}")
+        rid = str(r["id"]).strip()[:80]
+        if rid in seen:
+            raise ValueError(f"results[{i}]: duplicate check id {rid!r}")
+        seen.add(rid)
+        ok = r.get("ok")
+        if ok is not True and ok is not False and ok is not None:
+            raise ValueError(f"results[{i}].ok must be true|false|null")
+        norm.append({"id": rid, "ok": ok,
+                     "evidence": str(r.get("evidence") or "")[:300],
+                     "at": str(r.get("at") or now())[:40]})
+
+    block = vc.verify_block(card)
+    if block is None:
+        raise ValueError("card has no valid structured verify: block")
+    declared = {c["id"] for c in block["checks"]}
+    missing = declared - seen
+    if missing:
+        raise ValueError("results missing declared check(s): "
+                         + ", ".join(sorted(missing)))
+
+    a = _ensure_act(card)
+    stamp = a.get("verify_closeout")
+    if not isinstance(stamp, dict):
+        stamp = a["verify_closeout"] = {}
+    ok_close, why = vc.close_gate(card)
+    all_ok = all(r["ok"] is True for r in norm)
+
+    if not ok_close:
+        # gate fail — hold wherever the card is; one debounced comms per
+        # distinct reason so the board shows WHY a human is still needed
+        if stamp.get("gate_note") != why:
+            comms_add(card, frm,
+                      f"[verify] verify-closeout: held — {why}")
+            stamp["gate_note"] = why
+            stamp["gate_note_at"] = now()
+        return f"held — {why}"
+
+    if all_ok:
+        card["column"] = "done"
+        a["status"] = "done"
+        _ensure_claim(card).pop("session", None)
+        card["auto_close"] = {
+            "by": "verify-closeout", "at": now(),
+            "note": f"verify: {len(norm)}/{len(norm)} checks green — "
+                    "auto-closed post-merge",
+            "checks": [{"id": r["id"], "ok": True,
+                        "evidence": r["evidence"]} for r in norm]}
+        ev = "; ".join(f"{r['id']}: {r['evidence']}"
+                       for r in norm[:4])
+        comms_add(card, frm,
+                  f"[verify] verify-closeout: all {len(norm)} check(s) "
+                  f"green — auto-closed. evidence: {ev[:400]}")
+        stamp.pop("last_fail", None)
+        stamp.pop("gate_note", None)
+        stamp["last_pass_at"] = now()
+        return f"closed — verify: {len(norm)}/{len(norm)} checks green"
+
+    # verify fail — review, never silent done. Comms debounced by the
+    # failing-set signature so a steady failure doesn't re-post every
+    # sweep pass.
+    if card.get("column") not in ("review", "done"):
+        card["column"] = "review"
+    fails = [r for r in norm if r["ok"] is not True]
+    sig = vc.fail_signature(norm)
+    if stamp.get("last_fail") != sig:
+        lines = "; ".join(
+            f"{r['id']}: {r['evidence'] or 'failed'}" for r in fails[:5])
+        comms_add(card, frm,
+                  f"[verify] verify-closeout: FAILED — {lines[:500]}. "
+                  "Held in review — verify: never closes silently.")
+        stamp["last_fail"] = sig
+        stamp["last_fail_at"] = now()
+    stamp.pop("gate_note", None)
+    stamp["last_run_at"] = now()
+    return f"held in review — {len(fails)} check(s) failing"
 
 
 def do_move(card: dict, body: dict, frm: str = "tony") -> str:
@@ -3082,6 +3203,20 @@ def do_create(body: dict, frm: str) -> dict:
         spec = REPORT_SPAWN_TEMPLATE.format(slug=report, title=title)
     if spec:
         card["spec"] = spec[:12000]
+    verify = body.get("verify")
+    if verify is not None:
+        # verify: contract (OPS-1893): prose scalars pass through to the
+        # release-lifecycle gate unchanged; the structured block
+        # ({checks:[{id,check}], deploy_hosts}) is shape-validated here so
+        # a malformed contract fails at the door, not silently at
+        # verify-closeout time. Normalized form is stored.
+        vblk, verrs = vc.validate_verify(verify)
+        if verrs:
+            raise ValueError("verify: " + "; ".join(verrs))
+        if vblk is not None:
+            card["verify"] = vblk
+        elif isinstance(verify, str) and verify.strip():
+            card["verify"] = verify.strip()[:2000]
     if act is not None:
         card["action"] = {k: act[k] for k in ACTION_KEYS if k in act}
         card["action"]["type"] = str(card["action"]["type"])
@@ -3241,11 +3376,12 @@ def valid_lanes() -> set:
 def do_card_set(card: dict, body: dict, frm: str) -> str:
     """POST /card-set — the routing-field door (card
     board-api-card-lane-executor-edit): corrects action.lane,
-    action.executor and tags on an EXISTING card without hand-editing
-    YAML. Refused while the card is running or claimed; runs under the
-    request flock so it can't race a claim. Field-ownership rule:
-    workflow fields (column, requests, comms) are NOT admitted here —
-    producers must not use this door on them."""
+    action.executor, action.model and tags on an EXISTING card without
+    hand-editing YAML. Refused while the card is running or claimed;
+    runs under the request flock so it can't race a claim.
+    Field-ownership rule: workflow fields (column, requests, comms)
+    are NOT admitted here — producers must not use this door on
+    them."""
     # Routing fields live on dispatch actions only. A card with no
     # action block (or a non-dispatch one) must be armed via /card first
     # — _ensure_act would otherwise fabricate an action block here and
@@ -3267,10 +3403,11 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     if not isinstance(s, dict) or not s:
         raise ValueError("set must be a non-empty object "
                          "{lane?, executor?, tags?}")
-    bad = set(s) - {"lane", "executor", "tags"}
+    bad = set(s) - {"lane", "executor", "model", "tags"}
     if bad:
         raise ValueError(
-            f"set only admits lane|executor|tags (got {sorted(bad)}) — "
+            f"set only admits lane|executor|model|tags "
+            f"(got {sorted(bad)}) — "
             "workflow fields move via /action")
 
     # validate everything first — a rejected edit must not half-apply
@@ -3287,6 +3424,23 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         if ex and ex not in dr.EXECUTORS:
             raise ValueError(
                 f"action.executor must be one of {sorted(dr.EXECUTORS)}")
+    mn = None
+    if "model" in s:
+        mn = str(s["model"] or "").strip()
+        if mn and not dr.MODEL_ID_RE.match(mn):
+            raise ValueError(
+                "action.model must be a model id "
+                "([a-zA-Z0-9._/-], max 80)")
+        # namespace contract (devin-executor-model-routing): the pick
+        # must resolve for the executor this edit leaves on the card —
+        # a litellm/* id on a devin-bound claim dies 'Unknown model'
+        # inside the unit, so refuse it at the door instead.
+        eff_ex = ex if "executor" in s else str(a.get("executor") or "")
+        if mn and not dr.model_valid_for_executor(mn, eff_ex or "devin"):
+            raise ValueError(
+                f"model {mn!r} doesn't resolve for executor="
+                f"{eff_ex or 'devin'!r} — litellm/* ids need the "
+                "opencode executor; devin takes bare model ids")
     if "tags" in s:
         t = s["tags"]
         cur = card.get("tags")
@@ -3340,6 +3494,13 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         # classifier auto-route provenance (executor_source semantics
         # mirror lane_source above)
         a.pop("executor_source", None)
+    if "model" in s:
+        if mn:
+            a["model"] = mn
+            changed.append(f"model={mn}")
+        else:
+            a.pop("model", None)
+            changed.append("model cleared")
     if "tags" in s:
         card["tags"] = new_tags
         changed.append("tags")
@@ -3507,7 +3668,7 @@ WP_AGENT_IDENTITIES = {"devin", "ada", "chaba"}
 REMOTE_WRITE_PATHS = {"/lesson", "/job", "/report", "/publish",
                       "/wiki/extension", "/wiki/news-review",
                       "/wiki/news-diagnose", "/wiki/page",
-                      "/opencode-command", "/wp-comment"}
+                      "/opencode-command", "/wp-comment", "/wp"}
 WIKI_EXTENSION_ALLOWLIST = {
     "CategoryTree", "Mermaid", "MsUpload", "MultimediaViewer",
     "Cargo", "PageForms", "Lockdown",
@@ -4038,18 +4199,12 @@ def do_wiki_page(body: dict, frm: str) -> dict:
                        f"{title}"}
 
 
-def wp_api(route: str, data=None, method: str | None = None,
-           agent: str | None = None):
-    """WP REST call (index.php?rest_route= style — the Plesk vhost 404s
-    /wp-json). Creds live in wp-boards.env on the SERVICE host only;
-    callers of /lesson and /job never see them — that is the point of
-    the door. Tests monkeypatch this seam.
+def _wp_creds(agent: str | None = None) -> tuple[str, str]:
+    """(base_url, basic-auth token) for the wp-boards REST API.
 
-    `agent` (devin|ada|chaba) posts as that WP agent identity using its
-    per-identity app password from wp-agent-users.env (card
-    lesson-comments-dev-board) instead of the shared app user — the
-    comment->work loop-close reply carries a real author and skips the
-    hold queue."""
+    Creds live in wp-boards.env on the SERVICE host only; callers of
+    the /wp door never see them — that is the point of the door.
+    Tests monkeypatch wp_api/wp_api_media, not this."""
     try:
         if agent:
             ident = str(agent).strip().lower()
@@ -4073,6 +4228,18 @@ def wp_api(route: str, data=None, method: str | None = None,
             f"{user}:{pw}".encode()).decode()
     except (OSError, KeyError, ValueError) as e:
         raise UpstreamError(f"wp creds unavailable: {e}")
+    return base, tok
+
+
+def wp_api(route: str, data=None, method: str | None = None,
+           agent: str | None = None):
+    """WP REST call (index.php?rest_route= style — the Plesk vhost 404s
+    /wp-json). `agent` (devin|ada|chaba) posts as that WP agent identity
+    using its per-identity app password from wp-agent-users.env (card
+    lesson-comments-dev-board) instead of the shared app user — the
+    comment->work loop-close reply carries a real author and skips the
+    hold queue. Tests monkeypatch this seam."""
+    base, tok = _wp_creds(agent)
     u = (f"{base}/index.php?rest_route="
          f"{urllib.parse.quote(route, safe='/&=')}")
     body = json.dumps(data).encode() if data is not None else None
@@ -4167,6 +4334,21 @@ def _th_cache_put(h: str, th: str) -> None:
             pass
 
 
+# $0-only Thai-translation model chain (2026-12-07): gemini free-tier
+# quotas are per-model per-project, so a single-model pin dies whenever
+# that bucket caps. Every leg below is free-tier or local — the scoped
+# mddb key has no paid-model access by design (KNB-1076).
+# or-free-nemotron-35 was dropped 2026-12-07: a reasoning model that
+# burned ~4k tokens and answered "Hello world" in 22s — it can never
+# fit the 12s budget on real content. Local ollama legs are gated to
+# short content (_TH_LOCAL_MAX): measured on a loaded tony-dell they
+# exceed 45s even on ~300-char prompts, so on lesson-length HTML they
+# only burn the synchronous write-path budget and return "".
+_TH_MODELS = ["gemini-3.5-flash-lite-free", "gemini-3.5-flash-free",
+              "gemini-3.1-pro-free", "ollama-qwen7b", "ollama-llama3.2"]
+_TH_LOCAL_MAX = 1500  # chars; ollama legs skip longer content
+
+
 def _gemini_thai(html_text: str) -> str:
     """Free-only LiteLLM translation; failure degrades to English-only."""
     global _gemini_mod
@@ -4189,18 +4371,26 @@ def _gemini_thai(html_text: str) -> str:
     cached = _th_cache_get().get(h)
     if cached:
         return cached
+    prompt = ("Translate the following HTML lesson to natural Thai. "
+              "Keep HTML tags, code, URLs, and proper names verbatim. "
+              "Output ONLY the translated HTML.\n\n" + html_text)
+    base = os.environ.get(
+        "BOARD_API_LITELLM_URL", "http://100.102.134.91:4000")
     try:
         # Do not fall through to a paid provider when the free tier is capped.
-        th = _gemini_mod.generate(
-            "Translate the following HTML lesson to natural Thai. "
-            "Keep HTML tags, code, URLs, and proper names verbatim. "
-            "Output ONLY the translated HTML.\n\n" + html_text,
-            "gemini-3.5-flash-lite-free", key=key,
-            base_url_override=os.environ.get(
-                "BOARD_API_LITELLM_URL", "http://100.102.134.91:4000"),
-            timeout=12, max_attempts=1, label="board-api-lesson-th",
-            tags="service=board-api,job=lesson-translation,route=free-only")
-        th = (th or "").strip()
+        th = ""
+        for model in _TH_MODELS:
+            if (model.startswith("ollama-")
+                    and len(html_text) > _TH_LOCAL_MAX):
+                continue
+            th = (_gemini_mod.generate(
+                prompt, model, key=key, base_url_override=base,
+                timeout=12, max_attempts=1,
+                label=f"board-api-lesson-th:{model}",
+                tags="service=board-api,job=lesson-translation,"
+                     "route=free-only") or "").strip()
+            if th:
+                break
         if th:
             _th_cache_put(h, th)
         return th
@@ -4739,6 +4929,36 @@ def _lesson_mddb_delete(slug: str):
                 "key": slug}
     except Exception as e:
         return {"status": "failed", "reason": str(e)[:300]}
+
+
+def _lesson_publish_mirror(ev: dict, env: dict) -> dict:
+    """chaba-lessons mirror for kind=lesson events delivered through the
+    /publish wiki-education sink (WikiLessonSink.on_delivered). do_lesson
+    dual-writes already; this closes the gap for callers that publish
+    straight to Education: — wiki-lesson-migrate --apply and explicit
+    sinks=["wiki-education"] — which previously landed wiki pages with
+    NO mirror doc (card lessons-mddb-mirror-thin). ev is the sink's
+    post-merge event, so preserved meta rides along on sparse re-files.
+    The slug formula matches do_lesson/_lesson_from_wiki_page so the
+    doc upserts the same key the door would."""
+    meta = dict(ev.get("meta") or {})
+    topic = str(meta.get("topic") or ev.get("title") or "").strip()
+    if not topic:
+        raise ValueError("lesson mirror needs meta.topic or title")
+    slug = "lesson-" + hashlib.md5(
+        topic.lower().encode()).hexdigest()[:12]
+    wiki_title = str(meta.get("wiki_title") or "").strip() or \
+        pub.lesson_wiki_title(topic)
+    fmt = str(meta.get("format") or "html").strip().lower()
+    if fmt not in ("html", "wikitext"):
+        fmt = "html"
+    return _lesson_mddb_write(
+        slug, topic, str(meta.get("level") or "intro"),
+        str(meta.get("lesson_source") or meta.get("source")
+            or ev.get("source") or "chat"),
+        ev.get("body") or "", meta,
+        wiki_title=wiki_title,
+        url=_wiki_page_url(env, wiki_title), store="wiki", fmt=fmt)
 
 
 def _lesson_wiki_write(topic: str, level: str, source: str,
@@ -5692,7 +5912,9 @@ def _pub_sinks(frm: str) -> dict:
                 template=wiki_env.get("WIKI_EDUCATION_TEMPLATE",
                                        "แม่แบบ:Education"),
                 namespace_prefix=wiki_env.get("WIKI_EDUCATION_PREFIX",
-                                              "Education:"))
+                                              "Education:"),
+                on_delivered=lambda ev: _lesson_publish_mirror(
+                    ev, wiki_env))
             sinks["wiki-reports"] = pub.WikiReportSink(
                 wiki_api, wiki_env["WIKI_USER"], wiki_env["WIKI_PASSWORD"],
                 template=wiki_env.get("WIKI_REPORT_TEMPLATE",
@@ -5748,6 +5970,504 @@ def do_wp_comment(body: dict, frm: str) -> dict:
             "link": r.get("link") if isinstance(r, dict) else None}
 
 
+# --- /wp — the wp-boards content door (card nesttools-door-wp-cms-writes)
+# Every agent-facing WP read/write goes through here so lanes (ada-voice
+# tools.d writers, cms_publish_page/cms_edit, trip-calendar.py) never
+# hold wp-boards.env — the same rule /lesson set for the lesson CPT,
+# generalized to the member CMS surface. Post types are allowlisted to
+# the agent-writable set; types with dedicated doors (lesson, nest_job,
+# report, news, activity, ops_error, render_job, score, repeat_ask,
+# xlate, bench, cam, ops-event) are refused — those writers stay on
+# their own doors. Policy tiers (confirmed/owner_only) remain lane-side
+# per the write-door audit's identity contract; the door enforces
+# transport identity + payload shape.
+
+WP_POST_TYPES = {"posts", "pages", "place", "trip",
+                 "expense", "contact", "reminder", "asset"}
+WP_TYPE_ALIASES = {"post": "posts", "page": "pages"}
+WP_WRITE_STATUSES = {"draft", "pending", "private", "publish", "trash"}
+WP_READ_STATUSES = WP_WRITE_STATUSES | {"future", "any"}
+WP_CONTENT_MAX = 200_000
+WP_TITLE_MAX = 300
+WP_META_MAX_KEYS = 40
+WP_META_VALUE_MAX = 4000
+WP_LIST_MAX = 100
+WP_TAG_MAX = 10
+WP_TAG_NAME_MAX = 100
+WP_LIST_FIELDS = ("id,slug,title,status,date,modified,link,type,"
+                  "parent,featured_media")
+WP_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9\-_]{0,199}$")
+WP_META_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,60}$")
+WP_ORDERBY_RE = re.compile(r"^[a-z_]{1,30}$")
+WP_MEDIA_MAX_BYTES = int(os.environ.get(
+    "BOARD_API_WP_MEDIA_MAX_BYTES", str(15 * 1024 * 1024)))
+WP_MEDIA_EXTS = {
+    ".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".heic", ".heif",
+    ".pdf", ".mp4", ".mov", ".m4v", ".webm", ".mp3", ".m4a", ".wav",
+    ".ogg", ".aac",
+}
+WP_OPS = {"get", "list", "tags", "create", "upsert", "update",
+          "upload_media"}
+
+
+def _wp_type(raw) -> str:
+    """post_type arg -> WP REST base, allowlisted. Singular 'post'/'page'
+    aliases normalize to the REST bases 'posts'/'pages'."""
+    t = str(raw or "").strip().lower()
+    t = WP_TYPE_ALIASES.get(t, t)
+    if t not in WP_POST_TYPES:
+        raise ValueError(
+            f"post_type must be one of {sorted(WP_POST_TYPES)} "
+            "(singular 'post'/'page' accepted) — lesson/nest_job/report/"
+            "news/activity have their own doors")
+    return t
+
+
+def _wp_write_status(raw) -> str:
+    s = str(raw or "").strip().lower()
+    if s not in WP_WRITE_STATUSES:
+        raise ValueError(
+            f"status must be one of {sorted(WP_WRITE_STATUSES)}")
+    return s
+
+
+def _wp_read_status(raw, default: str = "any") -> str:
+    s = str(raw or default).strip().lower()
+    if s not in WP_READ_STATUSES:
+        raise ValueError(
+            f"status must be one of {sorted(WP_READ_STATUSES)}")
+    return s
+
+
+def _wp_slug(raw, required: bool = False) -> str:
+    s = str(raw or "").strip().lower()
+    if not s:
+        if required:
+            raise ValueError("slug required for op=upsert")
+        return ""
+    if not WP_SLUG_RE.match(s):
+        raise ValueError(
+            "slug must be [a-z0-9][a-z0-9-_] up to 200 chars")
+    return s
+
+
+def _wp_meta(raw) -> dict:
+    """meta object -> validated string map. WP itself rejects meta keys
+    the chaba-boards plugin didn't register (rest_invalid_meta) — the
+    door checks shape only; registration stays the plugin's gate."""
+    if raw in (None, ""):
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("meta must be an object of string keys")
+    if len(raw) > WP_META_MAX_KEYS:
+        raise ValueError(f"meta exceeds {WP_META_MAX_KEYS} keys")
+    out = {}
+    for k, v in raw.items():
+        k = str(k)
+        if not WP_META_KEY_RE.match(k):
+            raise ValueError(f"bad meta key {k!r}")
+        if v is None:
+            continue
+        if isinstance(v, bool):
+            v = "true" if v else "false"
+        elif not isinstance(v, (str, int, float)):
+            raise ValueError(f"meta {k} must be a scalar")
+        v = str(v)
+        if len(v) > WP_META_VALUE_MAX:
+            raise ValueError(
+                f"meta {k} exceeds {WP_META_VALUE_MAX} chars")
+        out[k] = v
+    return out
+
+
+def _wp_paragraphs(text: str) -> str:
+    """Plain text -> minimal HTML: blank-line blocks become <p>, single
+    newlines become <br> — the wp_client.paragraphs contract the tools.d
+    writers already assume."""
+    out = []
+    for block in re.split(r"\n\s*\n", text.strip()):
+        if not block.strip():
+            continue
+        inner = "<br>".join(
+            ln.replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;")
+            for ln in block.strip().splitlines())
+        out.append(f"<p>{inner}</p>")
+    return "\n".join(out)
+
+
+def _wp_content(body: dict):
+    """-> HTML string, or None when the caller passed no content field
+    (absent = unchanged on update; explicit '' clears)."""
+    if "content_html" in body:
+        html = str(body.get("content_html") or "")
+        if len(html) > WP_CONTENT_MAX:
+            raise ValueError(
+                f"content_html exceeds {WP_CONTENT_MAX} chars")
+        return html
+    if "content" in body or "text" in body:
+        text = str(body.get("content") or body.get("text") or "")
+        if len(text) > WP_CONTENT_MAX:
+            raise ValueError(
+                f"content exceeds {WP_CONTENT_MAX} chars")
+        return _wp_paragraphs(text) if text.strip() else ""
+    return None
+
+
+def _wp_tag_name(raw) -> str:
+    s = str(raw or "").strip()
+    if not s or len(s) > WP_TAG_NAME_MAX:
+        raise ValueError(
+            f"tag name must be 1-{WP_TAG_NAME_MAX} chars")
+    return s
+
+
+def _wp_find_tag(name: str) -> int | None:
+    """Read-only tag lookup by slug — never creates (wp_read's rule)."""
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    if not slug:
+        return None
+    hits = wp_api("/wp/v2/tags&slug=" + urllib.parse.quote(slug) +
+                  "&per_page=1")
+    if isinstance(hits, list) and hits:
+        return int(hits[0]["id"])
+    return None
+
+
+def _wp_ensure_tag(name: str) -> int:
+    """Resolve a tag name to its id, creating it when missing — the
+    wp.ensure_tag semantics the writers already rely on."""
+    tid = _wp_find_tag(name)
+    if tid:
+        return tid
+    try:
+        r = wp_api("/wp/v2/tags", {"name": name})
+        if isinstance(r, dict) and r.get("id"):
+            return int(r["id"])
+    except UpstreamError:
+        pass  # rest_term_exists — the name lives under another slug
+    hits = wp_api("/wp/v2/tags&search=" +
+                  urllib.parse.quote(name) + "&per_page=20")
+    if isinstance(hits, list):
+        for t in hits:
+            if str(t.get("name") or "").lower() == name.lower():
+                return int(t["id"])
+    raise UpstreamError(f"wp tag ensure failed for {name!r}")
+
+
+def _wp_tag_ids(body: dict, ensure: bool = True):
+    """tags=[names|ids] + person=name -> resolved WP tag ids.
+    ensure=True creates missing tags (writes); ensure=False is the
+    read-only lookup (a missing tag is a client error, never a create).
+    Returns None when no tag fields were passed — distinguishes 'leave
+    tags alone' from an explicit empty list."""
+    names = []
+    raw_tags = body.get("tags")
+    if isinstance(raw_tags, str):
+        raw_tags = [t.strip() for t in raw_tags.split(",") if t.strip()]
+    for t in raw_tags or []:
+        if isinstance(t, int):
+            names.append(t)
+        elif isinstance(t, str) and t.strip().isdigit():
+            names.append(int(t.strip()))
+        else:
+            names.append(_wp_tag_name(t))
+    person = str(body.get("person") or "").strip()
+    if person:
+        names.append(_wp_tag_name(person))
+    if not names:
+        return None
+    if len(names) > WP_TAG_MAX:
+        raise ValueError(f"too many tags (>{WP_TAG_MAX})")
+    ids = []
+    for n in names:
+        if isinstance(n, int):
+            ids.append(n)
+        elif ensure:
+            ids.append(_wp_ensure_tag(n))
+        else:
+            tid = _wp_find_tag(n)
+            if not tid:
+                raise ValueError(f"no wp tag {n!r}")
+            ids.append(tid)
+    return sorted(set(ids))
+
+
+def _wp_write_payload(body: dict) -> dict:
+    """Validated WP post payload. status is included only when the
+    caller passed a non-empty value — updates must not silently demote
+    a published post; creates get the private-first default applied by
+    the caller."""
+    payload: dict[str, Any] = {}
+    if "title" in body:
+        title = str(body.get("title") or "").strip()
+        if len(title) > WP_TITLE_MAX:
+            raise ValueError(f"title exceeds {WP_TITLE_MAX} chars")
+        payload["title"] = title
+    content = _wp_content(body)
+    if content is not None:
+        payload["content"] = content
+    if body.get("status"):
+        payload["status"] = _wp_write_status(body.get("status"))
+    slug = _wp_slug(body.get("slug"))
+    if slug:
+        payload["slug"] = slug
+    meta = _wp_meta(body.get("meta"))
+    if meta:
+        payload["meta"] = meta
+    if body.get("parent") not in (None, ""):
+        try:
+            payload["parent"] = int(body["parent"])
+        except (TypeError, ValueError):
+            raise ValueError("parent must be a post id (int)")
+        if payload["parent"] < 0:
+            raise ValueError("parent must be >= 0")
+    if body.get("featured_media") not in (None, ""):
+        try:
+            payload["featured_media"] = int(body["featured_media"])
+        except (TypeError, ValueError):
+            raise ValueError("featured_media must be a media id (int)")
+        if payload["featured_media"] < 1:
+            raise ValueError("featured_media must be >= 1")
+    tags = _wp_tag_ids(body)
+    if tags is not None:
+        payload["tags"] = tags
+    return payload
+
+
+def _wp_id(body: dict) -> int:
+    try:
+        pid = int(body.get("id"))
+    except (TypeError, ValueError):
+        raise ValueError("id (int WP post id) required")
+    if pid < 1:
+        raise ValueError("id must be >= 1")
+    return pid
+
+
+def _wp_get(body: dict, frm: str) -> dict:
+    ptype = _wp_type(body.get("post_type") or body.get("type"))
+    pid = body.get("id")
+    slug = _wp_slug(body.get("slug"))
+    fields = str(body.get("fields") or "").strip()
+    fqs = ("&_fields=" + urllib.parse.quote(fields)) if fields else ""
+    if pid not in (None, ""):
+        route = f"/wp/v2/{ptype}/{_wp_id(body)}{fqs}"
+        r = wp_api(route)
+        return {"message": f"got {ptype}/{pid}", "op": "get",
+                "post_type": ptype, "post": r}
+    if not slug:
+        raise ValueError("get needs id or slug")
+    hits = wp_api(f"/wp/v2/{ptype}&slug={urllib.parse.quote(slug)}"
+                  f"&status=any&per_page=1{fqs}")
+    if not (isinstance(hits, list) and hits):
+        raise ValueError(f"no {ptype} with slug {slug!r}")
+    return {"message": f"got {ptype}/{hits[0].get('id')}",
+            "op": "get", "post_type": ptype, "post": hits[0]}
+
+
+def _wp_list(body: dict, frm: str) -> dict:
+    ptype = _wp_type(body.get("post_type") or body.get("type"))
+    try:
+        per_page = int(body.get("per_page") or 20)
+    except (TypeError, ValueError):
+        raise ValueError("per_page must be an int")
+    params: dict[str, Any] = {
+        "per_page": max(1, min(per_page, WP_LIST_MAX)),
+        "status": _wp_read_status(body.get("status")),
+        "_fields": str(body.get("fields") or "").strip() or WP_LIST_FIELDS,
+    }
+    if body.get("page") not in (None, ""):
+        try:
+            params["page"] = int(body["page"])
+        except (TypeError, ValueError):
+            raise ValueError("page must be an int")
+    for k in ("slug", "search", "parent", "author"):
+        v = body.get(k)
+        if v not in (None, ""):
+            params[k] = v
+    tags = _wp_tag_ids(body, ensure=False)
+    if tags:
+        params["tags"] = ",".join(str(t) for t in tags)
+    orderby = str(body.get("orderby") or "").strip()
+    if orderby:
+        if not WP_ORDERBY_RE.match(orderby):
+            raise ValueError("bad orderby")
+        params["orderby"] = orderby
+    order = str(body.get("order") or "").strip().lower()
+    if order:
+        if order not in ("asc", "desc"):
+            raise ValueError("order must be asc|desc")
+        params["order"] = order
+    route = f"/wp/v2/{ptype}&" + urllib.parse.urlencode(params)
+    r = wp_api(route)
+    rows = r if isinstance(r, list) else []
+    return {"message": f"{len(rows)} {ptype}", "op": "list",
+            "post_type": ptype, "count": len(rows), "posts": rows}
+
+
+def _wp_tags_op(body: dict, frm: str) -> dict:
+    params: dict[str, Any] = {
+        "per_page": min(int(body.get("per_page") or 20), WP_LIST_MAX)}
+    slug = str(body.get("slug") or "").strip()
+    name = str(body.get("name") or "").strip()
+    search = str(body.get("search") or "").strip()
+    if slug:
+        params["slug"] = slug
+    elif name or search:
+        params["search"] = name or search
+    else:
+        raise ValueError("tags needs slug, name, or search")
+    r = wp_api("/wp/v2/tags&" + urllib.parse.urlencode(params))
+    rows = r if isinstance(r, list) else []
+    return {"message": f"{len(rows)} tag(s)", "op": "tags",
+            "tags": rows}
+
+
+def _wp_write(body: dict, frm: str, op: str) -> dict:
+    ptype = _wp_type(body.get("post_type") or body.get("type"))
+    payload = _wp_write_payload(body)
+    if op == "update":
+        pid = _wp_id(body)
+        r = wp_api(f"/wp/v2/{ptype}/{pid}", payload)
+        return {"message": f"updated {ptype}/{pid}", "op": op,
+                "post_type": ptype, "id": pid, "action": "updated",
+                "link": r.get("link") if isinstance(r, dict) else None,
+                "post": r}
+    if op == "upsert":
+        slug = _wp_slug(body.get("slug"), required=True)
+        payload["slug"] = slug
+        hits = wp_api(f"/wp/v2/{ptype}&slug={urllib.parse.quote(slug)}"
+                      "&status=any&per_page=1")
+        if isinstance(hits, list) and hits:
+            pid = int(hits[0]["id"])
+            r = wp_api(f"/wp/v2/{ptype}/{pid}", payload)
+            return {"message": f"updated {ptype}/{pid} (slug {slug})",
+                    "op": op, "post_type": ptype, "id": pid,
+                    "slug": slug, "action": "updated",
+                    "link": r.get("link")
+                    if isinstance(r, dict) else None,
+                    "post": r}
+        payload.setdefault("status", "private")
+        r = wp_api(f"/wp/v2/{ptype}", payload)
+        return {"message": f"created {ptype}/{r.get('id')} "
+                           f"(slug {slug})",
+                "op": op, "post_type": ptype, "id": r.get("id"),
+                "slug": slug, "action": "created",
+                "link": r.get("link") if isinstance(r, dict) else None,
+                "post": r}
+    # create
+    payload.setdefault("status", "private")
+    r = wp_api(f"/wp/v2/{ptype}", payload)
+    return {"message": f"created {ptype}/{r.get('id')}", "op": op,
+            "post_type": ptype, "id": r.get("id"),
+            "slug": payload.get("slug"), "action": "created",
+            "link": r.get("link") if isinstance(r, dict) else None,
+            "post": r}
+
+
+def wp_api_media(filename: str, data: bytes,
+                 mime: str | None = None) -> dict:
+    """POST /wp/v2/media — binary upload; wp_api is JSON-only. Same
+    creds/env; tests monkeypatch this seam."""
+    base, tok = _wp_creds()
+    mime = (mime or mimetypes.guess_type(filename)[0]
+            or "application/octet-stream")
+    u = (f"{base}/index.php?rest_route="
+         f"{urllib.parse.quote('/wp/v2/media', safe='/&=')}")
+    req = urllib.request.Request(
+        u, data=data, method="POST",
+        headers={"Authorization": f"Basic {tok}",
+                 "Content-Type": mime,
+                 "Content-Disposition":
+                     f'attachment; filename="{filename}"',
+                 "User-Agent": "chaba-board-api/1.0"})
+    try:
+        return json.loads(urllib.request.urlopen(req, timeout=120).read())
+    except urllib.error.HTTPError as e:
+        detail = e.read()[:300].decode("utf-8", "replace")
+        raise UpstreamError(f"wp media -> {e.code}: {detail}")
+    except OSError as e:
+        raise UpstreamError(f"wp media -> {e}")
+
+
+def _wp_upload_media(body: dict, frm: str) -> dict:
+    filename = str(body.get("filename") or body.get("name") or "").strip()
+    filename = Path(filename).name  # basename — no path into headers
+    if not filename:
+        raise ValueError("filename required")
+    ext = Path(filename).suffix.lower()
+    if ext not in WP_MEDIA_EXTS:
+        raise ValueError(
+            f"filename ext {ext!r} not in {sorted(WP_MEDIA_EXTS)}")
+    filename = re.sub(r"[^A-Za-z0-9._\- ]", "_", filename)[:120]
+    b64 = str(body.get("content_b64") or body.get("data_b64") or "")
+    if not b64:
+        raise ValueError("content_b64 required (base64 file bytes)")
+    if len(b64) > (WP_MEDIA_MAX_BYTES * 4 // 3) + 1024:
+        raise ValueError(
+            f"media exceeds {WP_MEDIA_MAX_BYTES} bytes decoded")
+    try:
+        data = base64.b64decode(b64, validate=True)
+    except Exception:
+        raise ValueError("content_b64 is not valid base64")
+    if not data:
+        raise ValueError("content_b64 decoded empty")
+    if len(data) > WP_MEDIA_MAX_BYTES:
+        raise ValueError(
+            f"media exceeds {WP_MEDIA_MAX_BYTES} bytes decoded")
+    mime = str(body.get("mime") or "").strip() or None
+    r = wp_api_media(filename, data, mime)
+    mid = r.get("id") if isinstance(r, dict) else None
+    res = {"message": f"media {mid} uploaded ({filename})",
+           "op": "upload_media", "id": mid,
+           "source_url": r.get("source_url")
+           if isinstance(r, dict) else None,
+           "mime_type": r.get("mime_type")
+           if isinstance(r, dict) else None,
+           "post": r}
+    alt = str(body.get("alt") or body.get("alt_text") or "").strip()
+    if alt and mid:
+        try:
+            wp_api(f"/wp/v2/media/{mid}", {"alt_text": alt[:200]})
+        except UpstreamError:
+            pass  # alt is best-effort — the upload itself succeeded
+    return res
+
+
+def do_wp(body: dict, frm: str) -> dict:
+    """POST /wp — the wp-boards content door. Ops:
+
+      get           {post_type, id|slug, fields?}
+      list          {post_type, slug?|search?|status?|tags?|person?|
+                     parent?|per_page?|page?|orderby?|order?|fields?}
+      tags          {slug|name|search, per_page?} — read-only lookup
+      create        {post_type, title?, slug?, content?|content_html?,
+                     status?, meta?, parent?, featured_media?,
+                     tags?|person?}
+      upsert        create + slug REQUIRED — update-or-create by slug
+      update        create fields + id REQUIRED
+      upload_media  {filename, content_b64, mime?, alt?}
+
+    post_type is the WP REST base allowlist (posts/pages/place/trip/
+    expense/contact/reminder/asset). status defaults private on create
+    (private-first); updates keep the existing status unless told
+    otherwise. tags/person resolve to tag ids server-side (ensure on
+    writes, read-only lookup on reads)."""
+    op = str(body.get("op") or "").strip().lower()
+    if op not in WP_OPS:
+        raise ValueError(f"op must be one of {sorted(WP_OPS)}")
+    if op == "upload_media":
+        return _wp_upload_media(body, frm)
+    if op == "get":
+        return _wp_get(body, frm)
+    if op == "list":
+        return _wp_list(body, frm)
+    if op == "tags":
+        return _wp_tags_op(body, frm)
+    return _wp_write(body, frm, op)
+
+
 def _remote_dispatch(path: str, body: dict, frm: str) -> dict:
     """The REMOTE_WRITE_PATHS do_* selection — invoked under
     pub.run_bounded's per-request deadline so one hung upstream peer
@@ -5773,6 +6493,8 @@ def _remote_dispatch(path: str, body: dict, frm: str) -> dict:
         return do_opencode_command(body, frm)
     if path == "/wp-comment":
         return do_wp_comment(body, frm)
+    if path == "/wp":
+        return do_wp(body, frm)
     return do_report(body, frm)
 
 
@@ -5947,16 +6669,66 @@ CARDS_MAX_LIMIT = 1000
 _card_read_cache = {}
 _card_read_lock = threading.Lock()
 
+# cards.json payload parse cache — the rendered dump is ~5MB; re-reading
+# + re-parsing it on every load_cards() call was a fixed ~100ms+ tax on
+# every /cards and /board/* request. Keyed on the file signature so any
+# renderer rewrite invalidates it (board-api-perf-write-lock-next-latency).
+_cards_json_cache = {"sig": None, "payload": {}}
+
+# Board generation — bumped by load_cards() whenever the set of card-file
+# signatures changes, regardless of which process wrote them (board-api,
+# kanban-commit, merge-sweep, hand edits). Read-side materializations
+# (e.g. /board/next) key their cache on this instead of wall-clock TTLs,
+# so external writers invalidate correctly with no coupling.
+_board_gen = 0
+_board_sig = {}
+
+# /board/next materialization — rank_next_cards scans every card's text
+# (~0.5-2s on a full board); the result only changes when the board does,
+# so cache it under _board_gen. Writes from ANY process bust it via the
+# signature diff in load_cards.
+_next_view = {"gen": None, "result": None}
+_next_view_mu = threading.Lock()
+
+# Read-side latency telemetry — /lock-stats already histograms the write
+# flock; this gives the same visibility for computed views so the
+# /board/next SLO (docs/kb/board-api-perf-slo.md) is checkable live.
+_view_stats = {}
+_view_stats_mu = threading.Lock()
+
+
+def _view_stat(path: str, ms: float, tag: str = "") -> None:
+    with _view_stats_mu:
+        st = _view_stats.setdefault(
+            path, {"n": 0, "total_ms": 0.0, "max_ms": 0.0})
+        st["n"] += 1
+        st["total_ms"] = round(st["total_ms"] + ms, 1)
+        st["max_ms"] = max(st["max_ms"], round(ms, 1))
+        if tag:
+            st[tag] = st.get(tag, 0) + 1
+
 
 def load_cards() -> dict:
     """Current canonical cards with legacy rendered board metadata.
     Unreadable canonical sources fail explicitly, never as stale/empty data."""
+    global _board_gen, _board_sig
     try:
-        payload = json.loads(CARDS_JSON.read_text()) or {}
-    except (OSError, ValueError):
-        payload = {}
-    if not isinstance(payload, dict):
-        payload = {}
+        jsig = (lambda s: (s.st_mtime_ns, s.st_ctime_ns,
+                           s.st_ino, s.st_size))(CARDS_JSON.stat())
+    except OSError:
+        jsig = None
+    if jsig is not None and _cards_json_cache["sig"] == jsig:
+        payload = _cards_json_cache["payload"]
+    else:
+        try:
+            payload = json.loads(CARDS_JSON.read_text()) or {}
+        except (OSError, ValueError):
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        if jsig is not None:
+            _cards_json_cache["sig"] = jsig
+            _cards_json_cache["payload"] = payload
     if not CARD_DIR.is_dir():
         raise OSError("canonical card directory missing")
     with _card_read_lock:
@@ -5975,6 +6747,10 @@ def load_cards() -> dict:
             cards.append(card)
         _card_read_cache.clear()
         _card_read_cache.update(current)
+        sig_now = {p: s for p, (s, _card) in current.items()}
+        if sig_now != _board_sig:
+            _board_sig = sig_now
+            _board_gen += 1
     return dict(payload, cards=cards)
 
 
@@ -6459,13 +7235,190 @@ class H(BaseHTTPRequestHandler):
         if path == "/lock-stats":
             with _lock_stats_mu:
                 snap = json.loads(json.dumps(_lock_stats))
+            with _view_stats_mu:
+                views = json.loads(json.dumps(_view_stats))
             return self._send(200, {
                 "ok": True,
                 "buckets_s": list(_LOCK_STAT_BUCKETS),
                 "paths": snap,
+                "views": views,
                 "held_now": _lock_holds_snapshot(),
                 "lock_hold_alert_s": LOCK_HOLD_ALERT_S})
+        if path.startswith("/board/"):
+            return self._board_view(path, url.query)
         self._send(404, {"error": "not found"})
+
+    def _board_cards(self):
+        """Full card list for /board/* views — same source as /cards."""
+        try:
+            return load_cards().get("cards") or []
+        except (OSError, ValueError, yaml.YAMLError):
+            raise UpstreamError("canonical card store unavailable")
+
+    def _board_card(self, q):
+        """Resolve ?ref= to the canonical card via board_views."""
+        ref = _q1(q, "ref").strip()
+        if not ref:
+            self._send(400, {"error": "ref= required"})
+            return None
+        try:
+            return bv.resolve_card(ref, self._board_cards())
+        except ValueError as e:
+            self._send(400, {"error": str(e)})
+        except LookupError as e:
+            self._send(404, {"error": str(e)})
+        return None
+
+    def _board_view(self, path: str, query: str):
+        """GET /board/* — computed board views (card
+        nesttools-phase2-thin-adapter). All read-only; the heavy logic
+        lives in scripts/board/board_views.py so every agent lane shares
+        one implementation instead of reimplementing it per bridge."""
+        q = parse_qs(query)
+        try:
+            if path == "/board/resolve":
+                ref = _q1(q, "ref").strip()
+                if not ref:
+                    return self._send(400, {"error": "ref= required"})
+                try:
+                    card = bv.resolve_card(ref, self._board_cards())
+                except ValueError as e:
+                    return self._send(400, {"error": str(e)})
+                except LookupError as e:
+                    return self._send(404, {"error": str(e)})
+                return self._send(200, {
+                    "ok": True, "operation": "resolve",
+                    "card": bv.safe_card(card)})
+            if path == "/board/next":
+                t_view = time.monotonic()
+                cards = self._board_cards()
+                gen = _board_gen
+                with _next_view_mu:
+                    hit = (_next_view["gen"] == gen
+                           and _next_view["result"] is not None)
+                    ranked = _next_view["result"] if hit else None
+                if ranked is None:
+                    ranked = bv.rank_next_cards(cards)
+                    with _next_view_mu:
+                        _next_view["gen"] = gen
+                        _next_view["result"] = ranked
+                _view_stat("/board/next",
+                           (time.monotonic() - t_view) * 1000,
+                           "hit" if hit else "miss")
+                return self._send(200, {
+                    "ok": True, "operation": "next",
+                    "cards": ranked,
+                    "cache": "hit" if hit else "miss",
+                    "mutations_performed": []})
+            if path == "/board/pick":
+                strategy = _q1(q, "strategy", "sweep").strip() or "sweep"
+                if strategy not in bv.PICK_STRATEGIES:
+                    return self._send(400, {
+                        "error": f"strategy must be one of "
+                                 f"{list(bv.PICK_STRATEGIES)}"})
+                try:
+                    limit = int(_q1(q, "limit", "5") or 5)
+                    days = int(_q1(q, "days", "3") or 3)
+                except ValueError:
+                    return self._send(400, {
+                        "error": "limit=/days= must be integers"})
+                picks = bv.pick_cards(self._board_cards(), strategy,
+                                      days, max(1, min(limit, 20)))
+                return self._send(200, {
+                    "ok": True, "operation": "pick",
+                    "strategy": strategy,
+                    "days": days,
+                    "candidates": picks,
+                    "selection_mode": "tokens",
+                    "mutations_performed": []})
+            if path == "/board/attention":
+                try:
+                    oldest = int(_q1(q, "oldest", "5") or 5)
+                except ValueError:
+                    oldest = 5
+                return self._send(200, bv.attention(
+                    self._board_cards(), max(0, min(oldest, 20))))
+            if path == "/board/sweep":
+                try:
+                    window = int(_q1(q, "window_hours", "24") or 24)
+                    limit = int(_q1(q, "limit", "50") or 50)
+                except ValueError:
+                    return self._send(400, {
+                        "error": "window_hours=/limit= must be integers"})
+                doing = [c for c in self._board_cards()
+                         if c.get("column") in bv._SWEEP_CARD_COLUMNS]
+                return self._send(200, bv.kanban_sweep(
+                    queue_view(), doing, window, limit))
+            if path == "/board/context":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                try:
+                    max_files = int(_q1(q, "max_files", "8") or 8)
+                    head = int(_q1(q, "head", "40") or 40)
+                except ValueError:
+                    max_files, head = 8, 40
+                markdown = bv.card_context_pack(
+                    card, REPO, max(1, min(max_files, 30)),
+                    max(1, min(head, 200)))
+                return self._send(200, {
+                    "ok": True, "operation": "card-context",
+                    "card": bv.safe_card(card),
+                    "context_markdown": markdown,
+                    "mutations_performed": []})
+            if path == "/board/plan":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.build_plan(card))
+            if path == "/board/handoff":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.build_handoff_preview(card))
+            if path == "/board/start-check":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.start_check(card))
+            if path == "/board/dispatch-check":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.dispatch_check(card))
+            if path == "/board/preflight":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                return self._send(200, bv.preflight(card))
+            if path == "/board/envelope-draft":
+                card = self._board_card(q)
+                if card is None:
+                    return
+                action_raw = _q1(q, "action").strip()
+                provided: dict = {}
+                if action_raw:
+                    try:
+                        # parse_qs already percent-decoded the value.
+                        parsed = json.loads(action_raw)
+                    except ValueError:
+                        return self._send(400, {
+                            "error": "action= must be a JSON object"})
+                    if not isinstance(parsed, dict):
+                        return self._send(400, {
+                            "error": "action= must be a JSON object"})
+                    provided = parsed
+                return self._send(200, bv.envelope_draft(card, provided))
+            self._send(404, {"error": "unknown /board view",
+                             "views": ["resolve", "next", "pick",
+                                       "attention", "sweep", "context",
+                                       "plan", "handoff", "start-check",
+                                       "dispatch-check", "preflight",
+                                       "envelope-draft"]})
+        except UpstreamError as e:
+            return self._send(503, {"error": str(e)})
+        except Exception as e:
+            return self._send(500, {"error": str(e)})
 
     def do_POST(self):
         path = urlparse(self.path).path
@@ -6694,6 +7647,13 @@ class H(BaseHTTPRequestHandler):
                     msg = res["message"]
                     resp_extra = {k: v for k, v in res.items()
                                   if k != "message"}
+                elif path == "/verify-close":
+                    frm = actor(body)
+                    p = card_path(body.get("id") or body.get("card") or "")
+                    card = load(p)
+                    msg = do_verify_close(card, body, frm)
+                    card["updated"] = now()
+                    save(p, card)
                 elif path == "/card-set":
                     frm = actor(body)
                     p = card_path(body.get("id", ""))
@@ -7313,6 +8273,33 @@ def _selftest() -> None:
     do_card_set(scard, {"set": {"executor": "devin"},
                         "reason": "pin devin after jules EOL"}, "devin")
     assert scard["action"]["executor"] == "devin"
+    # set model — namespace-validated against the EFFECTIVE executor
+    # (lane-cost-guard: pin a free devin model so cost never depends on
+    # a host's config.json default)
+    do_card_set(scard, {"set": {"model": "swe-2-high"},
+                        "reason": "pin free devin model"}, "devin")
+    assert scard["action"]["model"] == "swe-2-high"
+    # a litellm/* id on a devin-bound card dies 'Unknown model' inside
+    # the unit — refused at the door
+    rejects(lambda: do_card_set(
+        scard, {"set": {"model": "litellm/or-claude-fable-5.1"},
+                "reason": "x"}, "devin"),
+        "doesn't resolve for executor")
+    # flipping executor in the SAME call re-validates the namespace —
+    # the litellm id is legal once executor=opencode
+    do_card_set(scard, {"set": {"executor": "opencode",
+                                "model": "litellm/agent-local"},
+                        "reason": "opencode free lane"}, "devin")
+    assert scard["action"]["model"] == "litellm/agent-local"
+    rejects(lambda: do_card_set(
+        scard, {"set": {"model": "bad model!"}, "reason": "x"}, "devin"),
+        "model id")
+    do_card_set(scard, {"set": {"model": ""}, "reason": "unpin model"},
+                "devin")
+    assert "model" not in scard["action"]
+    # back to devin for the remaining assertions
+    do_card_set(scard, {"set": {"executor": "devin"},
+                        "reason": "restore devin"}, "devin")
     # tags — add/remove form and wholesale replace
     do_card_set(scard,
                 {"set": {"tags": {"add": ["dispatch", "fix"],
@@ -7351,7 +8338,7 @@ def _selftest() -> None:
         "action.executor must be one of")
     rejects(lambda: do_card_set(
         scard, {"set": {"column": "doing"}, "reason": "x"}, "devin"),
-        "only admits lane|executor|tags")
+        "only admits lane|executor|model|tags")
     rejects(lambda: do_card_set(
         scard, {"set": {"tags": ["x"]}}, "devin"), "reason required")
     rejects(lambda: do_card_set(scard, {"reason": "x"}, "devin"),
@@ -8010,6 +8997,167 @@ def _selftest() -> None:
         assert (pstate / "outbox.jsonl").exists()
         res5 = do_publish({"op": "drain"}, "devin")
         assert res5["pending"] == 1     # not yet due (30s base delay)
+
+        # ---- /wp — the wp-boards content door ----
+        class FakeWP2:
+            """Route-aware wp_api fake: slug GETs hit slug_hits, tag
+            GETs hit tag_ids, POSTs are recorded."""
+            def __init__(self, slug_hits=None, tag_ids=None):
+                self.slug_hits = slug_hits or {}
+                self.tag_ids = tag_ids or {}
+                self.posts = []
+                self.gets = []
+
+            def __call__(self, route, data=None, method=None,
+                         agent=None):
+                if data is None:
+                    self.gets.append(route)
+                    if "/tags" in route:
+                        if "slug=" in route:
+                            slug = urllib.parse.unquote(
+                                route.split("slug=", 1)[1].split("&")[0])
+                            tid = self.tag_ids.get(slug)
+                            return ([{"id": tid, "name": slug,
+                                      "slug": slug}] if tid else [])
+                        return []
+                    if "&" not in route:      # /wp/v2/<type>/<id>
+                        return {"id": int(route.rsplit("/", 1)[-1])}
+                    if "slug=" in route:
+                        ptype = route.split("/wp/v2/", 1)[1] \
+                            .split("&", 1)[0]
+                        slug = urllib.parse.unquote(
+                            route.split("slug=", 1)[1].split("&")[0])
+                        return self.slug_hits.get(f"{ptype}|{slug}", [])
+                    return []
+                self.posts.append((route, data))
+                if route == "/wp/v2/tags":
+                    name = data.get("name", "")
+                    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()) \
+                        .strip("-")
+                    tid = self.tag_ids.setdefault(
+                        slug, 1000 + len(self.tag_ids))
+                    return {"id": tid, "name": name, "slug": slug}
+                return {"id": 42, "link": "https://boards.example/p/42",
+                        "status": data.get("status") or "private"}
+
+        # validation
+        rejects(lambda: do_wp({}, "ada"), "op must be one of")
+        rejects(lambda: do_wp({"op": "get"}, "ada"), "post_type must be")
+        rejects(lambda: do_wp({"op": "list", "post_type": "lesson"},
+                              "ada"), "post_type must be one of")
+        rejects(lambda: do_wp({"op": "create", "post_type": "nest_job",
+                               "slug": "x"}, "ada"),
+                "post_type must be one of")
+        rejects(lambda: do_wp({"op": "upsert", "post_type": "posts"},
+                              "ada"), "slug required")
+        rejects(lambda: do_wp({"op": "update", "post_type": "posts",
+                               "title": "t"}, "ada"), "post id")
+        rejects(lambda: do_wp({"op": "create", "post_type": "posts",
+                               "slug": "Bad Slug!"}, "ada"),
+                "slug must be")
+        rejects(lambda: do_wp({"op": "create", "post_type": "posts",
+                               "status": "archived"}, "ada"),
+                "status must be")
+        rejects(lambda: do_wp({"op": "create", "post_type": "posts",
+                               "meta": {"Bad Key": "x"}}, "ada"),
+                "bad meta key")
+        rejects(lambda: do_wp({"op": "get", "post_type": "posts"},
+                              "ada"), "get needs id or slug")
+        rejects(lambda: do_wp({"op": "tags"}, "ada"), "tags needs")
+        rejects(lambda: do_wp({"op": "upload_media", "filename": "x.exe",
+                               "content_b64": "eA=="}, "ada"), "ext")
+        rejects(lambda: do_wp({"op": "upload_media", "filename": "x.png",
+                               "content_b64": "!!!"}, "ada"), "base64")
+
+        # create: paragraphs + private default + person tag ensure
+        wpd = FakeWP2()
+        globals()["wp_api"] = wpd
+        res = do_wp({"op": "create", "post_type": "post",
+                     "title": "Hello", "content": "line1\nline2\n\np2",
+                     "person": "kk"}, "ada")
+        assert res["action"] == "created" and res["id"] == 42
+        route, payload = wpd.posts[-1]
+        assert route == "/wp/v2/posts"
+        assert payload["status"] == "private"
+        assert payload["tags"] == [1000]
+        assert "<p>line1<br>line2</p>" in payload["content"]
+        assert "<p>p2</p>" in payload["content"]
+        # tag create went through /wp/v2/tags first (ensure semantics)
+        assert wpd.posts[0][0] == "/wp/v2/tags"
+        assert wpd.posts[0][1] == {"name": "kk"}
+
+        # upsert: slug hit -> update; miss -> create with private default
+        wpd2 = FakeWP2({"trip|trip-x": [{"id": 77, "slug": "trip-x"}]})
+        globals()["wp_api"] = wpd2
+        res = do_wp({"op": "upsert", "post_type": "trip", "slug": "trip-x",
+                     "title": "T", "content_html": "<p>hi</p>",
+                     "status": "publish", "parent": 5,
+                     "meta": {"domain": "personal"}}, "ada")
+        assert res["action"] == "updated" and res["id"] == 77
+        route, payload = wpd2.posts[-1]
+        assert route == "/wp/v2/trip/77"
+        assert payload["status"] == "publish"
+        assert payload["parent"] == 5
+        assert payload["meta"] == {"domain": "personal"}
+        assert payload["content"] == "<p>hi</p>"
+        res = do_wp({"op": "upsert", "post_type": "trip", "slug": "trip-y",
+                     "title": "T2"}, "ada")
+        assert res["action"] == "created"
+        route, payload = wpd2.posts[-1]
+        assert route == "/wp/v2/trip"
+        assert payload["status"] == "private"
+        assert payload["slug"] == "trip-y"
+
+        # update: no status passed -> WP keeps current (no demote)
+        res = do_wp({"op": "update", "post_type": "posts", "id": 42,
+                     "meta": {"note": "x"}}, "ada")
+        route, payload = wpd2.posts[-1]
+        assert route == "/wp/v2/posts/42"
+        assert "status" not in payload
+        assert payload["meta"] == {"note": "x"}
+
+        # get by slug + by id; missing slug -> 400
+        wpd3 = FakeWP2({"pages|about": [{"id": 9, "slug": "about"}]})
+        globals()["wp_api"] = wpd3
+        res = do_wp({"op": "get", "post_type": "page", "slug": "about"},
+                    "ada")
+        assert res["post"]["id"] == 9
+        res = do_wp({"op": "get", "post_type": "posts", "id": 42}, "ada")
+        assert res["post"]["id"] == 42
+        rejects(lambda: do_wp({"op": "get", "post_type": "posts",
+                               "slug": "missing"}, "ada"), "no posts")
+
+        # list: person= resolves the tag read-only (no create on reads)
+        wpd4 = FakeWP2(tag_ids={"kk": 55})
+        globals()["wp_api"] = wpd4
+        res = do_wp({"op": "list", "post_type": "posts", "person": "kk",
+                     "search": "trip"}, "ada")
+        assert res["count"] == 0
+        route = wpd4.gets[-1]
+        assert "/wp/v2/posts&" in route and "tags=55" in route
+        assert "search=trip" in route
+        rejects(lambda: do_wp({"op": "list", "post_type": "posts",
+                               "person": "ghost"}, "ada"), "no wp tag")
+        assert not any(p[0] == "/wp/v2/tags" for p in wpd4.posts)
+
+        # tags op — read-only lookup
+        res = do_wp({"op": "tags", "slug": "kk"}, "ada")
+        assert res["tags"] == [{"id": 55, "name": "kk", "slug": "kk"}]
+
+        # upload_media — binary seam + alt_text follow-up
+        real_wm = wp_api_media
+        globals()["wp_api_media"] = lambda fn, data, mime=None: {
+            "id": 7, "source_url": "https://x/m/7.png",
+            "mime_type": "image/png"}
+        try:
+            res = do_wp({"op": "upload_media", "filename": "photo.png",
+                         "content_b64": base64.b64encode(b"PNG")
+                         .decode(), "alt": "a cat"}, "ada")
+            assert res["id"] == 7
+            assert res["source_url"].endswith("7.png")
+            assert any(p[0] == "/wp/v2/media/7" for p in wpd4.posts)
+        finally:
+            globals()["wp_api_media"] = real_wm
     finally:
         globals()["wp_api"] = real_wp
         globals()["_gemini_thai"] = real_th
@@ -8298,10 +9446,55 @@ def _drain_watchdog_alerts() -> None:
         sys.stderr.write(f"board-api watchdog alert drain failed: {e}\n")
 
 
-if __name__ == "__main__":
-    if "--selftest" in sys.argv:
+USAGE = """\
+board-api.py — unified kanban mutation door: card
+actions/respond/comment -> card YAML + render; /lesson /job -> WP
+lesson/nest_job CPTs; /wp -> wp-boards posts/pages/CPTs; /report ->
+ada-cms-pages; /inbox -> focus-inbox.
+Binds 127.0.0.1:{port} (BOARD_API_PORT overrides).
+
+Usage:
+  board-api.py                 serve the API (foreground)
+  board-api.py --selftest      run the smoke test and exit
+  board-api.py -h | --help     print this and exit 0
+  board-api.py --version       print the version and exit 0
+
+Any other argument exits nonzero WITHOUT binding — a stray flag must
+never spawn a shadow listener on the board port (OPS-2054: a
+`board-api.py --help` once fell through to serve_forever and bound
+:8787 serving a stale checkout's cards).
+"""
+
+VERSION = "2026-12-07"
+
+
+def main() -> int:
+    """argv handling + serve. The bind runs BEFORE any side effect
+    (sentinel write, watchdog threads, alert drain) so a refused or
+    flag-only invocation stays completely inert."""
+    argv = sys.argv[1:]
+    if "--selftest" in argv:
         _selftest()
-        sys.exit(0)
+        return 0
+    if "-h" in argv or "--help" in argv:
+        sys.stdout.write(USAGE.format(port=PORT))
+        return 0
+    if "-V" in argv or "--version" in argv:
+        sys.stdout.write(f"board-api {VERSION}\n")
+        return 0
+    if argv:
+        sys.stderr.write(
+            "board-api: refusing to start — unknown argument(s): "
+            f"{' '.join(argv)}\n\n{USAGE.format(port=PORT)}")
+        return 2
+    try:
+        srv = BoardAPIHTTPServer(("127.0.0.1", PORT), H)
+    except OSError as e:
+        sys.stderr.write(
+            f"board-api: cannot bind 127.0.0.1:{PORT}: {e} — the port "
+            "is already owned by another listener; refusing to start a "
+            "shadow board-api. Stop it or set BOARD_API_PORT.\n")
+        return 1
     CARD_DIR.mkdir(parents=True, exist_ok=True)
     # Declare which checkout /tmp/board-api.lock protects — git-safe-pull
     # on a different checkout reads this and skips the shared lock rather
@@ -8315,4 +9508,9 @@ if __name__ == "__main__":
     # post any accept-loop watchdog alerts the previous (wedged) process
     # could not deliver itself — one comms entry per wedge
     _drain_watchdog_alerts()
-    BoardAPIHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+    srv.serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

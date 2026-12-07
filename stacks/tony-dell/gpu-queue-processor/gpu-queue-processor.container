@@ -1,0 +1,33 @@
+# canonical: chaba/stacks/tony-dell/gpu-queue/ — install via install.sh (codified 2026-12-06; the referenced ansible-fleet:deploy-gpu-queue playbook no longer exists)
+# Credentials live in %h/.config/secrets/gpu-queue.env (0600), never here.
+[Unit]
+Description=gpu-queue-processor container
+Documentation=https://github.com/tonezzz/ansible-fleet
+After=network-online.target gpu-queue.service chaba-postgres-16.service
+Wants=network-online.target gpu-queue.service chaba-postgres-16.service
+
+[Container]
+Image=docker.io/library/node:22-alpine
+ContainerName=gpu-queue-processor
+WorkingDir=/app
+EnvironmentFile=%h/.config/secrets/gpu-queue.env
+Environment=GPU_LLAMA_URL=http://100.75.102.88:8008
+Environment=GPU_IMAGEN2_URL=http://100.75.102.88:8000
+Environment=GPU_TXT2VID_URL=http://100.75.102.88:8002
+Volume=/home/tony/CascadeProjects/chaba-tony-dell/scripts/gpu-queue:/app:Z,ro
+Network=host
+AutoUpdate=local
+Pull=missing
+# containers.conf sets a log tag with the k8s-file driver; conmon rejects that
+# combination, so use journald explicitly for this container.
+LogDriver=journald
+Label=managed-by=ansible
+Label=project=chaba
+Label=host=tony-dell
+Exec=node auto-processor.mjs
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

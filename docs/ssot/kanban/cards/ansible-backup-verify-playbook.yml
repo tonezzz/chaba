@@ -1,0 +1,131 @@
+id: ansible-backup-verify-playbook
+title: 'ansible: backup-verify.yml — prove backups restorable (restic check / snapshot listing per host)'
+column: done
+updated: 2026-12-07 12:50
+brief: Backups that are never verified are a liability nobody measures. Restic scripts + fstab are codified (OPS-1788)
+  but no lane proves snapshots exist, are recent, and pass integrity check. A silent backup failure surfaces only
+  on restore day.
+priority: high
+tags:
+- ansible
+- backup
+- reliability
+spec: 'ansible/playbooks/backup-verify.yml (read-only): discover backup jobs per host from ssot.jobs.yml (jobs matching
+  backup|restic|dump|sync patterns) + known restic repos (~/.config/restic*, /backup*, declared data tiers in ssot).
+  Per host+repo: (a) latest snapshot timestamp via ''restic snapshots --latest 1 --json'' (read-only, needs RESTIC_PASSWORD_FILE
+  env from ~/.config/secrets/), (b) snapshot age vs job cadence (stale >2x cadence = finding), (c) optional -e backup_verify_deep=true
+  runs ''restic check --read-data-subset=5%'' (bounded, slow — never default). Emit reports/ansible-benchmark/backup-verify/<ts>/<host>.json
+  + summary.yml with per-repo verdict {ok|stale|missing|error}. --limit supported; hosts without repos report skipped.
+  Never writes to repos.'
+action:
+  type: dispatch
+  repo: chaba
+  lane: paid_frontier
+  status: done
+  runner: con01
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-07 12:21
+    merge_err: 2026-12-07 12:22
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261207-115517-ansible-playbooks-backup-verif/transcript.json
+    | devin-task-20261207-115517-ansible-playbooks-backup-verif.service: Consumed 4min 1.024s CPU time, 258.2M memory
+    peak, 0B memory swap peak.'
+  verified: true
+ref: OPS-2044
+comms:
+- at: 2026-12-07 09:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 10:50
+  from: devin
+  text: 'routing edited: lane=paid_frontier by devin: reroute: free_lane needs staged lane_envelope (S3 read-only
+    only); paid_frontier=devin path'
+- at: 2026-12-07 11:45
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 11:45
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 5.39 > 1.5)'
+- at: 2026-12-07 11:46
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 8.25 > 0.7)'
+- at: 2026-12-07 11:47
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-07 11:49
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.59 > 1.6)'
+- at: 2026-12-07 11:53
+  from: con01
+  text: claimed
+- at: 2026-12-07 11:55
+  from: chaba
+  text: started devin-task-20261207-115517-ansible-playbooks-backup-verif on con01 (dispatch)
+- at: 2026-12-07 11:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): editing `ssot.jobs.yml` requires re-running `scripts/render-jobs.py --host
+    <h>` ; lineinfile cannot create a missing file and --check never runs the apt install t; render-jobs --install
+    only writes locally — for remote hosts ship scripts/render; lineinfile cannot create a missing destination and
+    --check never runs the apt in; [system-report-18-missing-nodes] primer injected 8 lesson(s): [report-graph-prod;
+    Duplicate systemd units survive job migrations: ssot.jobs.yml'
+- at: 2026-12-07 12:01
+  from: devin
+  text: 'started: exploring repo — restic topology mapped (dell /dell-backup repos + fleet sftp repos + idc03 restic-offsite);
+    designing playbook after audit-log-shipper pattern'
+- at: 2026-12-07 12:09
+  from: devin
+  text: DONE — ansible/playbooks/backup-verify.yml built + verified live. Discovers restic repos 3 ways (secrets
+    env RESTIC_REPOSITORY, repo-dir globs, declared registry mirroring ssot.disaster-recovery.yml), runs read-only
+    restic snapshots --latest 1 --json per host+repo, binds cadence from ssot.jobs.yml producers (stale>2x), optional
+    -e backup_verify_deep=true adds bounded restic check --read-data-subset=5%. Emits reports/ansible-benchmark/backup-verify/<ts>/<host>.json
+    + summary.yml {ok|stale|missing
+- at: 2026-12-07 12:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261207-115517-ansible-playbooks-backup-verif no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-07 12:21
+  from: chaba
+  text: 'merge-sweep: devin-task-20261207-115517-ansible-playbooks-backup-verif no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-07 12:21
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261207-115517-ansible-playbooks-backup-verif/transcript.json
+    | devin-task-'
+- at: 2026-12-07 12:21
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 12:21
+  from: chaba
+  text: pushed dispatch/20261207-115517-ansible-playbooks-backup-verif to origin
+- at: 2026-12-07 12:21
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-07 12:21
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 12:22
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261207-115517-ansible-playbooks-backup-verif failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-hj3tu811'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-07 12:50
+  from: chaba
+  text: 'merge-sweep: merged 837ebf2a (dispatch/20261207-115517-ansible-playbooks-backup-verif from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261207-115517-ansible-playbooks-backup-verif.md)
+    — auto-closed'
+- at: 2026-12-07 12:50
+  from: local
+  text: 'pub milestone: card verified: ansible-backup-verify-playbook on idc03 — merged 837ebf2a (dispatch/20261207-115517-ansible-playbooks-backup-verif
+    from con01) -> origin/master — verified — auto- — merged 837ebf2a (dispatch/20261207-115517-ansible-playbooks-backup-verif
+    from con01) -> origin/master — verified — auto-closed [evt-c6fce28b14657a6e]'
+- at: 2026-12-07 12:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261207-115517-ansible-playbooks-backup-verif,
+    branch dispatch/20261207-115517-ansible-playbooks-backup-verif on con01'
+claim:
+  since: 2026-12-07 11:53
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 12:50
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261207-115517-ansible-playbooks-backup-verif.md

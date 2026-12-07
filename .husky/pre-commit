@@ -247,6 +247,62 @@ if [ "${CHABA_PRECOMMIT_ANSIBLE:-1}" != "0" ]; then
     fi
 fi
 
+# --- secrets_slots regression guard (SEC-1936, 2026-12-07) -----------------
+# Three stale-file commits silently truncated secrets_slots in
+# ansible/inventory/host_vars/*/vars.yml (fa899652c53 dropped 6 on
+# tony-dell, aa8b9ded247 dropped 2 on idc02, an earlier one hit con01).
+# A staged vars.yml may not REMOVE slot names present at HEAD — additions
+# and consumer/note edits are fine. Intentional removals need
+# CHABA_ALLOW_SLOT_REMOVAL=1 or --no-verify.
+if [ "${CHABA_ALLOW_SLOT_REMOVAL:-0}" != "1" ]; then
+    slot_staged=$(git diff --cached --name-only --diff-filter=ACM \
+        | grep -E '^ansible/inventory/host_vars/[^/]+/vars\.yml$' || true)
+    if [ -n "$slot_staged" ]; then
+        slot_errors=$(python3 - "$slot_staged" <<'PYEOF' 2>&1 || true
+import subprocess, sys, yaml
+
+def slot_names(blob):
+    if blob is None:
+        return set()
+    try:
+        d = yaml.safe_load(blob) or {}
+    except yaml.YAMLError:
+        return set()
+    return {s.get("name") for s in (d.get("secrets_slots") or [])
+            if isinstance(s, dict) and s.get("name")}
+
+removed = []
+for path in sys.argv[1].strip().split("\n"):
+    if not path:
+        continue
+    head = subprocess.run(["git", "show", f"HEAD:{path}"],
+                          capture_output=True)
+    staged = subprocess.run(["git", "show", f":{path}"],
+                            capture_output=True)
+    if head.returncode != 0:
+        continue  # new file — nothing to regress against
+    old = slot_names(head.stdout.decode("utf-8", "replace"))
+    new = slot_names(staged.stdout.decode("utf-8", "replace"))
+    for name in sorted(old - new):
+        removed.append(f"{path}: - {name}")
+for r in removed:
+    print(r)
+sys.exit(1 if removed else 0)
+PYEOF
+)
+        if [ -n "$slot_errors" ]; then
+            echo "❌ BLOCKED: staged vars.yml removes declared secrets_slots:" >&2
+            echo "$slot_errors" | sed 's/^/  /' >&2
+            echo "" >&2
+            echo "Slot deletions are the stale-file clobber pattern (SEC-1936)." >&2
+            echo "If the removal is intentional:" >&2
+            echo "  CHABA_ALLOW_SLOT_REMOVAL=1 git commit ..." >&2
+            echo "or: git commit --no-verify" >&2
+            exit 1
+        fi
+    fi
+fi
+
 # Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -313,6 +369,12 @@ for file in $SSOT_FILES; do
     if [ -f "$file" ]; then
         # Skip config-type files
         if echo "$file" | grep -qE '(health|gpu|services|apps)\.yml$'; then
+            continue
+        fi
+
+        # Skip generated build outputs — not canonical SSOT docs
+        # (mirrors GENERATED_ARTIFACT_MARKERS in ssot-validate-all.mjs)
+        if echo "$file" | grep -qE '^docs/ssot/generated/'; then
             continue
         fi
         

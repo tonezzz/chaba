@@ -2,8 +2,9 @@ title: MDDB Retention Policy
 subtitle: Per-collection doc-count bounds for the MDDB banks — declared here, enforced by scripts/ada/prune-old-docs.py (job:prune-old-docs, idc03 daily 09:30)
 icon: database
 version: 1
-last_updated: "2026-12-04"
-card: mddb-ops-host-logs-retention (MEM-1741, MEM-1701 option b)
+last_updated: "2026-12-06"
+card: mddb-ops-host-logs-retention (MEM-1741, MEM-1701 option b);
+  compaction cadence mddb-ops-compaction-cadence (MEM-1868)
 
 purpose: |
   Append-only MDDB collections grow forever without a declared bound.
@@ -34,6 +35,19 @@ mechanism:
     (docs/ssot/jobs/infrastructure/2026-11-29-mddb-fleet-retention.yml).
     bbolt files never shrink on delete — retention stops growth;
     byte reclaim needs mddbd -compact-db (offline) or export/import.
+  compaction: |
+    Byte reclaim is scheduled, not manual (MEM-1868, 2026-12-06):
+    job:mddb-ops-compact (ssot.jobs.yml) runs the ansible compact lane
+    (playbooks/mddb-ops-maintenance.yml --tags compact) on tony_dell
+    every Sun 06:30 +07 against mddb-ops :11026 only. The lane's
+    pre-flight gates skip-with-reason (health, conflicting units,
+    host-logs-drain, df >= 2x DB + 10GiB, stats baseline); post-checks
+    verify health/docs/write-probe/df. Each run leaves
+    mddb.db.precompact-<ts> as rollback and prunes all but the newest —
+    retention for rollback files is "keep newest 1, delete older on next
+    successful compaction" (the unbounded leftovers caused the
+    2026-12-06 disk incident). Leader :11023 and cms :11027 are NOT yet
+    on this cadence — same growth shape, evaluate after ops proves out.
 
 banks:
   leader:
@@ -123,3 +137,53 @@ reads:
   standard_file: this file — prune-old-docs.py loads `sweeps:` at run
     time; threshold changes are config, not code. Built-in constants in
     the script are the fallback when the file is absent.
+
+backup_files:
+  scope: |
+    Filesystem snapshot retention under ~/mddb-backups on the backup
+    hosts — a different surface from the per-collection doc sweeps
+    above. Two filename classes live in that dir:
+      nightly       <instance>-<yyyymmdd>-<hhmm>.db.gz — written by
+                    mddb-backup.sh; bounded by KEEP_COPIES per instance
+                    + whole-dir cap (stacks/idc03/mddb/mddb-backup.sh)
+                    and the weekly mddb-backup-offload to idc02.
+      pre_upgrade   <instance>-pre-<version>-<yyyymmdd>-<hhmm>.db.gz —
+                    taken manually before a version upgrade as the
+                    rollback snapshot. Matches NEITHER the per-instance
+                    "$c"-2* glob NOR the offload glob, so without this
+                    section it accumulates forever (MEM-1917: six
+                    ~6.7G files from the 2.19.14 rollout; idc03 /home
+                    hit 92% the same week).
+  pre_upgrade:
+    enforced_by: job:mddb-pre-upgrade-prune
+    script: scripts/mddb/pre-upgrade-backup-prune.py
+    soak_days: 7
+    keep_newest_per_bank: true
+    dirs_by_host:
+      idc03: ["~/mddb-backups"]
+      idc02: ["~/mddb-backups", "~/mddb-backups-idc03"]
+    instance_aliases:
+      mddb-leader: mddb
+    card_match:
+      id_contains: version_digits
+      keywords: [mddb, upgrade, rollout]
+      closed_columns: [done]
+      require_all_done: true
+    unresolved: keep
+    rule: |
+      A *-pre-* snapshot is deletable only when ALL hold:
+        1. it is NOT the newest pre-upgrade file for its bank (name
+           prefix before "-pre-", after instance_aliases) inside the
+           same scanned dir — the newest per bank is always retained;
+        2. every rollout card matching the file's version digits is
+           closed (column in closed_columns; cards under
+           kanban/cards/archive/ count as done);
+        3. soak_days have elapsed since the LATER of the file's mtime
+           and the newest matched card's `updated` stamp — the snapshot
+           survives the rollout close plus a soak window.
+      Card lookup: docs/ssot/kanban/cards/**/*.yml in the local repo
+      checkout (<=15min stale vs board-api — irrelevant at 7d soak);
+      board-api GET /cards only when no checkout is present. No match /
+      unreachable => KEEP.
+      Script default is dry-run; the declared jobs pass --apply and
+      --notify (one /comment per matched rollout card per prune run).

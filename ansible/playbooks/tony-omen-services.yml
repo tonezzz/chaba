@@ -30,8 +30,12 @@
 #      chaba-assessment.service), chaba-kbman backup-native.sh 0 2 (dead
 #      path — the chaba-kbman checkout no longer exists on tony-omen and
 #      no local mddb container runs; idc01->omen pulls are covered by
-#      mddb-backup-pull.timer). The five surviving entries are declared
+#      mddb-backup-pull.timer). The surviving entries are declared
 #      below so the crontab is codified, not just pruned.
+#      2026-12-06 (card legacy-cron-jobs-audit, AUD-1874): snap-boot-verify
+#      retired — self-removing OPS-1323 @reboot verifier that fired its
+#      one PASS post 2026-12-01 and deleted its own script; the leftover
+#      entry could only fail. Four entries remain declared.
 #
 # Also codified (verbatim, were live-only): chaba-backup.{service,timer},
 # chaba-backup-monitor.{service,timer}, yomi-fetch.{service,timer},
@@ -185,9 +189,9 @@
       ansible.builtin.debug:
         msg: >-
           {{ omen_crontab_before.stdout_lines
-             | select('match', '.*(overnight-assessment|gpu-monitor|backup-native).*')
+             | select('match', '.*(overnight-assessment|gpu-monitor|backup-native|snap-boot-verify).*')
              | list | join(' || ') if omen_crontab_before.stdout_lines
-                | select('match', '.*(overnight-assessment|gpu-monitor|backup-native).*')
+                | select('match', '.*(overnight-assessment|gpu-monitor|backup-native|snap-boot-verify).*')
                 | list | length > 0 else 'none found' }}
 
     # ---------- apply: retire duplicate assessment path ----------
@@ -377,11 +381,18 @@
           month: "*"
           weekday: "*"
           job: "find /home/tony/.config -maxdepth 2 -type f -name \"BrowserMetrics-*.pma\" -mmin +120 -delete"
-        - name: snap-boot-verify
-          special_time: reboot
-          job: "/home/tony/.local/bin/snap-boot-verify-ops1323.sh >> /home/tony/.local/state/snap-boot-verify-ops1323.log 2>&1"
       loop_control:
         label: "{{ item.name }}"
+      when: tony_omen_services_apply | bool
+
+    # snap-boot-verify retired 2026-12-06 (card legacy-cron-jobs-audit):
+    # self-removing OPS-1323 @reboot verifier — script already gone, entry
+    # could only fail. ansible.builtin.cron keys on the '#Ansible:
+    # snap-boot-verify' marker so state=absent removes marker+job together.
+    - name: Retire snap-boot-verify crontab entry
+      ansible.builtin.cron:
+        name: snap-boot-verify
+        state: absent
       when: tony_omen_services_apply | bool
 
     # ---------- apply: restart yomi-api to pick up EnvironmentFile ----------
@@ -455,7 +466,7 @@
                 | selectattr('stat.exists') | list | length) > 0
              or (omen_secret_scan_after.stdout | trim | length > 0)
              or ((omen_crontab_after.stdout_lines
-                  | select('match', '.*(overnight-assessment|gpu-monitor|backup-native).*')
+                  | select('match', '.*(overnight-assessment|gpu-monitor|backup-native|snap-boot-verify).*')
                   | list | length) > 0) }}
 
     - name: Emit drift-audit verdict

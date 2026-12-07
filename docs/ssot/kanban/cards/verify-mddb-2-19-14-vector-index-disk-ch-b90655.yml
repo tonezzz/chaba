@@ -1,0 +1,128 @@
+id: verify-mddb-2-19-14-vector-index-disk-ch-b90655
+title: verify mddb 2.19.14 vector-index disk checkpoints (.ann) actually land
+column: done
+updated: 2026-12-06 22:04
+priority: high
+tags:
+- mddb
+- verification
+- vector-index
+spec: 'Context: SRCH-023 in v2.19.14 writes vector-index checkpoints to speed restarts (~117s -> ~10s claimed in
+  eval MEM-1869). After the 2026-12-06 fleet rollout, leader /app/data/.ann did not exist at ~17:15 while index
+  rebuild was still running. Checkpoints may only flush after rebuild completes or on shutdown — unverified.
+
+
+  Do (time-gated: run AFTER leader index rebuild finishes, est ~1h post-16:56 restart):
+
+  1. podman exec mddb ls -la /app/data/.ann on idc03 leader + spot-check idc02 embed.
+
+  2. If populated: note sizes, optionally restart-test ONE low-traffic bank (cms :11027) and measure boot-to-healthy
+  vs the ~35-45min rebuild we saw — that is the payoff proof.
+
+  3. If empty after rebuild+uptime: investigate checkpoint write path in mddb-fork upgrade/2.19.14 branch; card
+  upstream issue if fork bug.
+
+
+  Done when: checkpoint presence confirmed on >=2 banks OR gap carded with evidence.'
+ref: MEM-1918
+comms:
+- at: 2026-12-06 17:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 19:35
+  from: chaba
+  text: classified as devin (fallback conf 0.28)
+- at: 2026-12-06 19:35
+  from: tony
+  text: queued for processing
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.40 > 0.7)'
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.08 > 0.7)'
+- at: 2026-12-06 19:36
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.63 > 1.5)'
+- at: 2026-12-06 19:36
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 19:39
+  from: con01
+  text: claimed
+- at: 2026-12-06 19:41
+  from: chaba
+  text: started devin-task-20261206-194108-context-srch-023-in-v2-19-14-w on con01 (dispatch)
+- at: 2026-12-06 19:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-tony-dell-bank-inspect] 2026-11-25 14:35 (+07): Bank-inspect
+    reads ; mddb-vector-reindex + embed-probe live on idc03 only; idc02''s embed producer is ; [con01-runner-pilot-smoke-2]
+    primer injected 8 lesson(s): [chaba-exec-checkout-i; [embed-pool-cold-start-exceeds-mddb-embed-18087b] DONE
+    (analysis + small fixes).; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0;
+    [mddb-21914-fleet-rollout] STAGE 1 PASS — cms :11027 on 2.19.'
+- at: 2026-12-06 19:41
+  from: devin
+  text: 'dispatch started on con01: checking .ann checkpoints on idc03 leader + idc02 embed'
+- at: 2026-12-06 19:50
+  from: devin
+  text: 'DONE — checkpoints verified working, coverage gap carded as MEM-2025. Findings: (1) real path is /app/data/mddb.db.ann/
+    not /app/data/.ann — spec path was wrong. (2) idc02 embed: 22 .ann files 116.9MB; 19:36 boot read ~20 collections
+    from checkpoint at 51-282ms each = SRCH-023 payoff proven live (3 collections self-healed: partial/missing ->
+    rebuilt). (3) idc03 leader/cms/ops + con01 follower: ZERO .ann — structural, not a bug: MDDB_VECTOR_ALGORITHMS=flat,quantized
+    leaves no Persistable searcher'
+- at: 2026-12-06 20:05
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261206-194108-context-srch-023-in-v2-19-14-w/transcript.json
+    | devin-task-2'
+- at: 2026-12-06 20:05
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 20:05
+  from: chaba
+  text: pushed dispatch/20261206-194108-context-srch-023-in-v2-19-14-w to origin
+- at: 2026-12-06 20:05
+  from: chaba
+  text: 'test gate timed out — docs-only diff merged anyway (gate: timeout-override)'
+- at: 2026-12-06 20:05
+  from: chaba
+  text: auto-merged 7f6077fb (dispatch/20261206-194108-context-srch-023-in-v2-19-14-w) → origin/master
+- at: 2026-12-06 20:05
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-194108-context-srch-023-in-v2-19-14-w,
+    branch dispatch/20261206-194108-context-srch-023-in-v2-19-14-w'
+- at: 2026-12-06 20:13
+  from: chaba
+  text: restarted zombie claim as devin-task-20261206-201152-context-srch-023-in-v2-19-14-w on con01 — claim committed
+    but the response was lost (OPS-1071)
+- at: 2026-12-06 20:22
+  from: devin
+  text: 'attempt-2 re-verify DONE — attempt-1 findings confirmed unchanged ~20:20: idc02 mddb-embed .ann = 22 files/116.9MB
+    (20 collections checkpoint-loaded at 19:36 boot, 51-282ms each); idc03 leader/cms/ops + con01 follower still
+    zero .ann (structural: flat,quantized => no Persistable searcher, not a bug). Extra idc02 containers mddb-ops(2.15.3)/mddb-lab(2.19.8)
+    ruled out — pre-SRCH-023. Gap card MEM-2025 in backlog. Outcome doc: dispatch-outcome-20261206-201152-context-srch-023-in-v2-19-14-w.md
+    (comm'
+- at: 2026-12-06 20:38
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 22:04
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261206-194108-context-srch-023-in-v2-19-14-w/transcript.json
+    | devin-task-20261206-194108-context-srch-023-in-v2-19-14-w.service: Consumed 1min 24.231s CPU time, 160.9M
+    memory peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-06 19:39
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 22:04
+  note: verified — evidence checks green, closing itself

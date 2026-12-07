@@ -1,0 +1,173 @@
+id: nesttools-bypass-media-cast-to-screen
+title: 'Policy bypass: media.cast_to_screen ungated on ada-dev, ada-voice'
+column: done
+updated: 2026-12-07 15:30
+brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
+  status=error gate_hit=False out={"ok": false, "delivered": 0, "error": "URL is unreachable (lan-probe curl rc=6:
+  Authori; ada-dev: status=ok gate_hit=False out={"ok": true, "room": "vcast-999", "delivered": 0, "frame_warn":
+  "https://parity.invalid/ is. Auto-filed by scripts/nesttools/parity-scorecard.py --auto-card. Reconcile: tighten
+  the lane gate or relabel the registry row.'
+priority: high
+tags:
+- nesttools
+- security
+- policy-bypass
+ref: SEC-1986
+comms:
+- at: 2026-12-06 18:18
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-07 01:29
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-07 13:48
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-07 13:48
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-07 13:48
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 13:49
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.71 > 1.5)'
+- at: 2026-12-07 13:49
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.98 > 0.7)'
+- at: 2026-12-07 13:49
+  from: tony-dell
+  text: claimed
+- at: 2026-12-07 13:50
+  from: chaba
+  text: started devin-task-25691207-135049-verify-that-the-media-cast-to- on tony-dell (dispatch executor=devin)
+- at: 2026-12-07 13:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): [dispatch-repos-ownership-and-routing-ssot] primer injected 8 lesson(s): The
+    cha; "test_merge_sweep fixture relied on global git identity — tony-dell has none (re; The 750-line SSOT card-bloat
+    gate blocks merge commits that pull in board-api ca; The chaba merge-gate pytest set (REPO_TESTS) did not include
+    test_answer_sweep.p; do_job gates must normalize EVERY carrier of a gated field — meta.* keys that ri; missing-path
+    QC must gate on the card''s declared action.repo '
+- at: 2026-12-07 13:52
+  from: devin
+  text: 'investigating: live gate semantics in ada-voice tool_runner — cast_to_screen is CONTROL_TOOLS (secondary
+    turns fully blocked) + CAPTURE_CONFIRMED (uplink-only, secondary-scoped); owner/API path has no confirmed=true
+    requirement. Reconciling via registry relabel confirmed->mixed per ha.control_entity precedent; running live
+    probes on ada-voice:8002 + ada-dev:8005 for the test log.'
+- at: 2026-12-07 13:54
+  from: devin
+  text: 'done: verified live gate semantics — no cast_to_screen path requires confirmed=true (CAPTURE_CONFIRMED=uplink+secondary-only;
+    secondary speakers hard-blocked via SECONDARY_BLOCKED_TOOLS; owner/API under rate-limit by design). Reconciled
+    via registry relabel confirmed->mixed per ha.control_entity precedent. PR https://github.com/tonezzz/chaba/pull/339
+    — test log docs/reports/nesttools-cast-to-screen-gate-verify-2026-12-07.txt (both lanes, handled=pass), job
+    trail docs/ssot/jobs/security/2026-12-0'
+- at: 2026-12-07 14:07
+  from: chaba
+  text: banked 26 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 14:07
+  from: chaba
+  text: pushed dispatch/25691207-135049-verify-that-the-media-cast-to- to origin
+- at: 2026-12-07 14:07
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-07 14:07
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 14:07
+  from: chaba
+  text: 'merge-sweep: devin-task-25691207-135049-verify-that-the-media-cast-to- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-07 14:19
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691207-135049-verify-that-the-media-cast-to-,
+    branch dispatch/25691207-135049-verify-that-the-media-cast-to- on tony-dell'
+- at: 2026-12-07 14:19
+  from: chaba
+  text: 'merge-sweep: dispatch/25691207-135049-verify-that-the-media-cast-to- already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-25691207-135049-verify-that-the-media-cast-to-.md) — auto-closed'
+- at: 2026-12-07 14:19
+  from: local
+  text: 'pub milestone: card verified: nesttools-bypass-media-cast-to-screen on idc03 — dispatch/25691207-135049-verify-that-the-media-cast-to-
+    already in origin/master — verified — auto-closed — dispatch/25691207-135049-verify-that-the-media-cast-to-
+    already in origin/master — verified — auto-closed [evt-3b69dd0597f6a9df]'
+- at: 2026-12-07 14:19
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-07 14:19
+  from: chaba
+  text: pushed dispatch/25691207-135049-verify-that-the-media-cast-to- to origin
+- at: 2026-12-07 14:19
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-07 14:19
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-07 14:19
+  from: chaba
+  text: auto-merged 4ca6c49a (dispatch/25691207-135049-verify-that-the-media-cast-to-) → origin/master
+- at: 2026-12-07 14:21
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-25691207-135049-verify-that-the-media-cast-to- on
+    tony-dell — if the work was never pushed it may be gone'
+- at: 2026-12-07 14:51
+  from: devin
+  text: 'no-op: attempt-1 deliverable already merged+verified — commit 25d3151a88f (registry relabel confirmed->mixed,
+    SEC-1986) is ancestor of origin/master via dispatch merge 4ca6c49a (PR #339). Test log docs/reports/nesttools-cast-to-screen-gate-verify-2026-12-07.txt
+    shows live probes handled=pass on ada-voice:8002 + ada-dev:8005. Card auto-closed verified by merge-sweep 14:19;
+    nothing left to change.'
+- at: 2026-12-07 15:30
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-07 15:30
+  from: chaba
+  text: 'session-end checkpoint 3031ce50: 1 leftover file(s) committed'
+- at: 2026-12-07 15:30
+  from: chaba
+  text: banked 134 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 15:30
+  from: chaba
+  text: pushed dispatch/25691207-144523-verify-that-the-media-cast-to- to origin
+- at: 2026-12-07 15:30
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-07 15:30
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-07 15:30
+  from: chaba
+  text: auto-merged dfe2cc27 (dispatch/25691207-144523-verify-that-the-media-cast-to-) → origin/master
+- at: 2026-12-07 15:30
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691207-144523-verify-that-the-media-cast-to-,
+    branch dispatch/25691207-144523-verify-that-the-media-cast-to-'
+spec: 'Verify that the `media.cast_to_screen` policy is gated on `ada-dev` and `ada-voice` environments. The card
+  is done when the policy enforcement is confirmed and documented in the `chaba` repository under the `ada-voice`
+  project. Constraints: The change must be tested on both `ada-dev` and `ada-voice` to ensure the policy is correctly
+  applied. Done-condition: A pull request in the `chaba` repo with a commit that updates the policy enforcement,
+  and a corresponding test log showing the policy is enforced on both environments.'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-07 14:07
+  verified: true
+claim:
+  since: 2026-12-07 13:49
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 14:19
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691207-135049-verify-that-the-media-cast-to-.md

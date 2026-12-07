@@ -1,7 +1,7 @@
 id: jevos-consumer-flip-idc03
 title: Flip jevos consumers idc02->idc03 + retire idc02 jevos after soak — jev relocation phase 2-4
-column: doing
-updated: 2026-12-06 11:02
+column: done
+updated: 2026-12-06 13:16
 brief: GATED on jevos-authority-flip-idc03-prep merge + >=24h soak. Flip JEVOS_URL consumers + code defaults, retarget
   lane-probe, retire idc02 jevos.
 priority: medium
@@ -160,20 +160,170 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/env-key-set.yml limit=idc03 apply=True check=False rc=0 dur=9s git=a5144485267
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-06 11:25
+  from: devin
+  text: 'FLIP EXECUTED + idc02 jevos RETIRED. Live: board-api.env JEVOS_URL (proc-env verified), runner-agent jev-lane.conf
+    drop-ins x5, kanban-dispatch+jev-lane-probe units on idc03, idc02 jevos.service disable --now (warm rollback
+    kept: unit file + ~/jev-bench ~7d). Repo commit 41836513+388b654b: code defaults -> idc03:8017, ssot.jobs/devnest-lanes/audit.hosts
+    updated, generated units re-rendered, evidence doc filed. Probe first run hit 20m timeout on loaded idc03 ->
+    bumped 45m, re-run in progress. idc'
+- at: 2026-12-06 11:46
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.5172937419392367 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-06 12:17
+  from: devin
+  text: 'DONE — flip complete, idc02 jevos retired to warm standby. Deliverables: commits 41836513/388b654b/301f3c02/2129af0a
+    on dispatch branch (merge contract); evidence docs/ssot/jobs/infrastructure/2026-12-06-jevos-consumer-flip.yml;
+    outcome dispatch-outcome-25691206-105745-goal-flip-all-jevos-8017-consu.md. Verified: all consumers carry JEVOS_URL=idc03:8017
+    (board-api proc env, 5x runner-agent drop-ins, kanban-dispatch+jev-lane-probe units on idc03); probe parity
+    confirmed (p50 3.9s vs idc02 ~10-11s'
+- at: 2026-12-06 12:20
+  from: chaba
+  text: 'merge-sweep: dispatch/25691206-105745-goal-flip-all-jevos-8017-consu conflicts with origin/master: docs/ssot/infrastructure/ssot.jobs.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-06 12:20
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691206-105745-goal-flip-all-jevos-8017-consu:
+    4 commit(s) conflict with origin/master '
+- at: 2026-12-06 12:37
+  from: tony-dell
+  text: 'finished (ok): exit=0 1206-105745-goal-flip-all-jevos-8017-consu/transcript.json | devin-task-25691206-105745-goal-flip-all-jevos-8017-'
+- at: 2026-12-06 12:37
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 12:37
+  from: chaba
+  text: banked 955 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 12:37
+  from: chaba
+  text: pushed dispatch/25691206-105745-goal-flip-all-jevos-8017-consu to origin
+- at: 2026-12-06 12:37
+  from: chaba
+  text: 'auto-merge not done: merge: runner-tooling pin contract gate blocked: (failures=1) — close will block until
+    merged'
+- at: 2026-12-06 12:37
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 12:41
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-06 12:41
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-06 12:44
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-25691206-105745-goal-flip-all-jevos-8017- on tony-dell
+    — if the work was never pushed it may be gone'
+- at: 2026-12-06 12:45
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-06 12:45
+  from: con01
+  text: claimed
+- at: 2026-12-06 12:46
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 12:47
+  from: chaba
+  text: started devin-task-20261206-124714-goal-flip-all-jevos-8017-consu on con01 (dispatch)
+- at: 2026-12-06 12:47
+  from: chaba
+  text: 'primer injected 8 lesson(s): [jevos-authority-flip-idc03-prep] primer injected 8 lesson(s): idc02''s kanban-di;
+    JEVOS_URL env override exists but is set in NO unit/drop-in — the hardcoded `100; idc02''s kanban-dispatch.service
+    was a linked unit running a stale scripts/-only ; [backup-verification-declare-dell-backup-67dda5] primer injected
+    8 lesson(s): ed; [jevos-consumer-flip-idc03] STATUS CORRECTION (2026-12-06): this card auto-close; Units migrated
+    idc03→tony-omen 2026-11-18 lost ALL drop-ins ('
+- at: 2026-12-06 12:54
+  from: devin
+  text: 'ATTEMPT 2 (con01): recovered attempt-1 branch dispatch/25691206-105745 from origin (live flip was already
+    fully applied on tony-dell — only the merge was lost). Resolved conflicts: ssot.jobs.yml had a DUPLICATE jev-lane-probe
+    — master timer-catalog-audit codified the live idc03 unit as a second entry while attempt-1 retargeted the original;
+    kept single canonical idc03 entry (45m, JEVOS_URL pinned), dedup noted in entry note. kanban-dispatch env keeps
+    both KANBAN_MAX_LOAD_PC=0.7 (OPS-1859) + JEVO'
+- at: 2026-12-06 13:08
+  from: devin
+  text: 'DONE — conflict resolved and branch ready to land. Recovered attempt-1 work from origin/dispatch/25691206-105745
+    (live flip was already fully applied; only the merge was lost to merge-sweep). Resolved: ssot.jobs.yml duplicate
+    jev-lane-probe (master timer-catalog-audit had codified the live idc03 unit as a 2nd entry — kept single canonical
+    idc03/45m/JEVOS_URL entry, dedup noted); kanban-dispatch env keeps KANBAN_MAX_LOAD_PC=0.7 + JEVOS_URL; idc03
+    generated units re-rendered + installed live (OPS-'
+- at: 2026-12-06 13:15
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261206-124714-goal-flip-all-jevos-8017-consu/transcript.json
+    | devin-task-2'
+- at: 2026-12-06 13:15
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 13:15
+  from: chaba
+  text: banked 317 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 13:15
+  from: chaba
+  text: pushed dispatch/20261206-124714-goal-flip-all-jevos-8017-consu to origin
+- at: 2026-12-06 13:15
+  from: chaba
+  text: 'auto-merge not done: merge: runner-tooling pin contract gate blocked: (failures=1) — close will block until
+    merged'
+- at: 2026-12-06 13:15
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 13:16
+  from: chaba
+  text: 'merge-sweep: merged 0b72a88d (dispatch/20261206-124714-goal-flip-all-jevos-8017-consu from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-124714-goal-flip-all-jevos-8017-consu.md)
+    — auto-closed'
+- at: 2026-12-06 13:16
+  from: local
+  text: 'pub milestone: card verified: jevos-consumer-flip-idc03 on idc03 — merged 0b72a88d (dispatch/20261206-124714-goal-flip-all-jevos-8017-consu
+    from con01) -> origin/master — verified — auto- — merged 0b72a88d (dispatch/20261206-124714-goal-flip-all-jevos-8017-consu
+    from con01) -> origin/master — verified — auto-closed [evt-3d76c4978215a907]'
+- at: 2026-12-06 13:16
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-124714-goal-flip-all-jevos-8017-consu,
+    branch dispatch/20261206-124714-goal-flip-all-jevos-8017-consu on con01'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: codemod
   lane_source: kw
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-05 18:30
     dirty: 1
-  runner: tony-dell
+    conflict_sig: 2129af0a4765|docs/ssot/infrastructure/ssot.jobs.yml
+    session_gone: 2026-12-06 12:44
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261206-124714-goal-flip-all-jevos-8017-consu/transcript.json
+    | devin-task-20261206-124714-goal-flip-all-jevos-8017-consu.service: Consumed 7min 59.088s CPU time, 833.7M
+    memory peak, 0B memory swap peak.'
+  runner: con01
+  verified: true
 claim:
-  since: 2026-12-06 10:56
+  since: 2026-12-06 12:45
 auto_close:
   by: merge-sweep
-  at: 2026-12-05 18:34
-  note: verified — exit_code=0; outcome doc dispatch-outcome-20261205-182653-goal-flip-all-jevos-8017-consu.md
+  at: 2026-12-06 13:16
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-124714-goal-flip-all-jevos-8017-consu.md
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691206-105745-goal-flip-all-jevos-8017-consu: 4 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.jobs.yml. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691206-105745-goal-flip-all-jevos-8017-consu
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-06 12:20
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-06 queue
+review_kind: verify

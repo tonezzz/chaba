@@ -1,0 +1,17 @@
+[Unit]
+Description=icloud-mcp stdio sidecar (quadlet codified 2026-12-06 OPS-1929; was hand podman-run)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=localhost/icloud-mcp:latest
+ContainerName=icloud-mcp
+EnvironmentFile=%h/.config/secrets/icloud-mcp.env
+LogDriver=journald
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

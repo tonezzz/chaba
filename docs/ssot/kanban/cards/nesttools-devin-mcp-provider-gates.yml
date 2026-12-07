@@ -1,0 +1,63 @@
+id: nesttools-devin-mcp-provider-gates
+title: 'NestTools: devin-lane MCP providers have no policy door — per-provider mutating surface needs verdicts'
+column: backlog
+updated: 2026-12-06 16:49
+brief: 'SEC-1901 audit: all 24 kind=provider rows are policy=mixed — enforcement is per-server tool surface + mcp-allowlist.py
+  lane filters + Devin session permissions. No service-layer policy. Mutating subset needs per-provider verdicts.'
+priority: medium
+tags:
+- nesttools
+- security
+- devin
+- mcp
+- providers
+spec: 'Finding from docs/reports/nesttools-write-door-audit-2026-12-06.md (card nesttools-write-door-bypass-audit,
+  SEC-1901).
+
+
+  PROVIDER PLANE: devin mcp_config.json servers, filtered per-server by mcp-allowlist.py wrappers (github~22, yomi~8,
+  postgres~6 — card mcp-tool-filtering). Filters are lane-local: they shrink the surface but enforce nothing server-side,
+  and dispatch sessions load the same config.
+
+
+  MUTATING-OR-UNVERIFIED SUBSET (verify each):
+
+  - mcp.postgres — allowlist includes `execute`; if unrestricted SQL this is arbitrary trade-DB mutation. VERIFY
+  read-only.
+
+  - mcp.yomi — allowlist includes send_message (real-world LINE sends).
+
+  - mcp.playlive — eval/click/fill/upload/self_heal (daemon restart)/reload_hosts.
+
+  - mcp.debug — tony-dell diagnostic exec surface (enumerate tools).
+
+  - mcp.mddb — MDDB writes incl. deletes (see nesttools-door-mddb-writes).
+
+  - mcp.ha_home / ha_mn_ha_dev / ha_michael — HA control (see nesttools-door-ha-actuation).
+
+  - mcp.google_home_lan — device control.
+
+  - mcp.icloud — AppleScript contacts/calendar/mail mutation.
+
+  - mcp.gpu — hold_llama/resume_llama docker mutation + generate_image.
+
+  - mcp.notebooklm — mutation surface unverified.
+
+  - mcp.github — allowlisted writes (issues/PRs/comments/file create) — by design for the operator lane.
+
+  - mcp.colab / colab_upstream — remote exec by design; queue_start has own confirm param.
+
+  - mcp.llama — inference only (accepted-risk).
+
+
+  PER-PROVIDER DECISION: tighter allowlist / route through a door where one exists / accepted-risk (operator-only
+  provider). Devin IS the highest-trust lane — but unattended dispatch sessions share this config, so ''devin approval
+  UX'' is not always a human.
+
+
+  DONE WHEN: every mutating-capable provider row carries a verdict in ssot.tools.yml notes or a linked card.'
+ref: SEC-1915
+comms:
+- at: 2026-12-06 16:49
+  from: devin
+  text: card captured via board-api

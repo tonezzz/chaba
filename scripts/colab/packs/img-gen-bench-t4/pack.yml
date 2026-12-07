@@ -21,18 +21,51 @@ artifacts:
   - packs/img-gen-bench-t4/out/img-gen-report.md
 prep: |
   set -e
+  # std-T4 (13.6GB RAM) cannot hold the 33GB qwen-image engine — OOM
+  # SIGKILL confirmed twice on 2026-12-07, local ext4 AND Drive. Fail
+  # fast BEFORE the 33GB pull (~17min/pass of pure waste otherwise);
+  # needs a high-RAM runtime — tracked on card colab-t4-next-jobs.
+  MEMAV=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)
+  if [ "$MEMAV" -lt 40 ]; then
+    echo "SKIP: ${MEMAV}GB RAM available — qwen-image needs a high-RAM runtime" >&2
+    exit 1
+  fi
   CLB=$HOME/colibri
   [ -d $CLB/.git ] || git clone --depth 1 https://github.com/JustVugg/colibri $CLB
   cd $CLB
-  mkdir -p $PACK_DIR/model
+  # Model on LOCAL disk, not $PACK_DIR (Drive FUSE): DriveFS page cache is
+  # not reclaimable under pressure — the engine was SIGKILL'd by the OOM
+  # killer mid-load on 2026-12-07. ext4 cache reclaims; the disk-streaming
+  # question this pack exists to answer is still tested.
+  MODEL_DIR=$HOME/img-model-t4
+  mkdir -p $MODEL_DIR
   export TMPDIR=$HOME/tmp && mkdir -p $TMPDIR
   nvidia-smi --query-gpu=name,memory.total --format=csv,noheader || true
-  ./start-here.sh --yes --model qwen-image-2.1 --backend cuda --dir $PACK_DIR/model 2>&1 | tail -15
+  free -g | head -2
+  # timeout-bounded: an unbounded start-here wedged pass-8's prep for
+  # 60min (2026-12-07) — engine OOM path is ~5min, anything longer is
+  # a hang, not work. POSIX sh only (prep runs under /bin/sh — a
+  # PIPESTATUS bashism broke rc handling on pass 7, "Bad substitution").
+  timeout 2400 ./start-here.sh --yes --model qwen-image-2.1 --backend cuda --dir $MODEL_DIR > $HOME/start-here-t4.log 2>&1 \
+    || { rc=$?; tail -15 $HOME/start-here-t4.log; echo "start-here failed/timeout rc=$rc" >&2; exit 1; }
+  tail -15 $HOME/start-here-t4.log
   ./c/coli stop >/dev/null 2>&1 || true
   nohup ./c/coli serve > $HOME/colibri-img-t4-serve.log 2>&1 &
-  sleep 30
-  curl -sf http://127.0.0.1:8000/v1/models >/dev/null \
-    && echo COLIBRI-IMG-T4-SERVE-OK || tail -20 $HOME/colibri-img-t4-serve.log
+  # fail loud, but poll: a 33GB engine load can take minutes. A dead
+  # serve must fail PREP, not burn the run phase on 20 refused
+  # connections (silent rc=0 via tail/|| masked the OOM on 2026-12-07).
+  ok=""
+  for i in $(seq 1 36); do
+    sleep 5
+    curl -sf http://127.0.0.1:8000/v1/models >/dev/null && { ok=1; break; }
+  done
+  if [ -n "$ok" ]; then
+    echo COLIBRI-IMG-T4-SERVE-OK
+  else
+    echo "SERVE FAILED after ~3min — last log:" >&2
+    tail -20 $HOME/colibri-img-t4-serve.log >&2 || true
+    exit 1
+  fi
 run: |
   import os, json, time, base64, urllib.request, threading, subprocess
 

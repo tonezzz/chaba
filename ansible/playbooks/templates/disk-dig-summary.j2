@@ -1,0 +1,33 @@
+{# disk-dig-summary.j2 — fleet whale-hunt summary.
+   Context: audited_hosts, hostvars (dig_report per probed host),
+   probe_ts, dig_out. Emits hosts.<inv>.{state,whale} — state is
+   crit when the worst real mount >= 90% or / avail < 15 GiB (same
+   yardsticks as disk-headroom); skip = outside this run's --limit;
+   unreachable = probed but yielded no mounts. #}
+{%- set ns = namespace(hosts={}) -%}
+{%- for t in audited_hosts -%}
+{%-   if hostvars[t].dig_report is not defined -%}
+{%-     set _ = ns.hosts.update({t: {'state': 'skip', 'whale': {}}}) -%}
+{%-   else -%}
+{%-     set r = hostvars[t].dig_report -%}
+{%-     if r.worst_mount is defined and r.worst_mount -%}
+{%-       set wm = r.worst_mount -%}
+{%-       set st = 'ok' -%}
+{%-       if wm.pct | int >= 90 or (wm.mount == '/' and wm.avail_gb | float < 15) -%}
+{%-         set st = 'crit' -%}
+{%-       endif -%}
+{%-       set whale = {'mount': wm.mount, 'pct': wm.pct,
+                       'avail_gb': wm.avail_gb} -%}
+{%-       if r.top_dirs | length > 0 -%}
+{%-         set whale = whale | combine({'top': r.top_dirs[:3]}) -%}
+{%-       endif -%}
+{%-       if r.nest_worker is defined and r.nest_worker -%}
+{%-         set whale = whale | combine({'nest_worker_gb': r.nest_worker.total_gb}) -%}
+{%-       endif -%}
+{%-       set _ = ns.hosts.update({t: {'state': st, 'whale': whale}}) -%}
+{%-     else -%}
+{%-       set _ = ns.hosts.update({t: {'state': 'unreachable', 'whale': {}}}) -%}
+{%-     endif -%}
+{%-   endif -%}
+{%- endfor -%}
+{{ {'ts': probe_ts, 'out': dig_out, 'hosts': ns.hosts} | to_nice_yaml }}

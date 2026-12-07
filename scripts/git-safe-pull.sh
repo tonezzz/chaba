@@ -95,7 +95,8 @@
 # Env:    SAFE_PULL_UPSTREAM          upstream ref (default: @{upstream}
 #                                     or origin/master)
 #         SAFE_PULL_GENERATED_RE      regex of upstream-wins paths
-#                                     (default: ^docs/ssot/)
+#                                     (default: producer-owned paths
+#                                     under docs/ssot/ — see GENERATED_RE)
 #         SAFE_PULL_AUTOSTASH_GC_DAYS drop autostash entries older than
 #                                     N days (default 7; 0 disables GC)
 #         SAFE_PULL_STASH_ARCHIVE     patch archive dir for dropped
@@ -199,7 +200,19 @@ for _st in rebase-merge rebase-apply; do
       && echo "git-safe-pull: cleared phantom $_st state -> ${_st}.phantom-$TS" >&2
   fi
 done
-GENERATED_RE="${SAFE_PULL_GENERATED_RE:-^docs/ssot/|^reports/SSOT_OPTIMIZATION_WARNINGS\.json$|^stacks/web/public/apps/ha/ssot\.ui\.ha\.yml$}"
+# Upstream-wins set = PRODUCER-OWNED paths only (OPS-2018, 2026-12-07).
+# The old ^docs/ssot/ blanket silently dropped hand-edited SSOT source
+# on rebase races — it ate the data-census manifest entry (OPS-1989)
+# and job entries before jobs-union existed. Hand-edited files
+# (ssot.*.yml, infrastructure/, apps/, decisions/, *.md rules) now get
+# normal merge semantics: a same-file-both-sides race is a VISIBLE
+# conflict (merge fallback aborts, .local-conflict-* preserved,
+# reconcile flags the alert card) instead of silent loss. Low churn on
+# those files makes stalls rare; jobs-union/card-union drivers cover
+# the two hot append-mostly YAMLs. kanban/cards/ stays upstream-wins
+# as last-resort pressure valve behind the card-union driver — a
+# pathological card conflict must not stall every checkout's pull.
+GENERATED_RE="${SAFE_PULL_GENERATED_RE:-^docs/ssot/generated/|^docs/ssot/jobs/|^docs/ssot/focus-inbox/|^docs/ssot/kanban/cards/|^reports/SSOT_OPTIMIZATION_WARNINGS\.json$|^stacks/web/public/apps/ha/ssot\.ui\.ha\.yml$}"
 GC_DAYS="${SAFE_PULL_AUTOSTASH_GC_DAYS:-7}"
 ARCHIVE_DIR="${SAFE_PULL_STASH_ARCHIVE:-$HOME/.local/share/chaba-stash-archive}"
 
@@ -217,8 +230,6 @@ FETCH_FAILED=""
 git fetch -q "$REMOTE" ${REF:+"$REF"} >/dev/null 2>&1 \
   || git fetch -q "$REMOTE" >/dev/null 2>&1 || FETCH_FAILED=1
 
-_is_tracked() { git ls-files --error-unmatch -- "$1" >/dev/null 2>&1; }
-
 _aside() { # preserve an untracked blocker under a collision suffix
   local p="$1" dest="${1}.local-${TS}"
   mv -- "$p" "$dest" \
@@ -228,35 +239,51 @@ _aside() { # preserve an untracked blocker under a collision suffix
 # Resolve untracked paths that incoming upstream changes would overwrite.
 # A directory at a leading prefix never blocks; a file at any prefix does,
 # and a directory at the full path blocks when upstream adds a file there.
+#
+# Batched lookup (2026-12-07, tony-macbook repo-sync wedge): the per-path
+# ancestor walk used to spawn `git ls-files` at every level — with an
+# ~800-commit backlog (~41k incoming paths) that is ~10^5 git spawns and
+# never finishes inside TimeoutStartSec=300, so the checkout fell further
+# behind every cycle. The untracked set is now read ONCE into an
+# associative array (every untracked file, ignored included — same
+# conservative coverage as the old ls-files --error-unmatch checks) and
+# ancestor checks are pure shell lookups.
 _resolve_untracked_collisions() {
   git rev-parse --verify -q "$UPSTREAM" >/dev/null 2>&1 || return 0
-  local p check
+  local p check entry
+  local -A untracked_files=()
+  while IFS= read -r -d '' entry; do
+    untracked_files["$entry"]=1
+  done < <(git ls-files -o -z 2>/dev/null)
+
+  [ "${#untracked_files[@]}" -eq 0 ] && return 0
+
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    check="$p"
-    while :; do
-      if [ -e "$check" ] && ! _is_tracked "$check"; then
-        if [ -d "$check" ]; then
-          # dir at the incoming file's own path blocks only if it holds no
-          # tracked files (a dir at a shorter prefix is normal, never blocks)
-          if [ "$check" = "$p" ] \
-             && [ -z "$(git ls-files -- "$check" | head -1)" ]; then
-            _aside "$check"
-          fi
-        elif [ "$check" = "$p" ]; then
-          if git show "$UPSTREAM:$p" 2>/dev/null | cmp -s - "$check"; then
-            rm -- "$check"   # identical — upstream wins, nothing lost
-          else
-            _aside "$check"
-          fi
-        else
-          _aside "$check"    # untracked file where upstream needs a dir
-        fi
+    if [ -n "${untracked_files[$p]:-}" ]; then
+      if git show "$UPSTREAM:$p" 2>/dev/null | cmp -s - "$p"; then
+        rm -- "$p"   # identical — upstream wins, nothing lost
+      else
+        _aside "$p"
       fi
-      [ "$check" = "${check%/*}" ] && break
+      continue
+    fi
+    if [ -d "$p" ] && [ -z "$(git ls-files -- "$p" | head -1)" ]; then
+      # dir where upstream adds a file, holding no tracked files — the
+      # whole dir can move aside (a dir at a shorter prefix never blocks)
+      _aside "$p"
+      continue
+    fi
+    # untracked FILE at an ancestor prefix blocks (upstream needs a dir
+    # there); dirs at prefixes never block — checkout merges into them
+    check="$p"
+    while [[ "$check" == */* ]]; do
       check="${check%/*}"
+      if [ -n "${untracked_files[$check]:-}" ]; then
+        _aside "$check"
+      fi
     done
-  done < <(git diff --name-only "HEAD...$UPSTREAM" 2>/dev/null)
+  done < <(git diff --name-only --no-renames "HEAD...$UPSTREAM" 2>/dev/null)
 }
 
 _rebase_in_progress() {
@@ -462,6 +489,23 @@ _arm_card_union_driver() {
   gd="$(git rev-parse --git-dir 2>/dev/null)" || return 0
   line='docs/ssot/kanban/cards/*.yml merge=card-union'
   mkdir -p "$gd/info" 2>/dev/null || return 0
+  grep -qxF "$line" "$gd/info/attributes" 2>/dev/null \
+    || echo "$line" >> "$gd/info/attributes"
+
+  # jobs-union driver: ssot.jobs.yml is hand-edited source inside
+  # GENERATED_RE — raced appends were silently upstream-wins'd
+  # (OPS-1989). Union job entries by (id, host); real divergence still
+  # conflicts. Same self-arm/bootstrap pattern as card-union.
+  local jdrv="$REPO/scripts/merge-jobs-yaml.py"
+  [ -f "$jdrv" ] || {
+    selfdir="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+    jdrv="$selfdir/merge-jobs-yaml.py"
+  }
+  [ -f "$jdrv" ] && command -v python3 >/dev/null 2>&1 || return 0
+  want="python3 $jdrv %O %A %B"
+  [ "$(git config merge.jobs-union.driver 2>/dev/null)" = "$want" ] \
+    || git config merge.jobs-union.driver "$want"
+  line='docs/ssot/infrastructure/ssot.jobs.yml merge=jobs-union'
   grep -qxF "$line" "$gd/info/attributes" 2>/dev/null \
     || echo "$line" >> "$gd/info/attributes"
 }

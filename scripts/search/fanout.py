@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+"""fanout — one query, concurrent probes across every declared search index.
+
+Card OPS-1843 phase C. The declared contract for WHAT is searched lives in
+docs/ssot/infrastructure/ssot.search-indexes.yml; this script is the read
+side — it fans the same query out to every reachable source in parallel
+and merges the hits with per-source freshness stamps, so a find trusts
+only indexes the weekly search-index-audit says are fresh.
+
+Sources (all read-only, stdlib only):
+  mddb      MDDB cross-search over the find-relevant collections (idc03 :11023)
+  repo      git grep over docs/ssot/** + docs/ada-memory/** in this checkout
+  board     grep over docs/ssot/kanban/cards/*.yml (the card substrate)
+  gdrive    rclone cat of gdrive:bank-statements/{_manifest,index/*.jsonl}
+  hotmail   ssh tony-dell grep over ~/hotmail-meta.jsonl (Graph sweep)
+  pdf-index ssh tony-dell sqlite3 FTS5 over ~/bank-harvest/pdf-index.db
+  alerts    ssh tony-dell grep over ~/bank-alerts/*.jsonl (body index)
+
+Remote sources degrade gracefully: unreachable host / missing tool marks
+the source `error`, never kills the run. Sources are threads; each has
+its own timeout.
+
+Usage:
+  fanout.py "Noble Park Zone A" [--sources mddb,repo,gdrive] [--limit 5]
+          [--json] [--timeout 25]
+
+Run from any chaba checkout (repo/board sources grep THIS checkout).
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+MDDB = os.environ.get("MDDB_URL", "http://100.102.134.91:11023/v1").rstrip("/")
+MDDB_COLLECTIONS = [
+    "ada-cms-pages", "ada-ha-bank-projects-tony", "ada-ha-bank-general",
+    "ada-ha-bank-people", "chaba-lessons", "kb-operations", "kb-system",
+    "kb-development", "kb-features", "yomi-digest", "ops-digests",
+]
+DELL = os.environ.get("FANOUT_DELL_HOST", "tony-dell")
+SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", DELL]
+
+GREP_FILE_CAP = 12
+
+
+def repo_root() -> Path:
+    here = Path(__file__).resolve()
+    for p in here.parents:
+        if (p / ".git").exists():
+            return p
+    return Path.cwd()
+
+
+def sh(args, timeout=25, inp=None):
+    return subprocess.run(args, capture_output=True, text=True,
+                          timeout=timeout, input=inp)
+
+
+def http_json(url, payload, timeout=25):
+    req = urllib.request.Request(
+        url, data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read())
+
+
+def terms_of(query):
+    return [t for t in re.split(r"\s+", query.strip()) if t]
+
+
+def esc(s):
+    return s.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _sub(code, **params):
+    """Fill __NAME__ placeholders with json.dumps'd params — safe because
+    json.dumps output is a valid python literal."""
+    for k, v in params.items():
+        code = code.replace("__%s__" % k, json.dumps(v))
+    return code
+
+
+# ---------------------------------------------------------------- sources
+
+def src_mddb(query, limit, timeout):
+    payload = {"targetCollections": MDDB_COLLECTIONS, "query": query,
+               "limit": limit * 3}
+    # cross-search embeds the query via ollama (:11436) which fails
+    # ~1/3 of calls with a 400 — retry a few times, each attempt ~13s.
+    data = None
+    for attempt in range(3):
+        try:
+            data = http_json(f"{MDDB}/cross-search", payload, timeout)
+            break
+        except urllib.error.HTTPError as e:
+            if e.code not in (400, 429, 500, 502, 503) or attempt == 2:
+                raise
+            time.sleep(2 * (attempt + 1))
+    hits = []
+    for it in (data.get("results") or [])[:limit]:
+        doc = it.get("document") or {}
+        meta = doc.get("meta") or {}
+        title = meta.get("title")
+        hits.append({
+            "ref": f"{it.get('collection')}:{doc.get('key')}",
+            "title": (title[0] if isinstance(title, list) else title) or "",
+            "snippet": re.sub(r"\s+", " ",
+                              (doc.get("contentMd") or "")[:220]),
+            "score": round(it.get("score") or 0, 3),
+        })
+    return {"hits": hits, "freshness": {"kind": "live-api"}}
+
+
+def _grep_all_terms(root, globs, terms):
+    """Files matching EVERY term (fixed-string, case-insensitive) under
+    globs — one git grep -ilF per term, intersected. Returns
+    {path: match_line_count} for ranking, capped at GREP_FILE_CAP."""
+    sets = []
+    for t in terms:
+        r = sh(["git", "-C", str(root), "grep", "-ilF", t, "--"] + globs,
+               timeout=30)
+        if r.returncode not in (0, 1):
+            raise RuntimeError(r.stderr.strip()[:200] or "git grep failed")
+        sets.append(set(f for f in r.stdout.splitlines() if f.strip()))
+    if not sets:
+        return {}
+    common = set.intersection(*sets)
+    # rank by total matching lines (one alternation count per file)
+    pat = "|".join(re.escape(t) for t in terms)
+    scored = []
+    for f in sorted(common):
+        rr = sh(["git", "-C", str(root), "grep", "-icE", pat, "--", f],
+                timeout=15)
+        try:
+            n = int(rr.stdout.strip() or 0)
+        except ValueError:
+            n = 0
+        scored.append((n, f))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return {f: n for n, f in scored[:GREP_FILE_CAP]}
+
+
+def src_repo(query, limit, timeout):
+    root = repo_root()
+    files = _grep_all_terms(root, ["docs/ssot/**/*.yml",
+                                   "docs/ada-memory/**/*.md"],
+                            terms_of(query))
+    hits = [{"ref": f, "matches": n} for f, n in files.items()]
+    return {"hits": hits[:limit],
+            "freshness": {"kind": "checkout", "ref": root.name}}
+
+
+def src_board(query, limit, timeout):
+    root = repo_root()
+    card_dir = root / "docs/ssot/kanban/cards"
+    terms = [t.lower() for t in terms_of(query)]
+    hits = []
+    for p in sorted(card_dir.glob("*.yml")):
+        try:
+            txt = p.read_text(errors="replace").lower()
+        except OSError:
+            continue
+        if all(t in txt for t in terms):
+            hits.append({"ref": f"card:{p.stem}", "title": p.stem})
+            if len(hits) >= limit:
+                break
+    return {"hits": hits,
+            "freshness": {"kind": "checkout", "ref": root.name}}
+
+
+def src_gdrive(query, limit, timeout):
+    terms = terms_of(query)
+    pat = re.compile("|".join(re.escape(t) for t in terms), re.I)
+    hits = []
+    idx = sh(["rclone", "lsf", "gdrive:bank-statements/index/",
+              "--files-only"], timeout=timeout)
+    files = ["gdrive:bank-statements/_manifest.jsonl"]
+    if idx.returncode == 0:
+        files += [f"gdrive:bank-statements/index/{n.strip()}"
+                  for n in idx.stdout.splitlines() if n.strip()]
+    for remote in files[:12]:
+        r = sh(["rclone", "cat", remote], timeout=timeout * 2)
+        if r.returncode != 0:
+            continue
+        for line in r.stdout.splitlines():
+            if pat.search(line):
+                hits.append({"ref": remote, "snippet": line.strip()[:240]})
+                if len(hits) >= limit:
+                    break
+        if len(hits) >= limit:
+            break
+    return {"hits": hits, "freshness": {"kind": "gdrive-index"}}
+
+
+def _remote_python(code, timeout):
+    """Run python source on the remote host via `ssh host python3 -`
+    (program on stdin — survives any quoting)."""
+    r = sh(SSH + ["python3", "-"], timeout=timeout, inp=code)
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout).strip()[:200])
+    return r.stdout
+
+
+def src_hotmail(query, limit, timeout):
+    code = _sub(r'''
+import json, os, time
+terms = __TERMS__
+lim = __LIMIT__
+path = os.path.expanduser("~/hotmail-meta.jsonl")
+age_h = None
+try:
+    age_h = round((time.time() - os.stat(path).st_mtime) / 3600, 1)
+except OSError:
+    pass
+hits = []
+try:
+    with open(path, "r", errors="replace") as f:
+        for line in f:
+            low = line.lower()
+            if not all(t in low for t in terms):
+                continue
+            try:
+                d = json.loads(line)
+                hits.append({"ref": str(d.get("id") or ""),
+                             "title": str(d.get("subject") or "")[:120],
+                             "snippet": str(d.get("from_name")
+                                             or d.get("from") or "")[:80],
+                             "date": str(d.get("date")
+                                         or d.get("receivedDateTime") or "")})
+            except Exception:
+                hits.append({"ref": "", "title": "",
+                             "snippet": line.strip()[:160]})
+            if len(hits) >= lim:
+                break
+except OSError as e:
+    print(json.dumps({"error": str(e)[:160]}))
+    raise SystemExit
+print(json.dumps({"age_hours": age_h, "hits": hits}))
+''', TERMS=[t.lower() for t in terms_of(query)], LIMIT=limit)
+    data = json.loads(_remote_python(code, timeout))
+    if data.get("error"):
+        raise RuntimeError(data["error"])
+    return {"hits": data.get("hits") or [],
+            "freshness": {"kind": "file-jsonl",
+                          "path": "tony-dell:~/hotmail-meta.jsonl",
+                          "age_hours": data.get("age_hours")}}
+
+
+def src_pdf_index(query, limit, timeout):
+    match = " AND ".join('"%s"' % esc(t) for t in terms_of(query))
+    code = _sub(r'''
+import json, os, sqlite3, time
+match = __MATCH__
+lim = __LIMIT__
+db = os.path.expanduser("~/bank-harvest/pdf-index.db")
+age_h = None
+try:
+    age_h = round((time.time() - os.stat(db).st_mtime) / 3600, 1)
+except OSError:
+    pass
+hits = []
+err = None
+try:
+    con = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
+    rows = con.execute(
+        "SELECT path, snippet(fts, 1, char(171), char(187), "
+        "char(8230), 12) FROM fts WHERE fts MATCH ? LIMIT ?",
+        (match, lim)).fetchall()
+    con.close()
+    hits = [{"ref": r[0], "snippet": (r[1] or "")[:240]} for r in rows]
+except Exception as e:
+    err = str(e)[:160]
+print(json.dumps({"age_hours": age_h, "hits": hits, "error": err}))
+''', MATCH=match, LIMIT=limit)
+    data = json.loads(_remote_python(code, timeout))
+    if data.get("error"):
+        raise RuntimeError(data["error"])
+    return {"hits": data.get("hits") or [],
+            "freshness": {"kind": "sqlite-fts",
+                          "path": "tony-dell:~/bank-harvest/pdf-index.db",
+                          "age_hours": data.get("age_hours")}}
+
+
+def src_alerts(query, limit, timeout):
+    code = _sub(r'''
+import glob, json, os, time
+terms = __TERMS__
+lim = __LIMIT__
+hits = []
+newest = 0
+for p in sorted(glob.glob(os.path.expanduser("~/bank-alerts/*.jsonl"))):
+    try:
+        newest = max(newest, os.stat(p).st_mtime)
+    except OSError:
+        pass
+    try:
+        with open(p, "r", errors="replace") as f:
+            for line in f:
+                low = line.lower()
+                if not all(t in low for t in terms):
+                    continue
+                try:
+                    d = json.loads(line)
+                    hits.append({"ref": os.path.basename(p),
+                                 "title": str(d.get("subject")
+                                              or d.get("title") or "")[:120],
+                                 "snippet": str(d.get("from")
+                                                or d.get("sender") or "")[:80]})
+                except Exception:
+                    hits.append({"ref": os.path.basename(p), "title": "",
+                                 "snippet": line.strip()[:160]})
+                if len(hits) >= lim:
+                    break
+    except OSError:
+        pass
+    if len(hits) >= lim:
+        break
+age_h = round((time.time() - newest) / 3600, 1) if newest else None
+print(json.dumps({"age_hours": age_h, "hits": hits}))
+''', TERMS=[t.lower() for t in terms_of(query)], LIMIT=limit)
+    data = json.loads(_remote_python(code, timeout))
+    return {"hits": data.get("hits") or [],
+            "freshness": {"kind": "dir-jsonl",
+                          "path": "tony-dell:~/bank-alerts/",
+                          "age_hours": data.get("age_hours")}}
+
+
+SOURCES = {
+    "mddb": src_mddb,
+    "repo": src_repo,
+    "board": src_board,
+    "gdrive": src_gdrive,
+    "hotmail": src_hotmail,
+    "pdf-index": src_pdf_index,
+    "alerts": src_alerts,
+}
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("query")
+    ap.add_argument("--sources", default=",".join(SOURCES),
+                    help="comma list (default: all)")
+    ap.add_argument("--limit", type=int, default=5,
+                    help="max hits per source (default 5)")
+    ap.add_argument("--timeout", type=int, default=25,
+                    help="per-source seconds (default 25)")
+    ap.add_argument("--json", action="store_true",
+                    help="machine-readable output")
+    args = ap.parse_args()
+
+    wanted = [s.strip() for s in args.sources.split(",") if s.strip()]
+    unknown = [s for s in wanted if s not in SOURCES]
+    if unknown:
+        ap.error(f"unknown sources: {', '.join(unknown)} "
+                 f"(have: {', '.join(SOURCES)})")
+
+    t0 = time.time()
+    results = {}
+    with ThreadPoolExecutor(max_workers=len(wanted)) as ex:
+        futs = {ex.submit(SOURCES[s], args.query, args.limit,
+                          args.timeout): s for s in wanted}
+        for fut in as_completed(futs):
+            name = futs[fut]
+            try:
+                results[name] = fut.result()
+            except Exception as e:
+                results[name] = {"hits": [], "error": str(e)[:200],
+                                 "freshness": {"kind": "unreachable"}}
+
+    elapsed = round(time.time() - t0, 1)
+    if args.json:
+        print(json.dumps({"query": args.query, "elapsed_s": elapsed,
+                          "sources": results}, indent=2,
+                         ensure_ascii=False))
+        return 0
+
+    total = sum(len(r.get("hits") or []) for r in results.values())
+    print(f'query: "{args.query}" — {len(wanted)} sources, {elapsed}s, '
+          f"{total} hits\n")
+    for name in wanted:
+        r = results[name]
+        fresh = r.get("freshness") or {}
+        age = fresh.get("age_hours")
+        age_s = f" age={age}h" if age is not None else ""
+        err = f" ERROR: {r['error']}" if r.get("error") else ""
+        print(f"[{name}] {len(r.get('hits') or [])} hits "
+              f"({fresh.get('kind', '?')}{age_s}){err}")
+        for h in (r.get("hits") or []):
+            ref = h.get("ref") or ""
+            title = h.get("title") or ""
+            snip = h.get("snippet") or ""
+            line = f"  - {ref}" + (f"  {title}" if title else "")
+            print(line)
+            if snip:
+                print(f"      {snip[:180]}")
+        print()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

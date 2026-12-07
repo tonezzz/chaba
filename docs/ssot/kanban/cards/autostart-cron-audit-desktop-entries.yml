@@ -1,0 +1,50 @@
+id: autostart-cron-audit-desktop-entries
+title: Autostart-class findings from cron audit uncarded (desktop entries)
+column: backlog
+updated: 2026-12-07 13:49
+brief: 'autostart-cron-audit report: cron class fully resolved 2026-12-06 (fleet crontab=0, all jobs in ssot.jobs.yml).
+  Remaining findings are autostart/desktop-entry class: mn01 x2, tony-dell x11 (mostly INERT), tony-omen x4 FLAGGED.
+  Triage each: keep (declare in SSOT), disable, or remove.'
+priority: medium
+tags:
+- ops
+ref: OPS-2016
+comms:
+- at: 2026-12-06 18:56
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 13:49
+  from: devin
+  text: 'TRIAGE COMPLETE (2026-12-07, live ~/.config/autostart inspection on all 3 hosts). System /etc/xdg/autostart
+    entries excluded — stock session components.
+
+
+    mn01 (2): light-locker Hidden=true INERT keep; screen-blank-15min ACTIVE xset s900 keep (display hygiene).
+
+
+    tony-dell (11): blank-5min ACTIVE keep (power hygiene; note: xset DPMS blank can blank the CRD view — deliberate?);
+    devin-desktop.desktop.disabled inert cosmetic keep; disable-notify ACTIVE kill lxqt-notificationd keep (deliberate);
+    disab'
+- at: 2026-12-07 13:49
+  from: devin
+  text: 'raised request triage-done-2-items-need-your-call-remmi-17a181: Triage done — 2 items need your call. remmina-applet
+    autostarts ''remmina -i'' (RDP client) at every tony-dell login; xfce'
+requests:
+- id: triage-done-2-items-need-your-call-remmi-17a181
+  ask: Triage done — 2 items need your call. remmina-applet autostarts 'remmina -i' (RDP client) at every tony-dell
+    login; xfce4-notes autostarts sticky notes at every tony-omen login. Disable both (rename to .disabled, reversible)
+    or keep?
+  status: open
+  at: 2026-12-07 13:49
+  from: devin
+  options:
+  - disable both
+  - keep both
+  - disable remmina only
+  - disable notes only
+  - id: disable-both
+    label: Disable both (recommended if unused daily)
+    action: none
+  - id: keep-both
+    label: Keep both — I use them
+    action: none

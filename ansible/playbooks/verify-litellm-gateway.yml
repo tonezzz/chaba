@@ -1,9 +1,15 @@
 ---
-# verify-litellm-gateway.yml — READ-ONLY gate for the LiteLLM gateway on idc03.
+# verify-litellm-gateway.yml — READ-ONLY gate for the LiteLLM gateway on idc02.
+#
+# Retargeted idc03 -> idc02 on 2026-12-07 (card litellm-cache-prod-enable):
+# the backend moved to idc02 2026-12-06 (MEM-1879/OPS-1931) and the idc03
+# stack is a disabled rollback copy — verifying it gated nothing. The
+# consumer surface 100.102.134.91:4000 still forwards here, but probes use
+# the direct tailnet bind 100.123.163.11:4000.
 #
 # Codifies the OPS-1363 invariants that were previously verified by hand:
 #   - repo config.yaml == installed config.yaml (drift guard)
-#   - agent-local alias: 15s fast-fail primary, $0 leg first, paid leg last
+#   - agent-local alias: 15s fast-fail primary, $0 leg first
 #   - proxy-wide max_budget: 120 / 30d
 #   - health endpoint 200
 #   - the `chaba` virtual key allowlists `agent-local`
@@ -11,27 +17,32 @@
 #   - every key in docs/ssot/infrastructure/ssot.llm-gateway.yml's
 #     budgets.key_contract matches its live cap, reset window and allowlist
 #     (a key with no budget_duration is a lifetime lockout — this catches it)
+#   - response-cache gate: installed custom_callbacks.py == repo copy and
+#     _CACHEABLE_MODELS holds exactly the staged set (cache-pilot +
+#     classify + summary); chat/tool-call/agent-local/eval-judge/
+#     voice-aux/bench/chat-local must NOT be cacheable (card
+#     litellm-cache-prod-enable, ssot.llm-gateway.yml response_cache)
 #
 # Runs in --check with genuine evidence: every probe is check_mode: no and
 # changed_when: false. No service is restarted and no secret value is printed.
 #
 # Usage:
-#   ansible-playbook -i ansible/inventory/hosts.yml \
-#     ansible/playbooks/verify-litellm-gateway.yml --limit idc03
-#   ansible-playbook -i ansible/inventory/hosts.yml \
-#     ansible/playbooks/verify-litellm-gateway.yml --check --diff --limit idc03
+#   scripts/ansible-run.sh playbooks/verify-litellm-gateway.yml --limit idc02
+#   scripts/ansible-run.sh playbooks/verify-litellm-gateway.yml --check --diff --limit idc02
 
 - name: Verify LiteLLM gateway invariants (read-only)
-  hosts: idc03
+  hosts: idc02
   gather_facts: true
   become: false
 
   vars:
     litellm_conf: "{{ ansible_facts['user_dir'] }}/.config/litellm/config.yaml"
-    litellm_repo_conf: "{{ playbook_dir }}/../../stacks/idc03/litellm/config.yaml"
-    litellm_health_url: "http://100.102.134.91:4000/health/liveliness"
-    # gateway binds the tailnet address, not 127.0.0.1 (loopback refuses)
-    litellm_api_base: "http://100.102.134.91:4000"
+    litellm_callbacks: "{{ ansible_facts['user_dir'] }}/.config/litellm/custom_callbacks.py"
+    litellm_repo_conf: "{{ playbook_dir }}/../../stacks/idc02/litellm/config.yaml"
+    litellm_repo_callbacks: "{{ playbook_dir }}/../../stacks/idc02/litellm/custom_callbacks.py"
+    litellm_health_url: "http://100.123.163.11:4000/health/liveliness"
+    # gateway binds the tailnet address on idc02, not 127.0.0.1
+    litellm_api_base: "http://100.123.163.11:4000"
     litellm_env: "{{ ansible_facts['user_dir'] }}/.config/secrets/litellm.env"
     # Machine-readable key contract lives in SSOT; read from the controller.
     litellm_ssot: "{{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.llm-gateway.yml"
@@ -41,10 +52,10 @@
     checks: []
 
   tasks:
-    - name: Refuse to run outside idc03
+    - name: Refuse to run outside idc02
       ansible.builtin.assert:
-        that: inventory_hostname == 'idc03'
-        fail_msg: "verify-litellm-gateway is idc03-only; use --limit idc03"
+        that: inventory_hostname == 'idc02'
+        fail_msg: "verify-litellm-gateway is idc02-only; use --limit idc02"
 
     # ---------------------------------------------------------------- config
     - name: Read installed config
@@ -70,8 +81,9 @@
         that: installed_conf.content == repo_conf.content or litellm_drift_ack | bool
         fail_msg: >-
           LiteLLM config drift: {{ ansible_facts['user_dir'] }}/.config/litellm/config.yaml
-          differs from stacks/idc03/litellm/config.yaml. Converge with
-          deploy-litellm-gateway.yml (needs approval for the restart).
+          differs from stacks/idc02/litellm/config.yaml. Converge with
+          playbooks/litellm-idc02-migration.yml (file converge; the restart
+          goes through playbooks/unit-lifecycle.yml).
         success_msg: >-
           {{ 'config in sync' if installed_conf.content == repo_conf.content
              else 'DRIFT ACKNOWLEDGED — live config differs from repo; reconcile it repo-side' }}
@@ -88,14 +100,99 @@
           the installed LiteLLM config — OPS-1363 regression
         success_msg: "agent-local timeout + budget cap present"
 
-    - name: Assert agent-local fallback order (free first, paid last)
+    - name: Assert agent-local fallback order (free first, paid mid, local last)
+      # idc02 config uses block-style fallback lists (not inline [...]) since
+      # the 2026-12-04 $0-first reorder — capture the agent-local block and
+      # compare leg positions inside it.
+      ansible.builtin.set_fact:
+        agent_local_block: >-
+          {{ installed_conf.content | b64decode
+             | regex_search('- agent-local:\n((?:      - [^\n]*\n|        [^\n]*\n)+)', multiline=true) }}
+      changed_when: false
+
+    - name: Assert agent-local leg ordering inside the captured block
       ansible.builtin.assert:
         that:
-          - (installed_conf.content | b64decode | regex_search('agent-local:\s*\[gemini-3\.5-flash-lite-free,.*gemini-3\.5-flash-lite,', multiline=true)) is not none
+          - agent_local_block is not none
+          - agent_local_block is search('^- agent-local:\n\s+- gemini-3\.5-flash-lite-free')
+          - >-
+            agent_local_block is search('gemini-3\.5-flash-lite-free[\s\S]*model: gemini-3\.5-flash-lite[\s\S]*ollama-qwen7b')
         fail_msg: >-
-          agent-local fallback chain no longer leads with the $0 free leg and
-          ends on paid Gemini — check stacks/idc03/litellm/config.yaml
-        success_msg: "fallback chain: free first, paid last"
+          agent-local fallback chain no longer leads with the $0 free leg
+          ahead of paid Gemini and the local ollama legs — check
+          stacks/idc02/litellm/config.yaml
+        success_msg: "fallback chain: free first, paid mid, local last"
+
+    # ------------------------------------------------- response-cache gate
+    - name: Read installed custom_callbacks.py
+      ansible.builtin.slurp:
+        src: "{{ litellm_callbacks }}"
+      register: installed_callbacks
+      check_mode: false
+      changed_when: false
+
+    - name: Read repo custom_callbacks.py on the controller (raw bytes)
+      ansible.builtin.slurp:
+        src: "{{ litellm_repo_callbacks }}"
+      register: repo_callbacks
+      delegate_to: localhost
+      run_once: true
+      check_mode: false
+      changed_when: false
+
+    - name: Compare repo and installed callbacks content
+      ansible.builtin.assert:
+        that: installed_callbacks.content == repo_callbacks.content or litellm_drift_ack | bool
+        fail_msg: >-
+          Callback drift: {{ litellm_callbacks }} differs from
+          stacks/idc02/litellm/custom_callbacks.py — the response-cache
+          gate may not match the declared _CACHEABLE_MODELS set.
+        success_msg: >-
+          {{ 'callbacks in sync' if installed_callbacks.content == repo_callbacks.content
+             else 'DRIFT ACKNOWLEDGED — live callbacks differ from repo' }}
+
+    - name: Extract _CACHEABLE_MODELS frozenset contents
+      ansible.builtin.set_fact:
+        cacheable_models_line: >-
+          {{ installed_callbacks.content | b64decode
+             | regex_search('_CACHEABLE_MODELS = frozenset\(\{[^}]*\}\)') }}
+      changed_when: false
+
+    - name: Assert staged cacheable set (cache-pilot+classify+summary in; gated classes out)
+      ansible.builtin.assert:
+        that:
+          - cacheable_models_line is not none
+          - '"cache-pilot" in cacheable_models_line'
+          - '"classify" in cacheable_models_line'
+          - '"summary" in cacheable_models_line'
+          - '"bench" not in cacheable_models_line'
+          - '"chat-local" not in cacheable_models_line'
+          - '"chat" not in cacheable_models_line'
+          - '"tool-call" not in cacheable_models_line'
+          - '"agent-local" not in cacheable_models_line'
+          - '"eval-judge" not in cacheable_models_line'
+          - '"voice-aux" not in cacheable_models_line'
+        fail_msg: >-
+          _CACHEABLE_MODELS = {{ cacheable_models_line | default('(missing)') }}
+          — expected exactly {cache-pilot, classify, summary} per
+          ssot.llm-gateway.yml response_cache staged order. NEVER-cache
+          classes must stay out; widening the set is a carded decision,
+          not a drift fix.
+        success_msg: "cache gate set = {cache-pilot, classify, summary} — staged order holds"
+
+    - name: Assert cache plumbing present in installed config
+      ansible.builtin.assert:
+        that:
+          - "'cache: true' in (installed_conf.content | b64decode)"
+          - "'type: local' in (installed_conf.content | b64decode)"
+          - "'ttl: 300' in (installed_conf.content | b64decode)"
+          - "'supported_call_types' in (installed_conf.content | b64decode)"
+          - "'custom_callbacks.cache_gate_handler_instance' in (installed_conf.content | b64decode)"
+        fail_msg: >-
+          litellm_settings cache block or the cache-gate callback entry is
+          missing from the installed config — response cache is not armed
+          (or was rolled back) on idc02.
+        success_msg: "cache plumbing + gate callback present"
 
     # ----------------------------------------------------------------- health
     - name: Probe LiteLLM health endpoint
@@ -224,5 +321,5 @@
     - name: Report gate result
       ansible.builtin.debug:
         msg: >-
-          PASS — LiteLLM gateway invariants satisfied on idc03;
+          PASS — LiteLLM gateway invariants satisfied on idc02;
           {{ key_contract | length }} keys matched the SSOT budget contract

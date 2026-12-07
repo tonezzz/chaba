@@ -1,0 +1,149 @@
+# nesttools-section-merge.yml — converge ONE top-level JSON section of a
+# live config (included per entry by deploy-nesttools-surfaces.yml with
+# `nt_entry` set; nt_entry.desired = resolved controller path to the
+# desired SECTION CONTENT).
+#
+# Audit path always runs (slurp live -> stage on controller -> merge ->
+# SURFACE-VERDICT appended to nesttools_surface_verdicts; the playbook
+# emits ONE canonical DRIFT-AUDIT line per host at the end — same
+# contract as deploy-mcp-scripts.yml, which converge-check.py and
+# config-drift-audit.py parse via verdicts[-1]). Install is gated:
+# -e nesttools_apply=true AND not check_mode AND merge rc=0 AND no
+# unresolved placeholders AND drift present. Live secrets ride the b64
+# env channel so --diff/journals never echo them (same trick as
+# deploy-devin-mcp-config.yml).
+
+- name: "[{{ nt_entry.id }}] stat live {{ nt_entry.file }}"
+  ansible.builtin.stat:
+    path: "{{ nt_entry.file }}"
+  register: nt_sec_stat
+
+- name: "[{{ nt_entry.id }}] slurp live config"
+  ansible.builtin.slurp:
+    src: "{{ nt_entry.file }}"
+  register: nt_sec_live
+  when: nt_sec_stat.stat.exists
+
+# '{}' = e30= — a missing live file merges as an empty document so the
+# merged output contains ONLY the managed section (no stray keys).
+- name: "[{{ nt_entry.id }}] stage live snapshot on controller"
+  ansible.builtin.command: >-
+    /usr/bin/python3 -c 'import os,base64,sys;
+    open(sys.argv[1],"wb").write(base64.b64decode(os.environ["NT_LIVE_B64"]))'
+    /tmp/nesttools-live-{{ inventory_hostname }}-{{ nt_entry.id }}.json
+  environment:
+    NT_LIVE_B64: "{{ nt_sec_live.content if nt_sec_stat.stat.exists else 'e30=' }}"
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+
+- name: "[{{ nt_entry.id }}] generate desired section + merge live secrets"
+  ansible.builtin.command: >-
+    /usr/bin/python3 {{ nesttools_merge }}
+    --live /tmp/nesttools-live-{{ inventory_hostname }}-{{ nt_entry.id }}.json
+    --section {{ nt_entry.section }}
+    --desired {{ nt_entry.desired }}
+    --out /tmp/nesttools-merged-{{ inventory_hostname }}-{{ nt_entry.id }}.json
+  delegate_to: localhost
+  become: false
+  register: nt_sec_merge
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: "[{{ nt_entry.id }}] parse merge verdict"
+  ansible.builtin.set_fact:
+    nt_sec_verdict: "{{ (nt_sec_merge.stdout | from_json) if (nt_sec_merge.stdout | trim) else {} }}"
+  failed_when: false
+
+- name: "[{{ nt_entry.id }}] compute surface verdict"
+  ansible.builtin.set_fact:
+    nt_sec_verdict_drift: >-
+      {%- if nt_sec_merge.rc | default(1) != 0 -%}true
+      {%- else -%}{{ (nt_sec_verdict.in_sync | default(true) | bool) == false }}{%- endif -%}
+    nt_sec_verdict_label: >-
+      {%- if nt_sec_merge.rc | default(1) != 0 -%}
+        surface={{ nt_entry.id }} drift=yes detail=merge failed rc={{ nt_sec_merge.rc }}: {{ nt_sec_merge.stderr | default('') | trim }}
+      {%- elif (nt_sec_verdict.in_sync | default(true) | bool) == false -%}
+        surface={{ nt_entry.id }} drift=yes detail={{
+          (nt_sec_verdict.drift | default({}) | to_json ~
+           ' new=' ~ (nt_sec_verdict.new_keys | default([]) | join(',')) ~
+           ' extras=' ~ (nt_sec_verdict.extras_in_live | default([]) | join(',')) ~
+           ' unresolved=' ~ (nt_sec_verdict.unresolved_placeholders | default([]) | join(',')))
+        }}
+      {%- else -%}
+        surface={{ nt_entry.id }} drift=no detail=in sync
+      {%- endif -%}
+  changed_when: false
+
+- name: "[{{ nt_entry.id }}] surface verdict"
+  ansible.builtin.debug:
+    msg: "SURFACE-VERDICT {{ nt_sec_verdict_label }}"
+
+- name: "[{{ nt_entry.id }}] record surface verdict for aggregate DRIFT-AUDIT"
+  ansible.builtin.set_fact:
+    nesttools_surface_verdicts: >-
+      {{ nesttools_surface_verdicts | default([]) + [{
+           'surface': nt_entry.id,
+           'drift': nt_sec_verdict_drift | bool,
+           'label': nt_sec_verdict_label
+         }] }}
+  changed_when: false
+
+- name: "[{{ nt_entry.id }}] warn on merge failure"
+  ansible.builtin.debug:
+    msg: >-
+      json-section-merge FAILED for {{ nt_entry.id }} on
+      {{ inventory_hostname }} (rc={{ nt_sec_merge.rc }}):
+      {{ nt_sec_merge.stderr | default('') | trim }}
+  when: nt_sec_merge.rc | default(1) != 0
+
+- name: "[{{ nt_entry.id }}] warn on unresolved secret placeholders"
+  ansible.builtin.debug:
+    msg: >-
+      nesttools converge BLOCKED for {{ nt_entry.id }} on
+      {{ inventory_hostname }}: unresolved placeholders
+      {{ nt_sec_verdict.unresolved_placeholders | default([]) | join(', ') }}.
+      Seed the real value in the live file first — placeholders must
+      never be written.
+  when: (nt_sec_verdict.unresolved_placeholders | default([]) | length) > 0
+
+- name: "[{{ nt_entry.id }}] ensure backup dir exists"
+  ansible.builtin.file:
+    path: "{{ nesttools_backup_root }}/{{ inventory_hostname }}"
+    state: directory
+    mode: "0700"
+  when:
+    - nesttools_apply_flag | bool
+    - not ansible_check_mode
+    - nt_sec_stat.stat.exists
+    - nt_sec_merge.rc | default(1) == 0
+    - (nt_sec_verdict.in_sync | default(true) | bool) == false
+    - (nt_sec_verdict.unresolved_placeholders | default([]) | length) == 0
+
+- name: "[{{ nt_entry.id }}] backup live config"
+  ansible.builtin.copy:
+    src: "{{ nt_entry.file }}"
+    dest: "{{ nesttools_backup_root }}/{{ inventory_hostname }}/{{ nt_entry.name | regex_replace('[^A-Za-z0-9._-]', '_') }}.{{ ansible_facts.date_time.iso8601_basic }}"
+    remote_src: true
+    mode: "0600"
+  when:
+    - nesttools_apply_flag | bool
+    - not ansible_check_mode
+    - nt_sec_stat.stat.exists
+    - nt_sec_merge.rc | default(1) == 0
+    - (nt_sec_verdict.in_sync | default(true) | bool) == false
+    - (nt_sec_verdict.unresolved_placeholders | default([]) | length) == 0
+
+- name: "[{{ nt_entry.id }}] install merged config"
+  ansible.builtin.copy:
+    src: "/tmp/nesttools-merged-{{ inventory_hostname }}-{{ nt_entry.id }}.json"
+    dest: "{{ nt_entry.file }}"
+    mode: "{{ nt_entry.install_mode | default('0600') }}"
+  when:
+    - nesttools_apply_flag | bool
+    - not ansible_check_mode
+    - nt_sec_merge.rc | default(1) == 0
+    - (nt_sec_verdict.in_sync | default(true) | bool) == false
+    - (nt_sec_verdict.unresolved_placeholders | default([]) | length) == 0

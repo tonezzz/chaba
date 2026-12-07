@@ -1,0 +1,10 @@
+[Unit]
+Description=nest-worker cache TTL sweep — scratch 24h / workspace 14d, live-proc gated (job:nest-worker-gc, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1800
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-worker-gc.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job nest-worker-gc --host idc02 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

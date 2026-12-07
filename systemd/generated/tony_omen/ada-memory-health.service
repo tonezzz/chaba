@@ -5,3 +5,4 @@ Description=Hourly Ada memory health checks (NLM auth, inbox age) (job:ada-memor
 Type=oneshot
 TimeoutStartSec=infinity
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/memory-health-check.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ada-memory-health --host tony_omen --unit %n

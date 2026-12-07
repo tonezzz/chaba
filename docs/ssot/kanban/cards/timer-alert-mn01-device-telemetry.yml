@@ -1,7 +1,7 @@
 id: timer-alert-mn01-device-telemetry
 title: Timer device-telemetry on mn01 failing
 column: done
-updated: 2026-12-01 13:21
+updated: 2026-12-06 12:18
 priority: high
 tags:
 - timer-alert
@@ -366,6 +366,23 @@ comms:
     >80s under load; client timeout was 45s so hist+latest both returned false -> exit 1. agent.py timeout raised
     to 120s (c2adf25342e) and the deployed copy refreshed on mn01, con01, idc02, idc03, tony-omen, tony-dell. Self-healing
     anyway (5min cadence) — this just stops the false failures on the slow tail.'
+- at: 2026-12-06 11:48
+  from: tony
+  text: moved done -> backlog
+- at: 2026-12-06 11:48
+  from: devin
+  text: '[reopened — condition recurred] Last run (12-06 11:39) of `device-telemetry.service` on `mn01` result=exit-code
+    — investigate journal: `journalctl --user -u device-telemetry.service` on the host. See CMS `timer-timeline-mn01`.'
+- at: 2026-12-06 11:58
+  from: devin
+  text: '[still suspicious] Last run (12-06 11:39) of `device-telemetry.service` on `mn01` result=exit-code — investigate
+    journal: `journalctl --user -u device-telemetry.service` on the host. See CMS `timer-timeline-mn01`.'
+- at: 2026-12-06 12:18
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-06 12:09 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-06 12:18
+  from: tony
+  text: closed by tony
 action:
   status: done
 spec: The goal is to investigate and resolve the failure of device-telemetry.service on host mn01, which last failed

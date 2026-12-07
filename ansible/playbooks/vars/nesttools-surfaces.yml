@@ -1,0 +1,185 @@
+# nesttools-surfaces.yml — single catalog of every NestTools lane tool
+# surface converged by playbooks/deploy-nesttools-surfaces.yml.
+#
+# This file is THE source-of-truth switchboard for generated-vs-declared
+# desired state (card nesttools-ansible-converge): when OPS-1891's
+# scripts/gen-tool-surfaces.py lands it owns the `kind: generated`
+# entries below — flipping `source:` per surface or rewriting this file's
+# generated blocks does NOT require playbook changes.
+#
+# Kinds:
+#   section    — merge ONE top-level JSON section of a live config
+#                (scripts/ops/json-section-merge.py). Desired content is
+#                a JSON file resolved per host:
+#                  ansible/files/<host>/<pool>/<name>   (host override wins)
+#                  ansible/files/<pool>/<name>          (shared pool)
+#                Live-only section entries are preserved verbatim and
+#                reported as extras_in_live (never deleted); '<PRIVATE_...>'
+#                placeholders in desired files are filled from live values
+#                so secrets never enter git. Apply gated on
+#                -e nesttools_apply=true.
+#   file       — checksum-gated copy of one canonical file (same model
+#                as deploy-mcp-scripts.yml). Same host-override resolution.
+#                The copy IS the converge — no apply gate; --check --diff
+#                previews. validate= runs before land.
+#   generated  — desired files emitted by scripts/gen-tool-surfaces.py
+#                (OPS-1891, NOT YET LANDED). Until the generator exists
+#                every generated surface reports PENDING and is skipped —
+#                never failed. Do NOT hand-maintain manifest rows under
+#                ansible/files for these lanes: generated wins.
+#
+# Per-host proprietary customization = the <host> dir override layer
+# documented in the playbook header; hosts legitimately carry different
+# subsets and absent lanes are reported, never failed.
+
+# Apply gate for kind: section + kind: generated installs — pass
+#   ansible-playbook playbooks/deploy-nesttools-surfaces.yml \
+#       -e nesttools_apply=true
+# Audit/--check runs never write. kind: file copies need no gate (the
+# copy IS the converge; --check --diff previews), same as
+# deploy-mcp-scripts.yml.
+
+nesttools_surfaces:
+
+  # ======================= ada-ocb / opencode lane =======================
+  # ~/.config/opencode/opencode.json — ONLY the top-level `mcp` section is
+  # managed here. $schema/provider/agent/models belong to
+  # scripts/devnest/sync-opencode-models.py (opencode-models-sync.timer) —
+  # never touched by this playbook.
+  #
+  # Declared hosts:
+  #   idc02        — proven OPENCODE_LANES runner; desired = ada-control
+  #                  bridge only. The 6 live extras (mcp-debug, playlive,
+  #                  mcp-weaviate, context7, mcp-health, mddb) are
+  #                  host-local tooling per ssot.mcp.yml finding_triage
+  #                  (mcp-idc02-undeclared-configured suppressed) —
+  #                  preserved as extras_in_live, never deleted. The mddb
+  #                  entry embeds a live X-API-Key: it stays live-only,
+  #                  secrets never enter git.
+  #   tony-dell    — ocb_pane fallback. Live entry pointed at
+  #                  ~/CascadeProjects/ada-bridge/... which does NOT exist
+  #                  on dell (broken); desired repoints at the ada-voice
+  #                  checkout's opencode/ada_mcp.py (import-verified
+  #                  2026-12-06) with the proven idc02 timeout.
+  #   tony-macbook — minimal surface: mcp-debug-readonly via the
+  #                  mcp-allowlist.py wrapper (OPS-0902).
+  # Pending/absent (reported, not failed): tony-omen + mn01 (opencode
+  # installed, OPENCODE_LANES not proven — omen has opencode.json with no
+  # mcp section, mn01 has no opencode.json at all), idc03 (no config).
+  - id: opencode-mcp
+    lane: ada-ocb
+    kind: section
+    file: "{{ ansible_facts.user_dir }}/.config/opencode/opencode.json"
+    section: mcp
+    hosts: [idc02, tony-dell, tony-macbook]
+    pool: opencode
+    name: mcp.json
+    install_mode: "0664"
+    validate: json
+    note: >-
+      merge preserves live-only mcp servers (host-local tooling) and
+      fills <PRIVATE_> placeholders from live — see json-section-merge.py.
+      install_mode matches live opencode.json mode (0664 on all 3 hosts).
+
+  - id: opencode-macbook-allowlist
+    lane: ada-ocb
+    kind: file
+    hosts: [tony-macbook]
+    pool: opencode
+    name: allowlist.mcp-debug-readonly.json
+    dest: "{{ ansible_facts.user_dir }}/.config/opencode/allowlist.mcp-debug-readonly.json"
+    mode: "0664"
+    validate: json
+    note: >-
+      OPS-0902 read-only allowlist consumed by mcp-allowlist.py (already
+      converged to ~/.config/devin/mcp-scripts/ by deploy-mcp-scripts.yml).
+
+  # ======================= antigravity lane ==============================
+  # agy CLI MCP store: ~/.gemini/config/mcp_config.json (verified live —
+  # `agy mcp add` writes mcpServers here; tool-schema caches land under
+  # ~/.gemini/antigravity-cli/mcp/<server>/). The IDE's own agent store
+  # ~/.gemini/antigravity/mcp_config.json is absent on every host today —
+  # not declared; add deliberately if the IDE lane gets user servers.
+  # ~/.codeium/mcp_config.json on tony-dell (android-box SSE) is
+  # observed-but-undeclared: ownership ambiguous between Antigravity IDE
+  # and legacy Codeium — left unmanaged rather than guessed.
+  #
+  # Declared hosts:
+  #   mn01      — eval lane (card nesttools-antigravity-decide): agy 1.5.x,
+  #               4 read-only servers — board + ssot via the canonical
+  #               agy-readonly server.py, docs-chaba + context7 remote.
+  #   tony-dell — agy + Antigravity IDE installed, mcp_config.json present
+  #               but mcpServers empty: declared empty so the surface is
+  #               drift-protected; adding fleet servers is a deliberate
+  #               vars-file change, not a hand-edit.
+  # Absent (reported, not failed): tony-omen, idc02, idc03, tony-macbook,
+  # con01 — no agy/IDE install.
+  - id: antigravity-agy-mcp
+    lane: antigravity
+    kind: section
+    file: "{{ ansible_facts.user_dir }}/.gemini/config/mcp_config.json"
+    section: mcpServers
+    hosts: [mn01, tony-dell]
+    pool: antigravity
+    name: mcp-servers.json
+    install_mode: "0644"
+    validate: json
+    note: >-
+      mn01 desired = live-verified eval surface 2026-12-06; tony-dell
+      desired = empty mcpServers (codifies 'no fleet MCP on dell agy').
+
+  - id: antigravity-agy-readonly-server
+    lane: antigravity
+    kind: file
+    hosts: [mn01]
+    pool: antigravity
+    name: agy-readonly/server.py
+    dest: "{{ ansible_facts.user_dir }}/.local/share/agy-readonly/server.py"
+    mode: "0770"
+    validate: ast
+    note: >-
+      Canonicalized 2026-12-06 from the live mn01 file written by the
+      nesttools-antigravity-decide dispatch (was host-local only — the
+      exact hand-applied-on-one-host drift class this card closes).
+      Read-only by construction: ssot grep/read, board GET-only, mddb
+      search — no write doors pre-SEC-1926. acp_bench.py beside it is
+      auth-experiment scratch, NOT part of the MCP surface (unmanaged).
+
+  # ======================= ada-voice lane ===============================
+  # tools.d manifest + realtime_provider decls are GENERATED by
+  # scripts/gen-tool-surfaces.py (OPS-1891 — card nesttools-phase3-
+  # generators, still queued). Do NOT hand-maintain manifest rows under
+  # ansible/files — generated wins. These entries declare the deploy
+  # contract so the generator plugs in without playbook changes:
+  #
+  #   generator runs on the CONTROLLER per host:
+  #     python3 scripts/gen-tool-surfaces.py --surface ada-voice \
+  #         --host <inventory_hostname> --outdir <src_root-rendered>
+  #   then each files[] row is checksum-copied to dest with validate=.
+  #
+  # CAVEAT for OPS-1891: dest paths live inside the git-managed
+  # ~/CascadeProjects/ada-voice checkout — generated files landing
+  # uncommitted will fight `git pull --ff-only`. The generator author
+  # must pick the delivery contract (commit generated output upstream,
+  # or gitignore+ansible-copy) BEFORE flipping these live; the playbook
+  # applies whatever this file declares.
+  - id: ada-voice-tools-d-manifest
+    lane: ada-voice
+    kind: generated
+    hosts: [idc03, tony-omen]
+    generator: scripts/gen-tool-surfaces.py
+    generator_args: "--surface ada-voice --host {host} --outdir {outdir}"
+    src_root: "generated/nesttools/ada-voice/{host}"
+    files:
+      - src: backend/tools.d/manifest.yml
+        dest: "{{ ansible_facts.user_dir }}/CascadeProjects/ada-voice/backend/tools.d/manifest.yml"
+        mode: "0644"
+        validate: yaml
+    pending: OPS-1891
+    note: >-
+      idc03 = production voice checkout; tony-omen = dev instance
+      (:8005). realtime_provider decl stubs join this entry's files[]
+      when OPS-1891 defines their emitted path — decls are generated
+      blocks inside the file, not the whole 375KB module, so the row
+      shape may need a fragment-merge mechanic; flagged for the
+      generator author.

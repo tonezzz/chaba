@@ -1,0 +1,33 @@
+# managed by ansible-fleet:deploy-gpu-queue — do not edit by hand
+# Credentials live in %h/.config/secrets/gpu-queue.env (0600), never here.
+[Unit]
+Description=GPU Queue Manager
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/library/node:22-alpine
+ContainerName=gpu-queue
+PodmanArgs=--cgroups=split
+WorkingDir=/app
+PublishPort=100.123.163.11:3001:3001
+Volume=%h/CascadeProjects/chaba-tony-dell/scripts/gpu-queue:/app:ro
+EnvironmentFile=%h/.config/secrets/gpu-queue.env
+Environment=GPU_IMAGEN2_URL=http://100.75.102.88:8000
+Environment=GPU_LLAMA_URL=http://100.75.102.88:8008
+Environment=GPU_QUEUE_HOST=0.0.0.0
+Environment=GPU_QUEUE_PORT=3001
+Environment=GPU_TXT2VID_URL=http://100.75.102.88:8002
+HealthCmd=node /app/health-check.mjs
+HealthInterval=10s
+HealthRetries=5
+HealthStartPeriod=10s
+HealthTimeout=5s
+Exec=npm start
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

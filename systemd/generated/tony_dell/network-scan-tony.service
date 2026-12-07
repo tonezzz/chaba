@@ -5,4 +5,5 @@ Description=Tony LAN Network Scan (job:network-scan-tony, rendered from ssot.job
 Type=oneshot
 TimeoutStartSec=120
 ExecStart=%h/CascadeProjects/chaba/venv/bin/python3 scripts/network-scan.py --push
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job network-scan-tony --host tony_dell --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba

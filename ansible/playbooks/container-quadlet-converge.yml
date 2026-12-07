@@ -1,0 +1,77 @@
+---
+# container-quadlet-converge — codify fleet podman quadlet files.
+#
+# Live quadlets under ~/.config/containers/systemd/ were hand-installed
+# per host; only 3 were in ansible/files. This playbook converges the
+# active set (*.container/*.network/*.volume/...) to the repo copies in
+# ansible/files/<host>/containers/.
+#
+# Converge = recursive copy + `systemctl --user daemon-reload` on change
+# only. NO container restarts: a changed quadlet regenerates its unit
+# but the running container keeps its spec until its next natural
+# restart — same semantics as any unit-file edit.
+#
+# Dead residue (*.bak*, *.retired*, *.disabled*, *.parked, *~, *.orig,
+# *.swp, _backup* dirs) is moved to
+# ~/.local/share/chaba-backups/quadlet-sweep/ — never deleted.
+#
+# .secret files and ~/.config/secrets/ are deliberately NOT managed
+# here — they stay on-host only (declared secrets boundary).
+#
+#   scripts/ansible-run.sh playbooks/container-quadlet-converge.yml --check --diff
+#   scripts/ansible-run.sh playbooks/container-quadlet-converge.yml --limit <host>
+
+- name: container quadlet converge
+  hosts: idc02,idc03,con01,tony-omen,tony-dell,mn01
+  gather_facts: true
+  # All targets are tony-user territory: rootless podman, ~/.config
+  # paths, user systemd units. become:false like caddy-converge.
+  become: false
+  vars:
+    quadlet_files_root: '{{ playbook_dir }}/../files'
+    quadlet_dest_root: /home/tony/.config/containers/systemd
+  tasks:
+    - name: Deploy canonical quadlet files
+      ansible.builtin.copy:
+        src: '{{ quadlet_files_root }}/{{ inventory_hostname }}/containers/'
+        dest: '{{ quadlet_dest_root }}/'
+        mode: '0644'
+      register: quadlet_files
+
+    - name: Reload user systemd so quadlet generator picks up changes
+      ansible.builtin.command: systemctl --user daemon-reload
+      when: quadlet_files.changed
+      changed_when: false
+
+    - name: Find dead quadlet residue in live dir
+      ansible.builtin.find:
+        paths: '{{ quadlet_dest_root }}'
+        patterns:
+          - '*.bak*'
+          - '*.retired*'
+          - '*.disabled*'
+          - '*.parked'
+          - '*~'
+          - '*.orig'
+          - '*.swp'
+          - '*.tmp'
+          - '_backup*'
+        file_type: any
+        recurse: false
+      register: quadlet_residue
+
+    - name: Move dead residue to backup dir
+      ansible.builtin.shell: >-
+        mkdir -p '{{ ansible_user_dir }}/.local/share/chaba-backups/quadlet-sweep'
+        && mv '{{ item.path }}'
+        '{{ ansible_user_dir }}/.local/share/chaba-backups/quadlet-sweep/'
+      loop: '{{ quadlet_residue.files }}'
+      loop_control:
+        label: '{{ item.path }}'
+      when: quadlet_residue.matched > 0
+
+    - name: Show residue sweep result
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: quadlet files changed={{ quadlet_files.changed }}
+          residue moved={{ quadlet_residue.matched }}

@@ -1,14 +1,21 @@
 id: disk-auto-idc03-root
-title: Disk idc03 / critical
-brief: Disk space on idc03 (/) is running critically low — check the note for the rate and top growers, then free
-  space or close the card.
+title: Disk idc03 / fills in <7d
+brief: Disk space on idc03 (/) is running low — check the note for the rate and top growers, then free space or
+  close the card.
 column: review
 review_kind: triage
 generated: disk-trend-watch
 area: monitoring
 priority: high
-note: '98% used (7.3 GiB free) top grower 24h: /home/tony/.cache/nest-worker/ +50.0 GiB, /home/tony/.cache +50.0
-  GiB'
-help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. tony-dell playbook
-  (2026-10-05): mddb backups, pip/go caches, journalctl --vacuum-size, ~/.cache/yt-live-media LRU is 8GiB.'
-updated: '2026-12-06'
+note: '83% used, growing 14.9 GiB/day -> full in ~3.3d top grower 24h: /var/log +0.3 GiB'
+help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
+  (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
+  --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
+  3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
+updated: '2026-12-07'
+action:
+  status: done
+comms:
+- at: 2026-12-06 16:38
+  from: devin
+  text: closed by devin

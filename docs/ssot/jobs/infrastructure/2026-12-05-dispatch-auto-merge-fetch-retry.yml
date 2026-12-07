@@ -1,0 +1,43 @@
+job: dispatch-auto-merge-fetch-retry-20261205
+title: dispatch close-out auto-merge fetch+retry on push rejection
+date: 2026-12-05
+domain: infrastructure
+card: dispatch-auto-merge-fetch-retry
+ref: OPS-1832
+summary: >-
+  Made the dispatch close-out merge step resilient to the origin/<base>
+  race that stranded three dispatches on 2026-12-05 (OPS-1803, MEM-1812,
+  OPS-1825 — auto-merge lost the non-FF push and cards sat 'done' with
+  unmerged branches until merge-sweep/manual rescue). close_out() already
+  retried once; it now retries the whole fetch+merge+gate+push cycle up
+  to KANBAN_MERGE_PUSH_ATTEMPTS (default 3) total attempts, rebuilding the
+  merge on the freshly fetched tip each time so the card-union merge
+  driver and conflict policy apply unchanged.
+
+root_cause:
+  - "close_out pushed HEAD:<base> from a throwaway detached worktree; kanban-commit/merge-sweep moved origin/master during the (up to ~4min) test gate, so the push lost the non-FF race"
+  - "the single built-in resync retry was not enough when master moved twice inside one close-out"
+
+changes:
+  - "scripts/board/dispatch_repos.py: AUTO_MERGE_PUSH_ATTEMPTS (env KANBAN_MERGE_PUSH_ATTEMPTS, default 3) bounds total merge+push attempts; each retry fetches origin/<base>, reset --hard to the new tip, re-runs _merge_and_gate (same _merge_in conflict policy — card-union driver untouched), then pushes again"
+  - "result gains merge_attempts; close_out_notes reports 'merge push needed N attempts' on success-after-retry and 'push rejected after N attempt(s) — left for merge-sweep: <err>' on exhaustion (the old bare 'push: <err>' note)"
+  - "non-trivial conflicts or gate failures on any attempt return the same conflicts/shadows/test_failures/error keys as before — fall back to merge-sweep with the reason in card comms"
+  - "tests/board/test_dispatch_close_out.py: _race_origin_master() wraps dr.sh to advance origin/master deterministically before each HEAD:<base> push — covers retry-success (+idempotent second close_out) and attempt-exhaustion paths"
+  - "scripts/devin/runner-tooling.manifest.json: dispatch_repos pin bumped (pin contract gate)"
+
+verified_state:
+  unit_tests: "56/56 tests/board/test_dispatch_close_out.py OK; test_merge_sweep 48 OK; test_runner_tooling_contract 15 OK; test_stalled_claim_lifecycle 46 OK; test_worktree_gc 16 OK (run under a pytest-capable python on PATH — mn01 system python3 lacks pytest so the merge test gate fails closed here by design)"
+  idempotency: "second close_out after a retried merge reports merged+noop via the existing ancestor check — no double-merge"
+  not_run: "no live dispatch close-out exercised; first real race will show 'merge push needed N attempts' in card comms"
+
+attempt_2_20261206: >-
+  Attempt 1's branch (a1669c7e8d6) was conflict-resolved per Tony's
+  merge-conflict answer but never merged to origin/master — this attempt
+  merged that branch into dispatch/25691206-110145-…, resolved the
+  generated SSOT_OPTIMIZATION_WARNINGS.json baseline by re-running
+  ssot-optimize.mjs, and re-pinned the dispatch_repos manifest sha256
+  for the merged source. Tests re-run: 60 close-out + 54 adjacent green.
+
+rollback: >-
+  Revert the dispatch commit. KANBAN_MERGE_PUSH_ATTEMPTS=1 restores the
+  old single-attempt behavior without a code revert.

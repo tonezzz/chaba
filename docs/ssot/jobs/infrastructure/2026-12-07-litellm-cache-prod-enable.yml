@@ -1,0 +1,134 @@
+id: jobs/infrastructure/2026-12-07-litellm-cache-prod-enable
+title: LiteLLM response-cache prod enable — classify + summary aliases on idc02
+date: 2026-12-07
+host: con01 (ansible controller + worktree), idc02 (gateway target)
+session: devin-dispatch 25691207-142049-precondition-read-sys-2058-out
+status: deployed + verified — merges with this dispatch branch
+card: litellm-cache-prod-enable
+
+summary: >-
+  Stage-1 of the SYS-2058 staged rollout executed: _CACHEABLE_MODELS in
+  stacks/idc02/litellm/custom_callbacks.py now holds exactly
+  {cache-pilot, classify, summary} — the classify and summary aliases
+  cache responses for the first time in prod. chat, tool-call,
+  agent-local, eval-judge, voice-aux, bench and chat-local remain gated
+  OFF by _ResponseCacheGate (never-cache classes per
+  ssot.llm-gateway.yml response_cache.safety_classes). Deployed via the
+  idc02 converge path + unit-lifecycle restart; verified live: classify
+  replay returns the identical response id through the cache path while
+  a tool-call replay mints distinct ids (gate holds). The stale
+  idc03-only verify-litellm-gateway.yml was retargeted to idc02 and now
+  gates the staged set + cache plumbing — PASS with one acknowledged
+  drift (live config api_base -> llm-admission-shim :11451, owned by
+  in-flight card llm-admission-shim-prod-wiring).
+
+findings:
+  mechanism: >-
+    Alias-level gate, not a config flag — _ResponseCacheGate.
+    _CACHEABLE_MODELS is a frozenset in custom_callbacks.py; adding an
+    alias name is the entire enable step. litellm_settings.cache +
+    cache_params{type:local, ttl:300, supported_call_types:[acompletion]}
+    were already live from the SYS-2058 pilot. Rollback = remove
+    classify/summary from the set (or _CACHEABLE_MODELS={} to disable
+    all caching while keeping the plumbing).
+  deploy_path: >-
+    scripts/ansible-run.sh playbooks/litellm-idc02-migration.yml
+    --limit idc02 -e litellm_migration_drift_ack=true converged
+    custom_callbacks.py only — config.yaml was deliberately NOT
+    converged because live idc02 config.yaml carries legitimate
+    live-only drift (api_base http://100.102.134.91:11451 = the
+    llm-admission-shim tony-dell leg, 3 hunks) from sibling card
+    llm-admission-shim-prod-wiring (column: doing, runner mn01).
+    Overwriting live config with the repo copy would have reverted the
+    shim cutover mid-soak. Restart went through
+    playbooks/unit-lifecycle.yml --limit idc02 -e unit_name=litellm.service
+    -e unit_state=restarted -e unit_lifecycle_apply=true; gateway healthy
+    ~30s later ("Setting Cache on Proxy" in journal).
+  live_verify: >-
+    classify replay x2 -> identical response id chatcmpl-e1a22254…,
+    second call 3.4s via cache path (upstream misses on the
+    ollama-qwen7b/tony-dell leg measured 8-26s); LiteLLM_SpendLogs shows
+    the ollama-qwen7b|cache_hit='true' row. tool-call replay x2 ->
+    DISTINCT response ids — the gate forces caching off for
+    tool-call even though it is a supported_call_type. First probe
+    attempts hit real upstream saturation (kk-mac force_deny, CF neuron
+    cap, Gemini spend cap) — chains degrade as designed; classify
+    eventually landed on ollama-qwen7b.
+  drift_reconcile_owner: >-
+    repo stacks/idc02/litellm/config.yaml still says
+    api_base http://100.68.142.13:11446 where live says
+    http://100.102.134.91:11451 (llm-admission-shim). Do NOT "fix" this
+    by copying live->repo blindly — the shim card owns the semantic
+    change and is mid staged-rollout; it will update repo + ssot as it
+    repoints legs. Until then verify-litellm-gateway needs
+    -e litellm_drift_ack=true (the playbook's designed escape hatch —
+    drift is reported, never hidden).
+
+verify_gate: >-
+  scripts/ansible-run.sh playbooks/verify-litellm-gateway.yml --limit
+  idc02 -e litellm_drift_ack=true -> PASS: "LiteLLM gateway invariants
+  satisfied on idc02; 13 keys matched the SSOT budget contract".
+  Asserts now cover: repo==installed custom_callbacks.py, _CACHEABLE_MODELS
+  == exactly {cache-pilot,classify,summary}, cache plumbing present in
+  installed config, agent-local leg ordering (fixed a YAML
+  dict-parse bug — a `that:` entry containing ': ' was parsed as a
+  mapping; wrapped in a >- block scalar).
+
+measure_24_48h: >-
+  Window opens 2026-12-07 ~15:00 +07. Query LiteLLM_SpendLogs on idc02
+  (podman exec litellm-db psql) for cache_hit/cache_key rows whose
+  requests resolved to the classify/summary model_groups — NOTE the
+  SpendLogs.model column records the DEPLOYMENT model
+  (ollama_chat/x), not the alias, so correlate via request metadata or
+  the alias-tagged caller. Metrics: hit rate per alias, router-side
+  latency saved (~8-26s/hit on the local legs vs ~0.001-3s cache path),
+  upstream load reduction. Spend avoided is ~$0 by construction (local
+  legs are free) — the win is latency + upstream headroom. Decision
+  point at 24-48h: expand to chat-local/bench ONLY if hit rate is
+  meaningful and no stale-answer reports; otherwise tune ttl (currently
+  300s) or hold.
+
+failure_mode: >-
+  Stale/wrong cached answers surfacing in classify output or digest
+  content -> remove classify/summary from _CACHEABLE_MODELS, redeploy
+  custom_callbacks.py via litellm-idc02-migration.yml + unit-lifecycle
+  restart. Config-only rollback, ~1min. Watch: classify feeds routing
+  decisions downstream — a poisoned cache entry propagates for up to
+  ttl=300s per key.
+
+deploy:
+  path: >-
+    litellm-idc02-migration.yml (file converge, drift_ack) then
+    unit-lifecycle.yml restart — NOT live hand-edit, NOT
+    deploy-litellm-gateway.yml (idc03-stale, asserts idc03).
+  commits:
+    - a59094d33b2 "litellm: enable response cache for classify+summary
+      aliases (stage 1)" — custom_callbacks.py, config.yaml comments,
+      ssot.llm-gateway.yml response_cache, verify playbook retarget
+      idc03->idc02 + cache-gate asserts.
+    - 73e888c6e09 — compaction commit that swept the verify-playbook
+      YAML `>-` fix (that-entry containing ': ' parsed as a dict).
+
+followups:
+  - 24-48h SpendLogs measurement (see measure_24_48h) — card or timer
+    needed so the readout actually happens; this session cannot wait.
+  - llm-admission-shim-prod-wiring (doing, mn01) owns the live config
+    api_base drift — verify gate stays on drift_ack until it lands.
+  - litellm.service OOM-flap on idc02 (pre-existing, ~4.3G vs MemoryMax
+    5G) still card-worthy — every restart wipes the in-memory cache.
+  - Stage-2 decision (chat-local/bench) gated on the 24-48h readout.
+
+lessons:
+  - Ansible assert `that:` entries containing ': ' (colon+space) inside
+    an unquoted plain scalar parse as YAML mappings, not strings —
+    "Conditional expressions must be strings". Wrap regexes with
+    'model: x' in a >- block scalar.
+  - Deploy file-converge and restart as separate gated steps:
+    litellm-idc02-migration.yml skips restarts by design;
+    unit-lifecycle.yml owns the bounce (card_id for audit).
+  - Live config drift can be legitimate in-flight work from a sibling
+    card — check the owning card's column before "fixing" drift;
+    litellm_drift_ack=true is the designed inspect-while-reconciling
+    escape, not a bypass.
+  - LiteLLM_SpendLogs.model holds the deployment model, not the alias —
+    per-alias cache audits need request-metadata correlation.

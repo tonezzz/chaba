@@ -1,0 +1,141 @@
+---
+# embed-pool-converge.yml — converge embed-pool-shim.service env drop-ins
+# to docs/ssot/infrastructure/ssot.embed-pool.yml.
+#
+# Card embed-pool-control-plane (MEM-1881, Phase 1): the shim's
+# EMBED_POOL_UPSTREAMS / EMBED_POOL_DEFER_UPSTREAMS were five stacked
+# hand-edited drop-ins on idc03 where only the lexicographically-last
+# file wins — including a dead kk-mac entry (127.0.0.1:11447) invisible
+# in any single place. scripts/embed-pool-render.py renders the desired
+# state; this playbook writes it and removes the legacy drop-ins.
+#
+# Report vs apply: default run only renders the plan (read-only).
+# Mutations need -e embed_pool_apply=true; converge-check runs
+# --check --diff with the var set, so drift shows without writing.
+# .d/ paths trip converge-check MANUAL_PATTERNS — auto-apply stays
+# blocked, pool membership changes get human review by design (a wrong
+# upstream list 504s ALL mddb embed traffic).
+#
+# Restart policy: embed-pool-shim is stateless — env changes need a
+# restart, which briefly drops in-flight embeds. The restart handler
+# fires only when the drop-in content or the legacy set actually changed.
+#
+# Usage (from ansible/, controller = tony-dell):
+#   ansible-playbook playbooks/embed-pool-converge.yml --check --diff \
+#     --limit idc03 -e embed_pool_apply=true
+#   scripts/ansible-run.sh playbooks/embed-pool-converge.yml \
+#     --limit idc03 -e embed_pool_apply=true
+# Rollback: re-add the legacy drop-ins (they are listed in
+# ssot.embed-pool.yml pool.legacy_dropins and recoverable from git
+# history / host backups), daemon-reload, restart the unit.
+
+- name: embed-pool converge — shim upstream drop-ins from SSOT
+  hosts: embed_pool_shim
+  gather_facts: false
+  become: false
+
+  vars:
+    embed_pool_apply: false
+    pool_renderer: "{{ playbook_dir }}/../../scripts/embed-pool-render.py"
+    pool_plan: >-
+      {{ lookup('pipe', 'python3 ' ~ pool_renderer ~ ' --host '
+         ~ inventory_hostname) | from_json }}
+
+  tasks:
+    - name: Skip hosts that are not the declared shim host
+      ansible.builtin.meta: end_host
+      when: pool_plan == {}
+
+    - name: Ensure the drop-in directory exists
+      ansible.builtin.file:
+        path: "{{ pool_plan.dir }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+      when: embed_pool_apply | bool
+
+    - name: Remove legacy hand-managed env drop-ins
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ pool_plan.legacy_dropin_paths }}"
+      when: embed_pool_apply | bool
+      register: pool_legacy_removed
+      notify:
+        - Reload user systemd
+        - Restart embed-pool-shim
+
+    - name: Write rendered embed-pool drop-in
+      ansible.builtin.copy:
+        content: "{{ pool_plan.content }}"
+        dest: "{{ pool_plan.path }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+      when: embed_pool_apply | bool
+      register: pool_dropin_write
+      notify:
+        - Reload user systemd
+        - Restart embed-pool-shim
+
+    # The base unit file itself was fully hand-managed until 2026-12-07 —
+    # canonical copy lives in ansible/files/<host>/user-units/. Deploy it
+    # here so converge covers the whole unit, not just the env drop-in.
+    - name: Deploy canonical embed-pool-shim unit file
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/{{ inventory_hostname }}/user-units/embed-pool-shim.service"
+        dest: "{{ pool_plan.dir | dirname }}/embed-pool-shim.service"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+      when: embed_pool_apply | bool
+      register: pool_unit_write
+      notify:
+        - Reload user systemd
+        - Restart embed-pool-shim
+
+    - name: Show rendered plan (report mode)
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: {{ pool_plan.path }}
+          (upstreams rendered from ssot.embed-pool.yml;
+          {{ pool_plan.legacy_dropin_paths | length }} legacy drop-ins
+          slated for removal; apply needs -e embed_pool_apply=true)
+      when: not (embed_pool_apply | bool)
+
+    # Handlers (daemon-reload + shim restart) only run at play end —
+    # flush them first so /health reflects the new env, not the old.
+    - name: Apply pending handlers before verifying
+      ansible.builtin.meta: flush_handlers
+      when: embed_pool_apply | bool
+
+    - name: Read shim health after converge
+      ansible.builtin.command:
+        argv: [curl, -s, --max-time, "10", "{{ pool_plan.listen }}/health"]
+      changed_when: false
+      register: pool_health
+      when: embed_pool_apply | bool and not ansible_check_mode
+
+    - name: Assert live pool membership matches ssot.embed-pool.yml
+      ansible.builtin.assert:
+        that:
+          - >-
+            (pool_health.stdout | from_json).upstreams
+            | sort == pool_plan.expected_upstreams | sort
+          - >-
+            (pool_health.stdout | from_json).defer_upstreams
+            | default([]) | sort == pool_plan.expected_defer_upstreams | sort
+        fail_msg: >-
+          shim /health does not match ssot.embed-pool.yml — upstream
+          membership drifted or the restart did not take.
+      when: embed_pool_apply | bool and not ansible_check_mode
+
+  handlers:
+    - name: Reload user systemd
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: true
+
+    - name: Restart embed-pool-shim
+      ansible.builtin.command: systemctl --user restart embed-pool-shim.service
+      changed_when: true

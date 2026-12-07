@@ -1,0 +1,9 @@
+[Unit]
+Description=Hotmail auto-archive — read inbox mail -> Archive/<topic>/ sweep (job:hotmail-mail-archive, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=2700
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/hotmail-mail-archive.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job hotmail-mail-archive --host idc03 --unit %n
+Environment="HOTMAIL_ARCHIVE_MAX_MOVES=2500"

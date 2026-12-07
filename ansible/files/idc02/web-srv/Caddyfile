@@ -1,0 +1,549 @@
+{
+	admin localhost:2018
+	auto_https off
+}
+
+# GENERATED FILE — do not edit by hand.
+# Source: docs/ssot/infrastructure/ssot.routes.yml + scripts/render-routes.py
+
+http://:80 {
+	log {
+		output file /data/access.log {
+			roll_size 10mb
+			roll_keep 5
+		}
+		format json
+	}
+
+	handle /apps/yt-cache {
+		redir * /apps/yt-cache/ 308
+	}
+	handle_path /apps/yt-cache/* {
+		root * /srv/media/yt-cache
+		file_server browse
+	}
+
+	handle /apps/yt-corpus {
+		redir * /apps/yt-corpus/ 308
+	}
+	handle_path /apps/yt-corpus/* {
+		root * /srv/media/yt-corpus
+		file_server browse
+	}
+	@root80 path /
+	handle @root80 {
+		reverse_proxy idc02.taila0626a.ts.net:8092 {
+			header_up Host 127.0.0.1:8092
+		}
+	}
+	reverse_proxy 127.0.0.1:8080 {
+		header_up Host 127.0.0.1:8080
+	}
+}
+
+http://127.0.0.1:8080 {
+	bind 127.0.0.1
+	root * /srv/public
+
+	# Ensure PWA shell and catalog metadata are always revalidated
+	@pwa_shell path_regexp (\.(html|json|yml)|/)$
+	header @pwa_shell Cache-Control "no-cache"
+
+	# Never let the browser or any intermediary cache the service worker
+	handle /apps/sw.js {
+		root * /srv/public
+		file_server
+		header Cache-Control "no-cache, no-store, must-revalidate"
+	}
+
+	handle /apps/board-api {
+		redir * /apps/board-api/ 308
+	}
+	handle_path /apps/board-api/* {
+		@anon_write_board-api {
+			not method GET HEAD
+			not header Tailscale-User-Login *
+		}
+		respond @anon_write_board-api "forbidden: board-api writes need a tailnet identity" 403
+		reverse_proxy https://idc03.taila0626a.ts.net:10000
+	}
+
+	handle /apps/system-report/api {
+		redir * /apps/system-report/api/ 308
+	}
+	handle_path /apps/system-report/api/* {
+		@anon_write_report-api {
+			not method GET HEAD
+			not header Tailscale-User-Login *
+		}
+		respond @anon_write_report-api "forbidden: report-api writes need a tailnet identity" 403
+		reverse_proxy idc02.taila0626a.ts.net:8792
+	}
+
+	handle /apps/system-report {
+		redir * /apps/system-report/ 308
+	}
+	handle_path /apps/system-report/* {
+		root * /srv/public/apps/system-report
+		file_server
+	}
+
+	handle /apps/or-panel/api {
+		redir * /apps/or-panel/api/ 308
+	}
+	handle_path /apps/or-panel/api/* {
+		reverse_proxy https://idc03.taila0626a.ts.net:18443
+	}
+
+	handle /apps/or-panel {
+		redir * /apps/or-panel/ 308
+	}
+	handle_path /apps/or-panel/* {
+		root * /srv/public/apps/or-panel
+		file_server
+	}
+
+	handle /apps/jev-bench {
+		redir * /apps/jev-bench/ 308
+	}
+	handle_path /apps/jev-bench/* {
+		root * /srv/public/apps/jev-bench
+		header Cross-Origin-Opener-Policy "same-origin"
+		header Cross-Origin-Embedder-Policy "require-corp"
+		header Cross-Origin-Resource-Policy "cross-origin"
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+
+	handle /apps/webgpu-bench {
+		redir * /apps/webgpu-bench/ 308
+	}
+	handle_path /apps/webgpu-bench/* {
+		root * /srv/public/apps/webgpu-bench
+		file_server
+	}
+
+	handle /apps/gev-cmd {
+		redir * /apps/gev-cmd/ 308
+	}
+	handle_path /apps/gev-cmd/* {
+		reverse_proxy 100.123.163.11:8790
+	}
+
+	handle /apps/gev/api {
+		redir * /apps/gev/api/ 308
+	}
+	handle /apps/gev/api/* {
+		reverse_proxy 100.123.163.11:4173
+	}
+
+	handle /apps/gev {
+		redir * /apps/gev/ 308
+	}
+	handle_path /apps/gev/* {
+		root * /srv/public/apps/gev
+		file_server
+	}
+
+	handle /apps/gev-live {
+		redir /apps/gev-live/ 308
+	}
+	handle_path /apps/gev-live/* {
+		@ws path /ws
+		handle @ws {
+			reverse_proxy 100.123.163.11:8789
+		}
+		handle {
+			root * /srv/public/apps/gev-live
+			file_server
+		}
+	}
+
+	handle_path /apps/gev/token {
+		uri strip_prefix /apps/gev/token
+		reverse_proxy 100.123.163.11:8790
+	}
+
+	handle /apps/gesture-live {
+		redir /apps/gesture-live/ 308
+	}
+	handle_path /apps/gesture-live/* {
+		@ws path /ws
+		handle @ws {
+			reverse_proxy 100.123.163.11:8794
+		}
+		# /health (and any future plain-HTTP path) lives on the same
+		# relay port — unlike gev-live there is no static side here.
+		handle {
+			reverse_proxy 100.123.163.11:8794
+		}
+	}
+
+	handle /apps/gesture {
+		redir * /apps/gesture/ 308
+	}
+	handle_path /apps/gesture/* {
+		root * /srv/public/apps/gesture
+		rewrite /screen /screen.html
+		file_server
+	}
+
+	handle /apps/ha/ada-tony {
+		redir * /apps/ha/ada-tony/ 308
+	}
+	handle /apps/ha/ada-tony/* {
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+
+	handle /apps/ha/ada-michael {
+		redir * /apps/ha/ada-michael/ 308
+	}
+	handle /apps/ha/ada-michael/* {
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+
+	handle /apps/ada_ha_tony {
+		redir * /apps/ha/ada-tony 308
+	}
+	handle_path /apps/ada_ha_tony/* {
+		redir * /apps/ha/ada-tony{uri} 308
+	}
+
+	handle /apps/ada_ha_michael {
+		redir * /apps/ha/ada-michael 308
+	}
+	handle_path /apps/ada_ha_michael/* {
+		redir * /apps/ha/ada-michael{uri} 308
+	}
+
+	handle /apps/ada_ha {
+		redir * /apps/ha/ada 308
+	}
+	handle_path /apps/ada_ha/* {
+		redir * /apps/ha/ada{uri} 308
+	}
+
+	handle /apps/ada_pi {
+		redir * https://idc03.taila0626a.ts.net 308
+	}
+	handle_path /apps/ada_pi/* {
+		redir * https://idc03.taila0626a.ts.net{uri} 308
+	}
+
+	handle /apps/ha {
+		redir * /apps/ha/ 308
+	}
+
+	handle /apps/ha/tony-ha* {
+		redir * https://tony-omen.taila0626a.ts.net:8123/ 308
+	}
+
+	handle /apps/ha/mn-ha-dev* {
+		redir * https://mn01.taila0626a.ts.net:8124/ 308
+	}
+
+	handle /apps/ha/michael-dev* {
+		redir * https://mn01.taila0626a.ts.net:8124/ 308
+	}
+
+	handle /apps/ha/michael-ha* {
+		redir * https://nupo4ndqdqydt78zmpq0z5wzp1bdrqgs.ui.nabu.casa/ 308
+	}
+
+	handle /apps/tony-ha {
+		redir * /apps/ha/tony-ha 308
+	}
+	handle_path /apps/tony-ha/* {
+		redir * /apps/ha/tony-ha{uri} 308
+	}
+
+	handle /apps/yt-live {
+		redir * /apps/yt-live/ 308
+	}
+	handle_path /apps/yt-live/* {
+		root * /srv/public/apps/yt-live
+
+		header Access-Control-Allow-Origin "*"
+		header Access-Control-Allow-Headers "Origin, Range"
+		header Access-Control-Expose-Headers "Content-Length, Content-Range"
+		header Cache-Control "no-cache, no-store"
+		@m3u8yt_live path *.m3u8
+		header @m3u8yt_live Content-Type "application/vnd.apple.mpegurl"
+		@tsyt_live path *.ts
+		header @tsyt_live Content-Type "video/mp2t"
+		@vttyt_live path *.vtt
+		header @vttyt_live Content-Type "text/vtt"
+		file_server
+	}
+
+	handle /apps/walldance-live {
+		redir * /apps/walldance-live/ 308
+	}
+	handle_path /apps/walldance-live/* {
+		root * /srv/public/apps/walldance-live
+
+		header Access-Control-Allow-Origin "*"
+		header Access-Control-Allow-Headers "Origin, Range"
+		header Access-Control-Expose-Headers "Content-Length, Content-Range"
+		header Cache-Control "no-cache, no-store"
+		@m3u8walldance_live path *.m3u8
+		header @m3u8walldance_live Content-Type "application/vnd.apple.mpegurl"
+		@tswalldance_live path *.ts
+		header @tswalldance_live Content-Type "video/mp2t"
+		@vttwalldance_live path *.vtt
+		header @vttwalldance_live Content-Type "text/vtt"
+		file_server
+	}
+
+ @retired_yolo path /apps/yolo /apps/yolo/*
+ handle @retired_yolo {
+   respond "Computer-vision YOLO has been retired." 410
+ }
+
+	handle /apps/dance2energy {
+		redir * /apps/dance2energy/ 308
+	}
+	handle_path /apps/dance2energy/* {
+		root * /srv/public/apps/dance2energy
+		file_server
+	}
+
+	handle /apps/vms-snap {
+		redir * /apps/vms-snap/ 308
+	}
+	handle_path /apps/vms-snap/* {
+		reverse_proxy 100.106.196.22:8377
+	}
+
+	# MDDB write lane for /apps/eye — exposes ONLY /v1/add (bench rows
+	# bench/edge-* and the eye/latest detections doc). Writes need a
+	# tailnet identity; there is no read surface here (CMS scripts read
+	# MDDB directly by tailnet IP).
+	handle /apps/eye-mddb/v1/add {
+		@anon_write_eye-mddb {
+			not method GET HEAD
+			not header Tailscale-User-Login *
+		}
+		respond @anon_write_eye-mddb "forbidden: eye-mddb writes need a tailnet identity" 403
+		uri strip_prefix /apps/eye-mddb
+		reverse_proxy 100.102.134.91:11023
+	}
+
+	handle /snapshot {
+		reverse_proxy 100.75.102.88:9005
+	}
+
+	handle /chaba-h3 {
+		redir * /chaba-h3/ 308
+	}
+	handle_path /chaba-h3/* {
+		root * /srv/public/chaba-h3
+		file_server
+	}
+
+	@root path /
+	handle @root {
+		reverse_proxy idc02.taila0626a.ts.net:8092 {
+			header_up Host 127.0.0.1:8092
+		}
+	}
+
+	handle /new {
+		redir /new/ 308
+	}
+	handle_path /new/* {
+		reverse_proxy idc02.taila0626a.ts.net:8092 {
+			header_up Host 127.0.0.1:8092
+		}
+	}
+
+	handle /decisions {
+		reverse_proxy idc02.taila0626a.ts.net:8092 {
+			header_up Host 127.0.0.1:8092
+		}
+	}
+	handle /decisions/* {
+		reverse_proxy idc02.taila0626a.ts.net:8092 {
+			header_up Host 127.0.0.1:8092
+		}
+	}
+	handle /infrastructure {
+		reverse_proxy idc02.taila0626a.ts.net:8092 {
+			header_up Host 127.0.0.1:8092
+		}
+	}
+	handle /infrastructure/* {
+		reverse_proxy idc02.taila0626a.ts.net:8092 {
+			header_up Host 127.0.0.1:8092
+		}
+	}
+
+	handle /apps/map {
+		redir * /apps/map/ 308
+	}
+	handle_path /apps/map/* {
+		root * /srv/public/apps/map
+		file_server
+	}
+
+	handle /apps/camwall/data {
+		redir * /apps/camwall/data/ 308
+	}
+	handle /apps/camwall/data/* {
+		uri strip_prefix /apps/camwall
+		reverse_proxy http://100.102.134.91:8380 http://100.123.163.11:8380 {
+			lb_policy least_conn
+			lb_retries 2
+			fail_duration 15s
+		}
+	}
+
+	handle /api/yomi {
+		redir * /api/yomi/ 308
+	}
+	handle /api/yomi/* {
+		reverse_proxy 100.102.134.91:3000
+	}
+
+	handle /api/weaviate {
+		redir * /api/weaviate/ 308
+	}
+	handle_path /api/weaviate/* {
+		reverse_proxy 100.123.163.11:8084
+	}
+
+	handle /api/gpu-queue {
+		redir * /api/gpu-queue/ 308
+	}
+	handle_path /api/gpu-queue/* {
+		reverse_proxy 100.123.163.11:3001
+	}
+
+	handle /api/input-bridge {
+		redir * /api/input-bridge/ 308
+	}
+	handle_path /api/input-bridge/* {
+		reverse_proxy 100.102.134.91:3010
+	}
+
+	handle /api {
+		redir * /api/ 308
+	}
+	# /api/* catch-all loses sort to deeper /api/<svc> handles — exclude them
+	# explicitly or /api/yomi/* and /api/ws/* get shadowed (OPS-0725 10-19 bug)
+	@api_fallback {
+		path /api/*
+		not path /api/yomi /api/yomi/* /api/ws /api/ws/*
+	}
+	handle @api_fallback {
+		# status-data-api migrated to idc02 2026-10-17 (OPS-0725 ph3)
+		reverse_proxy idc02.taila0626a.ts.net:8000
+	}
+
+	handle /frigate {
+		redir * /frigate/ 308
+	}
+	handle_path /frigate/* {
+		reverse_proxy frigate:5000
+	}
+
+	handle /apps/trade/api/* {
+		uri strip_prefix /apps/trade
+		reverse_proxy 100.102.134.91:9002 {
+			header_up Host localhost
+			header_up X-Forwarded-Prefix /apps/trade
+		}
+	}
+
+	handle /apps/trade/api/ws/* {
+		uri strip_prefix /apps/trade
+		reverse_proxy 100.102.134.91:9002 {
+			header_up Host localhost
+			header_up X-Forwarded-Prefix /apps/trade
+			header_up Connection {>Connection}
+			header_up Upgrade {>Upgrade}
+		}
+	}
+
+	handle /api/ws/* {
+		reverse_proxy 100.102.134.91:9002 {
+			header_up Host localhost
+			header_up Connection {>Connection}
+			header_up Upgrade {>Upgrade}
+		}
+	}
+
+	handle /apps/trade {
+		redir * /apps/trade/ 308
+	}
+	handle_path /apps/trade/* {
+		root * /srv/public/apps/trade
+		header Cache-Control "public, max-age=3600"
+		file_server
+	}
+
+	handle /apps/node-red {
+		redir * /apps/node-red/ 308
+	}
+	handle /apps/node-red/* {
+		reverse_proxy 100.75.102.88:1880
+	}
+
+	handle /apps/board {
+		redir * /apps/board/ 308
+	}
+	handle_path /apps/board/* {
+		root * /srv/public/apps/board
+		file_server
+	}
+
+	handle /apps/board2 {
+		redir * /apps/board2/ 308
+	}
+	handle_path /apps/board2/* {
+		root * /srv/public/apps/board2
+		file_server
+	}
+
+	handle /apps/board-gantt {
+		redir * /apps/board-gantt/ 308
+	}
+	handle_path /apps/board-gantt/* {
+		root * /srv/public/apps/board-gantt
+		file_server
+	}
+
+	handle /apps/board-diagram {
+		redir * /apps/board-diagram/ 308
+	}
+	handle_path /apps/board-diagram/* {
+		root * /srv/public/apps/board-diagram
+		file_server
+	}
+
+	handle /apps/sw.js {
+		root * /srv/public/apps/sw.js
+		file_server
+	}
+
+	# Pretty URLs: /cameras -> /cameras.json
+	rewrite /cameras /cameras.json
+	file_server
+}
+
+# chaba.h3 local dev root
+:8081 {
+	log {
+		output file /data/access-8081.log {
+			roll_size 5mb
+			roll_keep 3
+		}
+		format json
+	}
+	root * /srv/public/chaba-h3
+	file_server
+}

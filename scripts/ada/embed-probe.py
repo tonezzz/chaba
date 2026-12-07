@@ -83,13 +83,40 @@ def _emit(ev_type: str, detail: str) -> None:
         print(f"ops event write failed: {exc}", file=sys.stderr)
 
 
-def _kick_reindex(why: str) -> None:
+def _load_queue_state() -> dict:
+    try:
+        st = json.loads(open(QUEUE_STATE).read())
+        return st if isinstance(st, dict) else {}
+    except Exception:
+        return {}
+
+
+def _kick_reindex(why: str, degraded: bool) -> None:
     """Start the reindex oneshot — non-blocking so the probe isn't killed
-    by the unit's runtime budget while a full re-embed runs."""
+    by the unit's runtime budget while a full re-embed runs.
+
+    Two suppression gates (2026-12-06 self-DoS): never kick while the
+    embed path is degraded (jobs would fail and re-churn the queue), and
+    never kick more often than REINDEX_MIN_INTERVAL_S — a flap storm must
+    not self-extend the sweep. last_reindex_kick lives in QUEUE_STATE.
+    """
+    if degraded:
+        print(f"reindex suppressed ({why}): embed path degraded")
+        return
+    state = _load_queue_state()
+    last = float(state.get("last_reindex_kick") or 0)
+    wait = REINDEX_MIN_INTERVAL_S - (time.time() - last)
+    if wait > 0:
+        print(f"reindex suppressed ({why}): last kick "
+              f"{int(time.time() - last)}s ago < {REINDEX_MIN_INTERVAL_S}s")
+        return
     try:
         subprocess.run(
             ["systemctl", "--user", "start", "--no-block", REINDEX_SERVICE],
             timeout=10, check=False)
+        state["last_reindex_kick"] = time.time()
+        os.makedirs(os.path.dirname(QUEUE_STATE), exist_ok=True)
+        open(QUEUE_STATE, "w").write(json.dumps(state))
         print(f"reindex triggered ({why})")
     except Exception as exc:
         print(f"reindex trigger failed: {exc}", file=sys.stderr)
@@ -180,6 +207,29 @@ PROXY_HEALTH = os.environ.get(
 # circuit reports open yet.
 EMBED_PROXY_FAIL_ALERT = int(os.environ.get("EMBED_PROXY_FAIL_ALERT", "3"))
 
+# embed-pool-shim — the pool BOTH mddb planes actually embed through since
+# the 2026-11-28 bge-m3 migration (leader :11023 AND CMS :11027 ->
+# 100.102.134.91:11436 — the shim binds its tailnet IP only, NOT loopback;
+# the old 127.0.0.1 defaults here left shim_degraded stuck true from
+# 2026-12-06, permanently suppressing _kick_reindex). The proxy /health
+# above watches gemini-ollama-proxy :11435, which is no longer in the
+# embed path — its circuits read clean while the shim 504s every batch
+# (the 2026-12-06 self-DoS: probe saw providers_degraded=False and kicked
+# a 242k-doc reindex into dead upstreams).
+EMBED_SHIM_HEALTH = os.environ.get(
+    "EMBED_SHIM_HEALTH_URL", "http://100.102.134.91:11436/health")
+EMBED_SHIM_ADDR = os.environ.get("EMBED_SHIM_ADDR", "100.102.134.91:11436")
+EMBED_SHIM_MODEL = os.environ.get("EMBED_SHIM_MODEL", "bge-m3")
+# Must exceed the shim's own race timeout (deployed EMBED_POOL_TIMEOUT_S=16)
+# or a slow-but-successful embed reads as a false FAIL.
+EMBED_SHIM_TIMEOUT = int(os.environ.get("EMBED_SHIM_TIMEOUT_S", "20"))
+# Minimum interval between probe-triggered reindex kicks. The 2026-11-18
+# flap loop kicked ~6x/day while providers stayed degraded; the degraded
+# gate catches that case, this catches everything else (transient
+# vector-search flaps waking the sweep on weak upstreams).
+REINDEX_MIN_INTERVAL_S = int(
+    os.environ.get("MDDB_REINDEX_MIN_INTERVAL_S", "21600"))
+
 
 def check_provider_health() -> "tuple[str, bool]":
     """Embed-provider degradation tripwire. Reads the gemini-ollama-proxy
@@ -227,6 +277,73 @@ def check_provider_health() -> "tuple[str, bool]":
     return note, degraded
 
 
+def check_embed_shim() -> "tuple[str, bool]":
+    """Real embed-path health via embed-pool-shim — the pool mddb actually
+    calls since the 2026-11-28 bge-m3 migration. Two signals:
+      1. GET /health — per-upstream wins/fails + live `dead` cooldown flags.
+         Degraded when unreachable, or when EVERY primary upstream is in
+         dead-cooldown (deferred-tier workers don't count — they're for
+         opportunistic trickle, not bulk reindex traffic).
+      2. One real POST /api/embed with a tiny input — the ground truth the
+         circuits can't fake: cold/weak upstreams 504 here even while
+         /health stats look plausible.
+    Emits embed_shim_degraded / embed_shim_restored ops-events on
+    transitions (state key "shim_degraded" in QUEUE_STATE).
+    """
+    degraded = False
+    parts = []
+    try:
+        h = json.loads(urllib.request.urlopen(
+            EMBED_SHIM_HEALTH, timeout=10).read())
+    except Exception as exc:
+        degraded = True
+        parts.append(f"shim health unavailable: {exc}")
+        h = None
+    if h is not None:
+        stats = h.get("stats") or {}
+        primaries = h.get("upstreams") or []
+        deferred = h.get("defer_upstreams") or []
+        alive_p = sum(1 for u in primaries
+                      if not (stats.get(u) or {}).get("dead"))
+        alive_d = sum(1 for u in deferred
+                      if not (stats.get(u) or {}).get("dead"))
+        parts.append(f"upstreams={alive_p}/{len(primaries)}alive"
+                     f" defer={alive_d}/{len(deferred)}")
+        if primaries and alive_p == 0:
+            degraded = True
+    # Real embed probe — only when the shim answered /health (a dead shim
+    # is already degraded; no point adding an 8s-timeout call on top).
+    if h is not None:
+        t0 = time.time()
+        try:
+            req = urllib.request.Request(
+                f"http://{EMBED_SHIM_ADDR}/api/embed",
+                data=json.dumps({"model": EMBED_SHIM_MODEL,
+                                 "input": "embed-probe health check"}
+                                ).encode(),
+                headers={"content-type": "application/json"})
+            r = urllib.request.urlopen(req, timeout=EMBED_SHIM_TIMEOUT)
+            ok_embed = 200 <= r.status < 300
+        except Exception as exc:
+            ok_embed = False
+            parts.append(f"embed probe error: {exc}")
+        parts.append(f"embed_probe={'ok' if ok_embed else 'FAIL'}"
+                     f" {int((time.time() - t0) * 1000)}ms")
+        if not ok_embed:
+            degraded = True
+    note = "shim " + " ".join(parts)
+    print(note)
+    prev = _load_queue_state()
+    was = bool(prev.get("shim_degraded", False))
+    if degraded != was:
+        _emit("embed_shim_degraded" if degraded else "embed_shim_restored",
+              f"embed-pool-shim {'DEGRADED' if degraded else 'restored'} — {note}")
+        prev["shim_degraded"] = degraded
+        os.makedirs(os.path.dirname(QUEUE_STATE), exist_ok=True)
+        open(QUEUE_STATE, "w").write(json.dumps(prev))
+    return note, degraded
+
+
 def probe() -> tuple[bool, str, int, bool]:
     """Returns (embed_path_ok, detail, index_size, index_wiped)."""
     try:
@@ -259,8 +376,13 @@ def main() -> int:
     if MDDB_CMS:
         qnotes.append(check_queue("cms", MDDB_CMS))
     qnote = " | ".join(n for n in qnotes if n)
-    pnote, providers_degraded = check_provider_health()
-    for n in (qnote, pnote):
+    pnote, proxy_degraded = check_provider_health()
+    snote, shim_degraded = check_embed_shim()
+    # The reindex gate needs the REAL embed path: proxy circuits AND shim
+    # pool health. Since 2026-11-28 both mddb planes embed via the shim, so
+    # proxy_degraded alone reads clean during shim 504 storms.
+    providers_degraded = proxy_degraded or shim_degraded
+    for n in (qnote, pnote, snote):
         if n:
             detail = f"{detail} | {n}"
     try:
@@ -279,15 +401,11 @@ def main() -> int:
         if ok:
             # docs written during the outage had their embed jobs dropped;
             # reindex backfills them (content-hash skip keeps it cheap).
-            # But don't kick while embed providers are still degraded —
-            # the reindex jobs would fail and re-churn the queue (the
-            # 2026-11-18 flap loop: up->down->up kicked reindex ~6x/day
-            # while every provider circuit stayed open).
-            if providers_degraded:
-                print("recovery but embed providers still degraded — "
-                      "reindex deferred until provider_restored")
-            else:
-                _kick_reindex(f"recovery {prev}->up")
+            # _kick_reindex suppresses the kick while the embed path is
+            # degraded (proxy circuits OR shim pool — the 2026-11-18 flap
+            # loop and the 2026-12-06 self-DoS both came through here) and
+            # rate-limits kicks to REINDEX_MIN_INTERVAL_S.
+            _kick_reindex(f"recovery {prev}->up", providers_degraded)
     else:
         print(f"{cur} (unchanged): {detail}")
 
@@ -297,7 +415,7 @@ def main() -> int:
         print("index wiped: indexSize=0 — triggering reindex")
         _emit("vector_index_wiped",
               f"vector-search healthy but {PROBE_COLLECTION} indexSize=0 — reindex triggered")
-        _kick_reindex("indexSize=0")
+        _kick_reindex("indexSize=0", providers_degraded)
     return 0 if ok else 1
 
 

@@ -1,0 +1,68 @@
+title: board-api argv guard + board-cli loopback-shadow fallback
+subtitle: stray flags can no longer bind :8787; a stale loopback shadow's HTTPError retries once on the tailnet door
+icon: shield
+version: 1
+
+card: board-api-argv-handling-and-cli-shadow-fallback
+date: 2026-12-07
+dispatch: dispatch-wt-20261207-114554-two-fixes-one-card-1-board-api
+ops: OPS-2054
+
+summary: |
+  2026-12-07 ~10:27 ICT an agent ran `board-api.py --help` on macbook.
+  __main__ only checked "--selftest" in argv, so the flag fell through
+  to serve_forever and a REAL board-api bound 127.0.0.1:8787 serving
+  that checkout's stale cards.json (0 of the day's new cards).
+  board-cli's implicit loopback default hit the shadow, got a 400 on
+  /card-set the stale data path rejects, and re-raised HTTPError
+  without trying tailnet — a silent write-door shadowing. Killed by
+  hand; direct tailnet calls worked throughout.
+
+changes: |
+  scripts/board/board-api.py:
+  - __main__ is now main(): --selftest still runs the smoke test;
+    -h/--help print USAGE and exit 0; -V/--version prints
+    "board-api <date>"; ANY other argument exits 2 with usage on
+    stderr — before any bind.
+  - The BoardAPIHTTPServer bind now runs BEFORE the side effects
+    (CARD_DIR.mkdir, LOCK_REPO_SENTINEL write, lock-watchdog thread,
+    watchdog-alert drain), so a refused start is completely inert.
+  - EADDRINUSE is caught and reported as a clean one-line refusal
+    (exit 1) instead of a traceback. Verified empirically:
+    HTTPServer.allow_reuse_address=True (SO_REUSEADDR) does NOT allow
+    a second live bind on Linux — it only bypasses TIME_WAIT — so the
+    old behavior was a traceback, not a silent double-bind.
+
+  scripts/board/board-cli.py:
+  - call(): HTTPError from the implicit loopback default now retries
+    once against TAILNET_API before raising (previously only
+    connect-level failures fell back — a shadow's real 4xx was
+    indistinguishable from a genuine one). A stderr note records the
+    hop. A non-loopback BOARD_API/--api remains authoritative with no
+    fallback; when both doors error, the tailnet verdict surfaces.
+
+decision: |
+  Chose the card's primary option (HTTPError fallback, loopback stays
+  the default) over flipping the default to tailnet: on idc03 — where
+  most mutations originate — loopback is the fastest canonical path
+  and carries no tailnet dependency; the fallback covers every
+  loopback failure mode. Residual hole, accepted: a shadow that
+  answers 200 still shadows reads/writes — only fix 1 (never spawn a
+  stray listener) plus explicit BOARD_API pinning closes that; a
+  value-200 shadow is undetectable by design.
+
+tests: |
+  tests/board/test_board_api_main.py (new): help/version exit 0 with
+  no bind, stray args exit 2, --selftest dispatch, bind-failure exits
+  1 with no side effects, clean argv binds+serves.
+  tests/board/test_board_cli.py: HTTPError-on-loopback now asserts
+  tailnet retry; added tailnet-verdict-wins and explicit-API
+  no-fallback cases.
+
+verify: |
+  Live on mn01: `board-api.py --help|--version` exit 0 with :8787
+  untouched; `board-api.py --bogus` exits 2; BOARD_API_PORT=<bound>
+  exits 1 cleanly. Fake 400-shadow on 127.0.0.1:8787: board-cli
+  comment -> tailnet ok:true (real write), card-set -> tailnet's own
+  verdict, get -> real card JSON. unittest: 22 cli/main tests + 62
+  liveness/reads/card-run tests pass; --selftest ok.

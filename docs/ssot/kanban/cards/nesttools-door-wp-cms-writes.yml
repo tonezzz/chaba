@@ -1,0 +1,169 @@
+id: nesttools-door-wp-cms-writes
+title: 'NestTools: WP/CMS writes bypass the unified door — ada-voice holds wp-boards.env and writes WP REST directly'
+column: done
+updated: 2026-12-07 15:21
+brief: 'SEC-1901 audit finding: cms.publish_page/cms.edit (confirmed) and the read-declared WP mutators all write
+  WordPress via backend/wp_client + wp-boards.env ON the ada backends — the exact credential posture board-api was
+  built to eliminate. Route WP writes through a door.'
+priority: high
+tags:
+- nesttools
+- security
+- board-api
+- wp-boards
+- ada-voice
+spec: 'Finding from docs/reports/nesttools-write-door-audit-2026-12-06.md (card nesttools-write-door-bypass-audit,
+  SEC-1901).
+
+
+  EVIDENCE: integrations/ada-voice staged sources show tools.d modules (cpt_post.py, wp_update.py, wp_read.py) doing
+  `from backend import wp_client as wp` with WP_SITE_URL/WP_APP_USER/WP_APP_PASSWORD from wp-boards.env on the backend
+  host. cms_publish_page/cms_edit (realtime_provider builtins, CMS_WRITE_TOOLS + pending-confirm) write wp-boards
+  the same way. board-api owns /lesson /job /report /inbox /publish /wiki/* but has NO door for arbitrary WP posts/pages/CPT
+  records — so the voice CMS surface bypasses the unified mutation door entirely.
+
+
+  AFFECTED ROWS (ssot.tools.yml): cms.publish_page, cms.edit (policy=confirmed, lane-only); plus policy=read mutators
+  on the same path: cms.wp_post, cms.cpt_post, cms.chat_page, cms.place_report, cms.trip_calendar, places.lookup(public=),
+  the merged `wp` writer and `wp_update` (latter absent from registry — see nesttools-registry-drift-202612).
+
+
+  FIX DIRECTION (pick at design time):
+
+  (a) Extend board-api with a /cms or /wp door — member-persona posts, CPT records (expense/contact/reminder/asset/place/trip),
+  page publish/update — owning wp-boards.env server-side; agents never hold WP creds (same rule as /lesson). Then
+  migrate tools.d writers + cms_publish_page/cms_edit to call the door and strip wp-boards.env from ada backends.
+
+  (b) Interim: document accepted-risk — ada-voice is a service holding service creds like any backend; but this
+  contradicts the write-door doctrine and leaves member-facing WP writes gated only by lane UX.
+
+
+  DONE WHEN: every WP-mutating tool reaches WP through board-api (or an explicitly accepted-risk note per tool),
+  and no ada backend env carries WP_APP_PASSWORD.'
+ref: SEC-1909
+comms:
+- at: 2026-12-06 16:49
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-07 13:48
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-07 13:48
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 13:49
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.71 > 1.5)'
+- at: 2026-12-07 13:49
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.98 > 0.7)'
+- at: 2026-12-07 13:50
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-07 13:50
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-07 13:51
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.70 > 0.7)'
+- at: 2026-12-07 13:57
+  from: devin
+  text: 'routing edited: model=swe-2-flash-high by devin: lane-cost-guard 20261207-135709: pin model — cost was
+    host-config dependent'
+- at: 2026-12-07 14:13
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 14:13
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 14:16
+  from: con01
+  text: claimed
+- at: 2026-12-07 14:20
+  from: chaba
+  text: started devin-task-20261207-141941-finding-from-docs-reports-nest on con01 (dispatch)
+- at: 2026-12-07 14:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): WP writes from ada-voice bypass board-api entirely (wp_client + wp-boards.env
+    on; [nesttools-write-door-bypass-audit] audit in progress: 53 non-read rows extracte; [nesttools-write-door-bypass-audit]
+    primer injected 8 lesson(s): runbook docs/kb; [nesttools-parity-registry-drift] primer injected 8 lesson(s):
+    verify_contains/v; POST /wiki/page (from:"devin") writes raw wikitext under Education:/Reports:/Inf; [ansible-ssot-policy-docs]
+    primer injected 8 lesson(s): ansib'
+- at: 2026-12-07 14:27
+  from: devin
+  text: 'dispatch started (con01 worktree): building POST /wp door in board-api (ops get/list/tags/create/upsert/update/upload_media,
+    wp-boards.env stays service-side), then trip-calendar.py door routing + ada-voice wp_door drop + runbook. ada-voice
+    repo rewire itself needs a follow-up card (different repo).'
+- at: 2026-12-07 14:38
+  from: devin
+  text: 'progress: POST /wp door implemented in board-api (get/list/tags/create/upsert/update/upload_media; posts|pages|place|trip|expense|contact|reminder|asset;
+    WP_LOCK+bounded like /lesson). Selftest ok. trip-calendar.py migrated off wp-boards.env. Drop 25 staged: integrations/ada-voice/backend/wp_door.py
+    client + README rewire spec. Trail: docs/ssot/jobs/board/2026-12-07-nesttools-door-wp-cms-writes.yml. Remaining:
+    ada-voice repo rewire + backend env strip (separate repo — filing follow-up card).'
+- at: 2026-12-07 14:39
+  from: devin
+  text: 'DONE (chaba side): board-api POST /wp door live in worktree (commit c6a8a4b8723) — get/list/tags/create/upsert/update/upload_media
+    over posts|pages|place|trip|expense|contact|reminder|asset, WP_LOCK+bounded, selftest ok. trip-calendar.py door-ified
+    (no wp-boards.env reads). Drop 25 staged: integrations/ada-voice/backend/wp_door.py + README rewire spec + runbook
+    docs/kb/board-api-write-door.md + trail docs/ssot/jobs/board/2026-12-07-nesttools-door-wp-cms-writes.yml. ada-voice
+    tools.d/wp_client re'
+- at: 2026-12-07 15:11
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261207-141941-finding-from-docs-reports-nest/transcript.json
+    | devin-task-2'
+- at: 2026-12-07 15:11
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-high
+- at: 2026-12-07 15:11
+  from: chaba
+  text: 'session-end checkpoint 8978a0ee: 1 leftover file(s) committed'
+- at: 2026-12-07 15:11
+  from: chaba
+  text: banked 303 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 15:11
+  from: chaba
+  text: pushed dispatch/20261207-141941-finding-from-docs-reports-nest to origin
+- at: 2026-12-07 15:11
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-07 15:11
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 15:21
+  from: chaba
+  text: 'merge-sweep: merged 3b39f9bc (dispatch/20261207-141941-finding-from-docs-reports-nest from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261207-141941-finding-from-docs-reports-nest.md)
+    — auto-closed'
+- at: 2026-12-07 15:21
+  from: local
+  text: 'pub milestone: card verified: nesttools-door-wp-cms-writes on idc03 — merged 3b39f9bc (dispatch/20261207-141941-finding-from-docs-reports-nest
+    from con01) -> origin/master — verified — auto- — merged 3b39f9bc (dispatch/20261207-141941-finding-from-docs-reports-nest
+    from con01) -> origin/master — verified — auto-closed [evt-b6edb2e7a2c0cf36]'
+- at: 2026-12-07 15:21
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261207-141941-finding-from-docs-reports-nest,
+    branch dispatch/20261207-141941-finding-from-docs-reports-nest on con01'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  model: swe-2-flash-high
+  runner: con01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261207-141941-finding-from-docs-reports-nest/transcript.json
+    | devin-task-20261207-141941-finding-from-docs-reports-nest.service: Consumed 3min 26.774s CPU time, 286.2M
+    memory peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-07 14:16
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 15:21
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261207-141941-finding-from-docs-reports-nest.md

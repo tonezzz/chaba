@@ -1,0 +1,85 @@
+title: NestTools phase 3-4 — gen-tool-surfaces.py generators + drift gate
+subtitle: kanban card nesttools-phase3-generators (OPS-1891) — emits per-lane
+  surface configs from ssot.tools.yml and diffs them against live surfaces
+icon: wrench
+
+planning:
+  goal: |
+    scripts/gen-tool-surfaces.py reads docs/ssot/infrastructure/ssot.tools.yml
+    (+ ssot.mcp.yml via generate-mcp-config.py) and emits generated per-lane
+    surface configs: ada-voice manifest rows + realtime_provider decl stubs,
+    ada-ocb opencode.json mcp block + ada-control tool list, devin
+    mcpServers.<host>.json + mcp-wrappers.expected.<host>.yml. --check mode is
+    the drift gate (phase-4 tail). Depends on OPS-1890 thin adapter (merged).
+
+processing:
+  status: done
+  last_updated: "2026-12-06"
+
+artifacts:
+  script: scripts/gen-tool-surfaces.py
+  generated: docs/ssot/generated/tool-surfaces/
+    # ada-voice/tools.d.manifest.yml, ada-voice/realtime_provider.decls.yml,
+    # ada-ocb/opencode.mcp.json, ada-ocb/ada-control.tools.json,
+    # devin/mcpServers.{tony_omen,tony_dell}.json,
+    # devin/mcp-wrappers.expected.{tony_omen,tony_dell}.yml
+  registry_updates:
+    - docs/ssot/infrastructure/ssot.tools.yml — 9 live-surface rows backfilled
+      (ada_capabilities, ada_consult, ada_fleet_jobs, gesture_controls,
+      hotmail_mail, map_embed, wiki_read, wiki_search, wp), timeout_s
+      backfilled on tools.d rows, instances/module/mcp.ada_control launch spec
+    - docs/ssot/infrastructure/ssot.mcp.yml — google-home transport:http +
+      scope narrowed to [tony_omen] (live only on omen)
+    - docs/ssot/infrastructure/ssot.mcp-wrappers.yml — synced to live-verified
+      bindings — +12 rows (allowlist.{alphavantage,playlive,github,postgres,
+      yomi,mcp-kornia}.json, run-colab-mcp, mcp-icloud-ssh, mcp-yomi,
+      single-instance bindings for mcp-{colab,gpu,weaviate,llama});
+      mcp-github-proxy + run-llama-mcp demoted to legacy (verified unused);
+      mcp-debug.sh promoted active (omen variant, per-host split documented)
+
+drift_check_results:
+  tony_omen: "0 failures, 2 warnings (asset_save + kk_places declared_not_live — staged, not yet deployed)"
+  tony_dell: "0 failures, 2 warnings (same)"
+  surfaces_compared:
+    - ada-voice backend/tools.d/manifest.yml (live 37 vs generated 39)
+    - ada-voice backend/realtime_provider.py builtin decls (38=38)
+    - ada-ocb opencode.json mcp block + opencode/ada_mcp.py bridge (30=30)
+    - devin ~/.config/devin/mcp_config.json per host (omen 23=23, dell 17=17)
+    - ssot.mcp-wrappers.yml active bindings vs generated launchers +
+      ansible/files/**/mcp-scripts pool coverage
+  deliberate_drift_proof: |
+    github args swapped to run-EVIL.sh in a copy of live mcp_config.json ->
+    `FAIL mcp_config github: entry mismatch`, exit 1.
+  secret_hygiene: |
+    _redact() normalizes <PRIVATE_*> URL tails, headers/env values, secret-ish
+    keys (secret|token|password|credential|oauth|api_key) and script-path args
+    to basenames before comparison. Generated artifacts carry only the
+    registry's own <PRIVATE_*> placeholders — no secret material.
+
+findings:
+  - id: allowlist-alphavantage-pool-gap
+    state: open
+    detail: |
+      allowlist.alphavantage.json exists on tony-omen ~/.config/devin/mcp-scripts
+      but is absent from ansible/files pool — deployment gap; file needs to be
+      added to the pool (not done here, live-file fetch out of scope).
+  - id: wrappers-doc-was-stale
+    state: resolved
+    detail: |
+      ssot.mcp-wrappers.yml claimed mcp-github-proxy.py and run-llama-mcp.sh
+      were the active launchers; live omen+dell configs use run-github-mcp.sh /
+      allowlist.*.json and mcp-single-instance.sh+repo server.py respectively.
+      Corrected with verified notes.
+  - id: per-host-launcher-divergence
+    state: noted
+    detail: |
+      Several servers legitimately differ per host (mcp-debug local vs ssh,
+      postgres/yomi/github/kornia run-* vs allowlist.*, mcp-gpu repo vs ssh).
+      ssot.mcp.yml per_host overrides already model this; wrappers file now
+      documents both variants per server.
+
+remaining_phase4:
+  - Wire --check into tools-lint/CI (currently manual).
+  - ada-voice adoption — load manifest/decls from generated output instead of
+    hand-maintained sources (needs ada-voice worktree per KNOWN_PITFALLS).
+  - T2 read-only MCP additions to opencode.json.

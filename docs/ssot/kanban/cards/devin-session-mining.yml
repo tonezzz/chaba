@@ -1,0 +1,20 @@
+id: devin-session-mining
+title: 'Cross-session mining: distill recurring lessons/patterns from session summaries'
+column: backlog
+updated: 2026-12-06 19:38
+brief: Periodic job that batch-reads devin session summaries since last run and extracts recurring themes (repeated
+  mistakes, procedures that never got a pointer note, repeated asks) into lessons/cards, deduped by topic slug.
+  The per-session finish-and-close sweep only captures what agents remember in the moment; nothing mines the ~1740-file
+  history for cross-session patterns. ssot.repeat-asks.yml only counts what agents bothered to log.
+priority: medium
+spec: 'Source material: ~/.local/share/devin/cli/summaries/history_*.md (post-prune: only young/unaudited files
+  remain locally — the durable corpus is MDDB ada-ha-bank-devin-tony incl. .ovf-N chunks) plus sessions.db for live
+  sessions. Suggest weekly dispatch or systemd job on tony_omen: sample N recent sessions, LLM pass (litellm env
+  pattern like backlog-spec-enrich) extracting candidate lessons -> lesson-add.py upsert by topic slug; recurring
+  process misses -> audit-miss-style cards. Output: chaba-lessons topics + optional ssot.learning.* entries. Guard:
+  dedupe against existing lessons (upsert by slug handles it); never write ada-* banks.'
+ref: DEV-2022
+comms:
+- at: 2026-12-06 19:38
+  from: tony
+  text: card captured via board-api

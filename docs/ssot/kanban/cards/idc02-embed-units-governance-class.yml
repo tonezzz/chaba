@@ -1,0 +1,125 @@
+id: idc02-embed-units-governance-class
+title: Declare mddb-embed + weaviate-embedding in ssot.systemd-governance.yml (idc02) — they're the current hot
+  load with no CPU class
+column: done
+updated: 2026-12-06 12:24
+brief: idc02's CPU hot units (mddb-embed 92%, ollama llama-server 171%) are the embed backlog — mddb-embed has NO
+  governance weight (runs default 100). Add declarations + apply systemd-governance.yml on idc02.
+priority: high
+tags:
+- idc02
+- governance
+- ansible
+- dispatch
+spec: 'From the 2026-12-06 load review: idc02 load ~11/4cores, swap 80%. Top burners: mddbd 92% CPU/1.85G RSS and
+  ollama llama-server 171% CPU (--embedding bge-m3 lane) — the mddb embed backlog. Governance check: ollama=400
+  + mddb-ops=2000 are live on idc02, but `systemctl --user show mddb-embed.service -p CPUWeight` returns [not set]
+  — undeclared, running at default weight 100.
+
+
+  Task:
+
+  1. Add to idc02 units in docs/ssot/infrastructure/ssot.systemd-governance.yml: `mddb-embed: batch` and `weaviate-embedding:
+  batch` (both are indexers — deferrable batch work; CPUWeight only bites under contention so idle-host speed is
+  unaffected; search-query embeddings go through ollama=inference and stay fast). If investigation shows mddb-embed
+  serves a latency-sensitive query path, use inference instead and document why.
+
+  2. While there: idc02 units still lists `open-jev: inference` but open-jev.service is retired on idc02 (inactive+disabled,
+  relocated to con01 OPS-1828) — remove the stale entry or mark it per file convention.
+
+  3. Apply via ansible/playbooks/systemd-governance.yml -e systemd_governance_apply=true --limit idc02 through scripts/ansible-run.sh
+  (deliberate-manual gate — this card IS the approval, card_id=<this card>). Preflight --check --diff first.
+
+  4. Verify: systemctl --user show mddb-embed.service -p CPUWeight -> 50; drop-in file 99-cpu-deprioritize.conf
+  exists; services still active.
+
+  5. Evidence docs/ssot/jobs/infrastructure/<date>-idc02-embed-governance.yml.
+
+
+  Note: load itself won''t drop (embed backlog still drains) — this ensures batch indexing YIELDS to interactive/board/dispatch
+  work under contention. Do not kill or restart mddb-embed/ollama — weights apply live via drop-in + daemon-reload.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  runner: tony-dell
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 12:16
+  verified: true
+ref: OPS-1863
+comms:
+- at: 2026-12-06 11:57
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-06 11:57
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.98 > 0.7)'
+- at: 2026-12-06 11:57
+  from: tony-dell
+  text: claimed
+- at: 2026-12-06 11:57
+  from: chaba
+  text: started devin-task-25691206-115752-from-the-2026-12-06-load-revie on tony-dell (dispatch executor=devin)
+- at: 2026-12-06 11:57
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; [ollama-fleet-tune-bench-ansible] primer injected 8 lesson(s): systemd drop-ins ; systemd drop-ins override
+    quadlet Environment= — check `systemctl --user show -p; [backup-verification-declare-dell-backup-67dda5] primer
+    injected 8 lesson(s): ed; [idc02-retire-broken-user-units] DONE + verified. netdata.service user unit was ;
+    [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s)'
+- at: 2026-12-06 11:58
+  from: devin
+  text: picked up — investigating unit roles, then editing ssot.systemd-governance.yml
+- at: 2026-12-06 12:03
+  from: chaba
+  text: ansible-run playbook playbooks/systemd-governance.yml limit=idc02 apply=True check=False rc=0 dur=114s git=ec6d13f40f6
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-06 12:06
+  from: devin
+  text: 'DONE: ssot.systemd-governance.yml idc02 now declares mddb-embed+weaviate-embedding=batch, open-jev stale
+    entry removed; applied via ansible-run.sh (rc=0, idempotent recheck changed=0). Verified live: mddb-embed CPUWeight=50
+    active, weaviate-embedding=50 active, ollama=400/mddb-ops=2000 unchanged; orphaned open-jev.service.d drop-in
+    deleted on host. Evidence docs/ssot/jobs/infrastructure/2026-12-06-idc02-embed-governance.yml; commit 9184b7d
+    on dispatch branch.'
+- at: 2026-12-06 12:16
+  from: chaba
+  text: 'merge-sweep: devin-task-25691206-115752-from-the-2026-12-06-load-revie no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-06 12:18
+  from: chaba
+  text: 'merge-sweep: merged e8503d06 (dispatch/25691206-115752-from-the-2026-12-06-load-revie from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691206-115752-from-the-2026-12-06-load-revie.md)
+    — auto-closed'
+- at: 2026-12-06 12:18
+  from: local
+  text: 'pub milestone: card verified: idc02-embed-units-governance-class on idc03 — merged e8503d06 (dispatch/25691206-115752-from-the-2026-12-06-load-revie
+    from tony-dell) -> origin/master — verified — a — merged e8503d06 (dispatch/25691206-115752-from-the-2026-12-06-load-revie
+    from tony-dell) -> origin/master — verified — auto-closed [evt-8fd3475467f1bdc0]'
+- at: 2026-12-06 12:19
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-115752-from-the-2026-12-06-load-revie,
+    branch dispatch/25691206-115752-from-the-2026-12-06-load-revie on tony-dell'
+- at: 2026-12-06 12:19
+  from: chaba
+  text: 'merge-sweep: dispatch/25691206-115752-from-the-2026-12-06-load-revie already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-25691206-115752-from-the-2026-12-06-load-revie.md) — auto-closed'
+- at: 2026-12-06 12:19
+  from: local
+  text: 'pub milestone: card verified: idc02-embed-units-governance-class on idc03 — dispatch/25691206-115752-from-the-2026-12-06-load-revie
+    already in origin/master — verified — auto-closed — dispatch/25691206-115752-from-the-2026-12-06-load-revie
+    already in origin/master — verified — auto-closed [evt-c4dc7d2f963ab454]'
+- at: 2026-12-06 12:24
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 12:24
+  from: chaba
+  text: banked 1133 outcome lesson(s) → devin-handoff bank
+claim:
+  since: 2026-12-06 11:57
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 12:18
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691206-115752-from-the-2026-12-06-load-revie.md

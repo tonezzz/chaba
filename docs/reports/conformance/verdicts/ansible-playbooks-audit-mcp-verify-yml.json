@@ -1,0 +1,29 @@
+{
+  "unit": "ansible/playbooks/audit-mcp-verify.yml",
+  "slug": "ansible-playbooks-audit-mcp-verify-yml",
+  "audited_at": "2026-12-06T22:00:00+07:00",
+  "auditor": "devin",
+  "verdict": "drift",
+  "purpose": "Read-only fleet MCP verification audit: runs scripts/verify-all-mcp-servers.py --json per host with a chaba checkout, renders per-host reports, plus a localhost play that verifies the three canonical HA MCP endpoints from hardcoded URLs.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Read-only on hosts (verify script probe, changed_when:false, check_mode:no for real data under --check); writes only controller report artifacts under reports/ansible-benchmark/mcp/.",
+    "serial:1 is deliberate and documented — parallel cross-host MCP probes (mcp-gpu/mcp-health/playlive SSH handshakes) produced false 'no initialize response' results; good operational knowledge captured in-file.",
+    "Controller self-detect + ansible_connection=local mirrors the OPS-0019 pattern used by sibling audits.",
+    "board_notify opt-in with fp= dedupe + fp=cleared, board-api /card + /comment only — unified mutation door respected.",
+    "Graceful degradation chain for the probe: missing checkout/script -> skipped JSON; non-JSON output -> human-output regex fallback -> last-resort parse_error JSON; template handles unreachable/parse_error distinctly."
+  ],
+  "drift_or_risk": [
+    "DRIFT — play 1 targets 'all:!disabled' which INCLUDES the macos group (kk-mac). Every sibling fleet audit uses 'all:!macos:!disabled'; hosts.yml explicitly keeps kk-mac out of baseline ('member device, NOT infra... excluded from baseline on purpose') and marks ssh_enabled:false with the host often offline. kk-mac unreachable -> mcp_probe.unreachable -> template summary 'unreachable' -> counted in mcp_alert_hosts fingerprint -> with board_notify=true the play files/updates the ansible-mcp-verify-alert drift card for a member device that is offline by design. False-positive alert noise on a scheduled run.",
+    "DRIFT (minor) — the localhost play hardcodes the three canonical HA MCP URLs including private_ tokens inline (lines ~425-429). ssot.home-assistant.mcp.yml is the declared authority for these endpoints (it carries the same tokens plus local_url/tailnet_url variants); duplicating them in the playbook creates a second source that can silently stale — e.g. the michael-dev repoint to mn01:9585 is already recorded in docs/ssot/jobs/infrastructure/2026-11-25-mn-ha-dev-mn01-move.yml. Should lookup/derive from SSOT instead.",
+    "Minor: play 2 'hosts: localhost' re-declares board_notify/board_api_base/board_from but never uses them (dead vars, harmless)."
+  ],
+  "followups": [
+    {"kind": "card", "ref": "conformance-sweep-20261206 findings", "note": "Exclude macos group in audit-mcp-verify play 1 (all:!macos:!disabled) or add an offline_ok/member-device carve-out; source canonical HA MCP URLs from ssot.home-assistant.mcp.yml."}
+  ],
+  "evidence": "yaml.safe_load parse OK (2 plays); inventory hosts.yml macos/disabled groups + ssh_enabled flag verified; template mcp-verify.j2 unreachable->summary->alert-fingerprint chain traced; ssot.home-assistant.mcp.yml confirmed as token authority; sibling playbooks' !macos exclusion convention confirmed."
+}

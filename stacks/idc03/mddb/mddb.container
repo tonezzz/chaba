@@ -4,7 +4,8 @@ Wants=network-online.target
 After=network-online.target gemini-ollama-proxy.service
 
 [Container]
-Image=localhost/mddb:2.15.4-lsn
+Environment=MDDB_FREELIST_SYNC=true
+Image=localhost/mddb:2.19.14-mem1904
 ContainerName=mddb
 Network=host
 Volume=/home/tony/.config/containers/mddb/data:/app/data:U
@@ -40,7 +41,8 @@ Environment=MDDB_SEARCH_MAX_CONCURRENT=4
 Environment=MDDB_SEARCH_QUEUE_TIMEOUT_MS=10000
 Environment=MDDB_REPLICATION_ROLE=leader
 Environment=MDDB_NODE_ID=idc03
-Environment=GOMEMLIMIT=8000MiB
+Environment=MDDB_OUTBOUND_ALLOWLIST=100.102.134.91
+Environment=GOMEMLIMIT=3000MiB
 Environment=GOGC=150
 Environment=TZ=Asia/Bangkok
 

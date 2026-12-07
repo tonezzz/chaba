@@ -1,0 +1,394 @@
+# Data catalog — the analytical registry of the Chaba data estate.
+#
+# ssot.search-indexes.yml declares what can be SEARCHED (freshness
+# contract, query method). THIS file declares what data EXISTS and what
+# it is good for: schema hints, grain, time coverage, sensitivity,
+# producer/consumer, and which reports can distill from it. The census
+# script scripts/search/data-census.py probes every `census:` block and
+# writes reports/data-catalog/<utc-ts>/{census.yml,census.md} — the
+# durable "shape of my data" snapshot agents and report pipelines read
+# before deciding where to look.
+#
+# Card OPS-1989 (2026-12-06). v1 scope: the stores already declared in
+# ssot.search-indexes.yml plus the non-search substrates (kanban,
+# focus-inbox, lessons, reports, memory banks, digests, job results).
+#
+# sensitivity classes:
+#   public        — publishable
+#   internal      — fleet/ops data, not personal
+#   private       — personal data, stays on owned hosts
+#   confidential  — financial/PII — never leaves owner-controlled stores
+#
+# census.probe values implemented by data-census.py:
+#   mddb_stats | board_stats | repo_tree | local_glob | ssh_file_stats |
+#   ssh_sqlite_stats | ssh_dir_stats | rclone_stats | local_cache_stats |
+#   job_results_stats
+version: 1
+title: Data catalog
+assets:
+
+  # ---- knowledge / document plane -------------------------------------
+
+  - id: mddb
+    title: MDDB document store (all collections)
+    domain: knowledge
+    kind: http-api
+    ref: "ssot.search-indexes.yml#indexes[id=mddb]"
+    location: "http://100.102.134.91:11023"
+    access: "HTTP /v1/search|cross-search|vector-search|stats; MCP mddb tools"
+    schema:
+      grain: one document per (collection, key); meta carries title/fields
+      fields: [key, contentMd, meta, collection, timestamps]
+      time_field: meta dates / document timestamps
+    volume: {hint: "~78 collections, 245k docs, ~17GB db (2026-12-05)"}
+    sensitivity: private
+    producer: "continuous app writes (ada-voice, yomi, cms pipelines)"
+    consumers: [ada-voice, info-find, fanout.py, lesson mirror, cms]
+    report_use: >-
+      Primary corpus for knowledge reports — lessons, CMS pages, memory
+      banks, digests. Distill via collection-scoped search + stats.
+    census: {probe: mddb_stats}
+
+  - id: board-api
+    title: Kanban/cards write+read door
+    domain: ops
+    kind: http-api
+    ref: "ssot.search-indexes.yml#indexes[id=board-api]"
+    location: "https://idc03.taila0626a.ts.net:10000"
+    access: "GET /cards /card/<id> /health; POST card/comment/request/respond/action/pipeline/lesson/job/report/inbox/publish"
+    schema:
+      grain: one card per id; comms[] append-only; requests[] answerable
+      fields: [id, title, column, priority, tags, brief, spec, comms, requests, updated]
+      time_field: updated
+    volume: {hint: "~750 live cards (2026-12-06)"}
+    sensitivity: internal
+    producer: "board-api service + kanban-commit.timer ~15min on idc03"
+    consumers: [agents, dispatch lanes, digests, parity-delta]
+    report_use: >-
+      Work-queue analytics — cycle time per column, card aging, tag
+      clusters, dispatch throughput. /cards supports filtered reads.
+    census: {probe: board_stats}
+
+  - id: kanban-cards
+    title: Kanban card YAML substrate
+    domain: ops
+    kind: git-tree
+    location: "docs/ssot/kanban/cards/*.yml in every checkout"
+    access: "read/grep on checkout; board-api for writes (single-writer rule)"
+    schema:
+      grain: one file per card
+      fields: [id, title, column, priority, tags, brief, spec, comms, requests, action, lane, executor]
+      time_field: updated
+    volume: {hint: "~750 cards + archive/"}
+    sensitivity: internal
+    producer: "board-api writes land via served checkout auto-committer"
+    consumers: [board-cli, dispatch, fanout repo/board sources]
+    report_use: >-
+      Full-history board analytics — the YAML has complete comms
+      trails; git log gives movement timing. Richer than live API for
+      longitudinal reports.
+    census: {probe: local_glob, params: {path: "docs/ssot/kanban/cards", pattern: "*.yml"}}
+
+  - id: focus-inbox
+    title: Focus inbox items
+    domain: ops
+    kind: git-tree
+    location: "docs/ssot/focus-inbox/*.yml in every checkout"
+    access: "read/grep; processed/ subdir for handled items"
+    schema:
+      grain: one file per inbox item (report-watch drops, alerts, asks)
+      fields: [title, subtitle, focus.label/text/priority/status/tags, ownership, source]
+      time_field: filename timestamp prefix
+    volume: {hint: "hundreds of dated items + processed/"}
+    sensitivity: internal
+    producer: "report-watch lanes, audits, alert routes"
+    consumers: [focus processing lanes, sweeps]
+    report_use: >-
+      Alert/incident timeline — every watchdog finding lands here with a
+      timestamp; distillable into reliability reports.
+    census: {probe: local_glob, params: {path: "docs/ssot/focus-inbox", pattern: "*.yml"}}
+
+  - id: ssot-repo
+    title: Chaba git checkouts (SSOT YAML, docs, scripts)
+    domain: knowledge
+    kind: git
+    ref: "ssot.search-indexes.yml#indexes[id=ssot-repo]"
+    location: "~/CascadeProjects/chaba* on every managed host"
+    access: "grep/glob/ripgrep on any current checkout"
+    schema:
+      grain: file tree; SSOT YAMLs are the declarative layer
+      fields: [docs/ssot/**, docs/reports/**, docs/ada-memory/**, scripts/, ansible/]
+      time_field: git history
+    volume: {hint: "main corpus of operational knowledge"}
+    sensitivity: private
+    producer: "chaba-repo-sync hourly; idc03 served checkout auto-commits"
+    consumers: [all agents, fanout repo source, audits]
+    report_use: >-
+      Everything else — SSOT configs, runbooks, KB docs, job manifests.
+      Git history is itself a dataset (commit cadence, authors).
+    census: {probe: repo_tree}
+
+  - id: lessons
+    title: Lessons (Education store)
+    domain: knowledge
+    kind: http-api+git
+    location: "MDDB chaba-lessons collection on the CMS content plane (:11027 — NOT the :11023 leader, which holds a 2-doc stub); WP lesson CPT via board-api /lesson; scripts/lesson-add.py"
+    access: "MDDB search chaba-lessons; POST /lesson {op:list|get, source:mddb}"
+    schema:
+      grain: one lesson per topic slug (upsert by topic)
+      fields: [topic, level intro|working|deep, content html, source chat|voice|link, thai translation]
+      time_field: updated per upsert
+    volume: {hint: "growing; mirror of WP lessons"}
+    sensitivity: private
+    producer: "scripts/lesson-add.py on write-capable hosts"
+    consumers: [agents via MDDB search, spaced review, Education surface]
+    report_use: >-
+      Knowledge-retention metrics — topics covered, re-ask rate,
+      level distribution. Feeds education reports.
+    census: {probe: mddb_stats, params: {collection: "chaba-lessons", base: "http://100.102.134.91:11027"}}
+
+  - id: reports-corpus
+    title: Reports corpus (docs/reports + ada-cms-pages)
+    domain: knowledge
+    kind: git-tree+http-api
+    location: "docs/reports/** in checkout; MDDB ada-cms-pages collection; board-api /report"
+    access: "grep/glob; MDDB search ada-cms-pages; POST /report"
+    schema:
+      grain: one report/page per slug
+      fields: [title, sections, generated timestamp, source job]
+      time_field: file mtime / doc timestamps
+    volume: {hint: "docs/reports gitignored generated + committed reports; ada-cms-pages SPLIT across planes — ~15 docs on :11023 leader vs ~1807 on :11027 CMS (2026-12-07)"}
+    sensitivity: private
+    producer: "report jobs (fleet-jobs-report, parity, night-jobs), /report writes"
+    consumers: [dashboard, CMS, digests]
+    report_use: >-
+      Meta-layer — reports ABOUT data. Distill report inventory,
+      freshness, and coverage gaps.
+    census: {probe: local_glob, params: {path: "docs/reports", pattern: "*"}}
+
+  - id: ada-memory
+    title: Ada memory banks (mirror + MDDB)
+    domain: knowledge
+    kind: git-tree+http-api
+    location: "docs/ada-memory/** in checkout; MDDB ada-ha-bank-* collections"
+    access: "grep/glob docs/ada-memory; MDDB search per bank collection"
+    schema:
+      grain: one markdown doc per extract/session note
+      fields: [dated filename, extract-<ts>-<hash>-<n>.md, frontmatter]
+      time_field: filename date / doc timestamps
+    volume: {hint: "general/projects-tony/people banks; MDDB bank collections"}
+    sensitivity: private
+    producer: "ada-voice memory extraction pipelines"
+    consumers: [ada-voice recall, fanout mddb, agents]
+    report_use: >-
+      Personal-fact corpus — preferences, people, projects. Distillable
+      into profile/vault reports (respecting sensitivity).
+    census: {probe: local_glob, params: {path: "docs/ada-memory", pattern: "*.md"}}
+
+  - id: yomi-digest
+    title: Yomi LINE message digests
+    domain: knowledge
+    kind: http-api
+    ref: "mddb collection yomi-digest"
+    location: "MDDB yomi-digest collection"
+    access: "MDDB search yomi-digest; yomi MCP collect/search (bulk reads disclose privacy policy once)"
+    schema:
+      grain: digest docs summarizing LINE conversations
+      fields: [digest content, covered conversations, period]
+      time_field: digest period
+    volume: {hint: "daily digests"}
+    sensitivity: confidential
+    producer: "yomi pipeline"
+    consumers: [digest reports, recall]
+    report_use: >-
+      Communication-pattern reports — who/what/when summaries. Raw
+      messages stay in yomi's local index; MDDB holds digests only.
+    census: {probe: mddb_stats, params: {collection: "yomi-digest"}}
+
+  # ---- mail / bank-statement plane (producers on tony-dell) -----------
+
+  - id: hotmail-meta
+    title: Hotmail mailbox metadata index
+    domain: mail
+    kind: file-jsonl
+    ref: "ssot.search-indexes.yml#indexes[id=hotmail-meta]"
+    location: "tony-dell:~/hotmail-meta.jsonl"
+    access: "ssh tony-dell; grep/jq/python"
+    schema:
+      grain: one row per message
+      fields: [id, from, from_name, subject, date, isRead, hasAttach]
+      time_field: date
+    volume: {hint: "~77k msgs (2026-12-05)"}
+    sensitivity: confidential
+    producer: "bank-statement-harvest.timer monthly — hotmail-scan.py"
+    consumers: [fanout.py, bank-harvest discovery, ad-hoc finds]
+    report_use: >-
+      Bank-mail discovery + sender timelines; feeds the harvest
+      pipeline. Distillable into mail-activity reports per sender.
+    census: {probe: ssh_file_stats, params: {path: "~/hotmail-meta.jsonl"}}
+
+  - id: gmail-index
+    title: Gmail bank-mail metadata index
+    domain: mail
+    kind: gdrive-jsonl
+    ref: "ssot.search-indexes.yml#indexes[id=gmail-index]"
+    location: "gdrive:bank-statements/index/*.jsonl"
+    access: "rclone cat gdrive:bank-statements/index/<bank>.jsonl"
+    schema:
+      grain: one row per bank-related gmail message
+      fields: [id, tid, from, subject, date, ...per gmail-index.py]
+      time_field: date
+    volume: {hint: "gmail-bank.jsonl ~3.1k rows pilot; per-bank files grow"}
+    sensitivity: confidential
+    producer: "scripts/ops/gmail-index.py — PILOT; daily timer under gmail-statement-service"
+    consumers: [fanout gdrive source, bank-statement finds]
+    report_use: >-
+      Secondary mail coverage for tonezzzz@gmail.com bank senders —
+      complements hotmail-meta (bank mail lives mostly in Hotmail).
+    census: {probe: rclone_stats, params: {path: "gdrive:bank-statements/index/"}}
+
+  - id: bank-manifest
+    title: Bank-statement harvest manifest
+    domain: files
+    kind: gdrive-jsonl
+    ref: "ssot.search-indexes.yml#indexes[id=bank-manifest]"
+    location: "gdrive:bank-statements/_manifest.jsonl"
+    access: "rclone cat"
+    schema:
+      grain: one row per harvested attachment
+      fields: [msgid, from, subject, date, drive_path, bytes, enc]
+      time_field: date
+    volume: {hint: "~2.5k rows (2026-12-05)"}
+    sensitivity: confidential
+    producer: "bank-harvest.py inside bank-statement-harvest.timer monthly"
+    consumers: [bank-pdf-index, statement finds, fanout gdrive]
+    report_use: >-
+      Harvest coverage report — which banks/months are captured,
+      enc=locked gaps, bytes per period.
+    census: {probe: rclone_stats, params: {path: "gdrive:bank-statements/_manifest.jsonl"}}
+
+  - id: bank-statement-pdfs
+    title: Bank statement PDFs on Drive
+    domain: files
+    kind: gdrive-pdfs
+    ref: "ssot.search-indexes.yml#indexes[id=bank-statement-pdfs]"
+    location: "gdrive:bank-statements/<bank>/<yyyymm>-<name>.pdf"
+    access: "rclone lsf/lsjson; content via bank-pdf-index FTS or fetch"
+    schema:
+      grain: one PDF per bank per period
+      fields: [path encodes bank + yyyymm; binary content]
+      time_field: yyyymm in path (2014→2021 indexed)
+    volume: {hint: "per-bank folders; ~900 indexed docs"}
+    sensitivity: confidential
+    producer: "bank-harvest.py monthly"
+    consumers: [bank-pdf-index, fanout, statement finds]
+    report_use: >-
+      The canonical statement corpus — coverage matrix bank x month,
+      locked/undecryptable rows, period gaps (e.g. Noble Park post-68_11).
+    census: {probe: rclone_stats, params: {path: "gdrive:bank-statements/"}}
+
+  - id: bank-pdf-index
+    title: Statement-PDF full-text index (SQLite FTS5)
+    domain: files
+    kind: sqlite-fts
+    ref: "ssot.search-indexes.yml#indexes[id=bank-pdf-index]"
+    location: "tony-dell:~/bank-harvest/pdf-index.db"
+    access: "ssh tony-dell sqlite3 FTS5 queries"
+    schema:
+      grain: one doc row per PDF + FTS index
+      fields: [docs(path PK, bank, status ok|locked), fts content]
+      time_field: yyyymm in path
+    volume: {hint: "892 docs / 576 ok / 316 locked (2026-12-05)"}
+    sensitivity: confidential
+    producer: "scripts/ops/bank-pdf-index.py — MANUAL, no timer"
+    consumers: [fanout pdf-index, statement content finds]
+    report_use: >-
+      Full-text over every statement — transaction-keyword reports,
+      per-bank vocabulary, coverage vs manifest.
+    census: {probe: ssh_sqlite_stats, params: {
+        path: "~/bank-harvest/pdf-index.db",
+        queries: {
+          doc_count: "SELECT COUNT(*) FROM docs",
+          ok_count: "SELECT COUNT(*) FROM docs WHERE status='ok'",
+          locked_count: "SELECT COUNT(*) FROM docs WHERE status='locked'",
+          min_period: "SELECT MIN(path) FROM docs",
+          max_period: "SELECT MAX(path) FROM docs"}}}
+
+  - id: bank-alerts
+    title: Bank transaction-alert body index
+    domain: mail
+    kind: dir-jsonl
+    ref: "ssot.search-indexes.yml#indexes[id=bank-alerts]"
+    location: "tony-dell:~/bank-alerts/*.jsonl + gdrive:bank-alerts/*.jsonl"
+    access: "grep/jq per-domain JSONL (local or rclone)"
+    schema:
+      grain: one row per alert message body
+      fields: [per-domain JSONL — subject/from/body-ish fields]
+      time_field: per-row date
+    volume: {hint: "13 domains, state.json done=6486 (2026-12-05)"}
+    sensitivity: confidential
+    producer: "scripts/ops/bank-alert-index.py — MANUAL; mirror to gdrive:bank-alerts/"
+    consumers: [fanout alerts, transaction forensics]
+    report_use: >-
+      Real transaction alerts — amounts/dates/counterparties per bank.
+      Distillable into spending/flow reports (the richest structured
+      finance source after statements).
+    census: {probe: ssh_dir_stats, params: {path: "~/bank-alerts", pattern: "*.jsonl"}}
+
+  # ---- agent / session plane -------------------------------------------
+
+  - id: info-find-findings
+    title: Info-find findings cache (session audits, fleet-synced)
+    domain: ops
+    kind: gdrive-tree
+    ref: "ssot.search-indexes.yml#indexes[id=info-find-cache] + gdrive:search-index/findings/"
+    location: "gdrive:search-index/findings/<host>/<project>/sessions/<id>/{audit.ndjson,*.json}"
+    access: "rclone cat/lsf; local ~/.cache/devin/info-find before sync"
+    schema:
+      grain: one audit.ndjson per session + plan cache JSONs
+      fields: [plan records, result records, elapsed_ms, resolved verdicts]
+      time_field: file mtime / session id
+    volume: {hint: "160+ audit trails on tony-macbook alone (2026-12-06)"}
+    sensitivity: private
+    producer: "findings-sync.sh daily 05:40 on 5 hosts (OPS-1843)"
+    consumers: [future recall layer, session audits, this catalog's census]
+    report_use: >-
+      Find-history analytics — which queries resolved, from which
+      sources, how fast. The recall substrate for 'have we answered
+      this before'.
+    census: {probe: rclone_stats, params: {path: "gdrive:search-index/findings/"}}
+
+  - id: job-results
+    title: Dispatcher job results timeline
+    domain: ops
+    kind: file-jsonl
+    location: "%h/var/chaba/reports/timeline.jsonl per job host"
+    access: "read on host; ssh"
+    schema:
+      grain: one record per dispatcher job run
+      fields: [name, command, ok, exit_code, duration_ms, ts]
+      time_field: ts
+    volume: {hint: "per-host append-only"}
+    sensitivity: internal
+    producer: "job-dispatcher.py per ssot.jobs.yml"
+    consumers: [job-health sweep, fleet reports]
+    report_use: >-
+      Fleet reliability — job success rates, durations, failure
+      clusters per host. Feeds the jobs report.
+    census: {probe: job_results_stats, params: {path: "~/var/chaba/reports/timeline.jsonl"}}
+
+notes:
+  - >-
+    v1 deliberately covers stores with a declared producer or registry
+    entry. Not yet cataloged (candidates for v2): yomi raw message
+    index (local search-index.db on the yomi host), HA recorder history,
+    photo/media libraries on gdrive, notebook/Colab artifacts, secrets
+    (never — existence only via ssot.secrets.yml slot names).
+  - >-
+    The catalog is descriptive, not authoritative for freshness —
+    ssot.search-indexes.yml + search-index-audit own the freshness
+    contract. Census output is a snapshot; treat volumes as
+    point-in-time.
+  - >-
+    sensitivity=confidential assets must never be copied into CMS
+    pages, lessons, or MDDB banks — distill aggregates only.

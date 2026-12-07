@@ -116,6 +116,23 @@
   PROCHOT re-assert or a real SMC clamp). If so, battery calibration
   (100% → ~10% → 100% uninterrupted) then reassess pack quality.
 
+## Input & session (verified 2026-12-07)
+
+- **Primary session is XFCE over Chrome Remote Desktop** (Xorg :20,
+  `CHROME_REMOTE_DESKTOP_SESSION=1`) — NOT GNOME. GNOME dconf keys are
+  inert here; XFCE reads the `keyboard-layout` xfconf channel.
+- **Thai input**: xfconf `keyboard-layout` = `XkbModel=pc105`,
+  `XkbLayout=us,th`, `XkbOptions/Group=grp:win_space_toggle` →
+  **Win+Space toggles US↔Thai** (Kedmanee). Persisted in
+  `~/.config/xfce4/xfconf/xfce-perchannel-xml/keyboard-layout.xml`;
+  `xfsettingsd` applies at session start. Live XKB state is per-Xorg —
+  `setxkbmap -layout us,th -option grp:win_space_toggle` re-applies for
+  the running session only.
+- Codified: `scripts/devin/desktop-standard.sh` (GNOME dconf + XFCE
+  xfconf branches) and ansible `tony-macbook-base.yml` converge task.
+  Explainer: lesson `xfce-vs-gnome-input-sources-thai-keyboard`
+  (lesson-86cf4d366485).
+
 ## Fleet role
 
 - Portable dev/lab host — same standard as any onboarded fleet node:

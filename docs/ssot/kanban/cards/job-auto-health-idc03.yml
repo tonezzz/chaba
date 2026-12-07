@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-06 09:23
+updated: 2026-12-07 15:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -610,5 +610,332 @@ comms:
     — consecutive-failures:4 — journal: 4 attempt(s), 1 success(es), consec-fail=4 — last error: ''2026-12-06 09:01:11.045667658
     +0700 +07 m=+0.078100497 container exec 8bd2f37f9f12f3a480734a5a9f008753a337873edf49c8e34ffb669676aa8909 (image=localhost/mddb:2.1'''
   req: jhs-idc03-mddb-backup-new-e0
+- at: 2026-12-06 11:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: memory-recall-ablation (Memory recall ablation (L0/L1/L2/distilled
+    hit rate over the golden set)) — units-missing:memory-recall-ablation.service,memory-recall-ablation.timer'
+  req: jhs-idc03-memory-recall-ablation-new-e0
+- at: 2026-12-06 11:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: unit:jev-lane-probe (undeclared unit jev-lane-probe) — undeclared-job-unit:
+    installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move drift)'
+  req: jhs-idc03-unit:jev-lane-probe-new-e0
+- at: 2026-12-06 11:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: unit:quadlet-catalog-audit (undeclared unit quadlet-catalog-audit)
+    — undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
+    drift)'
+  req: jhs-idc03-unit:quadlet-catalog-audit-new-e0
+- at: 2026-12-06 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: focus-dispatcher-overnight (Chaba Overnight Focus Review) — zero-successes:1
+    attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1 — last error:
+    ''Validating: focus-inbox/2026-11-30-000008-gap-session-recall-failure.yml'''
+  req: jhs-idc03-focus-dispatcher-overnight-new-e0
+- at: 2026-12-06 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: litellm-liveliness-watchdog (LiteLLM liveliness watchdog (:4000
+    wedge probe -> deduped board card)) — units-missing:litellm-liveliness-watchdog.service,litellm-liveliness-watchdog.timer'
+  req: jhs-idc03-litellm-liveliness-watchdog-new-e0
+- at: 2026-12-06 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: mddb-backup-offload (mddb-backups offload idc03 -> idc02 (keep
+    newest-1 local)) — units-missing:mddb-backup-offload.service,mddb-backup-offload.timer'
+  req: jhs-idc03-mddb-backup-offload-new-e0
+- at: 2026-12-06 14:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: litellm-liveliness-guard (LiteLLM liveliness probe every 5min
+    (TEMPORARY — OPS-1809)) — consecutive-failures:12 — journal: 226 attempt(s), 62 success(es), consec-fail=12
+    — last error: ''2026-12-06T14:19:52+07:00 liveliness FAIL (13 consecutive)'''
+  req: jhs-idc03-litellm-liveliness-guard-new-e0
+- at: 2026-12-06 14:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: wp-news-digest (Hourly WP news digest (:20)) — consecutive-failures:3
+    — journal: 33 attempt(s), 20 success(es), consec-fail=3 — last error: ''warn: embeddings unavailable (timed
+    out) — ngram fallback'''
+  req: jhs-idc03-wp-news-digest-new-e2
+- at: 2026-12-06 15:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: embed-upstream-watch (Embed pool upstream health watch — 15min
+    degrade detector (MEM-1887)) — zero-successes:2 attempt(s), 0 success(es) in journal window — journal: 2 attempt(s),
+    0 success(es), consec-fail=2 — last error: ''embed-upstream-watch: FAIL http://100.123.163.11:11434: last_ms=10035
+    > 8000'''
+  req: jhs-idc03-embed-upstream-watch-new-e0
+- at: 2026-12-06 17:23
+  from: chaba
+  text: '[job-health-sweep] 8 NEW failures on idc03 (1/1):
+
+    - deploy-window[units-missing]
+
+    - embed-lane-news[consecutive-failures consec=4]
+
+    - hotmail-mail-archive[zero-successes consec=1]
+
+    - nesttools-parity-scorecard[units-missing]
+
+    - unit:litellm-budget-watch[undeclared-job-unit]
+
+    - unit:litellm-ledger[undeclared-job-unit]
+
+    - unit:litellm-restart[undeclared-job-unit]
+
+    - verify-closeout[units-missing]'
+  req: jhs-idc03-newbatch-2026-12-06-0
+- at: 2026-12-06 17:23
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (17 job(s)):
+
+    - chaba-host-ready-check: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-06)
+
+    - deploy-window: units-missing:deploy-window.service,deploy-window.timer (consec=0, failing since 2026-12-06)
+
+    - embed-lane-news: consecutive-failures:4 (consec=4, failing since 2026-12-06)
+
+    - focus-dispatcher-overnight: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing
+    since 2026-12-'
+  req: jhs-idc03-summary-2026-12-06
+- at: 2026-12-06 17:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: wp-news-digest — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-wp-news-digest-rec-e3
+- at: 2026-12-06 19:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: mddb-pre-upgrade-prune (Prune pre-upgrade mddb backup snapshots
+    past card-close+soak) — units-missing:mddb-pre-upgrade-prune.service,mddb-pre-upgrade-prune.timer'
+  req: jhs-idc03-mddb-pre-upgrade-prune-new-e0
+- at: 2026-12-06 19:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: mddb-backup — was failing (consecutive-failures:4), now green.'
+  req: jhs-idc03-mddb-backup-rec-e1
+- at: 2026-12-06 20:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: mddb-backup-offload — was failing (units-missing:mddb-backup-offload.service,mddb-backup-offload.timer),
+    now green.'
+  req: jhs-idc03-mddb-backup-offload-rec-e1
+- at: 2026-12-06 20:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: verify-closeout — was failing (units-missing:verify-closeout.service,verify-closeout.timer),
+    now green.'
+  req: jhs-idc03-verify-closeout-rec-e1
+- at: 2026-12-06 22:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: board-janitor (Board Janitor Tick (runs all kanban sweeps)) —
+    consecutive-failures:11 — journal: 127 attempt(s), 111 success(es), consec-fail=11 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-board-janitor-new-e2
+- at: 2026-12-06 22:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-nag (Chaba nag — repeat pending-decision pushes) — consecutive-failures:6
+    — journal: 64 attempt(s), 55 success(es), consec-fail=6 — last error: ''Failed with result ''timeout'''''
+  req: jhs-idc03-chaba-nag-new-e0
+- at: 2026-12-06 22:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-report-watch (Report-graph watcher (30 min)) — consecutive-failures:5
+    — journal: 64 attempt(s), 58 success(es), consec-fail=5 — last error: ''Failed with result ''timeout'''''
+  req: jhs-idc03-chaba-report-watch-new-e0
+- at: 2026-12-06 22:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-tony-ideas (Tony ideas/decisions harvest -> CMS tony-ideas)
+    — consecutive-failures:5 — journal: 64 attempt(s), 57 success(es), consec-fail=5 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-tony-ideas-new-e5
+- at: 2026-12-06 22:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: yomi-update-active (Yomi Update Active) — consecutive-failures:11
+    — journal: 128 attempt(s), 117 success(es), consec-fail=11 — last error: ''conmon 423851c8c18f645a7eb8 <nwarn>:
+    Failed to open cgroups file: /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/user.slice/libpod-423851c8c18f645a'''
+  req: jhs-idc03-yomi-update-active-new-e0
+- at: 2026-12-06 23:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — consecutive-failures:5
+    — journal: 122 attempt(s), 111 success(es), consec-fail=5 — last error: ''runner-fleet-health: 8 hosts failing,
+    0 ok, 0 cards auto-closed, 0 queued cards unsatisfiable (8 hosts)'''
+  req: jhs-idc03-kanban-sync-new-e4
+- at: 2026-12-06 23:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: served-checkout-watchdog (Served-checkout divergence watchdog
+    (idc03 writer health)) — consecutive-failures:3 — journal: 31 attempt(s), 27 success(es), consec-fail=3 — last
+    error: ''alert suppressed (dedupe): 35755 dirty/untracked paths (threshold 50) — writer churn is normally single
+    digits.'''
+  req: jhs-idc03-served-checkout-watchdog-new-e0
+- at: 2026-12-07 00:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-standard-drift (Standard-drift digest -> CMS standard-drift)
+    — consecutive-failures:3 — journal: 32 attempt(s), 29 success(es), consec-fail=3 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-standard-drift-new-e2
+- at: 2026-12-07 00:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: jev-lane-probe (Jev lane-classify probe — hourly jevos accuracy/drift
+    vs labeled corpus (runs on idc03, targets idc03:8017)) — consecutive-failures:3 — journal: 14 attempt(s), 10
+    success(es), consec-fail=3 — last error: ''  "errors": 84,'''
+  req: jhs-idc03-jev-lane-probe-new-e0
+- at: 2026-12-07 00:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: board-janitor — was failing (consecutive-failures:11), now green.'
+  req: jhs-idc03-board-janitor-rec-e3
+- at: 2026-12-07 00:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-nag — was failing (consecutive-failures:6), now green.'
+  req: jhs-idc03-chaba-nag-rec-e1
+- at: 2026-12-07 00:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (consecutive-failures:5), now green.'
+  req: jhs-idc03-kanban-sync-rec-e5
+- at: 2026-12-07 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: ada-memory-sync (Ada memory vault <-> MDDB sync (export voice
+    inbox, push vault, voice conflicts auto-resolve)) — consecutive-failures:3 — journal: 25 attempt(s), 20 success(es),
+    consec-fail=3 — last error: ''requests.exceptions.HTTPError: 503 Server Error: Service Unavailable for url:
+    http://100.102.134.91:11023/v1/search'''
+  req: jhs-idc03-ada-memory-sync-new-e0
+- at: 2026-12-07 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: backlog-spec-enrich (Backlog spec enrichment (thin cards -> drafted
+    spec | owner ask)) — timer-no-next-elapse — journal: 4 attempt(s), 4 success(es), consec-fail=0'
+  req: jhs-idc03-backlog-spec-enrich-new-e0
+- at: 2026-12-07 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: devin-dispatch-tg-watch (Devin dispatch watch — TG notify on job-ledger
+    state changes) — timer-no-next-elapse — journal: 296 attempt(s), 295 success(es), consec-fail=0'
+  req: jhs-idc03-devin-dispatch-tg-watch-new-e1
+- at: 2026-12-07 13:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: ops-health-report (Ops health report every 15min) — consecutive-failures:5
+    — journal: 99 attempt(s), 92 success(es), consec-fail=5 — last error: ''mddb /v1 routes not ready at http://100.102.134.91:11023/v1;
+    waiting 5s'''
+  req: jhs-idc03-ops-health-report-new-e0
+- at: 2026-12-07 13:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: board-invariants — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-board-invariants-rec-e2
+- at: 2026-12-07 13:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-report-watch — was failing (consecutive-failures:5), now green.'
+  req: jhs-idc03-chaba-report-watch-rec-e1
+- at: 2026-12-07 13:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-standard-drift — was failing (consecutive-failures:3), now
+    green.'
+  req: jhs-idc03-chaba-standard-drift-rec-e3
+- at: 2026-12-07 13:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:5), now green.'
+  req: jhs-idc03-chaba-tony-ideas-rec-e6
+- at: 2026-12-07 13:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: gemini-wallet-watch — was failing (consecutive-failures:32), now
+    green.'
+  req: jhs-idc03-gemini-wallet-watch-rec-e1
+- at: 2026-12-07 13:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: merge-sweep — was failing (consecutive-failures:6), now green.'
+  req: jhs-idc03-merge-sweep-rec-e2
+- at: 2026-12-07 13:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: rika-hmi-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-rika-hmi-watch-rec-e1
+- at: 2026-12-07 13:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: served-checkout-watchdog — was failing (consecutive-failures:3),
+    now green.'
+  req: jhs-idc03-served-checkout-watchdog-rec-e1
+- at: 2026-12-07 14:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 2453 attempt(s), 2453 success(es), consec-fail=0'
+  req: jhs-idc03-cam-wall-pull-vps-new-e1
+- at: 2026-12-07 14:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-board-render (Kanban board render sweep (60s — catches edits
+    not made via the API)) — timer-no-next-elapse — journal: 1219 attempt(s), 1219 success(es), consec-fail=0'
+  req: jhs-idc03-chaba-board-render-new-e0
+- at: 2026-12-07 14:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-repo-sync (15-min chaba checkout sync (git-safe-pull)) —
+    timer-no-next-elapse — journal: 80 attempt(s), 20 success(es), consec-fail=0'
+  req: jhs-idc03-chaba-repo-sync-new-e0
+- at: 2026-12-07 14:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: deploy-preflight (Deploy-preflight gate (merged cards -> Tony
+    approval -> prod deploy)) — timer-no-next-elapse — journal: 224 attempt(s), 224 success(es), consec-fail=0'
+  req: jhs-idc03-deploy-preflight-new-e1
+- at: 2026-12-07 14:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: embed-lane-news (Embed lane — news title vectors (nomic) refresh)
+    — timer-no-next-elapse — journal: 20 attempt(s), 20 success(es), consec-fail=0'
+  req: jhs-idc03-embed-lane-news-new-e4
+- at: 2026-12-07 14:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: rika-hmi-watch (RK600 HMI reachability watch (2 min)) — timer-no-next-elapse
+    — journal: 612 attempt(s), 612 success(es), consec-fail=0'
+  req: jhs-idc03-rika-hmi-watch-new-e1
+- at: 2026-12-07 14:26
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (26 job(s)):
+
+    - ada-scenario-research: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-07)
+
+    - board-janitor: consecutive-failures:26 (consec=26, failing since 2026-12-07)
+
+    - cam-wall-pull-vps: timer-no-next-elapse (consec=0, failing since 2026-12-07)
+
+    - chaba-bge-education-shadow: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing
+    since 2026-12-07)
+
+    - chaba-board-render: timer-'
+  req: jhs-idc03-summary-2026-12-07
+- at: 2026-12-07 14:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: ada-memory-sync — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-ada-memory-sync-rec-e1
+- at: 2026-12-07 14:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: backlog-spec-enrich — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-backlog-spec-enrich-rec-e1
+- at: 2026-12-07 14:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: devin-dispatch-tg-watch — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc03-devin-dispatch-tg-watch-rec-e2
+- at: 2026-12-07 14:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: ops-health-report — was failing (consecutive-failures:5), now green.'
+  req: jhs-idc03-ops-health-report-rec-e1
+- at: 2026-12-07 15:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-tony-ideas (Tony ideas/decisions harvest -> CMS tony-ideas)
+    — consecutive-failures:4 — journal: 43 attempt(s), 4 success(es), consec-fail=4 — last error: ''Failed with
+    result ''timeout'''''
+  req: jhs-idc03-chaba-tony-ideas-new-e6
+- at: 2026-12-07 15:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: job-run-distill (Job-run regression distill -> auto-cards on slowdown/rc-streak)
+    — units-missing:job-run-distill.service,job-run-distill.timer'
+  req: jhs-idc03-job-run-distill-new-e0
+- at: 2026-12-07 15:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: merge-sweep (Kanban merge-sweep (every ~15min — fetch dispatch
+    branches off runners that cannot reach GitHub)) — consecutive-failures:6 — journal: 86 attempt(s), 51 success(es),
+    consec-fail=6 — last error: ''Failed with result ''timeout'''''
+  req: jhs-idc03-merge-sweep-new-e2
+- at: 2026-12-07 15:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-cam-wall-pull-vps-rec-e2
+- at: 2026-12-07 15:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-board-render — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-chaba-board-render-rec-e1
+- at: 2026-12-07 15:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: embed-lane-news — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-embed-lane-news-rec-e5
+- at: 2026-12-07 15:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: rika-hmi-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-rika-hmi-watch-rec-e2
 action:
   status: done

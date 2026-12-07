@@ -5,3 +5,4 @@ Description=Bank statement PDF harvest — monthly Graph sweep + decrypt -> gdri
 Type=oneshot
 TimeoutStartSec=14400
 ExecStart=/usr/bin/bash -c "python3 %h/CascadeProjects/chaba/scripts/ops/hotmail-scan.py sweep --out %h/hotmail-meta.jsonl && %h/bank-harvest/venv/bin/python %h/CascadeProjects/chaba/scripts/ops/bank-harvest.py"
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job bank-statement-harvest --host tony_dell --unit %n

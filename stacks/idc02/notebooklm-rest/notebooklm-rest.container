@@ -1,0 +1,21 @@
+[Unit]
+Description=notebooklm-rest container
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=localhost/notebooklm-rest:latest
+ContainerName=notebooklm-rest
+Volume=/home/tony/.local/share/notebooklm/notebooklm-rest-data:/data
+EnvironmentFile=%h/.config/secrets/notebooklm-rest-api.env
+Environment=NOTEBOOKLM_STORAGE_PATH=/data/storage_state.json
+Environment=NOTEBOOKLM_KEEPALIVE_INTERVAL=900
+Environment=NOTEBOOKLM_QUEUE_WRITES=1
+PublishPort=100.123.163.11:3011:8000
+PublishPort=127.0.0.1:3011:8000
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,23 @@
+[Unit]
+Description=Colab T4 connect retry — drive job-console notebook until GPU runtime registers
+# Hands-off revive for the DevNest Colab lane: retries hosted-T4 connect
+# (capacity fluctuates), cancels the no-GPU-backend dialog, runs console
+# cell 1 on success, exits 0. Pair with a timer or Restart= to cover
+# multi-hour capacity droughts. Requires playlive-chrome CDP (:9228)
+# and the notebook signed in (gnome-libsecret os_crypt — see
+# docs/kb/chrome-linux-oscrypt-keyring.md).
+After=playlive-chrome.service
+Wants=playlive-chrome.service
+
+[Service]
+Type=simple
+Environment="CDP_URL=http://127.0.0.1:9228"
+Environment="STATE_FILE=%h/.local/state/colab-t4-connect.jsonl"
+Environment="MAX_ATTEMPTS=40"
+Environment="RETRY_S=450"
+ExecStart={{ colab_node_bin }} %h/CascadeProjects/chaba/scripts/colab/colab-t4-connect.mjs
+Restart=on-failure
+RestartSec=300
+
+[Install]
+WantedBy=default.target

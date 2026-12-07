@@ -1,7 +1,7 @@
 id: embed-probe-reindex-self-dos
 title: 'embed-probe reindex trigger self-DoS: gate on real embed health, not /health circuits'
-column: backlog
-updated: 2026-12-06 10:54
+column: done
+updated: 2026-12-06 11:48
 brief: '2026-12-06 incident: mddb-embed-probe flapped up->down->up on a transient vector-search HTTP 400, kicked
   mddb-vector-reindex (66 collections / ~242k docs) while embed upstreams were degraded. Sweep flooded remaining
   upstreams (tony-omen ollama saturated by hermes3:8b + openjev CPU + GPU driver mismatch), mddbd hit 87% CPU, idc03
@@ -26,3 +26,91 @@ comms:
 - at: 2026-12-06 10:54
   from: tony
   text: card captured via board-api
+- at: 2026-12-06 11:11
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-12-06 11:11
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 11:11
+  from: devin
+  text: 'CONFIRMED LIVE 11:10 ICT: the loop recurred — probe down->up at ~10:47 kicked mddb-vector-reindex (provider_mode=gemini-primary,
+    circuits_open=none → providers_degraded=False) but reindex''s actual embed path hit ollama 504s on every collection
+    (kk-mac unreachable + omen saturated). Reindex churned 22min making zero progress (embedded=0 everywhere) while
+    mddb-ops hit 87% CPU and litellm wedged again. Stopped the reindex manually; probe state=up so no immediate
+    retrigger, but any flap re-kicks it.'
+- at: 2026-12-06 11:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.91 > 1.5)'
+- at: 2026-12-06 11:12
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-06 11:12
+  from: con01
+  text: claimed
+- at: 2026-12-06 11:13
+  from: chaba
+  text: started devin-task-20261206-111335-root-cause-chain-1-embed-probe on con01 (dispatch)
+- at: 2026-12-06 11:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0;
+    [embed-pool-cold-start-exceeds-mddb-embed-18087b] primer injected 8 lesson(s): e; [idc03-earlyoom-parity] primer
+    injected 8 lesson(s): [tony-dell-memory-pressure-; [tony-omen-nvidia-driver-mismatch] primer injected 8 lesson(s):
+    embed-pool-shim ; embed-pool-shim :11436 504s on 1500-char batches when upstreams are cold/degrade; [timer-alert-idc03-mddb-embed-probe]
+    RESOLVED 2026-11-27: roo'
+- at: 2026-12-06 11:43
+  from: devin
+  text: Root cause confirmed + fixes implemented on dispatch branch (commit d924443). (a Vacuous) embed-probe.py
+    now checks embed-pool-shim :11436 directly — upstream dead-flags + one real /api/embed probe; reindex gate =
+    proxy OR shim degraded. (b Vacuous) vector-reindex.py gained pre-flight embed gate, per-launch queue backpressure
+    (depth>=2500), mid-sweep degraded abort, MAX_DOCS cap. (c Vacuous) render-jobs.py start_limit support; con01
+    unit now StartLimit 3/6h + gate env. (d Vacuous) already covere
+- at: 2026-12-06 11:45
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-111335-root-cause-chain-1-embed-probe no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 11:46
+  from: chaba
+  text: 'merge-sweep: merged 4c348ce7 (dispatch/20261206-111335-root-cause-chain-1-embed-probe from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-111335-root-cause-chain-1-embed-probe.md)
+    — auto-closed'
+- at: 2026-12-06 11:46
+  from: local
+  text: 'pub milestone: card verified: embed-probe-reindex-self-dos on idc03 — merged 4c348ce7 (dispatch/20261206-111335-root-cause-chain-1-embed-probe
+    from con01) -> origin/master — verified — auto- — merged 4c348ce7 (dispatch/20261206-111335-root-cause-chain-1-embed-probe
+    from con01) -> origin/master — verified — auto-closed [evt-ee3c0360f2b4b081]'
+- at: 2026-12-06 11:46
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-111335-root-cause-chain-1-embed-probe,
+    branch dispatch/20261206-111335-root-cause-chain-1-embed-probe on con01'
+- at: 2026-12-06 11:48
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 11:48
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 11:48
+  from: chaba
+  text: pushed dispatch/20261206-111335-root-cause-chain-1-embed-probe to origin
+- at: 2026-12-06 11:48
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261206-111335-root-cause-chain-1-embed-probe - not something
+    we can merge — close will block until merged'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 11:45
+  verified: true
+claim:
+  since: 2026-12-06 11:12
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 11:46
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-111335-root-cause-chain-1-embed-probe.md

@@ -1,0 +1,177 @@
+---
+# llm-admission-converge.yml — converge llm-admission-shim.service on idc03
+# to docs/ssot/infrastructure/ssot.llm-admission.yml.
+#
+# Card llm-local-admission-shim (SYS-2056): LiteLLM's local ollama legs
+# are static api_base entries with no load shedding — the 2026-12-07 omen
+# saturation (~67/12 cores) kept receiving traffic. This playbook installs
+# the unit, writes the rendered env file + drop-in (via
+# scripts/llm-admission-render.py) and restarts the shim.
+#
+# Report vs apply: default run only renders the plan (read-only).
+# Mutations need -e llm_admission_apply=true; converge-check runs
+# --check --diff with the var set, so drift shows without writing.
+# .d/ + env paths trip converge-check MANUAL_PATTERNS — auto-apply stays
+# blocked, upstream/gate changes get human review by design (a wrong
+# listen/upstream pair blackholes a LiteLLM leg).
+#
+# First deploy installs the unit disabled-then-enabled; the shim binds
+# only the upstreams enabled in ssot.llm-admission.yml — legs are NOT
+# rewired by this playbook (chain repointing is the follow-up card).
+#
+# Usage (from repo root, controller = any ansible host):
+#   ansible-playbook ansible/playbooks/llm-admission-converge.yml \
+#     --check --diff --limit idc03 -e llm_admission_apply=true
+#   ansible-playbook ansible/playbooks/llm-admission-converge.yml \
+#     --limit idc03 -e llm_admission_apply=true
+# Rollback: systemctl --user disable --now llm-admission-shim.service,
+# remove the unit + drop-in dir + env file. No LiteLLM leg points at the
+# shim until the rollout card lands, so rollback is always safe.
+
+- name: llm-admission converge — shim unit + env from SSOT
+  hosts: llm_admission_shim
+  gather_facts: false
+  become: false
+
+  vars:
+    llm_admission_apply: false
+    adm_renderer: "{{ playbook_dir }}/../../scripts/llm-admission-render.py"
+    adm_plan: >-
+      {{ lookup('pipe', 'python3 ' ~ adm_renderer ~ ' --host '
+         ~ inventory_hostname) | from_json }}
+
+  tasks:
+    - name: Skip hosts that are not the declared shim host
+      ansible.builtin.meta: end_host
+      when: adm_plan == {}
+
+    - name: Install the shim unit file
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../{{ adm_plan.unit_src }}"
+        dest: "{{ adm_plan.unit_path }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+      when: llm_admission_apply | bool
+      register: adm_unit
+      notify:
+        - Reload user systemd
+        - Restart llm-admission-shim
+
+    - name: Ensure the drop-in directory exists
+      ansible.builtin.file:
+        path: "{{ adm_plan.dir }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+      when: llm_admission_apply | bool
+
+    - name: Ensure the env directory exists
+      ansible.builtin.file:
+        path: "{{ adm_plan.env_path | dirname }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+      when: llm_admission_apply | bool
+
+    - name: Remove legacy hand-managed env drop-ins
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ adm_plan.legacy_dropin_paths }}"
+      when: llm_admission_apply | bool
+      register: adm_legacy_removed
+      notify:
+        - Reload user systemd
+        - Restart llm-admission-shim
+
+    - name: Write rendered env file (LLM_ADM_UPSTREAMS JSON)
+      ansible.builtin.copy:
+        content: "{{ adm_plan.env_content }}"
+        dest: "{{ adm_plan.env_path }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+      when: llm_admission_apply | bool
+      register: adm_env_write
+      notify:
+        - Reload user systemd
+        - Restart llm-admission-shim
+
+    - name: Write rendered drop-in
+      ansible.builtin.copy:
+        content: "{{ adm_plan.dropin_content }}"
+        dest: "{{ adm_plan.dropin_path }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+      when: llm_admission_apply | bool
+      register: adm_dropin_write
+      notify:
+        - Reload user systemd
+        - Restart llm-admission-shim
+
+    - name: Show rendered plan (report mode)
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: {{ adm_plan.unit_path }} +
+          {{ adm_plan.env_path }} + {{ adm_plan.dropin_path }}
+          ({{ adm_plan.expected_listens | length }} upstream listeners:
+          {{ adm_plan.expected_listens | to_json }};
+          apply needs -e llm_admission_apply=true)
+      when: not (llm_admission_apply | bool)
+
+    # Handlers (daemon-reload + shim restart) only run at play end —
+    # flush them first so /health reflects the new env, not the old.
+    - name: Apply pending handlers before verifying
+      ansible.builtin.meta: flush_handlers
+      when: llm_admission_apply | bool
+
+    - name: Ensure the shim unit is enabled and started
+      ansible.builtin.shell:
+        cmd: >-
+          XDG_RUNTIME_DIR=/run/user/$(id -u)
+          systemctl --user enable --now {{ adm_plan.restart_unit }}
+        executable: /bin/bash
+      when: llm_admission_apply | bool and not ansible_check_mode
+      changed_when: false
+
+    - name: Probe shim /health on every declared listener
+      ansible.builtin.uri:
+        url: "http://{{ item }}/health"
+        method: GET
+        status_code: 200
+        timeout: 15
+      loop: "{{ adm_plan.expected_listens | dict2items | map(attribute='value') | list }}"
+      register: adm_health
+      retries: 6
+      delay: 5
+      until: adm_health.status == 200
+      when: llm_admission_apply | bool and not ansible_check_mode
+      changed_when: false
+
+    - name: Assert live listeners match ssot.llm-admission.yml
+      ansible.builtin.assert:
+        that:
+          - adm_health.results | length == adm_plan.expected_listens | length
+          - >-
+            (adm_health.results | first).json.upstreams | dict2items
+            | map(attribute='key') | sort
+            == adm_plan.expected_listens | dict2items
+            | map(attribute='key') | sort
+        fail_msg: >-
+          shim /health upstream set does not match
+          ssot.llm-admission.yml — membership drifted or the restart did
+          not take. Check: journalctl --user -u llm-admission-shim -n 50
+      when: llm_admission_apply | bool and not ansible_check_mode
+
+  handlers:
+    - name: Reload user systemd
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: true
+
+    - name: Restart llm-admission-shim
+      ansible.builtin.command: systemctl --user restart llm-admission-shim.service
+      changed_when: true

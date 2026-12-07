@@ -1,0 +1,105 @@
+name: Jobs and units
+
+# Cheap gates for the scheduled-jobs surface: the jobs manifest renders,
+# the units a change adds match what is committed, changed timer units parse
+# (the OnCalendar-in-[Unit] class of bug), and changed shell scripts pass
+# shellcheck. Fleet-wide generated drift is known and owned by other cards,
+# so the rendered-unit gate is scoped to the job this repo adds/changes.
+
+on:
+  push:
+    branches: [master, main]
+    paths:
+      - "docs/ssot/infrastructure/ssot.jobs.yml"
+      - "scripts/render-jobs.py"
+      - "systemd/generated/**"
+      - "ansible/files/**/*.sh"
+      - ".github/workflows/jobs-units.yml"
+  pull_request:
+    branches: [master, main]
+    paths:
+      - "docs/ssot/infrastructure/ssot.jobs.yml"
+      - "scripts/render-jobs.py"
+      - "systemd/generated/**"
+      - "ansible/files/**/*.sh"
+      - ".github/workflows/jobs-units.yml"
+
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install manifest dependency
+        run: pip install pyyaml
+      - name: Validate the jobs manifest
+        run: python3 scripts/render-jobs.py --check
+      - name: Rendered units match the manifest (trip-wiki-refresh)
+        run: |
+          python3 scripts/render-jobs.py --host idc02 --ids trip-wiki-refresh
+          git diff --exit-code -- \
+            systemd/generated/idc02/trip-wiki-refresh.service \
+            systemd/generated/idc02/trip-wiki-refresh.timer
+
+  units:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify changed timer units
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="origin/${{ github.base_ref }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          if [ -z "${base:-}" ] || ! git rev-parse --verify "$base^{commit}" >/dev/null 2>&1; then
+            echo "no usable diff base; skipping"
+            exit 0
+          fi
+          mapfile -t timers < <(git diff --name-only --diff-filter=AM "$base"...HEAD -- 'systemd/generated/**/*.timer')
+          if [ "${#timers[@]}" -eq 0 ]; then
+            echo "no changed timer units"
+            exit 0
+          fi
+          for t in "${timers[@]}"; do
+            echo "== $t"
+            systemd-analyze --user verify "$t"
+            while IFS= read -r cal; do
+              [ -n "$cal" ] && systemd-analyze calendar "$cal"
+            done < <(sed -n 's/^OnCalendar=//p' "$t")
+          done
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Shellcheck changed scripts
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="origin/${{ github.base_ref }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          if [ -z "${base:-}" ] || ! git rev-parse --verify "$base^{commit}" >/dev/null 2>&1; then
+            echo "no usable diff base; skipping"
+            exit 0
+          fi
+          mapfile -t files < <(git diff --name-only --diff-filter=AM "$base"...HEAD -- '*.sh')
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "no changed shell scripts"
+            exit 0
+          fi
+          printf '%s\n' "${files[@]}"
+          shellcheck -S warning "${files[@]}"

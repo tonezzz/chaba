@@ -1,0 +1,93 @@
+id: merge-sweep-zero-commit-gate-v2
+title: 'merge-sweep: reject zero-commit dispatch deliveries at verified gate'
+column: done
+updated: 2026-12-06 12:45
+brief: Dispatches keep exiting Result=success with 'no delivered work — nothing committed' (MEM-1785, SEC-1842 pattern);
+  retries exhaust and cards strand in review. OPS-1832 fixed the merge-race class only.
+priority: high
+spec: 'In scripts/board merge-sweep / verified-gate path: when a dispatch finishes, require EITHER a non-empty diff
+  vs the dispatch base branch OR an explicit no-op justification marker in card comms (e.g. ''no-op: <reason>'').
+  Zero-commit + no marker = gate failure with a retry hint appended to the card, not silent review-strand. Add pytest
+  coverage. Evidence: card comms 2026-12-05/06 ''no delivered work — nothing committed'' events.'
+action:
+  type: dispatch
+  status: done
+  task_class: repo_fix
+  executor: claude
+  executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 12:36
+    dirty: 3
+  verified: true
+comms:
+- at: 2026-12-06 12:00
+  from: chaba
+  text: auto-routed to executor=claude (task_class=repo_fix)
+- at: 2026-12-06 12:00
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 12:00
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.22 > 1.5)'
+- at: 2026-12-06 12:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.17 > 0.7)'
+- at: 2026-12-06 12:01
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 12:02
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-06 12:22
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-06 12:22
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-06 12:33
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-122307-in-scripts-board-merge-sweep-v no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-06 12:33
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261206-122307-in-scripts-board-merge-sweep-v on tony-macbook still
+    dirty — 3 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-06 12:36
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-122307-in-scripts-board-merge-sweep-v no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-06 12:36
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261206-122307-in-scripts-board-merge-sweep-v on tony-macbook still
+    dirty — 3 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-06 12:39
+  from: devin
+  text: 'DONE — verified gate (b) now accepts a line-opening no-op: <reason> card-comms declaration as the deliverable
+    (noop_reason() scoped to latest attempt via started devin-task- boundary; exit/auto_done_when/on-origin checks
+    unchanged; ok_b None not rescued). Zero-commit + no marker still fails with an explicit retry hint that propagates
+    via last_failure -> RETRY_RAILS + card comms. TASK_RAILS tells sessions the escape hatch upfront. Commit d4ede3500c4
+    on dispatch branch: merge-sweep.py, dispatch_ta'
+- at: 2026-12-06 12:45
+  from: chaba
+  text: 'merge-sweep: merged 30de53a9 (dispatch/20261206-122307-in-scripts-board-merge-sweep-v from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-122307-in-scripts-board-merge-sweep-v.md)
+    — auto-closed'
+- at: 2026-12-06 12:45
+  from: local
+  text: 'pub milestone: card verified: merge-sweep-zero-commit-gate-v2 on idc03 — merged 30de53a9 (dispatch/20261206-122307-in-scripts-board-merge-sweep-v
+    from tony-macbook) -> origin/master — verified — merged 30de53a9 (dispatch/20261206-122307-in-scripts-board-merge-sweep-v
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-79dd6644fd708d52]'
+- at: 2026-12-06 12:45
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-122307-in-scripts-board-merge-sweep-v,
+    branch dispatch/20261206-122307-in-scripts-board-merge-sweep-v on tony-macbook'
+ref: OPS-1866
+claim:
+  since: 2026-12-06 12:22
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 12:45
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-122307-in-scripts-board-merge-sweep-v.md

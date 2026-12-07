@@ -3,10 +3,10 @@ title: Disk Pressure — Assess / Verify / Fix with Ansible
 description: Standard gated procedure for disk-space incidents — dry-run first, thresholds from SSOT, rebuildable-cache-only cleanup, explicit opt-in before any mutation
 tags: [ansible, disk, runbook, sop, remediation, infrastructure]
 created: 2026-11-26
-updated: 2026-11-26
+updated: 2026-12-06
 category: operations
 status: verified
-last_verified: 2026-11-26
+last_verified: 2026-12-06
 verification_method: dry-run validated on tony-macbook (Linux play) and kk-mac (macOS audit play) from origin/master worktree ops/ansible-disk-standard
 scope: Linux fleet hosts via disk-remediate.yml; macOS member devices audit-only
 owner: tony
@@ -14,11 +14,14 @@ related:
   [
     ansible/playbooks/disk-remediate.yml,
     ansible/playbooks/disk-headroom.yml,
+    ansible/playbooks/disk-dig.yml,
+    ansible/playbooks/archive-offload.yml,
     scripts/ada/disk-trend-watch.py,
     docs/kb/disk-space-management.md,
     docs/ssot/jobs/infrastructure/2026-11-26-ansible-disk-standard.yml,
+    docs/ssot/jobs/infrastructure/2026-12-06-disk-response-playbooks.yml,
   ]
-search_keywords: [disk pressure, disk space, df headroom, uv cache, pip cache, journal vacuum, ansible disk-remediate, dry run, disk-headroom, disk-trend-watch]
+search_keywords: [disk pressure, disk space, df headroom, uv cache, pip cache, journal vacuum, chrome service worker cache, sessions.db vacuum, disk-dig, archive-offload, rclone, ansible disk-remediate, dry run, disk-headroom, disk-trend-watch]
 ---
 
 # Disk Pressure — Assess / Verify / Fix with Ansible
@@ -29,6 +32,34 @@ already covers **assess** (df probe, reports, board alerts) and
 missing **verify → fix** half. It is **dry-run by default**: nothing is deleted
 unless `-e disk_remediate_apply=true` is passed, a threshold is actually
 breached, and an explicit `--limit` names the host.
+
+## The responder loop (OPS-2013, 2026-12-06)
+
+A `disk-auto-*` card now has a fixed three-command response — no manual
+ssh+du sessions:
+
+```bash
+# 1. DIAGNOSE — read-only whale-hunt: df + du top-dirs live-annotated +
+#    nest-worker breakdown + recent-big-files -> reports/ansible-benchmark/disk-dig/<ts>/
+ansible-playbook -i inventory/hosts.yml playbooks/disk-dig.yml --limit <host>
+
+# 2. RECLAIM caches — dry-run first, then apply
+ansible-playbook -i inventory/hosts.yml playbooks/disk-remediate.yml \
+  --check --diff --limit <host>
+ansible-playbook -i inventory/hosts.yml playbooks/disk-remediate.yml \
+  --limit <host> -e disk_remediate_apply=true
+
+# 3. ARCHIVE big cold data — rclone copy -> rclone check (0-diff gate)
+#    -> delete; NEVER deletes without a clean check
+ansible-run.sh playbooks/archive-offload.yml --limit <host> \
+  -e offload_src=<abs path> -e offload_dst=gdrive:Chaba-Archive/<name>-<date>
+# real run adds: -e offload_apply=true -e offload_card=<id>
+```
+
+`archive-offload.yml` requires `--limit` always, `offload_apply=true` plus
+`offload_card=<id>` for the destructive path, and preflights rclone + remote
+reachability. `offload_prune` can narrow the delete to a subdirectory (the
+frigate case: archive `frigate/` but delete only `frigate/storage/`).
 
 ## The three phases
 
@@ -57,10 +88,15 @@ exactly what happened with `disk-auto-macbook-root` and
 | `~/.cache/uv` | 8 GiB | `uv cache clean` (rebuildable via `uv sync` / `uv pip install`) |
 | `~/.cache/pip` | 1 GiB | `python3 -m pip cache purge` |
 | `/var/log` (journal) | 2 GiB | `journalctl --vacuum-size=500M` |
+| Chrome `Service Worker/CacheStorage` | 5 GiB total | `find -mtime +7d -delete` (HA PWA lesson 2026-12-06: cache regrows — sweep is recurring, not one-shot). Proactive bound: `chrome-sw-cache-gc` job (6-hourly on tony_dell/tony_omen) trims to 5 GiB cap even without disk pressure — see `docs/ssot/jobs/infrastructure/2026-12-07-chrome-sw-cache-gc.yml` |
+| `~/.local/share/devin/cli/sessions.db` (+wal/shm) | needs-fix only | `VACUUM` after `wal_checkpoint(TRUNCATE)` — **double-gated**: `fuser` must show no live process AND post-cleanup avail must exceed db size + `disk_devin_vacuum_headroom_gib` (default 2 GiB; VACUUM needs ~1× db temp space) |
 
-Never user documents. Never personal caches on macOS member devices. If
-cleanup does not bring the host under threshold, **escalate to the owner** —
-this playbook deliberately has no destructive fallback.
+Never user documents. Never personal caches on macOS member devices. Root-owned
+files under `$HOME` are counted and — when `-e disk_escalate_card=<id>` is
+passed — posted to that board card as an escalation comment; they are never
+auto-deleted. If cleanup does not bring the host under threshold,
+**escalate to the owner** — this playbook deliberately has no destructive
+fallback.
 
 ## Procedure
 

@@ -1,10 +1,15 @@
 [Unit]
 Description=MDDB vector reindex — daily re-embed sweep for dropped embeddings (job:mddb-vector-reindex, rendered from ssot.jobs.yml — do not edit)
+StartLimitIntervalSec=360min
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
 TimeoutStartSec=2700
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/mddb/vector-reindex.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job mddb-vector-reindex --host con01 --unit %n
 Environment="MDDB_BASE_URL=http://100.102.134.91:11023"
 Environment="MDDB_REINDEX_HEALTH_WAIT=1200"
 Environment="MDDB_REINDEX_TIMEOUT=1800"
+Environment="MDDB_EMBED_HEALTH_URL=http://100.102.134.91:11436/health"
+Environment="MDDB_REINDEX_MAX_QUEUE_DEPTH=2500"

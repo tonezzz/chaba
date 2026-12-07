@@ -1,0 +1,81 @@
+id: render-jobs-foreign-unit-pollution-blank-8b581b
+title: 'render-jobs foreign-unit pollution: blanket --install dumps all hosts units everywhere; foreign timers FIRE'
+column: done
+updated: 2026-12-06 18:32
+priority: high
+tags:
+- jobs
+- systemd
+- drift
+- render-jobs
+spec: 'Found 2026-12-06 ~19:15: render-jobs.py --install WITHOUT --host renders man[config][repo] (ALL hosts) and
+  writes every unit pair into the local ~/.config/systemd/user — no host filtering, no prune. Verified: idc02 has
+  309 timers incl. embed-lane-news.timer + mddb-backup.timer (declared idc03-only); mddb-backup FIRED on idc02 at
+  03:30, embed-lane-news fired on idc02 at 18:08 (duplicate embed work + LiteLLM load on saturated host). Foreign
+  units have no host condition — ConditionPathExists passes everywhere since all exec checkouts share the repo.
+
+
+  Two fixes needed:
+
+  1. PRUNE pass per exec host: expected set = render-jobs.py --host <key> output unit names; delete ~/.config/systemd/user/*.{service,timer}
+  containing rendered-from-ssot.jobs.yml marker but not in expected set; daemon-reload. job_expected_services()
+  already exists for the expected-set computation.
+
+  2. GUARD: render-jobs.py should refuse bare --install without --host (require explicit host) OR write per-host
+  subdirs; also consider adding ConditionHost=/host-key assertion to generated units as defense-in-depth.
+
+
+  Blast radius: every exec checkout that ever ran blanket --install (idc02/idc03/con01/omen/dell confirmed polluted;
+  mn01/macbook likely too). Foreign oneshot jobs are mostly idempotent so damage is duplicate work + wrong-host
+  side effects (backups writing to wrong host paths, embed lanes double-firing), not corruption — but mddb-backup-class
+  jobs writing host-local paths could surprise.
+
+
+  Done when: each exec host has only its declared unit set; render-jobs refuses ambiguous install; converge-check
+  or audit-hosts flags foreign rendered units.'
+ref: OPS-1938
+comms:
+- at: 2026-12-06 18:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 18:23
+  from: devin
+  text: 'FIXED in-session (commits 102b807453a + 204ac5d4033 on master).
+
+
+    Root cause confirmed worse than carded: bare `render-jobs.py --install` had dumped ALL hosts manifests into
+    exec checkouts — 1,508 foreign rendered unit files fleet-wide.
+
+
+    Fixes landed:
+
+    1. render-jobs.py now refuses --install without --host.
+
+    2. scripts/ops/rendered-units-prune.py — removes rendered-marker units not in the host render_host() expected
+    set; stops units by full name, drops dangling wants symlinks, sweeps still-loaded u'
+- at: 2026-12-06 18:23
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-12-06 18:23
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-06 18:23
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 18:23
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.24 > 0.7)'
+- at: 2026-12-06 18:28
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-06 18:32
+  from: devin
+  text: closed by devin
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}
+review_kind: verify

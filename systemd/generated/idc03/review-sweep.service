@@ -1,0 +1,9 @@
+[Unit]
+Description=Review-sweep (re-verify mechanical review cards -> close proven, annotate verdict changes) (job:review-sweep, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=1200
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/review-sweep.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job review-sweep --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

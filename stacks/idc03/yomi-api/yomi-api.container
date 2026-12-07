@@ -1,0 +1,25 @@
+[Unit]
+Description=Yomi API — LINE integration backend (node yomi-api.mjs) on 127.0.0.1:3000
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/library/node:22-slim
+ContainerName=yomi-api
+# Secrets+config env extracted from live container 2026-12-06 (OPS-1935);
+# values never in repo. Exec preserved from live Cmd (image default is
+# bare `node` — would exit without this).
+EnvironmentFile=%h/.config/secrets/yomi-api.env
+Volume=%h/.local/share/yomi:/home/tony/.local/share/yomi:Z
+Volume=%h/.yomi/mcpb:/home/tony/.yomi/mcpb:Z
+Volume=%h/CascadeProjects/chaba-tony-dell:/home/tony/CascadeProjects/chaba-tony-dell:Z
+WorkingDir=/home/tony/CascadeProjects/chaba-tony-dell/scripts/yomi
+Exec=node /home/tony/CascadeProjects/chaba-tony-dell/scripts/yomi/yomi-api.mjs
+PublishPort=127.0.0.1:3000:3000
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

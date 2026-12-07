@@ -1,0 +1,99 @@
+id: omen-ollama-embed-codify
+title: Codify omen ollama embed tuning — keepalive/warm/parallel drop-ins are hand-installed drift
+column: done
+updated: 2026-12-06 15:26
+brief: 'omen''s ollama.service is hand-managed: unit + 10-keepalive.conf (OLLAMA_KEEP_ALIVE=-1, pins bge-m3 405MB
+  VRAM) + 20-warm.conf (ExecStartPost warmup, cold load ~14s loses every 8s embed race) + OLLAMA_NUM_PARALLEL=2/MAX_LOADED_MODELS=2
+  + ~/.local/bin/ollama-warm-bge.sh — none declared in ansible/SSOT. Rebuild loses them and omen silently stops
+  contributing to the embed pool (the exact incident the comments document).'
+priority: high
+spec: 'Codify via ansible (ansible-first): (a) decide owning surface — extend tony-omen-services.yml or a small
+  ollama unit playbook; render the drop-ins from ansible/files/tony-omen/ templates so they are declared state;
+  (b) move ollama-warm-bge.sh into ansible/files/tony-omen/local-bin/ + declare in local-bin manifest/census; (c)
+  declare required models (bge-m3, nomic-embed-text) — idempotent ''ollama list || ollama pull'' task so rebuilds
+  restore them; (d) verify: systemctl --user cat shows drop-ins, embed call <500ms, /api/ps shows bge-m3 size_vram>0;
+  (e) declare-verify symmetry: update ssot.audit.hosts.yml/ssot.jobs.yml expected state in same change. Do NOT touch
+  OLLAMA_HOST binding without checking tailnet-only intent (currently 0.0.0.0:11434 — verify firewall/tailnet scoping
+  is deliberate).'
+action:
+  type: dispatch
+  status: done
+  lane: codemod
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 15:18
+  verified: true
+comms:
+- at: 2026-12-06 14:58
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-06 14:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 14:58
+  from: con01
+  text: claimed
+- at: 2026-12-06 15:00
+  from: chaba
+  text: started devin-task-20261206-150011-codify-via-ansible-ansible-fir on con01 (dispatch)
+- at: 2026-12-06 15:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): embed-pool-shim :11436 504s on 1500-char batches when upstreams are cold/degrade;
+    Duplicate systemd units survive job migrations: ssot.jobs.yml said con01 but ome; ssot.jobs.yml-declared jobs
+    can have committed generated units that were never i; ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen
+    (memory-reca; systemd drop-ins override quadlet Environment= — check `systemctl --user show -p; [backup-verification-declare-dell-backup-67dda5]
+    primer injec'
+- at: 2026-12-06 15:06
+  from: devin
+  text: 'progress: live state captured — 3 hand drop-ins (10-keepalive/20-warm/models-path) + warm script now codified
+    verbatim under ansible/files/tony-omen/ (sha256-verified vs live); tony-omen-user-services.yml extended to deploy
+    ollama.service.d drop-ins; warm script added to tony-omen-base.yml local-bin set; audit.hosts.yml ollama.service
+    note updated. OLLAMA_HOST=0.0.0.0 verified tailnet-only in practice (ufw DROP, LAN unreachable from tony-dell)
+    — bind untouched. Running --check --diff next.'
+- at: 2026-12-06 15:15
+  from: devin
+  text: 'DONE — commit 6a80022b7f7 on dispatch branch. Codified verbatim (sha256-verified vs live): ollama.service.d/{10-keepalive,20-warm,models-path}.conf
+    under ansible/files/tony-omen/user-units/ deployed by tony-omen-user-services.yml (new dropins tag, only those
+    3 files — tune/governance drop-ins untouched); ollama-warm-bge.sh into ansible/files/tony-omen/local-bin/ +
+    omen_userbin_scripts in tony-omen-base.yml. Found+codified models-path.conf (OLLAMA_MODELS=/data/ollama-models)
+    — same drift class, r'
+- at: 2026-12-06 15:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-150011-codify-via-ansible-ansible-fir no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 15:19
+  from: chaba
+  text: 'merge-sweep: merged 0f6a313a (dispatch/20261206-150011-codify-via-ansible-ansible-fir from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-150011-codify-via-ansible-ansible-fir.md)
+    — auto-closed'
+- at: 2026-12-06 15:19
+  from: local
+  text: 'pub milestone: card verified: omen-ollama-embed-codify on idc03 — merged 0f6a313a (dispatch/20261206-150011-codify-via-ansible-ansible-fir
+    from con01) -> origin/master — verified — auto- — merged 0f6a313a (dispatch/20261206-150011-codify-via-ansible-ansible-fir
+    from con01) -> origin/master — verified — auto-closed [evt-a27ae40718191d07]'
+- at: 2026-12-06 15:19
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-150011-codify-via-ansible-ansible-fir,
+    branch dispatch/20261206-150011-codify-via-ansible-ansible-fir on con01'
+- at: 2026-12-06 15:26
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 15:26
+  from: chaba
+  text: banked 25 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 15:26
+  from: chaba
+  text: pushed dispatch/20261206-150011-codify-via-ansible-ansible-fir to origin
+- at: 2026-12-06 15:26
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+ref: MEM-1886
+claim:
+  since: 2026-12-06 14:58
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 15:19
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-150011-codify-via-ansible-ansible-fir.md

@@ -1,0 +1,126 @@
+id: nesttools-ada-voice-drop-promotion
+title: NestTools phase-2 drop promotion — land ada_mcp.py thin adapter in ada-voice repo + deploy
+column: done
+updated: 2026-12-06 18:43
+brief: OPS-1890 staged the rewritten ada_mcp.py at chaba:integrations/ada-voice/opencode/ada_mcp.py — the LIVE ada-ocb
+  lane still runs the old reimplementing bridge until this drop is promoted into the ada-voice repo and deployed
+  to opencode runners. Closes the last open loop of phase 2.
+priority: high
+tags:
+- nesttools
+- ada-voice
+- ada-ocb
+spec: 'Depends on: nesttools-phase2-thin-adapter (OPS-1890) merged to chaba master first — do not start before the
+  staged file is final.
+
+
+  Context: chaba dispatches stage ada-voice changes under integrations/ada-voice/ (see that dir''s README — 22 prior
+  drops with patch-currency audit states). The phase-2 drop is integrations/ada-voice/opencode/ada_mcp.py (2627
+  lines, thin HTTP client of board-api /board/* doors + board_views.py; keeps lane-local gates + legitimately-local
+  surfaces). board_views.py itself lives in chaba scripts/board/ and is exposed via board-api GET /board/* — verify
+  those doors are deployed on idc03 board-api before the bridge can use them (board-api runs from the served checkout;
+  confirm the service picked up the merge).
+
+
+  Scope:
+
+  1. Cherry-pick/port integrations/ada-voice/opencode/ada_mcp.py into the ada-voice repo at the path opencode expects
+  (check ada-voice repo layout — likely opencode/ada_mcp.py or backend/; match where the live bridge loads from).
+
+  2. Open PR on tonezzz/ada-voice, merge per repo convention.
+
+  3. Deploy to opencode runner hosts (idc02 proven OPENCODE_LANES=1; check which hosts run the ada-control bridge
+  — likely via ansible or the ada-ocb deploy path; ansible-assisted per host-hygiene rules).
+
+  4. Verify live: mcp_list_tools on the ada-control bridge shows the 30 tools; one read (board status) + one confirmed-gated
+  write smoke through opencode.
+
+  5. Update integrations/ada-voice/README.md drop ledger (drop #23) + ssot.tools.yml inventory note if tool count/surfaces
+  changed.
+
+
+  DONE WHEN: a real opencode/ada-ocb session on a runner host exercises the new bridge against live board-api doors
+  with zero reimplemented board logic, and the README ledger records the drop as deployed.'
+ref: ADA-1906
+comms:
+- at: 2026-12-06 16:44
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 18:03
+  from: chaba
+  text: classified as devin (fallback conf 0.13)
+- at: 2026-12-06 18:03
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 18:03
+  from: tony-dell
+  text: claimed
+- at: 2026-12-06 18:04
+  from: chaba
+  text: started devin-task-25691206-180424-depends-on-nesttools-phase2-th on tony-dell (dispatch)
+- at: 2026-12-06 18:04
+  from: chaba
+  text: 'primer injected 8 lesson(s): runbook docs/kb/board-api-read-door.md: board-api — the read door (card ops-manu;
+    [nesttools-registry-refresh] primer injected 8 lesson(s): Deploy note: hosts nee; [runner-auto-con01] ANSIBLE
+    SYSTEMWIDE VERIFY 2026-11-27 16:50 +07 (read-only, c; Check `sha256sum` of BOTH `~/.local/bin/runner-agent`
+    and `<exec checkout>/scrip; ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts the bo;
+    board-api derives REPO from `__file__`, so bind-mounting the '
+- at: 2026-12-06 18:21
+  from: devin
+  text: phase-2 thin adapter ported into ada-voice worktree (opencode/ada_mcp.py byte-identical to staged drop,
+    2627 lines/30 tools); 5 bridge test files rewritten for /board/* door proxying, verify_board_reads.py repointed
+    at doors, pre-existing date-bomb test fixed; full pytest suite running before commit+PR
+- at: 2026-12-06 18:32
+  from: devin
+  text: 'DONE — Drop 24 deployed + live-verified. ada-voice PR #31 squash-merged c6bb041 (opencode/ada_mcp.py =
+    staged drop verbatim, 2627 lines/30 tools; 5 bridge test files rewritten for /board/* door contracts + verify_board_reads.py
+    repointed; fixed unrelated date-bombed devin_read test). idc02 ada-ocb-bridge-sync fast-forwarded ~/CascadeProjects/ada-bridge
+    to git-c6bb041. Live proof: ocb-eval --mode tools 10/10 PASS (benchmark ocb-eval-20261206-182605) covering /board/resolve|context|attention|next|'
+- at: 2026-12-06 18:35
+  from: chaba
+  text: 'merge-sweep: devin-task-25691206-180424-depends-on-nesttools-phase2-th no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-06 18:37
+  from: chaba
+  text: 'merge-sweep: merged 3bc50f15 (dispatch/25691206-180424-depends-on-nesttools-phase2-th from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691206-180424-depends-on-nesttools-phase2-th.md)
+    — auto-closed'
+- at: 2026-12-06 18:37
+  from: local
+  text: 'pub milestone: card verified: nesttools-ada-voice-drop-promotion on idc03 — merged 3bc50f15 (dispatch/25691206-180424-depends-on-nesttools-phase2-th
+    from tony-dell) -> origin/master — verified — a — merged 3bc50f15 (dispatch/25691206-180424-depends-on-nesttools-phase2-th
+    from tony-dell) -> origin/master — verified — auto-closed [evt-43f9089229866363]'
+- at: 2026-12-06 18:37
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-180424-depends-on-nesttools-phase2-th,
+    branch dispatch/25691206-180424-depends-on-nesttools-phase2-th on tony-dell'
+- at: 2026-12-06 18:43
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 18:43
+  from: chaba
+  text: banked 133 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 18:43
+  from: chaba
+  text: pushed dispatch/25691206-180424-depends-on-nesttools-phase2-th to origin
+- at: 2026-12-06 18:43
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/25691206-180424-depends-on-nesttools-phase2-th - not something
+    we can merge — close will block until merged'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 18:35
+  verified: true
+claim:
+  since: 2026-12-06 18:03
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 18:37
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691206-180424-depends-on-nesttools-phase2-th.md

@@ -1,0 +1,124 @@
+id: dispatch-runner-liveness-stale-run-1-log-b5d53c
+title: dispatch-runner liveness — stale-run.1.log does not mean dead runner
+column: review
+updated: 2026-12-06 20:46
+priority: medium
+tags:
+- dispatch
+- observability
+- infra
+spec: 'Context: 2026-12-06 — agent declared MEM-1884 runner dead because run.1.log stopped appending at 16:01; process
+  was alive (PID check) and completed stage 5. Earlier same-day dispatches DID die leaving dirty worktrees (MEM-1868/1869).
+  Two failure modes look identical from logs.
+
+
+  Do: make sweep/staleness detection key on process liveness or a heartbeat file (e.g. transcript.json mtime, acp
+  child alive) rather than run.log freshness; OR have runner write periodic heartbeat. Locate merge-sweep stale_running
+  logic (scripts/board/) and fix signal.
+
+
+  Done when: stale detection cannot false-positive on a live-but-quiet runner; verified against MEM-1884 timeline.'
+ref: OPS-1921
+comms:
+- at: 2026-12-06 17:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 19:42
+  from: chaba
+  text: classified as devin (fallback conf 0.29)
+- at: 2026-12-06 19:42
+  from: tony
+  text: queued for processing
+- at: 2026-12-06 19:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.23 > 0.7)'
+- at: 2026-12-06 19:42
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.97 > 0.7)'
+- at: 2026-12-06 19:43
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.30 > 1.5)'
+- at: 2026-12-06 19:43
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-06 19:43
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 19:52
+  from: tony-dell
+  text: claimed
+- at: 2026-12-06 19:59
+  from: devin
+  text: 'DONE — verified merge-sweep stale_running/zombie/reaper already key on live devin-task units + devin_*_<pid>.log
+    CLI logs (stale_running fired 17:00 post-exit on MEM-1884 — correct). The real run.log-freshness kill path was
+    the Jev stagnation gate: loop-gate.state_from_taskdir heartbeat_age_s read taskdir artifact mtimes only, so
+    a quiet-but-alive runner (run.1.log silent 16:01-16:58 during stage 5) could feed a stale heartbeat to the judge
+    and eat a HALT SIGTERM. Fix: heartbeat now folds in fre'
+- at: 2026-12-06 20:03
+  from: chaba
+  text: 'merge-sweep: devin-task-25691206-195326-context-2026-12-06-agent-decla no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-06 20:06
+  from: chaba
+  text: 'merge-sweep: devin-task-25691206-195326-context-2026-12-06-agent-decla no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-06 20:06
+  from: tony-dell
+  text: 'finished (ok): exit=0 om/github/github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691206-195326-context-2026-1'
+- at: 2026-12-06 20:06
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 20:06
+  from: chaba
+  text: pushed dispatch/25691206-195326-context-2026-12-06-agent-decla to origin
+- at: 2026-12-06 20:06
+  from: chaba
+  text: 'auto-merge not done: merge: runner-tooling pin contract gate blocked: (failures=1) — close will block until
+    merged'
+- at: 2026-12-06 20:06
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 20:07
+  from: chaba
+  text: 'merge-sweep: landing devin-task-25691206-195326-context-2026-12-06-agent-decla failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-nydteu_q'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-06 20:14
+  from: chaba
+  text: restarted zombie claim as devin-task-25691206-201247-context-2026-12-06-agent-decla on tony-dell — claim
+    committed but the response was lost (OPS-1071)
+- at: 2026-12-06 20:18
+  from: devin
+  text: 'DONE (attempt 2) — attempt 1 fix was complete+pushed but unmerged: pin_contract_gate blocked it (runner-agent.py
+    docstring edit lacked a manifest sha bump). Cherry-picked da2feae4ffb onto master, bumped runner_agent pin 81841177->13cca2f6
+    + updated=2026-12-06 in the same commit (b330a536290 on dispatch/25691206-201247-context-2026-12-06-agent-decla).
+    Re-verified: pin contract 15 OK, loop-gate 24, runner-agent gate 11, full merge test-gate 507 passed; live self-check
+    proc_pids=30 proc_log_age_s=0'
+- at: 2026-12-06 20:26
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-201247-context-2026-12-06-agent-decla,
+    branch dispatch/25691206-201247-context-2026-12-06-agent-decla'
+- at: 2026-12-06 20:26
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 20:46
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-25691206-201247-context-2026-12-06-agent-decla on
+    tony-dell — if the work was never pushed it may be gone'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 20:06
+    merge_err: 2026-12-06 20:07
+    session_gone: 2026-12-06 20:46
+  result: 'exit=0 om/github/github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691206-195326-context-2026-12-06-agent-decla.service:
+    Consumed 35.103s CPU time over 6min 46.969s wall clock time, 1G memory peak, 653.1M memory swap peak.'
+claim:
+  since: 2026-12-06 19:52
+review_kind: verify

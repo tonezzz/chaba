@@ -7,21 +7,22 @@ review_kind: triage
 generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
-priority: medium
-note: 'Failing: dispatch-repos: checkout sha 4c4646d73de3b984 != pin 48ab8961770108f6 — chaba clone is stale/divergent.
-  Info: chaba origin is push-capable; ada-voice: push probe fails (fatal: could not read Username for ''https://github.com'':
-  No ) — ada-voice dispatches defer to a pushable host; stranded work relays via board-api; no sunsynk-card checkout
-  — host can''t take action.repo=sunsynk-card cards; no mddb-fork checkout — host can''t take action.repo=mddb-fork
-  cards; no gods-eye-view checkout — host can''t take action.repo=gods-eye-view cards; dispatch_repos copy differs
-  from repo (sha 48ab8961770108f6 vs 4c4646d73de3b984) — functional attrs present; repos.conf missing — devin-dispatch
-  builtin repo table in use; devin: /home/tony/.local/bin/devin (devin 3000.16.16 (37875ab7ce1e)).'
+priority: high
+note: 'Failing: ~/.local/bin/job-run sha 6cea4ecb89517a57 != repo 9de2f66a8329847d (scripts/devin/job-run.sh) —
+  installed copy drifted; redeploy via manual (repo-canonical scripts/devin/job-run.sh). If the host copy is intentionally
+  ahead, port it into the repo FIRST. Info: chaba origin is push-capable; ada-voice: push probe fails (fatal: could
+  not read Username for ''https://github.com'': No ) — ada-voice dispatches defer to a pushable host; stranded work
+  relays via board-api; no sunsynk-card checkout — host can''t take action.repo=sunsynk-card cards; no mddb-fork
+  checkout — host can''t take action.repo=mddb-fork cards; no gods-eye-view checkout — host can''t take action.repo=gods-eye-view
+  cards; repos.conf missing — devin-dispatch builtin repo table in use; devin: /home/tony/.local/bin/devin (devin
+  3000.16.16 (37875ab7ce1e)).'
 help: 'Per-check fixes:
 
-  - tool-pin: A deployed tool''s sha differs from the pin read from origin/master (scripts/devin/runner-tooling.manifest.json).
-  Refresh the checkout FIRST (git -C ~/CascadeProjects/chaba pull --ff-only), then run scripts/devin/sync-runner-tools.sh.
-  If the checkout matches the pin but the install does not, the sync was skipped — check the sync-runner-tools journal
-  line (dirty source / no pin / never-downgrade). Do not edit the manifest on a host; bump it in the same commit
-  as the tool.'
+  - local-bin: A ~/.local/bin script declared in scripts/devin/local-bin-deploys.manifest.json differs from its
+  repo source at origin/master (or a required deploy is missing). Converge via the entry''s deploy path — the ansible
+  playbook for ansible-managed entries, or scp the repo source for ''manual'' entries. If the installed copy is
+  intentionally ahead of repo, port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07
+  desktop-standard.sh power-profile regression).'
 updated: '2026-12-06'
 comms:
 - at: 2026-11-26 20:59

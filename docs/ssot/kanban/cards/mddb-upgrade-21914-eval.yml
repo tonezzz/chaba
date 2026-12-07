@@ -1,0 +1,136 @@
+id: mddb-upgrade-21914-eval
+title: mddb v2.18.10 -> v2.19.14 upgrade evaluation — write-path/delete-batch improvements for ops-bank incident
+  class
+column: done
+updated: 2026-12-06 14:06
+brief: 'Read-only evaluation of the pending mddb upgrade (all banks report current=2.18.10, latest=v2.19.14 available).
+  Flagged 2026-12-03 on mddb-ops-52gb card: ''may include write-path improvements — evaluate together''. Never picked
+  up. Relevant incident class: delete-batch does one bbolt tx per doc (~3/s ceiling), deleteWhere ~55/min, freelist
+  bloat regrows DB file — the whole Dec 3-6 mddb-ops degradation arc.'
+priority: medium
+tags:
+- mddb
+- upgrade
+- evaluation
+- idc03
+spec: 'GOAL: decide go/no-go on upgrading mddb fleet 2.18.10 -> v2.19.14, with a staged rollout plan if yes.
+
+
+  SCOPE (read-only research + recommendation; NO deployment):
+
+  1. Pull the mddb changelog/releases v2.18.10..v2.19.14 (upstream repo — find it via the container image localhost/mddb
+  or SSOT; web search github mddb releases if needed). Identify anything touching: delete-batch/bulk delete, deleteWhere,
+  freelist/compaction, write timeouts, embedding pipeline, backup endpoints.
+
+  2. Map findings to our incident class: would the upgrade reduce delete-path cost, add TTL/bulk-delete, improve
+  freelist handling, or change backup behavior? Cite changelog entries.
+
+  3. If GO: propose staged rollout — order banks by blast radius (cms :11027 first -> ops :11026 -> leader :11023
+  -> idc02 embed :11028), per-bank rollback (quadlet image pin), verification probes (write/delete latency, embed
+  lane, /v1/stats sanity), and whether compaction cadence card mddb-ops-compaction-cadence changes the urgency.
+
+  4. If NO-GO or WAIT: say why and what version/feature to watch for.
+
+
+  DELIVERABLE: findings + recommendation as a comment on THIS card (and a short docs/reports/ note if substantial).
+  Card closes on the recommendation, not on deployment — deployment is a follow-up card if GO.
+
+
+  CONTEXT: fleet runs quadlet containers image localhost/mddb:2.18.10-merge (idc02 embed) — check actual image tags
+  per bank in ssot.audit.hosts.yml / ansible before assuming uniform version. Leader :11023 DB 12.9G, ops :11026
+  ~30G, cms :11027 small.'
+action:
+  type: dispatch
+  repo: chaba
+  lane: free_lane
+  status: done
+  model: swe-2-flash-medium
+  runner: tony-macbook
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 12:36
+    dirty: 2
+  result: 'eval complete: GO staged; report docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md merged 5c860b5'
+ref: MEM-1869
+comms:
+- at: 2026-12-06 12:11
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 12:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.08 > 1.5)'
+- at: 2026-12-06 12:11
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-06 12:12
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 12:12
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.24 > 0.7)'
+- at: 2026-12-06 12:24
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-06 12:25
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-06 12:27
+  from: chaba
+  text: started devin-task-20261206-122706-goal-decide-go-no-go-on-upgrad on tony-macbook (dispatch)
+- at: 2026-12-06 12:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): deleteWhere re-scans the whole collection meta index per call AND does not
+    lift ; mddb deleteWhere re-evaluates the meta filter over the WHOLE collection per call; [ansible-repo-sync-recover-rollout]
+    Hardening follow-up landed 2026-12-04 ~17:10; [mddb-cms-11027-embed-coverage-gap-250-do-e35321] progress: vector-stats
+    recheck; [mddb-fleet-storage-review] primer injected 8 lesson(s): [ansible-chaba-stale-qu; Manual nohup drains
+    on idc03 (~/mddb-ops-drain-out-*) keep ru'
+- at: 2026-12-06 12:29
+  from: devin
+  text: 'RECOMMENDATION: GO (staged) — but for replication/stability wins, NOT the delete-path incident class.
+
+
+    Changelog 2.18.10->2.19.14 (14 releases, no 2.18.11+):
+
+    - Delete-path UNCHANGED: no delete-batch batching, no deleteWhere change, no freelist/bbolt-compaction change,
+    no write-timeout change. mddb-ops-compaction-cadence stays required; urgency unchanged.
+
+    - BIG WIN v2.19.8 GO-050: upstream binlog retention (same MDDB_BINLOG_MAX_SIZE/AGE envs as our blrotate patch)
+    + follower LSN persisted in-tx +'
+- at: 2026-12-06 12:33
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-122706-goal-decide-go-no-go-on-upgrad no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-06 12:33
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261206-122706-goal-decide-go-no-go-on-upgrad on tony-macbook still
+    dirty — 2 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-06 12:36
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-122706-goal-decide-go-no-go-on-upgrad no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-06 12:36
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261206-122706-goal-decide-go-no-go-on-upgrad on tony-macbook still
+    dirty — 2 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-06 14:05
+  from: devin
+  text: 'DONE — finished dead dispatch''s uncommitted deliverables in-session (report + outcome doc), merged to
+    master 5c860b5.
+
+
+    VERDICT: GO (staged) — for replication/stability wins, NOT the delete-path incident class. Key findings: delete-batch/deleteWhere/freelist/write-timeouts
+    UNCHANGED in 2.19.x (compaction cadence card remains the required mitigation); real wins in 2.19.8 — upstream
+    binlog retention + in-tx follower LSN persist + batched follower apply (fixes idc02 HDD-bound ~15-25 docs/s
+    lag, lets'
+- at: 2026-12-06 14:05
+  from: tony-macbook
+  text: 'finished (ok): eval complete: GO staged; report docs/reports/2026-12-06-mddb-2.19.14-upgrade-eval.md merged
+    5c860b5'
+- at: 2026-12-06 14:06
+  from: devin
+  text: closed by devin
+claim:
+  since: 2026-12-06 12:25
+review_kind: verify

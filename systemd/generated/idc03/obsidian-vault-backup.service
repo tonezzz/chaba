@@ -4,4 +4,5 @@ Description=Nightly Obsidian vault backup (job:obsidian-vault-backup, rendered f
 [Service]
 Type=oneshot
 TimeoutStartSec=900
-ExecStart=%h/obsidian-vault-backup.sh
+ExecStart=%h/.local/bin/obsidian-vault-backup.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job obsidian-vault-backup --host idc03 --unit %n

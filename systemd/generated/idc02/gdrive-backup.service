@@ -5,6 +5,7 @@ Description=Daily GDrive backup offload (mddb dumps) (job:gdrive-backup, rendere
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=%h/.local/bin/gdrive-backup.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job gdrive-backup --host idc02 --unit %n
 Environment="GDRIVE_BACKUP_SRC=/home/tony/.local/share/mddb-backups"
 Environment="GDRIVE_BACKUP_REMOTE=gdrive:backups/mddb"
 Environment="GDRIVE_BACKUP_GLOB=mddb*.db"

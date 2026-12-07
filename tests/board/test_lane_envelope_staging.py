@@ -220,10 +220,12 @@ class QueueEnvelopeEscapeTest(_ApiCase):
             for k, v in {**saved, **saved_fn}.items():
                 setattr(mod, k, v)
 
-    def test_mutating_free_lane_card_keeps_hold(self):
+    def test_mutating_free_lane_card_falls_back_to_devin(self):
         """A card with mutation intent must NOT get a read-only
         envelope — it would 'succeed' as a report and close with the
-        wrong artifact. It stays on the staged-envelope/devin-pin hold."""
+        wrong artifact. With no other lane evidence the queue pins
+        executor=devin (queue-lane-envelope-devin-fallback) instead of
+        leaving it held at claim forever."""
         card = _card(title="install the weekly report collector",
                      spec="install the collector and write the report",
                      action={"type": "dispatch", "lane": "free_lane"})
@@ -232,7 +234,9 @@ class QueueEnvelopeEscapeTest(_ApiCase):
         a = card["action"]
         self.assertEqual(a["lane"], "free_lane")
         self.assertNotIn("lane_envelope", a)
-        self.assertNotEqual(a.get("executor"), "opencode")
+        self.assertEqual(a.get("executor"), "devin")
+        self.assertTrue(any("fell back to executor=devin" in c["text"]
+                            for c in card["comms"]))
 
     def test_paid_frontier_lane_not_staged(self):
         """paid_frontier has no LANE_PROFILES mapping — no profile
@@ -270,49 +274,64 @@ class QueueEnvelopeEscapeTest(_ApiCase):
 
     def test_foreign_target_host_pin_blocks_staging(self):
         """A card pinned to a different host keeps its own route — the
-        queue must not pin it to the staged host over the author's pin."""
+        queue must not pin it to the staged host over the author's pin.
+        The host pin is not lane evidence, so the devin fallback still
+        applies: executor=devin honors target_host and the card runs
+        there instead of sitting held."""
         card = _card(action={"type": "dispatch", "lane": "free_lane",
                              "target_host": "tony-dell"})
         self.queue(card)
         a = card["action"]
         self.assertEqual(a["target_host"], "tony-dell")
         self.assertNotIn("lane_envelope", a)
+        self.assertEqual(a.get("executor"), "devin")
 
     def test_declared_artifact_outside_lane_dirs_not_staged(self):
         card = _card(action={"type": "dispatch", "lane": "free_lane",
                              "artifact": "etc/passwd.json"})
         self.queue(card)
         self.assertNotIn("lane_envelope", card["action"])
+        # artifact is a lane-contract field devin ignores — the
+        # fallback still applies
+        self.assertEqual(card["action"].get("executor"), "devin")
 
     def test_foreign_repo_not_staged(self):
         """The lane's verifier/artifact roots resolve inside the card
         repo's dispatch worktree — a non-chaba card can never satisfy
-        them, so it keeps the hold instead of burning a claim."""
+        them. repo is the work target, not lane evidence: the devin
+        fallback pins executor=devin and the card runs on its own
+        repo's normal dispatch path."""
         card = _card(action={"type": "dispatch", "lane": "free_lane",
                              "repo": "ada-voice"})
         self.queue(card)
         self.assertNotIn("lane_envelope", card["action"])
+        self.assertEqual(card["action"].get("executor"), "devin")
 
     def test_foreign_subject_host_not_staged(self):
         """subject_host is the remote-read contract's field; a staged
         non-remote envelope must not contradict a foreign declaration
-        (prepare_profile_dispatch's subject_ok would fail at claim)."""
+        (prepare_profile_dispatch's subject_ok would fail at claim).
+        subject_host is not lane evidence either — devin honors it as
+        card context, so the fallback applies."""
         card = _card(action={"type": "dispatch", "lane": "free_lane",
                              "subject_host": "tony-dell"})
         self.queue(card)
         self.assertNotIn("lane_envelope", card["action"])
+        self.assertEqual(card["action"].get("executor"), "devin")
 
     def test_non_staged_profile_not_staged(self):
         """agent_profile outside runner-agent's S3_STAGED_PROFILES
         (here the remote-read profile, which needs a subject_host +
         mcp_debug allowlist the queue can't derive) keeps the hold —
-        staging it would burn a claim on admission failure."""
+        staging it would burn a claim on admission failure. A declared
+        exotic profile IS lane evidence, so the devin fallback must
+        NOT fire either: no executor is pinned."""
         card = _card(action={"type": "dispatch", "lane": "free_lane",
                              "agent_profile": "ops-remote-read"})
         self.queue(card)
         a = card["action"]
         self.assertNotIn("lane_envelope", a)
-        self.assertNotEqual(a.get("executor"), "opencode")
+        self.assertNotIn("executor", a)
 
 
 class LaneEnvelopePlanUnitTest(unittest.TestCase):
@@ -359,6 +378,294 @@ class LaneEnvelopePlanUnitTest(unittest.TestCase):
         self.assertEqual(plan["envelope"]["model"],
                          "litellm/gemini-3.5-flash")
         self.assertEqual(plan["envelope"]["provider"], "litellm")
+
+
+class LaneEnvelopeFallbackTest(unittest.TestCase):
+    """dr.lane_envelope_fallback — the automatic executor=devin pin for
+    free_lane cards whose envelope can't stage
+    (queue-lane-envelope-devin-fallback). One test per
+    lane_envelope_plan None-reason branch: staging failures with no
+    other lane evidence fall back to devin; declared lane evidence
+    (author envelope, exotic agent_profile, opencode-namespace model
+    pin, non-free_lane) keeps the claim hold."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dr = _load("dispatch_repos")
+
+    def _fb(self, card, lane="free_lane", repo_root=REPO):
+        return self.dr.lane_envelope_fallback(card, lane, repo_root)
+
+    def _free_lane(self, **action):
+        action.setdefault("type", "dispatch")
+        action.setdefault("lane", "free_lane")
+        return _card(action=action)
+
+    def _profile_tree(self, mutate):
+        """tmp repo_root whose ops-readonly profile.yml is `mutate`d —
+        reaches the profile-content guards the real checkout can't."""
+        import tempfile
+        import yaml
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        src = REPO / "evals" / "opencode-lane" / "profiles" \
+            / "ops-readonly" / "profile.yml"
+        prof = yaml.safe_load(src.read_text())
+        mutate(prof)
+        p = Path(td.name) / "evals" / "opencode-lane" / "profiles" \
+            / "ops-readonly" / "profile.yml"
+        p.parent.mkdir(parents=True)
+        p.write_text(yaml.safe_dump(prof))
+        return td.name
+
+    # --- no fallback: staged, non-dispatch, non-free_lane, lane evidence
+
+    def test_staged_card_needs_no_fallback(self):
+        self.assertIsNone(self._fb(self._free_lane()))
+
+    def test_non_dispatch_type_no_fallback(self):
+        card = self._free_lane()
+        card["action"]["type"] = "script"
+        self.assertIsNone(self._fb(card))
+
+    def test_non_free_lane_no_fallback(self):
+        """paid_frontier/unmapped lanes keep their own routing — the
+        paid route needs a human, devin/codemod/manual never hit the
+        opencode hold."""
+        for lane in ("devin", "codemod", "manual", "paid_frontier", ""):
+            card = _card(action={"type": "dispatch", "lane": lane})
+            self.assertIsNone(self._fb(card, lane=lane), lane)
+
+    def test_author_envelope_keeps_hold(self):
+        card = self._free_lane(lane_envelope={"id": "hand-made"})
+        self.assertIsNone(self._fb(card))
+
+    def test_exotic_profile_keeps_hold(self):
+        """agent_profile outside the staged set is lane evidence — the
+        devin executor would silently void the declared opencode
+        profile contract, so the card keeps the hold."""
+        card = self._free_lane(agent_profile="ops-remote-read")
+        self.assertIsNone(self._fb(card))
+        card = self._free_lane(profile="ops-remote-read")  # alias
+        self.assertIsNone(self._fb(card))
+
+    def test_opencode_namespace_model_pin_keeps_hold(self):
+        """A declared litellm/* model is opencode-namespace evidence —
+        executor=devin would fail its model preflight, so even an
+        otherwise fallback-eligible plan failure keeps the hold."""
+        card = _card(title="install the weekly collector",
+                     action={"type": "dispatch", "lane": "free_lane",
+                             "model": "litellm/gemini-3.5-flash"})
+        self.assertIsNone(self._fb(card))
+
+    def test_declared_executor_returned_verbatim(self):
+        """'(or the card's declared executor)' — when one exists the
+        fallback value is that executor, never a hardcoded devin."""
+        card = _card(title="install the weekly collector",
+                     action={"type": "dispatch", "lane": "free_lane",
+                             "executor": "claude"})
+        fb = self._fb(card)
+        self.assertEqual(fb["executor"], "claude")
+        self.assertEqual(fb["reason"], "mutating-intent")
+
+    # --- fallback: every staging-guard None reason with no lane evidence
+
+    def test_foreign_host_pin_falls_back(self):
+        for pin in ("target_host", "host"):
+            card = self._free_lane(**{pin: "tony-dell"})
+            fb = self._fb(card)
+            self.assertEqual(fb, {"executor": "devin",
+                                  "reason": "foreign-host-pin"}, pin)
+
+    def test_foreign_subject_host_falls_back(self):
+        card = self._free_lane(subject_host="tony-dell")
+        fb = self._fb(card)
+        self.assertEqual(fb["reason"], "foreign-subject-host")
+        self.assertEqual(fb["executor"], "devin")
+
+    def test_foreign_repo_falls_back(self):
+        card = self._free_lane(repo="ada-voice")
+        fb = self._fb(card)
+        self.assertEqual(fb["reason"], "foreign-repo")
+        self.assertEqual(fb["executor"], "devin")
+
+    def test_missing_profile_yaml_falls_back(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            fb = self._fb(self._free_lane(), repo_root=td)
+        self.assertEqual(fb["reason"], "profile-unavailable")
+        self.assertEqual(fb["executor"], "devin")
+
+    def test_disabled_profile_falls_back(self):
+        root = self._profile_tree(lambda p: p.update(status="disabled"))
+        fb = self._fb(self._free_lane(), repo_root=root)
+        self.assertEqual(fb["reason"], "profile-unavailable")
+
+    def test_stage_not_admitted_falls_back(self):
+        root = self._profile_tree(
+            lambda p: p.update(stages=["S1", "S2"]))
+        fb = self._fb(self._free_lane(), repo_root=root)
+        self.assertEqual(fb["reason"], "stage-not-admitted")
+
+    def test_task_class_rejected_falls_back(self):
+        card = self._free_lane(task_class="branch_code")
+        fb = self._fb(card)
+        self.assertEqual(fb["reason"], "task-class-rejected")
+        self.assertEqual(fb["executor"], "devin")
+
+    def test_no_task_class_falls_back(self):
+        root = self._profile_tree(
+            lambda p: p.update(task_classes=["branch_code"]))
+        fb = self._fb(self._free_lane(), repo_root=root)
+        self.assertEqual(fb["reason"], "no-task-class")
+
+    def test_mutating_intent_falls_back(self):
+        card = _card(title="install the weekly report collector",
+                     spec="install the collector and write the report",
+                     action={"type": "dispatch", "lane": "free_lane"})
+        fb = self._fb(card)
+        self.assertEqual(fb["reason"], "mutating-intent")
+        self.assertEqual(fb["executor"], "devin")
+
+    def test_artifact_rejected_falls_back(self):
+        for art in ("etc/passwd.json", "/abs/x.json",
+                    "reports/../evil.json"):
+            card = self._free_lane(artifact=art)
+            fb = self._fb(card)
+            self.assertEqual(fb["reason"], "artifact-rejected", art)
+            self.assertEqual(fb["executor"], "devin", art)
+
+    def test_no_model_falls_back(self):
+        """Unreachable with the shipped lane tables (every LANE_MODELS
+        pick is opencode-valid) — exercised by emptying the lane pick
+        and the profile default."""
+        from unittest.mock import patch
+        root = self._profile_tree(
+            lambda p: p["model"].update(default=""))
+        with patch.dict(self.dr.LANE_MODELS, {"free_lane": ""}):
+            fb = self._fb(self._free_lane(), repo_root=root)
+        self.assertEqual(fb["reason"], "no-model")
+
+    def test_model_not_admitted_falls_back(self):
+        root = self._profile_tree(
+            lambda p: p["model"].update(allowed=["litellm/other"]))
+        fb = self._fb(self._free_lane(), repo_root=root)
+        self.assertEqual(fb["reason"], "model-not-admitted")
+        self.assertEqual(fb["executor"], "devin")
+
+    def test_declared_devin_model_still_falls_back(self):
+        """A devin-namespace model pin is not lane evidence — the
+        fallback fires and the pin stays valid for the devin
+        executor."""
+        card = _card(title="install the weekly collector",
+                     action={"type": "dispatch", "lane": "free_lane",
+                             "model": "swe-2-high"})
+        fb = self._fb(card)
+        self.assertEqual(fb["reason"], "mutating-intent")
+        self.assertEqual(fb["executor"], "devin")
+
+    def test_staged_set_profile_still_falls_back(self):
+        """agent_profile=ops-readonly IS in the staged set — a plan
+        failure for another reason (here mutating intent) is not
+        profile evidence, so the fallback fires."""
+        card = _card(title="install the weekly collector",
+                     action={"type": "dispatch", "lane": "free_lane",
+                             "agent_profile": "ops-readonly"})
+        fb = self._fb(card)
+        self.assertEqual(fb["reason"], "mutating-intent")
+        self.assertEqual(fb["executor"], "devin")
+
+    def test_verifier_missing_falls_back(self):
+        root = self._profile_tree(lambda p: p.update(verifier={}))
+        fb = self._fb(self._free_lane(), repo_root=root)
+        self.assertEqual(fb["reason"], "verifier-missing")
+
+    def test_escalation_missing_falls_back(self):
+        root = self._profile_tree(
+            lambda p: p.update(escalation={"allowed_on_fail": []}))
+        fb = self._fb(self._free_lane(), repo_root=root)
+        self.assertEqual(fb["reason"], "escalation-missing")
+
+    def test_bad_max_retries_falls_back(self):
+        def mutate(p):
+            p["escalation"]["max_retries"] = "x"
+        root = self._profile_tree(mutate)
+        fb = self._fb(self._free_lane(), repo_root=root)
+        self.assertEqual(fb["reason"], "bad-max-retries")
+
+    def test_no_allowed_paths_falls_back(self):
+        """artifact dirs that admit the artifact path but none sit
+        under STAGED_LANE_ROOTS → empty allowed_paths."""
+        def mutate(p):
+            p["artifact"]["dirs"] = ["reportsx/"]
+        root = self._profile_tree(mutate)
+        card = self._free_lane(artifact="reportsx/r.json")
+        fb = self._fb(card, repo_root=root)
+        self.assertEqual(fb["reason"], "no-allowed-paths")
+        self.assertEqual(fb["executor"], "devin")
+
+
+class QueueEnvelopeFallbackQueueTest(_ApiCase):
+    """do_action queue end-to-end: free_lane cards that can't stage
+    an envelope get executor=devin pinned — unless they carry lane
+    evidence, in which case the claim hold stays."""
+
+    def test_mutating_card_gets_devin_pin_and_claims(self):
+        card = _card(title="install the weekly report collector",
+                     spec="install the collector and write the report",
+                     action={"type": "dispatch", "lane": "free_lane"})
+        res = self.queue(card)
+        self.assertTrue(res.startswith("queued"), res)
+        a = card["action"]
+        self.assertEqual(a["executor"], "devin")
+        self.assertNotIn("lane_envelope", a)
+        self.assertTrue(any("lane_envelope not staged (mutating-intent)"
+                            in c["text"] for c in card["comms"]))
+        # the pinned card claims via the normal devin path even on an
+        # OPENCODE_LANES host — the unstaged-opencode hold requires
+        # executor unset
+        mod = _load("runner-agent.py")
+        saved = {k: getattr(mod, k) for k in
+                 ("OPENCODE_LANES", "DISPATCH", "LABELS", "HOST")}
+        saved_fn = {k: getattr(mod, k) for k in
+                    ("opencode_bin", "push_capable", "shutil_which")}
+        try:
+            mod.DISPATCH = str(SCRIPT)
+            mod.push_capable = lambda repo: True
+            mod.shutil_which = lambda name: True
+            mod.LABELS = set()
+            mod.OPENCODE_LANES = True
+            mod.opencode_bin = lambda: "/x/opencode"
+            mod.HOST = "idc02"
+            self.assertEqual(mod.claimable(card), "dispatch")
+            self.assertEqual(mod.executor_defer_reason(card), "")
+        finally:
+            for k, v in {**saved, **saved_fn}.items():
+                setattr(mod, k, v)
+
+    def test_foreign_repo_gets_devin_pin(self):
+        card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "repo": "ada-voice"})
+        self.queue(card)
+        self.assertEqual(card["action"].get("executor"), "devin")
+        self.assertNotIn("lane_envelope", card["action"])
+
+    def test_exotic_profile_stays_held(self):
+        card = _card(action={"type": "dispatch", "lane": "free_lane",
+                             "agent_profile": "ops-remote-read"})
+        self.queue(card)
+        self.assertNotIn("executor", card["action"])
+        self.assertNotIn("lane_envelope", card["action"])
+        self.assertFalse(any("fell back" in c["text"]
+                             for c in card["comms"]))
+
+    def test_opencode_model_pin_stays_held(self):
+        card = _card(title="install the weekly collector",
+                     action={"type": "dispatch", "lane": "free_lane",
+                             "model": "litellm/gemini-3.5-flash"})
+        self.queue(card)
+        self.assertNotIn("executor", card["action"])
+        self.assertNotIn("lane_envelope", card["action"])
 
 
 class LaneTableLockstepTest(unittest.TestCase):

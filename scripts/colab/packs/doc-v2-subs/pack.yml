@@ -102,29 +102,45 @@ run: |
               ('en', 'subs/subtitles-en-v1.srt'),
               ('bi', 'subs/subtitles-bi-v1.srt')]
   soft_ok, burn_ok, burn_skip = [], [], []
+  # ffmpeg writes to local /tmp first, then copies to the Drive stores —
+  # DriveFS returned EINVAL opening ss1-hybrid-v7-subs-en.mp4 directly
+  # (2026-12-07) while sibling names succeeded; local staging is the
+  # codebase's stage-then-push pattern and removes the FUSE variable.
+  WORK = '/tmp/subs-mux'
+  os.makedirs(WORK, exist_ok=True)
   for tag, rel in variants:
       srt = f'{PACK_DIR}/{rel}'
+      local = f'{WORK}/ss1-hybrid-v7-subs-{tag}.mp4'
       dst = f'{FIN}/ss1-hybrid-v7-subs-{tag}.mp4'
       r = None
-      for _attempt in (0, 1):   # one transient "Invalid argument" seen
-          r = subprocess.run(
-              ['ffmpeg', '-y', '-v', 'error', '-i', MASTER, '-i', srt,
-               '-map', '0:v:0', '-map', '0:a:0', '-map', '1:s:0',
-               '-c:v', 'copy', '-c:a', 'copy', '-c:s', 'mov_text',
-               '-metadata:s:s:0',
-               'language=tha' if tag != 'en' else 'eng',
-               dst], capture_output=True, text=True)
+      # Colab's ffmpeg EINVALs the en variant even writing to local /tmp
+      # (2026-12-07, all 3 attempts) while th/bi pass — likely its
+      # mov_text language-metadata handling. Retry ladder: full args,
+      # then drop the cosmetic -metadata language tag. Subs still work
+      # without it; the track just loses its lang label.
+      argsets = [
+          ['-metadata:s:s:0',
+           'language=tha' if tag != 'en' else 'eng'],
+          []]
+      for extra in argsets:
+          for _attempt in (0, 1):
+              r = subprocess.run(
+                  ['ffmpeg', '-y', '-v', 'error', '-i', MASTER, '-i', srt,
+                   '-map', '0:v:0', '-map', '0:a:0', '-map', '1:s:0',
+                   '-c:v', 'copy', '-c:a', 'copy', '-c:s', 'mov_text',
+                   *extra, local], capture_output=True, text=True)
+              if r.returncode == 0:
+                  break
+              time.sleep(1)
           if r.returncode == 0:
               break
-          time.sleep(1)
       if r.returncode == 0:
           soft_ok.append(f'soft-{tag}: ok')
-          shutil.copyfile(dst, f'{STORE_FIN}/ss1-hybrid-v7-subs-{tag}.mp4')
+          shutil.copyfile(local, dst)
+          shutil.copyfile(local, f'{STORE_FIN}/ss1-hybrid-v7-subs-{tag}.mp4')
       else:
           burn_skip.append(f'soft-{tag}: '
                            + r.stderr.strip()[-120:])
-          if os.path.exists(dst):
-              os.remove(dst)
 
   # --- burned-in variants (best effort; need libass) -------------------
   has_ass = subprocess.run(['ffmpeg', '-hide_banner', '-filters'],
@@ -134,18 +150,20 @@ run: |
       for tag, rel in (('th', 'subs/subtitles-th-v7.srt'),
                        ('en', 'subs/subtitles-en-v1.srt')):
           srt = f'{PACK_DIR}/{rel}'
+          local = f'{WORK}/ss1-hybrid-v7-burn-{tag}.mp4'
           dst = f'{FIN}/ss1-hybrid-v7-burn-{tag}.mp4'
           vf = (f"subtitles='{srt}':force_style='{STYLE}'")
           r = subprocess.run(
               ['ffmpeg', '-y', '-v', 'error', '-i', MASTER, '-vf', vf,
                '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21',
                '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags',
-               '+faststart', dst], capture_output=True, text=True)
+               '+faststart', local], capture_output=True, text=True)
           (burn_ok if r.returncode == 0 else burn_skip).append(
               f'burn-{tag}: ' + ('ok' if r.returncode == 0
                                 else r.stderr.strip()[-120:]))
           if r.returncode == 0:
-              shutil.copyfile(dst,
+              shutil.copyfile(local, dst)
+              shutil.copyfile(local,
                               f'{STORE_FIN}/ss1-hybrid-v7-burn-{tag}.mp4')
   else:
       burn_skip.append('burn-*: ffmpeg lacks libass subtitles filter')

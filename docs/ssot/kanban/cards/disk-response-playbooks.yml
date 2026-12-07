@@ -1,0 +1,137 @@
+id: disk-response-playbooks
+title: Disk-response ansible lane — dig report + gated archive-offload + cache-class handlers
+column: done
+updated: 2026-12-06 19:55
+priority: high
+tags:
+- ansible
+- disk
+- capacity
+spec: 'Today''s manual disk-crisis loop (dig -> classify active/stale -> reclaim or archive -> verify -> card) ran
+  4x across omen/idc02/con01/dell. Existing ansible covers detect (disk-headroom.yml, disk-trend-watch.py -> disk-auto
+  cards) and safe-cache fix (disk-remediate.yml: uv/pip/journal only). GAPS to codify: (A) disk-dig.yml READ-ONLY
+  whale-hunt playbook — per-host top-dir du + live-process cross-ref + mtime -> reports/disk-dig/<host>.json; automates
+  the manual diagnosis, dispatchable per-host. (B) archive-offload.yml APPROVAL-GATED — encode the verified frigate/tier2
+  pattern: rclone copy -> rclone check (0-diff gate) -> delete source; requires -e offload_apply=true + -e offload_card=<id>
+  + --limit; NEVER deletes without check pass; gdrive remote presence preflight. (C) cache-class handlers beyond
+  rebuildable-caches: Chrome Service Worker CacheStorage sweep (HA PWA 21G lesson 2026-12-06 — cache regrows, needs
+  cap or sweep), devin sessions.db prune only when db not in use (fuser gate; VACUUM needs headroom), root-owned
+  dirs -> escalate-to-Tony path not silent fail. DONE WHEN: disk-auto card -> responder runs disk-dig for diagnosis,
+  disk-remediate for caches, archive-offload for archival candidates — three commands instead of manual ssh+du sessions.'
+ref: OPS-2013
+comms:
+- at: 2026-12-06 18:49
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 19:01
+  from: devin
+  text: 'PART A DONE 2026-12-06 — disk-dig.yml merged (PR #326). Read-only whale-hunt: df mounts + du top-12 (live-annotated
+    via /proc cmdline) + nest-worker breakdown + recent-big-files -> reports/ansible-benchmark/disk-dig/<ts>/{host}.json+summary.yml.
+    Verified live on idc02. Run: ansible-run.sh playbooks/disk-dig.yml --limit <host> from dell after repo-sync.
+    REMAINING: (B) archive-offload.yml approval-gated rclone->check->delete playbook; (C) cache-class handlers (Chrome
+    SW CacheStorage sweep — HOM-20'
+- at: 2026-12-06 19:13
+  from: devin
+  text: 'Part B shipped — PR #327 merged (f4785ca): ansible/playbooks/archive-offload.yml. Codifies today''s manual
+    pattern (frigate 8.6G + tier2 25G omen/idc02->gdrive): rclone copy -> rclone check --one-way MUST be clean ->
+    rm -rf prune path only. Gates: --limit mandatory, offload_apply=true required (default dry-run), offload_card
+    required for apply. offload_prune narrows delete to subdir (frigate case: archive parent, delete storage/ only).
+    Root-owned leftovers report PARTIAL never silent. Evidence JS'
+- at: 2026-12-06 19:24
+  from: devin
+  text: 'Part C shipped — PR #328 merged (f904ae9): (1) disk-remediate.yml gains Chrome Service-Worker CacheStorage
+    probe+sweep (needs_fix+apply+>5GiB gate, deletes >7d entries — bounds the 21G tony-ha workbox incident) + root-owned-in-home
+    counter (escalation signal, never auto-delete; live on dell: 10 files). (2) ssot.jobs.yml: devin-session-prune
+    Sun 02:30 + devin-cleanup Sun 03:30 for tony_dell — dell cli dir hit 18G with zero prune coverage vs omen''s
+    3 jobs; units installed+armed on dell (next Sun 2'
+- at: 2026-12-06 19:34
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-06 19:34
+  from: tony
+  text: queued for processing
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.64 > 1.5)'
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.40 > 0.7)'
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.08 > 0.7)'
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 19:35
+  from: con01
+  text: claimed
+- at: 2026-12-06 19:35
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-06 19:37
+  from: chaba
+  text: started devin-task-20261206-193730-today-s-manual-disk-crisis-loo on con01 (dispatch executor=claude)
+- at: 2026-12-06 19:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): ansible-run.sh ledger is per-host — a gated apply from tony-macbook posts
+    the bo; [ansible-ssot-parity-loader-gates] primer injected 8 lesson(s): [runner-auto-con; [ansible-ssot-policy-docs]
+    primer injected 8 lesson(s): ansible-run.sh ledger is; [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 20:13
+    +07 (idc02 controller, ; [emergency-brake-playbook-manual-per-host-984c5d] primer injected 8 lesson(s): A; [idc03-load-gate-and-sampler-check]
+    primer injected 8 lesson('
+- at: 2026-12-06 19:43
+  from: devin
+  text: 'PART C DONE — disk-remediate.yml gained the last cache-class handlers: devin sessions.db VACUUM (wal_checkpoint+VACUUM
+    via python3 sqlite3, timeout 900) double-gated by fuser-idle AND post-cleanup avail > db_size + disk_devin_vacuum_headroom_gib(2);
+    root-owned leftovers now escalate via -e disk_escalate_card board comment (never silent). Chrome SW sweep was
+    already in. disk-auto card help + runbook updated to the 3-command loop (disk-dig -> disk-remediate -> archive-offload).
+    Verified: syntax-ch'
+- at: 2026-12-06 19:44
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-193730-today-s-manual-disk-crisis-loo no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 19:46
+  from: chaba
+  text: 'merge-sweep: merged 1e7053ef (dispatch/20261206-193730-today-s-manual-disk-crisis-loo from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-193730-today-s-manual-disk-crisis-loo.md)
+    — auto-closed'
+- at: 2026-12-06 19:46
+  from: local
+  text: 'pub milestone: card verified: disk-response-playbooks on idc03 — merged 1e7053ef (dispatch/20261206-193730-today-s-manual-disk-crisis-loo
+    from con01) -> origin/master — verified — auto- — merged 1e7053ef (dispatch/20261206-193730-today-s-manual-disk-crisis-loo
+    from con01) -> origin/master — verified — auto-closed [evt-21fc622c957bd595]'
+- at: 2026-12-06 19:46
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-193730-today-s-manual-disk-crisis-loo,
+    branch dispatch/20261206-193730-today-s-manual-disk-crisis-loo on con01'
+- at: 2026-12-06 19:55
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 19:55
+  from: chaba
+  text: banked 590 outcome lesson(s) → devin-handoff bank
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 19:44
+  verified: true
+claim:
+  since: 2026-12-06 19:35
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 19:46
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-193730-today-s-manual-disk-crisis-loo.md

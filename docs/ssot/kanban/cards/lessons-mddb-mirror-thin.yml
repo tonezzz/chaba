@@ -1,0 +1,194 @@
+id: lessons-mddb-mirror-thin
+title: chaba-lessons MDDB mirror shows only 2 docs — backfill or fix mirror
+column: done
+updated: 2026-12-07 13:58
+brief: 'MDDB chaba-lessons collection holds only 2 docs while the WP lesson CPT has many posts. The /lesson write
+  path should mirror every lesson into MDDB chaba-lessons (mddb-cms content plane) — mirror looks broken or never
+  backfilled. Retrieval surface for agents (MDDB search on chaba-lessons, /lesson op:list source:mddb) is effectively
+  empty. Investigate: run scripts/board/lesson-mddb-backfill.py, check mirror write in board-api /lesson handler,
+  verify collection name.'
+priority: medium
+tags:
+- ops
+ref: OPS-2015
+comms:
+- at: 2026-12-06 18:56
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 19:41
+  from: chaba
+  text: classified as free_lane (kw:plan conf 1.00)
+- at: 2026-12-06 19:41
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-06 19:41
+  from: tony
+  text: queued for processing
+- at: 2026-12-06 19:42
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.36 > 1.5)'
+- at: 2026-12-06 19:42
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-06 19:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.23 > 0.7)'
+- at: 2026-12-06 19:42
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.97 > 0.7)'
+- at: 2026-12-06 19:43
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 20:01
+  from: mn01
+  text: claimed
+- at: 2026-12-06 20:03
+  from: chaba
+  text: started devin-task-20261206-200206-chaba-lessons-mddb-mirror-show on mn01 (dispatch executor=devin)
+- at: 2026-12-06 20:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-capability-verb-wiring] primer injected 8 lesson(s): [board-api-wiki-read-s;
+    `/publish` events never create the MDDB `chaba-lessons` mirror — only `do_lesson; `lesson-mddb-backfill.py --only
+    <slug> --source wiki` both creates a missing mir; The door stays the only write path so the MDDB chaba-lessons
+    mirror and provenan; `Education:` is Lockdown-private: anonymous `api.php` reads return `accessdenied; [ai-forge-skills-wiki-education-2026-11-27]
+    DONE. ai-forge @2'
+- at: 2026-12-06 20:11
+  from: mn01
+  text: 'finished (failed): exit=1 task-20261206-200206-chaba-lessons-mddb-mirror-show.service: Failed with result
+    ''exit-code''. | devin-task-2026120 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-06 20:12
+  from: chaba
+  text: 'mn01 retry backoff: fail 1/3 — next claim not before 12-06 20:42'
+- at: 2026-12-06 20:13
+  from: con01
+  text: claimed
+- at: 2026-12-06 20:16
+  from: devin
+  text: 'attempt 2 (con01): investigating mirror write path + backfill script'
+- at: 2026-12-06 20:17
+  from: chaba
+  text: started devin-task-20261206-201545-chaba-lessons-mddb-mirror-show on con01 (dispatch executor=devin)
+- at: 2026-12-06 20:17
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-capability-verb-wiring] primer injected 8 lesson(s): [board-api-wiki-read-s;
+    `/publish` events never create the MDDB `chaba-lessons` mirror — only `do_lesson; `lesson-mddb-backfill.py --only
+    <slug> --source wiki` both creates a missing mir; The door stays the only write path so the MDDB chaba-lessons
+    mirror and provenan; `Education:` is Lockdown-private: anonymous `api.php` reads return `accessdenied; [ai-forge-skills-wiki-education-2026-11-27]
+    DONE. ai-forge @2'
+- at: 2026-12-06 20:41
+  from: devin
+  text: 'DONE (attempt 2, con01): premise was stale — chaba-lessons held 253 docs, missing only 13 wiki lessons.
+    Root cause: /publish lesson events routed straight to wiki-education sink (wiki-lesson-migrate --apply, 2026-12-06
+    Cape Town batch OPS-1853) bypass do_lesson -> no mirror. Backfilled all 13 via lesson-mddb-backfill.py (mirror
+    now 266 docs, zero wiki slugs missing). Fix committed on dispatch branch c5debee: WikiLessonSink on_delivered
+    hook -> _lesson_publish_mirror in board-api _pub_sinks, same'
+- at: 2026-12-06 20:46
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-201545-chaba-lessons-mddb-mirror-show no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 20:48
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261206-201545-chaba-lessons-mddb-mirror-show failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-v50ua9e_'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-06 20:51
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261206-201545-chaba-lessons-mddb-mirror-show failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-zk1rczva'',
+    ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-06 21:24
+  from: con01
+  text: 'finished (ok): exit=0 /.local/share/devin-dispatch/tasks/20261206-201545-chaba-lessons-mddb-mirror-show/transcript.json
+    | devin-task-20'
+- at: 2026-12-06 21:24
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 21:24
+  from: chaba
+  text: banked 1522 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 21:24
+  from: chaba
+  text: pushed dispatch/20261206-201545-chaba-lessons-mddb-mirror-show to origin
+- at: 2026-12-06 21:24
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-06 21:24
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 22:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-201545-chaba-lessons-mddb-mirror-show,
+    branch dispatch/20261206-201545-chaba-lessons-mddb-mirror-show on con01'
+- at: 2026-12-06 22:03
+  from: chaba
+  text: 'merge-sweep: dispatch/20261206-201545-chaba-lessons-mddb-mirror-show already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261206-201545-chaba-lessons-mddb-mirror-show.md) — auto-closed'
+- at: 2026-12-06 22:03
+  from: local
+  text: 'pub milestone: card verified: lessons-mddb-mirror-thin on idc03 — dispatch/20261206-201545-chaba-lessons-mddb-mirror-show
+    already in origin/master — verified — auto-closed — dispatch/20261206-201545-chaba-lessons-mddb-mirror-show
+    already in origin/master — verified — auto-closed [evt-e41674c2f8ea4841]'
+- at: 2026-12-06 22:50
+  from: devin
+  text: 'no-op: attempt 2 already landed + verified (fix c5debee in origin/master); attempt-3 outcome doc dispatch-outcome-20261206-224743-chaba-lessons-mddb-mirror-show.md'
+- at: 2026-12-06 23:50
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 23:50
+  from: chaba
+  text: 'session-end checkpoint ae298943: 1 leftover file(s) committed'
+- at: 2026-12-06 23:50
+  from: chaba
+  text: banked 1536 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 23:50
+  from: chaba
+  text: pushed dispatch/20261206-224743-chaba-lessons-mddb-mirror-show to origin
+- at: 2026-12-06 23:50
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-06 23:50
+  from: chaba
+  text: 'test gate timed out — docs-only diff merged anyway (gate: timeout-override)'
+- at: 2026-12-06 23:50
+  from: chaba
+  text: auto-merged cad86bda (dispatch/20261206-224743-chaba-lessons-mddb-mirror-show) → origin/master
+- at: 2026-12-06 23:50
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-224743-chaba-lessons-mddb-mirror-show,
+    branch dispatch/20261206-224743-chaba-lessons-mddb-mirror-show'
+- at: 2026-12-07 13:58
+  from: devin
+  text: 'RESOLVED — premise was a census bug, not a broken mirror (2026-12-07). MDDB runs TWO planes: leader :11023
+    and CMS content plane :11027; collections partition across them. chaba-lessons exists on both — 2-doc stub on
+    :11023, real 271-doc corpus on :11027. data-census.py queried only :11023 → false ''thin mirror'' finding. The
+    WP→MDDB dual-write was healthy all along. FIXED: p_mddb_stats accepts params.base plane override; catalog entry
+    now targets :11027 and records the split (commit 05b2807c65e).'
+- at: 2026-12-07 13:58
+  from: devin
+  text: closed by devin
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 /.local/share/devin-dispatch/tasks/20261206-201545-chaba-lessons-mddb-mirror-show/transcript.json
+    | devin-task-20261206-201545-chaba-lessons-mddb-mirror-show.service: Consumed 10min 50.465s CPU time, 620.0M
+    memory peak, 0B memory swap peak.'
+  last_failure: 'exit=1 task-20261206-200206-chaba-lessons-mddb-mirror-show.service: Failed with result ''exit-code''.
+    | devin-task-20261206-200206-chaba-lessons-mddb-mirror-show.service: Consumed 5.555s CPU time over 7min 9.964s
+    wall clock time, 179.2M memory peak.'
+  runner: con01
+  sweep:
+    stale_running: 2026-12-06 20:46
+    merge_err: 2026-12-06 20:51
+  verified: true
+claim:
+  since: 2026-12-06 20:13
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 22:03
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-201545-chaba-lessons-mddb-mirror-show.md

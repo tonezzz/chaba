@@ -1,0 +1,9 @@
+[Unit]
+Description=Backup configs (daily 03:00 — migrated from user crontab 2026-12-06) (job:backup-configs, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/backup-configs.sh
+
+[Service]
+Type=oneshot
+TimeoutStartSec=900
+ExecStart=/bin/bash -c 'cd %h/CascadeProjects/chaba && scripts/backup-configs.sh >> docs/backups/backup.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job backup-configs --host tony_omen --unit %n

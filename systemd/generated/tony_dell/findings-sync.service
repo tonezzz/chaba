@@ -1,0 +1,9 @@
+[Unit]
+Description=Info-find findings sync — ship session caches to gdrive (OPS-1843) (job:findings-sync, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/search/findings-sync.sh
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/bash %h/CascadeProjects/chaba/scripts/search/findings-sync.sh --gc-days 90
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job findings-sync --host tony_dell --unit %n

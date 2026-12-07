@@ -1,0 +1,31 @@
+id: lane-cost-guard-playbook
+title: 'lane-cost-guard: dispatch cost audit + gated re-route playbook (PR #338)'
+column: review
+updated: 2026-12-07 14:07
+brief: 'Shipped PR #338: ansible/playbooks/lane-cost-guard.yml + board-api /card-set model field. Audits dispatch
+  routing cost fleet-wide, pins paid/unpinned cards to free devin models via gated apply.'
+priority: medium
+tags:
+- observability
+- dispatch
+- cost
+ref: OPS-2046
+comms:
+- at: 2026-12-07 13:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 13:58
+  from: devin
+  text: 'lane-cost-guard 20261207-135709: counts={''free'': 5, ''paid'': 1, ''unpinned'': 5} adjust=6 apply=True
+    verify=6. Report: reports/ansible-benchmark/lane-cost-guard/20261207-135709/'
+- at: 2026-12-07 13:58
+  from: devin
+  text: 'lane-cost-guard apply run 20261207-135709 COMPLETE: 11 dispatch cards audited — 5 free (opencode agent-local
+    x3, swe-2-flash-medium, swe-2-high pin), 1 paid->fixed, 5 unpinned->pinned. 6 adjustments applied + re-fetch
+    verified=6 mismatched=0. litellm-cache-prod-enable rerouted claude->devin+swe-2-flash-high (last live paid route).
+    All queued dispatch work now deterministic free-tier. Runner probe shows consumer proof: recent claims run swe-2-flash-medium/host-default.
+    Report: reports/ansible-ben'
+- at: 2026-12-07 14:07
+  from: devin
+  text: moved doing -> review
+review_kind: verify

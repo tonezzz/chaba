@@ -4,4 +4,5 @@ Description=Query tony-omen mcp-health critical score (every 5min) (job:tony-del
 [Service]
 Type=oneshot
 TimeoutStartSec=60
-ExecStart=/home/tony/.local/bin/tony-dell-mcp-health.sh
+ExecStart=%h/CascadeProjects/chaba/scripts/tony-dell-mcp-health.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job tony-dell-mcp-health --host tony_dell --unit %n

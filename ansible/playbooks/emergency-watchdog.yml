@@ -57,6 +57,11 @@
          inventory_hostname) | from_json }}
 
   tasks:
+    - name: Resolve remote uid for user-bus env
+      ansible.builtin.command: id -u
+      register: ew_remote_uid
+      changed_when: false
+
     - name: Skip hosts with no governance declaration
       ansible.builtin.debug:
         msg: >-
@@ -160,8 +165,9 @@
       register: ew_timer_unit
 
     - name: Reload user systemd when units changed
-      ansible.builtin.command: >-
-        XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user daemon-reload
+      ansible.builtin.command: systemctl --user daemon-reload
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ ew_remote_uid.stdout }}"
       when:
         - not ansible_check_mode
         - emergency_watchdog_apply | bool
@@ -170,9 +176,9 @@
       tags: [systemd]
 
     - name: Enable and start emergency-watchdog timer
-      ansible.builtin.command: >-
-        XDG_RUNTIME_DIR=/run/user/$(id -u)
-        systemctl --user enable --now emergency-watchdog.timer
+      ansible.builtin.command: systemctl --user enable --now emergency-watchdog.timer
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ ew_remote_uid.stdout }}"
       when:
         - not ansible_check_mode
         - emergency_watchdog_apply | bool
@@ -185,9 +191,9 @@
       tags: [systemd]
 
     - name: Report watchdog timer status (read-only)
-      ansible.builtin.command: >-
-        XDG_RUNTIME_DIR=/run/user/$(id -u)
-        systemctl --user is-active emergency-watchdog.timer
+      ansible.builtin.command: systemctl --user is-active emergency-watchdog.timer
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ ew_remote_uid.stdout }}"
       check_mode: false
       register: ew_timer_status
       changed_when: false

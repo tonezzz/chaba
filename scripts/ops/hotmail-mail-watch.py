@@ -54,6 +54,12 @@ SUBPROCESS_TIMEOUT = 90
 sys.path.insert(0, str(Path(__file__).resolve().parent / ".." / "board"))
 import board_notify  # noqa: E402
 
+# Ephemeral senders — OTP/login codes; moved to the well-known Archive
+# folder on sight, never digested (card mail-notification-distillation).
+EPHEMERAL_SENDERS = [
+    "notify.cloudflare.com",
+]
+
 # (bucket label, sender regex, subject regex, re flags) — first match wins.
 # Deliberately narrow: plain GitHub PR/issue noise is counted but never
 # pushed — only CI failures and account-security mail alert.
@@ -70,6 +76,16 @@ def _rule_hit(rule, sender, subject):
     if not re.search(subj_re, subject, flags):
         return None
     return label
+
+
+def sender_domain(sender):
+    return sender.rsplit("@", 1)[-1]
+
+
+def is_ephemeral(sender):
+    domain = sender_domain(sender)
+    return any(domain == d or domain.endswith("." + d)
+               for d in EPHEMERAL_SENDERS)
 
 
 def classify(msg):
@@ -95,6 +111,34 @@ def fetch_unread():
             f"hotmail-graph.py rc={r.returncode}: "
             f"{(r.stderr or r.stdout).strip()[-300:]}")
     return json.loads(r.stdout)
+
+
+def archive_ephemeral(ids):
+    """Move OTP/code mail to the well-known Archive folder. Best-effort."""
+    if not ids:
+        return 0
+    moved = 0
+    for i in range(0, len(ids), 20):
+        chunk = ids[i:i + 20]
+        try:
+            r = subprocess.run(
+                [sys.executable, str(GRAPH_PY), "mail-move",
+                 *chunk, "--folder", "archive", "--json"],
+                capture_output=True, text=True,
+                timeout=SUBPROCESS_TIMEOUT)
+            if r.returncode == 0:
+                try:
+                    moved += len(json.loads(r.stdout).get("moved", []))
+                except Exception:
+                    moved += len(chunk)
+            else:
+                print(f"hotmail-mail-watch: ephemeral move failed: "
+                      f"{(r.stderr or r.stdout).strip()[-200:]}",
+                      file=sys.stderr)
+        except Exception as e:
+            print(f"hotmail-mail-watch: ephemeral move error: {e}",
+                  file=sys.stderr)
+    return moved
 
 
 def mark_read(ids):
@@ -130,16 +174,20 @@ def save_state(state):
     tmp.replace(STATE)
 
 
-def digest_title(flagged):
+def digest_title(flagged, n_ephemeral=0):
     buckets = {}
     for label, _ in flagged:
         buckets[label] = buckets.get(label, 0) + 1
     summary = ", ".join(f"{n} {b}" for b, n in sorted(buckets.items()))
-    return f"Hotmail: {len(flagged)} flagged unread ({summary})"
+    eph = f", {n_ephemeral} ephemeral archived" if n_ephemeral else ""
+    return f"Hotmail: {len(flagged)} flagged unread ({summary}{eph})"
 
 
-def digest_body(new_flagged, total_unread):
+def digest_body(new_flagged, total_unread, n_ephemeral=0):
     lines = [f"Unread inbox: {total_unread} (fetch cap {FETCH_N})"]
+    if n_ephemeral:
+        lines.append(f"Ephemeral (access codes etc.) archived: "
+                     f"{n_ephemeral}")
     by_bucket = {}
     for label, msg in new_flagged:
         by_bucket.setdefault(label, []).append(msg)
@@ -171,8 +219,13 @@ def main():
     seen = set(state.get("seen") or [])
     last_push = float(state.get("last_push") or 0)
 
-    flagged, flagged_new = [], []
+    flagged, flagged_new, ephemeral_ids = [], [], []
     for m in msgs:
+        frm = ((m.get("from") or {}).get("emailAddress") or {})
+        sender = frm.get("address", "")
+        if m.get("id") and is_ephemeral(sender):
+            ephemeral_ids.append(m["id"])
+            continue
         label = classify(m)
         if not label:
             continue
@@ -180,13 +233,15 @@ def main():
         if m.get("id") not in seen:
             flagged_new.append((label, m))
 
+    n_ephemeral = archive_ephemeral(ephemeral_ids)
+
     pushed = False
     if flagged_new:
         now = time.time()
         if now - last_push >= PUSH_INTERVAL_S:
             ok = board_notify.send(
-                digest_title(flagged_new),
-                digest_body(flagged_new, len(msgs)))
+                digest_title(flagged_new, n_ephemeral),
+                digest_body(flagged_new, len(msgs), n_ephemeral))
             if ok:
                 pushed = True
                 state["last_push"] = now
@@ -213,7 +268,8 @@ def main():
 
     print(f"hotmail-mail-watch: {'pushed' if pushed else 'no-push'} "
           f"({len(flagged_new)} new flagged of {len(flagged)} flagged, "
-          f"{len(msgs)} unread, {len(to_mark)} marked read)")
+          f"{n_ephemeral} ephemeral archived, {len(msgs)} unread, "
+          f"{len(to_mark)} marked read)")
     return 0
 
 

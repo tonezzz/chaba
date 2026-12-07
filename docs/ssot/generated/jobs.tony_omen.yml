@@ -57,12 +57,23 @@ jobs:
     schedule: "every 5m"
     dispatch: "systemd"
     persistent: true
+  - id: backup-configs
+    schedule: "*-*-* 03:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: browsermetrics-cleanup
+    schedule: "every 30min"
+    dispatch: "systemd"
   - id: cam-frame-refresh
     schedule: "every 5s"
     dispatch: "systemd"
   - id: cast-ha-panel
     schedule: "every 1m"
     dispatch: "systemd"
+  - id: chaba-fleet-status
+    schedule: "*-*-* 07:35:00"
+    dispatch: "systemd"
+    persistent: true
   - id: chaba-kb-audit
     schedule: "Sun *-*-* 04:00:00"
     dispatch: "systemd"
@@ -87,6 +98,10 @@ jobs:
     schedule: "hourly"
     dispatch: "systemd"
     persistent: true
+  - id: chrome-sw-cache-gc
+    schedule: "*-*-* 00,06,12,18:10:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: device-telemetry
     schedule: "*:0/5"
     dispatch: "systemd"
@@ -95,8 +110,16 @@ jobs:
     schedule: "Sun *-*-* 04:00:00"
     dispatch: "systemd"
     persistent: true
+  - id: devin-cli-summaries-prune
+    schedule: "Sun *-*-* 06:00:00"
+    dispatch: "systemd"
+    persistent: true
   - id: devin-dispatch-watch
     schedule: "*:0/5"
+    dispatch: "systemd"
+    persistent: true
+  - id: devin-session-hide
+    schedule: "hourly"
     dispatch: "systemd"
     persistent: true
   - id: devin-session-prune
@@ -117,6 +140,10 @@ jobs:
     persistent: true
   - id: dispatch-wt-clean
     schedule: "Sun *-*-* 04:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: findings-sync
+    schedule: "*-*-* 05:40:00"
     dispatch: "systemd"
     persistent: true
   - id: fleet-restic-backup
@@ -163,8 +190,16 @@ jobs:
     schedule: "Sun *-*-* 05:15"
     dispatch: "systemd"
     persistent: true
+  - id: nest-worker-gc
+    schedule: "*-*-* 00,06,12,18:10:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: notebooklm-kb-sync
     schedule: "daily"
+    dispatch: "systemd"
+    persistent: true
+  - id: nvidia-driver-drift
+    schedule: "every 30min"
     dispatch: "systemd"
     persistent: true
   - id: open-jev-reclaim
@@ -213,6 +248,10 @@ jobs:
   - id: staleness-sentinel
     schedule: "every 10min"
     dispatch: "systemd"
+  - id: system-maintenance
+    schedule: "*-*-* 03:00:00"
+    dispatch: "systemd"
+    persistent: true
   - id: telemetry-ha-push
     schedule: "*:0/5"
     dispatch: "systemd"
@@ -232,6 +271,10 @@ jobs:
   - id: update-cam-frame
     schedule: "every 5s"
     dispatch: "systemd"
+  - id: verify-docs
+    schedule: "Sun *-*-* 02:00:00"
+    dispatch: "systemd"
+    persistent: true
   - id: wake-screens
     schedule: "every 20s"
     dispatch: "systemd"

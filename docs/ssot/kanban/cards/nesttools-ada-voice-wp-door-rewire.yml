@@ -1,0 +1,26 @@
+id: nesttools-ada-voice-wp-door-rewire
+title: 'ada-voice: rewire wp_client/tools.d CMS writers onto board-api /wp door + strip WP creds from backend env'
+column: backlog
+updated: 2026-12-07 14:38
+tags:
+- security
+- sec-1901
+- ada-voice
+- wp
+- write-door
+spec: 'Follow-up to nesttools-door-wp-cms-writes (chaba side landed 2026-12-07). The board-api POST /wp door and
+  the client half integrations/ada-voice/backend/wp_door.py (Drop 25, staged in chaba) are ready. In tonezzz/ada-voice:
+  (1) rewire backend/wp_client.py network guts to delegate to wp_door keeping public signatures (api/create_post/upload_media/env/configured/ensure_tag/paragraphs/https/media_local_path),
+  OR repoint tools.d writers directly: cpt_post.py, wp_update.py, wp_read.py, and realtime_provider cms_publish_page/cms_edit
+  builtins; place_report/kk_places/trip_calendar/map_embed inherit via cms_publish_page + chaba trip-calendar.py
+  (already door-ified). ensure_tag callers switch to tags=[name]+person=<name> — door resolves server-side. (2)
+  After rewire verified: strip WP_SITE_URL/WP_APP_USER/WP_APP_PASSWORD from ada backend env (~/.config/secrets/wp-boards.env
+  on service hosts — governed deploy step). wp_agent_users.env stays server-side in board-api. (3) Register wp_update
+  in ssot.tools.yml (registry drift — see nesttools-registry-drift-202612). DONE WHEN: every WP-mutating ada tool
+  reaches WP through board-api /wp and no ada backend env carries WP_APP_PASSWORD. Rewire spec detail: integrations/ada-voice/README.md
+  Drop 25; runbook docs/kb/board-api-write-door.md §/wp; trail docs/ssot/jobs/board/2026-12-07-nesttools-door-wp-cms-writes.yml.'
+ref: SEC-2048
+comms:
+- at: 2026-12-07 14:38
+  from: devin
+  text: card captured via board-api

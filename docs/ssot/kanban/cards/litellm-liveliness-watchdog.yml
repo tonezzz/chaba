@@ -1,7 +1,7 @@
 id: litellm-liveliness-watchdog
 title: LiteLLM liveliness watchdog — :4000 wedge went silent >1h (OPS-1808)
-column: review
-updated: 2026-12-06 11:06
+column: done
+updated: 2026-12-06 12:59
 brief: 'OPS-1808: litellm gateway on idc03 accepted TCP but served zero requests for ~65min; detected only when
   embed-lane-news timed out. A 5-min /health/liveliness probe timer would catch this class immediately.'
 priority: medium
@@ -171,25 +171,113 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=0 dur=92s git=b5fcb3567b1
     host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-06 12:41
+  from: tony
+  text: retry requested
+- at: 2026-12-06 12:41
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.80 > 1.5)'
+- at: 2026-12-06 12:41
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-06 12:41
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.21 > 0.7)'
+- at: 2026-12-06 12:41
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-06 12:42
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 12:43
+  from: con01
+  text: claimed
+- at: 2026-12-06 12:44
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261205-155825-add-a-small-timer-job-ssot-job on
+    con01 — if the work was never pushed it may be gone'
+- at: 2026-12-06 12:45
+  from: chaba
+  text: started devin-task-20261206-124505-add-a-small-timer-job-ssot-job on con01 (dispatch)
+- at: 2026-12-06 12:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): [litellm-liveliness-watchdog] primer injected 8 lesson(s): Timer-alert "ReadTime;
+    [litellm-liveliness-watchdog] primer injected 8 lesson(s): [net-wedge-watchdog-a; [litellm-weekly-restart-cadence-to-reset-97c28b]
+    DONE (attempt 2, con01). KEY FI; Timer-alert "ReadTimeout (read timeout=20)" was a stale-checkout artifact —
+    alwa; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0; [litellm-weekly-restart-cadence-to-reset-97c28b]
+    primer injec'
+- at: 2026-12-06 12:48
+  from: devin
+  text: 'attempt 3: recovered attempt-2 work from origin/dispatch/20261205-161822 (was pushed but never merged —
+    merge-sweep lost it). Merged into this worktree; conflict in ssot.jobs.yml resolved (kept both litellm-restart
+    + liveliness-watchdog entries). Verified: YAML ok, render-jobs --check OK, catalog regenerated (jobs.idc03.yml
+    now lists the job), script --check/--dry-run exercised incl. live FAIL path. LIVE EVIDENCE ~12:50+07: litellm
+    wedged AGAIN — idc03-local curl to :4000/health/liveliness times'
+- at: 2026-12-06 12:48
+  from: devin
+  text: 'DONE (attempt 3). Deliverables on dispatch/20261206-124505-add-a-small-timer-job-ssot-job: recovered+merged
+    attempt-2 work — scripts/litellm/liveliness-watchdog.py, ssot.jobs.yml job (idc03, 5min, 2m timeout, 10s probe
+    -> deduped litellm-liveliness-alert card), rendered systemd units, jobs runbook + regenerated catalog. Verified:
+    YAML/render-check/dry-run all pass. Auto-remediation NOT enabled (gated per answered request; temporary litellm-liveliness-guard
+    still covers restart stopgap). Post-mer'
+- at: 2026-12-06 12:58
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261206-124505-add-a-small-timer-job-ssot-job/transcript.json
+    | devin-t'
+- at: 2026-12-06 12:58
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 12:58
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 12:58
+  from: chaba
+  text: pushed dispatch/20261206-124505-add-a-small-timer-job-ssot-job to origin
+- at: 2026-12-06 12:58
+  from: chaba
+  text: merge push needed 3 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-06 12:58
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba/.venv/bin/python -m pytest tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py tests/board/test_queue_time_classify.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-06 12:58
+  from: chaba
+  text: auto-merged fcb0e43e (dispatch/20261206-124505-add-a-small-timer-job-ssot-job) → origin/master
+- at: 2026-12-06 12:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-124505-add-a-small-timer-job-ssot-job,
+    branch dispatch/20261206-124505-add-a-small-timer-job-ssot-job'
+- at: 2026-12-06 12:59
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
 action:
   type: dispatch
-  status: failed
+  status: done
   lane: free_lane
   lane_source: kw
   model: swe-2-flash-medium
-  attempts: 2
-  result: 'exit=0 covered or repeated. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261205-161822-add-a-small-timer-job-ssot-job/transcript.json
-    | devin-task-20261205-161822-add-a-small-timer-job-ssot-job.service: Consumed 22.042s CPU time.'
+  attempts: 1
   last_failure: 'exit=137 sk-20261205-155825-add-a-small-timer-job-ssot-job.service: Failed with result ''exit-code''.
     | devin-task-20261205-155825-add-a-small-timer-job-ssot-job.service: Consumed 15.887s CPU time over 8min 37.871s
     wall clock time, 354.2M memory peak.'
-  runner: con01
   sweep:
     stale_running: 2026-12-05 16:18
     no_repo: 2026-12-05 16:18
     failed_noted: 2026-12-06 10:18
+    session_gone: 2026-12-06 12:44
+  runner: con01
+  repo: chaba
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261206-124505-add-a-small-timer-job-ssot-job/transcript.json
+    | devin-task-20261206-124505-add-a-small-timer-job-ssot-job.service: Consumed 37.900s CPU time, 338.2M memory
+    peak, 0B memory swap peak.'
+  verified: true
 claim:
-  since: 2026-12-05 16:16
+  since: 2026-12-06 12:43
 requests:
 - id: watchdog-is-built-5-min-liveliness-probe-56c5ae
   ask: 'Watchdog is built (5-min liveliness probe -> deduped alert card). Two decisions: (1) AUTO-REMEDIATION —
@@ -207,5 +295,9 @@ requests:
   - hold
   escalated_at: 2026-12-06 04:31
   answer: proceed
+  executed: 2026-12-06 queue (already running)
 review_kind: verify
-awaiting_action: true
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 12:59
+  note: verified — evidence checks green, closing itself

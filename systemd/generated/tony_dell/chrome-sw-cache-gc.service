@@ -1,0 +1,10 @@
+[Unit]
+Description=Chrome Service-Worker CacheStorage cap sweep (HA PWA workbox bound) (job:chrome-sw-cache-gc, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=%h/CascadeProjects/chaba/scripts/ops/chrome-sw-cache-gc.py
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/chrome-sw-cache-gc.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job chrome-sw-cache-gc --host tony_dell --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

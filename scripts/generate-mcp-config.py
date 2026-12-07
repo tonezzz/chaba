@@ -176,10 +176,43 @@ def merge_host_overrides(cfg: dict[str, Any], host: str) -> dict[str, Any]:
     return merged
 
 
+def resolved_env(cfg: dict[str, Any], ssot: dict[str, Any], profile: str) -> dict[str, Any] | None:
+    if not cfg.get("env"):
+        return None
+    return {k: resolve_value(v, ssot, profile) for k, v in cfg["env"].items()}
+
+
 def build_server_config(name: str, cfg: dict[str, Any], ssot: dict[str, Any], profile: str) -> dict[str, Any]:
     """Convert one ssot.mcp.yml server entry into an mcp_config.json server entry."""
+    allowlist = cfg.get("allowlist")
+    if allowlist:
+        # Tool-filtered stdio server: mcp-allowlist.py proxies the inner
+        # command declared inside the allowfile (command/env/allow live
+        # there, not in mcp_config.json). Canonical client form uses
+        # /usr/bin/python3 explicitly.
+        af = resolve_value(allowlist, ssot, profile)
+        afpath = af if os.path.isabs(af) else str(MCP_SCRIPTS_DIR / af)
+        server = {
+            "command": "/usr/bin/python3",
+            "args": [str(MCP_SCRIPTS_DIR / "mcp-allowlist.py"), "--allowfile", afpath],
+        }
+        env = resolved_env(cfg, ssot, profile)
+        if env:
+            server["env"] = env
+        return server
+
     if "url" in cfg:
-        return {"url": resolve_value(cfg["url"], ssot, profile)}
+        server = {"url": resolve_value(cfg["url"], ssot, profile)}
+        if cfg.get("transport"):
+            server["transport"] = cfg["transport"]
+        if cfg.get("headers"):
+            server["headers"] = {
+                k: resolve_value(v, ssot, profile) for k, v in cfg["headers"].items()
+            }
+        env = resolved_env(cfg, ssot, profile)
+        if env:
+            server["env"] = env
+        return server
 
     wrapper = cfg.get("wrapper", "none")
     implementation = cfg.get("implementation", "")
@@ -218,11 +251,9 @@ def build_server_config(name: str, cfg: dict[str, Any], ssot: dict[str, Any], pr
 
     server = {"command": command, "args": args}
 
-    if cfg.get("env"):
-        resolved_env = {}
-        for k, v in cfg["env"].items():
-            resolved_env[k] = resolve_value(v, ssot, profile)
-        server["env"] = resolved_env
+    env = resolved_env(cfg, ssot, profile)
+    if env:
+        server["env"] = env
 
     return server
 
@@ -231,6 +262,25 @@ def should_include_for_target(cfg: dict[str, Any], target: str) -> bool:
     for item in cfg.get("config_files", []):
         if isinstance(item, dict) and item.get(target):
             return bool(item[target])
+    return False
+
+
+def scope_includes_host(scope: Any, host: str, ssot: dict[str, Any]) -> bool:
+    """Declared-vs-expected scope model (ssot.mcp.yml fleet_observation.scope_model).
+
+    agent-lanes -> fleet_observation.scope_model.agent_lane_hosts
+    fleet       -> every host a config is generated for
+    [names]     -> only those hosts (normalized)
+    """
+    model = ssot.get("fleet_observation", {}).get("scope_model", {})
+    if scope == "agent-lanes":
+        return host in model.get("agent_lane_hosts", [])
+    if scope == "fleet":
+        return True
+    if isinstance(scope, list):
+        return host in [normalize_host(h) for h in scope]
+    if isinstance(scope, str):
+        return host == normalize_host(scope)
     return False
 
 
@@ -337,6 +387,13 @@ def main() -> int:
             skipped.append(name)
             continue
         if not should_include_for_target(cfg, args.target):
+            skipped.append(name)
+            continue
+        scope = cfg.get("scope")
+        if scope is None:
+            warn(f"{name}: no scope: key — declaration bug per "
+                 "fleet_observation.scope_model; including anyway")
+        elif not scope_includes_host(scope, host, ssot):
             skipped.append(name)
             continue
 

@@ -1,0 +1,170 @@
+id: nesttools-mcp-health-verdict
+title: NestTools single MCP health verdict — mcp-fleet becomes the one truth, other auditors feed it
+column: done
+updated: 2026-12-07 13:51
+brief: 'Five overlapping MCP health surfaces can disagree: mcp-inventory.py (daily, idc03), audit-mcp-verify.yml
+  (ansible fleet), verify-all-mcp-servers.py, mcp-health MCP server, timer-alert-* auto-cards. Consolidate on one
+  verdict surface instead of competing truths.'
+priority: low
+tags:
+- nesttools
+- mcp
+- observability
+spec: 'Current auditors (verified 2026-12-06):
+
+  1. scripts/mcp-inventory.py -> reports/mcp-fleet -> wiki Reports:Fleet-MCP-Inventory (daily, declared-vs-observed
+  per host) — the declared SSOT-adjacent one, has finding_triage states.
+
+  2. ansible/playbooks/audit-mcp-verify.yml -> runs verify-all-mcp-servers.py per host, renders reports/ansible-benchmark/mcp/*.yml
+  — ansible fleet probe.
+
+  3. scripts/verify-all-mcp-servers.py — the per-host probe both #2 and possibly others use.
+
+  4. mcp-health MCP server — live health checks on demand.
+
+  5. timer-alert-* cards — auto-file on job failure (different signal: unit health, not MCP health).
+
+
+  Problem: each answers ''is MCP healthy'' slightly differently; consumers can''t tell which verdict to trust.
+
+
+  Scope:
+
+  1. Declare mcp-fleet (Reports:Fleet-MCP-Inventory) THE verdict surface for configured-vs-declared + reachability;
+  document in ssot.mcp-tools.yml or ssot.mcp.yml header which auditor owns which question (reachability vs drift
+  vs live-call success are different questions — say so explicitly rather than forcing one tool to answer all).
+
+  2. Have audit-mcp-verify.yml output feed INTO the mcp-fleet finding pipeline (or retire it if mcp-inventory --all
+  already covers the same probes — diff their coverage first; verify-all-mcp-servers.py may still be the better
+  per-host probe, in which case mcp-inventory should call IT rather than re-implementing).
+
+  3. mcp-health MCP stays the on-demand interactive checker — document that distinction (interactive probe vs scheduled
+  verdict).
+
+  4. Update ssot.mcp.yml observation block + any consumer docs (board-api write door runbook, AGENTS.md health section)
+  to name the verdict surface.
+
+
+  DONE WHEN: one paragraph in SSOT says which tool answers which MCP-health question, overlapping probes are deduplicated
+  or explicitly scoped, and no two scheduled jobs can publish contradictory ''MCP is down'' signals without a documented
+  precedence.'
+ref: OPS-1928
+comms:
+- at: 2026-12-06 17:26
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 10:51
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-07 10:51
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 10:51
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.74 > 1.5)'
+- at: 2026-12-07 10:52
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 10:52
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 10:52
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-07 10:52
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 7.89 > 0.7)'
+- at: 2026-12-07 10:52
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 10:52
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.66 > 1.6)'
+- at: 2026-12-07 11:24
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.94 > 1.2)'
+- at: 2026-12-07 11:28
+  from: tony-dell
+  text: claimed
+- at: 2026-12-07 11:28
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-07 11:29
+  from: chaba
+  text: started devin-task-25691207-112921-current-auditors-verified-2026 on tony-dell (dispatch)
+- at: 2026-12-07 11:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): The five "audit alert" cards are fed by `ansible-audit-board.timer` on idc02
+    (da; `Path.glob("ansible/files/**/mcp-scripts/*")` covers both the shared pool and pe; [lesson-audit-scheduled]
+    LIVE (2026-10-25): chaba-lessons-audit.timer installed+; runbook docs/kb/agent-tool-federation.md: Agent tool
+    federation — canonical regi; [audit-orphan-playbooks-wire-or-retire] DONE — 023abe1b747 on master, all 6 time;
+    [fleet-health-check-playbook] DONE 2026-12-02 — committed 3e7'
+- at: 2026-12-07 11:46
+  from: devin
+  text: 'DONE: mcp-fleet is now the single scheduled MCP-health verdict. mcp-inventory.py runs verify-all-mcp-servers.py
+    --json per reachable host (local or SSH into exec checkout) -> live_probe artifact field + live-probe-* findings
+    + L2 probe table; --no-probe flag for drift-only runs. audit-mcp-verify.yml removed from ansible-audit-board
+    scheduled lane (manual-only now). Question->tool map + precedence declared in ssot.mcp.yml fleet_observation.verdict_ownership;
+    policy in ssot.mcp-tools.yml; AGENTS.m'
+- at: 2026-12-07 12:06
+  from: chaba
+  text: 'merge-sweep: devin-task-25691207-112921-current-auditors-verified-2026 no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-07 12:15
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691207-112921-current-auditors-verified-2026/transcript.json | devin-task-25691207-112921-current-auditors-verif'
+- at: 2026-12-07 12:16
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 12:16
+  from: chaba
+  text: banked 181 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 12:16
+  from: chaba
+  text: pushed dispatch/25691207-112921-current-auditors-verified-2026 to origin
+- at: 2026-12-07 12:16
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-07 12:16
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 13:51
+  from: chaba
+  text: 'merge-sweep: merged 2587db48 (dispatch/25691207-112921-current-auditors-verified-2026 from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691207-112921-current-auditors-verified-2026.md)
+    — auto-closed'
+- at: 2026-12-07 13:51
+  from: local
+  text: 'pub milestone: card verified: nesttools-mcp-health-verdict on idc03 — merged 2587db48 (dispatch/25691207-112921-current-auditors-verified-2026
+    from tony-dell) -> origin/master — verified — a — merged 2587db48 (dispatch/25691207-112921-current-auditors-verified-2026
+    from tony-dell) -> origin/master — verified — auto-closed [evt-6f85a41403acc8ee]'
+- at: 2026-12-07 13:51
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691207-112921-current-auditors-verified-2026,
+    branch dispatch/25691207-112921-current-auditors-verified-2026 on tony-dell'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-07 12:07
+  result: 'exit=0 5691207-112921-current-auditors-verified-2026/transcript.json | devin-task-25691207-112921-current-auditors-verified-2026.service:
+    Consumed 1min 17.014s CPU time over 17min 18.955s wall clock time, 1.2G memory peak, 541.7M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-07 11:28
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 13:51
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691207-112921-current-auditors-verified-2026.md

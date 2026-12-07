@@ -1,0 +1,171 @@
+id: host-config-drift-audit-phase3
+title: 'host-config drift audit phase-3: shell rc, packages, ssh keys, firewall, cron — last unmanaged static surface'
+column: done
+updated: 2026-12-07 12:02
+brief: 'Final coverage gap after catalog stack (home/fs/process/local-bin all done): host-local static config that
+  no playbook or catalog owns.'
+priority: low
+tags:
+- audit
+- ansible
+- coverage
+- drift
+spec: 'Census-then-codify, same pattern as AUD-1787/1799/1800. Per host (idc02,idc03,tony-dell,tony-omen,mn01,con01,tony-macbook
+  skip-or-brew):
+
+  1) SHELL RC: ~/.bashrc ~/.zshrc ~/.profile ~/.bash_profile — size+sha vs stock /etc/skel; flag host-local custom
+  blocks (dell .bashrc is 4.7KB vs stock ~3.5KB). Codify only genuinely-customized files.
+
+  2) PACKAGES: dpkg --get-selections + pipx/pip global list vs a declared baseline; flag manually-installed drift
+  (no auto-remove — report only).
+
+  3) SSH KEYS: authorized_keys line count + key fingerprints vs any declared key list in ansible/inventory or ssh-mesh
+  docs — find undeclared keys (dell has 31 lines).
+
+  4) FIREWALL: ufw/iptables/nft list-ruleset vs declared posture; iptables is often empty-but-present — record actual
+  state.
+
+  5) CRON: crontab -l per user + /etc/cron.* — idc03 verified empty 2026-12-06; sweep the rest.
+
+  6) LOGROTATE: /etc/logrotate.d customs (ansible-audit exists on idc03) — verify each is ansible-declared or card
+  the stragglers.
+
+  Output: reports/host-config-drift/<host>.json + summary; codify only items with a clear ansible home (files/<host>/
+  or a role); everything else becomes findings on this card. Read-only except declared codify step. Do NOT touch
+  package state, keys, or firewall rules — audit only.'
+ref: AUD-1874
+comms:
+- at: 2026-12-06 13:55
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-06 13:56
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-06 13:56
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 13:56
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.80 > 1.5)'
+- at: 2026-12-06 13:56
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.79 > 0.7)'
+- at: 2026-12-06 13:56
+  from: mn01
+  text: claimed
+- at: 2026-12-06 13:56
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-06 13:57
+  from: chaba
+  text: started devin-task-20261206-135721-census-then-codify-same-patter on mn01 (dispatch executor=claude)
+- at: 2026-12-06 13:57
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller,
+    rea; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [ansible-worktree-audit-alert]
+    RE-AUDIT 2026-11-27 20:13 +07 (idc02 controller, ; [ansible-ssot-parity-loader-gates] primer injected 8 lesson(s):
+    [runner-auto-con; [opencode-json-provider-block-not-codified] primer injected 8 lesson(s): Job sec; [secrets-converge-apply-is-not-a-clean-no-209bfd]
+    TRUE drift '
+- at: 2026-12-06 13:58
+  from: devin
+  text: 'phase3 census started on mn01: no ansible on controller — using direct ssh collector + repo-declaration
+    diff. Targets: idc02,idc03,tony-dell,tony-omen,mn01,con01,tony-macbook.'
+- at: 2026-12-06 13:59
+  from: devin
+  text: 'AUDIT RESULTS (dig-all, 2026-12-06 ~14:00, all 7 hosts swept):
+
+
+    RC FILES: con01 pure stock. Others carry small host-local deltas (~200-950B): PATH exports, .local/bin/env +
+    .cargo/env sourcing, PATH dedup (dell .profile), ''MANAGED DEVIN BLOCK'' markers (partial management already
+    exists). LOW codify value — deltas are organic env, not config-as-code candidates. Recommend: record shas in
+    report, skip codify unless a delta is load-bearing.
+
+
+    CRON — actionable stragglers:
+
+    - tony-dell: ''* * * * * ~/ch'
+- at: 2026-12-06 14:40
+  from: devin
+  text: 'CENSUS COMPLETE + CODEDIFY VERIFIED. Codified shell-rc (files/<host>/home-rc/ verbatim + *-base.yml drift
+    blocks, gated on *_base_apply): idc02 .bashrc; idc03 .bashrc; mn01 .bashrc/.profile/.zshrc(0664); tony-dell
+    .bashrc/.profile/.zshrc; tony-macbook .bashrc; tony-omen .profile/.zshrc(0664). con01 stock — nothing to codify.
+    Verified report-mode from tony-dell controller: all 6 playbooks shell rc: in sync, changed=0, 0 failed. FINDINGS
+    (report-only per spec): (1) SECURITY tony-omen ~/.bashrc has'
+- at: 2026-12-06 14:40
+  from: devin
+  text: 'DONE. Deliverables: reports/host-config-drift/{raw/<host>.json,<host>.json,summary.md} (worktree-local,
+    reports/ is gitignored), ansible/playbooks/host-config-census.yml + host-config-drift-report.py + census.py
+    under scripts/ops/, ansible/files/<host>/home-rc/ codified copies, rc-drift blocks spliced into all 6 *-base.yml
+    playbooks (con01 stock, skipped), trail at docs/ssot/jobs/infrastructure/2026-12-06-host-config-drift-audit.yml.
+    Verified: report-mode runs from tony-dell controller show shel'
+- at: 2026-12-06 14:43
+  from: mn01
+  text: 'finished (ok): exit=0 devin-dispatch/tasks/20261206-135721-census-then-codify-same-patter/transcript.json
+    | devin-task-20261206-135721-'
+- at: 2026-12-06 14:43
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 14:43
+  from: chaba
+  text: 'session-end checkpoint 70a336c0: 17 leftover file(s) committed'
+- at: 2026-12-06 14:43
+  from: chaba
+  text: banked 179 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 14:43
+  from: chaba
+  text: pushed dispatch/20261206-135721-census-then-codify-same-patter to origin
+- at: 2026-12-06 14:43
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD ecd5efb0c3e)
+
+    Updating files:  27% (6808/24511)
+
+    Updating files:  28% (6864/24511)
+
+    Updating files:  29% (7109/24511)
+
+    Updating files:  30% (7354/24511)
+
+    Updating files:   — close will block until merged'
+- at: 2026-12-06 14:43
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 14:44
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261206-135721- on mn01 — if the work was never
+    pushed it may be gone'
+- at: 2026-12-07 12:02
+  from: chaba
+  text: 'merge-sweep: merged bd8e954f (dispatch/20261206-135721-census-then-codify-same-patter from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-135721-census-then-codify-same-patter.md)
+    — auto-closed'
+- at: 2026-12-07 12:02
+  from: local
+  text: 'pub milestone: card verified: host-config-drift-audit-phase3 on idc03 — merged bd8e954f (dispatch/20261206-135721-census-then-codify-same-patter
+    from mn01) -> origin/master — verified — auto-c — merged bd8e954f (dispatch/20261206-135721-census-then-codify-same-patter
+    from mn01) -> origin/master — verified — auto-closed [evt-6c5049ced9e18cfb]'
+- at: 2026-12-07 12:02
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-135721-census-then-codify-same-patter,
+    branch dispatch/20261206-135721-census-then-codify-same-patter on mn01'
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 devin-dispatch/tasks/20261206-135721-census-then-codify-same-patter/transcript.json | devin-task-20261206-135721-census-then-codify-same-patter.service:
+    Consumed 10min 47.098s CPU time over 43min 29.336s wall clock time, 687.1M memory peak.'
+  sweep:
+    session_gone: 2026-12-06 14:44
+  verified: true
+claim:
+  since: 2026-12-06 13:56
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 12:02
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-135721-census-then-codify-same-patter.md

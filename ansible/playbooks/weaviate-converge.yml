@@ -1,0 +1,135 @@
+---
+# weaviate converge — OPS-1892 (codify the hand-written unit as a quadlet).
+#
+# Steady state (what converge-check --check --diff verifies):
+#   ansible/files/idc02/containers/weaviate.container ==
+#   ~/.config/containers/systemd/weaviate.container  (copy-only, idempotent)
+#
+# One-time migration lane (weaviate_apply=true): the live weaviate.service
+# was a HAND-WRITTEN user unit running `podman run` directly — no quadlet
+# existed. A static unit file beats a quadlet-generated unit of the same
+# name, so cutover requires: stop old unit (stops+removes container via its
+# ExecStopPost), move the unit file out of the systemd search path, then
+# daemon-reload so the generator emits weaviate.service from the quadlet,
+# enable --now, and health+schema assert. Data volume
+# (~/.config/containers/weaviate/data, 78M) is untouched — same mount.
+#
+#   ansible-playbook -i inventory/hosts.yml playbooks/weaviate-converge.yml \
+#     --limit idc02 -e weaviate_apply=true
+#
+# weaviate_apply is accepted-but-ignored for the copy lane so
+# converge-check can register this playbook; the destructive cutover only
+# runs when the var is explicitly true AND the legacy unit still exists.
+
+- name: weaviate converge
+  hosts: idc02
+  gather_facts: true
+  # tony-user territory (user systemd --user, rootless podman, ~/ paths) —
+  # same become:false rationale as mddb-ops-maintenance.yml.
+  become: false
+  vars:
+    weaviate_apply: false
+    weaviate_files: '{{ playbook_dir }}/../files/idc02/containers'
+    weaviate_quadlet_live: /home/tony/.config/containers/systemd/weaviate.container
+    weaviate_legacy_unit: /home/tony/.config/systemd/user/weaviate.service
+    weaviate_legacy_backup_dir: /home/tony/.config/containers/weaviate/legacy-unit-backup
+    weaviate_health_url: http://100.123.163.11:8084/v1/.well-known/ready
+    weaviate_schema_url: http://100.123.163.11:8084/v1/schema
+  tasks:
+    - name: Deploy canonical weaviate quadlet
+      ansible.builtin.copy:
+        src: '{{ weaviate_files }}/weaviate.container'
+        dest: '{{ weaviate_quadlet_live }}'
+        mode: '0644'
+      register: weaviate_quadlet
+
+    - name: Stat legacy hand-written weaviate.service
+      ansible.builtin.stat:
+        path: '{{ weaviate_legacy_unit }}'
+      register: weaviate_legacy_stat
+
+    - name: Stop legacy weaviate.service (drains container via ExecStopPost)
+      ansible.builtin.command: systemctl --user stop weaviate.service
+      environment:
+        XDG_RUNTIME_DIR: '/run/user/{{ ansible_user_uid }}'
+      when:
+        - weaviate_apply | bool
+        - weaviate_legacy_stat.stat.exists
+      changed_when: true
+
+    - name: Move legacy unit file out of the systemd search path
+      ansible.builtin.shell: |
+        set -e
+        mkdir -p '{{ weaviate_legacy_backup_dir }}'
+        mv '{{ weaviate_legacy_unit }}' '{{ weaviate_legacy_backup_dir }}/weaviate.service.pre-quadlet'
+      args:
+        executable: /bin/bash
+      when:
+        - weaviate_apply | bool
+        - weaviate_legacy_stat.stat.exists
+      changed_when: true
+      register: weaviate_legacy_moved
+
+    - name: Remove stale wants symlink pointing at the moved legacy unit
+      ansible.builtin.file:
+        path: '/home/tony/.config/systemd/user/default.target.wants/weaviate.service'
+        state: absent
+      when:
+        - weaviate_apply | bool
+        - weaviate_legacy_moved is changed
+      changed_when: true
+      # The old unit was enabled via a symlink into the unit file we just
+      # moved — it dangles otherwise. The quadlet's own [Install]
+      # WantedBy=default.target makes the generator emit the boot linkage
+      # under /run/user/*/systemd/generator/ (verified: list-dependencies
+      # default.target includes weaviate.service). Generated units cannot
+      # be `systemctl enable`d ("transient or generated") — start only.
+
+    - name: Reload user systemd when quadlet changed or legacy unit moved
+      ansible.builtin.command: systemctl --user daemon-reload
+      environment:
+        XDG_RUNTIME_DIR: '/run/user/{{ ansible_user_uid }}'
+      when: weaviate_quadlet.changed or weaviate_legacy_moved is changed
+      changed_when: true
+
+    - name: Start quadlet-generated weaviate.service
+      ansible.builtin.command: systemctl --user start weaviate.service
+      environment:
+        XDG_RUNTIME_DIR: '/run/user/{{ ansible_user_uid }}'
+      when:
+        - weaviate_apply | bool
+        - weaviate_quadlet.changed or weaviate_legacy_moved is changed
+      changed_when: true
+
+    - name: Wait for weaviate readiness after converge
+      ansible.builtin.uri:
+        url: '{{ weaviate_health_url }}'
+        status_code: 200
+      register: weaviate_ready
+      retries: 30
+      delay: 3
+      until: weaviate_ready.status == 200
+      when:
+        - weaviate_apply | bool
+        - weaviate_quadlet.changed or weaviate_legacy_moved is changed
+
+    - name: Assert expected collections survived the migration
+      ansible.builtin.uri:
+        url: '{{ weaviate_schema_url }}'
+        return_content: true
+      register: weaviate_schema
+      when:
+        - weaviate_apply | bool
+        - weaviate_quadlet.changed or weaviate_legacy_moved is changed
+      failed_when: >-
+        ('SSOTDocument' not in weaviate_schema.content) or
+        ('YomiMessage' not in weaviate_schema.content)
+
+    - name: Report pending migration (no apply)
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: quadlet converged; legacy hand unit still
+          shadows it — cutover pending (-e weaviate_apply=true).
+      when:
+        - weaviate_legacy_stat.stat.exists
+        - not weaviate_apply | bool

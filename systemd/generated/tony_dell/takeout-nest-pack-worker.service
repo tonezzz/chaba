@@ -5,4 +5,5 @@ Description=Takeout-nest pack worker — tony-dell (job:takeout-nest-pack-worker
 Type=oneshot
 TimeoutStartSec=infinity
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/nest-worker.py --remote gdrive:takeout-nest --once
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job takeout-nest-pack-worker --host tony_dell --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba

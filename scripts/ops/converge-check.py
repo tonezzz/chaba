@@ -152,6 +152,48 @@ CONVERGES = [
     ("playbooks/deploy-mcp-scripts.yml", "tony-omen", "mcp_scripts_apply"),
     ("playbooks/deploy-mcp-scripts.yml", "idc03", "mcp_scripts_apply"),
     ("playbooks/deploy-mcp-scripts.yml", "idc02", "mcp_scripts_apply"),
+    # deploy-devin-mcp-config.yml converges ~/.config/devin/mcp_config.json
+    # onto ssot.mcp.yml via generate-mcp-config.py + mcp-config-merge.py
+    # (live secrets preserved onto <PRIVATE_> placeholders; live-only
+    # servers never deleted). Audit-only under --check; apply gated on
+    # mcp_config_apply AND not check_mode. Agent lanes only — idc02/idc03
+    # carry no devin mcp_config.json. Codified 2026-12-06.
+    ("playbooks/deploy-devin-mcp-config.yml", "tony-omen",
+     "mcp_config_apply"),
+    ("playbooks/deploy-devin-mcp-config.yml", "tony-dell",
+     "mcp_config_apply"),
+    # deploy-nesttools-surfaces.yml converges the remaining NestTools
+    # lane surfaces declared in playbooks/vars/nesttools-surfaces.yml:
+    # opencode.json mcp section merges (idc02/tony-dell/tony-macbook),
+    # macbook mcp-debug allowlist file, agy mcp_config.json mcpServers
+    # section + agy-readonly server.py (mn01/tony-dell), and the
+    # ada-voice tools.d manifest generated surface (idc03/tony-omen —
+    # SURFACE-PENDING until OPS-1891 gen-tool-surfaces.py lands; the
+    # entries are pre-wired so coverage activates automatically).
+    # Section+generated installs are apply-gated on nesttools_apply;
+    # file copies are the converge itself. One aggregate canonical
+    # DRIFT-AUDIT line per host. con01 declares no surface — not listed.
+    # Codified 2026-12-06.
+    ("playbooks/deploy-nesttools-surfaces.yml", "idc02",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "tony-dell",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "tony-macbook",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "mn01",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "idc03",
+     "nesttools_apply"),
+    ("playbooks/deploy-nesttools-surfaces.yml", "tony-omen",
+     "nesttools_apply"),
+    # deploy-playlive-browser.yml converges the PlayLive browser lane —
+    # local playlived daemon + headless CDP Chrome on the cloned
+    # Google-login profile — for hosts in the playlive_browser inventory
+    # group. File/unit converge is copy+template only; service start and
+    # npm install stay gated on playlive_browser_apply (GUI side-effects,
+    # never auto-applied). Codified 2026-12-06.
+    ("playbooks/deploy-playlive-browser.yml", "tony-macbook",
+     "playlive_browser_apply"),
     # search-index-converge.yml converges the OPS-1843 search-index
     # producer substrate on tony-dell — work dirs (file) + bank-harvest
     # venv (command-class: detected but never auto-applied, correct —
@@ -197,6 +239,28 @@ CONVERGES = [
      "systemd_governance_apply"),
     ("playbooks/systemd-governance.yml", "tony-macbook",
      "systemd_governance_apply"),
+    # embed-pool-converge.yml converges embed-pool-shim.service env
+    # drop-ins to ssot.embed-pool.yml (scripts/embed-pool-render.py).
+    # Same .d/ MANUAL_PATTERNS posture as systemd-governance — drift is
+    # detected here, auto-apply stays blocked pending human review
+    # (a wrong upstream list 504s all mddb embed traffic).
+    ("playbooks/embed-pool-converge.yml", "idc03",
+     "embed_pool_apply"),
+    # llm-admission-converge.yml converges llm-admission-shim.service
+    # (unit + env file + drop-in) to ssot.llm-admission.yml
+    # (scripts/llm-admission-render.py). Same .d/ MANUAL_PATTERNS
+    # posture — a wrong listen/upstream pair blackholes a LiteLLM leg,
+    # so drift is detected here and auto-apply stays blocked.
+    ("playbooks/llm-admission-converge.yml", "idc03",
+     "llm_admission_apply"),
+    # weaviate-converge.yml converges the weaviate quadlet on idc02
+    # (OPS-1892 — was a hand-written podman-run unit). Copy-only +
+    # daemon-reload/restart-on-change, same model as
+    # mddb-ops-maintenance. The one-time legacy-unit cutover tasks are
+    # gated on weaviate_apply AND legacy-unit presence — post-migration
+    # they are no-ops even if auto-apply fires.
+    ("playbooks/weaviate-converge.yml", "idc02",
+     "weaviate_apply"),
     # emergency-watchdog.yml converges the per-host autonomous watchdog
     # (scripts/ops/emergency-watchdog.py + user timer, apply-gated on
     # emergency_watchdog_apply). Safety infra that can STOP services —
@@ -239,6 +303,62 @@ CONVERGES = [
      "runner_tools_apply"),
     ("playbooks/deploy-runner-tools.yml", "con01",
      "runner_tools_apply"),
+    # runner-cap.yml converges runner_cap / runner_max_load_pc from
+    # host_vars into runner-agent.service.d/cap.conf (copy-only, no
+    # apply gate — same shape as deploy-runner-tools). DIGEST-ONLY: a
+    # real apply fires the restart-runner-agent handler (added
+    # 2026-12-06 — Environment= drop-ins need a restart to take effect;
+    # before that fix cap drift was invisible AND unapplied, e.g.
+    # con01 live 1/1.0 vs declared 2/1.6, tony-dell live 3/1.0 vs
+    # declared 2/0.7). The apply var is accepted for converge-check
+    # compatibility; the playbook ignores it.
+    ("playbooks/runner-cap.yml", "tony-dell", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "tony-omen", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "tony-macbook", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "mn01", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "idc03", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "idc02", "runner_cap_apply"),
+    ("playbooks/runner-cap.yml", "con01", "runner_cap_apply"),
+    # caddy-converge.yml converges fleet Caddyfiles (OPS-1892 follow-up):
+    # ansible/files/<host>/caddy/Caddyfile for the caddy-edge podman
+    # containers (idc02/idc03/con01), the rendered stacks/web/Caddyfile
+    # for omen's docker `web` container, and stacks/mn01/Caddyfile.mn01
+    # for mn01's caddy-mn01 user unit (the playbook also converges that
+    # unit file — it existed on mn01 but was never ansible-owned; admin
+    # API comes from the Caddyfile `admin localhost:2020` directive). Copy +
+    # `caddy validate` + graceful reload on change only; a file that
+    # fails validation is NOT reloaded. tony-dell is deliberately
+    # absent — its web container mounts the served checkout's
+    # stacks/web/Caddyfile (already git-governed). DIGEST-ONLY: the
+    # reload/restart side effects are invisible to --check and a bad
+    # Caddyfile takes edge routing down — repair stays manual via
+    # `ansible-run.sh playbooks/caddy-converge.yml --limit <host>`.
+    ("playbooks/caddy-converge.yml", "idc02", "caddy_apply"),
+    ("playbooks/caddy-converge.yml", "idc03", "caddy_apply"),
+    ("playbooks/caddy-converge.yml", "con01", "caddy_apply"),
+    ("playbooks/caddy-converge.yml", "tony-omen", "caddy_apply"),
+    ("playbooks/caddy-converge.yml", "mn01", "caddy_apply"),
+    # container-quadlet-converge.yml converges ~/.config/containers/
+    # systemd/ quadlet files to ansible/files/<host>/containers/ (the
+    # active *.container/*.network set; .secret files stay on-host via
+    # the secrets boundary) + sweeps dead residue (.bak/.retired/
+    # .disabled/.parked/~/_backup) to a dated backup dir. Copy +
+    # user daemon-reload on change only — no container restarts, so a
+    # changed quadlet takes effect on next natural restart. DIGEST-ONLY:
+    # file moves + daemon-reload are side effects --check cannot fully
+    # see; repair stays manual via ansible-run.sh.
+    ("playbooks/container-quadlet-converge.yml", "idc02",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "idc03",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "con01",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "tony-omen",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "tony-dell",
+     "quadlet_apply"),
+    ("playbooks/container-quadlet-converge.yml", "mn01",
+     "quadlet_apply"),
 ]
 
 # Playbooks whose apply path carries side effects the per-task module
@@ -250,9 +370,24 @@ CONVERGES = [
 # reject); the playbook's own guarded converge path owns repair.
 DIGEST_ONLY_PLAYBOOKS = frozenset({
     "playbooks/deploy-runner-tools.yml",
+    # runner-cap restarts runner-agent.service on change (poll-loop
+    # blip; dispatches are separate units) — never unattended.
+    "playbooks/runner-cap.yml",
     # emergency-watchdog can stop service units when its triggers trip —
     # installing/changing it must never be an unattended auto-apply.
     "playbooks/emergency-watchdog.yml",
+    # caddy-converge reloads/restarts live edge proxies; a bad Caddyfile
+    # takes routes down and --check cannot see reload side effects.
+    "playbooks/caddy-converge.yml",
+    # container-quadlet-converge moves residue files and daemon-reloads
+    # the user manager; neither is visible to --check.
+    "playbooks/container-quadlet-converge.yml",
+    # deploy-nesttools-surfaces apply runs json-section-merge.py via
+    # command on the controller and installs merged JSON that can carry
+    # live-preserved secrets — outside the module whitelist, and every
+    # surface task sits behind include_tasks (unmapped by pmap anyway).
+    # Drift is detected + carded; repair stays manual via ansible-run.sh.
+    "playbooks/deploy-nesttools-surfaces.yml",
 })
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these

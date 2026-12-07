@@ -5,13 +5,14 @@
 # APPLY the safe subset of its decision list:
 #
 #   clean-behind  behind>0, no tracked changes, on master
-#                 -> scripts/git-safe-pull.sh (ff/rebase + untracked
-#                    collision rename, the declared sync path)
+#                 -> git merge --ff-only first (no locks/scan — the common
+#                    case); falls back to scripts/git-safe-pull.sh when ff
+#                    is not possible (untracked collisions, residual dirt)
 #   wip-behind    behind>0 + tracked dirty, on master, no merge/rebase in
 #                 progress
 #                 -> commit tracked WIP to rescue/<host>-wip-<epoch>
 #                    (pushed to origin; bundle fallback), back to master,
-#                    then git-safe-pull.sh
+#                    then the same ff-only -> safe-pull path
 #
 # NEVER touched (reported as attention, board-alerted):
 #   stuck      — .git/MERGE_HEAD|rebase-merge|rebase-apply|CHERRY_PICK_HEAD
@@ -23,6 +24,20 @@
 #                non-bare checkout or stale mirror — behind/ahead are
 #                measured against the WRONG upstream, never auto-pull)
 #   missing    — no checkout at the canonical path
+#
+# Attention also fires when checkout.behind > repo_sync_stale_behind (200)
+# regardless of class — a persistently-behind host means the recover lane
+# is failing or not running (OPS-2059, con01 978-behind wedge 2026-12-07).
+#
+# Extra modes:
+#   -e tooling_refresh=true  refresh repo_sync_tooling_files straight from
+#                 origin/master (fetch + git show) on healthy/on-master
+#                 checkouts — patches the sync tool itself when the sync
+#                 is what is broken. Never touches locally-modified files.
+#   -e recover_scope=ff-only with recover=true limits recovery to
+#                 clean-behind hosts (daily lane); wip-behind rescue stays
+#                 on the weekly full run so daily passes make no
+#                 rescue-branch noise.
 #
 # Untracked files are never committed, moved, or deleted — git-safe-pull's
 # untracked-collision handling renames only files the merge would overwrite.
@@ -37,6 +52,8 @@
 #   ansible-playbook playbooks/repo-sync-recover.yml --limit idc02      # report one
 #   ansible-playbook playbooks/repo-sync-recover.yml -e recover=true \
 #     -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000
+#   ansible-playbook playbooks/repo-sync-recover.yml -e tooling_refresh=true
+#   ansible-playbook playbooks/repo-sync-recover.yml -e recover=true -e recover_scope=ff-only
 #
 # Artifacts: reports/ansible-benchmark/repo-sync-recover/<host>.yml
 #            reports/ansible-benchmark/repo-sync-recover/<host>-wip-<epoch>.patch
@@ -50,6 +67,19 @@
     repo_sync_recover_path: "/home/{{ ansible_user }}/CascadeProjects/chaba"
     repo_sync_origin_allow: "github\\.com|gh-chaba"
     report_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/repo-sync-recover"
+    # Sync-critical files refreshed directly from origin/master when
+    # -e tooling_refresh=true — the cure can't wait for the sync it fixes
+    # (con01 wedge 2026-12-07: perf fix sat unreachable in the repo the
+    # wedged host couldn't pull). Only files clean-vs-HEAD are touched.
+    repo_sync_tooling_files:
+      - scripts/git-safe-pull.sh
+      - scripts/git-safe-push.sh
+      - scripts/board/reconcile-local-conflicts.py
+      - scripts/board/merge-card-yaml.py
+    # checkout.behind above this -> attention even when class is benign
+    # (clean-behind/wip-behind stay recoverable; the alert catches a
+    # recover lane that is failing or not running — OPS-2059)
+    repo_sync_stale_behind: 200
 
   tasks:
     - name: Probe checkout state (read-only)
@@ -90,6 +120,8 @@
         out['index_lock'] = bool(subprocess.run(
               ['bash','-lc','ls .git/index.lock 2>/dev/null || true'],
               cwd=repo, capture_output=True, text=True).stdout.strip())
+        out['sync_result'] = sh('systemctl','--user','show',
+              'chaba-repo-sync.service','-p','Result','--value')
         print(json.dumps(out))
         PY
       args:
@@ -119,6 +151,41 @@
             'current'
           }}
       when: checkout_probe.rc == 0
+
+    - name: Refresh sync-critical tooling from origin/master
+      ansible.builtin.shell: |
+        set -uo pipefail
+        REPO="{{ repo_sync_recover_path }}"
+        [ -d "$REPO/.git" ] || { echo '{"refreshed": []}'; exit 0; }
+        timeout 60 git -C "$REPO" fetch -q origin 2>/dev/null || true
+        REFRESHED=""
+        for f in {{ repo_sync_tooling_files | join(' ') }}; do
+          git -C "$REPO" cat-file -e "origin/master:$f" 2>/dev/null || continue
+          # never clobber local edits: tracked file must be clean vs HEAD,
+          # untracked local file must not exist
+          if git -C "$REPO" ls-files --error-unmatch "$f" >/dev/null 2>&1; then
+            git -C "$REPO" diff --quiet HEAD -- "$f" 2>/dev/null || continue
+          else
+            [ -e "$REPO/$f" ] && continue
+          fi
+          if ! git -C "$REPO" show "origin/master:$f" 2>/dev/null | cmp -s - "$REPO/$f" 2>/dev/null; then
+            if git -C "$REPO" show "origin/master:$f" > "$REPO/$f.nrs" 2>/dev/null; then
+              mv "$REPO/$f.nrs" "$REPO/$f" && REFRESHED="$REFRESHED $f"
+            else
+              rm -f "$REPO/$f.nrs"
+            fi
+          fi
+        done
+        python3 -c 'import json,sys; print(json.dumps({"refreshed": sys.argv[1].split()}))' "${REFRESHED# }"
+      args:
+        executable: /bin/bash
+      register: tooling_result
+      when:
+        - tooling_refresh | default(false) | bool
+        - (recover_class | default('')) in ['current', 'clean-behind', 'wip-behind']
+      changed_when: false
+      failed_when: false
+      check_mode: no
 
     - name: Recover eligible checkout (rescue WIP -> pull -> verify)
       ansible.builtin.shell: |
@@ -156,7 +223,18 @@
             git -C "$REPO" checkout -q master || { echo '{"class":"'"$CLASS"'","error":"return to master failed"}'; exit 1; }
           fi
           BEFORE=$(git -C "$REPO" rev-parse --short HEAD)
-          if bash "$REPO/scripts/git-safe-pull.sh" "$REPO" >/dev/null 2>&1; then
+          # fast path: plain ff-only merge — no locks, no autostash, no
+          # untracked-collision scan. Fails cleanly (no state) on dirty
+          # trees or untracked collisions -> falls back to git-safe-pull.
+          if git -C "$REPO" merge --ff-only -q origin/master >/dev/null 2>&1; then
+            AFTER=$(git -C "$REPO" rev-parse --short HEAD)
+            OM=$(git -C "$REPO" rev-parse --short origin/master)
+            if [ "$AFTER" = "$OM" ]; then
+              RESULT="$RESULT"' ,"action": "recovered-ff", "before": "'"$BEFORE"'", "after": "'"$AFTER"'"'
+            else
+              RESULT="$RESULT"' ,"action": "ff-unverified", "before": "'"$BEFORE"'", "after": "'"$AFTER"'", "origin_master": "'"$OM"'"'
+            fi
+          elif bash "$REPO/scripts/git-safe-pull.sh" "$REPO" >/dev/null 2>&1; then
             AFTER=$(git -C "$REPO" rev-parse --short HEAD)
             OM=$(git -C "$REPO" rev-parse --short origin/master)
             if [ "$AFTER" = "$OM" ]; then
@@ -177,6 +255,7 @@
       when:
         - recover | default(false) | bool
         - (recover_class | default('')) in ['clean-behind', 'wip-behind']
+        - (recover_scope | default('full')) == 'full' or (recover_class | default('')) == 'clean-behind'
       changed_when: true
       failed_when: false
 
@@ -197,6 +276,7 @@
           class: {{ recover_class | default('unprobed') }}
           checkout: {{ checkout | default({}) | to_nice_json }}
           result: {{ (recover_result.stdout | default('{}') | from_json) | to_nice_json }}
+          tooling: {{ (tooling_result.stdout | default('{}') | from_json) | to_nice_json }}
       when: checkout is defined
       check_mode: no
 
@@ -210,18 +290,29 @@
     board_notify: false
     board_api_base: "https://idc03.taila0626a.ts.net:10000"
     board_from: "devin"
+    repo_sync_stale_behind: 200
   tasks:
     - name: Collect attention hosts
       ansible.builtin.set_fact:
         attention_hosts: >-
           {{
-            audited_hosts
-            | select('in', hostvars)
-            | map('extract', hostvars)
-            | selectattr('recover_class', 'defined')
-            | selectattr('recover_class', 'in', ['stuck', 'diverged', 'ahead-only', 'on-branch', 'bad-origin', 'missing'])
-            | map(attribute='inventory_hostname')
-            | list
+            (
+              audited_hosts
+              | select('in', hostvars)
+              | map('extract', hostvars)
+              | selectattr('recover_class', 'defined')
+              | selectattr('recover_class', 'in', ['stuck', 'diverged', 'ahead-only', 'on-branch', 'bad-origin', 'missing'])
+              | map(attribute='inventory_hostname')
+              | list
+            ) + (
+              audited_hosts
+              | select('in', hostvars)
+              | map('extract', hostvars)
+              | selectattr('checkout.behind', 'defined')
+              | selectattr('checkout.behind', '>', repo_sync_stale_behind | int)
+              | map(attribute='inventory_hostname')
+              | list
+            ) | unique | list
           }}
 
     - name: Build action summary + fingerprint

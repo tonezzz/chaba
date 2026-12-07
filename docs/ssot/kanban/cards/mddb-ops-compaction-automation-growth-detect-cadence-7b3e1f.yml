@@ -1,0 +1,187 @@
+id: mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f
+title: 'mddb-ops compaction automation: growth-detect job + cadence decision + backup offload wiring'
+column: done
+updated: 2026-12-07 13:48
+priority: high
+spec: 'CONTEXT (2026-12-06): mddb-ops bbolt DB compacted twice in 3 days (Dec-4: 62G->5.8G; today: 30G->3.5G via
+  mddb-ops-maintenance.yml compact lane). Post-compact metrics: write tx rate UNCHANGED at ~168 tx/s — compaction
+  reclaims file size, not churn. Regrowth trajectory Dec-4->today was ~12G/day; idc03 / now 59G free (80%). MEM-1855
+  tracks root cause (host-logs ingest tx-storm); this card is the maintenance automation layer so compaction is
+  declared/repeatable instead of ad-hoc. PREREQ: PR #320 (compact-lane fixes: become:false, XDG env, stats warmup)
+  must merge before any ansible-run compaction.
+
+
+  LAYER 1 — DETECT (unambiguous, build first):
+
+  New ssot.jobs.yml job `mddb-ops-growth-check` (daily, idc03, after fs-catalog window): probe mddb-ops /v1/stats
+  (databaseSize, per-collection docCounts) + /metrics (mddb_db_write_transactions_total, mddb_database_size_bytes)
+  -> reports/mddb-ops-growth/latest.json + stats.jsonl weekly deltas. Emit board-api /inbox note (deduped on threshold-cross,
+  same pattern as timer-catalog-audit) when: file >15G OR daily growth >8G OR write-tx rate >200/s sustained. Collector
+  script scripts/ops/mddb-growth-check.py; read-only.
+
+
+  LAYER 2 — COMPACTION CADENCE (DECISION NEEDED — options):
+
+  A) Weekly scheduled: extend Sunday 05:00 mddb-restart window with compact-if-needed (~15-25min extra mddb-ops
+  downtime; downtime already accepted weekly). Simple, predictable; may be overkill once MEM-1855 lands.
+
+  B) Threshold-triggered ★ RECOMMENDED: detect job cards when file >15G or growth >8G/day; compaction stays deliberate
+  via fixed playbook (ansible-run.sh playbooks/mddb-ops-maintenance.yml --limit idc03 --tags compact -e mddb_ops_compact_apply=true).
+  No unplanned downtime; 59G free gives days of reaction time; growth data from Layer 1 makes the threshold evidence-based.
+  Revisit A if churn persists after MEM-1855 B-E land.
+
+  C) Autonomous local watchdog-style compactor (self-triggers on size, alert-before-respond): most resilient to
+  ansible/SSH outage, most complex; overkill while SSH+ansible are healthy.
+
+
+  LAYER 3 — SUPPORT WIRING (unambiguous):
+
+  - Wire mddb-backup-offload.sh (built, declared, ''pending Tony''s go''): ExecStartPost on mddb-backup.service
+  or weekly timer — offloads ~/mddb-backups to idc02:~/mddb-backups-idc03 keeping newest-1 local. Directly increases
+  compaction headroom (backup dir is ~24G today).
+
+  - Time-gated cleanup card for mddb.db.precompact-1796531939 (30G rollback from today) — Sunday gate like MEM-1795,
+  delete after ~3 stable days.
+
+  - OPTIONAL later: generalize mddb-ops-maintenance.yml compact lane to mddb/mddb-cms banks (leader 11G, cms 1.9G
+  — no host-logs storm today, but same bbolt mechanics).
+
+
+  DONE-CONDITION: growth-check job live with first report; cadence decided + implemented per pick; offload wired;
+  precompact cleanup carded; compaction runnable end-to-end via ansible-run (PR #320 merged).'
+note: Filed after live compaction 2026-12-06. Layer 1+3 are dispatchable now; Layer 2 needs Tony's cadence pick
+  (recommend B). Depends on MEM-1855 for root cause — if ingest/meta-index fixes land, compaction may become rare
+  and option B's threshold can sit high.
+ref: MEM-1870
+comms:
+- at: 2026-12-06 12:21
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-06 19:34
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-06 19:34
+  from: tony
+  text: queued for processing
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.64 > 1.5)'
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.40 > 0.7)'
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.08 > 0.7)'
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-06 19:35
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 19:37
+  from: con01
+  text: claimed
+- at: 2026-12-06 19:37
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-06 19:39
+  from: chaba
+  text: started devin-task-20261206-193923-context-2026-12-06-mddb-ops-bb on con01 (dispatch executor=claude)
+- at: 2026-12-06 19:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0;
+    The five "audit alert" cards are fed by `ansible-audit-board.timer` on idc02 (da; [mddb-ops-host-logs-retention]
+    picked up. live state: mddb-ops compacted 62G->5.; [runner-load-cap-per-claim-type] primer injected 8 lesson(s):
+    [unattended-pilot-; [timer-alert-idc03-mddb-embed-probe] RESOLVED 2026-11-27: root cause = ansible-c; ansible.cfg
+    sets become=True globally — any playbook that mus'
+- at: 2026-12-06 19:39
+  from: devin
+  text: 'Dispatch started — exploring ssot.jobs.yml job patterns, timer-catalog-audit dedup pattern, mddb-backup-offload.sh,
+    and PR #320 state before writing the growth-check collector.'
+- at: 2026-12-06 19:43
+  from: devin
+  text: 'raised request layer-2-cadence-pick-keep-a-weekly-sun-0-fd585c: Layer-2 cadence pick: keep A (weekly Sun
+    06:30 compact — ALREADY LIVE on tony-dell via card mddb-ops-compaction-cadence/'
+- at: 2026-12-06 19:43
+  from: devin
+  text: 'Dispatch closeout: Layers 1+3 were already merged via PR #321 — verified live. First growth-check report
+    produced on idc02 (db=3.33GiB docs=287415 trips=none; next auto-run Mon 08:45). Found+fixed real gap: mddb-backup-offload
+    units were generated but NEVER installed on idc03 — installed + timer armed (first run Sun 10:00). Fixed spurious
+    first-run inbox note in mddb-growth-check.py (commit on dispatch branch). Layer 2: option A weekly compact already
+    live on tony-dell (MEM-1868) — escalated A-v'
+- at: 2026-12-06 19:46
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-193923-context-2026-12-06-mddb-ops-bb no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 19:47
+  from: chaba
+  text: 'merge-sweep: merged 76dc6f95 (dispatch/20261206-193923-context-2026-12-06-mddb-ops-bb from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-193923-context-2026-12-06-mddb-ops-bb.md)
+    — held in review (open request(s) [''layer-2-cadence-pick-keep-a-we''] block close)'
+- at: 2026-12-06 19:47
+  from: local
+  text: 'pub milestone: card verified: mddb-ops-compaction-automation-growth-detect-cadence-7b3e1f on idc03 — merged
+    76dc6f95 (dispatch/20261206-193923-context-2026-12-06-mddb-ops-bb from con01) -> origin/master — verified —
+    held — merged 76dc6f95 (dispatch/20261206-193923-context-2026-12-06-mddb-ops-bb from con01) -> origin/master
+    — verified — held in review (open request(s) [''layer-2-cad [evt-ada388706a8704f1]'
+- at: 2026-12-06 19:47
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-193923-context-2026-12-06-mddb-ops-bb,
+    branch dispatch/20261206-193923-context-2026-12-06-mddb-ops-bb on con01'
+- at: 2026-12-06 19:49
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''layer-2-cadence-pick-keep-a-we''] block close)'
+- at: 2026-12-06 19:55
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-07 13:19
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-07 13:42
+  from: tony
+  text: 'answered layer-2-cadence-pick-keep-a-weekly-sun-0-fd585c: proceed'
+- at: 2026-12-07 13:42
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-07 13:48
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 19:46
+    close_held: 2026-12-06 19:49
+  verified: true
+claim:
+  since: 2026-12-06 19:37
+requests:
+- id: layer-2-cadence-pick-keep-a-weekly-sun-0-fd585c
+  ask: 'Layer-2 cadence pick: keep A (weekly Sun 06:30 compact — ALREADY LIVE on tony-dell via card mddb-ops-compaction-cadence/MEM-1868,
+    next run 2026-12-13) or switch to B (threshold-only, remove weekly job)? Spec recommended B, but A shipped first
+    and the growth-check inbox note already gives B-style early warning at >15GiB/>8GiB-day/>200tx-s. Default if
+    unanswered: keep A — revisit to B only if MEM-1855 fixes make churn rare. Reply A or B.'
+  status: answered
+  at: 2026-12-06 19:43
+  from: devin
+  options:
+  - proceed
+  - hold
+  escalated_at: 2026-12-07 13:19
+  answer: proceed
+awaiting_action: true
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 13:48
+  note: verified — evidence checks green, closing itself

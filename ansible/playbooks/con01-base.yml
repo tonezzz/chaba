@@ -13,6 +13,12 @@
 #     checked 2026-12-02) — same as idc03. Apply is BLOCKED until the
 #     account password is unlocked via Contabo panel root ->
 #     `echo 'tony:<pw>' | chpasswd`, then vault-become-setup.sh con01.)
+#   /etc/cron.d/staticroute -> eth0 connected-route @reboot workaround
+#     (load-bearing network config — networkd leaves eth0 without its
+#     scope-link subnet route on this VPS). Codified 2026-12-06 from the
+#     hand-installed file; the live file had CRLF endings + a bashism
+#     (&>) under SHELL=/bin/sh and no boot-race guard, so the codified
+#     copy fixes those while keeping the same route semantics.
 #   ~/.local/bin + ~/.config/systemd/user junk sweep (*.bak* / *~)
 #
 # Deliberately NOT touched:
@@ -86,6 +92,32 @@
       ansible.builtin.debug:
         msg: "{{ con01_junk.files | map(attribute='path') | list }}"
 
+    - name: Stat codified staticroute cron.d target
+      ansible.builtin.stat:
+        path: /etc/cron.d/staticroute
+        checksum_algorithm: sha1
+      register: con01_staticroute_stat
+      check_mode: false
+
+    - name: Report staticroute cron.d state
+      ansible.builtin.debug:
+        msg: >-
+          /etc/cron.d/staticroute ->
+          {{ 'MISSING' if not con01_staticroute_stat.stat.exists
+             else ('in-sync' if (con01_staticroute_stat.stat.checksum | default(''))
+                    == (lookup('file', con01_files ~ '/cron.d-staticroute') | hash('sha1'))
+                    else 'DRIFT (content differs from codified)') }}
+
+    - name: Deploy staticroute cron.d (eth0 connected-route workaround)
+      ansible.builtin.copy:
+        src: "{{ con01_files }}/cron.d-staticroute"
+        dest: /etc/cron.d/staticroute
+        owner: root
+        group: root
+        mode: "0644"
+      become: true
+      when: con01_base_apply | bool
+
     - name: Install sudoers fragment (visudo-validated)
       ansible.builtin.copy:
         src: "{{ con01_files }}/sudoers-{{ item }}"
@@ -146,11 +178,14 @@
         con01_drift_yes: >-
           {{ (con01_junk.matched | default(0) | int) > 0
              or (con01_sudo_nopass.rc | default(1) | int) == 0
-             or (' L ' in con01_passwd_s.stdout) }}
+             or (' L ' in con01_passwd_s.stdout)
+             or (not con01_staticroute_stat.stat.exists)
+             or ((con01_staticroute_stat.stat.checksum | default(''))
+                 != (lookup('file', con01_files ~ '/cron.d-staticroute') | hash('sha1'))) }}
 
     - name: Emit drift-audit verdict
       ansible.builtin.debug:
         msg: >-
           DRIFT-AUDIT playbook=con01-base.yml host={{ inventory_hostname }}
           drift={{ 'yes' if con01_drift_yes | bool else 'no' }}
-          detail={{ ((con01_junk.matched | default(0) | int) ~ ' junk file(s)' ~ (', NOPASSWD sudo active' if (con01_sudo_nopass.rc | default(1) | int) == 0 else '') ~ (', account password LOCKED' if (' L ' in con01_passwd_s.stdout) else '')) if con01_drift_yes | bool else 'in sync' }}
+          detail={{ ((con01_junk.matched | default(0) | int) ~ ' junk file(s)' ~ (', NOPASSWD sudo active' if (con01_sudo_nopass.rc | default(1) | int) == 0 else '') ~ (', account password LOCKED' if (' L ' in con01_passwd_s.stdout) else '') ~ (', staticroute cron.d missing/drifted' if ((not con01_staticroute_stat.stat.exists) or ((con01_staticroute_stat.stat.checksum | default('')) != (lookup('file', con01_files ~ '/cron.d-staticroute') | hash('sha1')))) else '')) if con01_drift_yes | bool else 'in sync' }}

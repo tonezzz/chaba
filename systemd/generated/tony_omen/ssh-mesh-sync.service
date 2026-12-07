@@ -5,3 +5,4 @@ Description=SSH mesh sync — pubkey + hostkey distribution (weekly) (job:ssh-me
 Type=oneshot
 TimeoutStartSec=infinity
 ExecStart=/home/tony/CascadeProjects/chaba/scripts/ops/ssh-mesh-sync.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ssh-mesh-sync --host tony_omen --unit %n

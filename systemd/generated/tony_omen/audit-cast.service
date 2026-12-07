@@ -5,3 +5,4 @@ Description=Host-side cast pipeline audit (runaway guard) (job:audit-cast, rende
 Type=oneshot
 TimeoutStartSec=infinity
 ExecStart=%h/.local/bin/audit-cast.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job audit-cast --host tony_omen --unit %n

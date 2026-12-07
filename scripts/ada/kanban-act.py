@@ -63,6 +63,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "board"))
 import card_io
+import verify_contract as vc
 
 REPO = Path(os.environ.get("REPO") or Path(__file__).resolve().parents[2])
 CARDS_DIR = REPO / "docs/ssot/kanban/cards"
@@ -299,6 +300,11 @@ def main() -> int:
         if c.get("column") == "done" or not when:
             continue
         cid = c.get("id") or c["_file"].stem
+        # OPS-1893: structured verify: cards are closed by
+        # verify-closeout via /verify-close — auto_done_when must not
+        # race it to done.
+        if vc.is_structured(c):
+            continue
         # Safety gates — the close must be boring (gate_hold_reason).
         if c.get("column") != "review":
             continue

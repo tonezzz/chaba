@@ -1,0 +1,39 @@
+id: gmail-auto-archive
+title: 'gmail-auto-archive: topic-based archive job + fleet token slot'
+column: review
+updated: 2026-12-06 17:43
+brief: 'Mirror of hotmail-auto-archive (OPS-1873) for tonezzzz@gmail.com. Assessment+cleanup done 2026-12-06; remaining:
+  vault slot for ada-gmail-token.json (JSON format, gmail.modify+send scopes now consented), fleet job host, daily
+  auto-archive timer (archive=remove INBOX label, reversible), sender-domain rules YAML.'
+priority: medium
+tags:
+- gmail
+- mail
+spec: 'Token: ~/.config/secrets/ada-gmail-token.json on tony-dell (client_id 517766007004-*, scopes gmail.readonly+modify+send
+  as of 2026-12-06). Client: scripts/gmail.py (batchModify, quota-paced). Cleanup pass archived 4046 + trashed 1246
+  automated unread; inbox now 5896 total/5356 unread. Unlike Hotmail Graph DELETE, Gmail trash recovers 30d and
+  archive is fully reversible. Phase 3: declare vault slot (rotating refresh token — see secrets-vault-sync parse_rotating
+  env-format limitation; JSON token needs handling like ada-google-calendar-token.json precedent), pick job host
+  (idc03 like hotmail), write scripts/ops/gmail-mail-archive.py mirroring hotmail-mail-archive.py rules, declare
+  timer in ssot.jobs.yml.'
+ref: OPS-1908
+comms:
+- at: 2026-12-06 16:46
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 17:07
+  from: devin
+  text: moved backlog -> review
+- at: 2026-12-06 17:07
+  from: devin
+  text: 'DONE pending first timer tick. Shipped: scripts/gmail.py client (list/read/mark-read/archive/trash/send/labels,
+    batchModify), scripts/ops/gmail-mail-archive.py daily sweep (read>30d + stale-unread>30d -> remove INBOX/UNREAD
+    + Archive/<Topic>[/YYYY] label; reversible, never trashes), vault slot ada-gmail-token.json format:raw on tony-dell+idc03
+    (converged, whoami verified on idc03), ssot.jobs entry gmail-mail-archive daily 05:15 idc03 (timer installed,
+    next Mon 05:15). Dry-run on idc03 verified e'
+- at: 2026-12-06 17:43
+  from: devin
+  text: 'First live run verified 2026-12-06 17:32: service finished clean, filed 800 msgs under Archive/* labels
+    (General 750, Business/Infrastructure 20, Finance/Receipts-Invoices ~30, Bank-Statements/2019 1). Timer path
+    proven via manual systemctl start — next scheduled tick Mon 05:15. Backlog ~5.3k unread converges at 800/day.'
+review_kind: verify

@@ -169,6 +169,17 @@ When Tony asks "what's our standard procedure for X" — answer **from the syste
    `docs/kb/ansible-fleet-change-procedure.md`: locate playbook → confirm target →
    diagnose → `--check --diff` → approval → backup → converge → verify → file evidence.
 
+## MCP health verdicts (added 2026-12-07 — card nesttools-mcp-health-verdict)
+
+"Is MCP healthy" is several different questions; each has ONE owner — full map at `docs/ssot/infrastructure/ssot.mcp.yml` `fleet_observation.verdict_ownership`:
+
+- **Fleet verdict (scheduled, canonical):** `Reports:Fleet-MCP-Inventory` — job `mcp-fleet-report` on idc03 (`scripts/mcp-inventory.py --all` + `--consolidate --publish`, daily). Covers declared-vs-configured drift, host reachability, AND live-call success (`verify-all-mcp-servers.py --json` per host → `live-probe-*` findings).
+- **Interactive service health:** `mcp-health` MCP server — on-demand `ssot.health.*` endpoint checks, not a scheduled verdict.
+- **Ad-hoc live probe:** `ansible/playbooks/audit-mcp-verify.yml` — manual only since 2026-12-07 (removed from `ansible-audit-board`); also the tool for hosts outside the declared fleet (tony-macbook, kk-mac, con01).
+- **Unit/job health:** `timer-alert-*` cards via timer-sentinel — a different signal, not MCP health.
+
+Precedence: for fleet MCP health, mcp-fleet wins — no two scheduled jobs publish contradictory "MCP is down" signals.
+
 ## Devin workflow & error-handling standard (added 2026-11-19 — DEV-0253)
 
 Codified from the live lane machinery (kanban-dispatch, runner-agent,
@@ -844,6 +855,7 @@ python3 scripts/notebooklm-query.py "-" "Summarize the Home Assistant setup."
 
 - Chrome 136+ **refuses** `--remote-debugging-port` on the default user-data-dir ("DevTools remote debugging requires a non-default data directory").
 - Working setup on tony-omen: cloned profile at `~/.config/google-chrome-debug` — `rsync -a` of `Default/` minus `File System`, `Service Worker`, `Cache`, `Code Cache`, `GPUCache`, `Crashpad`, `blob_storage`, plus `Local State`. Google login carries over on the same machine (cookies decrypt via same OS keyring).
+- **Cookie persistence on Chrome ≥150 (learned 2026-12-06, tony-macbook):** profile cloning does NOT carry a usable Google session by itself — os_crypt must have a working backend. Chrome ≥150 defaults to the xdg-desktop-portal Secret backend, which cannot start on XFCE/CRD sessions (gtk portal backend needs DISPLAY, absent from systemd --user env) → `os_crypt.portal.prev_init_success:false` → cookies die on every restart. Fix: `--password-store=gnome-libsecret` + UNLOCKED gnome-keyring `login` collection (CRD sessions leave it locked — see `docs/kb/chrome-linux-oscrypt-keyring.md` for the full unlock/reset runbook). os_crypt init is async — re-check sign-in ~10s after launch before concluding failure.
 - Launch: `DISPLAY=:0 google-chrome --remote-debugging-port=9228 --user-data-dir=$HOME/.config/google-chrome-debug --no-first-run --no-default-browser-check`
 - Verify: `curl http://127.0.0.1:9228/json/version`. playlive's `tony-omen` host already expects CDP on 9228.
 - This box IS tony-omen — run chrome/debug commands locally, not over ssh. `pkill -f remote-debugging` will match and kill the calling shell; use `pgrep -f "^/opt/google/chrome"` (anchored to the real binary path).

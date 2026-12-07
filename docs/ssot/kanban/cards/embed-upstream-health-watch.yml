@@ -1,0 +1,210 @@
+id: embed-upstream-health-watch
+title: Embed upstream health watch — per-upstream wins/flatline + nvidia driver drift alerts
+column: done
+updated: 2026-12-06 15:59
+brief: Pool shim /health exposes per-upstream wins/last_ms/consec/dead but nothing alerts when a primary upstream
+  silently stops winning (omen GPU was dead for days via driver mismatch — embed pool degraded invisibly until queues
+  hit crit). mddb-embed-probe watches queue depth only, not per-upstream contribution.
+priority: medium
+spec: 'Two checks, both read-only probes -> ops-events/board card on threshold: (a) embed-upstream-watch job (idc03,
+  ~15min): GET embed-pool-shim /health; for each PRIMARY upstream flag if wins==0 over window OR last_ms > 3x fleet
+  median OR dead==true while host is reachable — omen flatline = GPU/driver regression; (b) nvidia-driver-drift
+  check (omen or fleet audit-hosts): compare /proc/driver/nvidia/version module vs installed nvidia-driver-* userspace
+  + /var/run/reboot-required — alert ''driver userspace ahead of kernel — reboot pending'' BEFORE GPU silently dies
+  (today''s OPS-1882 class). Declare in ssot.jobs.yml + render-jobs. Keep thresholds in env so MEM-1881 capacity
+  work can tune later.'
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  result: 'exit=0 ision=822c87761f8587395b3e1a04b5386b2611252cd1, org.opencontainers.image.version=1.11.0) | devin-task-25691206-154627-two-checks-both-read-only-prob.service:
+    Consumed 1min 9.596s CPU time over 4min 51.676s wall clock time, 1.5G memory peak.'
+  sweep:
+    stale_running: 2026-12-06 15:15
+    conflict_sig: 35963c618906|systemd/generated/idc03/embed-upstream-watch.service, systemd/generated/idc03/embed-upstream-watch.timer,
+      systemd/generated/tony_omen/nvidia-driver-drift.service, systemd/generated/tony_omen/nvidia-driver-drift.timer
+  runner: tony-dell
+  verified: true
+comms:
+- at: 2026-12-06 14:58
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-06 14:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 14:58
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.74 > 1.5)'
+- at: 2026-12-06 14:59
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.03 > 0.7)'
+- at: 2026-12-06 15:00
+  from: con01
+  text: claimed
+- at: 2026-12-06 15:00
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-06 15:02
+  from: chaba
+  text: started devin-task-20261206-150156-two-checks-both-read-only-prob on con01 (dispatch executor=claude)
+- at: 2026-12-06 15:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): [tony-omen-nvidia-driver-mismatch] primer injected 8 lesson(s): embed-pool-shim
+    ; [embed-pool-control-plane] primer injected 8 lesson(s): embed-pool-shim :11436 5; [job-auto-health-idc03]
+    nlm-queue-watch resolved — was a declare/install orderin; [omen-gpu-driver-mismatch] primer injected 8 lesson(s):
+    nvidia-smi NVML mismatch; [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, rea;
+    [embed-pool-cold-start-exceeds-mddb-embed-18087b] primer inje'
+- at: 2026-12-06 15:02
+  from: devin
+  text: Dispatch picked up. Exploring ssot.jobs.yml + render-jobs + ops-events patterns, then will build the two
+    probes.
+- at: 2026-12-06 15:09
+  from: devin
+  text: moved doing -> review
+- at: 2026-12-06 15:09
+  from: devin
+  text: 'DONE in-session 2026-12-06 (commit fced6d1c9c8 on master). Both checks live + verified: embed-upstream-watch
+    on idc03 every 15m — first run exit 2 correctly flags idc02 upstream last_ms=12810>8000 while omen GPU healthy
+    ~412ms/91k wins; kk-mac defer-tier excluded by design; nonzero feeds existing timer-alert->card pipeline. nvidia-driver-drift
+    on tony_omen hourly — first run green kernel=userspace=595.112.07, would have caught the days-long silent CPU-fallback.
+    Scripts scripts/embed/embed-upstre'
+- at: 2026-12-06 15:10
+  from: devin
+  text: 'Done (commit ed2eb0eaf28 + outcome doc 35963c61890 on dispatch branch, not pushed). Built both probes:
+    (a) scripts/ops/embed-upstream-watch.py — idc03 15min job, per-PRIMARY shim /health flags wins==0-over-window
+    (traffic-floored, reset-guarded), last_ms>3x primary median, dead-while-host-reachable; (b) scripts/ops/nvidia-driver-drift.py
+    — tony_omen 30min job, /proc module vs dpkg userspace + userspace-split + module-not-loaded + reboot-required
+    (OPS-1882 class). Both -> deduped board-api /inbox'
+- at: 2026-12-06 15:14
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261206-150156-two-checks-both-read-only-prob/transcript.json
+    | devin-task-'
+- at: 2026-12-06 15:14
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 15:14
+  from: chaba
+  text: banked 219 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 15:14
+  from: chaba
+  text: pushed dispatch/20261206-150156-two-checks-both-read-only-prob to origin
+- at: 2026-12-06 15:14
+  from: chaba
+  text: 'auto-merge conflicts: systemd/generated/idc03/embed-upstream-watch.service, systemd/generated/idc03/embed-upstream-watch.timer,
+    systemd/generated/tony_omen/nvidia-driver-drift.service, systemd/generated/tony_omen/nvidia-driver-drift.timer
+    — card stays in review for manual resolution'
+- at: 2026-12-06 15:14
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 15:15
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-150156-two-checks-both-read-only-prob no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 15:15
+  from: chaba
+  text: 'merge-sweep: dispatch/20261206-150156-two-checks-both-read-only-prob conflicts with origin/master: systemd/generated/idc03/embed-upstream-watch.service,
+    systemd/generated/idc03/embed-upstream-watch.timer, systemd/generated/tony_omen/nvidia-driver-drift.service,
+    systemd/generated/tony_omen/nvidia-driver-drift.timer — merge aborted, card stays for human resolution'
+- at: 2026-12-06 15:15
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261206-150156-two-checks-both-read-only-prob:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-06 15:36
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-06 15:36
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-06 15:45
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-06 15:45
+  from: tony-dell
+  text: claimed
+- at: 2026-12-06 15:45
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-06 15:46
+  from: chaba
+  text: started devin-task-25691206-154627-two-checks-both-read-only-prob on tony-dell (dispatch executor=claude)
+- at: 2026-12-06 15:46
+  from: chaba
+  text: 'primer injected 8 lesson(s): [embed-upstream-health-watch] primer injected 8 lesson(s): [tony-omen-nvidia-dri;
+    [tony-omen-nvidia-driver-mismatch] primer injected 8 lesson(s): embed-pool-shim ; [embed-pool-control-plane]
+    primer injected 8 lesson(s): embed-pool-shim :11436 5; [job-auto-health-idc03] nlm-queue-watch resolved — was
+    a declare/install orderin; [omen-gpu-driver-mismatch] primer injected 8 lesson(s): nvidia-smi NVML mismatch;
+    [ansible-worktree-audit-alert] RE-AUDIT 2026-11-27 ~15:20 (id'
+- at: 2026-12-06 15:51
+  from: devin
+  text: 'Conflict resolved + landed on dispatch/25691206-154627 (commit fb3a1905f08, not pushed — dispatcher merges).
+    Merged attempt-1 branch, kept its spec-faithful implementation: scripts/ops/embed-upstream-watch.py (wins==0-window/3x-median/dead-while-reachable
+    -> deduped /inbox) + scripts/ops/nvidia-driver-drift.py (dpkg userspace vs /proc module + reboot-required),
+    20 tests pass, render-jobs --check OK. Removed master stopgap scripts/embed|audit variants + duplicate ssot.jobs.yml
+    entries; also carri'
+- at: 2026-12-06 15:58
+  from: tony-dell
+  text: 'finished (ok): exit=0 ision=822c87761f8587395b3e1a04b5386b2611252cd1, org.opencontainers.image.version=1.11.0)
+    | devin-task-25691206-15'
+- at: 2026-12-06 15:58
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 15:58
+  from: chaba
+  text: banked 146 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 15:58
+  from: chaba
+  text: pushed dispatch/25691206-154627-two-checks-both-read-only-prob to origin
+- at: 2026-12-06 15:58
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-06 15:58
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-06 15:58
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_runner_tooling_contract.py::ToolingPinTest::test_pin_hashes_match_sources'
+- at: 2026-12-06 15:58
+  from: chaba
+  text: auto-merged a673e727 (dispatch/25691206-154627-two-checks-both-read-only-prob) → origin/master
+- at: 2026-12-06 15:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-154627-two-checks-both-read-only-prob,
+    branch dispatch/25691206-154627-two-checks-both-read-only-prob'
+- at: 2026-12-06 15:59
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+ref: MEM-1887
+claim:
+  since: 2026-12-06 15:45
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261206-150156-two-checks-both-read-only-prob: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: systemd/generated/idc03/embed-upstream-watch.service, systemd/generated/idc03/embed-upstream-watch.timer,
+    systemd/generated/tony_omen/nvidia-driver-drift.service, systemd/generated/tony_omen/nvidia-driver-drift.timer.
+    Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261206-150156-two-checks-both-read-only-prob by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-12-06 15:15
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-06 queue
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 15:59
+  note: verified — evidence checks green, closing itself

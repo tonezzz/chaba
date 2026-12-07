@@ -1,0 +1,43 @@
+id: hotmail-auto-archive
+title: Hotmail auto-archive — topic-major folder skeleton + scheduled sweep job
+column: review
+updated: 2026-12-06 17:43
+brief: 'Inbox Archive/YYYY/topic tree (2012-2019) died of manual-filing friction; Inbox still holds 15.6k items/13.2k
+  unread. Build automatic topic-major archive: Archive/{Finance,Business,Personal,Notifications,Logs} skeleton +
+  idc03 timer that moves read inbox mail older than N days into Archive/<Topic>/<YYYY>/ by sender-domain rules.
+  Unread mail never auto-moves.'
+priority: medium
+tags:
+- hotmail
+- mail-ops
+spec: 'Consumer: scripts/ops/hotmail-mail-archive.py + hotmail-mail-archive.timer on idc03 (same pattern as hotmail-mail-watch.py).
+  Classification: sender-domain -> topic map in-script; default Archive/General/<YYYY>/. Guards: only isRead=true
+  messages move (unread = actionable, stays); per-run move cap converges over ticks; off-switch file ~/.config/hotmail-mail-archive.off;
+  folder ids resolved+cached via mailFolders API; year subfolder only under Finance/* (tax lookup by period), other
+  topics flat. Extend mail-folder-create with --parent for nested skeleton. One-time skeleton init: Archive + 5
+  topic folders. Graph messageRules (move-on-arrival) evaluated and rejected for v1 — sweep covers backlog+future
+  with one mechanism; rules only fire on new delivery and need per-rule folder ids. Old Inbox Archive tree stays
+  frozen as historical 2012-2019 archive — no migration of ~400 folders.'
+ref: OPS-1873
+comms:
+- at: 2026-12-06 12:51
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 13:19
+  from: devin
+  text: 'DONE pending first scheduled tick. Built+ran here: scripts/ops/hotmail-mail-archive.py (read-only-unread
+    guard, sender-domain rules, Finance/<sub>/<YYYY>, per-run cap 800, off-switch, flock). hotmail-graph.py gained
+    mail-list --read/--older-than, mail-move multi-id, mail-folder-list/-delete, folder-create --parent via childFolders
+    (parentFolderId on POST /me/mailFolders is IGNORED — folders land at root; cleaned up 4 misplaced folders).
+    Skeleton live under well-known Archive/: Business/Infrastru'
+- at: 2026-12-06 13:19
+  from: devin
+  text: moved doing -> review
+- at: 2026-12-06 17:43
+  from: devin
+  text: '2026-12-06 ghost-item finding + fix. Store-level corrupt items discovered: ~327 messages (PST-import era,
+    2012-2024) list+GET fine but POST /move fails ErrorItemNotFound — Graph cannot file them, period. Fix shipped
+    (cba7774+028e150): mail-move now per-id fault-tolerant with {moved,failed} JSON; archive job skip-lists failed
+    ids in ~/.config/hotmail-mail-archive.skip (30d retry) so ghosts stop eating the 800/run cap; unit exits 0 on
+    handled per-id failures (only chunk-level errors fail). Verifie'
+review_kind: verify

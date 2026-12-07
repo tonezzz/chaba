@@ -232,6 +232,110 @@ class Case(unittest.TestCase):
         self.assertIn("nothing committed",
                       str(a.get("last_failure") or ""))
 
+    # ------------------------------------------- no-op justification
+    # merge-sweep-zero-commit-gate-v2: the 2026-12-05/06 'no delivered
+    # work — nothing committed' burns were mostly LEGIT no-ops (spec
+    # already satisfied, investigation found nothing to change) with
+    # no way to say so — retries exhausted and cards stranded. Gate
+    # (b) now accepts an explicit 'no-op: <reason>' comms declaration
+    # as the deliverable; zero-commit + no marker fails with a retry
+    # hint instead.
+
+    def test_noop_marker_verifies_empty_session(self):
+        # zero commits + 'no-op: <reason>' in card comms + clean exit
+        # -> verified and auto-closed; no retry burn.
+        card = self.write_card(comms=[
+            {"at": "2026-12-06 12:00", "from": "devin",
+             "text": "no-op: spec already satisfied on master — "
+                     "nothing to change"}])
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertIs(a.get("verified"), True)
+        self.assertEqual(a.get("status"), "done")
+        self.assertEqual(c.get("column"), "done")
+        self.assertTrue(any("no-op declared" in m.get("text", "")
+                            for m in c.get("comms") or []), c["comms"])
+
+    def test_noop_marker_scoped_to_latest_attempt(self):
+        # a PREVIOUS attempt's marker can't excuse the current empty
+        # run — the comms scan stops at the newest 'started
+        # devin-task-' line (the same attempt boundary task_id_for
+        # resolves sessions by).
+        card = self.write_card(comms=[
+            {"at": "2026-12-05 13:00", "from": "devin",
+             "text": "no-op: first attempt found nothing to do"},
+            {"at": "2026-12-06 12:00", "from": "chaba",
+             "text": f"started devin-task-{TID} on {ms.HOST} "
+                     "(dispatch)"},
+            {"at": "2026-12-06 12:30", "from": "chaba",
+             "text": f"finished (ok): exit=0 — devin-dispatch logs {TID}"}])
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertIs(a.get("verified"), False)
+        self.assertEqual(a.get("status"), "queued")
+        self.assertTrue((a.get("sweep") or {}).get("zero_commit"), a)
+
+    def test_noop_marker_must_open_line(self):
+        # 'no-op:' quoted mid-sentence is not a declaration — the
+        # gate's own retry hint uses exactly that shape and must
+        # never self-match on the next pass.
+        card = self.write_card(comms=[
+            {"at": "2026-12-06 12:00", "from": "chaba",
+             "text": "merge-sweep: verified gate failed — no delivered "
+                     "work; retry hint: post 'no-op: <reason>' to card "
+                     "comms when the session produced nothing"}])
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        a = self.read_card()["action"]
+        self.assertIs(a.get("verified"), False)
+        self.assertEqual(a.get("status"), "queued")
+
+    def test_noop_marker_does_not_excuse_failed_unit(self):
+        # the marker satisfies gate (b) only — a nonzero exit still
+        # holds the card for a human, never verifies on the excuse.
+        (self.task_dir / "exit_code").write_text("1\n")
+        card = self.write_card(comms=[
+            {"at": "2026-12-06 12:00", "from": "devin",
+             "text": "no-op: nothing to change"}])
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertNotEqual(a.get("verified"), True)
+        self.assertTrue((a.get("sweep") or {}).get("verify_hold"), a)
+        self.assertNotEqual(a.get("status"), "queued")
+
+    def test_zero_commit_retry_hint_names_noop_escape(self):
+        # the failure is not a silent strand: the card comms note AND
+        # action.last_failure (RETRY_RAILS' prior-failure slot for the
+        # next session) both carry the escape hatch.
+        card = self.write_card()
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertIs(a.get("verified"), False)
+        self.assertEqual(a.get("status"), "queued")
+        self.assertIn("no-op", str(a.get("last_failure") or ""))
+        self.assertTrue(any("no-op" in m.get("text", "")
+                            for m in c.get("comms") or []), c["comms"])
+
+    def test_noop_reason_marker_shapes(self):
+        # the declaration grammar: 'no-op: <reason>' (any case, common
+        # markdown prefixes) with a non-empty reason; bare 'no-op:' and
+        # mid-line mentions don't count.
+        self.assertEqual(ms.noop_reason({"comms": [
+            {"text": "no-op: already fixed upstream"}]}),
+            "already fixed upstream")
+        self.assertEqual(ms.noop_reason({"comms": [
+            {"text": "- NO-OP:  kk-mac offline, blocked"}]}),
+            "kk-mac offline, blocked")
+        self.assertEqual(ms.noop_reason({"comms": [
+            {"text": "no-op:"}]}), "")
+        self.assertEqual(ms.noop_reason({"comms": [
+            {"text": "note: see no-op: x"}]}), "")
+        self.assertEqual(ms.noop_reason({"comms": []}), "")
+        self.assertEqual(ms.noop_reason({}), "")
+
     def test_terminal_column_preserves_action_state(self):
         # KNB-0893: a card already in done is terminal — the sweep must
         # not rewrite its workflow fields even when action.status
@@ -991,6 +1095,46 @@ class Case(unittest.TestCase):
                     {"at": "2026-01-02 00:00", "from": "nowhere",
                      "text": "started devin-task-20990102-000000-new-attempt "
                              "on nowhere"}]}
+        self.assertEqual(ms.task_id_for(card, "nowhere"),
+                         "20990102-000000-new-attempt")
+
+    def test_task_id_extends_comms_truncated_tid(self):
+        # finish/sweep comms are text-capped — the newest devin-task
+        # mention can be a strict prefix of the same run's full id on
+        # its 'started' line (OPS-1898: sweep probed '...nesttoo' while
+        # '...nesttools-parit' sat merged on master)
+        card = {"id": "trunc-card", "column": "review",
+                "action": {"type": "dispatch", "status": "done",
+                           "runner": "nowhere"},
+                "comms": [
+                    {"at": "2026-01-01 00:00", "from": "nowhere",
+                     "text": "started devin-task-25691206-191622-"
+                             "source-reports-nesttools-parit on nowhere"},
+                    {"at": "2026-01-01 00:10", "from": "nowhere",
+                     "text": "finished (ok): exit=0 t/transcript.json | "
+                             "devin-task-25691206-191622-source-reports-"
+                             "nesttoo"}]}
+        self.assertEqual(
+            ms.task_id_for(card, "nowhere"),
+            "25691206-191622-source-reports-nesttools-parit")
+
+    def test_task_id_truncated_tid_does_not_cross_attempts(self):
+        # a truncated newest mention must extend only within its own
+        # run — an older attempt's id differs at the timestamp and can
+        # never prefix-match
+        card = {"id": "trunc-card2", "column": "review",
+                "action": {"type": "dispatch", "status": "done",
+                           "runner": "nowhere"},
+                "comms": [
+                    {"at": "2026-01-01 00:00", "from": "nowhere",
+                     "text": "started devin-task-20990101-000000-"
+                             "old-attempt-long-slug on nowhere"},
+                    {"at": "2026-01-02 00:00", "from": "nowhere",
+                     "text": "started devin-task-20990102-000000-"
+                             "new-attempt on nowhere"},
+                    {"at": "2026-01-02 00:10", "from": "nowhere",
+                     "text": "finished (ok): exit=0 | devin-task-"
+                             "20990102-000000-new-att"}]}
         self.assertEqual(ms.task_id_for(card, "nowhere"),
                          "20990102-000000-new-attempt")
 

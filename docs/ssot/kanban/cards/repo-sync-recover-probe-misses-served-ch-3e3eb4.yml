@@ -1,0 +1,50 @@
+id: repo-sync-recover-probe-misses-served-ch-3e3eb4
+title: repo-sync-recover probe misses served checkout — kanban-commit diverged 93/8 for hours
+column: doing
+updated: 2026-12-07 15:33
+priority: high
+action:
+  type: dispatch
+  executor: devin
+  prompt: Extend repo-sync-recover.yml probe to cover non-exec chaba checkouts (served/readonly/job roles), or at
+    minimum idc03's served writer ~/CascadeProjects/chaba-tony-dell.
+  status: running
+  runner: con01
+  repo: chaba
+  attempts: 1
+ref: OPS-2051
+comms:
+- at: 2026-12-07 15:26
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 15:26
+  from: devin
+  text: 'Diagnosis (2026-12-07 ~15:20 +07): idc03 served writer ~/CascadeProjects/chaba-tony-dell sat diverged ahead
+    93 / behind 8 vs origin/master. git-safe-pull refused (''pull needs manual resolution'') so kanban-commit.service
+    failed every ~15min tick — card writes accumulated locally unpushed while board-api GETs kept serving local
+    files (looked healthy). Path overlap check showed ZERO shared files between the 93 local and 8 remote changes
+    -> manual ''git pull --rebase --autostash'' replayed clean, push'
+- at: 2026-12-07 15:26
+  from: devin
+  text: queued for processing
+- at: 2026-12-07 15:26
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.76 > 1.5)'
+- at: 2026-12-07 15:27
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.29 > 0.7)'
+- at: 2026-12-07 15:28
+  from: con01
+  text: claimed
+- at: 2026-12-07 15:33
+  from: chaba
+  text: started devin-task-20261207-153153-repo-sync-recover-probe-misses on con01 (dispatch executor=devin)
+- at: 2026-12-07 15:33
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc03 writer-host jobs intentionally exec from ~/CascadeProjects/chaba-tony-dell;
+    idc03 writer-host jobs intentionally exec from ~/CascadeProjects/chaba-tony-dell; [con01-runner-pilot-smoke-2]
+    primer injected 8 lesson(s): [chaba-exec-checkout-i; [con01-runner-pilot-smoke-2] primer injected 8 lesson(s):
+    [con01-runner-pilot-sm; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0; [job-auto-health-tony-dell]
+    [job-health-sweep] NEW failure on'
+claim:
+  since: 2026-12-07 15:28

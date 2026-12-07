@@ -1,0 +1,150 @@
+# deploy-devin-mcp-config.yml — converge ~/.config/devin/mcp_config.json
+# onto the ssot.mcp.yml declarations via scripts/generate-mcp-config.py.
+#
+# Pipeline per agent-lane host (controller-side, serial):
+#   1. slurp live mcp_config.json off the host
+#   2. scripts/ops/mcp-config-merge.py generates desired state for the
+#      host, overlays live values onto <PRIVATE_...> placeholder
+#      positions only (secrets never enter git), preserves live-only
+#      servers verbatim (never deletes — same rule as
+#      deploy-mcp-scripts.yml), and emits a JSON verdict
+#   3. DRIFT-AUDIT verdict line for converge-check.py / config-drift
+#   4. apply gate: -e mcp_config_apply=true backs up to
+#      ~/.config/devin/mcp-backups/ then installs the merged file.
+#      Default (and --check --diff) is audit-only: nothing is written.
+#
+# rc=2 from the merge script = unresolved placeholders (a declared
+# secret-bearing server has no live value to preserve) — apply is
+# skipped for that host; seed the secret in the live file first.
+#
+# Usage (from ansible/ on the controller — tony-dell):
+#   ansible-playbook playbooks/deploy-devin-mcp-config.yml --check --diff
+#   ansible-playbook playbooks/deploy-devin-mcp-config.yml -e mcp_config_apply=true
+# converge-check runs it per host via scripts/ops/converge-check.py.
+
+- name: Converge devin mcp_config.json onto ssot.mcp.yml
+  hosts: tony-omen,tony-dell
+  gather_facts: true
+  become: false
+  serial: 1
+  any_errors_fatal: false
+
+  vars:
+    mcp_config_gen_host: "{{ {'tony-omen': 'tony_omen', 'tony-dell': 'tony_dell'}[inventory_hostname] }}"
+    mcp_config_repo: "{{ playbook_dir }}/../.."
+    mcp_config_merge: "{{ playbook_dir }}/../../scripts/ops/mcp-config-merge.py"
+    mcp_config_live_tmp: "/tmp/mcp-config-live-{{ inventory_hostname }}.json"
+    mcp_config_merged_tmp: "/tmp/mcp-config-merged-{{ inventory_hostname }}.json"
+    mcp_config_dest: "{{ ansible_facts.user_dir }}/.config/devin/mcp_config.json"
+    mcp_config_backup_dir: "{{ ansible_facts.user_dir }}/.config/devin/mcp-backups"
+
+  tasks:
+    - name: Stat live mcp_config.json
+      ansible.builtin.stat:
+        path: "{{ mcp_config_dest }}"
+      register: mcp_cfg_stat
+
+    - name: Slurp live mcp_config.json
+      ansible.builtin.slurp:
+        src: "{{ mcp_config_dest }}"
+      register: mcp_cfg_live
+      when: mcp_cfg_stat.stat.exists
+
+    # Staged via command+env (not copy) so --diff never echoes live secret
+    # values into ansible output / converge-check journals.
+    - name: Stage live snapshot on controller
+      ansible.builtin.command: >-
+        /usr/bin/python3 -c 'import os,base64,sys;
+        open(sys.argv[1],"wb").write(base64.b64decode(os.environ["MCP_LIVE_B64"]))'
+        {{ mcp_config_live_tmp }}
+      environment:
+        MCP_LIVE_B64: "{{ mcp_cfg_live.content if mcp_cfg_stat.stat.exists else ('eyJtY3BTZXJ2ZXJzIjoge319' ) }}"
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      changed_when: false
+
+    - name: Generate desired state + merge live secrets
+      ansible.builtin.script:
+        cmd: >-
+          {{ mcp_config_merge }}
+          --host {{ mcp_config_gen_host }}
+          --repo {{ mcp_config_repo }}
+          --live {{ mcp_config_live_tmp }}
+          --out {{ mcp_config_merged_tmp }}
+      register: mcp_cfg_merge
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      failed_when: false
+      changed_when: false
+
+    - name: Parse merge verdict
+      ansible.builtin.set_fact:
+        mcp_cfg_verdict: "{{ (mcp_cfg_merge.stdout | from_json) if (mcp_cfg_merge.stdout | trim) else {} }}"
+      failed_when: false
+
+    - name: Emit drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=deploy-devin-mcp-config.yml
+          host={{ inventory_hostname }}
+          drift={{ 'yes' if (mcp_cfg_verdict.in_sync | default(true) | bool) == false else 'no' }}
+          detail={{
+            (mcp_cfg_verdict.drift | default({}) | to_json ~
+             ' new=' ~ (mcp_cfg_verdict.new_servers | default([]) | join(',')) ~
+             ' extras=' ~ (mcp_cfg_verdict.extras_in_live | default([]) | join(',')) ~
+             ' unresolved=' ~ (mcp_cfg_verdict.unresolved_placeholders | default([]) | join(',')))
+            if (mcp_cfg_verdict.drift | default({}) | length) > 0
+               or (mcp_cfg_verdict.new_servers | default([]) | length) > 0
+               or (mcp_cfg_verdict.unresolved_placeholders | default([]) | length) > 0
+            else 'in sync'
+          }}
+
+    - name: Show merge verdict detail
+      ansible.builtin.debug:
+        var: mcp_cfg_merge.stdout
+      when: (mcp_cfg_verdict.drift | default({}) | length) > 0
+
+    - name: Warn on unresolved secret placeholders
+      ansible.builtin.debug:
+        msg: >-
+          mcp_config converge BLOCKED for {{ inventory_hostname }}:
+          unresolved placeholders
+          {{ mcp_cfg_verdict.unresolved_placeholders | default([]) | join(', ') }}.
+          Seed the real value in the live mcp_config.json first —
+          placeholders must never be written.
+      when: (mcp_cfg_verdict.unresolved_placeholders | default([]) | length) > 0
+
+    - name: Ensure mcp-backups dir exists
+      ansible.builtin.file:
+        path: "{{ mcp_config_backup_dir }}"
+        state: directory
+        mode: "0700"
+      when:
+        - (mcp_config_apply | default(false) | bool)
+        - not ansible_check_mode
+        - mcp_cfg_stat.stat.exists
+
+    - name: Backup live mcp_config.json
+      ansible.builtin.copy:
+        src: "{{ mcp_config_dest }}"
+        dest: "{{ mcp_config_backup_dir }}/mcp_config.json.{{ ansible_date_time.iso8601_basic }}"
+        remote_src: true
+        mode: "0600"
+      when:
+        - (mcp_config_apply | default(false) | bool)
+        - not ansible_check_mode
+        - mcp_cfg_stat.stat.exists
+
+    - name: Install merged mcp_config.json
+      ansible.builtin.copy:
+        src: "{{ mcp_config_merged_tmp }}"
+        dest: "{{ mcp_config_dest }}"
+        mode: "0600"
+      when:
+        - (mcp_config_apply | default(false) | bool)
+        - not ansible_check_mode
+        - mcp_cfg_merge.rc | default(1) == 0
+        - (mcp_cfg_verdict.in_sync | default(true) | bool) == false
+        - (mcp_cfg_verdict.unresolved_placeholders | default([]) | length) == 0

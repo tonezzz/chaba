@@ -5,3 +5,4 @@ Description=Hourly WP news digest (:20) (job:wp-news-digest, rendered from ssot.
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-digest.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job wp-news-digest --host idc03 --unit %n

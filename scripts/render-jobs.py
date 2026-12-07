@@ -82,6 +82,15 @@ def validate(man):
                 )
         if j.get("dispatch") == "systemd" and "on_calendar" not in j and "every" not in j:
             errs.append(f"{jid}: systemd jobs need on_calendar: or every:")
+        sli, slb = j.get("start_limit_interval"), j.get("start_limit_burst")
+        if (sli is None) != (slb is None):
+            errs.append(f"{jid}: start_limit_interval and start_limit_burst must be set together")
+        if sli is not None:
+            try:
+                dur_s(sli)
+                int(slb)
+            except (ValueError, TypeError):
+                errs.append(f"{jid}: bad start_limit values {sli!r}/{slb!r}")
     return errs
 
 
@@ -98,6 +107,13 @@ def render_service(j, man):
     ]
     if j.get("on_failure"):
         lines.append(f"OnFailure={esc(j['on_failure'])}")
+    # start_limit_interval/start_limit_burst -> StartLimitIntervalSec/
+    # StartLimitBurst in [Unit]: rate-limits ALL start attempts (timer AND
+    # manual `systemctl start`), so a flapping trigger can't crash-loop or
+    # self-extend a oneshot sweep (2026-12-06 embed-probe reindex DoS).
+    if j.get("start_limit_interval") is not None:
+        lines.append(f"StartLimitIntervalSec={systemd_dur(j['start_limit_interval'])}")
+        lines.append(f"StartLimitBurst={int(j['start_limit_burst'])}")
     # condition_path: string or list — unit is skipped (not failed) when
     # absent; for jobs whose ExecStart lands via a not-yet-merged branch.
     cp = j.get("condition_path")
@@ -137,6 +153,16 @@ def render_service(j, man):
     # Later ExecStart lines run only if the previous ones succeeded —
     # chain steps in dependency order.
     lines += [f"ExecStart={esc(e)}" for e in job_execs(j)]
+    # job-run emit (job-run-metadata-unified-sink): opt-in per job —
+    # emit_run: true wires the ExecStopPost envelope (rc, duration, unit
+    # result -> job-runs.jsonl + MDDB job-runs); emit_metrics: [...] also
+    # lifts named keys from the job's emit_metrics_from/latest.json.
+    # '-' prefix: emit is best-effort and can never fail the job.
+    if j.get("emit_run") or j.get("emit_metrics"):
+        repo = man["config"]["repo"].get(j.get("host"), "%h/CascadeProjects/chaba")
+        emit = (f"{repo}/scripts/ops/job-emit.py --job {j['id']} "
+                f"--host {j.get('host')} --unit %n")
+        lines.append(f"ExecStopPost=-/usr/bin/python3 {esc(emit)}")
     cwd = j.get("cwd")
     if cwd:
         lines.append(f"WorkingDirectory={cwd}")
@@ -354,6 +380,11 @@ def main():
         if bad:
             print(f"ERR unknown job ids: {', '.join(bad)}")
             return 2
+
+    if args.install and not args.host:
+        ap.error("--install requires --host <key> — a bare install renders "
+                 "every host's units into the local systemd dir and foreign "
+                 "timers fire (OPS-1938). Use --host <key> --install.")
 
     hosts = [args.host] if args.host else list(man["config"]["repo"])
     rc = 0

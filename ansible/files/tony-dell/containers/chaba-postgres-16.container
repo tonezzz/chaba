@@ -1,0 +1,25 @@
+[Unit]
+Description=chaba-postgres-16 (pgvector pg16) — restored to live truth 2026-11-27
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/pgvector/pgvector:pg16
+ContainerName=chaba-postgres-16
+Volume=/home/tony/.config/containers/postgres/data:/var/lib/postgresql/data
+Environment=PGDATA=/var/lib/postgresql/data
+Network=pasta
+PublishPort=127.0.0.1:5432:5432
+PublishPort=100.68.142.13:5432:5432
+HealthCmd=pg_isready -U chaba -d chaba
+HealthInterval=30s
+HealthTimeout=10s
+HealthRetries=3
+
+[Service]
+MemoryLimit=4G
+CPUShares=1024
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,301 @@
+id: nesttools-phase2-thin-adapter
+title: NestTools phase 2 — thin-adapter rewrite of ada_mcp.py (ada-ocb bridge)
+column: done
+updated: 2026-12-06 17:45
+brief: 'Phase 2 of tool federation: replace ada_mcp.py''s reimplemented board/mddb/wiki logic with calls to the
+  services that own them (board-api doors, mddb routes). The 26 ada-ocb surfaces keep their names but become proxies.'
+priority: high
+tags:
+- nesttools
+- ada-ocb
+- board-api
+spec: 'Design: docs/kb/agent-tool-federation.md §Migration order phase 2. Registry: docs/ssot/infrastructure/ssot.tools.yml.
+  Prior phase-1 card: agent-tool-registry-federation-ee0089 (done).
+
+
+  Context: ada-ocb lane = opencode.json -> opencode/ada_mcp.py FastMCP ''ada-control'' stdio bridge (26 tools) in
+  the ada-voice repo. Today the bridge REIMPLEMENTS board/mddb/wiki logic (card ranking, plan/preflight gates, SSOT
+  fetches) instead of proxying the owning services — drift risk, duplicated policy.
+
+
+  Scope:
+
+  1. Inventory the 26 ada_mcp tools; classify each as (a) proxyable to board-api/mddb/ha/wp service endpoints, (b)
+  legitimately local (must stay in bridge), (c) dead/duplicate of an ada-voice tools.d row.
+
+  2. Rewrite class-(a) tools as thin HTTP clients of the service doors — board-api for cards/lessons/reports/inbox/jobs
+  (POST /card /comment /action /lesson /report /inbox on https://idc03.taila0626a.ts.net:10000), mddb routes for
+  memory/wiki, ha_client for HA. Agents never hold WP/mddb creds — same rule as board-api write door (docs/kb/board-api-write-door.md).
+
+  3. Keep the exposed tool names + arg shapes stable (opencode.json and any callers depend on them); policy/confirmed
+  gates stay enforced server-side at the doors.
+
+  4. Include the MCP race fix on ephemeral session dirs noted in the design doc.
+
+  5. Update ssot.tools.yml rows for board.*/memory.*/wiki.*/media.adobe_stock_qc dupes — after the rewrite there
+  should be ONE implementation per capability; mark resolved dupes.
+
+
+  Done when: ada_mcp.py contains no reimplemented board/mddb/wiki business logic (grep-verifiable: no direct card-YAML
+  parsing, no WP calls, no mddb collection writes outside service routes), all 26 surfaces still listed via mcp_list_tools,
+  and a smoke pass of the read tools + one confirmed-gated write through the bridge succeeds.'
+ref: OPS-1890
+comms:
+- at: 2026-12-06 15:34
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 15:34
+  from: chaba
+  text: classified as devin (fallback conf 0.07)
+- at: 2026-12-06 15:34
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 15:35
+  from: con01
+  text: claimed
+- at: 2026-12-06 15:37
+  from: chaba
+  text: started devin-task-20261206-153658-design-docs-kb-agent-tool-fede on con01 (dispatch)
+- at: 2026-12-06 15:37
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-capability-verb-wiring] primer injected 8 lesson(s): [board-api-wiki-read-s;
+    runbook docs/kb/agent-tool-federation.md: Agent tool federation — canonical regi; runbook docs/kb/board-api-write-door.md:
+    board-api — the unified write door — **; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0;
+    [jobs-render-drift-gate-wiring] primer injected 8 lesson(s): [ansible-ssot-parit; [lesson-audit-scheduled] DONE
+    (dispatch branch, unpushed): le'
+- at: 2026-12-06 15:58
+  from: devin
+  text: 'phase-2 thin adapter DONE (dispatch 20261206-153658). Board views moved server-side: new scripts/board/board_views.py
+    behind read-only board-api GET /board/* (resolve/next/pick/attention/sweep/context/plan/handoff/start-check/dispatch-check/preflight/envelope-draft).
+    Staged drop-in integrations/ada-voice/opencode/ada_mcp.py — 3786->2621 lines, all 30 surfaces stable (card said
+    26; envelope_draft/stage were unregistered — registry corrected). Verified: board-api selftest ok, all 12 doors
+    live-tes'
+- at: 2026-12-06 16:00
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-153658-design-docs-kb-agent-tool-fede no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 16:00
+  from: chaba
+  text: 'merge-sweep: dispatch/20261206-153658-design-docs-kb-agent-tool-fede conflicts with origin/master: docs/ssot/infrastructure/ssot.tools.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-06 16:00
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261206-153658-design-docs-kb-agent-tool-fede:
+    1 commit(s) conflict with origin/master '
+- at: 2026-12-06 16:11
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261206-153658-design-docs-kb-agent-tool-fede/transcript.json
+    | devin-task-2'
+- at: 2026-12-06 16:11
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 16:11
+  from: chaba
+  text: banked 409 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 16:11
+  from: chaba
+  text: pushed dispatch/20261206-153658-design-docs-kb-agent-tool-fede to origin
+- at: 2026-12-06 16:11
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-06 16:11
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 16:19
+  from: chaba
+  text: 'merge-sweep: dispatch/20261206-153658-design-docs-kb-agent-tool-fede conflicts with origin/master: docs/ssot/infrastructure/ssot.tools.yml,
+    scripts/board/board-api.py — merge aborted, card stays for human resolution'
+- at: 2026-12-06 16:19
+  from: chaba
+  text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/20261206-153658-design-docs-kb-agent-tool-fede:
+    1 commit(s) conflict with origin/master '
+- at: 2026-12-06 16:37
+  from: devin
+  text: 'merge-conflict-2 resolved manually (devin, tony-macbook): merged origin/master into dispatch/20261206-153658-design-docs-kb-agent-tool-fede
+    -> 4d88236c50c pushed. ssot.tools.yml kept fleet-refresh data + ada_mcp 30-tool count, coverage corrected to
+    actual 120 rows; board-api.py keeps both board_views + verify_contract imports. Branch is now conflict-free
+    for merge-sweep. Note: earlier test-gate timeout (240s suite) may still hold the merge — flag if it recurs.'
+- at: 2026-12-06 16:37
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-06 16:37
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-06 16:37
+  from: tony
+  text: 'answered merge-conflict-2: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-06 16:37
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-06 16:45
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-06 16:46
+  from: con01
+  text: claimed
+- at: 2026-12-06 16:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nesttools-phase2-thin-adapter] primer injected 8 lesson(s): [ada-capability-ver;
+    [ada-capability-verb-wiring] primer injected 8 lesson(s): [board-api-wiki-read-s; runbook docs/kb/board-api-write-door.md:
+    board-api — the unified write door — **; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0;
+    [jobs-render-drift-gate-wiring] primer injected 8 lesson(s): [ansible-ssot-parit; [lesson-audit-scheduled] DONE
+    (dispatch branch, unpushed): le'
+- at: 2026-12-06 16:59
+  from: devin
+  text: 'attempt-2 land DONE (dispatch 20261206-164737). Merged completed attempt-1 branch dispatch/20261206-153658
+    onto current master — clean merge, all 7 phase-2 files byte-identical to verified state (board_views.py + GET
+    /board/* doors, thin ada_mcp.py drop-in 3786->2621/30 surfaces, ssot.tools.yml dupes resolved, card-pick is_manual_action).
+    Re-verified on merged tree: board-api --selftest ok; all /board/* doors live on local instance; bridge smoke
+    mcp<2 venv -> mcp_list_tools 30/30, read tools ok,'
+- at: 2026-12-06 17:33
+  from: con01
+  text: 'finished (ok): exit=0 ice: No such file or directory | devin-task-20261206-164737-design-docs-kb-agent-tool-fede.service:
+    Failed to ope'
+- at: 2026-12-06 17:33
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 17:33
+  from: chaba
+  text: banked 1461 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 17:33
+  from: chaba
+  text: pushed dispatch/20261206-164737-design-docs-kb-agent-tool-fede to origin
+- at: 2026-12-06 17:33
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_runner_tooling_contract.py::ToolingPinTest::test_pin_hashes_match_sources'
+- at: 2026-12-06 17:33
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 17:34
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; attempt limit reached, needs a human (column -> backlog)'
+- at: 2026-12-06 17:35
+  from: devin
+  text: retry requested
+- at: 2026-12-06 17:36
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.97 > 0.7)'
+- at: 2026-12-06 17:36
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.80 > 1.5)'
+- at: 2026-12-06 17:37
+  from: mn01
+  text: claimed
+- at: 2026-12-06 17:39
+  from: chaba
+  text: started devin-task-20261206-173802-design-docs-kb-agent-tool-fede on mn01 (dispatch)
+- at: 2026-12-06 17:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nesttools-phase2-thin-adapter] primer injected 8 lesson(s): [ada-capability-ver;
+    [ada-capability-verb-wiring] primer injected 8 lesson(s): [board-api-wiki-read-s; [nesttools-write-door-bypass-audit]
+    primer injected 8 lesson(s): runbook docs/kb; runbook docs/kb/board-api-write-door.md: board-api — the unified
+    write door — **; [nesttools-parity-bench] primer injected 8 lesson(s): "The render_job writer" is; [nesttools-phase2-thin-adapter]
+    primer injected 8 lesson(s): '
+- at: 2026-12-06 17:44
+  from: devin
+  text: 'attempt-3 land DONE (dispatch 20261206-173802, mn01). Root cause of prior failure: sweep judged the NEW
+    empty dispatch branch while the completed attempt-2 branch dispatch/20261206-164737 (tip 1875239f799) was still
+    on origin unmerged; the test-gate blocker (test_pin_hashes_match_sources) was fixed upstream by ad176fbffe5.
+    This run: ff to master 328926bdf35, merged 1875239f799 clean (46ce9655e92) — all 7 phase-2 files byte-identical
+    to verified state. Re-verified on merged tree: runner-tooling c'
+- at: 2026-12-06 17:45
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261206-173802-design-docs-kb-agent-tool-fede/transcript.json
+    | devin-task-20261206-'
+- at: 2026-12-06 17:45
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-06 17:45
+  from: chaba
+  text: banked 17 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 17:45
+  from: chaba
+  text: pushed dispatch/20261206-173802-design-docs-kb-agent-tool-fede to origin
+- at: 2026-12-06 17:45
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-06 17:45
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-06 17:45
+  from: chaba
+  text: 'merge-sweep: merged 5bacaf36 (dispatch/20261206-173802-design-docs-kb-agent-tool-fede from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261206-173802-design-docs-kb-agent-tool-fede.md)
+    — auto-closed'
+- at: 2026-12-06 17:45
+  from: local
+  text: 'pub milestone: card verified: nesttools-phase2-thin-adapter on idc03 — merged 5bacaf36 (dispatch/20261206-173802-design-docs-kb-agent-tool-fede
+    from mn01) -> origin/master — verified — auto-c — merged 5bacaf36 (dispatch/20261206-173802-design-docs-kb-agent-tool-fede
+    from mn01) -> origin/master — verified — auto-closed [evt-d3ae327e18117230]'
+- at: 2026-12-06 17:45
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-173802-design-docs-kb-agent-tool-fede,
+    branch dispatch/20261206-173802-design-docs-kb-agent-tool-fede on mn01'
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 16:00
+    conflict_sig: 8258b6b48242|docs/ssot/infrastructure/ssot.tools.yml, scripts/board/board-api.py
+    zero_commit: 2026-12-06 17:34
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: mn01
+  result: 'exit=0 /share/devin-dispatch/tasks/20261206-173802-design-docs-kb-agent-tool-fede/transcript.json | devin-task-20261206-173802-design-docs-kb-agent-tool-fede.service:
+    Consumed 48.053s CPU time over 6min 18.412s wall clock time, 762.1M memory peak.'
+  verified: true
+claim:
+  since: 2026-12-06 17:37
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261206-153658-design-docs-kb-agent-tool-fede: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.tools.yml. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261206-153658-design-docs-kb-agent-tool-fede
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-06 16:00
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-06 queue
+- id: merge-conflict-2
+  ask: 'merge-sweep can''t land dispatch/20261206-153658-design-docs-kb-agent-tool-fede: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.tools.yml, scripts/board/board-api.py.
+    Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261206-153658-design-docs-kb-agent-tool-fede by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-12-06 16:19
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-06 queue
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 17:45
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261206-173802-design-docs-kb-agent-tool-fede.md

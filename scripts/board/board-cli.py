@@ -19,11 +19,15 @@ Usage:
 
 Transport: BOARD_API env (default http://127.0.0.1:8787) or --ssh HOST
 which pipes the same HTTP call through `ssh HOST curl` (board-api binds
-localhost on idc03). When the implicit loopback default refuses a
-connection, the call falls back once to the tailnet endpoint
-https://idc03.taila0626a.ts.net:10000 — board-api only listens on
-idc03 loopback, so bare board-cli fails on every other host. An
-explicit BOARD_API/--api is used as-is with no fallback.
+localhost on idc03). The implicit loopback default is only a hint —
+board-api only listens on idc03 loopback, so bare board-cli fails on
+every other host, and a stale shadow on :8787 (a stray board-api.py
+spawn serving an old checkout) answers with real HTTP errors that are
+indistinguishable from genuine 4xx at the client. ANY failure against
+the loopback default — connect error or HTTPError — retries once
+against the tailnet endpoint https://idc03.taila0626a.ts.net:10000,
+the canonical door, before raising. A non-loopback BOARD_API/--api is
+used as-is with no fallback.
 """
 from __future__ import annotations
 
@@ -74,8 +78,15 @@ def call(method: str, path: str, payload: dict | None,
         return json.loads(r.stdout or "{}")
     try:
         return _http(method, path, body, API)
-    except urllib.error.HTTPError:
-        raise
+    except urllib.error.HTTPError as exc:
+        if API != LOOPBACK_API:
+            raise
+        # A stale loopback shadow returns a real HTTPError that is
+        # indistinguishable from a genuine 4xx — retry once on the
+        # canonical tailnet door before surfacing it (OPS-2054).
+        print(f"board-cli: {method} {path} -> HTTP {exc.code} via "
+              f"loopback; retrying tailnet", file=sys.stderr)
+        return _http(method, path, body, TAILNET_API)
     except Exception:
         if API != LOOPBACK_API:
             raise
@@ -133,7 +144,9 @@ def main() -> int:
     c.add_argument("--id", required=True)
     c.add_argument("--title", required=True)
     c.add_argument("--column", default="backlog")
-    c.add_argument("--priority", default="medium")
+    c.add_argument("--priority", default="medium",
+                   choices=["high", "medium", "low"],
+                   help="card priority — must match board-api PRIORITIES")
     c.add_argument("--brief", default="")
     c.add_argument("--spec", default="")
     c.add_argument("--program", default="")
@@ -175,13 +188,15 @@ def main() -> int:
 
     cs = sub.add_parser(
         "card-set",
-        help="edit routing fields (lane/executor/tags) on an existing "
-             "card via POST /card-set")
+        help="edit routing fields (lane/executor/model/tags) on an "
+             "existing card via POST /card-set")
     cs.add_argument("id")
     cs.add_argument("--lane", default=None,
                     help="new action.lane; '' clears it")
     cs.add_argument("--executor", default=None,
                     help="new action.executor; '' clears it")
+    cs.add_argument("--model", default=None,
+                    help="new action.model; '' clears it")
     cs.add_argument("--tags", default=None,
                     help="comma list — replaces card tags wholesale")
     cs.add_argument("--tag-add", default=None,
@@ -257,6 +272,8 @@ def main() -> int:
                 s["lane"] = args.lane
             if args.executor is not None:
                 s["executor"] = args.executor
+            if args.model is not None:
+                s["model"] = args.model
             if args.tags is not None:
                 s["tags"] = [t.strip() for t in args.tags.split(",")
                              if t.strip()]
@@ -269,8 +286,8 @@ def main() -> int:
                                if t.strip()]}
             if not s:
                 raise ValueError(
-                    "nothing to set — pass --lane/--executor/--tags/"
-                    "--tag-add/--tag-remove")
+                    "nothing to set — pass --lane/--executor/--model/"
+                    "--tags/--tag-add/--tag-remove")
             out = call("POST", "/card-set",
                        {"id": args.id, "from": args.frm,
                         "set": s, "reason": args.reason}, ssh)

@@ -54,6 +54,7 @@ SENDERS = {
     "citialerts.thailand@citi.com": "citi",
     "citibank@emailapps.apac.citi.com": "citi",
     "citibank@emailapps.globalcommon.citi.com": "citi",
+    "ylggoldwallet@ylgcorporation.co.th": "ylg",
 }
 
 

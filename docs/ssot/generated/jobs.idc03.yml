@@ -108,6 +108,10 @@ jobs:
   - id: auto-dispatch
     schedule: "every 15min"
     dispatch: "systemd"
+  - id: autostart-cron-audit
+    schedule: "*-*-* 09:30:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: backlog-spec-enrich
     schedule: "*-*-* 01,07,13,19:20:00"
     dispatch: "systemd"
@@ -145,6 +149,10 @@ jobs:
     persistent: true
   - id: chaba-education-report
     schedule: "*-*-* 07:50:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: chaba-fleet-status
+    schedule: "*-*-* 07:35:00"
     dispatch: "systemd"
     persistent: true
   - id: chaba-host-ready-check
@@ -187,6 +195,10 @@ jobs:
     schedule: "*:0/15"
     dispatch: "systemd"
     persistent: true
+  - id: chaba-repo-sync
+    schedule: "every 15m"
+    dispatch: "systemd"
+    persistent: true
   - id: chaba-report-watch
     schedule: "every 30min"
     dispatch: "systemd"
@@ -219,6 +231,10 @@ jobs:
     schedule: "*-*-* *:07/5:00"
     dispatch: "systemd"
     persistent: true
+  - id: deploy-window
+    schedule: "every 30min"
+    dispatch: "systemd"
+    persistent: true
   - id: device-telemetry-prune
     schedule: "*-*-* 04:20:00"
     dispatch: "systemd"
@@ -240,6 +256,14 @@ jobs:
   - id: embed-lane-news
     schedule: "every 1h"
     dispatch: "systemd"
+  - id: embed-upstream-watch
+    schedule: "every 15min"
+    dispatch: "systemd"
+    persistent: true
+  - id: findings-sync
+    schedule: "*-*-* 05:40:00"
+    dispatch: "systemd"
+    persistent: true
   - id: fleet-jobs-report
     schedule: "every 4h"
     dispatch: "systemd"
@@ -255,6 +279,17 @@ jobs:
     schedule: "*-*-* *:47:00"
     dispatch: "systemd"
     persistent: true
+  - id: gmail-mail-archive
+    schedule: "*-*-* 05:15:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: gmail-mail-watch
+    schedule: "every 15m"
+    dispatch: "systemd"
+  - id: hotmail-mail-archive
+    schedule: "*-*-* 04:45:00"
+    dispatch: "systemd"
+    persistent: true
   - id: hotmail-mail-watch
     schedule: "every 15m"
     dispatch: "systemd"
@@ -262,8 +297,16 @@ jobs:
     schedule: "every 1h"
     dispatch: "systemd"
     persistent: true
+  - id: jev-lane-probe
+    schedule: "hourly"
+    dispatch: "systemd"
+    persistent: true
   - id: job-health-sweep
     schedule: "*-*-* *:23:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: job-run-distill
+    schedule: "*-*-* 06:20:00 Asia/Bangkok"
     dispatch: "systemd"
     persistent: true
   - id: kanban-dispatch
@@ -287,24 +330,26 @@ jobs:
   - id: line-chat-timeline
     schedule: "every 5min"
     dispatch: "systemd"
-  - id: litellm-budget-watch
-    schedule: "every 1h"
+  - id: litellm-liveliness-guard
+    schedule: "every 5m"
     dispatch: "systemd"
-    persistent: true
-  - id: litellm-ledger
-    schedule: "*-*-* 07:10:00"
+  - id: litellm-liveliness-watchdog
+    schedule: "every 5min"
     dispatch: "systemd"
-    persistent: true
-  - id: litellm-restart
-    schedule: "Sun *-*-* 06:30:00 Asia/Bangkok"
-    dispatch: "systemd"
-    persistent: true
   - id: log-shipper
     schedule: "*-*-* *:35:00"
     dispatch: "systemd"
     persistent: true
   - id: log-shipper-severe
     schedule: "*-*-* *:42:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: mail-ci-cardify
+    schedule: "*-*-* 06:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: mail-finance-digest
+    schedule: "Mon *-*-* 07:30:00"
     dispatch: "systemd"
     persistent: true
   - id: mcp-fleet-report
@@ -314,12 +359,20 @@ jobs:
     schedule: "*-*-* 02:30:00"
     dispatch: "systemd"
     persistent: true
+  - id: mddb-backup-offload
+    schedule: "Sun *-*-* 10:00:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: mddb-memory-standard
     schedule: "*-*-* 0,6,12,18:37:00"
     dispatch: "systemd"
     persistent: true
   - id: mddb-ops-daily-restart
     schedule: "*-*-* 04:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: mddb-pre-upgrade-prune
+    schedule: "*-*-* 05:15:00"
     dispatch: "systemd"
     persistent: true
   - id: mddb-restart
@@ -334,6 +387,10 @@ jobs:
     schedule: "every 15m"
     dispatch: "systemd"
     persistent: true
+  - id: memory-recall-ablation
+    schedule: "Sun *-*-* 10:30:00"
+    dispatch: "systemd"
+    persistent: true
   - id: merge-sweep
     schedule: "every 15min"
     dispatch: "systemd"
@@ -341,6 +398,14 @@ jobs:
   - id: nest-queue-watch
     schedule: "every 15m"
     dispatch: "systemd"
+  - id: nest-worker-gc
+    schedule: "*-*-* 00,06,12,18:10:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
+  - id: nesttools-parity-scorecard
+    schedule: "Mon *-*-* 05:30:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: netdata-nodes-watch
     schedule: "every 15min"
     dispatch: "systemd"
@@ -385,6 +450,10 @@ jobs:
     schedule: "*-*-* 02:00:00"
     dispatch: "systemd"
     persistent: true
+  - id: podman-census-audit
+    schedule: "*-*-* 09:15:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: prune-old-docs
     schedule: "*-*-* 09:30:00"
     dispatch: "systemd"
@@ -393,8 +462,16 @@ jobs:
     schedule: "*-*-* 07,19:20:00"
     dispatch: "systemd"
     persistent: true
+  - id: quadlet-catalog-audit
+    schedule: "*-*-* 08:30:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: retry-storm-watch
     schedule: "every 10min"
+    dispatch: "systemd"
+    persistent: true
+  - id: review-sweep
+    schedule: "*-*-* 12:00:00"
     dispatch: "systemd"
     persistent: true
   - id: rika-hmi-watch
@@ -415,8 +492,16 @@ jobs:
     schedule: "*-*-* 03:00:00"
     dispatch: "systemd"
     persistent: true
+  - id: secrets-slot-audit
+    schedule: "*-*-* 08:45:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: served-checkout-watchdog
     schedule: "*-*-* *:11:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: socket-census-audit
+    schedule: "*-*-* 09:00:00 Asia/Bangkok"
     dispatch: "systemd"
     persistent: true
   - id: timer-catalog-audit
@@ -425,6 +510,10 @@ jobs:
     persistent: true
   - id: usage-feed-push
     schedule: "every 15m"
+    dispatch: "systemd"
+    persistent: true
+  - id: verify-closeout
+    schedule: "every 15min"
     dispatch: "systemd"
     persistent: true
   - id: voice-burn-ledger

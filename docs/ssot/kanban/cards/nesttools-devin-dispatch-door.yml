@@ -1,0 +1,43 @@
+id: nesttools-devin-dispatch-door
+title: 'NestTools: voice `devin` dispatch tool bypasses board-api — mddb ledger + spawn vs ada_opencode_dispatch''s
+  door path'
+column: backlog
+updated: 2026-12-06 16:49
+brief: 'SEC-1901 audit: two dispatch paths exist — ada_opencode_dispatch routes through board-api (door-enforced)
+  while dev.dispatch (voice `devin` tool) writes the mddb devin-handoff ledger and spawns sessions directly (lane-only).
+  Unify or document the split.'
+priority: medium
+tags:
+- nesttools
+- security
+- dispatch
+- devin
+- ada-voice
+- board-api
+spec: 'Finding from docs/reports/nesttools-write-door-audit-2026-12-06.md (card nesttools-write-door-bypass-audit,
+  SEC-1901).
+
+
+  EVIDENCE: ssot.tools.yml — dev.opencode_dispatch backend=board-api (catalog confirms); dev.dispatch backend=''devin-dispatch
+  ledger (mddb devin-handoff) + systemd units'', DEVIN_CONFIRMED_TOOLS lane gate only. The voice `devin` tool can
+  dispatch/followup/answer real Devin sessions writing job docs to mddb directly — no board-api validation, idempotency,
+  or job-transition gates.
+
+
+  This is the highest-consequence lane-only row: it spawns autonomous work. The approve-dispatch-loop (board request
+  option actions -> /respond -> do_action) is the door-native approval path; the voice tool predates/parallels it.
+
+
+  FIX DIRECTION: route dev.dispatch mutations through board-api — job docs via /job (JOB_TRANSITIONS + evidence
+  gates) and dispatch requests via card /action or /request; keep the mddb devin-handoff ledger as a read mirror
+  if needed. Alternatively document accepted-risk if the ledger+spawn is intentionally outside the board (justify:
+  voice dispatch is owner-confirmed and the runner re-validates).
+
+
+  DONE WHEN: voice-initiated dispatch either terminates at board-api or carries an accepted-risk note with the compensating
+  control named.'
+ref: SEC-1914
+comms:
+- at: 2026-12-06 16:49
+  from: devin
+  text: card captured via board-api

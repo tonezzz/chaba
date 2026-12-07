@@ -283,6 +283,8 @@ hosts:
       - {name: ada-nest-heartbeat-tony-dell.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:ada-nest-heartbeat-tony-dell. Ada Nest heartbeat \u2014 tony-dell (job:ada-nest-heartbeat-tony-dell, rendered from ssot.jobs.yml \u2014 do not edit)"}
       - {name: ada-ocb-bridge-sync.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: RETIRE — dead unit: ada-bridge checkout removed from tony-dell (ExecCondition skips every run since ~2026-11); bridge sync lives on idc02 only. Sync ada-control bridge checkout to origin/main (15 min)"}
       - {name: adobe-stock-reindex-sync.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:adobe-stock-reindex-sync. Adobe Stock index rebuild + idc02 workspace sync (job:adobe-stock-reindex-sync, rendered from ssot.jobs.yml \u2014 do not edi..."}
+      - {name: adobe-stock-lane-watcher.timer, type: timer, scope: user, note: "job:adobe-stock-lane-watcher \u2014 render-lane auto-land watcher, every 15m; migrated off user crontab 2026-12-06 (card legacy-cron-jobs-audit, AUD-1874)"}
+      - {name: adobe-stock-inbox-processor.timer, type: timer, scope: user, note: "job:adobe-stock-inbox-processor \u2014 picker inbox consumer, every 5m; migrated off user crontab 2026-12-06 (card legacy-cron-jobs-audit, AUD-1874)"}
       - {name: ansible-runner-tool-guard.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:ansible-runner-tool-guard. Ansible runner-tool drift guard (read-only fleet check) (job:ansible-runner-tool-guard, rendered from ssot.jobs.yml \u2014 do..."}
       - {name: bank-inspect.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:bank-inspect. Memory-inspect pages \u2014 per-lane bank snapshots into CMS (daily) (job:bank-inspect, rendered from ssot.jobs.yml \u2014 do not..."}
       - {name: board-statics-sync.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: job-rendered via ssot.jobs.yml (codified 2026-12-03, card adhoc-timer-fleet-codify). Pull rendered board statics from idc03 every 2 min (interim for OPS-0731)"}
@@ -443,6 +445,10 @@ hosts:
       - {name: gesture-relay.service, scope: user, note: "moved to idc02 (active+enabled there); not-found on dell"}
       - {name: chaba-jobs.timer, scope: user, note: "RETIRED fleet-wide by OPS-0790 (2026-10-29) — zero dispatch:dispatcher jobs remain"}
       - {name: takeout-nest-worker.service, scope: user, note: "transient systemd-run pack-worker loop — replaced by rendered job:takeout-nest-pack-worker (ssot.jobs.yml, card takeout-nest-future-import-hardening 2026-12-06); disable --now on install"}
+      # --- OPS-1930 litellm upstream leg (MEM-1879/OPS-1930/OPS-1931) ---
+      - {name: ollama-tailnet-fwd.socket, type: socket, scope: user, expected_state: active,
+         note: "tailnet 100.68.142.13:11446 -> 127.0.0.1:11434 via systemd-socket-proxyd; litellm tonydell-ollama leg after idc03->idc02 move (dell sshd refuses idc02 forwarding)"}
+      - {name: ollama-tailnet-fwd.service, type: service, scope: user, note: "socket-activated proxyd — stays disabled, activated per-connection"}
     allowed_running:
       - devin-task-*.service   # ephemeral dispatch session units
     known_failed:
@@ -985,7 +991,21 @@ hosts:
           OpenAI-compatible API verified on tailnet 100.75.102.88:11434/v1/models
           (200, 2026-11-30). Old omen-llamacpp provider targeted 127.0.0.1:8780,
           now open-jev/YOLO — llama.cpp/qwen3-coder lane retired; local LLM
-          management is via ollama.service and the omen-ollama health check."}
+          management is via ollama.service and the omen-ollama health check.
+          ollama.service.d drop-in ownership (2026-12-06, card
+          omen-ollama-embed-codify): 10-keepalive.conf (KEEP_ALIVE=-1 embed
+          pin) + 20-warm.conf (ExecStartPost warm bge-m3) + models-path.conf
+          (OLLAMA_MODELS=/data/ollama-models) are codified verbatim in
+          ansible/files/tony-omen/user-units/ollama.service.d/ and deployed
+          by playbooks/tony-omen-user-services.yml; warm script
+          ~/.local/bin/ollama-warm-bge.sh codified in
+          ansible/files/tony-omen/local-bin/ via tony-omen-base.yml;
+          60-chaba-ollama-tune.conf owned by ollama-tune.yml;
+          99-cpu-priority.conf owned by systemd-governance.yml.
+          OLLAMA_HOST=0.0.0.0:11434 is deliberate — ufw INPUT DROP scopes
+          it tailnet-only in practice (LAN 192.168.2.86/192.168.0.100
+          :11434 unreachable from tony-dell 2026-12-06; LiteLLM leg uses
+          tailnet IP). Do not tighten the bind."}
       - {name: open-jev.service, type: service, scope: user}
       - {name: open-jev-student.service, type: service, scope: user}
       - {name: playlived.service, type: service, scope: user}
@@ -1991,16 +2011,40 @@ hosts:
         expected_state: active
         critical: false
         note: "Ollama-shaped /api/embed racing proxy on 100.102.134.91:11436
-          (MEM-0805) — primaries: tony-omen + idc02 ollama (idc02 promoted
-          deferred->primary 2026-12-04 after deferred-only still flapped:
-          every slow call fanned out to ALL deferred legs and saturated
-          idc02's 2 slots -> 16s timeouts -> 504 during queue drains);
-          deferred tier (join after EMBED_POOL_DEFER_AFTER_MS=2500):
-          con01, kk-mac (via kkmac-admission-shim :11447 -> direct
-          tailnet bind). idc02 runs embed-only models with
-          MAX_LOADED_MODELS=2 + KEEP_ALIVE=-1 (~0.5-3s warm).
-          Local idc03 ollama stays OUT of the pool (~16-36s/embed on the
-          15GiB hot box). Timeout 16s (OPS-1521)."
+          (MEM-0805) — upstream membership is SSOT-rendered since
+          2026-12-06 (card embed-pool-control-plane): primaries tony-omen +
+          idc02, deferred con01; rendered by scripts/embed-pool-render.py
+          from docs/ssot/infrastructure/ssot.embed-pool.yml into
+          zzzzzz-embed-pool-ssot.conf via ansible/playbooks/
+          embed-pool-converge.yml (legacy hand drop-ins removed on apply).
+          kk-mac stays DECLARED but disabled in the SSOT (host offline —
+          was 127.0.0.1:11447 dead weight, 1878 consec fails). idc02
+          promoted deferred->primary 2026-12-04 after deferred-only still
+          flapped: every slow call fanned out to ALL deferred legs and
+          saturated idc02's 2 slots -> 16s timeouts -> 504 during queue
+          drains. Local idc03 ollama stays OUT of the pool (~16-36s/embed
+          on the 15GiB hot box). Timeout 16s (OPS-1521), defer 2500ms."
+      - name: llm-admission-shim.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: "Per-upstream load-gated proxy for local ollama LLM legs
+          (card llm-local-admission-shim, 2026-12-07) — one tailnet
+          listener per enabled upstream from
+          docs/ssot/infrastructure/ssot.llm-admission.yml:
+          100.102.134.91:11450 idc03-ollama (probe local), :11451
+          tony-dell-ollama (probe ssh:tony-dell), :11452 omen-ollama
+          (probe ssh:tony-omen). 503s fast with reason (load_high,
+          mem_low, disk_low, temp_*, upstream_unreachable,
+          too_many_resident_models, force_deny) so LiteLLM legs fall to
+          the next chain entry — same contract as kkmac-admission-shim
+          :11447. Built after the 2026-12-07 omen saturation (~67/12
+          cores, nothing shed load). Env + drop-in rendered by
+          scripts/llm-admission-render.py via ansible/playbooks/
+          llm-admission-converge.yml; GET /health on any listener =
+          per-upstream gate snapshot. NO LiteLLM leg points at it yet —
+          chain repointing is the follow-up rollout card."
       - name: mddb-panel.service
         type: service
         scope: user
@@ -2313,8 +2357,10 @@ hosts:
       - {name: chaba-pub-outbox-drain.service, type: oneshot, scope: user, note: "Oneshot drain tick for chaba-pub-outbox-drain.timer; exits 0 with failures recorded by board-api, nonzero only when board-api is unreachable"}
       - {name: ada-tg-relay-kk.service, type: service, scope: user}
       - {name: kk-ha.service, type: service, scope: user}
-      - {name: litellm.service, type: service, scope: user}
-      - {name: litellm-db.service, type: service, scope: user}
+      - {name: litellm.service, type: service, scope: user, expected_state: inactive,
+         note: "RETIRED to warm standby 2026-12-06 (MEM-1879): gateway moved to idc02 — idc03 memory overcommit OOM-killed the proxy. Quadlet+config kept intact as rollback (stacks/idc03/litellm/); consumer traffic reaches idc02 via litellm-fwd.socket. Rollback = disable litellm-fwd.socket + enable+start this stack. Codified ansible/playbooks/litellm-idc02-migration.yml (OPS-1931)."}
+      - {name: litellm-db.service, type: service, scope: user, expected_state: inactive,
+         note: "RETIRED with litellm.service 2026-12-06 (MEM-1879) — spend DB migrated to idc02 litellm-db (105,332 LiteLLM_SpendLogs rows verified). Postgres data volume litellm-pgdata kept on-host as rollback."}
       - {name: mn-ha-dev.service, type: service, scope: user, critical: true,
          expected_state: inactive,
          note: PARKED 2026-10-26 — moved to idc02 (capacity-move-michael-dev); masked+stopped 24h rollback window. Quadlet file kept. Unmask+start to restore.}
@@ -2330,8 +2376,9 @@ hosts:
       - {name: mddb-memory-standard.timer, type: timer, scope: user}
       - {name: mddb-restart.timer, type: timer, scope: user}
       - {name: runner-agent.timer, type: timer, scope: user}
-      - {name: litellm-ledger.timer, type: timer, scope: user, note: "daily 07:10 +07 — publishes ada-cms-pages/llm-gateway-spend-ledger from LiteLLM_SpendLogs (stacks/idc03/litellm; card litellm-ledger-timer-enable, enabled 2026-11-25)"}
-      - {name: litellm-budget-watch.timer, type: timer, scope: user, note: "hourly — LiteLLM VerificationToken near-cap warn/alert (job litellm-budget-watch in ssot.jobs.yml; card litellm-budget-watch-enable, enabled 2026-11-25)"}
+      - {name: litellm-ledger.timer, type: timer, scope: user, expected_state: inactive, note: "MOVED to idc02 2026-12-06 (MEM-1879) — job host changed in ssot.jobs.yml; unit disabled here, file kept as rendered leftover"}
+      - {name: litellm-restart.timer, type: timer, scope: user, expected_state: inactive, note: "MOVED to idc02 2026-12-06 (MEM-1879) — weekly glibc heap/swap hygiene restart now runs against the idc02 gateway; disabled here"}
+      - {name: litellm-budget-watch.timer, type: timer, scope: user, expected_state: inactive, note: "MOVED to idc02 2026-12-06 (MEM-1879) — reaches ada-line-relay via ada-relay-fwd.socket :8912; unit disabled here"}
       # 2026-11-12 audit: vcast headed-display service is intentional
       # (enabled + running); telemetry service verified posting OK.
       - {name: device-telemetry.timer, type: timer, scope: user}
@@ -2427,14 +2474,25 @@ hosts:
       - {name: wp-news-digest.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: job-rendered via ssot.jobs.yml (codified 2026-12-03, card adhoc-timer-fleet-codify). Hourly WP news digest (20m after wp-news-fetch)"}
       - {name: wp-news-fetch.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: job-rendered via ssot.jobs.yml (codified 2026-12-03, card adhoc-timer-fleet-codify). Hourly WP news fetch"}
       - {name: wp-news-situation.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:wp-news-situation. News situation sweep + situations index refresh (job:wp-news-situation, rendered from ssot.jobs.yml \u2014 do not edit)"}
-      - {name: tonydell-ollama-tunnel.service, type: service, scope: user, note: "tony-dell ollama tunnel — idc03:11446 -> tony-dell:11434"}
+      - {name: tonydell-ollama-tunnel.service, type: service, scope: user, note: "tony-dell ollama tunnel — idc03:11446 -> tony-dell:11434 (still active; upstream-fwd-11446 forwards to it for non-litellm consumers)"}
       - {name: tony-ha.service, type: service, scope: user, note: "podman quadlet tony-ha container"}
       - {name: sidecar-collector.service, type: service, scope: user, note: "Sidecar Metrics Collector for Ansible Dispatch"}
       - {name: opencode-serve.service, type: service, scope: user, note: "OpenCode API server on idc03"}
       - {name: michael-ha-via-omen-tunnel.service, type: service, scope: user, note: "SSH relay to michael-ha through tony-omen (:18123)"}
-      - {name: litellm-spend-hook.service, type: service, scope: user, note: "LiteLLM spend webhook receiver + OR panel JSON API"}
+      - {name: litellm-spend-hook.service, type: service, scope: user, expected_state: inactive,
+         note: "RETIRED to idc02 2026-12-06 (MEM-1879) — spend webhook receiver + OR panel JSON API now runs on the gateway host; unit disabled here"}
+      - {name: litellm-fwd.socket, type: socket, scope: user, note: "MEM-1879 edge forwarder — consumer endpoint 100.102.134.91:4000 -> idc02 100.123.163.11:4000 (systemd-socket-proxyd); zero consumer changes"}
+      - {name: litellm-fwd.service, type: service, scope: user, note: "socket-activated proxyd for litellm-fwd.socket — stays disabled, activated per-connection"}
+      - {name: upstream-fwd-11446.socket, type: socket, scope: user, note: "OPS-1930 — tailnet :11446 -> idc03 localhost :11446 (tonydell-ollama-tunnel); litellm no longer uses it post-OPS-1930 (dell ollama now via 100.68.142.13:11446) but kept for other consumers"}
+      - {name: upstream-fwd-11446.service, type: service, scope: user, note: "socket-activated proxyd — stays disabled"}
+      - {name: upstream-fwd-11447.socket, type: socket, scope: user, note: "OPS-1930 — tailnet :11447 -> kkmac-admission-shim :11447; LIVE upstream leg for litellm ollama-kkmac/qwen3:8b chains"}
+      - {name: upstream-fwd-11447.service, type: service, scope: user, note: "socket-activated proxyd — stays disabled"}
+      - {name: upstream-fwd-11448.socket, type: socket, scope: user, note: "OPS-1930 — tailnet :11448 -> idc03 localhost :11434 (colab-ollama-loopback); colab-gemma3 tail leg"}
+      - {name: upstream-fwd-11448.service, type: service, scope: user, note: "socket-activated proxyd — stays disabled"}
+      - {name: ada-relay-fwd.socket, type: socket, scope: user, note: "MEM-1879 — tailnet :8912 -> ada-line-relay :8912; litellm-budget-watch on idc02 reaches the relay through this"}
+      - {name: ada-relay-fwd.service, type: service, scope: user, note: "socket-activated proxyd — stays disabled"}
       - {name: jevos.service, type: service, scope: user, expected_state: active,
-         note: "RUNNING on idc03 again since 2026-12-05 04:30 +07 (clean stop+start, unit enabled, :8017 listening, Result=success) — dual-active with idc02 (OPS-1511 swap target, active since 2026-12-04 20:53). Rebound to tailnet 100.102.134.91:8017 --threads 2 on 2026-12-05 (card jevos-authority-flip-idc03-prep, phase 0-1 of OPS-1825 relocation) — genuinely tailnet-reachable now; unit file codified in ansible/playbooks/jevos-service.yml. idc02 remains authoritative until the gated consumer flip."}
+         note: "PRIMARY since 2026-12-06 (card jevos-consumer-flip-idc03 / OPS-1827, jev relocation phases 2-4): all :8017 consumers flipped — JEVOS_URL=http://100.102.134.91:8017 in board-api.env + runner-agent jev-lane.conf drop-ins fleet-wide + kanban-dispatch/jev-lane-probe job env; dispatch_repos.JEVOS code default now idc03. Running since 2026-12-05 04:30 +07 (clean stop+start, unit enabled, tailnet :8017 listening, Result=success, NRestarts=0, MemoryCurrent ~640MB vs 1.6G cap). Tailnet-reachable since 2026-12-05 (ExecStart 'jev serve --host 100.102.134.91 --port 8017 --threads 2', unit codified in ansible/playbooks/jevos-service.yml, card jevos-authority-flip-idc03-prep). idc02's copy disabled same day — warm standby (unit file + ~/jev-bench checkout kept ~7d rollback)."}
       - {name: devnest-tg-relay.service, type: service, scope: user, note: "DevNest Telegram relay (capture + card commands)"}
       - {name: chaba-redis.service, type: service, scope: user, note: "podman quadlet chaba-redis active on idc03 (supersedes redis.service)"}
       - {name: chaba-postgres.service, type: service, scope: user, note: "podman quadlet chaba-postgres-16 active on idc03 (supersedes chaba-postgres-16.service)"}
@@ -2451,7 +2509,7 @@ hosts:
       - {name: chaba-lab-sweep.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job chaba-lab-sweep"}
       - {name: kanban-dispatch.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job kanban-dispatch"}
       - {name: key-watch.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job key-watch"}
-      - {name: litellm-ledger.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job litellm-ledger"}
+      - {name: litellm-ledger.service, type: oneshot, scope: user, expected_state: inactive, note: "MOVED to idc02 2026-12-06 (MEM-1879) — rendered unit disabled here; active copy on idc02"}
       - {name: merge-sweep.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job merge-sweep"}
       - {name: secrets-backup.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job secrets-backup"}
       - {name: ops-health-report.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job ops-health-report"}
@@ -2657,7 +2715,8 @@ hosts:
         expected_state: inactive
         critical: false
         note: "RETIRED 2026-11-30 11:02 under card MEM-1527 (Tony approved 'proceed'): read-only follower stopped, quadlet renamed mddb.container.retired-20261130-no-consumers, unit LoadState=not-found, watchdog timer disabled. 5.5G data kept as rollback; con01 is the sole healthy follower. The 2026-11-27 lifecycle fix kept it stable until retirement (job 2026-11-27-idc02-mddb-follower-lifecycle-fix); see job 2026-11-30-idc02-watchdog-retired.yml. Re-enable only if the follower is restored."
-      - {name: jevos.service, type: service, scope: user, note: "JevOS v5 decision lane — relocated to idc02 by the 2026-11-27 swap-placement work (OPS-1511); active on idc02 per 2026-11-30 census"}
+      - {name: jevos.service, type: service, scope: user, expected_state: inactive,
+         note: "RETIRED to warm standby 2026-12-06 (card jevos-consumer-flip-idc03 / OPS-1827): consumers flipped to idc03:8017, unit disabled via 'systemctl --user disable --now' after verification. Unit file + ~/jev-bench checkout intentionally kept ~7 days as rollback (reclaim was ~2G memcg on this pressured host). Was the flapping copy — NRestarts=3 at the 2G MemoryMax ceiling. Rollback: systemctl --user enable --now jevos.service + flip JEVOS_URL back to http://100.123.163.11:8017."}
       - name: chaba-repo-sync.timer
         type: timer
         scope: user
@@ -2812,6 +2871,19 @@ hosts:
       - {name: cam-wall-pull-vps.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job cam-wall-pull-vps"}
       - {name: cms-publish-site.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job cms-publish-site"}
       - {name: mddb-backup.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job mddb-backup"}
+      # --- LiteLLM gateway (MEM-1879 relocation idc03->idc02 2026-12-06; OPS-1931 codify) ---
+      - {name: litellm.service, type: service, scope: user, expected_state: active,
+         note: "PRIMARY gateway since 2026-12-06 — quadlet stacks/idc02/litellm/, binds 100.123.163.11:4000 host-net; consumers reach it via idc03 litellm-fwd :4000. cgroup MemoryMin=2G/Max=5G/SwapMax=2G after earlyoom killed the uncapped ~4.9G proxy 2026-12-06 ~17:52 (+07)."}
+      - {name: litellm-db.service, type: service, scope: user, expected_state: active,
+         note: "postgres:16-alpine spend ledger — migrated from idc03 (105,332 LiteLLM_SpendLogs rows verified identical); volume litellm-pgdata"}
+      - {name: litellm-spend-hook.service, type: service, scope: user, expected_state: active,
+         note: "spend webhook receiver + OR panel JSON API :18001 — env-file litellm.env; script scripts/litellm/spend-hook.py (committed during migration)"}
+      - {name: litellm-ledger.timer, type: timer, scope: user, expected_state: active, note: "daily 07:10 +07 spend ledger -> CMS; job host moved idc03->idc02 in ssot.jobs.yml (MEM-1879)"}
+      - {name: litellm-ledger.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job litellm-ledger"}
+      - {name: litellm-restart.timer, type: timer, scope: user, expected_state: active, note: "Sun 06:30 weekly restart — glibc heap/swap hygiene; moved idc03->idc02 (MEM-1879)"}
+      - {name: litellm-restart.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job litellm-restart"}
+      - {name: litellm-budget-watch.timer, type: timer, scope: user, expected_state: active, note: "hourly near-cap warn/alert; reaches ada-line-relay via idc03 ada-relay-fwd :8912; moved idc03->idc02 (MEM-1879)"}
+      - {name: litellm-budget-watch.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job litellm-budget-watch"}
     expected_absent:
       - name: chaba-audit.timer
         scope: user
@@ -3215,6 +3287,8 @@ related_files:
   - scripts/audit-hosts.py
   - reports/audit-hosts/
 related_ssot:
+  - docs/ssot/infrastructure/ssot.embed-pool.yml
+  - docs/ssot/infrastructure/ssot.ollama-models.yml
   - docs/ssot/infrastructure/ssot.host-roles.yml
   - docs/ssot/infrastructure/ssot.services.yml
   - docs/ssot/infrastructure/ssot.host-tools.yml

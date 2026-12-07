@@ -1,0 +1,47 @@
+id: nesttools-door-mddb-writes
+title: 'NestTools: mddb bank writes bypass doors — memory.remember/forget, devin ledger, docs, telemetry, mcp.mddb'
+column: backlog
+updated: 2026-12-06 16:49
+brief: 'SEC-1901 audit: every mddb write from agent lanes goes direct to the mddb API with the backend''s key —
+  per-bank allowed_tools ACLs and confirm gates are in-lane only. Decide a /memory door vs per-bank accepted-risk.'
+priority: medium
+tags:
+- nesttools
+- security
+- mddb
+- memory
+- ada-voice
+- devin
+spec: 'Finding from docs/reports/nesttools-write-door-audit-2026-12-06.md (card nesttools-write-door-bypass-audit,
+  SEC-1901).
+
+
+  AFFECTED (all write mddb banks directly): memory.remember / memory.forget (MEMORY_WRITE_TOOLS + confirm_token
+  + per-bank allowed_tools ACL; guest kind=guest variant), memory.asset_save (rides ada_remember ACL + staged-writes),
+  agent.ops (ops/meta events), dev.dispatch (devin-handoff ledger — also spawns dispatch, see nesttools-devin-dispatch-door),
+  docs.archive (documents bank), comms.conv_journal (journal docs), sys.track_device (device-telemetry bank), devin
+  provider mcp.mddb (full MDDB MCP incl. deletes).
+
+
+  Bank-level policy that exists today is in-lane only: per-bank allowed_tools, instances_readonly mounts (memory-lane-policy),
+  confirmed-policy bank refusals. mddb itself authenticates the caller''s API key but has no per-write agent policy.
+
+
+  OPTIONS:
+
+  (a) board-api /memory door — per-bank write policy server-side (bank allowlist, kind/subject validation, identity
+  tier); agents stop holding mddb write keys. Aligns with the unified-door doctrine.
+
+  (b) mddb-side policy — collections carry write rules; bigger mddb change.
+
+  (c) Per-bank accepted-risk — household/personal banks are low-sensitivity; devin-handoff/devin banks are operational.
+  Document which banks are door-required vs accepted.
+
+
+  DONE WHEN: every mddb-mutating row has a verdict; door-required banks route through a service that enforces bank
+  policy server-side.'
+ref: SEC-1911
+comms:
+- at: 2026-12-06 16:49
+  from: devin
+  text: card captured via board-api

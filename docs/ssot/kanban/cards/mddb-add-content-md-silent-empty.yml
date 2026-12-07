@@ -1,0 +1,67 @@
+id: mddb-add-content-md-silent-empty
+title: MDDB /add accepts content_md but stores empty doc with HTTP 200
+column: done
+updated: 2026-12-06 19:55
+priority: medium
+spec: 'Observed 2026-12-05/06 while filing gold lessons: POST /add with content_md (instead of the correct content
+  field) returns 200 but stores an empty/tiny document — no error, silent data loss. Should either accept+map content_md
+  or reject with 4xx naming the correct field. Check mddb server /add handler (idc03 mddb.service) for which body
+  keys it reads; add validation that rejects payloads with no recognized content field.'
+ref: MEM-1904
+comms:
+- at: 2026-12-06 16:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 19:09
+  from: devin
+  text: 'MEM-1904 root-caused + fixed upstream.
+
+
+    ROOT CAUSE: HTTP /v1/add (and /v1/add-batch, /v1/ingest) decode AddRequest.ContentMD with json tag contentMd
+    (camelCase); MCP/proto surfaces use content_md. Unknown key -> ContentMD="" -> addDocumentEx stores empty doc
+    -> 200. Reproduced live on idc03 leader: POST /v1/add {content_md:...} -> 200 storing contentMd:"" (repro doc
+    deleted after).
+
+
+    FIX: github.com/tonezzz/mddb PR #1 (branch fix/content-md-alias-mem1904, 3 commits):
+
+    - new services/mddbd/content_'
+- at: 2026-12-06 19:41
+  from: chaba
+  text: classified as devin (fallback conf 0.42)
+- at: 2026-12-06 19:41
+  from: tony
+  text: queued for processing
+- at: 2026-12-06 19:41
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.10 > 0.7)'
+- at: 2026-12-06 19:42
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.36 > 1.5)'
+- at: 2026-12-06 19:42
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-06 19:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.23 > 0.7)'
+- at: 2026-12-06 19:43
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-06 19:55
+  from: devin
+  text: 'MEM-1904 FIXED + DEPLOYED fleet-wide.
+
+
+    CODE: tonezzz/mddb branch fix/content-md-alias-mem1904 @ f4c064f5, based on the REAL deploy branch upgrade/2.19.14
+    (the earlier PR #1 targeted stale fork/main — merged there harmlessly, ported properly here). Port differs from
+    the first cut: 2.19.14 refactored handlers (docWrite/updateRequest/rawField), so the alias lives in new services/mddbd/content_md_alias.go
+    helpers wired into handleAdd, handleAddBatch, handleIngest, updateRequest. Semantics: contentMd'
+- at: 2026-12-06 19:55
+  from: devin
+  text: closed by devin
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+claim: {}

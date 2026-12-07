@@ -1,0 +1,122 @@
+id: idc03-load-gate-and-sampler-check
+title: Verify runner load-gate sheds dispatch claims on saturated hosts + host-loads sampler freshness
+column: done
+updated: 2026-12-06 12:44
+brief: idc03 ran load ~20/4cores while dispatches still claimed cards (OPS-1827/1832 ran 11:01) despite runner_max_load_pc=0.7
+  in host_vars — check whether the gate works as intended. Also verify chaba-host-loads sampler output is fresh
+  (the declared fleet-load surface).
+priority: medium
+tags:
+- idc03
+- dispatch
+- observability
+spec: 'Two read-only checks from the 2026-12-06 load review:
+
+
+  1. RUNNER LOAD GATE: idc03 host_vars has runner_cap:1 + runner_max_load_pc:0.7, yet kanban-dispatch claimed+ran
+  sessions at ~11:01 when load was ~19-21 on 4 vCPU. Find where runner_max_load_pc is enforced (runner-agent.py
+  / kanban-dispatch.py / dispatch_repos.py) and determine: is the gate per-claim, per-runner, or absent for the
+  dispatch path? If the dispatch path bypasses it, that''s the finding — dispatch sessions are heavyweight (worktree+tests)
+  and shouldn''t start on a saturated host. Report verdict; fix only if trivially scoped, else card the fix.
+
+
+  2. HOST-LOADS SAMPLER: ssot.jobs.yml chaba-host-loads runs scripts/host-loads.py -> reports/host-loads/host-loads.yml
+  -> system-report Host loads page. Check the job''s last run + output freshness on its host (find which host owns
+  the job in ssot.jobs.yml), and confirm the published page data isn''t stale. If stale, that''s a card.
+
+
+  Evidence: docs/ssot/jobs/infrastructure/<date>-load-gate-sampler-check.yml'
+ref: OPS-1859
+comms:
+- at: 2026-12-06 11:42
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-06 11:57
+  from: chaba
+  text: classified as free_lane (jevos conf 0.60)
+- at: 2026-12-06 11:57
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 11:57
+  from: con01
+  text: claimed
+- at: 2026-12-06 11:58
+  from: chaba
+  text: started devin-task-20261206-115835-two-read-only-checks-from-the- on con01 (dispatch)
+- at: 2026-12-06 11:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; editing `ssot.jobs.yml` requires re-running `scripts/render-jobs.py --host <h>` ; Duplicate systemd units
+    survive job migrations: ssot.jobs.yml said con01 but ome; The chaba merge test gate runs a FIXED file list in
+    dispatch_repos.py REPO_TESTS; pytest is absent on dispatch hosts; tests/devin/test_runner_tools_converge.py
+    is; pytest is absent on mn01 dispatch hosts — unittest works for '
+- at: 2026-12-06 12:03
+  from: devin
+  text: 'DONE. Check1: gate NOT bypassed — idc03 runner-agent (0.7, per-class) + kanban-dispatch both deferred all
+    11:01 passes; the cited sessions ran on tony-dell (per-host gate by design). Residual gap fixed in SSOT: kanban-dispatch
+    gate was KANBAN_MAX_LOAD_PC default 1.0 (ansible vars never reach it) — wired 0.7 in ssot.jobs.yml + re-rendered
+    systemd/generated (also repaired pre-existing cross-host drift; test_render_jobs 35/35 green). Pending: render-jobs
+    --host idc03 --install on idc03 to converge '
+- at: 2026-12-06 12:19
+  from: chaba
+  text: 'merge-sweep: devin-task-20261206-115835-two-read-only-checks-from-the- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-06 12:19
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261206-115835-two-read-only-checks-from-the- on con01 still dirty —
+    26 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-06 12:43
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261206-115835-two-read-only-checks-from-the-/transcript.json
+    | devin-task-2'
+- at: 2026-12-06 12:43
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 12:43
+  from: chaba
+  text: 'session-end checkpoint f729ee56: 26 leftover file(s) committed'
+- at: 2026-12-06 12:43
+  from: chaba
+  text: banked 159 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 12:43
+  from: chaba
+  text: pushed dispatch/20261206-115835-two-read-only-checks-from-the- to origin
+- at: 2026-12-06 12:43
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba/.venv/bin/python -m pytest tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py tests/board/test_queue_time_classify.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-06 12:43
+  from: chaba
+  text: auto-merged 58447c21 (dispatch/20261206-115835-two-read-only-checks-from-the-) → origin/master
+- at: 2026-12-06 12:43
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-115835-two-read-only-checks-from-the-,
+    branch dispatch/20261206-115835-two-read-only-checks-from-the-'
+- at: 2026-12-06 12:44
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: jevos
+  runner: con01
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 12:19
+    dirty: 26
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261206-115835-two-read-only-checks-from-the-/transcript.json
+    | devin-task-20261206-115835-two-read-only-checks-from-the-.service: Consumed 1min 17.089s CPU time, 205.4M
+    memory peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-06 11:57
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 12:44
+  note: verified — evidence checks green, closing itself

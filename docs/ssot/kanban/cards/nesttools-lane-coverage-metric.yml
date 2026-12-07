@@ -1,0 +1,134 @@
+id: nesttools-lane-coverage-metric
+title: NestTools per-lane coverage metric in mcp-fleet report — equal-access as an alarming number
+column: done
+updated: 2026-12-06 17:03
+brief: Extend scripts/mcp-inventory.py + the mcp-fleet report node to emit per-lane coverage % (ssot.tools.yml declared
+  rows vs observed live surface per agent lane), with a drift verdict when coverage drops. Makes 'all agents access
+  tools equally' measurable and alarming instead of asserted — Tony 2026-12-06.
+priority: medium
+tags:
+- nesttools
+- mcp
+- observability
+spec: 'Today mcp-inventory.py observes per-host configured-vs-declared MCP servers daily -> reports/mcp-fleet ->
+  wiki Reports:Fleet-MCP-Inventory. This extends the same pipeline to the LANE dimension.
+
+
+  Scope:
+
+  1. scripts/mcp-inventory.py: add a lane-coverage pass — for each agent_lanes entry in ssot.tools.yml vocab (ada-voice,
+  ada-voice-guest, ada-dev, ada-ocb, devin, antigravity, devnest-note), compute covered = rows where the lane appears
+  in agents:/surfaces: AND the surface is observed live on its host(s); expose per-lane coverage % + list of declared-but-unobserved
+  rows.
+
+  2. Live observation sources per lane: devin -> ~/.config/devin/mcp_config.json + mcp_list_tools where reachable;
+  ada-ocb -> opencode.json mcp block + ada_mcp tool list; ada-voice -> tools.d manifest.yml + realtime_provider
+  decls in the checkout; antigravity -> agy mcp list where installed (absent = ''not installed'', not failure);
+  devnest -> report executor->surface mapping only (no rows by design).
+
+  3. Report: extend reports/mcp-fleet output + meta.yml with a lanes: section — per-lane {declared, observed, coverage_pct,
+  missing[]}. Publish rides the existing /publish sink (Reports:Fleet-MCP-Inventory).
+
+  4. Drift verdict: coverage_pct below a floor (suggest <90% for installed lanes) or a previously-covered row going
+  missing -> finding state ''open'' in the existing finding_triage pipeline; absent-host lanes report ''not installed''
+  and are excluded from the floor.
+
+  5. SSOT: register the metric in ssot.reports.yml mcp-fleet node children/notes if the schema supports it.
+
+
+  DONE WHEN: the next scheduled mcp-inventory run emits the lanes section, one deliberately-removed surface shows
+  as a finding, and absent lanes (antigravity on hosts without agy) don''t false-positive.'
+ref: OPS-1902
+comms:
+- at: 2026-12-06 16:35
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-06 16:37
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-06 16:37
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-06 16:37
+  from: devin
+  text: queued for processing
+- at: 2026-12-06 16:37
+  from: tony-dell
+  text: claimed
+- at: 2026-12-06 16:38
+  from: chaba
+  text: started devin-task-25691206-163814-today-mcp-inventory-py-observe on tony-dell (dispatch executor=devin)
+- at: 2026-12-06 16:38
+  from: chaba
+  text: 'primer injected 8 lesson(s): [system-report-18-missing-nodes] primer injected 8 lesson(s): [report-graph-prod;
+    Check `sha256sum` of BOTH `~/.local/bin/runner-agent` and `<exec checkout>/scrip; [runner-tool-drift-fleet]
+    auto-merge not done: push: Authorized access only. All; [trade-lesson-ui-integration] DONE: trade-ui lesson
+    published as lesson-72f75ef5; Installed units can carry hand-drift the manifest never declared (ConditionPathE;
+    tony-dell has runner-agent-converge.timer (nightly checksum-g'
+- at: 2026-12-06 16:42
+  from: devin
+  text: 'analysis done: lane obs design settled — devin via per-host mcp_config.json on agent_lane_hosts (union,
+    per-host detail); ada-voice/ada-dev/guest via AST parse of idc03 prod checkout (manifest.yml + realtime_provider
+    decls + CHABA_ALLOW); ada-ocb via opencode.json ada-control bridge hosts + ada_mcp.py @mcp.tool defs; antigravity
+    via agy probe (absent=not-installed); devnest/future=no-rows by design. Also fixing 14 drifted surfaces.devin
+    aliases in ssot.tools.yml to real config keys (required for'
+- at: 2026-12-06 16:49
+  from: devin
+  text: 'DONE — lane-coverage pass implemented in scripts/mcp-inventory.py --consolidate (commit 16853e74e01 on
+    dispatch branch). Live-verified: ada-voice 91.5%, ada-dev 90.1%, ada-voice-guest 100%, ada-ocb 96.4%, devin
+    100% (google_home exempt as status:disabled); antigravity/devnest/future no-rows, zero probes. Removed-surface
+    check: dropped kanban -> board.kanban shows in missing[] + finding servers. Real drift surfaced as 3 open findings
+    (mcp-*-lane-coverage): registry declares cms.*/memory.asset_sav'
+- at: 2026-12-06 17:01
+  from: chaba
+  text: 'merge-sweep: devin-task-25691206-163814-today-mcp-inventory-py-observe no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-06 17:01
+  from: chaba
+  text: 'merge-sweep: merged 43a879f4 (dispatch/25691206-163814-today-mcp-inventory-py-observe from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691206-163814-today-mcp-inventory-py-observe.md)
+    — auto-closed'
+- at: 2026-12-06 17:01
+  from: local
+  text: 'pub milestone: card verified: nesttools-lane-coverage-metric on idc03 — merged 43a879f4 (dispatch/25691206-163814-today-mcp-inventory-py-observe
+    from tony-dell) -> origin/master — verified — a — merged 43a879f4 (dispatch/25691206-163814-today-mcp-inventory-py-observe
+    from tony-dell) -> origin/master — verified — auto-closed [evt-739ff619150888ea]'
+- at: 2026-12-06 17:01
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691206-163814-today-mcp-inventory-py-observe,
+    branch dispatch/25691206-163814-today-mcp-inventory-py-observe on tony-dell'
+- at: 2026-12-06 17:03
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-06 17:03
+  from: chaba
+  text: banked 10 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-06 17:03
+  from: chaba
+  text: pushed dispatch/25691206-163814-today-mcp-inventory-py-observe to origin
+- at: 2026-12-06 17:03
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-06 17:03
+  from: chaba
+  text: "auto-merge not done: push rejected after 3 attempt(s) — left for merge-sweep: To github.com:tonezzz/chaba.git\n
+    ! [rejected]                HEAD -> master (fetch first)\nerror: failed to push some refs to 'github.com:tonezzz/chaba.git'\nhint:
+    Updates were rejected because the remo — close will block until merged"
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-06 17:01
+  verified: true
+claim:
+  since: 2026-12-06 16:37
+auto_close:
+  by: merge-sweep
+  at: 2026-12-06 17:01
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691206-163814-today-mcp-inventory-py-observe.md

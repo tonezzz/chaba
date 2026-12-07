@@ -43,6 +43,9 @@ DISTILLED_REPO = REPO / "docs/ada-memory/inbox"
 CONTEXT = Path.home() / ".local/share/chaba/context.md"
 REPORT = Path.home() / ".local/share/chaba/report.yml"
 
+BM25_K1 = 1.2
+BM25_B = 0.75
+
 STOP = set("""a an the is are was were be been of for to in on at by with from
 what which who whom how where when why does do did can could should would
 mean means host hosts run runs service services component declared find
@@ -74,6 +77,18 @@ def corpus_files() -> list[Path]:
     return sorted(p for p in CORPUS.rglob("*.yml") if p.is_file())
 
 
+_CHUNK_CACHE: dict[str, list[str]] = {}
+_DF_CACHE: dict[tuple, dict[str, int]] = {}
+_AVGDL: dict[str, float] = {}
+
+
+def cached_chunks(p: Path) -> list[str]:
+    key = str(p)
+    if key not in _CHUNK_CACHE:
+        _CHUNK_CACHE[key] = chunk_text(read_text(p).lower())
+    return _CHUNK_CACHE[key]
+
+
 def distilled_files() -> list[Path]:
     """Distilled/draft memory notes: an exported snapshot dir when present,
     else the draft inbox in this checkout."""
@@ -93,15 +108,43 @@ def _rank(question: str, files: list[Path]) -> list[Path]:
     """
     import math
     qs = terms(question)
+<<<<<<< Updated upstream
+    if not qs:
+        return []
+    docs = []
+    for p in files:
+        cs = cached_chunks(p)
+        hit_chunks = [c for c in cs if any(q in c for q in qs)]
+        if hit_chunks:
+            docs.append((p, hit_chunks))
+=======
     docs = [(p, read_text(p).lower()) for p in files]
     docs = [(p, t) for p, t in docs if t]
+>>>>>>> Stashed changes
     n = len(docs)
-    if not n or not qs:
+    if not n:
         return []
+<<<<<<< Updated upstream
+    all_chunks = [c for _, cs in docs for c in cs]
+    avgdl = _AVGDL.get("v")
+    if avgdl is None:
+        avgdl = sum(len(c.split()) for c in all_chunks) / len(all_chunks) or 1
+        _AVGDL["v"] = avgdl
+    dkey = tuple(sorted(qs))
+    df = _DF_CACHE.get(dkey)
+    if df is None:
+        df = {q: sum(1 for c in all_chunks if q in c) for q in qs}
+        _DF_CACHE[dkey] = df
+
+    k1, b = BM25_K1, BM25_B
+
+    def score(text: str) -> float:
+=======
     avgdl = sum(len(t.split()) for _, t in docs) / n or 1
     df = {q: sum(1 for _, t in docs if q in t) for q in qs}
     scored = []
     for p, text in docs:
+>>>>>>> Stashed changes
         dl = len(text.split())
         score = 0.0
         for q in qs:
@@ -109,11 +152,23 @@ def _rank(question: str, files: list[Path]) -> list[Path]:
             if not tf:
                 continue
             idf = math.log(1 + (n - df[q] + 0.5) / (df[q] + 0.5))
+<<<<<<< Updated upstream
+            out += idf * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * dl / avgdl))
+        return out
+
+    scored = []
+    for p, chunks in docs:
+        best = max(score(c) for c in chunks)
+        best += 5.0 * sum(1 for q in qs if q in p.name.lower())
+        if best:
+            scored.append((best, str(p), p))
+=======
             score += idf * (tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * dl / avgdl))
         name = p.name.lower()
         score += 5.0 * sum(1 for q in qs if q in name)
         if score:
             scored.append((score, str(p), p))
+>>>>>>> Stashed changes
     scored.sort(key=lambda x: (-x[0], x[1]))
     return [p for _, _, p in scored]
 
@@ -144,6 +199,8 @@ def main() -> int:
     ap.add_argument("--md", default=None)
     ap.add_argument("--fail-under", default=None,
                     help="e.g. L0=0.5 (arm=rate) -> exit 1 when below")
+    ap.add_argument("--tune", action="store_true",
+                    help="grid BM25 k1/b on the tune split, then report heldout")
     ap.add_argument("--validate-golden", action="store_true",
                     help="only check the golden set is not rot (refs exist, terms present)")
     a = ap.parse_args()
@@ -157,6 +214,45 @@ def main() -> int:
               f"{len(problems)} problem(s)")
         return 1 if problems else 0
     cases = golden.get("cases") or []
+    if a.tune:
+        global BM25_K1, BM25_B
+        files = corpus_files()
+        tune_cases = [c for c in cases if (c.get("split") or "tune") == "tune"]
+        held = [c for c in cases if c.get("split") == "heldout"]
+
+        def score_split(cs):
+            hits = 0
+            for c in cs:
+                ranked = rank_l2(c["question"], files)
+                r = next((i + 1 for i, p in enumerate(ranked)
+                          if str(p).endswith(c["expect_ref"])
+                          or p.name == Path(c["expect_ref"]).name), None)
+                hits += 1 if (r is not None and r <= a.top) else 0
+            return round(hits / max(1, len(cs)), 3)
+
+        grid = []
+        for k1 in (0.9, 1.2, 1.6, 2.0):
+            for b in (0.3, 0.5, 0.75, 0.9):
+                BM25_K1, BM25_B = k1, b
+                grid.append(((k1, b), score_split(tune_cases)))
+        grid.sort(key=lambda x: (-x[1], x[0]))
+        lines = [f"tuned on {len(tune_cases)} cases, heldout {len(held)}"]
+        for (k1, b), sc in grid[:5]:
+            lines.append(f"  k1={k1} b={b}: tune L2 hit {sc}")
+        default_sc = dict(grid).get((BM25_K1, BM25_B))
+        if grid[0][1] > (default_sc or 0):
+            BM25_K1, BM25_B = grid[0][0]
+            lines.append(f"adopted k1={BM25_K1} b={BM25_B} (beats default {default_sc})")
+        else:
+            lines.append(f"kept defaults k1={BM25_K1} b={BM25_B} "
+                         f"(best {grid[0][0]} ties at {grid[0][1]}, no gain)")
+        lines.append(f"heldout L2 hit: {score_split(held)}")
+        text = "\n".join(lines)
+        print(text)
+        if a.md:
+            Path(a.md).parent.mkdir(parents=True, exist_ok=True)
+            Path(a.md).write_text(text + "\n", encoding="utf-8")
+        return 0
     ctx = read_text(Path(a.context))
     rep = read_text(Path(a.report))
     files = corpus_files()
@@ -170,11 +266,21 @@ def main() -> int:
         rank = next((i + 1 for i, p in enumerate(ranked)
                      if str(p).endswith(ref) or p.name == Path(ref).name), None)
         top = ranked[:a.top]
+        # snippet payload: what a real retriever would return -- the best
+        # matching chunk per top-k file, not the whole file
+        qs = terms(c["question"])
+        snippet_chars = 0
+        for p in top:
+            chunks = cached_chunks(p)
+            if chunks:
+                snippet_chars += len(max(
+                    chunks, key=lambda ch: sum(1 for q in qs if q in ch)))
         d_ranked = _rank(c["question"], d_files)
         d_hit = any(hit_ref(read_text(p), ref, want)
                     for p in d_ranked[:a.top])
         rows.append({
             "id": c["id"],
+            "split": c.get("split") or "tune",
             "question": c["question"],
             "expect_ref": ref,
             "L0": hit_ref(ctx, ref, want),
@@ -182,10 +288,12 @@ def main() -> int:
             "L2": rank is not None and rank <= a.top,
             "D": d_hit,
             "L2_rank": rank,
+            "router": hit_ref(ctx, ref, want) or (rank is not None and rank <= a.top),
             "chars": {
                 "L0": len(ctx),
                 "L1": len(rep),
                 "L2": sum(len(read_text(p)) for p in top),
+                "L2_snippet": snippet_chars,
             },
         })
 
@@ -195,6 +303,17 @@ def main() -> int:
         "cases": n,
         "hit_rate": {arm: (round(sum(r[arm] for r in rows) / n, 3) if n else None)
                      for arm in ("L0", "L1", "L2", "D")},
+        "hit_rate_split": {
+            sp: {arm: (round(sum(r[arm] for r in rows if r["split"] == sp) /
+                            max(1, sum(1 for r in rows if r["split"] == sp)), 3))
+                 for arm in ("L0", "L2", "router")}
+            for sp in ("tune", "heldout")},
+        "router_avg_chars": (round(
+            sum(r["chars"]["L0"] + (0 if r["L0"] else r["chars"]["L2"]) for r in rows) / n)
+            if n else None),
+        "router_avg_chars_snippet": (round(
+            sum(r["chars"]["L0"] + (0 if r["L0"] else r["chars"]["L2_snippet"])
+                for r in rows) / n) if n else None),
         "union_L0_L1_L2_D": (round(sum(1 for r in rows
                                       if r["L0"] or r["L1"] or r["L2"] or r["D"]) / n, 3)
                              if n else None),
@@ -204,7 +323,7 @@ def main() -> int:
         "median_rank_L2": sorted([r["L2_rank"] for r in rows if r["L2_rank"]])[n // 2]
         if n and any(r["L2_rank"] for r in rows) else None,
         "payload_chars": {arm: (rows[0]["chars"][arm] if rows else None)
-                          for arm in ("L0", "L1", "L2")},
+                          for arm in ("L0", "L1", "L2", "L2_snippet")},
         "context_rendered": bool(ctx),
         "report_present": bool(rep),
     }
@@ -222,6 +341,10 @@ def main() -> int:
                f"D={summary['hit_rate']['D']} (distilled notes: {summary['distilled_notes']})",
            f"Union L0+L1+L2+D: {summary['union_L0_L1_L2_D']} | "
            f"marginal D over L0: {summary['marginal_D_over_L0']}",
+           f"Router (L0, L2 on miss): {summary['hit_rate_split']['tune']['router']} tune / "
+           f"{summary['hit_rate_split']['heldout']['router']} heldout, "
+           f"avg {summary['router_avg_chars']} chars/case "
+           f"({summary['router_avg_chars_snippet']} with snippet payload)",
            f"Payload chars: L0={summary['payload_chars']['L0']} "
            f"L1={summary['payload_chars']['L1']} L2(top-{a.top})={summary['payload_chars']['L2']}"]
     md_text = "\n".join(md) + "\n"

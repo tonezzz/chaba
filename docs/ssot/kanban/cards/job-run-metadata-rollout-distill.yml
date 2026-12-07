@@ -1,0 +1,187 @@
+id: job-run-metadata-rollout-distill
+title: 'job-run-metadata phase B/C: fleet emit rollout + MDDB collector + regression distill'
+column: done
+updated: 2026-12-07 15:12
+brief: 'Successor to job-run-metadata-unified-sink (phase A shipped+verified). Remaining: emit_run fleet-wide, collector
+  consolidation, regression auto-cards.'
+priority: medium
+tags:
+- observability
+- metadata
+- mddb
+- ssot.jobs
+spec: 'SUCCESSOR to job-run-metadata-unified-sink — phase A (schema + scripts/ops/job-emit.py + ExecStopPost wiring
+  in render-jobs.py + ansible-ledger bridge + MDDB job-runs mirror + 3-job pilot) is MERGED and live-verified (PRs
+  #332/#334/#335; live envelopes on timer-catalog-audit@idc03 + mddb-ops-growth-check@idc02; MDDB /v1/search round-trip
+  OK).
+
+
+  REMAINING WORK:
+
+  1) FLEET ROLLOUT: add ''emit_run: true'' to all ssot.jobs.yml jobs (mechanical manifest edit); add ''emit_metrics:''
+  + ''emit_metrics_from:'' only where a job already writes parseable stats (start with jobs that emit stats.jsonl
+  or have obvious scalars). render-jobs.py already emits the envelope via ExecStopPost for declared jobs — verify
+  oneshot AND service units both covered after rollout.
+
+  2) COLLECTOR: extend scripts/ops/fleet-jobs-report.py (or successor) to read MDDB collection ''job-runs'' as primary
+  source instead of parsing 6 sink types; keep legacy sinks as fallback during transition.
+
+  3) DISTILL: duration_s/rc trend detection -> auto-card on regression (job slowing ~2x baseline, rc!=0 streaks).
+  Feeds digest/timer-alert cards with real metrics.
+
+  4) INJECT: agent-facing query helper for job-runs (health checks without SSH probes); optional render-jobs skip-if-fresh
+  using last-run state.
+
+  5) KNOWN WRINKLE: reports/timeline.jsonl is already multi-schema (dispatcher result_record {name,command,ok,exit_code,duration_ms}
+  AND ops-timeline {ts,node,layer,status,summary,ref} coexist) — collector must handle or the contract should subsume
+  it. Document decision.
+
+
+  CONVENTIONS (from phase A): envelope {kind:job-run, job_id, host, unit, ts_start, ts_end, duration_s, rc, service_result,
+  exit_code, exit_status, invocation_id, metrics{}}; sinks = per-host ~/var/chaba/reports/job-runs.jsonl (NOT git-tracked
+  — multi-host append would merge-conflict) + MDDB job-runs (fleet-shared, meta dims list-valued). Emit is best-effort,
+  never fails the job. Metrics = declared keys only, sanitized.'
+ref: MEM-2037
+comms:
+- at: 2026-12-07 12:00
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-07 12:01
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-07 12:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 7.66 > 0.7)'
+- at: 2026-12-07 12:01
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-07 12:01
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.65 > 1.5)'
+- at: 2026-12-07 12:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-07 12:16
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.78 > 0.7)'
+- at: 2026-12-07 12:22
+  from: con01
+  text: claimed
+- at: 2026-12-07 12:28
+  from: chaba
+  text: started devin-task-20261207-122545-successor-to-job-run-metadata- on con01 (dispatch)
+- at: 2026-12-07 12:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): `~/var/chaba/reports/timeline.jsonl` is the report-event timeline (node/layer/st;
+    render-jobs.py --install is LOCAL-ONLY (writes ~/.config/systemd/user of the hos; [ada-capability-verb-wiring]
+    primer injected 8 lesson(s): [board-api-wiki-read-s; [idc03-load-gate-and-sampler-check] primer injected 8 lesson(s):
+    idc02''s kanban-; editing `ssot.jobs.yml` requires re-running `scripts/render-jobs.py --host <h>` ; [con01-runner-pilot-smoke-2]
+    primer injected 8 lesson(s): [ch'
+- at: 2026-12-07 12:30
+  from: devin
+  text: 'picked up on con01. Phase-A verified live (job-runs MDDB reachable, envelopes confirmed). Plan: emit_run
+    fleet-wide in ssot.jobs.yml + emit_metrics on stats.jsonl writers (nest-worker-gc xN, process/fs/local-bin catalogs,
+    aihub-sweep), re-render generated tree, then collector/distill/inject scripts.'
+- at: 2026-12-07 12:54
+  from: devin
+  text: 'phase B/C shipped in commit 358d17b661a (dispatch branch, not pushed). emit_run:true on all 393 ssot.jobs.yml
+    jobs + emit_metrics on 14 stats-writing jobs; job-emit 16KiB metric guard; NEW scripts/lib/jobruns.py + scripts/ops/job-runs.py
+    (agent query door: list/last/stats); NEW scripts/ops/job-run-distill.py declared as daily job-run-distill@idc03
+    (rc-streak>=3 + slowdown>2x-baseline -> jobrun-regress-* cards, auto-close on green); fleet-jobs-report.py reads
+    MDDB job-runs as primary w/ timer-tim'
+- at: 2026-12-07 13:16
+  from: chaba
+  text: 'merge-sweep: devin-task-20261207-122545-successor-to-job-run-metadata- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-07 13:17
+  from: chaba
+  text: 'merge-sweep: dispatch/20261207-122545-successor-to-job-run-metadata- conflicts with origin/master: docs/ssot/infrastructure/ssot.jobs.yml,
+    systemd/generated/idc02/fleet-restic-backup.service, systemd/generated/idc03/fleet-restic-backup.service, systemd/generated/idc03/line-chat-timeline.service,
+    systemd/generated/idc03/mddb-backup-offload.service, systemd/generated/idc03/rika-wx-alert.service, systemd/generated/macbook/devin-watchdog.service,
+    systemd/generated/mn01/devin-dispatch-watch.service, '
+- at: 2026-12-07 13:17
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261207-122545-successor-to-job-run-metadata-:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-07 13:41
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-07 13:41
+  from: chaba
+  text: answer saved but session delivery skipped (bad task_id)
+- at: 2026-12-07 14:13
+  from: chaba
+  text: restarted zombie claim as devin-task-20261207-141232-successor-to-job-run-metadata- on con01 — claim committed
+    but the response was lost (OPS-1071)
+- at: 2026-12-07 14:14
+  from: devin
+  text: 'attempt 2 picked up: prior branch dispatch/20261207-122545 has the full phase B/C work (358d17b661a) —
+    cherry-picking onto current master and resolving the ssot.jobs.yml + generated-unit conflicts per Tony''s resolve
+    answer, then regenerating rendered trees.'
+- at: 2026-12-07 14:20
+  from: devin
+  text: 'attempt 2 done — prior branch work cherry-picked onto current master, conflicts resolved per Tony''s resolve
+    answer. ssot.jobs.yml merged via 3-way (kept master''s chrome-sw-cache-gc x2 + pm25-air-lab + job-run-distill);
+    generated trees fully regenerated (also landed pm25-air-lab never-rendered units). emit_run:true on all 396
+    jobs; emit_metrics on 18 entries incl. new chrome-sw-cache-gc. Verified: render-jobs --check OK, 75 tests pass,
+    live MDDB job-runs query + distill dry-run clean. Commits on '
+- at: 2026-12-07 15:06
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261207-141232-successor-to-job-run-metadata-,
+    branch dispatch/20261207-141232-successor-to-job-run-metadata- on con01'
+- at: 2026-12-07 15:06
+  from: chaba
+  text: 'merge-sweep: dispatch/20261207-141232-successor-to-job-run-metadata- already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261207-141232-successor-to-job-run-metadata-.md) — auto-closed'
+- at: 2026-12-07 15:06
+  from: local
+  text: 'pub milestone: card verified: job-run-metadata-rollout-distill on idc03 — dispatch/20261207-141232-successor-to-job-run-metadata-
+    already in origin/master — verified — auto-closed — dispatch/20261207-141232-successor-to-job-run-metadata-
+    already in origin/master — verified — auto-closed [evt-2fa7010feb8a95a5]'
+- at: 2026-12-07 15:12
+  from: chaba
+  text: ran under executor=devin provider=devin
+action:
+  type: dispatch
+  repo: chaba
+  lane: paid_frontier
+  status: done
+  runner: con01
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-07 13:16
+    conflict_sig: 553a99a482dc|docs/ssot/infrastructure/ssot.jobs.yml, systemd/generated/idc02/fleet-restic-backup.service,
+      systemd/generated/idc03/fleet-restic-backup.service, systemd/generated/idc03/line-chat-timeline.service, systemd/generated/idc03/mddb-backup-offload.service,
+      systemd/generated/idc03/rika-wx-alert.service, systemd/generated/macbook/devin-watchdog.service, systemd/generated/mn01/devin-dispatch-watch.service,
+      systemd/generated/mn01/fleet-restic-backup.service, systemd/generated/tony_dell/chaba-dell-health-agent.service
+  verified: true
+claim:
+  since: 2026-12-07 12:22
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261207-122545-successor-to-job-run-metadata-: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.jobs.yml, systemd/generated/idc02/fleet-restic-backup.service,
+    systemd/generated/idc03/fleet-restic-backup.service, systemd/generated/idc03/line-chat-timeline.service, systemd/generated/idc03/mddb-backup-offload.service,
+    systemd/generated/idc03/rika-wx-alert.service, systemd/generated/macbook/devin-watchdog.service, systemd/generated/mn01/devin-dispatch-watch.service,
+    systemd/generated/mn01/fleet-restic-backup.service, systemd/generated/tony_dell/chaba-dell-health-agent.service.
+    Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261207-122545-successor-to-job-run-metadata- by hand, or
+    retry/abandon the card.'
+  status: answered
+  at: 2026-12-07 13:17
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 14:38
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261207-141232-successor-to-job-run-metadata-.md

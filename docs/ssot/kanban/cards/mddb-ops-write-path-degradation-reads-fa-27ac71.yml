@@ -1,7 +1,7 @@
 id: mddb-ops-write-path-degradation-reads-fa-27ac71
 title: mddb-ops write-path degradation — reads fast, deletes hang on :11026 (delete-batch/deleteWhere timeouts)
 column: done
-updated: 2026-12-05 19:21
+updated: 2026-12-06 11:24
 priority: high
 tags:
 - mddb
@@ -128,6 +128,13 @@ comms:
   from: chaba
   text: 'auto-merge not done: merge: merge: dispatch/20261205-190113-mddb-ops-write-path-degradatio - not something
     we can merge — close will block until merged'
+- at: 2026-12-06 11:24
+  from: devin
+  text: 'ROOT CAUSE FOUND (dig 2026-12-06 ~11:20): not a hang bug — bbolt write-path congestion. ~147 write tx/s
+    sustained (3.35M tx / 6.3h uptime), mddb-ops ~87% CPU. Driver: host-logs ingest ~58k docs/day fleet-wide x ~5
+    meta-index writes/doc = 1.6M index KV pairs; single-writer bbolt serializes deletes/searches behind the tx stream.
+    File growth 13G->31G = high-water mark under churn + read-tx page pinning (host-logs meta search >20s). Retention
+    starved: expired=0, window will hold ~800k docs. Full evi'
 action:
   type: dispatch
   status: done

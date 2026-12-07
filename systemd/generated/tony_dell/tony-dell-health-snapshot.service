@@ -4,4 +4,5 @@ Description=Tony-Dell Health Snapshot (job:tony-dell-health-snapshot, rendered f
 [Service]
 Type=oneshot
 TimeoutStartSec=60
-ExecStart=%h/.local/bin/health-snapshot.sh
+ExecStart=%h/CascadeProjects/chaba/scripts/health-snapshot.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job tony-dell-health-snapshot --host tony_dell --unit %n
