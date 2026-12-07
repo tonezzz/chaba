@@ -1,7 +1,7 @@
 id: embed-pool-capacity-aware-racing
 title: Embed pool Phase 2 — capacity producers + capacity-weighted racing
-column: doing
-updated: 2026-12-07 13:32
+column: backlog
+updated: 2026-12-07 13:33
 priority: medium
 spec: 'Phase 2 of embed-pool-control-plane (MEM-1881), after Phase 1 landed (ssot.embed-pool.yml + embed-pool-render.py
   + embed-pool-converge.yml). (a) Per-host capacity producers reusing the nest-mgr/kk_mac_capacity_producer pattern,
@@ -33,9 +33,16 @@ comms:
 - at: 2026-12-07 13:32
   from: idc02
   text: claimed
+- at: 2026-12-07 13:33
+  from: idc02
+  text: 'finished (failed): start failed: OpenCode worktree setup: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba'',
+    ''fetch'', ''-q'', ''origin — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-07 13:33
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-07 14:33'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -75,8 +82,11 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  runner: idc02
   repo: chaba
   attempts: 1
+  result: 'start failed: OpenCode worktree setup: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba'',
+    ''fetch'', ''-q'', ''origin'', ''master'']'' timed out after 60 seconds'
+  last_failure: 'start failed: OpenCode worktree setup: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba'',
+    ''fetch'', ''-q'', ''origin'', ''master'']'' timed out after 60 seconds'
 claim:
   since: 2026-12-07 13:32
