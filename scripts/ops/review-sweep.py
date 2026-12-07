@@ -137,22 +137,29 @@ def verdict(used_pct: int, avail_gib: float) -> str:
 
 
 def comment(card_id: str, text: str):
+    # board-api ACTORS = {devin, ada, chaba, tony} — 'review-sweep' is not a
+    # valid from; the sweep prefix in the text carries attribution.
     if DRY:
         print(f"  [dry] comment {card_id}: {text[:90]}")
         return
     try:
-        api_post("/comment", {"id": card_id, "from": "review-sweep",
+        api_post("/comment", {"id": card_id, "from": "chaba",
                               "text": text})
     except Exception as e:
         print(f"  comment failed {card_id}: {e}", file=sys.stderr)
 
 
-def close_card(card_id: str):
+def close_card(card_id: str) -> bool:
     if DRY:
         print(f"  [dry] close {card_id} -> done")
-        return
-    api_post("/action", {"id": card_id, "from": "review-sweep",
-                         "do": "close", "column": "done"})
+        return True
+    try:
+        api_post("/action", {"id": card_id, "from": "chaba",
+                             "do": "close", "column": "done"})
+        return True
+    except Exception as e:
+        print(f"  close failed {card_id}: {e}", file=sys.stderr)
+        return False
 
 
 def main() -> int:
@@ -196,12 +203,14 @@ def main() -> int:
         changed = True
 
         if v == "clear":
-            results["clear_closed"] += 1
-            close_card(cid)
-            comment(cid,
-                    f"review-sweep: condition cleared — {detail} "
-                    f"(bars: <{CLEAR_PCT}% used AND >{MIN_FREE_GIB}GiB free). "
-                    f"Closing; disk-trend-watch remains the alert path.")
+            if close_card(cid):
+                results["clear_closed"] += 1
+                comment(cid,
+                        f"review-sweep: condition cleared — {detail} "
+                        f"(bars: <{CLEAR_PCT}% used AND >{MIN_FREE_GIB}GiB free). "
+                        f"Closing; disk-trend-watch remains the alert path.")
+            else:
+                results["bad"] += 1
         elif v == "bad":
             results["bad"] += 1
             if prev != "bad":
