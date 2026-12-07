@@ -1,0 +1,44 @@
+id: litellm-cache-readout-24h
+title: LiteLLM cache 24-48h readout — classify+summary hit rate, expand-or-tune decision
+column: backlog
+updated: 2026-12-07 15:00
+brief: >-
+  Stage-1 prod enable (card litellm-cache-prod-enable, deployed
+  2026-12-07 ~14:45 +07) put classify+summary into
+  _CACHEABLE_MODELS on the idc02 gateway. This card is the deferred
+  measurement half of that spec: after a real-workload window, read
+  LiteLLM_SpendLogs cache_hit/cache_key and decide expand-to-chat-local
+  vs tune-TTL vs hold. Job SSOT with the full query plan:
+  docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml
+priority: medium
+tags:
+- ml
+- infra
+- llm
+spec: >-
+  PRECONDITION: read docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml
+  (measure_24_48h section) + docs/ssot/infrastructure/ssot.llm-gateway.yml response_cache.
+
+  WINDOW: start no earlier than 2026-12-08 14:00 +07 (24h of real
+  classify/summary traffic post-enable); prefer 48h if traffic is thin.
+
+  WORK:
+  1. Query LiteLLM_SpendLogs on idc02 (podman exec litellm-db psql -U
+     litellm -d litellm) for cache_hit/cache_key rows in the window.
+     SpendLogs.model records the DEPLOYMENT model (ollama_chat/x etc),
+     not the alias — correlate classify/summary traffic via request
+     metadata/tags or caller key, not the model column alone.
+  2. Metrics: hit rate per alias, router-side latency saved per hit
+     (baseline upstream misses measured 8-26s on local legs vs ~0.001-3s
+     cache path), upstream load reduction. Spend avoided ~ $0 (local
+     legs free) — the win is latency + headroom.
+  3. Check for stale/wrong-answer reports in digests/classify output
+     since enable (failure mode = remove classify/summary from
+     _CACHEABLE_MODELS + redeploy — config-only rollback).
+  4. DECIDE and record in the job SSOT: (a) expand _CACHEABLE_MODELS to
+     chat-local and/or bench if hit rate justifies and no corruption;
+     (b) tune ttl (currently 300s); (c) hold stage-1 as final.
+     chat/tool-call/agent-local/eval-judge/voice-aux are NEVER
+     cacheable without a per-request opt-in design.
+ref: SYS-2044
+comms: []
