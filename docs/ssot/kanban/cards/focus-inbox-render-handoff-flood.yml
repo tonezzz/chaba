@@ -1,7 +1,7 @@
 id: focus-inbox-render-handoff-flood
 title: 'focus-inbox flood: render-handoff-inbox dedup bugs + ~280k junk files cleanup'
 column: backlog
-updated: 2026-12-07 12:42
+updated: 2026-12-07 13:08
 brief: '2026-12-07 incident: render-handoff-inbox.py (devin-dispatch-watch tail on mn01) flooded board-api /inbox
   at ~3 writes/sec for hours — 280k+ focus-inbox files, kanban-commit wedged 40min+ in its YAML guard, served checkout
   70 commits behind. Root causes fixed on master 9748d7c2518 (stable content hash excl. volatile date, incremental
@@ -30,3 +30,15 @@ comms:
     ada-ha-bank-devin-handoff collection at ~10 posts/sec. The collection is SHARED: dispatch_repos.bank_outcome_lessons
     writes lesson/<tid>/<n> docs (meta.kind=lesson) for lesson_primer alongside real specs — the renderer only excluded
     job//answer/ prefixes, so every lesson doc rendered as '
+- at: 2026-12-07 13:08
+  from: devin
+  text: 'CLEANUP COMPLETE (2026-12-07 ~13:20). Served checkout un-wedged and converged:
+
+    - 293,302 spam files deleted from worktree (content-verified predicate); 114,753 were git-tracked
+
+    - Deletion commit 52ec54ab05e pushed to origin (07e645c8fc6) — all checkouts shed junk on next pull
+
+    - Rebase onto origin/master completed manually after git-safe-pull kept failing (board-lock + vault.yml conflict
+    resolved --theirs; SEC-1936 vault state preserved via staged resolution 9e3742db665)
+
+    - kanban-commit timers re'
