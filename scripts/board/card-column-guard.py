@@ -23,6 +23,7 @@ Usage: card-column-guard.py [repo-dir]
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -43,6 +44,14 @@ COMM_COL = [
     (re.compile(r"claimed"), "doing"),
 ]
 VALID = {"backlog", "doing", "review", "done"}
+
+# Overall deadline — the guard runs inside git-safe-pull while the parent
+# holds /tmp/board-api.lock, so an unbounded pass starves every board
+# write. 2026-12-07: ~2500 per-card `git show` subprocesses under CPU
+# starvation held the lock 4.5h -> all writes 503 -> commit-gave-up
+# silent loss (OPS-2066). Diff-filtering makes the normal pass ~seconds;
+# this bound is the backstop for pathological trees.
+GUARD_DEADLINE_S = 60
 
 
 TS_RE = re.compile(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})")
@@ -120,11 +129,26 @@ def head_column(repo: Path, path: str) -> str | None:
 
 def main() -> int:
     repo = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
-    tracked = subprocess.run(
-        ["git", "-C", str(repo), "ls-files", CARDS_GLOB],
-        capture_output=True, text=True, timeout=15)
+    deadline = time.monotonic() + GUARD_DEADLINE_S
+    # Only files differing from HEAD can carry a stale worktree column —
+    # an unmodified file's worktree column IS the HEAD column. Diff first
+    # so the per-file `git show` calls scale with churn, not card count.
+    diff = subprocess.run(
+        ["git", "-C", str(repo), "diff", "--name-only", "HEAD", "--",
+         CARDS_GLOB],
+        capture_output=True, text=True, timeout=30)
+    if diff.returncode != 0:
+        # Mid-merge/rebase or bare repo — no safe candidate set. Bail:
+        # the guard is best-effort and must never block the pull.
+        print("card-column-guard: git diff failed — skipping pass",
+              file=sys.stderr)
+        return 0
     fixed = 0
-    for rel in tracked.stdout.splitlines():
+    for rel in diff.stdout.splitlines():
+        if time.monotonic() > deadline:
+            print("card-column-guard: deadline hit — partial pass",
+                  file=sys.stderr)
+            break
         p = repo / rel
         if not p.is_file():
             continue
