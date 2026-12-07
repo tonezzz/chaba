@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-07 17:25
+updated: 2026-12-07 18:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -988,5 +988,21 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: kanban-dispatch — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-kanban-dispatch-rec-e1
+- at: 2026-12-07 18:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: mddb-backup (MDDB nightly backup (native /v1/backup -> ~/mddb-backups))
+    — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1
+    — last error: ''2026-12-07 03:59:57.686601133 +0700 +07 m=+0.701695708 container exec_died b0841815a774406f1fbf93ab153a31a8778f8583981ecb0f70fad060a043df74
+    (image=localhost/mdd'''
+  req: jhs-idc03-mddb-backup-new-e1
+- at: 2026-12-07 18:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-board-render — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-chaba-board-render-rec-e2
+- at: 2026-12-07 18:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-host-ready-check — was failing (zero-successes:1 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc03-chaba-host-ready-check-rec-e1
 action:
   status: done
