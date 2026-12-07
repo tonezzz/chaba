@@ -46,21 +46,39 @@
     - name: Flush daemon-reload before enable
       ansible.builtin.meta: flush_handlers
 
-    - name: Check current enablement
-      ansible.builtin.command: systemctl --user is-enabled {{ unit_name }}
-      register: unit_pre
-      changed_when: false
-      failed_when: false
+    # `systemctl --user enable` REFUSES while the transient unit shadows
+    # the name ("transient or generated", verified 2026-12-07 on all 4).
+    # Enable is only a wants-symlink anyway — create it directly. On
+    # reboot no transient exists, the file unit resolves, and
+    # default.target.wants pulls it in. is-enabled can't verify this
+    # while the transient is loaded (reports 'transient'), so verify
+    # the link itself.
+    - name: Ensure default.target.wants directory exists
+      ansible.builtin.file:
+        path: "{{ ansible_user_dir }}/.config/systemd/user/default.target.wants"
+        state: directory
+        mode: '0755'
 
-    - name: Enable worker unit for boot persistence (no restart)
-      ansible.builtin.command: systemctl --user enable {{ unit_name }}
-      when: unit_pre.stdout.strip() != 'enabled'
+    - name: Link unit into default.target.wants (enable equivalent)
+      ansible.builtin.file:
+        src: "{{ unit_dest }}"
+        dest: "{{ ansible_user_dir }}/.config/systemd/user/default.target.wants/{{ unit_name }}"
+        state: link
+        force: true
 
-    - name: Verify unit is enabled
-      ansible.builtin.command: systemctl --user is-enabled {{ unit_name }}
-      register: unit_enabled
-      changed_when: false
-      failed_when: unit_enabled.stdout.strip() != 'enabled'
+    - name: Verify wants symlink points at canonical unit
+      ansible.builtin.stat:
+        path: "{{ ansible_user_dir }}/.config/systemd/user/default.target.wants/{{ unit_name }}"
+      register: wants_link
+
+    - name: Assert persistence link is correct
+      ansible.builtin.assert:
+        that:
+          - wants_link.stat.islnk
+          - wants_link.stat.lnk_source == unit_dest
+        fail_msg: >-
+          {{ inventory_hostname }}: default.target.wants link missing
+          or points elsewhere — unit would not start on boot.
 
     - name: Report worker state (transient keeps running until next stop)
       ansible.builtin.command: >-
@@ -72,7 +90,7 @@
       ansible.builtin.debug:
         msg: >-
           {{ inventory_hostname }}: file={{ unit_dest }}
-          changed={{ unit_write.changed }} enabled={{ unit_enabled.stdout.strip() }}
+          changed={{ unit_write.changed }} persisted={{ wants_link.stat.islnk }}
           state={{ unit_state.stdout_lines | join(' / ') }}
 
   handlers:
