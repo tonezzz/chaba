@@ -401,7 +401,7 @@ def colab_pack_submit(local_dir: str, pack_name: str) -> str:
         return f"ERROR uploading pack.yml: {out1.strip()}"
     inp = src / "inputs"
     if inp.is_dir():
-        rc2, out2 = _rclone("copy", str(inp), f"{_pack_dir(pack_name)}/inputs", "--files-only")
+        rc2, out2 = _rclone("copy", str(inp), f"{_pack_dir(pack_name)}/inputs")
         notes.append("inputs uploaded" if rc2 == 0 else f"inputs failed: {out2.strip()[:120]}")
     return "; ".join(notes)
 
