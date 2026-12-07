@@ -1,0 +1,25 @@
+id: merge-sweep-writes-uncommitted-autostash-eats
+title: merge-sweep locked_edit writes are never commit-queued — autostash ate 4 verified cards
+column: backlog
+updated: 2026-12-07 13:44
+brief: 'board-api save() queues a post-lock commit worker (_queue_commit) so writes sit dirty ~seconds. merge-sweep
+  locked_edit writes the card file only — the change sits dirty until kanban-commit''s next ~15min tick. git-safe-pull
+  autp-stash during that window grabbed the dirty card files; the pop resolved contested paths to HEAD and the verified
+  stamps were silently dropped (never reached origin — recovered from stash@{0}). OBSERVED 2026-12-07: OPS-1898,
+  MEM-2011, host-config-drift-phase3, lesson-polish-run all lost done+verified ~1h after stamping. OPS-2018 narrowed
+  GENERATED_RE but kanban/cards/ s'
+priority: high
+tags:
+- merge-sweep
+- kanban
+- data-loss
+spec: 'Give merge-sweep the same commit-queue board-api has: after locked_edit lands a workflow write (verified
+  stamp, drain_verified column move, fail_attempt requeue), trigger the board-api commit path or commit directly
+  on the served checkout (it IS the writer). Alternative: merge-sweep posts its mutations through board-api /action
+  instead of file-editing. Verify: stamp a test card verified via sweep_card, confirm a commit exists within ~60s
+  without waiting for kanban-commit.'
+ref: OPS-1898
+comms:
+- at: 2026-12-07 13:44
+  from: tony
+  text: card captured via board-api
