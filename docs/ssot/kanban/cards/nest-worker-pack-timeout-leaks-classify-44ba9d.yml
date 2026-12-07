@@ -1,7 +1,7 @@
 id: nest-worker-pack-timeout-leaks-classify-44ba9d
 title: nest-worker pack-timeout leaks classify.py orphans — 4 zombie runners burned LiteLLM calls for 27h
 column: doing
-updated: 2026-12-07 20:19
+updated: 2026-12-07 20:22
 priority: high
 tags:
 - nest-worker
@@ -57,6 +57,12 @@ comms:
     cwd or dead wrapper parent, SIGKILL after 10s grace. Orphan lifetime now bounded to ≤30min instead of 27h; orphan
     rmtree still reclaims the ~13G/run scratch. Verified: units rendered+enabled+active on all 4, manual service
     run clean (no orphans post-cleanup). RETIRE this job once t'
+- at: 2026-12-07 20:22
+  from: devin
+  text: 'dispatch started on tony-dell. Plan: (a)+(c) process-group kill + orphan reaper in scripts/ada/nest-worker.py,
+    (b) orphan watchdog + heartbeat in tools/classify.py — live copy is gdrive:takeout-nest/tools/classify.py (repo
+    copy still unmerged on dispatch/20261206-112009), (d) verified transient unit already KillMode=control-group.
+    GC live-proc gate gets orphan visibility in report.'
 action:
   type: dispatch
   status: running
