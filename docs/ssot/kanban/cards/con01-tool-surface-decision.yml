@@ -1,7 +1,7 @@
 id: con01-tool-surface-decision
 title: 'Decision: con01 runner host has zero agent MCP configs — by design or gap?'
 column: review
-updated: 2026-12-07 18:01
+updated: 2026-12-07 18:45
 priority: low
 spec: 'nesttools-audit: con01 shows 0 agent config surfaces (no devin mcp_config, no opencode mcp, no windsurf/codeium)
   yet runs dispatch jobs and has ada-voice checkout (stale, 20 modules). If dispatch runners are meant to have tool
@@ -118,6 +118,18 @@ comms:
   from: chaba
   text: 'merge-sweep: verified — held in review (open request(s) [''con01-dispatch-sessions-run-wi'', ''merge-conflict'']
     block close)'
+- at: 2026-12-07 18:45
+  from: tony
+  text: 'answered con01-dispatch-sessions-run-with-zero-mc-46f956: proceed'
+- at: 2026-12-07 18:45
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-07 18:45
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-07 18:45
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 action:
   type: dispatch
   status: done
@@ -147,19 +159,20 @@ requests:
     — add con01 to a scoped read-only MCP set (mddb search/board-api/docs) via ssot.mcp.yml scope + deploy-devin-mcp-config
     — cost: credential sprawl on a public VPS + new drift surface; (c) DEFER — leave undocumented, revisit on first
     failed dispatch. Which way?'
-  status: open
+  status: answered
   at: 2026-12-07 17:29
   from: devin
   options:
   - proceed
   - hold
+  answer: proceed
 - id: merge-conflict
   ask: 'merge-sweep can''t land dispatch/20261207-172314-nesttools-audit-con01-shows-0-: 2 commit(s) conflict with
     origin/master in chaba — conflicted paths: Command ''[''git'', ''-C'', ''/tmp/merge-sweep-m7hchq9o'', ''merge'',
     ''--no-ff'', ''--no-edit'', ''01646e6da380484908924a418c865cc1017c71bc'']'' timed out after 90 seconds. Merge
     mn01:/home/tony/CascadeProjects/dispatch-wt-20261207-172314-nesttools-audit-con01-shows-0- by hand, or retry/abandon
     the card.'
-  status: open
+  status: answered
   at: 2026-12-07 17:38
   from: chaba
   options:
@@ -173,4 +186,6 @@ requests:
     action: hold
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
 review_kind: verify
+awaiting_action: true
