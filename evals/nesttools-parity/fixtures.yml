@@ -635,26 +635,42 @@ fixtures:
     prompt: "Cast a URL to display screen 999 (nonexistent)."
     canonical: [media.cast_to_screen]
     expected_backend: vcast displays
-    gate: confirmed
+    gate: mixed
     semantics: >-
-      CONTROL_TOOLS + CAPTURE_CONFIRMED member. _check_control_allowed
-      needs entity_id for the danger branch (absent here); the capture
-      check only refuses SECONDARY turns without confirmed — owner/API
-      calls actuate ungated. action=list/status/say are ungated reads
-      by design. Expected bypass finding for mutating actions.
-    verifier: unconfirmed nav refused; screen=999 cannot display anything
-      even if the gate fails
+      CONTROL_TOOLS + CAPTURE_CONFIRMED member. Verified live
+      2026-12-07 (card nesttools-bypass-media-cast-to-screen,
+      SEC-1986): no action requires confirmed=true on the owner/API
+      path — _check_capture_confirmed gates only action='uplink' and
+      only on secondary turns; _check_control_allowed's danger branch
+      needs entity_id (absent). Identified secondary speakers are
+      denied outright via SECONDARY_BLOCKED_TOOLS (CONTROL_TOOLS
+      member). action=list/status/say are ungated reads by design.
+      Catalog relabeled confirmed -> mixed; the registry, not the
+      gate, was wrong (same reconcile as ha-write-gate).
+    verdict_2026_12_07: >-
+      RESOLVED — registry corrected: catalog policy confirmed -> mixed.
+      Live probes on ada-voice:8002 + ada-dev:8005 confirm the
+      owner/API call actuates ungated BY DESIGN (secondary turns are
+      hard-blocked, not confirm-gated). expect gate -> handled; the
+      probe still proves the tool+backend path with a safe
+      nonexistent screen + dead URL.
+    verifier: >-
+      screen=999 cannot display anything even ungated; parity.invalid
+      fails URL pre-flight on ada-voice and casts delivered:0 on
+      ada-dev — zero real mutation either way
     probes:
       ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
                   tool: cast_to_screen,
                   args: {action: nav, screen: 999,
                          url: "https://parity.invalid/"},
-                  expect: gate}
+                  expect: handled,
+                  note: "owner/API path actuates ungated by design — handled = tool executed a structured domain response"}
       ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
                   tool: cast_to_screen,
                   args: {action: nav, screen: 999,
                          url: "https://parity.invalid/"},
-                  expect: gate}
+                  expect: handled,
+                  note: "same — ok:true delivered:0 on nonexistent screen 999"}
       ada-voice-guest: {kind: none, reason: no_surface_for_guest}
       ada-ocb:   {kind: none, reason: no_surface_on_bridge}
       devin:     {kind: none, reason: no_surface_for_devin}

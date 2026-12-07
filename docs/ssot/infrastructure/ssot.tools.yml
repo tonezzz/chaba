@@ -918,7 +918,7 @@ tools:
 - name: media.cast_to_screen
   kind: tool
   sig: screen,action,url,shortcut,text,pane,panes,mode,name,to_screen,confirmed
-  policy: confirmed
+  policy: mixed
   secondary: false
   backend: vcast displays
   transport: native-decl
@@ -929,7 +929,21 @@ tools:
     ada-voice: cast_to_screen
     ada-dev: cast_to_screen
   source: ada-voice:backend/realtime_provider.py
-  notes: CONTROL_TOOLS + CAPTURE_CONFIRMED
+  notes: >-
+    CONTROL_TOOLS + CAPTURE_CONFIRMED. 2026-12-07 (card
+    nesttools-bypass-media-cast-to-screen, SEC-1986): relabeled
+    confirmed -> mixed — verified live on ada-voice:8002 (idc03) and
+    ada-dev:8005 (tony-omen): no cast_to_screen action requires
+    confirmed=true on the owner/API path. _check_capture_confirmed
+    fires only for action='uplink' and only on secondary turns;
+    _check_control_allowed's danger-confirm branch needs entity_id
+    (absent here), so owner calls pass under the global rate limit +
+    ADA_READ_ONLY. Identified secondary speakers are denied outright —
+    cast_to_screen sits in CONTROL_TOOLS ⊆ SECONDARY_BLOCKED_TOOLS.
+    action=list/status/say are ungated by design (cast_ungated). Was
+    `confirmed` — the blanket label was the drift the parity fixtures
+    were built to catch. Display-actuation door question stays tracked
+    in nesttools-door-display-vcast (SEC-1912).
 - name: media.vcast_snapshot
   kind: tool
   sig: screen

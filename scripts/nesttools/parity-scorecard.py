@@ -1403,7 +1403,8 @@ def policy_conformance(catalog: dict, fixtures: dict,
             entry["fixtures"].append(
                 {"id": fx["id"], "gate": fx.get("gate"),
                  "semantics": fx.get("semantics"),
-                 "verdict": fx.get("verdict_2026_12_06"),
+                 "verdict": (fx.get("verdict_2026_12_07")
+                             or fx.get("verdict_2026_12_06")),
                  "lanes": lanes})
         if entry["bypasses"]:
             entry["verdict"] = "bypass"
