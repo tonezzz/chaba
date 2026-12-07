@@ -40,23 +40,25 @@ CONTENT_TMPL = """# {repo} {commit}: {title}
 
 def to_document(rec: dict) -> dict:
     ev = f" ({rec['evidence']})" if rec.get("evidence") else ""
+    meta = {
+        "repo": rec["repo"], "commit": rec["commit"],
+        "class": rec["class"], "trigger": rec["trigger"],
+        "transform": rec["transform"],
+        "lang": rec.get("lang", "?"),
+        **({"bench_task": rec["bench_task"]} if rec.get("bench_task") else {}),
+    }
     return {
         "collection": COLLECTION,
         "key": rec["key"],
         "lang": "en",
-        "content_md": CONTENT_TMPL.format(
+        "contentMd": CONTENT_TMPL.format(
             repo=rec["repo"], commit=rec["commit"],
             title=rec.get("title") or rec["trigger"][:80],
             trigger=rec["trigger"], cls=rec["class"],
             transform=rec["transform"], lang=rec.get("lang", "?"),
             evidence=ev),
-        "meta": {
-            "repo": rec["repo"], "commit": rec["commit"],
-            "class": rec["class"], "trigger": rec["trigger"],
-            "transform": rec["transform"],
-            "lang": rec.get("lang", "?"),
-            **({"bench_task": rec["bench_task"]} if rec.get("bench_task") else {}),
-        },
+        # /v1/add wants meta as map[string][]string — flat values 400.
+        "meta": {k: [str(v)] for k, v in meta.items()},
     }
 
 
