@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-07 07:41) of `chaba-system-report.service` on `tony-dell` result=exit-code — investigate journal:
-  `journalctl --user -u chaba-system-report.service` on the host. See CMS `timer-timeline-tony-dell`.'
+note: 'Last run (12-07 07:41) of `chaba-system-report.service` on `tony-dell` result=exit-code — investigate
+  journal: `journalctl --user -u chaba-system-report.service` on the host. See CMS `timer-timeline-tony-dell`.'
 ref: KNB-2039
 comms:
 - at: 2026-12-07 13:04
@@ -18,3 +18,15 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-07 07:41) of `chaba-system-report.service` on `tony-dell` result=exit-code
     — investigate journal: `journalctl --user -u chaba-system-report.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-07 19:26
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: 'Goal: Investigate and resolve the failure of the user‑level systemd unit `chaba-system-report.service`
+  on host `tony-dell` so that its associated timer runs without error. Host/Repo: Perform the work on
+  the host `tony-dell` using the `chaba` repository, which contains the relevant Ansible playbooks and
+  service definitions. Constraints: Use only the existing Ansible roles/scripts in the `chaba` repo; do
+  not modify unrelated services or system‑wide units; keep all changes confined to the user’s systemd
+  configuration. Testable done‑condition: After applying the fix, a manual `systemctl --user start chaba-system-report.service`
+  (or the next scheduled timer run) exits with status 0, `journalctl --user -u chaba-system-report.service`
+  shows a successful completion entry, and `systemctl --user is-enabled --quiet chaba-system-report.timer`
+  confirms the timer is enabled and active.'
