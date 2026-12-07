@@ -26,6 +26,15 @@ mechanism:
              deletes cannot separate expired from live docs.
       auto — try deleteWhere (mddb >= 2.18.8), fall back to the
              /v1/search enumeration sweep on 404/older servers.
+    Optional per-sweep scope fields (bulk path only — deleteWhere and
+    the search enumeration cannot express them, so scoped entries are
+    skipped with a warning if /v1/export is unavailable):
+      key_prefixes — list of key prefixes; only matching docs may be
+                     deleted (e.g. ["lesson/", "answer/"]).
+      meta_any     — {meta_field: [allowed values]}; the doc's
+                     meta[field] must intersect the allowed set (e.g.
+                     terminal job statuses — running docs are live
+                     state and are never swept).
   max_count: |
     Reserved — not implemented. max_age_days is the bound mechanism;
     steady-state doc count ~= inflow/day x max_age_days.
@@ -97,6 +106,43 @@ sweeps:
     ts_key: refreshed_at
     max_age_days: 30
     path: auto
+  # ada-ha-bank-devin-handoff ledger prefixes (card
+  # focus-inbox-render-handoff-flood, 2026-12-07): the collection hit
+  # 251k docs / ~12k/day growth — job/, answer/ and lesson/ docs are
+  # operational ledger residue, NOT the handoff memory (spec/, extract-*,
+  # devin-handoff/* keys are untouched by these rules). Scoped entries
+  # require path=bulk — key_prefixes/meta_any are applied client-side
+  # per exported doc; deleteWhere/search cannot express them. Windows
+  # are short because the bank is ~4 weeks old and ~99% redundant
+  # re-banked duplicates (bank_outcome_lessons worktree-glob bug,
+  # fixed same day in dispatch_repos.py).
+  - collection: ada-ha-bank-devin-handoff
+    banks: [leader]
+    ts_key: ts
+    max_age_days: 30
+    path: bulk
+    key_prefixes: ["lesson/", "answer/"]
+    note: >-
+      lesson/<tid>/<n> docs feed lesson_primer's newest-500 window only —
+      older ones are unreachable; answer/<id> docs are consumed at
+      dispatch time. 30d matches the inbox-entry transient window; the
+      2026-12 bank flood showed these classes are ~99% redundant
+      re-banked duplicates, so a tight window loses ~nothing. job/
+      docs are excluded — they need the terminal-status gate below.
+  - collection: ada-ha-bank-devin-handoff
+    banks: [leader]
+    ts_key: ts
+    max_age_days: 180
+    path: bulk
+    key_prefixes: ["job/"]
+    meta_any: {status: [done, failed, superseded, answered]}
+    note: >-
+      Terminal dispatch-ledger docs only. running/awaiting-user docs are
+      LIVE state (Ada devin_pending, devin-dispatch-ledger-repair) and
+      are never age-swept; docs with no status meta fail meta_any and
+      are kept. Stuck-running docs are a repair problem
+      (devin-dispatch-ledger-repair.py + a future central sweeper), not
+      a deletion candidate.
 
 external_enforcement:
   - collection: device-telemetry
@@ -119,7 +165,12 @@ not_pruned:
   - collection: host-logs-state
     reason: same-key state docs (~1 revision per host per run) — bounded by host count, not age
   - collection: "ada-ha-bank-* / kb-* / chaba-* / cms collections"
-    reason: bounded by maxRevisions=10 fleet policy, not doc age
+    reason: >-
+      bounded by maxRevisions=10 fleet policy, not doc age — EXCEPT
+      ada-ha-bank-devin-handoff, whose job//answer//lesson/ ledger
+      prefixes ARE age-swept above (maxRevisions caps revs/doc, not doc
+      count; the ledger classes grew the collection to 251k docs).
+      Memory/spec keys in that collection remain unswept.
 
 enforcement:
   job: prune-old-docs
