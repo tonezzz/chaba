@@ -1,7 +1,7 @@
 id: ada-scenario-smoke-failure-loop-burning-fe82b2
 title: ada-scenario-smoke failure loop burning omen GPU — 21k HTTP 400s since Dec-06 driver fix
 column: doing
-updated: 2026-12-07 17:18
+updated: 2026-12-07 17:23
 priority: high
 action:
   type: dispatch
@@ -60,5 +60,12 @@ comms:
     hard-cap + Gemini free quota) → every turn 429/400 → empty transcripts. Gate remote-mode has NO quota probe
     (staged Nov-25 copy skips journal check for --live-url) so suite burns ~2h/run. Also found runaway bench-edu-manage
     hermes3:8b on idc02 hammering omen:11434. Fix in progress: add REST canary probe to provider-gate remote mode.'
+- at: 2026-12-07 17:23
+  from: devin
+  text: 'DONE. Root cause: ada-dev whole text chain dead (OR :free daily cap + OR paid $30/$30 hard-cap + Gemini
+    free quota) — suite was victim not disease; gate remote-mode had NO upstream probe (staged copy drifted from
+    master 12d). Fix committed ac83c56: ported --live-url remote mode + new REST canary (1 tiny chat completion/run;
+    dead chain -> upstream-dead -> skip-quota, zero sessions). Killed runaway bench-edu-manage hermes3:8b on idc02
+    (omen GPU now 0%/62MiB). Verified: 17 tests pass + live dry-run'
 claim:
   since: 2026-12-07 16:49
