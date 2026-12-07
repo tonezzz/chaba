@@ -1190,6 +1190,72 @@ def util_devin() -> dict:
     return out
 
 
+_DEVIN_STANDARD_REMOTE = r'''
+import json, sys, time
+from datetime import datetime
+from pathlib import Path
+days = float(sys.argv[1]) if len(sys.argv) > 1 else 14
+sink = Path.home() / "var/chaba/reports/tool-calls.jsonl"
+cutoff = time.time() - days * 86400
+calls = {}; fails = {}; errs = {}; n = 0
+if sink.exists():
+    for line in sink.open(errors="replace"):
+        try:
+            ev = json.loads(line)
+        except Exception:
+            continue
+        if ev.get("event") != "tool_call" or ev.get("lane") != "devin":
+            continue
+        try:
+            ep = datetime.fromisoformat(ev.get("ts") or "").timestamp()
+        except Exception:
+            continue
+        if ep < cutoff:
+            continue
+        tool = ev.get("tool") or "?"
+        n += 1
+        calls[tool] = calls.get(tool, 0) + 1
+        if not ev.get("ok"):
+            fails[tool] = fails.get(tool, 0) + 1
+            et = ev.get("error_type") or "unknown"
+            errs[et] = errs.get(et, 0) + 1
+print(json.dumps({"events": n, "calls": calls, "failures": fails,
+                  "error_types": errs}))
+'''
+
+
+def util_devin_standard(window_days: int) -> dict:
+    """Canonical tool_call events from ~/var/chaba/reports/tool-calls.jsonl
+    (docs/kb/nesttools-tool-call-telemetry-standard.md) — the measured
+    path; sessions.db census remains the fallback."""
+    out = {"per_host": {}, "calls": {}}
+    for host in DEVIN_HOSTS:
+        if host == "con01":
+            p = subprocess.run([sys.executable, "-", str(window_days)],
+                               input=_DEVIN_STANDARD_REMOTE,
+                               capture_output=True, text=True, timeout=60)
+        else:
+            p = subprocess.run(SSH + [host.replace("_", "-"), "python3 -",
+                                      str(window_days)],
+                               input=_DEVIN_STANDARD_REMOTE,
+                               capture_output=True, text=True, timeout=90)
+        try:
+            data = json.loads(p.stdout.strip().splitlines()[-1])
+        except Exception:
+            out["per_host"][host] = {"error": (p.stderr or p.stdout)[:200]}
+            continue
+        out["per_host"][host] = {"events": data.get("events", 0)}
+        for k, v in (data.get("calls") or {}).items():
+            out["calls"][k] = out["calls"].get(k, 0) + v
+        for k, v in (data.get("failures") or {}).items():
+            out.setdefault("failures", {})[k] = \
+                out.setdefault("failures", {}).get(k, 0) + v
+        for k, v in (data.get("error_types") or {}).items():
+            out.setdefault("error_types", {})[k] = \
+                out.setdefault("error_types", {}).get(k, 0) + v
+    return out
+
+
 def util_agy() -> dict:
     """agy session state on mn01 — zero MCP servers, expect empty."""
     rc, out = ssh_run(AGY_HOST,
@@ -1291,6 +1357,25 @@ def run_utilization(lanes: list[str], window_days: int,
             "per_host": raw.get("per_host", {}),
             "by_tool": raw.get("calls", {}),
         }
+        # prefer the canonical tool_call event sink when lanes emit it
+        # (docs/kb/nesttools-tool-call-telemetry-standard.md)
+        std = util_devin_standard(window_days)
+        std_events = sum(h.get("events", 0)
+                         for h in std.get("per_host", {}).values())
+        if std_events:
+            util["devin"]["standard"] = {
+                "sink": "~/var/chaba/reports/tool-calls.jsonl",
+                "events": std_events,
+                "by_tool": std.get("calls", {}),
+                "failures": std.get("failures", {}),
+                "error_types": std.get("error_types", {}),
+                "per_host": std.get("per_host", {}),
+            }
+            util["devin"]["by_tool"] = std.get("calls", {})
+            util["devin"]["failures"] = std.get("failures", {})
+            util["devin"]["note"] += ("; standard tool_call events "
+                                      "supersede the sessions.db census "
+                                      "where emitted")
     if "antigravity" in lanes:
         util["antigravity"] = util_agy()
     if "ada-voice-guest" in lanes:
@@ -2005,6 +2090,8 @@ def main() -> int:
                             "ada-dev /api/tools + call-logs (tony-omen :8005)",
                             "ada-control calls.jsonl (ocb hosts)",
                             "devin sessions.db tool_call_state",
+                            "~/var/chaba/reports/tool-calls.jsonl "
+                            "(canonical tool_call events)",
                             "agy mcp list (mn01)"])
         # keep the stage cache after stage-wise runs (coverage|parity|
         # utilization|report compose through it); only a full `run`
