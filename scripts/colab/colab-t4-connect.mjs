@@ -142,6 +142,17 @@ async function dismissDialog(page, text) {
 // confirm it so preflight can proceed. Only fires on dialogs whose text
 // mentions drive/mount/access; never touches the GPU/alloc dialogs.
 async function clickDriveAuth(page) {
+  // The Drive-auth dialog does NOT match md-dialog/[role=dialog] selectors
+  // (verified 2026-12-07) — find it by its label text instead. It asks
+  // "allow this notebook to access files in your Google Drive?" with a
+  // "เชื่อมต่อ Google ไดรฟ์" / "Connect Google Drive" button; clicking it
+  // opens an accounts.google.com OAuth popup handled below.
+  const btn = page.getByText(/เชื่อมต่อ Google ไดรฟ์|Connect Google Drive/i).first();
+  if (await btn.count().catch(() => 0) && await btn.isVisible().catch(() => false)) {
+    await btn.click({ timeout: 3000 }).catch(() => {});
+    return 'drive-auth:connect-google-drive';
+  }
+  // Fallback: any visible dialog mentioning drive/mount/access.
   const dlgs = page.locator('md-dialog[open], [role="dialog"], .goog-modalpopup, [class*="dialog"], [class*="popup"]');
   const n = await dlgs.count().catch(() => 0);
   for (let i = 0; i < n; i++) {
