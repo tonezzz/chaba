@@ -146,9 +146,13 @@ run: |
       raise SystemExit(0)
 
   # --- archive originals before any overwrite --------------------------
+  # Archive ONCE: on a retry the store already holds this pack's
+  # re-rendered shots, so copying again would overwrite the true
+  # originals in shots-v1-archive with re-renders (pass-9 retry hazard).
   for n in weak:
       src = f'{SHOTS_IN}/ss1-shot{n:02d}.mp4'
-      if os.path.isfile(src):
+      if os.path.isfile(src) and not os.path.exists(
+              f'{ARCH_STORE}/ss1-shot{n:02d}.mp4'):
           shutil.copyfile(src, f'{ARCH}/ss1-shot{n:02d}.mp4')
           shutil.copyfile(src, f'{ARCH_STORE}/ss1-shot{n:02d}.mp4')
 
@@ -188,6 +192,13 @@ run: |
       p = f'{OUT}/ss1-shot{n:02d}.mp4'
       shutil.copyfile(p, f'{SHOTS_STORE}/ss1-shot{n:02d}.mp4')
 
+  def cached(n):
+      """Prior-run output kept in the pack dir — skip re-render so a
+      retry only pays for shots that never finished (pass 9 rendered
+      15+17 then the runner died inside shot18's i2v diffusion)."""
+      p = f'{OUT}/ss1-shot{n:02d}.mp4'
+      return os.path.exists(p) and os.path.getsize(p) > 50000
+
   t2v_shots = [n for n in weak if n not in I2V]
   i2v_shots = [n for n in weak if n in I2V]
 
@@ -197,6 +208,12 @@ run: |
       tokenizer=None).to('cuda')
   print('t2v resident %.1fGB' % (torch.cuda.memory_allocated()/1e9), flush=True)
   for n in t2v_shots:
+      if cached(n):
+          publish_shot(n)   # idempotent — heals a publish that never ran
+          verdict.append(f'| {n} | t2v | 0 | - | cached prior run |')
+          rep.append(f'shot{n} t2v cached (prior run output kept)')
+          print(f'shot{n} t2v cached', flush=True)
+          continue
       t = time.time(); note = ''
       try:
           fr = run_pipe(pipe, n)
@@ -221,6 +238,12 @@ run: |
             flush=True)
       for n in i2v_shots:
           src = I2V[n]
+          if cached(n):
+              publish_shot(n)
+              verdict.append(f'| {n} | i2v:{src} | 0 | - | cached prior run |')
+              rep.append(f'shot{n} i2v:{src} cached (prior run output kept)')
+              print(f'shot{n} i2v:{src} cached', flush=True)
+              continue
           t = time.time(); note = ''
           try:
               src_mp4 = shot_path(src, fresh=True)
