@@ -91,7 +91,7 @@ def two_neg_ny(ss):
         g = g.set_index("sess")
         if all(s in g.index for s in ("Asia", "London", "NY")):
             if g.loc["Asia", "ret"] < 0 and g.loc["London", "ret"] < 0:
-                rows.append({"pnl": -g.loc["NY", "ret"] - TC})
+                rows.append({"date": d, "pnl": -g.loc["NY", "ret"] - TC})
     return pd.DataFrame(rows)
 
 
@@ -117,11 +117,14 @@ def vwap_fade():
             if (pos == -1 and r["dev"] <= 0.003) or \
                (pos == 1 and r["dev"] >= -0.003) or \
                i - entry_i >= 24:
-                trades.append({"pnl": pos * (r["close"] /
+                trades.append({"date": str(r["ts"].date()),
+                               "pnl": pos * (r["close"] /
                                df.loc[entry_i, "close"] - 1) - TC})
                 pos = 0
     if pos != 0:
-        trades.append({"pnl": pos * (df["close"].iloc[-1] /
+        last = df.iloc[-1]
+        trades.append({"date": str(last["ts"].date()),
+                       "pnl": pos * (last["close"] /
                        df.loc[entry_i, "close"] - 1) - TC})
     return pd.DataFrame(trades)
 
