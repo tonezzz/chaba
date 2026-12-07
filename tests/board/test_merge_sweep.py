@@ -1098,6 +1098,46 @@ class Case(unittest.TestCase):
         self.assertEqual(ms.task_id_for(card, "nowhere"),
                          "20990102-000000-new-attempt")
 
+    def test_task_id_extends_comms_truncated_tid(self):
+        # finish/sweep comms are text-capped — the newest devin-task
+        # mention can be a strict prefix of the same run's full id on
+        # its 'started' line (OPS-1898: sweep probed '...nesttoo' while
+        # '...nesttools-parit' sat merged on master)
+        card = {"id": "trunc-card", "column": "review",
+                "action": {"type": "dispatch", "status": "done",
+                           "runner": "nowhere"},
+                "comms": [
+                    {"at": "2026-01-01 00:00", "from": "nowhere",
+                     "text": "started devin-task-25691206-191622-"
+                             "source-reports-nesttools-parit on nowhere"},
+                    {"at": "2026-01-01 00:10", "from": "nowhere",
+                     "text": "finished (ok): exit=0 t/transcript.json | "
+                             "devin-task-25691206-191622-source-reports-"
+                             "nesttoo"}]}
+        self.assertEqual(
+            ms.task_id_for(card, "nowhere"),
+            "25691206-191622-source-reports-nesttools-parit")
+
+    def test_task_id_truncated_tid_does_not_cross_attempts(self):
+        # a truncated newest mention must extend only within its own
+        # run — an older attempt's id differs at the timestamp and can
+        # never prefix-match
+        card = {"id": "trunc-card2", "column": "review",
+                "action": {"type": "dispatch", "status": "done",
+                           "runner": "nowhere"},
+                "comms": [
+                    {"at": "2026-01-01 00:00", "from": "nowhere",
+                     "text": "started devin-task-20990101-000000-"
+                             "old-attempt-long-slug on nowhere"},
+                    {"at": "2026-01-02 00:00", "from": "nowhere",
+                     "text": "started devin-task-20990102-000000-"
+                             "new-attempt on nowhere"},
+                    {"at": "2026-01-02 00:10", "from": "nowhere",
+                     "text": "finished (ok): exit=0 | devin-task-"
+                             "20990102-000000-new-att"}]}
+        self.assertEqual(ms.task_id_for(card, "nowhere"),
+                         "20990102-000000-new-attempt")
+
     def test_zombie_flag_once(self):
         card = self.write_card(
             column="doing",

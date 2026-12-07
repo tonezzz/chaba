@@ -1403,6 +1403,32 @@ def gc_runner_worktree(card: dict, runner: str, probe: dict,
     return True
 
 
+def _comms_task_id(card: dict) -> str:
+    """Newest devin-task-<id> mentioned in card comms, extended to the
+    full run id when the newest mention is a comms-truncated prefix of
+    it. '' when no comms carry an id.
+
+    finish/sweep comms are text-capped, so the newest mention can be a
+    strict prefix of the same run's full id that its 'started
+    devin-task-<id>' line recorded (OPS-1898: the sweep probed
+    '...nesttoo' forever while '...nesttools-parit' sat merged on
+    master). Different attempts differ at the timestamp/epoch and
+    never prefix-match — render-board._task_id_for parity."""
+    tids = []
+    for m in reversed([m for m in (card.get("comms") or [])
+                       if isinstance(m, dict)]):
+        hit = TASK_ID_RE.search(str(m.get("text") or ""))
+        if hit and hit.group(1) not in tids:
+            tids.append(hit.group(1))
+    if not tids:
+        return ""
+    best = tids[0]
+    for t in tids:
+        if len(t) > len(best) and t.startswith(best):
+            best = t
+    return best
+
+
 def task_id_for(card: dict, runner: str) -> str:
     """action.task_id -> claim.session -> comms 'devin-task-<id>' line ->
     runner-agent state.json on the runner host."""
@@ -1416,10 +1442,9 @@ def task_id_for(card: dict, runner: str) -> str:
     # newest comms first — a retried card's earlier attempt ids are dead;
     # the latest devin-task line is the live session (ADA-0242: the sweep
     # kept probing attempt-1's dirty worktree after attempt-2 landed)
-    for m in reversed(card.get("comms") or []):
-        hit = TASK_ID_RE.search(str(m.get("text") or ""))
-        if hit:
-            return hit.group(1)
+    tid = _comms_task_id(card)
+    if tid:
+        return tid
     return runner_task_ids(runner).get(card.get("id") or "", "")
 
 
@@ -2178,13 +2203,7 @@ def main(cards=None) -> int:
         tid = str(a.get("task_id") or _claim(c)
                   .get("session") or "")
         if not tid:
-            for m in reversed(c.get("comms") or []):
-                if not isinstance(m, dict):
-                    continue
-                hit = TASK_ID_RE.search(str(m.get("text") or ""))
-                if hit:
-                    tid = hit.group(1)
-                    break
+            tid = _comms_task_id(c)
         if tid:
             by_tid[tid] = c
         r = str(a.get("runner") or "").strip()
