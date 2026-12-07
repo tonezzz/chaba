@@ -1,7 +1,7 @@
 id: nesttools-door-wp-cms-writes
 title: 'NestTools: WP/CMS writes bypass the unified door — ada-voice holds wp-boards.env and writes WP REST directly'
-column: backlog
-updated: 2026-12-07 14:13
+column: doing
+updated: 2026-12-07 14:16
 brief: 'SEC-1901 audit finding: cms.publish_page/cms.edit (confirmed) and the read-declared WP mutators all write
   WordPress via backend/wp_client + wp-boards.env ON the ada backends — the exact credential posture board-api was
   built to eliminate. Route WP writes through a door.'
@@ -80,10 +80,17 @@ comms:
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-07 14:16
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: fallback
   model: swe-2-flash-high
-claim: {}
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-07 14:16
