@@ -1,7 +1,7 @@
 id: colab-t4-next-jobs
 title: Colab T4 next-job assessment — ASR bench, VLM probe, embed bake-off, lane doctor
 column: backlog
-updated: 2026-12-07 10:46
+updated: 2026-12-07 14:38
 brief: Candidate real jobs for the Colab T4 pack lane, assessed 2026-12-07 against ssot.devnest-lanes.yml task_classes
   vs existing pack coverage. Lane is live; packs submit via colab_pack_submit (server runs on tony-dell — local_dir
   must be a dell path).
@@ -41,3 +41,15 @@ comms:
     pack_submit inputs/ never uploaded (--files-only is lsf-only flag; rclone rejected) — fix merged 9342f58792d,
     dell picks it up on next repo-sync. Note: runner scans packs/ ONCE at launch — new packs run next boot/relaunch,
     not mid-queue. Pack staging pattern that worked: scp pack dir to'
+- at: 2026-12-07 14:38
+  from: devin
+  text: 'colab-t4-next-jobs update (2026-12-07 pass 7):
+
+
+    img-gen-bench-t4 — CONFIRMED needs high-RAM runtime. OOM SIGKILL reproduces from local ext4 disk too (~/img-model-t4,
+    33GB model vs 12GB RAM — page cache cannot hold it). Prep now timeout-bounded (2400s) so it fails loudly in
+    prep log instead of wedging run. ACTION: needs a Colab high-RAM runtime variant (13.6GB to ~83GB) or a quantized/smaller
+    image model for std T4. Do NOT keep burning queue passes on std-T4.
+
+
+    doc-v2-rerender-shots — root-caused '
