@@ -137,6 +137,25 @@ def _dump(entry: dict) -> str:
     return yaml.safe_dump(entry, sort_keys=False, allow_unicode=True, width=100)
 
 
+def _content_sha(key: str, entry: dict) -> str:
+    """Dedup hash over spec content only. The full-entry dump includes
+    source.date (today's date) which changes daily and forced every doc
+    to repost once per day; volatile fields are excluded here."""
+    f = entry.get("focus") or {}
+    stable = {
+        "key": key,
+        "text": f.get("text"),
+        "label": f.get("label"),
+        "branch": f.get("branch"),
+        "priority": f.get("priority"),
+        "tags": f.get("tags"),
+        "subtasks": f.get("subtasks"),
+    }
+    return hashlib.sha256(
+        json.dumps(stable, sort_keys=True, default=str).encode()
+    ).hexdigest()[:16]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -164,6 +183,23 @@ def main() -> int:
     # file-mode only: /inbox has no delete, so retracted specs simply stop
     # being re-posted and their drafts age out of triage.
     if not local_writable(REPO_ROOT):
+        import fcntl
+        POSTED_STATE.parent.mkdir(parents=True, exist_ok=True)
+        # Single-runner guard: overlapping watch ticks must not double-post
+        # — each instance loads `posted` once at start, so two live runs
+        # would both see stale state and repost the whole collection.
+        _lock = open(POSTED_STATE.with_name(POSTED_STATE.name + ".lock"), "w")
+        try:
+            fcntl.flock(_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            print("handoff inbox (api): another run holds the lock — skip")
+            return 0
+
+        def _save_posted() -> None:
+            tmp = POSTED_STATE.with_name(POSTED_STATE.name + ".tmp")
+            tmp.write_text(json.dumps(posted, indent=1, sort_keys=True))
+            os.replace(tmp, POSTED_STATE)
+
         try:
             posted = json.loads(POSTED_STATE.read_text())
         except Exception:
@@ -172,7 +208,7 @@ def main() -> int:
         for key, doc in sorted(live.items()):
             entry = render_entry(key, doc)
             focus = entry["focus"]
-            sha = hashlib.sha256(_dump(entry).encode()).hexdigest()[:16]
+            sha = _content_sha(key, entry)
             if posted.get(key) == sha:
                 skipped_api += 1
                 continue
@@ -193,14 +229,17 @@ def main() -> int:
             if ok:
                 posted[key] = sha
                 sent += 1
+                # Incremental save: a killed/slow pass must keep its
+                # progress — the old end-of-run write meant every restart
+                # reposted the entire collection (2026-12-07 flood).
+                if sent % 25 == 0:
+                    _save_posted()
             else:
                 failed += 1
                 print(f"[render-handoff-inbox] /inbox post failed for {key}",
                       file=sys.stderr)
         if not args.dry_run:
-            POSTED_STATE.parent.mkdir(parents=True, exist_ok=True)
-            POSTED_STATE.write_text(
-                json.dumps(posted, indent=1, sort_keys=True))
+            _save_posted()
         print(f"handoff inbox (api): {sent} posted, {skipped_api} unchanged, "
               f"{failed} failed, {len(live)} live bank docs")
         return 0 if failed == 0 else 1
