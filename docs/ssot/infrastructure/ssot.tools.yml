@@ -61,9 +61,15 @@ vocab:
       probed 2026-12-06 on mn01 — agy 1.4.7 only host with it installed; `agy mcp list` empty, `agy plugin list` empty,
       remote-control daemon inactive; MCP config store ~/.gemini/config/mcp_config.json (empty). No tool rows —
       when servers are added via `agy mcp add` they become provider rows here. Card OPS-1889
-    devnest: NOT a tool surface — the dispatch/router plane (runner-agent + lanes in ssot.devnest-lanes.yml); its executors reuse the devin
-      (mcp_config.json) and ada-ocb (ada_mcp.py) surfaces above, so it carries no rows of its own by design
-      (confirmed 2026-12-06 — do not invent devnest tool rows)
+    devnest: NOT a tool surface — the dispatch/router plane (runner-agent + lanes in ssot.devnest-lanes.yml); its executors inherit
+      the EXECUTING host's agent config surface — devin-executor sessions read ~/.config/devin/mcp_config.json, opencode-executor
+      sessions read opencode.json, claude-executor sessions read claude config. Per ssot.mcp.yml scope_model, agent_lane_hosts is
+      tony_omen + tony_dell only — those are the sole hosts expected to carry MCP servers; job hosts (con01, idc02, idc03, mn01,
+      tony-macbook, kk-mac) run dispatch sessions tool-less at the MCP layer — cards carry context (spec + lesson primer + rails)
+      and agents use built-in tools + direct HTTP doors (board-api /comment|/request|/card). con01 verified 2026-12-07 (AUD-1944
+      finding 6, card con01-tool-surface-decision) — 0 agent config surfaces while serving executor=devin dispatches at cap 3 —
+      consistent with declared scope; whether con01 should get a minimal read-only surface is parked on that card pending Tony's
+      call. Carries no rows of its own by design (confirmed 2026-12-06 — do not invent devnest tool rows)
     future: reserved — new agents inherit this registry via the generators in docs/kb/agent-tool-federation.md
   channels:
     voice: full-duplex Gemini Live audio session (PWA /ws, no ?channel=) — the default surface when a row omits `channels`
@@ -129,6 +135,9 @@ inventory:
     never deployed to the live ada-voice checkout — rows kept with status:staged,
     excluded from coverage until the drops land
   - google-home provider disabled in mcp_config.json (oauth) — kept as status=disabled row
+  - dispatch sessions on non-agent-lane hosts carry no MCP surface — agent_lane_hosts per
+    ssot.mcp.yml scope_model is tony_omen + tony_dell only; by declared scope, not drift;
+    con01 tool-surface question parked on card con01-tool-surface-decision (2026-12-07)
   - per-host opencode.json surfaces differ by design and get NO rows (2026-12-06 decision) — runner/job hosts carry the
     ada-control bridge (injected by OpenChamber — suppressed finding mcp-tony-dell/mcp-idc02-undeclared-configured),
     tony-macbook exposes only mcp-debug-readonly via the mcp-allowlist.py wrapper. These are host-local client configs,
