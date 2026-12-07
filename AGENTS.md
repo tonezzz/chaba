@@ -948,3 +948,11 @@ Rule of thumb, project-wide: **Ansible = mechanism, SSOT = catalog, kanban
   into secrets or jobs files.
 - When cataloging something new, pick exactly one layer and cross-link;
   do not duplicate the same fact in two layers.
+
+# Bank transactions query path (OPS-2063, added 2026-12-07)
+
+Money/transaction questions ("income over X", "what did I pay Y") are answered from `~/bank-harvest/` on **tony-dell** — NEVER raw-mail/Graph searches:
+
+- `txns.db` — structured rows (date/account/desc/debit/credit/balance/source), rebuilt by `scripts/ops/bank-tx-index.py` from `pdf-index.db` (decrypted statement FTS) + `~/bank-alerts/*.jsonl` (KPLUS bodies, near-real-time).
+- Query: `python3 ~/bank-harvest/bank-tx.py income --min 20000 --bank kasikorn` (or `expense`/`list`/`sql`). Repo copies: `scripts/ops/bank-tx{,-index}.py`.
+- Refresh: monthly via `bank-statement-harvest` job chain (hotmail-scan → bank-harvest → bank-pdf-index → bank-tx-index); run `bank-tx-index.py` manually any time for a rebuild.

@@ -6276,7 +6276,7 @@ jobs:
   on_calendar: '*-*-05 04:00:00'
   persistent: true
   timeout: 4h
-  exec: /usr/bin/bash -c "python3 %h/CascadeProjects/chaba/scripts/ops/hotmail-scan.py sweep --out %h/hotmail-meta.jsonl && %h/bank-harvest/venv/bin/python %h/CascadeProjects/chaba/scripts/ops/bank-harvest.py"
+  exec: /usr/bin/bash -c "python3 %h/CascadeProjects/chaba/scripts/ops/hotmail-scan.py sweep --out %h/hotmail-meta.jsonl && %h/bank-harvest/venv/bin/python %h/CascadeProjects/chaba/scripts/ops/bank-harvest.py && python3 %h/CascadeProjects/chaba/scripts/ops/bank-pdf-index.py && python3 %h/CascadeProjects/chaba/scripts/ops/bank-tx-index.py"
   note: 'OPS-1797 — monthly incremental bank-statement harvest. hotmail-scan
     sweep refreshes ~/hotmail-meta.jsonl (Graph metadata via
     ~/.config/secrets/hotmail-graph.env rotating slot), then
@@ -6287,7 +6287,10 @@ jobs:
     Resumable via ~/bank-harvest/{state.json,manifest.jsonl}; locked
     PDFs upload as enc=locked and BACKFILL=1 re-decrypts after
     password fixes. Venv: ~/bank-harvest/venv (pypdf+cryptography —
-    /tmp/pdfenv was ephemeral, do not use). No off-switch file;
+    /tmp/pdfenv was ephemeral, do not use). OPS-2063: chain now ends with
+    bank-pdf-index.py (PDF->FTS pdf-index.db) + bank-tx-index.py
+    (statements+alert bodies -> txns.db; query via bank-tx.py). No
+    off-switch file;
     disable by removing this entry or systemctl --user stop
     chaba-bank-statement-harvest.timer.'
 - id: gold-thb-usd-lab
