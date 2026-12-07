@@ -1,16 +1,16 @@
 id: disk-auto-tony-dell-root
-title: Disk tony-dell / critical
-column: done
+title: Disk tony-dell / over limit
+column: review
 review_kind: triage
 generated: disk-trend-watch
 area: monitoring
-priority: high
-note: 'Auto-recovered 2026-12-07: tony-dell / back in bounds (75%, slope 5.51 GiB/d)'
+priority: medium
+note: 86% used >= ssot max_root_disk_percent 85%
 help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: '2026-12-07'
+updated: '2026-12-08'
 comms:
 - at: 2026-10-07 07:27
   from: tony
@@ -317,8 +317,8 @@ comms:
     remain: devin/cli sessions.db 5.7G + wal 4.4G + 6G backup (~16G — prune-devin-sessions.sh candidate, needs VACUUM
     window when db not in use), nest-worker scratch-cls-Photos_from_2026 41G ACTIVE classify job (untouchable, self-resolves),
     .config/google-chrome 24G total. HA PWA ca'
-brief: Disk space on tony-dell (/) is running critically low — check the note for the rate and top growers, then
-  free space or close the card.
+brief: Disk space on tony-dell (/) is running low — check the note for the rate and top growers, then free space
+  or close the card.
 action:
   status: done
   verified: true
