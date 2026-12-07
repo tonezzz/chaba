@@ -4293,6 +4293,16 @@ def _th_cache_put(h: str, th: str) -> None:
             pass
 
 
+# $0-only Thai-translation model chain (2026-12-07): gemini free-tier
+# quotas are per-model per-project, so a single-model pin dies whenever
+# that bucket caps. Every leg below is free-tier or local — the scoped
+# mddb key has no paid-model access by design (KNB-1076). Local ollama
+# is the always-up floor; OpenRouter :free resets 00:00Z.
+_TH_MODELS = ["gemini-3.5-flash-lite-free", "gemini-3.5-flash-free",
+              "gemini-3.1-pro-free", "or-free-nemotron-35",
+              "ollama-qwen7b"]
+
+
 def _gemini_thai(html_text: str) -> str:
     """Free-only LiteLLM translation; failure degrades to English-only."""
     global _gemini_mod
@@ -4315,18 +4325,23 @@ def _gemini_thai(html_text: str) -> str:
     cached = _th_cache_get().get(h)
     if cached:
         return cached
+    prompt = ("Translate the following HTML lesson to natural Thai. "
+              "Keep HTML tags, code, URLs, and proper names verbatim. "
+              "Output ONLY the translated HTML.\n\n" + html_text)
+    base = os.environ.get(
+        "BOARD_API_LITELLM_URL", "http://100.102.134.91:4000")
     try:
         # Do not fall through to a paid provider when the free tier is capped.
-        th = _gemini_mod.generate(
-            "Translate the following HTML lesson to natural Thai. "
-            "Keep HTML tags, code, URLs, and proper names verbatim. "
-            "Output ONLY the translated HTML.\n\n" + html_text,
-            "gemini-3.5-flash-lite-free", key=key,
-            base_url_override=os.environ.get(
-                "BOARD_API_LITELLM_URL", "http://100.102.134.91:4000"),
-            timeout=12, max_attempts=1, label="board-api-lesson-th",
-            tags="service=board-api,job=lesson-translation,route=free-only")
-        th = (th or "").strip()
+        th = ""
+        for model in _TH_MODELS:
+            th = (_gemini_mod.generate(
+                prompt, model, key=key, base_url_override=base,
+                timeout=12, max_attempts=1,
+                label=f"board-api-lesson-th:{model}",
+                tags="service=board-api,job=lesson-translation,"
+                     "route=free-only") or "").strip()
+            if th:
+                break
         if th:
             _th_cache_put(h, th)
         return th
