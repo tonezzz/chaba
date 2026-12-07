@@ -1,7 +1,7 @@
 id: litellm-cache-prod-enable
 title: Enable LiteLLM response cache on classify+summary aliases (staged)
 column: doing
-updated: 2026-12-07 14:20
+updated: 2026-12-07 14:21
 brief: 'SYS-2058 proved the cache works: cache-pilot alias live on idc02 litellm, replay hit = 0.001s vs 14-59s
   misses, gate forces caching:false on non-pilot models, TTL 300s local. ssot.llm-gateway.yml response_cache section
   has the staged enable order: classify + summary FIRST (idempotent batch lanes), then evaluate chat-local; NEVER
@@ -90,6 +90,17 @@ comms:
 - at: 2026-12-07 14:20
   from: chaba
   text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-07 14:21
+  from: chaba
+  text: started devin-task-25691207-142049-precondition-read-sys-2058-out on tony-dell (dispatch executor=devin
+    model=swe-2-flash-high)
+- at: 2026-12-07 14:21
+  from: chaba
+  text: 'primer injected 8 lesson(s): [litellm-response-cache-pilot] DONE+VERIFIED: cache live on idc02 litellm
+    1.112.; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; [ollama-fleet-tune-bench-ansible]
+    Gated apply COMPLETE on all 4 hosts, verify gr; Once litellm.cache exists the router injects caching=True into
+    EVERY call — per-; [llm-local-admission-shim] primer injected 8 lesson(s): idc02''s kanban-dispatch.; [secrets-converge-apply-is-not-a-clean-no-209bfd]
+    TRUE drift '
 action:
   type: dispatch
   status: running
