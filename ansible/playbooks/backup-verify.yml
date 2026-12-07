@@ -1,0 +1,807 @@
+---
+# backup-verify.yml — READ-ONLY backup freshness + restic repo verification.
+# Card: ansible-backup-verify-playbook.
+#
+# What it does:
+#   * discovers, per host, every restic repository it can see:
+#       - ~/.config/secrets/restic*.env / *restic*.env  (RESTIC_REPOSITORY
+#         + RESTIC_PASSWORD / RESTIC_PASSWORD_FILE — values are used for
+#         the restic call but NEVER printed or templated into reports)
+#       - repo dirs matching ~/.config/restic*, ~/backup*, ~/restic*,
+#         /backup*, /dell-backup/restic*  (validated by restic layout:
+#         config file + snapshots|keys|data|index dir)
+#       - declared repos in backup_verify_declared_repos below (the
+#         "declared data tiers" — mirrors ssot.disaster-recovery.yml and
+#         the restic_backup inventory group + ssot.jobs.yml producers)
+#   * per repo runs `restic snapshots --latest 1 --json` (read-only) and
+#     computes snapshot age vs the producing job's cadence from
+#     ssot.jobs.yml (stale > 2x cadence = finding)
+#   * hosts with no repos report verdict `skipped`; unreachable hosts
+#     report `unreachable`; probe failures report `error`
+#   * writes reports/ansible-benchmark/backup-verify/<ts>/<host>.json and
+#     summary.yml with per-repo verdict {ok|stale|missing|error}
+#
+# Optional deep mode (NEVER default — bounded but slow):
+#   ansible-playbook playbooks/backup-verify.yml -e backup_verify_deep=true
+#   runs `restic check --read-data-subset=5%` per repo (per-repo timeout
+#   backup_verify_deep_timeout, fleet-wide budget backup_verify_deep_budget).
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/backup-verify.yml                  # fleet
+#   ansible-playbook playbooks/backup-verify.yml --limit idc03    # one host
+#   ansible-playbook playbooks/backup-verify.yml --check --diff   # probe only
+#
+# Notes:
+#   * READ-ONLY against repos: `restic snapshots` never writes repo data;
+#     `restic check` takes a brief lock but modifies nothing. Nothing is
+#     pruned, unlocked or written.
+#   * sftp repos are checked from the host that owns the backup job (the
+#     writer's own env/ssh path — verifies the real backup chain). On
+#     tony-dell, env files whose RESTIC_REPOSITORY is an sftp loopback to
+#     itself are rewritten to the local /dell-backup path (same trick as
+#     scripts/ops/dell-restic-check.sh — no ssh loopback).
+#   * Cadence binding: declared repos resolve cadence from their producer
+#     job in ssot.jobs.yml; undeclared repos fall back to the minimum
+#     cadence among the host's backup|restic|dump jobs, else unbounded.
+#     The wider discovery pattern backup|restic|dump|sync (per card spec)
+#     is reported per host as `backup_jobs` but 'sync' jobs are NOT used
+#     for the staleness floor — content-sync timers (web-srv-sync 15min,
+#     chaba-repo-sync) are not snapshot producers and would false-stale.
+#   * Job host keys in ssot.jobs.yml use ssot naming (tony_dell, macbook);
+#     normalized here: '_'->'-' plus macbook->tony-macbook.
+#   * Under --check --diff the probe still runs (check_mode: no) but the
+#     report-writing shell task is skipped by ansible — run without
+#     --check to emit artifacts (same convention as audit-log-shipper).
+
+- name: Backup verify — restic repo freshness audit (read-only)
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+
+  vars:
+    repo_root: "{{ (chaba_repo | default(playbook_dir ~ '/../..')) | regex_replace('/+$', '') }}"
+    audited_hosts: >-
+      {{ groups['all']
+         | difference(groups['macos'] | default([]))
+         | difference(groups['disabled'] | default([]))
+         | sort }}
+    # Declared restic repos — the "declared data tiers" leg of discovery.
+    # repo may be a local path, ~ path, or sftp: URL. job+job_host resolve
+    # cadence from ssot.jobs.yml; cadence_hours may be given directly when
+    # the producer job is not (yet) codified. env_file is the expected
+    # ~/.config/secrets/ file on the CHECKING host.
+    backup_verify_declared_repos:
+      tony-dell:
+        # /dell-backup/restic — dell critical (daily 03:30) + home
+        # (weekly Sun 02:00) legs; daily critical bounds freshness.
+        # ssot.disaster-recovery.yml "restic Backups".
+        - repo: /dell-backup/restic
+          env_file: restic-dell.env
+          job: dell-restic-critical
+          job_host: tony_dell
+          note: dell critical+home repo; freshness bound by daily critical leg
+        # Per-host fleet repos physically on dell sdb — also checked
+        # client-side via each host's restic-fleet.env sftp view.
+        - repo: /dell-backup/restic-fleet/idc02
+          env_file: restic-fleet-idc02.env
+          job: fleet-restic-backup
+          job_host: idc02
+        - repo: /dell-backup/restic-fleet/idc03
+          env_file: restic-fleet-idc03.env
+          job: fleet-restic-backup
+          job_host: idc03
+        - repo: /dell-backup/restic-fleet/mn01
+          env_file: restic-fleet-mn01.env
+          job: fleet-restic-backup
+          job_host: mn01
+        - repo: /dell-backup/restic-fleet/tony-macbook
+          env_file: restic-fleet-tony-macbook.env
+          job: fleet-restic-backup
+          job_host: macbook
+          cadence_hours: 24
+          note: >-
+            fleet-restic-backup timer is live on tony-macbook
+            (timer-alert-tony-macbook-fleet-restic-backup) but has NO
+            ssot.jobs.yml entry — cadence declared directly pending
+            codification (ssot drift, 2026-12-07).
+        - repo: /dell-backup/restic-fleet/tony-omen
+          env_file: restic-fleet-tony-omen.env
+          job: fleet-restic-backup
+          job_host: tony_omen
+        # Weekly consolidated offsite repo — lives on idc03
+        # (sftp:tony@idc03:restic-offsite from dell-restic-offsite-copy.sh),
+        # written weekly Sun 06:00 by tony-dell. Password only exists on
+        # tony-dell (restic-offsite.env) — checked from here over sftp.
+        - repo: sftp:tony@idc03:restic-offsite
+          env_file: restic-offsite.env
+          job: dell-restic-offsite
+          job_host: tony_dell
+          note: weekly Sun 06:00 offsite copy; repo physically on idc03
+      idc02:
+        - repo: sftp:tony@tony-dell:/dell-backup/restic-fleet/idc02
+          env_file: restic-fleet.env
+          job: fleet-restic-backup
+          job_host: idc02
+      idc03:
+        - repo: sftp:tony@tony-dell:/dell-backup/restic-fleet/idc03
+          env_file: restic-fleet.env
+          job: fleet-restic-backup
+          job_host: idc03
+        # ~/restic-offsite exists on idc03 but holds NO password env —
+        # the repo is encrypted and its secret lives only on tony-dell.
+        # This entry documents the repo; expect verdict=error
+        # (no credentials on this host) — the authoritative freshness
+        # check for it runs on tony-dell via the sftp entry above.
+        - repo: /home/tony/restic-offsite
+          env_file: restic-offsite.env
+          job: dell-restic-offsite
+          job_host: tony_dell
+          note: creds not provisioned on idc03 by design; verified via tony-dell
+      tony-omen:
+        - repo: sftp:tony@tony-dell:/dell-backup/restic-fleet/tony-omen
+          env_file: restic-fleet.env
+          job: fleet-restic-backup
+          job_host: tony_omen
+      mn01:
+        - repo: sftp:tony@tony-dell:/dell-backup/restic-fleet/mn01
+          env_file: restic-fleet.env
+          job: fleet-restic-backup
+          job_host: mn01
+      tony-macbook:
+        - repo: sftp:tony@tony-dell:/dell-backup/restic-fleet/tony-macbook
+          env_file: restic-fleet.env
+          job: fleet-restic-backup
+          job_host: macbook
+          cadence_hours: 24
+          note: producer job missing from ssot.jobs.yml — cadence declared directly
+
+    backup_verify_deep: false
+    backup_verify_deep_timeout: 900
+    backup_verify_deep_budget: 2400
+    backup_verify_snap_timeout: 120
+    # Controller self-detect (OPS-0019 pattern from audit-log-shipper):
+    # ssh-to-self over the host's own tailnet IP has no key path, so the
+    # controller host is probed with ansible_connection=local.
+    controller_idents: >-
+      {{ (lookup('ansible.builtin.pipe', 'hostname -I', errors='ignore')
+          | default('')).split()
+         + [lookup('ansible.builtin.pipe', 'hostname', errors='ignore')
+            | default(''),
+            lookup('ansible.builtin.pipe', 'hostname -f', errors='ignore')
+            | default('')]
+         | select('truthy') | unique | list }}
+    controller_self: >-
+      {{ self_host | default(
+          ((hostvars | dict2items
+            | selectattr('key', 'in', audited_hosts)
+            | selectattr('value.ansible_host', 'defined')
+            | selectattr('value.ansible_host', 'in', controller_idents)
+            | map(attribute='key') | list)
+           + (audited_hosts | select('in', controller_idents) | list))
+          | unique | sort | first | default(''), true) }}
+
+  tasks:
+    - name: Report controller detection
+      ansible.builtin.debug:
+        msg: >-
+          controller_self={{ controller_self or 'none' }}
+          {%- if controller_self %} (probes itself locally)
+          {%- else %} (controller not in inventory — all hosts use ssh)
+          {%- endif %}
+      run_once: true
+
+    - name: Probe the controller locally — ssh to its own tailnet IP has no key path
+      ansible.builtin.set_fact:
+        ansible_connection: local
+      when: inventory_hostname == controller_self
+
+    - name: Resolve controller staging path (once)
+      ansible.builtin.set_fact:
+        bv_probes_stage: "/tmp/backup-verify-probes-{{ 1000000 | random }}.json"
+      delegate_to: localhost
+      run_once: true
+      changed_when: false
+
+    - name: Probe restic repos on {{ inventory_hostname }} (read-only)
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import glob, json, os, re, shutil, socket, subprocess, time
+        from pathlib import Path
+
+        home = Path.home()
+        secrets_dir = home / ".config" / "secrets"
+        self_idents = {os.environ.get("BACKUP_VERIFY_SELF", ""),
+                       socket.gethostname(), "localhost"}
+        self_idents.discard("")
+        deep = os.environ.get("BACKUP_VERIFY_DEEP", "").lower() == "true"
+        deep_timeout = int(os.environ.get("BACKUP_VERIFY_DEEP_TIMEOUT", "1200"))
+        deep_budget = int(os.environ.get("BACKUP_VERIFY_DEEP_BUDGET", "2400"))
+        snap_timeout = int(os.environ.get("BACKUP_VERIFY_SNAP_TIMEOUT", "120"))
+
+        restic = shutil.which("restic")
+        if not restic:
+            cand = home / ".local" / "bin" / "restic"
+            if cand.is_file() and os.access(cand, os.X_OK):
+                restic = str(cand)
+
+        def expand(p):
+            return os.path.expandvars(os.path.expanduser(str(p)))
+
+        def parse_env_file(path):
+            vals = {}
+            try:
+                text = Path(path).read_text(errors="replace")
+            except Exception:
+                return vals
+            for line in text.splitlines():
+                s = line.strip()
+                if not s or s.startswith("#") or "=" not in s:
+                    continue
+                k, _, v = s.partition("=")
+                k = k.strip()
+                if k.startswith("export "):
+                    k = k[7:].strip()
+                if not re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", k):
+                    continue
+                v = v.strip()
+                if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+                    v = v[1:-1]
+                vals[k] = v
+            return vals
+
+        def norm_local(path):
+            p = expand(path)
+            if not os.path.isabs(p):
+                p = str(home / p)
+            return os.path.realpath(p)
+
+        def split_sftp(repo):
+            rest = repo[len("sftp:"):]
+            if ":" not in rest:
+                return None, None
+            target, path = rest.split(":", 1)
+            host = target.split("@")[-1]
+            user = target.split("@")[0] if "@" in target else None
+            return (user, host), path
+
+        def repo_key_and_restic(repo):
+            """-> (key, restic_repo, view, repo_path)."""
+            repo = repo.strip()
+            if repo.startswith("sftp:"):
+                tgt, path = split_sftp(repo)
+                if tgt is None:
+                    return ("raw:" + repo.lower(), repo, "sftp?", repo)
+                (user, host), path = tgt, path
+                if host in self_idents:
+                    lp = norm_local(path if path.startswith("/")
+                                    else str(home) + "/" + path)
+                    if os.path.isdir(lp):
+                        return ("local:" + lp, lp, "local(loopback)", lp)
+                disp = path if path.startswith("/") else \
+                    "/home/" + (user or "tony") + "/" + path
+                return ("sftp:" + repo[len("sftp:"):], repo, "sftp", disp)
+            p = norm_local(repo)
+            return ("local:" + p, p, "local", p)
+
+        def is_restic_repo(p):
+            p = Path(p)
+            if not (p / "config").is_file():
+                return False
+            return any((p / d).is_dir()
+                       for d in ("snapshots", "keys", "data", "index"))
+
+        cands = {}
+
+        def add_candidate(key, restic_repo, view, repo_path, source,
+                          env_file=None, password="", password_file=""):
+            e = cands.setdefault(key, {
+                "repo_key": key, "restic_repo": restic_repo, "view": view,
+                "repo_path": repo_path, "repo_display": repo_path,
+                "sources": [], "env_file": None,
+                "password": "", "password_file": ""})
+            e["sources"].append(source)
+            if env_file and not e["env_file"]:
+                e["env_file"] = env_file
+            if password and not e["password"]:
+                e["password"] = password
+            if password_file and not e["password_file"]:
+                e["password_file"] = expand(password_file)
+            if view == "sftp":
+                e["repo_display"] = restic_repo
+
+        # 1) env files first so dir-discovered repos inherit credentials
+        env_files = sorted(set(
+            glob.glob(str(secrets_dir / "restic*.env")) +
+            glob.glob(str(secrets_dir / "*restic*.env"))))
+        for ef in env_files:
+            vals = parse_env_file(ef)
+            repo = vals.get("RESTIC_REPOSITORY") or vals.get("RESTIC_REPO")
+            if not repo:
+                continue
+            key, rr, view, rpath = repo_key_and_restic(repo)
+            add_candidate(key, rr, view, rpath, "env:" + Path(ef).name,
+                          env_file=Path(ef).name,
+                          password=vals.get("RESTIC_PASSWORD", ""),
+                          password_file=vals.get("RESTIC_PASSWORD_FILE", ""))
+
+        # 2) filesystem repo dirs
+        for pat in ("~/.config/restic*", "~/backup*", "~/restic*",
+                    "/backup*", "/dell-backup/restic*"):
+            for p in glob.glob(os.path.expanduser(pat)):
+                if not os.path.isdir(p) or not is_restic_repo(p):
+                    continue
+                key, rr, view, rpath = repo_key_and_restic(p)
+                add_candidate(key, rr, view, rpath, "dir:" + pat)
+
+        def run_restic(args, env, timeout):
+            t0 = time.time()
+            try:
+                p = subprocess.run([restic] + args, env=env,
+                                   capture_output=True, text=True,
+                                   timeout=timeout)
+                return p.returncode, p.stdout, p.stderr, time.time() - t0
+            except subprocess.TimeoutExpired:
+                return 124, "", "timeout after %ds" % timeout, \
+                    time.time() - t0
+            except Exception as exc:
+                return 127, "", str(exc), time.time() - t0
+
+        repos = []
+        deep_deadline = time.time() + deep_budget if deep else 0
+        for key in sorted(cands):
+            e = cands[key]
+            entry = {
+                "repo_key": key,
+                "repo": e["repo_display"],
+                "restic_repo": e["restic_repo"],
+                "view": e["view"],
+                "sources": e["sources"],
+                "env_file": e["env_file"],
+                "repo_path": e["repo_path"],
+                "password_source": "none",
+                "repo_exists": (os.path.isdir(e["restic_repo"])
+                                if e["view"].startswith("local") else None),
+            }
+            env = dict(os.environ)
+            for k in list(env):
+                if k.startswith("RESTIC_"):
+                    env.pop(k)
+            env["RESTIC_REPOSITORY"] = e["restic_repo"]
+            creds_ok = False
+            if e["password"]:
+                env["RESTIC_PASSWORD"] = e["password"]
+                entry["password_source"] = "env_file"
+                creds_ok = True
+            elif e["password_file"]:
+                if os.path.isfile(e["password_file"]):
+                    env["RESTIC_PASSWORD_FILE"] = e["password_file"]
+                    entry["password_source"] = "password_file"
+                    creds_ok = True
+                else:
+                    entry["password_source"] = "password_file_missing"
+            if not restic:
+                entry["snap_rc"] = 127
+                entry["snap_stderr"] = "restic binary not found"
+            elif not creds_ok:
+                entry["snap_rc"] = None
+                entry["snap_stderr"] = ("no RESTIC_PASSWORD/"
+                                        "RESTIC_PASSWORD_FILE discovered")
+            else:
+                rc, out, err, dur = run_restic(
+                    ["snapshots", "--latest", "1", "--json"], env,
+                    snap_timeout)
+                entry["snap_rc"] = rc
+                entry["snap_duration_s"] = round(dur, 1)
+                entry["snap_stderr"] = (err or "").strip()[-400:]
+                if rc == 0:
+                    try:
+                        snaps = json.loads(out)
+                        entry["snapshot_count"] = len(snaps)
+                        if snaps:
+                            latest = max(snaps,
+                                         key=lambda s: s.get("time", ""))
+                            entry["latest_snapshot_time"] = latest.get("time")
+                            entry["latest_snapshot_id"] = \
+                                (latest.get("id") or "")[:8]
+                            entry["latest_snapshot_hostname"] = \
+                                latest.get("hostname")
+                    except Exception as exc:
+                        entry["snap_parse_error"] = str(exc)
+                if deep and rc == 0:
+                    if time.time() < deep_deadline:
+                        rc2, _o, err2, dur2 = run_restic(
+                            ["check", "--read-data-subset=5%"], env,
+                            deep_timeout)
+                        entry["deep"] = {"rc": rc2,
+                                         "duration_s": round(dur2, 1),
+                                         "stderr": (err2 or "").strip()[-400:]}
+                    else:
+                        entry["deep"] = {"skipped": "deep budget exhausted"}
+            repos.append(entry)
+
+        print(json.dumps({
+            "host": os.environ.get("BACKUP_VERIFY_SELF") or socket.gethostname(),
+            "probed_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "restic_binary": restic,
+            "env_files_seen": [Path(f).name for f in env_files],
+            "repos": repos,
+        }))
+        PYEOF
+      environment:
+        BACKUP_VERIFY_DEEP: "{{ backup_verify_deep | bool | ternary('true', 'false') }}"
+        BACKUP_VERIFY_DEEP_TIMEOUT: "{{ backup_verify_deep_timeout }}"
+        BACKUP_VERIFY_DEEP_BUDGET: "{{ backup_verify_deep_budget }}"
+        BACKUP_VERIFY_SNAP_TIMEOUT: "{{ backup_verify_snap_timeout }}"
+        BACKUP_VERIFY_SELF: "{{ inventory_hostname }}"
+      register: backup_probe_raw
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      check_mode: no
+      timeout: 3300
+
+    - name: Parse backup probe output (JSON when present)
+      ansible.builtin.set_fact:
+        backup_probe: "{{ backup_probe_raw.stdout | trim | from_json }}"
+      when: >-
+        backup_probe_raw.stdout is defined
+        and (backup_probe_raw.stdout | trim | length) > 0
+        and (backup_probe_raw.stdout | trim)[:1] == '{'
+      changed_when: false
+      ignore_unreachable: true
+
+    - name: Mark probe failure (unreachable or no JSON)
+      ansible.builtin.set_fact:
+        backup_probe:
+          unreachable: "{{ backup_probe_raw.unreachable | default(false) | bool }}"
+          probe_error: "{{ not (backup_probe_raw.unreachable | default(false) | bool) }}"
+          error: >-
+            {{ (((backup_probe_raw.msg | default('')) ~ ' '
+                  ~ (backup_probe_raw.stderr | default('')))
+                 | regex_replace('\s+', ' ') | trim | truncate(300)) }}
+      when: backup_probe is not defined
+      changed_when: false
+      ignore_unreachable: true
+
+    # --- controller-side evaluation + report writing (one shot, on
+    # localhost, so --limit cannot filter it out — see audit-log-shipper) ---
+
+    - name: Stage collected probes for the report writer
+      ansible.builtin.copy:
+        content: >-
+          {%- set ns = namespace(items=[]) -%}
+          {%- for h in audited_hosts -%}
+            {%- if hostvars[h].backup_probe is defined -%}
+              {%- set _ = ns.items.append({'host': h,
+                                           'probe': hostvars[h].backup_probe}) -%}
+            {%- endif -%}
+          {%- endfor -%}
+          {{ ns.items | to_json }}
+        dest: "{{ bv_probes_stage }}"
+        mode: "0600"
+      delegate_to: localhost
+      run_once: true
+      changed_when: false
+
+    - name: Build backup_jobs discovery + write reports
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, os, re
+        from datetime import datetime, timezone
+        from pathlib import Path
+
+        import yaml
+
+        probes = json.load(open(os.environ["PROBES_FILE"]))
+        declared_map = json.loads(os.environ.get("DECLARED_JSON") or "{}")
+        jobs = (yaml.safe_load(open(os.environ["JOBS_FILE"])) or {}) \
+            .get("jobs", [])
+        out_root = Path(os.environ["OUT_ROOT"])
+
+        DISCOVERY_RE = re.compile(r"backup|restic|dump|sync", re.I)
+        PRODUCER_RE = re.compile(r"backup|restic|dump", re.I)
+        JOB_HOST_MAP = {"macbook": "tony-macbook"}
+
+        def norm_job_host(h):
+            h = str(h or "").strip().replace("_", "-")
+            return JOB_HOST_MAP.get(h, h)
+
+        def job_text(j):
+            return " ".join(str(j.get(k, ""))
+                            for k in ("id", "name", "exec"))
+
+        def cadence_hours(job):
+            every = str(job.get("every") or "").strip()
+            if every:
+                m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(min|m|h|d|s)?", every)
+                if not m:
+                    return None
+                n = float(m.group(1))
+                u = m.group(2) or "s"
+                return round(n * {"s": 1 / 3600, "m": 1 / 60, "min": 1 / 60,
+                                  "h": 1.0, "d": 24.0}[u], 4)
+            oc = str(job.get("on_calendar") or "").strip()
+            if not oc:
+                return None
+            oc = re.sub(r"\s+\S+/\S+$", "", oc)  # strip trailing TZ
+            low = oc.lower()
+            if re.match(r"^(mon|tue|wed|thu|fri|sat|sun)\b", low):
+                return 168.0
+            if low == "minutely":
+                return 1 / 60
+            if low == "hourly":
+                return 1.0
+            if low == "daily":
+                return 24.0
+            if low == "weekly":
+                return 168.0
+            if low in ("monthly", "quarterly", "semiannually", "yearly"):
+                return {"monthly": 730.0, "quarterly": 2190.0,
+                        "semiannually": 4380.0, "yearly": 8760.0}[low]
+            # day-of-month style '*-*-01 ...' = monthly
+            if re.match(r"^\*-\*-\d{1,2}\b", oc) and not oc.startswith("*-*-*"):
+                return 730.0
+            # step syntax: '00/6:17:00' (hour step) vs '*:0/15:00' (min step)
+            m = re.search(r"(\d+(?:\.\d+)?)/(\d+(?:\.\d+)?)", oc)
+            if m:
+                colon = oc.find(":")
+                if colon != -1 and m.start() > colon:
+                    return round(float(m.group(2)) / 60.0, 4)
+                return float(m.group(2))
+            if re.match(r"^\*:", oc):
+                return 1.0
+            if oc.startswith("*-*-*"):
+                return 24.0
+            return None
+
+        # group jobs per inventory host
+        host_jobs = {}
+        for j in jobs:
+            ih = norm_job_host(j.get("host"))
+            host_jobs.setdefault(ih, []).append(j)
+
+        def discovery_jobs(ih):
+            out = []
+            for j in host_jobs.get(ih, []):
+                if DISCOVERY_RE.search(job_text(j)):
+                    out.append({
+                        "id": j.get("id"),
+                        "schedule": j.get("on_calendar") or j.get("every"),
+                        "dispatch": j.get("dispatch"),
+                        "cadence_hours": cadence_hours(j)})
+            return out
+
+        def floor_cadence(ih):
+            cads = []
+            for j in host_jobs.get(ih, []):
+                if PRODUCER_RE.search(job_text(j)):
+                    c = cadence_hours(j)
+                    if c:
+                        cads.append(c)
+            return min(cads) if cads else None
+
+        # ---- declared repo normalization (mirror of probe-side keys) ----
+        def declared_key(repo_str):
+            s = str(repo_str).strip()
+            if s.startswith("~"):
+                s = "/home/tony" + s[1:]
+            if s.startswith("sftp:"):
+                return "sftp:" + s[len("sftp:"):]
+            return "local:" + os.path.realpath(s)
+
+        def declared_path(repo_str):
+            s = str(repo_str).strip()
+            if s.startswith("~"):
+                s = "/home/tony" + s[1:]
+            if s.startswith("sftp:"):
+                rest = s[len("sftp:"):]
+                tgt, _sep, path = rest.partition(":")
+                user = tgt.split("@")[0] if "@" in tgt else "tony"
+                if not path.startswith("/"):
+                    path = "/home/" + user + "/" + path
+                return path
+            return os.path.realpath(s)
+
+        # resolve declared entries once -> per-host list + global indexes
+        resolved_declared = {}
+        global_by_key = {}
+        global_by_path = {}
+        for ih, entries in (declared_map or {}).items():
+            for ent in entries or []:
+                repo = ent.get("repo", "")
+                key = declared_key(repo)
+                path = declared_path(repo)
+                cad = ent.get("cadence_hours")
+                producer = None
+                if ent.get("job"):
+                    jh = norm_job_host(ent.get("job_host") or ih)
+                    cands = [j for j in jobs
+                             if j.get("id") == ent["job"]
+                             and norm_job_host(j.get("host")) == jh]
+                    pcs = [c for c in (cadence_hours(j) for j in cands) if c]
+                    if pcs:
+                        cad = min(pcs)
+                        producer = "%s@%s" % (ent["job"], ent.get("job_host"))
+                    else:
+                        producer = ("%s@%s (producer job not found in "
+                                    "ssot.jobs.yml)" % (ent["job"],
+                                                        ent.get("job_host")))
+                rec = {"repo": repo, "repo_key": key, "repo_path": path,
+                       "env_file": ent.get("env_file"),
+                       "cadence_hours": cad, "producer": producer,
+                       "note": ent.get("note")}
+                resolved_declared.setdefault(ih, []).append(rec)
+                global_by_key.setdefault(key, rec)
+                global_by_path.setdefault(path, rec)
+
+        def match_declared(ih, e):
+            for rec in resolved_declared.get(ih, []):
+                if rec["repo_key"] == e.get("repo_key") or \
+                   (rec.get("env_file") and
+                        rec["env_file"] == e.get("env_file")):
+                    return rec
+            g = global_by_key.get(e.get("repo_key"))
+            if g:
+                return g
+            return global_by_path.get(e.get("repo_path"))
+
+        RANK = {"ok": 0, "stale": 1, "missing": 2, "error": 3}
+        now = datetime.now(timezone.utc)
+
+        def parse_ts(s):
+            if not s:
+                return None
+            try:
+                return datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+            except Exception:
+                return None
+
+        def eval_repo(ih, e):
+            dec = match_declared(ih, e)
+            cad = dec["cadence_hours"] if dec else floor_cadence(ih)
+            verdict, detail = "ok", ""
+            lt = e.get("latest_snapshot_time")
+            age_h = None
+            ldt = parse_ts(lt)
+            if ldt:
+                if ldt.tzinfo is None:
+                    ldt = ldt.replace(tzinfo=timezone.utc)
+                age_h = round((now - ldt).total_seconds() / 3600.0, 2)
+            if e.get("view", "").startswith("local") and \
+                    e.get("repo_exists") is False:
+                verdict, detail = "missing", "repo path does not exist"
+            elif e.get("snap_rc") is None:
+                verdict = "error"
+                detail = e.get("snap_stderr") or "restic not run"
+            elif e.get("snap_rc") != 0:
+                verdict = "error"
+                detail = (e.get("snap_stderr") or "restic failed")[:300]
+            elif not e.get("snapshot_count"):
+                verdict, detail = "missing", \
+                    "repo readable but zero snapshots"
+            else:
+                deep = e.get("deep")
+                if isinstance(deep, dict) and deep.get("rc") not in (None, 0):
+                    verdict = "error"
+                    detail = "deep check failed rc=%s" % deep.get("rc")
+                elif cad and age_h is not None and age_h > 2 * cad:
+                    verdict = "stale"
+                    detail = ("latest snapshot %.1fh old > 2x cadence %.1fh"
+                              % (age_h, cad))
+                elif cad is None:
+                    detail = "no cadence bound (undeclared repo)"
+            out = dict(e)
+            out.update({
+                "declared": dec is not None,
+                "declared_repo": dec["repo"] if dec else None,
+                "producer": dec["producer"] if dec else None,
+                "cadence_hours": cad,
+                "age_hours": age_h,
+                "verdict": verdict,
+                "detail": detail})
+            return out
+
+        host_reports = {}
+        findings = []
+        totals = {"ok": 0, "stale": 0, "missing": 0, "error": 0,
+                  "skipped": 0, "unreachable": 0}
+        for item in probes:
+            ih = item["host"]
+            probe = item.get("probe") or {}
+            if probe.get("unreachable"):
+                rep = {"host": ih, "verdict": "unreachable",
+                       "error": probe.get("error"), "repos": [],
+                       "backup_jobs": discovery_jobs(ih)}
+                totals["unreachable"] += 1
+            elif probe.get("probe_error"):
+                rep = {"host": ih, "verdict": "error",
+                       "error": probe.get("error"), "repos": [],
+                       "backup_jobs": discovery_jobs(ih)}
+                totals["error"] += 1
+                findings.append({"host": ih, "repo": None,
+                                 "verdict": "error",
+                                 "detail": probe.get("error")})
+            else:
+                repos = [eval_repo(ih, e) for e in probe.get("repos", [])]
+                if not repos:
+                    verdict = "skipped"
+                else:
+                    verdict = max((r["verdict"] for r in repos),
+                                  key=lambda v: RANK[v])
+                rep = {"host": ih, "verdict": verdict,
+                       "probed_at": probe.get("probed_at"),
+                       "restic_binary": probe.get("restic_binary"),
+                       "env_files_seen": probe.get("env_files_seen", []),
+                       "repos": repos,
+                       "backup_jobs": discovery_jobs(ih)}
+                totals[verdict] += 1
+                for r in repos:
+                    if r["verdict"] != "ok":
+                        findings.append({
+                            "host": ih, "repo": r.get("repo"),
+                            "verdict": r["verdict"],
+                            "detail": r.get("detail"),
+                            "age_hours": r.get("age_hours"),
+                            "cadence_hours": r.get("cadence_hours")})
+            rep["playbook"] = "backup-verify"
+            rep["generated_at"] = now.isoformat(timespec="seconds")
+            host_reports[ih] = rep
+
+        ts = datetime.now().strftime("%Y%m%d-%H%M%S")
+        out_dir = out_root / ts
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for ih, rep in host_reports.items():
+            (out_dir / (ih + ".json")).write_text(
+                json.dumps(rep, indent=2, default=str) + "\n")
+
+        repo_verdicts = {"ok": 0, "stale": 0, "missing": 0, "error": 0}
+        for rep in host_reports.values():
+            for r in rep.get("repos", []):
+                repo_verdicts[r["verdict"]] = \
+                    repo_verdicts.get(r["verdict"], 0) + 1
+
+        summary = {
+            "playbook": "backup-verify",
+            "generated_at": now.isoformat(timespec="seconds"),
+            "artifact_dir": str(out_dir),
+            "hosts_total": len(probes),
+            "host_verdicts": totals,
+            "repo_verdicts": repo_verdicts,
+            "findings": findings,
+            "hosts": {ih: {"verdict": rep["verdict"],
+                           "repos": [{"repo": r.get("repo"),
+                                      "verdict": r["verdict"],
+                                      "age_hours": r.get("age_hours"),
+                                      "cadence_hours": r.get("cadence_hours"),
+                                      "detail": r.get("detail")}
+                                     for r in rep.get("repos", [])],
+                           "backup_jobs": [j["id"] for j in
+                                           rep.get("backup_jobs", [])]}
+                       for ih, rep in sorted(host_reports.items())},
+        }
+        (out_dir / "summary.yml").write_text(
+            yaml.safe_dump(summary, sort_keys=False,
+                           default_flow_style=False))
+
+        print(json.dumps({"artifact_dir": str(out_dir),
+                          "host_verdicts": totals,
+                          "repo_verdicts": repo_verdicts,
+                          "findings": len(findings)}))
+        PYEOF
+      environment:
+        PROBES_FILE: "{{ bv_probes_stage }}"
+        DECLARED_JSON: "{{ backup_verify_declared_repos | to_json }}"
+        JOBS_FILE: "{{ repo_root }}/docs/ssot/infrastructure/ssot.jobs.yml"
+        OUT_ROOT: "{{ repo_root }}/reports/ansible-benchmark/backup-verify"
+      delegate_to: localhost
+      run_once: true
+      register: backup_verify_report
+      changed_when: false
+
+    - name: Show backup-verify summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ backup_verify_report.stdout | default('report task skipped')
+             | trim }}
+      delegate_to: localhost
+      run_once: true
