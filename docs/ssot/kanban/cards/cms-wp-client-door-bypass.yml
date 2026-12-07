@@ -1,0 +1,32 @@
+id: cms-wp-client-door-bypass
+title: Route remaining wp_client writes through board-api /wp door
+column: backlog
+updated: 2026-12-07 16:17
+priority: medium
+tags:
+- nesttools
+- ada-voice
+- security
+spec: 'From Reports:NestTools-Efficiency (cms/wiki/edu family): wp_post, wp_chat_page, cpt_post in ada-voice tools.d
+  still call wp_client directly, bypassing the board-api content door (POST /wp {op:get|list|tags|create|upsert|update|upload_media}
+  — agent-writable post types, creds stay server-side). Task: in the ada-voice repo, convert those tools to call
+  board-api /wp (same pattern the OPS-1890 thin adapter uses for board.*), keep read paths working, verify each
+  converted tool against the live door on idc03. Done: no tools.d write path holds WP creds or calls wp_client for
+  writes; bench/manual verify per tool; job doc merged.'
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-07 16:17
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-07 16:17
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-07 16:17
+  from: tony
+  text: card captured via board-api
+ref: SEC-2053
