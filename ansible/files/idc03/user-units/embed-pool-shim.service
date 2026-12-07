@@ -1,14 +1,15 @@
 # Canonical copy of ~/.config/systemd/user/embed-pool-shim.service on idc03.
-# 2026-12-07: PAUSED (stopped + disabled) during the mddb embed retry storm —
-# every ollama upstream was degraded (>8s/embed, kkmac dead, omen wedged), so
-# the shim's 8s/upstream timeouts amplified the storm to idc03 load ~30/4cores.
-# With the shim down, mddb embed attempts fail fast (~1ms conn refused) and the
-# provider circuit breaker pauses retries; queue drained ~1900 -> ~40.
-# RE-ENABLE when the ollama embed fleet is healthy again:
-#   systemctl --user enable --now embed-pool-shim.service
-# then verify: curl -X POST http://100.102.134.91:11436/api/embed ... <10s
-# Tracking: card embed-pool-degraded-ollama-fleet; auto pause/resume is the
+# History 2026-12-07: PAUSED (stopped + disabled) during the mddb embed retry
+# storm — every ollama upstream was degraded (>8s/embed, kkmac dead, omen
+# wedged), so the shim's timeouts amplified the storm to idc03 load ~30/4c.
+# Shim down => embeds fail fast (~1ms conn refused), breaker pauses retries,
+# queue drained ~1900 -> ~40. RE-ENABLED same day ~14:28 after probing
+# upstreams: 100.123.163.11:11434 healthy (~2.3s/embed) via the SSOT
+# DEFER_UPSTREAMS lane — omen-primary + defer-fallback is the intended shape.
+# If ALL upstreams die again, pause the same way: stop + disable here,
+# mddb circuit-breaker does the rest. Auto pause/resume is the
 # embed-pool-capacity-aware-racing follow-up.
+# Tracking: card embed-pool-degraded-ollama-fleet.
 [Unit]
 Description=embed-pool-shim — ollama /api/embed racing proxy for mddb banks (MEM-0805)
 After=network-online.target

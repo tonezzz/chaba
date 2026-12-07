@@ -79,6 +79,22 @@
         - Reload user systemd
         - Restart embed-pool-shim
 
+    # The base unit file itself was fully hand-managed until 2026-12-07 —
+    # canonical copy lives in ansible/files/<host>/user-units/. Deploy it
+    # here so converge covers the whole unit, not just the env drop-in.
+    - name: Deploy canonical embed-pool-shim unit file
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/{{ inventory_hostname }}/user-units/embed-pool-shim.service"
+        dest: "{{ pool_plan.dir | dirname }}/embed-pool-shim.service"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+      when: embed_pool_apply | bool
+      register: pool_unit_write
+      notify:
+        - Reload user systemd
+        - Restart embed-pool-shim
+
     - name: Show rendered plan (report mode)
       ansible.builtin.debug:
         msg: >-
