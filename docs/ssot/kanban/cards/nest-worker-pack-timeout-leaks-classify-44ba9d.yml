@@ -1,7 +1,7 @@
 id: nest-worker-pack-timeout-leaks-classify-44ba9d
 title: nest-worker pack-timeout leaks classify.py orphans — 4 zombie runners burned LiteLLM calls for 27h
 column: doing
-updated: 2026-12-07 20:22
+updated: 2026-12-07 20:32
 priority: high
 tags:
 - nest-worker
@@ -63,6 +63,13 @@ comms:
     (b) orphan watchdog + heartbeat in tools/classify.py — live copy is gdrive:takeout-nest/tools/classify.py (repo
     copy still unmerged on dispatch/20261206-112009), (d) verified transient unit already KillMode=control-group.
     GC live-proc gate gets orphan visibility in report.'
+- at: 2026-12-07 20:32
+  from: devin
+  text: DONE — commit 00c3069f631 on dispatch/25691207-201353-found-2026-12-07-on-idc03-disk (not pushed; merge-sweep
+    lands it). (a) run_timed() killpg on timeout for every pack step — grandchildren die with the sh wrapper; PackTimeout
+    -> pack failed marker (stops infinite 6h re-burn). (c) reap_orphans() at pass start + per claim — SIGTERM/SIGKILL
+    procs with deleted cwd under WORKDIR or no nest-worker ancestor (verified live vs running cls-Archive classify.py).
+    (b) classify.py patched LIVE on gdrive:tak
 action:
   type: dispatch
   status: running
