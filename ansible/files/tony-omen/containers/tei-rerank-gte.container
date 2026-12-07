@@ -1,0 +1,27 @@
+# managed by ansible-fleet:container-quadlet-converge — do not edit by hand
+# HF TEI eval — gte-multilingual-reranker-base cross-encoder
+# (card tei-hf-serving-eval, bench-only). NOT wired into LiteLLM/mddb;
+# adoption is a later card.
+[Unit]
+Description=HF TEI eval — gte-multilingual-reranker-base rerank (CPU, bench-only)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.1
+ContainerName=tei-rerank-gte
+PublishPort=100.75.102.88:11442:80
+Volume=tei-hf-cache:/data
+Environment=HF_HOME=/data
+Exec=--model-id Alibaba-NLP/gte-multilingual-reranker-base --port 80 --max-batch-tokens 8192
+
+[Service]
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=120
+TimeoutStartSec=1200
+CPUWeight=50
+MemoryMax=8G
+
+[Install]
+WantedBy=default.target

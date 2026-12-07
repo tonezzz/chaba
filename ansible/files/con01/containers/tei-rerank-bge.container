@@ -1,0 +1,27 @@
+# managed by ansible-fleet:container-quadlet-converge — do not edit by hand
+# HF TEI eval — bge-reranker-v2-m3 cross-encoder (card tei-hf-serving-eval,
+# bench-only, con01 CPU lane). NOT wired into LiteLLM/mddb; adoption is a
+# later card.
+[Unit]
+Description=HF TEI eval — bge-reranker-v2-m3 rerank (CPU, bench-only, con01)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.1
+ContainerName=tei-rerank-bge
+PublishPort=100.72.146.39:11441:80
+Volume=tei-hf-cache:/data
+Environment=HF_HOME=/data
+Exec=--model-id BAAI/bge-reranker-v2-m3 --port 80 --max-batch-tokens 4096
+
+[Service]
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=120
+TimeoutStartSec=1200
+CPUWeight=50
+MemoryMax=12G
+
+[Install]
+WantedBy=default.target

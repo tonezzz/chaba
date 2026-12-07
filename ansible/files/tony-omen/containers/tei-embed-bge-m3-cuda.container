@@ -1,0 +1,31 @@
+# managed by ansible-fleet:container-quadlet-converge — do not edit by hand
+# HF TEI eval — bge-m3 embed, CUDA (turing) image on GTX 1650 (bench-only).
+# NOT in embed-pool upstreams; adoption is a later card after eval results.
+# Shares tei-hf-cache volume with tei-embed-bge-m3 (same model weights).
+[Unit]
+Description=HF TEI eval — bge-m3 embeddings (CUDA turing, bench-only)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=ghcr.io/huggingface/text-embeddings-inference:turing-1.10.1
+ContainerName=tei-embed-bge-m3-cuda
+# GPU via CDI: ~/.config/containers/containers.conf already defaults
+# device=["nvidia.com/gpu=all"] for every rootless container on this host
+# (quadlet has no CDI key; Device= only takes /dev paths and broke the
+# generator 2026-12-07). Verify with `podman inspect` post-start.
+PublishPort=100.75.102.88:11440:80
+Volume=tei-hf-cache:/data
+Environment=HF_HOME=/data
+Exec=--model-id BAAI/bge-m3 --port 80 --max-client-batch-size 128
+
+[Service]
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=120
+TimeoutStartSec=1200
+CPUWeight=50
+MemoryMax=8G
+
+[Install]
+WantedBy=default.target

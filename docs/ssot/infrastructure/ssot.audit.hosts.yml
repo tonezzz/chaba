@@ -879,6 +879,36 @@ hosts:
         note: warm bge-reranker-v2-m3 endpoint on tailnet :11555 (GPU lane,
           chaba-ml-gpu-venv; coexists with ollama via expandable_segments) —
           landed 2026-11-08 MEM-1129, #108/#109
+      - name: tei-embed-bge-m3.service
+        type: service
+        scope: user
+        expected_state: inactive
+        critical: false
+        note: "bench-only HF TEI bge-m3 embed :11439 (card tei-hf-serving-eval,
+          2026-12-07) — quadlet ansible/files/tony-omen/containers/; stopped
+          post-eval, kept declared for the adoption decision card"
+      - name: tei-embed-bge-m3-cuda.service
+        type: service
+        scope: user
+        expected_state: inactive
+        critical: false
+        note: "bench-only HF TEI bge-m3 embed CUDA turing :11440 — image pull
+          never completed under host saturation; declared, stopped"
+      - name: tei-rerank-bge.service
+        type: service
+        scope: user
+        expected_state: inactive
+        critical: false
+        note: "bench-only HF TEI bge-reranker-v2-m3 :11441 (card
+          tei-hf-serving-eval) — healthy but eval moved to con01 under load;
+          stopped post-eval"
+      - name: tei-rerank-gte.service
+        type: service
+        scope: user
+        expected_state: inactive
+        critical: false
+        note: "bench-only HF TEI gte-multilingual-reranker-base :11442 (card
+          tei-hf-serving-eval) — stopped post-eval"
       - name: openjev-student.service
         type: service
         scope: user
@@ -3046,6 +3076,22 @@ hosts:
           stacks/con01/mddb-follower, 100.72.146.39:11123/:11124,
           localhost/mddb:2.15.4-lsn) — warm-DR promote target replacing
           retired idc01 (OPS-0763)"
+      - name: tei-rerank-bge.service
+        type: service
+        scope: user
+        expected_state: inactive
+        critical: false
+        note: "bench-only HF TEI bge-reranker-v2-m3 :11441 (card
+          tei-hf-serving-eval, 2026-12-07) — quadlet
+          ansible/files/con01/containers/; eval lane moved here from omen
+          under load; stopped post-eval"
+      - name: tei-rerank-gte.service
+        type: service
+        scope: user
+        expected_state: inactive
+        critical: false
+        note: "bench-only HF TEI gte-multilingual-reranker-base :11442 (card
+          tei-hf-serving-eval) — stopped post-eval"
       - name: ada-ha-tony.service
         type: service
         scope: user
