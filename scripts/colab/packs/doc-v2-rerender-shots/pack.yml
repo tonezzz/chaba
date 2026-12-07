@@ -55,7 +55,11 @@ prep: |
   fi
   # Colab's diffusers needs resolve_revision (hub<1.0); deps job may have
   # left hub 1.x (fixed in JOBS.py but this pack can't wait a boot).
-  pip install -q "huggingface_hub<1.0"
+  # Verified downgrade: silent pip failures masked by missing set -e
+  # cost a full pass on 2026-12-07 — show pip output and assert the
+  # major version so a stuck 1.x fails PREP loudly instead of run.
+  pip install "huggingface_hub<1.0" 2>&1 | tail -5
+  python3 -c "import huggingface_hub as h,sys; v=h.__version__; print('hub',v); sys.exit(0 if v.startswith('0.') else 1)"
 run: |
   import os, time, gc, subprocess, shutil
   import torch
