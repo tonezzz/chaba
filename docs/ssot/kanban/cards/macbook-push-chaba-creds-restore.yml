@@ -1,7 +1,7 @@
 id: macbook-push-chaba-creds-restore
 title: Restore push:chaba on tony-macbook so dispatch can be re-enabled
 column: backlog
-updated: 2026-12-07 13:57
+updated: 2026-12-07 17:08
 brief: Follow-up to macbook-dispatch-push-guard (option a). tony-macbook's chaba checkout is fetch-only, so the
   runner push guard fails and dispatch claims there stall at close-out. Fix = ansible playbook that installs a write-capable
   deploy key + verifies `git push --dry-run`, then re-add push:chaba to its labels and flip the runner_fleet prose
@@ -50,6 +50,10 @@ action:
   type: dispatch
   repo: chaba
   model: swe-2-flash-high
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
 ref: SYS-1871
 comms:
 - at: 2026-12-06 12:27
@@ -59,3 +63,19 @@ comms:
   from: devin
   text: 'routing edited: model=swe-2-flash-high by devin: lane-cost-guard 20261207-135709: pin model — cost was
     host-config dependent'
+- at: 2026-12-07 17:08
+  from: devin
+  text: 'DONE in-session 2026-12-07: capability was already live — origin=git@github.com:tonezzz/chaba.git deploy
+    key authenticates and ''git push --dry-run origin HEAD:refs/heads/__probe__'' passes from the exec checkout.
+    Gap was declaration-only: added ssh_push_chaba: true to portable/tony-macbook in ansible/inventory/hosts.yml
+    (commit 0c8e5da22ed on master). Dispatch claim gate can now see macbook as push-capable.'
+- at: 2026-12-07 17:08
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-12-07 17:08
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-07 17:08
+  from: devin
+  text: queued for processing
+claim: {}
