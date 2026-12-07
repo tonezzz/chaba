@@ -49,12 +49,26 @@ ops_actions: >-
     trips); bench-edu-manage needs a model-fit/max-duration guard;
     idc03 litellm container crash-loop observed; omen ollama
     MAX_LOADED_MODELS=2 thrash on 4GB VRAM worth reviewing.
+  - 2026-12-07 18:53 (second dispatch, same card): merge alone did NOT
+    activate the fix — install.sh is manual, so the staged gate stayed
+    the Nov-25 copy and the 17:17 hourly fire ran the old remote-mode
+    gate (HTTP-reachability only) and fail-looped ~1h38m until stopped
+    at 18:55. Manually staged gate+chaba_event.py per deploy_note
+    (old gate kept as scenario-provider-gate.py.bak-20261207), let the
+    timer re-fire at 18:55:29 — the real ExecCondition ran the new
+    gate: upstream-dead (REST canary 429, or-free-nemotron-nano in
+    cooldown) -> skip-quota recorded on 50/50 scenarios, zero sessions.
+    omen ollama /api/chat = 0 since 18:56; only bge-m3 embed catch-up
+    remained. Follow-up carded: auto-stage runner files on repo-sync
+    so this deploy gap cannot recur.
 
 deploy_note: >-
-  NOT deployed (dispatch scope). To activate: merge to master, run
-  stacks/services/ada-scenario-runner/install.sh on idc03 (stages the
-  new gate), or manually install -m0755 the gate to
-  ~/.local/share/ada-scenario-runner/scenario-provider-gate.py.
+  DEPLOYED 2026-12-07 18:53 idc03 — manual install -m0755 of
+  scripts/ada/scenario-provider-gate.py + chaba_event.py into
+  ~/.local/share/ada-scenario-runner/ (install.sh's new staging
+  steps). Full install.sh (image rebuild + timer re-arm) NOT run —
+  not needed for a gate-only change. Rollback: restore
+  scenario-provider-gate.py.bak-20261207.
 
 verify: >-
   ssh idc03 '/usr/bin/python3 /tmp/scenario-provider-gate-new.py
@@ -62,5 +76,10 @@ verify: >-
   --live-url http://100.75.102.88:8005 --tier smoke --churn-units ""
   --dry-run' -> 'upstream-dead — REST text lane cannot serve
   or-free-nemotron-nano — chat probe HTTP 429 ...free-models-per-day-
-  high-balance', exit 1. Next hourly fire after deploy records
-  skip-quota on all smoke scenarios instead of fail x2.
+  high-balance', exit 1. VERIFIED LIVE 2026-12-07 18:57:40 — the
+  quadlet's own ExecCondition (timer fire 18:55:29) ran the staged
+  gate: 'upstream-dead — REST text lane cannot serve
+  or-free-nemotron-nano — chat probe HTTP 429', 'recorded skip-quota
+  on 50/50 scenarios', Result=exec-condition, zero sessions opened.
+  omen ollama journal: /api/chat count = 0 since 18:56 (was ~10-19
+  req/min of failing retries during the doomed run).
