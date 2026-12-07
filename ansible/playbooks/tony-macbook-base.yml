@@ -29,6 +29,10 @@
 #     local-bin-census-inventory-local-bin-fle-68ebd7); watchdog deploys
 #     from scripts/devin/ (repo-canonical), the other two from
 #     files/tony-macbook/local-bin/.
+#   xfconf keyboard-layout channel (us,th + grp:win_space_toggle) ->
+#     Thai input in the XFCE/CRD session, desktop-standard.sh parity
+#     (2026-12-07 — GNOME input-sources alone never reached XFCE;
+#     xfsettingsd applies the channel at session start).
 #
 # Deliberately NOT touched:
 #   * systemd-logind is never restarted — a drop-in only takes effect on
@@ -209,6 +213,30 @@
         owner: tony
         group: tony
         mode: "0644"
+      when: tony_macbook_base_apply | bool
+
+    - name: Converge XFCE keyboard layout (us + th, Win+Space toggle)
+      ansible.builtin.shell: |
+        set -e
+        export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+        changed=0
+        set_prop() {
+          local got
+          got="$(xfconf-query -c keyboard-layout -p "$1" 2>/dev/null || true)"
+          if [ "$got" != "$2" ]; then
+            xfconf-query -c keyboard-layout -p "$1" -n -t string -s "$2"
+            changed=1
+          fi
+        }
+        set_prop /Default/XkbModel pc105
+        set_prop /Default/XkbLayout us,th
+        set_prop /Default/XkbVariant ""
+        set_prop /Default/XkbOptions/Group grp:win_space_toggle
+        if [ "$changed" = 1 ]; then echo CHANGED; else echo OK; fi
+      args:
+        executable: /bin/bash
+      register: mb_kb_layout
+      changed_when: "'CHANGED' in mb_kb_layout.stdout"
       when: tony_macbook_base_apply | bool
 
     - name: Ensure brcm-wifi-reprobe is enabled
