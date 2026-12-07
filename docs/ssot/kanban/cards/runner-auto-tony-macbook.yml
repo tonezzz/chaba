@@ -1,5 +1,5 @@
 id: runner-auto-tony-macbook
-title: Runner host `tony-macbook` fails 3 dispatch bootstrap check(s)
+title: Runner host `tony-macbook` fails 2 dispatch bootstrap check(s)
 brief: Automated fleet audit found provisioning gaps on tony-macbook that will strand dispatch cards. Read the note,
   fix on the host, close the card.
 column: review
@@ -8,17 +8,15 @@ generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: high
-note: 'Failing: git fetch origin failed AND 1 commits behind last-fetched ref — clone can''t refresh (Command ''[''git'',
-  ''-C'', ''/home/tony/CascadeProjects/chaba'', ''fetch'', ''-q'', ''origi); ~/.local/bin/kk-external-backup.sh
-  sha c0537e57ef9dfe36 != repo 125fd13903c71520 (scripts/ops/kk-external-backup.sh) — installed copy drifted; redeploy
-  via ansible:kk-external-backup.yml. If the host copy is intentionally ahead, port it into the repo FIRST; ~/.local/bin/prune-devin-sessions.sh
-  sha b0eeff342cf050b9 != repo 068136d124f80a29 (scripts/prune-devin-sessions.sh) — installed copy drifted; redeploy
-  via manual (repo-canonical scripts/prune-devin-sessions.sh). If the host copy is intentionally ahead, port it
-  into the repo FIRST. Info: chaba origin is push-capable; no sunsynk-card checkout — host can''t take action.repo=sunsynk-card
-  cards; no mddb-fork checkout — host can''t take action.repo=mddb-fork cards; no'
+note: 'Failing: ~/.local/bin/kk-external-backup.sh sha c0537e57ef9dfe36 != repo 125fd13903c71520 (scripts/ops/kk-external-backup.sh)
+  — installed copy drifted; redeploy via ansible:kk-external-backup.yml. If the host copy is intentionally ahead,
+  port it into the repo FIRST; ~/.local/bin/prune-devin-sessions.sh sha b0eeff342cf050b9 != repo 068136d124f80a29
+  (scripts/prune-devin-sessions.sh) — installed copy drifted; redeploy via manual (repo-canonical scripts/prune-devin-sessions.sh).
+  If the host copy is intentionally ahead, port it into the repo FIRST. Info: chaba origin is push-capable; no sunsynk-card
+  checkout — host can''t take action.repo=sunsynk-card cards; no mddb-fork checkout — host can''t take action.repo=mddb-fork
+  cards; no gods-eye-view checkout — host can''t take action.repo=gods-eye-view cards; ada-voice: push probe ok
+  — declare push:ada-voice in RUNNER_LABELS for the fast path (live pr'
 help: 'Per-check fixes:
-
-  - clone-fetch: git fetch origin fails on the host — check egress/DNS to github.com from <host>.
 
   - local-bin: A ~/.local/bin script declared in scripts/devin/local-bin-deploys.manifest.json differs from its
   repo source at origin/master (or a required deploy is missing). Converge via the entry''s deploy path — the ansible
