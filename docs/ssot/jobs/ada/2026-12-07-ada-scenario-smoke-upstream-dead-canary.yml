@@ -1,0 +1,66 @@
+job: ada-scenario-smoke-upstream-dead-canary-20261207
+title: ada-scenario-smoke fail loop — remote provider gate had no upstream probe
+date: 2026-12-07
+domain: ada
+card: ada-scenario-smoke-failure-loop-burning-fe82b2
+summary: >-
+  Hourly ada-scenario-smoke (idc03 quadlet -> ada-dev ws on tony-omen)
+  failed every scenario x2 runs per fire since 2026-12-06 ~15:35. Root
+  cause was NOT the suite: ada-dev's whole text chain was dead —
+  OpenRouter :free daily cap, OR paid key $30/$30 hard limit ("does
+  not reset"), Gemini free-key quota — so every turn 429/400'd into an
+  empty transcript. The ExecCondition provider gate could not see it:
+  the deployed staged copy's --live-url remote mode probes only HTTP
+  reachability and skips the journal quota check (no local journal for
+  a remote backend), so the suite burned ~2h/run walking LiteLLM
+  fallback legs onto omen's GTX 1650 ollama (21k HTTP 400s/day,
+  constant load/evict thrash, bge-m3 embeds starved).
+
+root_cause: >-
+  Three stacked provider exhaustions (OR free daily cap + OR paid key
+  hard cap + Gemini free quota) coinciding after the Dec-06 ~15:35
+  omen driver-fix reboot. Amplified by a runaway
+  scripts/bench-edu-manage.py --lanes clawbot hermes --ollama-model
+  hermes3:8b --ollama-timeout 300 (idc02 pid 285595, opencode session
+  ansible-symmetric-timeout, ~3.5h) holding direct /api/chat streams
+  to omen:11434 — hermes3:8b cannot fit 4GB VRAM, so every call
+  CPU-offloaded at ~4tok/s and timed out into retries.
+
+fix: >-
+  scripts/ada/scenario-provider-gate.py — ported the --live-url remote
+  mode that existed only in idc03's staged copy (drifted from master
+  since 2026-11-25) and added check_rest_canary(): ONE
+  /v1/chat/completions (max_tokens=16, 55s timeout) through the env
+  file's ADA_GEMINI_REST_BASE_URL + ADA_GEMINI_REST_API_KEY with
+  ADA_TEXT_MODEL (default or-free-nemotron-nano). Dead chain ->
+  'upstream-dead' -> skip-quota reports, zero sessions opened.
+  Missing REST env -> 'skip', never gates. install.sh now stages the
+  gate + chaba_event.py into ~/.local/share/ada-scenario-runner/ so
+  deploys stop drifting. Verified live on idc03 --dry-run: verdict
+  upstream-dead on the real 429 chain.
+
+ops_actions: >-
+  - Killed idc02 pid 285595 (runaway hermes3:8b bench, ~3.5h, results
+    only write at end — partial work lost, re-runnable with a model
+    that fits: llama3.2:3b / qwen3:0.6b already pulled on omen).
+  - Follow-ups carded via card comms: OR paid key needs Tony
+    ($30/$30, does not reset); ada-voice scenario-report.py classifies
+    empty-transcript provider outages as plain 'fail' (sentinel never
+    trips); bench-edu-manage needs a model-fit/max-duration guard;
+    idc03 litellm container crash-loop observed; omen ollama
+    MAX_LOADED_MODELS=2 thrash on 4GB VRAM worth reviewing.
+
+deploy_note: >-
+  NOT deployed (dispatch scope). To activate: merge to master, run
+  stacks/services/ada-scenario-runner/install.sh on idc03 (stages the
+  new gate), or manually install -m0755 the gate to
+  ~/.local/share/ada-scenario-runner/scenario-provider-gate.py.
+
+verify: >-
+  ssh idc03 '/usr/bin/python3 /tmp/scenario-provider-gate-new.py
+  --unit ada-dev --env-file ~/.config/secrets/ada-dev.env
+  --live-url http://100.75.102.88:8005 --tier smoke --churn-units ""
+  --dry-run' -> 'upstream-dead — REST text lane cannot serve
+  or-free-nemotron-nano — chat probe HTTP 429 ...free-models-per-day-
+  high-balance', exit 1. Next hourly fire after deploy records
+  skip-quota on all smoke scenarios instead of fail x2.

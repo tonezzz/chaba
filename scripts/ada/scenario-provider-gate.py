@@ -64,6 +64,26 @@ file whose first line is the authorizing card id; a fresh sentinel
 (< --paid-allow-max-age hours) downgrades a paid-lane/unknown verdict
 to ok. Quota-dead still gates regardless — an authorized run against a
 dead provider is still pointless burn.
+
+Remote-provider mode (--live-url, card ada-scenario-smoke-failure-
+loop): the smoke quadlet targets ada-dev on tony-omen, so there is no
+local journal to probe. Two checks replace it:
+
+  * provider_alive — GET / on the backend's HTTP face (any answer,
+    even 4xx, proves something serves; refused/timeout = infra).
+  * rest_canary — ONE minimal /v1/chat/completions through the unit's
+    own REST lane (ADA_GEMINI_REST_BASE_URL + ADA_GEMINI_REST_API_KEY
+    + ADA_TEXT_MODEL, default or-free-nemotron-nano), fallbacks
+    included. provider_alive cannot see upstream death: 2026-12-07
+    every LiteLLM leg was capped (OR free daily cap, OR paid key
+    $30/$30 hard limit, Gemini free quota) while ada-dev kept
+    answering / — ~47 scenarios x 2 runs of empty-transcript 'fail'
+    per hourly fire, each turn walking the whole fallback chain onto
+    omen's ollama (20k HTTP 400s/day, GTX 1650 thrash). One
+    max_tokens=16 call per scheduled run is negligible spend on the
+    FREE dev lane; a dead chain becomes a clean skip-quota instead of
+    a 2-hour fail loop. 'skip' verdict (no REST env in the env file)
+    never gates — missing config is not proof of outage.
 """
 
 from __future__ import annotations
@@ -76,12 +96,16 @@ import os
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 COLLECTION = "ada-ha-scenario-reports"
 REPORT_TTL_S = 3 * 86400  # skip-quota/infra TTL — parity with scenario-report.py
 DEFAULT_UNITS = ["ada-ha-tony", "ada-ha-michael"]
+# Remote-mode canary model when the env file carries no ADA_TEXT_MODEL
+# (idc03's ada-dev.env leaves it empty — the backend on omen sets it).
+DEFAULT_CANARY_MODEL = "or-free-nemotron-nano"
 STATE = Path(os.environ.get(
     "GATE_STATE_FILE",
     "~/.local/share/ada-scenario-runner/gate-state.json")).expanduser()
@@ -141,7 +165,7 @@ CHURN_WARN_MIN_S = 4 * 3600       # warn at most this often per unit
 GATE_WARN_MIN_S = 4 * 3600        # repeat the same verdict at most this often
 
 REPORT_STATUSES = {"quota-dead": "skip-quota", "paid-lane": "skip-quota",
-                   "infra": "infra"}
+                   "upstream-dead": "skip-quota", "infra": "infra"}
 
 
 def _sh(args: list[str], timeout: int = 40) -> str:
@@ -378,6 +402,70 @@ def check_live_probe(unit: str, timeout: float = 4.0,
     return "infra", f"backend not serving ({last}) — zombie unit?"
 
 
+def check_remote_alive(live_url: str) -> tuple[bool, str]:
+    """(alive, detail) — any HTTP response means the backend answered;
+    refused/timeout means infra. ws:// normalizes to http:// and only
+    scheme://host:port is probed (GET / — a 403/404 still proves the
+    server is up; we only need 'something answered')."""
+    base = re.sub(r"^ws", "http", live_url.strip())
+    m = re.match(r"(https?://[^/?#]+)", base)
+    probe = (m.group(1) if m else base).rstrip("/")
+    try:
+        urllib.request.urlopen(probe + "/", timeout=8).read(256)
+        return True, f"{probe}/ answered"
+    except urllib.error.HTTPError as e:
+        return True, f"{probe}/ answered (HTTP {e.code})"
+    except Exception as e:
+        return False, f"{probe}/ unreachable: {e}"
+
+
+def check_rest_canary(env_file: Path, model: str,
+                      timeout: float = 55.0) -> tuple[str, str]:
+    """('ok'|'upstream-dead'|'skip', detail) — remote providers only.
+
+    One minimal chat completion through the unit's REST lane
+    (ADA_GEMINI_REST_BASE_URL + ADA_GEMINI_REST_API_KEY) — the same
+    LiteLLM path the backend's text turns take, fallbacks included.
+    Remote mode's journal quota probe is blind (no local journal) and
+    check_remote_alive only proves the HTTP face answers; without this
+    a fully-capped upstream chain still waves every scenario through
+    (2026-12-07: OR keys + Gemini quota dead, ~2h of empty-transcript
+    fails per hourly fire, fallback legs hammering omen's ollama).
+    'skip' = the env file carries no REST lane — missing config is not
+    proof of outage, so it never gates."""
+    base = _env_value(env_file, "ADA_GEMINI_REST_BASE_URL").rstrip("/")
+    key = _env_value(env_file, "ADA_GEMINI_REST_API_KEY")
+    if not (base and key):
+        return "skip", (f"no ADA_GEMINI_REST_BASE_URL/API_KEY in "
+                        f"{env_file.name} — canary not probed")
+    payload = {
+        "model": model,
+        "messages": [{"role": "user", "content": "ping"}],
+        "max_tokens": 16,
+        "temperature": 0,
+    }
+    req = urllib.request.Request(
+        f"{base}/v1/chat/completions",
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json",
+                 "Authorization": f"Bearer {key}"},
+        method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            body = json.loads(r.read().decode() or "{}")
+        served = body.get("model", "?") if isinstance(body, dict) else "?"
+        return "ok", f"{base}/v1/chat/completions 200 via {served}"
+    except urllib.error.HTTPError as e:
+        snippet = ""
+        try:
+            snippet = e.read().decode(errors="replace")[:200]
+        except Exception:
+            pass
+        return "upstream-dead", f"chat probe HTTP {e.code} {snippet}".strip()
+    except Exception as e:
+        return "upstream-dead", f"chat probe failed: {e}"
+
+
 def check_free_lane(unit: str) -> tuple[str, str]:
     """(verdict, detail) — 'ok' | 'paid-lane' | 'unknown'.
     Compares sha256 of the unit's GEMINI_API_KEY against the FREE/PAID
@@ -483,6 +571,21 @@ def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--unit", default="ada-ha-tony",
                     help="backend unit the smoke tier targets")
+    ap.add_argument("--live-url", default="",
+                    help="remote provider base URL (http://host:port or "
+                         "ws://host:port/ws) — when set, the unit-active "
+                         "check becomes an HTTP reachability probe and the "
+                         "journal quota probe is skipped (local journal "
+                         "does not exist for a remote backend); the REST "
+                         "canary (--canary-model) is the upstream-death "
+                         "backstop. For dev-lane FREE-key providers only.")
+    ap.add_argument("--canary-model", default="",
+                    help="model for the remote-mode REST canary "
+                         "(default: ADA_TEXT_MODEL from --env-file, else "
+                         + DEFAULT_CANARY_MODEL + ")")
+    ap.add_argument("--canary-timeout", type=float, default=55.0,
+                    help="seconds the REST canary waits for a completion "
+                         "before declaring the chain dead")
     ap.add_argument("--window", type=int, default=70,
                     help="journal window (minutes) for the quota probe")
     ap.add_argument("--tier", default="smoke",
@@ -519,13 +622,18 @@ def main() -> int:
     state = _load_state()
     checks: dict[str, str] = {}
 
-    active, active_detail = check_unit_active(args.unit)
-    checks["unit_active"] = f"{args.unit}={active_detail}"
-
-    if active:
-        live, live_detail = check_live_probe(args.unit)
+    remote = bool(args.live_url)
+    if remote:
+        active, active_detail = check_remote_alive(args.live_url)
+        checks["provider_alive"] = f"{args.live_url} -> {active_detail}"
+        live, live_detail = "skip", "remote provider — loopback n/a"
     else:
-        live, live_detail = "skip", "unit not active — probe skipped"
+        active, active_detail = check_unit_active(args.unit)
+        checks["unit_active"] = f"{args.unit}={active_detail}"
+        if active:
+            live, live_detail = check_live_probe(args.unit)
+        else:
+            live, live_detail = "skip", "unit not active — probe skipped"
     checks["live_probe"] = live_detail
 
     lane, lane_detail = check_free_lane(args.unit)
@@ -538,8 +646,27 @@ def main() -> int:
                        f"lane check was: {lane_detail}")
     checks["free_lane"] = lane_detail
 
-    quota, quota_detail = check_quota(args.unit, args.window)
+    if remote:
+        quota, quota_detail = "ok", {
+            "remote": True,
+            "note": "journal quota probe is local-only — remote provider "
+                    "has no local journal; the REST canary is the "
+                    "upstream-death check (dev lanes are FREE-key, no "
+                    "billing risk)"}
+    else:
+        quota, quota_detail = check_quota(args.unit, args.window)
     checks["quota_probe"] = json.dumps(quota_detail)
+
+    canary = "skip"
+    canary_model = ""
+    canary_detail = ""
+    if remote and active:
+        canary_model = (args.canary_model
+                        or _env_value(args.env_file, "ADA_TEXT_MODEL")
+                        or DEFAULT_CANARY_MODEL)
+        canary, canary_detail = check_rest_canary(
+            args.env_file, canary_model, args.canary_timeout)
+        checks["rest_canary"] = f"{canary_model}: {canary_detail}"
 
     churn = churn_scan(
         [u.strip() for u in args.churn_units.split(",") if u.strip()],
@@ -563,6 +690,10 @@ def main() -> int:
         status, reason = "quota-dead", (
             f"provider dunning in last {args.window}min "
             f"({json.dumps(quota_detail)})")
+    elif canary == "upstream-dead":
+        status, reason = "upstream-dead", (
+            f"REST text lane cannot serve {canary_model} — "
+            f"{canary_detail}")
     elif args.daily_budget > 0:
         today = datetime.datetime.now(datetime.timezone.utc
                                       ).strftime("%Y-%m-%d")
