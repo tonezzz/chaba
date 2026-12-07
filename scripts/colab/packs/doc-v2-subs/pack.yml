@@ -113,17 +113,27 @@ run: |
       local = f'{WORK}/ss1-hybrid-v7-subs-{tag}.mp4'
       dst = f'{FIN}/ss1-hybrid-v7-subs-{tag}.mp4'
       r = None
-      for _attempt in (0, 1, 2):   # transient DriveFS/FUSE flakes seen
-          r = subprocess.run(
-              ['ffmpeg', '-y', '-v', 'error', '-i', MASTER, '-i', srt,
-               '-map', '0:v:0', '-map', '0:a:0', '-map', '1:s:0',
-               '-c:v', 'copy', '-c:a', 'copy', '-c:s', 'mov_text',
-               '-metadata:s:s:0',
-               'language=tha' if tag != 'en' else 'eng',
-               local], capture_output=True, text=True)
+      # Colab's ffmpeg EINVALs the en variant even writing to local /tmp
+      # (2026-12-07, all 3 attempts) while th/bi pass — likely its
+      # mov_text language-metadata handling. Retry ladder: full args,
+      # then drop the cosmetic -metadata language tag. Subs still work
+      # without it; the track just loses its lang label.
+      argsets = [
+          ['-metadata:s:s:0',
+           'language=tha' if tag != 'en' else 'eng'],
+          []]
+      for extra in argsets:
+          for _attempt in (0, 1):
+              r = subprocess.run(
+                  ['ffmpeg', '-y', '-v', 'error', '-i', MASTER, '-i', srt,
+                   '-map', '0:v:0', '-map', '0:a:0', '-map', '1:s:0',
+                   '-c:v', 'copy', '-c:a', 'copy', '-c:s', 'mov_text',
+                   *extra, local], capture_output=True, text=True)
+              if r.returncode == 0:
+                  break
+              time.sleep(1)
           if r.returncode == 0:
               break
-          time.sleep(1)
       if r.returncode == 0:
           soft_ok.append(f'soft-{tag}: ok')
           shutil.copyfile(local, dst)

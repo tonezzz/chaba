@@ -30,12 +30,26 @@ prep: |
   pip install -q faster-whisper "av>=13"
   python -c "from huggingface_hub import snapshot_download; snapshot_download('Systran/faster-whisper-large-v3'); print('faster-whisper-large-v3 staged')"
 run: |
-  import json, os, re, time, unicodedata, yaml
+  import json, os, re, time, unicodedata, wave, yaml
+  import numpy as np
   from faster_whisper import WhisperModel
 
   INP = os.path.join(PACK_DIR, 'inputs')
   OUT = os.path.join(PACK_DIR, 'out')
   os.makedirs(OUT, exist_ok=True)
+
+  # Decode via stdlib wave + numpy — faster-whisper's av.open path needs
+  # PyAV>=13 (metadata_errors kwarg) and Colab's av drifted twice
+  # (2026-12-07). Fixtures are 16kHz mono PCM per manifest; ndarray input
+  # skips decode_audio entirely.
+  def load_wav(path):
+      with wave.open(path, 'rb') as w:
+          assert w.getsampwidth() == 2 and w.getnchannels() == 1, \
+              f'{path}: expected 16-bit mono PCM'
+          sr = w.getframerate()
+          raw = w.readframes(w.getnframes())
+      a = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+      return a, sr
 
   manifest = yaml.safe_load(open(os.path.join(INP, 'manifest.yml')))['fixtures']
 
@@ -64,7 +78,16 @@ run: |
       wav = os.path.join(INP, fid + '.wav')
       if not os.path.exists(wav):
           continue
-      segs, info = model.transcribe(wav, language=fx.get('lang', 'th'),
+      audio, sr = load_wav(wav)
+      if sr != 16000:
+          results.append({'id': fid, 'lang': fx.get('lang'),
+                          'category': fx.get('category'),
+                          'ref': fx.get('expected_transcript', ''),
+                          'hyp': '', 'cer': None, 'exact': False,
+                          'note': f'skip: sr={sr} != 16000'})
+          print(f'{fid}: skip sr={sr}', flush=True)
+          continue
+      segs, info = model.transcribe(audio, language=fx.get('lang', 'th'),
                                     beam_size=5, vad_filter=True)
       hyp = ' '.join(s.text for s in segs).strip()
       ref = fx.get('expected_transcript', '')
@@ -77,11 +100,12 @@ run: |
             f"hyp={hyp[:60]!r}", flush=True)
 
   def agg(rows):
-      if not rows:
-          return {}
-      return {'n': len(rows),
-              'mean_cer': round(sum(r['cer'] for r in rows) / len(rows), 4),
-              'exact_rate': round(sum(r['exact'] for r in rows) / len(rows), 4)}
+      scored = [r for r in rows if r.get('cer') is not None]
+      if not scored:
+          return {'n': len(rows), 'scored': 0}
+      return {'n': len(rows), 'scored': len(scored),
+              'mean_cer': round(sum(r['cer'] for r in scored) / len(scored), 4),
+              'exact_rate': round(sum(r['exact'] for r in scored) / len(scored), 4)}
 
   th = [r for r in results if r['lang'] == 'th']
   en = [r for r in results if r['lang'] == 'en']
