@@ -1940,3 +1940,85 @@ two-call confirmed gate end-to-end (`ok:true, verified:true`,
 mutation visible via `/board/resolve` `updated: 2026-12-06 18:28`).
 Full ada-voice suite green at merge: 2076 passed / 5 skipped;
 `scripts/tool-lint.py` clean.
+
+## Drop 25 — board-api `/wp` door + `backend/wp_door.py` client (SEC-1901)
+
+**Status (2026-12-07): door live in chaba; ada-voice rewire pending —
+card `nesttools-door-wp-cms-writes` / follow-up rewire card.**
+
+### Why
+
+The write-door audit
+(`docs/reports/nesttools-write-door-audit-2026-12-06.md`) found every
+agent-facing WP write bypassing board-api: `tools.d/cpt_post.py`,
+`wp_update.py`, `wp_read.py` all `from backend import wp_client` and
+read `wp-boards.env` on the backend host; the `cms_publish_page` /
+`cms_edit` builtins write the same way. board-api owned `/lesson`,
+`/job`, `/report`, `/inbox`, `/publish`, `/wiki/*` — but had NO door
+for arbitrary WP posts/pages/CPTs, so the voice CMS surface was
+gated only by lane UX.
+
+### What landed (chaba side)
+
+- **`board-api POST /wp`** (`scripts/board/board-api.py`): one door
+  for the wp-boards content surface — ops `get`, `list`, `tags`,
+  `create`, `upsert`, `update`, `upload_media`. Post types:
+  `posts|pages|place|trip|expense|contact|reminder|asset`.
+  - `upsert` is slug-keyed and idempotent; `create` always inserts.
+  - `status` defaults private on create; updates keep current status
+    unless one is passed (never silently demotes published posts).
+  - `content` -> `<p>/<br>` paragraphs server-side; `content_html`
+    passes through verbatim.
+  - `meta` string map; the chaba-boards plugin's registered-meta table
+    remains the semantic gate.
+  - `tags`/`person` resolve name -> tag id server-side (ensure-create
+    on writes, read-only lookup on list).
+  - `upload_media` takes base64 inside JSON (cap
+    `BOARD_API_WP_MEDIA_MAX_BYTES`, default 15 MiB).
+  - Remote writes serialize under `WP_LOCK` + `pub.run_bounded` like
+    the other remote-backed endpoints. Runbook:
+    `docs/kb/board-api-write-door.md` §/wp.
+
+- **`backend/wp_door.py`** (this drop, NEW file — no upstream base):
+  async httpx client for the door. `configured()`/`env()` shims keep
+  `wp_client` call shapes during migration; `get`/`list_posts`/
+  `tags`/`create`/`upsert`/`update`/`upload_media`/`upload_media_path`
+  return the tool-run `{ok, ...}` convention — never raise on
+  upstream errors. Env: `BOARD_API` (default the tailnet door),
+  `WP_DOOR_FROM` (actor, default `ada`).
+
+- **`scripts/ada/trip-calendar.py`** (chaba): `wp_publish_rollup`
+  door-ified — `_wp_env`/`_wp_post` replaced by a `_wp_door` helper
+  posting `op=upsert` to `/wp`. No `wp-boards.env` read remains.
+
+### Rewire spec (ada-voice repo — follow-up card)
+
+The staged drop is the client; the actual migration happens in
+`tonezzz/ada-voice`:
+
+1. **Option A (preferred):** rewrite `backend/wp_client.py`'s network
+   guts to delegate to `wp_door` — keep its public signatures
+   (`api/create_post/upload_media/env/configured/ensure_tag/
+   paragraphs/https/media_local_path`) so every consumer migrates at
+   once. `ensure_tag` callers switch to `tags=[name]` +
+   `person=<name>` and let the door resolve server-side.
+2. **Option B:** point the four writers at `wp_door` directly:
+   `tools.d/cpt_post.py` (expense/contact/reminder/asset upserts +
+   media), `tools.d/wp_update.py` (posts/pages update — also add it
+   to `ssot.tools.yml`, registry-drift card), `tools.d/wp_read.py`
+   (reads can stay on the door's `get`/`list`/`tags`),
+   `realtime_provider` `cms_publish_page`/`cms_edit` builtins.
+3. **After both land:** strip `WP_APP_PASSWORD`/`WP_SITE_URL`/
+   `WP_APP_USER` from ada backend env (`~/.config/secrets/wp-boards.env`
+   on the backend hosts — governed deploy step, NOT this drop);
+   `wp_agent_users.env` stays server-side in board-api.
+4. `place_report`/`kk_places`/`trip_calendar`/`map_embed` route
+   through `runner.cms_publish_page`/trip-calendar — they inherit
+   the door once those two paths are rewired; `trip_calendar.py`'s
+   chaba-side half is already door-ified.
+
+### Verified
+
+board-api `--selftest` ok (route-aware `/wp` fake: validation,
+get/list/tags/create/upsert/update/upload_media); trip-calendar.py
+`--help` clean, no `wp-boards.env`/`WP_APP_PASSWORD` reads remain.

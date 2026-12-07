@@ -285,43 +285,31 @@ def _gantt_label(t: str) -> str:
 
 # ---------- WordPress public surface (2026-10-14 retarget) ----------
 
-def _wp_env() -> dict:
-    env = {}
+def _door_post(op: str, **fields) -> dict:
+    """POST one op to board-api /wp — the wp-boards content door (card
+    nesttools-door-wp-cms-writes). This script no longer reads
+    wp-boards.env: the service host owns WP creds, callers never see
+    them. BOARD_API overrides the endpoint (default the tailnet door);
+    WP_DOOR_FROM sets actor attribution (default ada — the voice lane
+    is the producer)."""
+    api = (os.environ.get("BOARD_API") or
+           os.environ.get("RUNNER_API") or
+           "https://idc03.taila0626a.ts.net:10000").rstrip("/")
+    body = {"op": op, "from": os.environ.get("WP_DOOR_FROM", "ada"),
+            **fields}
+    req = urllib.request.Request(
+        f"{api}/wp", data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"})
     try:
-        with open(os.path.expanduser("~/.config/secrets/wp-boards.env")) as fh:
-            for ln in fh:
-                ln = ln.strip()
-                if "=" in ln and not ln.startswith("#"):
-                    k, _, v = ln.partition("=")
-                    env[k.strip()] = v.strip()
-    except OSError:
-        pass
-    return env
-
-
-def _wp_post(path: str, payload: dict | None, env: dict) -> tuple[int, dict]:
-    import base64
-    import urllib.error
-    base = env["WP_SITE_URL"].rstrip("/")
-    import urllib.parse as _up
-    url = f"{base}/index.php?rest_route=" + _up.quote(
-        "/wp/v2/" + path.lstrip("/"), safe="/")
-    body = json.dumps(payload).encode() if payload is not None else None
-    req = urllib.request.Request(url, data=body, method="POST")
-    auth = base64.b64encode(
-        f"{env['WP_APP_USER']}:{env['WP_APP_PASSWORD']}".encode()).decode()
-    req.add_header("Authorization", f"Basic {auth}")
-    req.add_header("User-Agent", "Mozilla/5.0 Chrome/126.0")
-    if body:
-        req.add_header("Content-Type", "application/json")
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return r.status, json.loads(r.read())
+        with urllib.request.urlopen(req, timeout=90) as r:
+            return json.loads(r.read())
     except urllib.error.HTTPError as e:
-        try:
-            return e.code, json.loads(e.read())
-        except Exception:
-            return e.code, {}
+        detail = e.read()[:300].decode("utf-8", "replace")
+        print(f"warn: board-api /wp {op} -> {e.code}: {detail}",
+              file=sys.stderr)
+    except OSError as e:
+        print(f"warn: board-api /wp unreachable: {e}", file=sys.stderr)
+    return {}
 
 
 def _md_to_html(md: str) -> str:
@@ -382,37 +370,17 @@ _LANE_PERSON = {"kk": "kk", "kk-dev": "kk", "nhong": "nhong"}
 def wp_publish_rollup(title: str, body_md: str, lane_name: str,
                     slug: str = "", leaves: list | None = None) -> str:
     leaves = leaves or []
-    """Post the trip rollup to boards.surf-thailand.com; returns URL."""
-    env = _wp_env()
-    if not all(env.get(k) for k in
-               ("WP_SITE_URL", "WP_APP_USER", "WP_APP_PASSWORD")):
-        print("warn: wp-boards.env missing — rollup not posted to WP",
-              file=sys.stderr)
-        return ""
+    """Post the trip rollup family to boards.surf-thailand.com via the
+    board-api /wp door; returns the rollup URL ('' on failure — the CMS
+    pages still ship without it). upsert-by-slug makes regen idempotent
+    (the old always-create path stacked -2 slug duplicates)."""
     person = _LANE_PERSON.get(lane_name, "tony")
-    code, tags = _wp_post("tags", {"name": person}, env)
-    person_tag = tags.get("id") if code in (200, 201) else None
-    if not person_tag:
-        import urllib.parse as _up
-        url = (env["WP_SITE_URL"].rstrip("/") + "/index.php?rest_route="
-               + _up.quote("/wp/v2/tags", safe="/") + "&slug=" + person)
-        import base64
-        req = urllib.request.Request(url)
-        auth = base64.b64encode(
-            f"{env['WP_APP_USER']}:{env['WP_APP_PASSWORD']}".encode()).decode()
-        req.add_header("Authorization", f"Basic {auth}")
-        req.add_header("User-Agent", "Mozilla/5.0 Chrome/126.0")
-        try:
-            found = json.loads(urllib.request.urlopen(req, timeout=30).read())
-            person_tag = found[0]["id"] if found else None
-        except Exception:
-            person_tag = None
-    code, res = _wp_post("trip", {
-        "title": f"Trip — {title}", "content": _md_to_html(body_md),
-        "status": "publish", "slug": f"trip-{slug}",
-        "tags": [t for t in (person_tag,) if t]}, env)
-    if code not in (200, 201):
-        print(f"warn: WP post failed {code}", file=sys.stderr)
+    res = _door_post("upsert", post_type="trip",
+                     title=f"Trip — {title}",
+                     content_html=_md_to_html(body_md),
+                     slug=f"trip-{slug}", status="publish",
+                     tags=[person])
+    if not res.get("ok"):
         return ""
     parent_id = res.get("id")
     link = res.get("link") or ""
@@ -421,12 +389,12 @@ def wp_publish_rollup(title: str, body_md: str, lane_name: str,
                   "https://boards.surf-thailand.com", link)
     # children: one trip child per day leaf (qc stays internal CMS)
     for key, t, body, _i, _d in leaves:
-        c, _r = _wp_post("trip", {
-            "title": t, "content": _md_to_html(body),
-            "status": "publish", "slug": key, "parent": parent_id,
-            "tags": [x for x in (person_tag,) if x]}, env)
-        if c not in (200, 201):
-            print(f"warn: WP child {key} failed {c}", file=sys.stderr)
+        r = _door_post("upsert", post_type="trip", title=t,
+                       content_html=_md_to_html(body), slug=key,
+                       status="publish", parent=parent_id,
+                       tags=[person])
+        if not r.get("ok"):
+            print(f"warn: WP child {key} failed", file=sys.stderr)
     return link
 
 

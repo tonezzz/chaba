@@ -168,6 +168,14 @@ Endpoints (after prefix strip):
                     scripts/wp-boards/ensure-agent-users.py) — agents
                     never hold WP creds; the comment posts with
                     status=approve so it skips the hold queue.
+  POST /wp       {op, ...} — the wp-boards content door (card
+                    nesttools-door-wp-cms-writes): get|list|tags reads
+                    and create|upsert|update|upload_media writes over
+                    the agent-writable post types (posts/pages/place/
+                    trip/expense/contact/reminder/asset). Agents never
+                    hold WP creds — wp-boards.env stays on this host.
+                    status defaults private on create; upsert keys on
+                    slug; tags/person resolve server-side.
   POST /publish  {canonical PublicationEvent} — provider-neutral
                   publication door (card devnest-publication-adapter-layer,
                   scripts/board/publication.py): one event fans out to
@@ -264,6 +272,7 @@ import hashlib
 import hmac
 import http.client
 import json
+import mimetypes
 import os
 import queue
 import re
@@ -3659,7 +3668,7 @@ WP_AGENT_IDENTITIES = {"devin", "ada", "chaba"}
 REMOTE_WRITE_PATHS = {"/lesson", "/job", "/report", "/publish",
                       "/wiki/extension", "/wiki/news-review",
                       "/wiki/news-diagnose", "/wiki/page",
-                      "/opencode-command", "/wp-comment"}
+                      "/opencode-command", "/wp-comment", "/wp"}
 WIKI_EXTENSION_ALLOWLIST = {
     "CategoryTree", "Mermaid", "MsUpload", "MultimediaViewer",
     "Cargo", "PageForms", "Lockdown",
@@ -4190,18 +4199,12 @@ def do_wiki_page(body: dict, frm: str) -> dict:
                        f"{title}"}
 
 
-def wp_api(route: str, data=None, method: str | None = None,
-           agent: str | None = None):
-    """WP REST call (index.php?rest_route= style — the Plesk vhost 404s
-    /wp-json). Creds live in wp-boards.env on the SERVICE host only;
-    callers of /lesson and /job never see them — that is the point of
-    the door. Tests monkeypatch this seam.
+def _wp_creds(agent: str | None = None) -> tuple[str, str]:
+    """(base_url, basic-auth token) for the wp-boards REST API.
 
-    `agent` (devin|ada|chaba) posts as that WP agent identity using its
-    per-identity app password from wp-agent-users.env (card
-    lesson-comments-dev-board) instead of the shared app user — the
-    comment->work loop-close reply carries a real author and skips the
-    hold queue."""
+    Creds live in wp-boards.env on the SERVICE host only; callers of
+    the /wp door never see them — that is the point of the door.
+    Tests monkeypatch wp_api/wp_api_media, not this."""
     try:
         if agent:
             ident = str(agent).strip().lower()
@@ -4225,6 +4228,18 @@ def wp_api(route: str, data=None, method: str | None = None,
             f"{user}:{pw}".encode()).decode()
     except (OSError, KeyError, ValueError) as e:
         raise UpstreamError(f"wp creds unavailable: {e}")
+    return base, tok
+
+
+def wp_api(route: str, data=None, method: str | None = None,
+           agent: str | None = None):
+    """WP REST call (index.php?rest_route= style — the Plesk vhost 404s
+    /wp-json). `agent` (devin|ada|chaba) posts as that WP agent identity
+    using its per-identity app password from wp-agent-users.env (card
+    lesson-comments-dev-board) instead of the shared app user — the
+    comment->work loop-close reply carries a real author and skips the
+    hold queue. Tests monkeypatch this seam."""
+    base, tok = _wp_creds(agent)
     u = (f"{base}/index.php?rest_route="
          f"{urllib.parse.quote(route, safe='/&=')}")
     body = json.dumps(data).encode() if data is not None else None
@@ -5955,6 +5970,504 @@ def do_wp_comment(body: dict, frm: str) -> dict:
             "link": r.get("link") if isinstance(r, dict) else None}
 
 
+# --- /wp — the wp-boards content door (card nesttools-door-wp-cms-writes)
+# Every agent-facing WP read/write goes through here so lanes (ada-voice
+# tools.d writers, cms_publish_page/cms_edit, trip-calendar.py) never
+# hold wp-boards.env — the same rule /lesson set for the lesson CPT,
+# generalized to the member CMS surface. Post types are allowlisted to
+# the agent-writable set; types with dedicated doors (lesson, nest_job,
+# report, news, activity, ops_error, render_job, score, repeat_ask,
+# xlate, bench, cam, ops-event) are refused — those writers stay on
+# their own doors. Policy tiers (confirmed/owner_only) remain lane-side
+# per the write-door audit's identity contract; the door enforces
+# transport identity + payload shape.
+
+WP_POST_TYPES = {"posts", "pages", "place", "trip",
+                 "expense", "contact", "reminder", "asset"}
+WP_TYPE_ALIASES = {"post": "posts", "page": "pages"}
+WP_WRITE_STATUSES = {"draft", "pending", "private", "publish", "trash"}
+WP_READ_STATUSES = WP_WRITE_STATUSES | {"future", "any"}
+WP_CONTENT_MAX = 200_000
+WP_TITLE_MAX = 300
+WP_META_MAX_KEYS = 40
+WP_META_VALUE_MAX = 4000
+WP_LIST_MAX = 100
+WP_TAG_MAX = 10
+WP_TAG_NAME_MAX = 100
+WP_LIST_FIELDS = ("id,slug,title,status,date,modified,link,type,"
+                  "parent,featured_media")
+WP_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9\-_]{0,199}$")
+WP_META_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,60}$")
+WP_ORDERBY_RE = re.compile(r"^[a-z_]{1,30}$")
+WP_MEDIA_MAX_BYTES = int(os.environ.get(
+    "BOARD_API_WP_MEDIA_MAX_BYTES", str(15 * 1024 * 1024)))
+WP_MEDIA_EXTS = {
+    ".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".heic", ".heif",
+    ".pdf", ".mp4", ".mov", ".m4v", ".webm", ".mp3", ".m4a", ".wav",
+    ".ogg", ".aac",
+}
+WP_OPS = {"get", "list", "tags", "create", "upsert", "update",
+          "upload_media"}
+
+
+def _wp_type(raw) -> str:
+    """post_type arg -> WP REST base, allowlisted. Singular 'post'/'page'
+    aliases normalize to the REST bases 'posts'/'pages'."""
+    t = str(raw or "").strip().lower()
+    t = WP_TYPE_ALIASES.get(t, t)
+    if t not in WP_POST_TYPES:
+        raise ValueError(
+            f"post_type must be one of {sorted(WP_POST_TYPES)} "
+            "(singular 'post'/'page' accepted) — lesson/nest_job/report/"
+            "news/activity have their own doors")
+    return t
+
+
+def _wp_write_status(raw) -> str:
+    s = str(raw or "").strip().lower()
+    if s not in WP_WRITE_STATUSES:
+        raise ValueError(
+            f"status must be one of {sorted(WP_WRITE_STATUSES)}")
+    return s
+
+
+def _wp_read_status(raw, default: str = "any") -> str:
+    s = str(raw or default).strip().lower()
+    if s not in WP_READ_STATUSES:
+        raise ValueError(
+            f"status must be one of {sorted(WP_READ_STATUSES)}")
+    return s
+
+
+def _wp_slug(raw, required: bool = False) -> str:
+    s = str(raw or "").strip().lower()
+    if not s:
+        if required:
+            raise ValueError("slug required for op=upsert")
+        return ""
+    if not WP_SLUG_RE.match(s):
+        raise ValueError(
+            "slug must be [a-z0-9][a-z0-9-_] up to 200 chars")
+    return s
+
+
+def _wp_meta(raw) -> dict:
+    """meta object -> validated string map. WP itself rejects meta keys
+    the chaba-boards plugin didn't register (rest_invalid_meta) — the
+    door checks shape only; registration stays the plugin's gate."""
+    if raw in (None, ""):
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("meta must be an object of string keys")
+    if len(raw) > WP_META_MAX_KEYS:
+        raise ValueError(f"meta exceeds {WP_META_MAX_KEYS} keys")
+    out = {}
+    for k, v in raw.items():
+        k = str(k)
+        if not WP_META_KEY_RE.match(k):
+            raise ValueError(f"bad meta key {k!r}")
+        if v is None:
+            continue
+        if isinstance(v, bool):
+            v = "true" if v else "false"
+        elif not isinstance(v, (str, int, float)):
+            raise ValueError(f"meta {k} must be a scalar")
+        v = str(v)
+        if len(v) > WP_META_VALUE_MAX:
+            raise ValueError(
+                f"meta {k} exceeds {WP_META_VALUE_MAX} chars")
+        out[k] = v
+    return out
+
+
+def _wp_paragraphs(text: str) -> str:
+    """Plain text -> minimal HTML: blank-line blocks become <p>, single
+    newlines become <br> — the wp_client.paragraphs contract the tools.d
+    writers already assume."""
+    out = []
+    for block in re.split(r"\n\s*\n", text.strip()):
+        if not block.strip():
+            continue
+        inner = "<br>".join(
+            ln.replace("&", "&amp;").replace("<", "&lt;")
+            .replace(">", "&gt;")
+            for ln in block.strip().splitlines())
+        out.append(f"<p>{inner}</p>")
+    return "\n".join(out)
+
+
+def _wp_content(body: dict):
+    """-> HTML string, or None when the caller passed no content field
+    (absent = unchanged on update; explicit '' clears)."""
+    if "content_html" in body:
+        html = str(body.get("content_html") or "")
+        if len(html) > WP_CONTENT_MAX:
+            raise ValueError(
+                f"content_html exceeds {WP_CONTENT_MAX} chars")
+        return html
+    if "content" in body or "text" in body:
+        text = str(body.get("content") or body.get("text") or "")
+        if len(text) > WP_CONTENT_MAX:
+            raise ValueError(
+                f"content exceeds {WP_CONTENT_MAX} chars")
+        return _wp_paragraphs(text) if text.strip() else ""
+    return None
+
+
+def _wp_tag_name(raw) -> str:
+    s = str(raw or "").strip()
+    if not s or len(s) > WP_TAG_NAME_MAX:
+        raise ValueError(
+            f"tag name must be 1-{WP_TAG_NAME_MAX} chars")
+    return s
+
+
+def _wp_find_tag(name: str) -> int | None:
+    """Read-only tag lookup by slug — never creates (wp_read's rule)."""
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    if not slug:
+        return None
+    hits = wp_api("/wp/v2/tags&slug=" + urllib.parse.quote(slug) +
+                  "&per_page=1")
+    if isinstance(hits, list) and hits:
+        return int(hits[0]["id"])
+    return None
+
+
+def _wp_ensure_tag(name: str) -> int:
+    """Resolve a tag name to its id, creating it when missing — the
+    wp.ensure_tag semantics the writers already rely on."""
+    tid = _wp_find_tag(name)
+    if tid:
+        return tid
+    try:
+        r = wp_api("/wp/v2/tags", {"name": name})
+        if isinstance(r, dict) and r.get("id"):
+            return int(r["id"])
+    except UpstreamError:
+        pass  # rest_term_exists — the name lives under another slug
+    hits = wp_api("/wp/v2/tags&search=" +
+                  urllib.parse.quote(name) + "&per_page=20")
+    if isinstance(hits, list):
+        for t in hits:
+            if str(t.get("name") or "").lower() == name.lower():
+                return int(t["id"])
+    raise UpstreamError(f"wp tag ensure failed for {name!r}")
+
+
+def _wp_tag_ids(body: dict, ensure: bool = True):
+    """tags=[names|ids] + person=name -> resolved WP tag ids.
+    ensure=True creates missing tags (writes); ensure=False is the
+    read-only lookup (a missing tag is a client error, never a create).
+    Returns None when no tag fields were passed — distinguishes 'leave
+    tags alone' from an explicit empty list."""
+    names = []
+    raw_tags = body.get("tags")
+    if isinstance(raw_tags, str):
+        raw_tags = [t.strip() for t in raw_tags.split(",") if t.strip()]
+    for t in raw_tags or []:
+        if isinstance(t, int):
+            names.append(t)
+        elif isinstance(t, str) and t.strip().isdigit():
+            names.append(int(t.strip()))
+        else:
+            names.append(_wp_tag_name(t))
+    person = str(body.get("person") or "").strip()
+    if person:
+        names.append(_wp_tag_name(person))
+    if not names:
+        return None
+    if len(names) > WP_TAG_MAX:
+        raise ValueError(f"too many tags (>{WP_TAG_MAX})")
+    ids = []
+    for n in names:
+        if isinstance(n, int):
+            ids.append(n)
+        elif ensure:
+            ids.append(_wp_ensure_tag(n))
+        else:
+            tid = _wp_find_tag(n)
+            if not tid:
+                raise ValueError(f"no wp tag {n!r}")
+            ids.append(tid)
+    return sorted(set(ids))
+
+
+def _wp_write_payload(body: dict) -> dict:
+    """Validated WP post payload. status is included only when the
+    caller passed a non-empty value — updates must not silently demote
+    a published post; creates get the private-first default applied by
+    the caller."""
+    payload: dict[str, Any] = {}
+    if "title" in body:
+        title = str(body.get("title") or "").strip()
+        if len(title) > WP_TITLE_MAX:
+            raise ValueError(f"title exceeds {WP_TITLE_MAX} chars")
+        payload["title"] = title
+    content = _wp_content(body)
+    if content is not None:
+        payload["content"] = content
+    if body.get("status"):
+        payload["status"] = _wp_write_status(body.get("status"))
+    slug = _wp_slug(body.get("slug"))
+    if slug:
+        payload["slug"] = slug
+    meta = _wp_meta(body.get("meta"))
+    if meta:
+        payload["meta"] = meta
+    if body.get("parent") not in (None, ""):
+        try:
+            payload["parent"] = int(body["parent"])
+        except (TypeError, ValueError):
+            raise ValueError("parent must be a post id (int)")
+        if payload["parent"] < 0:
+            raise ValueError("parent must be >= 0")
+    if body.get("featured_media") not in (None, ""):
+        try:
+            payload["featured_media"] = int(body["featured_media"])
+        except (TypeError, ValueError):
+            raise ValueError("featured_media must be a media id (int)")
+        if payload["featured_media"] < 1:
+            raise ValueError("featured_media must be >= 1")
+    tags = _wp_tag_ids(body)
+    if tags is not None:
+        payload["tags"] = tags
+    return payload
+
+
+def _wp_id(body: dict) -> int:
+    try:
+        pid = int(body.get("id"))
+    except (TypeError, ValueError):
+        raise ValueError("id (int WP post id) required")
+    if pid < 1:
+        raise ValueError("id must be >= 1")
+    return pid
+
+
+def _wp_get(body: dict, frm: str) -> dict:
+    ptype = _wp_type(body.get("post_type") or body.get("type"))
+    pid = body.get("id")
+    slug = _wp_slug(body.get("slug"))
+    fields = str(body.get("fields") or "").strip()
+    fqs = ("&_fields=" + urllib.parse.quote(fields)) if fields else ""
+    if pid not in (None, ""):
+        route = f"/wp/v2/{ptype}/{_wp_id(body)}{fqs}"
+        r = wp_api(route)
+        return {"message": f"got {ptype}/{pid}", "op": "get",
+                "post_type": ptype, "post": r}
+    if not slug:
+        raise ValueError("get needs id or slug")
+    hits = wp_api(f"/wp/v2/{ptype}&slug={urllib.parse.quote(slug)}"
+                  f"&status=any&per_page=1{fqs}")
+    if not (isinstance(hits, list) and hits):
+        raise ValueError(f"no {ptype} with slug {slug!r}")
+    return {"message": f"got {ptype}/{hits[0].get('id')}",
+            "op": "get", "post_type": ptype, "post": hits[0]}
+
+
+def _wp_list(body: dict, frm: str) -> dict:
+    ptype = _wp_type(body.get("post_type") or body.get("type"))
+    try:
+        per_page = int(body.get("per_page") or 20)
+    except (TypeError, ValueError):
+        raise ValueError("per_page must be an int")
+    params: dict[str, Any] = {
+        "per_page": max(1, min(per_page, WP_LIST_MAX)),
+        "status": _wp_read_status(body.get("status")),
+        "_fields": str(body.get("fields") or "").strip() or WP_LIST_FIELDS,
+    }
+    if body.get("page") not in (None, ""):
+        try:
+            params["page"] = int(body["page"])
+        except (TypeError, ValueError):
+            raise ValueError("page must be an int")
+    for k in ("slug", "search", "parent", "author"):
+        v = body.get(k)
+        if v not in (None, ""):
+            params[k] = v
+    tags = _wp_tag_ids(body, ensure=False)
+    if tags:
+        params["tags"] = ",".join(str(t) for t in tags)
+    orderby = str(body.get("orderby") or "").strip()
+    if orderby:
+        if not WP_ORDERBY_RE.match(orderby):
+            raise ValueError("bad orderby")
+        params["orderby"] = orderby
+    order = str(body.get("order") or "").strip().lower()
+    if order:
+        if order not in ("asc", "desc"):
+            raise ValueError("order must be asc|desc")
+        params["order"] = order
+    route = f"/wp/v2/{ptype}&" + urllib.parse.urlencode(params)
+    r = wp_api(route)
+    rows = r if isinstance(r, list) else []
+    return {"message": f"{len(rows)} {ptype}", "op": "list",
+            "post_type": ptype, "count": len(rows), "posts": rows}
+
+
+def _wp_tags_op(body: dict, frm: str) -> dict:
+    params: dict[str, Any] = {
+        "per_page": min(int(body.get("per_page") or 20), WP_LIST_MAX)}
+    slug = str(body.get("slug") or "").strip()
+    name = str(body.get("name") or "").strip()
+    search = str(body.get("search") or "").strip()
+    if slug:
+        params["slug"] = slug
+    elif name or search:
+        params["search"] = name or search
+    else:
+        raise ValueError("tags needs slug, name, or search")
+    r = wp_api("/wp/v2/tags&" + urllib.parse.urlencode(params))
+    rows = r if isinstance(r, list) else []
+    return {"message": f"{len(rows)} tag(s)", "op": "tags",
+            "tags": rows}
+
+
+def _wp_write(body: dict, frm: str, op: str) -> dict:
+    ptype = _wp_type(body.get("post_type") or body.get("type"))
+    payload = _wp_write_payload(body)
+    if op == "update":
+        pid = _wp_id(body)
+        r = wp_api(f"/wp/v2/{ptype}/{pid}", payload)
+        return {"message": f"updated {ptype}/{pid}", "op": op,
+                "post_type": ptype, "id": pid, "action": "updated",
+                "link": r.get("link") if isinstance(r, dict) else None,
+                "post": r}
+    if op == "upsert":
+        slug = _wp_slug(body.get("slug"), required=True)
+        payload["slug"] = slug
+        hits = wp_api(f"/wp/v2/{ptype}&slug={urllib.parse.quote(slug)}"
+                      "&status=any&per_page=1")
+        if isinstance(hits, list) and hits:
+            pid = int(hits[0]["id"])
+            r = wp_api(f"/wp/v2/{ptype}/{pid}", payload)
+            return {"message": f"updated {ptype}/{pid} (slug {slug})",
+                    "op": op, "post_type": ptype, "id": pid,
+                    "slug": slug, "action": "updated",
+                    "link": r.get("link")
+                    if isinstance(r, dict) else None,
+                    "post": r}
+        payload.setdefault("status", "private")
+        r = wp_api(f"/wp/v2/{ptype}", payload)
+        return {"message": f"created {ptype}/{r.get('id')} "
+                           f"(slug {slug})",
+                "op": op, "post_type": ptype, "id": r.get("id"),
+                "slug": slug, "action": "created",
+                "link": r.get("link") if isinstance(r, dict) else None,
+                "post": r}
+    # create
+    payload.setdefault("status", "private")
+    r = wp_api(f"/wp/v2/{ptype}", payload)
+    return {"message": f"created {ptype}/{r.get('id')}", "op": op,
+            "post_type": ptype, "id": r.get("id"),
+            "slug": payload.get("slug"), "action": "created",
+            "link": r.get("link") if isinstance(r, dict) else None,
+            "post": r}
+
+
+def wp_api_media(filename: str, data: bytes,
+                 mime: str | None = None) -> dict:
+    """POST /wp/v2/media — binary upload; wp_api is JSON-only. Same
+    creds/env; tests monkeypatch this seam."""
+    base, tok = _wp_creds()
+    mime = (mime or mimetypes.guess_type(filename)[0]
+            or "application/octet-stream")
+    u = (f"{base}/index.php?rest_route="
+         f"{urllib.parse.quote('/wp/v2/media', safe='/&=')}")
+    req = urllib.request.Request(
+        u, data=data, method="POST",
+        headers={"Authorization": f"Basic {tok}",
+                 "Content-Type": mime,
+                 "Content-Disposition":
+                     f'attachment; filename="{filename}"',
+                 "User-Agent": "chaba-board-api/1.0"})
+    try:
+        return json.loads(urllib.request.urlopen(req, timeout=120).read())
+    except urllib.error.HTTPError as e:
+        detail = e.read()[:300].decode("utf-8", "replace")
+        raise UpstreamError(f"wp media -> {e.code}: {detail}")
+    except OSError as e:
+        raise UpstreamError(f"wp media -> {e}")
+
+
+def _wp_upload_media(body: dict, frm: str) -> dict:
+    filename = str(body.get("filename") or body.get("name") or "").strip()
+    filename = Path(filename).name  # basename — no path into headers
+    if not filename:
+        raise ValueError("filename required")
+    ext = Path(filename).suffix.lower()
+    if ext not in WP_MEDIA_EXTS:
+        raise ValueError(
+            f"filename ext {ext!r} not in {sorted(WP_MEDIA_EXTS)}")
+    filename = re.sub(r"[^A-Za-z0-9._\- ]", "_", filename)[:120]
+    b64 = str(body.get("content_b64") or body.get("data_b64") or "")
+    if not b64:
+        raise ValueError("content_b64 required (base64 file bytes)")
+    if len(b64) > (WP_MEDIA_MAX_BYTES * 4 // 3) + 1024:
+        raise ValueError(
+            f"media exceeds {WP_MEDIA_MAX_BYTES} bytes decoded")
+    try:
+        data = base64.b64decode(b64, validate=True)
+    except Exception:
+        raise ValueError("content_b64 is not valid base64")
+    if not data:
+        raise ValueError("content_b64 decoded empty")
+    if len(data) > WP_MEDIA_MAX_BYTES:
+        raise ValueError(
+            f"media exceeds {WP_MEDIA_MAX_BYTES} bytes decoded")
+    mime = str(body.get("mime") or "").strip() or None
+    r = wp_api_media(filename, data, mime)
+    mid = r.get("id") if isinstance(r, dict) else None
+    res = {"message": f"media {mid} uploaded ({filename})",
+           "op": "upload_media", "id": mid,
+           "source_url": r.get("source_url")
+           if isinstance(r, dict) else None,
+           "mime_type": r.get("mime_type")
+           if isinstance(r, dict) else None,
+           "post": r}
+    alt = str(body.get("alt") or body.get("alt_text") or "").strip()
+    if alt and mid:
+        try:
+            wp_api(f"/wp/v2/media/{mid}", {"alt_text": alt[:200]})
+        except UpstreamError:
+            pass  # alt is best-effort — the upload itself succeeded
+    return res
+
+
+def do_wp(body: dict, frm: str) -> dict:
+    """POST /wp — the wp-boards content door. Ops:
+
+      get           {post_type, id|slug, fields?}
+      list          {post_type, slug?|search?|status?|tags?|person?|
+                     parent?|per_page?|page?|orderby?|order?|fields?}
+      tags          {slug|name|search, per_page?} — read-only lookup
+      create        {post_type, title?, slug?, content?|content_html?,
+                     status?, meta?, parent?, featured_media?,
+                     tags?|person?}
+      upsert        create + slug REQUIRED — update-or-create by slug
+      update        create fields + id REQUIRED
+      upload_media  {filename, content_b64, mime?, alt?}
+
+    post_type is the WP REST base allowlist (posts/pages/place/trip/
+    expense/contact/reminder/asset). status defaults private on create
+    (private-first); updates keep the existing status unless told
+    otherwise. tags/person resolve to tag ids server-side (ensure on
+    writes, read-only lookup on reads)."""
+    op = str(body.get("op") or "").strip().lower()
+    if op not in WP_OPS:
+        raise ValueError(f"op must be one of {sorted(WP_OPS)}")
+    if op == "upload_media":
+        return _wp_upload_media(body, frm)
+    if op == "get":
+        return _wp_get(body, frm)
+    if op == "list":
+        return _wp_list(body, frm)
+    if op == "tags":
+        return _wp_tags_op(body, frm)
+    return _wp_write(body, frm, op)
+
+
 def _remote_dispatch(path: str, body: dict, frm: str) -> dict:
     """The REMOTE_WRITE_PATHS do_* selection — invoked under
     pub.run_bounded's per-request deadline so one hung upstream peer
@@ -5980,6 +6493,8 @@ def _remote_dispatch(path: str, body: dict, frm: str) -> dict:
         return do_opencode_command(body, frm)
     if path == "/wp-comment":
         return do_wp_comment(body, frm)
+    if path == "/wp":
+        return do_wp(body, frm)
     return do_report(body, frm)
 
 
@@ -8482,6 +8997,167 @@ def _selftest() -> None:
         assert (pstate / "outbox.jsonl").exists()
         res5 = do_publish({"op": "drain"}, "devin")
         assert res5["pending"] == 1     # not yet due (30s base delay)
+
+        # ---- /wp — the wp-boards content door ----
+        class FakeWP2:
+            """Route-aware wp_api fake: slug GETs hit slug_hits, tag
+            GETs hit tag_ids, POSTs are recorded."""
+            def __init__(self, slug_hits=None, tag_ids=None):
+                self.slug_hits = slug_hits or {}
+                self.tag_ids = tag_ids or {}
+                self.posts = []
+                self.gets = []
+
+            def __call__(self, route, data=None, method=None,
+                         agent=None):
+                if data is None:
+                    self.gets.append(route)
+                    if "/tags" in route:
+                        if "slug=" in route:
+                            slug = urllib.parse.unquote(
+                                route.split("slug=", 1)[1].split("&")[0])
+                            tid = self.tag_ids.get(slug)
+                            return ([{"id": tid, "name": slug,
+                                      "slug": slug}] if tid else [])
+                        return []
+                    if "&" not in route:      # /wp/v2/<type>/<id>
+                        return {"id": int(route.rsplit("/", 1)[-1])}
+                    if "slug=" in route:
+                        ptype = route.split("/wp/v2/", 1)[1] \
+                            .split("&", 1)[0]
+                        slug = urllib.parse.unquote(
+                            route.split("slug=", 1)[1].split("&")[0])
+                        return self.slug_hits.get(f"{ptype}|{slug}", [])
+                    return []
+                self.posts.append((route, data))
+                if route == "/wp/v2/tags":
+                    name = data.get("name", "")
+                    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()) \
+                        .strip("-")
+                    tid = self.tag_ids.setdefault(
+                        slug, 1000 + len(self.tag_ids))
+                    return {"id": tid, "name": name, "slug": slug}
+                return {"id": 42, "link": "https://boards.example/p/42",
+                        "status": data.get("status") or "private"}
+
+        # validation
+        rejects(lambda: do_wp({}, "ada"), "op must be one of")
+        rejects(lambda: do_wp({"op": "get"}, "ada"), "post_type must be")
+        rejects(lambda: do_wp({"op": "list", "post_type": "lesson"},
+                              "ada"), "post_type must be one of")
+        rejects(lambda: do_wp({"op": "create", "post_type": "nest_job",
+                               "slug": "x"}, "ada"),
+                "post_type must be one of")
+        rejects(lambda: do_wp({"op": "upsert", "post_type": "posts"},
+                              "ada"), "slug required")
+        rejects(lambda: do_wp({"op": "update", "post_type": "posts",
+                               "title": "t"}, "ada"), "post id")
+        rejects(lambda: do_wp({"op": "create", "post_type": "posts",
+                               "slug": "Bad Slug!"}, "ada"),
+                "slug must be")
+        rejects(lambda: do_wp({"op": "create", "post_type": "posts",
+                               "status": "archived"}, "ada"),
+                "status must be")
+        rejects(lambda: do_wp({"op": "create", "post_type": "posts",
+                               "meta": {"Bad Key": "x"}}, "ada"),
+                "bad meta key")
+        rejects(lambda: do_wp({"op": "get", "post_type": "posts"},
+                              "ada"), "get needs id or slug")
+        rejects(lambda: do_wp({"op": "tags"}, "ada"), "tags needs")
+        rejects(lambda: do_wp({"op": "upload_media", "filename": "x.exe",
+                               "content_b64": "eA=="}, "ada"), "ext")
+        rejects(lambda: do_wp({"op": "upload_media", "filename": "x.png",
+                               "content_b64": "!!!"}, "ada"), "base64")
+
+        # create: paragraphs + private default + person tag ensure
+        wpd = FakeWP2()
+        globals()["wp_api"] = wpd
+        res = do_wp({"op": "create", "post_type": "post",
+                     "title": "Hello", "content": "line1\nline2\n\np2",
+                     "person": "kk"}, "ada")
+        assert res["action"] == "created" and res["id"] == 42
+        route, payload = wpd.posts[-1]
+        assert route == "/wp/v2/posts"
+        assert payload["status"] == "private"
+        assert payload["tags"] == [1000]
+        assert "<p>line1<br>line2</p>" in payload["content"]
+        assert "<p>p2</p>" in payload["content"]
+        # tag create went through /wp/v2/tags first (ensure semantics)
+        assert wpd.posts[0][0] == "/wp/v2/tags"
+        assert wpd.posts[0][1] == {"name": "kk"}
+
+        # upsert: slug hit -> update; miss -> create with private default
+        wpd2 = FakeWP2({"trip|trip-x": [{"id": 77, "slug": "trip-x"}]})
+        globals()["wp_api"] = wpd2
+        res = do_wp({"op": "upsert", "post_type": "trip", "slug": "trip-x",
+                     "title": "T", "content_html": "<p>hi</p>",
+                     "status": "publish", "parent": 5,
+                     "meta": {"domain": "personal"}}, "ada")
+        assert res["action"] == "updated" and res["id"] == 77
+        route, payload = wpd2.posts[-1]
+        assert route == "/wp/v2/trip/77"
+        assert payload["status"] == "publish"
+        assert payload["parent"] == 5
+        assert payload["meta"] == {"domain": "personal"}
+        assert payload["content"] == "<p>hi</p>"
+        res = do_wp({"op": "upsert", "post_type": "trip", "slug": "trip-y",
+                     "title": "T2"}, "ada")
+        assert res["action"] == "created"
+        route, payload = wpd2.posts[-1]
+        assert route == "/wp/v2/trip"
+        assert payload["status"] == "private"
+        assert payload["slug"] == "trip-y"
+
+        # update: no status passed -> WP keeps current (no demote)
+        res = do_wp({"op": "update", "post_type": "posts", "id": 42,
+                     "meta": {"note": "x"}}, "ada")
+        route, payload = wpd2.posts[-1]
+        assert route == "/wp/v2/posts/42"
+        assert "status" not in payload
+        assert payload["meta"] == {"note": "x"}
+
+        # get by slug + by id; missing slug -> 400
+        wpd3 = FakeWP2({"pages|about": [{"id": 9, "slug": "about"}]})
+        globals()["wp_api"] = wpd3
+        res = do_wp({"op": "get", "post_type": "page", "slug": "about"},
+                    "ada")
+        assert res["post"]["id"] == 9
+        res = do_wp({"op": "get", "post_type": "posts", "id": 42}, "ada")
+        assert res["post"]["id"] == 42
+        rejects(lambda: do_wp({"op": "get", "post_type": "posts",
+                               "slug": "missing"}, "ada"), "no posts")
+
+        # list: person= resolves the tag read-only (no create on reads)
+        wpd4 = FakeWP2(tag_ids={"kk": 55})
+        globals()["wp_api"] = wpd4
+        res = do_wp({"op": "list", "post_type": "posts", "person": "kk",
+                     "search": "trip"}, "ada")
+        assert res["count"] == 0
+        route = wpd4.gets[-1]
+        assert "/wp/v2/posts&" in route and "tags=55" in route
+        assert "search=trip" in route
+        rejects(lambda: do_wp({"op": "list", "post_type": "posts",
+                               "person": "ghost"}, "ada"), "no wp tag")
+        assert not any(p[0] == "/wp/v2/tags" for p in wpd4.posts)
+
+        # tags op — read-only lookup
+        res = do_wp({"op": "tags", "slug": "kk"}, "ada")
+        assert res["tags"] == [{"id": 55, "name": "kk", "slug": "kk"}]
+
+        # upload_media — binary seam + alt_text follow-up
+        real_wm = wp_api_media
+        globals()["wp_api_media"] = lambda fn, data, mime=None: {
+            "id": 7, "source_url": "https://x/m/7.png",
+            "mime_type": "image/png"}
+        try:
+            res = do_wp({"op": "upload_media", "filename": "photo.png",
+                         "content_b64": base64.b64encode(b"PNG")
+                         .decode(), "alt": "a cat"}, "ada")
+            assert res["id"] == 7
+            assert res["source_url"].endswith("7.png")
+            assert any(p[0] == "/wp/v2/media/7" for p in wpd4.posts)
+        finally:
+            globals()["wp_api_media"] = real_wm
     finally:
         globals()["wp_api"] = real_wp
         globals()["_gemini_thai"] = real_th
@@ -8773,7 +9449,8 @@ def _drain_watchdog_alerts() -> None:
 USAGE = """\
 board-api.py — unified kanban mutation door: card
 actions/respond/comment -> card YAML + render; /lesson /job -> WP
-lesson/nest_job CPTs; /report -> ada-cms-pages; /inbox -> focus-inbox.
+lesson/nest_job CPTs; /wp -> wp-boards posts/pages/CPTs; /report ->
+ada-cms-pages; /inbox -> focus-inbox.
 Binds 127.0.0.1:{port} (BOARD_API_PORT overrides).
 
 Usage:
