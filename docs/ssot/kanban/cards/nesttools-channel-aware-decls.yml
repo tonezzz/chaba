@@ -1,0 +1,36 @@
+id: nesttools-channel-aware-decls
+title: Channel-aware tool declarations — text lanes stop loading voice-only tools
+column: backlog
+updated: 2026-12-07 16:27
+priority: medium
+tags:
+- nesttools
+- ada-voice
+- optimization
+spec: 'Tony direction 2026-12-07: don''t load tools when the lane will not use them — webchat/text sessions should
+  not carry voice-only decls. Current state (verified): realtime_provider self.channel marks telegram/line/web text_only
+  but strips only set_facial_expression; ~70+ decls load identically on every channel; registry ssot.tools.yml has
+  NO channel/modality field (agents: only names lanes); gen-tool-surfaces.py emits one ada-voice decl set. Task:
+  (1) add a channels/modalities dimension to registry rows — e.g. channels: [voice] vs [voice,telegram,line,web]
+  or needs_audio: true; classify the obvious voice-only rows first (voice_fx, set_facial_expression, speaker_profiles?,
+  percussion?, realtime-specific decls); (2) extend gen-tool-surfaces.py to emit per-channel decl subsets; (3) realtime_provider
+  filters builtin+tools.d decls by self.channel — keep ADA_INCLUDED_TOOLS/EXCLUDED_TOOLS as override; (4) measure
+  decl-token delta per channel in comms. Done: text channels carry measurably fewer decls, voice unchanged, --check
+  drift gate covers per-channel artifacts.'
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-07 16:27
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-07 16:27
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-07 16:27
+  from: tony
+  text: card captured via board-api
+ref: OPS-2058
