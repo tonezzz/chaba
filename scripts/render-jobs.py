@@ -153,6 +153,16 @@ def render_service(j, man):
     # Later ExecStart lines run only if the previous ones succeeded —
     # chain steps in dependency order.
     lines += [f"ExecStart={esc(e)}" for e in job_execs(j)]
+    # job-run emit (job-run-metadata-unified-sink): opt-in per job —
+    # emit_run: true wires the ExecStopPost envelope (rc, duration, unit
+    # result -> job-runs.jsonl + MDDB job-runs); emit_metrics: [...] also
+    # lifts named keys from the job's emit_metrics_from/latest.json.
+    # '-' prefix: emit is best-effort and can never fail the job.
+    if j.get("emit_run") or j.get("emit_metrics"):
+        repo = man["config"]["repo"].get(j.get("host"), "%h/CascadeProjects/chaba")
+        emit = (f"{repo}/scripts/ops/job-emit.py --job {j['id']} "
+                f"--host {j.get('host')} --unit %n")
+        lines.append(f"ExecStopPost=-/usr/bin/python3 {esc(emit)}")
     cwd = j.get("cwd")
     if cwd:
         lines.append(f"WorkingDirectory={cwd}")

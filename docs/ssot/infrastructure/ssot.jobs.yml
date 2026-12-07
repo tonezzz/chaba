@@ -56,6 +56,22 @@ conventions:
     conventions.
 
     '
+  emit_run: 'systemd jobs only — true wires an ExecStopPost hook
+    (scripts/ops/job-emit.py) that appends the run envelope {job_id,
+    host, ts_start/end, duration_s, rc, service_result, metrics} to
+    %h/var/chaba/reports/job-runs.jsonl and mirrors it to the MDDB
+    job-runs collection. Best-effort: emit failure never fails the job.
+    Phase A of job-run-metadata-unified-sink; opt-in per job.
+
+    '
+  emit_metrics: 'list of keys lifted into the run envelope''s metrics
+    object — requires emit_run or implies it. Values are read from
+    emit_metrics_from (or the default reports/<job_id>/latest.json /
+    stats.jsonl-last-line); dotted keys walk one nesting level.
+
+    '
+  emit_metrics_from: 'optional path to a JSON metrics file for
+    emit_metrics (%h/~ expanded).'
 jobs:
 - id: ada-jobs-verify
   name: Ada Jobs — verify lane (micro-entity ADA-1091)
@@ -2165,6 +2181,7 @@ jobs:
   timeout: 10m
   cwd: '%h/CascadeProjects/chaba-tony-dell'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ops/timer-catalog-audit.py --emit
+  emit_run: true
   note: 'card opencode-models-verify follow-up (2026-12-05) - answers
     "are all timers cataloged" mechanically: per-host list-timers
     classified JOB (ssot.jobs.yml rendered) / FILE (ansible/files) /
@@ -2455,6 +2472,13 @@ jobs:
   cwd: '%h/CascadeProjects/chaba'
   condition_path: '%h/CascadeProjects/chaba/scripts/ops/mddb-growth-check.py'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/mddb-growth-check.py --emit
+  emit_run: true
+  emit_metrics:
+  - db_size_gib
+  - tx_rate
+  - growth_24h_gib
+  - total_documents
+  emit_metrics_from: '%h/CascadeProjects/chaba/reports/mddb-growth/latest.json'
   env:
     MDDB_OPS_URL: 'http://100.102.134.91:11026'
   note: 'MEM-1870 layer 1 (2026-12-06). Daily probe of mddb-ops
@@ -4065,6 +4089,7 @@ jobs:
   timeout: 60m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/converge-check.py --emit-fixtures
+  emit_run: true
   env_file: '%h/.config/secrets/litellm-ada.env'
   note: 'OPS-1675 — runs the SAFE_CONVERGE playbook×host pairs (per-host
     base/net/services, wifi-profiles x4, deploy-mcp-scripts,
