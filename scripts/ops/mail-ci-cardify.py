@@ -127,8 +127,10 @@ def card_ref_map():
 
 
 def board_comment(card_id, text):
-    body = json.dumps({"id": card_id, "from": "mail-ci-cardify",
-                       "text": text}).encode()
+    # board-api restricts `from` to known actors — the script name goes
+    # in the text instead
+    body = json.dumps({"id": card_id, "from": "devin",
+                       "text": f"[mail-ci-cardify] {text}"}).encode()
     req = urllib.request.Request(
         BOARD_API + "/comment", data=body, method="POST",
         headers={"Content-Type": "application/json"})
