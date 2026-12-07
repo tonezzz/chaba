@@ -338,8 +338,10 @@ model_list:
   # upstream so hits are $0, NO fallback chain so every cached response
   # comes from the same leg (clean hit-rate/latency attribution). Any
   # virtual key can call it (raw LITELLM_KEY_BENCH has no allowlist).
-  # Cache gating lives in custom_callbacks._ResponseCacheGate — this is
-  # the ONLY model_name permitted to read/write the proxy cache.
+  # Cache gating lives in custom_callbacks._ResponseCacheGate — its
+  # _CACHEABLE_MODELS set is the only model_names permitted
+  # to read/write the proxy cache (staged rollout, card
+  # litellm-cache-prod-enable).
   - model_name: cache-pilot
     litellm_params:
       model: ollama_chat/llama3.2:3b
@@ -639,17 +641,18 @@ litellm_settings:
   # proxy-wide spend cap — belt over the per-virtual-key budgets
   max_budget: 120
   budget_duration: 30d
-  # Response cache pilot (card litellm-response-cache-pilot, 2026-12-07).
-  # `cache: true` makes litellm.cache exist, which flips the router's
-  # cache_responses=True and injects caching=True into EVERY call — so
-  # per-model safety is NOT here, it is enforced by
-  # custom_callbacks._ResponseCacheGate (caching:false + cache no-store
-  # on every model except cache-pilot). type:local = InMemoryCache —
-  # no redis exists in this stack; bounded at 200 items x <=1MB and only
-  # cache-pilot writes land, so the memory cost is negligible. ttl 300s:
-  # covers retry storms and digest-slice replays (the idempotent batch
-  # lanes re-run within minutes) without holding answers long enough to
-  # go stale; in-memory anyway, so every restart is a clean wipe.
+  # Response cache (cards litellm-response-cache-pilot 2026-12-07,
+  # litellm-cache-prod-enable same-day stage-1). `cache: true` makes
+  # litellm.cache exist, which flips the router's cache_responses=True
+  # and injects caching=True into EVERY call — so per-model safety is
+  # NOT here, it is enforced by custom_callbacks._ResponseCacheGate
+  # (caching:false + cache no-store on every model outside
+  # _CACHEABLE_MODELS = {cache-pilot, classify, summary}). type:local =
+  # InMemoryCache — no redis exists in this stack; bounded at 200 items
+  # x <=1MB. ttl 300s: covers retry storms and digest-slice replays (the
+  # idempotent batch lanes re-run within minutes) without holding
+  # answers long enough to go stale; in-memory anyway, so every restart
+  # is a clean wipe.
   # supported_call_types pins chat completions only — embeddings,
   # responses API, rerank and transcription can never be cached even if
   # the hook is bypassed.
