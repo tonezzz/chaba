@@ -1,7 +1,7 @@
 id: llm-admission-shim-prod-wiring
 title: Wire llm-admission-shim into prod LiteLLM local legs
 column: backlog
-updated: 2026-12-07 13:46
+updated: 2026-12-07 13:47
 brief: 'SYS-2056 delivered a LIVE gated shim on idc03 (:11450 idc03-ollama / :11451 tony-dell / :11452 omen) — verified
   admit/deny/recover, 503 in 5-12ms, ~1ms pass-through. Nothing routes through it in prod yet (soak used a temp
   bench alias, reverted). This card repoints the LiteLLM local ollama legs at the shim ports so saturation sheds
@@ -44,3 +44,15 @@ comms:
 - at: 2026-12-07 13:46
   from: tony
   text: card captured via board-api
+- at: 2026-12-07 13:47
+  from: chaba
+  text: classified as paid_frontier (kw:bench  conf 1.00)
+- at: 2026-12-07 13:47
+  from: devin
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  lane: paid_frontier
+  lane_source: kw
+claim: {}
