@@ -1,7 +1,7 @@
 id: llm-admission-shim-prod-wiring
 title: Wire llm-admission-shim into prod LiteLLM local legs
-column: doing
-updated: 2026-12-07 16:16
+column: review
+updated: 2026-12-07 16:19
 brief: 'SYS-2056 delivered a LIVE gated shim on idc03 (:11450 idc03-ollama / :11451 tony-dell / :11452 omen) — verified
   admit/deny/recover, 503 in 5-12ms, ~1ms pass-through. Nothing routes through it in prod yet (soak used a temp
   bench alias, reverted). This card repoints the LiteLLM local ollama legs at the shim ports so saturation sheds
@@ -99,13 +99,30 @@ comms:
     colab :11448. EXCEPTION: nomic-embed dep1 reverted to direct :11434 — idc03 chronically denies (>1.5 load/core)
     and LiteLLM does NOT fail over same-name deployments for /v1/embeddings, so gated leg caused client 503s. Pilot
     soaked ~2h clean incl. real deny->fallback proof (EN+TH OK,'
+- at: 2026-12-07 16:19
+  from: mn01
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261207-134847-precondition-read-sys-2056-out/transcript.json
+    | devin-task-20261207-134'
+- at: 2026-12-07 16:19
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 16:19
+  from: chaba
+  text: banked 8 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 16:19
+  from: chaba
+  text: pushed dispatch/20261207-134847-precondition-read-sys-2056-out to origin
 action:
   type: dispatch
-  status: running
+  status: done
   lane: paid_frontier
   lane_source: kw
   runner: mn01
   repo: chaba
   attempts: 1
+  result: 'exit=0 are/devin-dispatch/tasks/20261207-134847-precondition-read-sys-2056-out/transcript.json | devin-task-20261207-134847-precondition-read-sys-2056-out.service:
+    Consumed 56.997s CPU time over 2h 28min 9.626s wall clock time, 628.3M memory peak.'
+  verified: false
 claim:
   since: 2026-12-07 13:47
+review_kind: verify
