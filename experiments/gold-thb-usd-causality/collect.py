@@ -51,6 +51,9 @@ SERIES = {
     "xag_usd.csv": ("SI=F", "close", None),
     "wti.csv": ("CL=F", "close", None),
     "brent.csv": ("BZ=F", "close", None),
+    "gld.csv": ("GLD", "close", None),       # SPDR gold ETF — flow proxy
+    "dxy.csv": ("DX-Y.NYB", "close", None),  # ICE dollar index
+    "vix.csv": ("^VIX", "close", None),      # equity risk sentiment
 }
 
 BOOTSTRAP_DAYS = 365 * 12  # ~12y for new files (covers 2014+ aligned range)
@@ -61,6 +64,7 @@ FRED_SERIES = {
     "nominal10y.csv": "DGS10",
     "fedfunds.csv": "DFF",
     "breakeven10y.csv": "T10YIE",
+    "fed_balance.csv": "WALCL",             # Fed balance sheet (weekly)
 }
 
 

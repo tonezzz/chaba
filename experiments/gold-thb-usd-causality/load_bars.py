@@ -36,6 +36,10 @@ DAILY = {
     "nominal10y.csv": ("DGS10", "1d", False),
     "fedfunds.csv": ("DFF", "1d", False),
     "breakeven10y.csv": ("T10YIE", "1d", False),
+    "gld.csv": ("GLD", "1d", False),
+    "dxy.csv": ("DX-Y.NYB", "1d", False),
+    "vix.csv": ("VIX", "1d", False),
+    "fed_balance.csv": ("WALCL", "1d", False),
 }
 INTRADAY = {
     "gc_f_5m.csv": ("GC=F", "5m"),
