@@ -30,16 +30,18 @@ Environment=MDDB_RATE_LIMIT_ENABLED=false
 Environment=MDDB_AUDIT_ENABLED=false
 Environment=MDDB_AUTH_ENABLED=false
 Environment=MDDB_PRODUCTION=false
-# 2026-12-07: provider=none — embed fleet degraded (all upstreams >8s/embed,
-# Gemini proxy 402/429) caused retry storm -> idc03 load ~30/4cores. Re-enable
-# provider=ollama + POST /v1/vector-reindex after embed path recovers.
-Environment=MDDB_EMBEDDING_PROVIDER=none
-Environment=MDDB_EMBEDDING_API_URL=http://100.102.134.91:11436
-Environment=MDDB_EMBEDDING_MODEL=bge-m3
-Environment=MDDB_EMBEDDING_DIMENSIONS=1024
+# 2026-12-07: embeddings OFF — embed fleet degraded (all ollama upstreams >8s/embed,
+# Gemini proxy 402/429) caused retry storm -> idc03 load ~30/4cores, ~20 timer
+# services timing out. PROVIDER=none is NOT honored by mddb 2.19.14 (autodetect
+# falls back to API_URL=ollama) — disable = remove ALL MDDB_EMBEDDING_* env like
+# mddb-ops. Restore block + POST /v1/vector-reindex after embed path recovers.
+#Environment=MDDB_EMBEDDING_PROVIDER=ollama
+#Environment=MDDB_EMBEDDING_API_URL=http://100.102.134.91:11436
+#Environment=MDDB_EMBEDDING_MODEL=bge-m3
+#Environment=MDDB_EMBEDDING_DIMENSIONS=1024
 Environment=MDDB_VECTOR_ALGORITHMS=flat,quantized
-Environment=MDDB_EMBEDDING_QUEUE_SIZE=4000
-Environment=MDDB_EMBEDDING_QUEUE_WAIT=30s
+#Environment=MDDB_EMBEDDING_QUEUE_SIZE=4000
+#Environment=MDDB_EMBEDDING_QUEUE_WAIT=30s
 Environment=MDDB_SEARCH_MAX_CONCURRENT=4
 Environment=MDDB_SEARCH_QUEUE_TIMEOUT_MS=10000
 Environment=MDDB_REPLICATION_ROLE=leader
