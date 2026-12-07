@@ -1,7 +1,7 @@
 id: nesttools-telemetry-standard
 title: NestTools tool-call telemetry standard (mcp-audit/OTel conventions)
 column: doing
-updated: 2026-12-07 16:36
+updated: 2026-12-07 16:49
 priority: medium
 spec: 'From Reports:NestTools-Efficiency + GitHub scan. Adopt a standard tool-call event format so utilization is
   measured not grepped: per-call {lane, tool, ts, latency_ms, ok, error_type} emitted by each lane to a shared sink
@@ -61,6 +61,13 @@ comms:
     append-only JSONL sink ~/var/chaba/reports/tool-calls.jsonl (per-host, CHABA_TOOL_CALLS_LOG overridable); v1
     emitter = devin lane via sessions.db tool_call_state; census = scripts/nesttools/tool-events.py census + parity-scorecard
     utilization reads the sink'
+- at: 2026-12-07 16:49
+  from: devin
+  text: 'DONE (dispatch 20261207-163130, branch dispatch/20261207-163130-from-reports-nesttools-efficie, commits
+    93508299adf+e1d0437742e). Spec: docs/kb/nesttools-tool-call-telemetry-standard.md — canonical tool_call event
+    {v,event,event_id,lane,host,session,tool,ts,latency_ms,ok,error_type} -> per-host JSONL sink ~/var/chaba/reports/tool-calls.jsonl
+    (secret-scrubbed per threadwire/mcp-telemetry). Emitter: scripts/nesttools/tool-events.py emit-devin (sessions.db
+    tool_call_state, idempotent). Census: tool'
 action:
   type: dispatch
   status: running
