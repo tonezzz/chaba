@@ -138,12 +138,15 @@ def gold_status(rows: list | None) -> dict | None:
         floor = re.search(r"GATA floor ฿[\d,]+\s*\(([^)]+)\)", c)
         pnl = re.search(r"recent-3 P&amp;L @ spot:\s*'''(\$?[+\-]?[\d,]+)'''", c)
         if not (bias and spot):
+            print("warn: gold status parse miss — lesson format drift?",
+                  file=sys.stderr)
             return None
         return {"bias": bias.group(1).strip(),
                 "spot": spot.group(1),
                 "floor": floor.group(1).strip() if floor else "",
                 "pnl": pnl.group(1) if pnl else ""}
-    except Exception:
+    except Exception as e:
+        print(f"warn: gold status failed ({e})", file=sys.stderr)
         return None
 
 
