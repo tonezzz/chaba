@@ -1,0 +1,29 @@
+{
+  "unit": "ansible/playbooks/audit-worktrees.yml",
+  "slug": "ansible-playbooks-audit-worktrees-yml",
+  "audited_at": "2026-12-07T21:50:00+07:00",
+  "auditor": "devin",
+  "verdict": "conformant",
+  "purpose": "Read-only fleet git worktree/checkout hygiene audit: one batched probe per host discovers chaba checkouts + registered worktrees, collects branch/role-marker/hooks/upstream-divergence/dirty-paths, controller evaluates against declarative wt_policy + ssot.audit.hosts.yml offline_ok, renders per-host verdicts via templates/worktree-audit.j2 into reports/ansible-benchmark/worktrees/, and opt-in board-api alert card with fp dedupe + cleared comment.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Honest read-only contract: probe collects only (no fetch — 'last-fetched refs only, no network'), all writes are controller-side report files under reports/ansible-benchmark/worktrees/; --check --diff still probes but skips report writes, matching the audit-log-shipper convention documented in-file.",
+    "Role/served expectations match the checkout-roles SSOT: wt_policy declares chaba-exec=exec/served:false and chaba-served=readonly/served:true, and wt_role_overrides correctly encodes the idc03 exception (chaba-tony-dell is the served writer there vs the tony-dell readonly mirror) — the exact dual-role topology AGENTS.md describes, with the reason commented in-file.",
+    "Consumes ssot.audit.hosts.yml via file lookup + inventory ssot_key_map (verified present in ansible/inventory/group_vars/all.yml) for offline_ok laptop handling; unreachable non-offline_ok hosts verdict 'fail', offline_ok ones downgrade to warn — declared-or-dead respected.",
+    "Template layer (templates/worktree-audit.j2 exists) encodes real policy: role-marker mismatch = fail, served checkout dirty = fail, exec checkout with unpushed commits = fail, focus-inbox dirt counted separately, noise prefixes (reports/, logs/, systemd/generated/) split from significant dirt.",
+    "Board integration identical to the audit-stale-checkouts pattern: opt-in board_notify (default false), /card create tolerating 'already exists', fp=<host:kind> comment dedupe, fp=cleared close-out — unified mutation door, no secrets, no card YAML edits.",
+    "Scheduled via the canonical idc02 ansible-audit-board lane (ssot.jobs.yml) with board_notify=true; the retired tony-dell duplicate job is enabled:false — lane dedup respected.",
+    "Controller self-detection (hostname -I/-f vs ansible_host) + ansible_connection=local pre_task solves the ssh-to-self no-key-path problem (OPS-0019 pattern); --limit cannot filter out report tasks because evaluation runs in the same single play delegated to localhost."
+  ],
+  "drift_or_risk": [
+    "wt_role_overrides hardcodes the idc03->served mapping in playbook vars rather than deriving it — the role SSOT is the per-checkout gitdir chaba-role marker (read live by the probe) so this is an *expectation* layer, not a second source of truth; acceptable and commented, but a future third served checkout needs a playbook edit.",
+    "audit_ssot is loaded via lookup('file') on the controller — correct per controller_freshness rule (playbook_dir checkout must be fresh); relies on chaba-repo-sync.timer on the controller host, which is the documented mechanism.",
+    "Not in playbook_registry (curated list — acceptable)."
+  ],
+  "followups": [],
+  "evidence": "yaml.safe_load parse OK (1 play); templates/worktree-audit.j2 present and reviewed; ssot_key_map verified in ansible/inventory/group_vars/all.yml:84; offline_ok flags verified in ssot.audit.hosts.yml (laptop + kk-mac); inventory groups all/macos/disabled match the play's difference() filters; ssot.jobs.yml ansible-worktree-audit entry confirmed retired/enabled:false with canonical lane = ansible-audit-board."
+}

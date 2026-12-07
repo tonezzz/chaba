@@ -1,0 +1,33 @@
+{
+  "unit": "ansible/playbooks/backup-verify.yml",
+  "slug": "ansible-playbooks-backup-verify-yml",
+  "audited_at": "2026-12-07T22:00:00+07:00",
+  "auditor": "devin",
+  "verdict": "conformant",
+  "purpose": "Read-only fleet restic backup verification: per host discovers repos via secrets env files, repo-dir globs, and a declared-repo registry mirroring ssot.disaster-recovery.yml + the restic_backup inventory group + ssot.jobs.yml producers; runs `restic snapshots --latest 1 --json` per repo, binds freshness to producer cadence parsed from ssot.jobs.yml (stale >2x cadence), and writes timestamped JSON+YAML reports under reports/ansible-benchmark/backup-verify/. Optional bounded deep mode (-e backup_verify_deep=true, restic check --read-data-subset=5%).",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Verified live: full-fleet run 2026-12-07 documented in docs/ssot/jobs/infrastructure/2026-12-07-backup-verify-playbook.yml — 7 hosts reachable, repo_verdicts ok=12 error=1 (the single error is the by-design credential-less idc03 restic-offsite view), artifact path recorded. Producer+consumer proof per the verification standard.",
+    "Secret handling is correct: RESTIC_PASSWORD values are read into env for the restic subprocess but NEVER templated into reports or printed; reports carry env_file NAMES only; env parsing strips quotes and ignores comments.",
+    "Declared-or-dead applied to data tiers: backup_verify_declared_repos enumerates every restic repo with env_file + producer job binding, mirroring ssot.disaster-recovery.yml 'restic Backups'/'Fleet restic + Off-site' sections and the restic_backup inventory group (idc02/idc03/tony-omen/tony-macbook/mn01 staggered timers).",
+    "Honest degradation: hosts with no repos -> 'skipped', unreachable -> 'unreachable', probe failure -> 'error'; per-repo verdicts {ok|stale|missing|error} ranked worst-of for the host verdict; findings list is explicit.",
+    "Cadence binding is principled: declared repos resolve cadence from their ssot.jobs.yml producer job (with host normalization macbook->tony-macbook, tony_dell->tony-dell), undeclared repos fall back to the host's min backup|restic|dump cadence, and 'sync' jobs are deliberately excluded from the floor to avoid false-stale on content-sync timers — the reasoning is documented in-file and in the job SSOT.",
+    "sftp repos are checked from the host owning the producing job (the writer's own env/ssh path) and tony-dell sftp loopback is rewritten to the local /dell-backup path — same trick as scripts/ops/dell-restic-check.sh; verifies the real backup chain, not a.",
+    "Controller self-detect + ansible_connection=local (OPS-0019 pattern), probes staged via /tmp file for the single localhost report task so --limit cannot filter reporting; deep mode is opt-in, per-repo and fleet-budget bounded, never default.",
+    "Discovered drift is surfaced honestly: the playbook notes tony-macbook's live fleet-restic-backup timer has NO ssot.jobs.yml entry and binds cadence_hours:24 directly 'pending codification' — documented, not hidden."
+  ],
+  "drift_or_risk": [
+    "The documented gap is real SSOT drift (in ssot.jobs.yml, not this playbook): fleet-restic-backup has job entries for idc02/idc03/tony_omen/mn01 but none for tony-macbook despite the live timer + restic_backup inventory membership + timer-alert history. Card filed alongside this verdict.",
+    "idc03 ~/restic-offsite reports verdict=error every run by design (no password on that host) — honest but permanently noisy in findings; the job SSOT lists verify_via-skip vs password provisioning as open options. Minor.",
+    "Not scheduled in ssot.jobs.yml — it is a manual/on-demand audit (no ansible-audit-board lane entry), consistent with its 'verify on demand' purpose; fine, noting for completeness.",
+    "Probe embeds a large Python heredoc (~220 lines) inside YAML — works and is reviewed, but it's the densest unit in this batch; a scripts/ops/ extraction would be more testable. Debt-adjacent, not blocking."
+  ],
+  "followups": [
+    {"kind": "card", "ref": "ssot-jobs-macbook-fleet-restic-codify", "note": "Codify fleet-restic-backup job for host macbook in docs/ssot/infrastructure/ssot.jobs.yml (live timer 05:15 per inventory restic_backup group) so backup-verify can bind producer cadence instead of the declared cadence_hours fallback."}
+  ],
+  "evidence": "yaml.safe_load parse OK (1 play, probe+report structure); declared repos cross-checked vs ssot.disaster-recovery.yml restic sections and ansible/inventory/hosts.yml restic_backup group; ssot.jobs.yml fleet-restic-backup entries enumerated via yaml parse (idc02/idc03/tony_omen/mn01 present, macbook absent — confirmed drift); job SSOT docs/ssot/jobs/infrastructure/2026-12-07-backup-verify-playbook.yml records the verified full-fleet run."
+}
