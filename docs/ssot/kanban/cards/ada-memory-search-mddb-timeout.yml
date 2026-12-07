@@ -1,7 +1,7 @@
 id: ada-memory-search-mddb-timeout
 title: ada_memory_search timing out (8s) — memory bank store degraded
-column: backlog
-updated: 2026-12-07 22:24
+column: doing
+updated: 2026-12-07 22:30
 brief: 'Parity scorecard fixture memory-search fails on ada-voice: bank search times out at 8s, circuit breaker
   opened (retry_after ~157s). MDDB /health reports healthy — the memory-bank collection path specifically is slow/unreachable.'
 priority: medium
@@ -68,9 +68,12 @@ comms:
 - at: 2026-12-07 22:24
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-07 22:30
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -111,10 +114,11 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'start failed: OpenCode worktree setup: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba'',
     ''fetch'', ''-q'', ''origin'', ''master'']'' timed out after 60 seconds'
   last_failure: 'start failed: OpenCode worktree setup: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba'',
     ''fetch'', ''-q'', ''origin'', ''master'']'' timed out after 60 seconds'
+  runner: idc02
 claim:
-  since: 2026-12-07 13:33
+  since: 2026-12-07 22:30
