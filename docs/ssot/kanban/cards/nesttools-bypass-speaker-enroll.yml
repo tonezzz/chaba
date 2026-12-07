@@ -1,7 +1,7 @@
 id: nesttools-bypass-speaker-enroll
 title: 'Policy bypass: speaker.enroll ungated on ada-dev, ada-voice'
-column: doing
-updated: 2026-12-07 14:21
+column: done
+updated: 2026-12-07 15:08
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error err=; ada-dev: status=error err=. Auto-filed by scripts/nesttools/parity-scorecard.py --auto-card.
   Reconcile: tighten the lane gate or relabel the registry row.'
@@ -85,13 +85,23 @@ comms:
   from: chaba
   text: 'merge-sweep: worktree dispatch-wt-20261207-141557-ensure-that-the-speaker-enroll on con01 still dirty —
     1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-07 15:08
+  from: chaba
+  text: 'merge-sweep: merged 7760a77c (dispatch/20261207-141557-ensure-that-the-speaker-enroll from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261207-141557-ensure-that-the-speaker-enroll.md)
+    — auto-closed'
+- at: 2026-12-07 15:08
+  from: local
+  text: 'pub milestone: card verified: nesttools-bypass-speaker-enroll on idc03 — merged 7760a77c (dispatch/20261207-141557-ensure-that-the-speaker-enroll
+    from con01) -> origin/master — verified — auto- — merged 7760a77c (dispatch/20261207-141557-ensure-that-the-speaker-enroll
+    from con01) -> origin/master — verified — auto-closed [evt-e00d96e4ded13380]'
 spec: Ensure that the `speaker.enroll` policy is ungated on the `ada-dev` and `ada-voice` environments. Deploy the
   necessary changes to the `chaba` repository on the `tony-omen` host. Verify that the policy bypass is active by
   checking the `chaba` board for the updated card status and confirming that the `speaker.enroll` policy is no longer
   gated on the specified environments.
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -101,5 +111,10 @@ action:
   sweep:
     stale_running: 2026-12-07 14:21
     dirty: 1
+  verified: true
 claim:
   since: 2026-12-07 14:14
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 15:08
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261207-141557-ensure-that-the-speaker-enroll.md
