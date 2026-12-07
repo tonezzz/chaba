@@ -1,0 +1,30 @@
+id: nest-worker-pack-timeout-leaks-classify-44ba9d
+title: nest-worker pack-timeout leaks classify.py orphans — 4 zombie runners burned LiteLLM calls for 27h
+column: backlog
+updated: 2026-12-07 20:12
+priority: high
+tags:
+- nest-worker
+- takeout-nest
+- resource-leak
+- litellm-spend
+spec: "FOUND 2026-12-07 on idc03 (disk 91%->78%, ~38G reclaimed by killing orphans).\n\nBUG: takeout-nest-worker
+  pack runs classify.py via /bin/sh -c wrapper with subprocess timeout=21600s (6h). On TimeoutExpired the wrapper
+  dies but the python GRANDCHILD survives, reparented to systemd --user (PPID 900), cwd deleted, still holding LiteLLM
+  :4000 connections and still making vision API calls against a dead workdir.\n\nEVIDENCE: 5 concurrent classify.py
+  on same --dir/--workdir; 4 confirmed orphans (etimes 9h42m/27h50m/21h47m/15h45m, cwd=cls-Archive (deleted), PPID=900).
+  Each prior 6h timeout leaked one. Orphan SIGTERM handler rmtrees its per-run ~13G extraction — killing them freed
+  ~38G and dropped / to 78%. GC live-proc gate counted them live, protecting 64G scratch. Duplicate runners also
+  multiply Gemini vision spend on the same 2824-image album (incremental dedup is snapshot-at-start, not coordinated).\n\nFIXES
+  (pick one or combine):\n  a) nest-worker.py: kill process GROUP on timeout (start_new_session=True + os.killpg)
+  instead of just the sh wrapper\n  b) classify.py: orphan watchdog — periodic getppid()==1 check or PR_SET_PDEATHSIG,
+  exit if parent dead\n  c) nest-worker.py discovery: reaper pass — kill classify.py whose cwd is deleted or whose
+  pack has no live claim\n  d) takeout-nest-worker.service: KillMode/TimeoutStopSec review (cgroup kill on stop)\nALSO:
+  add per-N-images heartbeat logging — current run went 3.5h with zero journal output between phase transitions,
+  making stall-vs-slow undiagnosable.\n\nVERIFIED SAFE KILL PROCEDURE: SIGTERM orphans (their _sigterm handler rmtrees
+  own per-run dir only); confirm legit run = child of live sh wrapper with non-deleted cwd."
+ref: OPS-2077
+comms:
+- at: 2026-12-07 20:12
+  from: tony
+  text: card captured via board-api
