@@ -4466,6 +4466,22 @@ jobs:
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Hourly chaba checkout sync (git-safe-pull
     --rebase --autostash); job-exec checkouts depend on it. idc02/mn01 had declared-but-unmanaged units.
     macbook offline at verify time — spec mirrors fleet siblings.
+- id: chaba-repo-sync
+  name: Hourly chaba checkout sync (git-safe-pull)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: hourly
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
+  note: 'Added 2026-12-07 (card exec-checkout-dell-diverged-854-stuck): the
+    hand-installed unit was never codified, so the 2026-12-06
+    rendered-units-prune sweep deleted it as undeclared and the exec
+    checkout drifted 854 commits while vault-sync kept committing.
+    Host drop-in ~/.config/systemd/user/chaba-repo-sync.timer.d/
+    tony-dell-cadence.conf already overrides cadence to 15min
+    (card tony-dell-job-execution-checkout) — keep it.'
 - id: chaba-render-memory
   name: Periodic Chaba memory context render
   host: tony_dell
