@@ -1,7 +1,7 @@
 id: litellm-cache-prod-enable
 title: Enable LiteLLM response cache on classify+summary aliases (staged)
 column: doing
-updated: 2026-12-07 14:21
+updated: 2026-12-07 14:51
 brief: 'SYS-2058 proved the cache works: cache-pilot alias live on idc02 litellm, replay hit = 0.001s vs 14-59s
   misses, gate forces caching:false on non-pilot models, TTL 300s local. ssot.llm-gateway.yml response_cache section
   has the staged enable order: classify + summary FIRST (idempotent batch lanes), then evaluate chat-local; NEVER
@@ -101,6 +101,13 @@ comms:
     Gated apply COMPLETE on all 4 hosts, verify gr; Once litellm.cache exists the router injects caching=True into
     EVERY call — per-; [llm-local-admission-shim] primer injected 8 lesson(s): idc02''s kanban-dispatch.; [secrets-converge-apply-is-not-a-clean-no-209bfd]
     TRUE drift '
+- at: 2026-12-07 14:51
+  from: devin
+  text: 'DONE stage-1: classify+summary cacheable on idc02 (commits a59094d+73e888c+7cc7236). Verified: classify
+    replay -> identical response id via cache (3.4s vs 8-26s upstream), tool-call -> distinct ids (gate holds).
+    verify-litellm-gateway PASS with litellm_drift_ack=true (api_base->shim:11451 drift owned by llm-admission-shim-prod-wiring).
+    Deliverables: dispatch-outcome-25691207-142049-precondition-read-sys-2058-out.md + docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml.
+    24-48h '
 action:
   type: dispatch
   status: running
