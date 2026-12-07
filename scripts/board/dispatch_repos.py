@@ -2686,14 +2686,53 @@ def _session_outcome_texts(s: dict) -> list:
     root = None
     rev = "HEAD"
 
+    def _forkpoint_names(r: Path, ref_rev: str) -> set:
+        """Outcome-doc names via the branch's first-parent fork point
+        with the base ref. The three-dot diff above goes empty once
+        the session branch has landed (rev is then an ancestor of the
+        base, so merge-base == rev) — which made a second close_out
+        bank 0 lessons (test_lessons_banked_at_close_out). The first
+        commit on rev's first-parent chain that also sits on the
+        base's first-parent chain is the fork point; diffing it
+        against rev bounds the session's own changes without
+        merge-ins (other dispatches' merged work stays excluded —
+        it is not on rev's first-parent chain)."""
+        for base_ref in (f"origin/{default}", default):
+            fp = sh(["git", "-C", str(r), "rev-list", "--first-parent",
+                     base_ref], timeout=60)
+            if fp.returncode != 0:
+                continue
+            base_set = set((fp.stdout or "").split())
+            if not base_set:
+                continue
+            hd = sh(["git", "-C", str(r), "rev-list", "--first-parent",
+                     ref_rev], timeout=60)
+            if hd.returncode != 0:
+                continue
+            fork = next((c for c in (hd.stdout or "").split()
+                         if c in base_set), None)
+            if fork is None:
+                continue
+            d = sh(["git", "-C", str(r), "diff", "--name-only",
+                    "--diff-filter=ACMR", fork, ref_rev, "--",
+                    "dispatch-outcome*.md"], timeout=30)
+            if d.returncode == 0:
+                return set((d.stdout or "").split())
+        return set()
+
     def _diff_names(r: Path, ref_rev: str) -> set:
         for base in (f"origin/{default}", default):
             d = sh(["git", "-C", str(r), "diff", "--name-only",
                     "--diff-filter=ACMR", f"{base}...{ref_rev}", "--",
                     "dispatch-outcome*.md"], timeout=30)
             if d.returncode == 0:
-                return set((d.stdout or "").split())
-        return set()
+                found = set((d.stdout or "").split())
+                if found:
+                    return found
+        # empty three-dot means either "session touched no outcome
+        # docs" or "session branch already merged" — the fork-point
+        # diff distinguishes them (equally empty in the first case).
+        return _forkpoint_names(r, ref_rev)
 
     via_show = False
     if wt:
