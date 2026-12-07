@@ -57,6 +57,13 @@ jobs:
     schedule: "every 5m"
     dispatch: "systemd"
     persistent: true
+  - id: backup-configs
+    schedule: "*-*-* 03:00:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: browsermetrics-cleanup
+    schedule: "every 30min"
+    dispatch: "systemd"
   - id: cam-frame-refresh
     schedule: "every 5s"
     dispatch: "systemd"
@@ -105,6 +112,10 @@ jobs:
     persistent: true
   - id: devin-dispatch-watch
     schedule: "*:0/5"
+    dispatch: "systemd"
+    persistent: true
+  - id: devin-session-hide
+    schedule: "hourly"
     dispatch: "systemd"
     persistent: true
   - id: devin-session-prune
@@ -175,6 +186,10 @@ jobs:
     schedule: "Sun *-*-* 05:15"
     dispatch: "systemd"
     persistent: true
+  - id: nest-worker-gc
+    schedule: "*-*-* 00,06,12,18:10:00 Asia/Bangkok"
+    dispatch: "systemd"
+    persistent: true
   - id: notebooklm-kb-sync
     schedule: "daily"
     dispatch: "systemd"
@@ -229,6 +244,10 @@ jobs:
   - id: staleness-sentinel
     schedule: "every 10min"
     dispatch: "systemd"
+  - id: system-maintenance
+    schedule: "*-*-* 03:00:00"
+    dispatch: "systemd"
+    persistent: true
   - id: telemetry-ha-push
     schedule: "*:0/5"
     dispatch: "systemd"
@@ -248,6 +267,10 @@ jobs:
   - id: update-cam-frame
     schedule: "every 5s"
     dispatch: "systemd"
+  - id: verify-docs
+    schedule: "Sun *-*-* 02:00:00"
+    dispatch: "systemd"
+    persistent: true
   - id: wake-screens
     schedule: "every 20s"
     dispatch: "systemd"
