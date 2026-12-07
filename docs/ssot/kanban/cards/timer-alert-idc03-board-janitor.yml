@@ -1,7 +1,7 @@
 id: timer-alert-idc03-board-janitor
 title: Timer board-janitor on idc03 failing
 column: backlog
-updated: 2026-12-07 19:29
+updated: 2026-12-07 19:33
 priority: high
 tags:
 - timer-alert
@@ -735,6 +735,10 @@ comms:
     pressure ~90%). Reclassified batch->interactive (47ebcd2424e), drop-ins live, CPUWeight=1000 verified. If merge-sweep
     still hits its internal 180s cap after this, that''s a separate per-sweep budget issue — watch next ticks. Systemic
     card: OPS-2068.'
+- at: 2026-12-07 19:33
+  from: devin
+  text: '[still suspicious] Last run (12-07 19:20) of `board-janitor.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u board-janitor.service` on the host. See CMS `timer-timeline-idc03`.'
 spec: 'Goal: investigate the failing board-janitor.service timer-alert on idc03 by inspecting the systemd journal
   via journalctl --user -u board-janitor.service on idc03, and redeploy the drifted runner-agent script from the
   chaba repository via scp scripts/board/runner-agent.py idc03:~/.local/bin/runner-agent. Constraints: rely strictly
