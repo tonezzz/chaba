@@ -61,10 +61,8 @@ prep: |
   # `python3 -c`). timeout-bounded + verified here so a hang/failure
   # lands in THIS prep log, not silently inside run (2026-12-07: an
   # unbounded pip --target in run wedged the whole queue 50min).
-  # Resolve ~ via python (pwd fallback), NOT $HOME: the Colab kernel env
-  # can lack HOME — shell $HOME then expands empty (/hub02 at fs root)
-  # while python expanduser falls back to pwd (/root/hub02), so prep
-  # "succeeded" into a dir run can't see (burned pass 7, 2026-12-07).
+  # Resolve ~ via python (pwd fallback) so prep and run agree on the
+  # target even if the kernel env ever loses HOME.
   HUBDIR=$(python3 -c 'import os;print(os.path.expanduser("~/hub02"))')
   echo "hub02 target: $HUBDIR (HOME=${HOME:-<unset>})"
   rm -rf /hub02 2>/dev/null || true   # stray from the $HOME-unset pass
@@ -86,7 +84,10 @@ run: |
   # this pass on 2026-12-07. NO pip here: an unbounded pip --target in
   # run wedged the queue 50min; prep owns installs, run fails fast.
   _HUBDIR = os.path.expanduser('~/hub02')
-  assert os.path.isdir(os.path.join(_HUBDIR, 'transformers', '__init__.py')), \
+  # isfile, NOT isdir — transformers/__init__.py is a file; isdir made
+  # this assert fail on every pass since the hub02 scheme landed
+  # (passes 7+8, 2026-12-07) even though prep verified the install.
+  assert os.path.isfile(os.path.join(_HUBDIR, 'transformers', '__init__.py')), \
       f'hub02 missing/incomplete at {_HUBDIR} ' \
       f'(HOME={os.environ.get("HOME")!r}) — prep did not finish (see prep log)'
   sys.path.insert(0, _HUBDIR)
