@@ -1,0 +1,166 @@
+title: NestTools channel-aware decls — text lanes drop voice-only tools
+subtitle: "kanban card nesttools-channel-aware-decls (OPS-2058 follow-on,
+  Tony direction 2026-12-07) — registry channels axis + per-channel
+  generated decl subsets + realtime_provider filter spec"
+icon: wrench
+
+planning:
+  goal: |
+    Tony direction 2026-12-07: don't load tools when the lane will not use
+    them — webchat/text sessions should not carry voice-only decls.
+    Verified starting state: realtime_provider self.channel marks
+    telegram/line/web text_only but strips only set_facial_expression;
+    ~70+ decls load identically on every channel; ssot.tools.yml had no
+    channel/modality field; gen-tool-surfaces.py emitted one ada-voice
+    decl set.
+
+processing:
+  status: done-chaba-side
+  last_updated: "2026-12-07"
+  scope_note: >
+    This dispatch is repo=chaba. The realtime_provider.py filter lives in
+    ada-voice — delivered here as a ready-to-apply patch spec + a spawned
+    ada-voice dispatch card. Registry + generator + artifact + drift gate
+    + measurement are complete in chaba.
+
+artifacts:
+  registry: docs/ssot/infrastructure/ssot.tools.yml
+  registry_changes: |
+    - vocab.channels — session-channel axis: voice (Live audio, no
+      ?channel=), telegram, line, web; absent `channels:` = every channel
+    - audio.voice_fx + avatar.facial_expression -> channels: [voice]
+    - borderline keeps documented in-row: speaker.profiles (list/remove/
+      alias text-safe), media.percussion (drives sonify page's own audio
+      surface), speaker.enroll (who='guest' name-binding needs no audio —
+      guest webchat depends on it)
+  generator: scripts/gen-tool-surfaces.py
+  generator_changes: |
+    - row_channels() validates channel names against CHANNELS
+    - ada_channel_decls() -> per-channel exposed-name sets (builtin decl
+      names + tools.d manifest keys share the `excluded` namespace)
+    - new artifact ada-voice/channel-decls.yml (channel -> sorted decl
+      names); decl stubs carry `channels:` when restricted
+    - --check artifact-freshness gate covers the new file automatically
+  generated: docs/ssot/generated/tool-surfaces/ada-voice/channel-decls.yml
+  generated_counts: |
+    - voice: 77 decls; telegram/line/web: 75 each
+    - text-only delta: {set_facial_expression, voice_fx}
+  measurement: |
+    Real decl sizes measured by AST-scanning ada-voice
+    realtime_provider.py builtin decl dicts + tools.d DECLARATION dicts
+    (ast.unparse length as size proxy, ~chars/4 = tokens):
+      voice:     77 decls, 78032 chars, ~19508 tokens
+      telegram:  75 decls, 77131 chars, ~19282 tokens
+      line:      75 decls, 77131 chars, ~19282 tokens
+      web:       75 decls, 77131 chars, ~19282 tokens
+    Delta: -2 decls, ~226 est. tokens per text session. Small today — the
+    value is the axis: every future voice-only tool is one `channels:`
+    line, and OpenRouterTextProvider inherits the filter for free (it
+    harvests decls via a GeminiLiveProvider._session_config probe).
+    12 registry names unresolved in the size scan are the known
+    declared_not_live staged drops (asset_save, kk_places, wp, etc.).
+
+classification_rationale: |
+  Voice-only = the decl is dead without the session's audio path or the
+  voice avatar UI. Kept on all channels: speaker.enroll (who='guest'
+  registers a visitor name with no audio — Chaba-web guest flow),
+  speaker.profiles (match/re-enroll need voice but list/remove/alias/
+  rename are text-safe), percussion (controls the sonify page's own
+  audio, independent of session channel), and every capture/cast/memory/
+  HA/calendar/CMS/dispatch tool — text lanes are full assistant lanes.
+  Re-check at the next utilization census: sustained zero-call decls are
+  prune candidates, not channel drops.
+
+ada_voice_patch_spec:
+  file: backend/realtime_provider.py (ada-voice repo, ~line 95 constants
+    + ~line 5074 _session_config)
+  summary: >
+    Union channel-scoped exclusions into `excluded` after the env
+    ADA_EXCLUDED_TOOLS/ADA_INCLUDED_TOOLS computation, before
+    self._excluded_tools is set — so builtin decls, tools.d decls
+    (registry().declarations(excluded)) and _tool_excluded() call-gating
+    all honor it. When ADA_INCLUDED_TOOLS is set the allowlist already
+    subsumes channel exclusions (env stays the operator override).
+  constants_block: |
+    # Channel-scoped declaration exclusions (card
+    # nesttools-channel-aware-decls, chaba ssot.tools.yml vocab.channels):
+    # text channels drop decls the registry marks voice-only. Source of
+    # truth is the generated artifact; the fallback mirrors it so the
+    # filter works before/without the chaba checkout.
+    _CHANNEL_DECLS_YML = os.environ.get(
+        "ADA_CHANNEL_DECLS_YML",
+        os.path.expanduser(
+            "~/CascadeProjects/chaba/docs/ssot/generated/tool-surfaces/"
+            "ada-voice/channel-decls.yml"))
+    _CHANNEL_DECL_EXCLUSIONS_FALLBACK = {
+        "telegram": {"set_facial_expression", "voice_fx"},
+        "tg": {"set_facial_expression", "voice_fx"},
+        "line": {"set_facial_expression", "voice_fx"},
+        "web": {"set_facial_expression", "voice_fx"},
+    }
+
+
+    def _channel_decl_exclusions(channel: str) -> set[str]:
+        """Decl names `channel` must not declare — complement of the
+        generated per-channel subset (voice = the full set)."""
+        try:
+            import yaml
+            with open(_CHANNEL_DECLS_YML, encoding="utf-8") as fh:
+                decls = (yaml.safe_load(fh) or {}).get("decls") or {}
+            served = set(decls.get("voice") or [])
+            return served - set(decls.get(channel) or served)
+        except Exception:
+            return set(_CHANNEL_DECL_EXCLUSIONS_FALLBACK.get(channel, ()))
+  insert_after: |
+        if included:
+            # Cover the late merges below as well (camera decl, tools.d,
+            # chaba): they are appended AFTER this strip point, so a keep-
+            # list that only filters the builtin decls leaks them onto
+            # restricted lanes.
+            late = {d.get("name") for d in CHABA_DECLARATIONS}
+            late.add(CAMERA_DECLARATION["name"])
+            try:
+                late |= {d.get("name") for d in
+                         tools_loader.registry().declarations(set())}
+            except Exception:
+                pass
+            excluded |= ({fd.get("name") for fd in
+                          config["tools"][0]["function_declarations"]}
+                         | late) - included
+  insert_block: |
+        if not included:
+            # Channel-scoped decls (card nesttools-channel-aware-decls):
+            # text channels drop the registry's voice-only decls so
+            # telegram/line/web sessions stop paying their decl tokens.
+            # Skipped under ADA_INCLUDED_TOOLS — an explicit allowlist is
+            # the operator override and re-includes them.
+            chan = (self.channel or "voice").strip().lower()
+            if chan == "tg":
+                chan = "telegram"
+            excluded |= _channel_decl_exclusions(chan)
+  caveats: |
+    - channel=None (PWA voice, and ?mode=text with no ?channel=) resolves
+      to 'voice' — full decl set, unchanged behavior.
+    - OpenRouterTextProvider inherits the filter free: it harvests decls
+      via a GeminiLiveProvider._session_config() probe passing
+      channel=self.channel.
+    - File is read per session connect (~80KB yaml) — cheap; add mtime
+      caching only if it shows up in profiling.
+    - The existing text_only strip of set_facial_expression becomes
+      redundant but harmless — leave it (defense in depth).
+  verification: |
+    On ada-voice: python3 -c probe — build _session_config for
+    channel='telegram' vs None and diff function_declarations names:
+    expect {set_facial_expression, voice_fx} absent on telegram, present
+    on voice. tools.d decls filtered via declarations(excluded). Then a
+    live telegram session should log "text mode: N lane tools declared"
+    with N two lower than voice.
+
+findings:
+  - id: drift-check-env
+    text: >
+      gen-tool-surfaces.py --check on tony-dell reports 6 pre-existing
+      FAILs — the local ~/CascadeProjects/ada-voice checkout sits on
+      feature branch ada-consult-pr12-edit behind origin/main (stale
+      manifest/decls), unrelated to this change. Artifact-freshness
+      drift: 0 failures.
