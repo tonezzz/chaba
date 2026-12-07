@@ -1026,12 +1026,31 @@ COMMIT_MAX_TRIES = int(os.environ.get("BOARD_API_COMMIT_MAX_TRIES", "60"))
 ACTION_VERIFY_S = float(os.environ.get("BOARD_API_ACTION_VERIFY_S", "8"))
 ACTION_VERIFY_LOCK_S = float(
     os.environ.get("BOARD_API_ACTION_VERIFY_LOCK_S", "10"))
+# Durable commit outbox (card board-api-commit-gave-up-silent-write-loss,
+# OPS-2066): after COMMIT_MAX_TRIES the in-memory queue drops a path and
+# trusts the kanban-commit sweep — but a git-safe-pull autostash/rebase
+# can revert the dirty file before the sweep lands it, and nothing
+# notices (the 2026-12-07 losses). On give-up we snapshot the worktree
+# content plus a sha256 of the committed base it was dirty against; a
+# slow loop then re-checks each entry: file still holding the snapshot
+# -> requeue the commit; file reverted EXACTLY to base -> restore +
+# requeue; anything else -> a newer writer owns the path, drop loudly.
+# Entries older than OUTBOX_RESTORE_S stop auto-restoring so an
+# intentional human revert is never fought — the expiry is logged, not
+# silent.
+OUTBOX_DIR = Path(os.environ.get(
+    "BOARD_API_COMMIT_OUTBOX",
+    str(Path.home() / ".local/state/board-api-commit-outbox")))
+OUTBOX_SWEEP_S = float(os.environ.get("BOARD_API_OUTBOX_SWEEP_S", "60"))
+OUTBOX_RESTORE_S = float(
+    os.environ.get("BOARD_API_OUTBOX_RESTORE_S", "86400"))
 _pending_commits: dict = {}      # rel path -> label (insertion ordered)
 _commit_tries: dict = {}         # rel path -> consecutive failed drains
 _commit_mu = threading.Lock()
 _commit_flag = threading.Event()
 _commit_active = False
 _commit_worker_started = False
+_outbox_started = False
 
 
 def _queue_commit(p: Path, label: str, extra: list | None = None) -> None:
@@ -1064,11 +1083,14 @@ def _queue_commit(p: Path, label: str, extra: list | None = None) -> None:
 
 def commit_async() -> None:
     """Nudge the commit worker — same shape as render_async."""
-    global _commit_worker_started
+    global _commit_worker_started, _outbox_started
     with _commit_mu:
         if not _commit_worker_started:
             threading.Thread(target=_commit_loop, daemon=True).start()
             _commit_worker_started = True
+        if not _outbox_started:
+            threading.Thread(target=_outbox_loop, daemon=True).start()
+            _outbox_started = True
     _commit_flag.set()
 
 
@@ -1098,7 +1120,8 @@ def _commit_loop() -> None:
                     continue      # drain anything queued during the commit
                 # mid-pull/mid-rebase/index-lock — requeue and retry
                 # shortly; a path that keeps failing ages out to the
-                # kanban-commit sweep instead of retrying forever
+                # durable outbox (OPS-2066) instead of retrying forever
+                gave_up = []
                 with _commit_mu:
                     for r in rels:
                         _commit_tries[r] = _commit_tries.get(r, 0) + 1
@@ -1106,10 +1129,13 @@ def _commit_loop() -> None:
                             _pending_commits.setdefault(r, items[r])
                         else:
                             _commit_tries.pop(r, None)
-                            sys.stderr.write(
-                                f"board-api commit gave up on {r} "
-                                f"after {COMMIT_MAX_TRIES} tries — "
-                                "sweep owns it\n")
+                            gave_up.append(r)
+                for r in gave_up:
+                    sys.stderr.write(
+                        f"board-api commit gave up on {r} "
+                        f"after {COMMIT_MAX_TRIES} tries — "
+                        "outbox+sweep own it\n")
+                    _outbox_record(r, items[r])
                 time.sleep(COMMIT_RETRY_S)
         except Exception as e:
             # never let the worker die — requeue anything in flight and
@@ -1263,6 +1289,147 @@ def commit_pending_flush(timeout_s: float = 15.0) -> bool:
             return True
         time.sleep(0.05)
     return False
+
+
+def _outbox_entry_path(r: str) -> Path:
+    return OUTBOX_DIR / (hashlib.sha1(r.encode()).hexdigest() + ".json")
+
+
+def _outbox_record(r: str, label: str) -> None:
+    """Snapshot a gave-up path's worktree content plus a sha256 of the
+    committed base it was dirty against, so _outbox_sweep can prove a
+    later revert and restore it. Runs on the commit worker off the
+    request flock — subprocess/file I/O is fine here. The earliest
+    give-up timestamp is kept across re-give-ups so OUTBOX_RESTORE_S
+    still expires."""
+    p = REPO / r
+    try:
+        content = p.read_bytes()
+    except OSError:
+        sys.stderr.write(
+            f"board-api commit outbox: {r} gave up and the file is "
+            "gone — write lost\n")
+        return
+    try:
+        b = subprocess.run(
+            ["git", "-C", str(REPO), "show", f"HEAD:{r}"],
+            capture_output=True, timeout=10)
+        base = b.stdout if b.returncode == 0 else None
+    except Exception:
+        base = None
+    at = time.time()
+    try:
+        old = json.loads(_outbox_entry_path(r).read_text())
+        at = min(at, float(old.get("at", at)))
+    except Exception:
+        pass
+    ent = {
+        "path": r, "label": label,
+        "content_b64": base64.b64encode(content).decode(),
+        "base_sha256": (hashlib.sha256(base).hexdigest()
+                        if base is not None else None),
+        "at": at,
+    }
+    try:
+        OUTBOX_DIR.mkdir(parents=True, exist_ok=True)
+        _outbox_entry_path(r).write_text(json.dumps(ent))
+    except OSError as e:
+        sys.stderr.write(f"board-api commit outbox record failed: {e}\n")
+
+
+def _outbox_sweep() -> None:
+    """One pass over durable gave-up entries (OPS-2066). For each:
+    worktree still holds the snapshot -> requeue the commit (the sweep
+    remains the real backstop for plain dirty files); worktree reverted
+    EXACTLY to the recorded base -> restore the snapshot and requeue;
+    worktree moved to any third state -> a newer writer owns the path,
+    drop the stale snapshot loudly. Entries past OUTBOX_RESTORE_S stop
+    auto-restoring — logged expiry, never silent."""
+    try:
+        entries = sorted(OUTBOX_DIR.glob("*.json"))
+    except OSError:
+        return
+    for f in entries:
+        try:
+            ent = json.loads(f.read_text())
+            r = str(ent.get("path") or "")
+            if not r:
+                f.unlink(missing_ok=True)
+                continue
+            p = REPO / r
+            try:
+                snap = base64.b64decode(ent.get("content_b64") or "")
+            except Exception:
+                f.unlink(missing_ok=True)
+                continue
+            age = time.time() - float(ent.get("at") or 0)
+            try:
+                cur = p.read_bytes() if p.exists() else None
+            except OSError:
+                continue
+            label = str(ent.get("label") or "outbox")
+            if cur == snap:
+                # still dirty — requeue while inside the restore window;
+                # past it the kanban-commit sweep owns the dirty file
+                if _rels_dirty([r]) is False:
+                    f.unlink(missing_ok=True)      # landed — done
+                elif age > OUTBOX_RESTORE_S:
+                    sys.stderr.write(
+                        f"board-api outbox: {r} still uncommitted after "
+                        f"{OUTBOX_RESTORE_S/3600:.0f}h — sweep owns it, "
+                        "entry dropped\n")
+                    f.unlink(missing_ok=True)
+                else:
+                    with _commit_mu:
+                        _pending_commits.setdefault(r, label)
+                    commit_async()
+                continue
+            base_sha = ent.get("base_sha256")
+            base_hit = (cur is None and base_sha is None) or (
+                cur is not None and base_sha is not None
+                and hashlib.sha256(cur).hexdigest() == base_sha)
+            if not base_hit:
+                sys.stderr.write(
+                    f"board-api outbox: {r} changed since give-up — "
+                    "newer writer owns it, dropping snapshot\n")
+                f.unlink(missing_ok=True)
+                continue
+            if age > OUTBOX_RESTORE_S:
+                sys.stderr.write(
+                    f"board-api outbox: {r} reverted to base and outlived "
+                    f"the {OUTBOX_RESTORE_S/3600:.0f}h restore window — "
+                    "write abandoned (logged, not silent)\n")
+                f.unlink(missing_ok=True)
+                continue
+            # reverted exactly to the committed base — nothing else
+            # touched the path, so restoring cannot clobber newer work
+            try:
+                p.parent.mkdir(parents=True, exist_ok=True)
+                tmp = p.with_name(p.name + ".outbox-tmp")
+                tmp.write_bytes(snap)
+                os.replace(tmp, p)
+            except OSError as e:
+                sys.stderr.write(
+                    f"board-api outbox restore failed {r}: {e}\n")
+                continue
+            sys.stderr.write(
+                f"board-api outbox: restored reverted write {r} — "
+                "requeued for commit\n")
+            with _commit_mu:
+                _pending_commits.setdefault(r, label)
+            commit_async()
+        except Exception as e:
+            sys.stderr.write(
+                f"board-api outbox sweep error on {f.name}: {e}\n")
+
+
+def _outbox_loop() -> None:
+    while True:
+        time.sleep(OUTBOX_SWEEP_S)
+        try:
+            _outbox_sweep()
+        except Exception as e:
+            sys.stderr.write(f"board-api outbox loop error: {e}\n")
 
 
 def comms_add(card: dict, frm: str, text: str, req: str = "") -> None:
