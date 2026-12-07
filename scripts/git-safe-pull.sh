@@ -217,8 +217,6 @@ FETCH_FAILED=""
 git fetch -q "$REMOTE" ${REF:+"$REF"} >/dev/null 2>&1 \
   || git fetch -q "$REMOTE" >/dev/null 2>&1 || FETCH_FAILED=1
 
-_is_tracked() { git ls-files --error-unmatch -- "$1" >/dev/null 2>&1; }
-
 _aside() { # preserve an untracked blocker under a collision suffix
   local p="$1" dest="${1}.local-${TS}"
   mv -- "$p" "$dest" \
@@ -228,35 +226,51 @@ _aside() { # preserve an untracked blocker under a collision suffix
 # Resolve untracked paths that incoming upstream changes would overwrite.
 # A directory at a leading prefix never blocks; a file at any prefix does,
 # and a directory at the full path blocks when upstream adds a file there.
+#
+# Batched lookup (2026-12-07, tony-macbook repo-sync wedge): the per-path
+# ancestor walk used to spawn `git ls-files` at every level — with an
+# ~800-commit backlog (~41k incoming paths) that is ~10^5 git spawns and
+# never finishes inside TimeoutStartSec=300, so the checkout fell further
+# behind every cycle. The untracked set is now read ONCE into an
+# associative array (every untracked file, ignored included — same
+# conservative coverage as the old ls-files --error-unmatch checks) and
+# ancestor checks are pure shell lookups.
 _resolve_untracked_collisions() {
   git rev-parse --verify -q "$UPSTREAM" >/dev/null 2>&1 || return 0
-  local p check
+  local p check entry
+  local -A untracked_files=()
+  while IFS= read -r -d '' entry; do
+    untracked_files["$entry"]=1
+  done < <(git ls-files -o -z 2>/dev/null)
+
+  [ "${#untracked_files[@]}" -eq 0 ] && return 0
+
   while IFS= read -r p; do
     [ -n "$p" ] || continue
-    check="$p"
-    while :; do
-      if [ -e "$check" ] && ! _is_tracked "$check"; then
-        if [ -d "$check" ]; then
-          # dir at the incoming file's own path blocks only if it holds no
-          # tracked files (a dir at a shorter prefix is normal, never blocks)
-          if [ "$check" = "$p" ] \
-             && [ -z "$(git ls-files -- "$check" | head -1)" ]; then
-            _aside "$check"
-          fi
-        elif [ "$check" = "$p" ]; then
-          if git show "$UPSTREAM:$p" 2>/dev/null | cmp -s - "$check"; then
-            rm -- "$check"   # identical — upstream wins, nothing lost
-          else
-            _aside "$check"
-          fi
-        else
-          _aside "$check"    # untracked file where upstream needs a dir
-        fi
+    if [ -n "${untracked_files[$p]:-}" ]; then
+      if git show "$UPSTREAM:$p" 2>/dev/null | cmp -s - "$p"; then
+        rm -- "$p"   # identical — upstream wins, nothing lost
+      else
+        _aside "$p"
       fi
-      [ "$check" = "${check%/*}" ] && break
+      continue
+    fi
+    if [ -d "$p" ] && [ -z "$(git ls-files -- "$p" | head -1)" ]; then
+      # dir where upstream adds a file, holding no tracked files — the
+      # whole dir can move aside (a dir at a shorter prefix never blocks)
+      _aside "$p"
+      continue
+    fi
+    # untracked FILE at an ancestor prefix blocks (upstream needs a dir
+    # there); dirs at prefixes never block — checkout merges into them
+    check="$p"
+    while [[ "$check" == */* ]]; do
       check="${check%/*}"
+      if [ -n "${untracked_files[$check]:-}" ]; then
+        _aside "$check"
+      fi
     done
-  done < <(git diff --name-only "HEAD...$UPSTREAM" 2>/dev/null)
+  done < <(git diff --name-only --no-renames "HEAD...$UPSTREAM" 2>/dev/null)
 }
 
 _rebase_in_progress() {
