@@ -1,7 +1,7 @@
 id: embed-pool-degraded-ollama-fleet
 title: embed-pool degraded — 1 healthy upstream, embed retry storm heating idc03
 column: done
-updated: 2026-12-07 15:26
+updated: 2026-12-07 16:30
 brief: 'Found while digging MEM-1646 follow-up (device-telemetry-prune delete-batch timeout 2026-12-02 04:28). embed-pool-shim
   :11436 is running degraded: only ONE primary upstream (100.75.102.88:11434, last embed 13.3s), deferred tier 100.123.163.11
   (~8.3s) + 100.72.146.39 (0 wins ever) + kk-mac shim (99 consec fails, parked — kk-mac offline). Pool timeout_s=16;
@@ -52,5 +52,12 @@ comms:
     with litellm+LLM traffic). Omen (primary) wedged 0 wins; idc03-local ollama, kkmac, dell tunnel all timing out.
     Shim 504s when upstream latency + omen defer exceeds TIMEOUT_S=16. mddb-cms embed queue draining slowly behind
     circuit breaker; new docs store fine but stay unsearchable unti'
+- at: 2026-12-07 16:30
+  from: devin
+  text: 'UPDATE 2026-12-07 ~16:45: capacity added — tony-dell joined as third overflow upstream via the :11446 ssh
+    tunnel (bge-m3 pulled, warm ~0.1s on i7-6700). ssot.embed-pool.yml + embed-pool-converge applied; shim /health
+    shows defer=[idc02, con01, dell]. Pool is now omen-primary(GPU when free) + 3 CPU overflows — the single-upstream
+    risk from the earlier comm is closed. Caveats: con01 ollama >20s/embed under load (effectively dormant, self-dead-marks);
+    dell path depends on one ssh -L process (safe-f'
 action:
   status: done
