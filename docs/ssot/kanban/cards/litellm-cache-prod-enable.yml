@@ -1,7 +1,7 @@
 id: litellm-cache-prod-enable
 title: Enable LiteLLM response cache on classify+summary aliases (staged)
-column: review
-updated: 2026-12-07 15:30
+column: done
+updated: 2026-12-07 15:35
 brief: 'SYS-2058 proved the cache works: cache-pilot alias live on idc02 litellm, replay hit = 0.001s vs 14-59s
   misses, gate forces caching:false on non-pilot models, TTL 300s local. ssot.llm-gateway.yml response_cache section
   has the staged enable order: classify + summary FIRST (idempotent batch lanes), then evaluate chat-local; NEVER
@@ -122,6 +122,9 @@ comms:
 - at: 2026-12-07 15:30
   from: chaba
   text: ran under executor=devin provider=devin model=swe-2-flash-high
+- at: 2026-12-07 15:35
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
 action:
   type: dispatch
   status: done
@@ -140,3 +143,7 @@ action:
 claim:
   since: 2026-12-07 14:20
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 15:35
+  note: verified — evidence checks green, closing itself
