@@ -29,8 +29,8 @@ render:
       output: context.md
       report: report.yml
       limits: {soft: 12000, hard: 20000}
-      overflow_order: [events, timeline, ada-events, personal-digest, access, infra-digest, ada-focus, ada-sessions, sessions, focus, recent-events, project, home]   # dropped first → last; noise before signal
-      sections: [agent, user, immediate, recent-events, home, project, focus, access, sessions, ada-sessions, ada-focus, personal-digest, infra-digest, timeline, events, ada-events]
+      overflow_order: [events, timeline, ada-events, personal-digest, access, infra-digest, ada-focus, ada-sessions, sessions, fleet-status, focus, recent-events, project, home]   # dropped first → last; noise before signal
+      sections: [agent, user, immediate, recent-events, home, project, focus, fleet-status, access, sessions, ada-sessions, ada-focus, personal-digest, infra-digest, timeline, events, ada-events]
     guest:
       output: context-guest.md
       report: report-guest.yml
@@ -135,6 +135,27 @@ sections:
         max_items: 5
         skip_status: [completed, done]
         format: "- {label} [{status}]"
+
+  fleet-status:
+    description: |
+      Fleet/infra health at last producer run — worst-first rollup of
+      open job failures (job-health-sweep verdicts), ansible config
+      drift (config-drift-audit), MCP lane findings (mcp-fleet meta +
+      report) and the weekly nesttools-audit summary, so every session
+      starts aware of open drift/dead lanes instead of discovering them
+      mid-task. Produced daily on each render host by
+      scripts/chaba/fleet-status.py into ~/.local/share/chaba/
+      fleet-status.md. Devin profile only — guests get no fleet detail.
+    priority: 50
+    limits: {soft: 2400, hard: 3200}   # ~600 tokens soft
+    hide_empty: true
+    source:
+      kind: rolling-log
+      file: ~/.local/share/chaba/fleet-status.md
+      max_entries: 2
+      min_chars: 40
+      entry_match: "^## Fleet status"
+      entry_max_chars: 3600
 
   access:
     description: |

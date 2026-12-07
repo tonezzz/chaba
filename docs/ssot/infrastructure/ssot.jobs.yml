@@ -2317,16 +2317,12 @@ jobs:
   dispatch: systemd
   every: 15min
   persistent: true
-  timeout: 20m
   nice: 10
   cwd: '%h/CascadeProjects/chaba-tony-dell'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/merge-sweep.py
   note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — live had
     OnBootSec=2min + AccuracySec=1min; rendered gives OnBootSec=1min
-    and default accuracy is already 1min, so no semantic loss.
-    timeout 20m added 2026-12-07 — undeclared meant the 5min renderer
-    default; ~15 cards x ssh probes across 7-8 hosts timed out ~half
-    of all runs (journal shows alternating kill/finish).'
+    and default accuracy is already 1min, so no semantic loss.'
 - id: verify-closeout
   name: 'Verify-closeout runner (structured verify contract: post-merge checks -> board-api /verify-close)'
   host: idc03
@@ -4457,7 +4453,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 15m
+  timeout: 5m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4469,7 +4465,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 15m
+  timeout: 5m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4481,7 +4477,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 15m
+  timeout: 5m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4493,7 +4489,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 15m
+  timeout: 5m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4505,7 +4501,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 15m
+  timeout: 5m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4619,7 +4615,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 15m
+  timeout: 5m
   cwd: '%h/CascadeProjects/chaba-tony-dell'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -6147,6 +6143,54 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     them under Archive/Finance/* (30d) or the 7d noise rule. Digest is
     the review surface; raw mail becomes redundant. OFF SWITCH:
     `touch ~/.config/mail-finance-digest.off`.'
+- id: chaba-fleet-status
+  name: Fleet status rollup for chaba memory (worst-first -> ~/.local/share/chaba/fleet-status.md)
+  host: tony_dell
+  dispatch: systemd
+  on_calendar: '*-*-* 07:35:00'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/fleet-status.py
+  note: 'Card chaba-memory-fleet-status-section (MEM-2011) — feeds the
+    fleet-status section of the devin memory profile (L0 context.md).
+    Reads latest-known-good state files only, never live probes:
+    job-health-sweep.json on con01/idc02/idc03/mn01/tony_dell,
+    config-drift-audit.json + newest nesttools-audit summary.yml
+    (both local here), mcp-fleet meta.yml + report findings on idc03.
+    Remote reads via scripts/lib/ssh_route.py (direct tailnet first);
+    a missing/unreachable source degrades to a one-line note, exit 1
+    only when every source group is dark. Worst-first, char-capped
+    (~600 tokens) single ## Fleet status entry. One entry per
+    chaba-render-memory host — each renders its own local copy.
+    Declare + render + install with render-jobs.py --host tony_dell
+    --ids chaba-fleet-status --install (same for tony_omen, idc03).'
+- id: chaba-fleet-status
+  name: Fleet status rollup for chaba memory (worst-first -> ~/.local/share/chaba/fleet-status.md)
+  host: tony_omen
+  dispatch: systemd
+  on_calendar: '*-*-* 07:35:00'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/fleet-status.py
+  note: 'Card chaba-memory-fleet-status-section (MEM-2011) — see the
+    tony_dell entry note for full semantics. tony_omen is not a
+    job-health-sweep host, so all five sweep states arrive over ssh;
+    portable/asleep sources degrade to notes, never fail the render.'
+- id: chaba-fleet-status
+  name: Fleet status rollup for chaba memory (worst-first -> ~/.local/share/chaba/fleet-status.md)
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 07:35:00'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/fleet-status.py
+  note: 'Card chaba-memory-fleet-status-section (MEM-2011) — see the
+    tony_dell entry note for full semantics. idc03 reads its own
+    job-health-sweep state + mcp-fleet reports locally; drift and
+    nesttools sources come from tony_dell over ssh.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
