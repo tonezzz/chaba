@@ -50,9 +50,12 @@ prep: |
   if ls "$DEST/models--Lightricks--LTX-Video"/snapshots/*/transformer/*.safetensors >/dev/null 2>&1; then
     echo "weights present — snapshot_download skipped"
   else
-    pip install -q huggingface_hub
+    pip install -q "huggingface_hub<1.0"
     python -c "from huggingface_hub import snapshot_download; snapshot_download('Lightricks/LTX-Video',ignore_patterns=['text_encoder/*','tokenizer/*','*.bin','*fp8*','*gguf*'])"
   fi
+  # Colab's diffusers needs resolve_revision (hub<1.0); deps job may have
+  # left hub 1.x (fixed in JOBS.py but this pack can't wait a boot).
+  pip install -q "huggingface_hub<1.0"
 run: |
   import os, time, gc, subprocess, shutil
   import torch
