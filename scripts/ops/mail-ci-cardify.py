@@ -105,6 +105,27 @@ def card_for_sha(sha):
         return None
 
 
+def card_ref_map():
+    """{OPS-XXXX ref: card slug id} from card files — /comment wants
+    the slug, git subjects carry the ref."""
+    out = {}
+    cards_dir = REPO / "docs/ssot/kanban/cards"
+    try:
+        files = list(cards_dir.rglob("*.yml"))
+    except Exception:
+        return out
+    for yml in files:
+        try:
+            head = yml.read_text()[:3000]
+        except Exception:
+            continue
+        mid = re.search(r"^id:\s*(\S+)", head, re.M)
+        mref = re.search(r"^ref:\s*(\S+)", head, re.M)
+        if mid and mref:
+            out[mref.group(1)] = mid.group(1)
+    return out
+
+
 def board_comment(card_id, text):
     body = json.dumps({"id": card_id, "from": "mail-ci-cardify",
                        "text": text}).encode()
@@ -254,6 +275,7 @@ def main():
 
     commented = skipped_unmapped = archived = 0
     gmail_arch, hotmail_arch = [], []
+    ref_map = card_ref_map()
 
     for prov, fetcher, archiver in (
             ("gmail", gmail_ci_msgs, gmail_arch),
@@ -269,9 +291,16 @@ def main():
             if key in done:
                 continue
             done[key] = time.time()
-            card = card_for_sha(m["sha"]) if m.get("sha") else None
+            ref = card_for_sha(m["sha"]) if m.get("sha") else None
+            # commit subjects sometimes carry a letter suffix the card
+            # ref lacks (ADA-1802a -> ADA-1802)
+            card = None
+            if ref:
+                card = (ref_map.get(ref)
+                        or ref_map.get(re.sub(r"[a-z]$", "", ref)))
             text = (f"CI failure mail ({prov}): {m['subject']} "
-                    f"[{m.get('date', '')[:16]}]")
+                    f"[{m.get('date', '')[:16]}]"
+                    + (f" — maps to {ref}" if ref else ""))
             if card:
                 if board_comment(card, text):
                     commented += 1
