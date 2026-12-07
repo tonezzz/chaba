@@ -1,7 +1,7 @@
 id: ada-scenario-smoke-failure-loop-burning-fe82b2
 title: ada-scenario-smoke failure loop burning omen GPU — 21k HTTP 400s since Dec-06 driver fix
-column: backlog
-updated: 2026-12-07 18:50
+column: doing
+updated: 2026-12-07 18:51
 priority: high
 action:
   type: dispatch
@@ -14,12 +14,13 @@ action:
     embeds (embed requests >40s during bench windows). Suspects: driver-fix changed GPU offload layers, or hermes3:8b
     simply doesn''t fit 4GB and the suite needs a smaller model (llama3.2:1b/3b, qwen3:0.6b already pulled on omen)
     or reduced cadence (hourly timer x 7000s budget = near-continuous).'
-  status: queued
+  status: running
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-07 17:34
     session_gone: 2026-12-07 17:34
+  runner: tony-dell
 ref: ADA-2059
 comms:
 - at: 2026-12-07 16:34
@@ -116,8 +117,11 @@ comms:
 - at: 2026-12-07 18:50
   from: devin
   text: retry requested
+- at: 2026-12-07 18:51
+  from: tony-dell
+  text: claimed
 claim:
-  since: 2026-12-07 16:49
+  since: 2026-12-07 18:51
 review_kind: verify
 auto_close:
   by: merge-sweep
