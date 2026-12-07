@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-07 13:23
+updated: 2026-12-07 15:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -86,3 +86,9 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: tony-dell-monitor — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-tony_dell-tony-dell-monitor-rec-e1
+- at: 2026-12-07 15:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: timer-health-converge (Declared-timer health converge (failed
+    fleet units -> restart)) — zero-successes:2 attempt(s), 0 success(es) in journal window — journal: 2 attempt(s),
+    0 success(es), consec-fail=2 — last error: ''TASK [Restart in-scope failed user units] **************************************'''
+  req: jhs-tony_dell-timer-health-converge-new-e0
