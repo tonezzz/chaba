@@ -1,0 +1,61 @@
+title: PlayLive browser lane ansible-ified — CDP Chrome + playlived on tony-macbook
+subtitle: deploy-playlive-browser.yml converges the missing click/run primitive for colab-mcp; playlive-hosts.yml macbook entry revived; Chrome 158 os_crypt portal finding — profile clones do NOT carry Google session
+icon: plug
+version: 1
+date: 2026-12-06
+card: nesttools-ansible-converge
+host: tony-macbook
+playbook: ansible/playbooks/deploy-playlive-browser.yml
+
+summary: |
+  Tony asked whether the AI Hub / ansible catalog could supply the
+  "click Connect + run cells" primitive the Colab lane was missing.
+  Answer: yes — through playlive, already a cataloged MCP. colab-mcp's
+  open_colab_browser_connection opens its bridge tab via Python
+  webbrowser -> $BROWSER; chrome-cdp-open.sh routes that URL into the
+  per-profile-singleton automation Chrome by user-data-dir, where
+  playlive (chromium.connectOverCDP) can click and run. No new MCP
+  server needed.
+
+  New ansible surface deploy-playlive-browser.yml (inventory group
+  playlive_browser, currently tony-macbook only): installs
+  chrome-cdp-profile.sh + chrome-cdp-open.sh to ~/.local/bin, deploys
+  playlived.mjs/package.json to ~/.local/playlive (npm install gated on
+  playlive_browser_apply), renders playlive-chrome.service (headless CDP
+  :9228) + playlived.service (:9231) user units. Wired into
+  converge-check CONVERGES. playlive-hosts.yml tony-macbook cdp entry
+  revived (was RETIRED 2026-10-11) + per_host.tony_macbook.playlive_url.
+  macbook mcp_config.json gained the playlive entry (allowlist form,
+  host-specific allowlist.playlive.json pointing at the synced
+  ~/CascadeProjects/chaba checkout — the chaba-tony-dell dir on macbook
+  is hollow, not a git repo) and colab gained env.BROWSER.
+
+  KEY FINDING (Chrome 158, verified headless AND headed): rsync-cloning
+  the default Chrome profile does NOT carry a working Google session —
+  os_crypt portal binds the cookie key per user-data-dir, so cloned
+  cookies are undecryptable (myaccount.google.com -> sign-in wall in
+  both modes). The 2026-09-17 omen recipe predates this. One sign-in
+  inside the automation profile is required per host; the session then
+  persists under the clone's own key. Documented in
+  chrome-cdp-profile.sh, playlive-chrome.service.j2, playlive-hosts.yml.
+
+  Also fixed: --password-store=basic (copied from omen's unit) would
+  have broken decryption anyway — removed; unit relies on the session
+  default store.
+
+verification:
+  - ansible-playbook deploy-playlive-browser.yml --limit tony-macbook -e playlive_browser_apply=true -> ok=18 changed=10; re-run idempotent
+  - lane status: cdp=9228 UP, playlived=9231 UP
+  - playlive session 1796557616660_jasy8q chrome-live attach to CDP :9228 OK; navigate + state actions verified
+  - deploy-mcp-scripts.yml --limit tony-macbook -> allowlist.playlive.json landed (changed=1, idempotent re-run)
+  - Google session in clone: NOT carried (os_crypt portal per-profile) — pending one-time sign-in inside playlive-chrome profile
+
+followups:
+  - "Tony: one Google sign-in inside the automation Chrome (headed test
+    instance on :9229 was opened for this), then headless service works"
+  - "colab-mcp env.BROWSER activates on next MCP server restart
+    (session restart); macbook mcp_config.json is hand-managed —
+    card the question of making tony-macbook a declared agent lane"
+  - "omen playlive-chrome.service (:9223, hand-managed) + dell :9222
+    playwright lane adoption into this playbook is a follow-up — do not
+    double-bind ports"

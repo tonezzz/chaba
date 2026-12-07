@@ -604,14 +604,25 @@ servers:
     implementation: /home/tony/.local/venvs/colab-test/bin/uvx git+https://github.com/googlecolab/colab-mcp
     wrapper: run-colab-mcp.sh
     filter: none
+    env:
+      # 2026-12-06: route open_colab_browser_connection's bridge tab into the
+      # CDP automation Chrome (per-profile singleton) so playlive can click
+      # Colab's "Connect" and run cells — the missing primitive. Deployed by
+      # deploy-playlive-browser.yml; falls back to a visible window with the
+      # automation profile when the service is down.
+      BROWSER: /home/tony/.local/bin/chrome-cdp-open.sh
     single_instance: true
     status: operational
     scope: [tony_omen]
     config_files:
     - devin: true
     - windsurf: false
-    notes: 'Declared 2026-11-20 from live config; omen only (dell/macbook use the separate chaba mcp-colab).
-      2026-12-06: delivery moved under ansible-assisted convergence (card
+    notes: 'Declared 2026-11-20 from live config; omen only per scope, though
+      tony-macbook also runs it live (bare uvx, undeclared — macbook is not in
+      hosts:/agent_lane_hosts so its mcp_config.json is hand-managed; the
+      BROWSER env was hand-applied there 2026-12-06). dell uses only the chaba
+      mcp-colab. 2026-12-06: delivery moved under ansible-assisted convergence
+      (card
       nesttools-ansible-converge) — run-colab-mcp.sh lives in
       ansible/files/mcp-scripts/ and is deployed by deploy-mcp-scripts.yml
       (tony-omen matrix). The wrapper execs the colab-test venv uvx with the

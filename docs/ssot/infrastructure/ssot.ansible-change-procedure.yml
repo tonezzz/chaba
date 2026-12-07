@@ -66,6 +66,7 @@ playbook_registry:
   deploy-devin-mcp-config.yml: "converge ~/.config/devin/mcp_config.json onto ssot.mcp.yml (generate-mcp-config.py + ops/mcp-config-merge.py secret-preserving merge); audit-only by default, -e mcp_config_apply=true to write; agent lanes tony-omen/tony-dell"
   deploy-mcp-scripts.yml: "converge ~/.config/devin/mcp-scripts/ from ansible/files/mcp-scripts/ pool + per-host overrides (checksum-gated copy, validate=); no apply gate — the copy IS the converge"
   deploy-nesttools-surfaces.yml: "converge remaining NestTools lane surfaces declared in playbooks/vars/nesttools-surfaces.yml — opencode.json mcp section merges, agy mcp_config.json mcpServers + agy-readonly server.py, macbook allowlist file, ada-voice generated surface (SURFACE-PENDING until OPS-1891); section+generated installs apply-gated on -e nesttools_apply=true, file copies converge directly; one aggregate DRIFT-AUDIT line per host; digest-only in converge-check (secrets-adjacent merges never auto-apply)"
+  deploy-playlive-browser.yml: "converge PlayLive browser lane (local playlived + headless CDP Chrome on cloned Google-login profile) for playlive_browser inventory hosts; ports must match playlive-hosts.yml; -e playlive_browser_apply=true to npm-install + start services (GUI side-effects, never auto-applied)"
 
 workflow:
   - step: 1

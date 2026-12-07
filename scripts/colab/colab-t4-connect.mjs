@@ -1,0 +1,317 @@
+#!/usr/bin/env node
+// colab-t4-connect.mjs — hands-off Colab T4 connect + cell-1 register.
+//
+// Drives the job-console notebook in the PlayLive CDP Chrome
+// (connectOverCDP) through the whole revive sequence:
+//
+//   1. open the notebook (or reuse the existing tab)
+//   2. click Connect (hosted runtime — T4 is pre-selected on the button)
+//   3. survive the "no GPU backend" dialog: cancel, back off, retry —
+//      T4 capacity fluctuates; allocation itself can take ~20 min
+//   4. once kernel.state is connected/idle: run CELL 1 via the notebook
+//      JS API (manualExecute) — mounts Drive, registers boot_id, starts
+//      the MCP control watcher
+//   5. verify GPU in the cell-1 output; refuse-and-retry on CPU fallback
+//
+// Exit 0 = runtime registered WITH GPU (safe to colab_queue_start).
+// Exit 2 = gave up after MAX_ATTEMPTS. Exit 3 = connected but no GPU
+// after retries. State transitions are appended to STATE_FILE as JSONL.
+//
+// Env:
+//   CDP_URL        default http://127.0.0.1:9228
+//   NOTEBOOK_URL   default the ada-nest-job-console Drive URL
+//   STATE_FILE     default /tmp/colab-t4-connect.jsonl
+//   MAX_ATTEMPTS   default 40  (~5h at RETRY_S=450)
+//   RETRY_S        default 450  (delay after a failed/no-GPU attempt)
+//   ALLOC_POLL_S   default 20   (poll cadence while allocating)
+//   ALLOC_MAX_S    default 1800 (give up on one allocation after 30m)
+//   CELL1_TIMEOUT_S default 300 (wait for cell 1 to finish)
+//
+// Requires node + playwright-core (playlive install:
+// ~/.local/playlive/node_modules). Run on the host owning the CDP Chrome.
+
+// playwright-core resolution: PLAYWRIGHT_CORE env > playlive install >
+// local node_modules > npx cache. The playlive daemon installs it under
+// ~/.local/playlive on every playlive_browser host.
+import { createRequire } from 'node:module';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+const require = createRequire(import.meta.url);
+const candidates = [
+  process.env.PLAYWRIGHT_CORE,
+  join(homedir(), '.local/playlive/node_modules/playwright-core'),
+  join(homedir(), '.local/playlive'),
+].filter(Boolean);
+let chromium;
+for (const c of candidates) {
+  try {
+    ({ chromium } = require(c.includes('playwright-core') ? c : join(c, 'playwright-core')));
+    break;
+  } catch (_) { /* next */ }
+}
+if (!chromium) {
+  try { ({ chromium } = await import('playwright-core')); }
+  catch (e) { console.error('playwright-core not found:', e.message); process.exit(3); }
+}
+import { appendFileSync, writeFileSync } from 'node:fs';
+
+const CDP_URL = process.env.CDP_URL || 'http://127.0.0.1:9228';
+const NOTEBOOK_URL = process.env.NOTEBOOK_URL ||
+  'https://colab.research.google.com/drive/1cwP7iB3YzS5tVvB0ZVGHZ45CD2559VWY';
+const STATE_FILE = process.env.STATE_FILE || '/tmp/colab-t4-connect.jsonl';
+const MAX_ATTEMPTS = parseInt(process.env.MAX_ATTEMPTS || '40', 10);
+const RETRY_S = parseInt(process.env.RETRY_S || '450', 10);
+const ALLOC_POLL_S = parseInt(process.env.ALLOC_POLL_S || '20', 10);
+const ALLOC_MAX_S = parseInt(process.env.ALLOC_MAX_S || '1800', 10);
+const CELL1_TIMEOUT_S = parseInt(process.env.CELL1_TIMEOUT_S || '300', 10);
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+function log(event, data = {}) {
+  const rec = { ts: new Date().toISOString(), event, ...data };
+  appendFileSync(STATE_FILE, JSON.stringify(rec) + '\n');
+  console.log(rec.ts, event, JSON.stringify(data));
+}
+
+async function pageState(page) {
+  return page.evaluate(() => {
+    let kernel = 'none';
+    try { kernel = String(window.colab?.global?.notebook?.kernel?.state || 'none'); }
+    catch (e) { kernel = 'err'; }
+    const cb = document.querySelector('colab-connect-button');
+    const btn = cb?.shadowRoot
+      ? cb.shadowRoot.textContent.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+    const dlg = document.querySelector('md-dialog[open]');
+    return {
+      kernel, btn,
+      dialog: dlg ? (dlg.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200) : '',
+      url: location.href.slice(0, 90),
+    };
+  }).catch(e => ({ kernel: 'eval-err', btn: '', dialog: '', url: '', err: String(e).slice(0, 80) }));
+}
+
+async function findColabPage(ctx) {
+  let page = ctx.pages().find(p => p.url().startsWith('https://colab.research.google.com'));
+  if (!page) {
+    page = await ctx.newPage();
+    await page.goto(NOTEBOOK_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await sleep(12000);
+  }
+  return page;
+}
+
+async function clickConnect(page) {
+  // Preferred: hosted-runtime T4 entry in the connect dropdown.
+  const dd = page.getByLabel('ตัวเลือกการเชื่อมต่อเพิ่มเติม').first();
+  try {
+    await dd.click({ timeout: 6000 });
+    await sleep(1200);
+    const opt = await page.evaluate(() => {
+      const el = Array.from(document.querySelectorAll(
+        '.goog-menuitem, [role="menuitem"], md-menu-item'))
+        .find(e => e.offsetParent !== null &&
+          (e.innerText || '').includes('เชื่อมต่อรันไทม์ที่โฮสต์'));
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    if (opt) { await page.mouse.click(opt.x, opt.y); return 'dropdown-t4'; }
+  } catch (_) { /* fall through to plain connect */ }
+  await page.keyboard.press('Escape');
+  await sleep(400);
+  await page.locator('colab-connect-button').click({ timeout: 8000 });
+  return 'connect-button';
+}
+
+async function dismissDialog(page, text) {
+  const dlg = page.locator('md-dialog[open]').first();
+  if (!(await dlg.count())) return null;
+  const body = (await dlg.innerText().catch(() => '')).replace(/\s+/g, ' ');
+  if (/ไม่มีแบ็กเอนด์ที่มี GPU|no GPU backend/i.test(body)) {
+    await dlg.getByText('ยกเลิก', { exact: true }).first().click().catch(() => {});
+    return 'no-gpu-backend';
+  }
+  // Disconnect-confirm or other yes/no: prefer Cancel (safe default).
+  const cancel = dlg.getByText('ยกเลิก', { exact: true }).first();
+  if (await cancel.count()) { await cancel.click().catch(() => {}); return 'cancelled:' + body.slice(0, 60); }
+  await page.keyboard.press('Escape');
+  return 'escaped:' + body.slice(0, 60);
+}
+
+// Colab's Drive-mount auth prompt blocks drive.mount() inside cell 1 —
+// confirm it so preflight can proceed. Only fires on dialogs whose text
+// mentions drive/mount/access; never touches the GPU/alloc dialogs.
+async function clickDriveAuth(page) {
+  // The Drive-auth dialog does NOT match md-dialog/[role=dialog] selectors
+  // (verified 2026-12-07) — find it by its label text instead. It asks
+  // "allow this notebook to access files in your Google Drive?" with a
+  // "เชื่อมต่อ Google ไดรฟ์" / "Connect Google Drive" button; clicking it
+  // opens an accounts.google.com OAuth popup handled below.
+  const btn = page.getByText(/เชื่อมต่อ Google ไดรฟ์|Connect Google Drive/i).first();
+  if (await btn.count().catch(() => 0) && await btn.isVisible().catch(() => false)) {
+    await btn.click({ timeout: 3000 }).catch(() => {});
+    return 'drive-auth:connect-google-drive';
+  }
+  // Fallback: any visible dialog mentioning drive/mount/access.
+  const dlgs = page.locator('md-dialog[open], [role="dialog"], .goog-modalpopup, [class*="dialog"], [class*="popup"]');
+  const n = await dlgs.count().catch(() => 0);
+  for (let i = 0; i < n; i++) {
+    const d = dlgs.nth(i);
+    const txt = ((await d.innerText().catch(() => '')) || '').replace(/\s+/g, ' ');
+    if (!/drive|mount|access|permission|드라이브|마운트|액세스|권한|허용|동의/i.test(txt)) continue;
+    const btns = d.locator('button, [role="button"], md-button, .goog-flat-button, .goog-button');
+    const bn = await btns.count().catch(() => 0);
+    let target = null;
+    for (let j = 0; j < bn; j++) {
+      const t = ((await btns.nth(j).innerText().catch(() => '')) || '').trim();
+      if (/cancel|close|deny|no thanks|later|취소|닫기|거부|나중에/i.test(t)) continue;
+      if (/connect|mount|allow|authorize|confirm|ok|select|continue|เชื่อมต่อ|อนุญาต|ยืนยัน|마운트|동의|계속|확인/i.test(t)) { target = btns.nth(j); break; }
+    }
+    if (!target && bn > 0) target = btns.nth(bn - 1);
+    if (target) {
+      await target.click({ timeout: 3000 }).catch(() => {});
+      return 'drive-auth:' + txt.slice(0, 80);
+    }
+  }
+  // OAuth consent may open as a separate accounts.google.com popup.
+  for (const p of page.context().pages()) {
+    if (p === page || !/accounts\.google\.com/.test(p.url())) continue;
+    const body = ((await p.evaluate(() => document.body?.innerText || '').catch(() => '')) || '')
+      .replace(/\s+/g, ' ');
+    if (!/drive|colab|access|permission|드라이브|액세스|권한/i.test(body)) continue;
+    const btn = p.locator('button, [role="button"], input[type="submit"]')
+      .filter({ hasText: /allow|continue|confirm|accept|อนุญาต|계속|확인|동의/i }).first();
+    if (await btn.count().catch(() => 0)) {
+      await btn.click({ timeout: 3000 }).catch(() => {});
+      return 'oauth-consent:' + body.slice(0, 80);
+    }
+  }
+  return null;
+}
+
+async function runCell1(page) {
+  // CELL 1 = first executable cell (index 2 in this notebook: two markdown
+  // headers precede it). Find it by source signature instead of index.
+  const idx = await page.evaluate(() => {
+    const cells = window.colab?.global?.notebook?.cells || [];
+    for (let i = 0; i < cells.length; i++) {
+      const t = (cells[i].cellContentsDiv?.innerText || '');
+      if (/mount Drive.*register|preflight|boot_id/i.test(t) && cells[i].executionCountStatus !== undefined) return i;
+    }
+    // fallback: first exec cell
+    for (let i = 0; i < cells.length; i++) {
+      if (cells[i].executionCountStatus !== undefined) return i;
+    }
+    return -1;
+  });
+  if (idx < 0) return { ok: false, error: 'no exec cell found' };
+  await page.evaluate((i) => {
+    window.colab.global.notebook.cells[i].manualExecute();
+  }, idx);
+  const deadline = Date.now() + CELL1_TIMEOUT_S * 1000;
+  while (Date.now() < deadline) {
+    await sleep(5000);
+    const da = await clickDriveAuth(page).catch(() => null);
+    if (da) log('drive-auth', { detail: da });
+    const st = await page.evaluate((i) => {
+      const c = window.colab.global.notebook.cells[i];
+      const running = c.isRunning ? c.isRunning() : false;
+      const txt = (c.cellContentsDiv?.innerText || '').replace(/\s+/g, ' ');
+      return { running, tail: txt.slice(-600) };
+    }, idx);
+    if (!st.running && /PREFLIGHT-OK|REFUSED|Error|error/i.test(st.tail)) {
+      return { ok: /PREFLIGHT-OK/.test(st.tail) && !/no GPU on this runtime/.test(st.tail),
+               gpu: !/no GPU on this runtime/.test(st.tail), tail: st.tail };
+    }
+  }
+  return { ok: false, error: 'cell1 timeout' };
+}
+
+async function disconnect(page) {
+  await page.keyboard.press('Escape'); await sleep(400);
+  await page.locator('div.goog-menu-button[role="button"]', { hasText: 'รันไทม์' })
+    .first().click({ timeout: 8000 }).catch(() => {});
+  await sleep(1200);
+  const item = page.locator('.goog-menuitem:visible',
+    { hasText: 'ยกเลิกการเชื่อมต่อและลบรันไทม์' }).first();
+  if (await item.count()) {
+    await item.click({ timeout: 5000 }).catch(() => {});
+    await sleep(2000);
+    // confirm dialog: click ใช่ (Yes)
+    const dlg = page.locator('md-dialog[open]').first();
+    if (await dlg.count()) {
+      await dlg.getByText('ใช่', { exact: true }).first().click().catch(() => {});
+      await sleep(3000);
+    }
+  }
+}
+
+async function main() {
+  writeFileSync(STATE_FILE, '');
+  log('start', { cdp: CDP_URL, notebook: NOTEBOOK_URL.slice(0, 60) });
+  const browser = await chromium.connectOverCDP(CDP_URL);
+  const ctx = browser.contexts()[0];
+  const page = await findColabPage(ctx);
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    let st = await pageState(page);
+    log('state', { attempt, ...st });
+
+    // Blocked by a dialog? Handle it first.
+    if (st.dialog) {
+      const d = await dismissDialog(page, st.dialog);
+      log('dialog', { action: d, text: st.dialog.slice(0, 100) });
+      if (d === 'no-gpu-backend') { await sleep(RETRY_S * 1000); continue; }
+      await sleep(2000); continue;
+    }
+
+    const k = st.kernel;
+    if (k === 'connected' || k === 'idle' || k === 'busy') {
+      // Already connected — go run cell 1.
+    } else if (/allocating|connecting/.test(k)) {
+      // allocation in progress — poll
+      const deadline = Date.now() + ALLOC_MAX_S * 1000;
+      let done = false;
+      while (Date.now() < deadline && !done) {
+        await sleep(ALLOC_POLL_S * 1000);
+        st = await pageState(page);
+        if (st.dialog) {
+          const d = await dismissDialog(page, st.dialog);
+          log('dialog', { action: d });
+          if (d === 'no-gpu-backend') break; // retry whole attempt
+        }
+        if (/connected|idle|busy/.test(st.kernel)) done = true;
+        else if (!/allocating|connecting/.test(st.kernel)) break;
+      }
+      if (!done) { log('alloc-timeout', { attempt }); await sleep(RETRY_S * 1000); continue; }
+    } else {
+      // disconnected — click connect
+      const how = await clickConnect(page);
+      log('connect-click', { attempt, how });
+      await sleep(ALLOC_POLL_S * 1000);
+      continue;
+    }
+
+    // connected — run cell 1 once per attempt
+    const r1 = await runCell1(page);
+    log('cell1', { attempt, ...{ ok: r1.ok, gpu: r1.gpu, error: r1.error } });
+    if (r1.ok) {
+      log('SUCCESS', { attempt, tail: (r1.tail || '').slice(-200) });
+      await browser.close();
+      process.exit(0);
+    }
+    if (r1.gpu === false) {
+      log('cpu-fallback', { attempt });
+      await disconnect(page);
+      await sleep(RETRY_S * 1000);
+      continue;
+    }
+    // cell1 error/timeout — retry connect next round
+    await sleep(RETRY_S * 1000);
+  }
+  log('GAVE-UP', { attempts: MAX_ATTEMPTS });
+  await browser.close();
+  process.exit(2);
+}
+
+main().catch(e => { log('FATAL', { error: String(e).slice(0, 300) }); process.exit(3); });

@@ -186,6 +186,14 @@ CONVERGES = [
      "nesttools_apply"),
     ("playbooks/deploy-nesttools-surfaces.yml", "tony-omen",
      "nesttools_apply"),
+    # deploy-playlive-browser.yml converges the PlayLive browser lane —
+    # local playlived daemon + headless CDP Chrome on the cloned
+    # Google-login profile — for hosts in the playlive_browser inventory
+    # group. File/unit converge is copy+template only; service start and
+    # npm install stay gated on playlive_browser_apply (GUI side-effects,
+    # never auto-applied). Codified 2026-12-06.
+    ("playbooks/deploy-playlive-browser.yml", "tony-macbook",
+     "playlive_browser_apply"),
     # search-index-converge.yml converges the OPS-1843 search-index
     # producer substrate on tony-dell — work dirs (file) + bank-harvest
     # venv (command-class: detected but never auto-applied, correct —
