@@ -6579,6 +6579,65 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   note: 'OPS-1805 / card nest-worker-cache-ttl-policy (2026-12-06) —
     see con01 entry for full spec; fleet-shared identical unit. omen
     nest-worker = 113G (2026-12-06) — second-biggest after con01.'
+- id: nest-orphan-reaper
+  name: nest-worker orphan pack-runner reaper — SIGTERM procs reparented off live claims
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* *:00,30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-orphan-reaper.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-orphan-reaper.py
+  note: 'OPS-2077 bridge (2026-12-07): takeout-nest-worker pack timeout
+    kills the sh wrapper but not the classify.py grandchild — orphans
+    reparent to systemd --user, keep burning LiteLLM vision calls on a
+    deleted workdir, and pin scratch against nest-worker-gc live-proc
+    gating (4 orphans / ~38G / 27h found on idc03). 30-min sweep SIGTERMs
+    pack-tool procs whose cwd is deleted or whose parent no longer
+    references nest-worker/tools; SIGKILL after 10s grace. Runs only on
+    the 4 takeout-nest-worker hosts. RETIRE once OPS-2077 lands the
+    in-loop fix (killpg/pdeathsig/reaper in nest-worker.py).'
+- id: nest-orphan-reaper
+  name: nest-worker orphan pack-runner reaper — SIGTERM procs reparented off live claims
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* *:00,30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-orphan-reaper.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-orphan-reaper.py
+  note: 'OPS-2077 bridge — see idc03 entry for full spec; fleet-shared
+    identical unit.'
+- id: nest-orphan-reaper
+  name: nest-worker orphan pack-runner reaper — SIGTERM procs reparented off live claims
+  host: con01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* *:00,30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-orphan-reaper.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-orphan-reaper.py
+  note: 'OPS-2077 bridge — see idc03 entry for full spec; fleet-shared
+    identical unit.'
+- id: nest-orphan-reaper
+  name: nest-worker orphan pack-runner reaper — SIGTERM procs reparented off live claims
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* *:00,30:00 Asia/Bangkok'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/nest-orphan-reaper.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nest-orphan-reaper.py
+  note: 'OPS-2077 bridge — see idc03 entry for full spec; fleet-shared
+    identical unit.'
 - id: data-census
   name: Data census — snapshot estate shape for catalog (OPS-1989)
   host: tony_dell
