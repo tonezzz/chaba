@@ -123,6 +123,53 @@ def realized_vol(rows, window_s):
     return math.sqrt(var) * math.sqrt(bars_per_day) * 100
 
 
+def rolling_vwap(rows, window_s):
+    """VWAP over trailing window using typical price (h+l+c)/3."""
+    pv = v = 0.0
+    for r in rows:
+        if r["ts"] < window_s[0] or not r.get("v"):
+            continue
+        tp = (r["h"] + r["l"] + r["c"]) / 3
+        pv += tp * r["v"]
+        v += r["v"]
+    return pv / v if v else None
+
+
+def volume_profile(rows, lookback_s, bin_width=10.0):
+    """Price-bin volume histogram -> POC + 70% value area.
+
+    Bars contribute their full volume to the bin containing their
+    typical price (standard approximation for OHLCV bar data).
+    Returns dict(poc, vah, val, total) or None.
+    """
+    hist = {}
+    for r in rows:
+        if r["ts"] < lookback_s[0] or not r.get("v"):
+            continue
+        tp = (r["h"] + r["l"] + r["c"]) / 3
+        b = int(tp // bin_width) * bin_width
+        hist[b] = hist.get(b, 0.0) + r["v"]
+    if not hist:
+        return None
+    total = sum(hist.values())
+    poc = max(hist, key=hist.get)
+    need = total * 0.70
+    lo = hi = poc
+    acc = hist[poc]
+    keys = sorted(hist)
+    while acc < need and (lo > keys[0] or hi < keys[-1]):
+        lo_vol = hist.get(lo - bin_width, 0.0) if lo - bin_width >= keys[0] else -1
+        hi_vol = hist.get(hi + bin_width, 0.0) if hi + bin_width <= keys[-1] else -1
+        if hi_vol >= lo_vol:
+            hi += bin_width
+            acc += max(hi_vol, 0.0)
+        else:
+            lo -= bin_width
+            acc += max(lo_vol, 0.0)
+    return {"poc": poc + bin_width / 2, "vah": hi + bin_width,
+            "val": lo, "total": total}
+
+
 def streak_down(rows):
     n = 0
     for r in reversed(rows):
@@ -193,6 +240,14 @@ def main() -> int:
     sess_vol = session_volume(m5, now_ts - 5 * 86400)
     dvol = down_vol_share(m5, now_ts - 5 * 86400)
     v24x = vol_anomaly(m5, now_ts)
+    # VWAP (24h) + volume profile (10d, $10 bins)
+    vw = rolling_vwap(m5, (now_ts - 86400, now_ts))
+    vp = volume_profile(m5, (now_ts - 10 * 86400, now_ts))
+    vwap_s = f"{vw:.0f}" if vw else "?"
+    poc_s = f"{vp['poc']:.0f}" if vp else "?"
+    vah_s = f"{vp['vah']:.0f}" if vp else "?"
+    val_s = f"{vp['val']:.0f}" if vp else "?"
+
     vol_line = None
     if sess_vol:
         order = [n for n, _, _ in SESSIONS]
@@ -213,6 +268,11 @@ def main() -> int:
         f"* Realized vol (5m): {vol_str}",
         f"* Momentum: {streak_str}",
         *((f"* Volume (5d): {vol_line}",) if vol_line else ()),
+        *([(
+            f"* VWAP/value: ${f0(px)} vs 24h VWAP ${f0(vw)} "
+            f"({pct(vw, px):+.1f}%) · POC ${poc_s} · value "
+            f"area ${val_s}–${vah_s} (10d)"
+        )] if vw and vp else []),
         "",
         "Sessions UTC: Asia 00-07 · London 07-12 · NY 12-21 · Late 21-24. "
         "Futures ~23h/day, Sun-Fri.",
@@ -223,7 +283,8 @@ def main() -> int:
         f"sess={'/'.join(f'{k}:{v:.1f}' for k, v in sess.items())}|"
         f"vol={(f'{vol_now:.1f}' if vol_now else '?')}|streak={streak}|"
         f"dvol={(f'{dvol:.0f}' if dvol is not None else '?')}|"
-        f"v24={(f'{v24x:.1f}' if v24x is not None else '?')}",
+        f"v24={(f'{v24x:.1f}' if v24x is not None else '?')}|"
+        f"vwap={vwap_s}|poc={poc_s}|vah={vah_s}|val={val_s}",
         "",
     ]
     block = "\n".join(lines)
