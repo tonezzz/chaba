@@ -1,7 +1,7 @@
 id: ada-scenario-smoke-failure-loop-burning-fe82b2
 title: ada-scenario-smoke failure loop burning omen GPU — 21k HTTP 400s since Dec-06 driver fix
-column: doing
-updated: 2026-12-07 19:13
+column: review
+updated: 2026-12-07 19:19
 priority: high
 action:
   type: dispatch
@@ -14,13 +14,16 @@ action:
     embeds (embed requests >40s during bench windows). Suspects: driver-fix changed GPU offload layers, or hermes3:8b
     simply doesn''t fit 4GB and the suite needs a smaller model (llama3.2:1b/3b, qwen3:0.6b already pulled on omen)
     or reduced cadence (hourly timer x 7000s budget = near-continuous).'
-  status: running
+  status: done
   repo: chaba
   attempts: 1
   sweep:
     stale_running: 2026-12-07 17:34
     session_gone: 2026-12-07 17:34
   runner: tony-dell
+  result: 'exit=0 containers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691207-185154-ada-scenario-smoke-failure-loo.service:
+    Consumed 30.890s CPU time over 14min 14.682s wall clock time, 1.1G memory peak, 9.7M memory swap peak.'
+  verified: false
 ref: ADA-2059
 comms:
 - at: 2026-12-07 16:34
@@ -148,6 +151,24 @@ comms:
   from: chaba
   text: 'test gate failed — merge held: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out'
 - at: 2026-12-07 19:13
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-07 19:19
+  from: tony-dell
+  text: 'finished (ok): exit=0 containers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691207-185154-ada-scenario-sm'
+- at: 2026-12-07 19:19
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-07 19:19
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-07 19:19
+  from: chaba
+  text: pushed dispatch/25691207-185154-ada-scenario-smoke-failure-loo to origin
+- at: 2026-12-07 19:19
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out'
+- at: 2026-12-07 19:19
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
