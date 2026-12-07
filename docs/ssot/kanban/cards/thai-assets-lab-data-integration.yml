@@ -1,0 +1,33 @@
+id: thai-assets-lab-data-integration
+title: Integrate Thai fund/SET data collectors into market lab (fetch_funds.py -> repo + daily job)
+column: backlog
+updated: 2026-12-07 19:40
+brief: 'Promote the ad-hoc Thai asset fetcher into the durable lab: KAsset mutual-fund NAV (K-FIXED-A, K-WPBALANCED)
+  + TDEX.BK SET50-ETF OHLCV, then extend with SET index + market volume and run correlation/Granger vs XAU/USD-THB.'
+priority: medium
+program: ai-workforce
+tags:
+- market-data
+- gold-lab
+spec: 'CONTEXT (2026-12-07 session): Tony asked for history+volume on K-FIXED-A, K-WPBALANCED (KAsset mutual funds)
+  and SET/SET50 incl. volume, to test correlation/causation vs the gold-USD-THB strategy. Data was fetched ad-hoc
+  and now sits EPHEMERAL on tony-dell. CURRENT STATE: tony-dell:~/gold-eval/fetch_funds.py — working fetcher: KAsset
+  fund pages embed full daily NAV JSON (DataPerNavTable_DIV); parses dateFormat DD/MM/BE-year, nav, offer, bid,
+  nav_total_thb (AUM proxy — mutual funds have NO exchange volume; subscription flow not public daily). TDEX.BK
+  (ThaiDEX SET50 ETF) via Yahoo chart API chunked period1/2 — real OHLCV. NOTE: Yahoo ^SET50.BK/^SET.BK index feeds
+  are BROKEN (1 row). Outputs ~/gold-eval/data/{k-fixed-a,k-wpbalanced,tdex-set50}.csv. Verified: k-fixed-a 6,562
+  rows 2000-01-04->2026-12-04; k-wpbalanced 1,109 rows 2021-08-18->2026-12-03; tdex-set50 4,612 rows 2008-01-02->2026-12-04.
+  WORK: 1. Move fetch_funds.py into the lab (experiments/gold-thb-usd-causality/ or scripts/) — versioned, not ~/gold-eval.
+  Extend fund list via config. 2. Declare ssot.jobs.yml entry (daily, after gold-thb-usd-lab 06:30 collect, ~06:45)
+  + render-jobs install; idempotent upsert CSVs. 3. SET broad index: Yahoo dead; candidates — tradersunion.com/currencies/price-history/set-thb/
+  (daily OHLC + CSV download, unverified), WSJ historical-prices (recent only), SET official = paid. SET market
+  VOLUME: no free daily series found yet — check SET daily statistics page / investing.com (currently 403 bot-blocked).
+  4. Analysis pass once data is durable: daily-log-return correlations + VAR/Granger (reuse analyze.py machinery)
+  across XAU, DXY, USD/THB, K-FIXED-A, K-WPBALANCED, TDEX/SET50, SET, SET-volume. Question: does Thai equity/fund
+  flow lead or lag gold/baht? Does SET volume predict USD/THB? RELATED: OPS-2050 (lab data integration), OPS-2055
+  (paper-trade ledger).'
+ref: OPS-2070
+comms:
+- at: 2026-12-07 19:40
+  from: tony
+  text: card captured via board-api
