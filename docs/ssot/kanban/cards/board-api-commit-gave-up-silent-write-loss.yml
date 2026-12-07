@@ -1,0 +1,18 @@
+id: board-api-commit-gave-up-silent-write-loss
+title: board-api writes accepted but commit gave up -> silent card-write loss
+column: backlog
+updated: 2026-12-07 18:37
+brief: '2026-12-07 incident: during morning churn (~10:25-14:00, focus-inbox/lesson-file flood + kanban-commit pressure),
+  board-api logged ''commit gave up on <card>.yml after 60 tries — sweep owns it'' for search-flow-converge, data-catalog-shape,
+  generated-re-narrow-hand-edited-ssot. Writes returned ok/verified:true to callers but never reached origin — card
+  files reverted to HEAD, comments+closes silently lost. kanban-commit sweep did NOT recover them. OPS-2016 writes
+  at 13:49 DID survive -> loss was sporadic, not outage. Two defects: (1) /action ''verified:true'' verifies API-store
+  write, not git comm'
+priority: medium
+tags:
+- ops
+ref: OPS-2066
+comms:
+- at: 2026-12-07 18:37
+  from: tony
+  text: card captured via board-api
