@@ -1,0 +1,81 @@
+title: host-config-drift census-then-codify phase 3
+subtitle: AUD-1874 — shell rc / packages / ssh keys / firewall / cron / logrotate across the 7-host fleet
+card: host-config-drift-audit-phase3
+date: 2026-12-06
+host: fleet
+status: done-codify-live-verified
+refs:
+  - AUD-1874
+  - AUD-1787 / AUD-1799 / AUD-1800 (prior census-then-codify phases)
+  - scripts/ops/ssh-mesh-sync.sh (declared authorized_keys writer)
+
+summary: >
+  Full read-only census of host-local static config on idc02, idc03,
+  con01, mn01, tony-dell, tony-macbook, tony-omen via
+  ansible/playbooks/host-config-census.yml +
+  scripts/ops/host-config-census.py (per-host JSON: shell rc vs
+  /etc/skel, dpkg/pipx/pip, authorized_keys fingerprints, ufw/nft
+  state, crontabs + /etc/cron.*, /etc/logrotate.d). Consolidated by
+  scripts/ops/host-config-drift-report.py into
+  reports/host-config-drift/<host>.json + summary.md (reports/ is
+  gitignored — this file is the durable trail).
+
+codified: >
+  Only genuinely-customized shell rc files, verbatim copies under
+  ansible/files/<host>/home-rc/ (sha256-verified vs live at capture):
+    idc02       .bashrc
+    idc03       .bashrc
+    mn01        .bashrc .profile .zshrc(0664)
+    tony-dell   .bashrc .profile .zshrc
+    tony-macbook .bashrc
+    tony-omen   .profile .zshrc(0664)   — .bashrc EXCLUDED, see findings
+    con01       none (both stock vs /etc/skel)
+  Each <host>-base.yml gained an <p>_rc_files dict + a read-only
+  stat/checksum/drift block folded into the existing DRIFT-AUDIT
+  verdict line, so scripts/ops/config-drift-audit.py picks it up with
+  no parser change. Deploy is gated on the existing <host>_base_apply
+  var — report mode is a no-op. Verified 2026-12-06 from the tony-dell
+  controller (ansible-core 2.20.1): all six playbooks report
+  "shell rc: in sync", changed=0, 0 failed/unreachable.
+
+verification: >
+  ansible-playbook -i inventory/hosts.yml playbooks/<host>-base.yml
+  --limit <host> run from a staged copy of this worktree's ansible/
+  tree on tony-dell:/tmp/hcc-audit (dispatch host mn01 has no
+  ansible-playbook). Gotcha found + fixed during verification: the
+  ansible `file` lookup strips the trailing newline (3979-byte file
+  reads as 3978 chars), so lookup|hash('sha256') never matches
+  stat/get_checksum — expected checksums now come from a
+  delegate_to:localhost stat with the same checksum_algorithm.
+
+findings: >
+  - SECURITY: tony-omen ~/.bashrc contains a commented-out real
+    Anthropic API key (`# export ANTHROPIC_API_KEY=sk-ant-api03-...`).
+    Deliberately NOT codified (would commit the secret); rotate the
+    key and strip the line on-host. Recorded in
+    scripts/ops/host-config-drift-report.py CODIFY_EXCLUDE so the
+    summary keeps flagging it.
+  - idc03 has NO ssot.security.idc03.yml firewall posture file (every
+    other host does).
+  - ufw posture wording mismatch fleet-wide: posture files declare
+    inbound_default=deny while live /etc/default/ufw shows
+    DEFAULT_INPUT_POLICY="DROP" (deny vs drop — same effect,
+    different token; pick one canonical spelling).
+  - Undeclared authorized_keys entries per host (idc01 retired-host
+    key present nearly everywhere; colab-serve-worker x2 on idc03;
+    homeassistant, devin-vm, chaba-h3-node, chaba-tunnel,
+    kk-macbook-mcp-debug, mn01->tony-dell ada/devin-dispatch, etc.) —
+    report only; ssh-mesh-sync.sh is the declared writer.
+  - Manual (apt-mark manual, not in repo corpus) package counts —
+    report only per spec, no auto-remove: con01=35 idc02=49 idc03=36
+    mn01=227 tony-dell=84 tony-macbook=37 tony-omen=176.
+  - Cron: idc03 verified empty per spec; all hosts have only stock
+    cron.d entries, 0 undeclared user crontabs.
+  - Logrotate: no stragglers; ansible-audit entry on idc03 is
+    ansible-declared.
+
+artifacts: >
+  reports/host-config-drift/{raw/<host>.json,<host>.json,summary.md}
+  (worktree-local, gitignored), ansible/playbooks/host-config-census.yml,
+  ansible/files/<host>/home-rc/*, <host>-base.yml rc-codify blocks,
+  scripts/ops/host-config-{census,drift-report}.py.
