@@ -80,8 +80,10 @@ class TestBoardCli(unittest.TestCase):
 
 
 class TestBoardCliFallback(unittest.TestCase):
-    """Loopback default falls back to the tailnet endpoint on connect
-    failure; explicit BOARD_API/--api never falls back."""
+    """The implicit loopback default falls back to the tailnet endpoint
+    on connect failure AND on HTTPError (a stale :8787 shadow's 4xx is
+    indistinguishable from a real one — OPS-2054); a non-loopback
+    BOARD_API/--api never falls back."""
 
     def setUp(self):
         path = Path(__file__).resolve().parents[2] / "scripts/board/board-cli.py"
@@ -106,21 +108,50 @@ class TestBoardCliFallback(unittest.TestCase):
         self.assertIn(self.cli.TAILNET_API,
                       uo.call_args_list[1].args[0].full_url)
 
-    def test_http_error_does_not_fall_back(self):
+    def test_loopback_http_error_falls_back_to_tailnet(self):
+        """OPS-2054: a stale shadow on :8787 answers /card-set with a
+        real HTTPError — the client cannot tell it from a genuine 4xx,
+        so the loopback default retries once on the canonical tailnet
+        door before raising."""
         self.cli.API = self.cli.LOOPBACK_API
         err = self.cli.urllib.error.HTTPError(
-            self.cli.LOOPBACK_API, 503, "unavailable", {}, None)
+            self.cli.LOOPBACK_API, 400, "bad request", {}, None)
         with mock.patch.object(self.cli.urllib.request, "urlopen",
-                               side_effect=err) as uo:
-            with self.assertRaises(self.cli.urllib.error.HTTPError):
+                               side_effect=[err, self._resp()]) as uo:
+            out = self.cli.call("POST", "/card-set", {"id": "c"}, None)
+        self.assertEqual(out, {"ok": True})
+        self.assertEqual(uo.call_count, 2)
+        self.assertIn(self.cli.TAILNET_API,
+                      uo.call_args_list[1].args[0].full_url)
+
+    def test_loopback_http_error_tailnet_verdict_wins(self):
+        """Both doors error -> the tailnet (canonical) error surfaces."""
+        self.cli.API = self.cli.LOOPBACK_API
+        shadow_err = self.cli.urllib.error.HTTPError(
+            self.cli.LOOPBACK_API, 400, "stale shadow", {}, None)
+        real_err = self.cli.urllib.error.HTTPError(
+            self.cli.TAILNET_API, 404, "no such card", {}, None)
+        with mock.patch.object(self.cli.urllib.request, "urlopen",
+                               side_effect=[shadow_err, real_err]):
+            with self.assertRaises(self.cli.urllib.error.HTTPError) as cm:
                 self.cli.call("GET", "/cards", None, None)
-        self.assertEqual(uo.call_count, 1)
+        self.assertEqual(cm.exception.code, 404)
 
     def test_explicit_api_does_not_fall_back(self):
         self.cli.API = "http://board-api.example:9999"
         with mock.patch.object(self.cli.urllib.request, "urlopen",
                                side_effect=OSError("refused")) as uo:
             with self.assertRaises(OSError):
+                self.cli.call("GET", "/cards", None, None)
+        self.assertEqual(uo.call_count, 1)
+
+    def test_explicit_api_http_error_does_not_fall_back(self):
+        self.cli.API = "http://board-api.example:9999"
+        err = self.cli.urllib.error.HTTPError(
+            self.cli.API, 400, "bad request", {}, None)
+        with mock.patch.object(self.cli.urllib.request, "urlopen",
+                               side_effect=err) as uo:
+            with self.assertRaises(self.cli.urllib.error.HTTPError):
                 self.cli.call("GET", "/cards", None, None)
         self.assertEqual(uo.call_count, 1)
 

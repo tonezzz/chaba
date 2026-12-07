@@ -8711,10 +8711,54 @@ def _drain_watchdog_alerts() -> None:
         sys.stderr.write(f"board-api watchdog alert drain failed: {e}\n")
 
 
-if __name__ == "__main__":
-    if "--selftest" in sys.argv:
+USAGE = """\
+board-api.py — unified kanban mutation door: card
+actions/respond/comment -> card YAML + render; /lesson /job -> WP
+lesson/nest_job CPTs; /report -> ada-cms-pages; /inbox -> focus-inbox.
+Binds 127.0.0.1:{port} (BOARD_API_PORT overrides).
+
+Usage:
+  board-api.py                 serve the API (foreground)
+  board-api.py --selftest      run the smoke test and exit
+  board-api.py -h | --help     print this and exit 0
+  board-api.py --version       print the version and exit 0
+
+Any other argument exits nonzero WITHOUT binding — a stray flag must
+never spawn a shadow listener on the board port (OPS-2054: a
+`board-api.py --help` once fell through to serve_forever and bound
+:8787 serving a stale checkout's cards).
+"""
+
+VERSION = "2026-12-07"
+
+
+def main() -> int:
+    """argv handling + serve. The bind runs BEFORE any side effect
+    (sentinel write, watchdog threads, alert drain) so a refused or
+    flag-only invocation stays completely inert."""
+    argv = sys.argv[1:]
+    if "--selftest" in argv:
         _selftest()
-        sys.exit(0)
+        return 0
+    if "-h" in argv or "--help" in argv:
+        sys.stdout.write(USAGE.format(port=PORT))
+        return 0
+    if "-V" in argv or "--version" in argv:
+        sys.stdout.write(f"board-api {VERSION}\n")
+        return 0
+    if argv:
+        sys.stderr.write(
+            "board-api: refusing to start — unknown argument(s): "
+            f"{' '.join(argv)}\n\n{USAGE.format(port=PORT)}")
+        return 2
+    try:
+        srv = BoardAPIHTTPServer(("127.0.0.1", PORT), H)
+    except OSError as e:
+        sys.stderr.write(
+            f"board-api: cannot bind 127.0.0.1:{PORT}: {e} — the port "
+            "is already owned by another listener; refusing to start a "
+            "shadow board-api. Stop it or set BOARD_API_PORT.\n")
+        return 1
     CARD_DIR.mkdir(parents=True, exist_ok=True)
     # Declare which checkout /tmp/board-api.lock protects — git-safe-pull
     # on a different checkout reads this and skips the shared lock rather
@@ -8728,4 +8772,9 @@ if __name__ == "__main__":
     # post any accept-loop watchdog alerts the previous (wedged) process
     # could not deliver itself — one comms entry per wedge
     _drain_watchdog_alerts()
-    BoardAPIHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+    srv.serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

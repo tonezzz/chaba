@@ -19,11 +19,15 @@ Usage:
 
 Transport: BOARD_API env (default http://127.0.0.1:8787) or --ssh HOST
 which pipes the same HTTP call through `ssh HOST curl` (board-api binds
-localhost on idc03). When the implicit loopback default refuses a
-connection, the call falls back once to the tailnet endpoint
-https://idc03.taila0626a.ts.net:10000 — board-api only listens on
-idc03 loopback, so bare board-cli fails on every other host. An
-explicit BOARD_API/--api is used as-is with no fallback.
+localhost on idc03). The implicit loopback default is only a hint —
+board-api only listens on idc03 loopback, so bare board-cli fails on
+every other host, and a stale shadow on :8787 (a stray board-api.py
+spawn serving an old checkout) answers with real HTTP errors that are
+indistinguishable from genuine 4xx at the client. ANY failure against
+the loopback default — connect error or HTTPError — retries once
+against the tailnet endpoint https://idc03.taila0626a.ts.net:10000,
+the canonical door, before raising. A non-loopback BOARD_API/--api is
+used as-is with no fallback.
 """
 from __future__ import annotations
 
@@ -74,8 +78,15 @@ def call(method: str, path: str, payload: dict | None,
         return json.loads(r.stdout or "{}")
     try:
         return _http(method, path, body, API)
-    except urllib.error.HTTPError:
-        raise
+    except urllib.error.HTTPError as exc:
+        if API != LOOPBACK_API:
+            raise
+        # A stale loopback shadow returns a real HTTPError that is
+        # indistinguishable from a genuine 4xx — retry once on the
+        # canonical tailnet door before surfacing it (OPS-2054).
+        print(f"board-cli: {method} {path} -> HTTP {exc.code} via "
+              f"loopback; retrying tailnet", file=sys.stderr)
+        return _http(method, path, body, TAILNET_API)
     except Exception:
         if API != LOOPBACK_API:
             raise
