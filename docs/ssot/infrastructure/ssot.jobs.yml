@@ -1404,7 +1404,7 @@ jobs:
   persistent: true
   timeout: 30m
   condition_path: '!/home/tony/.config/Devin/code.lock'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/devin-cleanup.py
+  exec: /home/tony/.local/bin/devin-cleanup.sh
   note: 'Added 2026-12-06 (OPS-2013 part C) — dell parity with tony_omen.
     devin-cleanup.sh already installed on dell (prunes ALL sessions >7d +
     vacuum, gated on the desktop code.lock). 03:30 sits between
@@ -1543,7 +1543,7 @@ jobs:
   dispatch: systemd   # dispatcher->systemd 2026-10-29 (OPS-0790)
   every: 5m
   timeout: 60s
-  exec: '%h/CascadeProjects/chaba/scripts/health-snapshot.sh'
+  exec: '%h/.local/bin/health-snapshot.sh'
   note: monitors this host — must stay on tony_dell
 - id: network-scan-tony
   name: Tony LAN Network Scan
@@ -2317,18 +2317,12 @@ jobs:
   dispatch: systemd
   every: 15min
   persistent: true
-  timeout: 20m
   nice: 10
   cwd: '%h/CascadeProjects/chaba-tony-dell'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/board/merge-sweep.py
   note: 'codified 2026-12-05 (timer-catalog-audit batch-1) — live had
     OnBootSec=2min + AccuracySec=1min; rendered gives OnBootSec=1min
-    and default accuracy is already 1min, so no semantic loss.
-    timeout 20m added 2026-12-07 (re-applied — first landing was
-    clobbered by a jobs-union merge: same-key divergence takes theirs,
-    and a stale branch entry won). Undeclared meant the 5min renderer
-    default; ~15 cards x ssh probes across 7-8 hosts timed out ~half
-    of all runs.'
+    and default accuracy is already 1min, so no semantic loss.'
 - id: verify-closeout
   name: 'Verify-closeout runner (structured verify contract: post-merge checks -> board-api /verify-close)'
   host: idc03
@@ -2509,8 +2503,8 @@ jobs:
   on_calendar: 'Sun *-*-* 10:00:00 Asia/Bangkok'
   persistent: true
   timeout: 90m
-  exec: '%h/CascadeProjects/chaba/scripts/mddb/mddb-backup-offload.sh'
-  condition_path: '%h/CascadeProjects/chaba/scripts/mddb/mddb-backup-offload.sh'
+  exec: '%h/.local/bin/mddb-backup-offload.sh'
+  condition_path: '%h/.local/bin/mddb-backup-offload.sh'
   note: 'MEM-1870 layer 3 (2026-12-06) — wires the declared-but-unwired
     mddb-backup-offload.sh (script header said pending Tony''s go;
     Tony approved via MEM-1870 "process it here"). Weekly after the
@@ -2603,7 +2597,7 @@ jobs:
   on_calendar: '*-*-* 04:45:00'
   persistent: true
   timeout: 30m
-  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
+  exec: '%h/.local/bin/fleet-restic-backup.sh'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
     — staggered per host to avoid hammering the dell sdb target;
     live had TimeoutStartSec=infinity, capped at 30m.'
@@ -2614,7 +2608,7 @@ jobs:
   on_calendar: '*-*-* 04:30:00'
   persistent: true
   timeout: 30m
-  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
+  exec: '%h/.local/bin/fleet-restic-backup.sh'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
     — staggered per host to avoid hammering the dell sdb target;
     live had TimeoutStartSec=infinity, capped at 30m.'
@@ -2625,7 +2619,7 @@ jobs:
   on_calendar: '*-*-* 05:00:00'
   persistent: true
   timeout: 30m
-  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
+  exec: '%h/.local/bin/fleet-restic-backup.sh'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
     — staggered per host to avoid hammering the dell sdb target;
     live had TimeoutStartSec=infinity, capped at 30m.'
@@ -2636,7 +2630,7 @@ jobs:
   on_calendar: '*-*-* 05:30:00'
   persistent: true
   timeout: 30m
-  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
+  exec: '%h/.local/bin/fleet-restic-backup.sh'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
     — staggered per host to avoid hammering the dell sdb target;
     live had TimeoutStartSec=infinity, capped at 30m.'
@@ -2646,7 +2640,7 @@ jobs:
   dispatch: systemd
   every: 10min
   timeout: 2m
-  exec: '%h/CascadeProjects/chaba/scripts/ops/staleness-sentinel.sh'
+  exec: '%h/.local/bin/staleness-sentinel.sh'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
     live had OnBootSec=2min + redundant Unit= line; rendered gives
     OnBootSec=1min.'
@@ -2665,7 +2659,7 @@ jobs:
   dispatch: systemd
   on_calendar: '*:0/5'
   persistent: true
-  exec: '%h/CascadeProjects/chaba/scripts/devin/devin-dispatch-watch.sh'
+  exec: '%h/.local/bin/devin-dispatch-watch'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared).'
 - id: devin-dispatch-watch
   name: Poll devin-dispatch task registry for finished sessions
@@ -2676,7 +2670,7 @@ jobs:
   env:
     HA_URL: 'https://tony-omen.taila0626a.ts.net:8123'
     EVENT_SSH: 'tony-dell-lan'
-  exec: '%h/CascadeProjects/chaba/scripts/devin/devin-dispatch-watch.sh'
+  exec: '%h/.local/bin/devin-dispatch-watch'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
     mn01 variant carries HA_URL + EVENT_SSH env overrides.'
 - id: ada-embed-bench
@@ -3681,22 +3675,33 @@ jobs:
     artifact Ada''s report verb reads — docs/kb/ada-report-verb-contract.md).
     Declare only — install with render-jobs.py --host idc03 --install.'
 - id: mcp-fleet-report
-  name: Fleet MCP inventory observation + L2 rollup
+  name: Fleet MCP inventory observation + live probe + L2 rollup
   host: idc03
   dispatch: systemd
   every: 24h
+  timeout: 45m
   exec:
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mcp-inventory.py --all
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mcp-inventory.py --consolidate --publish
-  note: 'Card KNB-0019. Deterministic — no LLM. Writes append-only L0 artifacts
-    plus per-host metas under reports/mcp-inventory/, renders the L2
-    reports/mcp-fleet/MCP-FLEET-REPORT.{md,wiki}, then upserts one stable
-    Reports:Fleet-MCP-Inventory page via board-api /publish with
-    sinks=[wiki-reports,board]. Durable lessons are filed once via POST /lesson
-    to Education:. Infrastructure: writes go through the board-api
-    /wiki/page door (prefix allowlisted 2026-11-20, card
-    wiki-page-door-infrastructure-namespace). Declare only — install
-    the unit with render-jobs.py --host idc03 --install after review.'
+  note: 'Card KNB-0019 + nesttools-mcp-health-verdict (2026-12-07). Deterministic
+    — no LLM. Writes append-only L0 artifacts plus per-host metas under
+    reports/mcp-inventory/, runs the live-call probe
+    (verify-all-mcp-servers.py --json on each reachable host''s devin
+    mcp_config.json surface, locally or over SSH in the exec checkout;
+    --no-probe skips it for drift-only runs) and lands live-probe-*
+    findings, renders the L2 reports/mcp-fleet/MCP-FLEET-REPORT.{md,wiki},
+    then upserts one stable Reports:Fleet-MCP-Inventory page via
+    board-api /publish with sinks=[wiki-reports,board]. Durable lessons
+    are filed once via POST /lesson to Education:. Infrastructure:
+    writes go through the board-api /wiki/page door (prefix allowlisted
+    2026-11-20, card wiki-page-door-infrastructure-namespace). This job
+    is THE scheduled MCP-health verdict — declared-vs-configured drift,
+    host reachability AND live-call success (ssot.mcp.yml
+    fleet_observation.verdict_ownership); the ansible audit-mcp-verify
+    playbook is manual-only since 2026-12-07. timeout raised to 45m for
+    the live probes (per-host cap 240s, MCP_INVENTORY_PROBE_TIMEOUT).
+    Declare only — install the unit with render-jobs.py --host idc03
+    --install after review.'
 - id: nesttools-parity-scorecard
   name: NestTools parity scorecard — coverage/parity/utilization + wiki publish
   host: idc03
@@ -3740,9 +3745,7 @@ jobs:
   persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba/ansible'
-  exec:
-  - /usr/bin/ansible-playbook playbooks/nesttools-audit.yml
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/audit-delta.py
+  exec: /usr/bin/ansible-playbook playbooks/nesttools-audit.yml
   note: 'Card nesttools-efficiency-audit (AUD-1944) — weekly cadence for the
     per-host NestTools gather playbook (agent config surfaces, lane surface
     facts, utilization signals, backend reachability). Read-only; artifacts
@@ -3753,18 +3756,9 @@ jobs:
     duplicate them. tony_dell is the canonical ansible controller
     (ansible-playbook on PATH, converge timer). kk-mac reports unreachable
     by design (ssh disabled, member device). First manual run
-    2026-12-06T112310Z from tony-macbook: 8 probed, 0 errors. Second exec
-    line is the delta consumer (card nesttools-audit-findings-consumer,
-    AUD-2009): audit-delta.py diffs the two newest <ts>/ runs and posts ONE
-    deduped board-api /inbox note (signature state ~/var/chaba/
-    nesttools-audit-delta.json, parity-delta pattern) on meaningful
-    transitions — host newly dark, backend route_ok flip / fleet-wide
-    backend outage, agent config surface appeared/lost, utilization
-    source stale>7d or gone. severity=critical (hosts_dark,
-    backend_fleet_down) auto-files a backlog card via /card. First run
-    posts a one-time baseline note of current-state findings. Declare
-    only — install with render-jobs.py --host tony_dell --install after
-    review; verify first scheduled run lands.'
+    2026-12-06T112310Z from tony-macbook: 8 probed, 0 errors. Declare only —
+    install with render-jobs.py --host tony_dell --install after review;
+    verify first scheduled run lands.'
 - id: chaba-pytest-suite
   name: chaba full pytest suite (nightly)
   host: tony_omen
@@ -4440,7 +4434,7 @@ jobs:
   dispatch: systemd
   on_calendar: '*:0/10'
   persistent: true
-  exec: '%h/CascadeProjects/chaba/scripts/devin/devin-desktop-watchdog.sh'
+  exec: '%h/.local/bin/devin-desktop-watchdog.sh'
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Devin desktop watchdog every 10
     min.
@@ -4450,7 +4444,7 @@ jobs:
   dispatch: systemd
   on_calendar: '*:0/10'
   persistent: true
-  exec: '%h/CascadeProjects/chaba/scripts/devin/devin-desktop-watchdog.sh'
+  exec: '%h/.local/bin/devin-desktop-watchdog.sh'
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Devin desktop watchdog every 10
     min.
@@ -4460,7 +4454,7 @@ jobs:
   dispatch: systemd
   on_calendar: '*:0/10'
   persistent: true
-  exec: '%h/CascadeProjects/chaba/scripts/devin/devin-desktop-watchdog.sh'
+  exec: '%h/.local/bin/devin-desktop-watchdog.sh'
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Devin desktop watchdog every 10
     min. macbook offline at verify time — spec mirrors fleet siblings.
@@ -4470,7 +4464,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 5m
+  timeout: 15m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4482,7 +4476,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 5m
+  timeout: 15m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4494,7 +4488,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 5m
+  timeout: 15m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4506,7 +4500,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 5m
+  timeout: 15m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4518,7 +4512,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 5m
+  timeout: 15m
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4632,7 +4626,7 @@ jobs:
   dispatch: systemd
   on_calendar: hourly
   persistent: true
-  timeout: 5m
+  timeout: 15m
   cwd: '%h/CascadeProjects/chaba-tony-dell'
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/git-safe-pull.sh
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
@@ -4863,7 +4857,7 @@ jobs:
   host: idc03
   dispatch: systemd
   every: 5min
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/line-chat-timeline.py
+  exec: '%h/.local/bin/line-chat-timeline.py'
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. LINE chat timeline sync every 5
     min; no Persistent in hand unit — kept off.
@@ -4923,7 +4917,7 @@ jobs:
   host: idc03
   dispatch: systemd
   every: '60'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/rika-wx-alert.py
+  exec: '%h/.local/bin/rika-wx-alert.py'
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. RK600 weather alert poll every 60s;
     hand OnBootSec=90s vs rendered 1min — accepted drift.
@@ -4990,12 +4984,16 @@ jobs:
   exec: /usr/bin/env bash %h/CascadeProjects/chaba/scripts/ops/ansible-audit-board.sh
   note: 'CANONICAL fleet audit lane (2026-12-04 lane dedup). Wrapper
     scripts/ops/ansible-audit-board.sh runs two repo-vs-repo/artifact
-    drift gates then the nine read-only
+    drift gates then the eight read-only
     board-notified playbooks — audit-stale-checkouts, audit-runner-tools,
     audit-fleet-services, disk-headroom, verify-host-software,
-    audit-log-shipper, audit-mcp-verify, audit-worktrees, memory-verify — each
+    audit-log-shipper, audit-worktrees, memory-verify — each
     independently (rc=4 unreachable tolerated per play; unit fails only
-    if any playbook errors). Phase-0 = scripts/ansible/ssot-inventory-parity.py
+    if any playbook errors). audit-mcp-verify was removed 2026-12-07
+    (card nesttools-mcp-health-verdict): its verify-all-mcp-servers.py
+    probe now runs inside job mcp-fleet-report so
+    Reports:Fleet-MCP-Inventory is the single scheduled MCP-health
+    verdict; the playbook remains manual-only. Phase-0 = scripts/ansible/ssot-inventory-parity.py
     (inventory<->SSOT, card ansible-ssot-parity-loader-gates);
     phase-1 = scripts/ops/jobs-render-drift.py (ssot.jobs.yml ->
     committed generated units/catalogs + installed unit bytes per host,
@@ -5466,7 +5464,7 @@ jobs:
   persistent: true
   timeout: infinity
   condition_path: '!/home/tony/.config/Devin/code.lock'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/devin-cleanup.py
+  exec: /home/tony/.local/bin/devin-cleanup.sh
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
 - id: focus-dispatcher
   name: Focus dispatcher for chaba (every 30min)
@@ -5673,7 +5671,7 @@ jobs:
   dispatch: systemd
   every: 5m
   timeout: infinity
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/host/tony-dell/chaba-dell-health-agent.py
+  exec: /home/tony/.local/bin/chaba-dell-health-agent.py
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
     OnBootSec=1min + OnUnitActiveSec=5min, no Persistent — rendered
     every:5m is byte-equivalent.'
@@ -5743,7 +5741,7 @@ jobs:
   on_calendar: '*-*-* *:23/15:00'
   persistent: true
   timeout: infinity
-  exec: '%h/CascadeProjects/chaba/scripts/host/tony-dell/cms-h3-publish.sh'
+  exec: /home/tony/.local/bin/cms-h3-publish.sh
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
 - id: devin-dispatch-prune
   name: Weekly prune of merged dispatch/* branches + worktrees (Sun 05:30)
@@ -5752,7 +5750,7 @@ jobs:
   on_calendar: 'Sun *-*-* 05:30:00'
   persistent: true
   timeout: infinity
-  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/devin/devin-dispatch-prune.sh
+  exec: '%h/.local/bin/devin-dispatch-prune'
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
     RandomizedDelaySec=30min has no renderer equivalent — codified
     without it (fires at exactly 05:30 + Persistent catch-up).'
@@ -5784,7 +5782,7 @@ jobs:
   dispatch: systemd
   every: 5m
   timeout: 1m
-  exec: '%h/CascadeProjects/chaba/scripts/tony-dell-mcp-health.sh'
+  exec: /home/tony/.local/bin/tony-dell-mcp-health.sh
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
     OnBootSec=3min collapses to rendered 1min; live Unit= line was
     redundant (same-name default) — dropped; no Persistent live.'
@@ -5794,7 +5792,7 @@ jobs:
   dispatch: systemd
   every: 2m
   timeout: 1m
-  exec: '%h/CascadeProjects/chaba/scripts/tony-dell-monitor.sh'
+  exec: /home/tony/.local/bin/tony-dell-monitor.sh
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Live
     OnBootSec=2min collapses to rendered 1min; redundant Unit= line
     dropped; no Persistent live.'

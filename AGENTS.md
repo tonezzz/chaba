@@ -169,6 +169,17 @@ When Tony asks "what's our standard procedure for X" — answer **from the syste
    `docs/kb/ansible-fleet-change-procedure.md`: locate playbook → confirm target →
    diagnose → `--check --diff` → approval → backup → converge → verify → file evidence.
 
+## MCP health verdicts (added 2026-12-07 — card nesttools-mcp-health-verdict)
+
+"Is MCP healthy" is several different questions; each has ONE owner — full map at `docs/ssot/infrastructure/ssot.mcp.yml` `fleet_observation.verdict_ownership`:
+
+- **Fleet verdict (scheduled, canonical):** `Reports:Fleet-MCP-Inventory` — job `mcp-fleet-report` on idc03 (`scripts/mcp-inventory.py --all` + `--consolidate --publish`, daily). Covers declared-vs-configured drift, host reachability, AND live-call success (`verify-all-mcp-servers.py --json` per host → `live-probe-*` findings).
+- **Interactive service health:** `mcp-health` MCP server — on-demand `ssot.health.*` endpoint checks, not a scheduled verdict.
+- **Ad-hoc live probe:** `ansible/playbooks/audit-mcp-verify.yml` — manual only since 2026-12-07 (removed from `ansible-audit-board`); also the tool for hosts outside the declared fleet (tony-macbook, kk-mac, con01).
+- **Unit/job health:** `timer-alert-*` cards via timer-sentinel — a different signal, not MCP health.
+
+Precedence: for fleet MCP health, mcp-fleet wins — no two scheduled jobs publish contradictory "MCP is down" signals.
+
 ## Devin workflow & error-handling standard (added 2026-11-19 — DEV-0253)
 
 Codified from the live lane machinery (kanban-dispatch, runner-agent,

@@ -535,7 +535,7 @@ nodes:
     children: []
   - id: mcp-fleet
     layer: L2-domain
-    purpose: Cross-host MCP inventory drift — configured vs declared, with unreachable hosts kept visible; plus per-agent-lane tool coverage (ssot.tools.yml rows vs live lane surfaces, meta.extra.lanes, card nesttools-lane-coverage-metric)
+    purpose: 'THE scheduled MCP-health verdict (card nesttools-mcp-health-verdict) — cross-host MCP inventory drift (configured vs declared, unreachable hosts kept visible), per-agent-lane tool coverage (ssot.tools.yml rows vs live lane surfaces, meta.extra.lanes), AND per-host live-call probe results (verify-all-mcp-servers.py --json run by the producer -> live_probe data + live-probe-* findings, meta.extra.live_probe). Question->tool ownership map lives at ssot.mcp.yml fleet_observation.verdict_ownership'
     generator: python3 scripts/mcp-inventory.py --consolidate
     cadence: 24h
     output: reports/mcp-fleet

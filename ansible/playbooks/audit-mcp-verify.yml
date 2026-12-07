@@ -6,6 +6,19 @@
 # the Ansible/fleet counterpart to .github/workflows/mcp-verify.yml, which
 # cannot reach tailnet MCP endpoints from GitHub-hosted runners.
 #
+# SCHEDULED STATUS (2026-12-07, card nesttools-mcp-health-verdict):
+# REMOVED from scripts/ops/ansible-audit-board.sh — the daily fleet
+# MCP-health verdict (declared-vs-configured drift + host reachability +
+# this same live-call probe) is now owned end-to-end by job
+# mcp-fleet-report: scripts/mcp-inventory.py calls
+# verify-all-mcp-servers.py per host and lands live-probe-* findings in
+# Reports:Fleet-MCP-Inventory. See ssot.mcp.yml
+# fleet_observation.verdict_ownership for the question->tool map.
+# This playbook remains for MANUAL / ad-hoc fleet probes and the
+# canonical HA endpoint check (second play); run it directly, and only
+# pass -e board_notify=true deliberately — the scheduled lane no longer
+# files ansible-mcp-verify-alert.
+#
 # The verify script exits 0 when no MCP config is present (reported as
 # skipped) or when all configured servers respond; exits 1 on failures.
 #
