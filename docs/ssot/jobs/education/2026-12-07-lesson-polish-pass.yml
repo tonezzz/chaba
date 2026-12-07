@@ -1,0 +1,119 @@
+title: lesson-polish pass 2026-12-07 — 6 rows / 5 slugs cleared; all R3:no-pointer; Ansible-baseline slug dup found + repaired (canonical upgraded to wikitable body, stray -> #REDIRECT)
+subtitle: "standing lesson-polish-run dispatch (attempt 2 — attempt 1 died on a YAML syntax error in its trail file, lesson writes themselves had landed); additive SSOT/KB pointers before the first ไทย tail; zero R1 flags this run"
+icon: education
+version: 1
+
+card: lesson-polish-run
+date: 2026-12-07
+dispatch: 20261207-074314-recurring-lesson-polish-pass-q
+attempt: 2 (attempt 1 same-day mn01 run cleared its 2 R3 flags but the trail-file YAML failed ssot-validate -> zero-commit finish)
+
+summary: |
+  Re-audited via POST /lesson {op:list, content:1} (264 lessons after
+  dedupe, wiki-primary store) and applied scripts/lessons-audit.py
+  audit_one — 6 polish-flagged ROWS across 5 unique slugs, ALL
+  R3:no-pointer. No R1 (overdue/no-next-review/level-invalid), no R4,
+  no level-invalid. Signature 1e1465b6cfcd6a77 — same flag set the
+  07:40 scheduled audit posted to this card.
+
+  DUP FOUND: slug lesson-e05e9a107305 "Host standard utilities
+  baseline (Ansible)" is minted by TWO Education: pages —
+  canonical Education:Host Standard Utilities Baseline (Ansible)
+  (door-managed, flattened-table body, Thai-free) and stray
+  Education:Host-standard-utilities-baseline-ansible (proper
+  wikitable wikitext + a leftover duplicated {{แม่แบบ:Education}}
+  call embedded in the body — its only "Thai" chars are แม่แบบ inside
+  that stray template). Same hazard class as kk-cms (12-04) and the
+  dated-title pair (12-05), caught by the slug-uniqueness check.
+
+  Repair order: (1) /lesson re-file wrote the stray page's CLEANED
+  wikitext body (stray template call stripped, verified byte-identical
+  through pub.html_to_wikitext round-trip) + pointer onto the
+  canonical page — a content upgrade, real {| class="wikitable"}
+  markup survives where the flattened body had lost it; (2)
+  /wiki/page rewrote the stray title to #REDIRECT -> canonical, so it
+  drops out of op:list; (3) verify shows exactly 1 row, 0 corpus dups,
+  0 non-canonical titles.
+
+  The other 4 flagged lessons got additive "SSOT/KB pointer:" lines
+  inside the EN body BEFORE the first ---- / === ไทย === tail
+  (merge-sweep lesson is Thai-free -> pointer appended at end; both
+  Thai-free lessons omitted no_th so the door's free translation lane
+  could append ไทย — lane did not fire this run, same silent degrade
+  as 12-05; no_th correctly NOT minted on either).
+
+per_lesson_actions:
+  - |
+    lesson-24fc5aef9410 Gold-Technical-Indicators-Field-Guide
+    (nr=2026-12-13 kept, no_th): pointer to ssot.jobs.yml job
+    gold-thb-usd-lab + docs/ssot/jobs/experiments/
+    2026-08-26-gold-thb-usd-causality.yml + ssot.apps.trade.yml,
+    inserted before the ไทย tail.
+  - |
+    lesson-a9832f331308 Gold-Lab-THB-Causality-How-To-Read
+    (nr=2026-12-13 kept, no_th): same lab pointer set, before ไทย.
+  - |
+    lesson-9d62a8a70731 merge-sweep-premature-close-gated-cards
+    (nr=2026-12-13 kept, no_th OMITTED): pointer to ssot.jobs.yml job
+    merge-sweep + AGENTS.md sweep duty + host-migration-tony-dell.md
+    consumer-reference audit + card merge-sweep-zero-commit-gate-v2,
+    appended at end (no ไทย section exists).
+  - |
+    lesson-e05e9a107305 Host standard utilities baseline (Ansible)
+    (nr=2026-12-13 kept, no_th OMITTED): canonical page re-filed with
+    stray page's cleaned wikitable body + pointer to
+    docs/kb/host-hygiene-rules.md + new-host-onboarding.md +
+    ssot.jobs.yml + ansible/ tree; stray kebab page -> #REDIRECT.
+  - |
+    lesson-f0907411b25a Fleet-Timer-Quadlet-Cataloging-2026-12-06
+    (nr=2026-12-13 kept, no_th): 16K cumulative log with TWO ไทย
+    tails — pointer inserted before the FIRST ---- / === ไทย === so it
+    stays inside EN body; cites ssot.jobs.yml census-audit jobs +
+    scripts/ops/*-audit.py names + host-hygiene-rules.md.
+
+verification: |
+  Fresh op:list content=1 after all writes + redirect: 264 rows, 264
+  unique slugs (0 dups), 0 non-canonical titles corpus-wide
+  (wiki_title == lesson_wiki_title(topic) for every row), 0
+  R1/R3/R4 polish flags (sig=''), 75 flagged rows = R5 consider-thai
+  x72 + R2 thin x5 (both out of scope). All 5 re-filed lessons
+  verified single-row on canonical titles with nr=2026-12-13 and
+  no_th=False (no wrongful exemption). Report:
+  docs/reports/lesson-audit/lesson-polish-after-2026-12-07.json.
+  Staged runner: .dispatch-scratch/lesson-polish-20261207.py
+  (--plan/--run/--redirect/--verify).
+
+lessons_for_future_passes: |
+  - Slug dups can hide in plain sight: op:list returns BOTH pages as
+    rows with the same lesson-<md5> slug — the 12-07 audit counted 6
+    rows for 5 lessons. Always Counter() slugs on the fresh fetch;
+    a same-slug pair means two Education: titles mint the same topic.
+  - The stray-template defect: a page whose body still contains a
+    literal {{แม่แบบ:Education ...}} call means the page has the
+    template TWICE — the reader strips only the first match. Detect
+    via content.startswith("{{") and clean with split("}}",1)[1]
+    before re-filing; the re-file then lands the sink-canonical
+    single-template form.
+  - 'Thai' detection fooled by template residue: แม่แบบ inside a stray
+    template call trips the R5 Thai regex — check WHERE the Thai chars
+    are before trusting has_thai on a suspected dup.
+  - _gemini_thai (door's free Thai lane) did not append === ไทย === to
+    either Thai-free re-file again (2nd consecutive run) — silent
+    degrade by design; R5 stays out of scope but the lane looks down.
+  - Trail-file YAML: this pass's attempt-1 twin died when
+    docs/ssot/jobs/education/2026-12-06-lesson-polish-pass.yml failed
+    ssot-validate YAML syntax -> zero-commit finish -> merge-sweep
+    counted a failed dispatch. Write trail files, run the validator,
+    THEN commit — never let the trail file be the only uncommitted
+    artifact.
+
+followups: |
+  - Corpus clean: 0/264 dup slugs, 0 non-canonical titles. The dup
+    class is now: dated-title drift (drained 12-05), case-only drift
+    (drained 12-05), same-topic alternate-title pages (this one).
+    A periodic slug+title uniqueness count in the audit report would
+    catch regrowth — same candidate addition noted 12-05.
+  - Thai-free non-exempt lessons keep accruing R5 flags (72 now);
+    deletion/junk is human-gated and Thai exemptions are curated —
+    both correctly out of scope, but the consider-thai count grows
+    ~linearly with corpus size.
