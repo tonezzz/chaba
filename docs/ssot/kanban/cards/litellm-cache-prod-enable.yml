@@ -1,7 +1,7 @@
 id: litellm-cache-prod-enable
 title: Enable LiteLLM response cache on classify+summary aliases (staged)
 column: backlog
-updated: 2026-12-07 14:07
+updated: 2026-12-07 14:13
 brief: 'SYS-2058 proved the cache works: cache-pilot alias live on idc02 litellm, replay hit = 0.001s vs 14-59s
   misses, gate forces caching:false on non-pilot models, TTL 300s local. ssot.llm-gateway.yml response_cache section
   has the staged enable order: classify + summary FIRST (idempotent batch lanes), then evaluate chat-local; NEVER
@@ -74,6 +74,11 @@ comms:
 - at: 2026-12-07 14:07
   from: chaba
   text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-07 14:13
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 action:
   type: dispatch
   status: queued
