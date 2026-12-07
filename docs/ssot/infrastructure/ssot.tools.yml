@@ -117,6 +117,41 @@ inventory:
     ada-control bridge (injected by OpenChamber — suppressed finding mcp-tony-dell/mcp-idc02-undeclared-configured),
     tony-macbook exposes only mcp-debug-readonly via the mcp-allowlist.py wrapper. These are host-local client configs,
     not new tools; the underlying capabilities are already rows (mcp.debug, mcp.ada_control).
+  lane_audit:
+    date: 2026-12-07
+    card: devnest-dispatch-tools-lane-necessity
+    source_report: Reports:NestTools-Efficiency (wiki, 2026-12-06) — flagged
+      voice dispatch decls as duplicating runner-native dispatch
+    scope: dev.*/devnest.* rows (12)
+    verdicts:
+      keep-on-voice:
+      - dev.opencode
+      - dev.opencode_dispatch
+      - dev.dispatch
+      - dev.read
+      - devnest.status
+      - devnest.news
+      - devnest.news_review
+      - devnest.news_diagnose
+      runner-lanes-only:
+      - dev.context_pack
+      - dev.start_check
+      - dev.dispatch_check
+      - dev.debug_opencode
+      drop: []
+    rationale: >-
+      No logic duplication found: every voice dispatch path is a thin adapter
+      onto the same board-api doors runners use (devin_dispatch.py -> POST
+      /card action=dispatch; ada_opencode_dispatch.py -> POST /card with an
+      approval receipt). The decls are the only human-facing (voice)
+      initiation surface — runners execute but cannot replace them.
+      Utilization confirms live use: idc03 call-logs show devin in 130
+      session files, devin_read 81, ada_opencode 93, ada_opencode_dispatch 7,
+      nest_status 2, devnest_news 0. No agents/surfaces map changes were
+      required; per-row notes carry the verdicts. devnest.news* stays
+      voice-only by design (dictated content; runners consume, not author).
+      Re-check devnest.news*/nest_status at the next utilization census
+      (OPS-1925) — sustained zero-call decls are prune candidates, not drops.
 tools:
 - name: media.gs_capture_eval
   kind: tool
@@ -508,6 +543,11 @@ tools:
     ada-voice: devnest_news
     ada-dev: devnest_news
   source: ada-voice:backend/tools.d/devnest_news.py
+  notes: lane-audit 2026-12-07 (card devnest-dispatch-tools-lane-necessity) —
+    keep-on-voice — dictation-native authoring; runners consume news, they
+    do not produce it, so no ocb/devin surface by design. Zero calls in
+    sampled idc03 call-logs — recheck at next utilization census (OPS-1925),
+    prune candidate not a drop today.
 - name: devnest.news_review
   kind: tool
   sig: wiki_title
@@ -524,6 +564,9 @@ tools:
     ada-voice: devnest_news_review
     ada-dev: devnest_news_review
   source: ada-voice:backend/tools.d/devnest_news_review.py
+  notes: lane-audit 2026-12-07 (card devnest-dispatch-tools-lane-necessity) —
+    keep-on-voice — review-queue read for the voice news-curation loop;
+    same voice-only rationale as devnest.news.
 - name: devnest.news_diagnose
   kind: tool
   sig: private_wiki_title,public_wiki_title,review_revid,card_ref
@@ -540,6 +583,9 @@ tools:
     ada-voice: devnest_news_diagnose
     ada-dev: devnest_news_diagnose
   source: ada-voice:backend/tools.d/devnest_news_diagnose.py
+  notes: lane-audit 2026-12-07 (card devnest-dispatch-tools-lane-necessity) —
+    keep-on-voice — diagnosis read for flagged/rejected news items; same
+    voice-only rationale as devnest.news.
 - name: wiki.extensions
   kind: tool
   sig: action,name
@@ -620,6 +666,11 @@ tools:
     ada-voice: ada_opencode
     ada-dev: ada_opencode
   source: ada-voice:backend/tools.d/ada_opencode.py
+  notes: lane-audit 2026-12-07 (card devnest-dispatch-tools-lane-necessity) —
+    keep-on-voice — voice preflight/status/receipts is the only
+    human-facing door into the opencode dispatch lane; live use in idc03
+    call-logs (93 session files). Runners execute; they cannot replace a
+    voice decl.
 - name: dev.opencode_dispatch
   kind: tool
   sig: card_reference,task,repo,model,llm_key_alias,profile,target_host,artifact,max_usd,max_turns,max_tokens,max_wall_time_s,max_retries,approval_receipt,approval_issued_at,approval_expires_at
@@ -636,6 +687,10 @@ tools:
     ada-voice: ada_opencode_dispatch
     ada-dev: ada_opencode_dispatch
   source: ada-voice:backend/tools.d/ada_opencode_dispatch.py
+  notes: lane-audit 2026-12-07 (card devnest-dispatch-tools-lane-necessity) —
+    keep-on-voice — confirmed approval-receipt queue posting to board-api
+    /card (the same door runners use); thin adapter, no duplicated logic;
+    occasional live use (7 call-log files).
 - name: ops.sweep
   kind: tool
   policy: confirmed
@@ -664,6 +719,10 @@ tools:
     ada-voice: nest_status
     ada-dev: nest_status
   source: ada-voice:backend/tools.d/nest_status.py
+  notes: lane-audit 2026-12-07 (card devnest-dispatch-tools-lane-necessity) —
+    keep-on-voice — read-only queue snapshot, secondary_allowed, near-zero
+    cost; rare calls (2 call-log files) acceptable, census prune candidate
+    only if still zero.
 - name: agent.capabilities
   kind: tool
   sig: topic
@@ -1383,7 +1442,11 @@ tools:
     ada-voice: devin
     ada-dev: devin
   source: ada-voice:backend/realtime_provider.py
-  notes: DEVIN_CONFIRMED_TOOLS; action=dispatch|followup|answer
+  notes: DEVIN_CONFIRMED_TOOLS; action=dispatch|followup|answer; lane-audit
+    2026-12-07 (card devnest-dispatch-tools-lane-necessity) — keep-on-voice —
+    Tony's voice dispatch UX; devin_dispatch.py posts board-api /card
+    action=dispatch (unified door, not a second implementation); heaviest
+    use in the family (130 idc03 call-log files).
 - name: dev.read
   kind: tool
   sig: action,task_id,status,limit,publish,request,title,confirmed,confirm_token
@@ -1399,7 +1462,9 @@ tools:
     ada-voice: devin_read
     ada-dev: devin_read
   source: ada-voice:backend/realtime_provider.py
-  notes: report+publish re-checks confirm internally
+  notes: report+publish re-checks confirm internally; lane-audit 2026-12-07
+    (card devnest-dispatch-tools-lane-necessity) — keep-on-voice — ledger
+    reads pair with the dev.dispatch status flow; 81 idc03 call-log files.
 - name: docs.archive
   kind: tool
   sig: action,query,slug,limit,doc_type,intake_key,intake_keys,source_dir,pages,true_size_mm,confirmed,confirm_token
@@ -1624,7 +1689,9 @@ tools:
   surfaces:
     ada-ocb: ada_context_pack
   source: ada-voice:opencode/ada_mcp.py
-  notes: ada_context_pack:bounded pack for OpenChamber/OpenCode
+  notes: ada_context_pack:bounded pack for OpenChamber/OpenCode; lane-audit
+    2026-12-07 (card devnest-dispatch-tools-lane-necessity) — runner-lanes-only
+    confirmed — already ada-ocb only; voice lanes have native context decls.
 - name: ssot.get
   kind: tool
   sig: ada_ssot_get(collection,key,selector,max_chars)
@@ -1671,7 +1738,10 @@ tools:
   surfaces:
     ada-ocb: ada_start_check
   source: ada-voice:opencode/ada_mcp.py
-  notes: ada_start_check:handoff-stage confirmation gate
+  notes: ada_start_check:handoff-stage confirmation gate; lane-audit
+    2026-12-07 (card devnest-dispatch-tools-lane-necessity) — runner-lanes-only
+    confirmed — gate lives only in ada_mcp; voice uses ada_opencode
+    preflight instead (see inventory.gaps).
 - name: dev.dispatch_check
   kind: tool
   sig: ada_dispatch_check(card_reference)
@@ -1683,7 +1753,9 @@ tools:
   surfaces:
     ada-ocb: ada_dispatch_check
   source: ada-voice:opencode/ada_mcp.py
-  notes: ada_dispatch_check:validates envelope; creates nothing
+  notes: ada_dispatch_check:validates envelope; creates nothing; lane-audit
+    2026-12-07 (card devnest-dispatch-tools-lane-necessity) — runner-lanes-only
+    confirmed — pre-dispatch gate for bridge callers, not a voice surface.
 - name: board.envelope_draft
   kind: tool
   sig: ada_envelope_draft(card_reference,action)
@@ -1745,6 +1817,8 @@ tools:
   surfaces:
     ada-ocb: ada_debug_opencode
   source: ada-voice:opencode/ada_mcp.py
+  notes: lane-audit 2026-12-07 (card devnest-dispatch-tools-lane-necessity) —
+    runner-lanes-only confirmed — bridge self-debug, ocb-local by design.
 - name: board.attention
   kind: tool
   sig: ada_attention(oldest)
