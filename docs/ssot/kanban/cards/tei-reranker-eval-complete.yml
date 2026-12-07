@@ -1,0 +1,51 @@
+id: tei-reranker-eval-complete
+title: Complete TEI reranker eval — Thai slice + larger n + vs existing bge-rerank-server
+column: backlog
+updated: 2026-12-07 13:46
+brief: 'SYS-2038 Phase C was inconclusive: partial-n positive on EN only (gte-reranker +0.137 / bge-reranker-v2-m3
+  +0.114 nDCG@10 vs dense, n=11/5 queries, TH pending). Also discovered omen already runs scripts/ada/bge-rerank-server.py
+  (up 20h+) — an existing rerank lane the eval never compared against. This card finishes the eval: (a) Thai-weighted
+  query set (the whole point for this fleet), (b) larger n (~40-50 queries, graded top-10), (c) head-to-head vs
+  bge-rerank-server.py baseline AND vector-only, (d) latency per rerank on available hardware (CPU vs GPU if VRAM
+  allows). Then recommend: adopt rer'
+priority: medium
+tags:
+- ml
+- infra
+- llm
+spec: 'CONTEXT: SYS-2038 proved TEI bge-m3 embed = same vector space (parity PASS) and proved rerank infra works,
+  but Phase C stopped at partial-n EN-only. Findings: gte-multilingual-reranker-base +0.137 nDCG@10, bge-reranker-v2-m3
+  +0.114 vs dense baseline (n=11/5 — underpowered). omen also runs scripts/ada/bge-rerank-server.py (chaba-ml-gpu-venv,
+  up ~20h at discovery) — an existing rerank service never benchmarked in this eval.
+
+
+  SCOPE: eval only — no prod search-path changes. If a reranker wins, adoption (MDDB/Weaviate rerank stage or LiteLLM
+  TEI-rerank leg) is a follow-up card.
+
+
+  WORK:
+
+  1. Redeploy needed TEI rerank quadlets on omen (tei-hf-cache volume is warm — fast) OR run on con01/idc02 CPU
+  if omen is busy; check load gates first. Also locate/understand bge-rerank-server.py''s model+endpoint for the
+  baseline leg.
+
+  2. Eval set: 40-50 real queries — HALF Thai (lessons/news/kanban-style), half EN; candidate pool = top-50 vector
+  hits from mddb-embed or weaviate; grade top-10 relevance (agent-graded, document method — reuse whatever SYS-2038''s
+  session built if findable in its outcome/branch).
+
+  3. Arms: vector-only baseline, +bge-reranker-v2-m3, +gte-multilingual-reranker-base, +existing bge-rerank-server.py
+  (if it''s a cross-encoder; if it''s a bi-encoder embedder, note that and exclude).
+
+  4. Metrics: nDCG@10, MRR, P@5 per arm; per-query added latency p50/p95; EN vs TH split; host class note (CPU vs
+  GPU).
+
+  5. Gate: adopt-worthy = nDCG@10 lift >= +0.03 vs vector-only at acceptable latency, consistent across EN+TH (a
+  Thai-only win still counts — that''s our corpus).
+
+  6. Report: reports/tei-rerank-eval-<date>.md + recommendation (which model, which host, integration path via LiteLLM
+  TEI rerank or direct).'
+ref: SYS-2045
+comms:
+- at: 2026-12-07 13:46
+  from: tony
+  text: card captured via board-api

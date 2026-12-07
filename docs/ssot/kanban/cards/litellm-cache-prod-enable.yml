@@ -1,0 +1,40 @@
+id: litellm-cache-prod-enable
+title: Enable LiteLLM response cache on classify+summary aliases (staged)
+column: backlog
+updated: 2026-12-07 13:46
+brief: 'SYS-2058 proved the cache works: cache-pilot alias live on idc02 litellm, replay hit = 0.001s vs 14-59s
+  misses, gate forces caching:false on non-pilot models, TTL 300s local. ssot.llm-gateway.yml response_cache section
+  has the staged enable order: classify + summary FIRST (idempotent batch lanes), then evaluate chat-local; NEVER
+  chat/tool-call/agent-local/eval-judge/voice-aux. This card enables cache on the approved aliases via config change
+  + litellm restart, verifies hit-rate on real traffic for 24-48h, then decides expansion. Small blast radius —
+  one config flag per alias group.'
+priority: medium
+tags:
+- ml
+- infra
+- llm
+spec: 'PRECONDITION: read SYS-2058 outcome — cache infra live, _ResponseCacheGate callback active, ssot.llm-gateway.yml
+  response_cache staged order.
+
+
+  WORK:
+
+  1. Enable caching for classify + summary aliases only (per staged order — check the ssot block for exact mechanism:
+  per-model cache flag vs alias-level). chat-local = evaluate after 24-48h of classify/summary data; explicitly
+  NOT chat/tool-call/agent-local/eval-judge/voice-aux ever (stale-answer corruption / judge independence).
+
+  2. Apply via ansible/quadlet config path + litellm restart (NOT live hand-edit); verify-litellm-gateway gate green.
+
+  3. Post-enable verification: replay a known classify request -> cache_hit=true; confirm a chat/tool-call request
+  is NOT cached (gate still forcing false); check /spend-log hit counters after a real workload window.
+
+  4. Measure 24-48h: hit rate per alias, latency saved, spend avoided (local legs are $0 anyway — the win is latency
+  + upstream load, not money). Report whether to expand to chat-local or tune TTL.
+
+  5. Failure mode: if stale/wrong cached answers appear in digests/classify output, disable flag + report — rollback
+  is config-only.'
+ref: SYS-2044
+comms:
+- at: 2026-12-07 13:46
+  from: tony
+  text: card captured via board-api
