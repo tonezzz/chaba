@@ -1,0 +1,32 @@
+id: gold-lab-cot-positioning-scraper
+title: 'gold-lab: CFTC COT scraper — weekly managed-money positioning into market_bars'
+column: backlog
+updated: 2026-12-07 20:32
+brief: 'CFTC Commitments of Traders is the missing institutional-sentiment leg for the gold lab: weekly managed-money
+  net positioning in GC futures, free public data. Scrape into a dedicated store so benchmark/analyze can test whether
+  positioning extremes condition gold returns.'
+priority: medium
+tags:
+- gold-lab
+- data-collection
+spec: 'Source: CFTC public COT CSVs (disaggregated + legacy futures-only; gold GC appears in both — pick one, document
+  choice) or the Socrato API at publicreporting.cftc.gov — evaluate both, pick simpler. Cadence: weekly (Fridays,
+  published ~Tuesday following). History: disaggregated ~2006+, legacy further back.
+
+
+  Deliverables:
+
+  1. collect_cot.py in experiments/gold-thb-usd-causality/ fetching weekly COT, parsing GC (optionally SI) rows:
+  OI, managed-money long/short/net.
+
+  2. Dedicated table market_cot(symbol, report_date, mm_long, mm_short, mm_net, oi, ...) — COT is not OHLCV so market_bars
+  does not fit.
+
+  3. ssot.jobs.yml weekly job on tony-dell (e.g. Wed 06:50 after gold lab).
+
+  4. Follow-up analysis: mm_net extreme decile -> next-week gold returns; add as benchmark.py diagnostic.'
+ref: OPS-2082
+comms:
+- at: 2026-12-07 20:32
+  from: tony
+  text: card captured via board-api
