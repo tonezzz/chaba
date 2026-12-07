@@ -1,7 +1,7 @@
 id: lessons-mddb-mirror-thin
 title: chaba-lessons MDDB mirror shows only 2 docs — backfill or fix mirror
 column: done
-updated: 2026-12-06 23:50
+updated: 2026-12-07 13:58
 brief: 'MDDB chaba-lessons collection holds only 2 docs while the WP lesson CPT has many posts. The /lesson write
   path should mirror every lesson into MDDB chaba-lessons (mddb-cms content plane) — mirror looks broken or never
   backfilled. Retrieval surface for agents (MDDB search on chaba-lessons, /lesson op:list source:mddb) is effectively
@@ -156,6 +156,16 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261206-224743-chaba-lessons-mddb-mirror-show,
     branch dispatch/20261206-224743-chaba-lessons-mddb-mirror-show'
+- at: 2026-12-07 13:58
+  from: devin
+  text: 'RESOLVED — premise was a census bug, not a broken mirror (2026-12-07). MDDB runs TWO planes: leader :11023
+    and CMS content plane :11027; collections partition across them. chaba-lessons exists on both — 2-doc stub on
+    :11023, real 271-doc corpus on :11027. data-census.py queried only :11023 → false ''thin mirror'' finding. The
+    WP→MDDB dual-write was healthy all along. FIXED: p_mddb_stats accepts params.base plane override; catalog entry
+    now targets :11027 and records the split (commit 05b2807c65e).'
+- at: 2026-12-07 13:58
+  from: devin
+  text: closed by devin
 action:
   type: dispatch
   status: done
