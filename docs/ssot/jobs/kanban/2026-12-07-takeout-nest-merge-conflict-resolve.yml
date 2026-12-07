@@ -1,0 +1,77 @@
+title: "Dispatch merge-conflict resolution — takeout-nest-future-import-hardening"
+subtitle: >-
+  Attempt-2 dispatch resolved merge-sweep conflicts on
+  dispatch/20261206-112009-follow-up-to-ops-1732-process- by merging
+  origin/master into the session branch and re-rendering generated units
+icon: 🔀
+id: 2026-12-07-takeout-nest-merge-conflict-resolve
+status: done
+owner: devin-dispatch
+project: chaba
+card: takeout-nest-future-import-hardening
+branch: dispatch/25691207-154925-follow-up-to-ops-1732-process-
+started: "2026-12-07"
+completed: "2026-12-07"
+
+context:
+  user_request: >
+    Tony answered the merge-conflict board request 2026-12-07 13:41:
+    "resolve — let devin resolve the conflict and land it ★". Attempt 1
+    (mn01, 2026-12-06) had completed all four card pieces and pushed
+    722f9cd5365 + checkpoint 828d9f1bb59, but merge-sweep aborted on
+    conflicts vs origin/master in ssot.audit.hosts.yml,
+    ssot.jobs.yml, systemd/generated/idc02/trip-wiki-refresh.service,
+    systemd/generated/idc03/memory-recall-ablation.service. The mn01
+    worktree was already gone, so merge-sweep's head source is the
+    origin session branch — updating that branch is the fix.
+
+design:
+  procedure: >-
+    1. git fetch origin; checkout the session branch tip.
+    2. git merge origin/master — conflicts localize to the same paths
+       merge-sweep reported.
+    3. ssot.jobs.yml: the jobs-union driver unions job entries by
+       (id,host) but refuses ("divergence outside jobs: entries") when
+       top-level sections also moved — here master had added 59 jobs AND
+       the fleet-wide emit_run rollout. Branch had only appended 5
+       takeout-nest-pack-worker entries (verified: zero modified/removed
+       entries), so resolution = master's file + the 5 entries
+       re-inserted at the original anchor (before devnest-report-feed),
+       each gaining emit_run: true to match the 2026-12-07 convention
+       (every declared job carries it; render-jobs.py --check OK).
+    4. ssot.audit.hosts.yml: single-hunk union — branch's
+       takeout-nest-worker.service expected_absent tripwires kept
+       alongside master's OPS-1930 ollama-tailnet-fwd entries.
+    5. systemd/generated/**: never hand-merge — run
+       scripts/render-jobs.py (all hosts) against the merged manifest.
+       This resolved the two add/add .service conflicts to master's
+       ExecStopPost emit-hook version, added the hook to the five new
+       takeout-nest-pack-worker.service units, and refreshed
+       tony_dell/gold-thb-usd-lab.service which was stale on master
+       (jobs.yml spec already carried collect_intraday/intraday/
+       load_bars/lesson-add).
+    6. Commit merge, push HEAD to the session branch name — a
+       fast-forward on that ref. merge-sweep's next pass (~15min,
+       idc03) then merges a head that already contains origin/master:
+       trivially clean, verified gate unchanged.
+
+verification:
+  - python3 scripts/render-jobs.py --check -> "OK 401 jobs, 8 hosts"
+  - merged ssot.jobs.yml: 401 jobs, 5x takeout-nest-pack-worker, 0 missing emit_run
+  - branch pushed: 828d9f1bb59..0d65b234e64 on
+    dispatch/20261206-112009-follow-up-to-ops-1732-process-
+  - branch head contains origin/master -> subsequent --no-ff merge has
+    merge-base == master tip, zero content conflicts possible
+
+lessons:
+  - ls-remote/fetch the session branch before assuming merge-sweep sees
+    your push: sweep falls back to origin/<session-branch> once the
+    runner worktree is gone — pushing the resolved head IS the landing
+    path, no served-checkout access needed.
+  - render-jobs.py with no --host rewrites every host's generated dir;
+    diff afterwards — it also surfaces pre-existing manifest-vs-generated
+    drift on master (gold-thb-usd-lab.service was stale).
+  - jobs-union merge driver unions entries but punts on non-jobs
+    divergence; when master's conventions/emit_run rollout lands, new
+    job entries must be re-inserted manually WITH the new per-job
+    fields or they become the only non-conforming jobs.
