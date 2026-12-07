@@ -2326,6 +2326,23 @@ jobs:
     verify_closeout (auto_close_lanes default free_lane; R3/R4 never).
     Install after merge:
     scripts/render-jobs.py --host idc03 --ids verify-closeout --install.'
+- id: review-sweep
+  name: 'Review-sweep (re-verify mechanical review cards -> close proven, annotate verdict changes)'
+  host: idc03
+  dispatch: systemd
+  on_calendar: '*-*-* 01,07,13,19:35:00'
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/review-sweep.py
+  note: 'Added 2026-12-07 — the adjudication layer for alert/digest cards
+    the OPS-1893 verify-closeout contract cannot reach (it only covers
+    dispatch cards with action.verified). v1 scope: disk-auto-<host>-<mount>
+    cards — df probe per card (local on idc03, ssh BatchMode elsewhere),
+    close->done with evidence when used<85% AND avail>15GiB, verdict-change
+    comments only (no nagging). Non-disk review cards counted+skipped.
+    Install after merge:
+    scripts/render-jobs.py --host idc03 --ids review-sweep --install.'
 - id: deploy-window
   name: 'Deploy-window batch converge (verify deploy_hosts -> repo-sync + ONE render-jobs --install per host)'
   host: idc03
