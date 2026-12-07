@@ -1,7 +1,7 @@
 id: job-run-metadata-rollout-distill
 title: 'job-run-metadata phase B/C: fleet emit rollout + MDDB collector + regression distill'
-column: doing
-updated: 2026-12-07 14:20
+column: done
+updated: 2026-12-07 14:38
 brief: 'Successor to job-run-metadata-unified-sink (phase A shipped+verified). Remaining: emit_run fleet-wide, collector
   consolidation, regression auto-cards.'
 priority: medium
@@ -129,7 +129,7 @@ action:
   type: dispatch
   repo: chaba
   lane: paid_frontier
-  status: running
+  status: done
   runner: con01
   attempts: 1
   sweep:
@@ -138,6 +138,7 @@ action:
       systemd/generated/idc03/fleet-restic-backup.service, systemd/generated/idc03/line-chat-timeline.service, systemd/generated/idc03/mddb-backup-offload.service,
       systemd/generated/idc03/rika-wx-alert.service, systemd/generated/macbook/devin-watchdog.service, systemd/generated/mn01/devin-dispatch-watch.service,
       systemd/generated/mn01/fleet-restic-backup.service, systemd/generated/tony_dell/chaba-dell-health-agent.service
+  verified: true
 claim:
   since: 2026-12-07 12:22
 requests:
@@ -164,3 +165,7 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 14:38
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261207-141232-successor-to-job-run-metadata-.md
