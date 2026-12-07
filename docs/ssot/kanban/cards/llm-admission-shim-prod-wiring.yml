@@ -1,7 +1,7 @@
 id: llm-admission-shim-prod-wiring
 title: Wire llm-admission-shim into prod LiteLLM local legs
 column: doing
-updated: 2026-12-07 14:07
+updated: 2026-12-07 16:06
 brief: 'SYS-2056 delivered a LIVE gated shim on idc03 (:11450 idc03-ollama / :11451 tony-dell / :11452 omen) — verified
   admit/deny/recover, 503 in 5-12ms, ~1ms pass-through. Nothing routes through it in prod yet (soak used a temp
   bench alias, reverted). This card repoints the LiteLLM local ollama legs at the shim ports so saturation sheds
@@ -85,6 +85,13 @@ comms:
     chat-local EN 200 (28.7s), TH 200 (88.7s), ollama-qwen7b 200, nomic-embed 200; force-deny -> chat-local fell
     back through chain to 200 via ollama-llama3.2 (shim denied+38, 503 retryable confirmed); recovery clean. Soak
     monitoring started (60s samples on idc03). Remaining legs (idc03 :'
+- at: 2026-12-07 16:06
+  from: devin
+  text: 'soak clean ~2h on pilot (1066 proxied, real load_high deny+recover at 14:27, streaming verified). Remaining
+    legs cut over ~15:55 (idc03->:11450, omen->:11452 x3). litellm wedged on memory cap ~16:04 (pre-existing idc02
+    OOM-flap, load ~13/4c) — restarted 16:06. FOUND ISSUE: ollama-nomic-embed is a 2-deployment LB; idc03 leg denies
+    ~always (lpc 4-5) and LiteLLM surfaces the 503 to clients instead of failing over same-name — testing failover
+    semantics before deciding whether to keep idc03 leg gated'
 action:
   type: dispatch
   status: running
