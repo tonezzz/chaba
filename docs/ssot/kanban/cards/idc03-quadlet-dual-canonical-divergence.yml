@@ -1,0 +1,17 @@
+id: idc03-quadlet-dual-canonical-divergence
+title: 'idc03 quadlets: ansible/files vs stacks/ dual canonicals diverged'
+column: backlog
+updated: 2026-12-07 19:44
+brief: 'Found 2026-12-07 during postgre-DNS fix: TWO sources claim canonical for idc03 quadlets and disagree. ansible/files/idc03/containers/*.container
+  is what playbooks/container-quadlet-converge.yml deploys (manual, NOT in ssot.jobs.yml — never scheduled). stacks/idc03/<svc>/<svc>.container
+  holds the OPS-1935 ''canonicals'' extracted from live. Live on idc03 matches stacks/, NOT ansible/files — so a
+  converge run would flip yomi-api/trade-api to a different config: env path ~/.config/yomi/yomi-api.env (exists,
+  Nov-27) vs live ~/.config/secrets/yomi-api.env (updated today), plus tailscale-serve ExecSta'
+priority: medium
+tags:
+- ops
+ref: OPS-2071
+comms:
+- at: 2026-12-07 19:44
+  from: tony
+  text: card captured via board-api
