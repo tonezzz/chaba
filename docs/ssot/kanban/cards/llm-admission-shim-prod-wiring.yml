@@ -1,6 +1,6 @@
 id: llm-admission-shim-prod-wiring
 title: Wire llm-admission-shim into prod LiteLLM local legs
-column: backlog
+column: doing
 updated: 2026-12-07 13:47
 brief: 'SYS-2056 delivered a LIVE gated shim on idc03 (:11450 idc03-ollama / :11451 tony-dell / :11452 omen) — verified
   admit/deny/recover, 503 in 5-12ms, ~1ms pass-through. Nothing routes through it in prod yet (soak used a temp
@@ -59,9 +59,16 @@ comms:
 - at: 2026-12-07 13:47
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 4.11 > 0.7)'
+- at: 2026-12-07 13:47
+  from: mn01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: paid_frontier
   lane_source: kw
-claim: {}
+  runner: mn01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-07 13:47
