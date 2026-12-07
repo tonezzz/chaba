@@ -1,0 +1,19 @@
+id: jobs-units-converge-playbook
+title: 'ansible jobs-units-converge: fleet-wide rendered-unit install (kill per-host manual installs)'
+column: backlog
+updated: 2026-12-07 20:13
+brief: '2026-12-07: job-unit installs are still per-host manual — this week alone findings-sync (--gc-days 90),
+  data-census, systemd-governance drop-ins were scp/systemctl''d by hand on 5 hosts. render-jobs.py already renders
+  units deterministically from ssot.jobs.yml; systemd-governance.yml proves the converge pattern (plan JSON -> copy
+  drop-ins -> daemon-reload). Build playbooks/jobs-units-converge.yml: for each host, render units for its ssot.jobs
+  entries (or consume committed generated/ manifests), copy to ~/.config/systemd/user/, daemon-reload, verify list-timers
+  shows next-elapse, --check mode re'
+priority: medium
+tags:
+- ops
+- ansible
+ref: OPS-2079
+comms:
+- at: 2026-12-07 20:13
+  from: tony
+  text: card captured via board-api
