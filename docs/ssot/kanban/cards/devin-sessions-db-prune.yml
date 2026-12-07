@@ -1,7 +1,7 @@
 id: devin-sessions-db-prune
 title: devin sessions.db bloat — 6.0-6.6GB on tony-dell + tony-macbook
-column: doing
-updated: 2026-12-07 17:49
+column: done
+updated: 2026-12-07 17:50
 priority: low
 spec: 'nesttools-audit: ~/.local/share/devin/cli/sessions.db is 6.0GB (tony-dell) and 6.6GB (tony-macbook), both
   actively written (age<3h). It is the utilization census source (tool_call_state table). Check if Devin CLI has
@@ -65,9 +65,18 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261207-172740-nesttools-audit-local-share-de no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-07 17:50
+  from: chaba
+  text: 'merge-sweep: merged df7a146a (dispatch/20261207-172740-nesttools-audit-local-share-de from con01) -> origin/master
+    — marked verified (exit_code=0; 8 file(s) changed vs base) — auto-closed'
+- at: 2026-12-07 17:50
+  from: local
+  text: 'pub milestone: card verified: devin-sessions-db-prune on idc03 — merged df7a146a (dispatch/20261207-172740-nesttools-audit-local-share-de
+    from con01) -> origin/master — verified — auto- — merged df7a146a (dispatch/20261207-172740-nesttools-audit-local-share-de
+    from con01) -> origin/master — verified — auto-closed [evt-5c1415120addd4cc]'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: con01
@@ -75,5 +84,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-07 17:49
+  verified: true
 claim:
   since: 2026-12-07 17:25
+auto_close:
+  by: merge-sweep
+  at: 2026-12-07 17:50
+  note: verified — exit_code=0; 8 file(s) changed vs base
