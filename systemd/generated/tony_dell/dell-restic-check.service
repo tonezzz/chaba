@@ -5,3 +5,4 @@ Description=Monthly restic integrity check (all /dell-backup repos) (job:dell-re
 Type=oneshot
 TimeoutStartSec=21600
 ExecStart=/usr/bin/env bash %h/CascadeProjects/chaba/scripts/ops/dell-restic-check.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job dell-restic-check --host tony_dell --unit %n

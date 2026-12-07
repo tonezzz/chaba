@@ -5,4 +5,5 @@ Description=Fleet status rollup for chaba memory (worst-first -> ~/.local/share/
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/fleet-status.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job chaba-fleet-status --host tony_dell --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba

@@ -6,3 +6,4 @@ Type=oneshot
 TimeoutStartSec=600
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/harvester.py
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/capture-metrics.py --out %h/.local/share/chaba/capture/metrics-latest.md
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job chaba-capture-harvest --host idc02 --unit %n

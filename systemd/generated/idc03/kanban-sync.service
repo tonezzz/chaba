@@ -6,3 +6,4 @@ OnFailure=ada-report-fail@%p.service
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=%h/CascadeProjects/chaba-kanban-sync/scripts/ada/kanban-sync.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job kanban-sync --host idc03 --unit %n

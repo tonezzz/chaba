@@ -5,6 +5,7 @@ Description=GH Radar — daily GitHub repo news digest (job:gh-radar, rendered f
 Type=oneshot
 TimeoutStartSec=1800
 ExecStart=%h/CascadeProjects/gh-radar/bin/gh-radar.py --summarize --notify
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job gh-radar --host tony_omen --unit %n
 Environment="OLLAMA_MODEL=llama3.2:3b"
 Environment="MDDB_URL=http://100.102.134.91:11023/v1"
 Environment="BOARD_API=https://idc03.taila0626a.ts.net:10000"

@@ -7,6 +7,7 @@ TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/kanban-brief.py
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/kanban-act.py
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/nest-overview.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job chaba-kanban-brief --host idc03 --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba-tony-dell
 EnvironmentFile=%h/.config/secrets/litellm-chaba.env
 Environment="KANBAN_BRIEF_LLM_URL=http://100.102.134.91:4000/v1"

@@ -5,4 +5,5 @@ Description=Gmail auto-archive — old inbox mail -> Archive/<topic> labels (job
 Type=oneshot
 TimeoutStartSec=2700
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-mail-archive.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job gmail-mail-archive --host idc03 --unit %n
 Environment="GMAIL_ARCHIVE_MAX_MOVES=3000"

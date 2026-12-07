@@ -5,3 +5,4 @@ Description=Devin Dispatch Session Prune (job:devin-session-prune, rendered from
 Type=oneshot
 TimeoutStartSec=1800
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-prune.py --days 14
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job devin-session-prune --host tony_dell --unit %n

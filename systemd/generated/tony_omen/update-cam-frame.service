@@ -5,3 +5,4 @@ Description=Save last ip_cam_65 frame every 5 seconds (job:update-cam-frame, ren
 Type=oneshot
 TimeoutStartSec=infinity
 ExecStart=/bin/bash /home/tony/.config/home-assistant/update-cam-frame.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job update-cam-frame --host tony_omen --unit %n

@@ -5,4 +5,5 @@ Description=Flood Hub gauge status poll -> MDDB (idc01, key IP-locked) (job:floo
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-vault/scripts/ada/flood-hub-poll.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba-vault/scripts/ops/job-emit.py --job flood-hub-poll --host idc01 --unit %n
 Environment="MDDB_BASE_URL=http://100.102.134.91:11027/v1"

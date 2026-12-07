@@ -5,3 +5,4 @@ Description=Fleet jobs deterministic aggregator (job:fleet-jobs-report, rendered
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/fleet-jobs-report.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job fleet-jobs-report --host idc03 --unit %n

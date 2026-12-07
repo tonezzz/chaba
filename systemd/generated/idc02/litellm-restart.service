@@ -6,3 +6,4 @@ ConditionPathExists=%h/CascadeProjects/chaba/scripts/litellm/restart-with-health
 Type=oneshot
 TimeoutStartSec=600
 ExecStart=/usr/bin/bash %h/CascadeProjects/chaba/scripts/litellm/restart-with-health.sh
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job litellm-restart --host idc02 --unit %n

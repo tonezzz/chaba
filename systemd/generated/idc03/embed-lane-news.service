@@ -6,5 +6,6 @@ ConditionPathExists=%h/CascadeProjects/chaba/scripts/embed/embed-lane.py
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/embed/embed-lane.py news --dir %h/.local/share/embed-lane --hours 26
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job embed-lane-news --host idc03 --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba
 EnvironmentFile=%h/.config/secrets/litellm-chaba.env

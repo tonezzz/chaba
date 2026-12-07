@@ -59,6 +59,10 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 MANIFEST = REPO / "docs/ssot/infrastructure/ssot.jobs.yml"
+# Metrics ride the envelope into BOTH sinks (jsonl + MDDB contentMd) —
+# cap any single declared value so a fat stats doc can't bloat every
+# run record. Oversize values degrade to a marker, never dropped keys.
+MAX_METRIC_VALUE_BYTES = 16384
 JSONL_ENV = "JOB_RUNS_JSONL"
 DEFAULT_JSONL = "var/chaba/reports/job-runs.jsonl"
 MDDB = (os.environ.get("MDDB_CMS_URL")
@@ -134,8 +138,16 @@ def _metrics(job: dict, job_id: str) -> dict:
     out = {}
     for k in names:
         v, ok = _dig(data, str(k))
-        if ok:
-            out[str(k)] = v
+        if not ok:
+            continue
+        try:
+            nbytes = len(json.dumps(v, default=str))
+        except Exception:
+            nbytes = 0
+        if nbytes > MAX_METRIC_VALUE_BYTES:
+            out[str(k)] = {"_omitted": "oversize", "bytes": nbytes}
+            continue
+        out[str(k)] = v
     return out
 
 

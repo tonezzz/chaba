@@ -6,5 +6,6 @@ After=network-online.target litellm.service
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/python3 scripts/litellm/daily-ledger.py --publish
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job litellm-ledger --host idc02 --unit %n
 WorkingDirectory=%h/CascadeProjects/chaba
 EnvironmentFile=%h/.config/secrets/litellm-keys.env

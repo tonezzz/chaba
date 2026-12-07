@@ -5,4 +5,5 @@ Description=Nightly Ada memory rollup (session -> daily/weekly/monthly) (job:ada
 Type=oneshot
 TimeoutStartSec=infinity
 ExecStart=%h/CascadeProjects/ada-voice/.venv/bin/python %h/CascadeProjects/chaba/scripts/ada/rollup-summaries.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ada-memory-rollup --host tony_omen --unit %n
 EnvironmentFile=%h/.config/secrets/ada-pi-pwa.env

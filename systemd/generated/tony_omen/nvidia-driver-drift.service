@@ -5,3 +5,4 @@ Description=NVIDIA driver drift check (kernel module vs userspace + reboot-requi
 Type=oneshot
 TimeoutStartSec=120
 ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/nvidia-driver-drift.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job nvidia-driver-drift --host tony_omen --unit %n

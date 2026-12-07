@@ -6,4 +6,5 @@ After=network.target
 Type=oneshot
 TimeoutStartSec=infinity
 ExecStart=/bin/bash -c 'cd /home/tony/CascadeProjects/chaba && node scripts/auto-kb-quality-audit.mjs --json && node scripts/kb-categorize-audit.mjs && node scripts/audits/kb-modularity-audit.mjs' >> /home/tony/CascadeProjects/chaba/logs/kb-audit.log 2>&1
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job chaba-kb-audit --host tony_omen --unit %n
 WorkingDirectory=/home/tony/CascadeProjects/chaba

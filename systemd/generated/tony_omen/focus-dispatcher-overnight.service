@@ -6,6 +6,7 @@ After=network.target
 Type=oneshot
 TimeoutStartSec=1200
 ExecStart=/home/tony/CascadeProjects/chaba/scripts/overnight-focus-review.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job focus-dispatcher-overnight --host tony_omen --unit %n
 WorkingDirectory=/home/tony/CascadeProjects/chaba
 Environment="FOCUS_DISPATCHER_COMMIT=1"
 Environment="FOCUS_DISPATCHER_PUSH=1"

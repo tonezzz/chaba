@@ -6,6 +6,7 @@ After=network-online.target
 Type=oneshot
 TimeoutStartSec=120
 ExecStart=%h/CascadeProjects/ada-voice/.venv/bin/python scripts/ops-health-report.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job ops-health-report --host idc03 --unit %n
 WorkingDirectory=%h/CascadeProjects/ada-voice
 EnvironmentFile=%h/.config/secrets/tony-ha/backend.env
 Environment="MDDB_BASE_URL=http://100.102.134.91:11023/v1"

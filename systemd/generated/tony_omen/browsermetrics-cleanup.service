@@ -5,3 +5,4 @@ Description=BrowserMetrics stale-file cleanup (every 30min — migrated from use
 Type=oneshot
 TimeoutStartSec=300
 ExecStart=/usr/bin/find %h/.config -maxdepth 2 -type f -name 'BrowserMetrics-*.pma' -mmin +120 -delete
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job browsermetrics-cleanup --host tony_omen --unit %n
