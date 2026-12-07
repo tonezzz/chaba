@@ -112,11 +112,15 @@ budgets:
     keys ada/chaba/mddb/michael have models={} (unrestricted model
     access); only bench/kk are allowlisted. FIXED 2026-11-07 for chaba
     (allowlist live, verified); ada/mddb/michael still unrestricted.
-    Live config.yaml drifts
-    from repo: or-claude-fable-5.1, omen/colab/groq legs, groq legs in
-    voice-aux+classify chains, custom_callbacks — never written back.
-    Policy decision pending: codify live caps vs revert post-reset.
-    Report: docs/reports/2026-10-28-model-key-usage-audit.md.
+    SUPERSEDED 2026-12-07 (litellm-response-cache-pilot): backend moved
+    to idc02 2026-12-06 (OPS-1931) — live ~/.config/litellm/config.yaml
+    on idc02 verified byte-identical to stacks/idc02/litellm/config.yaml
+    (md5 b5069d6a…), custom_callbacks.py identical too; the idc03-era
+    drift items (or-claude-fable-5.1, omen/colab/groq legs, groq legs,
+    custom_callbacks) were reconciled INTO the idc02 stack at migration.
+    stacks/idc03/litellm/ remains the disabled rollback copy and drifts
+    from idc02 by design. The pre-migration audit detail lives in
+    docs/reports/2026-10-28-model-key-usage-audit.md.
     Near-cap monitor: scripts/litellm/budget-watch.py (timer pending).
   spend_anatomy_2026_11: >-
     Ledger 2026-10-11..11-07 = $69.64 global. Two storm days carry ~68%:
@@ -265,6 +269,19 @@ job_classes:
   bench:
     chain: [qwen3:8b@ollama-kkmac, gemini-3.5-flash-lite@free, cf-qwen38-27b@cloudflare, cf-gpt-oss-120b@cloudflare, qwen2.5:7b-instruct@ollama-tonydell, or-free-nemotron-35@openrouter-free, or-free-nemotron-nano@openrouter-free, or-free-gemma31b@openrouter-free, or-free-nemotron-ultra@openrouter-free, gemini-3.5-flash-lite@paid, gemini-3.5-flash-lite@openrouter, colab-gemma3, llama3.2:3b@ollama]
     note: "benchmark traffic on its own virtual key — spend isolated by design. kk-mac leg-1 since 2026-11-13 via the admission shim (see summary). 2026-12-04: $0 legs precede paid or-*."
+  cache-pilot:
+    chain: [llama3.2:3b@ollama-omen]
+    note: >-
+      Response-cache pilot alias (card litellm-response-cache-pilot,
+      2026-12-07). Single deployment, NO fallbacks — llama3.2:3b on
+      tony-omen ollama (100.75.102.88:11434, same upstream as the
+      ollama-llama3.2 leg) so every cached response comes from one cheap
+      $0 leg and hit-rate/latency attribution stays clean. This is the
+      ONLY model_name the proxy response cache will serve/store —
+      enforced by custom_callbacks._ResponseCacheGate (see
+      response_cache below), not by config alone. Any virtual key can
+      call it; the raw uncapped LITELLM_KEY_BENCH is the intended
+      caller for pilot traffic.
   vision:
     chain: [google/gemma-4-31b-it:free@openrouter, moondream@ollama]
     note: ada ADA_VISION_* default reroutes here (ADA_VISION_BASE_URL=<base>/v1).
@@ -319,6 +336,63 @@ batch_opt_in:
     GEMINI_BASE_URL=http://100.102.134.91:4000 and point GEMINI_API_KEY
     at LITELLM_KEY_CHABA (~/.config/secrets/litellm-keys.env on idc02 — gateway host since 2026-12-06).
     Default remains direct-Google — opt-in per job.
+
+response_cache:
+  status: "pilot live on cache-pilot only (2026-12-07, card litellm-response-cache-pilot)"
+  mechanism: >-
+    litellm_settings.cache=true + cache_params{type:local, ttl:300,
+    supported_call_types:[acompletion]} in stacks/idc02/litellm/config.yaml.
+    type:local = InMemoryCache (litellm 1.112.2) — NO redis in this stack,
+    so no new service; bounded 200 items x <=1MB, wiped on every restart.
+    Once litellm.cache exists the router injects caching=True into EVERY
+    call (router_rust sets "caching" before **kwargs), so per-model safety
+    is enforced by custom_callbacks._ResponseCacheGate: every model except
+    cache-pilot gets caching:false (blocks reads) + cache:{no-cache,
+    no-store} (blocks writes — should_store_result_in_cache ignores
+    caching:false). supported_call_types pins acompletion so embeddings/
+    responses/rerank/transcription can never cache even if the hook is
+    bypassed. Cache keys namespace by model_group, so cache-pilot entries
+    cannot collide with same-upstream aliases.
+  ttl_reasoning: >-
+    300s: the idempotent batch lanes this cache exists for (classify,
+    summary, bench, chat-local slices) re-run or retry within minutes;
+    5min captures that window without holding answers long enough to go
+    stale. In-memory anyway — restarts (weekly litellm-restart.timer +
+    the current memory-flap cycle) are a clean wipe.
+  safety_classes:
+    cache_ok: "classify, summary, bench, chat-local — idempotent-ish batch lanes; a repeated identical prompt SHOULD get the same answer"
+    never_cache: "chat, tool-call, agent-local, eval-judge, voice-aux — session corruption / judge independence; also anything realtime or per-request-unique"
+  verification: >-
+    LiteLLM_SpendLogs.cache_hit ('true' on hits) + cache_key columns;
+    hit latency ~0ms vs upstream; /cache/settings admin endpoint shows
+    the local backend. Rollback = remove cache/cache_params from
+    litellm_settings AND the callbacks entry (one config edit + restart);
+    the gate alone (cache:false everywhere) is also a valid kill-switch.
+  prod_enable_recommendation: >-
+    Per-class rollout order if pilot metrics hold: (1) classify+summary
+    first — highest volume, most idempotent, already $0-led chains;
+    (2) bench/chat-local — same class, add their model_names to
+    _CACHEABLE_MODELS; (3) NEVER chat/tool-call/agent-local/eval-judge/
+    voice-aux without a per-request opt-in design (session state makes
+    exact-match unsafe even at 300s). Semantic cache (redis_semantic /
+    qdrant) SKIP — no redis/qdrant in stack; embedding-backed variant
+    could reuse cf-embed-m3/bge-m3 but that is a build, not a flag —
+    carded separately if wanted.
+  pilot_metrics: >-
+    Verified 2026-12-07 12:04-12:07 +07 (job SSOT
+    docs/ssot/jobs/infrastructure/2026-12-07-litellm-response-cache-pilot.yml).
+    Synthetic 5-request window on live gateway: identical cache-pilot
+    replay -> LiteLLM_SpendLogs.cache_hit='true', router dur 0.001s,
+    e2e 0.42s vs 14.3-58.8s upstream misses, byte-identical response id;
+    different-prompt -> miss (new id, upstream call); non-pilot control
+    (ollama-llama3.2, same upstream) x2 identical -> both misses
+    (cache_hit NULL, fresh ids) proving the gate. Hit rate in-window
+    1/3 eligible = 33% (synthetic; real classify/summary batch lanes
+    should exceed this — they re-issue identical prompts). Latency
+    saved ~14s/hit; spend avoided $0 (llama3.2:3b is $0 upstream — the
+    pilot measures mechanism + latency, dollars matter once paid
+    aliases join _CACHEABLE_MODELS). In-memory cache wiped by the
+    ongoing litellm OOM-flap restarts — expected, ttl_reasoning covers it.
 
 free_lane_aliases:
   # standalone $0 routes added 2026-11-13 — no fallback chains, no job-class
