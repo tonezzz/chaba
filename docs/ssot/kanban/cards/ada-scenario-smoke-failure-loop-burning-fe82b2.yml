@@ -1,0 +1,21 @@
+id: ada-scenario-smoke-failure-loop-burning-fe82b2
+title: ada-scenario-smoke failure loop burning omen GPU — 21k HTTP 400s since Dec-06 driver fix
+column: backlog
+updated: 2026-12-07 16:34
+priority: high
+action:
+  type: dispatch
+  executor: devin
+  prompt: 'Investigate + fix the ada-scenario-smoke hourly suite that has been failing every scenario in a hot loop
+    since 2026-12-06 ~15:35 (right after omen''s GPU driver-fix reboot). Evidence: omen ollama journal shows 20,837
+    HTTP 400 responses on /api/chat since Dec-05, each taking 15-17s; every scenario in the smoke tier reports ''fail
+    (2 runs)''; hermes3:8b (4.7GB) partially CPU-offloads on the 4GB GTX 1650 (llama-server 528% CPU, 2.6GB VRAM)
+    so responses exceed Ada''s timeout -> 400 -> retry loop. Side effect: omen''s only GPU never frees for bge-m3
+    embeds (embed requests >40s during bench windows). Suspects: driver-fix changed GPU offload layers, or hermes3:8b
+    simply doesn''t fit 4GB and the suite needs a smaller model (llama3.2:1b/3b, qwen3:0.6b already pulled on omen)
+    or reduced cadence (hourly timer x 7000s budget = near-continuous).'
+ref: ADA-2059
+comms:
+- at: 2026-12-07 16:34
+  from: tony
+  text: card captured via board-api
