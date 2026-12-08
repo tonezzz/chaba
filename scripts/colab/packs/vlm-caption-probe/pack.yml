@@ -1,0 +1,121 @@
+# vlm-caption-probe — VLM auto-caption feasibility probe on Colab T4.
+#
+# Card: colab-t4-next-jobs (OPS-2034) item 2 — fills the undeclared
+# 'VLM captioning' gap vs the edu/content pipeline. Captions the
+# doc-pilot NASA review assets (fetched from the ada-nest store) with
+# Qwen2.5-VL-7B-Instruct in 4-bit (T4 16GB can't hold bf16 weights)
+# under two prompts: English description + Thai description. Output is
+# a captions.json/md a human can eyeball for the auto-caption use case
+# (lesson/news CPT drafting).
+#
+# Model is pre-staged by prep (snapshot_download into HF cache) so the
+# ~16GB pull hides under the previous job's GPU time; run: only does
+# inference. No fine-tuning.
+name: vlm-caption-probe
+needs:
+  gpu_gb: 8         # 7B 4-bit ~6GB + vision tower + activations
+  ram_gb: 8
+  disk_gb: 30       # ~16GB model snapshot + fetched assets
+  egress_only_ok: true
+timeout_s: 2400
+fetch:
+  - doc-pilot/review/v3-assets/
+artifacts:
+  - packs/vlm-caption-probe/out/captions.json
+  - packs/vlm-caption-probe/out/captions.md
+prep: |
+  # transformers 4.51.3 is the last 4.x line verified against
+  # Qwen2.5-VL (needs >=4.49); bnb 0.50.2 ships the cuda130 backend
+  # Colab's CUDA 13 requires (learned on devnest-model-slot-30m).
+  pip install -q "transformers==4.51.3" "bitsandbytes==0.50.2" accelerate qwen-vl-utils pillow
+  python -c "import torch, transformers, bitsandbytes; assert torch.cuda.is_available(); print('cuda ok')"
+  python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen2.5-VL-7B-Instruct'); print('vlm staged')"
+run: |
+  import glob, json, os, time
+  import torch
+  from PIL import Image
+  from transformers import AutoProcessor, Qwen2_5_VLForConditionalGeneration, BitsAndBytesConfig
+
+  ASSETS = os.path.join(NEST_ROOT, 'doc-pilot', 'review', 'v3-assets')
+  OUT = os.path.join(PACK_DIR, 'out')
+  os.makedirs(OUT, exist_ok=True)
+
+  MODEL = 'Qwen/Qwen2.5-VL-7B-Instruct'
+  bnb = BitsAndBytesConfig(load_in_4bit=True,
+                           bnb_4bit_compute_dtype=torch.bfloat16,
+                           bnb_4bit_quant_type='nf4')
+  processor = AutoProcessor.from_pretrained(MODEL)
+  model = Qwen2_5_VLForConditionalGeneration.from_pretrained(
+      MODEL, quantization_config=bnb, device_map='auto')
+  model.eval()
+  dev = next(model.parameters()).device
+  print('model on', dev, flush=True)
+
+  PROMPTS = {
+      'en': ('Describe this image in one or two sentences. '
+             'Name the main subject, the setting, and any visible '
+             'text or notable details.'),
+      'th': ('อธิบายภาพนี้เป็นภาษาไทยหนึ่งหรือสองประโยค '
+             'บอกสิ่งที่เห็นเป็นหลัก บรรยากาศ และตัวอักษรที่ปรากฏถ้ามี'),
+  }
+
+  images = []
+  for pat in ('nasa/*.jpg', 'nasa/*.jpeg', 'nasa/*.png',
+              '*.png', '*.jpg', '*.jpeg'):
+      for p in sorted(glob.glob(os.path.join(ASSETS, pat))):
+          if os.path.isfile(p) and p not in images:
+              images.append(p)
+  # skip the SVG manifest-adjacent non-images by extension filter above;
+  # cap at 24 to stay inside timeout on a T4.
+  images = images[:24]
+  print(f'{len(images)} images staged', flush=True)
+
+  rows = []
+  t0 = time.time()
+  for i, path in enumerate(images, 1):
+      rel = os.path.relpath(path, ASSETS)
+      row = {'file': rel}
+      try:
+          img = Image.open(path).convert('RGB')
+          img.thumbnail((1024, 1024))
+          for lang, prompt in PROMPTS.items():
+              messages = [{'role': 'user', 'content': [
+                  {'type': 'image', 'image': img},
+                  {'type': 'text', 'text': prompt}]}]
+              text = processor.apply_chat_template(
+                  messages, tokenize=False, add_generation_prompt=True)
+              inputs = processor(text=[text], images=[img],
+                                 return_tensors='pt').to(dev)
+              with torch.inference_mode():
+                  out = model.generate(**inputs, max_new_tokens=160,
+                                       do_sample=False)
+              gen = out[0][inputs.input_ids.shape[1]:]
+              row[lang] = processor.batch_decode(
+                  gen, skip_special_tokens=True)[0].strip()
+          row['ok'] = True
+      except Exception as e:
+          row['ok'] = False
+          row['error'] = f'{type(e).__name__}: {str(e)[:160]}'
+      rows.append(row)
+      print(f'{i}/{len(images)} {rel}: ok={row["ok"]}', flush=True)
+
+  summary = {'pack': 'vlm-caption-probe', 'model': MODEL,
+             'quant': 'bnb-nf4-4bit', 'device': str(dev),
+             'n_images': len(rows), 'n_ok': sum(r['ok'] for r in rows),
+             'wall_s': round(time.time() - t0, 1),
+             'rows': rows}
+  with open(os.path.join(OUT, 'captions.json'), 'w') as f:
+      json.dump(summary, f, indent=1, ensure_ascii=False)
+
+  md = ['# vlm-caption-probe — Qwen2.5-VL-7B 4-bit captions', '',
+        f"model: {MODEL} (nf4) on {dev} | images: "
+        f"{summary['n_ok']}/{len(rows)} ok | {summary['wall_s']}s", '']
+  for r in rows:
+      md += [f"## {r['file']}", '',
+             f"**EN:** {r.get('en', r.get('error', ''))}", '',
+             f"**TH:** {r.get('th', '')}", '']
+  with open(os.path.join(OUT, 'captions.md'), 'w') as f:
+      f.write('\n'.join(md) + '\n')
+
+  print('VLM-PROBE', json.dumps({'ok': summary['n_ok'],
+                                 'total': len(rows)}), flush=True)

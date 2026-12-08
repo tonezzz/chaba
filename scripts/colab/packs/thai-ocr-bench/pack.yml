@@ -1,0 +1,187 @@
+# thai-ocr-bench — Thai document OCR quality bench (CPU pack).
+#
+# Card: colab-t4-next-jobs (OPS-2034) item 4 — doc-pipeline adjacent.
+# There are no scanned Thai doc fixtures in the store, so the bench
+# RENDERS synthetic Thai "documents" from inputs/corpus.yml with a
+# real Thai font (Sarabun, google/fonts) at two sizes, OCRs them with
+# tesseract tha+eng, and scores char error rate vs ground truth.
+# A real-world probe image (ada-documents receipt) is fetched and
+# OCR'd unscored — text dumped for eyeballing.
+#
+# Output: out/ocr-results.json + .md. Follow-up arm (easyocr th,
+# PaddleOCR) is a separate pack once this baseline exists.
+name: thai-ocr-bench
+needs:
+  gpu_gb: 0
+  disk_gb: 3
+  ram_gb: 2
+  egress_only_ok: true
+timeout_s: 1800
+fetch:
+  - ada-documents/2026/receipt-20261009-221228/
+artifacts:
+  - packs/thai-ocr-bench/out/ocr-results.json
+  - packs/thai-ocr-bench/out/ocr-results.md
+  - packs/thai-ocr-bench/out/receipt-ocr.txt
+prep: |
+  set -e
+  apt-get update -qq && apt-get install -y -qq \
+      tesseract-ocr tesseract-ocr-tha >/dev/null
+  pip install -q pillow numpy pyyaml
+  mkdir -p $HOME/ocrfonts
+  # Sarabun = Thai national font, SIL OFL, on google/fonts. Static
+  # weights only (no variable font — PIL picks default instance OK but
+  # static is deterministic).
+  for f in Sarabun-Regular.ttf Sarabun-Bold.ttf; do
+    curl -sfL -o $HOME/ocrfonts/$f \
+      "https://github.com/google/fonts/raw/main/ofl/sarabun/$f" \
+      || echo "WARN: $f download failed" >&2
+  done
+  ls -la $HOME/ocrfonts/
+  tesseract --list-langs | grep -i tha || { echo "tha traineddata missing" >&2; exit 1; }
+run: |
+  import glob, json, os, re, subprocess, time, unicodedata
+  import numpy as np
+  import yaml
+  from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+  INP = os.path.join(PACK_DIR, 'inputs')
+  OUT = os.path.join(PACK_DIR, 'out')
+  FONTS = os.path.expanduser('~/ocrfonts')
+  TMP = os.path.expanduser('~/ocr-tmp')
+  os.makedirs(OUT, exist_ok=True)
+  os.makedirs(TMP, exist_ok=True)
+
+  corpus = yaml.safe_load(open(os.path.join(INP, 'corpus.yml')))['fixtures']
+
+  fonts = []
+  for path in sorted(glob.glob(os.path.join(FONTS, '*.ttf'))):
+      for size in (34, 48):
+          try:
+              fonts.append((os.path.basename(path), size,
+                            ImageFont.truetype(path, size)))
+          except Exception as e:
+              print(f'font load fail {path}: {e}', flush=True)
+  if not fonts:
+      raise RuntimeError('no Thai fonts downloaded in prep')
+
+  def norm(s):
+      s = unicodedata.normalize('NFKC', s or '').lower()
+      return re.sub(r'[^\w\u0e00-\u0e7f]+', '', s, flags=re.UNICODE)
+
+  def cer(ref, hyp):
+      r, h = norm(ref), norm(hyp)
+      if not r:
+          return 0.0 if not h else 1.0
+      prev = list(range(len(h) + 1))
+      for i, rc in enumerate(r, 1):
+          cur = [i]
+          for j, hc in enumerate(h, 1):
+              cur.append(min(prev[j] + 1, cur[-1] + 1,
+                           prev[j-1] + (rc != hc)))
+          prev = cur
+      return prev[-1] / len(r)
+
+  def wrap(text, font, max_w):
+      # char-wrap (Thai has no spaces to break on)
+      lines, cur = [], ''
+      for ch in text:
+          if cur and font.getlength(cur + ch) > max_w:
+              lines.append(cur); cur = ch
+          else:
+              cur += ch
+      if cur:
+          lines.append(cur)
+      return lines[:3]
+
+  def render(text, font, tag):
+      lines = wrap(text, font, 1250)
+      line_h = int(font.size * 1.5)
+      img = Image.new('RGB', (1400, line_h * len(lines) + 80),
+                      (255, 255, 255))
+      d = ImageDraw.Draw(img)
+      y = 40
+      for ln in lines:
+          d.text((40, y), ln, font=font, fill=(20, 20, 20))
+          y += line_h
+      # mild degradation so it isn't a trivially clean render
+      img = img.filter(ImageFilter.GaussianBlur(0.4))
+      path = os.path.join(TMP, f'{tag}.png')
+      img.save(path)
+      return path
+
+  def ocr(path, lang='tha+eng', psm='6'):
+      r = subprocess.run(
+          ['tesseract', path, 'stdout', '-l', lang, '--psm', psm],
+          capture_output=True, text=True, timeout=120)
+      return r.stdout.strip()
+
+  rows = []
+  t0 = time.time()
+  for fx in corpus:
+      fid = fx['id']; ref = fx['text']
+      for fname, size, font in fonts:
+          tag = f'{fid}-{fname}-{size}'
+          img = render(ref, font, tag)
+          try:
+              hyp = ocr(img)
+              c = round(cer(ref, hyp), 4)
+          except Exception as e:
+              hyp, c = '', None
+              print(f'{tag}: OCR fail {e}', flush=True)
+          rows.append({'id': fid, 'font': fname, 'size': size,
+                       'ref': ref, 'hyp': hyp, 'cer': c})
+          print(f"{tag}: cer={c}", flush=True)
+
+  scored = [r for r in rows if r['cer'] is not None]
+  by_size = {}
+  for r in scored:
+      by_size.setdefault(r['size'], []).append(r['cer'])
+  summary = {
+      'pack': 'thai-ocr-bench', 'engine': 'tesseract',
+      'lang': 'tha+eng', 'n': len(rows), 'scored': len(scored),
+      'mean_cer': round(sum(r['cer'] for r in scored) / len(scored), 4)
+                   if scored else None,
+      'by_size': {str(k): round(sum(v) / len(v), 4)
+                  for k, v in by_size.items()},
+      'wall_s': round(time.time() - t0, 1),
+      'rows': rows}
+
+  # real-doc probe (unscored): OCR the fetched receipt dump text
+  receipt = os.path.join(NEST_ROOT, 'ada-documents', '2026',
+                          'receipt-20261009-221228', 'doc-receipt.png')
+  probe = {'file': receipt, 'exists': os.path.exists(receipt)}
+  if probe['exists']:
+      try:
+          probe['tha_eng'] = ocr(receipt, 'tha+eng', '3')
+          probe['eng'] = ocr(receipt, 'eng', '3')
+      except Exception as e:
+          probe['error'] = str(e)[:200]
+  # always write — artifacts globs require a non-empty match or the
+  # pack can't be marked done
+  with open(os.path.join(OUT, 'receipt-ocr.txt'), 'w') as f:
+      f.write(f"# receipt probe: {receipt}\n\n"
+              f"exists: {probe['exists']}\n\n"
+              f"## tha+eng\n{probe.get('tha_eng', '(not run)')}\n\n"
+              f"## eng\n{probe.get('eng', '(not run)')}\n")
+  summary['real_doc_probe'] = probe
+
+  with open(os.path.join(OUT, 'ocr-results.json'), 'w') as f:
+      json.dump(summary, f, indent=1, ensure_ascii=False)
+
+  md = ['# thai-ocr-bench — tesseract tha+eng on rendered Thai docs', '',
+        f"fixtures: {len(corpus)} x {len(fonts)} renders = {len(rows)} | "
+        f"mean_cer={summary['mean_cer']} | by_size={summary['by_size']}", '',
+        '| fixture | font | size | cer | hyp |', '|---|---|---|---|---|']
+  for r in rows:
+      hyp = (r['hyp'] or '')[:50].replace('|', '/')
+      md.append(f"| {r['id']} | {r['font']} | {r['size']} | "
+                f"{r['cer']} | {hyp} |")
+  if probe['exists']:
+      md += ['', '## real-doc probe (receipt, unscored)', '',
+             '```', (probe.get('tha_eng') or '')[:800], '```']
+  with open(os.path.join(OUT, 'ocr-results.md'), 'w') as f:
+      f.write('\n'.join(md) + '\n')
+
+  print('OCR-BENCH', json.dumps({'mean_cer': summary['mean_cer'],
+                                 'by_size': summary['by_size']}), flush=True)

@@ -1,0 +1,64 @@
+id: 2026-12-08-colab-t4-next-jobs-coverage-packs
+title: Colab T4 next-jobs coverage — VLM probe + Thai OCR bench packs, lane doctor
+card: colab-t4-next-jobs
+ref: OPS-2034
+date: 2026-12-08
+domain: devnest
+status: staged-on-drive
+what: >
+  Coverage-audit follow-through on the four declared task_class gaps.
+  Prior passes already landed thai-asr-bench (faster-whisper large-v3,
+  CER vs voice-bench manifest, submitted 2026-12-07) and diagnosed
+  img-gen-bench-t4 (needs a high-RAM Colab runtime — std-T4 OOMs on the
+  33GB qwen-image engine). This pass closed the remaining items:
+  two new packs staged to gdrive:ada-nest/packs/ and a lane prereq
+  checker committed.
+packs:
+  vlm-caption-probe:
+    lane: colab-t4 (gpu_gb 8 floor, disk 30 for ~16GB model)
+    state: STAGED on Drive 2026-12-08 via nest-pack-submit (mn01 rclone)
+    does: >
+      Qwen2.5-VL-7B-Instruct nf4-4bit (bnb 0.50.2 / transformers
+      4.51.3 — the cuda130-verified pins) captions the doc-pilot
+      v3-assets NASA stills + ship/cockpit plates fetched from the
+      ada-nest store, in English AND Thai, -> out/captions.{json,md}.
+      Feeds the edu/content auto-captioning question; eyeball review,
+      no scoring.
+    notes: >
+      7B bf16 (~16.6GB) does not fit a 16GB T4 — 4-bit is mandatory,
+      same bnb pin lesson as devnest-model-slot-30m.
+  thai-ocr-bench:
+    lane: any worker (gpu_gb 0 — CPU pack, fleet-runnable like
+      doc-assemble-ss1)
+    state: STAGED on Drive 2026-12-08
+    does: >
+      No scanned Thai doc fixtures exist in the store, so the bench
+      renders synthetic Thai "documents" — 29 corpus entries
+      (inputs/corpus.yml: voice-bench th transcripts + digits/price/
+      date/mixed-EN/long-line cases) drawn with Sarabun (google/fonts,
+      fetched in prep) at 34/48px, OCR'd by tesseract tha+eng, scored
+      by CER vs ground truth. Also OCRs the one real doc on the store
+      (ada-documents receipt png) unscored -> out/receipt-ocr.txt.
+    followups: easyocr-th / PaddleOCR arms once the tesseract baseline
+      exists; real Thai scans would replace synthetic renders.
+scripts:
+  scripts/colab/colab-lane-doctor.sh:
+    does: >
+      Read-only prereq checker automating docs/kb/colab-t4-connect-lane.md:
+      keyring lock state (busctl), playlive-chrome unit + CDP :9228,
+      colab/sign-in tab detection via /json targets, playlived :9231,
+      colab-t4-connect unit + last state-jsonl event, Drive
+      auto-queue marker via rclone. --json and --deep flags; non-zero
+      exit on any FAIL. ansible-converge later per card note.
+coverage_status:
+  thai-asr: DONE pack submitted 2026-12-07 (awaiting a T4 boot to run)
+  img-gen-t4: BLOCKED needs high-RAM runtime variant (card comms pass 7)
+  vlm-caption: STAGED this pass
+  embed-bakeoff: ALREADY CARDED separately — colab-embed-bakeoff-thai
+    (BEN-2062, backlog); this card does not duplicate it
+  thai-ocr: STAGED this pass
+  lane-doctor: committed this pass
+verify: >
+  rclone lsf gdrive:ada-nest/packs/vlm-caption-probe/ and
+  .../thai-ocr-bench/ show pack.yml (+inputs/corpus.yml); results land
+  at packs/<name>/out/ after the next queue-runner boot scans packs/.
