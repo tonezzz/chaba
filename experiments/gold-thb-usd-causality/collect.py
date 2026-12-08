@@ -34,7 +34,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).parent
@@ -61,6 +61,7 @@ SERIES = {
 }
 
 BOOTSTRAP_DAYS = 365 * 12  # ~12y for new files (covers 2014+ aligned range)
+GAP_DAYS = 10              # calendar-day hole inside a series -> backfill
 
 # file -> FRED series id (fredgraph.csv, no key required)
 FRED_SERIES = {
@@ -162,19 +163,23 @@ def merge_fred(fname, dry=False):
     header, existing = load_csv(path)
     last = max(existing) if existing else None
     bars = fetch_fred(sid)
-    if last is not None:
-        bars = {d: v for d, v in bars.items() if d > last}
-    added = 0
+    # merge the full fetched history, not just >last: fredgraph returns
+    # everything anyway, and this self-heals internal holes + revisions
     rows = dict(existing)
+    added = revised = 0
     for d in sorted(bars):
-        rows[d] = [f"{bars[d]:.4f}".rstrip("0").rstrip(".")]
-        added += 1
+        val = [f"{bars[d]:.4f}".rstrip("0").rstrip(".")]
+        if d not in rows:
+            added += 1
+        elif rows[d] != val:
+            revised += 1
+        rows[d] = val
     status = "DRY " if dry else ""
     print(f"{status}{fname}: FRED {sid} last={last} fetched={len(bars)} "
-          f"added={added} total={len(rows)}")
-    if not dry and added:
+          f"added={added} revised={revised} total={len(rows)}")
+    if not dry and (added or revised):
         write_csv(path, header or ["date", "close"], rows)
-    return added
+    return added + revised
 
 
 def load_csv(path):
@@ -194,6 +199,17 @@ def write_csv(path, header, rows):
             w.writerow([d] + rows[d])
 
 
+def first_gap_start(existing):
+    """Earliest date preceding an internal hole > GAP_DAYS, else None."""
+    ds = sorted(existing)
+    for a, b in zip(ds, ds[1:]):
+        da = date.fromisoformat(a)
+        db = date.fromisoformat(b)
+        if (db - da).days > GAP_DAYS:
+            return a
+    return None
+
+
 def merge_series(fname, dry=False):
     symbol, kind, _ = SERIES[fname]
     path = DATA / fname
@@ -203,8 +219,23 @@ def merge_series(fname, dry=False):
     if last is None:
         bars = fetch_bars(symbol, since="2014-01-01")  # match aligned range
     else:
-        bars = fetch_bars(symbol, days=40)  # catch-up window
-    added = 0
+        # widen the tail window when stale so multi-week outages self-heal
+        stale = (date.today() - date.fromisoformat(last)).days
+        days = max(40, stale + 15)
+        bars = fetch_bars(symbol, days=days)
+
+    # internal holes: one deep fetch from the earliest gap start covers
+    # every later gap too (merge below dedupes by date)
+    gap_start = first_gap_start(existing) if existing else None
+    if gap_start:
+        try:
+            deep = fetch_bars(symbol, since=gap_start)
+            bars.update({d: b for d, b in deep.items() if d not in bars})
+            print(f"  {fname}: gap backfill since {gap_start} "
+                  f"(+{len(deep)} bars fetched)")
+        except Exception as e:
+            print(f"ERROR {fname} gap backfill: {e}", file=sys.stderr)
+
     if kind == "close":
         want_header = ["date", "close"]
         convert = lambda b: [f"{b['c']:.6f}".rstrip("0").rstrip(".")]
@@ -218,9 +249,10 @@ def merge_series(fname, dry=False):
 
     header = header or want_header
     rows = dict(existing)
+    added = 0
     for d, b in bars.items():
-        if last and d <= last:
-            continue
+        if d in rows:
+            continue            # existing rows are frozen (point-in-time)
         rows[d] = convert(b)
         added += 1
 
