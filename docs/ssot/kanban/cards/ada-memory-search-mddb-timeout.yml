@@ -208,6 +208,13 @@ comms:
   from: devin
   text: 'raised request purge-the-249k-kind-lesson-docs-already-c85013: Purge the ~249k kind=lesson docs already
     sitting in ada-ha-bank-devin-handoff? Retention keeps them until ~2026-01-06; u'
+- at: 2026-12-09 05:34
+  from: devin
+  text: 'DONE (dispatch wt, commit 2a4d2a46326). Root cause: ada-ha-bank-devin-handoff = 252,101 docs (249,020 kind=lesson
+    ledger dupes + 2,947 job + ~135 real specs). render-handoff-inbox (mn01+macbook) and embed-lane-banks (idc02
+    hourly) paged /v1/search over all of it — 30-50s bolt scans x4-slot cap -> vector-search starved -> 8s tool
+    timeout + circuit OUTAGE while /health stayed green. Reproduced live on ada-ha-tony:8002. Fixes: server-side
+    meta filter in render-handoff-inbox (~3.1k docs vs 252k), le'
 action:
   type: dispatch
   status: running
