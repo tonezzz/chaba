@@ -141,13 +141,18 @@ def _emit(ev_type: str, detail: str, meta_extra: dict | None = None) -> None:
 
 def _wait_healthy() -> bool:
     deadline = time.time() + HEALTH_DEADLINE_S
+    last_seen = "no response"
     while time.time() < deadline:
         try:
-            if _get("/v1/health", timeout=5).get("status") == "healthy":
+            body = _get("/v1/health", timeout=5)
+            last_seen = json.dumps(body)[:300]
+            if body.get("status") == "healthy":
                 return True
-        except Exception:
-            pass
+        except Exception as exc:
+            last_seen = f"request failed: {exc}"
         time.sleep(5)
+    print(f"mddb health gate timed out — last /v1/health: {last_seen}",
+          file=sys.stderr)
     return False
 
 

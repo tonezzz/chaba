@@ -1,0 +1,110 @@
+title: mddb :11023 ~90min post-restart stall — root cause was the con01 replication snapshot, not a locked transaction
+subtitle: card mddb-stall-reindex-loop-20261207 / OPS-2075 — reindex loop resolved itself; embed queue drained; shim stop was intentional storm mitigation
+icon: database
+version: 1
+date: 2026-12-08
+host: idc03
+card: mddb-stall-reindex-loop-20261207
+
+summary: |
+  Investigation of the 2026-12-07 incident where mddb on idc03 reported
+  status=stalled for ~90min after a 12:01 restart while
+  mddb-vector-reindex.service crash-looped ~40x. All four spec questions
+  answered; one small observability patch landed in
+  scripts/mddb/vector-reindex.py.
+
+findings:
+
+  reindex_status: |
+    mddb-vector-reindex.service is HEALTHY — it is not looping anymore.
+    Timeline (journalctl --user -u mddb-vector-reindex.service on idc03):
+    - 12:04–12:11 Dec 07: fast-fail loop, "embed gate failed — embed
+      health unreachable: Connection refused" every ~11s (RestartSec=10)
+      because embed-pool-shim was down.
+    - 12:31 / 12:52 / 13:12: three "mddb never became healthy" aborts —
+      each burned the full MDDB_REINDEX_HEALTH_WAIT=1200s during the stall.
+    - 13:32 onward: real sweeps ran; PARTIAL until deferred big banks
+      finished server-side.
+    - Dec 08 06:18 and 15:28: "sweep complete — collections=66
+      attempted=66 deferred=0 unattempted=0 | embedded=0..2
+      skipped=282489..282677 failed=0". The 15:28 run was kicked by
+      mddb-embed-probe on a down->up transition at 15:19:40.
+    - Embed queue is drained: probe shows leader queue depth=0-1/1000,
+      cms=6/4000; /v1/vector-stats embedded_documents ≈ total_documents
+      across all banks; shim /health shows 1/1 primary alive
+      (tony-omen :11434, fails=0), 2/4 defer lanes alive.
+    - mddb /v1/health now: status=healthy, mode=wr, freeBytes ~63G.
+
+  stall_root_cause: |
+    NOT a locked transaction and NOT an index rebuild. The blocker was
+    the con01 replication SNAPSHOT:
+    - 12:01:32 mddb.service stopped; SIGTERM did not stop the container
+      in 10s -> SIGKILL at 12:01:42 (unclean shutdown).
+    - 12:02:54 mddb logged "binlog cannot be continued; starting a new
+      one — followers will resynchronise from a snapshot" (the SIGKILL
+      left the binlog unclean, lastLSN 4563774934).
+    - 12:02:59 "Replication follower requested snapshot" followerID=con01.
+    - 13:28:59 "replication snapshot completed" snapshotLSN=8858742230
+      files=1 — ~86 minutes for a single-file snapshot.
+    - During the window every handler queued behind the DB: at
+      13:28:59:xx a burst of "response not delivered ... elapsed≈4.0–4.6e12ns"
+      (~67–77min) across /v1/search, /v1/get, /v1/stats, /v1/vector-stats —
+      matching the reported databaseWaitSeconds ~4550. Search 4-slot
+      concurrency cap produced the 300+ SEARCH_BUSY rejections.
+    - Recovery at ~13:29 coincides exactly with snapshot completion +
+      "replication follower streaming binlog fromLSN=8858742230".
+    Causal chain: unclean shutdown -> binlog invalidated -> forced full
+    snapshot resync to con01 -> snapshot export monopolised the DB for
+    ~86min -> status=stalled. Self-recovered when the snapshot finished;
+    no restart was needed or performed.
+
+  shim_stop: |
+    INTENTIONAL — documented storm mitigation, not a deploy side-effect.
+    embed-pool-shim.service was cleanly stopped at 12:02:45
+    (systemd "Stopping.../Stopped", no crash). It was step 1 of the
+    embed-storm kill chain recorded in
+    docs/ssot/ssot.learning.mddb-embed-storm-2026-12-07.yml (commit
+    85b5d7cdf7e "codify 2026-12-07 embed-storm lessons + pause
+    embed-pool-shim canonically"): with Gemini 402/429 and all ollama
+    upstreams >8s/embed, the shim raced dead upstreams and mddb requeued
+    embed jobs (maxAttempts=50) while pegging a core. Stopping the shim
+    makes embeds fail in ~1ms (conn refused) and lets the provider
+    circuit breaker open. The mddb restart at 12:01 and the shim stop at
+    12:02:45 were both part of the same incident response. The shim was
+    later restarted (running since Dec 08 14:14) once the ollama embed
+    fleet recovered. No runbook ordering change needed; the existing
+    ordering lesson stands: verify embed-pool-shim is up BEFORE relying
+    on mddb embeds after any storm pause.
+
+  health_gate_recommendation: |
+    Do NOT tolerate status=stalled — during the stall the DB could not
+    serve at all (every handler queued ~76min), so launching async
+    reindex jobs would just pile onto the same blocked DB and the run
+    would fail on timeouts anyway. HEALTH_WAIT=1200s is already generous;
+    the stall was ~86min, far beyond any sane poll budget. The correct
+    recovery trigger already exists and proved itself: mddb-embed-probe
+    kicks mddb-vector-reindex on the down->up transition (fired 15:19:40
+    today, sweep complete 15:28). Two cheap improvements instead:
+    1. LANDED: _wait_healthy now prints the last /v1/health body on
+       timeout, so the next stall shows status/databaseWaitSeconds in
+       the journal instead of a bare "never became healthy".
+    2. OPTIONAL (not done — unit lives on idc03 outside ssot.jobs.yml):
+       add RestartSec=60..300 or StartLimitBurst to the hand unit to cut
+       the ~40x fast-fail churn when the embed gate is down; each
+       embed-gate abort also emits a vector_reindex_embed_gate ops event.
+
+verification: |
+  - ssh idc03 'systemctl --user status mddb-vector-reindex.service' ->
+    inactive (dead), Main PID exited status=0/SUCCESS at 2026-12-08
+    15:28:36; journal shows "sweep complete ... failed=0".
+  - curl http://100.102.134.91:11023/v1/health -> status=healthy.
+  - curl http://100.102.134.91:11023/v1/vector-stats -> queue depth 0,
+    embedded_documents ~= total_documents per collection.
+  - curl http://100.102.134.91:11436/health -> ok, 1/1 primaries alive.
+  - journalctl --user -u mddb.service --since 2026-12-07 -> snapshot
+    request 12:02:59 / completed 13:28:59 bracket the stall window.
+
+changed:
+  - scripts/mddb/vector-reindex.py — _wait_healthy logs last-seen
+    /v1/health body on gate timeout (observability only; gate semantics
+    unchanged).
