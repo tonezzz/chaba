@@ -1,0 +1,87 @@
+title: NestTools dead-tools report — utilization census → per-lane surface subset proposal
+subtitle: kanban card nesttools-dead-tools-pruning (ref OPS-1925) —
+  scripts/nesttools/dead-tools.py turns the scorecard utilization census
+  into a proposal-only core/opt-in split per lane; first report
+  reports/nesttools-parity/dead-tools-2026-12-09.{json,md} published to
+  Reports:NestTools-Dead-Tools
+icon: broom
+
+planning:
+  goal: |
+    The parity scorecard's utilization stage counts tool calls per lane
+    but nothing acted on it — roughly half the declared surface per lane
+    saw zero calls in 14d. Produce a dead-tools report (zero-call rows
+    split fleet-dead / lane-subset / reliability), a per-lane core vs
+    extended opt-in proposal with a quantified ada-voice token saving,
+    keep-despite-zero flags for rare-but-critical tools, and the devin
+    mcp_call_tool telemetry-floor caveat. PROPOSAL ONLY — pruning is a
+    follow-up card per lane after sign-off.
+
+processing:
+  status: done
+  last_updated: "2026-12-09"
+
+artifacts:
+  runner: scripts/nesttools/dead-tools.py
+  scorecard_section: scripts/nesttools/parity-scorecard.py
+    (_dead_tools_summary → doc.dead_tools → md + wikitext sections;
+    rides the weekly nesttools-parity-scorecard job publish)
+  first_run: reports/nesttools-parity/dead-tools-2026-12-09.{json,md}
+    (reports/ is gitignored — regenerate via the runner)
+  published: "Reports:NestTools-Dead-Tools (wiki pageid 462) via
+    board-api /publish, idempotency nesttools-dead-tools-2026-12-09-v2"
+  rerun: |
+    python3 scripts/nesttools/dead-tools.py --date D [--scorecard PATH]
+      [--refresh-util] [--window-days N] [--lanes a,b] [--publish]
+    --refresh-util re-runs run_utilization() (SSH read-only census on
+    idc03/tony-omen/ocb hosts/devin hosts) instead of reading the stored
+    scorecard census; --scorecard defaults to newest
+    reports/nesttools-parity/<date>.json
+
+first_run_findings_2026_12_09:
+  window: "14d ending 2026-12-09 (fresh --refresh-util census)"
+  fleet_dead_rows: 73   # zero calls on every telemetry lane
+  ada-voice: "15/81 used, 569 calls — 66 zero-call (44 fleet-dead,
+    22 lane-subset, 24 keep-despite-zero); proposal core 39 / opt-in 42;
+    ~5035 prompt tokens/turn est. saving (20139 wire decl chars/4,
+    lazy schemas applied, FULL_SCHEMA_TOOLS kept whole)"
+  ada-dev: "33/82 used, 2588 calls — 49 zero-call; core 51 / opt-in 31;
+    ~3695 tok est. (same decl source, tony-omen)"
+  ada-ocb: "24/29 used, 3919 calls — 5 zero-call, all fleet-dead"
+  devin: "0/23 canonical observed — TELEMETRY FLOOR: MCP calls ride
+    mcp_call_tool (3865 calls) unmetered; builtin exec/read/etc land
+    unmapped. Zero-call list overstated; do not prune devin surfaces
+    from this report."
+  reliability: "called-but-failing rows listed per lane (e.g.
+    ada-dev dev.opencode 316/317 fails, cms.cpt_post 92/92) — routed
+    to reliability follow-ups, not pruning."
+
+method_notes:
+  - "decl sizes probed live on idc03: realtime_provider builtin decl
+    dicts (CHABA_DECLARATIONS guest span excluded, CAMERA_DECLARATION
+    included) + tools.d DECLARATION literals, lazy-schema skeleton
+    applied except FULL_SCHEMA_TOOLS hot set; chars/4 ≈ tokens"
+  - "keep_despite_zero = policy owner_only | mutates flag | ada hot
+    full-schema decl — explicit rare-but-critical candidates, NOT
+    prune targets; sign-off decides"
+  - "core = observed-used ∪ keep-despite-zero; extended opt-in =
+    remaining zero-call rows"
+  - "publish dedupe: same-day republish with changed census needs a
+    new idempotency_key suffix (used -v2)"
+
+known_limits:
+  - "devin utilization is a floor (mcp_call_tool meta-tool unmetered)"
+  - "ada-dev call-logs shared with ada-kk-dev — per-lane split needs
+    session->lane attribution"
+  - "ada-voice-guest shares ada-voice call-log stream; antigravity has
+    no census — neither in telemetry_lanes"
+  - "ada_render_video bypasses session call-logs — undercounted"
+  - "14d window edge effects: calls age out by file mtime, so fresh
+    census can show FEWER calls than an earlier same-length window"
+
+followups:
+  - "per-lane pruning cards after Tony/agent sign-off on the proposal
+    (core vs opt-in split in dead-tools-<date>.json)"
+  - "reliability rows (called-but-failing) belong to a separate card"
+  - "devin MCP per-tool metering would lift the telemetry floor —
+    candidate for the telemetry-standard card"
