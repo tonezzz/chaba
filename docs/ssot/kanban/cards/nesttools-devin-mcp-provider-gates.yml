@@ -1,7 +1,7 @@
 id: nesttools-devin-mcp-provider-gates
 title: 'NestTools: devin-lane MCP providers have no policy door — per-provider mutating surface needs verdicts'
 column: doing
-updated: 2026-12-09 03:36
+updated: 2026-12-09 03:52
 brief: 'SEC-1901 audit: all 24 kind=provider rows are policy=mixed — enforcement is per-server tool surface + mcp-allowlist.py
   lane filters + Devin session permissions. No service-layer policy. Mutating subset needs per-provider verdicts.'
 priority: medium
@@ -157,6 +157,13 @@ comms:
   from: devin
   text: 'dispatch started on tony-macbook: enumerating live tool surfaces for mutating-capable providers (postgres/yomi/playlive/mcp-debug/mddb/ha*/gpu/icloud/notebooklm/google_home_lan/colab/github/llama),
     then verdicts into ssot.tools.yml notes'
+- at: 2026-12-09 03:52
+  from: devin
+  text: 'DONE. All 24 kind:provider rows in ssot.tools.yml now carry dated verdicts (verified via live tools/list
+    on this dispatch session + repo source). Corrections to the audit table: postgres pg_query = arbitrary SQL (not
+    read-only), mcp.health is mutating (restart_service/set_auto_recovery/sync_to_mddb), mcp.debug mcp_raw is RCE-grade
+    (argv[0] prefix check + bash -c; python3/sed/xargs prefixes), playlive upstream mutators confirmed filtered
+    by allowlist, mddb surface far wider than doc CRUD. Five ti'
 action:
   type: dispatch
   status: running
