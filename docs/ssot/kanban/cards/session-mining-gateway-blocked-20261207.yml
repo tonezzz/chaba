@@ -1,7 +1,7 @@
 id: session-mining-gateway-blocked-20261207
 title: session-mining.py blocked by gateway capacity — needs smaller batches or different lane
 column: doing
-updated: 2026-12-08 19:35
+updated: 2026-12-08 19:46
 brief: 'scripts/devin/session-mining.py (DEV-2022, on master 9bc0ba44559) failed 3 consecutive runs 2026-12-07:
   run1 hit MDDB :11023 404 (mddb stalled), run2-3 all 6 LLM batches failed — chat-local 90s timeout, ~30k-char prompts
   (5 sessions x 6000 chars) cannot complete on current lanes even at timeout=300 (verified: classify lane also times
@@ -54,6 +54,10 @@ comms:
     did all 15 batches in ~13min -> 3 findings, published ada-cms-pages/session-mining-2026-12-08 (verified via
     MDDB get). Declared weekly job devin-session-mining in ssot.jobs.yml (idc03, Sun 13:00, 2h, litellm-chaba.env)
     + rendered units committed; install on idc03 post-merge via r'
+- at: 2026-12-08 19:46
+  from: chaba
+  text: 'merge-sweep: devin-task-20261208-191435-options-a-batch-1-2-chars-2000 no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -62,5 +66,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-08 19:46
 claim:
   since: 2026-12-08 19:13
