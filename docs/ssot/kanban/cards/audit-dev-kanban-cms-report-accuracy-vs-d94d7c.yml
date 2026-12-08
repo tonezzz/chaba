@@ -550,6 +550,12 @@ comms:
 - at: 2026-12-08 17:06
   from: tony
   text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-08 17:06
+  from: tony
+  text: retry requested
+- at: 2026-12-08 17:06
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.54 > 1.5)'
 spec: Goal is to audit discrepancies between the dev-kanban CMS page (updated at 2026-11-30 06:13 UTC) and the live
   Kanban board card states, specifically checking structural inaccuracies such as incorrectly categorized 'done'
   cards or missing active items like storage, swap, and key faults. Host is con01 and repo is chaba. Constraints
@@ -558,7 +564,7 @@ spec: Goal is to audit discrepancies between the dev-kanban CMS page (updated at
   dev-kanban CMS page and the live board.
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -598,7 +604,7 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  attempts: 2
+  attempts: 0
   last_failure: 'exit=2 devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179665.service: Main process exited,
     code=exited, status=2/INVALIDARGUMENT | devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179665.service:
     Failed with result ''exit-code''.'
@@ -606,9 +612,5 @@ action:
   sweep:
     stale_running: 2026-12-05 21:14
     zero_commit: 2026-12-05 21:15
-  result: 'exit=2 devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179665.service: Main process exited,
-    code=exited, status=2/INVALIDARGUMENT | devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179665.service:
-    Failed with result ''exit-code''.'
-  runner: idc02
 claim:
   since: 2026-12-07 22:24
