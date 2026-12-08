@@ -1,7 +1,7 @@
 id: jobs-units-converge-playbook
 title: 'ansible jobs-units-converge: fleet-wide rendered-unit install (kill per-host manual installs)'
 column: doing
-updated: 2026-12-08 21:01
+updated: 2026-12-08 21:05
 brief: '2026-12-07: job-unit installs are still per-host manual — this week alone findings-sync (--gc-days 90),
   data-census, systemd-governance drop-ins were scp/systemctl''d by hand on 5 hosts. render-jobs.py already renders
   units deterministically from ssot.jobs.yml; systemd-governance.yml proves the converge pattern (plan JSON -> copy
@@ -74,6 +74,10 @@ comms:
     rendered .timers, opt-in orphan prune (jobs_units_prune), next-elapse verify (Realtime+Monotonic). New jobs_units
     inventory group (7 hosts, idc01 retired excluded); converge-check CONVERGES +7 entries — whitelist-safe modules
     so drift auto-applies daily. Verified --check --diff on tony-d
+- at: 2026-12-08 21:05
+  from: chaba
+  text: 'merge-sweep: devin-task-25691208-203404-ansible-jobs-units-converge-fl no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -83,5 +87,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-08 21:05
 claim:
   since: 2026-12-08 20:33
