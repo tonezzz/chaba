@@ -1,7 +1,7 @@
 id: idc03-quadlet-dual-canonical-divergence
 title: 'idc03 quadlets: ansible/files vs stacks/ dual canonicals diverged'
-column: doing
-updated: 2026-12-08 20:40
+column: review
+updated: 2026-12-08 20:41
 brief: 'Found 2026-12-07 during postgre-DNS fix: TWO sources claim canonical for idc03 quadlets and disagree. ansible/files/idc03/containers/*.container
   is what playbooks/container-quadlet-converge.yml deploys (manual, NOT in ssot.jobs.yml — never scheduled). stacks/idc03/<svc>/<svc>.container
   holds the OPS-1935 ''canonicals'' extracted from live. Live on idc03 matches stacks/, NOT ansible/files — so a
@@ -63,13 +63,36 @@ comms:
     limits), stacks/ stale on mddb (missing 2026-12-07 embeddings-off) + mddb-cms (GOMEMLIMIT 2000 vs live 1500).
     Synced all 5 so ansible==stacks==live; converge now a no-op for idc03. Root cause was invisible to quadlet-catalog-audit
     (live-vs-canon only, DRIFT never inbox-noted, no repo-'
+- at: 2026-12-08 20:41
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261208-202833-idc03-quadlets-ansible-files-v/transcript.json
+    | devin-task-20261208-202833'
+- at: 2026-12-08 20:41
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 20:41
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 20:41
+  from: chaba
+  text: pushed dispatch/20261208-202833-idc03-quadlets-ansible-files-v to origin
+- at: 2026-12-08 20:41
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 20:41
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: kw
   runner: tony-macbook
   repo: chaba
   attempts: 1
+  result: 'exit=0 /devin-dispatch/tasks/20261208-202833-idc03-quadlets-ansible-files-v/transcript.json | devin-task-20261208-202833-idc03-quadlets-ansible-files-v.service:
+    Consumed 4min 59.982s CPU time over 12min 19.788s wall clock time, 506.5M memory peak.'
+  verified: false
 claim:
   since: 2026-12-08 20:27
+review_kind: verify
