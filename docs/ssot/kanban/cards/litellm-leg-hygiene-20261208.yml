@@ -91,6 +91,10 @@ comms:
   text: 'dispatch started on con01 — verified live state: timeout:120 already on ollama-llama3.2 (repo+live since
     OPS-1931; 315s calls = per-attempt cap x retries, not missing timeout). Pulling live key allowlists from litellm-db
     now.'
+- at: 2026-12-09 03:49
+  from: devin
+  text: 'raised request verified-live-litellm-db-probes-1-done-i-0f28ac: Verified live (litellm-db + probes): (1)
+    DONE-in-docs — ollama-llama3.2 already has timeout:120 repo+live; the 315s tail'
 action:
   type: dispatch
   status: running
@@ -101,3 +105,22 @@ action:
   attempts: 1
 claim:
   since: 2026-12-09 03:34
+requests:
+- id: verified-live-litellm-db-probes-1-done-i-0f28ac
+  ask: 'Verified live (litellm-db + probes): (1) DONE-in-docs — ollama-llama3.2 already has timeout:120 repo+live;
+    the 315s tail calls are per-attempt cap x num_retries, not a missing timeout. (2) Allowlist drift: chaba key
+    is missing the 3 LIVE cf-* names (cf-qwen38-27b/cf-llama4-scout/cf-gemma4-26b — renamed 2026-11-20, allowlist
+    still carries dead cf-qwen3-30b/cf-llama-8b/cf-nemotron-120b); LiteLLM enforces allowlists PER FALLBACK HOP
+    (verified: bench-keyed call skipped 9 unauthorized legs). I am extending chaba with the 3 $0 cf names now. QUESTION
+    for bench alias + cline: bench ($4/30d) allowlist has NO ollama-*/chat-local/agent-local/colab/or-free-gemma31b/or-free-nemotron-nano
+    — most $0 chain legs are skipped for bench-keyed calls; cline has same stale cf-qwen3-30b. Extend bench to cover
+    $0 legs of its allowed classes (recommended ★), full chain coverage incl paid names, or leave intentional? Also:
+    OPENROUTER_BENCH_API_KEY verified exhausted — OR reports limit_reset=null so the $30 is a de-facto LIFETIME
+    cap (not weekly as minted), expires 2026-12-25; all paid or-* legs dead until re-mint. Re-mint now via provisioning
+    API (recommended ★, precedented) or wait for expiry?'
+  status: open
+  at: 2026-12-09 03:49
+  from: devin
+  options:
+  - proceed
+  - hold
