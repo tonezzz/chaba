@@ -1,7 +1,7 @@
 id: colab-lane-hardening
 title: Colab T4 lane hardening — checkpoint/resume, quota guard, hygiene
-column: doing
-updated: 2026-12-09 03:54
+column: review
+updated: 2026-12-09 04:00
 brief: Post-revive improvement backlog for the hands-off Colab T4 lane (merged 2026-12-07, runbook docs/kb/colab-t4-connect-lane.md).
   Lane is live and draining the queue; these are the known reliability/hygiene gaps observed during bring-up.
 priority: medium
@@ -111,13 +111,44 @@ comms:
     fail info; exemplars doc-render-ss1 + qwen3-prestage (archive+manifest fast-path). (2) quota guard: runner publishes
     pack-costs/quota-events/quota-status on Drive; mcp-colab estimates before colab_queue_start, COLAB_QUOTA_ENFORCE+COLAB_MONTHLY_GPU_MIN
     gate refusal; auto-queue logs'
+- at: 2026-12-09 04:00
+  from: tony-dell
+  text: 'finished (ok): exit=0 sks/25691209-033440-improvements-identified-2026-1/transcript.json | devin-task-25691209-033440-improvements-iden'
+- at: 2026-12-09 04:00
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 04:00
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 04:00
+  from: chaba
+  text: pushed dispatch/25691209-033440-improvements-identified-2026-1 to origin
+- at: 2026-12-09 04:00
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-09 04:00
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out,
+    tests/board/test_lane_envelope_staging.py::QueueEnvelopeStagingTest::test_staged_card_claims_on_capable_host,
+    tests/board/test_runner_tooling_contract.py::ToolingPinTest::test_pin_hashes_match_sources'
+- at: 2026-12-09 04:00
+  from: chaba
+  text: auto-merged ae8ea498 (dispatch/25691209-033440-improvements-identified-2026-1) → origin/master
+- at: 2026-12-09 04:00
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691209-033440-improvements-identified-2026-1,
+    branch dispatch/25691209-033440-improvements-identified-2026-1'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: paid_frontier
   lane_source: kw
   runner: tony-dell
   repo: chaba
   attempts: 1
+  result: 'exit=0 sks/25691209-033440-improvements-identified-2026-1/transcript.json | devin-task-25691209-033440-improvements-identified-2026-1.service:
+    Consumed 55.171s CPU time over 20min 36.314s wall clock time, 885M memory peak, 519.3M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-09 03:34
+review_kind: verify
