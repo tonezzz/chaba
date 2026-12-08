@@ -1,7 +1,7 @@
 id: llm-speculative-decode-bench
 title: 'LLM lane: speculative-decoding bench on omen GPU (draft+verify ~1.5-2x decode)'
 column: doing
-updated: 2026-12-08 20:12
+updated: 2026-12-08 21:57
 brief: 'Bench llama.cpp server speculative decoding on tony-omen GTX 1650: draft qwen3:0.6b or llama3.2:1b -> target
   llama3.2:3b (fits 4GB with draft ~0.5GiB). Expected ~1.5-2x decode tok/s vs ollama''s measured 47 tok/s baseline
   (ssot.model-routing bench_evidence). BLOCKED until tei-hf-serving-eval closes — omen is bench-saturated. Ollama
@@ -167,6 +167,13 @@ comms:
     (SYS-2041) was claimed by a tony-dell dispatch at 20:08 and is actively benching the omen GPU — coordinating
     via its card comms; I stage CPU-side (GGUF pulls, llama-server, bench script) and hold GPU benches until that
     session releases the window.'
+- at: 2026-12-08 21:57
+  from: devin
+  text: 'staging complete + committed (spec-decode-bench.py harness, omen orchestrator, report skeleton; GGUFs +
+    server-cuda image on omen). GPU bench still blocked: tei-cuda-leg dispatch is ~2h in and actively benching (TEI
+    CUDA legs + perf + ansible codification). Also note: ambient ollama traffic keeps qwen3:14b ~2.4GiB reloaded,
+    so a fully clean 4GB window may not occur. Raised needs-input for the operator: wait-for-window vs defer vs
+    run-contended.'
 action:
   type: dispatch
   status: running
