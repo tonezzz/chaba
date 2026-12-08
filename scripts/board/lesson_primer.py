@@ -79,13 +79,16 @@ KEY_RE = re.compile(r"gotcha|lesson|pitfall|fail", re.I)
 COMMS_RE = re.compile(r"gotcha|failed|lesson|do not|never", re.I)
 
 # Lesson bank (cross-repo-lesson-harvest): kind=lesson docs in the
-# devin-handoff collection — written by dispatch_repos.bank_outcome_lessons
-# at every close-out, keyed lesson/<task_id>/<n>. Same MDDB_BASE_URL
-# convention as kanban-dispatch.
+# devin-lesson-bank collection — written by dispatch_repos.bank_outcome_lessons
+# at every close-out, keyed lesson/<task_id>/<n>. Moved out of
+# ada-ha-bank-devin-handoff 2026-12-09 (card ada-memory-search-mddb-timeout):
+# the shared collection hit ~252k docs and every unfiltered /v1/search
+# on it became a multi-minute scan. Same MDDB_BASE_URL convention as
+# kanban-dispatch. LESSON_BANK_COLLECTION overrides both ends.
 MDDB = os.environ.get(
     "MDDB_BASE_URL", "http://100.102.134.91:11023/v1").rstrip("/")
 BANK_COLLECTION = os.environ.get(
-    "LESSON_BANK_COLLECTION", "ada-ha-bank-devin-handoff")
+    "LESSON_BANK_COLLECTION", "devin-lesson-bank")
 BANK_LIMIT = 500              # kind=lesson docs fetched per refresh
 BANK_TTL = 60                 # seconds between /v1/search refreshes
 _BANK_CACHE = [0.0, []]       # [fetched_at, docs] — also caches failures

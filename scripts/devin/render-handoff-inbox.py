@@ -165,7 +165,18 @@ def main() -> int:
     args = ap.parse_args()
 
     mddb = ada_sync.Mddb(args.mddb, timeout=30)
-    docs = mddb.list_docs(COLLECTION)
+    # Server-side exclusion of the ledger classes (kind=lesson|job|
+    # job-answer — ~252k of the collection's docs, 2026-12-09).
+    # Without it list_docs pages the WHOLE collection: each /v1/search
+    # page is a full bolt scan + doc load, ~30-50s apiece, so one run
+    # held mddb's 4 search slots for hours and starved ada_memory_search
+    # past its 8s budget (card ada-memory-search-mddb-timeout). The
+    # operator `filter.not` keeps docs whose kind is absent or any
+    # non-ledger value; the client-side key-prefix/status checks below
+    # stay as the second gate.
+    docs = mddb.list_docs(
+        COLLECTION,
+        flt={"kind": {"not": ["lesson", "job", "job-answer"]}})
 
     live: dict[str, dict] = {}
     for doc in docs:
