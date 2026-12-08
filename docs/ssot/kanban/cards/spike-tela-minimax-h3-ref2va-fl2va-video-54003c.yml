@@ -1,0 +1,39 @@
+id: spike-tela-minimax-h3-ref2va-fl2va-video-54003c
+title: 'Spike: Tela + MiniMax-H3 Ref2VA/FL2VA video gen on the Colab lane (L4 vs T4)'
+column: backlog
+updated: 2026-12-08 20:01
+brief: 'Field report (lesson-f6c75140cab7): Tela single-binary engine runs MiniMax-H3 INT4 in 13.8GB VRAM on Colab
+  L4 via Colab CLI, ~10-12s/shot, assets on Drive. Evaluate as a colab pack.'
+priority: low
+tags:
+- devnest
+- colab
+- video-gen
+spec: 'Evaluate open video generation on the Colab lane, prompted by an external field report (lesson-f6c75140cab7,
+  Education:Minimax-H3-Video-Gen-On-Colab-L4): Tela (github.com/sfumato-ai/tela, single-binary C++20/CUDA engine
+  for the MiniMax-H3 family) running Ref2VA + FL2VA INT4 checkpoints on Colab L4 via Colab CLI — reported 13.8/23.7GB
+  VRAM, ~2s model load, 10-12s/shot at 736x1312 vertical, 5 scenes ~2 CU (~7 THB), weights + character sheets cached
+  on 5TB Drive.
+
+
+  Open questions:
+
+  1. Runtime: colab-t4-connect.mjs forces T4 (16GB); Ref2VA INT4 at ~13.8GB is borderline on T4, comfortable on
+  L4 (24GB, ~4.5-6 CU/hr). Does our Colab account have L4 access (Google AI Pro 200 CU/mo allotment, or pay-as-you-go
+  balance)?
+
+  2. Packaging: Tela as a scripts/colab/packs/* pack — packs scan once at runner launch; multi-GB weights need Drive
+  staging (img-gen-bench-t4 precedent: stage in prep, timeout-bounded).
+
+  3. Asset plane: character sheets / ref images from gdrive:ada-nest via rclone (already in lane).
+
+  4. Cost guard: CU metering per shot — set a budget cap before unattended runs.
+
+
+  Done when: one Ref2VA character-swap clip rendered end-to-end on the lane, OR a written verdict that T4/L4/CU
+  economics don''t work — result as card comms.'
+ref: OPS-2103
+comms:
+- at: 2026-12-08 20:01
+  from: devin
+  text: card captured via board-api
