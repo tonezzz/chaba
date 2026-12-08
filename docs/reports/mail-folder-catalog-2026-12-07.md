@@ -122,3 +122,24 @@ Verdict pass on Inbox subfolders (10-msg sender/subject sample each) + execution
 - Emptied trees deleted: Inbox/{2021,2022,2023,2024}, ___Inbox.FaceBook.
 - Unread sweep: 1,135 stale unread in Archive/{Business/Infrastructure,Notifications} marked read.
 - Kept: Inbox/0_2027/2027 CapTown trip (current), Inbox root (automation-managed).
+
+## 2026-12-07 folder restructure (v2 taxonomy)
+
+New target tree (identical both mailboxes):
+
+    Archive/
+      Finance/{Bank-Statements,Receipts-Invoices,Investments}   <- year subfolders collapsed
+      Work/{Clients,Infrastructure}                            <- was Business/Infrastructure
+      Personal/{Family,Life}                                   <- new, manual triage for now
+      Notifications, General                                   <- flat overflow
+
+Executed:
+- Hotmail: Archive/{Work,Work/Clients,Personal,Personal/Family,Personal/Life} created;
+  all Archive/Finance/*/<year> folders collapsed into parents (~4.1k msgs moved, 0 failed);
+  Business/Infrastructure -> Work/Infrastructure rename pass.
+- Gmail: same label tree; 12 year labels collapsed (128 msgs retagged);
+  Archive/Business/Infrastructure -> Archive/Work/Infrastructure (20 msgs).
+- scripts/ops/{hotmail,gmail}-mail-archive.py: RULES updated (Work/Clients =
+  nspsurfboards|star-board|ctlcomposite|arc-thailand|cobrainter; Work/Infrastructure =
+  readyidc|cloudflare|airinside), year suffix removed from dest_path/label_path so
+  Finance/* files flat going forward.

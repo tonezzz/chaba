@@ -11,13 +11,16 @@ Passes per run:
   2. stale UNREAD older than STALE_UNREAD_DAYS (default 30, 0 disables)
      -> remove UNREAD+INBOX, add topic label (filed, never deleted)
 
-Topic labels (first sender-substring match wins; Finance/* gets /YYYY):
+Topic labels (first sender-substring match wins; flat, no year suffix —
+years were collapsed 2026-12-07; search covers date filtering):
 
   krungthai|ktb.co.th|kasikornbank            -> Archive/Finance/Bank-Statements
   ttbwealth|ylggoldwallet|ylgcorporation       -> Archive/Finance/Investments
   mea.or.th|amazonaws|aws.amazon|invoicing@aws|secureserver.net|mwa.co.th|godaddy|payments-noreply@google|contabo
                                              -> Archive/Finance/Receipts-Invoices
-  readyidc.com|cloudflare.com                 -> Archive/Business/Infrastructure
+  readyidc.com|cloudflare.com|airinside          -> Archive/Work/Infrastructure
+  nspsurfboards|star-board|ctlcomposite|arc-thailand|cobrainter
+                                             -> Archive/Work/Clients
   github.com|netdata.cloud|accounts.google.com|account-security-noreply.microsoft.com|youtube.com|kaggle.com|quora.com|aliexpress.com|tradingview.com|meshy.ai|n8n.io|openrouter.ai|googlecommunityteam-noreply@google.com
                                              -> Archive/Notifications
   (unmatched)                                  -> Archive/General
@@ -75,7 +78,10 @@ RULES = [
     (["amazonaws", "aws.amazon", "invoicing@aws", "secureserver.net",
       "mwa.co.th", "godaddy", "payments-noreply@google",
       "cloudplatform-noreply", "contabo"], "Finance/Receipts-Invoices"),
-    (["readyidc.com", "cloudflare.com"], "Business/Infrastructure"),
+    (["nspsurfboards", "star-board", "ctlcomposite", "arc-thailand",
+      "cobrainter"], "Work/Clients"),
+    (["readyidc.com", "cloudflare.com", "airinside"],
+     "Work/Infrastructure"),
     (["github.com", "netdata.cloud", "accounts.google.com",
       "account-security-noreply.microsoft.com", "youtube.com",
       "kaggle.com", "quora.com", "aliexpress.com", "tradingview.com",
@@ -113,19 +119,7 @@ def topic_for(sender):
 
 def label_path(meta):
     """Full Gmail label name for a message metadata record."""
-    topic = topic_for(sender_of_meta(meta))
-    if topic.startswith("Finance/"):
-        # year suffix only where justified (statements/receipts)
-        h = headers_of(meta)
-        date = h.get("date", "")
-        year = ""
-        try:
-            from email.utils import parsedate_to_datetime
-            year = str(parsedate_to_datetime(date).year)
-        except Exception:
-            pass
-        return f"Archive/{topic}/{year}" if year else f"Archive/{topic}"
-    return f"Archive/{topic}"
+    return f"Archive/{topic_for(sender_of_meta(meta))}"
 
 
 def fetch_meta(ids):

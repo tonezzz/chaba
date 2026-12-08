@@ -6,9 +6,8 @@ Inbox Archive/YYYY/topic filing that died ~2020: a scheduled sweep moves
 READ inbox messages older than ARCHIVE_AFTER_DAYS into a topic-major
 folder skeleton under the well-known Archive folder:
 
-    Archive/Finance/Bank-Statements/<YYYY>/   (year only under Finance/*)
-    Archive/Finance/<Sub>/<YYYY>/
-    Archive/Business/…   Archive/Personal/…   (flat, no year)
+    Archive/Finance/<Sub>/   Archive/Work/<Sub>/   (flat, no year —
+    years were collapsed 2026-12-07; search covers date filtering)
     Archive/Notifications/  Archive/General/
 
 Rules (first match wins, substring match on sender address):
@@ -79,7 +78,9 @@ RULES = [
     (["mea.or.th"], "Finance/Receipts-Invoices"),
     (["amazonaws", "aws.amazon", "invoicing@aws", "secureserver.net",
       "mwa.co.th", "godaddy"], "Finance/Receipts-Invoices"),
-    (["readyidc.com"], "Business/Infrastructure"),
+    (["nspsurfboards", "star-board", "ctlcomposite", "arc-thailand",
+      "cobrainter"], "Work/Clients"),
+    (["readyidc.com", "airinside"], "Work/Infrastructure"),
     (["github.com"], "Notifications"),
 ]
 DEFAULT_TOPIC = "General"
@@ -150,11 +151,7 @@ def topic_for(sender):
 
 def dest_path(m):
     """Archive-relative folder path for a message."""
-    topic = topic_for(sender_of(m))
-    if topic.startswith("Finance/"):
-        year = (m.get("receivedDateTime") or "")[:4] or "unknown"
-        return f"{topic}/{year}"
-    return topic
+    return topic_for(sender_of(m))
 
 
 def archive_root_id():
