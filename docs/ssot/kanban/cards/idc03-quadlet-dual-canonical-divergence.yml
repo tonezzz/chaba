@@ -1,7 +1,7 @@
 id: idc03-quadlet-dual-canonical-divergence
 title: 'idc03 quadlets: ansible/files vs stacks/ dual canonicals diverged'
 column: done
-updated: 2026-12-08 20:47
+updated: 2026-12-08 21:29
 brief: 'Found 2026-12-07 during postgre-DNS fix: TWO sources claim canonical for idc03 quadlets and disagree. ansible/files/idc03/containers/*.container
   is what playbooks/container-quadlet-converge.yml deploys (manual, NOT in ssot.jobs.yml — never scheduled). stacks/idc03/<svc>/<svc>.container
   holds the OPS-1935 ''canonicals'' extracted from live. Live on idc03 matches stacks/, NOT ansible/files — so a
@@ -96,6 +96,13 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-202833-idc03-quadlets-ansible-files-v,
     branch dispatch/20261208-202833-idc03-quadlets-ansible-files-v on tony-macbook'
+- at: 2026-12-08 21:29
+  from: devin
+  text: 'DONE — single canonical shipped fleet-wide. stacks/<host>/<svc>/ is now THE source; ansible/files/*/containers
+    deleted on all 6 hosts (68 files) with a resurrection guard in container-quadlet-converge.yml. Converge playbooks
+    repointed to stacks/ (path bug ../../stacks fixed). Spec-only catalog dirs (chaba-board, cline-kanban, jack-ide,
+    mn-ha-dev, ada-ha, node-red, etc.) excluded per-host — caught before apply: they would have installed quadlets
+    colliding with live systemd units. Verified: conver'
 action:
   type: dispatch
   status: done
