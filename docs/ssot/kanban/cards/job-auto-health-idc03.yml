@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-08 10:24
+updated: 2026-12-08 11:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1233,5 +1233,29 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: chaba-nag — was failing (consecutive-failures:3), now green.'
   req: jhs-idc03-chaba-nag-rec-e3
+- at: 2026-12-08 11:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: embed-lane-news (Embed lane — news title vectors (nomic) refresh)
+    — timer-no-next-elapse — journal: 28 attempt(s), 28 success(es), consec-fail=0'
+  req: jhs-idc03-embed-lane-news-new-e8
+- at: 2026-12-08 11:25
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (16 job(s)):
+
+    - ada-scenario-research: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-07)
+
+    - chaba-fleet-status: units-missing:chaba-fleet-status.service,chaba-fleet-status.timer (consec=0, failing since
+    2026-12-07)
+
+    - embed-lane-lessons: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-07)
+
+    - embed-lane-news: timer-no-next-elapse (consec=0, failing since 2026'
+  req: jhs-idc03-summary-2026-12-08
+- at: 2026-12-08 11:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: rika-hmi-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-rika-hmi-watch-rec-e3
 action:
   status: done
