@@ -1,7 +1,7 @@
 id: iphone-slip-ingest-immich
 title: iPhone slip ingest — Immich album-scoped auto-backup → classify → Drive filing
 column: done
-updated: 2026-12-08 20:11
+updated: 2026-12-08 21:30
 brief: 'Automatic background capture of bank/gold slips received on iPhone: self-hosted Immich with selective album
   backup, watcher polls Immich API, classify.py verdict, file into gdrive:Gold Trading Slips/Buy|Sell Slips. Follows
   OPS-1732/OPS-1783.'
@@ -87,6 +87,13 @@ comms:
   text: 'VERIFIED 2026-12-08 ~20:07 +07: iPhone15,4 (iOS, Immich app 3.4.2) logged in — session row in immich DB
     + websocket connect in server log. No asset uploads yet at +4min (library enumeration of >150G takes a while;
     also confirm Backup toggle is ON in the app). Watcher polling clean every 10min, candidates=0.'
+- at: 2026-12-08 21:30
+  from: devin
+  text: 'USB bulk-ingest bridge built + verified (merged 1df8afc->master): iPhone DCIM now flows gvfs(tony-macbook)->rclone->gdrive:iphone-dcim-import->con01
+    /import mount->Immich external library ''iPhone DCIM import'' (15min scan cron)->normal upload/ tree. Smoke
+    test: 216 files imported, ~80 checksum-deduped vs app uploads, stats confirmed. Measured: macbook->con01 tailscale
+    only ~1.7MB/s ceiling (195ms RTT), macbook->gdrive ~3.5MB/s — bridge roughly halves+ the bulk time and is resumable.
+    NEW: iphone-d'
 requests:
 - id: two-tony-actions-to-finish-1-iphone-setu-ae0ed5
   ask: 'Two Tony actions to finish: (1) iPhone setup — install Immich app, sign in to http://100.72.146.39:2283
