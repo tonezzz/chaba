@@ -1,0 +1,21 @@
+id: fix-yaml-syntax-error-in-2026-12-07-lite-bc057e
+title: Fix YAML syntax error in 2026-12-07-litellm-cache-prod-enable.yml (broken on master)
+column: backlog
+updated: 2026-12-08 14:34
+brief: 'docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml fails yaml.safe_load at line ~106-107
+  (''could not find expected :''). Broken since commit c99d45cdbdf. Pre-commit SSOT validation only fails when a
+  hook validates ALL ssot files (e.g. stale-index states), so it slipped in — but it will break any full-tree validation
+  run. Fix the YAML (likely an unquoted scalar containing '': '' around the commits: block — see the followups/commits
+  entries near line 100-110).'
+priority: medium
+tags:
+- ssot,yaml,repair
+spec: 'Reproduce: python3 -c "import yaml; yaml.safe_load(open(''docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml''))".
+  Inspect lines 95-115 — the ''commits:'' list items contain quoted strings with colons; likely a missing quote
+  or bad block scalar. After fix: yaml.safe_load passes + node scripts/ssot-validate-all.mjs clean. Found during
+  iphone-slip-ingest-immich dispatch (2026-12-08).'
+ref: OPS-2093
+comms:
+- at: 2026-12-08 14:34
+  from: tony
+  text: card captured via board-api
