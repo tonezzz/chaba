@@ -563,11 +563,14 @@ def _api(method: str, params: dict | None = None) -> dict:
     return result
 
 
-def _send_text(chat_id: int, text: str, thread_id: int | None = None) -> None:
+def _send_text(chat_id: int, text: str,
+               thread_id: int | None = None) -> int | None:
     params: dict[str, object] = {"chat_id": chat_id, "text": text[:4000]}
     if thread_id is not None:
         params["message_thread_id"] = thread_id
-    _api("sendMessage", params)
+    result = _api("sendMessage", params)
+    mid = (result.get("result") or {}).get("message_id")
+    return int(mid) if mid is not None else None
 
 
 def _safe_filename(name: str) -> str:
@@ -1631,7 +1634,23 @@ def route_send(body: dict) -> dict:
             thread_id = entry.get("thread_id")
     if thread_id is not None:
         thread_id = int(thread_id)
-    _send_text(chat_id, text, thread_id)
+    edit_id = body.get("edit_message_id")
+    if edit_id is not None:
+        # Edit-in-place: refresh a previously posted card without adding
+        # a new topic message. editMessageText has no thread param —
+        # forum message_ids are unique across the whole chat.
+        result = _api("editMessageText", {
+            "chat_id": chat_id, "message_id": int(edit_id),
+            "text": text[:4000]})
+        mid = (result.get("result") or {}).get("message_id")
+        return {
+            "ok": True,
+            "chat_id": chat_id,
+            "edited": True,
+            "message_id": int(mid) if mid is not None else int(edit_id),
+            "message_thread_id": thread_id,
+        }
+    mid = _send_text(chat_id, text, thread_id)
     mirrored = False
     milestone = body.get("milestone") in (True, 1, "true", "True", "yes") \
         or str(body.get("mirror") or "").strip().lower() == "general"
@@ -1641,6 +1660,7 @@ def route_send(body: dict) -> dict:
     return {
         "ok": True,
         "chat_id": chat_id,
+        "message_id": mid,
         "message_thread_id": thread_id,
         "project_id": (entry or {}).get("project_id"),
         "mirrored_general": mirrored,
