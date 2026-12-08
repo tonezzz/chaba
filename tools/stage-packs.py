@@ -442,7 +442,7 @@ def main():
                 bnd_art = f'manifest/{slug}-bundle.json'
                 slug_arg = f' --slug {slug}' if slug != natural[grp] else ''
                 for prefix, art, tool, disk in (
-                        ('cls', cls_art, 'classify.py', 12),
+                        ('cls', cls_art, 'classify.py', 16),
                         ('bnd', bnd_art, 'bundle-build.py', 20)):
                     if art in manifests:
                         continue

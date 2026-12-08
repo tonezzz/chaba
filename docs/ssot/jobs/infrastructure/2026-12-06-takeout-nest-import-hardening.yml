@@ -127,6 +127,24 @@ open_items:
   - "catalog photos.album keeps one album per content_hash (multi-album
     membership is preserved in the row's also_in JSON) — spec'd shape."
 
+reconciliation_2026-12-08: |
+  Attempt-3 dispatch (mn01) re-landed the 2026-12-06 work onto current
+  master after two merge-sweep conflicts. Changes vs the original
+  commit: (a) 5x takeout-nest-pack-worker job entries re-inserted WITH
+  emit_run: true per the 2026-12-07 fleet-wide job-run emit convention;
+  generated units re-rendered (ExecStopPost job-emit hook present).
+  (b) tools/classify.py synced FROM gdrive:takeout-nest/tools/ — the
+  gdrive copy carried OPS-1905 (SIGTERM scratch-leak fix) and OPS-2077
+  (PR_SET_PDEATHSIG orphan watchdog, ppid check, heartbeat, streamed
+  rclone, 429 retry) hotfixes that never made it back to the repo;
+  repo is canonical again, gdrive re-verified md5-identical.
+  (c) stage-packs.py cls pack needs.disk_gb 12 -> 16 — relocate-eval
+  measured ~13G real scratch per cls attempt vs the declared 12G.
+  stage-packs.py re-uploaded to gdrive:takeout-nest/tools/ to match.
+  The 512-file .dispatch-scratch/ checkpoint payload from the original
+  branch was deliberately NOT carried (scratch outputs, canonical
+  copies live on gdrive).
+
 cadence: >
   Quarterly Takeout export -> drop zips in gdrive:Takeout -> wait for
   Drive sync quiet (stage-packs --min-age-hours 6 default) ->
