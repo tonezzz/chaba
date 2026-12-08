@@ -211,6 +211,66 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
                   lane_envelope={"id": "env-1"})
         self.assertEqual(self.mod.claimable(c), "dispatch")
 
+    def test_staged_envelope_wrong_stage_defers_without_attempt(self):
+        """Lane below the staged window (S2 lane vs S3 envelope) must
+        defer at claim — the 2026-12-08 idc02 burn: every claim launched
+        a unit whose admit() denied wrong_stage until fail 3/3."""
+        env = {"id": "ex-card", "stage": "S3", "target_host": "testhost"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=lambda *a, **k: {"admit": False, "reasons": [
+                "wrong_stage:job=S3 lane=S2", "quota_exceeded:S2 did 5/5"]}))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            r = self.mod.executor_defer_reason(c)
+        self.assertIn("wrong_stage", r)
+        self.assertIn("no attempt burned", r)
+        self.assertEqual(self.mod.claimable(c), "dispatch")
+
+    def test_staged_envelope_quota_defers(self):
+        env = {"id": "ex-card", "stage": "S3", "target_host": "testhost"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=lambda *a, **k: {"admit": False, "reasons": [
+                "quota_exceeded:S3 did 20/20"]}))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            r = self.mod.executor_defer_reason(c)
+        self.assertIn("quota_exceeded", r)
+
+    def test_staged_envelope_contract_denial_still_claims(self):
+        """Non-transient admit reasons (denied_class etc.) are real
+        misconfigurations — no defer, the claim fails loudly."""
+        env = {"id": "ex-card", "stage": "S3", "target_host": "testhost"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=lambda *a, **k: {"admit": False, "reasons": [
+                "denied_class:deploy"]}))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            self.assertEqual(self.mod.executor_defer_reason(c), "")
+
+    def test_staged_envelope_foreign_host_no_defer(self):
+        env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        with mock.patch.object(self.mod, "oc_profiles_module") as m:
+            self.assertEqual(self.mod.executor_defer_reason(c), "")
+            m.assert_not_called()
+
+    def test_staged_envelope_admitted_no_defer(self):
+        env = {"id": "ex-card", "stage": "S3", "target_host": "testhost"}
+        c = _card(executor="opencode", agent_profile="ops-readonly",
+                  lane_envelope=env)
+        fake = types.SimpleNamespace(lane_gate=types.SimpleNamespace(
+            admit=lambda *a, **k: {"admit": True, "reasons": []}))
+        with mock.patch.object(self.mod, "oc_profiles_module",
+                               return_value=fake):
+            self.assertEqual(self.mod.executor_defer_reason(c), "")
+
     def test_free_lane_card_without_envelope_held(self):
         """The exact ada-card-runner case: classifier-stamped free_lane
         routes to ops-readonly on this host — held at claim, not

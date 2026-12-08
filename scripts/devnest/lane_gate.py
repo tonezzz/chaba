@@ -133,6 +133,44 @@ def kill_file() -> Path:
 def inflight_dir() -> Path:
     return state_dir() / "inflight"
 
+
+def review_evidence_archive(review_id: str) -> Path:
+    return state_dir() / "evidence" / str(review_id or "")
+
+
+def archive_review_evidence(review_id: str, files: dict) -> None:
+    """Persist independent-review evidence into the host-local state
+    dir at finalize time. The run dirs under evals/opencode-lane/runs/
+    are untracked — a checkout reset/clean destroyed the S2 regrad
+    epoch's evidence and the promotion review held on FileNotFoundError
+    (2026-12-08). The state dir survives checkouts by design
+    (AUD-0950); resolve still pins content by sha256."""
+    if not review_id or not files:
+        return
+    d = review_evidence_archive(review_id)
+    d.mkdir(parents=True, exist_ok=True)
+    for name, data in files.items():
+        name = str(name)
+        if name in ("", ".", "..") or "/" in name:
+            continue
+        (d / name).write_bytes(data)
+
+
+def _read_review_evidence(metric: dict, name: str, path: Path) -> bytes:
+    """Evidence bytes for one review_evidence_paths entry — the live
+    checkout file first, the finalize-time state-dir archive as
+    fallback for checkout-destroyed runs."""
+    try:
+        return path.read_bytes()
+    except OSError:
+        arch = review_evidence_archive(
+            metric.get("pending_review_id")) / str(name)
+        if arch.is_file():
+            return arch.read_bytes()
+        raise ValueError(
+            f"review evidence missing: {path} "
+            f"(archive {arch} also absent)")
+
 # import the shadow harness without duplicating its machinery
 _spec = importlib.util.spec_from_file_location(
     "shadow_eval", REPO / "scripts" / "devnest" / "shadow_eval.py")
@@ -869,8 +907,9 @@ def resolve_independent_reviews(records):
         evidence_paths = {name: (REPO / path).resolve() for name, path in metric["review_evidence_paths"].items()}
         if any(not path.is_relative_to(REPO.resolve()) for path in evidence_paths.values()):
             raise ValueError("independent review evidence outside repository")
-        live_hashes = {name: hashlib.sha256(path.read_bytes()).hexdigest()
-                       for name, path in evidence_paths.items()}
+        live_hashes = {name: hashlib.sha256(
+            _read_review_evidence(metric, name, path)).hexdigest()
+            for name, path in evidence_paths.items()}
         live_hashes["envelope"] = hashlib.sha256(json.dumps(metric["review_envelope"], sort_keys=True).encode()).hexdigest()
         if live_hashes != metric["review_evidence_sha256"]:
             raise ValueError("independently reviewed evidence changed after finalization")

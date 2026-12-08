@@ -2156,6 +2156,41 @@ def claimable(card: dict) -> str:
     return _claimable(card)[0]
 
 
+def _staged_lane_defer(env: dict) -> str:
+    """Board-visible defer (no attempt burned) when THIS host's lane
+    cannot admit the staged envelope's stage right now.
+
+    Queue-time staging pins the approved S3 sampling window, but the
+    lane only reaches S3 via promotion and every stage carries a job
+    quota — while the lane sits below the staged stage (or its quota
+    is spent) each claim launched a unit whose admit() denied
+    wrong_stage/quota_exceeded and burned a retry until fail 3/3
+    (OPS-1925/MEM-1900/OPS-2054 idc02 fails, 2026-12-08; lane stuck at
+    S2 pending promotion). Only transient lane-capacity reasons defer —
+    contract denials (class/host/verifier/paths/provider) still fail
+    loudly at claim so real misconfigurations stay visible."""
+    if not isinstance(env, dict):
+        return ""
+    if _canon_host(env.get("target_host")) != _host_key():
+        return ""
+    try:
+        lg = getattr(oc_profiles_module(), "lane_gate", None)
+        if lg is None:
+            return ""
+        dec = lg.admit(dict(env), probe={"net": {}}, inflight=0)
+    except Exception:
+        return ""
+    transient = [r for r in (dec.get("reasons") or [])
+                 if str(r).split(":", 1)[0] in
+                 ("wrong_stage", "quota_exceeded", "kill_switch")]
+    if dec.get("admit") or not transient:
+        return ""
+    return ("staged lane_envelope cannot be admitted by this host's "
+            "lane right now (" + ", ".join(transient) + ") — the card "
+            "stays queued until the lane stage/quota admits it "
+            "(promotion or requalification); no attempt burned")
+
+
 def executor_defer_reason(card: dict) -> str:
     """Why this host declines an executor=opencode card it otherwise
     could claim — "" when N/A. The note goes to the board so the card
@@ -2192,6 +2227,9 @@ def executor_defer_reason(card: dict) -> str:
                     "hold at start, so the claim is held too: stage "
                     "the envelope or pin executor=devin (no attempt "
                     "burned)")
+        staged = _staged_lane_defer(a["lane_envelope"])
+        if staged:
+            return staged
         # Mirror of the _claimable profile hold — a card that resolves
         # no task profile can never start; surface the reason on the
         # board instead of letting it look like silent starvation.
