@@ -1,0 +1,31 @@
+id: consolidate-ans-fleet-repo-into-chaba-an-5fdce5
+title: Consolidate ans-fleet repo into chaba/ansible
+column: done
+updated: 2026-12-09 04:24
+spec: 'Two Ansible efforts exist: ~/CascadeProjects/ans-fleet (standalone repo, desktop/server/Windows profiles,
+  per-OS roles, devin_kb role, tony-omen inventory — last commit cf438e3 pushed 2026-12-01) and chaba/ansible/ (production-used:
+  fleet audits now scheduled daily via ssot.jobs.yml, LiteLLM converge, screen-blank fix, session-capture). Proposal:
+  port ans-fleet''s unique roles/inventory into chaba/ansible as groups (desktop, windows), keep one inventory +
+  one ansible-lint CI, then archive ans-fleet. Needs a decision on whether ans-fleet''s Windows/macOS coverage is
+  still wanted before porting. Open question for Tony: consolidate, or keep ans-fleet as the desktop-OS repo and
+  chaba/ansible as the server-fleet repo?'
+ref: OPS-1573
+comms:
+- at: 2026-12-01 13:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-01 13:48
+  from: devin
+  text: 'Done 2026-12-01. Merged into chaba ansible/ as commit 1187e14f433 on master: 9 roles + 3 provisioning playbooks
+    (ubuntu_desktop/ubuntu_server/windows_setup) + group_vars ported; new opt-in top-level groups ubuntu_desktops
+    (tony-dell/tony-omen/tony-macbook/mn01), ubuntu_servers (empty — UFW default-deny unsafe on prod vps), windows
+    (empty). chocolatey.chocolatey 1.6.0 added to requirements for lint module resolution. ansible-lint 0 failures
+    on new files; all 3 playbooks syntax-check clean; invent'
+- at: 2026-12-01 13:48
+  from: tony
+  text: closed by tony
+- at: 2026-12-09 04:24
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  status: done
