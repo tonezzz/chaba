@@ -1,6 +1,13 @@
 ---
 # container-quadlet-converge — codify fleet podman quadlet files.
 #
+# Canonical source of truth is stacks/<host>/<svc>/ (quadlet-catalog,
+# OPS-1935+); ansible/files/<host>/containers/ is the DEPLOY MIRROR this
+# playbook pushes to live — the two must agree or converge regresses
+# live to the stale side (OPS-2071 idc03 incident). quadlet-catalog-
+# audit.py now flags MIRROR-DIVERGED when they disagree; keep both in
+# sync in the same commit.
+#
 # Live quadlets under ~/.config/containers/systemd/ were hand-installed
 # per host; only 3 were in ansible/files. This playbook converges the
 # active set (*.container/*.network/*.volume/...) to the repo copies in
