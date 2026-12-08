@@ -72,6 +72,10 @@
 #      runner-tooling snapshots (runner-agent, devin-dispatch, ...)
 #      from the canonical checkout — installed copies self-heal within
 #      one sync cycle instead of drifting until a manual scp.
+#      stacks/services/ada-scenario-runner/stage-sync.sh does the same
+#      for the ~/.local/share/ada-scenario-runner staged copies
+#      (OPS-2067) — repo changes reach the smoke ExecCondition gate and
+#      weekly-suite wrapper without a manual install.sh.
 #
 # Board write flock: before any worktree mutation the script takes the
 # same flock board-api.py holds across save()'s card read-modify-write
@@ -761,6 +765,17 @@ nf _gc_autostash
 # ~/CascadeProjects/chaba* and never fails the pull.
 TOOLS_SYNC="$REPO/scripts/devin/sync-runner-tools.sh"
 [ -f "$TOOLS_SYNC" ] && nf bash "$TOOLS_SYNC" "$REPO" || true
+
+# ada-scenario-runner staged copies (card
+# ada-scenario-runner-staged-drift-auto-stage, OPS-2067): the
+# ~/.local/share deploy copies (suite wrapper, provider gate, chaba_event)
+# converged only via a manual install.sh — ac83c56's gate fix sat
+# undeployed ~1.5h while the hourly smoke fail-looped. Same self-heal
+# shape as sync-runner-tools: stage-sync re-stages from the canonical
+# checkout every tick; it no-ops off idc03 (provisioning guard) and on
+# non-canonical checkouts (served writer, dispatch worktrees).
+STAGE_SYNC="$REPO/stacks/services/ada-scenario-runner/stage-sync.sh"
+[ -f "$STAGE_SYNC" ] && nf bash "$STAGE_SYNC" "$REPO" || true
 
 # Success means upstream is now an ancestor of HEAD (or unresolvable).
 if git rev-parse --verify -q "$UPSTREAM" >/dev/null 2>&1 \

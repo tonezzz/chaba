@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # Install ada-scenario-runner on the Ada host (idc03):
-#   build image -> install quadlets + units -> daemon-reload -> arm timers.
+#   build image -> stage ~/.local/share copies -> install quadlets +
+#   units -> daemon-reload -> arm timers.
+# --stage-only refreshes ONLY the staged copies — no image rebuild, no
+# unit re-arm. chaba-repo-sync's git-safe-pull tail already runs the
+# guarded auto mode of stage-sync.sh every tick, so script-only repo
+# changes reach ~/.local/share within one sync cycle; use this to force
+# a restage now (card ada-scenario-runner-staged-drift-auto-stage).
 # Schedule (all times local, Asia/Bangkok):
 #   ada-scenario-smoke.timer      hourly :00 (self-skips when :8199 held;
 #                                 ExecCondition provider gate fails fast on
@@ -16,22 +22,31 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
-podman build -t localhost/ada-scenario-runner:latest "$HERE"
-mkdir -p ~/.config/containers/systemd ~/.config/systemd/user \
-         ~/.local/share/ada-scenario-runner
-# Wrapper runs self-contained from ~/.local/share (like log-shipper) — a
-# stale/divergent repo checkout must never break the weekly suites.
-install -m 0755 "$HERE/scenario-suite-run.sh" \
-    ~/.local/share/ada-scenario-runner/scenario-suite-run.sh
-# The smoke quadlet's ExecCondition reads the staged provider gate (and
-# its chaba_event helper) from the same dir — stage both so a deploy
-# refreshes them instead of drifting (2026-12-07: the staged copy had
-# --live-url remote mode that master lacked for 12 days).
-REPO_ROOT="$(cd "$HERE/../../.." && pwd)"
-install -m 0755 "$REPO_ROOT/scripts/ada/scenario-provider-gate.py" \
-    ~/.local/share/ada-scenario-runner/scenario-provider-gate.py
-install -m 0755 "$REPO_ROOT/scripts/ada/chaba_event.py" \
-    ~/.local/share/ada-scenario-runner/chaba_event.py 2>/dev/null || true
+STAGE_ONLY=0
+for arg in "$@"; do
+  case "$arg" in
+    --stage-only) STAGE_ONLY=1 ;;
+    *) echo "usage: $0 [--stage-only]" >&2; exit 2 ;;
+  esac
+done
+
+if [ "$STAGE_ONLY" = 0 ]; then
+  podman build -t localhost/ada-scenario-runner:latest "$HERE"
+fi
+
+# Wrapper + provider gate run self-contained from ~/.local/share (like
+# log-shipper) — a stale/divergent repo checkout must never break the
+# weekly suites. stage-sync.sh owns the payload manifest (also used by
+# the git-safe-pull auto-sync hook and scenario-runner-drift-check.py);
+# --force is the unconditional operator path.
+bash "$HERE/stage-sync.sh" --force
+
+if [ "$STAGE_ONLY" = 1 ]; then
+  echo "staged only — image build + unit install skipped"
+  exit 0
+fi
+
+mkdir -p ~/.config/containers/systemd ~/.config/systemd/user
 cp "$HERE"/ada-scenario-*.container ~/.config/containers/systemd/
 cp "$HERE"/ada-scenario-*.service "$HERE"/ada-scenario-*.timer \
    "$HERE"/ada-spend-ledger.service "$HERE"/ada-spend-ledger.timer \

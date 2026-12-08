@@ -1,0 +1,116 @@
+id: 2026-12-08-ada-scenario-runner-auto-stage
+title: ada-scenario-runner staged copies auto-restage on repo-sync — stage-sync.sh
+  hooked into git-safe-pull tail (OPS-2067)
+card: ada-scenario-runner-staged-drift-auto-stage
+at: 2026-12-08
+host: idc03 (code lands via normal merge + chaba-repo-sync; no live changes
+  made by this dispatch)
+kind: deploy-copy convergence (same pattern as sync-runner-tools.sh)
+
+problem:
+  claim_in_card: >-
+    install.sh staging is manual: ac83c56 merged 17:31 but idc03's staged
+    provider-gate stayed the Nov-25 copy until hand-installed 18:53; the
+    17:17 hourly fire fail-looped ~1h38m. Same drift caused the 12-day
+    --live-url divergence.
+  verified: >-
+    Confirmed in repo — install.sh was the ONLY writer of
+    ~/.local/share/ada-scenario-runner/{scenario-suite-run.sh,
+    scenario-provider-gate.py,chaba_event.py}; nothing in git-safe-pull,
+    ssot.jobs.yml, or any timer re-staged them. Smoke quadlet
+    ExecCondition + all weekly .service ExecStart lines exec the staged
+    copies, so repo fixes never reached the suites until a human ran
+    install.sh (image rebuild + unit re-arm included — overkill for
+    script-only changes).
+
+design:
+  chosen: >-
+    git-safe-pull.sh tail hook (option not literally listed in the card —
+    card suggested install.sh --stage-only + ExecStartPost or a
+    systemd.path unit). Chose the tail hook because it is the pattern the
+    repo already picked for this exact problem class
+    (sync-runner-tools.sh for ~/.local/bin, card
+    runner-tooling-drift-recurs-installed-ru-3aad1e): sequenced after the
+    pull converges (no mid-rebase reads), needs no render-jobs.py schema
+    change, no new units, self-guards per host, and also fires on the
+    kanban-commit-triggered syncs.
+  rejected:
+    - "ExecStartPost on chaba-repo-sync: render-jobs.py has no
+      exec_start_post field — would need renderer + manifest + regen
+      for identical semantics the tail hook already gives."
+    - "systemd.path unit: new unit type the renderer doesn't support;
+      PathChanged fires mid-pull (files half-written by rebase) and on
+      any mtime churn — strictly worse sequencing than post-pull."
+  semantics:
+    - "stage-sync.sh owns the single PAYLOAD manifest (src|staged-name|
+      optional). install.sh stages through it with --force; the
+      git-safe-pull tail runs auto mode; scenario-runner-drift-check.py
+      watches the same files — three consumers, one list."
+    - "Auto mode guards: canonical checkout only (TOP must equal
+      ~/CascadeProjects/chaba — the exec checkout the units reference;
+      served writer chaba-tony-dell pulls through the same tail but can
+      carry unpushed work, dispatch worktrees run branch code),
+      provisioning evidence (~/.local/share/ada-scenario-runner must
+      already exist — only idc03), stage-sync.disabled sentinel hold,
+      ADA_SCENARIO_STAGE_SYNC=0 host opt-out."
+    - "Per file: src missing -> skip (chaba_event optional); src dirty
+      in checkout -> skip (uncommitted edits must not leak); src fails
+      syntax check -> skip; dest missing -> install; identical -> skip;
+      differs -> install (repo wins — the staged copy is a deploy
+      artifact, not a hotfix surface; a newer installed copy is
+      overwritten with a WARN for journal trail). Auto mode always
+      exits 0 — a sync hiccup must never fail the pull."
+    - "install.sh gains --stage-only (stage-sync.sh --force, no podman
+      build, no unit re-arm) for operator-forced restage."
+
+changes:
+  - "stacks/services/ada-scenario-runner/stage-sync.sh — NEW. Payload
+    manifest + guarded auto mode + --force operator mode."
+  - "stacks/services/ada-scenario-runner/install.sh — staging block
+    replaced by `stage-sync.sh --force`; new --stage-only flag skips
+    podman build + quadlet/unit install."
+  - "scripts/git-safe-pull.sh — tail step after sync-runner-tools
+    invokes stage-sync.sh (best-effort, nf-wrapped, || true); header
+    step-8 comment extended."
+  - "scripts/ops/scenario-runner-drift-check.py — PAYLOAD extended from
+    1 to 3 files (gate + chaba_event were invisible to the hourly
+    watchdog — exactly the files that drifted); alert text now points
+    at stage-sync skip causes instead of 're-run install.sh'."
+  - "docs/ssot/infrastructure/ssot.jobs.yml — scenario-runner-drift-check
+    note updated (note-only, nothing rendered)."
+  - "stacks/services/ada-scenario-runner/README.md — Install section
+    documents auto-staging + --stage-only + disabled sentinel."
+  - "tests/ops/test_scenario_stage_sync.py — NEW. 5 manifest-contract
+    tests (payload parses, sources exist, drift-check manifests match,
+    git-safe-pull hook present, install delegates) + 9 functional tests
+    driving auto/force modes against a fake-HOME canonical checkout
+    (restage, idempotent, dirty skip, syntax skip, disabled hold,
+    non-canonical skip, provisioning guard, force install, env opt-out)."
+
+verify:
+  local: >-
+    pytest tests/ops/test_scenario_stage_sync.py — 9 passed. bash -n on
+    stage-sync.sh/install.sh/git-safe-pull.sh clean; install.sh
+    --stage-only e2e under fake HOME staged all 3 files 0755 and exited
+    before podman. render-jobs.py --check OK (435 jobs).
+  on_idc03_after_merge: >-
+    touch a payload file in ~/CascadeProjects/chaba (or wait for the
+    next real change) -> next chaba-repo-sync tick (15min, also fired by
+    kanban-commit) runs git-safe-pull tail -> journal shows
+    'stage-sync: restaged/installed ...' -> staged file mtime+sha match
+    repo -> smoke ExecCondition (hourly :00) execs the new gate.
+    `journalctl --user -u chaba-repo-sync | grep stage-sync` is the
+    check; `touch ~/.local/share/ada-scenario-runner/stage-sync.disabled`
+    holds it if ever needed.
+
+notes:
+  - "Pre-existing unrelated failure seen while verifying:
+    tests/ops/test_render_jobs.py::test_generated_tree_matches_manifest
+    reports ~346 generated/ drift entries — committed systemd/generated
+    tree lags ssot.jobs.yml fleet-wide; not caused by this change
+    (note-only manifest edit, nothing rendered)."
+  - "Drift-check PAYLOAD now covers gate+chaba_event — on idc03 the
+    first post-merge run may legitimately alert 'missing' for
+    chaba_event.py if the last manual install.sh predated its staging;
+    auto-stage fixes it within one sync cycle and the alert recovers
+    silently."

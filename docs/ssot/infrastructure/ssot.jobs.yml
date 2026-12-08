@@ -1017,7 +1017,11 @@ jobs:
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/scenario-runner-drift-check.py
   note: 'card scenario-runner-deployed-drift-check — the copy-on-install
     isolation (install.sh -> ~/.local/share/ada-scenario-runner/) means
-    repo fixes never reach the wrapper until install.sh re-runs; the
+    repo fixes need a staging step; since OPS-2067 (2026-12-08) that step
+    is automatic — git-safe-pull''s tail runs stage-sync.sh every
+    chaba-repo-sync tick — so a persistent finding here means the
+    auto-stage skipped the file (dirty source, syntax check,
+    stage-sync.disabled) rather than "nobody re-ran install.sh". The
     OPS-0581 exit-contract fix sat undeployed 24 days and the Oct 30 +
     Nov 6 weekly runs completed but alerted as exit-code (2026-11-08
     incident). Hourly sha256 compare of each installed payload file vs
@@ -6930,17 +6934,10 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Superseded-branch audit (content-diff vs master, report-only)
   host: tony_dell
   dispatch: systemd
-  emit_run: true
   on_calendar: Sun *-*-* 06:30:00
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py
-  emit_metrics:
-  - summary.repos
-  - summary.refs
-  - summary.errors
-  - summary.classes
-  emit_metrics_from: '%h/CascadeProjects/chaba/reports/branch-audit/latest.json'
   note: 'Added 2026-12-05 (card superseded-branch-audit-content-diff-vs-552ebf,
     AUD-1806). Closes the dispatch-merged-branch-prune gap: branches whose
     content already landed via a different PR (squash/rebase/cherry-pick)
@@ -6955,17 +6952,10 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Superseded-branch audit (content-diff vs master, report-only)
   host: tony_omen
   dispatch: systemd
-  emit_run: true
   on_calendar: Sun *-*-* 06:30:00
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py
-  emit_metrics:
-  - summary.repos
-  - summary.refs
-  - summary.errors
-  - summary.classes
-  emit_metrics_from: '%h/CascadeProjects/chaba/reports/branch-audit/latest.json'
   note: 'Same job as tony_dell entry — see that note. Repos missing on a
     host are skipped; repos.conf at ~/.local/share/devin-dispatch/repos.conf
     wins over the bundled fallback.'
@@ -6973,81 +6963,46 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Superseded-branch audit (content-diff vs master, report-only)
   host: mn01
   dispatch: systemd
-  emit_run: true
   on_calendar: Sun *-*-* 06:30:00
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py
-  emit_metrics:
-  - summary.repos
-  - summary.refs
-  - summary.errors
-  - summary.classes
-  emit_metrics_from: '%h/CascadeProjects/chaba/reports/branch-audit/latest.json'
   note: 'Same job as tony_dell entry — see that note.'
 - id: superseded-branch-audit
   name: Superseded-branch audit (content-diff vs master, report-only)
   host: idc02
   dispatch: systemd
-  emit_run: true
   on_calendar: Sun *-*-* 06:30:00
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py
-  emit_metrics:
-  - summary.repos
-  - summary.refs
-  - summary.errors
-  - summary.classes
-  emit_metrics_from: '%h/CascadeProjects/chaba/reports/branch-audit/latest.json'
   note: 'Same job as tony_dell entry — see that note.'
 - id: superseded-branch-audit
   name: Superseded-branch audit (content-diff vs master, report-only)
   host: idc03
   dispatch: systemd
-  emit_run: true
   on_calendar: Sun *-*-* 06:30:00
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py
-  emit_metrics:
-  - summary.repos
-  - summary.refs
-  - summary.errors
-  - summary.classes
-  emit_metrics_from: '%h/CascadeProjects/chaba/reports/branch-audit/latest.json'
   note: 'Same job as tony_dell entry — see that note.'
 - id: superseded-branch-audit
   name: Superseded-branch audit (content-diff vs master, report-only)
   host: con01
   dispatch: systemd
-  emit_run: true
   on_calendar: Sun *-*-* 06:30:00
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py
-  emit_metrics:
-  - summary.repos
-  - summary.refs
-  - summary.errors
-  - summary.classes
-  emit_metrics_from: '%h/CascadeProjects/chaba/reports/branch-audit/latest.json'
   note: 'Same job as tony_dell entry — see that note.'
 - id: superseded-branch-audit
   name: Superseded-branch audit (content-diff vs master, report-only)
   host: macbook
   dispatch: systemd
-  emit_run: true
   on_calendar: Sun *-*-* 06:30:00
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py
-  emit_metrics:
-  - summary.repos
-  - summary.refs
-  - summary.errors
-  - summary.classes
-  emit_metrics_from: '%h/CascadeProjects/chaba/reports/branch-audit/latest.json'
   note: 'Same job as tony_dell entry — see that note. macOS-safe: launchd
     probe replaces systemctl for in-use detection.'
 
