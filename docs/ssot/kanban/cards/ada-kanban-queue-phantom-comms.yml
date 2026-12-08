@@ -1,7 +1,7 @@
 id: ada-kanban-queue-phantom-comms
 title: ada-voice kanban queue emits phantom queued-for-processing comm on refused queue
-column: doing
-updated: 2026-12-08 22:00
+column: review
+updated: 2026-12-08 22:02
 priority: low
 note: 'Found during kanban-selftest-71c594 run 7 (2026-12-04). Since 2026-12-03 the capped selftest card accrues
   hourly comm pairs: ''tony: queue refused — attempt cap reached (2/2)'' followed by ''ada: queued for processing''
@@ -69,13 +69,36 @@ comms:
     outcome in message, so the phantom comm landed on refused queues. Fix on ada-voice PR #30 branch fix/ada-1756-queue-phantom-comm:
     _queue guard (17c6fe7) + same guard added to _move (90609ac) + FakeBoard now speaks the real board-api message
     contract + 2 new refusal tests. Local suite '
+- at: 2026-12-08 22:02
+  from: tony-macbook
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261208-212031-ada-voice-kanban-queue-emits-p/transcript.json
+    | devin-task-20261208-2120'
+- at: 2026-12-08 22:02
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 22:02
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 22:02
+  from: chaba
+  text: pushed dispatch/20261208-212031-ada-voice-kanban-queue-emits-p to origin
+- at: 2026-12-08 22:02
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 22:02
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: tony-macbook
   repo: chaba
   attempts: 1
+  result: 'exit=0 re/devin-dispatch/tasks/20261208-212031-ada-voice-kanban-queue-emits-p/transcript.json | devin-task-20261208-212031-ada-voice-kanban-queue-emits-p.service:
+    Consumed 3min 26.180s CPU time over 40min 35.471s wall clock time, 2.4G memory peak.'
+  verified: false
 claim:
   since: 2026-12-08 21:19
+review_kind: verify
