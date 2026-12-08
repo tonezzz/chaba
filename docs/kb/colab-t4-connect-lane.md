@@ -23,7 +23,10 @@ colab-t4-connect.service  playwright retry loop (scripts/colab/colab-t4-connect.
         ▼
 ada-nest-job-console.ipynb on Drive  cell1=preflight+register, cell2=queue
         ▼
-mcp-colab.colab_queue_start(boot_id, confirm=True)   queue/runner.py drains packs
+colab_queue_start(boot_id, confirm=True) — via mcp-colab, OR auto-fired
+        by the connect script itself when auto-queue is armed
+        ▼
+queue/runner.py drains packs
 ```
 
 `playlived` on `:9231` is the agent-facing surface (playlive MCP) —
@@ -62,11 +65,17 @@ journalctl --user -u colab-t4-connect.service -f
 #    state log: ~/.local/state/colab-t4-connect.jsonl
 #    success line: {"event":"SUCCESS", ...}  (~40 attempts x ~7.5min budget)
 
-# 3. on SUCCESS — cell 1 already ran; boot_id is in the state log / notebook
-#    fire the queue:
-#    mcp-colab.colab_queue_start(boot_id="<id>", confirm=True)
-#    or run cell 2 manually. Then watch:
-#    mcp-colab.colab_pack_status / colab_session_status
+# 3. on SUCCESS — cell 1 already ran. Queue start happens one of two ways:
+#    a) AUTO (armed): the connect script drops the same start_queue
+#       control request mcp-colab writes — no human step. Arm/toggle with
+#       the Drive marker (survives redeploys):
+#         rclone touch gdrive:ada-nest/queue/auto-queue.enabled   # arm
+#         rclone deletefile gdrive:ada-nest/queue/auto-queue.enabled  # disarm
+#       or env COLAB_AUTO_QUEUE=1 on the unit. Result is logged as an
+#       {"event":"autoqueue", ...} line in the state jsonl.
+#    b) MANUAL: mcp-colab.colab_queue_start(boot_id="<id>", confirm=True)
+#       or run cell 2 manually. Then watch:
+#       mcp-colab.colab_pack_status / colab_session_status
 ```
 
 ## What the loop handles automatically

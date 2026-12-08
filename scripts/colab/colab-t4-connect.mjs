@@ -12,6 +12,9 @@
 //      JS API (manualExecute) — mounts Drive, registers boot_id, starts
 //      the MCP control watcher
 //   5. verify GPU in the cell-1 output; refuse-and-retry on CPU fallback
+//   6. on SUCCESS: optionally drop the queue-start control request on
+//      Drive (same JSON mcp-colab colab_queue_start writes) so the
+//      revived runtime drains the queue with no human step
 //
 // Exit 0 = runtime registered WITH GPU (safe to colab_queue_start).
 // Exit 2 = gave up after MAX_ATTEMPTS. Exit 3 = connected but no GPU
@@ -26,6 +29,11 @@
 //   ALLOC_POLL_S   default 20   (poll cadence while allocating)
 //   ALLOC_MAX_S    default 1800 (give up on one allocation after 30m)
 //   CELL1_TIMEOUT_S default 300 (wait for cell 1 to finish)
+//   COLAB_AUTO_QUEUE  '1' arms auto-queue; otherwise armed by the Drive
+//                     marker ada-nest/queue/auto-queue.enabled (create or
+//                     delete that file to toggle — no redeploy needed)
+//   NEST_REMOTE       default gdrive:ada-nest (rclone remote:subdir)
+//   AUTOQUEUE_ACK_S   default 90   (wait for the watcher ack)
 //
 // Requires node + playwright-core (playlive install:
 // ~/.local/playlive/node_modules). Run on the host owning the CDP Chrome.
@@ -54,7 +62,10 @@ if (!chromium) {
   try { ({ chromium } = await import('playwright-core')); }
   catch (e) { console.error('playwright-core not found:', e.message); process.exit(3); }
 }
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { randomUUID } from 'node:crypto';
 
 const CDP_URL = process.env.CDP_URL || 'http://127.0.0.1:9228';
 const NOTEBOOK_URL = process.env.NOTEBOOK_URL ||
@@ -65,6 +76,9 @@ const RETRY_S = parseInt(process.env.RETRY_S || '450', 10);
 const ALLOC_POLL_S = parseInt(process.env.ALLOC_POLL_S || '20', 10);
 const ALLOC_MAX_S = parseInt(process.env.ALLOC_MAX_S || '1800', 10);
 const CELL1_TIMEOUT_S = parseInt(process.env.CELL1_TIMEOUT_S || '300', 10);
+const AUTOQUEUE_ACK_S = parseInt(process.env.AUTOQUEUE_ACK_S || '90', 10);
+const NEST_REMOTE = process.env.NEST_REMOTE || 'gdrive:ada-nest';
+const RCLONE = process.env.RCLONE || 'rclone';
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 function log(event, data = {}) {
@@ -246,6 +260,104 @@ async function disconnect(page) {
   }
 }
 
+// --- auto-queue -----------------------------------------------------------
+// On SUCCESS, replicate what mcp-colab colab_queue_start does: write a
+// start_queue control request to Drive; the runtime's cell-1 watcher
+// (CONTROL_POLL_S=5) picks it up and launches the shared runner. Armed by
+// COLAB_AUTO_QUEUE=1 or the Drive marker queue/auto-queue.enabled — the
+// marker is the standing "yes, spend quota" consent, toggled without a
+// redeploy. Default OFF: a bare T4 connect must not burn compute quota.
+
+function rclone(args) {
+  try {
+    return execFileSync(RCLONE, args, { encoding: 'utf8', timeout: 90000 }).trim();
+  } catch (_) { return null; }
+}
+
+function autoQueueArmed() {
+  if (process.env.COLAB_AUTO_QUEUE === '1') return true;
+  const out = rclone(['lsf', `${NEST_REMOTE}/queue/auto-queue.enabled`]);
+  return !!(out && out.includes('auto-queue.enabled'));
+}
+
+// Freshest runtime-sessions/<boot_id>.json record = the runtime cell 1
+// just registered (it refreshes every 60s). Same gates colab_queue_start
+// applies: managed-notebook, drive_mounted, gpu>0, ts within TTL.
+function freshBootId() {
+  const out = rclone(['lsl', `${NEST_REMOTE}/queue/runtime-sessions/`]);
+  if (!out) return null;
+  const rows = out.split('\n')
+    .map(l => l.trim().match(/^(\d+)\s+(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})\S*\s+(\S+\.json)$/))
+    .filter(Boolean)
+    .map(m => ({ name: m[4], mt: Date.parse(`${m[2]}T${m[3]}Z`), boot: m[4].replace(/\.json$/, '') }))
+    .filter(r => r.mt)
+    .sort((a, b) => b.mt - a.mt);
+  const ttlS = 300000; // lsl modtime clock skew margin; record ts is authoritative below
+  for (const row of rows.slice(0, 3)) {
+    if (Date.now() - row.mt > ttlS) break;
+    const raw = rclone(['cat', `${NEST_REMOTE}/queue/runtime-sessions/${row.name}`]);
+    if (!raw) continue;
+    try {
+      const rec = JSON.parse(raw);
+      const ts = parseFloat(rec.ts || rec.last_seen || 0) * 1000;
+      if (!ts || Date.now() - ts > 300000) continue;
+      if (rec.kind !== 'managed-notebook' || rec.drive_mounted !== true) continue;
+      if (!(parseFloat(rec.gpu_gb || rec.gpu || 0) > 0)) continue;
+      return row.boot;
+    } catch (_) { /* next record */ }
+  }
+  return null;
+}
+
+async function submitQueueRequest(bootId) {
+  const requestId = randomUUID().replace(/-/g, '');
+  const request = {
+    request_id: requestId,
+    command: 'start_queue',
+    confirmed: true,
+    target_boot_id: bootId,
+    created_at: Date.now() / 1000,
+    source: 'colab-t4-connect',
+  };
+  const dir = mkdtempSync(join(tmpdir(), 'colab-queue-'));
+  const local = join(dir, `${requestId}.json`);
+  writeFileSync(local, JSON.stringify(request) + '\n');
+  for (const d of ['requests', 'acks']) {
+    if (rclone(['mkdir', `${NEST_REMOTE}/queue/control/${d}`]) === null) {
+      return { status: 'error', stage: 'mkdir', detail: d };
+    }
+  }
+  if (rclone(['copyto', local, `${NEST_REMOTE}/queue/control/requests/${requestId}.json`]) === null) {
+    return { status: 'error', stage: 'publish' };
+  }
+  // Watcher polls every 5s; ack lands in control/acks/<id>.json.
+  const deadline = Date.now() + AUTOQUEUE_ACK_S * 1000;
+  while (Date.now() < deadline) {
+    await sleep(10000);
+    const ack = rclone(['cat', `${NEST_REMOTE}/queue/control/acks/${requestId}.json`]);
+    if (ack) {
+      try {
+        const a = JSON.parse(ack);
+        return { status: a.status || 'acked', detail: String(a.message || '').slice(0, 160) };
+      } catch (_) { return { status: 'acked', detail: ack.slice(0, 160) }; }
+    }
+  }
+  return { status: 'no-ack', detail: `no ack within ${AUTOQUEUE_ACK_S}s` };
+}
+
+// Never throws — auto-queue is best-effort garnish on a successful connect.
+async function maybeAutoQueue() {
+  try {
+    if (!autoQueueArmed()) { log('autoqueue', { status: 'disarmed' }); return; }
+    const bootId = freshBootId();
+    if (!bootId) { log('autoqueue', { status: 'no-fresh-runtime' }); return; }
+    const res = await submitQueueRequest(bootId);
+    log('autoqueue', { boot_id: bootId.slice(0, 8), ...res });
+  } catch (e) {
+    log('autoqueue', { status: 'error', error: String(e).slice(0, 200) });
+  }
+}
+
 async function main() {
   writeFileSync(STATE_FILE, '');
   log('start', { cdp: CDP_URL, notebook: NOTEBOOK_URL.slice(0, 60) });
@@ -297,6 +409,7 @@ async function main() {
     log('cell1', { attempt, ...{ ok: r1.ok, gpu: r1.gpu, error: r1.error } });
     if (r1.ok) {
       log('SUCCESS', { attempt, tail: (r1.tail || '').slice(-200) });
+      await maybeAutoQueue();
       await browser.close();
       process.exit(0);
     }
