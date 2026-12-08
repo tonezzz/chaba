@@ -1,7 +1,7 @@
 id: mddb-stall-reindex-loop-20261207
 title: mddb :11023 stalled ~90min post-restart; vector-reindex crash-looping 40x
 column: doing
-updated: 2026-12-08 20:26
+updated: 2026-12-08 20:31
 brief: '2026-12-07: mddb container on idc03 restarted ~12:2x (after embed-pool-shim was stopped at 12:02 during
   a kanban-sync deploy touching mddb.container). Post-boot it reported status=stalled, databaseWaitSeconds ~4550,
   /v1/search at 4-slot concurrency cap (300+ SEARCH_BUSY rejections), /v1/stats timing out. Self-recovered ~13:4x
@@ -63,6 +63,10 @@ comms:
     1/1 primary alive; mddb /v1/health=healthy. (2) Stall root cause = con01 replication SNAPSHOT, not a locked
     txn: SIGKILL at 12:01:42 left binlog unclean -> forced full snapshot resync requested 12:02:59, completed 13:28:59
     (~86min) — all handlers queued behind it (elapsed ~76min, da'
+- at: 2026-12-08 20:31
+  from: chaba
+  text: 'merge-sweep: devin-task-25691208-202336-1-check-mddb-vector-reindex-se no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -72,5 +76,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-08 20:31
 claim:
   since: 2026-12-08 20:22
