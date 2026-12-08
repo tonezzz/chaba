@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-focus-dispatcher-overnight
 title: Timer focus-dispatcher-overnight on tony-omen failing
 column: doing
-updated: 2026-12-08 17:09
+updated: 2026-12-08 17:12
 priority: high
 tags:
 - timer-alert
@@ -1873,6 +1873,13 @@ comms:
   text: 'Investigating 12-08 03:00 failure: journal shows ssot-validate-all abort on docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml
     — YAML syntax error in commits: list items (embedded colon-space inside plain scalar, lines 105-110). Same malformed-job-record
     pattern as 11-26 and 12-06. Will fix in worktree, deploy to omen, rerun unit to verify.'
+- at: 2026-12-08 17:12
+  from: devin
+  text: 'Root cause found + fixed: docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml had YAML
+    syntax errors — plain-scalar commits:/lessons: items containing colon-space sequences (same class as 11-26 and
+    12-06 recurrences). Converted affected items to >- block scalars; ssot-validate-all now 9331 files / 0 errors.
+    Committed 4a7dfc75d7c on dispatch branch + trail doc. Deployed fix to omen checkout and manually started focus-dispatcher-overnight.service
+    for verification — awaiting resu'
 action:
   status: running
   type: dispatch
