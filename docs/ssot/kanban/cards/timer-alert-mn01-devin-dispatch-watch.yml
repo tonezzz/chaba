@@ -1,14 +1,14 @@
 id: timer-alert-mn01-devin-dispatch-watch
 title: Timer devin-dispatch-watch on mn01 failing
-column: backlog
-updated: 2026-12-08 20:23
+column: done
+updated: 2026-12-09 06:13
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-08 20:07) of `devin-dispatch-watch.service` on `mn01` result=timeout — investigate
-  journal: `journalctl --user -u devin-dispatch-watch.service` on the host. See CMS `timer-timeline-mn01`.'
+note: 'Last run (12-08 20:07) of `devin-dispatch-watch.service` on `mn01` result=timeout — investigate journal:
+  `journalctl --user -u devin-dispatch-watch.service` on the host. See CMS `timer-timeline-mn01`.'
 ref: OPS-2105
 comms:
 - at: 2026-12-08 20:13
@@ -16,14 +16,22 @@ comms:
   text: card captured via board-api
 - at: 2026-12-08 20:23
   from: devin
-  text: '[still suspicious] Last run (12-08 20:07) of `devin-dispatch-watch.service` on `mn01` result=timeout
-    — investigate journal: `journalctl --user -u devin-dispatch-watch.service` on the host. See CMS `timer-timeline-mn01`.'
+  text: '[still suspicious] Last run (12-08 20:07) of `devin-dispatch-watch.service` on `mn01` result=timeout —
+    investigate journal: `journalctl --user -u devin-dispatch-watch.service` on the host. See CMS `timer-timeline-mn01`.'
 - at: 2026-12-09 01:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: 'Investigate the timeout failure of `devin-dispatch-watch.service` on host `mn01` by inspecting
-  its systemd user journal. The target repository is `chaba`, which manages fleet operations, host services,
-  and systemd timers. Constraints: operate solely within the specified host and repo, verify system state
-  via `journalctl --user -u devin-dispatch-watch.service`, and cross-reference CMS `timer-timeline-mn01`.
-  The testable done-condition is a documented root cause of the timeout and either a resolved service
-  state or a formulated remediation plan logged to the card.'
+- at: 2026-12-09 06:13
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-09 06:08 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-09 06:13
+  from: tony
+  text: closed by tony
+spec: 'Investigate the timeout failure of `devin-dispatch-watch.service` on host `mn01` by inspecting its systemd
+  user journal. The target repository is `chaba`, which manages fleet operations, host services, and systemd timers.
+  Constraints: operate solely within the specified host and repo, verify system state via `journalctl --user -u
+  devin-dispatch-watch.service`, and cross-reference CMS `timer-timeline-mn01`. The testable done-condition is a
+  documented root cause of the timeout and either a resolved service state or a formulated remediation plan logged
+  to the card.'
+action:
+  status: done
