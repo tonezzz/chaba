@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-08 09:23
+updated: 2026-12-08 10:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -160,3 +160,24 @@ comms:
   text: '[job-health-sweep] NEW failure on tony_dell: tony-dell-monitor (Tony Dell 24/7 cross-host monitor (every
     2min, observe-only)) — timer-no-next-elapse — journal: 1201 attempt(s), 1201 success(es), consec-fail=0'
   req: jhs-tony_dell-tony-dell-monitor-new-e2
+- at: 2026-12-08 10:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: board-statics-sync (Pull rendered board statics from idc03)
+    — timer-no-next-elapse — journal: 1230 attempt(s), 1230 success(es), consec-fail=0'
+  req: jhs-tony_dell-board-statics-sync-new-e0
+- at: 2026-12-08 10:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: kraut-rain-watch (Kraut rain-event watch (mn-ha)) — zero-successes:2
+    attempt(s), 0 success(es) in journal window — journal: 2 attempt(s), 0 success(es), consec-fail=2 — last error:
+    ''urllib.error.URLError: <urlopen error [Errno 111] Connection refused>'''
+  req: jhs-tony_dell-kraut-rain-watch-new-e0
+- at: 2026-12-08 10:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: wp-lane-timeline (Ada lane transcripts -> WP timeline (mn-ha))
+    — timer-no-next-elapse — journal: 1 attempt(s), 1 success(es), consec-fail=0'
+  req: jhs-tony_dell-wp-lane-timeline-new-e0
+- at: 2026-12-08 10:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: nest-queue-health — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-tony_dell-nest-queue-health-rec-e3
