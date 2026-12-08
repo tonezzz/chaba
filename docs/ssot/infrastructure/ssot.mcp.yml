@@ -116,6 +116,21 @@ fleet_observation:
       state: suppressed
       reason: 'michael-ha is an HA appliance: SSH key auth is refused by design and the web UI is reachable, so no SSH config surface will ever exist'
       by: tony
+  # Consumer for open findings (card nesttools-fleet-findings-triage-loop,
+  # 2026-12-08). scripts/mcp-fleet-findings.py runs as the third step of
+  # job mcp-fleet-report: it reads extra.findings from the L2 meta and
+  # acts only on triage.state==open findings with no triage.card —
+  # severity >= card_min_severity auto-files ONE backlog card via
+  # board-api /card (card id = finding id, stable per host+kind);
+  # below-floor findings fold into a signature-deduped /inbox digest
+  # note. The producer emits only info|warn severities, so the floor is
+  # 'warn' — every actionable open finding cards; raise it if a
+  # 'critical' tier is ever introduced. Suppressed/carded findings are
+  # never touched and triage stays human-owned.
+  finding_consumer:
+    card_min_severity: warn
+    digest: true
+    max_meta_age_hours: 36
   note: >-
     L0 artifacts under reports/mcp-inventory/ are append-only; each host's
     meta.*.yml carries observed state. An unreachable host is reported as

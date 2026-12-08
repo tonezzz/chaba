@@ -1340,6 +1340,11 @@ def consolidate(ssot: dict) -> dict:
                        if (r.get("live") or {}).get("failing_expected")},
                },
                "finding_ids": [f["id"] for f in findings],
+               # Full finding objects (id/kind/severity/detail/servers/
+               # triage) — the consumer scripts/mcp-fleet-findings.py
+               # (card nesttools-fleet-findings-triage-loop) reads this
+               # to act on open findings; ids alone carry no severity.
+               "findings": findings,
                "chars": len("\n".join(md))},
     )
     append_timeline("mcp-fleet", "L2", status, headline,
