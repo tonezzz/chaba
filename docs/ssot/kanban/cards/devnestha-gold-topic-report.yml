@@ -1,0 +1,21 @@
+id: devnestha-gold-topic-report
+title: DevNestHA 'Gold trade' topic + 30-min intraday gold suggestion report
+column: doing
+updated: 2026-12-08 16:43
+brief: Tony asked for a dedicated gold section in the DevNestHA Telegram forum carrying an intraday market+suggestion
+  report every 30min during the trading window. Extends OPS-2091 (ladder suggestions) to a live surface.
+priority: medium
+spec: '1) Create forum topic ''Gold trade'' in DevNestHA supergroup, register as project binding (project_id=gold-trade)
+  in devnest topics.json + project manifest on idc03 so /send project_id routing and in-topic commands work. 2)
+  New ~/gold-eval/gold_tg_report.py on tony-dell (same pattern as watch.py/my_gold.py): reuse watch.yahoo_last +
+  paper_trade.load; compute trend-gated bias (eval_steps ladder_trend rules: ACCUMULATE r5<=0&thb<=med20&thb<=34.85&xau>sma200;
+  DISTRIBUTE r5>3%&thb>med20&30.90<=thb<=34.85); render compact card = market line (XAU, USD/THB, USD/BG, THB/BG
+  vs GATA floor 60750, r5), position (66 BG, recent 15BG@1738.41, asks 5@1800+5@1810, zone), suggestion (HOLD or
+  BUY 5BG-clip rungs / SELL thirds-of-66 rungs in USD/BG). 3) POST via ssh idc03 -> 127.0.0.1:8919/send {text, message_thread_id,
+  project_id=gold-trade}. 4) Cron */30 6-23 * * * + */30 0-5 * * 6 on tony-dell, stale-feed guard like watch.py
+  (>3h skip).'
+ref: KNB-2097
+comms:
+- at: 2026-12-08 16:43
+  from: tony
+  text: card captured via board-api
