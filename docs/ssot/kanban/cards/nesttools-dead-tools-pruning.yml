@@ -1,7 +1,7 @@
 id: nesttools-dead-tools-pruning
 title: NestTools dead-tools report — utilization census -> per-lane surface subset proposal
-column: doing
-updated: 2026-12-08 19:13
+column: backlog
+updated: 2026-12-08 19:14
 brief: 'The 14d utilization census exists (parity scorecard stage 3) but nothing acts on it. Produce a dead-tools
   report: registry rows with zero calls per lane, then a concrete per-lane subset proposal — the ''core set equal
   + extended opt-in'' model made real. ada-voice carries ~70 decls; every decl costs prompt tokens.'
@@ -193,9 +193,16 @@ comms:
 - at: 2026-12-08 19:13
   from: chaba
   text: started devin-task-nesttools-dead-tools-pruning-1796731981 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-08 19:14
+  from: idc02
+  text: 'finished (failed): exit=2 staged read-only profile. | devin-task-nesttools-dead-tools-pruning-1796731981.service:
+    Main process exited, code — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-08 19:14
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-08 20:14'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -237,11 +244,11 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  last_failure: 'exit=2 staged read-only profile. | devin-task-nesttools-dead-tools-pruning-1796728831.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-dead-tools-pruning-1796728831.service:
+  last_failure: 'exit=2 staged read-only profile. | devin-task-nesttools-dead-tools-pruning-1796731981.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-dead-tools-pruning-1796731981.service:
     Failed with result ''exit-code''.'
-  result: 'exit=2 staged read-only profile. | devin-task-nesttools-dead-tools-pruning-1796728831.service: Main process
-    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-dead-tools-pruning-1796728831.service:
+  result: 'exit=2 staged read-only profile. | devin-task-nesttools-dead-tools-pruning-1796731981.service: Main process
+    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-dead-tools-pruning-1796731981.service:
     Failed with result ''exit-code''.'
   runner: idc02
 claim:
