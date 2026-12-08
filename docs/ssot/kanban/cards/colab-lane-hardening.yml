@@ -1,7 +1,7 @@
 id: colab-lane-hardening
 title: Colab T4 lane hardening — checkpoint/resume, quota guard, hygiene
 column: doing
-updated: 2026-12-09 03:34
+updated: 2026-12-09 03:54
 brief: Post-revive improvement backlog for the hands-off Colab T4 lane (merged 2026-12-07, runbook docs/kb/colab-t4-connect-lane.md).
   Lane is live and draining the queue; these are the known reliability/hygiene gaps observed during bring-up.
 priority: medium
@@ -104,6 +104,13 @@ comms:
     2026-12-07 pass-12/13 verified: doc-v2-rerender-shots DON; [audit-gap-boot-target-display-manager-dr-2d2274]
     merge-sweep: no session/worktr; [colab-lane-hardening] 2026-12-08 addendum — 4th gap found while arming auto-que;
     [dispatch-runner-liveness-stale-run-1-log-b5d53c] merge-sweep'
+- at: 2026-12-09 03:54
+  from: devin
+  text: 'OPS-2033 all 5 items implemented in dispatch worktree (branch dispatch/25691209-033440, commits 3d1a0b2
+    + 8234be2). (1) checkpoint/resume: progress.json contract — runner surfaces via queue/lease.progress + packs-index
+    fail info; exemplars doc-render-ss1 + qwen3-prestage (archive+manifest fast-path). (2) quota guard: runner publishes
+    pack-costs/quota-events/quota-status on Drive; mcp-colab estimates before colab_queue_start, COLAB_QUOTA_ENFORCE+COLAB_MONTHLY_GPU_MIN
+    gate refusal; auto-queue logs'
 action:
   type: dispatch
   status: running
