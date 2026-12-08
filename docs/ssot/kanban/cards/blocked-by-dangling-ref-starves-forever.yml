@@ -1,6 +1,6 @@
 id: blocked-by-dangling-ref-starves-forever
 title: blocked_by dangling ref starves dependents silently — blocker_released({}) is False forever
-column: backlog
+column: doing
 updated: 2026-12-08 20:23
 brief: 'Found 2026-12-08: tei-cuda-leg-vram-budget + llm-speculative-decode-bench sat queued ~30h with zero claims.
   Root cause: blocked_by pointed at tei-hf-serving-eval which was later removed from the board entirely (not in
@@ -47,9 +47,16 @@ comms:
 - at: 2026-12-08 20:23
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 3.27 > 1.5)'
+- at: 2026-12-08 20:23
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: paid_frontier
   lane_source: kw
-claim: {}
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-08 20:23
