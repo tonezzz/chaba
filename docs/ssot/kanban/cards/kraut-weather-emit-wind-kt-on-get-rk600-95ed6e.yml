@@ -1,0 +1,57 @@
+id: kraut-weather-emit-wind-kt-on-get-rk600-95ed6e
+title: 'Kraut weather: emit wind_kt on get_rk600_weather + narrate wind in knots'
+column: backlog
+updated: 2026-12-08 19:15
+priority: medium
+tags:
+- kraut
+- mn-ha
+- weather
+- units
+- ada-voice
+spec: 'GOAL (Tony 2026-12-08): Kraut reports windspeed in knots (kt) wherever possible.
+
+
+  VERIFIED STATE: weather_station tool (wind_kt field), rika-wx-alert, and weather-bakeoff already report kt correctly.
+  GAP: get_rk600_weather returns raw sensor.rk600* states; since the 2026-11-24 relabel sensor.rk600_wind_speed
+  carries m/s and nothing forces knots — the model can narrate m/s on weather asks routed to this tool.
+
+
+  CHANGE (ada-voice repo, backend/):
+
+  1. backend/home_assistant.py rk600_weather(): alongside the sensors dict, add a top-level wind_kt field computed
+  from sensor.rk600_wind_speed with unit-aware conversion (m/s x1.94384, km/h /1.852, kn|kts|knots x1, mph /1.150779)
+  — mirror the factor table in chaba scripts/ada/weather-bakeoff.py wind_knots(). Omit/null gracefully when the
+  sensor is unavailable, unknown, or missing.
+
+  2. backend/tool_guide.yml get_rk600_weather entry: add one line — narrate wind in knots (kt); wind_kt is pre-converted,
+  do not re-convert the m/s sensor by hand.
+
+  3. Extend or add a test covering the wind_kt conversion if the repo has a covering test file for rk600_weather/home_assistant;
+  run python3 scripts/tool-lint.py and .venv/bin/python -m pytest tests/ -x -q before finishing.
+
+
+  CONSTRAINTS: do NOT touch michael-ha HA YAML/dashboards — m/s there is intentional (Tony relabel decision 2026-11-24,
+  card rk600-shutter-go-live). Do NOT change weather_station / rika-wx-alert / weather-bakeoff — already correct.
+  Deploy is OUT OF SCOPE (deploy-ada.sh on idc03 is a separate gated step).
+
+
+  DONE WHEN: get_rk600_weather output carries wind_kt in knots; lint+tests pass; pushed to origin/main.'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-08 19:15
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-08 19:15
+  from: chaba
+  text: lane_envelope not staged (foreign-repo) — fell back to executor=devin
+- at: 2026-12-08 19:15
+  from: tony
+  text: card captured via board-api
+ref: OPS-2101
