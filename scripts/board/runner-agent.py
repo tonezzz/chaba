@@ -2632,12 +2632,14 @@ def _defer_norm(reason: str) -> str:
 
 
 def note_defer(card: dict, kind: str, reason: str,
-               awaiting: bool = False) -> None:
+               awaiting: bool = False, verb: str = "defers") -> None:
     """Comment a defer/refuse — at most once per GPU_DEFER_SECS per
     distinct reason per kind (gpu preflight, push guard, executor,
     fleet-unclaimable). `awaiting` also raises the card's triage flag —
     reserved for deterministic gaps a human must fix (a card no
-    declared runner can serve), never for per-host refusals."""
+    declared runner can serve), never for per-host refusals. `verb`
+    is the comms prefix — 'defers' for refusals, 'notes' for gate
+    explanations where the claim still proceeds."""
     cid = card.get("id") or ""
     key = f"{cid}:{kind}"
     try:
@@ -2651,7 +2653,7 @@ def note_defer(card: dict, kind: str, reason: str,
             now - int(ent.get("at", 0)) < GPU_DEFER_SECS:
         return
     body = {"id": cid, "from": "chaba",
-            "text": f"{HOST} defers: {reason}"}
+            "text": f"{HOST} {verb}: {reason}"}
     if awaiting:
         body["awaiting_action"] = True
     api("/comment", body)
@@ -5112,7 +5114,13 @@ def _load5_per_core() -> float | None:
 def blocker_released(blocker: dict) -> bool:
     """blocked_by releases when the blocker finished AND its merge
     didn't fail verification (dependents need its code on origin).
-    Manual blockers release on column=done (closed by a human)."""
+    Manual blockers release on column=done (closed by a human).
+    A missing blocker releases too (KNB-2104): kanban-dispatch's gate
+    already treats an absent file as released, and a ref that can
+    never resolve must not starve the dependent forever — claim_pass
+    posts a rate-limited note so the release stays auditable."""
+    if not blocker:
+        return True
     ba = _act(blocker)
     if blocker.get("column") == "done":
         return True
@@ -5402,8 +5410,19 @@ def claim_pass(st: dict) -> bool:
         if rg:
             print(f"{cid}: {rg}")
             continue  # failed-card backoff/cap — see comms note
-        if card.get("blocked_by"):
-            blocker = by_id.get(card["blocked_by"]) or {}
+        bid = card.get("blocked_by")
+        if bid:
+            blocker = by_id.get(str(bid).strip()) or {}
+            if not blocker:
+                # KNB-2104: dangling ref — deleted, archive-GC'd, or
+                # free text. The gate releases (blocker_released({})
+                # is True, same as kanban-dispatch's missing-file
+                # rule); the note keeps the release auditable — the
+                # old silent `continue` starved cards ~30h.
+                note_defer(card, "blocked-by",
+                           f"blocked_by {bid} resolves to no card on "
+                           "the board — releasing the gate",
+                           verb="notes")
             if not blocker_released(blocker):
                 continue  # gate holds — try again next pass
         # waiting-cards gate (KNB-0928): R3/R4 declared cards are never
@@ -5807,7 +5826,8 @@ def verdict_pass(st: dict) -> None:
             if rg:
                 verdicts[cid] = {"ok": False, "reason": rg}
                 continue
-            blocker = by_id.get(c.get("blocked_by") or "") or {}
+            blocker = by_id.get(
+                str(c.get("blocked_by") or "").strip()) or {}
             if c.get("blocked_by") and not blocker_released(blocker):
                 verdicts[cid] = {"ok": False,
                                  "reason": f"blocked_by {c['blocked_by']}"}

@@ -1,0 +1,102 @@
+title: blocked_by dangling ref — release the gate, note the release, audit the board
+subtitle: a blocker that resolves to no card can no longer starve a dependent silently (KNB-2104)
+icon: shield
+version: 1
+
+card: blocked-by-dangling-ref-starves-forever
+date: 2026-12-08
+dispatch: dispatch-wt-20261208-202403-repro-already-observed-card-wi
+ref: KNB-2104
+
+summary: |
+  2026-12-08 ~20:10 ICT tei-cuda-leg-vram-budget +
+  llm-speculative-decode-bench were found queued ~30h with zero
+  claims. blocked_by pointed at tei-hf-serving-eval, which close-out
+  GC had removed from the board entirely (not in cards/, not in
+  cards/archive/). runner-agent claim_pass resolved
+  by_id.get(blocker) -> {} and blocker_released({}) returned False —
+  a bare `continue` with no comms, every pass, forever. Removing the
+  blocked_by line by hand let BEN-2057 claim within a minute,
+  proving the gate was the only blocker.
+
+  Root cause was a divergence between the two claim paths:
+  kanban-dispatch._blocker_released has always treated a missing
+  blocker FILE as released; runner-agent.blocker_released was written
+  against a resolved card dict and had no missing-card case.
+
+changes: |
+  scripts/board/runner-agent.py:
+  - blocker_released({}) now returns True — a dangling blocked_by
+    (deleted card, archive-GC'd card, free text, malformed value)
+    releases the gate, matching kanban-dispatch's missing-file rule.
+  - claim_pass blocked_by branch posts a rate-limited comms note
+    (kind "blocked-by", verb "notes" — note_defer gained an optional
+    verb param so release explanations don't masquerade as "defers").
+    Same GPU_DEFER_SECS debounce as every other gate note: once per
+    distinct reason per window, never silent, never spam.
+  - blocked_by lookups coerce via str().strip() in claim_pass AND
+    verdict_pass — a list/scalar-malformed value used to TypeError
+    by_id.get() and kill the whole claim pass.
+
+  scripts/board/board-invariants.py:
+  - New D1 rule "dangling-blocked-by": live cards in backlog/doing
+    whose blocked_by resolves to no card in cards/ OR cards/archive/
+    (stem + id + ref, mirroring board-api card_path resolution).
+    The whole-board index only builds when some card carries
+    blocked_by, so the 4h scan pays nothing while the board is clean.
+    Alert slug: invariant-dangling-blocked-by.yml.
+
+  scripts/board/board-api.py:
+  - do_create warns (never blocks) when blocked_by resolves to no
+    card — comms note + message suffix via new blocked_by_warn(),
+    same card_path resolution as the invariant.
+
+  scripts/devin/runner-tooling.manifest.json:
+  - runner_agent pin bumped (fe2abf2b…) — required by
+    test_runner_tooling_contract in the same commit.
+
+decision: |
+  Missing blocker -> RELEASED, not hold+note. Holding would preserve
+  the starvation (just visibly); the observed incident proved the
+  dependents were otherwise claimable. kanban-dispatch already
+  shipped missing-file=released, so this converges the two claim
+  paths instead of inventing a third semantic.
+
+  Free-text blocked_by ("tony", "Tony approval to repair…" — seen on
+  4 archived cards) now releases everywhere. It already released on
+  the kanban-dispatch path, and no claim path ever honored it as a
+  human gate — human gates live in requests:/awaiting_action/
+  lane=manual. D1 flags the dead config so authors fix or drop it.
+
+  Archived-but-present blockers also resolve as "missing" to
+  claim_pass (by_id covers live cards only) — released, same as
+  kanban-dispatch's cards/-only file check. A retired (never-done)
+  blocker releasing its dependents is the desired outcome: it will
+  never finish.
+
+audit: |
+  One-off scan (same resolution as D1) on 2026-12-08:
+  - LIVE cards with dangling blocked_by: 0 — the board is clean;
+    both incident cards had the field removed by hand ~20:10.
+  - ARCHIVED cards with unresolvable blocked_by: 6, all column=done
+    (historical, harmless): barrier-image-copy ("tony"),
+    sunsynk-bat34 ("tony"), tony-omen-post-reboot-2026-11-06
+    ("Tony approval to repair the GRUB syntax error"),
+    qwen3-coder-30b-omen-benchmark (free-text resource note),
+    board-api-write-latency-60s-under-load-r-939aed (stringified
+    python-list quoting artifact), provision-tony-dev-8127-staging-
+    twin-ada-1b5b1c (ref to since-GC'd ha-staging-actuation-guard).
+
+verify: |
+  tests/board/test_blocked_by_dangling.py (new, 9 tests):
+  blocker_released unit cases (missing/done/verified-failed/
+  unfinished) + claim_pass integration (dangling -> claimed + one
+  "notes"-verb defer note; unreleased blocker -> silent hold;
+  released blocker -> claim without note; list-valued blocked_by ->
+  no TypeError, claimed + noted).
+  Regression: test_claim_order + test_runner_defer_spam +
+  test_runner_agent_gate/retry/lane + test_queue_starvation +
+  test_board_invariants (113 tests) and the board-api suites
+  (mutations/main/reads/action-persistence/liveness/jobs-evidence/
+  wp-comment, 122 tests) all pass; board-api --selftest ok;
+  board-invariants.py live run: all classes ok incl. D1: 0.
