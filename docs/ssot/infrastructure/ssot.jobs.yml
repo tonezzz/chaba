@@ -6359,6 +6359,29 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Education:Gold-Morning-Review lesson daily (non-fatal || true).
     Leaf lessons: Gold-Technical-Indicators-Field-Guide,
     Gold-Macro-Drivers-FRED, Gold-Lab-THB-Causality-How-To-Read.'
+- id: thai-assets-lab
+  name: Thai assets lab — KAsset fund NAV + SET index daily upsert
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 25m
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_funds.py || true"
+  note: 'thai-assets-lab-data-integration — daily upsert of Thai asset
+    series into the lab data dir: KAsset mutual-fund NAV (K-FIXED-A,
+    K-WPBALANCED — nav/offer/bid + nav_total_thb AUM proxy; mutual
+    funds have no exchange volume), TDEX.BK SET50 ETF OHLCV (Yahoo),
+    and SET indices from siamchart.com EOD zips (SET, SET50, SET100,
+    SETHD, MAI — spot-verified identical to set.or.th 2026-12-09; index
+    VOL = SET share-volume field, stored verbatim). Series list lives
+    in live/thai-assets.json — extend there, not in the script.
+    Idempotent upsert, existing rows frozen (collect.py convention).
+    Yahoo ^SET.BK/^SET50.BK index feeds are broken — indices come from
+    siamchart only. First run on a wiped data dir bootstraps SET
+    history from the ~102MB full archive (hence the 25m timeout;
+    normal runs are ~1min). Analysis on demand:
+    experiments/gold-thb-usd-causality/analyze_thai.py.'
 - id: gold-paper-trade
   name: Gold paper-trade ledgers — daily OOS refresh (baseline + volume variant)
   host: tony_dell
