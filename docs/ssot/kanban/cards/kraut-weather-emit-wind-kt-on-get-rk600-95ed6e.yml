@@ -1,7 +1,7 @@
 id: kraut-weather-emit-wind-kt-on-get-rk600-95ed6e
 title: 'Kraut weather: emit wind_kt on get_rk600_weather + narrate wind in knots'
-column: backlog
-updated: 2026-12-08 19:15
+column: doing
+updated: 2026-12-08 19:16
 priority: medium
 tags:
 - kraut
@@ -40,10 +40,12 @@ spec: 'GOAL (Tony 2026-12-08): Kraut reports windspeed in knots (kt) wherever po
 action:
   type: dispatch
   repo: ada-voice
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
+  runner: idc02
+  attempts: 1
 comms:
 - at: 2026-12-08 19:15
   from: chaba
@@ -54,4 +56,21 @@ comms:
 - at: 2026-12-08 19:15
   from: tony
   text: card captured via board-api
+- at: 2026-12-08 19:16
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-08 19:16
+  from: chaba
+  text: 'kk-mac defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /Users/kkkakk/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-08 19:16
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-08 19:16
+  from: idc02
+  text: claimed
 ref: OPS-2101
+claim:
+  since: 2026-12-08 19:16
