@@ -1,0 +1,97 @@
+title: mddb-ops precompact-20261206 rollback — Sunday-gate pre-flight audit (no deletion)
+subtitle: Dispatch ran 2026-12-08, five days before the 2026-12-13 gate; audit verified health/docs/backups, corrected the scope (~3G remains, not ~38G — keep-newest-1 retention already pruned), and surfaced a backup-service regression filed as MEM-2122
+icon: database
+job: delete-mddb-ops-precompact-20261206-rollback
+card: delete-mddb-ops-precompact-20261206-rollback (MEM-1872)
+date: 2026-12-08
+host: mn01 dispatch worktree; all probes read-only on idc03 + tailnet HTTP
+actor: devin (dispatch worktree dispatch-wt-20261208-215913-file-home-tony-config-containe)
+status: deferred-by-gate — deletion correctly NOT executed; card re-arm requested via board request post-gate-redispatch
+
+context: |
+  Card spec gates deletion of mddb.db.precompact-* rollback(s) in the
+  mddb-ops quadlet volume on idc03 to "not before Sun 2026-12-13
+  00:00 +07" (7 stable days after the 2026-12-06 compactions), with an
+  emergency early-delete clause if /home free < 50G. The overnight
+  auto-dispatcher (wave 48) queued it 2026-12-08 21:23 — it does not
+  parse spec-embedded date gates and its ledger never re-sends a card,
+  so this session's job was to audit, enforce the gate, and leave a
+  durable re-arm path.
+
+gate_check: |
+  - Time gate: NOT MET. Now 2026-12-08 ~22:1x +07; gate opens
+    2026-12-13 00:00 +07 (day 2 of 7).
+  - Emergency clause: NOT MET. df /home (= / on /dev/sda1, no separate
+    mount): 290G size, 238G used, 53G avail — above the 50G threshold,
+    but only ~3G headroom of margin.
+  - Pre-flight 1 health: PASS — GET http://100.102.134.91:11026/health
+    -> 200 {"status":"healthy","durable":true,"mode":"wr"}.
+  - Pre-flight 2 docs: PASS (growth tolerated by spec) —
+    /v1/stats totalDocuments=426,241 vs post-compaction baseline
+    ~310,698 = +37% in ~2 days, driven by host-logs ingest
+    (398,597 docs). Caveat: statsComputedAt was ~13h stale
+    (statsAgeSeconds=47612); direction is still clearly growth, not
+    shrink. Live mddb.db is now 21.8G — regrown from 3.14G in ~57h
+    (~7.8G/day), consistent with the known bbolt-never-shrinks +
+    retention-gap pattern (MEM-1840 lineage).
+  - Pre-flight 3 backups: PARTIAL — >=2 post-2026-12-06 mddb-ops
+    backups DO exist (mddb-ops-20261206-1813.db.gz 432M,
+    mddb-ops-20261207-0230.db.gz 552M), but the service has NOT stayed
+    recovered: both 2026-12-08 runs (02:30 nightly, 07:35 manual
+    re-run) were SIGTERM-killed at the 90min TimeoutStartSec after
+    finishing only the main-mddb leg; no mddb-ops-20261208-*.db.gz
+    exists. Structural: main leg alone ~76min; ops DB at 21.8G cannot
+    fit the remainder. Filed as card
+    mddb-backup-service-starved-by-90min-cap-2dea1d (MEM-2122, high).
+  - Pre-flight 4 df reclaim: N/A — nothing deleted yet.
+
+scope_correction: |
+  Card comms (2026-12-06) described THREE precompact files ~38G total
+  (1796531939 31.2G, 1796535195 3.77G, run-3 ~3.3G). Live listing shows
+  ONLY mddb.db.precompact-1796536549 (3,137,204,224 B ~2.9GiB, Dec 6
+  12:55) remains. Cause: the compact lane's post-step prunes all but
+  the newest rollback (ansible/playbooks/mddb-ops-maintenance.yml
+  "compact | Post — prune old precompact rollbacks (keep newest 1)",
+  MEM-1868) — each of the three Dec-6 compactions deleted its
+  predecessors. Actual remaining reclaim is ~3G, not ~38G. Sibling
+  container dirs are clean (mddb leader 30G live only, mddb-cms 2.3G,
+  no precompact/rotated leftovers).
+
+interaction_notes: |
+  - mddb-ops-compact.timer (tony-dell) fires Sun 2026-12-13 06:30 +07 —
+    AFTER this card's 00:00 gate. A post-gate dispatch deleting at
+    00:00-06:30 removes the current 3G rollback; the 06:30 compaction
+    then leaves a NEW ~3G rollback whose own 7-day gate lands
+    2026-12-20. If disk pressure forces the emergency clause earlier,
+    same math applies. Worth deciding then whether the rolling
+    keep-newest-1 rollback needs a card at all vs. accepting it as
+    the standing rollback.
+  - Disk trajectory is the real risk, not the 3G file: /home avail 53G
+    with ops DB adding ~7.8G/day plus ~6G/night backup gz churn
+    (KEEP_COPIES=3, CAP_GB=80). If avail crosses <50G before Sunday the
+    emergency clause authorizes early deletion of whatever
+    mddb.db.precompact-* exists — but 3G will not meaningfully relieve
+    the pressure; the regrown live DB and backup pile are the mass.
+  - timer-alert-idc03-mddb-backup auto-resolved 2026-12-08 10:33
+    claiming "result=success", yet journal shows both runs failed
+    'timeout' (ExecMainStatus=15). Possible sentinel false-positive —
+    flagged inside MEM-2122.
+
+actions_taken: |
+  - Card comms: full pre-flight audit posted (no deletion).
+  - Board request post-gate-redispatch raised with options
+    queue-now(action:queue, suggested) / hold-sunday(action:hold) /
+    close(action:close) — the durable re-arm path since auto-dispatch
+    will not re-send this card.
+  - New card MEM-2122 filed for the backup starvation regression.
+  - No files deleted; no live state mutated (all probes read-only).
+
+pending: |
+  - Tony's answer on post-gate-redispatch (or automatic re-queue via
+    the queue-now option).
+  - Post-gate run (>=2026-12-13 00:00 +07, before the 06:30 compact if
+    possible): re-run the 4 pre-flight checks, then
+    podman unshare rm /home/tony/.config/containers/mddb-ops/data/mddb.db.precompact-*
+    — expect ~3G reclaim, verify df delta + health 200 after.
+  - MEM-2122: restore nightly mddb-ops backups (2 consecutive green
+    runs producing mddb-ops-*.db.gz).
