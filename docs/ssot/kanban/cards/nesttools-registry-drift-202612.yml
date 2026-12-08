@@ -2,7 +2,7 @@ id: nesttools-registry-drift-202612
 title: NestTools registry drift — missing ada-voice rows (wp writer, wp_update, wiki_read, printer…) + read-labeled
   mutators
 column: doing
-updated: 2026-12-08 20:50
+updated: 2026-12-08 21:19
 brief: 'SEC-1901 audit side-finding: ssot.tools.yml (inventoried 2026-11-18) misses live ada-voice tools added since
   (wp merged writer, wp_update confirmed-mutating, wiki_read/search, printer, gesture_controls, ada_consult, ada_fleet_jobs,
   map_embed, wp_read) and labels several mutating tools policy=read.'
@@ -79,6 +79,13 @@ comms:
   from: devin
   text: dispatch started — inventorying ada-voice surface vs ssot.tools.yml, will backfill missing rows and fix
     read-labeled mutators
+- at: 2026-12-08 21:19
+  from: devin
+  text: 'registry drift remediated: ssot.tools.yml re-inventoried vs live idc03 ada-voice (37 manifest tools — every
+    live name resolves to a row). Real gaps were only wp_read/wp_update — staged drops never deployed; added as
+    status:staged rows. 23 read-policy rows that mutate via arg/action-scoped writes now carry new vocab mutates:true
+    (not relabeled mixed — policy must stay manifest vocabulary). gen-tool-surfaces.py carries mutates into decl
+    stubs, ocb tools.json, manifest comments; artifacts regenerat'
 action:
   type: dispatch
   status: running
