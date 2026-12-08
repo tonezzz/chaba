@@ -3959,24 +3959,12 @@ jobs:
   exec:
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mcp-inventory.py --all
   - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mcp-inventory.py --consolidate --publish
-  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mcp-fleet-findings.py
   note: 'Card KNB-0019. Deterministic — no LLM. Writes append-only L0 artifacts
     plus per-host metas under reports/mcp-inventory/, renders the L2
     reports/mcp-fleet/MCP-FLEET-REPORT.{md,wiki}, then upserts one stable
     Reports:Fleet-MCP-Inventory page via board-api /publish with
     sinks=[wiki-reports,board]. Durable lessons are filed once via POST /lesson
-    to Education:. Third exec line is the findings consumer (card
-    nesttools-fleet-findings-triage-loop, option C hybrid):
-    mcp-fleet-findings.py reads extra.findings from the L2 meta and
-    acts only on triage.state==open findings with no triage.card —
-    severity >= fleet_observation.finding_consumer.card_min_severity
-    (warn; producer emits only info|warn) auto-files ONE backlog card
-    via board-api /card with card id = finding id (deduped per
-    host+kind, reopen-on-recurrence), below-floor findings fold into a
-    signature-deduped /inbox digest note. Consumer boundary: never
-    writes finding_triage or card workflow fields it did not create;
-    suppressed/carded findings are never touched; stale meta (>36h)
-    is refused. Infrastructure: writes go through the board-api
+    to Education:. Infrastructure: writes go through the board-api
     /wiki/page door (prefix allowlisted 2026-11-20, card
     wiki-page-door-infrastructure-namespace). Declare only — install
     the unit with render-jobs.py --host idc03 --install after review.'
@@ -7381,6 +7369,34 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/nest-worker.py --remote gdrive:takeout-nest --once
   note: 'See idc02 entry — same spec, rendered per host.'
+- id: tool-surfaces-drift-check
+  name: NestTools surface drift gate — ssot.tools.yml vs live ada-voice/ocb/devin (weekly)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Sun *-*-* 06:15:00
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  on_failure: ada-report-fail@%p.service
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/gen-tool-surfaces.py --check --host tony_omen
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/gen-tool-surfaces.py --check --host tony_dell
+  note: 'Phase-4 tail of nesttools-phase3-generators (OPS-1891) — wires the
+    manual drift gate into schedule (card nesttools-registry-drift-202612).
+    Runs on idc03 because the canonical ada-voice live surface
+    (~/CascadeProjects/ada-voice) and the exec chaba checkout live here;
+    --check defaults --ada-voice-host idc03 (ssh self-read verified
+    2026-12-08). One run per committed devin-lane host so per-host
+    artifacts (mcpServers.<host>.json, mcp-wrappers.expected.<host>.yml)
+    are freshness-checked too; exec list = oneshot chain, dell runs only
+    if omen passes. declared_not_live WARNs (staged tools.d drops:
+    asset_save, kk_places, wp_read, wp_update) are expected — only
+    FAILs (live_undeclared surfaces, artifact drift, manifest/decl/bridge
+    mismatches) alert via ada-report-fail. Live devin mcp_config.json is
+    NOT compared (hosts are remote to idc03) — devin-lane drift there is
+    covered by artifact freshness + mcp-wrappers binding checks only.
+    Install: render-jobs.py --host idc03 --install after merge.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

@@ -167,6 +167,29 @@ def is_tools_d_row(row: dict[str, Any]) -> bool:
     return "tools.d/" in str(row.get("source") or "")
 
 
+def ada_manifest_surfaces(reg: dict[str, Any]) -> dict[str, bool]:
+    """exposed surface name -> True when any contributing registry row
+    carries mutates: true. Parallel to ada_manifest_rows' filtering —
+    kept out of the manifest spec dict so _manifest_spec_equal never
+    compares it against the live manifest (tools.d manifest.yml has no
+    mutates key; the flag surfaces as a '# mutates: true' comment)."""
+    out: dict[str, bool] = {}
+    for row in reg.get("tools", []):
+        if row.get("kind") != "tool" or row.get("status") == "disabled":
+            continue
+        agents = row.get("agents") or []
+        if not ({"ada-voice", "ada-dev"} & set(agents)):
+            continue
+        if not is_tools_d_row(row):
+            continue
+        surf = lane_surface(row, "ada-voice") or lane_surface(row, "ada-dev")
+        if not surf:
+            continue
+        if row.get("mutates"):
+            out[surf] = True
+    return out
+
+
 def row_channels(row: dict[str, Any]) -> list[str]:
     """Session channels the row's decl may load on — absent `channels:`
     means every channel (registry vocab.channels)."""
@@ -260,6 +283,7 @@ def ada_decl_rows(reg: dict[str, Any]) -> list[dict[str, Any]]:
             "policy": row.get("policy"),
             "secondary": bool(row.get("secondary")),
             "guest_scoped": "ada-voice-guest" in agents,
+            "mutates": bool(row.get("mutates")),
             "sig": row.get("sig"),
             "req": row.get("req"),
             "source": row.get("source"),
@@ -303,12 +327,15 @@ def ocb_tool_rows(reg: dict[str, Any]) -> list[dict[str, Any]]:
             continue
         spec = (row.get("surfaces") or {}).get("ada-ocb")
         for name in surface_names(spec):
-            out.append({
+            entry = {
                 "name": name,
                 "canonical": row["name"],
                 "policy": row.get("policy"),
                 "sig": row.get("sig"),
-            })
+            }
+            if row.get("mutates"):
+                entry["mutates"] = True
+            out.append(entry)
     return sorted(out, key=lambda t: t["name"])
 
 
@@ -455,6 +482,7 @@ def emit_all(reg: dict[str, Any], mcp: dict[str, Any], host: str,
     files: dict[str, tuple[str, str]] = {}
 
     manifest = ada_manifest_rows(reg)
+    manifest_mutates = ada_manifest_surfaces(reg)
     lines = [MARKER,
              "# merge under `tools:` in <ada-voice>/backend/tools.d/"
              "manifest.yml — hand edits outside generated blocks stay "
@@ -464,6 +492,11 @@ def emit_all(reg: dict[str, Any], mcp: dict[str, Any], host: str,
         spec = manifest[surf]
         canon = ", ".join(spec.pop("_canonicals"))
         lines.append(f"  # canonical: {canon}")
+        if manifest_mutates.get(surf):
+            lines.append("  # mutates: true — registry flag: read-tier "
+                         "surface with arg/action-scoped writes "
+                         "(vocab.mutates); manifest contract has no "
+                         "mutates key, gates stay in-tool/at the door")
         lines.append(f"  {surf}:")
         lines.append(f"    module: {spec['module']}")
         lines.append(f"    policy: {spec['policy']}")
@@ -492,6 +525,8 @@ def emit_all(reg: dict[str, Any], mcp: dict[str, Any], host: str,
         dlines.append(f"  policy: {d['policy']}")
         dlines.append(f"  secondary: {str(d['secondary']).lower()}")
         dlines.append(f"  guest_scoped: {str(d['guest_scoped']).lower()}")
+        if d.get("mutates"):
+            dlines.append("  mutates: true")
         if d.get("sig"):
             dlines.append(f"  sig: {d['sig']}")
         if d.get("req"):
