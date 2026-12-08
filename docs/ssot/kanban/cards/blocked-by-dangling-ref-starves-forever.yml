@@ -1,0 +1,37 @@
+id: blocked-by-dangling-ref-starves-forever
+title: blocked_by dangling ref starves dependents silently — blocker_released({}) is False forever
+column: backlog
+updated: 2026-12-08 20:08
+brief: 'Found 2026-12-08: tei-cuda-leg-vram-budget + llm-speculative-decode-bench sat queued ~30h with zero claims.
+  Root cause: blocked_by pointed at tei-hf-serving-eval which was later removed from the board entirely (not in
+  cards/, not in cards/archive/ — fully deleted by close-out GC). In runner-agent claim_pass, by_id.get(blocker)
+  returns {} and blocker_released({}) returns False (no column=done, no action.status=done) -> ''continue'' with
+  NO defer note -> silent permanent starvation. Two defects: (1) blocker_released treats a MISSING blocker as unreleased
+  — a deleted/archived-purged blocker should '
+priority: medium
+tags:
+- board
+- infra
+spec: 'REPRO (already observed): card with blocked_by: <id> where <id> has no card file -> claim_pass skips it every
+  pass, no comms, forever. Observed live on tei-cuda-leg-vram-budget + llm-speculative-decode-bench ~30h (fixed
+  manually by removing the blocked_by line on the served checkout 2026-12-08 ~20:10 — BEN-2057 claimed within a
+  minute of the fix, proving the gate was the only blocker).
+
+
+  WORK:
+
+  1. runner-agent.py blocker_released(): decide + implement missing-blocker semantics (recommend: absent -> released
+  True + one-time comms note via note_defer-style helper so the release is auditable).
+
+  2. claim_pass blocked_by branch: add note_defer when the hold is due to a missing blocker (rate-limited like other
+  defers) so silent starvation can''t recur.
+
+  3. Audit pass: script or one-off check listing every card with blocked_by whose target id resolves to no card
+  on the board (cards/ + archive/) — report list in outcome.
+
+  4. Optional hardening: board-api /card create could validate blocked_by target exists (warn not block).'
+ref: KNB-2104
+comms:
+- at: 2026-12-08 20:08
+  from: tony
+  text: card captured via board-api
