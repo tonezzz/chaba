@@ -1,7 +1,7 @@
 id: mddb-backup-service-starved-by-90min-cap-2dea1d
 title: mddb-backup.service starved by 90min cap — no mddb-ops backup since 2026-12-07 (ops DB regrew to 21.8G)
-column: backlog
-updated: 2026-12-09 04:48
+column: doing
+updated: 2026-12-09 04:49
 brief: Nightly mddb-backup on idc03 backs up mddb:11023 -> mddb-ops:11026 -> mddb-cms:11027 sequentially under TimeoutStartSec=5400
   (90min). The main-mddb leg alone now takes ~76min; the ops leg (DB regrown 3.1G->21.8G since the 2026-12-06 compaction)
   cannot finish in the remainder, so the service is SIGTERM-killed mid-sweep every night.
@@ -43,16 +43,17 @@ spec: 'Evidence (verified 2026-12-08 ~22:1x +07 on idc03):
 action:
   type: dispatch
   repo: chaba
-  status: queued
+  status: running
   lane: codemod
   lane_source: kw
-  attempts: 1
+  attempts: 2
   result: 'stagnation-gate HALT (noul p=0.004872526507824659, choice=halt, streak=2): exit=15 nce-verified-2026-12-08-2.service:
     Sending signal SIGTERM to process 1441339 (bash) on client request. | devin-task-25691209-033354-evidence-verified-2026-12-08-2.service:
     Sending signal SIGTERM to process 1441340 (sl'
   last_failure: 'stagnation-gate HALT (noul p=0.004872526507824659, choice=halt, streak=2): exit=15 nce-verified-2026-12-08-2.service:
     Sending signal SIGTERM to process 1441339 (bash) on client request. | devin-task-25691209-033354-evidence-verified-2026-12-08-2.service:
     Sending signal SIGTERM to'
+  runner: tony-macbook
 ref: MEM-2122
 comms:
 - at: 2026-12-08 22:06
@@ -149,5 +150,8 @@ comms:
 - at: 2026-12-09 04:48
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 2.74 > 1.5)'
+- at: 2026-12-09 04:49
+  from: tony-macbook
+  text: claimed
 claim:
-  since: 2026-12-09 03:33
+  since: 2026-12-09 04:49
