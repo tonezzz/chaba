@@ -377,12 +377,55 @@ assets:
       clusters per host. Feeds the jobs report.
     census: {probe: job_results_stats, params: {path: "~/var/chaba/reports/timeline.jsonl"}}
 
+  - id: immich-library
+    title: Immich media library (iPhone photo originals)
+    domain: media
+    kind: gdrive-tree
+    ref: "card iphone-slip-ingest-immich (OPS-1786)"
+    location: "gdrive:immich-library/ — rclone-mounted at con01:~/immich-library, Immich media location /data/library"
+    access: "rclone lsd/cat gdrive:immich-library/... ; mount on con01"
+    schema:
+      grain: one file per Immich asset original + generated thumbs/encoded
+      fields: [upload/<user>/<hash>/<file>, thumbs/..., encoded-video/...]
+      time_field: file mtime
+    volume: {hint: "iPhone library >150G target; grows with phone backup"}
+    sensitivity: confidential
+    producer: "Immich mobile backup uploads -> immich-server (con01)"
+    consumers: [Immich web/app, immich-slip-watch.py, future photo find]
+    report_use: >-
+      Personal photo archive of record; slip-watch extracts financial
+      docs into Gold Trading Slips. Distill counts only — never copy
+      photos into CMS/MDDB.
+    census: {probe: rclone_stats, params: {path: "gdrive:immich-library/"}}
+
+  - id: iphone-slip-register
+    title: iPhone slip watcher register + filed slips
+    domain: files
+    kind: gdrive-tree
+    ref: "card iphone-slip-ingest-immich (OPS-1786)"
+    location: "gdrive:takeout-nest/classified/iphone-slips/*.json + gdrive:Gold Trading Slips/{Buy,Sell} Slips/"
+    access: "rclone cat gdrive:takeout-nest/classified/iphone-slips/<asset-id>.json"
+    schema:
+      grain: one JSON row per classified Immich asset
+      fields: [at, asset_id, file, sha1, gdrive_path, folder, verdict, fields, taken]
+      time_field: at
+    volume: {hint: "one row per iPhone photo classified since 2026-12"}
+    sensitivity: confidential
+    producer: "scripts/immich/slip-watch.py on con01 (immich-slip-watch.timer, 10min)"
+    consumers: [slip filing audit, gold-trading pipeline, future finds]
+    report_use: >-
+      Slip ingest coverage — which iPhone slips were filed, verdict
+      confidence, dup-vs-takeout hits. Same destination convention as
+      takeout-nest classify (date_side_status_weight_price).
+    census: {probe: rclone_stats, params: {path: "gdrive:takeout-nest/classified/iphone-slips/"}}
+
 notes:
   - >-
     v1 deliberately covers stores with a declared producer or registry
     entry. Not yet cataloged (candidates for v2): yomi raw message
     index (local search-index.db on the yomi host), HA recorder history,
-    photo/media libraries on gdrive, notebook/Colab artifacts, secrets
+    other photo/media libraries on gdrive (immich-library is cataloged
+    above), notebook/Colab artifacts, secrets
     (never — existence only via ssot.secrets.yml slot names).
   - >-
     The catalog is descriptive, not authoritative for freshness —
