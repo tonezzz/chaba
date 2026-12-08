@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-08 11:25
+updated: 2026-12-08 13:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1257,5 +1257,20 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: rika-hmi-watch — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-rika-hmi-watch-rec-e3
+- at: 2026-12-08 13:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: backlog-spec-enrich (Backlog spec enrichment (thin cards -> drafted
+    spec | owner ask)) — timer-no-next-elapse — journal: 4 attempt(s), 4 success(es), consec-fail=0'
+  req: jhs-idc03-backlog-spec-enrich-new-e3
+- at: 2026-12-08 13:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-board-render (Kanban board render sweep (60s — catches edits
+    not made via the API)) — timer-no-next-elapse — journal: 1688 attempt(s), 1688 success(es), consec-fail=0'
+  req: jhs-idc03-chaba-board-render-new-e5
+- at: 2026-12-08 13:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: ada-scenario-research — was failing (zero-successes:1 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc03-ada-scenario-research-rec-e1
 action:
   status: done
