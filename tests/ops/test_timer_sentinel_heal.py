@@ -46,7 +46,8 @@ class HealReasonTest(unittest.TestCase):
     def test_real_successful_run_this_boot_heals(self):
         t = {"enabled": "enabled", "result": "success",
              "failed_now": False, "last": "12-05 14:00",
-             "last_us": 1765000000000000, "exit_mono": 3600000000}
+             "last_us": 1765000000000000, "exit_mono": 3600000000,
+             "exit": "0"}
         reason = mod._heal_reason(CID, sweep_with(t), sweep_age_min=5)
         self.assertIsNotNone(reason)
         self.assertIn("result=success", reason)
@@ -56,6 +57,28 @@ class HealReasonTest(unittest.TestCase):
         t = {"enabled": "enabled", "result": "success",
              "failed_now": False, "last": "12-05 14:00",
              "last_us": 1765000000000000}
+        self.assertIsNone(
+            mod._heal_reason(CID, sweep_with(t), sweep_age_min=5))
+
+    def test_killed_run_with_result_success_does_not_heal(self):
+        # 2026-12-09 (card mddb-backup-service-starved-by-90min-cap): a
+        # fleet-wide state event flipped failed units to Result=success /
+        # inactive while PRESERVING ExecMainStatus=15 (SIGTERM) and the
+        # exit timestamps — exit_mono alone could not see it. A last exit
+        # of 15 means the last completed run did NOT succeed.
+        t = {"enabled": "enabled", "result": "success",
+             "failed_now": False, "last": "12-08 10:00",
+             "last_us": 1765000000000000, "exit_mono": 3600000000,
+             "exit": "15"}
+        self.assertIsNone(
+            mod._heal_reason(CID, sweep_with(t), sweep_age_min=5))
+
+    def test_missing_exit_field_is_unverifiable(self):
+        # state.json written by a pre-exit collector (has exit_mono but
+        # no exit) — stay open rather than risk a false auto-close.
+        t = {"enabled": "enabled", "result": "success",
+             "failed_now": False, "last": "12-05 14:00",
+             "last_us": 1765000000000000, "exit_mono": 3600000000}
         self.assertIsNone(
             mod._heal_reason(CID, sweep_with(t), sweep_age_min=5))
 

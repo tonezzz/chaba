@@ -392,7 +392,8 @@ def main():
                           "last": t.get("last"), "next": t.get("next"),
                           "last_us": t.get("last_us"),
                           "next_us": t.get("next_us"),
-                          "exit_mono": t.get("exit_mono")}
+                          "exit_mono": t.get("exit_mono"),
+                          "exit": t.get("exit")}
                        for n, t in d["timers"].items()}
                    for h, d in sweep["hosts"].items()},
         "host_ok": {h: d["ok"] for h, d in sweep["hosts"].items()},
