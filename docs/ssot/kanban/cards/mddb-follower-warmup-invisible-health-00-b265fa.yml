@@ -1,7 +1,7 @@
 id: mddb-follower-warmup-invisible-health-00-b265fa
 title: mddb follower warmup invisible — health=000 for ~45min during index rebuild
 column: doing
-updated: 2026-12-08 20:38
+updated: 2026-12-08 20:41
 priority: low
 tags:
 - mddb
@@ -66,6 +66,12 @@ comms:
     RESOLVED 2026-11-26: 5/6 steps ok; heal; "Only en/th supported" was never the MDDB store — verify the store
     layer first; ; Fork heartbeat bool on proto field 8 collides with upstream `term` — mixed-versi; SRCH-023 checkpoints
     require a Persistable searcher (hnsw/ivf'
+- at: 2026-12-08 20:41
+  from: devin
+  text: 'eval done in mddb-fork@v2.19.14: early /health 503 warming_up+phase already ships (#329); post-ready vector
+    rebuild leaves /health 200 healthy — real gap is no /ready + flat,quantized allowlist gets zero .ann checkpoint
+    coverage (rebuild every boot). Recommendation + trail: docs/ssot/jobs/mddb/2026-12-08-follower-warmup-health-eval.yml;
+    carding fork patch next.'
 action:
   type: dispatch
   status: running
