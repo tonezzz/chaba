@@ -90,6 +90,10 @@ journalctl --user -u colab-t4-connect.service -f
   `accounts.google.com` OAuth popup (consent screen) — the script walks
   popups and clicks through Continue/Allow. First mount per session
   needs this; the grant persists for later mounts.
+  **Grant watch (2026-12-09):** every consent click is mirrored to Drive
+  as `queue/oauth-consent/<ms>.json` (deduped per detail per 10 min) —
+  count the files to see whether Google re-prompts periodically.
+  `colab-lane-doctor.sh` check 7 reports the count.
 - Sign-in page → FATAL (keyring problem — go to prereqs, don't retry).
 
 ## Failure modes seen (2026-12-06/07)
@@ -100,7 +104,7 @@ journalctl --user -u colab-t4-connect.service -f
 | Chrome exits 0, lane dead | `Restart=on-failure` misses clean exits | `Restart=always` |
 | `mount failed` ValueError, no dialog in DOM | Drive auth dialog not selector-visible; OAuth popup flow | label-text detection + popup walker (commit e940725d2db) |
 | T4 "allocating" forever / CPU fallback | Google T4 pool empty | retry loop — capacity droughts last hours; AI Pro CCU helps |
-| `open_colab_browser_connection` false | no debuggable Chrome | this lane IS the answer — colab-mcp bridge tab opens via `BROWSER=chrome-cdp-open.sh` into the CDP Chrome |
+| `open_colab_browser_connection` false | no debuggable Chrome | this lane IS the answer — colab-mcp bridge tab opens via `BROWSER=chrome-cdp-open.sh` into the CDP Chrome; E2E probe: `scripts/colab/colab-mcp-e2e.py` on the colab-mcp host |
 
 ## Fleet adoption
 

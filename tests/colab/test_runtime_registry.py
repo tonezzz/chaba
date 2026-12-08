@@ -166,5 +166,68 @@ class TestLaunchGateCpu(Sandbox):
         self.assertTrue(any("GPU" in p for p in probs), probs)
 
 
+class TestStaleRecordGC(Sandbox):
+    """Item 3 (colab-lane-hardening): dead-VM records older than
+    NEST_RUNTIME_GC_S are swept by any live runtime's register()."""
+
+    def test_gc_removes_only_dead_records(self):
+        self.write_peer("peer-dead-0001", age_s=90000)   # >24h default
+        self.write_peer("peer-live-0002", age_s=30)
+        removed = self.rr.gc_stale()
+        self.assertEqual(removed, ["peer-dead-0001"])
+        names = {p.name for p in
+                 (self.q / "runtime-sessions").glob("*.json")}
+        self.assertIn("peer-live-0002.json", names)
+        self.assertNotIn("peer-dead-0001.json", names)
+
+    def test_register_runs_throttled_gc(self):
+        self.write_peer("peer-dead-0003", age_s=90000)
+        self.rr.register()
+        self.assertFalse(
+            (self.q / "runtime-sessions" / "peer-dead-0003.json").exists())
+        # own record always survives
+        self.assertTrue(
+            (self.q / "runtime-sessions"
+             / f"{self.rr.boot_id()}.json").exists())
+
+    def test_gc_max_age_env_override(self):
+        os.environ["NEST_RUNTIME_GC_S"] = "100"
+        try:
+            self.write_peer("peer-mid-0004", age_s=200)
+            self.write_peer("peer-ok-0005", age_s=50)
+            removed = self.rr.gc_stale()
+            self.assertEqual(removed, ["peer-mid-0004"])
+        finally:
+            os.environ.pop("NEST_RUNTIME_GC_S", None)
+
+    def test_gc_ignores_corrupt_and_nonjson(self):
+        dead = self.q / "runtime-sessions" / "peer-dead-0006.json"
+        dead.write_text("{corrupt")
+        os.utime(dead, (time.time() - 90000, time.time() - 90000))
+        junk = self.q / "runtime-sessions" / "notes.txt"
+        junk.write_text("keep me")
+        removed = self.rr.gc_stale()
+        self.assertIn("peer-dead-0006", removed)
+        self.assertTrue(junk.exists())
+
+
+class TestPackProgress(Sandbox):
+    """Item 1 (colab-lane-hardening): packs/<name>/progress.json reader."""
+
+    def test_progress_roundtrip_and_misses(self):
+        pdir = self.root / "packs" / "demo-pack"
+        pdir.mkdir(parents=True)
+        self.assertIsNone(self.rr.pack_progress(pack="demo-pack"))
+        prog = {"unit": "demo-pack", "phase": "verify", "done": 3,
+                "total": 12, "ts": time.time()}
+        (pdir / "progress.json").write_text(json.dumps(prog))
+        self.assertEqual(self.rr.pack_progress(pack="demo-pack"), prog)
+        # malformed -> None, never raises
+        (pdir / "progress.json").write_text("[1,2]")
+        self.assertIsNone(self.rr.pack_progress(pack="demo-pack"))
+        self.assertIsNone(self.rr.pack_progress(pack="no-such-pack"))
+        self.assertIsNone(self.rr.pack_progress(pack=None))
+
+
 if __name__ == "__main__":
     unittest.main()
