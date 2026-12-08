@@ -8,7 +8,11 @@
 #   - user units under ~/.config/systemd/user/ -> THIS playbook.
 #     Currently: immich-library.service (rclone mount
 #     gdrive:immich-library -> ~/immich-library, the Immich media
-#     location /data/library via IMMICH_MEDIA_LOCATION).
+#     location /data/library via IMMICH_MEDIA_LOCATION) and
+#     immich-import.service (rclone mount gdrive:iphone-dcim-import ->
+#     ~/immich-import, bound into the container at /import as the
+#     external-library staging path). Plus the immich-server.service.d
+#     drop-in that orders immich-import before immich-server.
 #
 # Copy-only + daemon-reload + enable — never restarts a running unit.
 # The rclone mount is Requires=-ed by immich-server.container, so a
@@ -31,6 +35,9 @@
     immich_unit_dest: /home/tony/.config/systemd/user
     immich_unit_files:
       - immich-library.service
+      - immich-import.service
+    immich_dropin_files:
+      - immich-server.service.d/10-import-ordering.conf
 
   tasks:
     - name: Install immich user unit files
@@ -43,10 +50,22 @@
       loop: "{{ immich_unit_files }}"
       register: immich_unit_copies
 
+    - name: Install immich-server drop-in files
+      ansible.builtin.copy:
+        src: "{{ immich_units_src }}/{{ item }}"
+        dest: "{{ immich_unit_dest }}/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      loop: "{{ immich_dropin_files }}"
+      register: immich_dropin_copies
+
     - name: Reload user systemd when files changed
       ansible.builtin.command: systemctl --user daemon-reload
       changed_when: >-
         (immich_unit_copies.results | default([]) | selectattr('changed')
+         | list | length > 0) or
+        (immich_dropin_copies.results | default([]) | selectattr('changed')
          | list | length > 0)
 
     - name: Enable immich units
