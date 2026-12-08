@@ -6377,6 +6377,31 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     tracked-state flips (sell-window/zone/regime/floor/r5-bucket/bias) or
     >20h floor — adaptive cadence, no revision spam. HOLD/SELL/BUY
     suggestion block from OPS-2055 gates.'
+- id: gold-tg-report
+  name: Gold DevNestHA forum reporter — 30min market card (thread 287)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 30m
+  timeout: 5m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/gold_tg_report.py >> %h/gold-eval/gold_tg_report.log 2>&1'
+  note: 'Posts compact gold card to DevNestHA Gold-trade topic via
+    devnest-tg-relay /send (idc03:8919). ladder_trend bias + live
+    hysteresis THB state; self-SKIPs when GC=F stale >3h so every:30m
+    is safe 24/7. Position/asks from ~/gold-eval/gold_position.json.
+    Replaces cron */30 6-23 + */30 0-5 Sat.'
+- id: gold-report-watchdog
+  name: Gold report dead-man switch — DM alert when reporter goes silent
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 30m
+  timeout: 5m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/gold_report_watchdog.py >> %h/gold-eval/gold_watchdog.log 2>&1'
+  note: 'Alerts Tony DM (ada-tg-relay :8911) if gold_tg_report last_ok
+    >75min stale inside YLG window (Mon 06:00-Sat 05:00 ICT); alerts once
+    per incident, re-arms on recovery/window close. Replaces cron
+    7,37 * * * * + 7,37 0-5 * * 6.'
 - id: search-index-audit
   name: Search-index freshness audit — read-only probe of all declared indexes (OPS-1843)
   host: tony_dell
