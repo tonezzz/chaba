@@ -1,7 +1,7 @@
 id: nesttools-door-ha-actuation
 title: 'NestTools: HA actuation writes bypass doors — control_entity/tv_action/speaker.enroll + devin mcp.ha_* providers'
 column: doing
-updated: 2026-12-08 21:20
+updated: 2026-12-08 21:22
 brief: 'SEC-1901 audit: Home Assistant writes (entity control, TV commands, speaker->person binding) go straight
   to HA REST with the backend''s long-lived token; per-entity/per-speaker policy lives only in-lane (acl_decision
   resolver + confirm gates). Decide door vs accepted-risk.'
@@ -91,6 +91,12 @@ comms:
   text: 'investigating: traced HA write surfaces — voice lanes gated by in-lane acl_decision+confirm (verified),
     devin mcp.ha_* are unauthenticated-policy http MCP (ha_mcp_tools, token-in-URL), google_home_lan is cast/media-only.
     Recording per-surface verdicts in ssot.tools.yml + filing door follow-on.'
+- at: 2026-12-08 21:22
+  from: devin
+  text: DONE — verdicts recorded for all 7 HA-mutating surfaces in ssot.tools.yml notes + trail docs/ssot/jobs/mcp-tools/2026-12-08-nesttools-ha-actuation-door-verdicts.yml
+    (commit 60f34ee on dispatch branch). Voice lanes control_entity/tv_action/speaker.enroll = accepted-risk-with-reason
+    (acl_decision+confirm IS the declared boundary; door deferred until signed actor envelope — carded nesttools-ha-write-proxy-door-board-api-619318).
+    devin mcp.ha_home + mcp.ha_mn_ha_dev = accepted-risk (operator lane, t
 action:
   type: dispatch
   status: running
