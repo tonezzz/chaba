@@ -1,7 +1,7 @@
 id: litellm-cache-readout-24h
 title: LiteLLM cache 24-48h readout — classify+summary hit rate, expand-or-tune decision
-column: backlog
-updated: 2026-12-08 20:28
+column: doing
+updated: 2026-12-08 20:36
 brief: 'Stage-1 prod enable (card litellm-cache-prod-enable, deployed 2026-12-07 ~14:45 +07) put classify+summary
   into _CACHEABLE_MODELS on the idc02 gateway. This card is the deferred measurement half of that spec: after a
   real-workload window, read LiteLLM_SpendLogs cache_hit/cache_key and decide expand-to-chat-local vs tune-TTL vs
@@ -57,10 +57,17 @@ comms:
 - at: 2026-12-08 20:28
   from: chaba
   text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-08 20:36
+  from: tony-macbook
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
-claim: {}
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-08 20:36
