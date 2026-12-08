@@ -1,0 +1,20 @@
+id: chaba-gold-bot-dedicated-surface
+title: ChabaGold — dedicated Telegram bot+group for gold trading surface
+column: doing
+updated: 2026-12-08 20:31
+brief: 'Gold is money-at-risk; Tony wants a dedicated TG surface (new @ChabaGoldBot + private group) instead of
+  the DevNestHA ''Gold trade'' topic. Move reports+alerts entirely; DevNestHA topic becomes dormant archive. Decisions:
+  dedicated bot (BotFather), move entirely (not mirror).'
+priority: high
+spec: 'Phase 1 (outbound-only): Tony creates @ChabaGoldBot via BotFather + private group ''ChabaGold'' + adds bot
+  + posts once (for chat_id). Token -> tony-dell ~/.config/secrets/gold-tg-bot.env (host hygiene). gold_tg_report.py
+  switches transport from devnest relay :8919 to direct Bot API sendMessage/editMessageText (keeps signature edit-in-place
+  logic + state file; removes ssh hop = one less failure point). gold_report_watchdog.py + watch.py zone alerts
+  retarget from Ada DM :8911 to gold group. DevNestHA thread 287 stops receiving posts (stays as archive). Phase
+  2 (later, optional): inbound commands / Ada mention-gate Q&A in the gold group. Done = test card lands in ChabaGold,
+  edit works, watchdog state intact, KNB-2097 comms updated.'
+ref: OPS-2107
+comms:
+- at: 2026-12-08 20:31
+  from: tony
+  text: card captured via board-api
