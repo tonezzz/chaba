@@ -22,8 +22,17 @@
 # (OLLAMA_MODELS=/data/ollama-models). All three were hand-installed
 # drift; a rebuild lost them and omen silently dropped out of the embed
 # pool. 60-chaba-ollama-tune.conf stays owned by ollama-tune.yml — this
-# playbook manages ONLY the three files listed in omen_user_dropins and
-# never touches the rest of the .d/ dir.
+# playbook manages ONLY the files listed in omen_user_dropins and never
+# touches the rest of the .d/ dir.
+#
+# 2026-12-08 (card tei-cuda-leg-vram-budget): 10-keepalive.conf RETIRED
+# (absent-task below removes it live). The embed pin moved to
+# request-level keep_alive:-1 in ollama-warm-bge.sh +
+# ollama-warm-bge.timer (ollama has no per-model keep_alive; the env
+# default now goes finite 15m via ollama-tune.yml so chat/vision
+# self-release). Coupled apply: converge this playbook AND
+# ollama-tune.yml (omen env 15m) in the same maintenance window —
+# either order is safe, but the fix only completes when both land.
 #
 # Default run is a read-only report (check mode safe). Converge needs:
 #   ansible-playbook playbooks/tony-omen-user-services.yml --limit tony-omen \
@@ -54,7 +63,6 @@
     omen_user_dropin_src: >-
       {{ playbook_dir }}/../files/tony-omen/user-units/ollama.service.d
     omen_user_dropins:
-      - 10-keepalive.conf
       - 20-warm.conf
       - models-path.conf
     omen_user_unit_files:
@@ -70,6 +78,10 @@
       - open-jev-leash.timer
       - open-jev-reclaim.service
       - open-jev-reclaim.timer
+      # recurring bge-m3 pin — request-level keep_alive:-1 (retires the
+      # env pin; card tei-cuda-leg-vram-budget)
+      - ollama-warm-bge.service
+      - ollama-warm-bge.timer
       # socket-activated weaviate embed proxy (127.0.0.1:5000 -> idc02:5000)
       # — codified 2026-12-05 timer-catalog batch-2 follow-up; service is
       # activated BY the socket, never enabled directly.
@@ -92,6 +104,7 @@
       - open-jev.service
       - open-jev-student.service
       - open-jev-reclaim.timer
+      - ollama-warm-bge.timer
       - weaviate-embed-proxy.socket
       - gemini-ollama-proxy.service
     omen_user_report: "{{
@@ -145,6 +158,18 @@
       register: omen_dropin_copies
       tags: [dropins]
 
+    - name: Remove retired ollama.service.d drop-ins
+      ansible.builtin.file:
+        path: "{{ omen_user_dropin_dest }}/{{ item }}"
+        state: absent
+      loop:
+        # 10-keepalive.conf (OLLAMA_KEEP_ALIVE=-1) retired 2026-12-08,
+        # card tei-cuda-leg-vram-budget — pin is request-level via
+        # ollama-warm-bge.timer now; env default is finite (15m).
+        - 10-keepalive.conf
+      register: omen_dropin_removals
+      tags: [dropins]
+
     - name: Install podman quadlets
       ansible.builtin.copy:
         src: "{{ omen_user_containers_src }}/{{ item }}"
@@ -162,6 +187,8 @@
         (omen_unit_copies.results | default([]) | selectattr('changed')
          | list | length > 0) or
         (omen_dropin_copies.results | default([]) | selectattr('changed')
+         | list | length > 0) or
+        (omen_dropin_removals.results | default([]) | selectattr('changed')
          | list | length > 0) or
         (omen_container_copies.results | default([]) | selectattr('changed')
          | list | length > 0)

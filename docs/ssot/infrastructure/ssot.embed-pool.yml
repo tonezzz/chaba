@@ -89,7 +89,11 @@ hosts:
     note: >-
       Fastest racer (~0.3s warm). GPU offload limited to <=4B models —
       bge-m3 (~1.2G) fits. Box is CPU-loaded; capacity producer (phase 2)
-      will let the shim back off when saturated.
+      will let the shim back off when saturated. Residency (2026-12-08,
+      card tei-cuda-leg-vram-budget): bge-m3 is pinned via request-level
+      keep_alive:-1 re-armed every 10m by ollama-warm-bge.timer — the env
+      OLLAMA_KEEP_ALIVE went finite (15m) because -1 pinned chat/vision
+      models too and starved the 4GB card; VRAM budget in ssot.gpu.yml.
 
   idc02:
     tailnet_ip: 100.123.163.11
