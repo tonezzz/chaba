@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import importlib.util
 import json
 import os
 import re
@@ -1552,6 +1553,36 @@ def auto_card_bypasses(policy: dict, date: str) -> list[dict]:
 
 # ---------------------------------------------------------------- report
 
+def _dead_tools_summary(catalog: dict, utilization: dict,
+                         window_days: int, date: str) -> dict | None:
+    """Compact dead-tools rollup embedded in the weekly report — the
+    full proposal lives in reports/nesttools-parity/dead-tools-<date>.*
+    produced by scripts/nesttools/dead-tools.py (card
+    nesttools-dead-tools-pruning). Proposal-only; never raises."""
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "dead_tools", Path(__file__).with_name("dead-tools.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        full = mod.analyze(catalog, utilization, window_days, date)
+    except Exception:
+        return None
+    lanes = {}
+    for lane, d in (full.get("lanes") or {}).items():
+        lanes[lane] = {
+            "zero_call": d["zero_call"],
+            "fleet_dead": len(d["fleet_dead"]),
+            "lane_subset": len(d["lane_subset"]),
+            "keep_despite_zero": len(d["keep_despite_zero"]),
+            "core": len(d["proposal"]["core"]),
+            "extended_opt_in": len(d["proposal"]["extended_opt_in"]),
+            "telemetry_floor": bool(d.get("telemetry_floor")),
+        }
+    return {"fleet_dead_rows": len(full.get("fleet_dead_rows") or []),
+            "lanes": lanes,
+            "detail": "reports/nesttools-parity/dead-tools-<date>.{json,md}"}
+
+
 def render_report(date: str, coverage: dict, parity: dict,
                   utilization: dict, window_days: int) -> tuple[dict, str]:
     lanes = list(coverage.get("lanes", {}).keys())
@@ -1623,6 +1654,8 @@ def render_report(date: str, coverage: dict, parity: dict,
 
     policy = policy_conformance(load_catalog(), load_fixtures(), parity)
     gaps = build_gaps(coverage, parity, utilization, policy)
+    dead_tools = _dead_tools_summary(load_catalog(), utilization,
+                                     window_days, date)
     doc = {
         "generated_at": now_iso(),
         "card": "nesttools-parity-bench",
@@ -1633,6 +1666,7 @@ def render_report(date: str, coverage: dict, parity: dict,
                    "lane_totals": {l: dict(c) for l, c in lane_parity.items()}},
         "policy": {"summary": _policy_summary(policy), "rows": policy},
         "utilization": utilization,
+        "dead_tools": dead_tools,
         "gaps": gaps,
         "uncarded_gaps": sum(1 for g in gaps if not g.get("accepted")),
     }
@@ -1840,6 +1874,28 @@ def render_markdown(doc: dict) -> str:
         if u.get("unmapped_names"):
             L.append(f"- unmapped as-called names: {', '.join(u['unmapped_names'][:10])}")
         L.append("")
+    dt = doc.get("dead_tools")
+    if dt:
+        L.append("## Dead tools (zero-call census → subset proposal)")
+        L.append("")
+        L.append("_Proposal only — full detail in "
+                 "reports/nesttools-parity/dead-tools-<date>.{json,md} "
+                 "via scripts/nesttools/dead-tools.py; per-lane "
+                 "sign-off required before any pruning._")
+        L.append("")
+        L.append(f"Fleet-dead rows (zero calls on every telemetry "
+                 f"lane): **{dt['fleet_dead_rows']}**")
+        L.append("")
+        L.append("| lane | zero-call | fleet-dead | lane-subset | "
+                 "keep | core | opt-in |")
+        L.append("|---|---|---|---|---|---|---|")
+        for lane, d in dt["lanes"].items():
+            floor = " ⚠" if d.get("telemetry_floor") else ""
+            L.append(f"| {lane}{floor} | {d['zero_call']} | "
+                     f"{d['fleet_dead']} | {d['lane_subset']} | "
+                     f"{d['keep_despite_zero']} | {d['core']} | "
+                     f"{d['extended_opt_in']} |")
+        L.append("")
     L.append("## Top gaps")
     L.append("")
     uncarded = [g for g in doc["gaps"] if not g.get("accepted")]
@@ -1952,6 +2008,24 @@ def render_wikitext(doc: dict) -> str:
         elif "note" in u:
             L.append(f"* '''{lane}''': {u['note']}")
     L.append("")
+    dt = doc.get("dead_tools")
+    if dt:
+        L.append("== Dead tools (zero-call census) ==")
+        L.append("")
+        L.append(f"<small>Fleet-dead rows: '''{dt['fleet_dead_rows']}'''. "
+                 "Proposal only — per-lane sign-off required. Detail: "
+                 "reports/nesttools-parity/dead-tools-&lt;date&gt;.</small>")
+        L.append("")
+        rows = []
+        for lane, d in dt["lanes"].items():
+            rows.append([lane + (" ⚠" if d.get("telemetry_floor") else ""),
+                         d["zero_call"], d["fleet_dead"], d["lane_subset"],
+                         d["keep_despite_zero"], d["core"],
+                         d["extended_opt_in"]])
+        L.append(_wt_table(["lane", "zero-call", "fleet-dead",
+                            "lane-subset", "keep", "core", "opt-in"],
+                           rows))
+        L.append("")
     L.append("== Top gaps ==")
     L.append("")
     for g in doc["gaps"][:25]:
