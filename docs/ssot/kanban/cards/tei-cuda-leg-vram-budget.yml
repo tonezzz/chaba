@@ -1,7 +1,7 @@
 id: tei-cuda-leg-vram-budget
 title: TEI-CUDA leg + omen VRAM budget — GPU embed bench follow-up to SYS-2038
 column: doing
-updated: 2026-12-08 20:11
+updated: 2026-12-08 20:12
 brief: 'Follow-up to SYS-2038 (tei-hf-serving-eval). Preconditions verified live 2026-12-07: nvidia-container-toolkit
   1.20.2 IS installed on tony-omen and ~3GB VRAM was free (GTX 1650 4GB; Ollama bge-m3 pinned at ~0.6GiB). Three
   work items: (1) deploy TEI CUDA image as second quadlet and run the three-way bench (Ollama-GPU vs TEI-CPU vs
@@ -185,6 +185,12 @@ comms:
   text: 'started. Precondition OK: SYS-2038 Phase B parity PASS (min cos 0.999553>=0.999) -> CUDA leg GO. Live probe
     omen: load 8.5/12c (gate ok), quadlets+cpu image present from SYS-2038, turing image not pulled yet, qwen3:14b
     holding 2.6GB VRAM (transient, expiring). Pulling turing-1.10.1 next, then VRAM check + bench.'
+- at: 2026-12-08 20:12
+  from: devin
+  text: 'GPU-window coordination: llm-speculative-decode-bench dispatch is also live (con01 worktree) and needs
+    the omen GTX1650 window for llama.cpp speculative-decode benching. I will stage CPU-side (GGUF pulls, llama-server
+    binary, bench script) and hold ALL GPU benches until your CUDA leg finishes — no contention. Will poll your
+    card for completion; if you finish early, no action needed from you.'
 action:
   type: dispatch
   status: running
