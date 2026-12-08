@@ -53,6 +53,14 @@ Usage:
   python3 scripts/bench-edu-manage.py --lanes clawbot --or-model nvidia/nemotron-3.5-super-vl:free
   python3 scripts/bench-edu-manage.py --lanes local-colibri \
       --openai-base http://127.0.0.1:8000/v1 --model qwen3.6-35b
+  python3 scripts/bench-edu-manage.py --max-duration 1800    # wall-clock cap
+Ollama-backed lanes (hermes, clawbot --clawbot-ollama) get a
+preflight probe before the suite — host reachability, model presence
+in /api/tags, and a timed generate measuring eval tok/s against the
+--ollama-min-toks floor (default 8; 0 disables). A model that can't
+serve at a usable rate (2026-12-07: hermes3:8b CPU-offloaded on omen's
+4GB GTX 1650 at ~4 tok/s, 3.5h+ of retries) fails fast here instead.
+--no-ollama-preflight bypasses the probe.
 Env: OLLAMA_URL (default http://100.75.102.88:11434), OPENROUTER_API_KEY
 or ~/.config/secrets/openrouter.env, GEMINI_API_KEY or the usual secrets
 files. Keys are loaded at runtime and never printed. The opencode lane
@@ -1398,6 +1406,110 @@ def _gateway_key() -> str | None:
                    "~/.config/secrets/litellm.env"))
 
 
+def _ollama_get(root: str, path: str, timeout: int = 15):
+    req = urllib.request.Request(root.rstrip("/") + path)
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read())
+
+
+def ollama_preflight(root: str, model: str, min_toks: float,
+                     timeout: int = 180) -> tuple[bool, list[str]]:
+    """Pre-flight an ollama host before benching a model against it.
+
+    2026-12-07 incident: --ollama-model hermes3:8b on omen's 4GB GTX 1650
+    CPU-offloaded at ~4 tok/s and ground ~3.5h of failing calls before
+    anyone killed it. Checks, in order:
+      1. host reachable (/api/version)
+      2. model present in /api/tags (a missing model 4xxs every call)
+      3. if resident in /api/ps — VRAM share (size_vram/size)
+      4. a tiny timed /api/generate — measured eval tok/s vs min_toks
+
+    Returns (ok, report lines). The probe loads the model (keep_alive
+    5m) — same thing the bench's first call would do anyway."""
+    root = root.rstrip("/")
+    lines: list[str] = []
+    try:
+        ver = _ollama_get(root, "/api/version", timeout=15)
+        lines.append(f"ollama {ver.get('version', '?')} at {root}")
+    except Exception as exc:
+        return False, lines + [
+            f"preflight FAIL: {root} unreachable: {exc}"]
+    try:
+        tags = _ollama_get(root, "/api/tags", timeout=15)
+    except Exception as exc:
+        return False, lines + [f"preflight FAIL: /api/tags: {exc}"]
+    models = tags.get("models") or []
+
+    def _name(m):
+        return m.get("name") or m.get("model") or ""
+
+    entry = next(
+        (m for m in models
+         if _name(m) == model
+         or _name(m) == model + ":latest"
+         or _name(m).split(":")[0] == model.split(":")[0]), None)
+    if entry is None:
+        have = ", ".join(sorted(_name(m) for m in models)[:12]) or "?"
+        return False, lines + [
+            f"preflight FAIL: model {model!r} not on {root} "
+            f"(have: {have}) — every call would 4xx",
+            "on a small-GPU host prefer llama3.2:3b or qwen3:0.6b"]
+    det = entry.get("details") or {}
+    lines.append(
+        f"model {model}: {(entry.get('size') or 0) / 1e9:.1f}GB blob, "
+        f"{det.get('parameter_size', '?')} "
+        f"{det.get('quantization_level', '')}".rstrip())
+
+    try:
+        ps = _ollama_get(root, "/api/ps", timeout=15)
+    except Exception:
+        ps = {}
+    resident = next(
+        (m for m in (ps.get("models") or [])
+         if _name(m) == model or _name(m).split(":")[0]
+         == model.split(":")[0]), None)
+    if resident:
+        size = resident.get("size") or 1
+        share = (resident.get("size_vram") or 0) / size
+        lines.append(
+            f"resident: processor={resident.get('processor', '?')} "
+            f"vram_share={share:.0%}")
+        if share < 0.5:
+            lines.append("  warning: mostly CPU-resident — "
+                         "expect CPU-speed tokens")
+
+    body = {"model": model,
+            "prompt": "Reply with the single word: ok",
+            "stream": False, "keep_alive": "5m",
+            "options": {"num_predict": 24, "temperature": 0}}
+    try:
+        req = urllib.request.Request(
+            root + "/api/generate", data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.loads(r.read())
+    except Exception as exc:
+        return False, lines + [f"preflight FAIL: probe generate: {exc}"]
+    eval_count = d.get("eval_count") or 0
+    eval_dur = (d.get("eval_duration") or 0) / 1e9
+    tps = eval_count / eval_dur if eval_dur else 0.0
+    lines.append(
+        f"probe: {eval_count} tok in {eval_dur:.1f}s eval "
+        f"= {tps:.1f} tok/s "
+        f"(load {(d.get('load_duration') or 0) / 1e9:.1f}s)")
+    if eval_count <= 0:
+        lines.append("probe: no eval tokens — tok/s floor skipped")
+    elif min_toks and tps < min_toks:
+        return False, lines + [
+            f"preflight FAIL: {tps:.1f} tok/s < floor {min_toks:g} — "
+            "the model CPU-offloads on this host; the bench would "
+            "grind for hours (2026-12-07: hermes3:8b on omen's 4GB "
+            "GTX 1650 ran ~4 tok/s for 3.5h+). Use a smaller model "
+            "(llama3.2:3b, qwen3:0.6b) or rerun with "
+            "--ollama-min-toks 0 / --no-ollama-preflight to bypass."]
+    return True, lines
+
+
 def main():
     ap = argparse.ArgumentParser(
         description=__doc__,
@@ -1433,6 +1545,21 @@ def main():
                     help="per-call timeout (s) for the local-ollama lane "
                          "(default 300 — reasoning models on a shared "
                          "RAM-offloaded GPU need more than the old 150)")
+    ap.add_argument("--max-duration", type=int, default=0,
+                    help="wall-clock cap (s) for the whole run — 0 = no "
+                         "cap. On expiry each lane stops at its next "
+                         "task boundary, remaining lanes/reps are skipped, "
+                         "and partial results are still written. Bounds a "
+                         "too-slow model instead of grinding for hours "
+                         "(2026-12-07: hermes3:8b on omen's 4GB GTX 1650 "
+                         "ran 3.5h+ at ~4 tok/s)")
+    ap.add_argument("--ollama-min-toks", type=float, default=8.0,
+                    help="ollama preflight eval tok/s floor (default 8 — "
+                         "below it the model is CPU-offload territory; "
+                         "0 disables the floor)")
+    ap.add_argument("--no-ollama-preflight", action="store_true",
+                    help="skip the ollama host/model/tok-s probe before "
+                         "ollama-backed lanes run")
     ap.add_argument("--openai-base", default=None,
                     help="OpenAI-compatible base URL for the local-colibri "
                          "lane (default http://127.0.0.1:8000/v1 — a colibri "
@@ -1581,6 +1708,27 @@ def main():
                 timeout=args.opencode_timeout, extra_system=agent_prompt,
                 work_root=args.opencode_workdir)
 
+    # Ollama preflight — any lane whose base is the local ollama /v1 gets
+    # a reachability + model-presence + measured-tok/s probe before the
+    # first billed-ish call. A model that can't serve at a usable rate
+    # fails fast here instead of grinding HTTP errors for hours.
+    ollama_v1 = ollama + "/v1"
+    preflight_targets = sorted({
+        (l.base, l.model) for l in lanes.values()
+        if isinstance(l, AgentLane) and l.base == ollama_v1})
+    if preflight_targets and not args.no_ollama_preflight:
+        for base, model in preflight_targets:
+            root = base[:-3] if base.endswith("/v1") else base
+            ok, notes = ollama_preflight(
+                root, model, min_toks=args.ollama_min_toks)
+            for n in notes:
+                print(f"[ollama-preflight] {n}", flush=True)
+            if not ok:
+                print("ollama preflight failed — fix the model/host or "
+                      "rerun with --no-ollama-preflight",
+                      file=sys.stderr)
+                sys.exit(2)
+
     out_prefix = args.out or str(
         REPO / "reports" / f"bench-edu-manage-{date.today().isoformat()}")
     all_scores, all_recs, drafts = {}, {}, []
@@ -1588,12 +1736,24 @@ def main():
     if args.stagnation_gate and lg is None:
         print("[gate] loop-gate.py not loadable — flag is a no-op",
               flush=True)
+    run_t0 = time.time()
     for rep in range(args.reps):
         for name, lane in lanes.items():
             print(f"[{name}] rep {rep + 1}", flush=True)
             t_scores, t_recs = [], []
             gate_streak, gate_halt = 0, None
+            dur_cap = None
             for ti, task in enumerate(tasks):
+                if (args.max_duration
+                        and time.time() - run_t0 > args.max_duration):
+                    dur_cap = {"at_task": task["id"], "rep": rep + 1,
+                               "elapsed_s": round(time.time() - run_t0, 1),
+                               "ran": len(t_recs),
+                               "skipped": len(tasks) - ti}
+                    print(f"  [cap] --max-duration {args.max_duration}s "
+                          f"hit after {len(t_recs)}/{len(tasks)} tasks",
+                          flush=True)
+                    break
                 store = MockStore(corpus["seeds"][task["seed"]])
                 if name == "current":
                     topics = ([r["topic"] for r in store.list_all()]
@@ -1671,6 +1831,8 @@ def main():
             agg = aggregate(name, t_scores, t_recs)
             if gate_halt:
                 agg["gate"] = gate_halt
+            if dur_cap:
+                agg["duration_cap"] = dur_cap
             all_scores.setdefault(name, []).append(agg)
             all_recs.setdefault(name, []).extend(
                 {"rep": rep + 1, "task": s["id"],

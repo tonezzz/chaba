@@ -625,8 +625,15 @@ router_settings:
     - vision: [ollama-moondream]
     - embedding: [gemini-embedding-2]
     - gemini-embedding-2: [or-gemini-embedding-2]
+  # Circuit breaker (router_settings below): a deployment that fails
+  # allowed_fails times parks for cooldown_time. 2026-12-07 outage
+  # (card ada-scenario-smoke-failure-loop-burning-fe82b2): with a 60s
+  # cooldown every dead leg re-entered rotation ~once a minute, so each
+  # text turn during a total provider outage still walked the whole
+  # chain — 300s parks dead legs ~5x longer; a recovered leg is picked
+  # up on the next cooldown expiry at worst.
   allowed_fails: 2
-  cooldown_time: 60
+  cooldown_time: 300
   num_retries: 1
 
 general_settings:
