@@ -1,0 +1,32 @@
+id: inference-box-spec
+title: Cheap dedicated inference box — spec + purchase decision
+column: backlog
+updated: 2026-12-08 21:06
+brief: 'Fleet has no owned GPU inference node: primary chat/agent/summary/classify lane rides kk-mac qwen3:8b (member
+  device, sleeps, 69C at 32B — retired); batch lanes degraded (session-mining can''t complete on chat-local); omen
+  GTX1650 4GB = embed/vision only. Spec''d 3 tiers; recommendation = used RTX 3090 24GB tower (~฿35-45k all-in)
+  as the always-on ollama_managed node, or N100 mini PC (~฿12k) as CPU-only batch lane.'
+priority: medium
+tags:
+- hardware
+- llm
+- ollama
+- purchase
+spec: 'PURPOSE: dedicated always-on Ollama node for Chaba — take 8B-class chat/agent/summary/classify/bench legs
+  off kk-mac permanently; headroom for 14B/32B experiments; join ollama_managed group + litellm routing (ansible/playbooks/ollama-models.yml
+  + ollama-tune.yml already converge OLLAMA_* env). VRAM math Q4_K_M: 8B~5GB, 14B~9GB, 32B~20GB, 70B~40GB. TIER
+  1 (recommended, ~฿35-45k): used RTX 3090 24GB ฿20.5-28.9k Shopee/IT shops (test before pay; eBay ~฿53k too dear)
+  + used tower PCIe x16 + 650-850W PSU ~฿8-15k + PSU ~฿2-3k. Perf: 32B Q4 ~20-25t/s, 8B ~80t/s. ~350W load. Ubuntu+Ollama,
+  fully ansible-managed. TIER 2 (~฿32-43k): Mac mini M4 24GB (GCS ฿34.9k/Quiz ฿31.96k) — silent/efficient but joins
+  as ollama_remote like kk-mac (no ansible), second macOS to manage. TIER 3 (~฿12-13k): N100 mini PC (AOOSTAR WTR
+  Pro ~79+RAM/SSD) CPU-only — 8B Q4 ~5-8t/s, too slow for chat but ideal always-on batch lane (session-mining/enrichment);
+  direct fix for degraded chat-local lane. SKIP: Strix Halo ~฿76k, Tesla P40 (Pascal driver pain), 16GB cards (4060Ti/5060Ti
+  cap at ~14B). DECISION NEEDED: tier + budget. After purchase: rack/host prep, Ubuntu install, ansible inventory
+  + ollama_managed, ollama-models.yml catalog entries, litellm leg migration off kk-mac (keep kk-mac as overflow),
+  hw-census picks it up automatically. Context: docs/ssot/infrastructure/ssot.ollama-models.yml, ssot.llm-gateway.yml,
+  docs/ssot/jobs/infrastructure/2026-12-08-hardware-census.yml.'
+ref: OPS-2116
+comms:
+- at: 2026-12-08 21:06
+  from: tony
+  text: card captured via board-api
