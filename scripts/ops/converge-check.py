@@ -239,6 +239,26 @@ CONVERGES = [
      "systemd_governance_apply"),
     ("playbooks/systemd-governance.yml", "tony-macbook",
      "systemd_governance_apply"),
+    # jobs-units-converge.yml converges committed systemd/generated/<host>/
+    # manifests (rendered from ssot.jobs.yml) into ~/.config/systemd/user —
+    # copy + daemon-reload + enable/start rendered .timers. Kills the
+    # per-host manual scp/systemctl install lane (OPS-2079). All changed
+    # modules are whitelist-safe (copy/file/systemd) so drift auto-applies;
+    # orphan prune stays opt-in via jobs_units_prune (not passed here).
+    ("playbooks/jobs-units-converge.yml", "tony-dell",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "tony-omen",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "idc02",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "idc03",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "con01",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "mn01",
+     "jobs_units_apply"),
+    ("playbooks/jobs-units-converge.yml", "tony-macbook",
+     "jobs_units_apply"),
     # embed-pool-converge.yml converges embed-pool-shim.service env
     # drop-ins to ssot.embed-pool.yml (scripts/embed-pool-render.py).
     # Same .d/ MANUAL_PATTERNS posture as systemd-governance — drift is
