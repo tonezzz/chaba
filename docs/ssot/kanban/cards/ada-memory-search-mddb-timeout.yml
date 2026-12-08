@@ -1,7 +1,7 @@
 id: ada-memory-search-mddb-timeout
 title: ada_memory_search timing out (8s) — memory bank store degraded
-column: backlog
-updated: 2026-12-08 18:20
+column: doing
+updated: 2026-12-08 19:11
 brief: 'Parity scorecard fixture memory-search fails on ada-voice: bank search times out at 8s, circuit breaker
   opened (retry_after ~157s). MDDB /health reports healthy — the memory-bank collection path specifically is slow/unreachable.'
 priority: medium
@@ -112,9 +112,12 @@ comms:
 - at: 2026-12-08 18:20
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-08 18:50'
+- at: 2026-12-08 19:11
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -155,7 +158,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=2 ed read-only profile. | devin-task-ada-memory-search-mddb-timeout-1796728764.service: Main
     process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ada-memory-search-mddb-timeout-1796728764.service:
     Failed with result ''exit-code''.'
@@ -165,5 +168,6 @@ action:
   result: 'exit=2 ed read-only profile. | devin-task-ada-memory-search-mddb-timeout-1796728764.service: Main process
     exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ada-memory-search-mddb-timeout-1796728764.service:
     Failed with result ''exit-code''.'
+  runner: idc02
 claim:
-  since: 2026-12-08 18:19
+  since: 2026-12-08 19:11
