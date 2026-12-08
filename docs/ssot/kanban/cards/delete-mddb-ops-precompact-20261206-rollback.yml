@@ -1,7 +1,7 @@
 id: delete-mddb-ops-precompact-20261206-rollback
 title: delete mddb-ops precompact-20261206 rollback (30G) on idc03 — after Sunday stable window
 column: doing
-updated: 2026-12-08 21:59
+updated: 2026-12-08 22:06
 brief: 'Time-gated deletion of the 30G pre-compaction rollback left by the 2026-12-06 mddb-ops compaction (PR #320
   lane, MEM-1855).'
 priority: medium
@@ -95,6 +95,13 @@ comms:
     [resolved] mn01 venv probe failed bec; A quadlet fix can be DOA on a second missing file: envfile-drop patched
     the quad; bbolt compaction wins are transient without maxRevisions: cms db regrew 2.4G→22G; bbolt files never
     shrink on delete — retention (truncate/maxR'
+- at: 2026-12-08 22:06
+  from: devin
+  text: 'PRE-FLIGHT AUDIT 2026-12-08 ~22:1x +07 — NO DELETION: gate not met (need >=2026-12-13 00:00+07, now day
+    2/7) and emergency clause not met (/home 53G avail >= 50G). Checks: (1) /health :11026 = 200 healthy; (2) /v1/stats
+    totalDocuments=426,241 vs ~310,698 baseline = +37% growth (spec tolerates growth; stats cached ~13h); (3) >=2
+    post-compaction ops backups exist (mddb-ops-20261206-1813, -20261207-0230) BUT service regressed — timed out
+    2026-12-08 04:00 and 09:05, no mddb-ops-20261208 backup; (4) '
 action:
   type: dispatch
   status: running
