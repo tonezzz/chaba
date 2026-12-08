@@ -1,0 +1,70 @@
+---
+# immich-converge.yml — codify the Immich stack's host-side units on con01.
+#
+# Card iphone-slip-ingest-immich (OPS-1786). Two layers:
+#   - quadlets (*.container/*.network) under
+#     ~/.config/containers/systemd/  -> covered by
+#     container-quadlet-converge.yml (already includes con01)
+#   - user units under ~/.config/systemd/user/ -> THIS playbook.
+#     Currently: immich-library.service (rclone mount
+#     gdrive:immich-library -> ~/immich-library, the Immich media
+#     location /data/library via IMMICH_MEDIA_LOCATION).
+#
+# Copy-only + daemon-reload + enable — never restarts a running unit.
+# The rclone mount is Requires=-ed by immich-server.container, so a
+# converge-time restart of the mount would drop Immich's storage; leave
+# restarts to natural reboot/maintenance.
+#
+# Usage (controller = tony-dell or any ansible host):
+#   ansible-playbook playbooks/immich-converge.yml --check --diff
+#   scripts/ansible-run.sh playbooks/immich-converge.yml
+# Rollback: `systemctl --user disable --now immich-library.service`,
+# remove ~/.config/systemd/user/immich-library.service, daemon-reload.
+
+- name: immich converge — canonical user units + enable
+  hosts: con01
+  gather_facts: true
+  become: false
+
+  vars:
+    immich_units_src: "{{ playbook_dir }}/../files/con01/user-units"
+    immich_unit_dest: /home/tony/.config/systemd/user
+    immich_unit_files:
+      - immich-library.service
+
+  tasks:
+    - name: Install immich user unit files
+      ansible.builtin.copy:
+        src: "{{ immich_units_src }}/{{ item }}"
+        dest: "{{ immich_unit_dest }}/{{ item }}"
+        owner: tony
+        group: tony
+        mode: "0644"
+      loop: "{{ immich_unit_files }}"
+      register: immich_unit_copies
+
+    - name: Reload user systemd when files changed
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: >-
+        (immich_unit_copies.results | default([]) | selectattr('changed')
+         | list | length > 0)
+
+    - name: Enable immich units
+      ansible.builtin.command: systemctl --user enable {{ item }}
+      loop: "{{ immich_unit_files }}"
+      changed_when: true
+
+    - name: Report unit state
+      ansible.builtin.shell: |
+        systemctl --user is-enabled {{ item }} 2>/dev/null | tr -d '\n'
+        printf ' / '
+        systemctl --user is-active {{ item }} 2>/dev/null
+      loop: "{{ immich_unit_files }}"
+      register: immich_unit_state
+      changed_when: false
+      failed_when: false
+
+    - name: Show converge result
+      ansible.builtin.debug:
+        msg: "{{ item.item }}: {{ item.stdout_lines | default([]) | join('') }}"
+      loop: "{{ immich_unit_state.results | default([]) }}"

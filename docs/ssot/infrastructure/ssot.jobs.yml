@@ -6904,6 +6904,310 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   note: 'Same job as tony_dell entry — see that note. macOS-safe: launchd
     probe replaces systemctl for in-use detection.'
 
+- id: kraut-rain-watch
+  name: Kraut rain-event watch (mn-ha)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* *:11,41:00'
+  persistent: true
+  timeout: 2m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/weather-bakeoff.py --rain-check --send --chat 8960073266
+  note: 'card kraut-rain-events — deduped pushes on rain transitions at
+    Michael''s home (weather.forecast_home condition + Open-Meteo next-6h
+    rain% + HA-FC daily mm; state ~/.local/share/ada/rain-watch-state.json).
+    SOAK TARGET = Tony''s mn DM 8960073266 until promote-to-group is approved.
+    Env: ~/.config/secrets/ada-ai-kraut.env (HA v6 URL + TG send :8917).
+    Added 2026-10-20.'
+- id: news-flood
+  name: Hourly flood-news refresh
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: hourly
+  persistent: true
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-flood-fetch.py
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+- id: wp-lane-timeline
+  name: Ada lane transcripts -> WP timeline (mn-ha)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 15m
+  persistent: true
+  timeout: 2m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/lane-transcript-timeline.py
+  condition_path: '%h/CascadeProjects/chaba/scripts/ada/lane-transcript-timeline.py'
+  note: 'Lane membership via journalctl --user -u ada-ai-kraut session= ids ->
+    *-<sid>.md under ~/.local/share/ada/transcripts (shared pool, no lane tag
+    in files). Writes private timeline_block post 872 "Timeline — mn-ha",
+    newest-first turns, cap 200, 7d window. Added 2026-10-17.'
+- id: wp-news-situation
+  name: News situation sweep + situations index refresh
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* *:45:00'
+  persistent: true
+  timeout: 3m
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-situation.py sweep
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-situation.py index
+  condition_path: '%h/CascadeProjects/chaba/scripts/ada/news-situation.py'
+  note: 'card news-situation-summaries — sweep auto-nominates watching on
+    >=3-source or disaster-desk digests (never pins/demotes, every change
+    leaves a WP comment); index rebuilds the private /wp/ page slug
+    situations (TH-first pinned+watching list). Runs at :45, after
+    wp-news-fetch (:00) and wp-news-digest (:20). Member-ask promotion is
+    interactive: news-situation.py ask "<text>" or comment pin/unpin via
+    wp-comment-sync. Added 2026-10-15.'
+- id: ada-tg-webhook-watch
+  name: Ada Telegram webhook registration monitor
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 5m
+  persistent: true
+  timeout: 30s
+  env_file: '%h/.config/secrets/telegram-bot.env'
+  env:
+    BOARD_NOTIFY_CHANNEL: tg
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+    TELEGRAM_EXPECTED_WEBHOOK_URL: https://api.surf-thailand.com/webhook/tg
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/telegram-webhook-watch.py
+  note: 'ADA-0803 — checks Telegram getWebhookInfo every 5m with the
+    idc03 ada-tg-relay token loaded from EnvironmentFile. Alerts to
+    ada-ha group via local relay on URL mismatch, pending updates,
+    recent delivery errors, or API failure; sends recovery notice when
+    healthy again. Does NOT silently call setWebhook. Token and secret
+    are never printed. State at ~/.local/state/telegram-webhook-watch.json;
+    repeated identical alerts are throttled to 6h.'
+- id: devin-dispatch-tg-watch
+  name: Devin dispatch watch — TG notify on job-ledger state changes
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 5m
+  timeout: 60s
+  env:
+    BOARD_NOTIFY_CHANNEL: tg
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/devin-dispatch-tg-watch.py
+  note: 'Card implement-and-track-devin-telegram-repor-fc0dc7 (DEV-0368)
+    — Tony picked the chaba lane 2026-10-26: board_notify tg, nest-queue
+    pattern, group targeting. One-shot poller: reads the shared dispatch
+    job ledger (job/* + answer/* docs in MDDB ada-ha-bank-devin-handoff,
+    written by devin-dispatch/devin-dispatch-watch/job-run on every
+    runner host) and pushes one TG message per new state — started /
+    done / FAILED / needs input / answered — to the ada-ha group via the
+    relay /send on idc03 loopback :8911. Runs on idc03 because the relay
+    is loopback-only and the MDDB leader lives there; one watcher covers
+    the whole fleet. First tick primes silently (no history replay);
+    DEVIN_TG_WATCH_CATCHUP_MIN=<n> re-admits recent docs on that tick.
+    OFF SWITCH: `touch ~/.config/devin-dispatch-tg-watch.off` (each tick
+    exits silently), rm to resume — or pull this job entry.'
+- id: hotmail-mail-watch
+  name: Hotmail unread-mail watch — TG digest on flagged mail
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 15m
+  timeout: 120s
+  env:
+    BOARD_NOTIFY_CHANNEL: tg
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/hotmail-mail-watch.py
+  note: 'Card hotmail-mailbox-consumer (ADA-1802) consumer (a). Polls
+    unread inbox via scripts/hotmail-graph.py mail-list --json (Graph
+    OAuth2, ~/.config/secrets/hotmail-graph.env on idc03 — rotating_vars
+    slot, SEC-1801 safe; paginates past the 50-item page cap) and pushes
+    ONE board_notify tg digest per hour (HOTMAIL_MAIL_WATCH_INTERVAL_S,
+    default 3600) to the ada-ha group — flagged mail accumulates until
+    the window elapses. Flagged = CI failures (github.com sender +
+    fail/error subject) and Microsoft security notices; all other
+    unread is counted in the digest header but never pushed. Reported
+    flagged mail is marked read via mail-mark-read so the unread list
+    stays meaningful; a failed/deferred push leaves ids unseen+unread
+    and retries. First tick reports the current flagged backlog once.
+    OFF SWITCH: `touch ~/.config/hotmail-mail-watch.off` (each tick
+    exits silently).'
+- id: hotmail-mail-archive
+  name: Hotmail auto-archive — read inbox mail -> Archive/<topic>/ sweep
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 04:45:00'
+  persistent: true
+  timeout: 45m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/hotmail-mail-archive.py
+  env:
+    HOTMAIL_ARCHIVE_MAX_MOVES: '2500'
+  note: 'Card OPS-1873 (hotmail-auto-archive). Daily sweep moves READ
+    inbox messages older than HOTMAIL_ARCHIVE_AFTER_DAYS (default 30)
+    into the topic-major Archive/ skeleton (Archive/Finance/<sub>/<YYYY>,
+    Archive/Business|Notifications|General flat) classified by
+    sender-domain rules in the script. UNREAD mail older than
+    HOTMAIL_ARCHIVE_STALE_UNREAD_DAYS (default 30, 0 disables) is
+    marked read then filed the same way — stale unread is archived,
+    never deleted; recent unread always stays in inbox (Tony-approved
+    2026-12-06). Per-run cap HOTMAIL_ARCHIVE_MAX_MOVES=2500 (env) —
+    ~20min of sequential Graph POSTs fits the 45m timeout; backlog
+    converges over successive days; folder ids resolved via
+    mail-folder-list/childFolders and cached per run. Replaces the
+    manual Inbox Archive/YYYY tree that died ~2020 — old tree stays
+    frozen as historical archive, no migration. First backlog drain
+    ran manually 2026-12-06 (~2400 candidates + stale-unread pass).
+    Store-level ghost items (PST-era: GET works, /move returns
+    ErrorItemNotFound) are per-id tolerated — failed ids land in
+    ~/.config/hotmail-mail-archive.skip and retry after 30d; only
+    chunk-level failures fail the unit. OFF SWITCH:
+    `touch ~/.config/hotmail-mail-archive.off`.'
+- id: gmail-mail-archive
+  name: Gmail auto-archive — old inbox mail -> Archive/<topic> labels
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 05:15:00'
+  persistent: true
+  timeout: 45m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-mail-archive.py
+  env:
+    GMAIL_ARCHIVE_MAX_MOVES: '3000'
+  note: 'Card OPS-1908 (gmail-auto-archive). Daily sweep for
+    tonezzzz@gmail.com via scripts/gmail.py (token
+    ~/.config/secrets/ada-gmail-token.json — format:raw secrets slot,
+    gmail.readonly+modify+send scopes). Removes the INBOX label from
+    read mail older than GMAIL_ARCHIVE_AFTER_DAYS (30) and from stale
+    unread older than GMAIL_ARCHIVE_STALE_UNREAD_DAYS (30, 0 disables —
+    UNREAD removed too, filed never deleted), applying an
+    Archive/<Topic>[/YYYY] Gmail label classified by sender rules
+    (Finance/* gets year suffix). Archive = reversible: mail stays in
+    All Mail; nothing is ever trashed by this job. Metadata fetch is
+    capped at 2x MAX_MOVES per run (Gmail per-message GET is the quota
+    cost — fetch is 4-threaded, ~12 req/s stays under the per-user
+    limit); per-run cap GMAIL_ARCHIVE_MAX_MOVES=3000 (env) — ~6000
+    metadata GETs ≈ 10min + batchModify chunks fits the 45m timeout.
+    Manual cleanup 2026-12-06 archived 4046 + trashed 1246 automated
+    unread; inbox was 11187/10648 unread -> 5896/5356. OFF SWITCH:
+    `touch ~/.config/gmail-mail-archive.off`.'
+- id: gmail-mail-watch
+  name: Gmail unread-mail watch — TG digest on flagged mail + ephemeral archive
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 15m
+  timeout: 120s
+  env:
+    BOARD_NOTIFY_CHANNEL: tg
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-mail-watch.py
+  note: 'Card mail-notification-distillation (OPS-2019). Gmail mirror of
+    hotmail-mail-watch: polls unread inbox via scripts/gmail.py
+    (format=metadata, 4-threaded fetch, FETCH_N=200), pushes ONE
+    board_notify tg digest per hour for flagged mail (CI failures =
+    github.com + fail/error subject; Security = google/microsoft/
+    cloudflare account-security senders + security|sign-in|verify|
+    code|alert|token subject). Reported flagged mail gets UNREAD label
+    removed (stays in inbox); failed/deferred pushes stay
+    unseen+unread and retry. EPHEMERAL senders (notify.cloudflare.com
+    Access login codes) are archived immediately — INBOX+UNREAD labels
+    off, reversible, no digest. State
+    ~/.local/state/gmail-mail-watch.json. OFF SWITCH:
+    `touch ~/.config/gmail-mail-watch.off`.'
+- id: memory-recall-ablation
+  name: Memory recall ablation (L0/L1/L2/distilled hit rate over the golden set)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 10:30:00'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/chaba/recall-ablation.py'
+  exec: >-
+    /usr/bin/python3 %h/CascadeProjects/chaba/scripts/chaba/recall-ablation.py
+    --json %h/.local/share/chaba/recall/ablation-latest.json
+    --md %h/.local/share/chaba/recall/ablation-latest.md
+  note: 'Memory-recall benchmark (card memory-recall-benchmark, MEM-1852).
+    Deterministic layer ablation: L0 rendered context, L1 report.yml, L2
+    BM25 over docs/ssot, D distilled draft notes. Writes artifacts under
+    ~/.local/share/chaba/recall/ (runtime state, not a canonical sink);
+    the golden set is validated by the same script with --validate-golden.
+    Runs weekly after ada-memory-distill (Sun 09:45).'
+- id: chaba-repeat-asks-sync
+  name: Repeat-ask -> WP sync (15 min)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*:0/15'
+  persistent: true
+  cwd: '%h/CascadeProjects/chaba'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/sync-repeat-asks.py
+  note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
+    fleet timer in the 2026-11-27 census; spec mirrors the live unit. Repeat-asks register sync to WP
+    every 15 min.
+- id: line-chat-timeline
+  name: LINE chat -> WP timeline sync (5 min)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 5min
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/line-chat-timeline.py
+  note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
+    fleet timer in the 2026-11-27 census; spec mirrors the live unit. LINE chat timeline sync every 5
+    min; no Persistent in hand unit — kept off.
+- id: wp-news-fetch
+  name: Hourly WP news fetch
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: hourly
+  persistent: true
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-fetch.py
+  note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
+    fleet timer in the 2026-11-27 census; spec mirrors the live unit. Hourly WP news fetch.
+- id: mail-finance-digest
+  name: Weekly finance-mail digest — banks/receipts -> TG + mark read
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Mon *-*-* 07:30:00
+  persistent: true
+  timeout: 15m
+  env:
+    BOARD_NOTIFY_CHANNEL: tg
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/mail-finance-digest.py
+  note: 'Card mail-notification-distillation (OPS-2019) follow-up.
+    Weekly (Mon 07:30) scan of BOTH inboxes for finance-sender mail in
+    the last MAIL_FINANCE_DIGEST_WINDOW_D (8d, 1d overlap + done-state
+    dedup): banks (krungthai/ktc/kbank/scb/truecorp), gold wallet
+    (ylg), bills (mea/mwa/secureserver), payments (link.com/stripe/
+    anthropic), billing (readyidc/aws/godaddy/google-billing/monee).
+    ttbwealth research deliberately excluded. Compiles ONE
+    board_notify tg digest grouped Statements / Receipts & invoices /
+    Alerts & confirmations / Other (EN+TH subject keywords), then marks
+    items read — they stay in inbox until the daily archive jobs file
+    them under Archive/Finance/* (30d) or the 7d noise rule. Digest is
+    the review surface; raw mail becomes redundant. OFF SWITCH:
+    `touch ~/.config/mail-finance-digest.off`.'
+- id: immich-slip-watch
+  name: Immich slip watcher (iPhone photos -> slip classify -> gdrive filing)
+  host: con01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* *:0/10:00'
+  persistent: true
+  timeout: 20m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/immich/slip-watch.py
+  note: 'Card iphone-slip-ingest-immich (OPS-1786). Polls Immich
+    /api/search/metadata for new image assets, classifies via LiteLLM
+    Gemini, files slips into gdrive:Gold Trading Slips/{Buy,Sell} Slips/
+    + per-asset JSON under gdrive:takeout-nest/classified/iphone-slips/.
+    Cost guard: only photos taken within 14d are classified (initial
+    whole-library sync backlog is skipped) + 100/run cap. Secrets from
+    ~/.config/secrets/{immich.env,gemini-api-key.env} on con01.'
+
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
