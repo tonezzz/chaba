@@ -1,7 +1,7 @@
 id: merge-sweep-writes-uncommitted-autostash-eats
 title: merge-sweep locked_edit writes are never commit-queued — autostash ate 4 verified cards
 column: doing
-updated: 2026-12-08 20:25
+updated: 2026-12-08 20:30
 brief: 'board-api save() queues a post-lock commit worker (_queue_commit) so writes sit dirty ~seconds. merge-sweep
   locked_edit writes the card file only — the change sits dirty until kanban-commit''s next ~15min tick. git-safe-pull
   autp-stash during that window grabbed the dirty card files; the pop resolved contested paths to HEAD and the verified
@@ -52,6 +52,10 @@ comms:
     IMPLEMENTED (commit 7ab78b68984 on master; [timer-alert-idc03-kanban-commit] TRIAGE + CLOSE 2026-11-27 16:45
     +07 (idc03, re; [timer-alert-mn01-chaba-repo-sync] 2026-11-25 23:20 (+07): SELF-RECOVERED — the ; ''queued for
     processing'' comms can be phantom: only do_action'''
+- at: 2026-12-08 20:30
+  from: devin
+  text: 'dispatch started — plan: locked_edit commits each card write itself (pathspec commit under the board flock,
+    atomic vs git-safe-pull autostash), guarded to writer checkouts, MERGE_SWEEP_COMMIT=0 opt-out'
 action:
   type: dispatch
   status: running
