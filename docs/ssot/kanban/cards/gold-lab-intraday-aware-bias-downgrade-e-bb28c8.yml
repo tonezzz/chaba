@@ -1,7 +1,7 @@
 id: gold-lab-intraday-aware-bias-downgrade-e-bb28c8
 title: 'gold-lab: intraday-aware bias downgrade (early warning before daily close)'
-column: backlog
-updated: 2026-12-08 14:21
+column: done
+updated: 2026-12-08 14:23
 spec: 'Merge intraday session data into the daily bias call so the lesson can warn BEFORE the daily close confirms
   a bounce failure.
 
@@ -42,3 +42,15 @@ comms:
     Suggested flag logic addition: bounce-fail warning should be STRONGER when the Asia+London sell-off carries
     above-average volume (distribution) vs thin drift. Also relevant: benchmark.py now scores all signals — two_neg_ny
     is the only net-positive intraday cell (+4.5%, n=120, weak). Fla'
+- at: 2026-12-08 14:23
+  from: devin
+  text: 'Shipped ccf08da6215: bounce-stress early-warning flag live in intraday.py — fires only inside the fragile
+    HOLD-bounce state (r5d>+2%, r20d<-3%) when today''s UTC Asia+London sessions are both negative AND price < prior
+    close; day volume ratio appended when >1.3x. Emits Bias watch lesson line + warn= field on INTRADAY| line. Verified
+    live in main checkout (warn=none — correctly silent: r20d recovered to -1.1%, bounce state decayed out). Runs
+    inside daily 06:30 job; tomorrow''s lesson carries it.'
+- at: 2026-12-08 14:23
+  from: devin
+  text: closed by devin
+action:
+  status: done
