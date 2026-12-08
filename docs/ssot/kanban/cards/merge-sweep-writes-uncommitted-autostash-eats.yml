@@ -1,7 +1,7 @@
 id: merge-sweep-writes-uncommitted-autostash-eats
 title: merge-sweep locked_edit writes are never commit-queued — autostash ate 4 verified cards
-column: review
-updated: 2026-12-08 20:36
+column: done
+updated: 2026-12-08 20:37
 brief: 'board-api save() queues a post-lock commit worker (_queue_commit) so writes sit dirty ~seconds. merge-sweep
   locked_edit writes the card file only — the change sits dirty until kanban-commit''s next ~15min tick. git-safe-pull
   autp-stash during that window grabbed the dirty card files; the pop resolved contested paths to HEAD and the verified
@@ -86,6 +86,17 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261208-202406-give-merge-sweep-the-same-comm no longer active on mn01 but card
     still says running — sweeping its branch'
+- at: 2026-12-08 20:37
+  from: chaba
+  text: 'merge-sweep: merged d933b074 (dispatch/20261208-202406-give-merge-sweep-the-same-comm from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-202406-give-merge-sweep-the-same-comm.md)
+    — auto-closed'
+- at: 2026-12-08 20:37
+  from: local
+  text: 'pub milestone: card verified: merge-sweep-writes-uncommitted-autostash-eats on idc03 — merged d933b074
+    (dispatch/20261208-202406-give-merge-sweep-the-same-comm from mn01) -> origin/master — verified — auto-c — merged
+    d933b074 (dispatch/20261208-202406-give-merge-sweep-the-same-comm from mn01) -> origin/master — verified — auto-closed
+    [evt-bd5716f038b16015]'
 action:
   type: dispatch
   status: done
@@ -96,9 +107,13 @@ action:
   attempts: 1
   result: 'exit=0 share/devin-dispatch/tasks/20261208-202406-give-merge-sweep-the-same-comm/transcript.json | devin-task-20261208-202406-give-merge-sweep-the-same-comm.service:
     Consumed 33.504s CPU time over 10min 54.279s wall clock time, 561.3M memory peak.'
-  verified: false
+  verified: true
   sweep:
     stale_running: 2026-12-08 20:36
 claim:
   since: 2026-12-08 20:23
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 20:37
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-202406-give-merge-sweep-the-same-comm.md
