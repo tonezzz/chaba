@@ -7369,6 +7369,34 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   cwd: '%h/CascadeProjects/chaba'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/nest-worker.py --remote gdrive:takeout-nest --once
   note: 'See idc02 entry — same spec, rendered per host.'
+- id: tool-surfaces-drift-check
+  name: NestTools surface drift gate — ssot.tools.yml vs live ada-voice/ocb/devin (weekly)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Sun *-*-* 06:15:00
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  on_failure: ada-report-fail@%p.service
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/gen-tool-surfaces.py --check --host tony_omen
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/gen-tool-surfaces.py --check --host tony_dell
+  note: 'Phase-4 tail of nesttools-phase3-generators (OPS-1891) — wires the
+    manual drift gate into schedule (card nesttools-registry-drift-202612).
+    Runs on idc03 because the canonical ada-voice live surface
+    (~/CascadeProjects/ada-voice) and the exec chaba checkout live here;
+    --check defaults --ada-voice-host idc03 (ssh self-read verified
+    2026-12-08). One run per committed devin-lane host so per-host
+    artifacts (mcpServers.<host>.json, mcp-wrappers.expected.<host>.yml)
+    are freshness-checked too; exec list = oneshot chain, dell runs only
+    if omen passes. declared_not_live WARNs (staged tools.d drops:
+    asset_save, kk_places, wp_read, wp_update) are expected — only
+    FAILs (live_undeclared surfaces, artifact drift, manifest/decl/bridge
+    mismatches) alert via ada-report-fail. Live devin mcp_config.json is
+    NOT compared (hosts are remote to idc03) — devin-lane drift there is
+    covered by artifact freshness + mcp-wrappers binding checks only.
+    Install: render-jobs.py --host idc03 --install after merge.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

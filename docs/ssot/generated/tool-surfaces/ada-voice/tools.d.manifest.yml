@@ -2,6 +2,7 @@
 # merge under `tools:` in <ada-voice>/backend/tools.d/manifest.yml — hand edits outside generated blocks stay legal during transition (agent-tool-federation.md phase 3)
 tools:
   # canonical: media.adobe_stock_qc
+  # mutates: true — registry flag: read-tier surface with arg/action-scoped writes (vocab.mutates); manifest contract has no mutates key, gates stay in-tool/at the door
   ada_adobe_stock:
     module: ada_adobe_stock
     policy: read
@@ -77,6 +78,7 @@ tools:
     timeout_s: 120
     daily_cap_usd: 2.0
   # canonical: media.render_video
+  # mutates: true — registry flag: read-tier surface with arg/action-scoped writes (vocab.mutates); manifest contract has no mutates key, gates stay in-tool/at the door
   ada_render_video:
     module: ada_render_video
     policy: read
@@ -96,12 +98,14 @@ tools:
     secondary_allowed: false
     timeout_s: 30
   # canonical: memory.asset_save
+  # mutates: true — registry flag: read-tier surface with arg/action-scoped writes (vocab.mutates); manifest contract has no mutates key, gates stay in-tool/at the door
   asset_save:
     module: asset_save
     policy: read
     secondary_allowed: false
     timeout_s: 60
   # canonical: comms.conv_journal
+  # mutates: true — registry flag: read-tier surface with arg/action-scoped writes (vocab.mutates); manifest contract has no mutates key, gates stay in-tool/at the door
   conv_journal:
     module: conv_journal
     policy: read
@@ -132,6 +136,7 @@ tools:
     secondary_allowed: true
     timeout_s: 60
   # canonical: device.gesture_controls
+  # mutates: true — registry flag: read-tier surface with arg/action-scoped writes (vocab.mutates); manifest contract has no mutates key, gates stay in-tool/at the door
   gesture_controls:
     module: gesture_controls
     policy: read
@@ -156,12 +161,14 @@ tools:
     secondary_allowed: false
     timeout_s: 90
   # canonical: board.kanban
+  # mutates: true — registry flag: read-tier surface with arg/action-scoped writes (vocab.mutates); manifest contract has no mutates key, gates stay in-tool/at the door
   kanban:
     module: kanban
     policy: read
     secondary_allowed: true
     timeout_s: 180
   # canonical: places.lookup
+  # mutates: true — registry flag: read-tier surface with arg/action-scoped writes (vocab.mutates); manifest contract has no mutates key, gates stay in-tool/at the door
   kk_places:
     module: kk_places
     policy: read
@@ -192,18 +199,21 @@ tools:
     secondary_allowed: false
     timeout_s: 10
   # canonical: speaker.profiles
+  # mutates: true — registry flag: read-tier surface with arg/action-scoped writes (vocab.mutates); manifest contract has no mutates key, gates stay in-tool/at the door
   speaker_profiles:
     module: speaker_profiles
     policy: read
     secondary_allowed: true
     timeout_s: 60
   # canonical: cms.trip_calendar
+  # mutates: true — registry flag: read-tier surface with arg/action-scoped writes (vocab.mutates); manifest contract has no mutates key, gates stay in-tool/at the door
   trip_calendar:
     module: trip_calendar
     policy: read
     secondary_allowed: true
     timeout_s: 120
   # canonical: audio.voice_fx
+  # mutates: true — registry flag: read-tier surface with arg/action-scoped writes (vocab.mutates); manifest contract has no mutates key, gates stay in-tool/at the door
   voice_fx:
     module: voice_fx
     policy: read
@@ -234,8 +244,21 @@ tools:
     secondary_allowed: false
     timeout_s: 90
   # canonical: cms.place_report, cms.wp_post, cms.chat_page, cms.cpt_post
+  # mutates: true — registry flag: read-tier surface with arg/action-scoped writes (vocab.mutates); manifest contract has no mutates key, gates stay in-tool/at the door
   wp:
     module: wp
     policy: read
     secondary_allowed: true
     timeout_s: 60
+  # canonical: cms.wp_read
+  wp_read:
+    module: wp_read
+    policy: read
+    secondary_allowed: true
+    timeout_s: 30
+  # canonical: cms.wp_update
+  wp_update:
+    module: wp_update
+    policy: confirmed
+    secondary_allowed: true
+    timeout_s: 30

@@ -1,0 +1,11 @@
+[Unit]
+Description=NestTools surface drift gate — ssot.tools.yml vs live ada-voice/ocb/devin (weekly) (job:tool-surfaces-drift-check, rendered from ssot.jobs.yml — do not edit)
+OnFailure=ada-report-fail@%p.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/gen-tool-surfaces.py --check --host tony_omen
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/gen-tool-surfaces.py --check --host tony_dell
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job tool-surfaces-drift-check --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba

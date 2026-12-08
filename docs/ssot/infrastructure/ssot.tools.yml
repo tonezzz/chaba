@@ -47,6 +47,15 @@ vocab:
     mixed: policy varies inside the surface — provider rows carry per-tool policy inside the server; tool rows carry a conditional gate (per-action or per-entity scope, e.g. ha.control_entity danger-scoped confirm)
   secondary: mirrors tools.d manifest secondary_allowed — whether an identified non-owner (secondary) voice/session may call it. Absent = not
     applicable to that lane.
+  mutates: >-
+    optional row flag (added 2026-12-08, card nesttools-registry-drift-202612):
+    the surface can change durable state (WP/CMS/mddb/HA/board/cards/messages/
+    device or local config) even though its dispatch policy tier is read —
+    per-action/arg-scoped mutations whose gates live in-tool or at the service
+    door, not in a manifest tier. marks capability, not tier: policy stays the
+    dispatch truth (tools.d manifest vocabulary has no mixed value), mutates
+    tells generators/auditors the call is not a pure reader. Carried into
+    generated decl stubs + ada-ocb tool lists by gen-tool-surfaces.py.
   transport:
     native-decl: model-native function declaration (Gemini Live tools / in-process dispatch)
     stdio-mcp: MCP server over stdio (FastMCP / wrapper script)
@@ -95,10 +104,12 @@ vocab:
     vcast: screen/display services on tony-dell
 inventory:
   sources:
-    tools.d manifest: 38 entries (backend/tools.d/manifest.yml + DECLARATION/TOOL dicts;
-      31 at the 2026-11-18 inventory — wiki_read/wiki_search/gesture_controls/map_embed/
-      ada_capabilities/ada_fleet_jobs/hotmail_mail/ada_consult/wp added since, rows
-      backfilled 2026-12-06 under nesttools-parity-registry-drift / phase-3)
+    tools.d manifest: 37 live entries on the idc03 canonical checkout
+      (backend/tools.d/manifest.yml + DECLARATION/TOOL dicts; verified
+      2026-12-08 nesttools-registry-drift-202612 — 41 *.py modules on disk,
+      manifest-enabled subset is the live surface; wp_read/wp_update are
+      staged drops in integrations/ada-voice, never deployed — rows kept
+      status:staged alongside asset_save/kk_places/places.lookup)
     realtime_provider builtins: 37 native decls (incl. printer + set_facial_expression
       — the latter is in-process cosmetic, invisible to /api/tools) + 3 guest-scoped
       CHABA_DECLARATIONS (re-decls of remember/search/enroll)
@@ -106,8 +117,14 @@ inventory:
       ada_envelope_draft/ada_envelope_stage — rows backfilled 2026-12-06)
     devin mcp_config.json: 23 servers on tony_omen (22 operational + google-home disabled), 17 on tony_dell (2026-12-06 fleet probe)
     antigravity agy: 0 MCP servers configured (mn01, 2026-12-06) — eval-stage, nothing to row yet
-  coverage: 130 registry rows covering 38 tools.d + 37 native decls (+3 guest re-decls)
-    + 30 ada_mcp + 23 devin providers + board.inbox HTTP door — per-source counts in inventory.sources
+  coverage: 132 registry rows covering 37 live tools.d manifest entries +
+    37 native decls (+3 guest re-decls) + 30 ada_mcp + 23 devin providers +
+    board.inbox HTTP door + 4 staged tools.d drops (asset_save, kk_places,
+    wp_read, wp_update — status:staged, excluded from coverage denominator)
+    — per-source counts in inventory.sources. 2026-12-08 re-inventory
+    (card nesttools-registry-drift-202612) — every live ada-voice
+    decl/manifest name resolves to a row; 23 read-policy rows carry
+    mutates:true for arg/action-scoped writes (vocab.mutates).
   dupes:
   - memory.search — RESOLVED 2026-12-06 under nesttools-phase2-thin-adapter — ada-voice builtin memory.search and ada-ocb
     ada_memory_search are different surfaces (voice builtin vs bridge recall composer over mddb chaba-lessons /
@@ -199,6 +216,7 @@ tools:
   kind: tool
   sig: action,choice,id,column,text,evidence,ask,options,suggested,title,note,priority,request_id,answer,report,limit,expected_updated,confirmed,confirm_token
   policy: read
+  mutates: true
   secondary: true
   timeout_s: 180
   backend: board-api
@@ -215,6 +233,7 @@ tools:
   kind: tool
   sig: label,priority,text,tags
   policy: read
+  mutates: true
   secondary: true
   backend: board-api POST /inbox -> docs/ssot/focus-inbox/*.yml
   transport: http
@@ -228,6 +247,7 @@ tools:
   kind: tool
   sig: action,feature,enabled
   policy: read
+  mutates: true
   secondary: true
   channels:
   - voice
@@ -275,6 +295,7 @@ tools:
   kind: tool
   sig: action,path,name,person,display_name,rename_to,seconds
   policy: read
+  mutates: true
   secondary: true
   timeout_s: 60
   backend: 'local: speaker_id ECAPA store + ha person bindings'
@@ -333,6 +354,7 @@ tools:
   kind: tool
   sig: action,asset,decision,note
   policy: read
+  mutates: true
   secondary: false
   timeout_s: 30
   backend: picker-server (tony-dell :8777 -> rclone/GDrive)
@@ -356,6 +378,7 @@ tools:
   kind: tool
   sig: prompt,ref_url,secs,aspect,res,operation
   policy: read
+  mutates: true
   secondary: false
   timeout_s: 220
   manifest_extras:
@@ -452,6 +475,7 @@ tools:
   kind: tool
   sig: slug,start,end,title,keywords,public,confirmed
   policy: read
+  mutates: true
   secondary: true
   timeout_s: 120
   backend: chaba scripts/ada/trip-calendar.py -> cms pages
@@ -467,6 +491,7 @@ tools:
   kind: tool
   sig: url,place,ask,lang
   policy: read
+  mutates: true
   secondary: true
   timeout_s: 60
   backend: nominatim + wp-boards public post
@@ -486,6 +511,7 @@ tools:
   kind: tool
   sig: query,place_id,lat,lon,limit,lang,public,confirmed
   policy: read
+  mutates: true
   secondary: true
   timeout_s: 60
   backend: google places api (new) + lane cms place dossier
@@ -508,6 +534,7 @@ tools:
   sig: person,title,content,publish,media_url
   req: person,title,content
   policy: read
+  mutates: true
   secondary: true
   timeout_s: 60
   backend: wp-boards via wp_client
@@ -527,6 +554,7 @@ tools:
   sig: member,lane,parent,slug,status
   req: member,lane
   policy: read
+  mutates: true
   secondary: true
   timeout_s: 60
   backend: wp-boards via wp_client
@@ -544,6 +572,7 @@ tools:
 - name: cms.cpt_post
   kind: tool
   policy: read
+  mutates: true
   secondary: true
   timeout_s: 60
   backend: wp-boards CPTs via wp_client
@@ -558,6 +587,64 @@ tools:
   source: ada-voice:backend/tools.d/cpt_post.py
   notes: exposed as wp(action=record) since the 2026-11-24 WP-writer
     consolidation; surface name corrected 2026-12-06 OPS-1891
+- name: cms.wp_read
+  kind: tool
+  sig: action,post_type,status,person,search,id,slug,limit,full
+  req: action
+  policy: read
+  secondary: true
+  timeout_s: 30
+  status: staged
+  backend: wp-boards REST (staged wp-boards.env path; door-ified to
+    board-api /wp get|list|tags under SEC-2048 when the drop lands)
+  transport: native-decl
+  agents:
+  - ada-voice
+  - ada-dev
+  surfaces:
+    ada-voice: wp_read
+    ada-dev: wp_read
+  module: wp_read
+  source: ada-voice:backend/tools.d/wp_read.py
+  notes: read-only browse of the boards WP site — action=list
+    posts/pages/CPT rows with status/person/search filters,
+    action=get one entry (draft preview as text; members have no
+    wp-admin login). Staged drop integrations/ada-voice (card
+    line-wp-site-manager P2, 2026-10-27; manifest policy=read
+    secondary_allowed timeout_s=30) — NOT on the live surface —
+    absent from idc03/tony-omen/idc02 tools.d + manifest as of
+    2026-12-08 (nesttools-registry-drift-202612 re-inventory). Row
+    registered staged; flip status when the drop deploys.
+- name: cms.wp_update
+  kind: tool
+  sig: id,post_type,title,content,status,confirmed
+  req: id
+  policy: confirmed
+  secondary: true
+  timeout_s: 30
+  status: staged
+  backend: wp-boards REST (staged wp-boards.env path; door-ified to
+    board-api /wp update under SEC-2048 when the drop lands)
+  transport: native-decl
+  agents:
+  - ada-voice
+  - ada-dev
+  surfaces:
+    ada-voice: wp_update
+    ada-dev: wp_update
+  module: wp_update
+  source: ada-voice:backend/tools.d/wp_update.py
+  notes: mutate an existing boards post/page — retitle, rewrite
+    content, move status (publish/draft/private/trash); posts+pages
+    only, CPT records stay with their writer tools. Closes the
+    confirm-before-publish loop (wp_post publish=false -> wp_read
+    preview -> wp_update status=publish). Staged drop
+    integrations/ada-voice (card line-wp-site-manager P3,
+    2026-10-27; manifest policy=confirmed secondary_allowed
+    timeout_s=30 — the dispatch layer enforces
+    confirmed=true/confirm_token before run()). NOT on the live
+    surface as of 2026-12-08 — registered staged per SEC-2048 item
+    (3); flip status when the drop deploys.
 - name: devnest.news
   kind: tool
   sig: title,body,summary,source_url,source_published_at,wiki_title,desk,geo_scope,topic,parent,country,region,private_wiki_title,review_revid,diagnosis_id,card_ref
@@ -654,6 +741,7 @@ tools:
   kind: tool
   sig: action,chat,date,title
   policy: read
+  mutates: true
   secondary: true
   timeout_s: 120
   backend: mddb journal + cms review surface
@@ -815,6 +903,7 @@ tools:
   kind: tool
   sig: op,confirmed,confirm_token
   policy: read
+  mutates: true
   secondary: true
   timeout_s: 15
   backend: desk companion REST API (ada-pi host, ADA_PI_URL default
@@ -981,6 +1070,7 @@ tools:
   sig: action,query,url,language
   req: action
   policy: read
+  mutates: true
   secondary: true
   backend: vcast + yt source
   transport: native-decl
@@ -1055,6 +1145,7 @@ tools:
   kind: tool
   sig: channel,text,camera,image_url,video_url,to,say,photo,session_id,screen,show,doc,key,op
   policy: read
+  mutates: true
   secondary: true
   backend: line/tg relays + screens
   transport: native-decl
@@ -1071,6 +1162,7 @@ tools:
   sig: screen,mode
   req: screen
   policy: read
+  mutates: true
   secondary: true
   backend: vcast displays
   transport: native-decl
@@ -1165,6 +1257,7 @@ tools:
   kind: tool
   sig: entity_id,status,safety
   policy: read
+  mutates: true
   secondary: false
   backend: ha
   transport: native-decl
@@ -1264,6 +1357,7 @@ tools:
   kind: tool
   sig: name,description,media_url,bank
   policy: read
+  mutates: true
   secondary: false
   timeout_s: 60
   backend: LINE media archive persona-assets/ + mddb bank doc (meta.image_url)
@@ -1303,6 +1397,7 @@ tools:
   sig: action,knob,value,person,voice
   req: action
   policy: read
+  mutates: true
   secondary: false
   backend: local persona store
   transport: native-decl
@@ -1451,6 +1546,7 @@ tools:
   sig: key,resolution
   req: key,resolution
   policy: read
+  mutates: true
   secondary: false
   backend: conversation_memory proposals
   transport: native-decl
@@ -1487,6 +1583,7 @@ tools:
   sig: action,task_id,status,limit,publish,request,title,confirmed,confirm_token
   req: action
   policy: read
+  mutates: true
   secondary: true
   backend: mddb devin-handoff ledger
   transport: native-decl
@@ -1552,6 +1649,7 @@ tools:
   sig: action,queue,job_id,op,target,confirmed,confirm_token
   req: action
   policy: read
+  mutates: true
   secondary: false
   backend: CUPS on the print host via scripts/ada-cups-helper.py
     (narrow helper — never an arbitrary command channel)
