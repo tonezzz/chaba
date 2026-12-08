@@ -1,7 +1,7 @@
 id: delete-mddb-ops-precompact-20261206-rollback
 title: delete mddb-ops precompact-20261206 rollback (30G) on idc03 — after Sunday stable window
 column: doing
-updated: 2026-12-08 22:06
+updated: 2026-12-08 22:07
 brief: 'Time-gated deletion of the 30G pre-compaction rollback left by the 2026-12-06 mddb-ops compaction (PR #320
   lane, MEM-1855).'
 priority: medium
@@ -106,6 +106,13 @@ comms:
   from: devin
   text: 'raised request post-gate-redispatch: Time gate not reached: spec forbids deletion before Sun 2026-12-13
     00:00+07 (compaction Dec 6, 7 stable days) and the em'
+- at: 2026-12-08 22:07
+  from: devin
+  text: 'DONE (deferred-by-gate) 2026-12-08 ~22:3x +07: no deletion — time gate opens 2026-12-13 00:00+07, emergency
+    clause not met (53G avail >= 50G). Audit posted above; scope corrected to ~3.0G (only precompact-1796536549
+    remains — keep-newest-1 retention pruned the 31G+3.77G files on Dec 6). Re-arm: open request post-gate-redispatch
+    (queue-now suggested — action:queue re-arms on answer). Side finding filed as MEM-2122: mddb-backup.service
+    starved by 90min cap, no mddb-ops backup since 2026-12-07 — wa'
 action:
   type: dispatch
   status: running
