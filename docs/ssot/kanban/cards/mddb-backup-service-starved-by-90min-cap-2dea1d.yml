@@ -1,7 +1,7 @@
 id: mddb-backup-service-starved-by-90min-cap-2dea1d
 title: mddb-backup.service starved by 90min cap — no mddb-ops backup since 2026-12-07 (ops DB regrew to 21.8G)
 column: doing
-updated: 2026-12-09 04:35
+updated: 2026-12-09 04:48
 brief: Nightly mddb-backup on idc03 backs up mddb:11023 -> mddb-ops:11026 -> mddb-cms:11027 sequentially under TimeoutStartSec=5400
   (90min). The main-mddb leg alone now takes ~76min; the ops leg (DB regrown 3.1G->21.8G since the 2026-12-06 compaction)
   cannot finish in the remainder, so the service is SIGTERM-killed mid-sweep every night.
@@ -129,5 +129,10 @@ comms:
     mddb-ops, truncated the 1.4G gz pull → filecopy fallback now running (raw 23G cat, ~20MB/s, ETA ~04:50 + verify+gzip).
     Masked until now because 90min cap always killed backup before 04:31. Fixed ops-daily-restart.sh + restart-with-health.sh
     + mddb-ops-maintenance.yml assert — committed'
+- at: 2026-12-09 04:48
+  from: chaba
+  text: 'stagnation gate: HALT after 2 consecutive verdicts (noul p=0.004872526507824659 choice=halt backends={''noul'':
+    ''jev-student'', ''choice'': ''jevos''}) — SIGTERM to devin-task-25691209-033354-evidence-verified-2026-12-08-2;
+    finish pass reports it failed'
 claim:
   since: 2026-12-09 03:33
