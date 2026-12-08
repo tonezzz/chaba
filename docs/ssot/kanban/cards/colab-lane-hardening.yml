@@ -1,7 +1,7 @@
 id: colab-lane-hardening
 title: Colab T4 lane hardening — checkpoint/resume, quota guard, hygiene
 column: backlog
-updated: 2026-12-07 17:18
+updated: 2026-12-08 19:33
 brief: Post-revive improvement backlog for the hands-off Colab T4 lane (merged 2026-12-07, runbook docs/kb/colab-t4-connect-lane.md).
   Lane is live and draining the queue; these are the known reliability/hygiene gaps observed during bring-up.
 priority: medium
@@ -39,3 +39,10 @@ comms:
     vs except Exception) — master 67357011dbc + queue/runner.py on Drive; now converts to job FAIL. 10 dead-boot
     (2dc3b142) claims GCd manually; claim-TTL still open. img-gen-bench-t4 fails fast at prep (RAM guard ok) — needs
     high-RAM runtime (colab-t4-next-jobs). Open:'
+- at: 2026-12-08 19:33
+  from: devin
+  text: '2026-12-08 assessment additions (not yet spec''d): (1) RUNNER DRIFT — repo scripts/colab/queue-runner.py
+    vs deployed gdrive:ada-nest/queue/runner.py diverged (~520 vs 636 lines; heartbeat vs lease; missing packs-index/fail_pack).
+    SystemExit bug had to be patched twice by hand. Fix: canonical-source decision + version stamp/assert at cell-1
+    or runner start. (2) DRAIN NOTIFICATION — queue drains silently; wire a drain-digest (per-pack DONE/FAIL + artifact
+    paths) to Telegram via publication layer + '
