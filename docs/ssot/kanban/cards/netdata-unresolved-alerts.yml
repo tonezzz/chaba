@@ -1,7 +1,7 @@
 id: netdata-unresolved-alerts
 title: Netdata unresolved alerts — tony-dell swap, idc03 CPU, tony-omen swap-thrash
-column: doing
-updated: 2026-12-08 20:46
+column: review
+updated: 2026-12-08 20:48
 brief: 'From the 2026-12-06 Netdata alert digest (1577 mails, Aug 10 - Nov 30, tonezzzz@gmail.com): 22 host/metric
   pairs never sent a Resolved notice. Top offenders: tony-dell swap memory x317, idc03 CPU x256, tony-omen swap-thrash
   x202. Netdata mail stopped ~Nov 30 (likely Community-plan downgrade) so these may be stale — verify current state
@@ -74,15 +74,28 @@ comms:
     already carded: idc03 cpu ~99% + swap 73% (idc03-cpu-saturation doing), idc02 swap ~100% zram + cpu ~95% (idc02-memory-swap-pressure
     review), tony-dell swap 98% chronic, tony-omen swap-thrash flapping w/ inference bursts. 4 cloud-meta mails
     = no action. NEW: reboot-required pendin'
+- at: 2026-12-08 20:48
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261208-203706-investigate-each-unresolved-pa/transcript.json
+    | devin-task-20261208-'
+- at: 2026-12-08 20:48
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-08 20:48
+  from: chaba
+  text: pushed dispatch/20261208-203706-investigate-each-unresolved-pa to origin
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: report_triage
   executor: claude
   executor_source: queue
   runner: mn01
   repo: chaba
   attempts: 1
+  result: 'exit=0 /share/devin-dispatch/tasks/20261208-203706-investigate-each-unresolved-pa/transcript.json | devin-task-20261208-203706-investigate-each-unresolved-pa.service:
+    Consumed 28.305s CPU time over 9min 38.803s wall clock time, 697.9M memory peak.'
+  verified: false
 claim:
   since: 2026-12-08 20:36
 requests:
@@ -96,3 +109,4 @@ requests:
   options:
   - proceed
   - hold
+review_kind: verify
