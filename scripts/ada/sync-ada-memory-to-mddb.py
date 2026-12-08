@@ -196,19 +196,28 @@ class Mddb:
               "aborting sync (not skipped — next timer run retries)",
               file=sys.stderr)
 
-    def list_docs(self, collection: str) -> list[dict]:
+    def list_docs(self, collection: str, flt: dict | None = None) -> list[dict]:
         # Banks with >1000 docs (devin-tony is ~2000) silently truncated —
         # unsynced-looking docs got re-added every run, burning an embed
         # call each. The server caps a page at 1000 regardless of `limit`,
         # so page with offset until a short page (verified 2026-12-06:
         # limit=5000 still returned exactly 1000).
+        # `flt` is the server-side operator filter (SRCH-017 `filter`
+        # field: in/prefix/contains/gt/gte/lt/lte/not/exists) — pass it
+        # whenever the caller only wants a subset, or a giant collection
+        # (ada-ha-bank-devin-handoff ~252k docs, 2026-12-09) turns every
+        # page into a full-collection scan that starves mddb's search
+        # slots and times out ada_memory_search.
         out: list[dict] = []
         offset = 0
         page_size = 1000
         while True:
-            page = self._post("/search", {
+            payload = {
                 "collection": collection, "limit": page_size,
-                "offset": offset})
+                "offset": offset}
+            if flt:
+                payload["filter"] = flt
+            page = self._post("/search", payload)
             docs = page if isinstance(page, list) else (
                 page.get("results") or page.get("documents") or [])
             if not docs:

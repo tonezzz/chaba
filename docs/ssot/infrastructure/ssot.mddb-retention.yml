@@ -143,6 +143,17 @@ sweeps:
       are kept. Stuck-running docs are a repair problem
       (devin-dispatch-ledger-repair.py + a future central sweeper), not
       a deletion candidate.
+  # devin-lesson-bank (split out of ada-ha-bank-devin-handoff
+  # 2026-12-09, card ada-memory-search-mddb-timeout): the cross-repo
+  # lesson corpus written by dispatch_repos.bank_outcome_lessons and
+  # read by lesson_primer's newest-500 window. Small by design
+  # (<=50 lines per close-out); 180d bounds it without touching the
+  # primer's working set.
+  - collection: devin-lesson-bank
+    banks: [leader]
+    ts_key: ts
+    max_age_days: 180
+    path: auto
 
 external_enforcement:
   - collection: device-telemetry

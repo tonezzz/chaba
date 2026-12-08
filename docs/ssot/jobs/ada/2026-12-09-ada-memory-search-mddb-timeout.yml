@@ -1,0 +1,104 @@
+title: ada_memory_search 8s timeouts — devin-handoff collection flood starved mddb search
+subtitle: kanban card ada-memory-search-mddb-timeout — root cause, live repro, and the landed mitigations
+icon: database
+
+planning:
+  goal: |
+    Explain why ada_memory_search returned degraded/OUTAGE on
+    2026-12-06 ~16:2x and again on 2026-12-09 ~05:2x while MDDB
+    /health reported healthy, and stop the bleed.
+
+processing:
+  status: done
+  last_updated: "2026-12-09"
+
+root_cause: |
+  ada-ha-bank-devin-handoff on the mddb leader (:11023, idc03) grew to
+  252,101 docs — /v1/aggregate facets: 249,020 kind=lesson (cross-repo
+  lesson bank written by dispatch_repos.bank_outcome_lessons, ~99%
+  re-banked duplicates from the worktree-glob bug fixed 2026-12-07),
+  2,947 kind=job, ~135 real spec docs (note/fact/procedure/spec-review).
+  Retention sweep (ssot.mddb-retention.yml, lesson/+answer/ 30d,
+  declared 2026-12-07) does not shrink it until ~2026-01-06.
+
+  Three consumers page POST /v1/search over the WHOLE collection with
+  offset pagination; each page is a full bolt prefix scan + doc load
+  (~30-50s under load, write-timeout WARNs in mddb journal):
+    - scripts/devin/render-handoff-inbox.py via devin-dispatch-watch.timer
+      on mn01 + tony-macbook — UNFILTERED list_docs, ~252 pages/run,
+      hours per run, refires every ~30min (the 2026-12-07 flood zombie
+      was the same path).
+    - scripts/embed/embed-lane.py banks (embed-lane-banks.timer, idc02,
+      hourly, --budget 600) — devin-handoff was in BANK_COLLS; bounded
+      slices but continuous.
+    - scripts/board/lesson_primer.py _bank_docs per dispatch close-out
+      (10s timeout, fail-open — minor).
+
+  mddb REST search concurrency cap = 4 ("search rejected: concurrency
+  limit reached", rejectedTotal 457+ and climbing). The monster scans
+  hold all slots; vector-search calls queue behind them. ada-voice
+  memory_ops.memory_search fans out vector_search across ~20 bank
+  collections in parallel — slowest leg + embed latency exceeded the
+  deliberate 8s voice budget (backend/tool_runner/memory.py) ->
+  degraded:true, then the per-session circuit breaker opened OUTAGE.
+  /health stays "healthy" because it does not measure search latency —
+  exactly the card's observation. mddb-search fixture (cms_read on
+  :11027 CMS plane) passed because the CMS store was not saturated.
+
+live_evidence_2026_12_09:
+  - ada-ha-tony :8002 /api/tools/call ada_memory_search bank=all ->
+    degraded "memory bank search timed out (8s)" then CircuitOpen
+    OUTAGE — reproduced on demand.
+  - mddb journal: /v1/search handlers elapsed 30-54s vs 30s write
+    timeout; "search rejected: concurrency limit reached" inUse=4.
+  - vector-search from idc03 (leader-local): devin-handoff 503@10s,
+    ada-ha-bank-general 8.7s, ada-ha-bank-devin-tony 9.2s — vs <1.5s
+    from idc02 earlier same hour before saturation peaked.
+  - render-handoff-inbox.py processes confirmed running on mn01
+    (since 05:19) and tony-macbook (since 04:47); killed both.
+
+fixes_landed_this_dispatch:
+  - scripts/ada/sync-ada-memory-to-mddb.py: Mddb.list_docs gained a
+    `flt` param forwarded as the SRCH-017 `filter` operator field.
+  - scripts/devin/render-handoff-inbox.py: list_docs now passes
+    filter={"kind": {"not": ["lesson","job","job-answer"]}} — server
+    keeps only ~3.1k non-ledger docs instead of paging 252k. Verified
+    live: filtered /v1/search returns real spec docs; `not` keeps
+    docs with absent/unknown kind. Client-side key-prefix + DEAD_STATES
+    checks unchanged as second gate.
+  - scripts/board/dispatch_repos.py + scripts/board/lesson_primer.py:
+    LESSON_BANK_COLLECTION default ada-ha-bank-devin-handoff ->
+    devin-lesson-bank (new dedicated collection; env override kept).
+    Stops new lesson docs inflating the handoff bank. Primer loses
+    access to the legacy 249k docs — acceptable: ~99% duplicates and
+    the primer only reads the newest 500 anyway.
+  - scripts/embed/embed-lane.py: devin-handoff removed from BANK_COLLS
+    (re-add after the ledger purge shrinks the collection).
+  - docs/ssot/infrastructure/ssot.mddb-retention.yml: added
+    devin-lesson-bank sweep (180d, path=auto).
+  - docs/ssot/infrastructure/ssot.jobs.yml: embed-lane-banks note no
+    longer hardcodes the stale collection count.
+
+not_done_needs_tony:
+  - One-time purge of the ~249k kind=lesson (+ optionally terminal
+    job/) docs already in ada-ha-bank-devin-handoff. Retention window
+    keeps them until ~2026-01-06; until then devin-handoff vector-search
+    stays ~2-5s and filtered listings still scan a 252k universe.
+    deleteWhere is unusable at this size (KNOWN_PITFALL) — the path is
+    /v1/export + /v1/delete-batch exact keys, or shorten the lesson/
+    answer/ window in ssot.mddb-retention.yml. Raised as a board
+    request on the card.
+  - ada-voice 8s tool timeout: judged CORRECT as-is — it is a
+    deliberate voice-latency guard (comment in tool_runner/memory.py);
+    the store, not the timeout, was the problem. Revisit only if bank
+    count grows or embed latency rises.
+
+verification: |
+  - py_compile all edited scripts; yaml.safe_load both SSOT files.
+  - tests/board/test_dispatch_close_out.py::test_lessons_banked_at_close_out
+    fails IDENTICALLY on the clean tree (pre-existing, unrelated).
+  - Live: filter probe on :11023 returned spec docs in ~6s vs 30-50s
+    unfiltered; renderer/killer processes gone; mddb
+    "concurrency limit" rejections stopped within ~2min of the kills
+    (in-flight handlers still drain for tens of seconds after client
+    disconnect — server-side bolt scans are not cancellable).

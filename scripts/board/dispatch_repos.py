@@ -2637,17 +2637,24 @@ def _merge_and_gate(mwt: Path, mref: str, repo_name: str,
 # one place every dispatch passes with task_id + worktree both in scope
 # (runner-agent runs it on the runner before reporting finish;
 # kanban-dispatch runs it for local claims), so this is where the
-# `lessons:` list gets banked: each line POSTs to the mddb devin-handoff
+# `lessons:` list gets banked: each line POSTs to the mddb lesson
 # collection as lesson/<task_id>/<n> (kind=lesson) and the primer reads
 # the corpus back over /v1/search. Upsert-by-key dedupes re-runs.
 # Best-effort, same posture as devin-dispatch.sh's mddb_job: a bank
 # write must NEVER block or fail the merge — every error is a stderr
 # warn riding the result as lesson_bank.error. LESSON_BANK=0 disables.
+#
+# The lesson corpus lives in its OWN collection (devin-lesson-bank),
+# NOT ada-ha-bank-devin-handoff: sharing it let the corpus flood the
+# handoff bank to ~252k docs (2026-12-07) and keep growing, which made
+# every full-collection /v1/search (render-handoff-inbox, embed-lane)
+# a multi-minute bolt scan that starved mddb search slots and timed out
+# ada_memory_search (card ada-memory-search-mddb-timeout, 2026-12-09).
 
 MDDB = os.environ.get(
     "MDDB_BASE_URL", "http://100.102.134.91:11023/v1").rstrip("/")
 LESSON_BANK = os.environ.get(
-    "LESSON_BANK_COLLECTION", "ada-ha-bank-devin-handoff")
+    "LESSON_BANK_COLLECTION", "devin-lesson-bank")
 
 
 def _outcome_lesson_lines(text: str) -> list:
