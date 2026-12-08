@@ -1,0 +1,25 @@
+id: litellm-cache-stage2-chat-local
+title: LiteLLM cache stage-2 — enable chat-local (bench held)
+column: backlog
+updated: 2026-12-08 20:45
+priority: medium
+tags:
+- litellm
+- llm
+- infra
+- cache
+spec: 'Stage-2 of the LiteLLM response-cache rollout per the 2026-12-08 24-48h readout (job SSOT docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml
+  readout_24_48h; gateway SSOT docs/ssot/infrastructure/ssot.llm-gateway.yml response_cache.stage2_decision_2026_12_08).
+  DECISION: add chat-local to _CACHEABLE_MODELS in stacks/idc02/litellm/custom_callbacks.py — keep bench OUT (benchmark-probe
+  duplicates would contaminate latency/quality measurement). chat/tool-call/agent-local/eval-judge/voice-aux stay
+  never-cacheable. Deploy via scripts/ansible-run.sh playbooks/litellm-idc02-migration.yml --limit idc02 -e litellm_migration_drift_ack=true
+  then playbooks/unit-lifecycle.yml restart litellm.service; update verify-litellm-gateway asserts so _CACHEABLE_MODELS
+  == {cache-pilot,classify,summary,chat-local}. Verify: LiteLLM_SpendLogs shows cache_hit on chat-local and zero
+  new hits on never-cache aliases; no stale/wrong-answer reports. Do NOT tune ttl (300s) until LiteLLM InMemoryCache
+  ttl wiring is verified — readout saw hits after >300s gaps. Rollback = remove chat-local from _CACHEABLE_MODELS
+  + converge + restart.'
+ref: SYS-2111
+comms:
+- at: 2026-12-08 20:45
+  from: tony
+  text: card captured via board-api
