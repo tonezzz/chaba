@@ -1,7 +1,7 @@
 id: hardware-census-weekly
 title: Schedule hardware-census.yml — weekly drive-health trend series
 column: backlog
-updated: 2026-12-08 16:36
+updated: 2026-12-08 16:46
 brief: hardware-census.yml shipped 2026-12-08 with a trend feed (per-drive JSONL -> tony-dell ~/var/chaba/health/hw-census-trend.jsonl)
   but no schedule — history only accumulates when someone runs it. Schedule it (weekly is plenty for SMART trends)
   so drive decay is captured proactively.
@@ -21,3 +21,9 @@ comms:
 - at: 2026-12-08 16:36
   from: tony
   text: card captured via board-api
+- at: 2026-12-08 16:46
+  from: devin
+  text: 'Watcher wired (243644f): scripts/ada/hw-census-watch.py rides kanban-sync.timer — fetches hw-census-trend.jsonl
+    from tony-dell over ssh, cards hw-auto-<host>-<dev> on decay deltas (realloc/pending/media growth), NVMe wear
+    slope, sustained temps; push via board_notify. This card now only needs the weekly schedule for hardware-census.yml
+    itself.'
