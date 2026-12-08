@@ -155,8 +155,13 @@ def main() -> int:
                     help="most-recent sessions to mine (default 30)")
     ap.add_argument("--chars", type=int, default=6000,
                     help="per-session char budget (default 6000)")
-    ap.add_argument("--batch", type=int, default=5,
-                    help="sessions per LLM call (default 5)")
+    ap.add_argument("--batch", type=int, default=2,
+                    help="sessions per LLM call (default 2 — larger "
+                         "batches exceed lane timeouts, verified "
+                         "2026-12-08)")
+    ap.add_argument("--timeout", type=int, default=360,
+                    help="per-batch LLM timeout seconds (default 360 — "
+                         "mining-sized prompts need >90s on local lanes)")
     ap.add_argument("--model", default=litellm_chat.DEFAULT_MODEL)
     ap.add_argument("--mddb", default=ada_sync.MDDB)
     ap.add_argument("--dry-run", action="store_true")
@@ -184,7 +189,8 @@ def main() -> int:
             for s in chunk)
         data = litellm_chat.chat_json(
             PROMPT.format(n=len(chunk), sessions=blob),
-            model=args.model, temperature=0.2, max_tokens=2048)
+            model=args.model, temperature=0.2, max_tokens=2048,
+            timeout=args.timeout)
         if not isinstance(data, dict):
             print(f"  ! batch {i // args.batch + 1} model call/parse "
                   "failed — skipping")
