@@ -370,8 +370,10 @@ response_cache:
   status: >-
     staged rollout live (2026-12-07): _CACHEABLE_MODELS =
     {cache-pilot, classify, summary} — stage 1 of
-    litellm-cache-prod-enable. bench/chat-local pending the 24-48h
-    readout; chat/tool-call/agent-local/eval-judge/voice-aux never.
+    litellm-cache-prod-enable. 24-48h readout 2026-12-08 approved
+    stage-2 for chat-local only; bench held (benchmark contamination),
+    no ttl change pending InMemoryCache ttl-wiring verification.
+    chat/tool-call/agent-local/eval-judge/voice-aux never.
   mechanism: >-
     litellm_settings.cache=true + cache_params{type:local, ttl:300,
     supported_call_types:[acompletion]} in stacks/idc02/litellm/config.yaml.
@@ -420,6 +422,19 @@ response_cache:
     news-digest, wp-comment-sync) — the 24-48h readout should weigh
     chat-local on its own volume, not wait for classify/summary data
     that will not arrive.
+  stage2_decision_2026_12_08: >-
+    24-48h readout recorded in
+    docs/ssot/jobs/infrastructure/2026-12-07-litellm-cache-prod-enable.yml
+    (readout_24_48h). classify+summary hit rate ~62% since enable
+    (315 hits / 512 calls), ~56min router-side latency avoided, zero
+    hits on never-cache aliases, no stale-answer reports. DECISION —
+    add chat-local to _CACHEABLE_MODELS (highest-volume $0 batch lane,
+    ~25% would-hit at ttl=300); HOLD bench (duplicate rate is a
+    benchmark-probe artifact — caching would contaminate latency/quality
+    measurement); NO ttl change (observed hits persist beyond 300s, so
+    ttl is not the binding constraint — verify InMemoryCache ttl wiring
+    first). Deploy is a separate gated card; this SSOT records the
+    decision only.
   pilot_metrics: >-
     Verified 2026-12-07 12:04-12:07 +07 (job SSOT
     docs/ssot/jobs/infrastructure/2026-12-07-litellm-response-cache-pilot.yml).

@@ -3,7 +3,7 @@ title: LiteLLM response-cache prod enable — classify + summary aliases on idc0
 date: 2026-12-07
 host: con01 (ansible controller + worktree), idc02 (gateway target)
 session: devin-dispatch 25691207-142049-precondition-read-sys-2058-out
-status: deployed + verified — merges with this dispatch branch
+status: deployed + verified; 24-48h readout recorded 2026-12-08 — stage-2 chat-local approved
 card: litellm-cache-prod-enable
 
 summary: >-
@@ -88,6 +88,69 @@ measure_24_48h: >-
   meaningful and no stale-answer reports; otherwise tune ttl (currently
   300s) or hold.
 
+readout_24_48h:
+  measured_at: "2026-12-08 ~20:45 +07 (devin-dispatch 20261208-203702)"
+  window: >-
+    Enable completed 2026-12-07 ~14:51 +07; readout at ~30h post-enable
+    (inside the 24-48h band). Card-window subset since 2026-12-08 14:00
+    +07 (~6h40m) is reported separately; since-enable is the readout.
+  source: >-
+    LiteLLM_SpendLogs on idc02 via podman exec litellm-db psql -U litellm
+    -d litellm. SpendLogs.model is the deployment model
+    (ollama_chat/x), not the alias — alias correlation used request
+    metadata/tags plus api_key -> LiteLLM_VerificationToken key_alias.
+    Queries are reproducible from the SpendLogs schema described here.
+  metrics_since_enable: >-
+    classify 248 calls / 162 hits / 12 cache_keys = 65.3% hit;
+    summary 264 calls / 153 hits / 27 cache_keys = 57.9% hit;
+    combined 512 calls / 315 hits = 61.5%. Never-cache aliases stayed at
+    zero hits: chat-local 834 calls/0 hits, bench 245/0, cache-pilot
+    1/0 — the _ResponseCacheGate held.
+  metrics_card_window: >-
+    Since 2026-12-08 14:00 +07: classify 60 calls / 34 hits (56.7%),
+    summary 78 calls / 22 hits (28.2%). Summary's lower window rate is
+    traffic-mix noise on a smaller sample; since-enable is the decision
+    window.
+  latency_and_load: >-
+    Hit rows route in ~0-3ms vs miss p50 ~2-3s and miss avg ~9-12s on
+    the local legs. Estimated router-side latency avoided ~315 hits x
+    ~10.6s ≈ 56min over ~30h (~1.9min/h). Upstream calls avoided = 315
+    (~61% of eligible classify+summary traffic). Spend avoided ~$0 —
+    local/$0 legs; the win is latency + upstream headroom.
+  key_concentration: >-
+    Duplicate batch keys are near-100% hits (e.g. one summary key
+    98 hits/0 misses over ~22h; one classify key 34/34 hits). Pure-miss
+    keys are unique prompts, as expected for exact-match caching.
+  ttl_anomaly: >-
+    Sequence analysis shows hit keys with misses_after_first=0 and hits
+    after >300s gaps (up to ~6h) — effective retention exceeded the
+    documented ttl=300 inside this window. LiteLLM 1.112.2
+    InMemoryCache.get_cache does evict expired keys and set_cache only
+    stamps ttl when absent/expired, so either the ttl kwarg is not
+    reaching set_cache for these entries or retention is being extended
+    elsewhere. Treat ttl=300 as configured intent, not a proven bound;
+    verify the wiring before tuning the number.
+  corruption_check: >-
+    No stale/wrong-answer reports found in card comms, focus-inbox, or
+    digest/classify-output greps since enable. SpendLogs show cache_hit
+    only on classify/summary; never-cache aliases have zero hits.
+  decision: >-
+    (a) EXPAND stage-2 to chat-local ONLY. chat-local is the highest-
+    volume $0 batch lane (~834 calls/30h; ~211 would-hit repeats at a
+    300s exact-match estimate ≈ 25%) with cache_ok safety class and
+    idempotent-ish adopters (news-digest EN synthesis, wp-comment-sync
+    intent classify, kanban-brief llm_why). (b) HOLD bench — its ~83%
+    apparent duplicate rate is over only ~8 keys and reflects repeated
+    benchmark/probe prompts; caching would contaminate latency/quality
+    measurement. Revisit only with a benchmark-aware or per-request
+    opt-in design. (c) NO ttl change — the >300s hits show ttl is not
+    the binding constraint; tune only after the InMemoryCache ttl
+    wiring is verified. Not a hold: stage-1 is healthy and earning.
+  rollback_still_valid: >-
+    Failure mode unchanged — stale/wrong classify/summary output ->
+    remove classify/summary (+ chat-local once enabled) from
+    _CACHEABLE_MODELS, converge custom_callbacks.py, restart litellm.
+
 failure_mode: >-
   Stale/wrong cached answers surfacing in classify output or digest
   content -> remove classify/summary from _CACHEABLE_MODELS, redeploy
@@ -112,13 +175,17 @@ deploy:
       YAML `>-` fix (that-entry containing ': ' parsed as a dict).
 
 followups:
-  - 24-48h SpendLogs measurement (see measure_24_48h) — card or timer
-    needed so the readout actually happens; this session cannot wait.
+  - 24-48h SpendLogs readout DONE 2026-12-08 — see readout_24_48h;
+    stage-2 chat-local approved, bench held, no ttl change.
   - llm-admission-shim-prod-wiring (doing, mn01) owns the live config
     api_base drift — verify gate stays on drift_ack until it lands.
   - litellm.service OOM-flap on idc02 (pre-existing, ~4.3G vs MemoryMax
     5G) still card-worthy — every restart wipes the in-memory cache.
-  - Stage-2 decision (chat-local/bench) gated on the 24-48h readout.
+  - Stage-2 deploy still needs a gated card — add chat-local to
+    _CACHEABLE_MODELS, converge custom_callbacks.py on idc02, restart
+    litellm, verify cache_hit on chat-local + zero new never-cache hits.
+  - Verify LiteLLM InMemoryCache ttl wiring — readout saw hits after
+    >300s gaps; do not tune ttl until the ttl kwarg path is confirmed.
 
 lessons:
   - >-
