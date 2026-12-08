@@ -1,7 +1,7 @@
 id: litellm-cache-readout-24h
 title: LiteLLM cache 24-48h readout — classify+summary hit rate, expand-or-tune decision
 column: backlog
-updated: 2026-12-08 20:23
+updated: 2026-12-08 20:24
 brief: 'Stage-1 prod enable (card litellm-cache-prod-enable, deployed 2026-12-07 ~14:45 +07) put classify+summary
   into _CACHEABLE_MODELS on the idc02 gateway. This card is the deferred measurement half of that spec: after a
   real-workload window, read LiteLLM_SpendLogs cache_hit/cache_key and decide expand-to-chat-local vs tune-TTL vs
@@ -35,6 +35,19 @@ comms:
 - at: 2026-12-08 20:23
   from: tony
   text: queued for processing
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.25 > 1.5)'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-08 20:24
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 6.41 > 0.7)'
 action:
   type: dispatch
   status: queued
