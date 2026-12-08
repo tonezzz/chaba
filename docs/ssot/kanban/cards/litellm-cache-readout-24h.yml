@@ -1,7 +1,7 @@
 id: litellm-cache-readout-24h
 title: LiteLLM cache 24-48h readout — classify+summary hit rate, expand-or-tune decision
-column: doing
-updated: 2026-12-08 20:49
+column: review
+updated: 2026-12-08 20:52
 brief: 'Stage-1 prod enable (card litellm-cache-prod-enable, deployed 2026-12-07 ~14:45 +07) put classify+summary
   into _CACHEABLE_MODELS on the idc02 gateway. This card is the deferred measurement half of that spec: after a
   real-workload window, read LiteLLM_SpendLogs cache_hit/cache_key and decide expand-to-chat-local vs tune-TTL vs
@@ -81,14 +81,40 @@ comms:
     to chat-local only, HOLD bench (probe-duplicate artifact), NO ttl change (InMemoryCache ttl anomaly — hits seen
     after >300s gaps). Deliverables: job SSOT readout_24_48h + ssot.llm-gateway response_cache.stage2_decision_2026_12_08;
     follow-up card litellm-cache-stage2-chat-local (SYS-21'
+- at: 2026-12-08 20:52
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261208-203702-precondition-read-docs-ssot-jo/transcript.json
+    | devin-task-20261208-203702'
+- at: 2026-12-08 20:52
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-08 20:52
+  from: chaba
+  text: 'session-end checkpoint 54685918: 2 leftover file(s) committed'
+- at: 2026-12-08 20:52
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 20:52
+  from: chaba
+  text: pushed dispatch/20261208-203702-precondition-read-docs-ssot-jo to origin
+- at: 2026-12-08 20:52
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 20:52
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: tony-macbook
   repo: chaba
   attempts: 1
+  result: 'exit=0 /devin-dispatch/tasks/20261208-203702-precondition-read-docs-ssot-jo/transcript.json | devin-task-20261208-203702-precondition-read-docs-ssot-jo.service:
+    Consumed 2min 19.895s CPU time over 12min 34.820s wall clock time, 516.7M memory peak.'
+  verified: false
 claim:
   since: 2026-12-08 20:36
+review_kind: verify
