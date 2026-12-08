@@ -45,6 +45,24 @@ changes:
     13 files / 30 GiB eligible. Orphaned staged/tmp artifacts are removed
     after each timeout kill.
 
+  restart_guard_fix: |
+    SECOND latent bug exposed by the 4h window: the "skip while backup
+    runs" guards never fired. `systemctl --user is-active
+    mddb-backup.service` exits 3 on "activating" — and a Type=oneshot is
+    "activating" for its entire run — so `is-active ... >/dev/null`
+    guards in scripts/mddb/ops-daily-restart.sh (daily 04:31) and
+    scripts/mddb/restart-with-health.sh (Sun 05:00) always evaluated
+    false. Tonight mddb-ops-daily-restart fired 04:31:26 mid-pull_staged,
+    SIGTERM-ing mddb-ops, truncating the 1.4G gz pull, and forcing the
+    filecopy fallback. Masked historically because the 90min cap killed
+    backups before 04:31 every night. Fixed all three sites to match
+    state text (active|activating|reloading): the two scripts plus the
+    mddb-ops-maintenance.yml compact assert (`stdout != 'active'` let
+    "activating" through; the earlier gate-eval in the same file was
+    already correct). Scripts reach idc03 via chaba-repo-sync after
+    merge — until then the 04:31 restart can still truncate a slow ops
+    pull (filecopy fallback absorbs it, +~30min).
+
   sentinel_fix: |
     scripts/ada/timer-sentinel.py _heal_reason now ALSO requires
     state.exit (ExecMainStatus) == "0" before auto-closing a
