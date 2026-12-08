@@ -1,7 +1,7 @@
 id: nesttools-door-ha-actuation
 title: 'NestTools: HA actuation writes bypass doors — control_entity/tv_action/speaker.enroll + devin mcp.ha_* providers'
 column: doing
-updated: 2026-12-08 21:14
+updated: 2026-12-08 21:20
 brief: 'SEC-1901 audit: Home Assistant writes (entity control, TV commands, speaker->person binding) go straight
   to HA REST with the backend''s long-lived token; per-entity/per-speaker policy lives only in-lane (acl_decision
   resolver + confirm gates). Decide door vs accepted-risk.'
@@ -86,6 +86,11 @@ comms:
     audit in progress: 53 non-read rows extracte; [nesttools-bypass-speaker-enroll] investigating: catalog row speaker.enroll
     poli; [nesttools-channel-aware-decls-ada-voice] primer injected 8 lesson(s): [nesttool; [nesttools-phase3-generators]
     primer injected 8 lesson(s): ru'
+- at: 2026-12-08 21:20
+  from: devin
+  text: 'investigating: traced HA write surfaces — voice lanes gated by in-lane acl_decision+confirm (verified),
+    devin mcp.ha_* are unauthenticated-policy http MCP (ha_mcp_tools, token-in-URL), google_home_lan is cast/media-only.
+    Recording per-surface verdicts in ssot.tools.yml + filing door follow-on.'
 action:
   type: dispatch
   status: running
