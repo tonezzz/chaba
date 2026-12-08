@@ -1,0 +1,25 @@
+id: mddb-search-query-param-ignored
+title: MDDB /search ignores 'query' — /report search returns arbitrary docs; fix callers to vector-search/filterMeta
+column: backlog
+updated: 2026-12-08 21:06
+brief: 'Found 2026-12-08 while building gold-strategy hub. MDDB /v1/search does NOT honor ''query'' (nor q/search/text/filter_meta/meta_filter)
+  — returns unfiltered docs. Verified on :11027 ada-cms-pages.
+
+
+  WORKING params on /v1/search: collection, limit, sort, filterMeta (camelCase!) or filter {meta_key:[values]} —
+  e.g. {"filterMeta":{"domain":["gold-trade"]}} returns exactly gold-strategy en+th.
+
+
+  SEMANTIC search is a different endpoint: POST /v1/vector-search {collection, query, limit} -> {results:[{document,score,rank}]}.
+  Verified: ''gold strategy knowledge hub'' ranks gold-strategy #1 (score 0.66).
+
+
+  BR'
+priority: medium
+tags:
+- mddb,bug,board-api
+ref: MEM-2117
+comms:
+- at: 2026-12-08 21:06
+  from: tony
+  text: card captured via board-api
