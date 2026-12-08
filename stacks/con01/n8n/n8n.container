@@ -1,0 +1,19 @@
+[Unit]
+Description=n8n workflow automation (trial)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+ContainerName=n8n
+Image=ghcr.io/n8n-io/n8n:2.48.8
+PublishPort=100.72.146.39:5678:5678
+Volume=%h/n8n/data:/home/node/.n8n:U
+EnvironmentFile=%h/.config/n8n/n8n.env
+AutoUpdate=registry
+
+[Service]
+Restart=always
+TimeoutStartSec=300
+
+[Install]
+WantedBy=default.target

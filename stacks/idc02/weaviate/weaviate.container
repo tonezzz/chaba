@@ -1,0 +1,27 @@
+[Unit]
+Description=weaviate vector DB (idc02 — quadlet codified 2026-12-06 OPS-1892; migrated tony-omen->tony-dell 2026-08-17 -> idc02 2026-10-19 OPS-0725)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+# Pinned 2026-12-06 (OPS-1892): was :latest (resolved 1.40.1, repo digest
+# sha256:e632692e...). Bump deliberately — weaviate-index + yomi-search
+# depend on this vector space.
+Image=docker.io/semitechnologies/weaviate:1.40.1
+ContainerName=weaviate
+PublishPort=100.123.163.11:8084:8084
+Volume=/home/tony/.config/containers/weaviate/data:/var/lib/weaviate:Z
+Environment=QUERY_DEFAULTS_LIMIT=25
+Environment=AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED=true
+Environment=PERSISTENCE_DATA_PATH=/var/lib/weaviate
+Environment=DEFAULT_VECTORIZER_MODULE=none
+Environment=CLUSTER_HOSTNAME=node1
+Exec=--host 0.0.0.0 --port 8084 --scheme http
+
+[Service]
+Restart=always
+RestartSec=10
+TimeoutStopSec=70
+
+[Install]
+WantedBy=default.target

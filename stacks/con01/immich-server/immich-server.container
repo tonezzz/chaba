@@ -1,0 +1,42 @@
+[Unit]
+Description=Immich photo server (card iphone-slip-ingest-immich)
+Wants=network-online.target
+After=network-online.target immich-postgres.service immich-redis.service immich-machine-learning.service immich-library.service
+Requires=immich-postgres.service immich-redis.service immich-library.service
+
+[Container]
+Image=ghcr.io/immich-app/immich-server:v3.4.2
+ContainerName=immich-server
+Network=immich.network
+# Tailnet-only exposure for the iPhone app: the Immich mobile app accepts
+# plain http:// URLs and tailnet traffic is WireGuard-encrypted, so the
+# phone connects to http://100.72.146.39:2283 directly (Tailscale app
+# required). A proper https:// serve endpoint needs `sudo tailscale set
+# --operator` once on con01 — tracked on the card.
+PublishPort=127.0.0.1:2283:2283
+PublishPort=100.72.146.39:2283:2283
+Volume=/home/tony/immich-data:/data
+Volume=/home/tony/immich-library:/data/library
+Volume=/etc/localtime:/etc/localtime:ro
+EnvironmentFile=%h/.config/secrets/immich.env
+# Media location = the rclone gdrive mount — con01 only has ~64G free and
+# the iPhone library is >150G. v3 persists MediaLocation in the DB and
+# auto-migrates stored paths on boot when this env changes. The mount is
+# provided by immich-library.service (Requires= above). (UPLOAD_LOCATION
+# is dead config in v3 — do not re-add it.)
+Environment=IMMICH_MEDIA_LOCATION=/data/library
+Environment=DB_HOSTNAME=immich-postgres
+Environment=DB_PORT=5432
+Environment=DB_USERNAME=postgres
+Environment=DB_DATABASE_NAME=immich
+Environment=REDIS_HOSTNAME=immich-redis
+Environment=REDIS_PORT=6379
+Environment=IMMICH_MACHINE_LEARNING_URL=http://immich-machine-learning:3003
+Environment=TZ=Asia/Bangkok
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,20 @@
+[Unit]
+Description=Immich machine-learning (CLIP search/facial recognition, CPU, card iphone-slip-ingest-immich)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=ghcr.io/immich-app/immich-machine-learning:v3.4.2
+ContainerName=immich-machine-learning
+Network=immich.network
+Volume=immich-model-cache:/cache
+Environment=MACHINE_LEARNING_MODEL_REVISION=v2
+Environment=IMMICH_ENV=production
+Environment=TZ=Asia/Bangkok
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

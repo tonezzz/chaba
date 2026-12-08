@@ -1,0 +1,18 @@
+[Unit]
+Description=gev cmd-loopback relay (127.0.0.1:8790 -> netns :8791) — quadlet codified 2026-12-06 OPS-1929
+BindsTo=gev-gemini.service
+After=gev-gemini.service
+
+[Container]
+Image=localhost/gev-gemini:latest
+ContainerName=gev-cmd-relay
+Network=container:gev-gemini
+Volume=/home/tony/gev/cmd-relay.py:/cmd-relay.py:ro
+Exec=python3 /cmd-relay.py
+
+[Service]
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
