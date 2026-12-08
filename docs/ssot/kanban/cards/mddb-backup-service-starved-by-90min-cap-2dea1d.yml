@@ -1,7 +1,7 @@
 id: mddb-backup-service-starved-by-90min-cap-2dea1d
 title: mddb-backup.service starved by 90min cap — no mddb-ops backup since 2026-12-07 (ops DB regrew to 21.8G)
-column: doing
-updated: 2026-12-09 05:55
+column: backlog
+updated: 2026-12-09 05:56
 brief: Nightly mddb-backup on idc03 backs up mddb:11023 -> mddb-ops:11026 -> mddb-cms:11027 sequentially under TimeoutStartSec=5400
   (90min). The main-mddb leg alone now takes ~76min; the ops leg (DB regrown 3.1G->21.8G since the 2026-12-06 compaction)
   cannot finish in the remainder, so the service is SIGTERM-killed mid-sweep every night.
@@ -43,16 +43,16 @@ spec: 'Evidence (verified 2026-12-08 ~22:1x +07 on idc03):
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: failed
   lane: codemod
   lane_source: kw
   attempts: 2
-  result: 'stagnation-gate HALT (noul p=0.004872526507824659, choice=halt, streak=2): exit=15 nce-verified-2026-12-08-2.service:
-    Sending signal SIGTERM to process 1441339 (bash) on client request. | devin-task-25691209-033354-evidence-verified-2026-12-08-2.service:
-    Sending signal SIGTERM to process 1441340 (sl'
-  last_failure: 'stagnation-gate HALT (noul p=0.004872526507824659, choice=halt, streak=2): exit=15 nce-verified-2026-12-08-2.service:
-    Sending signal SIGTERM to process 1441339 (bash) on client request. | devin-task-25691209-033354-evidence-verified-2026-12-08-2.service:
-    Sending signal SIGTERM to'
+  result: 'stagnation-gate HALT (noul p=0.37780672553176314, choice=halt, streak=2): no exit record — unit not-found
+    reports collected defaults (unproven, not ok) 2-08-2.service: Sending signal SIGTERM to process 1899314 (sleep)
+    on client request. | devin-task-20261209-044951-evidence-verified-2026-12-08-2.ser'
+  last_failure: 'stagnation-gate HALT (noul p=0.37780672553176314, choice=halt, streak=2): no exit record — unit
+    not-found reports collected defaults (unproven, not ok) 2-08-2.service: Sending signal SIGTERM to process 1899314
+    (sleep) on client request. | devin-task-20261209-044951-evidence-verif'
   runner: tony-macbook
 ref: MEM-2122
 comms:
@@ -185,5 +185,9 @@ comms:
   text: 'stagnation gate: HALT after 2 consecutive verdicts (noul p=0.37780672553176314 choice=halt backends={''noul'':
     ''jevos'', ''choice'': ''jevos''}) — SIGTERM to devin-task-20261209-044951-evidence-verified-2026-12-08-2; finish
     pass reports it failed'
+- at: 2026-12-09 05:56
+  from: tony-macbook
+  text: 'finished (failed): stagnation-gate HALT (noul p=0.37780672553176314, choice=halt, streak=2): no exit record
+    — unit not-found reports collec — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 claim:
   since: 2026-12-09 04:49
