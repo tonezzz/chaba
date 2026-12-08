@@ -6290,6 +6290,21 @@ jobs:
     /tmp/pdfenv was ephemeral, do not use). No off-switch file;
     disable by removing this entry or systemctl --user stop
     chaba-bank-statement-harvest.timer.'
+- id: cot-collector
+  name: CFTC COT collector — weekly managed-money positioning -> market_cot
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-3 06:50:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect_cot.py || true"
+  note: 'OPS-2082 — weekly refresh of CFTC Disaggregated Futures-Only
+    COT (GOLD/SILVER) via publicreporting.cftc.gov Socrata API (no
+    key). Appends new report_dates to data/cot_{gc,si}.csv and
+    full-refreshes postgres market_cot (delete+insert per symbol,
+    ~600 rows each, restatement-safe). benchmark.py diag_cot scores
+    mm_net decile extremes vs next-week gold fwd returns.'
 - id: gold-thb-usd-lab
   name: Gold/THB/USD causality lab — daily collect + walk-forward rescore
   host: tony_dell

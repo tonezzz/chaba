@@ -584,6 +584,56 @@ def macro_agreement_events(df):
     return score_events(rows)
 
 
+def diag_cot():
+    """COT managed-money net positioning extremes -> next-week gold.
+
+    For each weekly report: mm_net = mm_long - mm_short, percentile
+    vs trailing 156 reports (~3y). Extreme deciles vs middle — does
+    speculative positioning extremes predict gold's next 5 days?"""
+    p = DATA / "cot_gc.csv"
+    if not p.exists():
+        return None
+    cot = pd.read_csv(p, parse_dates=["report_date"])
+    cot["mm_net"] = pd.to_numeric(cot["mm_long"]) - \
+        pd.to_numeric(cot["mm_short"])
+    cot = cot.dropna(subset=["mm_net"]).sort_values("report_date")
+    gold = load_daily_close()
+    gidx = gold.index
+    rows = []
+    for _, r in cot.iterrows():
+        d = r["report_date"]
+        past = cot[cot["report_date"] < d].tail(156)
+        if len(past) < 52:
+            continue
+        pctile = float((past["mm_net"] < r["mm_net"]).mean())
+        i0 = gidx.searchsorted(d, side="right")
+        i1 = min(i0 + 5, len(gidx) - 1)
+        if i1 <= i0 or i0 >= len(gidx):
+            continue
+        base = gold.iloc[i0 - 1] if i0 > 0 else gold.iloc[i0]
+        if not base:
+            continue
+        rows.append({"pctile": pctile,
+                     "fwd5": float(gold.iloc[i1] / base - 1)})
+    if len(rows) < 52:
+        return {"n": len(rows)}
+    df = pd.DataFrame(rows)
+    hi = df[df["pctile"] >= 0.9]["fwd5"]
+    lo = df[df["pctile"] <= 0.1]["fwd5"]
+    mid = df[(df["pctile"] > 0.1) & (df["pctile"] < 0.9)]["fwd5"]
+
+    def _s(x):
+        return {"n": int(len(x)),
+                "avg_pct": round(float(x.mean() * 100), 3) if len(x)
+                else None,
+                "win": round(float((x > 0).mean() * 100), 1) if len(x)
+                else None}
+    return {"n_reports": int(len(df)),
+            "mm_net_top_decile": _s(hi),
+            "mm_net_mid": _s(mid),
+            "mm_net_bottom_decile": _s(lo)}
+
+
 # ------------------------------------------------------------------
 # main
 # ------------------------------------------------------------------
@@ -611,6 +661,7 @@ def main():
 
     diagnostics["session_edge"] = diag_sessions(ss)
     diagnostics["structure_1h"] = diag_structure(df1h)
+    diagnostics["cot_mm_net"] = diag_cot()
 
     trade_signals["vah_break_1h"] = score_trades(
         sig_vah_1h(df1h), span_ret=bh_1h, span_bars=len(df1h))
