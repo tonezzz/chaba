@@ -1049,6 +1049,17 @@ tools:
     dangerous entity exists on tony-ha, so the confirm branch is real
     but rarely exercised. Was `confirmed` — the blanket label was the
     drift the parity fixtures were built to catch.
+    2026-12-08 door verdict (nesttools-door-ha-actuation, SEC-1910):
+    accepted-risk-with-reason — acl_decision() (control_policies domain
+    lists + device-grants.json + per-bank allowed_tools) + the
+    danger-scoped confirm_token IS the declared HA policy boundary for
+    voice lanes. A board-api /ha write-proxy cannot enforce
+    per-entity/per-speaker tiers until the signed actor envelope lands
+    (docs/kb/lane-identity-contract.md) and adds a tailnet hop to every
+    actuation; the real prize is HA token custody, scoped on
+    nesttools-ha-write-proxy-door-board-api-619318. ada-dev declares the
+    surface but the :8005 instance excludes all HA tools
+    (ssot.services.yml ada-dev excluded_tools).
 - name: ha.search
   kind: tool
   sig: query,kind,limit,hours
@@ -1096,7 +1107,15 @@ tools:
     ada-voice: tv_action
     ada-dev: tv_action
   source: ada-voice:backend/realtime_provider.py
-  notes: CONTROL_TOOLS
+  notes: >-
+    CONTROL_TOOLS. 2026-12-08 door verdict
+    (nesttools-door-ha-actuation, SEC-1910): accepted-risk-with-reason —
+    same in-lane boundary as ha.control_entity (CONTROL_TOOLS +
+    acl_decision + confirm gates); reaches HA via rest_command.tv_action
+    on the backend-held token. Door deferred with the voice-lane HA
+    writes — see nesttools-ha-write-proxy-door-board-api-619318.
+    Gate-engagement probe artifact tracked separately on
+    nesttools-bypass-media-tv-action (SEC-1985).
 - name: media.cast_to_screen
   kind: tool
   sig: screen,action,url,shortcut,text,pane,panes,mode,name,to_screen,confirmed
@@ -1433,7 +1452,14 @@ tools:
     identification is not active' error (ungated reach, no mutation), and
     who='guest' is ungated by design. Stays on all channels (2026-12-07
     channel pass) — who='speaker' needs session audio but who='guest'
-    name-binding works on text lanes."
+    name-binding works on text lanes. Door verdict 2026-12-08
+    (nesttools-door-ha-actuation, SEC-1910): accepted-risk-with-reason —
+    the HA person-binding + voiceprint mutation requires a live speaker
+    session the REST surface cannot forge (handled error verified
+    2026-12-07); secondary-blocked; who='guest' name-binding is ungated
+    by design. Same backend HA token as control_entity — covered by the
+    HA door follow-on nesttools-ha-write-proxy-door-board-api-619318 if
+    built."
 - name: cal.read
   kind: tool
   sig: action,day,days,query,calendar
@@ -2184,14 +2210,24 @@ tools:
   kind: provider
   sig: per-tool via mcp_list_tools
   policy: mixed
-  backend: tony-ha via tony-dell:9584 private URL
+  backend: tony-ha via tony-omen:9584 private URL
   transport: http
   agents:
   - devin
   surfaces:
     devin: home-assistant
   source: ~/.config/devin/mcp_config.json
-  notes: remote http mcp (server key home-assistant); token-in-URL; reference config only
+  notes: >-
+    remote http mcp (server key home-assistant); token-in-URL; backend
+    repointed tony-dell -> tony-omen:9584 2026-10-26 (field corrected
+    2026-12-08). ha_mcp_tools surface incl. ha_call_service = full
+    entity/service control, no per-tool policy. Door verdict 2026-12-08
+    (nesttools-door-ha-actuation, SEC-1910): accepted-risk-with-reason —
+    devin is the operator lane on agent_lane_hosts; the token-in-URL
+    already sits in mcp_config.json so an MCP allowlist is a speed-bump
+    not a boundary, and HA has no per-token entity ACL (per-lane token
+    option rejected). Tony's own HA — mutation path revisits under
+    nesttools-ha-write-proxy-door-board-api-619318.
 - name: mcp.ha_mn_ha_dev
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2203,21 +2239,35 @@ tools:
   surfaces:
     devin: mn-ha-dev+michael-dev
   source: ~/.config/devin/mcp_config.json
-  notes: remote http mcp (server key mn-ha-dev on omen/dell, michael-dev on
+  notes: >-
+    remote http mcp (server key mn-ha-dev on omen/dell, michael-dev on
     tony-macbook — same mn01:9585 backend, key alias recorded 2026-12-06);
-    token-in-URL
+    token-in-URL. Door verdict 2026-12-08
+    (nesttools-door-ha-actuation, SEC-1910): accepted-risk-with-reason —
+    dev HA instance, lowest blast radius; same operator-lane reasoning
+    as mcp.ha_home (token readable on host; no per-token HA ACL). Dev
+    work should target this instance rather than michael-ha prod (see
+    mcp.ha_michael restricted-allowlist verdict).
 - name: mcp.ha_michael
   kind: provider
   sig: per-tool via mcp_list_tools
   policy: mixed
-  backend: michael ha tony-dell:19584
+  backend: michael ha 100.80.105.88:9584
   transport: http
   agents:
   - devin
   surfaces:
     devin: michael-ha
   source: ~/.config/devin/mcp_config.json
-  notes: remote http mcp (server key michael-ha); token-in-URL
+  notes: >-
+    remote http mcp (server key michael-ha); token-in-URL; backend
+    repointed tony-dell:19584 ssh-tunnel -> direct 100.80.105.88:9584
+    2026-10-26 (field corrected 2026-12-08). Door verdict 2026-12-08
+    (nesttools-door-ha-actuation, SEC-1910): restricted-allowlist —
+    THIRD-PARTY household (Michael's production HA): the devin lane has
+    no per-tool policy and ha_call_service gives full service control;
+    restrict to read tools until a checked mutation path exists —
+    implementation on nesttools-restrict-devin-mcp-ha-michael-484d06.
 - name: mcp.notebooklm
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2254,7 +2304,15 @@ tools:
   surfaces:
     devin: google-home-lan
   source: ~/.config/devin/mcp_config.json
-  notes: remote http mcp
+  notes: >-
+    remote http mcp (mn01:8004/mcp, FastMCP streamable-http, tailnet-only
+    bind; source mcp-servers/google-home-mcp/server.py). Tool surface is
+    cast/media verbs only — discover_devices, device_info, cast_status,
+    cast_play_media, cast_media_control, cast_volume, cast_quit_app,
+    eureka_info — no device on/off or plug control. Door verdict
+    2026-12-08 (nesttools-door-ha-actuation, SEC-1910):
+    accepted-risk-with-reason — reversible actuation on Tony's own Cast
+    devices, same class as nesttools-door-display-vcast (SEC-1912).
 - name: mcp.icloud
   kind: provider
   sig: per-tool via mcp_list_tools
