@@ -1,7 +1,7 @@
 id: litellm-gateway-flap-20261207
 title: LiteLLM gateway flapping — upstream legs saturated, long prompts time out
 column: doing
-updated: 2026-12-08 20:25
+updated: 2026-12-08 20:38
 brief: '2026-12-07: gateway 100.102.134.91:4000 accepted small chat-local calls ~11:5x then degraded — even 20-token
   prompts on chat-local/classify/gemini-3.5-flash-lite-free hung >4min; ~30k-char prompts time out at 300s. litellm
   container on idc02 restarted ~11:49 (Prisma migrate). session-mining.py failed 3x (6/6 batches). Affects all chat-local
@@ -48,6 +48,13 @@ comms:
   from: devin
   text: 'dispatch started (tony-macbook worktree): probing each upstream leg direct + via gateway, then idc02 litellm
     logs for fallback behavior'
+- at: 2026-12-08 20:38
+  from: devin
+  text: 'Diagnosis 2026-12-08: idc03 litellm.service (retired rollback quadlet) was crash-looping — NRestarts=1505,
+    each cycle ~36s CPU + Prisma migrate, host-net bind :4000 conflicts with litellm-fwd.socket → exit 3 → restart.
+    litellm-idc02-migration.yml ''retire'' step only runs systemctl disable, which is a no-op on podman-generated
+    units (UnitFileState=generated) and failed_when:false hid it. Masked+stopped litellm.service+litellm-db.service
+    on idc03; gateway recovered immediately (3/3 chat-local OK, i'
 action:
   type: dispatch
   status: running
