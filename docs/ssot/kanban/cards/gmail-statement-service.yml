@@ -1,7 +1,7 @@
 id: gmail-statement-service
 title: Gmail bank-statement service — metadata index + targeted PDF fetch (all banks)
 column: doing
-updated: 2026-12-09 03:40
+updated: 2026-12-09 04:08
 brief: 'Durable Gmail read service: ada-gmail-token (gmail.readonly, minted 2026-12-05 on tony-dell), stdlib-only
   scanner proven on Kasikorn pilot (573 msgs indexed). Codify into repo scripts + ssot.secrets slot + ssot.jobs
   timers; extend to all banks.'
@@ -202,6 +202,13 @@ comms:
     in ssot.secrets+ansible vars, gmail-mail-archive/watch jobs live, gdrive:bank-statements/index/gmail-bank.jsonl
     baseline 3144 rows). Gaps found: no daily statement-index job, no gmail-side fetch script, no bank watchlist
     SSOT. Building those now.'
+- at: 2026-12-09 04:08
+  from: devin
+  text: 'DONE (dispatch 20261209-033534, commit 670165991d3 on dispatch branch, not pushed). Verify pass: spec mostly
+    pre-landed (gmail-index.py, ada-gmail-token slot, archive/watch jobs, 3144-row gdrive index baseline). Closed
+    gaps: (1) scripts/ops/gmail-statement-index.py — daily newer_than:2d scan over 21 watchlist domains -> dedupe/merge
+    -> gdrive:bank-statements/index/gmail-bank.jsonl (verified live on tony-dell, 9s); (2) scripts/ops/gmail-bank-fetch.py
+    — bank+date-range PDF fetch -> gdrive:bank-sta'
 action:
   type: dispatch
   status: running
