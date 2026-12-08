@@ -8,10 +8,11 @@
    flatten all-text part arrays into a single string and ensure every message
    carries a `content` field. Non-text parts are left untouched.
 3. Response-cache gate (cards litellm-response-cache-pilot,
-   litellm-cache-prod-enable): with litellm_settings.cache enabled the
-   router injects caching=True into every call, so this hook strips cache
-   read AND write for every model outside the staged _CACHEABLE_MODELS
-   set (cache-pilot pilot alias + classify/summary job classes).
+   litellm-cache-prod-enable, litellm-cache-stage2-chat-local): with
+   litellm_settings.cache enabled the router injects caching=True into
+   every call, so this hook strips cache read AND write for every model
+   outside the staged _CACHEABLE_MODELS set (cache-pilot pilot alias +
+   classify/summary job classes + chat-local batch lane).
 """
 from litellm.integrations.custom_logger import CustomLogger
 
@@ -82,13 +83,16 @@ class _ResponseCacheGate(CustomLogger):
     Cacheable requests pass through untouched: the router's injected
     caching=True applies and a caller may still opt out per-request.
     Staged order per ssot.llm-gateway.yml response_cache: classify+summary
-    enabled 2026-12-07 (card litellm-cache-prod-enable); bench/chat-local
-    evaluate after the 24-48h readout; chat/tool-call/agent-local/
-    eval-judge/voice-aux are NEVER cacheable without a per-request opt-in
-    design (session corruption / judge independence).
+    enabled 2026-12-07 (card litellm-cache-prod-enable); chat-local
+    enabled 2026-12-09 stage-2 (card litellm-cache-stage2-chat-local)
+    after the 24-48h readout approved it; bench stays OUT — benchmark
+    probe duplicates would contaminate latency/quality measurement;
+    chat/tool-call/agent-local/eval-judge/voice-aux are NEVER cacheable
+    without a per-request opt-in design (session corruption / judge
+    independence).
     """
 
-    _CACHEABLE_MODELS = frozenset({"cache-pilot", "classify", "summary"})
+    _CACHEABLE_MODELS = frozenset({"cache-pilot", "classify", "summary", "chat-local"})
 
     async def async_pre_call_hook(self, user_api_key_dict, cache, data, call_type):
         if str(data.get("model", "")) in self._CACHEABLE_MODELS:

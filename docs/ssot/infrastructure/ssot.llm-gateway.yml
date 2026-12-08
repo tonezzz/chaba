@@ -368,12 +368,14 @@ batch_opt_in:
 
 response_cache:
   status: >-
-    staged rollout live (2026-12-07): _CACHEABLE_MODELS =
-    {cache-pilot, classify, summary} — stage 1 of
-    litellm-cache-prod-enable. 24-48h readout 2026-12-08 approved
-    stage-2 for chat-local only; bench held (benchmark contamination),
-    no ttl change pending InMemoryCache ttl-wiring verification.
-    chat/tool-call/agent-local/eval-judge/voice-aux never.
+    staged rollout live (2026-12-07 stage-1, 2026-12-09 stage-2):
+    _CACHEABLE_MODELS = {cache-pilot, classify, summary, chat-local}.
+    24-48h readout 2026-12-08 approved stage-2 for chat-local only;
+    deployed under card litellm-cache-stage2-chat-local. bench held
+    (benchmark contamination — repeated probe prompts would poison
+    latency/quality measurement), no ttl change pending InMemoryCache
+    ttl-wiring verification. chat/tool-call/agent-local/eval-judge/
+    voice-aux never.
   mechanism: >-
     litellm_settings.cache=true + cache_params{type:local, ttl:300,
     supported_call_types:[acompletion]} in stacks/idc02/litellm/config.yaml.
@@ -433,8 +435,9 @@ response_cache:
     benchmark-probe artifact — caching would contaminate latency/quality
     measurement); NO ttl change (observed hits persist beyond 300s, so
     ttl is not the binding constraint — verify InMemoryCache ttl wiring
-    first). Deploy is a separate gated card; this SSOT records the
-    decision only.
+    first). DEPLOYED 2026-12-09 under card
+    litellm-cache-stage2-chat-local — see
+    docs/ssot/jobs/infrastructure/2026-12-09-litellm-cache-stage2-chat-local.yml.
   pilot_metrics: >-
     Verified 2026-12-07 12:04-12:07 +07 (job SSOT
     docs/ssot/jobs/infrastructure/2026-12-07-litellm-response-cache-pilot.yml).
