@@ -1,7 +1,7 @@
 id: ansible-stale-checkouts
 title: 'Ansible audit: stale chaba exec checkouts detected'
 column: done
-updated: 2026-12-08 20:48
+updated: 2026-12-08 21:05
 spec: 'Read-only audit detected stale/dirty/diverged chaba exec checkouts. Hosts: idc02. Report dir: reports/ansible-benchmark/stale-checkouts/.
   No remediation performed; decide stash-u-ff / commit-wip / leave / abandon per host.'
 action:
@@ -656,6 +656,10 @@ comms:
 - at: 2026-12-08 20:48
   from: tony
   text: 'answered tony-dell-chaba-exec-checkout-is-stale-d-912b1c: stash-u-ff — git stash -u (tracked+untracked)
+    then pull/rebase to origin/master; stash left for owner (recommended, reversible)'
+- at: 2026-12-08 21:05
+  from: tony
+  text: 'answered tony-macbook-chaba-exec-checkout-is-stal-99f3c1: stash-u-ff — git stash -u (tracked+untracked)
     then pull/rebase to origin/master; stash left for owner (recommended, reversible)'
 requests:
 - id: idc02-chaba-exec-checkout-is-stale-dirty-02eca1
@@ -1652,7 +1656,7 @@ requests:
 - id: tony-macbook-chaba-exec-checkout-is-stal-99f3c1
   ask: tony-macbook chaba exec checkout is stale/dirty (dirty; behind=19, ahead=0, dirty=4). How should it be brought
     current? No work will be destroyed.
-  status: open
+  status: answered
   at: 2026-12-08 06:31
   from: devin
   options:
@@ -1662,6 +1666,8 @@ requests:
   - leave — accept stale checkout on this host for now; exclude from stale audit until resolved
   - abandon — discard dirty work and hard-reset to origin/master (destructive, explicit approval required)
   suggested: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
+    (recommended, reversible)
+  answer: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
     (recommended, reversible)
 - id: tony-omen-chaba-exec-checkout-is-stale-d-313fdd
   ask: tony-omen chaba exec checkout is stale/dirty (dirty; behind=19, ahead=0, dirty=85). How should it be brought

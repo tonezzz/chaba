@@ -1,7 +1,7 @@
 id: ada-scenario-runner-staged-drift-auto-stage
 title: ada-scenario-runner staged files drift — auto-stage on repo-sync (gate fix sat undeployed ~1.5h)
 column: doing
-updated: 2026-12-08 20:58
+updated: 2026-12-08 21:05
 brief: 'install.sh staging is manual: ac83c56 merged 17:31 but idc03''s staged provider-gate stayed the Nov-25 copy
   until hand-installed 18:53; the 17:17 hourly fire fail-looped ~1h38m in between. Same drift caused the 12-day
   --live-url divergence this card fixed.'
@@ -56,6 +56,13 @@ comms:
     is same hook for the ada-scenario-runner staged dir: new stage-sync.sh (guarded auto mode + --force), install.sh
     --stage-only delegates to it, drift-check PAYLOAD extended to cover gate+chaba_event (currently blind to exactly
     the files that drifted)'
+- at: 2026-12-08 21:05
+  from: devin
+  text: 'DONE (dispatch d38aedb8f55, branch dispatch/20261208-205123-goal-staged-copies-under-local). Chose the
+    git-safe-pull tail hook over ExecStartPost/path-unit: new stacks/services/ada-scenario-runner/stage-sync.sh
+    owns the payload manifest — auto mode runs every repo-sync tick, guarded to the canonical exec checkout + provisioned
+    hosts only, skips dirty/syntax-broken sources, repo-wins, stage-sync.disabled hold. install.sh delegates staging
+    (--force) + gains --stage-only. drift-check PAYLOAD extend'
 action:
   type: dispatch
   status: running
