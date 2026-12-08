@@ -1,7 +1,7 @@
 id: ada-memory-search-mddb-timeout
 title: ada_memory_search timing out (8s) — memory bank store degraded
 column: doing
-updated: 2026-12-09 05:30
+updated: 2026-12-09 05:34
 brief: 'Parity scorecard fixture memory-search fails on ada-voice: bank search times out at 8s, circuit breaker
   opened (retry_after ~157s). MDDB /health reports healthy — the memory-bank collection path specifically is slow/unreachable.'
 priority: medium
@@ -204,6 +204,10 @@ comms:
     and embed-lane-banks (idc02 hourly) page /v1/search over ALL of it — each page a full bolt scan 30-50s, holding
     mdbbs 4-slot search cap (rejectedTotal 457+) so vector-search queues past the 8s tool budget. Fixes landing
     in dispatch wt: server-side meta filter in render-handoff-in'
+- at: 2026-12-09 05:34
+  from: devin
+  text: 'raised request purge-the-249k-kind-lesson-docs-already-c85013: Purge the ~249k kind=lesson docs already
+    sitting in ada-ha-bank-devin-handoff? Retention keeps them until ~2026-01-06; u'
 action:
   type: dispatch
   status: running
@@ -257,3 +261,17 @@ action:
   runner: idc02
 claim:
   since: 2026-12-09 05:16
+requests:
+- id: purge-the-249k-kind-lesson-docs-already-c85013
+  ask: 'Purge the ~249k kind=lesson docs already sitting in ada-ha-bank-devin-handoff? Retention keeps them until
+    ~2026-01-06; until then the collection stays 252k docs (vector-search ~2-5s, filtered listings still scan a
+    252k universe). Options: (a) one-time bulk delete now via /v1/export + /v1/delete-batch exact keys (deleteWhere
+    unusable at this size) — recommended, docs are ~99% re-banked duplicates and primer only reads newest 500; (b)
+    shorten lesson//answer/ window in ssot.mddb-retention.yml and let the daily sweep drain it; (c) leave as-is,
+    mitigations already landed.'
+  status: open
+  at: 2026-12-09 05:34
+  from: devin
+  options:
+  - proceed
+  - hold
