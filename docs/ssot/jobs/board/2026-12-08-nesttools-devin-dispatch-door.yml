@@ -1,0 +1,84 @@
+job: nesttools-devin-dispatch-door
+title: voice devin dispatch — spawn leg verified door-enforced; followup/answer accepted-risk (SEC-1914)
+date: 2026-12-08
+domain: board
+card: nesttools-devin-dispatch-door
+summary: >-
+  SEC-1901 follow-up (docs/reports/nesttools-write-door-audit-2026-12-06.md,
+  dev.dispatch row). Verified against ada-voice origin/main (8983e8e):
+  the voice `devin` tool's action=dispatch already terminates at
+  board-api — _board_dispatch posts /card {action:{type:dispatch,
+  repo}, queue:true, on_exists:queue, from:ada} and kanban-dispatch
+  claims it — since ada-voice f38ea04 (2026-11-09), ~4 weeks before the
+  audit. The audit scored the row lane-only off the stale `backend:`
+  registry string. No ada-voice change needed; this card closes the
+  loop chaba-side: registry corrected, audit addendum filed, residual
+  lane-only surface (followup/answer) documented as accepted-risk with
+  compensating controls named.
+findings:
+  - >-
+    action=dispatch (the spawn — highest consequence): DOOR-ENFORCED.
+    board-api /card validates action.type in {dispatch,manual},
+    action.repo against dispatch_repos whitelist, executor/lane/
+    llm_key_alias/target_host contracts; on_exists:queue makes card-id
+    reuse idempotent; kanban-dispatch claims and the runner re-validates.
+    Same rail as ada_opencode_dispatch.
+  - >-
+    action=followup: lane-only accepted-risk. ssh `devin-dispatch
+    followup` on tony-dell writes fu-N.txt into an existing task dir
+    and runs `devin -c` in its recorded worktree — cannot spawn
+    sessions or pick a repo; fails closed on unknown task ids
+    (`no task <id>`). Compensating controls: DEVIN_CONFIRMED_TOOLS
+    confirmed=true + 120s confirm_token enforced server-side in
+    tool_runner._check_devin_confirmed; `devin` sits in
+    SECONDARY_BLOCKED_TOOLS so non-owner voices cannot call it at all;
+    ADA_READ_ONLY kill switch; every applied call is mirrored to the
+    Ada events feed (_CHANGE_LOG_TOOLS).
+  - >-
+    action=answer: lane-only accepted-risk. Writes answer/<task_id> to
+    the mddb ada-ha-bank-devin-handoff bank directly (the mddb-write
+    leg is already carded under nesttools-door-mddb-writes) plus the
+    same followup path for dispatch-format ids. Same confirm/secondary
+    gates apply.
+  - >-
+    Playbook dispatch (devin_dispatch.dispatch playbook=<name>) still
+    ssh's `devin-dispatch start` on tony-dell directly, gated only by
+    the in-lane playbook gate (identity + spec_status vs mddb) — but it
+    is UNREACHABLE from the voice surface: the `devin` function decl is
+    additionalProperties:false with no playbook/params and
+    DevinMixin.devin() never passes them (only direct Python/tests can
+    reach it). If a playbook param is ever re-exposed to voice it must
+    route through the board first.
+changes:
+  - >-
+    docs/ssot/infrastructure/ssot.tools.yml — dev.dispatch `backend:`
+    corrected from "devin-dispatch ledger (mddb devin-handoff) +
+    systemd units" to the real split (board-api /card for spawn +
+    devin-dispatch ssh/ledger for followup|answer); notes extended with
+    the SEC-1914 verification, accepted-risk rationale, and the
+    playbook-unreachable caveat.
+  - >-
+    docs/reports/nesttools-write-door-audit-2026-12-06.md — verdict-table
+    row annotated and a dated post-audit correction addendum appended
+    (spawn leg door-enforced since f38ea04; residual accepted-risk with
+    controls named).
+status_per_action:
+  - "dispatch: door-enforced — terminates at board-api /card."
+  - "followup: lane-only accepted-risk — task_id-scoped injection into an existing session; cannot spawn."
+  - "answer: lane-only accepted-risk — mddb answer-doc leg rides nesttools-door-mddb-writes; followup leg same as above."
+  - "playbook dispatch: unreachable from voice schema — board routing required if ever re-exposed."
+followups:
+  - >-
+    nesttools-door-mddb-writes already owns the generic mddb-write door
+    decision that would also cover answer/<task_id> docs — no new card
+    filed.
+  - >-
+    If voice playbook dispatch is ever wanted, expose it only behind a
+    board-api path (card action or /job transition), never raw ssh.
+verify: >-
+  ada-voice backend/devin_dispatch.py _board_dispatch -> board_client.post
+  /card (origin/main 8983e8e); backend/tool_runner/devin.py devin()
+  signature has no playbook param; realtime_provider.py `devin` decl
+  additionalProperties:false; scripts/board/board-api.py do_card
+  whitelist checks ~line 3086; scripts/devin/devin-dispatch.sh
+  cmd_followup fails closed on unknown task ids.
