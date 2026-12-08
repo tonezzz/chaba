@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
-if systemctl --user is-active mddb-backup.service >/dev/null 2>&1; then
-  echo backup-running
-  exit 0
-fi
+# 2026-12-09: is-active exits non-zero on "activating" (the whole run for a
+# oneshot) — match state text so a running backup actually defers restart.
+case "$(systemctl --user is-active mddb-backup.service 2>/dev/null || true)" in
+  active|activating|reloading) echo backup-running; exit 0 ;;
+esac
 systemctl --user restart mddb.service mddb-ops.service mddb-cms.service mddb-panel.service
 for p in 11023 11026 11027; do
   ok=0
