@@ -1,6 +1,6 @@
 id: merge-sweep-writes-uncommitted-autostash-eats
 title: merge-sweep locked_edit writes are never commit-queued — autostash ate 4 verified cards
-column: doing
+column: review
 updated: 2026-12-08 20:35
 brief: 'board-api save() queues a post-lock commit worker (_queue_commit) so writes sit dirty ~seconds. merge-sweep
   locked_edit writes the card file only — the change sits dirty until kanban-commit''s next ~15min tick. git-safe-pull
@@ -63,13 +63,36 @@ comms:
     inside the board flock it already holds, so write+commit is atomic vs git-safe-pull autostash — the merge-sweep
     half of board-api''s commit queue. Guards: skips non-worktree card dirs and chaba-role exec|readonly; MERGE_SWEEP_COMMIT=0
     opts out; kanban-commit stays backstop+push owne'
+- at: 2026-12-08 20:35
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261208-202406-give-merge-sweep-the-same-comm/transcript.json
+    | devin-task-20261208-2'
+- at: 2026-12-08 20:35
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 20:35
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 20:35
+  from: chaba
+  text: pushed dispatch/20261208-202406-give-merge-sweep-the-same-comm to origin
+- at: 2026-12-08 20:35
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 20:35
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: mn01
   repo: chaba
   attempts: 1
+  result: 'exit=0 share/devin-dispatch/tasks/20261208-202406-give-merge-sweep-the-same-comm/transcript.json | devin-task-20261208-202406-give-merge-sweep-the-same-comm.service:
+    Consumed 33.504s CPU time over 10min 54.279s wall clock time, 561.3M memory peak.'
+  verified: false
 claim:
   since: 2026-12-08 20:23
+review_kind: verify
