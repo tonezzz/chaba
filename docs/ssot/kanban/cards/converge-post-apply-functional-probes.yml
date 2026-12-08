@@ -1,7 +1,7 @@
 id: converge-post-apply-functional-probes
 title: 'converge playbooks: post-apply functional probes (verify-by-surface for ansible)'
-column: doing
-updated: 2026-12-08 20:39
+column: review
+updated: 2026-12-08 20:41
 brief: '2026-12-07 evidence: postgre-DNS quadlet bug — live quadlet file MATCHED canonical so drift detection saw
   nothing, but OPS-1935 codification had silently dropped the DNS alias the old hand-unit carried -> yomi-api ENOTFOUND
   ~1 day unnoticed (caught by timer-alert, not converge). File-diff drift cannot catch semantic migration loss.
@@ -72,14 +72,38 @@ comms:
     --check so converge-check dry-runs are safe, failures fail the apply). Wired: container-quadlet-converge (auto
     quadlet probe per deployed .container — parses LIVE file for --add-host aliases + podman exec getent, the postgre-DNS
     bug class — + yomi-api health on idc03), caddy-conver'
+- at: 2026-12-08 20:41
+  from: tony-macbook
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261208-202743-converge-playbooks-post-apply-/transcript.json
+    | devin-task-20261208-2027'
+- at: 2026-12-08 20:41
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-08 20:41
+  from: chaba
+  text: "checkpoint failed: commit: ⚠️  ansible-lint not installed — fast ansible gate skipped (GitHub CI still
+    runs ansible-lint)\n\U0001F50D Validating SSOT files...\n\U0001F4CB Found SSOT files to validate:\ndocs/s"
+- at: 2026-12-08 20:41
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 20:41
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-08 20:41
+  from: chaba
+  text: 'worktree kept: dirty — 9 uncommitted file(s)'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: tony-macbook
   repo: chaba
   attempts: 1
+  result: 'exit=0 re/devin-dispatch/tasks/20261208-202743-converge-playbooks-post-apply-/transcript.json | devin-task-20261208-202743-converge-playbooks-post-apply-.service:
+    Consumed 1min 32.742s CPU time over 12min 678ms wall clock time, 537.3M memory peak.'
 claim:
   since: 2026-12-08 20:26
+review_kind: verify
