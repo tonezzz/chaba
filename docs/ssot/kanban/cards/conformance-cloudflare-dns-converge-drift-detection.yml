@@ -1,0 +1,19 @@
+id: conformance-cloudflare-dns-converge-drift-detection
+title: 'cloudflare-dns-converge.yml: wire into converge-check drift detection (or document on-demand-only)'
+column: backlog
+updated: 2026-12-08 21:55
+priority: medium
+tags:
+- conformance
+- ansible
+- dns
+note: 'Conformance verdict debt (docs/reports/conformance/verdicts/ansible-playbooks-cloudflare-dns-converge-yml.json).
+  The playbook is well-gated (cf_dns_apply + card_id + check_mode guard, no deletes, post-apply verify assert) but
+  is NOT in scripts/ops/converge-check.py CONVERGES — the governed surf-thailand.com zone has no scheduled drift
+  detection; drift accumulates silently until someone runs it manually. Fix: add report-only CONVERGES pairs (playbook
+  is read-only by default; apply stays manual) o'
+ref: OPS-2121
+comms:
+- at: 2026-12-08 21:55
+  from: devin
+  text: card captured via board-api
