@@ -1,7 +1,7 @@
 id: blocked-by-dangling-ref-starves-forever
 title: blocked_by dangling ref starves dependents silently — blocker_released({}) is False forever
 column: doing
-updated: 2026-12-08 20:42
+updated: 2026-12-08 20:46
 brief: 'Found 2026-12-08: tei-cuda-leg-vram-budget + llm-speculative-decode-bench sat queued ~30h with zero claims.
   Root cause: blocked_by pointed at tei-hf-serving-eval which was later removed from the board entirely (not in
   cards/, not in cards/archive/ — fully deleted by close-out GC). In runner-agent claim_pass, by_id.get(blocker)
@@ -75,6 +75,10 @@ comms:
     no longer TypeError the pass). board-invariants D1 flags backlog/doing cards whose blocked_by resolves nowhere
     in cards/+archive/; board-api /card create warns-not-blocks on unresolvable targets. Audit: 0 live dangling
     refs, 6 archived (all done, incl. free-text tony/approval not'
+- at: 2026-12-08 20:46
+  from: chaba
+  text: 'merge-sweep: devin-task-20261208-202403-repro-already-observed-card-wi no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -83,5 +87,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-08 20:46
 claim:
   since: 2026-12-08 20:23
