@@ -1,7 +1,7 @@
 id: job-auto-health-mn01
 title: Job health sweep — declared-job failures on mn01
 column: review
-updated: 2026-12-08 22:27
+updated: 2026-12-09 06:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -164,5 +164,10 @@ comms:
   text: '[job-health-sweep] NEW failure on mn01: tool-events-emit-devin (NestTools telemetry — emit devin tool_call
     events to sink) — units-missing:tool-events-emit-devin.service,tool-events-emit-devin.timer'
   req: jhs-mn01-tool-events-emit-devin-new-e0
+- at: 2026-12-09 06:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on mn01: devin-dispatch-watch — was failing (timer-no-next-elapse; consecutive-failures:4),
+    now green.'
+  req: jhs-mn01-devin-dispatch-watch-rec-e1
 action:
   status: done
