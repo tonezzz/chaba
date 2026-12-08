@@ -1,7 +1,7 @@
 id: nesttools-fleet-findings-triage-loop
 title: NestTools fleet-findings triage loop — open MCP findings need a consumer, not just a wiki page
 column: doing
-updated: 2026-12-08 20:59
+updated: 2026-12-08 21:09
 brief: mcp-inventory.py emits findings with states open/carded/suppressed but the producer deliberately never writes
   triage or cards — 'open' findings only surface on a wiki page nobody is paged to read. Close the detect->act loop.
 priority: medium
@@ -86,6 +86,13 @@ comms:
   text: 'investigating: current fleet state has 2 open warn findings (mcp-tony-omen-live-probe-fail, devin lane-coverage)
     sitting unactioned — implementing option C as a parity-delta-style consumer script + board-api /card for warn+
     severity floor (producer emits only info|warn; critical does not exist yet), digest via deduped /inbox note'
+- at: 2026-12-08 21:09
+  from: devin
+  text: 'DONE (option C hybrid). New scripts/mcp-fleet-findings.py consumes open findings from reports/mcp-fleet/meta.yml
+    extra.findings: severity>=warn (floor in ssot.mcp.yml finding_consumer — producer emits only info|warn, no critical
+    exists) auto-files ONE deduped backlog card per finding id via /card (create/reopen/comment-on-change); below-floor
+    -> signature-deduped /inbox digest. mcp-inventory --consolidate now exports full findings; mcp-fleet-report
+    gains 3rd ExecStart + regenerated idc03 unit. V'
 action:
   type: dispatch
   status: running
