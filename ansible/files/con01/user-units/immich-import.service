@@ -1,0 +1,27 @@
+[Unit]
+Description=Immich external-library staging - rclone mount gdrive:iphone-dcim-import (card iphone-slip-ingest-immich)
+# Staging area for bulk iPhone DCIM pulled over USB on tony-macbook.
+# rclone mount of gdrive:iphone-dcim-import, bound into immich-server at
+# /import via Volume= in immich-server.container. Kept outside the media
+# location because Immich rejects import paths under /data/library.
+# Immich external library "iPhone DCIM import" scans /import and copies
+# assets into the normal upload/ tree on Drive.
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/home/tony/.local/bin/rclone mount gdrive:iphone-dcim-import /home/tony/immich-import \
+  --vfs-cache-mode writes \
+  --vfs-cache-max-size 10G \
+  --cache-dir /home/tony/.cache/rclone-immich-import \
+  --dir-cache-time 5m \
+  --umask 022 \
+  --log-level INFO \
+  --log-file /home/tony/.cache/rclone-immich-import/rclone.log
+ExecStop=/bin/fusermount3 -u /home/tony/immich-import
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

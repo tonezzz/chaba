@@ -398,6 +398,27 @@ assets:
       photos into CMS/MDDB.
     census: {probe: rclone_stats, params: {path: "gdrive:immich-library/"}}
 
+  - id: iphone-dcim-import
+    title: iPhone DCIM USB-bridge staging (external-library import source)
+    domain: media
+    kind: gdrive-tree
+    ref: "card iphone-slip-ingest-immich (OPS-1786)"
+    location: "gdrive:iphone-dcim-import/dcim/ — rclone-mounted at con01:~/immich-import, bound into immich-server at /import"
+    access: "rclone lsd/cat gdrive:iphone-dcim-import/... ; mount on con01"
+    schema:
+      grain: one file per iPhone DCIM object (JPG/HEIC/PNG/MOV/AAE)
+      fields: [dcim/<yyyymm_x>/<DCIM filename>]
+      time_field: file mtime
+    volume: {hint: "bulk backlog ~150G once; transient — Immich copies assets into immich-library then staging can be purged"}
+    sensitivity: confidential
+    producer: "scripts/immich/iphone-dcim-sync.sh on tony-macbook (iphone-dcim-sync.service) — gvfs gphoto2 mount -> rclone -> Drive"
+    consumers: [Immich external library 'iPhone DCIM import' (/import), immich-slip-watch.py via imported assets]
+    report_use: >-
+      Bulk-ingest staging for the iPhone library; not an archive of
+      record — immich-library is. Safe to delete once a scan confirms
+      all files imported (checksum dedup makes re-import a no-op).
+    census: {probe: rclone_stats, params: {path: "gdrive:iphone-dcim-import/"}}
+
   - id: iphone-slip-register
     title: iPhone slip watcher register + filed slips
     domain: files
