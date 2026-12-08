@@ -1,0 +1,40 @@
+id: nesttools-restrict-devin-mcp-ha-michael-484d06
+title: 'NestTools: restrict devin mcp.ha_michael (michael-ha prod) to read-only tools until a checked mutation path
+  exists'
+column: backlog
+updated: 2026-12-08 21:20
+brief: 'Verdict recorded 2026-12-08 on nesttools-door-ha-actuation: devin-lane mcp.ha_michael exposes full entity/service
+  control (ha_mcp_tools ha_call_service verified live) over HTTP with token-in-URL and no per-tool policy — on a
+  THIRD-PARTY household (Michael production HA). Restrict the devin surface to read tools; mutations need a checked
+  path.'
+priority: medium
+tags:
+- nesttools
+- security
+- ha
+- devin
+- mcp
+spec: 'Context: docs/reports/nesttools-write-door-audit-2026-12-06.md; verdict trail docs/ssot/jobs/mcp-tools/2026-12-08-nesttools-ha-actuation-door-verdicts.yml;
+  registry row mcp.ha_michael in docs/ssot/infrastructure/ssot.tools.yml (backend http://100.80.105.88:9584/<token>,
+  ha_mcp_tools custom component).
+
+
+  WHY ONLY michael-ha: mcp.ha_home (tony-ha) and mcp.ha_mn_ha_dev are TONY own infrastructure — accepted-risk-with-reason
+  (operator lane; token already readable on host; dev instance low blast radius). michael-ha is someone else production
+  home — automated actuation there is a real-world side effect on a non-Tony household, and dev work should target
+  mn-ha-dev anyway.
+
+
+  DONE WHEN: devin-lane calls to michael-ha MCP mutating tools (ha_call_service, ha_reload_core, anything write/delete/service)
+  are blocked or gated, while read tools (ha_get_state, ha_search, ha_get_device, ha_get_history, ha_get_overview,
+  ha_call_read_tool class) still work. Implementation options: (a) HTTP variant of ansible/files/mcp-scripts/mcp-allowlist.py
+  filtering tools/list + tools/call for streamable-http MCP (precedent: OpenClaw home-assistant MCP on tony_omen
+  already uses toolFilter include=read-only set — see ssot.services.yml openclaw-gateway mcp_servers.home-assistant);
+  (b) ha_mcp_tools-side per-token tool scoping if the custom component supports it; (c) remove michael-ha from dispatch-session
+  mcp_config and keep it interactive-only. Pick at implementation; (a) is preferred — reversible, per-host, matches
+  mcp-tool-filtering card pattern.'
+ref: SEC-1910
+comms:
+- at: 2026-12-08 21:20
+  from: tony
+  text: card captured via board-api
