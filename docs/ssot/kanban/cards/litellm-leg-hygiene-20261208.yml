@@ -1,7 +1,7 @@
 id: litellm-leg-hygiene-20261208
 title: 'litellm leg hygiene: ollama-llama3.2 timeout, key allowlist docs, OR bench key state'
 column: doing
-updated: 2026-12-09 03:53
+updated: 2026-12-09 04:01
 brief: 'Follow-ups from litellm-gateway-flap-20261207 probe (job SSOT docs/ssot/jobs/infrastructure/2026-12-08-litellm-leg-probe-flap.yml):
   (1) ollama-llama3.2 standalone deployment has no timeout: — observed 315s tail calls; add timeout:120 parity with
   job-class legs. (2) bench/chaba virtual-key allowlists 403 cf-qwen38-27b, or-free-gemma31b, or-free-nemotron-nano,
@@ -102,6 +102,10 @@ comms:
     semantics); comment clarified in config.yaml + ssot.llm-gateway.yml, no functional change. (2) PROVED virtual-key
     models allowlists are enforced per fallback hop; found rename drift — idc02 chaba allowlist had dead cf names
     and lacked live cf-qwen38-27b/cf-llama4-scout/cf-gemma
+- at: 2026-12-09 04:01
+  from: chaba
+  text: 'merge-sweep: devin-task-20261209-033434-small-config-docs-pass-on-stac no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -110,6 +114,8 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-09 04:01
 claim:
   since: 2026-12-09 03:34
 requests:
