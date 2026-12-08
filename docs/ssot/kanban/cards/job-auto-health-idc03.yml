@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-08 19:25
+updated: 2026-12-08 20:31
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1377,5 +1377,20 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: chaba-nag — was failing (consecutive-failures:3), now green.'
   req: jhs-idc03-chaba-nag-rec-e4
+- at: 2026-12-08 20:31
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: takeout-nest-pack-worker (Takeout-nest pack worker — idc03) —
+    timer-no-next-elapse — journal: 23 attempt(s), 23 success(es), consec-fail=0'
+  req: jhs-idc03-takeout-nest-pack-worker-new-e0
+- at: 2026-12-08 20:31
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-fleet-status — was failing (units-missing:chaba-fleet-status.service,chaba-fleet-status.timer),
+    now green.'
+  req: jhs-idc03-chaba-fleet-status-rec-e1
+- at: 2026-12-08 20:31
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: embed-lane-lessons — was failing (zero-successes:1 attempt(s), 0
+    success(es) in journal window), now green.'
+  req: jhs-idc03-embed-lane-lessons-rec-e1
 action:
   status: done
