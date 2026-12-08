@@ -1,0 +1,79 @@
+id: 2026-12-09-gmail-statement-service
+title: Gmail bank-statement service — daily index job + request-file fetch (card gmail-statement-service, OPS-1797 Gmail lane)
+card: gmail-statement-service
+at: 2026-12-09
+host_checked: tony-macbook (dispatch worktree); live runs on tony-dell via ssh
+kind: repo-adds + ssot.jobs entries + rendered units (dispatch worktree, not deployed)
+
+summary: >-
+  Verify pass found most of the card spec already landed in earlier
+  sessions (gmail-index.py promoted to scripts/ops/, ada-gmail-token slot
+  in ssot.secrets.yml + ansible host_vars, gmail-mail-archive/watch jobs
+  live, gdrive:bank-statements/index/gmail-bank.jsonl 3144-row baseline
+  from the 2026-12-05 scan, Hotmail harvest lane bank-harvest.py +
+  monthly bank-statement-harvest timer). This change closes the three
+  real gaps: (1) scripts/ops/gmail-statement-index.py — daily
+  incremental index job (newer_than:2d over watchlist domains ->
+  dedupe/merge/sort -> rclone copyto gdrive index), (2)
+  scripts/ops/gmail-bank-fetch.py — bank+date-range targeted PDF
+  attachment fetch -> gdrive:bank-statements/<folder>/<yyyymm>-<name>.pdf
+  matching the Hotmail lane naming, request-file triggered, (3)
+  docs/ssot/apps/ssot.apps.bank-mail.yml — durable watchlist SSOT
+  (gmail.domains query clauses + per-bank sender buckets
+  statement|alert|marketing|other; hotmail lane mirrors
+  bank-harvest.py SENDERS). ssot.jobs.yml gained gmail-statement-index
+  (tony_dell, daily 05:45) and gmail-bank-fetch (tony_dell, every 30m
+  poll of ~/.config/gmail-bank-fetch.request, no-op when absent).
+  Rendered units committed under systemd/generated/tony_dell/;
+  install happens via jobs-units-converge on merge — NOT installed by
+  this dispatch.
+
+verified_live:
+  - "gmail-statement-index.py on tony-dell: seeded 1.8MB baseline from
+    gdrive, scanned newer_than:2d (0 new — no bank mail in window),
+    merged+sorted 3144 rows, rclone copyto back to
+    gdrive:bank-statements/index/gmail-bank.jsonl. 9s end-to-end."
+  - "gmail-bank-fetch.py on tony-dell: --bank kasikorn --from 2008-01
+    --to 2012-12 --kinds statement -> 129 candidate msgs -> 123 PDFs
+    uploaded to gdrive:bank-statements/kasikorn/, 0 errors, 677s.
+    manifest -> gdrive:bank-statements/_manifest-gmail.jsonl (123 rows,
+    enc=no-pypdf — ran under system python3; PDFs verified plain,
+    e.g. 200901-276657_060109120109.pdf encrypted:False pages:2)."
+  - "17 of 129 statement msgs are text/plain only (no attachment) —
+    notification-style mail, correctly skipped (verified payload walk
+    on a 2011-12 sample)."
+  - "jobs-render-drift --repo-only: clean (also fixed two pre-existing
+    drifts — stale idc03/mcp-fleet-report.service exec line and missing
+    tony_dell/memory-recall-judge units, the latter already tracked as
+    units-missing on job-auto-health-tony-dell)."
+
+decisions:
+  - "Fetch uploads into the SAME gdrive:bank-statements/<bank>/ flat
+    namespace as the Hotmail lane (<yyyymm>-<name>.pdf), not the spec's
+    literal <YYYY-MM>/ subdir — 'reuse naming conventions' read as
+    match bank-harvest.py so both lanes share one folder per bank."
+  - "gmail-bank-fetch is a 30m request-file poller, not a oneshot —
+    ssot.jobs.yml has no schedule-less dispatch type; the poll costs
+    ~50ms python startup when ~/.config/gmail-bank-fetch.request is
+    absent. Request consumed (renamed *.done-<epoch>) only on success;
+    failures keep the file for retry."
+  - "Index job writes the canonical single file
+    gdrive:bank-statements/index/gmail-bank.jsonl (merge+dedupe by msg
+    id, newest-first), not dated shards — DONE WHEN says the file
+    grows; seed-merge guards against uploading a partial index over the
+    baseline when the gdrive pull fails (state.json seeded flag)."
+  - "Fetch manifest goes to _manifest-gmail.jsonl (separate from the
+    Hotmail _manifest.jsonl) — zero clobber risk vs the monthly
+    bank-statement-harvest writer; rows carry lane:gmail + bucket."
+  - "Fetch exec prefers ~/bank-harvest/venv python (has pypdf for
+    dob.txt decrypt) with system python3 fallback (uploads raw,
+    enc=no-pypdf)."
+
+followups:
+  - "krungthai.com (estimate >=201) and scb.co.th/bangkokbank.com have
+    mail but few/no baseline rows — run from:<domain> histogram scans
+    to enumerate senders into the watchlist buckets."
+  - "Full-history harvest (all banks, all time) is the separate one-off
+    batch per card NOTE — nest-worker pack pattern like takeout-nest."
+  - "gmail-bank-fetch --kinds other can pull unclassified bank-domain
+    senders once buckets are filled in."
