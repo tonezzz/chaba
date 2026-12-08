@@ -1,7 +1,7 @@
 id: llm-speculative-decode-bench
 title: 'LLM lane: speculative-decoding bench on omen GPU (draft+verify ~1.5-2x decode)'
 column: doing
-updated: 2026-12-08 20:09
+updated: 2026-12-08 20:12
 brief: 'Bench llama.cpp server speculative decoding on tony-omen GTX 1650: draft qwen3:0.6b or llama3.2:1b -> target
   llama3.2:3b (fits 4GB with draft ~0.5GiB). Expected ~1.5-2x decode tok/s vs ollama''s measured 47 tok/s baseline
   (ssot.model-routing bench_evidence). BLOCKED until tei-hf-serving-eval closes — omen is bench-saturated. Ollama
@@ -160,6 +160,13 @@ comms:
     chaba-repo-sync updates the checkout copy, and unt; ansible connects to inventory ansible_host (tailnet IP),
     not the ssh-config alia; ansible connects to inventory ansible_host (tailnet IP), not the ssh-config alia; [ncm-code-blocks-detail-composer]
     Baseline robustness check d'
+- at: 2026-12-08 20:12
+  from: devin
+  text: 'started on con01. Precondition check: tei-hf-serving-eval (SYS-2038) is archived/off-board = closed, Phase
+    B parity PASS per follow-up card. Omen load 0.4/core sustained, GPU idle. CONFLICT: tei-cuda-leg-vram-budget
+    (SYS-2041) was claimed by a tony-dell dispatch at 20:08 and is actively benching the omen GPU — coordinating
+    via its card comms; I stage CPU-side (GGUF pulls, llama-server, bench script) and hold GPU benches until that
+    session releases the window.'
 action:
   type: dispatch
   status: running
