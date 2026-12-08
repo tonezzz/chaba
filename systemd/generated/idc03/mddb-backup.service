@@ -3,6 +3,7 @@ Description=MDDB nightly backup (native /v1/backup -> ~/mddb-backups) (job:mddb-
 
 [Service]
 Type=oneshot
-TimeoutStartSec=5400
+TimeoutStartSec=14400
 ExecStart=%h/mddb-backup.sh
 ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job mddb-backup --host idc03 --unit %n
+Environment="MDDB_BACKUP_NATIVE_WAIT_S=3600"
