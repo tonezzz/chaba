@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-06 07:30) of `timer-health-converge.service` on `tony-dell` result=exit-code — investigate journal:
-  `journalctl --user -u timer-health-converge.service` on the host. See CMS `timer-timeline-tony-dell`.'
+note: 'Last run (12-06 07:30) of `timer-health-converge.service` on `tony-dell` result=exit-code — investigate
+  journal: `journalctl --user -u timer-health-converge.service` on the host. See CMS `timer-timeline-tony-dell`.'
 ref: OPS-1851
 comms:
 - at: 2026-12-06 07:47
@@ -20,9 +20,9 @@ comms:
     — investigate journal: `journalctl --user -u timer-health-converge.service` on the host. See CMS `timer-timeline-tony-dell`.'
 - at: 2026-12-06 11:19
   from: devin
-  text: '07:30 run triage: converge completed fleet-wide; exit 2 = ''in-scope failed units remain'' policy (5 hosts
-    each had 1 residual — the known-bad set: litellm-wedge collateral, prune jobs, etc). Not a script bug; converges
-    again next schedule. LiteLLM guard is covering the recurring wedge.'
+  text: '07:30 run triage: converge completed fleet-wide; exit 2 = ''in-scope failed units remain'' policy
+    (5 hosts each had 1 residual — the known-bad set: litellm-wedge collateral, prune jobs, etc). Not
+    a script bug; converges again next schedule. LiteLLM guard is covering the recurring wedge.'
 - at: 2026-12-06 18:33
   from: devin
   text: '[auto-resolved] last run result=success at 12-06 07:30 — closing (timer-sentinel KNB-0577)'
@@ -34,12 +34,19 @@ comms:
   text: moved done -> backlog
 - at: 2026-12-07 13:13
   from: devin
-  text: '[reopened — condition recurred] Last run (12-07 07:45) of `timer-health-converge.service` on `tony-dell`
-    result=timeout — investigate journal: `journalctl --user -u timer-health-converge.service` on the host. See
-    CMS `timer-timeline-tony-dell`.'
+  text: '[reopened — condition recurred] Last run (12-07 07:45) of `timer-health-converge.service` on
+    `tony-dell` result=timeout — investigate journal: `journalctl --user -u timer-health-converge.service`
+    on the host. See CMS `timer-timeline-tony-dell`.'
 - at: 2026-12-07 13:22
   from: devin
   text: '[still suspicious] Last run (12-07 07:45) of `timer-health-converge.service` on `tony-dell` result=timeout
     — investigate journal: `journalctl --user -u timer-health-converge.service` on the host. See CMS `timer-timeline-tony-dell`.'
+- at: 2026-12-08 07:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
 action:
   status: done
+spec: 'Goal: Investigate and resolve the recurring timeout issue with the `timer-health-converge.service`
+  on `tony-dell`. Host: tony-dell. Repo: chaba. Constraints: The service must be restarted and the issue
+  must be documented. Done-condition: The service is running without timeout, and the logs show no further
+  issues. The card is moved to the ''done'' column.'
