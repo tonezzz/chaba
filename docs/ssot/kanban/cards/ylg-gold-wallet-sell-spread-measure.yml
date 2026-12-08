@@ -1,7 +1,7 @@
 id: ylg-gold-wallet-sell-spread-measure
 title: Measure real YLG Gold Wallet sell-side spread (round-trip cost ground truth)
 column: doing
-updated: 2026-12-09 03:35
+updated: 2026-12-09 03:59
 brief: Step-ladder backtest (lesson-6b1be864c39d) assumes YLG RT ~0.5-1.0% but only BUY fills are observed (~spot
   parity ±0.5%). Sell-side discount is unmeasured — it decides whether intraday stepping survives costs. All 18
   executed buys in gold-ledger.csv price within ±0.5% of GC=F parity.
@@ -85,6 +85,13 @@ comms:
   from: devin
   text: dispatch picked up on tony-omen; reading eval_steps.py + KB doc, looking for a way to pull the live YLG
     sell quote
+- at: 2026-12-09 03:59
+  from: devin
+  text: 'DONE — measured RT ≈0.12% (not the assumed 0.5-1.0%). Method: YLG public quote board register.ylgbullion.co.th/api/price/gold
+    (app itself is Cloudflare-walled/unreachable headless). 7 snapshots 03:35-03:55 ICT: bar96 spread steady 70-75
+    THB on ~60.3k mid; quotes straddle YLG spot parity ±0.05-0.08%. Bonus finding: GC=F runs +0.54-0.67% above YLG
+    spot ref (futures basis) — explains why fills print ~0.5% under GC=F parity; cancels in RT. Updated eval_steps.py
+    COSTS_RT -> [0.0015,0.005,0.010] (meas'
 action:
   type: dispatch
   status: running
