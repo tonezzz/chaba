@@ -1,7 +1,7 @@
 id: mddb-stall-reindex-loop-20261207
 title: mddb :11023 stalled ~90min post-restart; vector-reindex crash-looping 40x
 column: backlog
-updated: 2026-12-07 20:06
+updated: 2026-12-08 20:22
 brief: '2026-12-07: mddb container on idc03 restarted ~12:2x (after embed-pool-shim was stopped at 12:02 during
   a kanban-sync deploy touching mddb.container). Post-boot it reported status=stalled, databaseWaitSeconds ~4550,
   /v1/search at 4-slot concurrency cap (300+ SEARCH_BUSY rejections), /v1/stats timing out. Self-recovered ~13:4x
@@ -23,3 +23,22 @@ comms:
 - at: 2026-12-07 20:06
   from: tony
   text: card captured via board-api
+- at: 2026-12-08 20:22
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-08 20:22
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-08 20:22
+  from: tony
+  text: queued for processing
+- at: 2026-12-08 20:22
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.30 > 1.5)'
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}
