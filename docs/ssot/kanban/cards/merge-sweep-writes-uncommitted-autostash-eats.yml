@@ -1,7 +1,7 @@
 id: merge-sweep-writes-uncommitted-autostash-eats
 title: merge-sweep locked_edit writes are never commit-queued — autostash ate 4 verified cards
 column: review
-updated: 2026-12-08 20:35
+updated: 2026-12-08 20:36
 brief: 'board-api save() queues a post-lock commit worker (_queue_commit) so writes sit dirty ~seconds. merge-sweep
   locked_edit writes the card file only — the change sits dirty until kanban-commit''s next ~15min tick. git-safe-pull
   autp-stash during that window grabbed the dirty card files; the pop resolved contested paths to HEAD and the verified
@@ -82,6 +82,10 @@ comms:
 - at: 2026-12-08 20:35
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-08 20:36
+  from: chaba
+  text: 'merge-sweep: devin-task-20261208-202406-give-merge-sweep-the-same-comm no longer active on mn01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: done
@@ -93,6 +97,8 @@ action:
   result: 'exit=0 share/devin-dispatch/tasks/20261208-202406-give-merge-sweep-the-same-comm/transcript.json | devin-task-20261208-202406-give-merge-sweep-the-same-comm.service:
     Consumed 33.504s CPU time over 10min 54.279s wall clock time, 561.3M memory peak.'
   verified: false
+  sweep:
+    stale_running: 2026-12-08 20:36
 claim:
   since: 2026-12-08 20:23
 review_kind: verify
