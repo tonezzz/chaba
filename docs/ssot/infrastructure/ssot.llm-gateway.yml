@@ -76,10 +76,14 @@ budgets:
     LITELLM_KEY_MICHAEL: "live $5 / 30d (matches) — michael lane REST"
     LITELLM_KEY_MDDB: "live $10 / 30d (matches) — gemini-ollama-proxy,
       ada-embed-bench, board-api /lesson translation"
-    LITELLM_KEY_BENCH: "live UNCAPPED, no duration, no allowlist (SSOT
-      previously claimed $2/30d) — legacy raw bench key; the capped,
-      allowlisted `bench` alias ($4/30d) is the gated surface. Waived in
-      key_contract below. Spend $1.20 as of 2026-11-30."
+    LITELLM_KEY_BENCH: "CORRECTED 2026-12-09 (litellm-leg-hygiene-20261208):
+      the litellm-keys.env var LITELLM_KEY_BENCH resolves to the capped,
+      allowlisted `bench` alias ($4/30d, 19-model list) — NOT the uncapped
+      raw key this entry used to describe. The uncapped row still exists
+      in LiteLLM_VerificationToken under key_alias 'LITELLM_KEY_BENCH'
+      (spend $1.20, models={}) but no declared secrets slot maps to it —
+      orphaned legacy. SSOT previously claimed $2/30d; both figures were
+      wrong for the env var consumers actually use."
     LITELLM_KEY_KK: "live $5 / 30d (matches) — kk lane side-tools"
     ada-dev-2: "live $25 / 30d, model-allowlisted — dev lane. Raised
       $10->$20 on 2026-11-26 then $20->$25 on 2026-11-30 to unblock until
@@ -104,6 +108,78 @@ budgets:
     - {alias: cline, max_budget: 1, budget_duration: null, allowlist_required: true}
     - {alias: LITELLM_KEY_BENCH, max_budget: null, budget_duration: null, allowlist_required: false,
        waiver: "legacy raw bench key; capped+allowlisted `bench` alias is the gated surface"}
+  key_model_allowlists:
+    # Verified live 2026-12-09 (litellm-leg-hygiene-20261208) from
+    # LiteLLM_VerificationToken.models on idc02 + sha256(env value)->token
+    # join + live probes. CRITICAL semantics (proven live): the models
+    # allowlist is enforced PER FALLBACK HOP, not just on the requested
+    # model_name — a bench-keyed model=bench call logged "Fallback to
+    # gemini-3.5-flash-lite-free, cf-qwen38-27b, ollama-qwen7b,
+    # or-free-nemotron-nano, or-free-gemma31b, gemini-3.5-flash-lite,
+    # or-gemini-3.5-flash-lite, colab-gemma3, ollama-llama3.2 was skipped
+    # because the caller is not authorized to call them." Any chain leg
+    # missing from a key's list is silently skipped for that key.
+    env_var_to_alias:
+      # litellm-keys.env var name -> VerificationToken key_alias (idc02,
+      # canonical per SEC-2047 vault reconcile 2026-12-08). Names differ!
+      LITELLM_KEY_ADA: ada-sec1286        # NOT `ada` — unrestricted {}
+      LITELLM_KEY_ADA_DEV: ada-dev-2      # $25/30d, 9-model list
+      LITELLM_KEY_BENCH: bench            # $4/30d, 19-model list (see note above)
+      LITELLM_KEY_CHABA: chaba            # $40/30d, 50-model list post-fix
+      LITELLM_KEY_CLINE: cline            # $1/no-duration, 13-model list
+      LITELLM_KEY_EVAL_JUDGE: eval-judge  # $10/30d, {eval-judge} only
+      LITELLM_KEY_KK: kk                  # $5/30d, 8-model list
+      LITELLM_KEY_MDDB: mddb              # $10/30d, 19-model list
+      LITELLM_KEY_MICHAEL: michael        # $5/30d, 14-model list
+      litellm-chaba.env LITELLM_KEY: chaba
+    coverage_notes:
+      chaba: >-
+        50 models after 2026-12-09 fix: all job classes, all gemini
+        real/free names it had, all ollama-*/colab-gemma3, all or-free-*,
+        or-deepseek-v4-flash, or-gemini-embedding-2, cf family. STILL
+        EXCLUDED BY DESIGN (paid-OR spend isolation, verified
+        2026-11-07): or-gemini-*-chat names, or-claude-fable-5.1,
+        or-gemini-3.1-pro-preview, consult-*, eval-judge, gemini-3.1-pro*.
+        FIXED 2026-12-09: added cf-qwen38-27b + cf-llama4-scout +
+        cf-gemma4-26b — the live CF names from the 2026-11-20 upstream
+        repoint; the list still carries dead cf-qwen3-30b/cf-llama-8b/
+        cf-nemotron-120b (inert — not in model_list). Pre-migration
+        (idc03) the key could call cf-qwen38-27b directly (278 successes
+        <=2026-12-06) so the idc02 list was rename-drift, not intent.
+      bench: >-
+        19 models: bench + job classes {chat,classify,summary,tool-call,
+        vision,voice-aux} + embedding/image + partial cf family (has
+        dead cf-qwen3-30b/cf-llama-8b/cf-nemotron-120b; MISSING all 3
+        live repointed names cf-qwen38-27b/cf-llama4-scout/cf-gemma4-26b)
+        + or-free-{nemotron-35, nemotron-ultra,north-code} only. NO
+        ollama-*, NO chat-local/agent-local, NO colab-gemma3, NO
+        cache-pilot, NO or-free-gemma31b/nemotron-nano, NO gemini
+        real/free names — most $0 chain legs are skipped for
+        bench-keyed calls (live-verified 503 probe 2026-12-09).
+        Extension scope is a spend-policy decision — board request
+        raised on litellm-leg-hygiene-20261208.
+      cline: >-
+        13 models, $1/no-duration (KNB-0932 free lane). Same stale
+        cf-qwen3-30b (missing live cf-qwen38-27b/cf-llama4-scout/
+        cf-gemma4-26b); has or-free-* + ollama-qwen7b.
+      unrestricted: >-
+        ada-sec1286 (env LITELLM_KEY_ADA), ada, devnest, ocb, and the
+        orphaned LITELLM_KEY_BENCH-alias row all carry models={} —
+        every model_name callable, including paid or-* legs.
+      stale_entries: >-
+        Allow lists carry names removed from model_list (harmless —
+        router 404s before ACL matters): chaba has dead
+        ollama-qwen25vl7b/qwen32b/qwen330b-a3b/gptoss20b/llama32-3b-kkmac
+        + or-free-north-code; bench/cline have cf-qwen3-30b;
+        mddb/michael have or-gemini-flash-free/or-deepseek-free/
+        ollama-llama32-3b names not in config.
+      known_gaps: >-
+        cache-pilot is in NO restricted allowlist (bench, chaba, cline,
+        kk, mddb, michael, ada-dev-2, eval-judge all 403 it) — only
+        unrestricted keys reach the pilot alias even though
+        response_cache docs call it "any virtual key" and name
+        LITELLM_KEY_BENCH (which resolves to the bench alias) as the
+        intended caller. Fold into the same extension decision.
   live_audit: >-
     2026-10-28 (card model-key-usage-control): LiteLLM_AuditLog is EMPTY
     — proxy audit logging off, cap changes attributable only via journal
@@ -138,6 +214,22 @@ providers:
   gemini-paid: "gemini/* via GEMINI_API_KEY_PAID (billing project — no 20/day wall)"
   gemini-free: "gemini/* via GEMINI_API_KEY_FREE (free tier — 20 req/day/model; use only as fallback)"
   openrouter: "openrouter/<id> via OPENROUTER_API_KEY (weekly-rotated; :free variants for vision/bench)"
+  openrouter_bench_key: >-
+    OPENROUTER_BENCH_API_KEY (litellm.env on idc02) serves the 7 paid
+    or-* chat/model entries (or-gemini-2.5/3.5-flash{,-lite},
+    or-claude-fable-5.1, or-gemini-3.1-pro-preview, or-deepseek-v4-flash).
+    consult-claude stays on the fleet OPENROUTER_API_KEY. STATE
+    2026-12-09 (verified via OR /api/v1/auth/key): EXHAUSTED — usage
+    $30.002 vs limit $30, limit_remaining 0; every bench-key or-* leg
+    hard-fails until re-mint.
+    CORRECTION to the 2026-11-25 mint record: OR reports
+    limit_reset=null / resets_at=null — the $30 is a de-facto LIFETIME
+    cap, NOT weekly as intended; it will NOT self-reset. Key expires
+    2026-12-25 regardless. usage_daily=0/weekly=$0.33 at check time —
+    spend stopped at exhaustion ~2026-12-08. Re-mint path:
+    ssot.secrets.yml openrouter-litellm-bench rotate steps (provisioning
+    API + litellm.env rewrite + litellm restart on idc02). Board request
+    raised on litellm-leg-hygiene-20261208.
   ollama: >-
     ollama/nomic-embed-text @ http://100.102.134.91:11434 DIRECT (embed
     LB leg 1 of 2; sibling = gated tony-dell leg). Briefly wired through
@@ -214,7 +306,11 @@ providers:
     llama3.2:3b (ollama-llama3.2 chain tail + cache-pilot alias) +
     moondream (vision fallback). Member device is owner-first: gates
     shed ADMITTED traffic only — embed-pool and other direct consumers
-    are unaffected.
+    are unaffected. timeout:120 already on ollama-llama3.2 +
+    ollama-moondream since OPS-1931 codify (verified repo+live
+    2026-12-09) — the 315s SpendLogs max in the 2026-12-08 leg probe
+    happened WITH the cap live: timeout is per-attempt and
+    num_retries:1 + queue time can still produce >120s rows.
   colab: >-
     ollama_chat/gemma3:12b @ http://100.102.134.91:11448 reached from
     idc02 — upstream-fwd-11448 proxyd on idc03 -> idc03 loopback :11434,

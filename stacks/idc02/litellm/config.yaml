@@ -159,6 +159,10 @@ model_list:
   # callers timed out at 10min and retried (37 conns, load ~45, OOM).
   # Cap each attempt so a doomed request frees the slot in 2min; ollama
   # aborts in-flight work on client disconnect.
+  # timeout is PER-ATTEMPT, not end-to-end: router num_retries:1 can run
+  # two attempts and SpendLogs request_duration_ms includes queue +
+  # retry time, so a capped leg can still log >120s (the 315s max seen
+  # 2026-12-08 was WITH this cap live — litellm-leg-hygiene-20261208).
   # 2026-12-04 (ADA-1697): repointed off idc03-local ollama
   # (100.102.134.91:11434, CPU-only llama-server) to tony-omen ollama
   # (100.75.102.88:11434, GTX 1650) — idc03 CPU saturation was stalling
