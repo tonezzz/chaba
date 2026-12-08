@@ -1,0 +1,55 @@
+id: nesttools-ha-write-proxy-door-board-api-619318
+title: 'NestTools: HA write-proxy door — board-api /ha or dedicated service holding HA tokens with per-identity
+  entity policy'
+column: backlog
+updated: 2026-12-08 21:20
+brief: 'Follow-on from nesttools-door-ha-actuation (SEC-1910 verdicts, 2026-12-08): voice-lane HA writes (control_entity,
+  tv_action, speaker.enroll) are accepted-risk under the in-lane acl_decision() boundary; devin mcp.ha_* bypass
+  it entirely. Design the door option (a) from the SEC-1901 audit.'
+priority: medium
+tags:
+- nesttools
+- security
+- ha
+- board-api
+- ada-voice
+spec: 'Finding chain: docs/reports/nesttools-write-door-audit-2026-12-06.md + verdicts recorded in docs/ssot/infrastructure/ssot.tools.yml
+  notes (rows ha.control_entity, media.tv_action, speaker.enroll, mcp.ha_home, mcp.ha_mn_ha_dev, mcp.ha_michael)
+  + trail docs/ssot/jobs/mcp-tools/2026-12-08-nesttools-ha-actuation-door-verdicts.yml.
+
+
+  DECISION RECORDED 2026-12-08: voice-lane HA actuation = accepted-risk-with-reason (acl_decision resolver + confirm
+  gates are the declared boundary); devin mcp.ha_michael = restricted-allowlist (see sibling card); devin mcp.ha_home/mcp.ha_mn_ha_dev
+  = accepted-risk-with-reason.
+
+
+  WHY THE DOOR WAS DEFERRED (not rejected): a board-api /ha proxy today can only enforce transport+shape — per-entity/per-speaker
+  policy lives in acl_decision() and cannot cross the wire until the signed actor envelope exists (docs/kb/lane-identity-contract.md,
+  open questions; OPS-1890/1891 consumers). The real prize is TOKEN CUSTODY: today ada-voice backends and devin
+  mcp_config.json hold HA long-lived tokens / token-in-URL endpoints, so any lane compromise = full HA control regardless
+  of in-lane gates. A door holding tokens forces all mutations through one audited, policy-capable point.
+
+
+  DESIGN QUESTIONS TO ANSWER:
+
+  1. Read path: proxy ALL HA traffic (get_home_state etc. are high-frequency voice reads — latency + idc03 dependency)
+  or writes-only (reads keep direct tokens — custody only partial)?
+
+  2. Gate dependency: build now with asserted-actor (audit log + coarse lane rules, policy still in-lane) or wait
+  for signed actor (real per-entity enforcement)? Recommendation: design now, enforce when signed lands — the door
+  is the only place audit of every actuation can live.
+
+  3. Instances: tony-ha (tony-omen:9584 MCP / HA REST), michael-ha (100.80.105.88), mn-ha-dev (mn01:9585) — per-instance
+  token custody and policy scopes.
+
+  4. guest lane: CHABA_ALLOW + deny-patterns must map to door policy or stay in-lane.
+
+
+  DONE WHEN: a decision-ready design (door shape, token custody plan, actor-envelope dependency, migration order
+  for control_entity/tv_action/speaker.enroll + devin mcp.ha_*) is recorded — implementation is a follow-on once
+  the identity contract lands.'
+ref: SEC-1910
+comms:
+- at: 2026-12-08 21:20
+  from: tony
+  text: card captured via board-api
