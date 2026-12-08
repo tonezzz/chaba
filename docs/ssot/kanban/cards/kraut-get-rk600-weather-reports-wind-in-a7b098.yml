@@ -1,0 +1,22 @@
+id: kraut-get-rk600-weather-reports-wind-in-a7b098
+title: Kraut get_rk600_weather reports wind in m/s — not guaranteed kt
+column: backlog
+updated: 2026-12-08 19:10
+tags:
+- kraut
+- mn-ha
+- weather
+- units
+spec: 'Verified 2026-12-08 on the mn lane: weather_station tool (wind_kt), rika-wx-alert, and weather-bakeoff all
+  report wind in knots correctly. GAP: get_rk600_weather (tool_runner/ha.py -> home_assistant.rk600_weather) returns
+  raw sensor.rk600* states — since the 2026-11-24 relabel sensor.rk600_wind_speed carries m/s, and no prompt/tool_guide
+  rule forces knots. When the model routes a weather ask here instead of weather_station, Kraut can narrate m/s
+  (or an inconsistent conversion). Fix options: (a) emit wind_kt alongside sensors in rk600_weather() output, (b)
+  tool_guide line telling the model to narrate wind in knots (m/s x 1.94384). Same backend serves the michael-ha
+  PWA so both surfaces share the gap. NOTE: michael-ha HA dashboards intentionally show m/s (Tony relabel decision
+  2026-11-24) — do not change those. Edit point is tony-dell ada-voice checkout; deploy via deploy-ada.sh on idc03.'
+ref: KNB-2100
+comms:
+- at: 2026-12-08 19:10
+  from: tony
+  text: card captured via board-api
