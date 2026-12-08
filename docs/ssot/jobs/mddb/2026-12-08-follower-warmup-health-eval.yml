@@ -1,0 +1,85 @@
+id: mddb-follower-warmup-health-eval-20261208
+title: mddb follower warmup invisible to health — evaluation & recommendation (card mddb-follower-warmup-invisible-health-00-b265fa / MEM-1920)
+date: 2026-12-08
+domain: mddb
+status: recommendation-posted
+summary: >
+  Evaluated mddb-fork @ main (c87c340b) and tag v2.19.14 — the build con01's
+  follower runs (localhost/mddb:2.19.14-mem1904, fork upgrade/2.19.14 rebased
+  onto upstream v2.19.14). Most of the card's ask already shipped upstream;
+  one real gap remains: post-ready vector-index rebuild leaves /health at
+  200 "healthy", and nothing reflects follower snapshot/catch-up state.
+
+findings:
+  already_upstream_2_19_14:
+    - "/health and /v1/health answer 503 {status:warming_up, phase,
+       elapsedSeconds, progress:{bytesDone,bytesTotal,percent,etaSeconds}}
+       from the first listen moment — early health server started before the
+       DB opens (services/mddbd/startup_phases.go startEarlyHealth, main.go
+       ~L407; upstream #329, in v2.19.14). Connection-refused during startup
+       should not occur on this build; the observed 000 was most likely the
+       quadlet stop/image-load window or a probe before the tailnet-IP bind —
+       worth confirming which surface the monitor hit."
+    - "Vector index load is async post-Ready (go s.loadVectorIndex(),
+       main.go initSubsystems). /health carries
+       vectorIndex:{ready:false, progress:{collectionsDone/Total,
+       vectorsDone/Total, percent, etaSeconds, current, readyCollections}}
+       while it runs (#346); vector search on an unloaded collection answers
+       503 + Retry-After; /v1/vector-stats exposes the same as indexProgress.
+       Per-collection readiness: smallest-first load, flat/hnsw/bq answer as
+       soon as a collection's vectors are in (GO-047)."
+    - "ANN checkpoints (SRCH-023) persist hnsw/ivf/pq/opq/sq/sq4 to
+       <db>.ann/ — verified in-tree (vector_persist.go, persist_*.go)."
+  gaps:
+    - "con01 runs MDDB_VECTOR_ALGORITHMS=flat,quantized. Neither flat nor
+       QuantizedVectorIndex implements vec.Persistable ('flat and binary
+       indexes have nothing to keep' — persist_checkpoint.go), so this
+       allowlist gets ZERO checkpoint coverage: every boot rebuilds every
+       collection's index from stored vectors. 'No checkpoint on first boot'
+       is actually 'no checkpoint ever' for this env — the 45-60min rebuild
+       recurs on every restart, not just the first."
+    - "During that rebuild /health still returns HTTP 200 status:healthy —
+       vectorIndex.progress is informational only. A readiness probe keyed on
+       status cannot distinguish warming from ready; consumers must parse the
+       nested field. There is no /ready endpoint."
+    - "Follower-specific: during the ~13G snapshot receive + installSnapshot
+       (the actual 45-60min pole on 2026-12-06 stage-4 rollout), /health
+       reports healthy while serving the stale/empty DB. /v1/replication/
+       status exists (needSnapshot, lag) but nothing folds it into health."
+
+recommendation:
+  upstream_patch: >
+    Small, API-compatible: add GET /ready and /v1/ready (registered beside
+    /health in routes.go) returning 503 {status:warming_up, phase,
+    vectorIndex:{ready:false,progress}} until s.Ready AND the vector load is
+    done (s.vectorLoad.Load()==nil || progress()==nil), and for followers
+    until the replication client is not snapshotting/needs no snapshot.
+    Keep /health as pure liveness — do NOT fold vectorIndex.ready into its
+    status; upstream deliberately separates the two (#346 comment, k8s
+    liveness/readiness convention). ~40 lines + tests; fits upstream's
+    existing startupClock/healthHandler shape.
+  alternative_no_code: >
+    Monitoring-side: treat vectorIndex.progress!=null (or ready:false) as
+    warming, not dead; for followers also poll /v1/replication/status and
+    treat needSnapshot/snapshot-in-progress as warming. Zero upstream change
+    but every consumer re-implements the parse.
+  root_cause_note: >
+    The durable fix for con01 specifically is checkpoint coverage: add a
+    Persistable algo (e.g. hnsw) to MDDB_VECTOR_ALGORITHMS so .ann checkpoints
+    are written, or raise MDDB_VECTOR_INDEX_PERSIST coverage — tracked
+    separately as the MEM-2025 checkpoint-coverage gap carded from
+    verify-mddb-2-19-14-vector-index-disk-ch-b90655. Upstream could also
+    consider making 'quantized' Persistable or documenting that
+    flat/quantized-pinned banks pay a full rebuild every boot.
+  upstream_issue: >
+    tradik/mddb has 0 open issues and no readiness-probe discussion found;
+    recommendation is to file upstream issue "readiness probe for vector-index
+    warmup and follower snapshot apply" OR land the fork patch first and
+    upstream it — fork patch carded as the follow-up (see card comms).
+
+verify: >
+  Code refs are against mddb-fork main c87c340b / tag v2.19.14 (both contain
+  startup_phases.go + vector_load.go + vector_persist.go). Re-check against
+  the deployed image tag before patching: podman run --rm
+  localhost/mddb:2.19.14-mem1904 mddbd --version, then grep the binary's
+  /ready absence via curl -sf http://<follower>:11123/ready (expect 404).
