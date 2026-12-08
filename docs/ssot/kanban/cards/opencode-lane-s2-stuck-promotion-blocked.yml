@@ -1,0 +1,25 @@
+id: opencode-lane-s2-stuck-promotion-blocked
+title: OpenCode lane stuck at S2 — S3 envelopes auto-denied, promotion review broken
+column: backlog
+updated: 2026-12-08 19:33
+priority: high
+tags:
+- dispatch
+- opencode-lane
+- idc02
+spec: 'Found 2026-12-08: three free_lane cards (OPS-1925, MEM-1900, OPS-2054) all failed identically on idc02 —
+  staged profile admission returned admit:false [wrong_stage:job=S3 lane=S2, weak_verifier, quota_exceeded:S2 did
+  5/5]. Root cause chain: (1) idc02 opencode-lane stage.json current_stage=S2 with quota 5/5 exhausted — the pilot
+  completed; (2) queue-time classifier keeps staging lane_envelope.stage=S3 for read-only/report cards, which an
+  S2 lane must deny by design; (3) lane_gate.py review emits hold with independent review invalid: FileNotFoundError
+  — likely idc02''s stale/dirty checkout missing the incident_review file the qualification block references. Tasks:
+  (a) repair idc02''s chaba checkout (175+ commits behind, dirty focus-inbox deletions — needs safe reset path);
+  (b) fix resolve_independent_reviews FileNotFoundError so review can evaluate; (c) run review — if S2 promote_gate
+  is met (5 jobs, 100% verified, independent_devin), surface promote decision to Tony (risk-tier escalation is his
+  call); (d) meanwhile consider having the classifier stage envelopes at current_stage instead of S3 so denied-class
+  cards route to devin instead of burning attempts. Done: lane promoted or documented hold + classifier fixed.'
+ref: OPS-2102
+comms:
+- at: 2026-12-08 19:33
+  from: tony
+  text: card captured via board-api
