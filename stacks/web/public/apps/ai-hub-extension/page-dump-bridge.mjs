@@ -128,6 +128,14 @@ createServer((req, res) => {
         const found = cmds.find((c) => c && c.id === id) || null;
         d.commands = cmds.filter((c) => c && c.id !== id);
         writeJson(CMD_FILE, d);
+        // eval_js/click/fill results ride the ack as `data` — cap the stored
+        // copy so large page dumps can't bloat command-results.json.
+        let data = ack.data !== undefined ? ack.data : null;
+        try {
+          if (data !== null && JSON.stringify(data).length > 65536) {
+            data = { __truncated: true, preview: JSON.stringify(data).slice(0, 60000) };
+          }
+        } catch {}
         const now = new Date().toISOString();
         const result = {
           id,
@@ -138,6 +146,8 @@ createServer((req, res) => {
           receivedAt: ack.receivedAt || null,
           url: ack.url || found?.url || null,
           error: ack.error || null,
+          data,
+          tab_id: ack.tab_id !== undefined ? ack.tab_id : null,
           ackedAt: now,
         };
         commandState.set(id, { ...(commandState.get(id) || {}), ackedAt: now, result });

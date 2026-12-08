@@ -1,0 +1,88 @@
+title: AI Hub command channel — hands (eval_js / click / fill / navigate)
+subtitle: Card aihub-command-channel-hands — extend the page-dump bridge queue beyond navigate_capture so hosts without a CDP Chrome can drive a real signed-in browser (Colab revive motivation, 2026-12-06)
+card: aihub-command-channel-hands
+date: 2026-12-08
+host: tony-dell
+status: code-done-awaiting-deploy-and-toggle
+refs:
+  - OPS-2026
+  - docs/kb/colab-t4-connect-lane.md (CDP/playlive lane covers tony-macbook; this is the fleet-wide fallback)
+
+summary: >
+  The AI Hub extension's 60s command queue previously only understood
+  navigate_capture (open URL -> dump page text). It now understands four
+  more actions, all gated by the same allow_hosts config + manifest
+  host_permissions pair, all acked with outcome (unknown actions are acked
+  as errors so they cannot wedge the queue):
+
+  - navigate — open/goto a tab only. Fields: url (required), new_tab,
+    tab_id (navigate that specific tab), active. Returns final url + tab_id.
+  - eval_js — run arbitrary JS, result comes back as `data` in the ack
+    (command-results.json via /status). Fields: url or tab_id, code
+    (required), world ("MAIN" forces the MAIN lane), settle_ms, reload.
+    In-scope helpers (direct eval scope): deepQuery(sel),
+    deepQueryAll(sel), findByText(text) — all pierce open shadow roots,
+    which covers the playwright evaluate() patterns used on Colab.
+    Code is evaluated for its completion value; a returned function is
+    invoked; a returned promise's settlement is awaited; DOM nodes come
+    back as {__dom_node,__text}; results are JSON-capped (~200KB strings
+    truncated, bridge stores max 64KB).
+  - click — selector OR text. Text matching picks the shortest visible
+    element containing the text (clickable elements win ties); shadow DOM
+    is pierced. Returns {tag,text} of the clicked element.
+  - fill — selector OR text + value (required). Text matches editable
+    elements by label/placeholder/name/id/title/associated <label>;
+    falls back to visible-text match on the element itself. Handles
+    input/textarea/select/contenteditable with the native-setter +
+    input/change event trick (React-safe). Returns post-fill value.
+
+  Shared targeting: url -> allow_hosts gate -> find tab by host+pathname
+  or create one (settle_ms default 1000, cap 15000) -> live tab URL
+  re-checked against allow_hosts before injection -> wait for complete
+  if still loading. tab_id bypasses URL matching but the tab's live URL
+  is still gated.
+
+world_lanes: >
+  ISOLATED world CSP forbids eval() entirely and MAIN world eval follows
+  the page CSP, so eval_js does NOT use chrome.scripting in ISOLATED.
+  Primary lane: chrome.userScripts.execute (Chrome 135+) in USER_SCRIPT
+  world — exempt from page CSP, awaits promise results — after
+  configureWorld({csp: "script-src 'unsafe-eval' 'wasm-unsafe-eval'"}).
+  The injected script is aiHubPageCommand itself (single implementation
+  across lanes). Fallback: world:"MAIN" via scripting.executeScript —
+  works only where page CSP permits unsafe-eval. click/fill need no eval
+  and stay on ISOLATED (works without the userScripts toggle).
+  USER_SCRIPT world does not share page JS globals — world:"MAIN" on the
+  command reaches them (page-CSP permitting).
+
+permissions: >
+  manifest.json gained "userScripts" and colab.research.google.com
+  host_permission (already covered by *.google.com, added explicit for
+  clarity); version bumped 0.4.4 -> 0.4.5. page-dump-bridge.config.json
+  allow_hosts gained colab.research.google.com. Deploy = ansible-playbook
+  playbooks/aihub-bridge.yml --limit tony-dell (bridge restart for the
+  .mjs change; config is hot-read anyway) + repo-sync the extension +
+  chrome://extensions Update on each profile.
+
+toggle_requirement: >
+  chrome.userScripts is undefined until the per-profile toggle is on:
+  Chrome <138 needs Developer mode (already on — required to load the
+  unpacked extension); Chrome >=138 needs "Allow User Scripts" on the
+  extension's details page (chrome://extensions/?id=<ext-id>) — a
+  one-time manual flip per profile. Until then eval_js falls back to
+  MAIN world and fails on CSP-strict pages; click/fill/navigate are
+  unaffected.
+
+verification: >
+  node --check clean on background.js + page-dump-bridge.mjs; bridge
+  smoke-tested live on a scratch HOME (queue -> ack -> /status roundtrip,
+  data/tab_id passthrough, 64KB data cap truncates). aiHubPageCommand
+  exercised in real headless Chrome via playwright-core: 19/19 checks —
+  eval arithmetic/title/helpers, shadow-DOM piercing (deepQuery,
+  findByText, click, fill), function-value calls, DOM-node marker,
+  error propagation, and the userScripts wrapped-injection string
+  producing valid JS returning {ok:true,data:42}.
+
+followups:
+  - Flip "Allow User Scripts" on each host profile running AI Hub (Chrome >=138) for the CSP-exempt eval lane.
+  - Live-fire a Colab revive sequence (navigate -> click Connect -> eval run-cells) once deployed.
