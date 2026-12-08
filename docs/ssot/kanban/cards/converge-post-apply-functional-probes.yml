@@ -1,7 +1,7 @@
 id: converge-post-apply-functional-probes
 title: 'converge playbooks: post-apply functional probes (verify-by-surface for ansible)'
 column: doing
-updated: 2026-12-08 20:27
+updated: 2026-12-08 20:33
 brief: '2026-12-07 evidence: postgre-DNS quadlet bug — live quadlet file MATCHED canonical so drift detection saw
   nothing, but OPS-1935 codification had silently dropped the DNS alias the old hand-unit carried -> yomi-api ENOTFOUND
   ~1 day unnoticed (caught by timer-alert, not converge). File-diff drift cannot catch semantic migration loss.
@@ -58,6 +58,13 @@ comms:
     user units (e.g. sidecar-collector.service) have n; ansible/playbooks/jevos-service.yml was claimed by the live
     unit header but abse; systemd drop-ins override quadlet Environment= — check `systemctl --user show -p; [ansible-mcp-scripts-converge]
     primer injected 8 lesson(s): ['
+- at: 2026-12-08 20:33
+  from: devin
+  text: 'design settled: shared include ansible/playbooks/tasks/post-apply-probes.yml (JSON spec via env, one python
+    round-trip, house style of search-index-probe.yml). Probe types: quadlet (parse deployed .container for ContainerName
+    + --add-host aliases, podman exec getent + optional health_url), service (is-active), timer (next-elapse + last-trigger
+    Result), http (curl, optional container exec). Wiring: container-quadlet-converge (auto probes per deployed
+    quadlet + yomi-api health), caddy-converge (ad'
 action:
   type: dispatch
   status: running

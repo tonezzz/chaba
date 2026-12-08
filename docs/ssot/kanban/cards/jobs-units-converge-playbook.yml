@@ -1,7 +1,7 @@
 id: jobs-units-converge-playbook
 title: 'ansible jobs-units-converge: fleet-wide rendered-unit install (kill per-host manual installs)'
-column: backlog
-updated: 2026-12-08 20:28
+column: doing
+updated: 2026-12-08 20:33
 brief: '2026-12-07: job-unit installs are still per-host manual — this week alone findings-sync (--gc-days 90),
   data-census, systemd-governance drop-ins were scp/systemctl''d by hand on 5 hosts. render-jobs.py already renders
   units deterministically from ssot.jobs.yml; systemd-governance.yml proves the converge pattern (plan JSON -> copy
@@ -48,10 +48,17 @@ comms:
 - at: 2026-12-08 20:28
   from: chaba
   text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-08 20:33
+  from: tony-dell
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
-claim: {}
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-08 20:33
