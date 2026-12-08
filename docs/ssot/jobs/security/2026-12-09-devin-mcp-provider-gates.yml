@@ -1,0 +1,140 @@
+job: nesttools-devin-mcp-provider-gates
+title: devin-lane MCP provider verdicts — all 24 provider rows carry a dated verdict (SEC-1915)
+date: 2026-12-09
+domain: security
+card: nesttools-devin-mcp-provider-gates
+summary: >-
+  SEC-1901 follow-up (docs/reports/nesttools-write-door-audit-2026-12-06.md,
+  provider table). Verified every mutating-or-unverified devin MCP
+  provider against the live tools/list surface (tony-macbook dispatch
+  session, 2026-12-09) plus repo source (mcp-servers/*,
+  ansible/files/mcp-scripts/, scripts/mcp_debug/). All 24 kind:provider
+  rows in docs/ssot/infrastructure/ssot.tools.yml now carry a dated
+  verdict in notes:. Five mutating surfaces need tightening — filed as
+  SEC-2125 (nesttools-devin-mcp-tighten-allowlists); the rest are
+  accepted-risk-with-reason or already door/card-tracked.
+findings:
+  - >-
+    mcp.postgres — lane-only, NOT read-only. Allowlist keeps pg_query
+    (arbitrary parameterized SQL; write capability bounded only by DB
+    role grants — unverified, pg_connect refused from tony-macbook).
+    The registry's "filtered read toolset" label was wrong.
+  - >-
+    mcp.debug — lane-only, RCE-grade. mcp_raw prefix-checks only argv[0]
+    then executes the full string via bash -c/ssh; allowed_prefixes
+    include python3/sed/awk/xargs/nohup/git → arbitrary remote exec as
+    tony on 5 hosts. Also mutating: mcp_put_file, mcp_eget,
+    mcp_remediate, mcp_system, mcp_ssot_append, mcp_vet add=true,
+    mcp_clipboard_set. mcp-debug-readonly already exists as the safe
+    surface — dispatch sessions should get that instead.
+  - >-
+    mcp.yomi — lane-only. Allowlist exposes send_message (immediate E2EE
+    LINE sends — real-world side effect), login/login_complete
+    (device-link flow), collect_messages. No devin workflow needs sends
+    (board_notify uses the yomi HTTP API).
+  - >-
+    mcp.health — lane-only, mutating (audit understated it as read).
+    Live: restart_service, acknowledge/resolve_alert, set_auto_recovery,
+    reload_config, sync_to_mddb.
+  - >-
+    mcp.icloud — lane-only. mcp-icloud@2.1.3 cloud mode on mn01 mutates
+    contacts/calendars/mail/reminders under Tony's Apple ID.
+  - >-
+    mcp.playlive — lane-only. Deployed allowlist (14 tools) exposes
+    eval/click/fill/navigate + session lifecycle; upstream mutators
+    self_heal/reload_hosts/upload/stash verified FILTERED OUT.
+    playlive_eval + chrome-live reuse_context can act inside logged-in
+    browser profiles → accepted-risk-with-reason, tighten option noted.
+  - >-
+    mcp.mddb — lane-only. Live surface far wider than doc CRUD:
+    collection/schema/automation/backup/webhook/secret/scenario/skill
+    mutations, delete_where, delete_collection. Door decision stays
+    with nesttools-door-mddb-writes.
+  - >-
+    mcp.notebooklm — lane-only, mutating (Google NotebookLM
+    source/note/notebook CRUD via mn01 container; external package,
+    per-tool enumeration not captured) → accepted-risk-with-reason.
+  - >-
+    mcp.gpu — accepted-risk-with-reason: hold_llama/resume_llama
+    (reversible GPU-layer toggle) + generate_image (PNG to caller-chosen
+    output_path).
+  - >-
+    mcp.github / mcp.colab / mcp.colab_upstream / mcp.llama —
+    writes/remote-exec/inference by design → accepted-risk.
+  - >-
+    HA trio + google_home_lan — 2026-12-08 door verdicts stand; live
+    surfaces re-verified (ha_home: policy-gated ha_call_*_tool trio +
+    ha_manage_backup; michael-*: full flat surface, ha_mcp
+    policy.enabled=false).
+  - >-
+    Read-only verified live: alphavantage, docs-trade, weaviate,
+    kornia, context7; google_home disabled.
+  - >-
+    Drift: tony-macbook live github surface showed
+    issue_write_ui/pr_write_ui/pr_edit_ui/get_me_ui beyond repo
+    allowlist.github.json — per-host deployed allowlist copies need
+    reconciliation (folded into SEC-2125).
+changes:
+  - >-
+    docs/ssot/infrastructure/ssot.tools.yml — dated provider verdicts
+    added to all 24 kind:provider rows' notes (mutating rows carry the
+    full verdict; read-only rows carry verified-read notes; HA trio and
+    google_home_lan got live-surface re-verification appended to their
+    existing 2026-12-08 door verdicts).
+  - >-
+    docs/reports/nesttools-write-door-audit-2026-12-06.md — dated
+    post-audit addendum appended correcting the provider table
+    (postgres not-read-only, mcp.health mutating, mcp.debug RCE-grade,
+    playlive allowlist scope, mddb surface width, github allowlist
+    drift).
+  - >-
+    docs/ssot/ssot.devin.tools.yml — stale "filtering never deployed"
+    note corrected (mcp-allowlist.py + allowlist.*.json ARE deployed);
+    per-server mcp: entries updated with allowlist counts and SEC refs.
+  - >-
+    Card nesttools-devin-mcp-tighten-allowlists filed via board-api
+    (SEC-2125) with per-provider tighten actions and done-condition.
+status_per_provider:
+  - "mcp.postgres: lane-only — tighten (SEC-2125)"
+  - "mcp.debug: lane-only — tighten: dispatch -> mcp-debug-readonly (SEC-2125)"
+  - "mcp.yomi: lane-only — tighten: drop send_message/login* (SEC-2125)"
+  - "mcp.health: lane-only — tighten or ops accepted-risk (SEC-2125)"
+  - "mcp.icloud: lane-only — tighten: read subset (SEC-2125)"
+  - "mcp.playlive: lane-only — accepted-risk-with-reason; eval tighten option (SEC-2125)"
+  - "mcp.mddb: lane-only — door decision on nesttools-door-mddb-writes"
+  - "mcp.ha_michael: restricted-allowlist — impl on nesttools-restrict-devin-mcp-ha-michael-484d06"
+  - "mcp.ha_home / mcp.ha_mn_ha_dev / mcp.google_home_lan: accepted-risk-with-reason (SEC-1910 verdicts stand)"
+  - "mcp.notebooklm / mcp.gpu: accepted-risk-with-reason"
+  - "mcp.github / mcp.colab / mcp.colab_upstream / mcp.llama: accepted-risk (by design)"
+  - "mcp.ada_control: door-enforced via constituents (ada-ocb row)"
+  - "mcp.alphavantage / mcp.docs_trade / mcp.context7 / mcp.kornia / mcp.weaviate / mcp.google_home: read-only or disabled (verified)"
+followups:
+  - >-
+    SEC-2125 (nesttools-devin-mcp-tighten-allowlists) owns the five
+    tighten actions; systemic gap remains — no per-session-type MCP
+    profile exists, so dispatch sessions share the operator config.
+verify: >-
+  python3 -c "import yaml; d=yaml.safe_load(open('docs/ssot/infrastructure/ssot.tools.yml')); rows=[t for t in d['tools'] if t.get('kind')=='provider']; print([t['name'] for t in rows if 'verdict' not in str(t.get('notes','')).lower()])"
+  → []. Live surfaces enumerated via mcp_list_tools on the dispatch
+  session (postgres, yomi, mcp-debug, mcp-debug-readonly, mddb,
+  mcp-gpu, mcp-llama, mcp-colab, colab, github, mcp-weaviate, mcp-health,
+  home-assistant, michael-ha, michael-dev); playlive/icloud/notebooklm/
+  google-home-lan verified from repo source + allowlist JSONs.
+lessons:
+  - >-
+    Provider-plane audits must enumerate the LIVE tools/list, not just
+    the audit-time table — mcp.health was scored read-only but exposes
+    restart_service/set_auto_recovery/sync_to_mddb.
+  - >-
+    mcp-allowlist.py filters tools/list AND rejects tools/call for
+    non-matching names, but it is lane-local config — a dispatch session
+    can bypass via MCP_ALLOWLIST_OFF=1 or a repointed mcp_config; the
+    postgres "read toolset" still contained arbitrary-SQL pg_query.
+  - >-
+    scripts/mcp_debug mcp_raw checks only shlex.split(cmd)[0] against
+    allowed_prefixes then runs bash -c/ssh on the full string — any
+    interpreter prefix (python3/sed/xargs) makes it arbitrary remote
+    exec; prefix allowlists are not a security boundary.
+  - >-
+    Deployed allowlist copies drift per host — tony-macbook's github
+    surface exposed *_ui write tools absent from repo allowlist.github.json.

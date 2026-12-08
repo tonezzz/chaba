@@ -2047,8 +2047,16 @@ tools:
   surfaces:
     devin: github
   source: ~/.config/devin/mcp_config.json
-  notes: github-mcp-server (docker via run-github-mcp.sh; single-instance); filtered toolset (search_issues, create_issue, add_issue_comment,
-    create_pull_request, list_pull_requests, add_comment_to_pending_review, list_commons, get_file_contents)
+  notes: >-
+    github-mcp-server (docker via run-github-mcp.sh; single-instance) behind
+    mcp-allowlist.py + ansible/files/mcp-scripts/allowlist.github.json (~22
+    tools). Provider verdict 2026-12-09 (nesttools-devin-mcp-provider-gates,
+    SEC-1915): accepted-risk-with-reason — allowlisted writes (issues, PRs,
+    comments, file create, merge_pull_request, actions_run_trigger) are the
+    operator lane's purpose; effects are attributable on github.com and
+    reversible. Drift note: live tools/list on tony-macbook 2026-12-09 also
+    showed issue_write_ui/pr_write_ui/pr_edit_ui/get_me_ui beyond the repo
+    allowlist — reconcile per-host deployed allowlist copies.
 - name: mcp.gpu
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2060,7 +2068,14 @@ tools:
   surfaces:
     devin: mcp-gpu
   source: ~/.config/devin/mcp_config.json
-  notes: chaba mcp-servers/mcp-gpu/server.py
+  notes: >-
+    chaba mcp-servers/mcp-gpu/server.py. Provider verdict 2026-12-09
+    (nesttools-devin-mcp-provider-gates, SEC-1915): accepted-risk-with-reason
+    — verified live surface is gpu_status (read), hold_llama/resume_llama
+    (reversible llama-server GPU-layer toggle on tony-omen) and
+    generate_image (imagen2 job submit; writes PNG to caller-chosen
+    output_path on the gpu host — local file write). Single-purpose GPU
+    lane; no door exists or is warranted.
 - name: mcp.llama
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2072,7 +2087,12 @@ tools:
   surfaces:
     devin: mcp-llama
   source: ~/.config/devin/mcp_config.json
-  notes: chaba mcp-servers/mcp-llama/server.py
+  notes: >-
+    chaba mcp-servers/mcp-llama/server.py. Provider verdict 2026-12-09
+    (nesttools-devin-mcp-provider-gates, SEC-1915): accepted-risk —
+    verified live surface is inference-only (chat, complete, tokenize,
+    models, status); GPU compute spend is the tool's purpose, no state
+    write.
 - name: mcp.postgres
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2084,7 +2104,16 @@ tools:
   surfaces:
     devin: postgres
   source: ~/.config/devin/mcp_config.json
-  notes: postgres-mcp via run-postgres-mcp.sh; filtered read toolset
+  notes: >-
+    postgres-mcp (@itunified.io/mcp-postgres) via run-postgres-mcp.sh +
+    mcp-allowlist.py/allowlist.postgres.json (28→6 tools). Provider verdict
+    2026-12-09 (nesttools-devin-mcp-provider-gates, SEC-1915): lane-only —
+    NOT read-only. The kept tool pg_query executes arbitrary parameterized
+    SQL (INSERT/UPDATE/DELETE/DDL bounded only by the DB role's grants;
+    grants unverified — pg_connect refused from tony-macbook 2026-12-09).
+    The old "filtered read toolset" label was wrong. Tighten: dedicated
+    read-only PG role or drop pg_query — tracked on
+    nesttools-devin-mcp-tighten-allowlists.
 - name: mcp.yomi
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2096,7 +2125,16 @@ tools:
   surfaces:
     devin: yomi
   source: ~/.config/devin/mcp_config.json
-  notes: ~/.config/devin/mcp-scripts/mcp-yomi.sh; capture-all default; exclusion via exclude_chats
+  notes: >-
+    ~/.config/devin/mcp-scripts/mcp-yomi.sh behind mcp-allowlist.py
+    (allowlist.yomi.json, 41→10). Provider verdict 2026-12-09
+    (nesttools-devin-mcp-provider-gates, SEC-1915): lane-only — verified
+    live surface includes send_message (immediate E2EE LINE sends to any
+    chat — real-world side effect), login/login_complete (secondary-device
+    link flow) and collect_messages (local index write). No devin workflow
+    needs sends — board_notify uses the yomi HTTP API, not this MCP.
+    Tighten: drop send_message/login/login_complete from the allowlist —
+    tracked on nesttools-devin-mcp-tighten-allowlists.
 - name: mcp.playlive
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2108,7 +2146,18 @@ tools:
   surfaces:
     devin: playlive
   source: ~/.config/devin/mcp_config.json
-  notes: playlive-hosts-loader.py
+  notes: >-
+    playlive-hosts-loader.py + mcp-allowlist.py (allowlist.playlive.json,
+    14 tools). Provider verdict 2026-12-09 (nesttools-devin-mcp-provider-gates,
+    SEC-1915): lane-only — deployed surface is session lifecycle +
+    navigate/click/fill/select/eval/state/screenshot; upstream mutators
+    playlive_self_heal (daemon restart), reload_hosts, upload/stash/drop
+    verified FILTERED OUT by the allowlist (mcp-servers/mcp-playlive/
+    playlive-server.py). playlive_eval is arbitrary JS inside the session
+    and chrome-live reuse_context can attach to a logged-in Chrome
+    profile — accepted-risk-with-reason for the operator lane; tighten
+    option (drop eval for unattended sessions) noted on
+    nesttools-devin-mcp-tighten-allowlists.
 - name: mcp.debug
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2120,7 +2169,20 @@ tools:
   surfaces:
     devin: mcp-debug
   source: ~/.config/devin/mcp_config.json
-  notes: mcp-debug.sh -> tony-dell
+  notes: >-
+    mcp-debug.sh -> tony-dell (scripts/mcp-debug-server.py +
+    scripts/mcp_debug/). Provider verdict 2026-12-09
+    (nesttools-devin-mcp-provider-gates, SEC-1915): lane-only — NOT
+    diagnostic-only. mcp_raw prefix-checks only argv[0] then runs the full
+    command via bash -c/ssh; ssot.mcp-debug.raw-commands.yml
+    allowed_prefixes include python3/sed/awk/xargs/nohup/git → arbitrary
+    remote exec as tony on tony_omen/tony_dell/macbook/con01/idc03.
+    Also mutating: mcp_put_file, mcp_eget, mcp_remediate (systemd
+    restart), mcp_system, mcp_ssot_append, mcp_vet add=true,
+    mcp_clipboard_set, mcp_report save. The safe surface already exists:
+    mcp-debug-readonly (read/SSOT/file-read tools only). Tighten:
+    unattended dispatch sessions should get mcp-debug-readonly, not
+    mcp-debug — tracked on nesttools-devin-mcp-tighten-allowlists.
 - name: mcp.alphavantage
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2132,7 +2194,11 @@ tools:
   surfaces:
     devin: alphavantage
   source: ~/.config/devin/mcp_config.json
-  notes: remote http mcp; api key lives in mcp_config.json — never copy into SSOT
+  notes: >-
+    remote http mcp; api key lives in mcp_config.json — never copy into
+    SSOT. Provider verdict 2026-12-09 (nesttools-devin-mcp-provider-gates,
+    SEC-1915): read-only verified live — every tool carries
+    readOnlyHint:true (market data only).
 - name: mcp.docs_trade
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2144,7 +2210,10 @@ tools:
   surfaces:
     devin: docs-trade
   source: ~/.config/devin/mcp_config.json
-  notes: npx @devista/docs-mcp over trade/docs
+  notes: >-
+    npx @devista/docs-mcp over trade/docs. Provider verdict 2026-12-09
+    (nesttools-devin-mcp-provider-gates, SEC-1915): read-only verified
+    live — search_docs/get_page/list_sections only.
 - name: mcp.context7
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2156,7 +2225,11 @@ tools:
   surfaces:
     devin: context7
   source: ~/.config/devin/mcp_config.json
-  notes: remote streamable-http https://mcp.context7.com/mcp; no secret for basic use; also on idc02 opencode as local-only tooling
+  notes: >-
+    remote streamable-http https://mcp.context7.com/mcp; no secret for basic
+    use; also on idc02 opencode as local-only tooling. Provider verdict
+    2026-12-09 (nesttools-devin-mcp-provider-gates, SEC-1915): read-only —
+    upstream docs-lookup MCP, no mutation surface.
 - name: mcp.kornia
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2168,8 +2241,13 @@ tools:
   surfaces:
     devin: mcp-kornia
   source: ~/.config/devin/mcp_config.json
-  notes: allowlisted read-only tools (inspect_image_set, match_views, propose_foreground_masks, score_capture_manifest,
-    compare_gs_runs); never trains/deletes/uploads (OPS-1055)
+  notes: >-
+    allowlisted read-only tools (inspect_image_set, match_views,
+    propose_foreground_masks, score_capture_manifest, compare_gs_runs);
+    never trains/deletes/uploads (OPS-1055). Provider verdict 2026-12-09
+    (nesttools-devin-mcp-provider-gates, SEC-1915): read-only —
+    ansible/files/mcp-scripts/allowlist.mcp-kornia.json re-verified
+    against the repo copy.
 - name: mcp.weaviate
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2181,7 +2259,10 @@ tools:
   surfaces:
     devin: mcp-weaviate
   source: ~/.config/devin/mcp_config.json
-  notes: chaba mcp-servers/mcp-weaviate/server.py
+  notes: >-
+    chaba mcp-servers/mcp-weaviate/server.py. Provider verdict 2026-12-09
+    (nesttools-devin-mcp-provider-gates, SEC-1915): read-only verified
+    live — search_kb and search_kb_status only.
 - name: mcp.mddb
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2193,7 +2274,15 @@ tools:
   surfaces:
     devin: mddb
   source: ~/.config/devin/mcp_config.json
-  notes: remote http mcp; X-API-Key in mcp_config.json — never copy into SSOT
+  notes: >-
+    remote http mcp; X-API-Key in mcp_config.json — never copy into SSOT.
+    Provider verdict 2026-12-09 (nesttools-devin-mcp-provider-gates,
+    SEC-1915): lane-only — verified live surface is far wider than doc
+    add/update/delete: add/delete_document(s)(_batch), delete_collection,
+    delete_where, create/delete_automation, create_backup, corpus_remove,
+    chat_mcp_secret_put/delete, chat_scenario/skill put/delete,
+    feature_set, bulk_ingest_submit, fts_reindex, webhooks. All writes
+    lane-only; door decision tracked by nesttools-door-mddb-writes.
 - name: mcp.health
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2205,7 +2294,15 @@ tools:
   surfaces:
     devin: mcp-health
   source: ~/.config/devin/mcp_config.json
-  notes: mcp-health-ssh.sh -> tony-dell
+  notes: >-
+    mcp-health-ssh.sh -> tony-dell. Provider verdict 2026-12-09
+    (nesttools-devin-mcp-provider-gates, SEC-1915): lane-only — MUTATING;
+    the audit table's "health checks read" understated it. Verified live
+    surface includes restart_service (container/systemd/http restart),
+    acknowledge_alert/resolve_alert, set_auto_recovery, reload_config,
+    sync_to_mddb — "requires user confirmation" is lane-side only.
+    Tighten: drop restart/recovery/config tools or accept as ops-tool
+    accepted-risk — tracked on nesttools-devin-mcp-tighten-allowlists.
 - name: mcp.ha_home
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2227,7 +2324,11 @@ tools:
     already sits in mcp_config.json so an MCP allowlist is a speed-bump
     not a boundary, and HA has no per-token entity ACL (per-lane token
     option rejected). Tony's own HA — mutation path revisits under
-    nesttools-ha-write-proxy-door-board-api-619318.
+    nesttools-ha-write-proxy-door-board-api-619318. Live surface
+    re-verified 2026-12-09 (SEC-1915): exposes the policy-gated proxy
+    trio ha_call_read/write/delete_tool (server-side policy.enabled=true,
+    2 rules) plus ha_config_set_automation and ha_manage_backup —
+    verdict stands.
 - name: mcp.ha_mn_ha_dev
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2247,7 +2348,12 @@ tools:
     dev HA instance, lowest blast radius; same operator-lane reasoning
     as mcp.ha_home (token readable on host; no per-token HA ACL). Dev
     work should target this instance rather than michael-ha prod (see
-    mcp.ha_michael restricted-allowlist verdict).
+    mcp.ha_michael restricted-allowlist verdict). Live surface
+    re-verified 2026-12-09 (SEC-1915) via the michael-dev key: full flat
+    ha-mcp surface (ha_call_service, ha_manage_app proxy mode,
+    ha_config_*, ha_eval_template, ha_manage_backup) with ha_mcp
+    policy.enabled=false — accepted-risk-with-reason stands for this dev
+    instance.
 - name: mcp.ha_michael
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2268,6 +2374,9 @@ tools:
     no per-tool policy and ha_call_service gives full service control;
     restrict to read tools until a checked mutation path exists —
     implementation on nesttools-restrict-devin-mcp-ha-michael-484d06.
+    Live surface re-verified 2026-12-09 (SEC-1915): same full flat
+    ha-mcp surface as michael-dev with ha_mcp policy.enabled=false —
+    third-party household prod; restricted-allowlist verdict stands.
 - name: mcp.notebooklm
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2279,7 +2388,15 @@ tools:
   surfaces:
     devin: notebooklm
   source: ~/.config/devin/mcp_config.json
-  notes: mcp-notebooklm-ssh.sh
+  notes: >-
+    mcp-notebooklm-ssh.sh -> podman exec notebooklm-mcp on mn01
+    (stacks/mn01/notebooklm-mcp). Provider verdict 2026-12-09
+    (nesttools-devin-mcp-provider-gates, SEC-1915): lane-only — mutating;
+    notebooklm-mcp manages Tony's Google NotebookLM notebooks (source /
+    note / notebook CRUD — external package, per-tool enumeration not
+    captured this session). User-scoped content ops, no infra blast
+    radius: accepted-risk-with-reason; tighten option = mcp-allowlist
+    read subset if unattended sessions never need notebook writes.
 - name: mcp.google_home
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2292,7 +2409,10 @@ tools:
     devin: google-home
   source: ~/.config/devin/mcp_config.json
   status: disabled
-  notes: remote http mcp + oauth; DISABLED in mcp_config.json
+  notes: >-
+    remote http mcp + oauth; DISABLED in mcp_config.json. Provider verdict
+    2026-12-09 (nesttools-devin-mcp-provider-gates, SEC-1915): n/a while
+    disabled — re-audit before re-enabling.
 - name: mcp.google_home_lan
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2313,6 +2433,11 @@ tools:
     2026-12-08 (nesttools-door-ha-actuation, SEC-1910):
     accepted-risk-with-reason — reversible actuation on Tony's own Cast
     devices, same class as nesttools-door-display-vcast (SEC-1912).
+    Tool list re-verified 2026-12-09 against
+    mcp-servers/google-home-mcp/server.py: discover_devices,
+    device_info, cast_status, cast_play_media, cast_media_control,
+    cast_volume, cast_quit_app, eureka_info — cast/media verbs only, no
+    device power/plug control.
 - name: mcp.icloud
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2324,7 +2449,16 @@ tools:
   surfaces:
     devin: icloud
   source: ~/.config/devin/mcp_config.json
-  notes: mcp-icloud-ssh.sh
+  notes: >-
+    mcp-icloud-ssh.sh -> podman exec icloud-mcp on mn01
+    (stacks/mn01/icloud-mcp: mcp-icloud@2.1.3, MrGo2 cloud mode,
+    Apple-ID app-password). Provider verdict 2026-12-09
+    (nesttools-devin-mcp-provider-gates, SEC-1915): lane-only — mutating;
+    AppleScript/cloud bridge mutates contacts/calendars/mail/reminders
+    under Tony's Apple ID — real-world PII mutation. Tighten recommended:
+    allowlist a read subset (list/search events, contacts, calendars) for
+    the shared devin config — tracked on
+    nesttools-devin-mcp-tighten-allowlists.
 - name: mcp.colab_upstream
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2336,10 +2470,13 @@ tools:
   surfaces:
     devin: colab-mcp+colab
   source: ~/.config/devin/mcp_config.json
-  notes: uvx git+ googlecolab/colab-mcp via ansible/files/mcp-scripts/run-colab-mcp.sh
+  notes: >-
+    uvx git+ googlecolab/colab-mcp via ansible/files/mcp-scripts/run-colab-mcp.sh
     (server key colab-mcp on omen, colab on tony-macbook — same upstream,
     key alias recorded 2026-12-06); wrapper deployed by
-    deploy-mcp-scripts.yml 2026-12-06
+    deploy-mcp-scripts.yml 2026-12-06. Provider verdict 2026-12-09
+    (nesttools-devin-mcp-provider-gates, SEC-1915): accepted-risk —
+    remote code execution is the tool's purpose; operator compute lane.
 - name: mcp.colab
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2351,9 +2488,16 @@ tools:
   surfaces:
     devin: mcp-colab
   source: ~/.config/devin/mcp_config.json
-  notes: chaba mcp-servers/mcp-colab/server.py (server key mcp-colab); distinct from colab_upstream — collision resolved 2026-12-06
-    (config keys are mcp-colab vs colab-mcp/colab, disambiguated under OPS-0808;
-    macbook's bare `colab` key is the uvx upstream = colab_upstream, NOT this row)
+  notes: >-
+    chaba mcp-servers/mcp-colab/server.py (server key mcp-colab); distinct
+    from colab_upstream — collision resolved 2026-12-06 (config keys are
+    mcp-colab vs colab-mcp/colab, disambiguated under OPS-0808; macbook's
+    bare `colab` key is the uvx upstream = colab_upstream, NOT this row).
+    Provider verdict 2026-12-09 (nesttools-devin-mcp-provider-gates,
+    SEC-1915): accepted-risk — verified live surface: colab_queue_start
+    (requires confirm=true), colab_pack_submit (writes pack dir to Drive
+    ada-nest/packs), colab_pack_result/status, session/model probes —
+    compute-lane mutations by design.
 - name: mcp.ada_control
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2373,8 +2517,15 @@ tools:
     - .opencode/ada_mcp.py
     enabled: true
     timeout_ms: 120000
-  notes: ada-voice opencode/ada_mcp.py (FastMCP ada-control); the ada-ocb bridge itself; 30 tools inventoried above
-    (incl. ada_envelope_draft/ada_envelope_stage — rows backfilled 2026-12-06);
-    phase-2 thin adapter landed 2026-12-06 (nesttools-phase2-thin-adapter) — board views proxied via board-api
-    /board/* (scripts/board/board_views.py), mddb reads via mddb routes, writes via board-api doors; staged drop-in
-    at chaba integrations/ada-voice/opencode/ada_mcp.py pending ada-voice merge
+  notes: >-
+    ada-voice opencode/ada_mcp.py (FastMCP ada-control); the ada-ocb bridge
+    itself; 30 tools inventoried above (incl. ada_envelope_draft/ada_envelope_stage
+    — rows backfilled 2026-12-06); phase-2 thin adapter landed 2026-12-06
+    (nesttools-phase2-thin-adapter) — board views proxied via board-api
+    /board/* (scripts/board/board_views.py), mddb reads via mddb routes,
+    writes via board-api doors; staged drop-in
+    at chaba integrations/ada-voice/opencode/ada_mcp.py pending ada-voice merge.
+    Provider verdict 2026-12-09 (nesttools-devin-mcp-provider-gates,
+    SEC-1915): door-enforced via constituents — mutating tools terminate
+    at board-api doors per the 2026-12-06 audit; not a devin-lane row
+    (agents: ada-ocb).

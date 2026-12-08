@@ -364,3 +364,66 @@ named:
 Registry `backend:`/`notes:` for `dev.dispatch` in
 `docs/ssot/infrastructure/ssot.tools.yml` were corrected to match;
 trail doc `docs/ssot/jobs/board/2026-12-08-nesttools-devin-dispatch-door.yml`.
+
+## Post-audit addendum — devin provider verdicts (2026-12-09, card
+`nesttools-devin-mcp-provider-gates` / SEC-1915)
+
+Every `kind: provider` row in `ssot.tools.yml` now carries a dated
+verdict in `notes:`. Mutating-capable rows were verified against the
+live `tools/list` surface (tony-macbook dispatch session) plus repo
+source (`mcp-servers/*`, `ansible/files/mcp-scripts/`,
+`scripts/mcp_debug/`). Corrections to the provider table above:
+
+- **mcp.postgres — NOT read-only.** The allowlist keeps `pg_query`
+  ("Execute a parameterized SQL query") — arbitrary SQL bounded only by
+  DB-role grants (grants unverified; pg_connect refused from
+  tony-macbook). "filtered read toolset" was wrong → tighten carded
+  (SEC-2125).
+- **mcp.health — mutating, audit understated it.** Live surface includes
+  `restart_service`, `acknowledge_alert`/`resolve_alert`,
+  `set_auto_recovery`, `reload_config`, `sync_to_mddb` → tighten carded
+  (SEC-2125).
+- **mcp.debug — RCE-grade, not "diagnostic exec surface".** `mcp_raw`
+  prefix-checks only argv[0] then runs the full string via `bash -c` /
+  ssh; `allowed_prefixes` include `python3`, `sed`, `awk`, `xargs`,
+  `nohup`, `git` → arbitrary remote exec as `tony` on
+  tony_omen/tony_dell/macbook/con01/idc03. Also `mcp_put_file`,
+  `mcp_eget`, `mcp_remediate` (systemd restart), `mcp_system`,
+  `mcp_ssot_append`, `mcp_vet add=true`. The safe surface already exists
+  as the separate `mcp-debug-readonly` server → tighten carded (SEC-2125).
+- **mcp.yomi** — allowlist exposes `send_message` (immediate E2EE LINE
+  sends), `login`/`login_complete` (device-link flow),
+  `collect_messages` → tighten carded (SEC-2125).
+- **mcp.playlive** — deployed allowlist (14 tools) exposes
+  navigate/click/fill/select/**eval**/state/screenshot + session
+  lifecycle; upstream mutators `self_heal` (daemon restart),
+  `reload_hosts`, upload/stash/drop verified FILTERED OUT. `eval` +
+  `chrome-live reuse_context` can act inside logged-in browser profiles
+  → accepted-risk-with-reason, tighten option noted (SEC-2125).
+- **mcp.mddb** — live surface far wider than doc CRUD: document
+  collection/schema/automation/backup/webhook/secret/scenario/skill
+  mutations, `delete_where`, `delete_collection` → lane-only, door
+  decision stays with `nesttools-door-mddb-writes`.
+- **mcp.icloud** — mcp-icloud@2.1.3 cloud mode on mn01; mutates
+  contacts/calendars/mail/reminders under Tony's Apple ID → tighten
+  recommended (SEC-2125).
+- **mcp.notebooklm** — notebooklm-mcp on mn01 mutates Google
+  NotebookLM notebooks (external pkg; per-tool enumeration not
+  captured) → accepted-risk-with-reason.
+- **mcp.gpu** — `hold_llama`/`resume_llama` (reversible GPU-layer
+  toggle) + `generate_image` (writes PNG to caller-chosen output_path)
+  → accepted-risk-with-reason.
+- **mcp.github / mcp.colab / mcp.colab_upstream / mcp.llama** —
+  writes/remote-exec/inference by design → accepted-risk.
+- **HA trio + google_home_lan** — 2026-12-08 door verdicts stand;
+  live surfaces re-verified 2026-12-09 (ha_home exposes policy-gated
+  `ha_call_*_tool` trio + `ha_manage_backup`; michael-* expose the full
+  flat ha-mcp surface with `ha_mcp policy.enabled=false`).
+- **Read-only verified live:** alphavantage, docs-trade, weaviate,
+  kornia (allowlist re-verified), context7; google_home disabled.
+- Drift noted: tony-macbook's live github surface showed
+  `issue_write_ui`/`pr_write_ui`/`pr_edit_ui`/`get_me_ui` beyond the repo
+  `allowlist.github.json` — per-host deployed allowlist copies need
+  reconciliation (folded into SEC-2125).
+
+Trail doc: `docs/ssot/jobs/security/2026-12-09-devin-mcp-provider-gates.yml`.
