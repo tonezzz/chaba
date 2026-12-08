@@ -1,7 +1,7 @@
 id: aihub-command-channel-hands
 title: 'ai-hub command channel: add hands (eval_js/click/fill) actions'
 column: doing
-updated: 2026-12-08 21:13
+updated: 2026-12-08 21:22
 brief: Surfaced during colab-t4 lane build. CDP/playlive path works today on macbook; this is the fleet-wide real-browser
   answer.
 priority: medium
@@ -58,6 +58,13 @@ comms:
   from: devin
   text: picked up — extending command channel with eval_js/click/fill/navigate in background.js + ack passthrough
     in page-dump-bridge.mjs
+- at: 2026-12-08 21:22
+  from: devin
+  text: 'done — commit 484b5b1 on dispatch branch (not pushed). background.js: new actions navigate/eval_js/click/fill
+    + tab_id/settle_ms/reload targeting, allow_hosts gate kept (live tab URL re-checked), unknown actions acked
+    as errors. eval_js runs via chrome.userScripts.execute USER_SCRIPT world (CSP-exempt, Chrome 135+) with MAIN-world
+    fallback — ISOLATED CSP forbids eval outright. Bridge ack persists data/tab_id (64KB cap). manifest v0.4.5 +userScripts
+    perm +colab host perm; colab added to codified '
 action:
   type: dispatch
   status: running
