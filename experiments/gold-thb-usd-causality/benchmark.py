@@ -542,7 +542,46 @@ def macro_position_signals(df):
     dir_[r > 0.01] = 1.0
     dir_[r < -0.01] = -1.0
     out["walcl_13w"] = pos_returns(df, dir_)
+
+    # composite: z-score of each driver's 20d move (rolling 252d,
+    # point-in-time), summed — both tailwind => |z_sum|>1 position.
+    # Gold-bullish = -(z_real10y + z_dxy): yields down + USD down.
+    zr = df["real10y"].diff(20)
+    zd = df["dxy"].pct_change(20)
+    z_r = (zr - zr.rolling(252, min_periods=126).mean()) / \
+        zr.rolling(252, min_periods=126).std()
+    z_d = (zd - zd.rolling(252, min_periods=126).mean()) / \
+        zd.rolling(252, min_periods=126).std()
+    z_sum = z_r + z_d
+    dir_ = pd.Series(0.0, index=idx)
+    dir_[z_sum < -1.0] = 1.0    # drivers jointly tailwind gold
+    dir_[z_sum > 1.0] = -1.0   # jointly headwind
+    out["macro_composite"] = pos_returns(df, dir_)
     return out
+
+
+def macro_agreement_events(df):
+    """Event study: do real10y and DXY agree or disagree, and does
+    gold's fwd-20d return differ by state? Signs of the 20d changes;
+    'both_tailwind' = yields falling AND dollar falling."""
+    zr = df["real10y"].diff(20)
+    zd = df["dxy"].pct_change(20)
+    fwd20 = df["gold"].pct_change(20).shift(-20)
+    rows = []
+    for i in range(len(df)):
+        a, b = zr.iloc[i], zd.iloc[i]
+        f = fwd20.iloc[i]
+        if np.isnan(a) or np.isnan(b) or np.isnan(f):
+            continue
+        if a < 0 and b < 0:
+            lab = "both_tailwind"
+        elif a > 0 and b > 0:
+            lab = "both_headwind"
+        else:
+            lab = "mixed"
+        rows.append({"date": str(df.index[i].date()),
+                     "label": lab, "fwd": f})
+    return score_events(rows)
 
 
 # ------------------------------------------------------------------
@@ -604,6 +643,9 @@ def main():
         for name, net in macro_position_signals(mdf).items():
             position_signals[name] = score_equity(
                 mdf.index, net.values, bh=bh_m)
+        if "dxy" in mdf:
+            event_signals["macro_agreement_fwd20"] = \
+                macro_agreement_events(mdf)
 
     out["trade_signals"] = trade_signals
     out["position_signals"] = position_signals
@@ -654,16 +696,17 @@ def main():
                   f"{str(m.get('pre-2021')):>7} {str(m.get('2021+')):>7} "
                   f"{str(m.get('bh_pct')):>7}")
 
-    print("\n== bias labels -> fwd20 (event study, gross) ==")
-    ev = event_signals["bias_labels_fwd20"]
-    u = ev["_unconditional"]
-    print(f"{'(all days)':<18} {u['n']:>5} {'':>6} {'':>13} "
-          f"{u['avg_pct']:>7} {'':>7} {'':>6} {'':>5} {'':>7} {'':>7}")
-    for lab, m in ev["labels"].items():
-        ci = f"{m['win_ci95'][0]}-{m['win_ci95'][1]}"
-        print(f"{lab:<18} {m['n']:>5} {m['win']:>6} {ci:>13} "
-              f"{m['avg_pct']:>7} {'':>7} {'':>6} {'':>5} {'':>7} "
-              f"{'':>7}  vs base {m['vs_base_avg']:+.2f}")
+    for ename, ev in event_signals.items():
+        print(f"\n== {ename} (event study, gross) ==")
+        u = ev["_unconditional"]
+        print(f"{'(all days)':<18} {u['n']:>5} {'':>6} {'':>13} "
+              f"{u['avg_pct']:>7} {'':>7} {'':>6} {'':>5} {'':>7} "
+              f"{'':>7}")
+        for lab, m in ev["labels"].items():
+            ci = f"{m['win_ci95'][0]}-{m['win_ci95'][1]}"
+            print(f"{lab:<18} {m['n']:>5} {m['win']:>6} {ci:>13} "
+                  f"{m['avg_pct']:>7} {'':>7} {'':>6} {'':>5} {'':>7} "
+                  f"{'':>7}  vs base {m['vs_base_avg']:+.2f}")
 
     print("\n== diagnostics (gross, non-directional) ==")
     for k, v in diagnostics.items():
