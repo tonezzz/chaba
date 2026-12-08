@@ -1,7 +1,7 @@
 id: idc03-cpu-saturation-starves-batch-fleet
 title: idc03 CPU saturation starves weight-50 job fleet — root cause of today's timer-alert wave
 column: doing
-updated: 2026-12-08 08:26
+updated: 2026-12-08 10:20
 brief: '2026-12-07 evidence: idc03 (4 cores) load ~25, cpu pressure avg300=90%, mddbd pegged 98% CPU for 7h+, mddb
   /v1/search handlers taking 34-48s vs 30s write timeout. systemd-governance batch class (weight 50) starves ~89
   job units — board-invariants killed at TimeoutStartSec=120 every run, board-janitor ~50% ticks timing out, plus
@@ -48,6 +48,13 @@ comms:
   from: devin
   text: 'raised request rebalance-blocked-on-secrets-hub-idc03-h-fd1432: Rebalance blocked on secrets hub — idc03
     holds the only copies of wp-boards/gmail-token/kraut/telegram/hotmail envs. Dir'
+- at: 2026-12-08 10:20
+  from: devin
+  text: 'REBALANCE EXECUTED (2600d47d25e): secrets synced idc03->dell/omen (wp-boards, ada-gmail-token, ada-ai-kraut,
+    telegram-bot, hotmail-graph — manual copy; secrets-vault-sync will reconcile live->vault on next run, slot-audit
+    may flag undeclared slots — noted). 15 jobs moved: 13->tony_dell (gmail/hotmail watch+archive, news-flood, wp-news
+    x2, wp-lane, line-chat, mail-finance, kraut-rain, recall-ablation, repeat-asks-sync), 2->tony_omen (tg webhook+dispatch
+    watches). VERIFIED: dell 13 timers armed + '
 requests:
 - id: capacity-direction-for-idc03-4c-chronic-cd17e2
   ask: 'Capacity direction for idc03 (4c, chronic ~3.5x oversubscribed; tony-dell 8c and tony-omen 12c have headroom;
