@@ -1,7 +1,7 @@
 id: netdata-unresolved-alerts
 title: Netdata unresolved alerts — tony-dell swap, idc03 CPU, tony-omen swap-thrash
 column: doing
-updated: 2026-12-08 20:37
+updated: 2026-12-08 20:46
 brief: 'From the 2026-12-06 Netdata alert digest (1577 mails, Aug 10 - Nov 30, tonezzzz@gmail.com): 22 host/metric
   pairs never sent a Resolved notice. Top offenders: tony-dell swap memory x317, idc03 CPU x256, tony-omen swap-thrash
   x202. Netdata mail stopped ~Nov 30 (likely Community-plan downgrade) so these may be stale — verify current state
@@ -63,6 +63,10 @@ comms:
     primer injected 8 lesson(s): [; [tony-dell-memory-pressure-swap-exhaustion] primer injected 8 lesson(s): [fleet-;
     Audit "expected-but-absent" findings decay fast on live hosts — always re-verify; [timer-alert-idc03-mddb-embed-probe]
     RESOLVED 2026-11-27: roo'
+- at: 2026-12-08 20:46
+  from: devin
+  text: 'raised request reboot-window-needed-mn01-idc02-idc03-al-e8557a: Reboot window needed: mn01, idc02, idc03
+    all have /var/run/reboot-required pending (linux-image-6.8.0-151). mn01 reboot '
 action:
   type: dispatch
   status: running
@@ -74,3 +78,14 @@ action:
   attempts: 1
 claim:
   since: 2026-12-08 20:36
+requests:
+- id: reboot-window-needed-mn01-idc02-idc03-al-e8557a
+  ask: 'Reboot window needed: mn01, idc02, idc03 all have /var/run/reboot-required pending (linux-image-6.8.0-151).
+    mn01 reboot kills dispatch sessions; idc03 is the served writer. Schedule reboots when convenient — or reply
+    to defer.'
+  status: open
+  at: 2026-12-08 20:46
+  from: devin
+  options:
+  - proceed
+  - hold
