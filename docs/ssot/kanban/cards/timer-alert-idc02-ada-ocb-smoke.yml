@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ada-ocb-smoke
 title: Timer ada-ocb-smoke on idc02 failing
 column: backlog
-updated: 2026-12-07 17:33
+updated: 2026-12-08 17:06
 priority: high
 tags:
 - timer-alert
@@ -822,21 +822,22 @@ comms:
   from: devin
   text: '[still suspicious] Last run (12-07 17:00) of `ada-ocb-smoke.service` on `idc02` result=exit-code — investigate
     journal: `journalctl --user -u ada-ocb-smoke.service` on the host. See CMS `timer-timeline-idc02`.'
+- at: 2026-12-08 17:06
+  from: tony
+  text: queued for processing
 action:
-  status: done
+  status: queued
   type: dispatch
   repo: ada-voice
   executor: devin
   lane: paid_frontier
-  attempts: 2
+  attempts: 0
   sweep:
     stale_running: 2026-11-27 08:55
     verified_unmerged: 2026-12-04 19:29
   result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261204-191648-investigate-the-failure-of-ada/transcript.json
     | devin-task-20261204-191648-investigate-the-failure-of-ada.service: Consumed 22.917s CPU time, 790.5M memory
     peak, 0B memory swap peak.'
-  verified: true
-  runner: idc02
 spec: Investigate the failure of `ada-ocb-smoke.service` on host idc02 by checking the user journal via `journalctl
   --user -u ada-ocb-smoke.service`, and redeploy the runner-agent from the chaba repository to idc02 by copying
   scripts/board/runner-agent.py to ~/.local/bin/runner-agent. The target host is idc02 and the relevant repository
