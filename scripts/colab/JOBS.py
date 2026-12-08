@@ -261,6 +261,7 @@ JOBS = [
     {"name": "t4-session-warmup", "scope": "env",
      "artifacts": ["queue/warmup/{boot_id}.json"],
      "timeout_s": 330,
+     "gpu_gb": 1,           # quota hint only — not a fit check
      "run": _WARMUP_RUN},
 
     # ---- 2. restore HF hub cache from Drive (big CPU-bound extract) -------
@@ -329,6 +330,7 @@ JOBS = [
      "artifacts": ["queue/assessments/devnest-heldout-{boot_id}.json",
                    "queue/assessments/devnest-heldout-{boot_id}.md"],
      "timeout_s": 1200,
+     "gpu_gb": 4,           # quota hint only — TFLOPs/H2D battery on GPU
      "run": _HELDOUT_RUN},
 
     # ---- 6. repack hub cache for the next runtime (verify-before-mark) --

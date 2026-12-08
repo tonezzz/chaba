@@ -19,6 +19,9 @@
 # Env overrides (sandbox tests / non-Drive stores):
 #   NEST_ROOT           ada-nest root   (default /content/drive/MyDrive/ada-nest)
 #   NEST_RUNTIME_TTL_S  peer freshness window (default 300)
+#   NEST_RUNTIME_GC_S        stale-record delete age (default 86400 = 24h)
+#   NEST_RUNTIME_GC_INTERVAL_S  min seconds between GC sweeps per process
+#                            (default 3600 — register() runs every 15-60s)
 import json
 import os
 import subprocess
@@ -116,8 +119,98 @@ def _record_path(root=None):
     return queue_dir(root) / 'runtime-sessions' / f'{boot_id()}.json'
 
 
+def gc_max_age_s():
+    return float(os.environ.get('NEST_RUNTIME_GC_S', '86400'))
+
+
+def gc_interval_s():
+    return float(os.environ.get('NEST_RUNTIME_GC_INTERVAL_S', '3600'))
+
+
+def _record_age_s(d, path):
+    """Age of a registry record: ts/last_seen when parseable, else file
+    mtime (corrupt records still get swept once they are old enough)."""
+    try:
+        return time.time() - float(d.get('ts') or d.get('last_seen') or 0)
+    except (TypeError, ValueError):
+        try:
+            return time.time() - path.stat().st_mtime
+        except OSError:
+            return 0.0
+
+
+def gc_stale(max_age_s=None, root=None):
+    """Delete runtime-sessions records older than max_age_s (default
+    NEST_RUNTIME_GC_S or 24h). Stale records are dead-VM clutter — the
+    TTL window (300s) already excludes them from peer/launch decisions,
+    so removal loses nothing. Never touches THIS boot's record, fresh
+    records, or non-.json files. Returns the removed boot_ids."""
+    max_age_s = gc_max_age_s() if max_age_s is None else max_age_s
+    rdir = queue_dir(root) / 'runtime-sessions'
+    removed = []
+    if not rdir.is_dir():
+        return removed
+    me = boot_id()
+    for f in sorted(rdir.glob('*.json')):
+        try:
+            d = json.loads(f.read_text())
+        except Exception:
+            d = {}
+        bid = str(d.get('boot_id') or f.stem)
+        if bid == me:
+            continue
+        if _record_age_s(d, f) > max_age_s:
+            try:
+                f.unlink()
+                removed.append(bid)
+            except OSError:
+                pass
+    return removed
+
+
+_last_gc = [0.0]
+
+
+def _maybe_gc(root=None):
+    """Throttled GC hook for register(): at most once per
+    NEST_RUNTIME_GC_INTERVAL_S per process. Best-effort — a GC failure
+    must never break registration."""
+    now = time.time()
+    if now - _last_gc[0] < gc_interval_s():
+        return
+    _last_gc[0] = now
+    try:
+        removed = gc_stale(root=root)
+        if removed:
+            print(f'runtime_registry: gc removed {len(removed)} stale '
+                  f'record(s): {", ".join(b[:8] for b in removed)}')
+    except Exception:
+        pass
+
+
+def packs_dir(root=None):
+    return Path(root) / 'packs' if root else nest_root() / 'packs'
+
+
+def pack_progress(root=None, pack=None):
+    """packs/<pack>/progress.json — the checkpoint/resume progress file a
+    pack's run code may write (atomic tmp+os.replace). Returns the parsed
+    dict or None. Loose contract: {unit, phase, done, total, ts} — readers
+    must tolerate missing/extra keys."""
+    if not pack:
+        return None
+    try:
+        d = json.loads(
+            (packs_dir(root) / str(pack) / 'progress.json').read_text())
+        return d if isinstance(d, dict) else None
+    except Exception:
+        return None
+
+
 def register(root=None):
-    """Write/refresh queue/runtime-sessions/<boot_id>.json; preserves registered_at."""
+    """Write/refresh queue/runtime-sessions/<boot_id>.json; preserves registered_at.
+    Also runs the throttled stale-record GC — any live runtime sweeps
+    dead-VM records so colab_session_status stays uncluttered."""
     qd = queue_dir(root)
     rdir = qd / 'runtime-sessions'
     rdir.mkdir(parents=True, exist_ok=True)
@@ -128,6 +221,7 @@ def register(root=None):
     except Exception:
         pass
     _record_path(root).write_text(json.dumps(rec) + '\n')
+    _maybe_gc(root)
     return rec
 
 
