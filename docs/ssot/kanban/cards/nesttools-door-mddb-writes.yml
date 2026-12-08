@@ -1,7 +1,7 @@
 id: nesttools-door-mddb-writes
 title: 'NestTools: mddb bank writes bypass doors — memory.remember/forget, devin ledger, docs, telemetry, mcp.mddb'
-column: backlog
-updated: 2026-12-09 05:15
+column: doing
+updated: 2026-12-09 05:21
 brief: 'SEC-1901 audit: every mddb write from agent lanes goes direct to the mddb API with the backend''s key —
   per-bank allowed_tools ACLs and confirm gates are in-lane only. Decide a /memory door vs per-bank accepted-risk.'
 priority: medium
@@ -98,9 +98,12 @@ comms:
 - at: 2026-12-09 05:15
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-09 05:21
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -140,4 +143,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-09 05:21
