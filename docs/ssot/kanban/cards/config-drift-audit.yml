@@ -1,7 +1,7 @@
 id: config-drift-audit
 title: Ansible config drift — codified host config diverged
-column: done
-updated: 2026-12-08 21:08
+column: review
+updated: 2026-12-09 06:51
 brief: Automated drift sweep (scripts/ops/config-drift-audit.py) ran the codified host-config playbooks in report
   mode and found divergence. Each comment names the playbook/host and the drift detail. Converge with the playbook's
   *_apply run; the card auto-closes when green.
@@ -104,5 +104,21 @@ comms:
 - at: 2026-12-08 21:08
   from: tony
   text: closed by tony
+- at: 2026-12-09 06:51
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-09 06:51
+  from: chaba
+  text: '[config-drift-audit] drift reappeared — card reopened. con01-base.yml@con01 (0 junk file(s), staticroute
+    cron.d missing/drifted); fleet-health.yml@tony-macbook (failed-units: apport-autoreport.service); fleet-health.yml@tony-omen
+    (failed-units: yomi-process.service); fleet-health.yml@mn01 (failed-units: audit-rules.service, dailyaidecheck.service);
+    fleet-health.yml@idc02 (failed-units: dailyaidecheck.service); fleet-health.yml@con01 (failed-units: sys'
+- at: 2026-12-09 06:51
+  from: chaba
+  text: "[config-drift-audit 2026-12-09 06:48] drift signature changed:\n- con01-base.yml @ con01: drift — 0 junk
+    file(s), staticroute cron.d missing/drifted\n  fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/con01-base.yml
+    --limit con01 -e con01_base_apply=true\n- fleet-health.yml @ tony-macbook: drift — failed-units: apport-autoreport.service\n
+    \ fix: no converge playbook — investigate tony-macbook (cd ~/CascadeProjects/chaba && scripts/ansible-run.sh
+    playbooks/fleet-health.yml --limit t"
 action:
   status: done
