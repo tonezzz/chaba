@@ -1,7 +1,7 @@
 id: devin-session-mining
 title: 'Cross-session mining: distill recurring lessons/patterns from session summaries'
 column: doing
-updated: 2026-12-09 03:36
+updated: 2026-12-09 03:42
 brief: Periodic job that batch-reads devin session summaries since last run and extracts recurring themes (repeated
   mistakes, procedures that never got a pointer note, repeated asks) into lessons/cards, deduped by topic slug.
   The per-session finish-and-close sweep only captures what agents remember in the moment; nothing mines the ~1740-file
@@ -148,6 +148,13 @@ comms:
   text: 'picked up: session-mining.py + weekly idc03 job already exist (report-only). Delta per spec = promote path:
     recurring lesson findings -> /lesson upsert, process-miss findings -> audit-miss-* cards via board-api. Implementing
     now.'
+- at: 2026-12-09 03:42
+  from: devin
+  text: 'done (branch dispatch/20261209-033402-source-material-local-share-de, commits 26a8659+b01e8ba). session-mining.py
+    gained --promote: recurring findings (>=2 verified sessions or >=2 batches; caps 3 lessons + 2 cards/run) file
+    /lesson upserts by topic slug (existing topics skipped — curated content never auto-appended) and audit-miss-session-mining-*
+    backlog cards via board-api; source=mining added to LESSON_SOURCES w/ link fallback. Weekly job stays idc03
+    (spec suggested tony_omen — litellm-chaba'
 action:
   type: dispatch
   status: running
