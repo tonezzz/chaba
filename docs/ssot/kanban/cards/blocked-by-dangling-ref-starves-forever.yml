@@ -1,7 +1,7 @@
 id: blocked-by-dangling-ref-starves-forever
 title: blocked_by dangling ref starves dependents silently — blocker_released({}) is False forever
 column: doing
-updated: 2026-12-08 20:25
+updated: 2026-12-08 20:32
 brief: 'Found 2026-12-08: tei-cuda-leg-vram-budget + llm-speculative-decode-bench sat queued ~30h with zero claims.
   Root cause: blocked_by pointed at tei-hf-serving-eval which was later removed from the board entirely (not in
   cards/, not in cards/archive/ — fully deleted by close-out GC). In runner-agent claim_pass, by_id.get(blocker)
@@ -63,6 +63,11 @@ comms:
 - at: 2026-12-08 20:25
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-08 20:32
+  from: devin
+  text: dispatch started — root cause confirmed in runner-agent.claim_pass (by_id.get -> {} -> blocker_released
+    False -> silent continue). kanban-dispatch already treats missing blocker as released; aligning runner-agent
+    + adding rate-limited note + board-invariants audit rule.
 action:
   type: dispatch
   status: running
