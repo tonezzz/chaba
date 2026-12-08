@@ -6930,10 +6930,17 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Superseded-branch audit (content-diff vs master, report-only)
   host: tony_dell
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 06:30:00
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py
+  emit_metrics:
+  - summary.repos
+  - summary.refs
+  - summary.errors
+  - summary.classes
+  emit_metrics_from: '%h/CascadeProjects/chaba/reports/branch-audit/latest.json'
   note: 'Added 2026-12-05 (card superseded-branch-audit-content-diff-vs-552ebf,
     AUD-1806). Closes the dispatch-merged-branch-prune gap: branches whose
     content already landed via a different PR (squash/rebase/cherry-pick)
@@ -6948,10 +6955,17 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Superseded-branch audit (content-diff vs master, report-only)
   host: tony_omen
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 06:30:00
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py
+  emit_metrics:
+  - summary.repos
+  - summary.refs
+  - summary.errors
+  - summary.classes
+  emit_metrics_from: '%h/CascadeProjects/chaba/reports/branch-audit/latest.json'
   note: 'Same job as tony_dell entry — see that note. Repos missing on a
     host are skipped; repos.conf at ~/.local/share/devin-dispatch/repos.conf
     wins over the bundled fallback.'
@@ -6959,46 +6973,81 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   name: Superseded-branch audit (content-diff vs master, report-only)
   host: mn01
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 06:30:00
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py
+  emit_metrics:
+  - summary.repos
+  - summary.refs
+  - summary.errors
+  - summary.classes
+  emit_metrics_from: '%h/CascadeProjects/chaba/reports/branch-audit/latest.json'
   note: 'Same job as tony_dell entry — see that note.'
 - id: superseded-branch-audit
   name: Superseded-branch audit (content-diff vs master, report-only)
   host: idc02
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 06:30:00
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py
+  emit_metrics:
+  - summary.repos
+  - summary.refs
+  - summary.errors
+  - summary.classes
+  emit_metrics_from: '%h/CascadeProjects/chaba/reports/branch-audit/latest.json'
   note: 'Same job as tony_dell entry — see that note.'
 - id: superseded-branch-audit
   name: Superseded-branch audit (content-diff vs master, report-only)
   host: idc03
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 06:30:00
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py
+  emit_metrics:
+  - summary.repos
+  - summary.refs
+  - summary.errors
+  - summary.classes
+  emit_metrics_from: '%h/CascadeProjects/chaba/reports/branch-audit/latest.json'
   note: 'Same job as tony_dell entry — see that note.'
 - id: superseded-branch-audit
   name: Superseded-branch audit (content-diff vs master, report-only)
   host: con01
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 06:30:00
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py
+  emit_metrics:
+  - summary.repos
+  - summary.refs
+  - summary.errors
+  - summary.classes
+  emit_metrics_from: '%h/CascadeProjects/chaba/reports/branch-audit/latest.json'
   note: 'Same job as tony_dell entry — see that note.'
 - id: superseded-branch-audit
   name: Superseded-branch audit (content-diff vs master, report-only)
   host: macbook
   dispatch: systemd
+  emit_run: true
   on_calendar: Sun *-*-* 06:30:00
   persistent: true
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/superseded-branch-audit.py
+  emit_metrics:
+  - summary.repos
+  - summary.refs
+  - summary.errors
+  - summary.classes
+  emit_metrics_from: '%h/CascadeProjects/chaba/reports/branch-audit/latest.json'
   note: 'Same job as tony_dell entry — see that note. macOS-safe: launchd
     probe replaces systemctl for in-use detection.'
 
@@ -7423,6 +7472,194 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     deterministic weekly ablation (memory-recall-ablation) stays the
     cheap signal. Re-run ad-hoc on golden-set changes. Script exits 2
     cleanly when no gateway key is provisioned.'
+- id: tool-events-emit-devin
+  name: NestTools telemetry — emit devin tool_call events to sink
+  host: con01
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/devin/cli/sessions.db'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-devin
+  note: 'Card nesttools-telemetry-schedule-emit-devin-00af50 — standard
+    docs/kb/nesttools-tool-call-telemetry-standard.md (feeds OPS-1925
+    dead-tools). Hourly emit-devin exports sessions.db tool_call_state
+    as canonical tool_call events into ~/var/chaba/reports/
+    tool-calls.jsonl — idempotent on event_id; ts is session
+    last_activity_at (documented floor), latency_ms null (sessions.db
+    stores no per-call clock). condition_path skips hosts without the
+    devin CLI db. con01 pilot verified 2026-12-07 (8614 events);
+    2026-12-08 manual run emitted 983 new in ~8s on the 483MB db —
+    fleet dbs run 0.2-7.3GB so 10m timeout is ample. Same job id on
+    every devin host (parity-scorecard DEVIN_HOSTS): con01, tony_omen,
+    tony_dell, idc02, idc03, mn01, macbook — each writes its own
+    per-host sink.'
+- id: tool-events-emit-devin
+  name: NestTools telemetry — emit devin tool_call events to sink
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/devin/cli/sessions.db'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-devin
+  note: 'Same job as the con01 entry — see that note. devin host
+    tony_omen (sessions.db ~1.1GB).'
+- id: tool-events-emit-devin
+  name: NestTools telemetry — emit devin tool_call events to sink
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/devin/cli/sessions.db'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-devin
+  note: 'Same job as the con01 entry — see that note. devin host
+    tony_dell (sessions.db ~6GB — largest fleet db; still a single
+    sqlite scan per hour).'
+- id: tool-events-emit-devin
+  name: NestTools telemetry — emit devin tool_call events to sink
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/devin/cli/sessions.db'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-devin
+  note: 'Same job as the con01 entry — see that note. devin host
+    idc02 (sessions.db ~1.8GB).'
+- id: tool-events-emit-devin
+  name: NestTools telemetry — emit devin tool_call events to sink
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/devin/cli/sessions.db'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-devin
+  note: 'Same job as the con01 entry — see that note. devin host
+    idc03 (sessions.db ~186MB).'
+- id: tool-events-emit-devin
+  name: NestTools telemetry — emit devin tool_call events to sink
+  host: mn01
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/devin/cli/sessions.db'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-devin
+  note: 'Same job as the con01 entry — see that note. devin host
+    mn01 (sessions.db ~769MB).'
+- id: tool-events-emit-devin
+  name: NestTools telemetry — emit devin tool_call events to sink
+  host: macbook
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/devin/cli/sessions.db'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-devin
+  note: 'Same job as the con01 entry — see that note. devin host
+    tony-macbook (sessions.db ~7.3GB — laptop sleeps often; monotonic
+    every: timer catches up on wake, no Persistent needed).'
+- id: tool-events-emit-ada
+  name: NestTools telemetry — emit ada-voice call-log events to sink
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/ada/call-logs'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-ada --lane ada-voice
+  note: 'Card nesttools-telemetry-schedule-emit-devin-00af50 — emit-ada
+    pairs function_call/function_result lines in
+    ~/.local/share/ada/call-logs/<day>-<session>.jsonl into canonical
+    tool_call events (idempotent on event_id). Call-logs already carry
+    ts+session_id — pairing yields REAL latency_ms (result.ts -
+    call.ts), better than the card''s write-time ask. Calls unpaired
+    >30min emit interrupted; younger defer to next run; ok:false or
+    error-field results -> failed_status. Lane covers all idc03 ada
+    instances (tony/michael/guest share the dir — per-instance split
+    is a documented follow-up, same limitation as the parity census).
+    --days 14 scan window default.'
+- id: tool-events-emit-ada
+  name: NestTools telemetry — emit ada-dev call-log events to sink
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/ada/call-logs'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-ada --lane ada-dev
+  note: 'Same emitter as the idc03 entry (lane ada-dev). tony-omen
+    call-logs dir is shared by ada-dev + ada-kk-dev — per-lane split
+    needs session->lane attribution (same documented gap as the
+    parity-scorecard utilization census).'
+- id: tool-events-emit-ada-ocb
+  name: NestTools telemetry — emit ada-ocb calls.jsonl events to sink
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/ada-control/calls.jsonl'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-ada-ocb
+  note: 'Card nesttools-telemetry-schedule-emit-devin-00af50 — emit-
+    ada-ocb converts the ada-control bridge audit log
+    (~/.local/share/ada-control/calls.jsonl, written by
+    opencode/ada_mcp.py _install_call_audit) into canonical events.
+    Lines are self-contained (ts, tool, elapsed_s, ok|error) — no
+    pairing; latency_ms = elapsed_s*1000; event_id = sha1 of the raw
+    line so replays and rotation dedupe. args/result_preview payloads
+    are never copied into events (secret-scrubbing rule). Hosts = the
+    OCB_LOG_HOSTS probed set + mn01 (has a live calls.jsonl): idc02,
+    tony_dell, idc03, tony_omen, mn01 — condition_path skips hosts
+    where the bridge has never run.'
+- id: tool-events-emit-ada-ocb
+  name: NestTools telemetry — emit ada-ocb calls.jsonl events to sink
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/ada-control/calls.jsonl'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-ada-ocb
+  note: 'Same job as the idc02 entry — see that note.'
+- id: tool-events-emit-ada-ocb
+  name: NestTools telemetry — emit ada-ocb calls.jsonl events to sink
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/ada-control/calls.jsonl'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-ada-ocb
+  note: 'Same job as the idc02 entry — see that note. idc03 is in
+    OCB_LOG_HOSTS but has no calls.jsonl yet — condition_path keeps
+    the unit inert until the bridge first runs there.'
+- id: tool-events-emit-ada-ocb
+  name: NestTools telemetry — emit ada-ocb calls.jsonl events to sink
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/ada-control/calls.jsonl'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-ada-ocb
+  note: 'Same job as the idc02 entry — see that note.'
+- id: tool-events-emit-ada-ocb
+  name: NestTools telemetry — emit ada-ocb calls.jsonl events to sink
+  host: mn01
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/ada-control/calls.jsonl'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-ada-ocb
+  note: 'Same job as the idc02 entry — see that note. mn01 is NOT in
+    parity-scorecard OCB_LOG_HOSTS but has a live calls.jsonl (7
+    lines, 2026-12-06 dispatch-worktree bridge run) — emitting anyway;
+    consider adding mn01 to OCB_LOG_HOSTS in a follow-up.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

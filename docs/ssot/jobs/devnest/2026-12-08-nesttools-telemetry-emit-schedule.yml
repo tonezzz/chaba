@@ -1,0 +1,103 @@
+title: NestTools telemetry emitters — fleet scheduling + ada lanes live
+subtitle: Card nesttools-telemetry-schedule-emit-devin-00af50 — emit-devin
+  hourly on all devin hosts, emit-ada + emit-ada-ocb hourly on lane hosts;
+  agy/opencode still need instrumentation
+icon: activity
+date: 2026-12-08
+card: nesttools-telemetry-schedule-emit-devin-00af50
+ref: DEV-2061 (follow-up to nesttools-telemetry-standard / OPS-2007,
+  feeds OPS-1925 dead-tools)
+
+summary: |
+  The v1 telemetry standard had a manual emit-devin on con01 only.
+  This change declares hourly systemd jobs for every lane that already
+  writes a parseable call log, and adds the two missing emitters to
+  scripts/nesttools/tool-events.py. Premise correction vs the card
+  spec: ada call-logs ALREADY carry ts + session_id on every line, so
+  no ada-voice repo change was needed — pairing function_call /
+  function_result by id yields a REAL latency_ms (result.ts - call.ts),
+  better than the card's "add ts/latency_ms at write time" ask. The
+  ada-voice edit-point constraint (tony-dell checkout, deploy-ada.sh
+  flow) made a chaba-side post-hoc emitter the right layer anyway.
+
+emitters_added:
+  emit-ada: |
+    `tool-events.py emit-ada --lane <lane> --dir <call-logs>` — scans
+    <day>-<session>.jsonl files (mtime within --days 14), pairs
+    function_call/function_result by id positionally, emits canonical
+    events. Real latency_ms from the two timestamps; ok:false or
+    error-field results -> failed_status; calls unpaired > --grace-s
+    (30min) -> interrupted, younger deferred to next run; orphan
+    results emit with latency null. event_id
+    <lane>:<host>:<session>:<call_id> — positional ~i suffix when a
+    session reuses an id (synthetic leak-t/dead-t sessions reuse
+    "ms-1"; verified live on idc03 data). Payloads never copied.
+  emit-ada-ocb: |
+    `tool-events.py emit-ada-ocb --dir <audit-dir>` — converts
+    ~/.local/share/ada-control/calls.jsonl (opencode/ada_mcp.py
+    _install_call_audit) lines into events. Self-contained lines:
+    latency_ms = elapsed_s*1000; error -> unknown, ok:false ->
+    failed_status; session = constant "ocb" (no session id in the
+    audit line); event_id = sha1(raw line)[:16] so replays and
+    calls.jsonl.* rotations dedupe. Startup markers skipped.
+
+jobs_declared:
+  tool-events-emit-devin: "ssot.jobs.yml x7 — con01, tony_omen, tony_dell,
+    idc02, idc03, mn01, macbook (= parity-scorecard DEVIN_HOSTS). every:1h,
+    condition_path on sessions.db (0.19-7.3GB fleet-wide; con01 run ~8s)."
+  tool-events-emit-ada: "x2 — idc03 lane=ada-voice, tony_omen
+    lane=ada-dev. every:1h, condition_path on call-logs dir."
+  tool-events-emit-ada-ocb: "x5 — idc02, tony_dell, idc03, tony_omen,
+    mn01. every:1h, condition_path on calls.jsonl. mn01 added beyond
+    parity OCB_LOG_HOSTS (has a live calls.jsonl from a 2026-12-06
+    dispatch-worktree bridge run)."
+  install_path: |
+    Committed manifests under systemd/generated/<host>/ install
+    fleet-wide via ansible/playbooks/jobs-units-converge.yml — the
+    daily converge-check auto-applies declared rendered units, so no
+    manual install step is needed post-merge (units land after
+    chaba-repo-sync refreshes each exec checkout + the next converge
+    pass). emit_run: true on every job.
+
+verified:
+  - "pytest tests/ops/test_tool_events_emit.py — 10 tests: pairing,
+    latency, ok/error mapping, interrupted grace, orphan results,
+    duplicate-id ~i suffixes, idempotent rerun, payload scrubbing."
+  - "Real-data smoke: 2 real idc03 call-log files -> 12 events
+    (8 ok, 4 failed_status, latencies 0-43s); 200-line idc02
+    calls.jsonl tail -> 161 events; census --days 30 aggregates both
+    lanes cleanly (latency avg/p95 computed)."
+  - "emit-devin live on con01: +983 events (8614->9597), rerun
+    idempotent (+1 in-flight call)."
+  - "render-jobs.py --check clean; jobs-render-drift.py --repo-only
+    1 ok / 0 warn / 0 fail; 28 unit files rendered across 7 host dirs."
+
+known_gaps:
+  - "agy/opencode lanes still have no call log — instrumentation is a
+    separate piece of work (card spec item 4, not in this change)."
+  - "ada lane attribution is per-DIRECTORY not per-instance: idc03
+    call-logs mix tony/michael/guest; tony-omen mixes ada-dev+
+    ada-kk-dev. Same limitation as the parity census — needs
+    session->lane attribution to split."
+  - "emit-ada scans a --days 14 mtime window each run — history older
+    than 14d is emitted only on a manual --days N run (dedupe keeps
+    it safe). First scheduled run backfills ~2 weeks per host."
+  - "devin latency_ms stays null and ts stays session-floor —
+    sessions.db has no per-call clock (documented standard floor)."
+  - "ocb event session is the constant 'ocb' — the bridge audit line
+    carries no session identifier."
+
+lessons:
+  - "ada call-logs already had ts+session_id — the card's 'add ts at
+    write time in ada-voice' premise was stale; a chaba-side post-hoc
+    emitter delivers real latency_ms without touching the ada-voice
+    repo (whose edit point is tony-dell + deploy-ada.sh anyway)."
+  - "Synthetic test sessions (leak-t/dead-t) reuse call id 'ms-1' —
+    pair call/result positionally and suffix event_id ~i or real
+    undercounting hides in plain sight."
+  - "jobs-units-converge.yml (landed same day) auto-installs committed
+    systemd/generated manifests via daily converge-check — declaring
+    in ssot.jobs.yml + regenerating IS the deployment path; no
+    per-host render-jobs --install needed."
+  - "parity-scorecard DEVIN_HOSTS uses 'tony-macbook' while
+    ssot.jobs.yml host key is 'macbook' — ssh name is tony-macbook."

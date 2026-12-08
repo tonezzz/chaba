@@ -10,14 +10,21 @@ Standard: docs/kb/nesttools-tool-call-telemetry-standard.md
 Subcommands:
   emit-devin   export devin-lane tool calls from sessions.db
                tool_call_state into the sink (idempotent on event_id)
+  emit-ada     export ada call-log function_call/function_result pairs
+               (ada-voice on idc03, ada-dev on tony-omen) — pairs yield
+               real latency_ms from the two line timestamps
+  emit-ada-ocb export ada-control calls.jsonl entries (opencode bridge
+               audit log) — self-contained lines, no pairing needed
   census       aggregate the sink into per-lane/tool stats —
                the OPS-1925 dead-tools input
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
+import re
 import socket
 import sqlite3
 import subprocess
@@ -140,6 +147,246 @@ def emit_devin(db_path: Path = DEVIN_DB, sink: Path = DEFAULT_SINK,
     n = append_events(events, sink)
     return {"emitted": n, "skipped_existing": len(have & seen),
             "scanned": len(seen), "sink": str(sink)}
+
+
+# ------------------------------------------------------------------ ada lanes
+
+def _parse_iso(s) -> datetime | None:
+    """ISO-8601 parse tolerating '+0700' (calls.jsonl) and 'Z'."""
+    if not s:
+        return None
+    s = str(s).strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    # python<3.11 fromisoformat rejects a bare +-HHMM offset
+    m = re.match(r"^(.*[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)"
+                 r"([+-]\d{2})(\d{2})$", s)
+    if m:
+        s = f"{m.group(1)}{m.group(2)}:{m.group(3)}"
+    try:
+        return datetime.fromisoformat(s)
+    except ValueError:
+        return None
+
+
+def _norm_ts(s) -> str:
+    """Canonical ISO-8601 ts for the event — normalizes '+0700'/'Z'
+    variants so downstream fromisoformat (py3.10-safe) always parses.
+    Keeps sub-second precision (latency math needs it)."""
+    dt = _parse_iso(s)
+    return dt.isoformat() if dt else iso(None)
+
+
+def _ada_verdict(result) -> tuple[bool, str | None]:
+    """(ok, error_type) from an ada function_result payload.
+
+    The call-log stores the tool's raw result dict (or {"value": ...}
+    for non-dict returns). ok:false — or an error field with no ok —
+    is a tool-reported failure; anything else that produced a result
+    completed.
+    """
+    if not isinstance(result, dict):
+        return True, None
+    if result.get("ok") is False or (
+            result.get("ok") is None
+            and (result.get("error") or result.get("errors"))):
+        return False, "failed_status"
+    return True, None
+
+
+def _latency_ms(call_ev: dict, res_ev: dict | None) -> int | None:
+    """result.ts - call.ts in ms; null when either clock is missing."""
+    if not res_ev:
+        return None
+    c, r = _parse_iso(call_ev.get("ts")), _parse_iso(res_ev.get("ts"))
+    if not c or not r:
+        return None
+    ms = int(round((r - c).total_seconds() * 1000))
+    return ms if ms >= 0 else None
+
+
+def _session_from(p: Path, ev: dict) -> str:
+    session = str(ev.get("session_id") or "")
+    if session:
+        return session
+    # filename is <day>-<session>.jsonl — strip the date prefix
+    return re.sub(r"^\d{4}-\d{2}-\d{2}-", "", p.stem) or p.stem
+
+
+def emit_ada(call_log_dir: Path, lane: str,
+             sink: Path = DEFAULT_SINK, days: float = 14,
+             grace_s: float = 1800) -> dict:
+    """Export ada call-log function_call/function_result pairs.
+
+    Source: <dir>/<day>-<session>.jsonl — every line already carries
+    ts + session_id, so pairing call/result by id yields a real
+    latency_ms (result.ts - call.ts) — better than the card's
+    write-time ask, which assumed ts was missing.
+
+    Calls with no result younger than grace_s are left for the next
+    run; older ones emit as interrupted. Orphan results (their call
+    fell outside the --days window) still emit with latency null.
+    """
+    root = Path(call_log_dir).expanduser()
+    if not root.is_dir():
+        return {"error": f"no call-log dir at {root}", "emitted": 0}
+    cutoff = time.time() - days * 86400
+    have = load_sink_ids(sink)
+    events, seen = [], set()
+    skipped_existing = 0
+    scanned_files = 0
+    now = time.time()
+
+    def _emit(session: str, cid: str, tool: str, ts_ev: dict,
+              ok: bool, err: str | None, lat: int | None) -> None:
+        nonlocal skipped_existing
+        eid = f"{lane}:{HOST}:{session}:{cid}"
+        if eid in have or eid in seen:
+            if eid in have:
+                skipped_existing += 1
+            return
+        seen.add(eid)
+        events.append({
+            "v": SCHEMA_V, "event": "tool_call", "event_id": eid,
+            "lane": lane, "host": HOST, "session": session,
+            "tool": tool, "ts": _norm_ts(ts_ev.get("ts")),
+            "latency_ms": lat, "ok": ok, "error_type": err,
+        })
+
+    # call ids are unique per call in production, but synthetic/test
+    # sessions reuse one id — pair positionally (nth call <-> nth
+    # result) and suffix the event_id ~i so nothing is undercounted.
+    for p in sorted(root.glob("*.jsonl")):
+        try:
+            if p.stat().st_mtime < cutoff:
+                continue
+        except OSError:
+            continue
+        scanned_files += 1
+        calls: dict[str, list] = {}
+        results: dict[str, list] = {}
+        try:
+            fh = p.open(errors="replace")
+        except OSError:
+            continue
+        with fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    ev = json.loads(line)
+                except Exception:
+                    continue
+                kind = ev.get("event")
+                if kind not in ("function_call", "function_result"):
+                    continue
+                cid = str(ev.get("id") or "")
+                if not cid:
+                    cid = "h" + hashlib.sha1(
+                        line.encode()).hexdigest()[:12]
+                slot = calls if kind == "function_call" else results
+                slot.setdefault(cid, []).append(ev)
+        for cid, clist in calls.items():
+            rlist = results.get(cid, [])
+            for i, call in enumerate(clist):
+                ecid = cid if i == 0 else f"{cid}~{i}"
+                session = _session_from(p, call)
+                tool = str(call.get("name") or "?")
+                res = rlist[i] if i < len(rlist) else None
+                if res is not None:
+                    ok, err = _ada_verdict(res.get("result"))
+                    lat = _latency_ms(call, res)
+                else:
+                    cts = _parse_iso(call.get("ts"))
+                    if cts and (now - cts.timestamp()) < grace_s:
+                        continue  # still in flight — next run pairs it
+                    ok, err, lat = False, "interrupted", None
+                _emit(session, ecid, tool, call, ok, err, lat)
+        for cid, rlist in results.items():
+            clist = calls.get(cid, [])
+            for i, res in enumerate(rlist):
+                if i < len(clist):
+                    continue
+                ecid = cid if i == 0 else f"{cid}~{i}"
+                session = _session_from(p, res)
+                ok, err = _ada_verdict(res.get("result"))
+                _emit(session, ecid, str(res.get("name") or "?"),
+                      res, ok, err, None)
+    n = append_events(events, sink)
+    return {"emitted": n, "skipped_existing": skipped_existing,
+            "scanned_files": scanned_files, "sink": str(sink)}
+
+
+def emit_ada_ocb(audit_dir: Path, sink: Path = DEFAULT_SINK) -> dict:
+    """Export ada-control calls.jsonl entries as ada-ocb events.
+
+    Each line is self-contained (ts, tool, elapsed_s, ok|error) — no
+    pairing needed. event_id hashes the raw line so replays dedupe and
+    log rotation can't collide. Payload fields (args, result_preview)
+    are never copied into events — names + status only.
+    """
+    root = Path(audit_dir).expanduser()
+    if root.is_dir():
+        paths = sorted(root.glob("calls.jsonl*"))
+    elif root.name.startswith("calls.jsonl"):
+        paths = [root]
+    else:
+        paths = []
+    if not paths:
+        return {"error": f"no calls.jsonl under {root}", "emitted": 0}
+    have = load_sink_ids(sink)
+    events, seen = [], set()
+    skipped_existing = 0
+    lines_seen = 0
+    for path in paths:
+        try:
+            fh = path.open(errors="replace")
+        except OSError:
+            continue
+        with fh:
+            for line in fh:
+                raw = line.strip()
+                if not raw:
+                    continue
+                lines_seen += 1
+                try:
+                    entry = json.loads(raw)
+                except Exception:
+                    continue
+                tool = entry.get("tool")
+                if not tool:
+                    continue  # startup markers etc.
+                eid = (f"ada-ocb:{HOST}:ocb:"
+                       f"{hashlib.sha1(raw.encode()).hexdigest()[:16]}")
+                if eid in have or eid in seen:
+                    if eid in have:
+                        skipped_existing += 1
+                    continue
+                seen.add(eid)
+                if entry.get("error"):
+                    ok, err = False, "unknown"
+                elif entry.get("ok") is False:
+                    ok, err = False, "failed_status"
+                else:
+                    ok, err = True, None
+                lat = None
+                try:
+                    lat = int(round(float(entry["elapsed_s"]) * 1000))
+                except (KeyError, TypeError, ValueError):
+                    pass
+                events.append({
+                    "v": SCHEMA_V, "event": "tool_call",
+                    "event_id": eid, "lane": "ada-ocb", "host": HOST,
+                    "session": "ocb",
+                    "tool": str(tool),
+                    "ts": _norm_ts(entry.get("ts")),
+                    "latency_ms": lat, "ok": ok,
+                    "error_type": err,
+                })
+    n = append_events(events, sink)
+    return {"emitted": n, "skipped_existing": skipped_existing,
+            "scanned_lines": lines_seen, "sink": str(sink)}
 
 
 # ------------------------------------------------------------------ census
@@ -296,6 +543,23 @@ def main() -> int:
     e.add_argument("--sink", default=str(DEFAULT_SINK))
     e.add_argument("--full", action="store_true",
                    help="ignore existing sink ids (re-emit everything)")
+    a = sub.add_parser("emit-ada", help="export ada call-log "
+                                      "function_call/function_result "
+                                      "pairs to the sink")
+    a.add_argument("--lane", required=True,
+                   help="lane name for events (ada-voice, ada-dev, ...)")
+    a.add_argument("--dir", default="~/.local/share/ada/call-logs",
+                   help="call-logs dir containing <day>-<session>.jsonl")
+    a.add_argument("--days", type=float, default=14,
+                   help="only scan files modified within N days")
+    a.add_argument("--grace-s", type=float, default=1800,
+                   help="unpaired calls younger than this are deferred")
+    a.add_argument("--sink", default=str(DEFAULT_SINK))
+    o = sub.add_parser("emit-ada-ocb", help="export ada-control "
+                                          "calls.jsonl to the sink")
+    o.add_argument("--dir", default="~/.local/share/ada-control",
+                   help="ada-control audit dir (or the calls.jsonl file)")
+    o.add_argument("--sink", default=str(DEFAULT_SINK))
     c = sub.add_parser("census", help="aggregate the tool-call sink")
     c.add_argument("--days", type=float, default=14)
     c.add_argument("--hosts", default=HOST,
@@ -306,6 +570,18 @@ def main() -> int:
     if args.cmd == "emit-devin":
         res = emit_devin(Path(args.db).expanduser(),
                          Path(args.sink).expanduser(), args.full)
+        print(json.dumps(res, indent=2))
+        return 0 if "error" not in res else 1
+
+    if args.cmd == "emit-ada":
+        res = emit_ada(Path(args.dir), args.lane,
+                       Path(args.sink).expanduser(), args.days,
+                       args.grace_s)
+        print(json.dumps(res, indent=2))
+        return 0 if "error" not in res else 1
+
+    if args.cmd == "emit-ada-ocb":
+        res = emit_ada_ocb(Path(args.dir), Path(args.sink).expanduser())
         print(json.dumps(res, indent=2))
         return 0 if "error" not in res else 1
 
