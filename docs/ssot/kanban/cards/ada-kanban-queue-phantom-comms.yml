@@ -1,7 +1,7 @@
 id: ada-kanban-queue-phantom-comms
 title: ada-voice kanban queue emits phantom queued-for-processing comm on refused queue
-column: backlog
-updated: 2026-12-08 21:10
+column: doing
+updated: 2026-12-08 21:19
 priority: low
 note: 'Found during kanban-selftest-71c594 run 7 (2026-12-04). Since 2026-12-03 the capped selftest card accrues
   hourly comm pairs: ''tony: queue refused — attempt cap reached (2/2)'' followed by ''ada: queued for processing''
@@ -45,9 +45,16 @@ comms:
 - at: 2026-12-08 21:10
   from: chaba
   text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-08 21:19
+  from: tony-macbook
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: fallback
-claim: {}
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-08 21:19
