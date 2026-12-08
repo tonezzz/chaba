@@ -1,7 +1,7 @@
 id: idc03-cpu-saturation-starves-batch-fleet
 title: idc03 CPU saturation starves weight-50 job fleet — root cause of today's timer-alert wave
 column: backlog
-updated: 2026-12-07 19:29
+updated: 2026-12-08 08:15
 brief: '2026-12-07 evidence: idc03 (4 cores) load ~25, cpu pressure avg300=90%, mddbd pegged 98% CPU for 7h+, mddb
   /v1/search handlers taking 34-48s vs 30s write timeout. systemd-governance batch class (weight 50) starves ~89
   job units — board-invariants killed at TimeoutStartSec=120 every run, board-janitor ~50% ticks timing out, plus
@@ -16,3 +16,10 @@ comms:
 - at: 2026-12-07 19:29
   from: tony
   text: card captured via board-api
+- at: 2026-12-08 08:15
+  from: devin
+  text: 'OPS-2068 investigation 2026-12-08 ~08:15 — saturation is CHRONIC not episodic: sar shows load 10-17 all
+    night, cpu pressure avg10 ~86-91% sustained. mddbd ~135% CPU (searches 33-44s vs 30s timeout, stats took 319s,
+    TTL churn) — internal cause tracked in mddb-stall-reindex-loop-20261207. mddb-backup heavy phase done 07:35,
+    now IO-bound extraction (~3% CPU). JOB FLEET RECOVERED: board-invariants/janitor/merge-sweep/ada-memory-sync
+    all success post-reclassify; failed units 13->5. focus-dispatcher-o'
