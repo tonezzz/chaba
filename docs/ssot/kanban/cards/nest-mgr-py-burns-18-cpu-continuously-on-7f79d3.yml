@@ -1,7 +1,7 @@
 id: nest-mgr-py-burns-18-cpu-continuously-on-7f79d3
 title: nest-mgr.py burns ~18% CPU continuously on idc03 — 60s tick loop doing heavy per-tick work
 column: doing
-updated: 2026-12-08 20:23
+updated: 2026-12-08 20:30
 priority: medium
 tags:
 - nest-mgr
@@ -45,6 +45,13 @@ comms:
   from: devin
   text: 'profiling on idc03: live nest-mgr.py md5-matches repo copy; py-spy cant attach (ptrace_scope=1, no sudo)
     so profiling a child --once --dry-run under cProfile/py-spy instead'
+- at: 2026-12-08 20:30
+  from: devin
+  text: 'DONE + deployed on idc03. Profile: card_claims() yaml-parsed all 620 cards every 60s tick = ~92% of tick
+    CPU (0 files even contain nest_node); discover_units spawned ~22 systemctl show/tick. Fix in stacks/services/nest-mgr/nest-mgr.py:
+    per-file (mtime,size) claims cache + nest_node substring pre-filter, and batched systemctl --user show into
+    one dbus call w/ per-unit fallback. Verified live: tick 10.70s->0.46s user CPU; service 17.9%->0.69% of a core
+    over 130s (~4.2 CPU-h/day freed). Service res'
 action:
   type: dispatch
   status: running
