@@ -86,7 +86,15 @@ card_schema:
          scripts/board/backfill-briefs.py (column-derived fallback)."
   note: "current status line shown on the card"
   updated: "YYYY-MM-DD or YYYY-MM-DD HH:MM"
-  blocked_by: "card id or free text"
+  blocked_by: "card id or free text — the claim gate holds only while
+           the named card exists unfinished on the board; a ref that
+           resolves to no card (cards/ or archive/) RELEASES with a
+           rate-limited comms note (KNB-2104, 2026-12-08 — a GC'd
+           blocker starved two cards ~30h silently). Free text never
+           gates claims; it feeds the kanban-brief 'blocked:tony'
+           urgency surface and the board badge. board-invariants D1
+           flags dangling refs on backlog/doing cards; board-api
+           /card create warns on unresolvable targets."
   report: "optional cms slug (ada-cms-pages/<key>) — report-linked card:
            spawn creates it from a CMS page, dispatch rails tell the
            session to keep that report updated, Ada posts [opinion]

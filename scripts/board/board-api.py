@@ -1665,6 +1665,25 @@ def queue_unclaimable_warn(card: dict) -> str:
               "capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)")
 
 
+def blocked_by_warn(card: dict) -> str:
+    """KNB-2104 warn-not-block: a blocked_by that resolves to no card
+    (live or archive — same resolution as card_path) is dead config.
+    It no longer starves the dependent — runner-agent releases a
+    missing blocker with a rate-limited comms note — but the typo'd or
+    GC'd ref should be fixed or dropped at the door. '' when the target
+    resolves or no blocked_by is set."""
+    bid = str(card.get("blocked_by") or "").strip()
+    if not bid:
+        return ""
+    try:
+        card_path(bid)
+    except ValueError:
+        return (f"WARNING: blocked_by {bid} resolves to no card on "
+                "the board — the claim gate releases it, but the ref "
+                "is dead config; fix the id or drop the field")
+    return ""
+
+
 def human_wait_reason(card: dict) -> str:
     """Why this card is human-owned rather than runner-dispatchable.
 
@@ -3451,6 +3470,7 @@ def do_create(body: dict, frm: str) -> dict:
                     "card captured via board-api")[:500]})
     warn = queue_starve_warn(card)
     uncl = queue_unclaimable_warn(card)
+    bbw = blocked_by_warn(card)
     if uncl:
         card["comms"].append({"at": now(), "from": "chaba",
                               "text": uncl})
@@ -3458,8 +3478,11 @@ def do_create(body: dict, frm: str) -> dict:
     if warn:
         card["comms"].append({"at": now(), "from": "chaba",
                               "text": warn})
+    if bbw:
+        card["comms"].append({"at": now(), "from": "chaba",
+                              "text": bbw})
     save(p, card)
-    warn_all = " ".join(x for x in (warn, uncl) if x)
+    warn_all = " ".join(x for x in (warn, uncl, bbw) if x)
     msg = f"card {cid} created in {col} as {card['ref']}"
     res = {"message": msg, "id": cid, "ref": card["ref"]}
     a = _act(card)
@@ -3470,6 +3493,10 @@ def do_create(body: dict, frm: str) -> dict:
                 + (f" {warn_all}" if warn_all else "")
         elif cmsg:
             res["message"] = msg + f" — {cmsg}"
+        elif warn_all:
+            res["message"] = msg + f" — {warn_all}"
+    elif warn_all:
+        res["message"] = msg + f" — {warn_all}"
     return res
 
 
