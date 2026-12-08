@@ -1,7 +1,7 @@
 id: delete-mddb-ops-precompact-20261206-rollback
 title: delete mddb-ops precompact-20261206 rollback (30G) on idc03 — after Sunday stable window
-column: doing
-updated: 2026-12-08 22:07
+column: review
+updated: 2026-12-08 22:08
 brief: 'Time-gated deletion of the 30G pre-compaction rollback left by the 2026-12-06 mddb-ops compaction (PR #320
   lane, MEM-1855).'
 priority: medium
@@ -113,14 +113,36 @@ comms:
     remains — keep-newest-1 retention pruned the 31G+3.77G files on Dec 6). Re-arm: open request post-gate-redispatch
     (queue-now suggested — action:queue re-arms on answer). Side finding filed as MEM-2122: mddb-backup.service
     starved by 90min cap, no mddb-ops backup since 2026-12-07 — wa'
+- at: 2026-12-08 22:08
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261208-215913-file-home-tony-config-containe/transcript.json
+    | devin-task-20261208-'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 22:08
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 22:08
+  from: chaba
+  text: pushed dispatch/20261208-215913-file-home-tony-config-containe to origin
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 22:08
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: mn01
   repo: chaba
   attempts: 1
+  result: 'exit=0 /share/devin-dispatch/tasks/20261208-215913-file-home-tony-config-containe/transcript.json | devin-task-20261208-215913-file-home-tony-config-containe.service:
+    Consumed 16.266s CPU time over 8min 33.141s wall clock time, 401.1M memory peak.'
+  verified: false
 claim:
   since: 2026-12-08 21:58
 requests:
@@ -145,3 +167,4 @@ requests:
     label: Close — precompact rollback no longer needed
     action: close
   suggested: queue-now
+review_kind: verify
