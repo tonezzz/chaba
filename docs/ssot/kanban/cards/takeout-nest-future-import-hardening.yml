@@ -1,6 +1,6 @@
 id: takeout-nest-future-import-hardening
 title: Takeout-nest future-import hardening — stage-packs, catalog, dedup, durable workers
-column: backlog
+column: doing
 updated: 2026-12-08 19:32
 brief: 'Make the takeout-nest pipeline repeatable for future Google Photos Takeout exports: auto-stage packs for
   new zips, build the SQLite catalog as dedup ledger, add hash-skip to extraction, and declare permanent nest workers
@@ -229,13 +229,16 @@ comms:
 - at: 2026-12-08 19:32
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.93 > 1.5)'
+- at: 2026-12-08 19:32
+  from: mn01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: paid_frontier
   lane_source: kw
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-06 12:36
     dirty: 6
@@ -244,8 +247,9 @@ action:
       systemd/generated/idc02/trip-wiki-refresh.service, systemd/generated/idc03/memory-recall-ablation.service
     failed_noted: 2026-12-07 19:03
   last_failure: attempt cap reached (2/2) — /action do=retry re-arms it
+  runner: mn01
 claim:
-  since: 2026-12-07 15:48
+  since: 2026-12-08 19:32
 review_kind: verify
 requests:
 - id: merge-conflict
