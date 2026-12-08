@@ -1,7 +1,7 @@
 id: tei-reranker-eval-complete
 title: Complete TEI reranker eval — Thai slice + larger n + vs existing bge-rerank-server
 column: doing
-updated: 2026-12-08 21:33
+updated: 2026-12-08 22:53
 brief: 'SYS-2038 Phase C was inconclusive: partial-n positive on EN only (gte-reranker +0.137 / bge-reranker-v2-m3
   +0.114 nDCG@10 vs dense, n=11/5 queries, TH pending). Also discovered omen already runs scripts/ada/bge-rerank-server.py
   (up 20h+) — an existing rerank lane the eval never compared against. This card finishes the eval: (a) Thai-weighted
@@ -105,6 +105,11 @@ comms:
     authenticated OK (~60s/q on omen CPU). Eval set = 50 queries exactly half-Thai (25EN subset of judged 48 + 25TH
     = 14 judged + 11 new mined from bankq corpus, fresh dense pools pulled from live idc02:11028 bank). Rerank arms
     running at depth-30 (disclosed); vector baseline done. ETA ~2h for TEI CPU legs under con01 load.'
+- at: 2026-12-08 22:53
+  from: devin
+  text: 'progress: vector+tei-gte+bge-server arms complete (50q each); new-TH queries judged (269 docs, Gemini same-rubric).
+    tei-bge leg ~50% done — con01 CPU contention makes it ~2-4min/q; stopped idle tei-gte unit to free cores. Partial
+    signal on 39 judged old queries: vector nDCG@10 .54, tei-gte .66, bge-server .72 — rerank lift is real and large.'
 action:
   type: dispatch
   status: running
