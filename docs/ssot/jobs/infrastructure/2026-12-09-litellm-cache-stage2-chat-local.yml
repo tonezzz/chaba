@@ -1,0 +1,140 @@
+id: jobs/infrastructure/2026-12-09-litellm-cache-stage2-chat-local
+title: LiteLLM response-cache stage-2 — chat-local enabled on idc02 (bench held)
+date: 2026-12-09
+host: tony-macbook (ansible controller + dispatch worktree), idc02 (gateway target)
+session: devin-dispatch 20261209-033441-stage-2-of-the-litellm-respons
+status: deployed + verified (live probe + SpendLogs + verify gate PASS)
+card: litellm-cache-stage2-chat-local
+
+summary: >-
+  Stage-2 of the SYS-2058 staged rollout executed per the 2026-12-08
+  24-48h readout decision (stage2_decision_2026_12_08 in
+  ssot.llm-gateway.yml): _CACHEABLE_MODELS in
+  stacks/idc02/litellm/custom_callbacks.py now holds exactly
+  {cache-pilot, classify, summary, chat-local}. bench stays OUT —
+  benchmark-probe duplicates would contaminate latency/quality
+  measurement. chat/tool-call/agent-local/eval-judge/voice-aux remain
+  never-cacheable. Deployed via litellm-idc02-migration.yml converge +
+  unit-lifecycle restart; verified live: identical chat-local replay
+  returns the same response id through the cache path (4ms router-side
+  vs 8.8s upstream miss) and LiteLLM_SpendLogs shows cache_hit='true'.
+  Post-restart SpendLogs show zero hits on never-cache aliases.
+
+findings:
+  deploy_path: >-
+    scripts/ansible-run.sh playbooks/litellm-idc02-migration.yml
+    --limit idc02 -e litellm_migration_drift_ack=true converged
+    config.yaml + custom_callbacks.py (quadlets/user-units already in
+    sync), then playbooks/unit-lifecycle.yml --limit idc02
+    -e unit_name=litellm.service -e unit_state=restarted
+    -e unit_lifecycle_apply=true -e card_id=litellm-cache-stage2-chat-local.
+    Gateway healthy ~60s post-restart (litellm container HealthStartPeriod
+    90s; health/liveliness 200).
+  drift_ridealong: >-
+    The converge also shipped pending repo-ahead config.yaml drift that
+    had NO live-only component: (a) router_settings.cooldown_time
+    60 -> 300 + explanatory comment from card
+    ada-scenario-suite-classify-empty-transc-f44475 (column: done; its
+    job SSOT docs/ssot/jobs/ada/2026-12-08-scenario-provider-dead-classify.yml
+    says the litellm config change "needs the idc02 deploy path whenever
+    ops picks it up" — this converge WAS that path); (b) two stale
+    comment hunks (cache-pilot wording, cache block wording) left over
+    from stage-1/pilot commits that never re-converged config.yaml.
+    Live had no edits repo lacked, so nothing live-only was lost. If the
+    cooldown change needs reverting: set cooldown_time back to 60 in
+    stacks/idc02/litellm/config.yaml, converge, restart.
+  live_verify: >-
+    Synthetic probe from idc02 (LITELLM_KEY_CHABA, unique prompt,
+    max_tokens=8, temperature=0, two identical chat-local calls):
+    call1 200 in 8.95s, call2 200 in 0.137s with the IDENTICAL response
+    id chatcmpl-6ac440a8-… and identical created timestamp — served from
+    cache. LiteLLM_SpendLogs rows at 2026-12-08 20:51 UTC: miss
+    (cache_hit NULL, 8775ms) then hit (cache_hit='true',
+    request_duration_ms=4). Post-restart window (startTime > 20:44 UTC)
+    audit: chat-local 1 miss + 1 hit; bench 1 call cache_hit=False;
+    cf-llama4-scout/cf-qwen38-27b cache_hit=False; zero 'true' hits on
+    any never-cache alias — the _ResponseCacheGate held.
+  spendlogs_timezone: >-
+    LiteLLM_SpendLogs."startTime" is stored in UTC while psql now() is
+    +07 — window queries must compare against UTC literals or results
+    come back empty (cost one empty query this session).
+  jinja_in_gotcha: >-
+    verify-litellm-gateway's old per-member asserts used
+    '"chat" not in line' style checks, but Jinja `in` on strings is a
+    BARE substring test — the double quotes are expression syntax, so
+    it rejected "chat-local" as containing "chat". Replaced with
+    regex_findall member extraction + sorted-list equality against the
+    exact staged set (immune to substring collisions and ordering).
+
+verify_gate: >-
+  scripts/ansible-run.sh playbooks/verify-litellm-gateway.yml --limit
+  idc02 -e litellm_drift_ack=true -> PASS: "LiteLLM gateway invariants
+  satisfied on idc02; 13 keys matched the SSOT budget contract".
+  Asserts now cover: repo==installed config.yaml AND
+  custom_callbacks.py ("config in sync"/"callbacks in sync" — post-
+  converge no drift remained), _CACHEABLE_MODELS members == exactly
+  {cache-pilot, classify, summary, chat-local}, cache plumbing present,
+  agent-local leg ordering, chaba key allowlist, full key budget
+  contract.
+
+watch_items:
+  - >-
+    Organic chat-local hit rate over the next 24-48h — expected ~25%
+    would-hit at ttl=300 per the readout estimate (~211 repeats/30h).
+    Query: SELECT model_group, cache_hit, count(*) FROM
+    "LiteLLM_SpendLogs" WHERE "startTime" > <utc> GROUP BY 1,2.
+  - >-
+    Stale/wrong-answer watch: chat-local feeds kanban-brief llm_why,
+    news-digest EN synthesis, wp-comment-sync intent classify — a
+    poisoned cache entry propagates for up to ttl=300s per key.
+  - >-
+    ttl wiring still unverified — readout saw hits after >300s gaps;
+    do NOT tune ttl until LiteLLM InMemoryCache ttl path is confirmed.
+  - >-
+    litellm.service OOM-flap on idc02 (pre-existing, ~4.3G vs MemoryMax
+    5G) still card-worthy — every restart wipes the in-memory cache.
+
+rollback: >-
+  Remove "chat-local" from _CACHEABLE_MODELS in
+  stacks/idc02/litellm/custom_callbacks.py, re-run
+  litellm-idc02-migration.yml --limit idc02
+  -e litellm_migration_drift_ack=true, then unit-lifecycle restart
+  litellm.service. ~2min. The cooldown_time ride-along is independent —
+  revert it repo-side + converge if ever needed.
+
+deploy:
+  path: >-
+    litellm-idc02-migration.yml (file converge, drift_ack) then
+    unit-lifecycle.yml restart — NOT live hand-edit.
+  commits:
+    - >-
+      13e45cf8d2d "litellm: enable response cache for chat-local alias
+      (stage 2)" — custom_callbacks.py _CACHEABLE_MODELS, verify
+      playbook asserts, ssot.llm-gateway.yml response_cache status.
+    - >-
+      02eba08d0b4 "verify-litellm-gateway: fix _CACHEABLE_MODELS assert
+      for stage-2" — Jinja substring gotcha fix (member extraction +
+      set equality).
+
+lessons:
+  - >-
+    Jinja2 `in` on strings ignores the quote characters in the literal —
+    '"chat" not in s' tests substring `chat`, so it false-positives on
+    "chat-local". For set-membership asserts, extract members with
+    regex_findall and compare sorted lists, never substring-match
+    quoted aliases.
+  - >-
+    LiteLLM_SpendLogs."startTime" is UTC; psql now() on idc02 is +07 —
+    use UTC literals in window queries or get silently empty results.
+  - >-
+    ansible ad-hoc on idc02 lands as root (ansible.cfg become=True);
+    user quadlet containers need `runuser -u tony --` +
+    XDG_RUNTIME_DIR=/run/user/1000 for podman ps/exec.
+  - >-
+    ansible -a args are Jinja-templated — '{{.Names}}' in a podman
+    --format string breaks with "Syntax error in template"; avoid
+    go-template braces in ad-hoc args.
+  - >-
+    Converging litellm-idc02-migration.yml ships ALL repo-ahead
+    config.yaml drift, not just your file — check `git log` + owning
+    cards for pending undeployed changes before drift_ack converge.

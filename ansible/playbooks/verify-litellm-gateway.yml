@@ -19,9 +19,10 @@
 #     (a key with no budget_duration is a lifetime lockout — this catches it)
 #   - response-cache gate: installed custom_callbacks.py == repo copy and
 #     _CACHEABLE_MODELS holds exactly the staged set (cache-pilot +
-#     classify + summary); chat/tool-call/agent-local/eval-judge/
-#     voice-aux/bench/chat-local must NOT be cacheable (card
-#     litellm-cache-prod-enable, ssot.llm-gateway.yml response_cache)
+#     classify + summary + chat-local, stage-2 2026-12-09);
+#     chat/tool-call/agent-local/eval-judge/voice-aux/bench must NOT be
+#     cacheable (cards litellm-cache-prod-enable +
+#     litellm-cache-stage2-chat-local, ssot.llm-gateway.yml response_cache)
 #
 # Runs in --check with genuine evidence: every probe is check_mode: no and
 # changed_when: false. No service is restarted and no secret value is printed.
@@ -158,27 +159,31 @@
              | regex_search('_CACHEABLE_MODELS = frozenset\(\{[^}]*\}\)') }}
       changed_when: false
 
-    - name: Assert staged cacheable set (cache-pilot+classify+summary in; gated classes out)
+    - name: Extract _CACHEABLE_MODELS member names
+      # NOTE: Jinja `in` on strings is a BARE substring test — the quotes in
+      # '"chat"' are literal syntax, so '"chat" not in line' also rejects
+      # "chat-local". Member-wise checks must compare extracted names, not
+      # substring-match quoted aliases.
+      ansible.builtin.set_fact:
+        cacheable_models_members: >-
+          {{ (cacheable_models_line | default(''))
+             | regex_findall('"([^"]+)"') }}
+      changed_when: false
+
+    - name: Assert staged cacheable set == {cache-pilot,classify,summary,chat-local}
       ansible.builtin.assert:
         that:
           - cacheable_models_line is not none
-          - '"cache-pilot" in cacheable_models_line'
-          - '"classify" in cacheable_models_line'
-          - '"summary" in cacheable_models_line'
-          - '"bench" not in cacheable_models_line'
-          - '"chat-local" not in cacheable_models_line'
-          - '"chat" not in cacheable_models_line'
-          - '"tool-call" not in cacheable_models_line'
-          - '"agent-local" not in cacheable_models_line'
-          - '"eval-judge" not in cacheable_models_line'
-          - '"voice-aux" not in cacheable_models_line'
+          - cacheable_models_members | sort == ['cache-pilot', 'chat-local', 'classify', 'summary']
         fail_msg: >-
-          _CACHEABLE_MODELS = {{ cacheable_models_line | default('(missing)') }}
-          — expected exactly {cache-pilot, classify, summary} per
-          ssot.llm-gateway.yml response_cache staged order. NEVER-cache
-          classes must stay out; widening the set is a carded decision,
-          not a drift fix.
-        success_msg: "cache gate set = {cache-pilot, classify, summary} — staged order holds"
+          _CACHEABLE_MODELS members = {{ cacheable_models_members | default('(missing)') }}
+          — expected exactly {cache-pilot, classify, summary, chat-local}
+          per ssot.llm-gateway.yml response_cache staged order
+          (stage-2, card litellm-cache-stage2-chat-local). NEVER-cache
+          classes (chat/tool-call/agent-local/eval-judge/voice-aux/bench)
+          must stay out; widening the set is a carded decision, not a
+          drift fix.
+        success_msg: "cache gate set = {cache-pilot, classify, summary, chat-local} — staged order holds"
 
     - name: Assert cache plumbing present in installed config
       ansible.builtin.assert:
