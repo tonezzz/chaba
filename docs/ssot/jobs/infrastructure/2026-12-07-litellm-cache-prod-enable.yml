@@ -102,11 +102,13 @@ deploy:
     unit-lifecycle.yml restart — NOT live hand-edit, NOT
     deploy-litellm-gateway.yml (idc03-stale, asserts idc03).
   commits:
-    - a59094d33b2 "litellm: enable response cache for classify+summary
+    - >-
+      a59094d33b2 "litellm: enable response cache for classify+summary
       aliases (stage 1)" — custom_callbacks.py, config.yaml comments,
       ssot.llm-gateway.yml response_cache, verify playbook retarget
       idc03->idc02 + cache-gate asserts.
-    - 73e888c6e09 — compaction commit that swept the verify-playbook
+    - >-
+      73e888c6e09 — compaction commit that swept the verify-playbook
       YAML `>-` fix (that-entry containing ': ' parsed as a dict).
 
 followups:
@@ -119,16 +121,20 @@ followups:
   - Stage-2 decision (chat-local/bench) gated on the 24-48h readout.
 
 lessons:
-  - Ansible assert `that:` entries containing ': ' (colon+space) inside
+  - >-
+    Ansible assert `that:` entries containing ': ' (colon+space) inside
     an unquoted plain scalar parse as YAML mappings, not strings —
     "Conditional expressions must be strings". Wrap regexes with
     'model: x' in a >- block scalar.
-  - Deploy file-converge and restart as separate gated steps:
+  - >-
+    Deploy file-converge and restart as separate gated steps:
     litellm-idc02-migration.yml skips restarts by design;
     unit-lifecycle.yml owns the bounce (card_id for audit).
-  - Live config drift can be legitimate in-flight work from a sibling
+  - >-
+    Live config drift can be legitimate in-flight work from a sibling
     card — check the owning card's column before "fixing" drift;
     litellm_drift_ack=true is the designed inspect-while-reconciling
     escape, not a bypass.
-  - LiteLLM_SpendLogs.model holds the deployment model, not the alias —
+  - >-
+    LiteLLM_SpendLogs.model holds the deployment model, not the alias —
     per-alias cache audits need request-metadata correlation.
