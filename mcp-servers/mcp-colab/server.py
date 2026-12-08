@@ -85,6 +85,122 @@ def _runtime_records() -> tuple[list[dict], str]:
 
 
 # ---------------------------------------------------------------------------
+# quota guard (2026-12-09, colab-lane-hardening)
+#
+# AI Pro Colab compute is a shared monthly allotment. The queue runner
+# publishes the spend picture on Drive; this module reads it BEFORE a
+# queue start consumes more:
+#   queue/quota-status.json — month actuals + pending snapshot (runner)
+#   queue/pack-costs.json   — per-unit est_s/gpu table (runner)
+# A live pending recount (packs dirs minus done markers + manifest jobs)
+# prices work submitted after the last runner start. Enforcement is OFF
+# by default: COLAB_QUOTA_ENFORCE=1 + COLAB_MONTHLY_GPU_MIN=<minutes>
+# turns the estimate into a refusal; override_quota=True bypasses once.
+# ---------------------------------------------------------------------------
+
+DEFAULT_EST_S = int(os.environ.get("COLAB_DEFAULT_EST_S", "1800"))
+
+
+def _quota_status() -> dict:
+    """queue/quota-status.json written by the live runner — {} on miss."""
+    rc, out = _rclone("cat", f"{NEST}/queue/quota-status.json")
+    if rc != 0:
+        return {}
+    try:
+        d = json.loads(out)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _pack_costs() -> dict:
+    """queue/pack-costs.json — {entries: {name: {kind,scope,est_s,gpu_gb}}}."""
+    rc, out = _rclone("cat", f"{NEST}/queue/pack-costs.json")
+    if rc != 0:
+        return {}
+    try:
+        d = json.loads(out)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _pending_estimate(costs: dict) -> dict:
+    """Live pending-cost recount: pack dirs minus done markers, plus
+    manifest jobs (env scope re-runs every boot; work scope needs its
+    queue/done marker absent). Prices units via pack-costs.json; units
+    absent there (submitted after the last runner start) estimate at
+    DEFAULT_EST_S and count as GPU spend — conservative."""
+    entries = (costs.get("entries") or {})
+    pend = []
+
+    rc, markers = _rclone(
+        "lsf", PACKS, "--files-only", "--max-depth", "2",
+        "--include", "*/done", "--include", "*/pack.yml")
+    done_packs, real_packs = set(), set()
+    if rc == 0:
+        for l in markers.splitlines():
+            l = l.strip()
+            if l.endswith("/done"):
+                done_packs.add(l.rsplit("/", 1)[0])
+            elif l.endswith("/pack.yml"):
+                real_packs.add(l.rsplit("/", 1)[0])
+    for n in sorted(real_packs - done_packs):
+        e = entries.get(n) or {}
+        pend.append({"name": n, "kind": "pack",
+                     "est_s": int(e.get("est_s") or DEFAULT_EST_S),
+                     "gpu": float(e.get("gpu_gb") or 0) > 0
+                            or n not in entries})
+
+    rc, job_dones = _rclone("lsf", f"{NEST}/queue/done", "--files-only")
+    done_jobs = set()
+    if rc == 0:
+        done_jobs = {l.strip()[:-5] for l in job_dones.splitlines()
+                     if l.strip().endswith(".done")}
+    for n, e in sorted(entries.items()):
+        if e.get("kind") != "job":
+            continue
+        if e.get("scope") == "env":
+            pend.append({"name": n, "kind": "job", "est_s": int(
+                e.get("est_s") or DEFAULT_EST_S),
+                "gpu": float(e.get("gpu_gb") or 0) > 0})
+        elif n not in done_jobs:
+            pend.append({"name": n, "kind": "job", "est_s": int(
+                e.get("est_s") or DEFAULT_EST_S),
+                "gpu": float(e.get("gpu_gb") or 0) > 0})
+
+    gpu_s = sum(p["est_s"] for p in pend if p["gpu"])
+    vm_s = sum(p["est_s"] for p in pend)
+    return {"units": len(pend), "gpu_min": round(gpu_s / 60, 1),
+            "vm_min": round(vm_s / 60, 1),
+            "names": [p["name"] for p in pend][:20]}
+
+
+def _quota_line(st=None, pend=None) -> str:
+    """One-line quota summary for tool responses. Pass st/pend already
+    fetched to avoid duplicate Drive reads."""
+    if st is None:
+        st = _quota_status()
+    if pend is None:
+        pend = _pending_estimate(_pack_costs())
+    month = st.get("month") or time.strftime("%Y-%m")
+    actual = float(st.get("gpu_min_actual") or 0)
+    events = int(st.get("events") or 0)
+    budget = float(os.environ.get("COLAB_MONTHLY_GPU_MIN", "0") or 0)
+    enforce = os.environ.get("COLAB_QUOTA_ENFORCE", "0") == "1"
+    age = ""
+    try:
+        age = f", status {time.time() - float(st.get('ts') or 0):.0f}s old"
+    except (TypeError, ValueError):
+        pass
+    b = (f"/budget {budget:.0f}" if budget > 0 else "/no budget set")
+    e = "enforce" if enforce else "estimate-only"
+    return (f"quota[{month}]: {actual:.1f} GPU-min actual ({events} events)"
+            f" + {pend['gpu_min']:.1f} est pending across "
+            f"{pend['units']} units{b} [{e}{age}]")
+
+
+# ---------------------------------------------------------------------------
 # tools
 # ---------------------------------------------------------------------------
 
@@ -135,6 +251,7 @@ def colab_session_status() -> str:
     lines = []
     recs, registry_error = _runtime_records()
     now = time.time()
+    hidden_stale = 0
     if recs:
         lines.append("managed runtimes (ttl 300s):")
         for r in recs:
@@ -144,6 +261,12 @@ def colab_session_status() -> str:
             try:
                 stamp = float(r.get("ts") or r.get("last_seen"))
                 age = now - stamp
+                # >24h records are dead-VM clutter — live runtimes GC
+                # them via runtime_registry.gc_stale; collapse them here
+                # so the listing stays readable until the sweep lands.
+                if age > 86400:
+                    hidden_stale += 1
+                    continue
                 mark = ("fresh" if age <= 300 else f"STALE {age/60:.0f}min")
             except (TypeError, ValueError):
                 age = None
@@ -164,6 +287,9 @@ def colab_session_status() -> str:
             lines.append(
                 f"  {r.get('boot_id')}  {gpu} {gpu_size}, "
                 f"{ram}, {drive}, {mark}{rbit}")
+        if hidden_stale:
+            lines.append(f"  … {hidden_stale} record(s) >24h old hidden "
+                         "(live runtimes GC them via runtime_registry)")
     else:
         lines.append("managed runtimes: " + (
             f"unavailable ({registry_error})" if registry_error
@@ -204,17 +330,27 @@ def colab_session_status() -> str:
                      f"{str(d.get('boot_id'))[:8]} {d.get('worker')}")
     except Exception:
         lines.append("runner.id: absent")
+    try:
+        lines.append(_quota_line())
+    except Exception:
+        pass
     return "\n".join(lines)
 
 
 @mcp.tool()
-def colab_queue_start(boot_id: str, confirm: bool) -> str:
+def colab_queue_start(boot_id: str, confirm: bool,
+                      override_quota: bool = False) -> str:
     """Request the shared queue to start on one already-running managed runtime.
 
     This does not create or stop a Colab runtime. The target runtime must have
     mounted Drive and run console cell 1; `confirm=True` is required because
     starting the queue consumes that runtime's compute quota and may write
     cache/artifact files to Drive.
+
+    Every call reports the monthly quota estimate (actual GPU-minutes +
+    pending pack/job cost) before the request is published. When
+    COLAB_QUOTA_ENFORCE=1 and COLAB_MONTHLY_GPU_MIN is set on this server,
+    a projection over budget is REFUSED unless override_quota=True.
     """
     if not confirm:
         return "REFUSED: set confirm=true only when you intend to start the shared queue."
@@ -268,6 +404,29 @@ def colab_queue_start(boot_id: str, confirm: bool) -> str:
         return (f"REFUSED: queue liveness is fresh ({liveness_age:.0f}s); "
                 "the shared queue appears to be running.")
 
+    # quota gate — estimate BEFORE the request consumes the monthly
+    # allotment. Enforcement is opt-in (COLAB_QUOTA_ENFORCE=1 +
+    # COLAB_MONTHLY_GPU_MIN); estimate-only mode still reports the line.
+    quota_note = ""
+    try:
+        st = _quota_status()
+        pend = _pending_estimate(_pack_costs())
+        actual = float(st.get("gpu_min_actual") or 0)
+        projected = actual + pend["gpu_min"]
+        budget = float(os.environ.get("COLAB_MONTHLY_GPU_MIN", "0") or 0)
+        enforce = os.environ.get("COLAB_QUOTA_ENFORCE", "0") == "1"
+        quota_note = f" | {_quota_line(st, pend)}"
+        if (enforce and budget > 0 and projected > budget
+                and not override_quota):
+            return (f"REFUSED: quota projection {projected:.1f} GPU-min "
+                    f"(actual {actual:.1f} + pending {pend['gpu_min']:.1f}) "
+                    f"exceeds monthly budget {budget:.0f} GPU-min "
+                    f"({pend['units']} units pending). Raise "
+                    f"COLAB_MONTHLY_GPU_MIN, disarm packs, or pass "
+                    f"override_quota=True to proceed anyway.")
+    except Exception as e:
+        quota_note = f" | quota estimate unavailable: {e}"
+
     request_id = uuid.uuid4().hex
     request = {
         "request_id": request_id,
@@ -310,13 +469,15 @@ def colab_queue_start(boot_id: str, confirm: bool) -> str:
                 status = ack.get("status", "unknown")
                 message = str(ack.get("message") or "").strip()
                 return (f"{status}: boot {target[:8]}, request {request_id}"
-                        + (f" — {message}" if message else ""))
+                        + (f" — {message}" if message else "")
+                        + quota_note)
             except Exception:
                 pass
         time.sleep(2)
     return (f"QUEUED: request {request_id} targets boot {target[:8]}, "
             "but no notebook watcher acknowledged it within 45s. "
-            "Ensure cell 1 is active and check colab_session_status.")
+            "Ensure cell 1 is active and check colab_session_status."
+            + quota_note)
 
 
 @mcp.tool()

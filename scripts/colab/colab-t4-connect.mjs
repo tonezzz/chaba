@@ -205,6 +205,27 @@ async function clickDriveAuth(page) {
   return null;
 }
 
+// OAuth/Drive grant watch: mirror every consent click to Drive as
+// queue/oauth-consent/<ms>.json so fleet can count re-prompts over time
+// (item 4, card colab-lane-hardening). Deduped — the cell-1 poll loop can
+// see the same dialog for minutes; one event per distinct detail per 10m.
+let _lastOauth = { detail: '', at: 0 };
+function oauthEvent(detail) {
+  try {
+    const now = Date.now();
+    if (_lastOauth.detail === detail && now - _lastOauth.at < 600000) return;
+    _lastOauth = { detail, at: now };
+    const rec = JSON.stringify({
+      ts: new Date(now).toISOString(), boot_hint: 'connect-loop',
+      kind: /oauth-consent/.test(detail) ? 'oauth-popup' : 'drive-auth-dialog',
+      detail: String(detail).slice(0, 200),
+    }) + '\n';
+    // rcat needs stdin — execFileSync 'input' option
+    execFileSync(RCLONE, ['rcat', `${NEST_REMOTE}/queue/oauth-consent/${now}.json`],
+                 { input: rec, encoding: 'utf8', timeout: 60000 });
+  } catch (_) { /* observability must never break the connect loop */ }
+}
+
 async function runCell1(page) {
   // CELL 1 = first executable cell (index 2 in this notebook: two markdown
   // headers precede it). Find it by source signature instead of index.
@@ -235,6 +256,13 @@ async function runCell1(page) {
       const txt = (c.cellContentsDiv?.innerText || '').replace(/\s+/g, ' ');
       return { running, tail: txt.slice(-600) };
     }, idx);
+    // OAuth/Drive grant watch (card colab-lane-hardening item 4): every
+    // consent click is mirrored to Drive as queue/oauth-consent/<ts>.json
+    // so fleet can count re-prompts — Google re-granting periodically
+    // would show up as a growing event count.
+    if (da && /oauth-consent|drive-auth/.test(da)) {
+      oauthEvent(da);
+    }
     if (!st.running && /PREFLIGHT-OK|REFUSED|Error|error/i.test(st.tail)) {
       return { ok: /PREFLIGHT-OK/.test(st.tail) && !/no GPU on this runtime/.test(st.tail),
                gpu: !/no GPU on this runtime/.test(st.tail), tail: st.tail };
@@ -355,10 +383,31 @@ async function submitQueueRequest(bootId) {
   return { status: 'no-ack', detail: `no ack within ${AUTOQUEUE_ACK_S}s` };
 }
 
+// Quota estimate for the auto-queue path (item 2, colab-lane-hardening):
+// the runner publishes queue/quota-status.json (month actuals + pending
+// snapshot). Read it before dropping the start_queue request so the
+// state log records what the allotment looked like at spend time.
+function quotaEstimate() {
+  const raw = rclone(['cat', `${NEST_REMOTE}/queue/quota-status.json`]);
+  if (!raw) return null;
+  try {
+    const s = JSON.parse(raw);
+    return {
+      month: s.month,
+      gpu_min_actual: s.gpu_min_actual,
+      events: s.events,
+      pending_gpu_min: s.pending_gpu_min,
+      pending_units: s.pending_units,
+    };
+  } catch (_) { return { raw: raw.slice(0, 200) }; }
+}
+
 // Never throws — auto-queue is best-effort garnish on a successful connect.
 async function maybeAutoQueue() {
   try {
     if (!autoQueueArmed()) { log('autoqueue', { status: 'disarmed' }); return; }
+    const quota = quotaEstimate();
+    if (quota) log('autoqueue-quota', quota);
     const bootId = freshBootId();
     if (!bootId) { log('autoqueue', { status: 'no-fresh-runtime' }); return; }
     const res = await submitQueueRequest(bootId);

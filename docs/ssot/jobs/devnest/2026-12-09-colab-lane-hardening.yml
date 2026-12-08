@@ -1,0 +1,99 @@
+id: 2026-12-09-colab-lane-hardening
+title: Colab T4 lane hardening — checkpoint/resume, quota guard, record GC, OAuth watch, mcp E2E
+card: colab-lane-hardening
+ref: OPS-2033
+date: 2026-12-09
+domain: devnest
+status: implemented-in-worktree
+what: >
+  Five hardening items from the 2026-12-07 post-revive assessment,
+  implemented in the dispatch worktree (not yet deployed to Drive —
+  queue/runner.py + runtime_registry.py must be rclone-synced to
+  gdrive:ada-nest/queue/ for the live lane to pick them up).
+items:
+  checkpoint-resume:
+    what: >
+      Contract, not mechanism: packs write packs/<name>/progress.json
+      atomically (tmp+os.replace) as units complete; the runner reads
+      it into queue/lease.progress every heartbeat and appends
+      progress=d/t to packs-index fail events. Survives preemption
+      because $PACK_DIR is Drive-mounted. Exemplars:
+      devnest-qwen3-8b-hf-prestage/prestage.py (download/verify/archive
+      phases + resume fast-path when archive+manifest already on Drive)
+      and doc-render-ss1 pack.yml (per-shot prog() calls; per-shot
+      exists-check already gave shot-level resume).
+    files:
+      - scripts/colab/runtime_registry.py (pack_progress reader)
+      - scripts/colab/queue-runner.py (_lease_progress, fail_pack info)
+      - scripts/colab/packs/devnest-qwen3-8b-hf-prestage/prestage.py
+      - scripts/colab/packs/doc-render-ss1/pack.yml
+  quota-guard:
+    what: >
+      Runner publishes queue/pack-costs.json (per-unit est_s/gpu_gb
+      table from JOBS.py + pack.yml needs/timeout_s), appends one JSON
+      event per terminal unit to queue/quota-events/<day>/<worker>/,
+      and rewrites queue/quota-status.json (month gpu/vm actuals +
+      pending estimate) at startup and after every event.
+      mcp-colab reads both BEFORE colab_queue_start publishes the
+      request: every call reports a quota[...] estimate line;
+      COLAB_QUOTA_ENFORCE=1 + COLAB_MONTHLY_GPU_MIN=<gpu-min> turns an
+      over-budget projection into a REFUSAL (override_quota=True
+      bypasses once). Estimate-only by default — observability first.
+      colab-t4-connect.mjs auto-queue path logs the same snapshot as an
+      autoqueue-quota state event. gpu_min counts run_s of gpu jobs,
+      vm_min counts wall_s of everything.
+    files:
+      - scripts/colab/queue-runner.py (quota ledger block)
+      - mcp-servers/mcp-colab/server.py (_quota_status, _pack_costs,
+        _pending_estimate, _quota_line, queue_start gate, session_status)
+      - scripts/colab/JOBS.py (gpu_gb hints on the two GPU manifest jobs)
+      - scripts/colab/colab-t4-connect.mjs (quotaEstimate)
+    env:
+      COLAB_MONTHLY_GPU_MIN: "monthly GPU-minute budget for enforce mode"
+      COLAB_QUOTA_ENFORCE: "1 = refuse over-budget queue starts"
+      COLAB_DEFAULT_EST_S: "fallback estimate for unpriced units (1800)"
+  stale-record-gc:
+    what: >
+      runtime_registry.gc_stale deletes runtime-sessions records older
+      than NEST_RUNTIME_GC_S (default 86400) — never own boot, never
+      fresh, throttled to once per NEST_RUNTIME_GC_INTERVAL_S (3600)
+      inside register(). Any live runtime sweeps dead-VM clutter.
+      colab_session_status additionally collapses >24h records behind a
+      count line so the listing stays readable before the sweep lands.
+    files:
+      - scripts/colab/runtime_registry.py
+      - mcp-servers/mcp-colab/server.py (hidden_stale collapse)
+  oauth-grant-watch:
+    what: >
+      colab-t4-connect.mjs mirrors every Drive-consent/OAuth click to
+      queue/oauth-consent/<ms>.json (deduped per distinct detail per
+      10m). A growing event count = Google re-prompting periodically.
+      colab-lane-doctor.sh check 7 reports the count.
+    files:
+      - scripts/colab/colab-t4-connect.mjs (oauthEvent)
+      - scripts/colab/colab-lane-doctor.sh (check 7)
+  colab-mcp-e2e:
+    what: >
+      scripts/colab/colab-mcp-e2e.py — stdio MCP probe: initialize +
+      tools/list + tools/call open_colab_browser_connection, then
+      verifies a new colab/accounts tab appears on the CDP automation
+      Chrome (proves BROWSER=chrome-cdp-open.sh routes into the
+      playlive profile). Run ON tony_omen where colab-mcp lives:
+      python3 scripts/colab/colab-mcp-e2e.py --server run-colab-mcp.sh
+      --cdp http://127.0.0.1:9228. NOT yet exercised live — first run
+      may need --server arg adjustment or tool-argument schema tweaks;
+      the script prints the discovered inputSchema.
+    files:
+      - scripts/colab/colab-mcp-e2e.py
+verification:
+  - python3 -m pytest tests/colab/ -x -q  (114 passed, 9 skipped)
+  - python3 -m py_compile on all touched .py; node --check + bash -n clean
+  - live verification pending Drive sync of queue-runner.py +
+    runtime_registry.py (runner drift pitfall — deployed copy must match)
+deploy_notes: >
+  The lane reads queue/*.py and queue/runtime_registry.py from Drive,
+  NOT from this repo checkout — rclone copy scripts/colab/queue-runner.py
+  and runtime_registry.py to gdrive:ada-nest/queue/ (runner.py name on
+  Drive) before expecting quota-status.json/oauth-consent events. The
+  connect script + doctor run from the macbook checkout — ansible
+  playlive_browser convergence deploys those.

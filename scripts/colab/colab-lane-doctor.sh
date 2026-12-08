@@ -13,6 +13,8 @@
 #   4. playlived service port answers (agent-facing surface)
 #   5. colab-t4-connect.service state + last state-jsonl event
 #   6. Drive auto-queue marker (rclone, only if gdrive: configured)
+#   7. OAuth grant watch — queue/oauth-consent/ event count (item 4)
+#   8. quota-status.json freshness — runner ledger liveness (items 2/3)
 #
 # Usage: colab-lane-doctor.sh [--json] [--deep]
 #   --deep   also probe https://colab.research.google.com reachability
@@ -127,6 +129,44 @@ if have rclone && rclone listremotes 2>/dev/null | grep -q '^gdrive:'; then
   fi
 else
   emit WARN auto-queue "rclone/gdrive: not configured here — check on lane host"
+fi
+
+# 7. OAuth grant watch (card colab-lane-hardening item 4) ----------------------
+# colab-t4-connect.mjs mirrors every Drive-consent click to
+# queue/oauth-consent/<ms>.json. Count = re-prompts observed; a growing
+# count means Google is re-asking for the Drive grant periodically.
+if have rclone && rclone listremotes 2>/dev/null | grep -q '^gdrive:'; then
+  oc=$(rclone lsf "${AUTO_QUEUE%/*}/oauth-consent/" 2>/dev/null | wc -l)
+  if [ "${oc:-0}" -gt 0 ]; then
+    newest=$(rclone lsf "${AUTO_QUEUE%/*}/oauth-consent/" 2>/dev/null | sort | tail -1)
+    emit WARN oauth-consent "${oc} consent event(s) on Drive, newest ${newest:-?} — watch for re-prompt cadence"
+  else
+    emit PASS oauth-consent "no Drive-consent events recorded (grant sticky)"
+  fi
+else
+  emit WARN oauth-consent "rclone/gdrive: not configured here"
+fi
+
+# 8. quota-status freshness (items 2/3) ----------------------------------------
+# The live runner rewrites queue/quota-status.json after every recorded
+# event. Absent = runner never ran the new code (or queue idle long).
+if have rclone && rclone listremotes 2>/dev/null | grep -q '^gdrive:'; then
+  qs=$(rclone cat "${AUTO_QUEUE%/*}/quota-status.json" 2>/dev/null)
+  if [ -n "$qs" ]; then
+    qts=$(printf '%s' "$qs" | python3 -c 'import json,sys,time
+try: print(int(time.time()-float(json.load(sys.stdin).get("ts") or 0)))
+except Exception: print(-1)' 2>/dev/null)
+    qts=${qts:--1}
+    if [ "$qts" -ge 0 ] && [ "$qts" -lt 7200 ]; then
+      emit PASS quota-status "fresh (${qts}s old): $(printf '%s' "$qs" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(f"{d.get(\"gpu_min_actual\",0)} GPU-min actual, {d.get(\"pending_units\",0)} pending")' 2>/dev/null)"
+    else
+      emit WARN quota-status "stale/absent ts (${qts}s) — runner may predate quota ledger"
+    fi
+  else
+    emit WARN quota-status "absent — deploy updated queue-runner.py to the Drive queue/"
+  fi
+else
+  emit WARN quota-status "rclone/gdrive: not configured here"
 fi
 
 # --deep: external reachability ------------------------------------------------

@@ -412,6 +412,51 @@ per runtime with `scripts/colab/gap-launcher-cell.py`. Policy + contract:
 - Pack `run` is exec'd in a *shared* namespace with the manifest jobs —
   pop stale `model`/`pipe` globals and `torch.cuda.empty_cache()` first.
 
+## Checkpoint/resume + quota ledger (2026-12-09, OPS-2033)
+
+Colab sessions cap ~12 h and can be preempted; the lane now carries two
+observability contracts so an interrupted pack shows where it stopped
+and a queue start shows what it will spend.
+
+**progress.json — the checkpoint contract.** A pack's run code writes
+`packs/<name>/progress.json` atomically (write `.progress.json.tmp` then
+`os.replace`) whenever a unit completes:
+
+```python
+{'unit': '<name>', 'phase': '<phase>', 'done': <int>, 'total': <int>,
+ 'ts': <epoch>}        # loose shape — readers tolerate extra/missing keys
+```
+
+`$PACK_DIR` is Drive-mounted, so the file survives VM preemption. The
+runner reads it every lease heartbeat into `queue/lease.progress`, and
+`fail_pack` appends `progress=d/t` to the packs-index event — fleet
+scanners see the stop point without opening the pack. Resume itself
+stays pack-owned: per-unit exists-checks (doc-render-ss1 shots) or
+artifact fast-paths (prestage archive+manifest) decide what to skip.
+Exemplars: `packs/doc-render-ss1/pack.yml` (`prog()` helper) and
+`packs/devnest-qwen3-8b-hf-prestage/prestage.py` (`write_progress`).
+
+**Quota ledger — spend visibility before allotment burn.** The runner
+publishes three Drive files:
+
+| File | Writer | Contents |
+|---|---|---|
+| `queue/pack-costs.json` | runner, once per queue snapshot | per-unit `{kind,scope,est_s,gpu_gb}` — est_s from `est_s`/`timeout_s`/`DEFAULT_EST_S=1800`, gpu from `needs.gpu_gb` (packs) or top-level `gpu_gb` (JOBS) |
+| `queue/quota-events/<yyyymmdd>-<worker>.json` | runner, per terminal unit | `{events:[{name,kind,result,run_s,wall_s,gpu_gb,ts}]}` appended to the worker-day file — per-worker filenames avoid cross-writer races |
+| `queue/quota-status.json` | runner, at startup + after every event | month `gpu_min_actual`/`vm_min_actual` rollups + `pending_*` estimate of the un-drained queue |
+
+`gpu_min` counts `run_s` of gpu-declared units; `vm_min` counts wall
+time of everything — CCU burn tracks GPU-minutes, wall-clock tracks VM
+rental. `mcp-colab` reads both files in `colab_queue_start` BEFORE the
+request is published: every call returns a `quota[YYYY-MM]: …` estimate
+line, and with `COLAB_QUOTA_ENFORCE=1` + `COLAB_MONTHLY_GPU_MIN=<min>`
+an over-budget projection is REFUSED (`override_quota=True` bypasses
+once). Default is estimate-only — flip enforce on once a month of
+actuals calibrates the estimates. `colab_session_status` prints the
+same line; `colab-t4-connect.mjs` auto-queue logs an `autoqueue-quota`
+state event. `colab-lane-doctor.sh` check 8 warns when the status file
+is absent/stale (runner predates the ledger).
+
 ## Job status lifecycle and storage map
 
 How a nest job's status flows across the four surfaces, and where each
@@ -420,7 +465,7 @@ enforcement: OPS-0923).
 
 | Surface | What it stores | Writer / reader |
 |---|---|---|
-| `queue/lease` | unified liveness `{worker,epoch,ts,job,phase}` — what the runner is doing *right now* | runner rewrites ~15 s; `queue/heartbeat` text is the pre-unification fallback |
+| `queue/lease` | unified liveness `{worker,epoch,ts,job,phase,progress?}` — what the runner is doing *right now* | runner rewrites ~15 s; `progress` mirrors the claimed pack's `progress.json` checkpoint; `queue/heartbeat` text is the pre-unification fallback |
 | `packs/<name>/claim/` + `done`/`failed` markers | per-pack queue truth — who claimed, terminal proof | worker writes claim, verify-before-mark writes `done`; readers: `nest-queue-status.py`, `nest-job-reconcile.py` |
 | `queue/packs-index/*.json` | advisory event fold `{ts,pack,state,worker}` — `stage|claim|done|fail|release` | nest-pack-submit / nest-worker / queue-runner write; fleet scanners fold in one rclone copy; never authoritative alone |
 | WP `nest_job` CPT meta | member-facing mirror — `status`, `result_ref`, `error`, `evidence`, `artifact_verified`, `comms[]` | board-api `/job` (and `/publish` job sink) is the ONLY writer; queue-mgr mirrors Drive state through it |
