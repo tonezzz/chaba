@@ -1,7 +1,7 @@
 id: idc03-quadlet-dual-canonical-divergence
 title: 'idc03 quadlets: ansible/files vs stacks/ dual canonicals diverged'
 column: doing
-updated: 2026-12-08 20:28
+updated: 2026-12-08 20:40
 brief: 'Found 2026-12-07 during postgre-DNS fix: TWO sources claim canonical for idc03 quadlets and disagree. ansible/files/idc03/containers/*.container
   is what playbooks/container-quadlet-converge.yml deploys (manual, NOT in ssot.jobs.yml — never scheduled). stacks/idc03/<svc>/<svc>.container
   holds the OPS-1935 ''canonicals'' extracted from live. Live on idc03 matches stacks/, NOT ansible/files — so a
@@ -56,6 +56,13 @@ comms:
   from: devin
   text: picked up — mapping the two canonical trees (ansible/files/idc03/containers vs stacks/idc03) and the converge
     playbook before deciding which side wins
+- at: 2026-12-08 20:40
+  from: devin
+  text: 'DONE (commit 04e0f33 on dispatch branch, not pushed). Verified live on idc03: divergence was BIDIRECTIONAL
+    — ansible/files stale on trade-api+yomi-api (OPS-1929 reconstructions: wrong env path, tailscale hooks, mem
+    limits), stacks/ stale on mddb (missing 2026-12-07 embeddings-off) + mddb-cms (GOMEMLIMIT 2000 vs live 1500).
+    Synced all 5 so ansible==stacks==live; converge now a no-op for idc03. Root cause was invisible to quadlet-catalog-audit
+    (live-vs-canon only, DRIFT never inbox-noted, no repo-'
 action:
   type: dispatch
   status: running
