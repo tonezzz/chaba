@@ -78,7 +78,9 @@ const ALLOC_MAX_S = parseInt(process.env.ALLOC_MAX_S || '1800', 10);
 const CELL1_TIMEOUT_S = parseInt(process.env.CELL1_TIMEOUT_S || '300', 10);
 const AUTOQUEUE_ACK_S = parseInt(process.env.AUTOQUEUE_ACK_S || '90', 10);
 const NEST_REMOTE = process.env.NEST_REMOTE || 'gdrive:ada-nest';
-const RCLONE = process.env.RCLONE || 'rclone';
+const RCLONE_CANDIDATES = [process.env.RCLONE, 'rclone',
+  join(homedir(), '.local/bin/rclone')].filter(Boolean);
+let RCLONE = RCLONE_CANDIDATES[0];
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 function log(event, data = {}) {
@@ -269,9 +271,17 @@ async function disconnect(page) {
 // redeploy. Default OFF: a bare T4 connect must not burn compute quota.
 
 function rclone(args) {
-  try {
-    return execFileSync(RCLONE, args, { encoding: 'utf8', timeout: 90000 }).trim();
-  } catch (_) { return null; }
+  for (let i = 0; i < RCLONE_CANDIDATES.length; i++) {
+    if (i > 0) RCLONE = RCLONE_CANDIDATES[i];
+    try {
+      return execFileSync(RCLONE, args, { encoding: 'utf8', timeout: 90000 }).trim();
+    } catch (e) {
+      // ENOENT = binary missing on this candidate; try the next one.
+      if (e && e.code === 'ENOENT' && i < RCLONE_CANDIDATES.length - 1) continue;
+      return null;
+    }
+  }
+  return null;
 }
 
 function autoQueueArmed() {
