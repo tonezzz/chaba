@@ -1,0 +1,26 @@
+id: kk-mac-census-coverage
+title: Extend hardware-census to kk-mac (macOS probe + SSH enablement)
+column: backlog
+updated: 2026-12-08 19:10
+brief: 'kk-mac (KK''s Mac Studio, 100.108.217.17, user kkkakk) is a documented census blind spot: macos group, ssh_enabled:false
+  pending KK sign-off, and the probe is Linux-only. Sequence: KK approves SSH key seeding -> flip ssh_enabled ->
+  add macOS probe branch -> verify trend feed picks it up.'
+priority: low
+tags:
+- ansible
+- hardware
+- macos
+spec: '1) KK sign-off on SSH key seeding for kkkakk@100.108.217.17 (inventory already declares ansible_user=kkkakk,
+  key ~/.ssh/id_ed25519_opencode). 2) Flip ssh_enabled:true in ansible/inventory/hosts.yml, verify ad-hoc ansible
+  probe. 3) Add macOS branch to ansible/playbooks/hardware-census.yml probe: system_profiler SPNVMeDataType/SPStorageDataType
+  for drives+temps, smartctl (smartmontools) if installed for SMART attrs; keep grading compatible with existing
+  health/flags schema so hw-census-trend.jsonl + hw-census-watch.py work unchanged. 4) kk-mac is member device not
+  infra — confirm with KK before pulling it into routine fleet cadence; may warrant census_hosts limit or a separate
+  opt-in list rather than the all:!macos target. Verify: census run shows kk-mac drives with real health grades,
+  jsonl gains kk-mac lines, watcher report lists it. Context: ansible/inventory/hosts.yml macos: block, docs/kb/hardware-census.md,
+  scripts/ada/hw-census-watch.py.'
+ref: OPS-2099
+comms:
+- at: 2026-12-08 19:10
+  from: tony
+  text: card captured via board-api
