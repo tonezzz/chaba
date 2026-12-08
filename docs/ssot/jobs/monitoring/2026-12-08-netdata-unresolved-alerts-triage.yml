@@ -1,0 +1,64 @@
+title: netdata-unresolved-alerts triage — 22 unresolved alert pairs verified against live state
+subtitle: card netdata-unresolved-alerts / OPS-2021 (2026-12-08) — digest mail 1a24aa31e0772081 (1577 mails, Aug 10 - Nov 30) cross-checked vs live netdata + host state
+icon: search
+
+decision:
+  summary: >
+    All 22 "LAST STATE UNRESOLVED" pairs from the Netdata alert digest
+    were re-verified against live state on 2026-12-08 ~20:40 +07
+    (per-host netdata :19999 API + ssh). Netdata Cloud mail did NOT
+    stop ~Nov 30 — alert transition mails are still arriving today
+    (idc02 CPU/load/swap, idc03 load, tony-omen swap-thrash all
+    flapping on 2026-12-08). "Unresolved" in the digest therefore means
+    "no Resolved transition mail in the window", not "alert cleared".
+
+    Verdict: 8 pairs stale/resolved, 10 pairs live (all already covered
+    by existing kanban cards except the pending-reboot flags), 4 pairs
+    are Netdata-Cloud billing/meta notices needing no host action.
+
+  method: >
+    Digest source: gmail msg 1a24aa31e0772081 read via scripts/gmail.py on
+    idc03. Metrics: per-host netdata API http://<host>:19999/api/v1/data
+    (charts system.cpu, system.ram, mem.swap, system.load, disk_space./,
+    mem.swapio, mem.available; 5-min averages). NOTE: the parent API on
+    tony-omen ignores host=/context= params for /api/v1/data — query
+    children directly. Host state: ssh free -m / swapon /
+    /var/run/reboot-required / ps aux (con01 reached via ssh-hop through
+    idc03 — no direct key from mn01).
+
+  pairs:
+    stale_or_resolved:
+      - {pair: "con01 / System CPU utilization", evidence: "cpu ~36% busy, load1 4.1 on 8 vCPU (threshold 16); spike was transient"}
+      - {pair: "con01 / requires reboot", evidence: "no /var/run/reboot-required on con01"}
+      - {pair: "tony-dell / Load 1m above 2x CPU", evidence: "load1 ~2.6-5.9 on 8 cores (threshold 16)"}
+      - {pair: "tony-omen / Load 1m above 2x CPU", evidence: "load1 ~9.2 on 12 cores (threshold 24)"}
+      - {pair: "idc03 / Disk / space usage", evidence: "disk_space./ avail 53.6%"}
+      - {pair: "tony-dell / Disk / space usage", evidence: "disk_space./ avail 34.3%"}
+      - {pair: "mn01 / System memory utilization + RAM >90%", evidence: "mem.available 2316MB / 7269MB total (~68% used)"}
+      - {pair: "tony-macbook / requires reboot", evidence: "no /var/run/reboot-required; swap.img 0B used"}
+    live:
+      - {pair: "idc03 / System CPU utilization", state: "cpu ~99% busy (mddbd 148%, ollama llama-server 41%, tailscaled 39%); load1 ~21-27 on 4 cores", covered_by: "idc03-cpu-saturation-starves-batch-fleet (doing)"}
+      - {pair: "idc03 / System swap utilization", state: "swap 8949/12287 MB = 73% used", covered_by: "idc03-swapmax-governance (done), idc03-memory-oversubscription-litellm-flap (done) — condition persists"}
+      - {pair: "idc03 / requires reboot", state: "/var/run/reboot-required present (linux-image-6.8.0-151-generic, linux-base)", action: "needs reboot window — board request raised"}
+      - {pair: "idc02 / System swap utilization", state: "zram swap ~99.9% used (8187/8192 MB)", covered_by: "idc02-memory-swap-pressure-investigation (review), idc02-zram-swap-earlyoom-relief (done)"}
+      - {pair: "idc02 / CPU + load (new episode, not in unresolved list)", state: "cpu ~95-99% busy, load1 ~10-16 on 4 cores; mddbd 100% + ollama llama-server embedding ~195% since Dec05", covered_by: "same saturation cluster as idc03"}
+      - {pair: "idc02 / requires reboot", state: "/var/run/reboot-required present (linux-image-6.8.0-151-generic)", action: "needs reboot window — board request raised"}
+      - {pair: "tony-dell / System swap utilization", state: "swap 16119/16383 MB = 98.4% (nvme 7.7G + zram 8G both full); mem.available only ~12%", covered_by: "tony-dell-memory-pressure-swap-exhaustion (done) — chronic condition persists; swap does not drain without intervention"}
+      - {pair: "tony-omen / Sustained swap-in thrash", state: "flapping today 3.4-21.4 MB/s (mails show Recovered/Escalated cycles); correlates with llama-server inference bursts (413% CPU at check time); swap 66% used, load fine", covered_by: "omen-gpu-driver-mismatch-openjev-cpu-saturation (done); alarm is load-correlated, not a stuck thrash"}
+      - {pair: "tony-omen / System swap utilization", state: "27202/40959 MB = 66% used", note: "borderline vs used_swap warn threshold; driven by same inference bursts"}
+      - {pair: "mn01 / requires reboot", state: "/var/run/reboot-required present", action: "needs reboot window — board request raised; reboot kills dispatch sessions running on mn01"}
+    cloud_meta_no_host_action:
+      - "Act Now: Unlimited Access Expiring (Aug 10)"
+      - "Action Required: Trial Ends Tomorrow (Aug 16)"
+      - "Space downgraded to Community plan (Aug 17)"
+      - "Misconfigured Alerts report (Nov 19) — informational noise report: used_swap/load_average_15/disk_backlog firing-too-often on tony-dell+mn01"
+
+  actions_taken:
+    - "No service restarts or reboots performed — all live conditions are either already carded or need a maintenance window."
+    - "Board request raised on netdata-unresolved-alerts for reboot scheduling (mn01, idc02, idc03 — all pending linux-image-6.8.0-151)."
+
+  verify: |
+    Re-check any pair:
+      curl -s 'http://<host>:19999/api/v1/data?chart=<chart>&points=1&format=json&after=-300'
+    charts: system.cpu system.ram mem.swap system.load disk_space./ mem.swapio mem.available
+    ssh <host> 'cat /var/run/reboot-required; free -m'
