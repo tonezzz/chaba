@@ -1,0 +1,52 @@
+id: session-mining-gateway-tuning
+title: session-mining.py unblocked — summary lane + small batches; weekly job declared
+card: session-mining-gateway-blocked-20261207
+ref: DEV-2022 / DEV-2076 / OPS-2074
+date: 2026-12-08
+status: done
+host: con01 (dispatch worktree); job target host idc03
+
+context: >
+  session-mining.py failed 3x on 2026-12-07 — MDDB 404 once, then all 6 LLM
+  batches timed out (~30k-char prompts on chat-local/classify even at
+  timeout=300; gateway legs saturated, OPS-2074). Caller-side fix card asked
+  to pick among: (a) smaller batches/chars, (b) classify|summary lane,
+  (c) wait for gateway recovery, (d) CLI/env-tunable timeout+batch.
+
+decision: >
+  (b) + (a), with (d) already landed upstream (d6c9dfaec71 added --timeout
+  and dropped default --batch 5->2). Gateway probes on 2026-12-12 ~19:30
+  showed all three lanes answering again (chat-local 16.6s, classify 23.2s,
+  summary 0.5s for a trivial prompt), so (c) "wait" resolved itself — but
+  chat-local still could not complete mining-sized prompts: a
+  --limit 6 --chars 3000 --batch 2 run burned the full 600s outer timeout
+  with zero completed batches (local qwen2.5:7b ~20 tok/s, contended).
+  The summary lane (qwen3:8b@ollama-kkmac -> gemini-3.5-flash-lite@free ->
+  cf-qwen38-27b/cf-gpt-oss-120b -> or-free-* $0 legs) completed batches in
+  ~1-3 min each. Chosen run profile: --limit 30 --chars 3000 --batch 2
+  --model summary --timeout 300 (~7k-char prompts, 15 calls).
+
+verification: >
+  Smoke: --limit 4 --chars 3000 --batch 2 --model summary --no-report ->
+  1/2 batches failed (tolerated), 2 findings extracted. Full run:
+  see dispatch-outcome + ada-cms-pages/session-mining-2026-12-08.
+
+job: >
+  Declared in docs/ssot/infrastructure/ssot.jobs.yml as
+  `devin-session-mining` — systemd, host idc03, weekly Sun 13:00
+  (after mddb-backup-offload 10:00+90m and review-sweep 12:00+20m),
+  timeout 2h, env_file litellm-chaba.env, emit_run true. Rendered units
+  committed under systemd/generated/idc03/. Install on idc03 happens via
+  the normal render-jobs --install flow (not done in this dispatch —
+  worktree-only mandate).
+
+notes: >
+  - Script already refuses to publish an empty report (batches_ok==0 ->
+    exit 1) and merges same-topic findings across batches; partial lane
+    failure degrades coverage, never fabricates.
+  - chat-local remains the right lane for small EN classify work; it is
+    NOT viable for ~7k-char mining prompts on current hardware. If kk-mac
+    or gemini-free legs degrade again, expect partial batch loss — the
+    weekly cadence absorbs it.
+  - Findings are proposals only; promotion path is lesson-add.py /
+    board-api with slug dedupe.
