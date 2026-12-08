@@ -1,7 +1,7 @@
 id: tei-cuda-leg-vram-budget
 title: TEI-CUDA leg + omen VRAM budget — GPU embed bench follow-up to SYS-2038
-column: doing
-updated: 2026-12-08 22:16
+column: review
+updated: 2026-12-08 22:18
 brief: 'Follow-up to SYS-2038 (tei-hf-serving-eval). Preconditions verified live 2026-12-07: nvidia-container-toolkit
   1.20.2 IS installed on tony-omen and ~3GB VRAM was free (GTX 1650 4GB; Ollama bge-m3 pinned at ~0.6GiB). Three
   work items: (1) deploy TEI CUDA image as second quadlet and run the three-way bench (Ollama-GPU vs TEI-CPU vs
@@ -198,14 +198,38 @@ comms:
     vs 1.19-1.34 docs/s, contended window) -> recommend NO pool admission. ITEM2: VRAM budget codified — ollama-tune.yml
     omen env 15m, ollama-warm-bge.timer re-pins bge-m3 every 10m (request-level keep_alive:-1; env -1 was pinning
     ALL models forever, qwen3:14b seen pinned to year 23'
+- at: 2026-12-08 22:18
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691208-200929-context-sys-2038-deployed-tei-/transcript.json | devin-task-25691208-200929-context-sys-2038-deplo'
+- at: 2026-12-08 22:18
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-high
+- at: 2026-12-08 22:18
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 22:18
+  from: chaba
+  text: pushed dispatch/25691208-200929-context-sys-2038-deployed-tei- to origin
+- at: 2026-12-08 22:18
+  from: chaba
+  text: 'auto-merge not done: merge: CONFLICT (directory rename split): Unclear where to rename ansible/files/con01/containers
+    to; it was renamed to multiple other directories, with no destination getting a majority of the files.
+
+    CONFLIC — close will block until merged'
+- at: 2026-12-08 22:18
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: paid_frontier
   lane_source: kw
   model: swe-2-high
   runner: tony-dell
   repo: chaba
   attempts: 1
+  result: 'exit=0 5691208-200929-context-sys-2038-deployed-tei-/transcript.json | devin-task-25691208-200929-context-sys-2038-deployed-tei-.service:
+    Consumed 3min 16.631s CPU time over 2h 8min 172ms wall clock time, 2.8G memory peak, 596.8M memory swap peak.'
 claim:
   since: 2026-12-08 20:08
+review_kind: verify
