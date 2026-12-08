@@ -1,7 +1,7 @@
 id: opencode-models-verify-timer-bad-oncalendar-a1f3c9
 title: opencode-models-verify.timer has bad OnCalendar spec — timer never fires
-column: doing
-updated: 2026-12-08 20:34
+column: review
+updated: 2026-12-08 20:35
 priority: low
 tags:
 - ssot-jobs
@@ -35,13 +35,16 @@ spec: 'Found 2026-12-07 during takeout-nest converge verification on idc03:
   '
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: tony-macbook
   repo: chaba
   attempts: 1
+  result: 'exit=0 /devin-dispatch/tasks/20261208-202513-found-2026-12-07-during-takeou/transcript.json | devin-task-20261208-202513-found-2026-12-07-during-takeou.service:
+    Consumed 4min 24.160s CPU time over 9min 14.059s wall clock time, 1003.7M memory peak.'
+  verified: false
 claim:
   since: 2026-12-08 20:24
 comms:
@@ -98,3 +101,23 @@ comms:
   text: 'done — no SSOT change needed (already fixed upstream); live timers un-wedged on idc03+tony-dell plus 4
     collateral timers fleet-wide. Deliverables: docs/ssot/jobs/ops/2026-12-08-opencode-models-verify-timer-oncalendar.yml
     + dispatch-outcome md, committed on dispatch branch (fd169c2, 3efcb63).'
+- at: 2026-12-08 20:35
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261208-202513-found-2026-12-07-during-takeou/transcript.json
+    | devin-task-20261208-202513'
+- at: 2026-12-08 20:35
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-08 20:35
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 20:35
+  from: chaba
+  text: pushed dispatch/20261208-202513-found-2026-12-07-during-takeou to origin
+- at: 2026-12-08 20:35
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-08 20:35
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+review_kind: verify
