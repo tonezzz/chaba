@@ -1,23 +1,52 @@
 id: opencode-models-verify-timer-bad-oncalendar-a1f3c9
 title: opencode-models-verify.timer has bad OnCalendar spec — timer never fires
 column: backlog
-updated: 2026-12-07 20:45
+updated: 2026-12-08 20:22
 priority: low
 tags:
 - ssot-jobs
 - timer-drift
 - idc03
-spec: |
-  Found 2026-12-07 during takeout-nest converge verification on idc03:
+spec: 'Found 2026-12-07 during takeout-nest converge verification on idc03:
+
   systemd-analyze --user verify reports
+
   /home/tony/.config/systemd/user/opencode-models-verify.timer:5
+
   "Failed to parse calendar specification, ignoring: *:*:28:00" —
+
   "Timer unit lacks value setting. Refusing." The rendered unit is
+
   silently inert (never fires).
 
+
   Likely a render-jobs.py OnCalendar formatting bug for this job
+
   schedule in ssot.jobs.yml — find the job entry (grep
+
   opencode-models-verify in docs/ssot/infrastructure/ssot.jobs.yml),
+
   fix the calendar expression, re-render on affected hosts. Carded
+
   via served-checkout drop because board-api was timing out
+
   (idc03 mddb search saturation, 2026-12-07 ~20:40).
+
+  '
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}
+comms:
+- at: 2026-12-08 20:22
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-08 20:22
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-08 20:22
+  from: tony
+  text: queued for processing
