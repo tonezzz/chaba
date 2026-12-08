@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-08 07:23
+updated: 2026-12-08 08:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -511,5 +511,19 @@ comms:
     — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1
     — last error: ''=== ansible-audit-board: one or more playbooks failed ==='''
   req: jhs-idc02-ansible-audit-board-new-e2
+- at: 2026-12-08 08:23
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc02 (4 job(s)):
+
+    - ansible-audit-board: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-08)
+
+    - cam-wall-pull-vps: timer-no-next-elapse (consec=0, failing since 2026-12-08)
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
+
+    - superseded-branch-audit: units-missing:superseded-branch-audit.service,superseded-branch-audit.timer (consec=0,
+    failing since 2026-12-07)'
+  req: jhs-idc02-summary-2026-12-08
 action:
   status: done
