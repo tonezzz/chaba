@@ -104,14 +104,24 @@ only exists at exit, so mtime-based liveness is the only signal.
 Single-writer safety: card reads hit the served checkout's card dir;
 comms/requests go through board-api when reachable (notify + render),
 else direct YAML under /tmp/board-api.lock; all other card mutations
-(stamps) are locked YAML writes. Git merges only ever happen inside the
-per-repo served checkout map (MERGE_SWEEP_TARGETS) — chaba ->
-~/CascadeProjects/chaba-tony-dell, ada-voice -> ~/CascadeProjects/ada-voice,
-anything else -> its repos.conf path.
+(stamps) are locked YAML writes — and every locked_edit write is
+committed immediately, pathspec-scoped, while still holding the board
+flock (_commit_card_file). That is the merge-sweep half of board-api's
+commit queue: a dirty card file used to sit uncommitted until
+kanban-commit's ~15min tick, and a git-safe-pull autostash/pop inside
+that window silently ate verified stamps (the 2026-12-07 OPS-1898-class
+losses this card exists for). Committing under the same flock the pull
+phase needs makes write+commit atomic against the autostash; a failed
+commit just leaves the file dirty — kanban-commit remains the backstop.
+Git merges only ever happen inside the per-repo served checkout map
+(MERGE_SWEEP_TARGETS) — chaba -> ~/CascadeProjects/chaba-tony-dell,
+ada-voice -> ~/CascadeProjects/ada-voice, anything else -> its
+repos.conf path.
 
 Env: CHABA_REPO (cards checkout), MERGE_SWEEP_TARGETS
 ("chaba=/p,ada-voice=/q"), MERGE_SWEEP_HOSTS ("tony-omen,mn01"),
-BOARD_API, ZOMBIE_AGE_H, ZOMBIE_IDLE_MIN.
+BOARD_API, ZOMBIE_AGE_H, ZOMBIE_IDLE_MIN, MERGE_SWEEP_COMMIT (=0 disables
+the per-write commit queue).
 Usage: merge-sweep.py [--dry-run]
 """
 from __future__ import annotations
@@ -659,6 +669,96 @@ def api_post(path: str, body: dict) -> dict:
         return {"error": f"{type(e).__name__}: {e}"}
 
 
+# ---------------------------------------------------- commit queue
+# merge-sweep-writes-uncommitted-autostash-eats: a locked_edit write
+# used to sit dirty in the served checkout until kanban-commit's ~15min
+# tick — and a git-safe-pull autostash/pop inside that window resolved
+# contested card paths to HEAD, silently dropping verified stamps (4
+# cards lost 2026-12-07). board-api carries a post-lock commit worker;
+# the sweep is a batch process, so it commits each write itself —
+# synchronously, INSIDE the board flock locked_edit already holds, which
+# makes write+commit atomic against the pull phase (the pull needs the
+# same flock before it may autostash). A failed commit just leaves the
+# file dirty — kanban-commit remains the backstop, never worse than the
+# old behavior. MERGE_SWEEP_COMMIT=0 restores sweep-only commits.
+COMMIT_RETRY_S = float(os.environ.get("MERGE_SWEEP_COMMIT_RETRY_S", "0.4"))
+COMMIT_MAX_TRIES = int(os.environ.get("MERGE_SWEEP_COMMIT_TRIES", "3"))
+_commit_ctx_cache = {}   # str(CARD_DIR) -> (toplevel|None, role|None)
+
+
+def _commit_ctx() -> tuple:
+    """(repo toplevel, chaba-role) for CARD_DIR's checkout, or
+    (None, None) when the card dir isn't inside a git worktree (test
+    fixtures, tmp dirs). Cached per CARD_DIR — tests rebind the module
+    constant between cases."""
+    key = str(CARD_DIR)
+    if key not in _commit_ctx_cache:
+        top = role = None
+        r = sh(["git", "-C", str(CARD_DIR), "rev-parse",
+                "--show-toplevel"], timeout=15)
+        if r.returncode == 0 and r.stdout.strip():
+            cand = Path(r.stdout.strip())
+            if cand.is_dir():
+                top = cand
+                role = checkout_role(top) or None
+        _commit_ctx_cache[key] = (top, role)
+    return _commit_ctx_cache[key]
+
+
+def _commit_card_file(p: Path, cid: str) -> None:
+    """Best-effort pathspec commit of a just-written card file — called
+    from locked_edit while the board flock is still held. Never raises:
+    the YAML write already landed, and a dirty leftover is exactly the
+    pre-fix state kanban-commit sweeps."""
+    if os.environ.get("MERGE_SWEEP_COMMIT", "1") == "0":
+        return
+    try:
+        top, role = _commit_ctx()
+        if top is None:
+            return
+        if role in ("exec", "readonly"):
+            # non-writer checkout — main() refuses these anyway; the
+            # --no-verify commit below would bypass the pre-commit
+            # role guard, so don't even try
+            return
+        try:
+            rel = os.path.relpath(
+                os.path.realpath(p), os.path.realpath(top))
+        except (OSError, ValueError):
+            return
+        if rel == ".." or rel.startswith("../"):
+            return
+        for attempt in range(COMMIT_MAX_TRIES):
+            add = sh(["git", "-C", str(top), "add", "--", rel],
+                     timeout=15)
+            if add.returncode != 0:
+                # index.lock contention etc. — bounded retry, then the
+                # dirty file is kanban-commit's problem
+                if attempt + 1 < COMMIT_MAX_TRIES:
+                    time.sleep(COMMIT_RETRY_S)
+                continue
+            st = sh(["git", "-C", str(top), "status", "--porcelain",
+                     "--", rel], timeout=15)
+            if st.returncode == 0 and not (st.stdout or "").strip():
+                return      # already clean — another commit landed it
+            c = sh(["git", "-C", str(top), "-c",
+                    "user.name=merge-sweep",
+                    "-c", "user.email=merge-sweep@chaba.local",
+                    "commit", "--no-verify", "-qm",
+                    f"merge-sweep: {cid}"[:120], "--", rel],
+                   timeout=15)
+            if c.returncode == 0:
+                return
+            err = ((c.stderr or "") + (c.stdout or "")).lower()
+            if "nothing to commit" in err or "no changes" in err:
+                return
+            # index.lock / mid-rebase — brief retry, else leave dirty
+            if attempt + 1 < COMMIT_MAX_TRIES:
+                time.sleep(COMMIT_RETRY_S)
+    except Exception:
+        pass    # best-effort — never break the card write over git
+
+
 def locked_edit(cid: str, fn, touch: bool = True) -> bool:
     """Locked card-YAML mutation — the sweep fallback/mutation channel
     (board-api holds the same flock for its own writes).
@@ -669,7 +769,11 @@ def locked_edit(cid: str, fn, touch: bool = True) -> bool:
     fabricated-newer `updated` makes this card win the card-union merge
     driver's scalar resolution, possibly restoring stale doing/running
     fields over a newer close from another writer. KNB-0893: a read-only
-    mirror's session_gone stamp once rewrote a done card back to doing."""
+    mirror's session_gone stamp once rewrote a done card back to doing.
+
+    A successful write is committed immediately (_commit_card_file)
+    while the flock is still held — see the commit-queue comment above.
+    """
     p = CARD_DIR / f"{cid}.yml"
     if not p.exists():
         return False
@@ -685,6 +789,7 @@ def locked_edit(cid: str, fn, touch: bool = True) -> bool:
         # atomic tmp+fsync+rename — a direct write_text tears the card
         # mid-scalar under ENOSPC (2026-11-19 idc03 disk-full incident)
         card_io.atomic_dump_card(p, card)
+        _commit_card_file(p, cid)
         return True
 
 
