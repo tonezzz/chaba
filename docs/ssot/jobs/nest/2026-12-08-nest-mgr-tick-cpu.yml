@@ -1,0 +1,71 @@
+id: jobs/nest/2026-12-08-nest-mgr-tick-cpu
+card: nest-mgr-py-burns-18-cpu-continuously-on-7f79d3
+ref: OPS-2094
+date: 2026-12-08
+runner: con01 (dispatch worktree) -> deployed on idc03
+status: done
+
+# ---------------------------------------------------------------------------
+# nest-mgr.service on idc03 held ~17.9% CPU continuously (~4.3 CPU-h/day on
+# the fleet's most CPU-tight host). Profiled one tick: the 60s discovery
+# pass yaml.safe_load'd all 620 kanban card files every tick — ~92% of tick
+# CPU — plus ~22 per-unit `systemctl --user show` subprocess spawns.
+# ---------------------------------------------------------------------------
+
+symptoms:
+  - "nest-mgr.service ~17.9% CPU continuously; CPUUsageNSec ~183k s over
+     ~12 days — constant burn, not bursty"
+  - "one --once --dry-run tick: 12.85s wall / 10.70s user CPU"
+
+profile:
+  tool: cProfile on `nest-mgr.py --once --dry-run` (py-spy could not attach
+        to the live PID — yama ptrace_scope=1, no passwordless sudo; a
+        child-process profile captures the same code path)
+  finding: >-
+    card_claims() = 41.1s of 44.9s cumulative (~92%) — 621 yaml.safe_load
+    calls, one per card file, every tick. Zero card files on idc03 even
+    contain the string "nest_node" — the entire scan produced {}.
+    discover_units() = ~22 `systemctl --user show` spawns/tick.
+    health probes + MDDB registry GET = ~0.3s, negligible.
+
+fix:
+  - "card_claims: per-file cache keyed on (mtime_ns, size) + a
+     'nest_node' substring pre-filter — unchanged files cost one stat(),
+     claim-free files never reach the YAML parser; cache pruned to the
+     live glob set each call"
+  - "discover_units: all candidate `systemctl --user show` calls batched
+     into ONE dbus call (-p Id added; blocks are blank-line separated);
+     any name the batch didn't answer gets an individual show, so a
+     partial failure degrades to the old per-unit behavior"
+  - "deployed: ~/.local/share/nest/nest-mgr.py on idc03 (backup
+     nest-mgr.py.bak-20261208-ops2094), nest-mgr.service restarted"
+
+verified:
+  - "dry-run tick after fix: 3.09s wall / 0.46s user CPU (was 12.85s /
+     10.70s) — ~23x less CPU per tick"
+  - "live service over 130s wall (2 ticks): CPUUsageNSec delta 0.32s =
+     0.69% of one core (was ~17.9%) — ~4.2 CPU-h/day freed"
+  - "manager-state.json fresh (updated <1min), 23 nodes, mode monitor,
+     no tick errors in journal"
+  - "unit tests: 31 passed (tests/nest_mgr)"
+
+notes:
+  - "TICK_S=60 and PUBLISH_S=900 unchanged — the tick is now cheap enough
+     that cadence needed no change"
+  - "other fleet hosts (idc02 con01 mn01 tony-omen tony-macbook) run the
+     same installed copy; rollout is `stacks/services/nest-mgr/install.sh
+     <hosts>` — left for operator since the card scoped idc03"
+  - "installed copies drift from repo silently (same failure mode as the
+     2026-10-13 :11023 port card) — consider a hash-check in
+     check-single-writer.sh or host audit"
+
+lessons:
+  - "py-spy can't attach under yama ptrace_scope=1 without sudo — profile
+     a child process instead: `py-spy record -- python3 script.py` or
+     cProfile on a --once/--dry-run entrypoint"
+  - "board-scan loops that yaml-parse every card per tick scale with the
+     board, not the workload — cache on (mtime,size) + substring
+     pre-filter before paying for a parser"
+  - "`systemctl --user show` accepts multiple units in one call; output
+     blocks are blank-line separated and each carries Id=<unit> — batch
+     it instead of N subprocess spawns"
