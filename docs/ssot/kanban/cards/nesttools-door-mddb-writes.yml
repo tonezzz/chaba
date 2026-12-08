@@ -1,7 +1,7 @@
 id: nesttools-door-mddb-writes
 title: 'NestTools: mddb bank writes bypass doors — memory.remember/forget, devin ledger, docs, telemetry, mcp.mddb'
-column: doing
-updated: 2026-12-09 05:21
+column: backlog
+updated: 2026-12-09 05:22
 brief: 'SEC-1901 audit: every mddb write from agent lanes goes direct to the mddb API with the backend''s key —
   per-bank allowed_tools ACLs and confirm gates are in-lane only. Decide a /memory door vs per-bank accepted-risk.'
 priority: medium
@@ -104,9 +104,16 @@ comms:
 - at: 2026-12-09 05:21
   from: chaba
   text: started devin-task-nesttools-door-mddb-writes-1796768501 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-09 05:22
+  from: idc02
+  text: 'finished (failed): exit=2 tes staged read-only profile. | devin-task-nesttools-door-mddb-writes-1796768501.service:
+    Main process exited, co — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-09 05:22
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-09 05:52'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -146,8 +153,13 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  runner: idc02
   repo: chaba
   attempts: 1
+  result: 'exit=2 tes staged read-only profile. | devin-task-nesttools-door-mddb-writes-1796768501.service: Main
+    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-door-mddb-writes-1796768501.service:
+    Failed with result ''exit-code''.'
+  last_failure: 'exit=2 tes staged read-only profile. | devin-task-nesttools-door-mddb-writes-1796768501.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-door-mddb-writes-1796768501.service:
+    Failed with result ''exit-code''.'
 claim:
   since: 2026-12-09 05:21
