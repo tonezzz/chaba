@@ -1,0 +1,61 @@
+icon: shield
+title: idc02 secrets drift reconcile — litellm-keys.env + cloudflare.env vault caught up to live
+card: idc02-secrets-drift-litellm-keys-env-clo-a17ef1
+date: 2026-12-08
+ref: SEC-2047
+context: >-
+  Found 2026-12-07 during secrets-tracked-only-vault-backing (SEC-1936)
+  verification: ansible-native render-vs-live sha256 probe + key-fingerprint
+  diff showed REAL value-level drift on two converge-managed idc02 slots.
+  litellm-keys.env live had 10 keys vs 3 declared in vault (ADA, BENCH,
+  CHABA) and LITELLM_KEY_BENCH differed live-vs-vault; cloudflare.env live
+  had CF_API_WORKER_TOKEN undeclared. A secrets_apply would have deleted 7
+  live keys and reverted BENCH — likely breaking litellm consumers, since
+  idc02 became the LiteLLM gateway host 2026-12-06 (MEM-1879).
+method: >-
+  Per-key authority via sha256 fingerprints only (values never printed):
+  live fingerprints pulled on idc02 over ssh (python hashlib per env line);
+  effective vault+config fingerprints pulled fleet-wide by a throwaway
+  ansible playbook on tony-dell printing `hash('sha256')` per var (auto-
+  decrypts !vault scalars). Result: all 10 idc02-live litellm keys are
+  fingerprint-IDENTICAL to idc03's vault (the canonical store — idc03 was
+  the gateway host before the 2026-12-06 move and holds the full minted
+  set); idc02 vault's BENCH (fp 32710475…) is a stale pre-rotation value —
+  canonical BENCH fp 50d12eaf… is what idc02 live, idc03 vault, tony-dell
+  vault and tony-macbook vault all carry. CF_API_WORKER_TOKEN fp 57d762a0…
+  matches idc03 vault AND tony-omen vault. Verdict: live-wins everywhere;
+  idc02 vault was simply stale (written by SEC-1936 against the pre-move
+  3-key live file).
+changes:
+  - "ansible/inventory/host_vars/idc02/vault.yml —
+    secrets_vault['litellm-keys.env'].vars rewritten to the canonical
+    10-key set sourced from idc03 vault (ADA, ADA_DEV, BENCH, CHABA,
+    CLINE, EVAL_JUDGE, KK, MDDB, MICHAEL, LITELLM_URL — values
+    fingerprint-verified == idc02 live); BENCH updated stale->canonical.
+    secrets_vault['cloudflare.env'].vars gained CF_API_WORKER_TOKEN
+    (== idc03/tony-omen vault value). Surgical line-splice edit on
+    tony-dell (decrypt -> splice -> encrypt), whole-file ciphertext
+    re-encrypted as usual."
+verification:
+  - "secrets-converge.yml --check --diff -e secrets_apply=true --limit idc02
+    run from tony-dell against this worktree's ansible/ tree:
+    changed=0, failed=0, unreachable=0 — rendered content == live for all
+    29 declared slots. secrets_apply on idc02 is now a safe no-op."
+  - "Post-edit fingerprint re-check: all 12 written vars hash-match the
+    idc02 live fingerprints collected before the edit."
+notes: >-
+  DEVNEST/OCB litellm keys vaulted into idc02 on 2026-12-05 are absent from
+  BOTH current live and current vault — consistently retired (ocb/devnest
+  lanes reverted to LiteLLM aliases), no action needed. CF_API_TOKEN
+  legitimately differs per host pair (idc02+idc03 share fp 231af2d2…,
+  tony-dell+tony-omen share 5c3fade0…) — per-host credentials, untouched.
+  Live files on idc02 were NOT modified — vault was brought to live, not
+  the reverse, so zero consumer impact and no restarts needed.
+lessons:
+  - "Gateway-host moves silently stale per-host vault slots: when a service
+    (litellm) migrates hosts, the new host's hand-copied live env file and
+    the old host's vault diverge — re-run the render-vs-live fingerprint
+    probe after any host-role migration."
+  - "Ansible hash('sha256') filter on hostvars gives effective-value
+    fingerprints fleet-wide without printing secrets — cleaner than
+    decrypt-and-grep for !vault-tagged scalars."
