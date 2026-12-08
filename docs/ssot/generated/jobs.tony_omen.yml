@@ -45,6 +45,10 @@ jobs:
     schedule: "*-*-* 08:45:00"
     dispatch: "systemd"
     persistent: true
+  - id: ada-tg-webhook-watch
+    schedule: "every 5m"
+    dispatch: "systemd"
+    persistent: true
   - id: apps-health-sync
     schedule: "daily"
     dispatch: "systemd"
@@ -114,6 +118,9 @@ jobs:
     schedule: "Sun *-*-* 06:00:00"
     dispatch: "systemd"
     persistent: true
+  - id: devin-dispatch-tg-watch
+    schedule: "every 5m"
+    dispatch: "systemd"
   - id: devin-dispatch-watch
     schedule: "*:0/5"
     dispatch: "systemd"
@@ -248,10 +255,17 @@ jobs:
   - id: staleness-sentinel
     schedule: "every 10min"
     dispatch: "systemd"
+  - id: superseded-branch-audit
+    schedule: "Sun *-*-* 06:30:00"
+    dispatch: "systemd"
+    persistent: true
   - id: system-maintenance
     schedule: "*-*-* 03:00:00"
     dispatch: "systemd"
     persistent: true
+  - id: takeout-nest-pack-worker
+    schedule: "every 1m"
+    dispatch: "systemd"
   - id: telemetry-ha-push
     schedule: "*:0/5"
     dispatch: "systemd"

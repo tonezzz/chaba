@@ -38,6 +38,10 @@ jobs:
     schedule: "every 1h"
     dispatch: "systemd"
     persistent: true
+  - id: immich-slip-watch
+    schedule: "*-*-* *:0/10:00"
+    dispatch: "systemd"
+    persistent: true
   - id: jev-bench
     schedule: "*-*-* 05:10:00"
     dispatch: "systemd"
@@ -56,6 +60,10 @@ jobs:
     persistent: true
   - id: mddb-vector-reindex
     schedule: "*-*-* 05:40:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: nest-orphan-reaper
+    schedule: "*-*-* *:00,30:00 Asia/Bangkok"
     dispatch: "systemd"
     persistent: true
   - id: nest-worker-gc
@@ -86,3 +94,10 @@ jobs:
     schedule: "*-*-* 03:30:00"
     dispatch: "systemd"
     persistent: true
+  - id: superseded-branch-audit
+    schedule: "Sun *-*-* 06:30:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: takeout-nest-pack-worker
+    schedule: "every 1m"
+    dispatch: "systemd"
