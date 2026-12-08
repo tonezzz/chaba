@@ -1468,7 +1468,8 @@ tools:
   req: action
   policy: confirmed
   secondary: false
-  backend: devin-dispatch ledger (mddb devin-handoff) + systemd units
+  backend: board-api /card action=dispatch (spawn) + devin-dispatch
+    ssh/mddb ledger (followup|answer)
   transport: native-decl
   agents:
   - ada-voice
@@ -1481,7 +1482,18 @@ tools:
     2026-12-07 (card devnest-dispatch-tools-lane-necessity) — keep-on-voice —
     Tony's voice dispatch UX; devin_dispatch.py posts board-api /card
     action=dispatch (unified door, not a second implementation); heaviest
-    use in the family (130 idc03 call-log files).
+    use in the family (130 idc03 call-log files). SEC-1914 verified
+    2026-12-08 (nesttools-devin-dispatch-door) — the spawn leg terminates
+    at board-api since ada-voice f38ea04 (2026-11-09) — repo whitelist +
+    executor contract + on_exists:queue idempotency, kanban-dispatch
+    claims; the 2026-12-06 audit's lane-only verdict was stale. Residual
+    lane-only surface accepted-risk — followup injects into an existing
+    task_id only (registry-checked, cannot spawn), answer's mddb write
+    rides nesttools-door-mddb-writes; both behind the confirm-token gate
+    + secondary-speaker block. Playbook dispatch (devin_dispatch
+    playbook=) still ssh's devin-dispatch start but is unreachable from
+    the voice schema (additionalProperties:false, no playbook param) —
+    re-exposing it must route through the board first.
 - name: dev.read
   kind: tool
   sig: action,task_id,status,limit,publish,request,title,confirmed,confirm_token

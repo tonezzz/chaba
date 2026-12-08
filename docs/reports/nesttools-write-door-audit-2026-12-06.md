@@ -111,7 +111,7 @@ confirmed = 25 tool rows incl. shared; mixed = 24 providers).
 | cal.tasks | `tasks` | CALENDAR_WRITE_TOOLS + confirm | Google Tasks | **lane-only** |
 | cms.publish_page | `cms_publish_page` | CMS_WRITE_TOOLS + pending-confirm handshake | **wp-boards via `wp_client` + `wp-boards.env` ON the ada backend — NOT board-api** | **lane-only** |
 | cms.edit | `cms_edit` | CMS_WRITE_TOOLS + pending-confirm handshake | wp-boards via `wp_client` direct | **lane-only** |
-| dev.dispatch | `devin` | DEVIN_CONFIRMED_TOOLS + confirm | mddb `devin-handoff` ledger + dispatch spawn (systemd/tasks) | **lane-only** |
+| dev.dispatch | `devin` | DEVIN_CONFIRMED_TOOLS + confirm | mddb `devin-handoff` ledger + dispatch spawn (systemd/tasks) | **lane-only** → corrected 2026-12-08 (see addendum: spawn leg door-enforced) |
 | docs.archive | `docs` | DOC_TOOLS + DOC_CONFIRMED per-action, owner-tier | mddb documents bank + gdrive archive | **lane-only** |
 | docs.drive | `drive` | DRIVE_TOOLS + DRIVE_CONFIRMED per-action, owner-tier | gdrive | **lane-only** |
 
@@ -326,3 +326,41 @@ which reach a door but still carry lane-only tier enforcement
   `scripts/ada/tools-commands-catalog.py`).
 - Finding cards: `nesttools-door-*`, `nesttools-devin-*`,
   `nesttools-registry-drift-202612` on the board.
+
+## Post-audit correction — `dev.dispatch` (2026-12-08, card
+`nesttools-devin-dispatch-door` / SEC-1914)
+
+The `dev.dispatch` row above was scored **lane-only** largely on the
+`backend:` registry string ("devin-dispatch ledger (mddb devin-handoff)
++ systemd units"). Verified against ada-voice `origin/main` (8983e8e):
+the voice `devin` tool's `action=dispatch` has filed an armed kanban
+card through board-api `POST /card` — `action={type:dispatch, repo}`,
+`queue:true`, `on_exists:queue`, `from:ada` — since ada-voice `f38ea04`
+(2026-11-09), nearly a month before this audit ran. The door validates
+`action.repo` against the dispatch whitelist plus the executor/lane
+contract, and kanban-dispatch claims the card — the same rail
+`ada_opencode_dispatch` uses. The spawn leg therefore **terminates at
+board-api**; the audit verdict was stale.
+
+Residual lane-only surface — **accepted-risk**, compensating controls
+named:
+
+- `action=followup` — ssh `devin-dispatch followup` on tony-dell writes
+  `fu-N.txt` into an existing task dir and runs `devin -c` in its
+  recorded worktree. It cannot spawn sessions or choose a repo:
+  `devin-dispatch` fails closed on unknown task ids. Gated by
+  DEVIN_CONFIRMED_TOOLS (confirmed=true + 120s confirm_token,
+  server-side in tool_runner) and the secondary-speaker block.
+- `action=answer` — writes `answer/<task_id>` to the mddb
+  devin-handoff bank directly (the mddb-write leg is already carded
+  under `nesttools-door-mddb-writes`) plus the same followup path.
+- Playbook dispatch (`devin_dispatch.dispatch(playbook=…)`) still ssh's
+  `devin-dispatch start` directly with only the in-lane playbook gate —
+  but it is **unreachable from the voice surface**: the `devin`
+  declaration is `additionalProperties:false` with no playbook/params
+  and `DevinMixin.devin()` never passes them. If a playbook param is
+  ever re-exposed it must route through the board first.
+
+Registry `backend:`/`notes:` for `dev.dispatch` in
+`docs/ssot/infrastructure/ssot.tools.yml` were corrected to match;
+trail doc `docs/ssot/jobs/board/2026-12-08-nesttools-devin-dispatch-door.yml`.
