@@ -70,6 +70,16 @@
     probe_ts: "{{ now(utc=True).isoformat(timespec='seconds') }}"
     census_smart_timeout: 30
     census_cmd_timeout: 15
+    # Trend feed — append-only JSONL on the canonical health host
+    # (tony-dell ~/var/chaba/health/, next to disk-trend.jsonl).
+    # Delegate there explicitly so history lands in one place no
+    # matter which controller runs the playbook.
+    census_trend_feed: true
+    census_trend_host: tony-dell
+    census_trend_history: >-
+      {{ lookup('ansible.builtin.env', 'HW_CENSUS_TREND_HISTORY')
+         | default(lookup('ansible.builtin.env', 'HOME')
+                   ~ '/var/chaba/health/hw-census-trend.jsonl', true) }}
 
   pre_tasks:
     - name: Report controller detection
@@ -460,6 +470,64 @@
         mode: "0644"
       delegate_to: localhost
       run_once: true
+
+    # --- trend feed: one compact JSON line per drive, appended to the
+    # canonical health jsonl on census_trend_host (delegate keeps history
+    # in one place regardless of controller). ~15 lines/run, no pruning
+    # needed at weekly cadence (~800KB/yr). ---
+
+    - name: Build trend lines (one JSON object per drive)
+      ansible.builtin.set_fact:
+        census_trend_lines: >-
+          {%- set ns = namespace(lines=[]) -%}
+          {%- for h in audited_hosts -%}
+            {%-   set r = hostvars[h].census_report | default({}) -%}
+            {%-   for d in (r.drives | default([])) -%}
+              {%-     set _ = ns.lines.append(({
+                    'ts': probe_ts,
+                    'epoch': now().timestamp() | int,
+                    'host': h,
+                    'dev': d.name,
+                    'model': d.model or (d['smart_model'] | default('', true)),
+                    'tran': d.tran,
+                    'size_gb': d.size_gb,
+                    'overall': d.overall | default('', true),
+                    'health': d.health | default('unknown'),
+                    'flags': d.flags | default([]),
+                    'power_on_hours': d.power_on_hours | default(none),
+                    'reallocated': d.reallocated_sectors | default(none),
+                    'pending': d.pending_sectors | default(none),
+                    'crc': d.crc_errors | default(none),
+                    'temp_c': d.temp_c | default(none),
+                    'pct_used': d.pct_used | default(none),
+                    'media_errors': d.media_errors | default(none)
+                  }) | to_json) -%}
+            {%-   endfor -%}
+          {%- endfor -%}
+          {{ ns.lines }}
+      run_once: true
+
+    - name: Ensure trend history dir exists on the trend host
+      ansible.builtin.file:
+        path: "{{ census_trend_history | dirname }}"
+        state: directory
+        mode: "0755"
+      delegate_to: "{{ census_trend_host }}"
+      run_once: true
+      when: census_trend_feed | bool
+
+    - name: Append census trend lines
+      ansible.builtin.lineinfile:
+        path: "{{ census_trend_history }}"
+        line: "{{ item }}"
+        create: true
+        mode: "0644"
+      loop: "{{ census_trend_lines }}"
+      loop_control:
+        label: "{{ item[:80] }}"
+      delegate_to: "{{ census_trend_host }}"
+      run_once: true
+      when: census_trend_feed | bool
 
     - name: Show census summary
       ansible.builtin.debug:

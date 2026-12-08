@@ -54,6 +54,14 @@ decisions:
     docs/ssot/infrastructure/ssot.hardware.yml §Fleet Drive Health —
     agents read SSOT/MDDB mirror, not raw JSON dumps.
   - >-
+    History = append-only JSONL on tony-dell
+    ~/var/chaba/health/hw-census-trend.jsonl (same pattern as
+    disk-trend.jsonl), NOT SSOT (commit churn), NOT a DB (overkill for
+    ~15 rows/run), NOT tony-ha (consumer surface, needs a push hop).
+    Playbook delegates the append to census_trend_host (default
+    tony-dell) so history is canonical regardless of controller.
+    Rejected alternatives recorded per Tony's ask.
+  - >-
     Health verdict thresholds live in the probe (grade_drive), not
     the template, so per-host JSONs are self-describing and the
     summary template only aggregates worst-of.
@@ -64,8 +72,14 @@ decisions:
 
 followups:
   - >-
-    Optional: schedule hardware-census on a timer (e.g. weekly via
-    ssot.jobs.yml) once the baseline proves stable — needs a job card.
+    Schedule hardware-census on a timer (e.g. weekly via ssot.jobs.yml)
+    to build the trend series — needs a job card.
+  - >-
+    Optional later: feed drive health into tony-ha as sensors for
+    graphs + degradation alerts (HA is a consumer surface; the jsonl
+    stays the store of record).
   - >-
     tony-omen NV2 63°C — if it persists under load, check heatsink/repaste
-    or cap sustained writes; NV2 throttles ~70°C.
+    or cap sustained writes; NV2 throttles ~70°C. Note: second sample
+    minutes later read 64°C and dell NVMe spiked 60→72°C — temps are
+    load-dependent; the trend file will show the real pattern.

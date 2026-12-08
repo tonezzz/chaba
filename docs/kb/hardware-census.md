@@ -59,13 +59,37 @@ Drive `health` verdicts:
 | con01/idc02/idc03 | ok | QEMU virtio disks — SMART n/a by design |
 | tony-macbook | ok | Apple SSD — SMART unreadable by design |
 
+## History / trending
+
+Each run appends **one compact JSON line per drive** to
+`~/var/chaba/health/hw-census-trend.jsonl` on `tony-dell` (canonical —
+the playbook delegates the append there regardless of which checkout
+runs it; same dir as `disk-trend.jsonl`). Record fields: `ts, epoch,
+host, dev, model, tran, size_gb, overall, health, flags,
+power_on_hours, reallocated, pending, crc, temp_c, pct_used,
+media_errors`.
+
+Query examples:
+
+```bash
+# drive health over time
+ssh tony-dell 'grep tony-omen ~/var/chaba/health/hw-census-trend.jsonl'
+# NVMe wear progression
+ssh tony-dell "grep pct_used ~/var/chaba/health/hw-census-trend.jsonl | tail"
+# reallocated-sector emergence (the number that matters)
+ssh tony-dell "grep -v '\"reallocated\": null' ~/var/chaba/health/hw-census-trend.jsonl"
+```
+
+Override: `-e census_trend_host=<host>` or env `HW_CENSUS_TREND_HISTORY`;
+disable with `-e census_trend_feed=false`. No pruning yet — ~15 lines
+per run, ≈800KB/yr at weekly cadence.
+
 ## Limits / gotchas
 
-- **No history** — artifacts are point-in-time and gitignored. For
-  trending, re-run periodically and diff `power_on_hours`,
-  `reallocated_sectors`, `pct_used` across `<ts>` dirs (or promote a
-  digest into `docs/ssot/infrastructure/ssot.hardware.yml` §Fleet Drive
-  Health — that file is the distilled state agents should read).
+- **Point-in-time artifacts + append-only trend** — per-run JSONs are
+  gitignored; the durable series is `hw-census-trend.jsonl` on tony-dell
+  (see History / trending). Distilled fleet state lives in
+  `docs/ssot/infrastructure/ssot.hardware.yml` §Fleet Drive Health.
 - USB docks without SAT passthrough → `unknown`; try a different
   adapter/cable before condemning the drive.
 - NVMe `power_on_hours` from `nvme smart-log` can read oddly low on some

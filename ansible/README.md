@@ -272,6 +272,12 @@ ansible-playbook playbooks/audit-mcp-verify.yml --limit tony-dell
 - Reports land in `reports/ansible-benchmark/hardware-census/<ts>/`
   (gitignored — point-in-time probes; distilled state goes to
   `docs/ssot/infrastructure/ssot.hardware.yml` §Fleet Drive Health).
+- **Trend feed** — each run appends one compact JSON line per drive
+  to `hw-census-trend.jsonl` on `census_trend_host` (default
+  `tony-dell`, `~/var/chaba/health/` next to disk-trend.jsonl;
+  override `-e census_trend_host=` / env `HW_CENSUS_TREND_HISTORY`).
+  Delegated explicitly so history stays canonical regardless of
+  controller. Disable with `-e census_trend_feed=false`.
 - Runbook: `docs/kb/hardware-census.md`.
 
 `archive-offload.yml` specifics:
