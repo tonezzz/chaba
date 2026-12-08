@@ -7683,6 +7683,53 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     history from the ~102MB full archive (hence the 25m timeout;
     normal runs are ~1min). Analysis on demand:
     experiments/gold-thb-usd-causality/analyze_thai.py.'
+- id: gmail-statement-index
+  name: Gmail bank-mail index — daily incremental metadata -> gdrive JSONL
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 05:45:00'
+  persistent: true
+  timeout: 30m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-statement-index.py
+  note: 'Card gmail-statement-service (OPS-1797 Gmail lane). Daily scan of
+    tonezzzz@gmail.com for watchlisted bank domains
+    (docs/ssot/apps/ssot.apps.bank-mail.yml gmail.domains — 21 domains,
+    whole-domain clauses so unclassified senders still surface) with
+    q=newer_than:2d. Appends metadata rows to
+    ~/.local/state/gmail-statement-index/bank-mail.jsonl deduped by
+    message id, sorts newest-first, rclone copyto ->
+    gdrive:bank-statements/index/gmail-bank.jsonl (the canonical index,
+    seeded once from the 2026-12-05 baseline of 3144 rows — it grows in
+    place). Scan delegates to scripts/ops/gmail-index.py (stdlib Gmail
+    API client, token ~/.config/secrets/ada-gmail-token.json). Lookback
+    tunable via GMAIL_INDEX_LOOKBACK_DAYS. OFF SWITCH:
+    `touch ~/.config/gmail-statement-index.off`.'
+- id: gmail-bank-fetch
+  name: Gmail bank-statement fetch — request-file driven PDF pull -> gdrive
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 30m
+  timeout: 2h
+  exec: /usr/bin/bash -c 'PY=%h/bank-harvest/venv/bin/python; [ -x "$PY" ] || PY=/usr/bin/python3; exec "$PY" %h/CascadeProjects/chaba/scripts/ops/gmail-bank-fetch.py'
+  note: 'Card gmail-statement-service (OPS-1797 Gmail lane). On-demand
+    attachment fetch: polls ~/.config/gmail-bank-fetch.request (JSON
+    {bank, from, to, kinds, limit, dry_run}) every 30m and exits 0
+    immediately when absent — cheap no-op. Resolves bank -> senders +
+    gdrive folder via ssot.apps.bank-mail.yml gmail.banks, scans the
+    local/gdrive index for candidates, downloads PDF attachments
+    (format=full -> attachments.get), best-effort decrypts bank-password
+    PDFs (pypdf+dob.txt — uses ~/bank-harvest/venv python when present,
+    falls back to system python3 which uploads raw enc=no-pypdf),
+    uploads gdrive:bank-statements/<folder>/<yyyymm>-<name>.pdf matching
+    the Hotmail bank-harvest naming, appends manifest ->
+    gdrive:bank-statements/_manifest-gmail.jsonl. Resumable via
+    ~/.local/state/gmail-bank-fetch/state.json. Manual run:
+    `systemctl --user start chaba-gmail-bank-fetch.service` after
+    dropping the request file, or run the script directly with
+    --bank/--from/--to. Request file renamed to *.done-<epoch> on
+    success; failed runs keep it for retry.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
