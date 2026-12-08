@@ -1,7 +1,7 @@
 id: takeout-nest-future-import-hardening
 title: Takeout-nest future-import hardening — stage-packs, catalog, dedup, durable workers
-column: doing
-updated: 2026-12-08 19:48
+column: done
+updated: 2026-12-08 19:49
 brief: 'Make the takeout-nest pipeline repeatable for future Google Photos Takeout exports: auto-stage packs for
   new zips, build the SQLite catalog as dedup ledger, add hash-skip to extraction, and declare permanent nest workers
   in SSOT.'
@@ -249,9 +249,19 @@ comms:
     present). Test-merge vs latest origin/master aaa6e3c15af: ZERO conflicts. Extras this run: synced tools/classify.py
     FROM gdrive (picked up OPS-1905+OPS-2077 orphan/scratch-leak hotfixes never backported — all 5 tools now md5-identical
     repo<->gdrive); stage-packs cls disk_gb 12->16 '
+- at: 2026-12-08 19:49
+  from: chaba
+  text: 'merge-sweep: merged 8a3e1f00 (dispatch/20261208-193339-follow-up-to-ops-1732-process- from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-193339-follow-up-to-ops-1732-process-.md)
+    — auto-closed'
+- at: 2026-12-08 19:49
+  from: local
+  text: 'pub milestone: card verified: takeout-nest-future-import-hardening on idc03 — merged 8a3e1f00 (dispatch/20261208-193339-follow-up-to-ops-1732-process-
+    from mn01) -> origin/master — verified — auto-c — merged 8a3e1f00 (dispatch/20261208-193339-follow-up-to-ops-1732-process-
+    from mn01) -> origin/master — verified — auto-closed [evt-c3fa054abace0369]'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: paid_frontier
   lane_source: kw
   repo: chaba
@@ -265,6 +275,7 @@ action:
     failed_noted: 2026-12-07 19:03
   last_failure: attempt cap reached (2/2) — /action do=retry re-arms it
   runner: mn01
+  verified: true
 claim:
   since: 2026-12-08 19:32
 review_kind: verify
@@ -312,3 +323,7 @@ requests:
   suggested: resolve — let devin resolve the conflict and land it ★
   answer: resolve — let devin resolve the conflict and land it ★
   executed: 2026-12-08 queue (already running)
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 19:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-193339-follow-up-to-ops-1732-process-.md
