@@ -1,7 +1,7 @@
 id: ada-memory-search-mddb-timeout
 title: ada_memory_search timing out (8s) — memory bank store degraded
 column: doing
-updated: 2026-12-09 05:17
+updated: 2026-12-09 05:30
 brief: 'Parity scorecard fixture memory-search fails on ada-voice: bank search times out at 8s, circuit breaker
   opened (retry_after ~157s). MDDB /health reports healthy — the memory-bank collection path specifically is slow/unreachable.'
 priority: medium
@@ -197,6 +197,13 @@ comms:
     [job-health-sweep] NEW failure on idc02: embed-lane-bank; MDDB single-doc fetch is `POST /v1/get {collection,key,lang}`
     on :11027 (CMS pla; `/api/tools/call` returns HTTP 200 with `status:"error"` for unknown tools — lou; deleteWhere
     re-scans the whole collection meta index per call'
+- at: 2026-12-09 05:30
+  from: devin
+  text: 'ROOT CAUSE found + reproduced live: ada-ha-bank-devin-handoff = 252,101 docs (249,020 kind=lesson ledger
+    dupes from the Dec-7 bank_outcome_lessons flood + job/answer). render-handoff-inbox.py (mn01+macbook watch timers)
+    and embed-lane-banks (idc02 hourly) page /v1/search over ALL of it — each page a full bolt scan 30-50s, holding
+    mdbbs 4-slot search cap (rejectedTotal 457+) so vector-search queues past the 8s tool budget. Fixes landing
+    in dispatch wt: server-side meta filter in render-handoff-in'
 action:
   type: dispatch
   status: running
