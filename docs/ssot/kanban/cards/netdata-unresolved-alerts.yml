@@ -1,7 +1,7 @@
 id: netdata-unresolved-alerts
 title: Netdata unresolved alerts — tony-dell swap, idc03 CPU, tony-omen swap-thrash
 column: review
-updated: 2026-12-08 21:02
+updated: 2026-12-08 21:05
 brief: 'From the 2026-12-06 Netdata alert digest (1577 mails, Aug 10 - Nov 30, tonezzzz@gmail.com): 22 host/metric
   pairs never sent a Resolved notice. Top offenders: tony-dell swap memory x317, idc03 CPU x256, tony-omen swap-thrash
   x202. Netdata mail stopped ~Nov 30 (likely Community-plan downgrade) so these may be stale — verify current state
@@ -107,6 +107,12 @@ comms:
 - at: 2026-12-08 21:02
   from: chaba
   text: 'merge-sweep: verified — held in review (open request(s) [''reboot-window-needed-mn01-idc0''] block close)'
+- at: 2026-12-08 21:05
+  from: tony
+  text: 'answered reboot-window-needed-mn01-idc02-idc03-al-e8557a: proceed'
+- at: 2026-12-08 21:05
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 action:
   type: dispatch
   status: done
@@ -128,10 +134,12 @@ requests:
   ask: 'Reboot window needed: mn01, idc02, idc03 all have /var/run/reboot-required pending (linux-image-6.8.0-151).
     mn01 reboot kills dispatch sessions; idc03 is the served writer. Schedule reboots when convenient — or reply
     to defer.'
-  status: open
+  status: answered
   at: 2026-12-08 20:46
   from: devin
   options:
   - proceed
   - hold
+  answer: proceed
 review_kind: verify
+awaiting_action: true
