@@ -1,0 +1,50 @@
+id: mddb-backup-service-starved-by-90min-cap-2dea1d
+title: mddb-backup.service starved by 90min cap — no mddb-ops backup since 2026-12-07 (ops DB regrew to 21.8G)
+column: backlog
+updated: 2026-12-08 22:06
+brief: Nightly mddb-backup on idc03 backs up mddb:11023 -> mddb-ops:11026 -> mddb-cms:11027 sequentially under TimeoutStartSec=5400
+  (90min). The main-mddb leg alone now takes ~76min; the ops leg (DB regrown 3.1G->21.8G since the 2026-12-06 compaction)
+  cannot finish in the remainder, so the service is SIGTERM-killed mid-sweep every night.
+priority: high
+tags:
+- mddb
+- backup
+- idc03
+- timer-alert
+spec: 'Evidence (verified 2026-12-08 ~22:1x +07 on idc03):
+
+  - journalctl --user -u mddb-backup.service: 2026-12-08 02:30 run completed mddb-20261208-0230.db.gz (6.0G) at
+  03:46 then killed status=15/TERM at 04:00 (timeout); 07:35 re-run completed mddb-20261208-0735.db.gz at 08:50
+  then killed at 09:05:47 same way.
+
+  - ~/mddb-backups/: newest mddb-ops backup is mddb-ops-20261207-0230.db.gz — NO mddb-ops-20261208-* exists. cms
+  leg never reached either.
+
+  - Unit: TimeoutStartUSec=1h30min (ssot.jobs.yml mddb-backup; raised 15m->45m->90m on 2026-12-06 already).
+
+  - mddb-ops DB is 21.8G and growing ~7.8G/day (host-logs ingest, no effective retention on file size — see mddb-ops-52gb-ops-db-bloat
+  + compaction-cadence cards). Native /v1/backup wait NATIVE_WAIT_S=1800 may also be too short for a 21.8G DB, forcing
+  the slower filecopy fallback.
+
+  - timer-alert-idc03-mddb-backup auto-resolved 2026-12-08 10:33 claiming result=success, but journal shows both
+  runs failed timeout — possible sentinel false-positive worth checking (systemctl show Result=success while ExecMainStatus=15).
+
+  - Headroom guard needs free >= 2x expected dump; ops dump ~21.8G needs ~44G free — currently 53G, marginal.
+
+
+  Direction options (pick at triage): (a) raise TimeoutStartSec to ~4h or split per-bank units/timers so one slow
+  bank cannot starve the rest; (b) backup mddb-ops less often or via a lighter path; (c) fix root cause — ops DB
+  regrowth (retention/maxRevisions/compaction cadence) so backups stay small; (d) verify sentinel reads real Result
+  not ExecStopPost exit.
+
+
+  Done when: >=2 consecutive nightly runs produce mddb-ops-YYYYMMDD-*.db.gz AND exit 0, verified via journal + ~/mddb-backups
+  listing.'
+action:
+  type: dispatch
+  repo: chaba
+ref: MEM-2122
+comms:
+- at: 2026-12-08 22:06
+  from: devin
+  text: card captured via board-api
