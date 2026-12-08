@@ -1,7 +1,7 @@
 id: blocked-by-dangling-ref-starves-forever
 title: blocked_by dangling ref starves dependents silently — blocker_released({}) is False forever
 column: done
-updated: 2026-12-08 20:46
+updated: 2026-12-08 20:48
 brief: 'Found 2026-12-08: tei-cuda-leg-vram-budget + llm-speculative-decode-bench sat queued ~30h with zero claims.
   Root cause: blocked_by pointed at tei-hf-serving-eval which was later removed from the board entirely (not in
   cards/, not in cards/archive/ — fully deleted by close-out GC). In runner-agent claim_pass, by_id.get(blocker)
@@ -93,6 +93,18 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261208-202403-repro-already-observed-card-wi,
     branch dispatch/20261208-202403-repro-already-observed-card-wi on con01'
+- at: 2026-12-08 20:48
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-08 20:48
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-08 20:48
+  from: chaba
+  text: pushed dispatch/20261208-202403-repro-already-observed-card-wi to origin
+- at: 2026-12-08 20:48
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out'
 action:
   type: dispatch
   status: done

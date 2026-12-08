@@ -1,7 +1,7 @@
 id: litellm-cache-readout-24h
 title: LiteLLM cache 24-48h readout — classify+summary hit rate, expand-or-tune decision
 column: doing
-updated: 2026-12-08 20:37
+updated: 2026-12-08 20:49
 brief: 'Stage-1 prod enable (card litellm-cache-prod-enable, deployed 2026-12-07 ~14:45 +07) put classify+summary
   into _CACHEABLE_MODELS on the idc02 gateway. This card is the deferred measurement half of that spec: after a
   real-workload window, read LiteLLM_SpendLogs cache_hit/cache_key and decide expand-to-chat-local vs tune-TTL vs
@@ -74,6 +74,13 @@ comms:
   from: devin
   text: Starting 24-48h LiteLLM cache readout; loaded prod-enable job SSOT + response_cache contract and checking
     idc02 SpendLogs window.
+- at: 2026-12-08 20:49
+  from: devin
+  text: 'DONE 24-48h readout: classify+summary 315 hits / 512 calls (~62%) since enable, ~56min router-side latency
+    avoided, zero hits on never-cache aliases, no stale/wrong-answer reports. Decision recorded: EXPAND stage-2
+    to chat-local only, HOLD bench (probe-duplicate artifact), NO ttl change (InMemoryCache ttl anomaly — hits seen
+    after >300s gaps). Deliverables: job SSOT readout_24_48h + ssot.llm-gateway response_cache.stage2_decision_2026_12_08;
+    follow-up card litellm-cache-stage2-chat-local (SYS-21'
 action:
   type: dispatch
   status: running
