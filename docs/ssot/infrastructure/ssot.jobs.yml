@@ -1516,26 +1516,19 @@ jobs:
     for free local drafts). gemini_rest direct path kept as fallback (ENRICH_PROVIDER=gemini or automatic on a
     failed litellm reply for gemini-* models).'
 - id: devin-session-mining
-  name: Devin session mining — cross-session lessons + miss cards
+  name: Devin session mining — cross-session pattern report
   host: idc03
   dispatch: systemd
   emit_run: true
   on_calendar: 'Sun *-*-* 13:00:00'
   persistent: true
   timeout: 2h
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-mining.py --limit 30 --chars 3000 --batch 2 --model summary --timeout 300 --promote
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-mining.py --limit 30 --chars 3000 --batch 2 --model summary --timeout 300
   env_file: '%h/.config/secrets/litellm-chaba.env'
   note: 'added 2026-12-08 (DEV-2022, card session-mining-gateway-blocked-20261207):
     weekly cross-session mining over ada-ha-bank-devin-tony -> findings report
-    in ada-cms-pages/session-mining-<date>. --promote added 2026-12-09 (card
-    devin-session-mining): recurring findings (>=2 verified sessions or >=2
-    batches) file durable writes via board-api loopback — lesson-kind ->
-    /lesson upsert by topic slug (existing topics skipped, curated content
-    never auto-appended), process-miss/card-kind -> audit-miss-session-mining-*
-    backlog cards (deterministic id dedupes; done cards not reopened). Caps:
-    3 lessons + 2 cards per run. Host stays idc03 not tony_omen (card spec
-    suggested omen): litellm-chaba.env, MDDB, and the board-api loopback all
-    live here — omen has none of the three. Tuned for degraded-lane reality:
+    in ada-cms-pages/session-mining-<date> (proposals only, never auto-filed;
+    promote via lesson-add.py / board-api). Tuned for degraded-lane reality:
     batch=2 x chars=3000 (~7k prompts) on the summary lane (qwen3:8b@kkmac ->
     gemini-flash-lite@free -> cf-* $0 legs) — chat-local could not complete
     mining-sized prompts 2026-12-07/08 (OPS-2074); the script refuses to publish
@@ -7667,6 +7660,29 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     parity-scorecard OCB_LOG_HOSTS but has a live calls.jsonl (7
     lines, 2026-12-06 dispatch-worktree bridge run) — emitting anyway;
     consider adding mn01 to OCB_LOG_HOSTS in a follow-up.'
+- id: thai-assets-lab
+  name: Thai assets lab — KAsset fund NAV + SET index daily upsert
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 25m
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/fetch_funds.py || true"
+  note: 'thai-assets-lab-data-integration — daily upsert of Thai asset
+    series into the lab data dir: KAsset mutual-fund NAV (K-FIXED-A,
+    K-WPBALANCED — nav/offer/bid + nav_total_thb AUM proxy; mutual
+    funds have no exchange volume), TDEX.BK SET50 ETF OHLCV (Yahoo),
+    and SET indices from siamchart.com EOD zips (SET, SET50, SET100,
+    SETHD, MAI — spot-verified identical to set.or.th 2026-12-09; index
+    VOL = SET share-volume field, stored verbatim). Series list lives
+    in live/thai-assets.json — extend there, not in the script.
+    Idempotent upsert, existing rows frozen (collect.py convention).
+    Yahoo ^SET.BK/^SET50.BK index feeds are broken — indices come from
+    siamchart only. First run on a wiped data dir bootstraps SET
+    history from the ~102MB full archive (hence the 25m timeout;
+    normal runs are ~1min). Analysis on demand:
+    experiments/gold-thb-usd-causality/analyze_thai.py.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
