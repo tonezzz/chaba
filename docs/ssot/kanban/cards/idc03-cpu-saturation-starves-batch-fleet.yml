@@ -1,7 +1,7 @@
 id: idc03-cpu-saturation-starves-batch-fleet
 title: idc03 CPU saturation starves weight-50 job fleet — root cause of today's timer-alert wave
 column: doing
-updated: 2026-12-08 19:32
+updated: 2026-12-09 06:04
 brief: '2026-12-07 evidence: idc03 (4 cores) load ~25, cpu pressure avg300=90%, mddbd pegged 98% CPU for 7h+, mddb
   /v1/search handlers taking 34-48s vs 30s write timeout. systemd-governance batch class (weight 50) starves ~89
   job units — board-invariants killed at TimeoutStartSec=120 every run, board-janitor ~50% ticks timing out, plus
@@ -67,6 +67,22 @@ comms:
 - at: 2026-12-08 19:32
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (505ae8d) [2026-12-08T03:34]
+    — maps to OPS-2068'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (63dad0f) [2026-12-08T03:25]
+    — maps to OPS-2068'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (496c4d3) [2026-12-08T03:19]
+    — maps to OPS-2068'
+- at: 2026-12-09 06:04
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (496c4d3) [2026-12-08T03:18]
+    — maps to OPS-2068'
 requests:
 - id: capacity-direction-for-idc03-4c-chronic-cd17e2
   ask: 'Capacity direction for idc03 (4c, chronic ~3.5x oversubscribed; tony-dell 8c and tony-omen 12c have headroom;
