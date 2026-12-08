@@ -1,0 +1,24 @@
+id: gold-step-advisor-morning-brief
+title: 'Gold step-advisor: daily buy/sell ladder suggestions in morning brief (backtested)'
+column: backlog
+updated: 2026-12-08 14:22
+brief: 'Tony 2026-12-08: wants every morning (or on ask) a market summary + his situation + suggestion — hold, or
+  setup buy at 2-3 positions / sell at 2-3 positions. Backtest DONE: eval_steps.py (experiments/gold-thb-usd-causality/)
+  shows price-ladder + SMA200-gate beat single-shot and buy-hold on 2y 1h data; grid rejected. Lesson: Education:Gold-Step-Ladder-Strategy-Evaluation
+  (lesson-6b1be864c39d).'
+priority: medium
+tags:
+- gold-lab
+- morning-brief
+spec: 'Producer: extend tech_snapshot.py (or sibling script) to emit a ''Step advisor'' block into brief_lesson.wikitext
+  / morning_brief.md using eval_steps.py advisor rules: bias = ACCUMULATE (r5_xau<=0 & usd_thb<=20d med & thb<=34.85
+  & xau>SMA200) / DISTRIBUTE (r5>3% & thb>med20 & 30.90<=thb<=34.85) / HOLD; ladders = buys at ref*{1.000,0.996,0.992}
+  sizes {40,30,30}% of 5BG clip, sells at ref*{1.004,1.008,1.012} thirds of holdings. Render USD/BG levels (XAU*0.4729)
+  + XAU equiv. Consumer: morning-brief.py TG line or portfolio-morning-advice-brief (OPS-2080) surface. Params are
+  invented/vetoable — same flag convention as OPS-2055. Depends on nothing new; data all local to gold-thb-usd-lab
+  job.'
+ref: OPS-2091
+comms:
+- at: 2026-12-08 14:22
+  from: tony
+  text: card captured via board-api
