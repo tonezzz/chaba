@@ -1,0 +1,78 @@
+id: devin-session-mining-promote
+title: session-mining.py --promote — recurring findings file lessons + audit-miss cards
+card: devin-session-mining
+ref: DEV-2022
+prior: session-mining-gateway-tuning (2026-12-08 — script + weekly job)
+date: 2026-12-09
+status: done
+host: mn01 (dispatch worktree); job target host idc03
+
+context: >
+  The weekly `devin-session-mining` job (ssot.jobs.yml, idc03, Sun 13:00)
+  mined ada-ha-bank-devin-tony and published findings to
+  ada-cms-pages/session-mining-<date> — proposals only, nothing durable.
+  Card devin-session-mining asked for the output half of the spec:
+  candidate lessons -> lesson-add.py upsert by topic slug (chaba-lessons),
+  recurring process misses -> audit-miss-style cards, optional
+  ssot.learning.* entries. This change adds that promote path.
+
+decision: >
+  Promote is opt-in via --promote / MINING_PROMOTE=1 and enabled in the
+  weekly job's exec line. A finding promotes only when RECURRING:
+  >=2 cited session keys verified against the run's sample (LLM-cited
+  keys are intersected with real keys — invented citations don't count)
+  OR the same topic slug surfaced in >=2 independent LLM batches.
+  One-off observations stay report-only. Promote-kind mapping:
+  kind=lesson or suggested_action=lesson -> /lesson; kind=process-miss
+  or suggested_action=card -> /card. Caps: 3 lessons + 2 cards per run
+  (MINING_MAX_LESSONS / MINING_MAX_CARDS).
+
+  Lessons: POST board-api /lesson {topic, level=working, source=mining,
+  content=insight+evidence HTML} — the slug upsert (lesson-<md5(topic)>)
+  is the dedupe; existing topics are SKIPPED, not merged — curated
+  lessons (polish passes, human edits) are never auto-appended by a
+  weekly miner, and op:topics gives the slug set cheaply. source=mining
+  is a new LESSON_SOURCES provenance (board-api.py + lesson-add.py);
+  file_lesson falls back to source=link if the door predates it.
+
+  Miss cards: POST /card id=audit-miss-session-mining-<slug30>
+  (61-char door cap respected), column=backlog, priority=low,
+  tags=[audit, session-mining, process-miss]. card_state() check
+  dedupes across runs: open -> skip, done -> skip (recurrence is noted
+  in the report, never reopened — a human closed it deliberately),
+  missing -> create. Same lifecycle contract as job-run-distill.
+
+  Host: stays idc03, NOT tony_omen as the card spec suggested — the
+  litellm-chaba.env creds, MDDB endpoint, and board-api loopback
+  (127.0.0.1:8787 trusted-caller writes) all live on idc03; omen has
+  none of the three. The spec's "tony_omen" was a suggestion and the
+  verified job already runs where the dependencies are.
+
+  ssot.learning.* entries: deliberately NOT auto-written — those are
+  curated infra learnings; high-value patterns surface in the weekly
+  report for a human/dispatch to promote.
+
+verification: >
+  tests/devin/test_session_mining.py — 17 unit tests over the pure
+  promote logic (slug recipe vs door, recurrence gate incl. unverified-
+  citation rejection, kind mapping, dedupe skips, caps, dry-run) all
+  mocked at _post/card_state. test_render_jobs 35/35 (also fixed
+  pre-existing tony_dell memory-recall-judge render drift). board-api
+  --selftest ok. Live promote path untested end-to-end — first real
+  exercise is the next Sunday 13:00 run; watch
+  ada-cms-pages/session-mining-<date> "Promoted this run" section.
+
+notes: >
+  - Guard honored: lessons land only in chaba-lessons (WP CPT + MDDB
+    chaba-lessons mirror via the door); nothing writes ada-* memory
+    banks. The ada-cms-pages report is the established CMS surface.
+  - sessions.db / local cli/summaries are NOT read directly — post-
+    prune the MDDB bank is the durable corpus (card spec agrees); live
+    sessions arrive via the normal session-capture path.
+  - Rendered units regenerated: systemd/generated/idc03/
+    devin-session-mining.{service,timer} now carry --promote;
+    mcp-fleet-report.service picked up unrelated manifest drift
+    (third ExecStart removed upstream); tony_dell/memory-recall-judge
+    units rendered (were missing — test_render_jobs was red on master).
+  - Install on idc03 via the normal render-jobs --install / converge
+    flow after merge — not done in this dispatch (worktree-only).
