@@ -103,6 +103,34 @@ def vol_anomaly(rows, now_ts):
     return v24 / (sum(daily) / len(daily)) if daily and v24 else None
 
 
+def today_sessions(rows, day_start_ts, now_ts):
+    """Session returns for the current (partial) UTC day —
+    first-open -> last-close per session bucket."""
+    out = {}
+    for name, lo, hi in SESSIONS:
+        seg = [r for r in rows
+               if day_start_ts + lo * 3600 <= r["ts"]
+               < min(day_start_ts + hi * 3600, now_ts)]
+        if len(seg) >= 2:
+            out[name] = seg[-1]["c"] / seg[0]["o"] - 1
+    return out
+
+
+def day_vol_ratio(rows, day_start_ts, now_ts):
+    """Today's volume / median of prior 20 UTC-day volumes."""
+    today_v = sum(r.get("v", 0) for r in rows
+                  if day_start_ts <= r["ts"] <= now_ts)
+    daily = []
+    for d in range(1, 21):
+        lo, hi = day_start_ts - (d + 1) * 86400, day_start_ts - d * 86400
+        daily.append(sum(r.get("v", 0) for r in rows
+                         if lo <= r["ts"] < hi))
+    daily = [x for x in daily if x > 50000]
+    if not daily or not today_v:
+        return None
+    return today_v / (sum(daily) / len(daily))
+
+
 def realized_vol(rows, window_s):
     """Stdev of bar log returns over window -> per-day % vol."""
     rets = []
@@ -248,6 +276,29 @@ def main() -> int:
     vah_s = f"{vp['vah']:.0f}" if vp else "?"
     val_s = f"{vp['val']:.0f}" if vp else "?"
 
+    # OPS-2057: intraday-aware bounce early-warning — descriptive
+    # only, never changes the deterministic daily bias label.
+    # Fires only inside the fragile HOLD-bounce state (call_bias
+    # def: r5d > +2% while r20d < -3%) when today's Asia AND London
+    # sessions are both negative and price sits below prior close.
+    day_start = now_ts - (now_ts % 86400)
+    prior_close = close_at_or_before(day_start - 1)
+    r20d = pct(close_at_or_before(now_ts - 20 * 86400) or px, px)
+    bounce_state = r5d > 2 and r20d < -3
+    today_sess = today_sessions(m5, day_start, now_ts)
+    day_vr = day_vol_ratio(m5, day_start, now_ts)
+    warn = None
+    if bounce_state:
+        asia, lon = today_sess.get("Asia"), today_sess.get("London")
+        if (asia is not None and lon is not None
+                and asia < 0 and lon < 0
+                and prior_close and px < prior_close):
+            heavy = (f", vol {day_vr:.1f}x avg" if day_vr else "")
+            warn = ("bounce-stress — Asia+London negative, "
+                    f"price below prior close{heavy}")
+    warn_line = (f"* Bias watch: {warn} — early warning only; "
+                 "daily bias label unchanged") if warn else None
+
     vol_line = None
     if sess_vol:
         order = [n for n, _, _ in SESSIONS]
@@ -273,6 +324,7 @@ def main() -> int:
             f"({pct(vw, px):+.1f}%) · POC ${poc_s} · value "
             f"area ${val_s}–${vah_s} (10d)"
         )] if vw and vp else []),
+        *((warn_line,) if warn_line else ()),
         "",
         "Sessions UTC: Asia 00-07 · London 07-12 · NY 12-21 · Late 21-24. "
         "Futures ~23h/day, Sun-Fri.",
@@ -284,7 +336,8 @@ def main() -> int:
         f"vol={(f'{vol_now:.1f}' if vol_now else '?')}|streak={streak}|"
         f"dvol={(f'{dvol:.0f}' if dvol is not None else '?')}|"
         f"v24={(f'{v24x:.1f}' if v24x is not None else '?')}|"
-        f"vwap={vwap_s}|poc={poc_s}|vah={vah_s}|val={val_s}",
+        f"vwap={vwap_s}|poc={poc_s}|vah={vah_s}|val={val_s}|"
+        f"warn={(warn.split(' ')[0] if warn else 'none')}",
         "",
     ]
     block = "\n".join(lines)
