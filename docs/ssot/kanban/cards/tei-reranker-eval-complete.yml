@@ -1,7 +1,7 @@
 id: tei-reranker-eval-complete
 title: Complete TEI reranker eval — Thai slice + larger n + vs existing bge-rerank-server
 column: doing
-updated: 2026-12-08 22:53
+updated: 2026-12-08 23:59
 brief: 'SYS-2038 Phase C was inconclusive: partial-n positive on EN only (gte-reranker +0.137 / bge-reranker-v2-m3
   +0.114 nDCG@10 vs dense, n=11/5 queries, TH pending). Also discovered omen already runs scripts/ada/bge-rerank-server.py
   (up 20h+) — an existing rerank lane the eval never compared against. This card finishes the eval: (a) Thai-weighted
@@ -110,6 +110,13 @@ comms:
   text: 'progress: vector+tei-gte+bge-server arms complete (50q each); new-TH queries judged (269 docs, Gemini same-rubric).
     tei-bge leg ~50% done — con01 CPU contention makes it ~2-4min/q; stopped idle tei-gte unit to free cores. Partial
     signal on 39 judged old queries: vector nDCG@10 .54, tei-gte .66, bge-server .72 — rerank lift is real and large.'
+- at: 2026-12-08 23:59
+  from: devin
+  text: 'DONE — verdict ADOPT-WORTHY: bge-reranker-v2-m3 nDCG@10 0.752 vs vector 0.539 (+0.213, CI[+0.125,+0.301],
+    38W/7L/3T) on 50q half-Thai; TH split +0.175, EN +0.249. tei-gte +0.114 overall but only +0.056 TH — fails the
+    consistency bar. tei-bge ≈ bge-server (same weights) = TEI serving parity. Latency p50 52-112s/q on contended
+    CPU is the real adoption gate — recommend follow-up card for GPU/dedicated-CPU/depth before wiring prod. Deliverables:
+    reports/tei-rerank-eval-2026-12-08.md + evals/tei-rera'
 action:
   type: dispatch
   status: running
