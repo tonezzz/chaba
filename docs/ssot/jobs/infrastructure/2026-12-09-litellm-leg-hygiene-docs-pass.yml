@@ -1,0 +1,137 @@
+id: litellm-leg-hygiene-docs-pass-20261209
+title: "litellm leg hygiene docs pass — timeout myth busted, allowlist drift fixed (chaba), OR bench key state verified"
+card: litellm-leg-hygiene-20261208
+ref: OPS-2109
+host: con01 (dispatch worktree); live probes via ssh idc02 + tailnet gateway
+repo: chaba
+date: 2026-12-09
+status: done
+
+context: >
+  Card brief (from litellm-gateway-flap-20261207 probe): (1) add
+  timeout:120 to standalone ollama-llama3.2 (315s tail calls observed);
+  (2) bench/chaba virtual-key allowlists 403 cf-qwen38-27b,
+  or-free-gemma31b, or-free-nemotron-nano, ollama-*/colab-gemma3 —
+  confirm intentional or extend, document either way; (3) document
+  OPENROUTER_BENCH_API_KEY exhaustion. Spec: small config/docs pass on
+  stacks/idc02/litellm/config.yaml + ssot.llm-gateway.yml; no chain
+  reorder.
+
+method: >
+  Read card + probe job SSOT, then verified everything live instead of
+  trusting the brief: diffed live idc02 ~/.config/litellm/config.yaml
+  vs repo (ssh cat + diff), queried LiteLLM_VerificationToken.models via
+  podman exec litellm-db psql (metadata only — no token values), joined
+  SpendLogs.api_key sha256 prefixes to key_alias, probed
+  /v1/chat/completions with env keys sourced on idc02 (values never
+  printed), and queried OR /api/v1/auth/key for the bench key.
+
+findings:
+
+  item1_timeout_already_present: >-
+    FALSE PREMISE — timeout:120 has been on ollama-llama3.2 in BOTH repo
+    and live config since OPS-1931 codify (verified: live file mtime
+    2026-12-07 16:11 predates the 2026-12-08 ~20:45 probe; git blame
+    shows the line since stack creation). The probe inferred "no
+    timeout" from a 315.1s SpendLogs max, but timeout is PER-ATTEMPT:
+    router num_retries:1 allows two attempts and request_duration_ms
+    includes queue+retry time, so >120s rows are expected with the cap
+    live. No functional change needed; added a clarifying comment in
+    config.yaml + SSOT ollama-omen note. If a tighter E2E bound is
+    wanted that is a different change (lower per-attempt timeout or
+    router-level cap) — not carded here.
+
+  item2_allowlist_truth: >-
+    LiteLLM enforces the virtual-key models allowlist PER FALLBACK HOP,
+    proven live 2026-12-09: a bench-alias-keyed model=bench call
+    returned 503 with "Fallback to gemini-3.5-flash-lite-free,
+    cf-qwen38-27b, ollama-qwen7b, or-free-nemotron-nano,
+    or-free-gemma31b, gemini-3.5-flash-lite, or-gemini-3.5-flash-lite,
+    colab-gemma3, ollama-llama3.2 was skipped because the caller is not
+    authorized to call them." Missing legs are silently skipped, not
+    errored — chains degrade per-key.
+    env-var→alias mapping (sha256-verified, litellm-keys.env idc02):
+    LITELLM_KEY_ADA->ada-sec1286 (unrestricted, NOT `ada`),
+    LITELLM_KEY_ADA_DEV->ada-dev-2, LITELLM_KEY_BENCH->bench alias
+    ($4/30d — the "uncapped raw key" SSOT described is an orphaned DB
+    row no env slot maps to), LITELLM_KEY_CHABA->chaba,
+    LITELLM_KEY_CLINE->cline, LITELLM_KEY_EVAL_JUDGE->eval-judge,
+    LITELLM_KEY_KK->kk, LITELLM_KEY_MDDB->mddb,
+    LITELLM_KEY_MICHAEL->michael; litellm-chaba.env LITELLM_KEY->chaba.
+    chaba allowlist drift FIXED: added cf-qwen38-27b + cf-llama4-scout +
+    cf-gemma4-26b (live CF names from the 2026-11-20 repoint; list still
+    carried dead cf-qwen3-30b/cf-llama-8b/cf-nemotron-120b). Evidence it
+    was drift not intent: pre-migration idc03 key called cf-qwen38-27b
+    directly 278x successfully <=2026-12-06; paid or-* names stay
+    excluded by design (2026-11-07 spend isolation). Verified post-fix:
+    chaba key -> model=cf-qwen38-27b and cf-llama4-scout now pass the
+    ACL and fail upstream 429 (CF daily neuron cap) instead of 403.
+    bench alias left unchanged — 19-model list skips most $0 legs
+    (ollama-*, chat-local, agent-local, colab, or-free-gemma31b/nano);
+    whether that narrowness is intentional is a spend-policy call —
+    board request raised. cline has the same stale cf-qwen3-30b —
+    documented, included in the request. Also found: cache-pilot is in
+    NO restricted allowlist (every restricted key 403s it, incl. the
+    bench alias the response_cache docs name as intended caller) —
+    folded into the same request.
+
+  item3_or_bench_key: >-
+    OPENROUTER_BENCH_API_KEY verified via OR /api/v1/auth/key
+    2026-12-09: usage $30.002 / limit $30, remaining 0 — all 7 paid or-*
+    entries hard-fail. CORRECTION: limit_reset=null means the $30 is a
+    de-facto LIFETIME cap, not the weekly reset the 2026-11-25 mint
+    intended; it will not self-reset. Expires 2026-12-25. Re-mint is a
+    spend decision — board request raised with recommendation.
+
+changes:
+  - "stacks/idc02/litellm/config.yaml — comment only: timeout is
+    per-attempt, not E2E (no functional diff; live config already
+    matches repo on this block)"
+  - "docs/ssot/infrastructure/ssot.llm-gateway.yml — corrected
+    LITELLM_KEY_BENCH budget entry; new budgets.key_model_allowlists
+    block (env→alias map, per-hop semantics, per-key coverage, stale
+    entries); providers.openrouter_bench_key state; ollama-omen timeout
+    note"
+  - "docs/ssot/infrastructure/ssot.secrets.yml — openrouter-litellm-bench
+    note corrected (lifetime cap reality) + rotate step now says verify
+    limit_reset applied"
+  - "LIVE (not in repo): chaba virtual-key models allowlist +3 cf names
+    via POST /key/update on idc02 (full list re-sent per the
+    2026-11-23 clobber lesson; DB re-read verified 47->50, nothing
+    removed)"
+
+verification: |
+  - ssh idc02: diff live ~/.config/litellm/config.yaml vs repo — only
+    pre-existing comment/cooldown_time(60 live vs 300 repo) drift,
+    ollama-llama3.2 timeout:120 identical both sides.
+  - psql LiteLLM_VerificationToken: chaba models now include
+    cf-qwen38-27b/cf-llama4-scout/cf-gemma4-26b (50 total).
+  - Live probe (chaba key, on idc02): model=cf-qwen38-27b -> CF 429
+    neuron-cap (ACL passed); model=cf-llama4-scout -> 429. model=bench
+    with bench-alias key -> 503 listing skipped unauthorized legs
+    (per-hop enforcement proof).
+  - OR /api/v1/auth/key on OPENROUTER_BENCH_API_KEY: limit_remaining 0.
+
+open_items:
+  - "board request on card: bench-alias + cline allowlist extension
+    scope; OR bench key re-mint vs wait-for-2026-12-25 expiry."
+  - "live config.yaml still drifts from repo on cooldown_time (60 live
+    vs 300 repo, committed 61406ae0cdd) + cache comments — deploy is a
+    separate gated step, not this card."
+
+lessons_harvested:
+  - "LiteLLM virtual-key models allowlists are enforced PER FALLBACK
+    HOP — a key missing a chain leg silently skips it (gateway error
+    text says 'skipped because the caller is not authorized'). Allowlist
+    audits must cover every leg of every allowed class, not just the
+    requested names."
+  - "litellm-keys.env var names != LiteLLM key_alias: LITELLM_KEY_ADA
+    resolves to ada-sec1286 and LITELLM_KEY_BENCH to the capped `bench`
+    alias — verify by sha256(env value) vs VerificationToken.token
+    prefix before trusting SSOT alias descriptions."
+  - "litellm_params.timeout caps each upstream ATTEMPT, not end-to-end:
+    num_retries + queue time still produce >timeout SpendLogs rows —
+    don't infer 'missing timeout' from long request_duration_ms."
+  - "OpenRouter limit_reset can silently not apply at mint (weekly
+    intent -> limit_reset=null lifetime cap) — always verify via
+    /api/v1/auth/key after POST /api/v1/keys."
