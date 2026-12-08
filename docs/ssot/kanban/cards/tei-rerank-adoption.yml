@@ -1,0 +1,23 @@
+id: tei-rerank-adoption
+title: Adopt bge-reranker-v2-m3 rerank stage — serving/host/depth decision + LiteLLM-or-direct integration
+column: backlog
+updated: 2026-12-08 23:59
+brief: 'Follow-up to tei-reranker-eval-complete (done 2026-12-08). Eval verdict: ADOPT-WORTHY — bge-reranker-v2-m3
+  nDCG@10 0.752 vs vector 0.539 (+0.213, CI[+0.125,+0.301]) on 50q half-Thai; consistent EN +0.249 / TH +0.175.
+  tei-gte rejected (+0.114, TH only +0.056). tei-bge ≈ bge-server = TEI serving parity. OPEN DECISIONS for this
+  card: (1) serving — TEI quadlet (preferred long-term) vs existing bge-rerank-server.py stopgap; (2) host — omen
+  GPU cuda leg (VRAM tight: 4GB shared w/ embed pin) vs dedicated CPU vs con01; (3) rerank depth 10-20 vs 30 + latency
+  bench on non-contended hardware (eval p50 wa'
+priority: medium
+tags:
+- ml
+- infra
+- llm
+- search
+spec: 'See reports/tei-rerank-eval-2026-12-08.md recommendation section. Scope: prod search-path change — needs
+  the latency bench BEFORE wiring (eval-only card proved quality, not serving cost).'
+ref: SYS-2124
+comms:
+- at: 2026-12-08 23:59
+  from: tony
+  text: card captured via board-api
