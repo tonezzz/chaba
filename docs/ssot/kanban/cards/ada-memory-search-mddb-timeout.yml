@@ -93,9 +93,12 @@ comms:
 - at: 2026-12-08 17:06
   from: tony
   text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-08 17:06
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -136,16 +139,12 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
-  result: 'exit=2 ed read-only profile. | devin-task-ada-memory-search-mddb-timeout-1796657404.service: Main process
-    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ada-memory-search-mddb-timeout-1796657404.service:
+  attempts: 0
+  last_failure: 'exit=2 ed read-only profile. | devin-task-ada-memory-search-mddb-timeout-1796657404.service: Main
+    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ada-memory-search-mddb-timeout-1796657404.service:
     Failed with result ''exit-code''.'
-  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
-  runner: idc02
   sweep:
     stale_running: 2026-12-07 22:30
     zero_commit: 2026-12-07 22:31
-  verified: false
 claim:
   since: 2026-12-07 22:30
