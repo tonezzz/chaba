@@ -1,7 +1,7 @@
 id: mddb-stall-reindex-loop-20261207
 title: mddb :11023 stalled ~90min post-restart; vector-reindex crash-looping 40x
 column: doing
-updated: 2026-12-08 20:23
+updated: 2026-12-08 20:26
 brief: '2026-12-07: mddb container on idc03 restarted ~12:2x (after embed-pool-shim was stopped at 12:02 during
   a kanban-sync deploy touching mddb.container). Post-boot it reported status=stalled, databaseWaitSeconds ~4550,
   /v1/search at 4-slot concurrency cap (300+ SEARCH_BUSY rejections), /v1/stats timing out. Self-recovered ~13:4x
@@ -56,6 +56,13 @@ comms:
   from: devin
   text: 'dispatch started: investigating reindex service state, stall cause, embed-pool-shim stop, and health-gate
     tolerance on idc03'
+- at: 2026-12-08 20:26
+  from: devin
+  text: 'DONE — all 4 spec items answered. (1) mddb-vector-reindex is healthy: completed clean sweeps Dec 08 06:18
+    + 15:28 (66/66 collections, failed=0, skipped=282677); embed queue drained (leader 0-1/1000, cms 6/4000); shim
+    1/1 primary alive; mddb /v1/health=healthy. (2) Stall root cause = con01 replication SNAPSHOT, not a locked
+    txn: SIGKILL at 12:01:42 left binlog unclean -> forced full snapshot resync requested 12:02:59, completed 13:28:59
+    (~86min) — all handlers queued behind it (elapsed ~76min, da'
 action:
   type: dispatch
   status: running
