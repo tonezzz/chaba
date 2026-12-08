@@ -1,7 +1,7 @@
 id: litellm-cache-stage2-chat-local
 title: LiteLLM cache stage-2 — enable chat-local (bench held)
 column: doing
-updated: 2026-12-09 03:35
+updated: 2026-12-09 03:45
 priority: medium
 tags:
 - litellm
@@ -86,6 +86,12 @@ comms:
   from: devin
   text: 'dispatch started (tony-macbook worktree): stage-2 = add chat-local to _CACHEABLE_MODELS, bench stays out.
     Editing repo files first, then converge+restart via ansible.'
+- at: 2026-12-09 03:45
+  from: devin
+  text: 'preflight --check --diff clean: only custom_callbacks.py + config.yaml would change on idc02. config.yaml
+    drift is repo-ahead only (no live-only edits): stale cache comments + cooldown_time 60->300 from card ada-scenario-suite-classify-empty-transc-f44475
+    (done; its job SSOT says the litellm config change awaits the idc02 deploy path). Proceeding with the carded
+    converge — cooldown rides along, will flag in job SSOT.'
 action:
   type: dispatch
   status: running
