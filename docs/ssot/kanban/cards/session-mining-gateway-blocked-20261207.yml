@@ -1,7 +1,7 @@
 id: session-mining-gateway-blocked-20261207
 title: session-mining.py blocked by gateway capacity — needs smaller batches or different lane
 column: doing
-updated: 2026-12-08 19:14
+updated: 2026-12-08 19:15
 brief: 'scripts/devin/session-mining.py (DEV-2022, on master 9bc0ba44559) failed 3 consecutive runs 2026-12-07:
   run1 hit MDDB :11023 404 (mddb stalled), run2-3 all 6 LLM batches failed — chat-local 90s timeout, ~30k-char prompts
   (5 sessions x 6000 chars) cannot complete on current lanes even at timeout=300 (verified: classify lane also times
@@ -43,6 +43,10 @@ comms:
     is free-only (gemini-3.5-flash-lite-free via LiteLLM, 12s; urllib timeout is per-read, not total — a trickling
     ollama stream never times ou; [devin-session-mining] [mail-ci-cardify] CI failure mail (hotmail): [tonezzz/cha;
     [devin-session-mining] [mail-ci-cardify] CI failure mail (hot'
+- at: 2026-12-08 19:15
+  from: devin
+  text: 'dispatch started: checking gateway lanes, then running session-mining with tuned params (batch/chars/model)
+    to produce first findings; will declare cadence in ssot.jobs.yml once a run lands'
 action:
   type: dispatch
   status: running
