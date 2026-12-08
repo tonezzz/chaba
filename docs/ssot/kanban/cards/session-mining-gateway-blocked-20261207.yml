@@ -1,6 +1,6 @@
 id: session-mining-gateway-blocked-20261207
 title: session-mining.py blocked by gateway capacity — needs smaller batches or different lane
-column: doing
+column: done
 updated: 2026-12-08 19:46
 brief: 'scripts/devin/session-mining.py (DEV-2022, on master 9bc0ba44559) failed 3 consecutive runs 2026-12-07:
   run1 hit MDDB :11023 404 (mddb stalled), run2-3 all 6 LLM batches failed — chat-local 90s timeout, ~30k-char prompts
@@ -58,9 +58,19 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261208-191435-options-a-batch-1-2-chars-2000 no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-08 19:46
+  from: chaba
+  text: 'merge-sweep: merged aaa6e3c1 (dispatch/20261208-191435-options-a-batch-1-2-chars-2000 from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261208-191435-options-a-batch-1-2-chars-2000.md)
+    — auto-closed'
+- at: 2026-12-08 19:46
+  from: local
+  text: 'pub milestone: card verified: session-mining-gateway-blocked-20261207 on idc03 — merged aaa6e3c1 (dispatch/20261208-191435-options-a-batch-1-2-chars-2000
+    from con01) -> origin/master — verified — auto- — merged aaa6e3c1 (dispatch/20261208-191435-options-a-batch-1-2-chars-2000
+    from con01) -> origin/master — verified — auto-closed [evt-57ea516816fd78af]'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: paid_frontier
   lane_source: kw
   runner: con01
@@ -68,5 +78,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-08 19:46
+  verified: true
 claim:
   since: 2026-12-08 19:13
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 19:46
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-191435-options-a-batch-1-2-chars-2000.md
