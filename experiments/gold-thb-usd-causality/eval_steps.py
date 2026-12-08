@@ -53,6 +53,25 @@ COSTS_RT = [0.001, 0.005, 0.010]
 GRID_BUY = [0.997, 0.994, 0.991]
 GRID_SELL = [1.003, 1.006, 1.009]
 BG_OZ = 0.4729           # 1 BG (96.5%) in troy oz — for USD/BG display
+HYST_BUF = 0.03          # THB dead-band vs med20 — kills median-hover flapping
+
+
+def thb_hyst_state(thb: pd.Series, med: pd.Series,
+                   buf: float = HYST_BUF) -> pd.Series:
+    """Sticky above/below vs rolling median (hysteresis dead band ±buf).
+    'above' once thb>med+buf, 'below' once thb<med-buf, holds inside the
+    band, None until first decisive exit. Point-in-time/sequential."""
+    state, out = None, []
+    for t, m in zip(thb.values, med.values):
+        if pd.isna(m):
+            out.append(state)
+            continue
+        if t > m + buf:
+            state = "above"
+        elif t < m - buf:
+            state = "below"
+        out.append(state)
+    return pd.Series(out, index=thb.index)
 
 
 def load_daily(data: Path) -> pd.DataFrame:
@@ -64,6 +83,7 @@ def load_daily(data: Path) -> pd.DataFrame:
     df["r5_xau"] = df["xau"] / df["xau"].shift(5) - 1
     df["med20"] = df["thb"].rolling(MED_N).median()
     df["sma200"] = df["xau"].rolling(200).mean()
+    df["thb_state"] = thb_hyst_state(df["thb"], df["med20"])
     return df.dropna(subset=["r5_xau", "med20"])
 
 
@@ -77,12 +97,13 @@ def load_1h(data: Path) -> pd.DataFrame:
 
 def bias(row, trend_gate: bool = False) -> str:
     thb = row["thb"]
-    acc = row["r5_xau"] <= 0 and thb <= row["med20"] and thb <= REGIME_HI
+    acc = (row["r5_xau"] <= 0 and row["thb_state"] == "below"
+           and thb <= REGIME_HI)
     if trend_gate and pd.notna(row.get("sma200")):
         acc = acc and row["xau"] > row["sma200"]
     if acc:
         return "ACCUMULATE"
-    if (row["r5_xau"] > SPIKE and thb > row["med20"]
+    if (row["r5_xau"] > SPIKE and row["thb_state"] == "above"
             and REGIME_LO <= thb <= REGIME_HI):
         return "DISTRIBUTE"
     return "HOLD"

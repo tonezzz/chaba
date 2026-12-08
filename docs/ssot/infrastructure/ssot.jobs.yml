@@ -6339,6 +6339,44 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Education:Gold-Morning-Review lesson daily (non-fatal || true).
     Leaf lessons: Gold-Technical-Indicators-Field-Guide,
     Gold-Macro-Drivers-FRED, Gold-Lab-THB-Causality-How-To-Read.'
+- id: gold-paper-trade
+  name: Gold paper-trade ledgers — daily OOS refresh (baseline + volume variant)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:45:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos >> %h/gold-eval/paper/cron.log 2>&1 && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos-vol --vol-buy-max 1.0 --vol-sell-min 1.0 >> %h/gold-eval/paper/cron.log 2>&1'
+  note: 'OPS-2055 — paper-trade the new-ideas gold strategy (buy r5_xau<=0
+    & THB-below-med20-hysteresis; sell r5>+3% & THB-above; convert <=21d;
+    96.5% BG units). Runs baseline + volume-filtered variants daily after
+    the 06:30 lab collect. Ledgers: ~/gold-eval/paper/ledger_{oos,oos-vol}.csv.
+    Hysteresis buf 0.03 added 2026-12-08 (median-hover flapping fix).'
+- id: gold-watch
+  name: Gold intraday watcher — 30min signal-state TG alerts
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 30m
+  timeout: 5m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/watch.py >> %h/gold-eval/watch_cron.log 2>&1'
+  note: 'Live GC=F+THB=X vs lab daily medians; TG-alerts (ada-tg-relay via
+    ssh idc03 loopback) ONLY on state transitions — sell-window on/off,
+    USD/BG order zones, GATA floor, THB regime. Self-skips when GC=F bars
+    stale >3h (closed market). State ~/gold-eval/watch_state.json.'
+- id: gold-my-page
+  name: My-Gold-Portfolio wiki page — adaptive auto-update
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 30m
+  timeout: 5m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/my_gold.py >> %h/gold-eval/my_gold_cron.log 2>&1'
+  note: 'Re-files Education:My-Gold-Portfolio via board-api /lesson only on
+    tracked-state flips (sell-window/zone/regime/floor/r5-bucket/bias) or
+    >20h floor — adaptive cadence, no revision spam. HOLD/SELL/BUY
+    suggestion block from OPS-2055 gates.'
 - id: search-index-audit
   name: Search-index freshness audit — read-only probe of all declared indexes (OPS-1843)
   host: tony_dell

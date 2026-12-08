@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""Paper-trade ledger v3 — new-ideas gold strategy, Thai 96.5% units + volume.
+
+Instrument: 1 baht-weight gold bar (บาททอง) = 15.244 g @ 96.5% purity
+           = 0.4729 oz fine gold (BG_TO_OZ_PURITY965, verified vs GATA;
+           convention per docs/kb/gold-trading-ylg.md).
+xau_thb_bg  = xau_usd_close * usd_thb_close * 0.4729   [fine-gold parity;
+           Thai bar premium/making charge NOT modeled — flag for Tony]
+
+Strategy rules: unchanged (see OPS-2055 spec).
+Volume overlay: GC=F daily volume / 60d rolling median (min_periods=30);
+  days with volume < 1000 contracts treated as missing (Yahoo GC=F volume
+  is unreliable pre-~2023 — sparse tiny values). vol5 = 5d mean ratio.
+  Filters: --vol-buy-max X (buy only if vol5<=X), --vol-sell-min Y.
+
+Run:  .venv/bin/python paper_trade.py --from 2026-11-01 --tag oos
+      .venv/bin/python paper_trade.py --from 2015-06-01 --tag insample-vol \
+          --vol-buy-max 1.0 --vol-sell-min 1.0
+"""
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+LAB = Path.home() / "CascadeProjects/chaba/experiments/gold-thb-usd-causality/data"
+EV = Path.home() / "gold-eval/data"
+OUT = Path.home() / "gold-eval/paper"
+
+BG_OZ = 0.4729          # 15.244g x 0.965 / 31.1035 — Thai 96.5% baht-weight
+VOL_FLOOR = 1000        # contracts/day below this = garbage (pre-2023 Yahoo)
+SPIKE = 0.03
+CONV_DAYS = 21
+REGIME_HI = 34.85
+REGIME_LO = 30.90
+MED_N = 20
+VOL_MED_N = 60
+HYST_BUF = 0.03         # THB dead-band vs med20 — kills median-hover flapping
+
+
+def thb_hyst_state(thb, med, buf=HYST_BUF):
+    """Sticky above/below vs rolling median (hysteresis dead band ±buf).
+
+    Sequential/point-in-time: 'above' once thb > med+buf, 'below' once
+    thb < med-buf, holds previous inside the band, None until the first
+    decisive exit. Use for the THB-vs-median gates instead of raw
+    comparisons — intraday/daily noise near the median no longer flips
+    signals (observed 4x flap on 2026-12-08)."""
+    state = None
+    out = []
+    for t, m in zip(np.asarray(thb, dtype=float),
+                    np.asarray(med, dtype=float)):
+        if np.isnan(m):
+            out.append(state)
+            continue
+        if t > m + buf:
+            state = "above"
+        elif t < m - buf:
+            state = "below"
+        out.append(state)
+    return pd.Series(out, index=thb.index)
+
+
+def live_thb_state(df, thb_now, med20_now, today, buf=HYST_BUF):
+    """Hysteresis state for a live quote: daily-close state entering
+    today, overlaid by today's live THB vs med20±buf."""
+    comp = df[[d.date() < today for d in df.index]]
+    if comp.empty:
+        return None
+    full = thb_hyst_state(df["thb"], df["med20"], buf)
+    daily_st = full.loc[comp.index].iloc[-1]
+    if thb_now > med20_now + buf:
+        return "above"
+    if thb_now < med20_now - buf:
+        return "below"
+    return daily_st
+
+
+def load(hyst=HYST_BUF):
+    xau = pd.read_csv(LAB / "xau_usd.csv", parse_dates=["date"]).set_index("date")["close"]
+    thb = pd.read_csv(LAB / "usd_thb.csv", parse_dates=["date"]).set_index("date")
+    df = pd.DataFrame({"xau": xau, "thb": thb["close"]}).dropna()
+    df["xau_thb_bg"] = df["xau"] * df["thb"] * BG_OZ   # THB per baht-weight bar
+    df["r5_xau"] = df["xau"] / df["xau"].shift(5) - 1
+    df["med20"] = df["thb"].rolling(MED_N).median()
+    vp = EV / "gc_f_daily_vol.csv"
+    if vp.exists():
+        vol = pd.read_csv(vp, parse_dates=["date"]).set_index("date")["volume"].astype(float)
+        vol = vol[~vol.index.duplicated(keep="last")]
+        vol = vol.where(vol >= VOL_FLOOR)          # drop garbage days
+        df["volume"] = vol.reindex(df.index)
+        vmed = df["volume"].rolling(VOL_MED_N, min_periods=30).median()
+        df["vol_ratio_d"] = df["volume"] / vmed
+        df["vol5"] = df["vol_ratio_d"].rolling(5, min_periods=3).mean()
+    else:
+        df["vol5"] = np.nan
+    df["thb_state"] = thb_hyst_state(df["thb"], df["med20"], hyst)
+    return df.dropna(subset=["r5_xau", "med20"])
+
+
+def run(df, start, vol_buy_max=None, vol_sell_min=None):
+    pos = "FLAT"
+    entry_thb = sell_xau = sell_date = conv_deadline = None
+    trades = []
+    rows = []
+
+    def vol_ok(side, v):
+        if v is None or (isinstance(v, float) and np.isnan(v)):
+            return True
+        if side == "BUY" and vol_buy_max is not None:
+            return v <= vol_buy_max
+        if side == "SELL" and vol_sell_min is not None:
+            return v >= vol_sell_min
+        return True
+
+    for d, r in df.iterrows():
+        if d < pd.Timestamp(start):
+            continue
+        px_bg = r["xau_thb_bg"]
+        thb = r["thb"]
+        weak = thb > REGIME_HI
+        strong = thb < REGIME_LO
+        regime = "weak-baht" if weak else ("strong-baht" if strong else "neutral")
+        action = ""
+        v5 = r.get("vol5", np.nan)
+        v5 = None if (isinstance(v5, float) and np.isnan(v5)) else float(v5)
+
+        if pos == "FLAT":
+            if (r["r5_xau"] <= 0 and r["thb_state"] == "below" and not weak
+                    and vol_ok("BUY", v5)):
+                pos = "LONG"
+                entry_thb = px_bg
+                action = "BUY"
+                trades.append(dict(date=str(d.date()), side="BUY",
+                                   xau_thb_bg=round(px_bg, 2), thb=round(thb, 4),
+                                   vol5=round(v5, 2) if v5 is not None else None))
+
+        elif pos == "LONG":
+            if (r["r5_xau"] > SPIKE and r["thb_state"] == "above"
+                    and not weak and not strong and vol_ok("SELL", v5)):
+                pos = "USD_LEG"
+                sell_xau = r["xau"]
+                sell_date = d
+                conv_deadline = d + pd.Timedelta(days=CONV_DAYS)
+                action = "SELL->USD_LEG"
+                trades.append(dict(date=str(d.date()), side="SELL_GOLD",
+                                   xau=r["xau"], thb=round(thb, 4),
+                                   xau_thb_bg=round(px_bg, 2),
+                                   vol5=round(v5, 2) if v5 is not None else None,
+                                   note="convert within 21d"))
+
+        elif pos == "USD_LEG":
+            if r["thb_state"] == "above" or d >= conv_deadline:
+                proceeds_thb = sell_xau * BG_OZ * thb   # USD proceeds -> THB per BG
+                pnl = proceeds_thb - entry_thb
+                trades.append(dict(
+                    date=str(d.date()), side="CONVERT",
+                    days_held=int((d - sell_date).days),
+                    conv_thb=round(thb, 4),
+                    proceeds_thb=round(proceeds_thb, 2),
+                    entry_thb=round(entry_thb, 2),
+                    pnl_thb=round(pnl, 2),
+                    pnl_pct=round(pnl / entry_thb * 100, 2)))
+                pos = "FLAT"
+                entry_thb = None
+                action = "CONVERT->FLAT"
+
+        if pos == "LONG":
+            mtm = px_bg - entry_thb
+        elif pos == "USD_LEG":
+            mtm = sell_xau * BG_OZ * thb - entry_thb
+        else:
+            mtm = trades[-1]["pnl_thb"] if trades and "pnl_thb" in trades[-1] else 0.0
+
+        rows.append(dict(date=str(d.date()), xau=round(r["xau"], 2),
+                         thb=round(thb, 4), xau_thb_bg=round(px_bg, 2),
+                         r5_xau=round(r["r5_xau"], 4),
+                         thb_gt_med=bool(thb > r["med20"]),
+                         thb_state=r["thb_state"],
+                         vol5=round(v5, 3) if v5 is not None else "",
+                         regime=regime, pos=pos, action=action,
+                         mtm_thb=round(float(mtm), 2)))
+
+    return pd.DataFrame(rows), trades
+
+
+def summarize(led, trades):
+    pnls = [t["pnl_thb"] for t in trades if t.get("side") == "CONVERT"]
+    bh = led["xau_thb_bg"].iloc[-1] / led["xau_thb_bg"].iloc[0] - 1
+    return {
+        "unit": "1 baht-weight bar (96.5% purity, 0.4729 oz fine)",
+        "window": [led["date"].iloc[0], led["date"].iloc[-1]],
+        "n_trades": len([t for t in trades if t["side"] == "BUY"]),
+        "n_roundtrips": len(pnls),
+        "total_pnl_thb": round(sum(pnls), 2) if pnls else 0.0,
+        "mean_pnl_thb": round(float(np.mean(pnls)), 2) if pnls else None,
+        "win_rate": round(sum(1 for p in pnls if p > 0) / len(pnls), 3) if pnls else None,
+        "buyhold_xau_thb_bg_ret": round(float(bh * 100), 2),
+        "final_pos": led["pos"].iloc[-1],
+        "final_mtm_thb": led["mtm_thb"].iloc[-1],
+    }
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--from", dest="start", default="2026-11-01")
+    ap.add_argument("--tag", default="oos")
+    ap.add_argument("--vol-buy-max", type=float, default=None)
+    ap.add_argument("--vol-sell-min", type=float, default=None)
+    ap.add_argument("--hyst", type=float, default=HYST_BUF,
+                    help="THB dead-band vs med20; 0 disables hysteresis")
+    a = ap.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    df = load(hyst=a.hyst)
+    led, trades = run(df, a.start, a.vol_buy_max, a.vol_sell_min)
+    tag = a.tag
+    led.to_csv(OUT / f"ledger_{tag}.csv", index=False)
+    with open(OUT / f"trades_{tag}.json", "w") as f:
+        json.dump(trades, f, indent=2)
+    s = summarize(led, trades)
+    s["tag"] = tag
+    s["vol_buy_max"] = a.vol_buy_max
+    s["vol_sell_min"] = a.vol_sell_min
+    s["hyst_buf"] = a.hyst
+    with open(OUT / f"summary_{tag}.json", "w") as f:
+        json.dump(s, f, indent=2)
+    print(json.dumps(s, indent=2))
+
+
+if __name__ == "__main__":
+    main()
