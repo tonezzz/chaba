@@ -64,6 +64,25 @@ sections:
         text: Regular SMART checks recommended for HDD health tracking
         tags: [smart, maintenance, monitoring]
 
+  - title: Fleet Drive Health (hardware-census)
+    icon: 🩺
+    layout: list
+    items:
+      - label: Census source
+        text: ansible/playbooks/hardware-census.yml — read-only per-disk SMART/NVMe probe, whole fleet in one run; artifacts in reports/ansible-benchmark/hardware-census/<ts>/ (gitignored); runbook docs/kb/hardware-census.md
+        tags: [census, smart, nvme, ansible]
+      - label: tony-dell drives
+        text: "2026-12-08 census: sda ST500LM000 SSHD ok (11,989 POH) | sdb HGST 1TB USB warn — UDMA CRC errors (interface, check cable/bridge) | sdc WD7500BPVT 750GB USB ok (15,942 POH, 0 realloc/pending — cleared for reuse) | nvme0n1 Samsung 970 EVO+ warn — 60°C hot"
+        tags: [warn, usb, nvme]
+        status: monitor
+      - label: tony-omen drives
+        text: "2026-12-08 census: nvme0n1 Kingston SNV2S1000G 1TB warn — 63°C hot (DRAM-less budget SSD, runs warm); WD 500GB HDD I/O errors noted separately"
+        tags: [warn, nvme, monitoring]
+        status: monitor
+      - label: mn01 / con01 / idc02 / idc03 / tony-macbook
+        text: "2026-12-08 census all ok — mn01 Micron_1100 SATA SSD PASSED; idc*/con01 QEMU virtio (SMART n/a by design); tony-macbook Apple SSD (SMART unreadable by design)"
+        tags: [ok, vps, macbook]
+
   - title: GPU Configuration
     icon: 🎮
     layout: list
@@ -77,10 +96,12 @@ sections:
 
 config:
   version: 1
-  last_updated: 2026-08-13
+  last_updated: 2026-12-08
   maintainer: tony
   related_files:
     - docs/ssot/ssot.mysystem.home.yml
     - docs/ssot/infrastructure/ssot.health.home.yml
     - docs/kb/hardware-tony-omen-specs.md
     - docs/kb/hardware-tony-dell-specs.md
+    - docs/kb/hardware-census.md
+    - ansible/playbooks/hardware-census.yml

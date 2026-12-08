@@ -1,0 +1,484 @@
+---
+# hardware-census.yml — fleet hardware + drive-health census (read-only).
+#
+# Companion to disk-dig/disk-headroom/disk-remediate (disk *space*) —
+# this playbook answers a different question: WHAT hardware does each
+# host actually have and are the drives healthy? Built 2026-12-08 for
+# the old-HDD reuse project (SMART baseline before trusting pulled
+# drives; first run grades the two USB disks on tony-dell).
+#
+# Per probed host, ONE python probe collects:
+#   * system    — kernel, os-release, CPU model/cores/threads, MemTotal,
+#                 uptime; chassis mfr/product via dmidecode (best effort)
+#   * block     — lsblk -J flat list: every node with size/type/fstype/
+#                 label/uuid/model/serial/tran/ro/hotplug/mountpoints
+#   * drives    — per type=disk node: smartctl -a (auto -> -d sat ->
+#                 -d nvme -> nvme smart-log fallback) parsed into
+#                 overall-health, power-on hours, realloc/pending/
+#                 uncorrectable/CRC, temp, NVMe wear/spare/media_errors,
+#                 plus a health verdict (ok|warn|crit|unknown) + flags
+#   * temps     — `sensors -j` flattened (best effort, may be {})
+#   * gpus      — lspci VGA/3D/Display lines
+#   * usb       — lsusb product names (bridge chips visible here)
+#
+# Read-only end to end: probe task is check_mode:no + changed_when:
+# false + failed_when:false, so `--check --diff` still produces a
+# genuine report. become is enabled ONLY on the probe (smartctl and
+# dmidecode need root); controller-side writes run unprivileged on
+# localhost so artifacts stay user-owned. Always use --limit for
+# targeted runs; a bare run probes the whole fleet in parallel.
+#
+# Usage (via scripts/ansible-run.sh or bare for --check):
+#   ansible-playbook playbooks/hardware-census.yml --limit tony-dell
+#   ansible-playbook playbooks/hardware-census.yml            # whole fleet
+#   ansible-playbook playbooks/hardware-census.yml --check    # probes anyway
+#
+# Artifacts: reports/ansible-benchmark/hardware-census/<ts>/<host>.json
+#            + <ts>/summary.yml on the controller.
+#
+# Layout note: same as disk-dig — ONE play; controller-side writes are
+# delegate_to:localhost + run_once so --limit can't filter them out.
+
+- name: Fleet hardware + drive-health census (read-only)
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+
+  vars:
+    audited_hosts: >-
+      {{ groups['all']
+         | difference(groups['macos'] | default([]))
+         | difference(groups['disabled'] | default([]))
+         | sort }}
+    controller_idents: >-
+      {{ (lookup('ansible.builtin.pipe', 'hostname -I', errors='ignore')
+          | default('')).split()
+         + [lookup('ansible.builtin.pipe', 'hostname', errors='ignore')
+            | default(''),
+            lookup('ansible.builtin.pipe', 'hostname -f', errors='ignore')
+            | default('')]
+         | select('truthy') | unique | list }}
+    controller_self: >-
+      {{ self_host | default(
+          ((hostvars | dict2items
+            | selectattr('key', 'in', audited_hosts)
+            | selectattr('value.ansible_host', 'defined')
+            | selectattr('value.ansible_host', 'in', controller_idents)
+            | map(attribute='key') | list)
+           + (audited_hosts | select('in', controller_idents) | list))
+          | unique | sort | first | default(''), true) }}
+    probe_ts: "{{ now(utc=True).isoformat(timespec='seconds') }}"
+    census_smart_timeout: 30
+    census_cmd_timeout: 15
+
+  pre_tasks:
+    - name: Report controller detection
+      ansible.builtin.debug:
+        msg: >-
+          controller_self={{ controller_self or 'none' }}
+          {%- if controller_self %} (probes itself locally)
+          {%- else %} (controller not in inventory — all hosts use ssh)
+          {%- endif %}
+      run_once: true
+
+    - name: Probe the controller locally — ssh to its own tailnet IP has no key path
+      ansible.builtin.set_fact:
+        ansible_connection: local
+      when: inventory_hostname == controller_self
+
+    - name: Freeze the census output dir (now() re-evaluates per task — freeze once)
+      ansible.builtin.set_fact:
+        census_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/hardware-census/{{ now().strftime('%Y%m%d-%H%M%S') }}"
+
+  tasks:
+    - name: Hardware census probe (system + block + SMART/NVMe + temps; read-only, needs root)
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, os, re, subprocess
+
+        CMD_T = {{ census_cmd_timeout }}
+        SMART_T = {{ census_smart_timeout }}
+
+        def run(cmd, timeout=CMD_T):
+            try:
+                p = subprocess.run(cmd, capture_output=True, text=True,
+                                   timeout=timeout)
+                return p.stdout
+            except Exception:
+                return ""
+
+        def to_int(s):
+            try:
+                return int(str(s).strip())
+            except Exception:
+                return None
+
+        # ---------- system ----------
+        cpuinfo = run(["cat", "/proc/cpuinfo"], 10)
+        m = re.search(r"model name\s*:\s*(.+)", cpuinfo)
+        cpu_model = m.group(1).strip() if m else ""
+        nproc = len(re.findall(r"^processor\s*:", cpuinfo, re.M))
+        phys = re.search(r"^cpu cores\s*:\s*(\d+)", cpuinfo, re.M)
+        siblings = re.search(r"^siblings\s*:\s*(\d+)", cpuinfo, re.M)
+        mem_kb = 0
+        try:
+            for l in open("/proc/meminfo"):
+                if l.startswith("MemTotal:"):
+                    mem_kb = int(l.split()[1])
+        except Exception:
+            pass
+        try:
+            uptime_h = round(float(open("/proc/uptime").read().split()[0]) / 3600, 1)
+        except Exception:
+            uptime_h = None
+        ospretty = ""
+        try:
+            for l in open("/etc/os-release"):
+                if l.startswith("PRETTY_NAME="):
+                    ospretty = l.split("=", 1)[1].strip().strip('"')
+        except Exception:
+            pass
+
+        # ---------- chassis (best effort, needs root) ----------
+        chassis = {"manufacturer": run(["dmidecode", "-s", "system-manufacturer"], 10).strip() or None,
+                   "product": run(["dmidecode", "-s", "system-product-name"], 10).strip() or None,
+                   "version": run(["dmidecode", "-s", "system-version"], 10).strip() or None}
+
+        # ---------- block devices ----------
+        block = []
+        try:
+            lsblk = json.loads(run(["lsblk", "-J", "-b", "-o",
+                "NAME,PATH,SIZE,TYPE,FSTYPE,LABEL,UUID,MODEL,SERIAL,TRAN,RO,HOTPLUG,MOUNTPOINTS"], 20) or "{}")
+        except Exception:
+            lsblk = {}
+
+        def walk(node):
+            if isinstance(node, dict):
+                yield node
+                for c in node.get("children") or []:
+                    yield from walk(c)
+
+        disks = []
+        for dev in (lsblk.get("blockdevices") or []):
+            for n in walk(dev):
+                if n.get("type") not in ("disk", "part", "lvm", "crypt", "raid"):
+                    continue
+                row = {
+                    "name": n.get("name"), "path": n.get("path"),
+                    "size_gb": round((n.get("size") or 0) / 1073741824, 1),
+                    "type": n.get("type"), "fstype": n.get("fstype"),
+                    "label": n.get("label"), "uuid": n.get("uuid"),
+                    "model": (n.get("model") or "").strip() or None,
+                    "serial": (n.get("serial") or "").strip() or None,
+                    "tran": n.get("tran"), "ro": n.get("ro"),
+                    "hotplug": n.get("hotplug"),
+                    "mountpoints": [m for m in (n.get("mountpoints") or []) if m],
+                }
+                block.append(row)
+                if n.get("type") == "disk":
+                    disks.append(row)
+
+        # ---------- SMART / NVMe ----------
+        def parse_smartctl(text):
+            d = {"raw_attrs": {}}
+            m = re.search(r"overall-health self-assessment test result:\s*(\w+)", text)
+            d["overall"] = m.group(1) if m else None
+            for key, pat in [
+                ("model", r"(?:Device Model|Model Number):\s*(.+)"),
+                ("serial", r"Serial Number:\s*(.+)"),
+                ("fw", r"Firmware Version:\s*(.+)"),
+                ("model_family", r"Model Family:\s*(.+)"),
+                ("capacity", r"Capacity:\s*(.+)"),
+                ("rotation", r"Rotation Rate:\s*(.+)"),
+                ("form_factor", r"Form Factor:\s*(.+)"),
+                ("trim", r"TRIM Command:\s*(.+)"),
+            ]:
+                m = re.search(pat, text)
+                d[key] = m.group(1).strip() if m else None
+            # ATA attribute table
+            for line in text.splitlines():
+                m = re.match(
+                    r"^\s*(\d+)\s+(\S+)\s+0x[0-9a-fA-F]+\s+\d+\s+\d+\s+\d+\s+\S+\s+\S+\s+\S+\s+(-?\d+)\s*$",
+                    line)
+                if m:
+                    d["raw_attrs"][m.group(2)] = m.group(3)
+            # NVMe smart-log section (also printed by smartctl -a on NVMe)
+            nv = {}
+            for key, pat in [
+                ("critical_warning", r"Critical Warning:\s*(0x[0-9a-fA-F]+|\d+)"),
+                ("temperature", r"Temperature:\s*(\d+)\s*Celsius"),
+                ("available_spare", r"Available Spare:\s*(\d+)%"),
+                ("available_spare_threshold", r"Available Spare Threshold:\s*(\d+)%"),
+                ("percentage_used", r"Percentage Used:\s*(\d+)%"),
+                ("data_units_read", r"Data Units Read:\s*([\d,]+)"),
+                ("data_units_written", r"Data Units Written:\s*([\d,]+)"),
+                ("host_reads", r"Host Read Commands:\s*([\d,]+)"),
+                ("host_writes", r"Host Write Commands:\s*([\d,]+)"),
+                ("controller_busy_time", r"Controller Busy Time:\s*(\d+)"),
+                ("power_cycles", r"Power Cycles:\s*(\d+)"),
+                ("power_on_hours", r"Power On Hours:\s*(\d+)"),
+                ("unsafe_shutdowns", r"Unsafe Shutdowns:\s*(\d+)"),
+                ("media_errors", r"Media and Data Integrity Errors:\s*(\d+)"),
+                ("num_err_log_entries", r"Error Information Log Entries:\s*(\d+)"),
+            ]:
+                m = re.search(pat, text)
+                if m:
+                    nv[key] = m.group(1).replace(",", "")
+            if nv:
+                d["nvme"] = nv
+            return d
+
+        def nvme_cli(dev):
+            out = run(["nvme", "smart-log", dev, "-o", "json"], 15)
+            if not out:
+                return None
+            try:
+                j = json.loads(out)
+                sc = j.get("smart_ctls") or {}
+                return {
+                    "critical_warning": sc.get("critical_warning"),
+                    "temperature": sc.get("temperature"),
+                    "available_spare": sc.get("available_spare"),
+                    "available_spare_threshold": sc.get("available_spare_threshold"),
+                    "percentage_used": sc.get("percentage_used"),
+                    "power_on_hours": j.get("power_on_hours"),
+                    "power_cycles": j.get("power_cycles"),
+                    "unsafe_shutdowns": j.get("unsafe_shutdowns"),
+                    "media_errors": j.get("media_errors"),
+                    "num_err_log_entries": j.get("num_err_log_entries"),
+                }
+            except Exception:
+                return None
+
+        def grade_drive(rec):
+            """health verdict + human-readable flags from parsed smart data."""
+            flags = []
+            level = "ok"
+            a = rec.get("raw_attrs") or {}
+            nv = rec.get("nvme") or {}
+            def num(k):
+                v = a.get(k)
+                try:
+                    return int(v) if v is not None else None
+                except Exception:
+                    return None
+            def nvn(k):
+                try:
+                    return int(nv[k]) if nv.get(k) is not None else None
+                except Exception:
+                    return None
+
+            rec["power_on_hours"] = num("Power_On_Hours") or nvn("power_on_hours")
+            rec["power_cycles"] = num("Power_Cycle_Count") or nvn("power_cycles")
+            rec["reallocated_sectors"] = num("Reallocated_Sector_Ct")
+            rec["pending_sectors"] = num("Current_Pending_Sector")
+            rec["offline_uncorrectable"] = num("Offline_Uncorrectable")
+            rec["crc_errors"] = num("UDMA_CRC_Error_Count")
+            rec["temp_c"] = num("Temperature_Celsius") or nvn("temperature")
+            rec["load_cycles"] = num("Load_Cycle_Count")
+            rec["media_errors"] = nvn("media_errors")
+            rec["pct_used"] = nvn("percentage_used")
+            rec["avail_spare"] = nvn("available_spare")
+            rec["avail_spare_thresh"] = nvn("available_spare_threshold")
+            cw = nv.get("critical_warning")
+            try:
+                cw = int(cw, 16) if isinstance(cw, str) and cw.startswith("0x") else (int(cw) if cw is not None else None)
+            except Exception:
+                cw = None
+            rec["critical_warning"] = cw
+
+            if rec.get("overall") == "FAILED":
+                level = "crit"; flags.append("smart_failed")
+            if (rec["pending_sectors"] or 0) > 0 or (rec["offline_uncorrectable"] or 0) > 0:
+                level = "crit"; flags.append("pending_or_uncorrectable")
+            if (rec["media_errors"] or 0) > 0:
+                level = "crit"; flags.append("media_errors")
+            if cw:
+                level = "crit"; flags.append("nvme_critical_warning")
+            if (rec["reallocated_sectors"] or 0) > 0:
+                if level != "crit": level = "warn"
+                flags.append("reallocated_sectors")
+            if (rec["crc_errors"] or 0) > 0:
+                if level != "crit": level = "warn"
+                flags.append("interface_crc_errors")
+            if rec["pct_used"] is not None and rec["pct_used"] >= 90:
+                if level != "crit": level = "warn"
+                flags.append("nvme_wear_%d%%" % rec["pct_used"])
+            if rec["avail_spare"] is not None and rec["avail_spare_thresh"] is not None \
+               and rec["avail_spare"] <= rec["avail_spare_thresh"] + 5:
+                if level != "crit": level = "warn"
+                flags.append("low_spare")
+            if rec["temp_c"] is not None and rec["temp_c"] >= 55:
+                if level != "crit": level = "warn"
+                flags.append("hot_%dC" % rec["temp_c"])
+            if rec.get("smart_error"):
+                level = "unknown" if level == "ok" else level
+                flags.append("smart_unreadable")
+            rec["health"] = level
+            rec["flags"] = flags
+            return rec
+
+        VIRTUAL_RE = re.compile(r"^(zram|loop|dm-|md|nbd|sr)")
+        drives = []
+        for d in disks:
+            if VIRTUAL_RE.match(d["name"] or ""):
+                continue
+            dev = "/dev/" + (d["name"] or "")
+            rec = {k: d[k] for k in ("name", "path", "size_gb", "model",
+                                     "serial", "tran", "type")}
+            rec["smart"] = "none"
+            out = ""
+            is_nvme = (d["name"] or "").startswith("nvme") or d.get("tran") == "nvme"
+            attempts = []
+            if is_nvme:
+                attempts = [["smartctl", "-a", dev], ["smartctl", "-a", "-d", "nvme", dev]]
+            else:
+                attempts = [["smartctl", "-a", dev],
+                            ["smartctl", "-a", "-d", "sat", dev],
+                            ["smartctl", "-a", "-d", "scsi", dev]]
+            parsed = None
+            used = None
+            for cmd in attempts:
+                out = run(cmd, SMART_T)
+                if "overall-health self-assessment" in out or "Percentage Used" in out or "NVMe" in out:
+                    parsed = parse_smartctl(out)
+                    used = " ".join(cmd[1:-1]) or "smartctl"
+                    break
+            if parsed is None and is_nvme:
+                nvs = nvme_cli(dev)
+                if nvs:
+                    parsed = {"nvme": nvs}
+                    used = "nvme-cli"
+            if parsed:
+                parsed["smart"] = used
+                parsed["overall"] = parsed.get("overall")
+                rec.update({k: v for k, v in parsed.items() if k != "raw_attrs"})
+                rec["raw_attrs"] = parsed.get("raw_attrs") or {}
+                rec["nvme"] = parsed.get("nvme")
+                rec["smart_model"] = parsed.get("model")
+                rec["smart_serial"] = parsed.get("serial")
+                rec["smart_fw"] = parsed.get("fw")
+                rec["capacity"] = parsed.get("capacity")
+                rec["rotation"] = parsed.get("rotation")
+                rec["form_factor"] = parsed.get("form_factor")
+                rec["trim"] = parsed.get("trim")
+            else:
+                rec["smart_error"] = (out or "").strip().splitlines()[-1][:200] if out else "no smartctl output"
+            grade_drive(rec)
+            # trim raw_attrs to interesting keys only (artifact size)
+            keep = {"Power_On_Hours", "Power_Cycle_Count", "Start_Stop_Count",
+                    "Reallocated_Sector_Ct", "Reallocated_Event_Count",
+                    "Current_Pending_Sector", "Offline_Uncorrectable",
+                    "UDMA_CRC_Error_Count", "Temperature_Celsius",
+                    "Load_Cycle_Count", "Media_Wearout_Indicator",
+                    "Percentage_Used", "Available_Reservd_Space",
+                    "Available_Spare", "NVMe_Program_Retry_Count"}
+            rec["raw_attrs"] = {k: v for k, v in (rec.get("raw_attrs") or {}).items() if k in keep}
+            drives.append(rec)
+
+        # ---------- temps (best effort) ----------
+        temps = {}
+        s = run(["sensors", "-j"], 10)
+        if s:
+            try:
+                sj = json.loads(s)
+                for chip, vals in sj.items():
+                    if isinstance(vals, dict):
+                        for k, v in vals.items():
+                            if isinstance(v, dict) and "temp" in str(v.get("type", "")):
+                                temps["%s.%s" % (chip, k)] = v.get("temp")
+            except Exception:
+                pass
+
+        # ---------- gpu / usb ----------
+        gpus = [l.strip() for l in run(["lspci", "-nn"], 10).splitlines()
+                if re.search(r"VGA|3D|Display", l)]
+        usb = [re.sub(r"^Bus\s+\d+\s+Device\s+\d+:\s*", "", l).strip()
+               for l in run(["lsusb"], 10).splitlines()]
+
+        result = {
+            "host": os.uname().nodename,
+            "ts": "{{ probe_ts }}",
+            "system": {
+                "kernel": os.uname().release,
+                "os": ospretty,
+                "cpu_model": cpu_model,
+                "cpu_threads": nproc,
+                "cpu_cores": to_int(phys.group(1)) if phys else None,
+                "mem_gb": round(mem_kb / 1048576, 1) if mem_kb else None,
+                "uptime_h": uptime_h,
+            },
+            "chassis": chassis,
+            "block": block,
+            "drives": drives,
+            "temps": temps,
+            "gpus": gpus,
+            "usb": usb,
+        }
+        print(json.dumps(result))
+        PYEOF
+      become: true
+      register: censusprobe
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      check_mode: no
+
+    - name: Store census report
+      ansible.builtin.set_fact:
+        census_report: "{{ censusprobe.stdout | from_json }}"
+      when: censusprobe.stdout is defined and censusprobe.stdout | length > 0
+      ignore_unreachable: true
+
+    # --- controller-side writes: once, localhost, --limit safe ---
+
+    - name: Ensure the census report dir exists
+      ansible.builtin.file:
+        path: "{{ census_out }}"
+        state: directory
+        mode: "0755"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Write per-host census JSON
+      ansible.builtin.copy:
+        content: "{{ hostvars[item].census_report | to_nice_json }}"
+        dest: "{{ census_out }}/{{ item }}.json"
+        mode: "0644"
+      loop: "{{ audited_hosts }}"
+      loop_control:
+        loop_var: item
+        label: "{{ item }}"
+      when: hostvars[item].census_report is defined
+      delegate_to: localhost
+      run_once: true
+
+    - name: Render fleet census summary
+      ansible.builtin.template:
+        src: hardware-census-summary.j2
+        dest: "{{ census_out }}/summary.yml"
+        mode: "0644"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Show census summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ item }}: {{ census_summary.hosts[item].state }}
+          {%- if census_summary.hosts[item].drives is defined %}
+            — {{ census_summary.hosts[item].drives | length }} drives
+            {%- for d in census_summary.hosts[item].drives %}
+              [{{ d.name }} {{ d.model or '?' }} {{ d.health }}{{ ' ' + d.flags | join(',') if d.flags else '' }}]
+            {%- endfor %}
+          {%- endif %}
+      loop: "{{ audited_hosts }}"
+      loop_control:
+        loop_var: item
+        label: "{{ item }}"
+      vars:
+        census_summary: >-
+          {{ lookup('ansible.builtin.template', 'hardware-census-summary.j2')
+             | from_yaml }}
+      delegate_to: localhost
+      run_once: true
+      when: hostvars[item].census_report is defined

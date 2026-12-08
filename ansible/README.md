@@ -197,6 +197,10 @@ ansible-playbook playbooks/disk-dig.yml --limit idc02
 ansible-playbook playbooks/disk-dig.yml                       # whole fleet
 ansible-playbook playbooks/disk-dig.yml --check               # probes, no writes
 
+# Fleet hardware + drive-health census (read-only; SMART/NVMe per disk)
+ansible-playbook playbooks/hardware-census.yml --limit tony-dell
+ansible-playbook playbooks/hardware-census.yml                # whole fleet
+
 # Verified archive-offload — rclone copy -> check -> delete (OPS-2013 B)
 # --limit is mandatory; without -e offload_apply=true it dry-runs.
 ansible-playbook playbooks/archive-offload.yml --limit idc02 \
@@ -246,6 +250,29 @@ ansible-playbook playbooks/audit-mcp-verify.yml --limit tony-dell
   yardsticks as disk-headroom).
 - `live: true` on a top dir means a process cmdline references the
   path — treat as untouchable (the nest-worker-gc rule).
+
+`hardware-census.yml` specifics:
+
+- **Read-only, but `become` on the probe only** — smartctl and
+  dmidecode need root, so the single python probe runs with
+  `become: true`; controller-side artifact writes stay unprivileged
+  on localhost. Hosts that cannot elevate yield no report and land
+  as `unreachable` in the summary — not a play failure.
+- **One python probe per host** — system (kernel/OS/CPU/RAM/uptime +
+  dmidecode chassis), `lsblk -J` flat block list, per-disk SMART via
+  `smartctl -a` (auto → `-d sat` → `-d nvme`, `nvme smart-log` fallback),
+  `sensors -j` temps, lspci GPUs, lsusb bridges. Virtual disks
+  (zram/loop/dm/md/nbd/sr) are skipped.
+- **Drive verdicts** — per-disk `health: ok|warn|crit|unknown` +
+  `flags`: crit on SMART FAILED / pending-or-uncorrectable sectors /
+  NVMe media errors / critical warning; warn on reallocated sectors,
+  UDMA CRC (interface, not media), NVMe wear ≥90%, low spare, ≥55°C.
+  Host state = worst drive. `unknown` = SMART unreadable (QEMU virtio,
+  Apple NAND — expected, not a defect).
+- Reports land in `reports/ansible-benchmark/hardware-census/<ts>/`
+  (gitignored — point-in-time probes; distilled state goes to
+  `docs/ssot/infrastructure/ssot.hardware.yml` §Fleet Drive Health).
+- Runbook: `docs/kb/hardware-census.md`.
 
 `archive-offload.yml` specifics:
 

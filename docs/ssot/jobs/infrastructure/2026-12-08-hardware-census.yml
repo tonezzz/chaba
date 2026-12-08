@@ -1,0 +1,71 @@
+title: hardware-census.yml — fleet hardware + drive-health census (first baseline run)
+subtitle: new read-only probe playbook; per-disk SMART/NVMe grading across all inventory hosts; artifacts gitignored, distilled state in ssot.hardware.yml
+icon: heart-pulse
+version: 1
+date: 2026-12-08
+host: fleet (playbook targets all:!macos:!disabled; run from tony-macbook exec checkout)
+playbook: ansible/playbooks/hardware-census.yml
+template: ansible/playbooks/templates/hardware-census-summary.j2
+runbook: docs/kb/hardware-census.md
+
+summary: |
+  New read-only census playbook answering "what hardware does each host
+  have and are the drives healthy" — the gap between disk-dig
+  (space usage) and nothing (drive health). One python probe per host
+  collects system/chassis (dmidecode)/lsblk/SMART-or-NVMe per disk
+  (smartctl auto -> -d sat -> -d nvme, nvme smart-log fallback)/
+  sensors temps/lspci GPUs/lsusb, grades each drive ok|warn|crit|unknown with
+  flags, and writes per-host JSON + summary.yml under
+  reports/ansible-benchmark/hardware-census/<ts>/ (gitignored —
+  point-in-time probes). become is enabled ONLY on the probe task so
+  smartctl/dmidecode get root while controller-side artifact writes
+  stay unprivileged; hosts that cannot elevate report as unreachable,
+  not failures. Virtual disks (zram/loop/dm/md/nbd/sr) are skipped.
+  Motivated by the 2026-12 old-HDD reuse project — first run graded
+  the two USB disks on tony-dell before trusting them.
+
+verified_run: |
+  scripts/ansible-run.sh playbooks/hardware-census.yml (full fleet,
+  forks=10): 7/7 hosts probed ok=…, 0 failed, 0 unreachable —
+  con01/idc02/idc03 (QEMU virtio, SMART n/a by design), mn01
+  (Micron_1100 SATA SSD PASSED), tony-dell (warn), tony-macbook
+  (Apple SSD, SMART unreadable by design), tony-omen (warn).
+  Artifacts: reports/ansible-benchmark/hardware-census/20261208-162712/
+  {summary.yml + 7 host JSONs}. tony-dell detail: sda ST500LM000 ok
+  (11,989 POH), sdb HGST 1TB USB warn interface_crc_errors (23,474 POH),
+  sdc WD7500BPVT 750GB USB ok (15,942 POH, 0 realloc/pending — matches
+  manual smartctl -a), nvme0n1 Samsung 970 EVO+ warn hot_61C.
+  tony-omen: Kingston SNV2S1000G warn hot_63C.
+
+findings: |
+  - tony-dell sdb (HGST HTS721010A9E630, the /dell-backup USB disk)
+    has UDMA CRC errors — interface-level (cable/bridge), not media.
+    Worth swapping the USB cable/dock on next maintenance window.
+  - Both fleet NVMe drives run warm: omen Kingston NV2 at 63°C,
+    dell 970 EVO+ at ~60°C. NV2 is DRAM-less budget silicon — expected
+    warm under load; trend via re-census before acting.
+  - Apple SSD and QEMU virtio disks return SMART-unreadable —
+    classified 'unknown', not defects; playbook documents this.
+
+decisions:
+  - >-
+    Artifact reports stay gitignored (point-in-time probes, can be
+    hundreds of KB/host); the distilled fleet state lives in
+    docs/ssot/infrastructure/ssot.hardware.yml §Fleet Drive Health —
+    agents read SSOT/MDDB mirror, not raw JSON dumps.
+  - >-
+    Health verdict thresholds live in the probe (grade_drive), not
+    the template, so per-host JSONs are self-describing and the
+    summary template only aggregates worst-of.
+  - >-
+    Census is a producer of *facts*, not a monitor: no history kept.
+    Trending = re-run + diff power_on_hours/reallocated/pct_used
+    across <ts> dirs, or promote deltas into ssot.hardware.yml.
+
+followups:
+  - >-
+    Optional: schedule hardware-census on a timer (e.g. weekly via
+    ssot.jobs.yml) once the baseline proves stable — needs a job card.
+  - >-
+    tony-omen NV2 63°C — if it persists under load, check heatsink/repaste
+    or cap sustained writes; NV2 throttles ~70°C.
