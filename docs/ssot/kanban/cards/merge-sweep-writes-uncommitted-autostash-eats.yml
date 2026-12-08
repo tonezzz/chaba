@@ -1,6 +1,6 @@
 id: merge-sweep-writes-uncommitted-autostash-eats
 title: merge-sweep locked_edit writes are never commit-queued — autostash ate 4 verified cards
-column: backlog
+column: doing
 updated: 2026-12-08 20:23
 brief: 'board-api save() queues a post-lock commit worker (_queue_commit) so writes sit dirty ~seconds. merge-sweep
   locked_edit writes the card file only — the change sits dirty until kanban-commit''s next ~15min tick. git-safe-pull
@@ -39,9 +39,16 @@ comms:
 - at: 2026-12-08 20:23
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 3.27 > 1.5)'
+- at: 2026-12-08 20:23
+  from: mn01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: fallback
-claim: {}
+  runner: mn01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-08 20:23
