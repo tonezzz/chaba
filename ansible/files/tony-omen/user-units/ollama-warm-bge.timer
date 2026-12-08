@@ -1,0 +1,16 @@
+# Managed by chaba/ansible (tony-omen-user-services.yml). Do not edit on host.
+# Card tei-cuda-leg-vram-budget (2026-12-08): env OLLAMA_KEEP_ALIVE is finite
+# (15m) so chat/vision models self-release; the embed pin survives because
+# this timer re-pins bge-m3 every 10min (< 15m expiry) via request-level
+# keep_alive:-1. Interval must stay below the env keep_alive.
+[Unit]
+Description=Re-pin ollama bge-m3 resident (every 10min)
+
+[Timer]
+OnUnitActiveSec=10m
+OnBootSec=3m
+Persistent=true
+Unit=ollama-warm-bge.service
+
+[Install]
+WantedBy=timers.target

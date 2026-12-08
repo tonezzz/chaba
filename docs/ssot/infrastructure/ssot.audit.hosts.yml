@@ -893,10 +893,16 @@ hosts:
         scope: user
         expected_state: inactive
         critical: false
-        note: "bench-only HF TEI bge-m3 embed CUDA turing-1.10.1 :11440 —
-          image pulled 2026-12-08 (card tei-cuda-leg-vram-budget); benched
-          when VRAM allows (needs >=2GiB free after the bge-m3 pin);
-          declared, stopped"
+        note: "bench-only HF TEI bge-m3 embed CUDA turing-1.10.1 :11440
+          (card tei-cuda-leg-vram-budget). Verified serving 2026-12-08:
+          --dtype float16 --max-batch-tokens 4096 fits ~1.29GiB VRAM;
+          fp32 default OOMs on the 4GB card. GPU via CDI —
+          ~/.config/cdi/nvidia.yaml user spec + cdi_spec_dirs in
+          containers.conf (system /etc/cdi spec is STALE: mounts
+          nvidia-persistenced socket that does not exist).
+          Parity min-cosine 0.999545 vs ollama; verdict in
+          docs/reports/tei-eval-cuda-2026-12-08.md — NOT pool-admitted
+          (no perf win, VRAM race). Left declared, stopped post-eval."
       - name: tei-rerank-bge.service
         type: service
         scope: user
