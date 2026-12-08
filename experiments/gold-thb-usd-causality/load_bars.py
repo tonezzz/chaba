@@ -51,6 +51,9 @@ DAILY = {
 INTRADAY = {
     "gc_f_5m.csv": ("GC=F", "5m"),
     "gc_f_1h.csv": ("GC=F", "1h"),
+    "thb_x_1h.csv": ("THB=X", "1h"),
+    "thb_x_15m.csv": ("THB=X", "15m"),
+    "dxy_1h.csv": ("DX-Y.NYB", "1h"),
 }
 
 HEADER = ["symbol", "interval", "ts", "open", "high", "low", "close",

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Intraday collector for the gold lab — GC=F 5m + 1h bars.
+"""Intraday collector for the gold lab — GC=F 5m/1h, THB=X 1h/15m,
+DX-Y.NYB 1h bars.
 
-Appends to data/gc_f_5m.csv / data/gc_f_1h.csv (dedupe on epoch ts).
+Appends to data/*.csv (dedupe on epoch ts).
 Stdlib only, Yahoo chart API (no key). Same pattern as collect.py.
 
-Yahoo limits (verified 2026-12-07): 5m -> ~30d, 1h -> ~2y.
+Yahoo limits (verified 2026-12-07): 5m -> ~30d, 15m -> ~60d,
+1h -> ~2y (DX-Y.NYB observed ~200d).
 Schema: ts,open,high,low,close,volume  (ts = epoch seconds UTC)
 """
 import csv
@@ -19,20 +21,21 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) chaba-lab-collector"}
-SYMBOL = "GC=F"
-
-# file -> (interval, period1_days_back)
+# file -> (yahoo symbol, interval, period1_days_back)
 SERIES = {
-    "gc_f_5m.csv": ("5m", 29),    # Yahoo caps 5m near ~30d
-    "gc_f_1h.csv": ("1h", 730),   # 1h goes back ~2y
+    "gc_f_5m.csv": ("GC=F", "5m", 29),      # Yahoo caps 5m near ~30d
+    "gc_f_1h.csv": ("GC=F", "1h", 730),     # 1h goes back ~2y
+    "thb_x_1h.csv": ("THB=X", "1h", 730),   # THB/USD (card OPS-2050)
+    "thb_x_15m.csv": ("THB=X", "15m", 59),  # Yahoo caps 15m near ~60d
+    "dxy_1h.csv": ("DX-Y.NYB", "1h", 730),  # dollar index 1h
 }
 
 
-def fetch_bars(interval: str, days: int) -> list[list]:
+def fetch_bars(symbol: str, interval: str, days: int) -> list[list]:
     """Return [[ts,o,h,l,c,v], ...] or raise."""
     p2 = int(time.time()) + 3600
     p1 = p2 - days * 86400
-    sym = urllib.parse.quote(SYMBOL)
+    sym = urllib.parse.quote(symbol)
     url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}"
            f"?period1={p1}&period2={p2}&interval={interval}")
     req = urllib.request.Request(url, headers=UA)
@@ -74,9 +77,9 @@ def merge_csv(path: Path, rows: list[list]) -> tuple[int, int]:
 
 
 def main() -> int:
-    for fname, (iv, days) in SERIES.items():
+    for fname, (sym, iv, days) in SERIES.items():
         try:
-            rows = fetch_bars(iv, days)
+            rows = fetch_bars(sym, iv, days)
         except Exception as e:
             print(f"{fname}: fetch failed: {e}", file=sys.stderr)
             continue
