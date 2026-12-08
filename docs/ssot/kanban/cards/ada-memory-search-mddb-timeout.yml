@@ -1,7 +1,7 @@
 id: ada-memory-search-mddb-timeout
 title: ada_memory_search timing out (8s) — memory bank store degraded
-column: doing
-updated: 2026-12-08 19:11
+column: backlog
+updated: 2026-12-08 19:12
 brief: 'Parity scorecard fixture memory-search fails on ada-voice: bank search times out at 8s, circuit breaker
   opened (retry_after ~157s). MDDB /health reports healthy — the memory-bank collection path specifically is slow/unreachable.'
 priority: medium
@@ -118,9 +118,16 @@ comms:
 - at: 2026-12-08 19:11
   from: chaba
   text: started devin-task-ada-memory-search-mddb-timeout-1796731873 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-08 19:12
+  from: idc02
+  text: 'finished (failed): exit=2 ed read-only profile. | devin-task-ada-memory-search-mddb-timeout-1796731873.service:
+    Main process exited, code=e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-08 19:12
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-08 20:12'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -162,14 +169,14 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  last_failure: 'exit=2 ed read-only profile. | devin-task-ada-memory-search-mddb-timeout-1796728764.service: Main
-    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ada-memory-search-mddb-timeout-1796728764.service:
+  last_failure: 'exit=2 ed read-only profile. | devin-task-ada-memory-search-mddb-timeout-1796731873.service: Main
+    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ada-memory-search-mddb-timeout-1796731873.service:
     Failed with result ''exit-code''.'
   sweep:
     stale_running: 2026-12-07 22:30
     zero_commit: 2026-12-07 22:31
-  result: 'exit=2 ed read-only profile. | devin-task-ada-memory-search-mddb-timeout-1796728764.service: Main process
-    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ada-memory-search-mddb-timeout-1796728764.service:
+  result: 'exit=2 ed read-only profile. | devin-task-ada-memory-search-mddb-timeout-1796731873.service: Main process
+    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-ada-memory-search-mddb-timeout-1796731873.service:
     Failed with result ''exit-code''.'
   runner: idc02
 claim:
