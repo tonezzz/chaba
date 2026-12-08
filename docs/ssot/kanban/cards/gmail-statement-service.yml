@@ -1,7 +1,7 @@
 id: gmail-statement-service
 title: Gmail bank-statement service — metadata index + targeted PDF fetch (all banks)
-column: doing
-updated: 2026-12-09 04:08
+column: review
+updated: 2026-12-09 04:09
 brief: 'Durable Gmail read service: ada-gmail-token (gmail.readonly, minted 2026-12-05 on tony-dell), stdlib-only
   scanner proven on Kasikorn pilot (573 msgs indexed). Codify into repo scripts + ssot.secrets slot + ssot.jobs
   timers; extend to all banks.'
@@ -209,14 +209,37 @@ comms:
     gaps: (1) scripts/ops/gmail-statement-index.py — daily newer_than:2d scan over 21 watchlist domains -> dedupe/merge
     -> gdrive:bank-statements/index/gmail-bank.jsonl (verified live on tony-dell, 9s); (2) scripts/ops/gmail-bank-fetch.py
     — bank+date-range PDF fetch -> gdrive:bank-sta'
+- at: 2026-12-09 04:09
+  from: tony-macbook
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261209-033534-context-tony-wants-all-bank-st/transcript.json
+    | devin-task-20261209-03353'
+- at: 2026-12-09 04:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 04:09
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 04:09
+  from: chaba
+  text: pushed dispatch/20261209-033534-context-tony-wants-all-bank-st to origin
+- at: 2026-12-09 04:09
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-09 04:09
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
   runner: tony-macbook
   repo: chaba
   attempts: 1
+  result: 'exit=0 e/devin-dispatch/tasks/20261209-033534-context-tony-wants-all-bank-st/transcript.json | devin-task-20261209-033534-context-tony-wants-all-bank-st.service:
+    Consumed 2min 4.018s CPU time over 33min 15.856s wall clock time, 490.1M memory peak.'
+  verified: false
 claim:
   since: 2026-12-09 03:34
+review_kind: verify
