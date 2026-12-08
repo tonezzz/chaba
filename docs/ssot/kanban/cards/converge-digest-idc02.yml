@@ -1,7 +1,7 @@
 id: converge-digest-idc02
 title: Ansible converge digest — idc02 drift (--check --diff)
 column: review
-updated: 2026-12-06 08:03
+updated: 2026-12-08 08:03
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -51,3 +51,10 @@ comms:
     ran; drift remains — see journal]\n    would change: Install Jev user unit files\n      --- before\n      +++
     after\n      @@ -1,4 +1,4 @@\n       {\n      -    \"mode\": \"0664\",\n      +    \"mode\": \"0644\",\n           \"path\":
     \"/home/tony/.config/systemd/user/open-jev.service\"\n       }\n      …\n"
+- at: 2026-12-08 08:03
+  from: chaba
+  text: "[converge-check 2026-12-08 07:17] idc02 — 7 playbook(s) would change:\n- idc02-jev-services.yml: error
+    — no DRIFT-AUDIT verdict and no check-diff\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/idc02-jev-services.yml
+    --limit idc02 -e idc02_jev_services_apply=true\n- systemd-governance.yml: drift — in sync [+check-diff drift:
+    report-mode verdict clean — content drift the stat checks don't cover] [auto-apply skipped: manual-pattern [systemd
+    drop-in dir — uncodified manual ove"
