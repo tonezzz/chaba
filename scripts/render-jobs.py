@@ -183,6 +183,20 @@ def render_timer(j):
     ]
     if "on_calendar" in j:
         lines.append(f"OnCalendar={j['on_calendar']}")
+        # Herd control (2026-12-08): every calendar job elapses on the same
+        # wall-clock boundary fleet-wide — :00/:15/:30/:45 stacks and the
+        # 06:45 daily-report pileup all land simultaneously, so host load
+        # swings in synchronized bursts. RandomizedDelaySec spreads each
+        # elapse by 0..N. Default 5min for on_calendar jobs (batch
+        # workloads — a few minutes of slip is harmless); jitter: 0 or
+        # false disables, jitter: <dur> overrides. every:-cadence jobs
+        # (OnUnitActiveSec) are untouched — sub-hourly timers don't herd.
+        try:
+            jit_s = dur_s(j.get("jitter", "5min"))
+        except (ValueError, TypeError):
+            jit_s = 0
+        if jit_s > 0:
+            lines.append(f"RandomizedDelaySec={systemd_dur(j.get('jitter', '5min'))}")
     else:
         lines += ["OnBootSec=1min", f"OnUnitActiveSec={systemd_dur(j['every'])}"]
     if j.get("persistent"):
