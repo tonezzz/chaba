@@ -1,7 +1,7 @@
 id: mddb-backup-service-starved-by-90min-cap-2dea1d
 title: mddb-backup.service starved by 90min cap — no mddb-ops backup since 2026-12-07 (ops DB regrew to 21.8G)
 column: doing
-updated: 2026-12-09 03:33
+updated: 2026-12-09 03:34
 brief: Nightly mddb-backup on idc03 backs up mddb:11023 -> mddb-ops:11026 -> mddb-cms:11027 sequentially under TimeoutStartSec=5400
   (90min). The main-mddb leg alone now takes ~76min; the ops leg (DB regrown 3.1G->21.8G since the 2026-12-06 compaction)
   cannot finish in the remainder, so the service is SIGTERM-killed mid-sweep every night.
@@ -94,5 +94,15 @@ comms:
 - at: 2026-12-09 03:33
   from: tony-dell
   text: claimed
+- at: 2026-12-09 03:34
+  from: chaba
+  text: started devin-task-25691209-033354-evidence-verified-2026-12-08-2 on tony-dell (dispatch)
+- at: 2026-12-09 03:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [idc02-retire-broken-user-units] DONE + verified. netdata.service user unit
+    was ; [timer-sentinel-postreboot-false-heal] New instance 2026-12-05 14:15: OPS-1150 (; Rendered units (ssot.jobs.yml
+    -> systemd user) need BOTH the SSOT job removed an; systemd user journal ''No entries'' for never-run-this-boot
+    units is expected — ve; [ada-dev-lane-down-since-1127] primer injected 8 lesson(s): The card lives in th; [devin-sessions-db-prune]
+    progress: audit complete — no nativ'
 claim:
   since: 2026-12-09 03:33
