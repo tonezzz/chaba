@@ -634,6 +634,50 @@ def diag_cot():
             "mm_net_bottom_decile": _s(lo)}
 
 
+def diag_gld_flow():
+    """GLD tonnage momentum -> next-month gold returns.
+
+    ETF creations/redemptions = institutional flow. Does 20d tonnage
+    change predict gold's next 20d? Tercile buckets vs unconditional."""
+    p = DATA / "gld_flows.csv"
+    if not p.exists():
+        return None
+    fl = pd.read_csv(p, parse_dates=["date"]).dropna(subset=["tonnes"])
+    fl = fl.sort_values("date").reset_index(drop=True)
+    fl["flow_mom"] = fl["tonnes"].pct_change(20)
+    gold = load_daily_close()
+    gidx = gold.index
+    rows = []
+    for i, r in fl.iterrows():
+        if pd.isna(r["flow_mom"]):
+            continue
+        d = r["date"]
+        i0 = gidx.searchsorted(d, side="right")
+        i1 = min(i0 + 20, len(gidx) - 1)
+        if i1 <= i0 or i0 >= len(gidx):
+            continue
+        base = gold.iloc[i0 - 1] if i0 > 0 else gold.iloc[i0]
+        if not base:
+            continue
+        rows.append({"flow": float(r["flow_mom"]),
+                     "fwd20": float(gold.iloc[i1] / base - 1)})
+    if len(rows) < 100:
+        return {"n": len(rows)}
+    df = pd.DataFrame(rows)
+    q1, q2 = df["flow"].quantile([1 / 3, 2 / 3])
+
+    def _s(x):
+        return {"n": int(len(x)),
+                "avg_pct": round(float(x.mean() * 100), 3),
+                "win": round(float((x > 0).mean() * 100), 1)}
+    return {"n_days": int(len(df)),
+            "flow_outflow_third": _s(df[df["flow"] <= q1]["fwd20"]),
+            "flow_flat_third": _s(df[(df["flow"] > q1)
+                                     & (df["flow"] <= q2)]["fwd20"]),
+            "flow_inflow_third": _s(df[df["flow"] > q2]["fwd20"]),
+            "all": _s(df["fwd20"])}
+
+
 # ------------------------------------------------------------------
 # main
 # ------------------------------------------------------------------
@@ -662,6 +706,7 @@ def main():
     diagnostics["session_edge"] = diag_sessions(ss)
     diagnostics["structure_1h"] = diag_structure(df1h)
     diagnostics["cot_mm_net"] = diag_cot()
+    diagnostics["gld_flow_mom"] = diag_gld_flow()
 
     trade_signals["vah_break_1h"] = score_trades(
         sig_vah_1h(df1h), span_ret=bh_1h, span_bars=len(df1h))
