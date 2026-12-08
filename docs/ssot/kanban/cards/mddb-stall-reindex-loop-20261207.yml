@@ -1,7 +1,7 @@
 id: mddb-stall-reindex-loop-20261207
 title: mddb :11023 stalled ~90min post-restart; vector-reindex crash-looping 40x
-column: doing
-updated: 2026-12-08 20:31
+column: done
+updated: 2026-12-08 20:32
 brief: '2026-12-07: mddb container on idc03 restarted ~12:2x (after embed-pool-shim was stopped at 12:02 during
   a kanban-sync deploy touching mddb.container). Post-boot it reported status=stalled, databaseWaitSeconds ~4550,
   /v1/search at 4-slot concurrency cap (300+ SEARCH_BUSY rejections), /v1/stats timing out. Self-recovered ~13:4x
@@ -67,9 +67,19 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691208-202336-1-check-mddb-vector-reindex-se no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-08 20:32
+  from: chaba
+  text: 'merge-sweep: merged 0913ab14 (dispatch/25691208-202336-1-check-mddb-vector-reindex-se from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691208-202336-1-check-mddb-vector-reindex-se.md)
+    — auto-closed'
+- at: 2026-12-08 20:32
+  from: local
+  text: 'pub milestone: card verified: mddb-stall-reindex-loop-20261207 on idc03 — merged 0913ab14 (dispatch/25691208-202336-1-check-mddb-vector-reindex-se
+    from tony-dell) -> origin/master — verified — a — merged 0913ab14 (dispatch/25691208-202336-1-check-mddb-vector-reindex-se
+    from tony-dell) -> origin/master — verified — auto-closed [evt-87c2ffeaaa3f6d9b]'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -78,5 +88,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-08 20:31
+  verified: true
 claim:
   since: 2026-12-08 20:22
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 20:32
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691208-202336-1-check-mddb-vector-reindex-se.md
