@@ -128,12 +128,17 @@ hosts:
     models: [bge-m3:latest]
     gpu: true                    # Apple Silicon (M4 Max) — ollama/Metal
     role: overflow
-    enabled: false
+    enabled: true
     disabled_reason: >-
-      Host offline (member device sleeps; last pool contact dead-cooldown
-      2026-12). Removed from rendered upstreams 2026-12-06 — was 1878
-      consecutive failures as 127.0.0.1:11447. Re-enable when kk-mac is
-      back: flip enabled, converge, verify /health shows it racing.
+      Re-enabled 2026-12-08 — host back (KKs-Mac-Studio, 14 cores,
+      load_1m 3.09, temp_cooling false, ollama_ok true via admission
+      shim /health). Kill-switch file /run/user/1000/kkmac-admission-
+      shim.deny (dated 2026-11-30, empty) removed on idc03; embed probe
+      through :11447 returned 200 in ~2.9s. Was offline Dec-2026 —
+      1878 consecutive failures before removal from rendered upstreams
+      2026-12-06. Stays role:overflow (wins only when primaries stall)
+      + routed through the admission shim so hot/stale states fail
+      fast instead of hanging the pool.
     note: >-
       bge-m3 pulled (card kk-mac-embed-lane-verify). Admission shim
       503s instantly when the host is hot/stale — that is the point of
