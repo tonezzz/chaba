@@ -1,0 +1,110 @@
+title: jobs-units-converge — fleet rendered-unit install playbook
+subtitle: Card jobs-units-converge-playbook (OPS-2079) — kill per-host manual job-unit installs
+date: 2026-12-08
+card: jobs-units-converge-playbook
+
+summary: |
+  Job-unit installs were per-host manual (findings-sync --gc-days 90,
+  data-census, systemd-governance drop-ins scp/systemctl'd by hand on
+  5 hosts in one week). render-jobs.py already renders units
+  deterministically from ssot.jobs.yml into committed
+  systemd/generated/<host>/ manifests, and jobs-render-drift.py gates
+  manifest==render and installed==manifest — but nothing installed the
+  manifests. ansible/playbooks/jobs-units-converge.yml is the missing
+  install half, wired into converge-check for daily drift detection.
+
+what_changed:
+  playbook: |
+    ansible/playbooks/jobs-units-converge.yml — hosts: jobs_units.
+    Consumes the COMMITTED systemd/generated/<jobs_host>/ manifests
+    (never a live render — controller checkout may lag origin; drift
+    between manifest and ssot.jobs.yml is gated upstream by
+    jobs-render-drift repo lane + ci-standard gate.jobs-render).
+    Tasks: controller-side fileglob of the manifest dir -> ensure
+    ~/.config/systemd/user exists -> copy each unit (0644) ->
+    opt-in orphan probe/prune (-e jobs_units_prune=true; removes only
+    units carrying the "rendered from ssot.jobs.yml" marker or the
+    chaba-jobs dispatcher meta-units, never hand-written units) ->
+    daemon-reload via systemd module when bytes changed ->
+    enable+start every rendered .timer (apply-gated on
+    jobs_units_apply=true; state:started on a .timer starts the timer
+    only, oneshot .service files are never started) -> read-only
+    verify probe reporting rendered timers that are inactive or have
+    no next elapse (checks BOTH NextElapseUSecRealtime and
+    NextElapseUSecMonotonic — every:-cadence timers are monotonic).
+  inventory: |
+    ansible/inventory/hosts.yml — new `jobs_units` group: tony-dell,
+    tony-omen, idc02, idc03, con01, mn01, tony-macbook with per-host
+    `jobs_host` var mapping inventory names to ssot.jobs.yml keys
+    (tony_dell/tony_omen/macbook differ; idc01 retired stays in
+    `disabled`, never targeted).
+  converge_check: |
+    scripts/ops/converge-check.py CONVERGES — 7 entries
+    (playbooks/jobs-units-converge.yml x host, jobs_units_apply).
+    All changed modules are whitelist-safe (copy/file/systemd with
+    state:started — the classifier only rejects restarted|reloaded),
+    no MANUAL_PATTERNS paths (~/.config/systemd/user/<unit>.service
+    has no .d/ component), so detected drift AUTO-APPLIES in the
+    daily converge-check loop. Deliberate: installing declared
+    rendered units IS the converge; bad state is already loud via
+    jobs-render-drift FAIL + audit-fleet-services expected_services.
+  readme: ansible/README.md layout entry.
+  regenerated_manifests: |
+    systemd/generated/** + docs/ssot/generated/jobs.*.yml — the first
+    --check run surfaced that committed manifests were stale vs
+    ssot.jobs.yml (RandomizedDelaySec herd-control jitter from
+    2026-12-08, gold-thb-usd-lab ExecStart drift, ~24 job pairs never
+    rendered: nest-orphan-reaper, chaba-repeat-asks-sync,
+    cot-collector, gmail-mail-*, etc.). Re-ran render-jobs.py +
+    render-jobs-catalog.py; jobs-render-drift --repo-only now reports
+    1 ok / 0 warn / 0 fail (was failing before this commit).
+
+verify:
+  - "ansible-playbook playbooks/jobs-units-converge.yml --check --diff
+     --limit tony-dell -e jobs_units_apply=true — rc=0; real drift
+     shown: ~150 units at mode 0664->0644 normalization, missing
+     wp-cam-snapshot.{service,timer} (new job never installed),
+     gold-thb-usd-lab.service ExecStart catch-up; verify probe:
+     107 rendered timers, 1 problem (wp-cam-snapshot.timer inactive/
+     enabled — exactly the class this playbook repairs on apply)."
+  - "Same --check --limit idc03 — see card comms for recap."
+  - "python3 scripts/ops/jobs-render-drift.py --repo-only — clean."
+
+apply:
+  check: >-
+    cd ~/CascadeProjects/chaba/ansible && ansible-playbook
+    playbooks/jobs-units-converge.yml --check --diff --limit <host>
+    -e jobs_units_apply=true
+  one_host: >-
+    scripts/ansible-run.sh playbooks/jobs-units-converge.yml
+    --limit <host> -e jobs_units_apply=true
+  fleet: >-
+    scripts/ansible-run.sh playbooks/jobs-units-converge.yml
+    -e jobs_units_apply=true        # copies+enables on every
+    # jobs_units host; unreachable portables skip
+  orphans: >-
+    add -e jobs_units_prune=true to remove rendered-marker unit files
+    absent from the committed manifest (jobs removed/disabled/moved).
+
+rollback: |
+  Unit files are reproducible from systemd/generated/ at any commit —
+  git-revert and re-converge, or re-run
+  scripts/render-jobs.py --host <key> --install on the host. Timer
+  enable/start is idempotent; disabling a job = enabled:false in
+  ssot.jobs.yml + re-render + prune.
+
+lessons:
+  - "lookup('fileglob') comma-joins matches into ONE string — the copy
+    loop iterated characters; use q('fileglob', ...) (query) for a
+    real list in set_fact/loop."
+  - "systemd --check next-elapse probe must read BOTH
+    NextElapseUSecRealtime and NextElapseUSecMonotonic — every:-cadence
+    (OnUnitActiveSec) timers only populate the monotonic property."
+  - "Committed systemd/generated/ manifests drift silently when
+    ssot.jobs.yml changes without re-running render-jobs.py — the
+    first converge --check surfaced ~300 stale/missing units fleet-
+    wide; always re-render + commit manifests in the same change that
+    edits ssot.jobs.yml or render-jobs.py."
+  - "Installed units are mode 0664 while copy converges to 0644 —
+    expect a one-time mode-only 'changed' on every unit at first
+    converge; it is normalization, not content drift."

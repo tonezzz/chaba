@@ -59,6 +59,13 @@ playbooks/search-index-converge.yml # converge search-index producer substrate
                                     # on tony-dell (work dirs, bank-harvest
                                     # venv, rclone remote + secret-slot
                                     # presence checks); OPS-1843 phase B
+playbooks/jobs-units-converge.yml # fleet converge of committed
+                                # systemd/generated/<host>/ manifests into
+                                # ~/.config/systemd/user (daemon-reload +
+                                # enable/start rendered .timers; apply-gated
+                                # on jobs_units_apply, orphan prune opt-in
+                                # via jobs_units_prune); kills per-host
+                                # manual job-unit installs — OPS-2079
 playbooks/wiki-webroot.yml      # FTP bridge to the ReadyIDC/Plesk MediaWiki
                                 # webroot (fetch/push/converge/list via
                                 # scripts/wiki/wiki-ftp.py; converge manages

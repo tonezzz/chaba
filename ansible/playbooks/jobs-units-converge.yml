@@ -1,0 +1,237 @@
+---
+# jobs-units-converge.yml — fleet converge of rendered ssot.jobs.yml units
+# (card jobs-units-converge-playbook / OPS-2079, 2026-12-08).
+#
+# Job-unit installs were per-host manual: findings-sync (--gc-days 90),
+# data-census and systemd-governance drop-ins were scp/systemctl'd by
+# hand on 5 hosts in one week. render-jobs.py already renders units
+# deterministically from docs/ssot/infrastructure/ssot.jobs.yml into the
+# COMMITTED manifests under systemd/generated/<host>/ — and
+# scripts/ops/jobs-render-drift.py already FAILs when a committed
+# manifest differs from a fresh render or when an installed unit drifts.
+# This playbook is the missing install half: it copies the committed
+# manifest for each host's jobs_host key into ~/.config/systemd/user/,
+# daemon-reloads, enables+starts the rendered .timer units, and verifies
+# every timer reports a next elapse.
+#
+# It deliberately consumes the committed manifests, NOT a live render —
+# the controller checkout may lag origin and a live render would
+# converge hosts to unreviewed state. Drift between manifest and
+# ssot.jobs.yml is gated upstream by jobs-render-drift (repo lane) and
+# ci-standard's gate.jobs-render.
+#
+# Scope: the `jobs_units` inventory group — every ssot.jobs.yml
+# config.repo host that exists in inventory, minus retired idc01
+# (disabled group, never targeted). Portable laptops (mn01,
+# tony-macbook) are included; unreachable hosts are skipped by
+# converge-check, never carded.
+#
+# Apply model (same shape as systemd-governance.yml / the omen unit
+# plays): unit-file copies are the idempotent converge and run under
+# plain --check --diff; timer enable/start is gated on
+# jobs_units_apply=true so a bare run can never activate scheduled
+# jobs. converge-check passes the var, so --check --diff previews the
+# full delta; all changed modules (copy/file/systemd) are
+# whitelist-safe so detected drift is auto-appliable.
+#
+# Orphan prune is OPT-IN (-e jobs_units_prune=true): removes installed
+# unit files that carry the ssot.jobs.yml render marker (or are the
+# chaba-jobs dispatcher meta-units) but are absent from this host's
+# committed manifest — i.e. jobs removed/disabled/moved. Never deletes
+# hand-written units (no marker). Prune runs daemon-reload after.
+#
+# Usage (from ansible/, controller = tony-dell):
+#   ansible-playbook playbooks/jobs-units-converge.yml --check --diff \
+#     --limit idc03 -e jobs_units_apply=true
+#   scripts/ansible-run.sh playbooks/jobs-units-converge.yml \
+#     --limit idc03 -e jobs_units_apply=true
+#   scripts/ansible-run.sh playbooks/jobs-units-converge.yml \
+#     -e jobs_units_apply=true -e jobs_units_prune=true   # fleet + orphans
+# Rollback: re-run render-jobs.py --host <key> --install on the host, or
+# git-revert the manifest change and re-converge; unit files are
+# reproducible from systemd/generated/ at any commit.
+
+- name: Converge rendered ssot.jobs.yml units fleet-wide
+  hosts: jobs_units
+  gather_facts: false
+  become: false
+
+  vars:
+    jobs_units_apply: false
+    jobs_units_prune: false
+    jobs_units_src: '{{ playbook_dir }}/../../systemd/generated/{{ jobs_host }}'
+    jobs_units_dest: '/home/{{ ansible_user }}/.config/systemd/user'
+
+  tasks:
+    - name: Resolve this host's jobs manifest file list (controller-side)
+      # q() (query) returns a real list — lookup('fileglob') comma-joins
+      # matches into one string and the copy loop would iterate chars.
+      ansible.builtin.set_fact:
+        jobs_units_files: "{{ q('ansible.builtin.fileglob', jobs_units_src ~ '/*') }}"
+        jobs_units_names: "{{ q('ansible.builtin.fileglob', jobs_units_src ~ '/*') | map('regex_replace', '.*/', '') | list }}"
+      # fileglob runs on the CONTROLLER — systemd/generated/ is committed
+      # repo state, identical on every checkout at the same commit.
+
+    - name: Nothing rendered for this host — skip
+      ansible.builtin.meta: end_host
+      when: jobs_units_names | length == 0
+
+    - name: Ensure user systemd unit directory exists
+      ansible.builtin.file:
+        path: '{{ jobs_units_dest }}'
+        state: directory
+        owner: '{{ ansible_user }}'
+        group: '{{ ansible_user }}'
+        mode: '0755'
+
+    - name: Install rendered job units
+      ansible.builtin.copy:
+        src: '{{ item }}'
+        dest: '{{ jobs_units_dest }}/{{ item | regex_replace(".*/", "") }}'
+        owner: '{{ ansible_user }}'
+        group: '{{ ansible_user }}'
+        mode: '0644'
+      loop: '{{ jobs_units_files }}'
+      loop_control:
+        label: '{{ item | regex_replace(".*/", "") }}'
+      register: jobs_units_copy
+
+    # Orphan probe — read-only census of installed units carrying the
+    # render marker, same contract as scripts/ops/jobs-render-drift.py
+    # REMOTE_PROBE. Only runs when prune was requested.
+    - name: Probe installed rendered units on host
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, pathlib
+        d = pathlib.Path.home() / ".config/systemd/user"
+        out = []
+        if d.is_dir():
+            for p in sorted(d.iterdir()):
+                if p.suffix not in (".service", ".timer") or not p.is_file():
+                    continue
+                if p.name in ("chaba-jobs.service", "chaba-jobs.timer"):
+                    hit = True
+                else:
+                    try:
+                        hit = b"rendered from ssot.jobs.yml" in p.read_bytes()
+                    except OSError:
+                        hit = False
+                if hit:
+                    out.append(p.name)
+        print(json.dumps(out))
+        PYEOF
+      register: jobs_units_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: jobs_units_prune | bool
+
+    - name: Compute orphan rendered units (installed but not in manifest)
+      ansible.builtin.set_fact:
+        jobs_units_orphans: >-
+          {{ (jobs_units_probe.stdout | from_json)
+             | difference(jobs_units_names) }}
+      when: jobs_units_prune | bool
+
+    - name: Remove orphan rendered units
+      ansible.builtin.file:
+        path: '{{ jobs_units_dest }}/{{ item }}'
+        state: absent
+      loop: '{{ jobs_units_orphans }}'
+      loop_control:
+        label: '{{ item }}'
+      register: jobs_units_prune_result
+      when: >-
+        jobs_units_prune | bool
+        and (jobs_units_orphans | default([]) | length) > 0
+
+    # daemon-reload via the systemd module (whitelisted) rather than a
+    # command task so converge-check's module classifier keeps the whole
+    # apply path auto-apply eligible. Fires only when unit bytes changed
+    # or orphans were removed.
+    - name: Reload user systemd when unit files changed
+      ansible.builtin.systemd:
+        daemon_reload: true
+      when: >-
+        jobs_units_apply | bool
+        and ((jobs_units_copy.results | default([])
+              | selectattr('changed') | list | length) > 0
+             or (jobs_units_prune_result is defined
+                 and jobs_units_prune_result is changed))
+
+    # Enable + start every rendered .timer — same contract as
+    # render-jobs.py --install (`enable --now` on the .timer names, never
+    # the bare ids which would resolve to .service). state: started on a
+    # .timer starts the TIMER only; oneshot .service files are never
+    # started directly. Apply-gated: a bare run installs files but
+    # cannot activate schedules.
+    - name: Enable and start rendered timers
+      ansible.builtin.systemd:
+        name: '{{ item }}'
+        scope: user
+        enabled: true
+        state: started
+        daemon_reload: true
+      loop: >-
+        {{ jobs_units_names
+           | select('match', '.*\.timer$') | list }}
+      loop_control:
+        label: '{{ item }}'
+      when: jobs_units_apply | bool
+
+    # Verify: every rendered timer should be active with a next elapse.
+    # Read-only probe (check_mode: false so --check runs still see real
+    # state); reported, not failed — presence/active-state drift is
+    # already gated daily by audit-fleet-services expected_services, and
+    # a check-mode run legitimately shows pre-apply state.
+    - name: Probe timer state + next elapse
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, subprocess
+        timers = {{ (jobs_units_names
+                     | select('match', '.*\.timer$')) | to_json }}
+        problems = []
+        states = {}
+        for t in timers:
+            r = subprocess.run(
+                ["systemctl", "--user", "show", t,
+                 "-p", "ActiveState", "-p", "UnitFileState",
+                 "-p", "NextElapseUSecRealtime",
+                 "-p", "NextElapseUSecMonotonic"],
+                capture_output=True, text=True)
+            props = dict(
+                line.split("=", 1) for line in r.stdout.splitlines()
+                if "=" in line)
+            active = props.get("ActiveState", "?")
+            enabled = props.get("UnitFileState", "?")
+            # every:-cadence timers are monotonic — their next elapse is
+            # NextElapseUSecMonotonic, not Realtime.
+            nxt = next(
+                (c for c in (props.get("NextElapseUSecRealtime"),
+                             props.get("NextElapseUSecMonotonic"))
+                 if c and c != "0"), "0")
+            states[t] = {"active": active, "enabled": enabled,
+                         "next": nxt}
+            if active != "active":
+                problems.append(f"{t}: not active ({active}/{enabled})")
+            elif nxt in ("", "0"):
+                problems.append(f"{t}: active but no next elapse")
+        print(json.dumps({"total": len(timers),
+                          "states": states, "problems": problems}))
+        PYEOF
+      register: jobs_units_verify
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Report timer verification
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: {{ jobs_units_verify_parsed.total }}
+          rendered timer(s);
+          {{ jobs_units_verify_parsed.problems | length }} problem(s)
+          {%- if jobs_units_verify_parsed.problems %}:
+          {{ jobs_units_verify_parsed.problems | join('; ') }}{%- endif %}
+      vars:
+        jobs_units_verify_parsed: '{{ jobs_units_verify.stdout | from_json }}'
+      when: jobs_units_verify.stdout is defined
