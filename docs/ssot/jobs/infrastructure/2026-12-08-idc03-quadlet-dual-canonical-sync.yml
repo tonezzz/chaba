@@ -1,0 +1,84 @@
+id: 2026-12-08-idc03-quadlet-dual-canonical-sync
+title: idc03 quadlet dual-canonical divergence — synced ansible/files mirror to stacks/ canonicals + live (OPS-2071)
+card: idc03-quadlet-dual-canonical-divergence
+at: 2026-12-08
+host: idc03 (dispatch worktree on tony-macbook; live verified via ssh idc03)
+kind: repo-sync + audit-hardening (no live changes, no deploys)
+
+finding:
+  claim_in_card: >-
+    Card brief said "live on idc03 matches stacks/, NOT ansible/files".
+    Verified live (~/.config/containers/systemd/*.container, all 20 pulled
+    2026-12-08 ~20:30 +07): TRUE for trade-api/yomi-api only. The
+    divergence was bidirectional — ansible/files was NEWER for mddb
+    (2026-12-07 embeddings-off fix, commits bafa0e1/d9af242, applied live
+    ~12:00) and mddb-cms (GOMEMLIMIT=1500MiB == live; stacks still said
+    2000MiB from the 2026-12-04 a72fbba value). stacks/ was stale on 2
+    files, ansible/files stale on 2 files, chaba-postgres comment-only.
+  live_truth_2026-12-08:
+    ansible_eq_live_byte_identical: [mddb.container, mddb-cms.container]
+    stacks_eq_live_modulo_comments: [trade-api.container, yomi-api.container,
+      chaba-postgres.container]
+    converge_would_have_changed_live_norm_level: [trade-api.container,
+      yomi-api.container]   # wrong env path, tailscale-serve hooks,
+                            # memory limits, restart policy — OPS-1929
+                            # hand-unit reconstructions, not live truth
+  repo_internal_check_fleetwide: >-
+    Same check across all ansible/files/*/containers vs stacks canonicals:
+    divergence was idc03-ONLY (4 files). Every other host's mirror already
+    agrees with its stacks canonical; ~15 quadlets have no stacks canon
+    and resolve via ansible/files fallback (single canonical, fine).
+
+changes:
+  - ansible/files/idc03/containers/trade-api.container := stacks canonical
+    (env -> ~/.config/secrets/trade-api.env, drops tailscale-serve hooks,
+    Restart=always — matches live)
+  - ansible/files/idc03/containers/yomi-api.container := stacks canonical
+    (env -> ~/.config/secrets/yomi-api.env, drops --memory=2g PodmanArgs +
+    tailscale-serve hooks — matches live)
+  - stacks/idc03/mddb/mddb.container := ansible/live (embeddings OFF,
+    restore block comments preserved)
+  - stacks/idc03/mddb-cms/mddb-cms.container := ansible/live
+    (GOMEMLIMIT=1500MiB)
+  - ansible/files/idc03/containers/chaba-postgres.container := stacks
+    (adds the 2 port-allocation comment lines; was comment-only drift)
+  - "scripts/ops/quadlet-catalog-audit.py: new mirror_divergence() pass — every ansible/files/<host>/**/*.container with a stacks/<host>/ or stacks/services/ canonical must norm()-match it; reported as MIRROR-DIVERGED, folded into the deduped /inbox signature (state file gains a \"mirror\" key; first post-deploy run posts one note only if the set is non-empty or changed). JSON output gains \"__repo_mirror__\"."
+  - "ansible/playbooks/container-quadlet-converge.yml: header now declares stacks/ canonical + ansible/files as deploy mirror that must stay in sync (with the audit flag named)."
+
+authority_model (now explicit):
+  canonical_catalog: stacks/<host>/<svc>/ (+ stacks/services/ shared) —
+    what SHOULD run; audited daily vs live by quadlet-catalog-audit.timer
+    (08:30 +07 on idc03, job quadlet-catalog-audit in ssot.jobs.yml)
+  deploy_mirror: ansible/files/<host>/containers/ — pushed to live by
+    playbooks/container-quadlet-converge.yml (manual, not scheduled)
+  rule: change canonicals in stacks/ AND mirror in ansible/files in the
+    same commit; audit now fails loud (inbox note) on MIRROR-DIVERGED.
+
+verification:
+  - "repo-internal mirror check re-run post-sync: 0 divergences fleet-wide"
+  - "ansible/files/idc03/containers vs live idc03 (norm): 0 files converge would change"
+  - "quadlet-catalog-audit.py mirror_divergence() unit-tested against worktree: returns [] now, correctly flags the pre-fix HEAD content"
+  - "live untouched: no ansible run, no ssh writes — idc03 quadlets still byte-identical to before; stacks canonicals now describe them"
+
+rollback: >-
+  git revert the sync commit — restores prior (diverged) repo state;
+  live was never touched so nothing on-host to roll back. The audit
+  script change is additive/report-only.
+
+followups:
+  - con01 + tony-omen have UNKNOWN quadlets (tei-*, n8n) — catalog gaps,
+    separate from this card.
+  - ansible/files/<host>/<svc>.container at host ROOT (e.g. idc03
+    mddb-ops.container) is deployed by service-specific playbooks
+    (mddb-ops-maintenance.yml), not converge — mirror check covers it
+    anyway since it globs ansible/files/*/**/*.container.
+
+lessons:
+  - "Card brief 'live matches stacks' was half-true: verify ALL diverged
+    files against live, not just the ones the reporter diffed — mddb +
+    mddb-cms had already moved past stacks canonicals."
+  - "norm() comment-stripping hides comment-only drift; for mirror sync
+    prefer byte-identical copies so future diffs stay meaningful."
+  - "The daily audit only surfaced live-vs-canonical DRIFT (and never
+    inbox-noted it); repo-internal mirror divergence was invisible —
+    that gap is what let OPS-1929 vs OPS-1935 diverge for 2 days."

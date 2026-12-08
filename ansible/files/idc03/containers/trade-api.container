@@ -1,30 +1,27 @@
 [Unit]
-Description=Trade API server (quadlet codified 2026-12-06 OPS-1929; was hand systemd unit)
+Description=Trade API — uvicorn src.legacy_api:app on 127.0.0.1:9002
 After=network-online.target
-StartLimitIntervalSec=30
-StartLimitBurst=3
+Wants=network-online.target
 
 [Container]
 Image=docker.io/library/trade-trade-api:latest
 ContainerName=trade-api
+# Secrets+config env extracted from live container 2026-12-06 (OPS-1935);
+# values never in repo. App also reads mounted /app/.env.
+EnvironmentFile=%h/.config/secrets/trade-api.env
+Volume=%h/CascadeProjects/trade/data:/app/data:Z
+Volume=%h/CascadeProjects/trade/config:/app/config:Z
+Volume=%h/CascadeProjects/trade/logs:/app/logs:Z
+Volume=%h/CascadeProjects/trade/.env:/app/.env:Z
 PublishPort=127.0.0.1:9002:9000
-Volume=/home/tony/CascadeProjects/trade/data:/app/data:Z
-Volume=/home/tony/CascadeProjects/trade/config:/app/config:Z
-Volume=/home/tony/CascadeProjects/trade/logs:/app/logs:Z
-Volume=/home/tony/CascadeProjects/trade/.env:/app/.env:Z
-EnvironmentFile=%h/CascadeProjects/trade/.env
-Environment=DATA_QUALITY_ENABLED=true
-Environment=AUTOMATION_ENABLED=false
+# postgre alias: same as yomi-api — DB_HOST=postgre needs the dnsmasq
+# alias target; containers don't see host dnsmasq-postgre.
+# NOTE: quadlet 'AddHost=' is unsupported on podman 4.9.3 — PodmanArgs it is.
 PodmanArgs=--add-host postgre:100.102.134.91
-Exec=uvicorn src.legacy_api:app --host 0.0.0.0 --port 9000
-WorkingDir=/app
 
 [Service]
-ExecStartPre=-/usr/bin/tailscale serve --bg --tcp 9002 127.0.0.1:9002
-ExecStopPost=-/usr/bin/tailscale serve --tcp 9002 off
-Restart=on-failure
+Restart=always
 RestartSec=5
-TimeoutStartSec=120
 
 [Install]
 WantedBy=default.target

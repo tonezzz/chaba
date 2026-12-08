@@ -11,8 +11,14 @@ Canonical resolution order per (host, service):
   stacks/services/<svc>/<svc>.container
   ansible/files/<host>/**/<svc>.container
 
-UNKNOWN+DRIFT sets are compared against ~/var/chaba/quadlet-catalog-audit.json;
-a board-api /inbox note fires only when the set changes (deduped).
+Mirror check (OPS-2071): ansible/files/<host>/**/<svc>.container is the
+container-quadlet-converge deploy source — when a stacks/ canonical also
+exists the two repo copies must agree, or a converge run silently
+regresses live to the stale side. Reported as MIRROR-DIVERGED.
+
+UNKNOWN+DRIFT+MIRROR sets are compared against
+~/var/chaba/quadlet-catalog-audit.json; a board-api /inbox note fires only
+when the set changes (deduped).
 Run on idc03: python3 scripts/ops/quadlet-catalog-audit.py [--json]
 """
 import json, os, re, subprocess, sys, difflib, urllib.request
@@ -71,6 +77,36 @@ def norm(t):
     return "\n".join(l.strip() for l in t.splitlines()
                      if l.strip() and not l.strip().startswith("#"))
 
+def mirror_divergence(idx):
+    """Repo-internal check: every ansible/files/<host>/**/*.container that
+    has a stacks/ canonical (host dir or shared services/) must match it.
+    ansible/files is the container-quadlet-converge deploy source — a
+    silent disagreement means the next converge run overwrites live with
+    the stale side (OPS-2071: OPS-1929 reconstructions vs OPS-1935
+    live-extracted canonicals on idc03 trade-api/yomi-api/mddb/mddb-cms).
+    Hosts whose quadlet exists ONLY under ansible/files are skipped —
+    there the ansible copy is the single canonical, nothing to diverge
+    from. Cross-host stacks copies are not canon for this host."""
+    out = []
+    for af in sorted(REPO.glob("ansible/files/*/**/*.container")):
+        rel = af.relative_to(REPO)
+        host = rel.parts[2]
+        name = af.name[:-len(".container")]
+        canon = None
+        for pref in (f"stacks/{host}/", "stacks/services/"):
+            m = [c for c in idx.get(name, []) if c.startswith(pref)]
+            if m:
+                canon = sorted(m, key=len)[0]
+                break
+        if not canon:
+            continue
+        try:
+            if norm(af.read_text()) != norm((REPO / canon).read_text()):
+                out.append(f"{rel.as_posix()} != {canon}")
+        except Exception:
+            continue
+    return out
+
 def main():
     as_json = "--json" in sys.argv
     idx = canon_index()
@@ -97,32 +133,49 @@ def main():
                 res["DRIFT"].append(f"{n} ({d} diff-lines vs {canon})")
         report[h] = res
 
+    mirror = mirror_divergence(idx)
+    report["__repo_mirror__"] = {"MIRROR-DIVERGED": mirror}
+
     if as_json:
         print(json.dumps(report, indent=2)); return 0
 
     print(f"quadlet-catalog-audit {__import__('datetime').datetime.now().isoformat(timespec='seconds')}")
     total_u = total_d = 0
     for h, v in report.items():
+        if h == "__repo_mirror__":
+            continue
         if "ERROR" in v:
             print(f"  {h}: SSH ERROR {v['ERROR']}"); continue
         total_u += len(v["UNKNOWN"]); total_d += len(v["DRIFT"])
         print(f"  {h}: match={len(v['MATCH'])} drift={len(v['DRIFT'])} UNKNOWN={len(v['UNKNOWN'])}")
         for t in v["UNKNOWN"]: print(f"      ? {t}")
         for t in v["DRIFT"]:   print(f"      ~ {t}")
-    print(f"TOTAL unknown={total_u} drift={total_d}")
+    print(f"TOTAL unknown={total_u} drift={total_d} mirror-diverged={len(mirror)}")
+    for t in mirror: print(f"      ! {t}")
 
-    # deduped inbox note on UNKNOWN-set change
-    sig = {h: sorted(v.get("UNKNOWN", [])) for h, v in report.items() if isinstance(v, dict)}
+    # deduped inbox note on UNKNOWN/MIRROR set change
+    sig = {h: sorted(v.get("UNKNOWN", [])) for h, v in report.items()
+           if isinstance(v, dict) and h != "__repo_mirror__"}
     sig = {h: s for h, s in sig.items() if s}
+    msig = sorted(mirror)
     prev = {}
+    prev_mirror = []
     if STATE.exists():
-        try: prev = json.loads(STATE.read_text()).get("unknown", {})
+        try:
+            prev = json.loads(STATE.read_text()).get("unknown", {})
+            prev_mirror = json.loads(STATE.read_text()).get("mirror", [])
         except Exception: pass
     STATE.parent.mkdir(parents=True, exist_ok=True)
-    STATE.write_text(json.dumps({"unknown": sig, "at": __import__('datetime').datetime.now().isoformat()}, indent=2))
+    STATE.write_text(json.dumps({"unknown": sig, "mirror": msig,
+                                 "at": __import__('datetime').datetime.now().isoformat()}, indent=2))
+    lines = []
     if sig != prev:
-        lines = [f"quadlet-catalog-audit: UNKNOWN set changed ({sum(len(s) for s in sig.values())} total)"]
+        lines.append(f"quadlet-catalog-audit: UNKNOWN set changed ({sum(len(s) for s in sig.values())} total)")
         for h, s in sig.items(): lines.append(f"  {h}: {', '.join(s)}")
+    if msig != prev_mirror:
+        lines.append(f"quadlet-catalog-audit: MIRROR-DIVERGED set changed ({len(msig)} total)")
+        for t in msig: lines.append(f"  {t}")
+    if lines:
         body = {"text": "\n".join(lines)[:3500],
                 "label": "quadlet-catalog-audit", "priority": "low",
                 "tags": ["ops", "ansible", "drift"], "owner": "tony"}
