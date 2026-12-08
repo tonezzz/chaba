@@ -1,33 +1,103 @@
-id: kk-places-tool
-title: kk-places tool — Google Places lookup for lane members
+id: dispatch-zero-commit-sessions-epidemic
+title: dispatch sessions produce zero commits at high rate — root cause
 column: done
-updated: 2026-11-30 21:14
-ref: OPS-0506
+updated: 2026-12-09 04:24
+spec: 'OPS-0894 fixed the closeout gate (empty branches no longer auto-close — held in review correctly). The SOURCE
+  defect is unfixed and burning dispatches: 10+ sessions Oct 26-27 across hosts (tony-macbook, idc02, mn01) and
+  lanes (deepseek-v4-pro, others) produced ZERO commits — pushed branch head = plain master commit, service often
+  ends Failed-exit-code yet reported ok. Held victims: ada-text-lane-metering-gap (no branch pushed at all), devnest-cache-tokenization-bench,
+  devnest-news-watch-procedure, eval-ide-opencode-interactive, eval-ide-openhands-gui, eval-ide-zed-acp, gaussian-splat-edu-smoke,
+  grand-rename, household-kanban-appliance, inference-provider-watch. Investigate: why do sessions exit 0 with no
+  work — prompt too thin? model lane dying mid-session? worktree setup broken on some hosts? Sample a failed session
+  journal on tony-macbook + idc02, find the common signature, fix it. Until then every dispatch is a coin flip on
+  producing nothing.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  sweep:
+    stale_running: 2026-10-27 16:47
+    zero_commit: 2026-10-27 16:47
+    session_gone: 2026-10-27 17:02
+    dirty: 1
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=1'
+  result: 'exit=0 lt=success DEFAULTS — exit evidence must come from the task-dir exit_code file first | devin-task-20261126-140633-ops-0894-fixed-the-closeout-ga.service:
+    Consumed 1min 48.799s CPU time over 30min 38.383s wall clock time, 732.6M memory peak.'
+  lane: paid_frontier
+  lane_source: kw
+  runner: mn01
+  attempts: 1
+  verified: false
+ref: OPS-0941
 comms:
-- at: 2026-10-12 13:59
-  from: devin
-  text: card captured via board-api
-- at: 2026-10-12 14:02
-  from: devin
-  text: Tested both Gemini keys against places.googleapis.com/v1/places:searchText — 401 API-keys-not-supported
-    on both. AI Studio keys are scoped to Generative Language; Places (New) needs a Maps Platform API key created
-    in GCP console + Places API enabled on the project. No existing key works — the request stands (5 min in console,
-    stays free under 10k/SKU cap).
-- at: 2026-10-13 15:40
-  from: devin
-  text: 'Partially superseded by place_report (KNB-0574, shipped e24b14d): maps-link -> resolved place -> public
-    CMS page -> LINE reply. Places API would still add ratings/hours/open-now — keep this card only if that enrichment
-    is wanted; the ask-once-get-page flow already works.'
-- at: 2026-10-26 13:20
-  from: backlog-spec-enrich
-  text: raised a decision request — spec needs owner input
-- at: 2026-10-26 15:17
+- at: 2026-10-27 16:44
   from: tony
-  text: 'answered the-basic-maps-link-to-public-17f71d: use my google api key for now, verify if it includes maps
-    api.'
-- at: 2026-10-26 15:17
+  text: card captured via board-api
+- at: 2026-10-27 16:45
+  from: tony
+  text: queued for processing
+- at: 2026-10-27 16:45
   from: chaba
-  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+  text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-10-27 16:46
+  from: tony-macbook
+  text: claimed
+- at: 2026-10-27 16:46
+  from: chaba
+  text: started devin-task-20261027-164615-ops-0894-fixed-the-closeout-ga on tony-macbook (dispatch)
+- at: 2026-10-27 16:47
+  from: chaba
+  text: 'merge-sweep: devin-task-20261027-164615-ops-0894-fixed-the-closeout-ga no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-10-27 16:47
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    exit_code=1; auto-retry queued (attempt 1/2)'
+- at: 2026-10-27 16:47
+  from: chaba
+  text: pushed dispatch/20261027-164615-ops-0894-fixed-the-closeout-ga to origin
+- at: 2026-10-27 16:47
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-10-27 16:47
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261027-164615-ops-0894-fixed-the-closeout-ga,
+    branch dispatch/20261027-164615-ops-0894-fixed-the-closeout-ga'
+- at: 2026-10-27 16:48
+  from: tony-macbook
+  text: claimed
+- at: 2026-10-27 16:48
+  from: chaba
+  text: started devin-task-20261027-164816-ops-0894-fixed-the-closeout-ga on tony-macbook (dispatch)
+- at: 2026-10-27 16:49
+  from: tony-macbook
+  text: 'finished (ok): exit=0 .6, deepseek-v4-pro | devin-task-20261027-164816-ops-0894-fixed-the-closeout-ga.service:
+    Main process exited, cod'
+- at: 2026-10-27 16:49
+  from: chaba
+  text: pushed dispatch/20261027-164816-ops-0894-fixed-the-closeout-ga to origin
+- at: 2026-10-27 16:49
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-10-27 16:49
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261027-164816-ops-0894-fixed-the-closeout-ga,
+    branch dispatch/20261027-164816-ops-0894-fixed-the-closeout-ga'
+- at: 2026-10-27 17:02
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261027-164615-ops-0894-fixed-the-closeout-ga on
+    tony-macbook — if the work was never pushed it may be gone'
+- at: 2026-11-07 16:52
+  from: devin
+  text: '[KNB-1098] root-cause work not landed — the OPS-0894 investigation dispatch produced zero commits (ironically
+    the same failure it was carded for). Partial closeout guards landed since (OPS-1066 defer + gitignored-artifact
+    guard). Back to backlog for a measured recount + root-cause pass.'
+- at: 2026-11-07 16:52
+  from: devin
+  text: moved review -> backlog
 - at: 2026-11-14 14:14
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
@@ -36,7 +106,12 @@ comms:
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:09
+- at: 2026-11-17 10:28
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on
+    the only eligible runner (tony-macbook) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-17 18:10
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -44,7 +119,7 @@ comms:
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:43
+- at: 2026-11-17 18:42
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -52,19 +127,24 @@ comms:
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 19:02
+- at: 2026-11-17 19:01
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 21:13
+- at: 2026-11-17 20:09
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on
+    the only eligible runner (tony-macbook) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-17 21:15
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 17:26
+- at: 2026-11-18 17:30
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 18:16
+- at: 2026-11-18 18:18
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -84,7 +164,7 @@ comms:
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-19 17:03
+- at: 2026-11-19 17:02
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -104,18 +184,20 @@ comms:
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-21 17:47
+- at: 2026-11-21 15:16
+  from: chaba
+  text: 'tony-macbook defers: unclaimable by the declared runner fleet: push guard: `git push --dry-run` fails on
+    the only eligible runner (tony-macbook) — it needs push:chaba creds or the card needs re-routing — fix action.labels/host
+    pins or teach a runner the capability'
+- at: 2026-11-21 17:49
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-22 07:21
-  from: backlog-spec-enrich
-  text: spec drafted by backlog-spec-enrich (gemini-3.5-flash-lite) — review before queueing
-- at: 2026-11-23 14:07
+- at: 2026-11-23 14:08
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-23 14:20
+- at: 2026-11-23 14:21
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -123,7 +205,7 @@ comms:
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-23 19:11
+- at: 2026-11-23 19:10
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -159,7 +241,7 @@ comms:
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 12:10
+- at: 2026-11-24 12:09
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -171,7 +253,7 @@ comms:
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 07:51
+- at: 2026-11-25 07:50
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -199,7 +281,7 @@ comms:
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 17:40
+- at: 2026-11-25 17:39
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -207,23 +289,23 @@ comms:
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:53
+- at: 2026-11-26 03:52
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:57
+- at: 2026-11-26 03:56
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:57
+- at: 2026-11-26 03:56
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:58
+- at: 2026-11-26 03:57
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 04:01
+- at: 2026-11-26 04:00
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -231,155 +313,111 @@ comms:
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 20:35
+- at: 2026-11-26 13:54
+  from: devin
+  text: 'Triage 2026-11-26: action.status=done is WRONG. 2026-11-07 comm: ''root-cause work not landed - the OPS-0894
+    investigation dispatch produced zero commits ... Back to backlog.'' Runner only claims status=queued; left open.
+    Partial closeout guards landed since (OPS-1066), but the source defect investigation remains.'
+- at: 2026-11-26 14:04
   from: chaba
-  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 20:52
-  from: chaba
-  text: 'TRIAGE 2026-11-26 batch 2: DECISION NEEDED: split needed - chaba tool implementation is dispatchable, but
-    the spec also bundles runner-agent scp deployment to four hosts (human/ops). Confirm split before arming.'
-- at: 2026-11-26 20:59
-  from: chaba
-  text: 'HUMAN CALL 2026-11-26: DECISION 2026-11-26 Tony: split. Implement the kk-places tool in the chaba repository
-    only - Google Places lookups for l'
-- at: 2026-11-26 21:00
-  from: tony
+  text: classified as paid_frontier (kw:rename conf 1.00)
+- at: 2026-11-26 14:04
+  from: devin
   text: queued for processing
-- at: 2026-11-26 21:00
+- at: 2026-11-26 14:04
+  from: devin
+  text: 'Pilot re-queue 2026-11-26 (Tony approved): status was stuck at done despite the work not landing; runners
+    only claim queued. Status reset via /action do=queue. Watch this card for claim + dispatch outcome; if the closeout
+    bug repeats (exit=0 with no artifact/commits), do NOT re-queue blind again.'
+- at: 2026-11-26 14:04
   from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 2.37 > 0.7)'
-- at: 2026-11-26 21:00
+  text: 'con01 defers: runner at cap (1/1)'
+- at: 2026-11-26 14:05
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
+- at: 2026-11-26 14:05
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.22 > 0.7)'
+- at: 2026-11-26 14:05
   from: chaba
   text: 'idc03 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
     — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-11-26 21:01
-  from: chaba
-  text: 'tony-dell defers: runner at local cap (3/3) — remote slots unaffected'
-- at: 2026-11-26 21:01
-  from: chaba
-  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
-- at: 2026-11-26 21:03
-  from: chaba
-  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
-- at: 2026-11-26 21:03
-  from: chaba
-  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
-- at: 2026-11-26 21:23
-  from: chaba
-  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
-- at: 2026-11-26 22:22
+- at: 2026-11-26 14:05
   from: mn01
   text: claimed
-- at: 2026-11-26 22:22
+- at: 2026-11-26 14:06
   from: chaba
-  text: started devin-task-20261126-222251-decision-2026-11-26-tony-split on mn01 (dispatch)
-- at: 2026-11-26 22:22
+  text: started devin-task-20261126-140633-ops-0894-fixed-the-closeout-ga on mn01 (dispatch)
+- at: 2026-11-26 14:06
   from: chaba
-  text: 'primer injected 8 lesson(s): [runner-pin-contract-merge-gate] 2026-11-25 14:10 (+07): gate gap recurred
-    — com; `test_render_jobs.py::GeneratedTree` pins systemd/generated/ == render(manifest); mn01 lacks pytest entirely
-    — dispatch merges originating there fail-closed at th; [adobe-stock-illustration-pivot-test] primer injected
-    8 lesson(s): /home/tony/an; [camwall-retire-to-wiki] primer injected 8 lesson(s): no chaba-audit.service/cha;
-    [camwall-retire-to-wiki] primer injected 8 lesson(s): no chab'
-- at: 2026-11-26 22:32
+  text: 'primer injected 8 lesson(s): [dispatch-zero-commit-sessions-epidemic] merge-sweep: no session/worktree
+    found ; [dispatch-zero-commit-sessions-epidemic] merge-sweep: verified gate failed — no ; [dispatch-zero-commit-sessions-epidemic]
+    session produced no commits — the branc; Dispatch branches that sit unmerged rot fast: master gained lane_source
+    stamping; [cline-nest-model-evaluation] session produced no commits — the branch head is j; [con01-jobs-silently-dead-chaba-audit-mdd-0eb30f]
+    session pro'
+- at: 2026-11-26 14:37
   from: devin
-  text: 'dispatch started on mn01 worktree — staging ada-voice drop: tools.d/kk_places.py (Places API New lookup
-    + place-<slug> dossier save-back per docs/kb/lane-place-reports.md), manifest+tool_guide fragments, smoke scenario,
-    count_cap patch, persons.kk/kk-cms-only/kk-parity includes, ssot.tools row, no-network drop test. No host deploy/scp
-    per split decision.'
-- at: 2026-11-26 22:53
-  from: devin
-  text: 'DONE (chaba-repo half of the split). Registered tool: kk_places — ada-voice drop 23 staged under integrations/ada-voice/
-    (tools.d module + manifest + tool_guide fragments + smoke scenario + count_cap 113->114 patch), persons.kk/kk-cms-only/kk-parity
-    includes, ssot.tools places.lookup row, README drop section, job trail docs/ssot/jobs/ada/2026-11-26-kk-places-tool.yml.
-    Google Places API (New) searchText/details -> structured facts + place-<slug> dossier save-back (private default,
-    public confirm-'
-- at: 2026-11-26 22:55
+  text: 'ROOT CAUSE FOUND: litellm/* lane model leaked onto `devin --model`. Pre-DEV-0958 runner-agent stamped action.model=LANE_MODELS[lane]
+    (litellm alias) executor-blind → devin -p --model litellm/... → "Error: Unknown model" exit 1 in <3s → exit_code=1,
+    no transcript, no sessions.db row, branch head==base. Smoking gun: unit journal tail ".6, deepseek-v4-pro" was
+    the end of devin Available-models list. Reproduced live on mn01. Only lane-classified cards falling through
+    to devin path died = coin flip. '
+- at: 2026-11-26 14:39
   from: chaba
-  text: 'merge-sweep: devin-task-20261126-222251-decision-2026-11-26-tony-split no longer active on mn01 but card
-    still says running — sweeping its branch'
-- at: 2026-11-26 22:55
-  from: chaba
-  text: 'merge-sweep: worktree dispatch-wt-20261126-222251-decision-2026-11-26-tony-split on mn01 still dirty —
+  text: 'merge-sweep: worktree dispatch-wt-20261126-140633-ops-0894-fixed-the-closeout-ga on mn01 still dirty —
     1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
-- at: 2026-11-26 23:16
+- at: 2026-11-26 14:40
   from: mn01
-  text: 'finished (ok): exit=0 65e4112`+ are on the dispatch branch, unpushed, and the card has the final comms
-    entry. | devin-task-20261126-222'
-- at: 2026-11-26 23:16
+  text: 'finished (ok): exit=0 lt=success DEFAULTS — exit evidence must come from the task-dir exit_code file first
+    | devin-task-20261126-140633'
+- at: 2026-11-26 14:40
   from: chaba
   text: ran under executor=devin provider=devin
-- at: 2026-11-26 23:16
+- at: 2026-11-26 14:40
   from: chaba
-  text: 'session-end checkpoint b912e8cd: 1 leftover file(s) committed'
-- at: 2026-11-26 23:16
+  text: 'session-end checkpoint d3645184: 1 leftover file(s) committed'
+- at: 2026-11-26 14:40
   from: chaba
-  text: banked 825 outcome lesson(s) → devin-handoff bank
-- at: 2026-11-26 23:16
+  text: banked 755 outcome lesson(s) → devin-handoff bank
+- at: 2026-11-26 14:40
   from: chaba
-  text: pushed dispatch/20261126-222251-decision-2026-11-26-tony-split to origin
-- at: 2026-11-26 23:16
+  text: pushed dispatch/20261126-140633-ops-0894-fixed-the-closeout-ga to origin
+- at: 2026-11-26 14:40
   from: chaba
-  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 7a87e8efc8)
-
-    Updating files:  35% (6075/17208)
-
-    Updating files:  36% (6195/17208)
-
-    Updating files:  37% (6367/17208)
-
-    Updating files:  38% (6540/17208)
-
-    Updating files:  3 — close will block until merged'
-- at: 2026-11-26 23:16
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-11-26 14:40
   from: chaba
   text: 'worktree kept: dirty — 1 uncommitted file(s)'
-- at: 2026-11-26 23:27
+- at: 2026-11-26 16:19
   from: tony
-  text: '[verify 2026-11-26] VERIFIED — chaba-repo half re-landed on origin/master as 137884b843 (implementation)
-    + 48f040bfa7 (outcome). Dispatch branch b912e8cdc3 had never auto-merged (worktree add failure); cherry-picked
-    only the drop and outcome commits, skipping the two stale ssot.dev-system.assessment.yml checkpoint commits.
-    Registered tool: kk_places — staged under integrations/ada-voice/ (tools.d module, manifest + tool_guide fragments,
-    smoke scenario, count_cap patch), with persons.kk/kk-cms-on'
-- at: 2026-11-26 23:27
+  text: 'Landed 2026-11-26. Verified on idc03 with pytest 9.2.0 (tests/board/test_runner_agent_lane.py + tests/devin/test_model_preflight.py):
+    35 passed in 0.85s. Cherry-picked evidence-only commit 0ae683fe68e onto origin/master; merged as 39284279333
+    (push OK). Dropped the dispatch session-checkpoint commit d3645184d0a0 because it regressed ssot.dev-system.assessment.yml
+    to stale counts (54 branches / 26 ahead / 29 worktrees) — master''s newer 171 / 95 / 145 retained. The code
+    fix itself (devin-executor-'
+- at: 2026-11-26 16:48
   from: tony
   text: closed by tony
-- at: 2026-11-30 21:14
+- at: 2026-11-26 20:12
+  from: tony
+  text: closed by tony
+- at: 2026-11-26 20:13
+  from: tony
+  text: 'Verified closeout: root cause documented in docs/ssot/jobs/kanban/2026-11-26-dispatch-zero-commit-litellm-model-leak.yml
+    (litellm/* lane alias leaked onto devin --model). Live check 2026-11-26: installed runner-agent md5 9b50a157141fa539b32a2e4b57b26356
+    on all 8 fleet hosts == repo pin; _model_preflight present on all 6 devin hosts (4 occurrences each); zero exit-1/no-transcript
+    failures since 2026-11-25. Guards landed via DEV-0958. Closing verified.'
+- at: 2026-11-26 20:38
   from: chaba
-  text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-20261126-222251-decision-2026-11-26-tony-split
-    head b912e8cd → origin refs/heads/wip/dispatch/20261126-222251-decision-2026-11-26-tony-split'
-requests:
-- id: the-basic-maps-link-to-public-17f71d
-  ask: The basic maps-link to public CMS page to LINE reply flow has already shipped via KNB-0574, and the original
-    Google Places lookup task requires a newly created Maps Platform API key with the Places API enabled in the
-    GCP console. We need to decide whether to invest the effort to add Places API enrichment (ratings, hours, open-now)
-    or leave the working flow as-is.
-  options:
-  - ★ Create a Maps Platform API key in the GCP console, enable the Places API, and implement the ratings/hours/open-now
-    enrichment in chaba
-  - Postpone this card indefinitely since the current place_report flow (KNB-0574) already meets the core requirement
-    without Places API enrichment
-  - Close this card as obsolete given that the core ask is partially superseded by e24b14d
-  status: answered
-  at: 2026-10-26 13:20
-  from: backlog-spec-enrich
-  answer: use my google api key for now, verify if it includes maps api.
-spec: 'DECISION 2026-11-26 Tony: split. Implement the kk-places tool in the chaba repository only - Google Places
-  lookups for lane members following the existing tool contract pattern, with manifest and tool_guide entries and
-  a no-network adapter test. Do NOT scp runner-agent.py to any host; host deployment stays a human/Ansible action.
-  Done: tool-lint clean, chaba gate green, outcome names the registered tool.'
-action:
-  type: dispatch
-  status: done
-  lane: devin
-  attempts: 1
-  repo: chaba
-  runner: mn01
-  sweep:
-    stale_running: 2026-11-26 22:55
-    dirty: 1
-  result: 'exit=0 65e4112`+ are on the dispatch branch, unpushed, and the card has the final comms entry. | devin-task-20261126-222251-decision-2026-11-26-tony-split.service:
-    Consumed 2min 4.623s CPU time over 30min 25.489s wall clock time, 1.2G memory peak.'
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-29 21:13
+  from: chaba
+  text: 'dispatch-wt-sweep salvaged unpushed commits before reap: dispatch-wt-20261126-140633-ops-0894-fixed-the-closeout-ga
+    head 520204d1 → origin refs/heads/wip/dispatch/20261126-140633-ops-0894-fixed-the-closeout-ga'
+- at: 2026-12-09 04:24
+  from: tony
+  text: archived (9d in done, board over card cap)
 claim:
-  since: 2026-11-26 22:22
+  since: 2026-11-26 14:05
 review_kind: verify
