@@ -30,6 +30,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 
 import yaml
@@ -100,15 +101,28 @@ def rank_l2(question: str, files: list[Path]) -> list[Path]:
     return _rank(question, files)
 
 
+def chunk_text(text: str) -> list[str]:
+    """Split a document into retrieval chunks: YAML at top-level keys,
+    markdown at headings, anything else at blank lines. Chunk-level scoring
+    measurably beats whole-file scoring on the golden set (2026-12-06:
+    L2 top-5 0.222 -> 0.389, top-1 0.111 -> 0.167) because one long file
+    dilutes a term that is concentrated in one section."""
+    parts = re.split(r"\n(?=[A-Za-z_][\w.-]*:)", text)
+    if len(parts) < 2:
+        parts = re.split(r"\n(?=#{1,3} )", text)
+    if len(parts) < 2:
+        parts = re.split(r"\n\s*\n", text)
+    return [p for p in parts if p.strip()]
+
+
 def _rank(question: str, files: list[Path]) -> list[Path]:
-    """BM25-lite over the SSOT corpus with a filename boost.
+    """BM25-lite, chunk-level, with a filename boost.
 
     Deliberately simple and deterministic: this is the baseline retriever
     the layers are measured against, not a production ranker.
     """
     import math
     qs = terms(question)
-<<<<<<< Updated upstream
     if not qs:
         return []
     docs = []
@@ -117,14 +131,9 @@ def _rank(question: str, files: list[Path]) -> list[Path]:
         hit_chunks = [c for c in cs if any(q in c for q in qs)]
         if hit_chunks:
             docs.append((p, hit_chunks))
-=======
-    docs = [(p, read_text(p).lower()) for p in files]
-    docs = [(p, t) for p, t in docs if t]
->>>>>>> Stashed changes
     n = len(docs)
     if not n:
         return []
-<<<<<<< Updated upstream
     all_chunks = [c for _, cs in docs for c in cs]
     avgdl = _AVGDL.get("v")
     if avgdl is None:
@@ -139,20 +148,13 @@ def _rank(question: str, files: list[Path]) -> list[Path]:
     k1, b = BM25_K1, BM25_B
 
     def score(text: str) -> float:
-=======
-    avgdl = sum(len(t.split()) for _, t in docs) / n or 1
-    df = {q: sum(1 for _, t in docs if q in t) for q in qs}
-    scored = []
-    for p, text in docs:
->>>>>>> Stashed changes
         dl = len(text.split())
-        score = 0.0
+        out = 0.0
         for q in qs:
             tf = text.count(q)
             if not tf:
                 continue
             idf = math.log(1 + (n - df[q] + 0.5) / (df[q] + 0.5))
-<<<<<<< Updated upstream
             out += idf * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * dl / avgdl))
         return out
 
@@ -162,22 +164,20 @@ def _rank(question: str, files: list[Path]) -> list[Path]:
         best += 5.0 * sum(1 for q in qs if q in p.name.lower())
         if best:
             scored.append((best, str(p), p))
-=======
-            score += idf * (tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * dl / avgdl))
-        name = p.name.lower()
-        score += 5.0 * sum(1 for q in qs if q in name)
-        if score:
-            scored.append((score, str(p), p))
->>>>>>> Stashed changes
     scored.sort(key=lambda x: (-x[0], x[1]))
     return [p for _, _, p in scored]
 
 
 def validate_golden(golden: dict) -> list[str]:
     """Golden-set rot guard: every expect_ref must exist and contain every
-    expect_term. Returns a list of problems (empty = healthy)."""
+    expect_term. no_answer cases carry expect_ref: null + distractor_terms
+    instead. Returns a list of problems (empty = healthy)."""
     problems = []
     for c in golden.get("cases") or []:
+        if c.get("no_answer"):
+            if not c.get("distractor_terms"):
+                problems.append(f"{c['id']}: no_answer case needs distractor_terms")
+            continue
         ref = Path(c["expect_ref"])
         if not ref.is_file():
             problems.append(f"{c['id']}: ref missing: {ref}")
@@ -187,6 +187,50 @@ def validate_golden(golden: dict) -> list[str]:
             if t.lower() not in text:
                 problems.append(f"{c['id']}: term {t!r} not in {ref}")
     return problems
+
+
+def mtime(p: Path) -> float:
+    try:
+        return p.stat().st_mtime
+    except OSError:
+        return 0.0
+
+
+def _pct(vals: list[float], q: float) -> float | None:
+    if not vals:
+        return None
+    s = sorted(vals)
+    i = min(len(s) - 1, max(0, int(round(q * (len(s) - 1)))))
+    return round(s[i], 3)
+
+
+def bootstrap_ci(rows: list[dict], arm: str, metric: str,
+                 iters: int, seed: int) -> list[float] | None:
+    """Percentile bootstrap CI over cases for one arm metric.
+    Deterministic: fixed seed, so the same golden set always yields the
+    same interval (no LLM anywhere in this harness)."""
+    import random
+    vals = []
+    n = len(rows)
+    if not n or iters <= 0:
+        return None
+    rng = random.Random(seed)
+
+    def val(r):
+        m = r.get("arms", {}).get(arm) or {}
+        if metric == "recall5":
+            return m.get("r5") or 0.0
+        if metric == "mrr":
+            return m.get("mrr") or 0.0
+        if metric == "fcr":
+            return 1.0 if m.get("confident") else 0.0
+        return 0.0
+
+    for _ in range(iters):
+        sample = [rows[rng.randrange(n)] for _ in range(n)]
+        vals.append(sum(val(r) for r in sample) / n)
+    vals.sort()
+    return [round(vals[int(0.025 * iters)], 3), round(vals[int(0.975 * iters)], 3)]
 
 
 def main() -> int:
@@ -203,6 +247,12 @@ def main() -> int:
                     help="grid BM25 k1/b on the tune split, then report heldout")
     ap.add_argument("--validate-golden", action="store_true",
                     help="only check the golden set is not rot (refs exist, terms present)")
+    ap.add_argument("--candidate-context", default=None,
+                    help="alternate rendered L0 (candidate arm C) — e.g. a "
+                         "render-memory.py output under a candidate config")
+    ap.add_argument("--boot", type=int, default=2000,
+                    help="bootstrap iterations for CIs (0 disables; deterministic seed)")
+    ap.add_argument("--boot-seed", type=int, default=20261208)
     a = ap.parse_args()
 
     golden = yaml.safe_load(Path(a.golden).read_text(encoding="utf-8"))
@@ -214,11 +264,14 @@ def main() -> int:
               f"{len(problems)} problem(s)")
         return 1 if problems else 0
     cases = golden.get("cases") or []
+    answerable = [c for c in cases if not c.get("no_answer")]
+    unanswerable = [c for c in cases if c.get("no_answer")]
     if a.tune:
         global BM25_K1, BM25_B
         files = corpus_files()
-        tune_cases = [c for c in cases if (c.get("split") or "tune") == "tune"]
-        held = [c for c in cases if c.get("split") == "heldout"]
+        tune_cases = [c for c in answerable
+                      if (c.get("split") or "tune") == "tune"]
+        held = [c for c in answerable if c.get("split") == "heldout"]
 
         def score_split(cs):
             hits = 0
@@ -230,6 +283,7 @@ def main() -> int:
                 hits += 1 if (r is not None and r <= a.top) else 0
             return round(hits / max(1, len(cs)), 3)
 
+        def_k1, def_b = BM25_K1, BM25_B
         grid = []
         for k1 in (0.9, 1.2, 1.6, 2.0):
             for b in (0.3, 0.5, 0.75, 0.9):
@@ -239,11 +293,13 @@ def main() -> int:
         lines = [f"tuned on {len(tune_cases)} cases, heldout {len(held)}"]
         for (k1, b), sc in grid[:5]:
             lines.append(f"  k1={k1} b={b}: tune L2 hit {sc}")
-        default_sc = dict(grid).get((BM25_K1, BM25_B))
+        default_sc = dict(grid).get((def_k1, def_b))
         if grid[0][1] > (default_sc or 0):
             BM25_K1, BM25_B = grid[0][0]
-            lines.append(f"adopted k1={BM25_K1} b={BM25_B} (beats default {default_sc})")
+            lines.append(f"adopted k1={BM25_K1} b={BM25_B} "
+                         f"(beats default k1={def_k1} b={def_b} at {default_sc})")
         else:
+            BM25_K1, BM25_B = def_k1, def_b
             lines.append(f"kept defaults k1={BM25_K1} b={BM25_B} "
                          f"(best {grid[0][0]} ties at {grid[0][1]}, no gain)")
         lines.append(f"heldout L2 hit: {score_split(held)}")
@@ -253,18 +309,48 @@ def main() -> int:
             Path(a.md).parent.mkdir(parents=True, exist_ok=True)
             Path(a.md).write_text(text + "\n", encoding="utf-8")
         return 0
-    ctx = read_text(Path(a.context))
-    rep = read_text(Path(a.report))
+    ctx_path = Path(a.context)
+    rep_path = Path(a.report)
+    cand_path = Path(a.candidate_context) if a.candidate_context else None
+    ctx = read_text(ctx_path)
+    rep = read_text(rep_path)
+    cand_ctx = read_text(cand_path) if cand_path else ""
     files = corpus_files()
     d_files = distilled_files()
 
+    def arm_metrics(hit, rank, chars, lat_ms, stale, confident=None):
+        """hit/rank are None on no_answer cases (confident used instead)."""
+        m = {"hit": hit, "rank": rank, "chars": chars,
+             "lat_ms": round(lat_ms, 3), "stale": stale,
+             "confident": confident}
+        if hit is None:
+            return m
+        m["r1"] = 1.0 if (rank is not None and rank <= 1) or (
+            rank is None and hit) else 0.0
+        m["r5"] = 1.0 if (rank is not None and rank <= a.top) or (
+            rank is None and hit) else 0.0
+        m["mrr"] = round(1.0 / rank, 4) if (rank is not None and rank <= a.top) \
+            else (1.0 if (rank is None and hit) else 0.0)
+        return m
+
     rows = []
     for c in cases:
-        ref = c["expect_ref"]
+        noans = bool(c.get("no_answer"))
+        ref = c.get("expect_ref")
         want = c.get("expect_terms") or []
+        dt = [t.lower() for t in (c.get("distractor_terms") or [])]
+        ref_mt = mtime(REPO / ref) if ref else 0.0
+
+        t = time.perf_counter()
         ranked = rank_l2(c["question"], files)
-        rank = next((i + 1 for i, p in enumerate(ranked)
-                     if str(p).endswith(ref) or p.name == Path(ref).name), None)
+        t_l2 = (time.perf_counter() - t) * 1000
+        rank = None
+        hit_files = []
+        if ref:
+            rank = next((i + 1 for i, p in enumerate(ranked)
+                         if str(p).endswith(ref)
+                         or p.name == Path(ref).name), None)
+            hit_files = [ranked[rank - 1]] if (rank and rank <= a.top) else []
         top = ranked[:a.top]
         # snippet payload: what a real retriever would return -- the best
         # matching chunk per top-k file, not the whole file
@@ -275,78 +361,260 @@ def main() -> int:
             if chunks:
                 snippet_chars += len(max(
                     chunks, key=lambda ch: sum(1 for q in qs if q in ch)))
+        l2_chars = sum(len(read_text(p)) for p in top)
+
+        t = time.perf_counter()
         d_ranked = _rank(c["question"], d_files)
-        d_hit = any(hit_ref(read_text(p), ref, want)
-                    for p in d_ranked[:a.top])
+        d_top = d_ranked[:a.top]
+        d_hit_files = [p for p in d_top
+                       if ref and hit_ref(read_text(p), ref, want)]
+        d_rank = next((i + 1 for i, p in enumerate(d_top)
+                        if ref and hit_ref(read_text(p), ref, want)), None)
+        t_d = (time.perf_counter() - t) * 1000
+        d_chars = sum(len(read_text(p)) for p in d_top)
+
+        t = time.perf_counter()
+        l0_hit = bool(ctx) and (not noans) and hit_ref(ctx, ref, want)
+        t_l0 = (time.perf_counter() - t) * 1000
+        t = time.perf_counter()
+        l1_hit = bool(rep) and (not noans) and hit_ref(rep, ref, want)
+        t_l1 = (time.perf_counter() - t) * 1000
+        t = time.perf_counter()
+        c_hit = bool(cand_ctx) and (not noans) and hit_ref(cand_ctx, ref, want)
+        t_c = (time.perf_counter() - t) * 1000
+
+        # staleness: an arm's hit is stale when every artifact that could
+        # have answered it is older than the canonical ref's last edit.
+        # L2 is n/a — the surfaced file IS the canonical ref (fresh by
+        # construction); report None so it is excluded from the rate.
+        def stale_of(hits_paths):
+            if not hits_paths:
+                return None
+            return all(mtime(p) < ref_mt for p in hits_paths)
+
+        arms = {}
+        if noans:
+            arms["L0"] = {"confident": bool(ctx) and bool(dt)
+                          and all(t_ in ctx.lower() for t_ in dt)}
+            arms["L1"] = {"confident": bool(rep) and bool(dt)
+                          and all(t_ in rep.lower() for t_ in dt)}
+            if cand_path:
+                arms["C"] = {"confident": bool(cand_ctx) and bool(dt)
+                             and all(t_ in cand_ctx.lower() for t_ in dt)}
+            arms["L2"] = {"confident": bool(top) and bool(dt)
+                          and all(t_ in read_text(top[0]).lower() for t_ in dt)}
+            arms["D"] = {"confident": bool(d_top) and bool(dt)
+                         and all(t_ in read_text(d_top[0]).lower()
+                                 for t_ in dt)}
+        else:
+            l2_hit = rank is not None and rank <= a.top
+            arms["L0"] = arm_metrics(
+                l0_hit, None, len(ctx), t_l0,
+                stale_of([ctx_path]) if l0_hit else None)
+            arms["L1"] = arm_metrics(
+                l1_hit, None, len(rep), t_l1,
+                stale_of([rep_path]) if l1_hit else None)
+            if cand_path:
+                arms["C"] = arm_metrics(
+                    c_hit, None, len(cand_ctx), t_c,
+                    stale_of([cand_path]) if c_hit else None)
+            arms["L2"] = arm_metrics(
+                l2_hit, rank, l2_chars, t_l2,
+                False if l2_hit else None)   # corpus file == canonical ref
+            arms["D"] = arm_metrics(
+                bool(d_hit_files), d_rank, d_chars, t_d,
+                stale_of(d_hit_files) if d_hit_files else None)
+            # per-combo hitter paths: staleness = every artifact that could
+            # have answered is older than the canonical ref's last edit
+            # (L2 hit files ARE the ref -> fresh by construction).
+            def combo_paths(name):
+                paths = []
+                if name in ("L01", "L012", "L012D"):
+                    if l0_hit:
+                        paths.append(ctx_path)
+                    if l1_hit:
+                        paths.append(rep_path)
+                if name in ("L012", "L012D", "router") and l2_hit:
+                    paths.extend(hit_files)
+                if name == "L012D":
+                    paths.extend(d_hit_files)
+                return paths
+
+            combo_hits = {
+                "L01": l0_hit or l1_hit,
+                "L012": l0_hit or l1_hit or l2_hit,
+                "L012D": l0_hit or l1_hit or l2_hit or bool(d_hit_files),
+                "router": l0_hit or l2_hit,
+            }
+            for name, hit in combo_hits.items():
+                crank = None
+                if name == "router":
+                    crank = 1 if l0_hit else rank
+                elif name == "L012":
+                    cands = [r for r in (1 if l0_hit else None,
+                                         1 if l1_hit else None, rank) if r]
+                    crank = min(cands) if cands else None
+                elif name == "L012D":
+                    cands = [r for r in (1 if l0_hit else None,
+                                         1 if l1_hit else None,
+                                         rank, d_rank) if r]
+                    crank = min(cands) if cands else None
+                elif name == "L01":
+                    crank = 1 if (l0_hit or l1_hit) else None
+                combo_chars = {"L01": len(ctx) + len(rep),
+                               "L012": len(ctx) + len(rep) + snippet_chars,
+                               "L012D": len(ctx) + len(rep) + snippet_chars + d_chars,
+                               "router": len(ctx) + (0 if l0_hit else snippet_chars)}[name]
+                arms[name] = arm_metrics(
+                    hit, crank, combo_chars, 0.001,
+                    stale_of(combo_paths(name)) if hit else None)
+        if noans:
+            base_conf = {k: arms[k]["confident"] for k in ("L0", "L1", "L2", "D")}
+            if "C" in arms:
+                base_conf["C"] = arms["C"]["confident"]
+            arms["L01"] = {"confident": base_conf["L0"] or base_conf["L1"]}
+            arms["L012"] = {"confident": (base_conf["L0"] or base_conf["L1"]
+                                          or base_conf["L2"])}
+            arms["L012D"] = {"confident": (base_conf["L0"] or base_conf["L1"]
+                                           or base_conf["L2"] or base_conf["D"])}
+            arms["router"] = {"confident": base_conf["L2"]}
+
         rows.append({
             "id": c["id"],
             "split": c.get("split") or "tune",
+            "no_answer": noans,
             "question": c["question"],
             "expect_ref": ref,
-            "L0": hit_ref(ctx, ref, want),
-            "L1": hit_ref(rep, ref, want),
-            "L2": rank is not None and rank <= a.top,
-            "D": d_hit,
+            "arms": arms,
+            # backward-compatible flat view used by older consumers
+            "L0": bool(arms.get("L0", {}).get("hit")),
+            "L1": bool(arms.get("L1", {}).get("hit")),
+            "L2": bool(arms.get("L2", {}).get("hit")),
+            "D": bool(arms.get("D", {}).get("hit")),
             "L2_rank": rank,
-            "router": hit_ref(ctx, ref, want) or (rank is not None and rank <= a.top),
-            "chars": {
-                "L0": len(ctx),
-                "L1": len(rep),
-                "L2": sum(len(read_text(p)) for p in top),
-                "L2_snippet": snippet_chars,
-            },
+            "router": bool(arms.get("router", {}).get("hit")),
+            "chars": {"L0": len(ctx), "L1": len(rep), "L2": l2_chars,
+                      "L2_snippet": snippet_chars},
         })
 
-    n = len(rows)
+    ans_rows = [r for r in rows if not r["no_answer"]]
+    unans_rows = [r for r in rows if r["no_answer"]]
+    arm_names = sorted({a for r in rows for a in r["arms"]})
+
+    def agg_arm(arm):
+        hits = [r["arms"][arm] for r in ans_rows if arm in r["arms"]]
+        unc = [r["arms"][arm] for r in unans_rows if arm in r["arms"]]
+        n = len(hits)
+        lat = [m["lat_ms"] for m in hits]
+        stale_hits = [m for m in hits if m.get("stale")]
+        out = {
+            "n": n,
+            "recall_at_1": round(sum(m["r1"] for m in hits) / n, 3) if n else None,
+            "recall_at_5": round(sum(m["r5"] for m in hits) / n, 3) if n else None,
+            "mrr": round(sum(m["mrr"] for m in hits) / n, 3) if n else None,
+            "avg_chars": round(sum(m["chars"] for m in hits) / n) if n else None,
+            "chars_per_hit": (round(sum(m["chars"] for m in hits) /
+                                     max(1, sum(m["hit"] for m in hits)))
+                              if n and any(m["hit"] for m in hits) else None),
+            "latency_ms_p50": _pct(lat, 0.5),
+            "latency_ms_p95": _pct(lat, 0.95),
+            "stale_rate": (round(sum(1 for m in stale_hits) /
+                                 max(1, sum(1 for m in hits if m.get("stale") is not None)), 3)
+                           if any(m.get("stale") is not None for m in hits) else None),
+            "unanswerable_n": len(unc),
+            "false_confident_rate": (round(sum(1 for m in unc if m.get("confident")) /
+                                           len(unc), 3) if unc else None),
+        }
+        if a.boot and n:
+            out["recall5_ci95"] = bootstrap_ci(ans_rows, arm, "recall5",
+                                               a.boot, a.boot_seed)
+            out["mrr_ci95"] = bootstrap_ci(ans_rows, arm, "mrr",
+                                           a.boot, a.boot_seed)
+        if a.boot and unc:
+            out["fcr_ci95"] = bootstrap_ci(unans_rows, arm, "fcr",
+                                           a.boot, a.boot_seed)
+        return out
+
+    arm_stats = {arm: agg_arm(arm) for arm in arm_names}
+
+    n = len(ans_rows)
     summary = {
         "as_of": str(golden.get("as_of")),
-        "cases": n,
-        "hit_rate": {arm: (round(sum(r[arm] for r in rows) / n, 3) if n else None)
-                     for arm in ("L0", "L1", "L2", "D")},
+        "generated": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "cases": len(rows),
+        "answerable": n,
+        "unanswerable": len(unans_rows),
+        "splits": {sp: sum(1 for r in ans_rows if r["split"] == sp)
+                   for sp in ("tune", "heldout")},
+        "arms": arm_stats,
+        "hit_rate": {arm: arm_stats[arm]["recall_at_5"]
+                     for arm in ("L0", "L1", "L2", "D") if arm in arm_stats},
         "hit_rate_split": {
-            sp: {arm: (round(sum(r[arm] for r in rows if r["split"] == sp) /
-                            max(1, sum(1 for r in rows if r["split"] == sp)), 3))
-                 for arm in ("L0", "L2", "router")}
+            sp: {arm: (round(sum(r["arms"][arm]["r5"] for r in ans_rows
+                                 if r["split"] == sp and arm in r["arms"]) /
+                            max(1, sum(1 for r in ans_rows
+                                       if r["split"] == sp)), 3))
+                 for arm in ("L0", "L2", "router") if arm in arm_stats}
             for sp in ("tune", "heldout")},
         "router_avg_chars": (round(
-            sum(r["chars"]["L0"] + (0 if r["L0"] else r["chars"]["L2"]) for r in rows) / n)
-            if n else None),
-        "router_avg_chars_snippet": (round(
-            sum(r["chars"]["L0"] + (0 if r["L0"] else r["chars"]["L2_snippet"])
-                for r in rows) / n) if n else None),
-        "union_L0_L1_L2_D": (round(sum(1 for r in rows
-                                      if r["L0"] or r["L1"] or r["L2"] or r["D"]) / n, 3)
+            sum(r["arms"]["router"]["chars"] for r in ans_rows) / n) if n else None),
+        "union_L0_L1_L2_D": (round(sum(1 for r in ans_rows
+                                      if r["arms"].get("L012D", {}).get("hit")) / n, 3)
                              if n else None),
-        "marginal_D_over_L0": (round(sum(1 for r in rows
-                                        if r["D"] and not r["L0"]) / n, 3) if n else None),
+        "marginal_D_over_L0": (round(sum(1 for r in ans_rows
+                                        if r["arms"].get("D", {}).get("hit")
+                                        and not r["arms"].get("L0", {}).get("hit")) / n, 3)
+                               if n else None),
         "distilled_notes": len(d_files),
-        "median_rank_L2": sorted([r["L2_rank"] for r in rows if r["L2_rank"]])[n // 2]
-        if n and any(r["L2_rank"] for r in rows) else None,
+        "median_rank_L2": (lambda rs: rs[len(rs) // 2] if rs else None)(
+            sorted(r["L2_rank"] for r in ans_rows if r["L2_rank"])),
         "payload_chars": {arm: (rows[0]["chars"][arm] if rows else None)
                           for arm in ("L0", "L1", "L2", "L2_snippet")},
         "context_rendered": bool(ctx),
         "report_present": bool(rep),
+        "candidate_rendered": bool(cand_ctx),
+        "llm_arms": "none — all arms are deterministic retrievers; "
+                    "seeds apply only to LLM-judge runs (recall-judge.py)",
     }
 
     md = [f"# Recall ablation ({summary['as_of']})", "",
-          f"Cases: {n} | L0 rendered: {summary['context_rendered']} | "
-          f"report present: {summary['report_present']}", "",
-          "| case | L0 | L1 | L2 | D | L2 rank |", "|---|---|---|---|---|---|"]
-    for r in rows:
-        md.append(f"| {r['id']} | {'hit' if r['L0'] else '-'} | "
-                  f"{'hit' if r['L1'] else '-'} | {'hit' if r['L2'] else '-'} | "
-                  f"{'hit' if r['D'] else '-'} | {r['L2_rank'] or '-'} |")
-    md += ["", f"Hit rate: L0={summary['hit_rate']['L0']} "
-               f"L1={summary['hit_rate']['L1']} L2={summary['hit_rate']['L2']} "
-               f"D={summary['hit_rate']['D']} (distilled notes: {summary['distilled_notes']})",
+          f"Cases: {len(rows)} ({n} answerable, {len(unans_rows)} no-answer) | "
+          f"L0 rendered: {summary['context_rendered']} | "
+          f"report present: {summary['report_present']} | "
+          f"candidate: {summary['candidate_rendered']}", "",
+          "| arm | n | R@1 | R@5 [CI95] | MRR | avg chars | chars/hit | "
+          "p50 ms | stale | FCR |",
+          "|---|---|---|---|---|---|---|---|---|---|"]
+    for arm in arm_names:
+        s = arm_stats[arm]
+        ci = f"[{s['recall5_ci95'][0]}–{s['recall5_ci95'][1]}]" \
+            if s.get("recall5_ci95") else "-"
+        md.append(
+            f"| {arm} | {s['n']} | {s['recall_at_1']} | {s['recall_at_5']} {ci} | "
+            f"{s['mrr']} | {s['avg_chars']} | {s['chars_per_hit']} | "
+            f"{s['latency_ms_p50']} | {s['stale_rate']} | "
+            f"{s['false_confident_rate']} |")
+    md += ["",
            f"Union L0+L1+L2+D: {summary['union_L0_L1_L2_D']} | "
-           f"marginal D over L0: {summary['marginal_D_over_L0']}",
-           f"Router (L0, L2 on miss): {summary['hit_rate_split']['tune']['router']} tune / "
-           f"{summary['hit_rate_split']['heldout']['router']} heldout, "
-           f"avg {summary['router_avg_chars']} chars/case "
-           f"({summary['router_avg_chars_snippet']} with snippet payload)",
+           f"marginal D over L0: {summary['marginal_D_over_L0']} | "
+           f"distilled notes: {summary['distilled_notes']}",
            f"Payload chars: L0={summary['payload_chars']['L0']} "
-           f"L1={summary['payload_chars']['L1']} L2(top-{a.top})={summary['payload_chars']['L2']}"]
+           f"L1={summary['payload_chars']['L1']} "
+           f"L2(top-{a.top})={summary['payload_chars']['L2']} "
+           f"snippet={summary['payload_chars']['L2_snippet']}",
+           "",
+           "| case | L0 | L1 | L2 | D | C | L2 rank |", "|---|---|---|---|---|---|---|"]
+    for r in rows:
+        if r["no_answer"]:
+            marks = " ".join(f"{arm}=conf" for arm, m in r["arms"].items()
+                             if m.get("confident")) or "all abstain"
+            md.append(f"| {r['id']} (no-answer) | {marks} | - | - | - | - | - |")
+        else:
+            md.append(f"| {r['id']} | {'hit' if r['L0'] else '-'} | "
+                      f"{'hit' if r['L1'] else '-'} | {'hit' if r['L2'] else '-'} | "
+                      f"{'hit' if r['D'] else '-'} | "
+                      f"{'hit' if r['arms'].get('C', {}).get('hit') else '-'} | "
+                      f"{r['L2_rank'] or '-'} |")
     md_text = "\n".join(md) + "\n"
 
     out = {"summary": summary, "cases": rows}
