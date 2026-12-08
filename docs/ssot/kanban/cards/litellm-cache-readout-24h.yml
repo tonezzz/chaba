@@ -1,7 +1,7 @@
 id: litellm-cache-readout-24h
 title: LiteLLM cache 24-48h readout — classify+summary hit rate, expand-or-tune decision
-column: review
-updated: 2026-12-08 20:52
+column: done
+updated: 2026-12-08 21:02
 brief: 'Stage-1 prod enable (card litellm-cache-prod-enable, deployed 2026-12-07 ~14:45 +07) put classify+summary
   into _CACHEABLE_MODELS on the idc02 gateway. This card is the deferred measurement half of that spec: after a
   real-workload window, read LiteLLM_SpendLogs cache_hit/cache_key and decide expand-to-chat-local vs tune-TTL vs
@@ -114,7 +114,11 @@ action:
   attempts: 1
   result: 'exit=0 /devin-dispatch/tasks/20261208-203702-precondition-read-docs-ssot-jo/transcript.json | devin-task-20261208-203702-precondition-read-docs-ssot-jo.service:
     Consumed 2min 19.895s CPU time over 12min 34.820s wall clock time, 516.7M memory peak.'
-  verified: false
+  verified: true
 claim:
   since: 2026-12-08 20:36
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-08 21:02
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261208-203702-precondition-read-docs-ssot-jo.md
