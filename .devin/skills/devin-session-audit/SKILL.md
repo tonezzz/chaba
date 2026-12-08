@@ -96,10 +96,25 @@ Count and report three numbers for the window:
   a cheap heuristic is grepping each summary for
   `lesson|card|ssot|focus-inbox|commit`
 
-Emit the triple into the audit CMS report body (and the user reply).
-If `sessions_with_capture_evidence / sessions_audited` drops below
-~50% over consecutive audits, file a card — the finish-and-close
-capture sweep is being skipped at scale.
+Compute it mechanically — don't hand-count:
+
+```bash
+python3 scripts/devin/devin-session-audit-coverage.py            # pre-audit view
+python3 scripts/devin/devin-session-audit-coverage.py \
+    --record --audited <n actually read>                        # post-audit
+```
+
+`--record` appends the triple to
+`~/.local/share/devin/session-audit-coverage.jsonl` — the
+capture-metrics input (`scripts/chaba/capture-metrics.py` surfaces it
+as the "Devin session-audit coverage" signal). Always pass `--audited`
+with the count you actually read — without it the ledger row records
+`sessions_audited: null` (window computed, audit count undeclared).
+
+Emit the triple into the audit CMS report frontmatter/body (and the
+user reply). If `sessions_with_capture_evidence / sessions_audited`
+drops below ~50% over consecutive audits, file a card — the
+finish-and-close capture sweep is being skipped at scale.
 
 ## Output
 
