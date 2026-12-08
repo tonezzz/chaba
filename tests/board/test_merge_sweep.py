@@ -511,6 +511,58 @@ class Case(unittest.TestCase):
         # drained — the next pass is a pure skip
         self.assertFalse(ms.sweep_card(self.read_card(), {}, dry=False))
 
+    def _git_cards_repo(self):
+        """Turn the fixture cards dir into a real git checkout so the
+        locked_edit commit queue (_commit_card_file) has a repo to land
+        in — the merge-sweep-writes-uncommitted-autostash-eats fix."""
+        repo = self.tmp / "cards-repo"
+        r = subprocess.run(["git", "init", "-q", "-b", "master",
+                            str(repo)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        commit(repo, "README.md", "cards\n", "init")
+        ms._commit_ctx_cache.clear()
+        return repo
+
+    def test_locked_edit_write_lands_commit(self):
+        # the autostash-eats-verified-stamps fix: a workflow write must
+        # not sit dirty until kanban-commit's ~15min tick — locked_edit
+        # commits the card file itself, inside the board flock.
+        repo = self._git_cards_repo()
+        card = self.write_card(
+            action={"type": "dispatch", "status": "done",
+                    "task_id": TID, "repo": "chaba", "verified": True})
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        self.assertEqual(c["column"], "done")
+        rel = "docs/ssot/kanban/cards/test-card.yml"
+        # the write is committed synchronously — no kanban-commit wait
+        log = git(repo, "log", "--format=%s", "-5")
+        self.assertTrue(
+            any("merge-sweep: test-card" in ln
+                for ln in log.stdout.splitlines()), log.stdout)
+        st = git(repo, "status", "--porcelain", "--", rel)
+        self.assertEqual(st.stdout.strip(), "")
+        # and the committed blob carries the drain (column -> done)
+        show = git(repo, "show", f"HEAD:{rel}")
+        self.assertIn("column: done", show.stdout)
+
+    def test_locked_edit_commit_disabled_by_env(self):
+        # MERGE_SWEEP_COMMIT=0 restores the old dirty-until-sweep model
+        repo = self._git_cards_repo()
+        os.environ["MERGE_SWEEP_COMMIT"] = "0"
+        try:
+            card = self.write_card(
+                action={"type": "dispatch", "status": "done",
+                        "task_id": TID, "repo": "chaba",
+                        "verified": True})
+            self.assertTrue(ms.sweep_card(card, {}, dry=False))
+            self.assertEqual(self.read_card()["column"], "done")
+            st = git(repo, "status", "--porcelain", "--",
+                     "docs/ssot/kanban/cards/test-card.yml")
+            self.assertTrue(st.stdout.strip())   # left dirty, as before
+        finally:
+            os.environ.pop("MERGE_SWEEP_COMMIT", None)
+
     def test_verified_stale_running_drains(self):
         # the observed stuck state: merged+verified but status still
         # 'running' and column 'doing' — the already-merged path runs
