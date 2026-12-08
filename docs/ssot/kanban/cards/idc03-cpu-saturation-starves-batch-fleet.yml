@@ -1,7 +1,7 @@
 id: idc03-cpu-saturation-starves-batch-fleet
 title: idc03 CPU saturation starves weight-50 job fleet — root cause of today's timer-alert wave
 column: doing
-updated: 2026-12-08 08:16
+updated: 2026-12-08 08:26
 brief: '2026-12-07 evidence: idc03 (4 cores) load ~25, cpu pressure avg300=90%, mddbd pegged 98% CPU for 7h+, mddb
   /v1/search handlers taking 34-48s vs 30s write timeout. systemd-governance batch class (weight 50) starves ~89
   job units — board-invariants killed at TimeoutStartSec=120 every run, board-janitor ~50% ticks timing out, plus
@@ -37,6 +37,13 @@ comms:
     jobs (kanban-dispatch/sync, merge-sweep, board-*, deploy-*, verify-closeout, served-checkout-watchdog) need
     the served checkout on idc03; script-level mddb callers invisible to exec grep (log-shipper, mddb-memory-standard,
     prune-old-docs, ada-*); backup jobs need idc03-local data; secre'
+- at: 2026-12-08 08:26
+  from: devin
+  text: 'REBALANCE AUDIT COMPLETE — blocker found: SECRETS HUB. Classified all 149 idc03 systemd jobs (script-level
+    dep scan on idc03 where paths resolve): 106 hard-local (mddb/board-api/served-checkout cwd/per-host state),
+    42 exec-portable, 1 unknown. Of the 42: ~15 pinned by cwd=chaba-tony-dell (writer plane) or per-host nature
+    (nest-*, secrets-backup, yomi podman, dispatch-wt-clean, host-ready-check, ada-memory-drift chaba-vault, ada-scenario-*
+    ada-voice+secrets). Remaining ~20 need secrets that exist'
 requests:
 - id: capacity-direction-for-idc03-4c-chronic-cd17e2
   ask: 'Capacity direction for idc03 (4c, chronic ~3.5x oversubscribed; tony-dell 8c and tony-omen 12c have headroom;
