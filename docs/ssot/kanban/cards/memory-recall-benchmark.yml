@@ -1,7 +1,7 @@
 id: memory-recall-benchmark
 title: Memory recall efficiency benchmark (layered + distilled)
 column: doing
-updated: 2026-12-08 21:15
+updated: 2026-12-08 21:19
 brief: 'Evidence harness for recall efficiency across Chaba L0-L3 + distilled notes: golden Q->pointer set, per-layer
   ablations, token/latency/stale metrics, weekly rollup feeding the repeat-asks register.'
 priority: medium
@@ -111,6 +111,13 @@ comms:
     answerable + 5 no-answer FCR probes). Ablation now reports recall@1/@5, MRR, per-arm latency, stale-rate, false-confident-rate,
     bootstrap CIs, candidate-L0 arm. NEW recall-judge.py: LLM judge via LiteLLM tool-call class, 3 seeds x 6 arms
     = 552 calls 0 fail. memory-prep'
+- at: 2026-12-08 21:19
+  from: devin
+  text: 'DONE 2026-12-08 (commit a761aab3e06 on dispatch branch, not pushed). Deliverables: docs/reports/memory-recall/2026-12-08-findings.md
+    + ablation-v8 + judge-v1 artifacts; recall-judge.py (3 seeds x 6 arms, 552 calls 0 fail); memory-prepare.yml
+    new; memory-verify.yml collects artifacts; monthly memory-recall-judge job in ssot.jobs.yml. VERDICT: router
+    (L0 + L2-on-miss) wins recall-per-token — judge recall 0.68 vs L0 0.36, det R@5 0.577 vs 0.308. Distilled draft
+    notes: ~0 gain, 100% stale hits — kee'
 action:
   type: dispatch
   status: running
