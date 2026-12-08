@@ -1,6 +1,6 @@
 id: mddb-stall-reindex-loop-20261207
 title: mddb :11023 stalled ~90min post-restart; vector-reindex crash-looping 40x
-column: backlog
+column: doing
 updated: 2026-12-08 20:22
 brief: '2026-12-07: mddb container on idc03 restarted ~12:2x (after embed-pool-shim was stopped at 12:02 during
   a kanban-sync deploy touching mddb.container). Post-boot it reported status=stalled, databaseWaitSeconds ~4550,
@@ -35,10 +35,21 @@ comms:
 - at: 2026-12-08 20:22
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 3.30 > 1.5)'
+- at: 2026-12-08 20:22
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-08 20:22
+  from: tony-dell
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
-claim: {}
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-08 20:22

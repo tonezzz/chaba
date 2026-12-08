@@ -1,7 +1,7 @@
 id: blocked-by-dangling-ref-starves-forever
 title: blocked_by dangling ref starves dependents silently — blocker_released({}) is False forever
 column: backlog
-updated: 2026-12-08 20:08
+updated: 2026-12-08 20:22
 brief: 'Found 2026-12-08: tei-cuda-leg-vram-budget + llm-speculative-decode-bench sat queued ~30h with zero claims.
   Root cause: blocked_by pointed at tei-hf-serving-eval which was later removed from the board entirely (not in
   cards/, not in cards/archive/ — fully deleted by close-out GC). In runner-agent claim_pass, by_id.get(blocker)
@@ -35,3 +35,15 @@ comms:
 - at: 2026-12-08 20:08
   from: tony
   text: card captured via board-api
+- at: 2026-12-08 20:22
+  from: chaba
+  text: classified as paid_frontier (kw:bench  conf 1.00)
+- at: 2026-12-08 20:22
+  from: tony
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  lane: paid_frontier
+  lane_source: kw
+claim: {}
