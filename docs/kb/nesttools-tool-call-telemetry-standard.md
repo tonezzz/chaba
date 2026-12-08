@@ -1,7 +1,8 @@
 # NestTools tool-call telemetry standard
 
 Card: `nesttools-telemetry-standard` (ref OPS-2007, feeds OPS-1925
-dead-tools pruning). Status: v1 — devin lane emitting, census reads it.
+dead-tools pruning). Status: v1 — devin + ada-voice/ada-dev + ada-ocb
+lanes emitting on hourly timers; census reads them.
 
 ## Why
 
@@ -71,9 +72,9 @@ then the JSONL files ARE the shared sink — the census aggregates them.
 
 | lane | emitter | source | status |
 |---|---|---|---|
-| devin | `tool-events.py emit-devin` | `~/.local/share/devin/cli/sessions.db` `tool_call_state` | **live v1** |
-| ada-voice / ada-dev | todo | call-logs `function_call`/`function_result` pairs already carry name+ok; add `ts`/`latency_ms` at write time in ada-voice | gap |
-| ada-ocb | todo | `calls.jsonl` on ocb hosts | gap |
+| devin | `tool-events.py emit-devin` | `~/.local/share/devin/cli/sessions.db` `tool_call_state` | **live** — `tool-events-emit-devin` hourly on all 7 devin hosts |
+| ada-voice / ada-dev | `tool-events.py emit-ada --lane <lane>` | `~/.local/share/ada/call-logs/<day>-<session>.jsonl` `function_call`/`function_result` pairs | **live** — `tool-events-emit-ada` hourly on idc03 (ada-voice) + tony-omen (ada-dev) |
+| ada-ocb | `tool-events.py emit-ada-ocb` | `~/.local/share/ada-control/calls.jsonl` on bridge hosts | **live** — `tool-events-emit-ada-ocb` hourly on idc02, tony-dell, idc03, tony-omen, mn01 |
 | agy / opencode | todo | no call log wired yet | gap |
 
 `emit-devin` derives `ok`/`error_type` from the ACP update: status
@@ -82,6 +83,26 @@ then the JSONL files ARE the shared sink — the census aggregates them.
 `interrupted`. `latency_ms` is `null` (sessions.db stores no per-call
 timing); `ts` is the session `last_activity_at` — a floor, flagged in
 the census output.
+
+`emit-ada` pairs call/result lines by `id` (positional `~i` suffix on
+the event_id when a session reuses an id — synthetic test sessions do)
+and gets a **real** `latency_ms` = `result.ts - call.ts` at
+second-granularity (call-logs write `timespec="seconds"`). `ok` comes
+from the result payload: `ok:false` or an `error`/`errors` field with
+no `ok` → `failed_status`; unpaired calls older than `--grace-s`
+(30min default) → `interrupted`; younger ones defer to the next run.
+Orphan results (call outside `--days` window) still emit with
+`latency_ms: null`. Lane covers a whole call-logs dir — idc03's dir is
+shared by tony/michael/guest instances and tony-omen's by
+ada-dev+ada-kk-dev; per-instance split is a documented follow-up (same
+limitation as the parity census).
+
+`emit-ada-ocb` reads self-contained audit lines (`ts`, `tool`,
+`elapsed_s` → `latency_ms`, `ok`/`error` → verdict; exceptions map to
+`unknown`). `session` is the constant `ocb` — the bridge audit line
+carries no session id. `event_id` = `ada-ocb:<host>:ocb:<sha1(raw
+line)[:16]>` so replays and `calls.jsonl.*` rotations dedupe. Payload
+fields (`args`, `result_preview`) are never copied into events.
 
 ## Consumers
 
@@ -101,6 +122,15 @@ the census output.
 # emit devin-lane events on this host (idempotent — dedupes on event_id)
 python3 scripts/nesttools/tool-events.py emit-devin
 
+# emit ada call-log pairs (lane = ada-voice|ada-dev|...; runs on the
+# host that owns the call-logs dir)
+python3 scripts/nesttools/tool-events.py emit-ada --lane ada-voice \
+    --dir ~/.local/share/ada/call-logs --days 14
+
+# emit ada-control bridge audit events (runs on each bridge host)
+python3 scripts/nesttools/tool-events.py emit-ada-ocb \
+    --dir ~/.local/share/ada-control
+
 # aggregate the sink (local file or remote hosts)
 python3 scripts/nesttools/tool-events.py census --days 14 \
     --hosts con01,tony_omen,idc03
@@ -108,3 +138,13 @@ python3 scripts/nesttools/tool-events.py census --days 14 \
 # scorecard utilization now prefers standard events for devin
 python3 scripts/nesttools/parity-scorecard.py utilization --lanes devin
 ```
+
+Scheduling (2026-12-08, card
+`nesttools-telemetry-schedule-emit-devin-00af50`): `ssot.jobs.yml`
+declares `tool-events-emit-devin` on all 7 devin hosts,
+`tool-events-emit-ada` on idc03+tony-omen, and
+`tool-events-emit-ada-ocb` on the bridge hosts — all `every: 1h`,
+`condition_path`-gated on the source existing. Units render into
+`systemd/generated/<host>/` and install fleet-wide via
+`ansible/playbooks/jobs-units-converge.yml` (daily converge-check
+auto-apply).
