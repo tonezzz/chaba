@@ -1,0 +1,83 @@
+job: ada-scenario-provider-dead-classify-20261208
+title: scenario provider-dead classification + bench/litellm runaway guards
+date: 2026-12-08
+domain: ada
+card: ada-scenario-suite-classify-empty-transc-f44475
+followup_of: ada-scenario-smoke-failure-loop-burning-fe82b2
+summary: >-
+  Follow-up dispatch for the 2026-12-07 LiteLLM 429/400 cascade. Three
+  deliverables across two repos (chaba dispatch worktree +
+  ada-voice dispatch worktree dispatch/20261208-205922-follow-ups-from-
+  ada-scenario-s; neither pushed — merge via normal review):
+
+  1. ada-voice scripts/scenario-live.py + scenario-report.py —
+     empty-transcript turns during a provider outage used to score as
+     plain 'fail', so the 2-consecutive quota/infra sentinel never
+     tripped and each fire burned ~2h x all scenarios in turn
+     timeouts. Now a FAILED Ada-kind turn (text/audio/speech/upload/
+     reconnect; driver turns excluded) whose ws events carry
+     provider-dead evidence aborts the scenario with exit 3 (infra):
+     live_reconnecting/live_budget_hold/live_stalled,
+     response_interrupted with a reason (text provider's
+     all-legs-failed terminal event), error events, mid-turn
+     connection_closed, or a totally silent turn (no
+     transcript/completion/tool/error events; user_transcript input
+     echo deliberately does NOT count). Prints a PROVIDER-DEAD marker;
+     scenario-report regex-matches it as an infra fallback on top of
+     the existing rc-3 mapping. Also: reason-carrying
+     response_interrupted counts as turn completion (no settle-timeout
+     burn), ensure_ws catches generic connect exceptions, reconnect
+     connect failure returns 3, upload_error can't false-positive as
+     silent. 11/11 harness unit tests pass.
+
+  2. chaba scripts/bench-edu-manage.py — the runaway that produced
+     ~20k HTTP 400s on omen:11434 now fails fast. New ollama preflight
+     for every ollama-backed lane (hermes, clawbot --clawbot-ollama):
+     /api/version reachability, model presence in /api/tags, /api/ps
+     VRAM-share report when resident, timed /api/generate measuring
+     eval tok/s vs --ollama-min-toks floor (default 8; 0 disables,
+     --no-ollama-preflight bypasses). Verified live against
+     tony-macbook's local ollama: qwen3:4b measured 6.0 tok/s and
+     correctly failed the floor; missing model and dead host both fail
+     with actionable messages pointing at llama3.2:3b/qwen3:0.6b.
+     New --max-duration <s> wall-clock cap stops each lane at its next
+     task boundary, skips remaining lanes/reps, writes partial results,
+     stamps agg["duration_cap"].
+
+  3. stacks/idc02/litellm/config.yaml — router_settings.cooldown_time
+     60 -> 300. Circuit breaking already existed (allowed_fails: 2)
+     but a 60s cooldown re-parked every dead leg ~once a minute, so
+     each text turn during a sustained outage still walked the whole
+     fallback chain. 300s parks dead legs ~5x longer; recovered legs
+     re-enter on next cooldown expiry. stacks/idc02 is the CANONICAL
+     live config — stacks/idc03/litellm is marked STALE rollback
+     (gateway relocated idc03->idc02 2026-12-06, MEM-1879).
+
+verification: >-
+  - ada-voice: python3 -m py_compile all three files; harness tests
+    run standalone (no pytest/websockets on tony-macbook — websockets
+    stubbed for import): 11/11 PASS incl. new provider_dead_signals +
+    _silent_turn cases.
+  - chaba: python3 -m py_compile scripts/bench-edu-manage.py;
+    ollama_preflight() exercised live against 127.0.0.1:11434
+    (qwen3:4b 6.0 tok/s -> floor FAIL; hermes3:8b absent -> model FAIL;
+    dead port -> unreachable FAIL); --help shows new flags; YAML parse
+    of litellm config clean.
+  - NOT deployed: ada-voice changes ride the normal dell->origin->
+    deploy-ada.sh flow; litellm config change needs the idc02 deploy
+    path whenever ops picks it up.
+
+lessons: >-
+  - LiteLLM DOES have a circuit breaker — router_settings
+    allowed_fails/cooldown_time; during a sustained outage the cooldown
+    duration, not its existence, decides how often dead legs re-enter
+    rotation.
+  - scenario-live ws events include user_transcript (input echo) —
+    treating it as "provider answered" would blind the silent-turn
+    detector to exactly the outage it exists to catch.
+  - bench ollama preflight can measure real eval tok/s via
+    /api/generate eval_count/eval_duration — same formula as
+    scripts/bench-hermes.py; no VRAM table needed.
+  - stacks/idc02/litellm/config.yaml is canonical; the idc03 copy is a
+    marked-stale rollback and deploy.sh there must not be run without
+    syncing.
