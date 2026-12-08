@@ -1,7 +1,7 @@
 id: ada-scenario-runner-staged-drift-auto-stage
 title: ada-scenario-runner staged files drift — auto-stage on repo-sync (gate fix sat undeployed ~1.5h)
 column: doing
-updated: 2026-12-08 20:51
+updated: 2026-12-08 20:58
 brief: 'install.sh staging is manual: ac83c56 merged 17:31 but idc03''s staged provider-gate stayed the Nov-25 copy
   until hand-installed 18:53; the 17:17 hourly fire fail-looped ~1h38m in between. Same drift caused the 12-day
   --live-url divergence this card fixed.'
@@ -50,6 +50,12 @@ comms:
     re-dispatch 18:51: prior fix (a; [local-bin-census-inventory-local-bin-fle-68ebd7] primer injected 8 lesson(s):
     D; Merging a fix ≠ deploying it: the smoke gate runs a *staged* copy in ~/.local/sh; Never delete stale ~/.local/bin
     copies in the same change tha'
+- at: 2026-12-08 20:58
+  from: devin
+  text: 'investigating: found git-safe-pull.sh tail already self-heals ~/.local/bin via sync-runner-tools.sh — plan
+    is same hook for the ada-scenario-runner staged dir: new stage-sync.sh (guarded auto mode + --force), install.sh
+    --stage-only delegates to it, drift-check PAYLOAD extended to cover gate+chaba_event (currently blind to exactly
+    the files that drifted)'
 action:
   type: dispatch
   status: running
