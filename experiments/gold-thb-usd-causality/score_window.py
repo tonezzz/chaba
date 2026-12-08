@@ -11,6 +11,9 @@ direction) are scored walk-forward, monthly-recalibrated like walkforward.py:
     A "prediction" is a day with a nonzero call.
   - always: predict -sign(thb_trend) every day (threshold forced to 0) --
     the purest form of the causality claim; every day is a prediction.
+  - cotgate: threshold variant suppressed when CFTC managed-money net
+    positioning is at a trailing-3y extreme (pctile >0.9 or <0.1) --
+    crowded positioning = fragile trend (v2-features card, COT leg).
 
 For each variant we score the most recent WINDOW predictions (directional
 accuracy vs sign of realized next-day XAU return), the full OOS span, and a
@@ -50,6 +53,38 @@ def load():
     df["xau_t1"] = df["xau_ret"].shift(-1)
     df["thb_trend"] = df["thb_ret"].rolling(TREND_WINDOW).sum()
     return df.dropna()
+
+
+def load_cot_pctile():
+    """Daily COT mm_net percentile vs trailing 156 reports (~3y),
+    point-in-time: a report becomes usable 4 days after report_date
+    (Tue positions -> Fri publication). Returns Series indexed by
+    availability date, or None when cot_gc.csv is absent."""
+    p = DATA / "cot_gc.csv"
+    if not p.exists():
+        return None
+    cot = pd.read_csv(p, parse_dates=["report_date"])
+    cot = cot.sort_values("report_date").reset_index(drop=True)
+    cot["mm_net"] = (pd.to_numeric(cot["mm_long"], errors="coerce")
+                     - pd.to_numeric(cot["mm_short"], errors="coerce"))
+    pcts = []
+    for i in range(len(cot)):
+        win = cot["mm_net"].iloc[max(0, i - 156):i].dropna()
+        v = cot["mm_net"].iloc[i]
+        pcts.append(float((win < v).mean()) if len(win) >= 52
+                    and pd.notna(v) else np.nan)
+    cot["pctile"] = pcts
+    cot["avail"] = cot["report_date"] + pd.Timedelta(days=4)
+    return (cot.dropna(subset=["pctile"])
+            .set_index("avail")["pctile"].sort_index())
+
+
+def cot_pctile_at(cot_s, date):
+    """ffill lookup; NaN before first usable report."""
+    if cot_s is None:
+        return np.nan
+    i = cot_s.index.searchsorted(pd.Timestamp(date), side="right") - 1
+    return float(cot_s.iloc[i]) if i >= 0 else np.nan
 
 
 def search_threshold(train, signal_col="thb_trend", target_col="xau_t1"):
@@ -116,6 +151,7 @@ def score(pred, name):
 
 def main():
     df = load()
+    cot_s = load_cot_pctile()
     months = df.index.to_period("M").unique()
 
     rows = []
@@ -135,6 +171,9 @@ def main():
             thb_trend = row["thb_trend"]
             sig_thr = -1.0 if thb_trend > threshold else (1.0 if thb_trend < -threshold else 0.0)
             sig_alw = -1.0 if thb_trend > 0 else (1.0 if thb_trend < 0 else 0.0)
+            cp = cot_pctile_at(cot_s, date)
+            extreme = pd.notna(cp) and (cp > 0.9 or cp < 0.1)
+            sig_cot = 0.0 if extreme else sig_thr
             rows.append({
                 "date": date,
                 "month": str(month),
@@ -142,6 +181,8 @@ def main():
                 "threshold": threshold,
                 "signal_threshold": sig_thr,
                 "signal_always": sig_alw,
+                "signal_cotgate": sig_cot,
+                "cot_mm_pctile": None if pd.isna(cp) else round(float(cp), 4),
                 "actual_xau_ret": float(row["xau_t1"]),
             })
 
@@ -152,15 +193,18 @@ def main():
 
     thr = score(pred.rename(columns={"signal_threshold": "signal", "actual_xau_ret": "actual_ret"}), "threshold")
     alw = score(pred.rename(columns={"signal_always": "signal", "actual_xau_ret": "actual_ret"}), "always")
+    cot = score(pred.rename(columns={"signal_cotgate": "signal", "actual_xau_ret": "actual_ret"}), "cotgate")
 
     # Merge per-day correctness for the CSV log
     pred["correct_threshold"] = np.nan
     pred.loc[thr["predictions"].index, "correct_threshold"] = thr["predictions"]["correct"]
     pred["correct_always"] = np.nan
     pred.loc[alw["predictions"].index, "correct_always"] = alw["predictions"]["correct"]
+    pred["correct_cotgate"] = np.nan
+    pred.loc[cot["predictions"].index, "correct_cotgate"] = cot["predictions"]["correct"]
     pred.to_csv(DATA / "predictions.csv", index=False)
 
-    for r in (thr, alw):
+    for r in (thr, alw, cot):
         w = r["window"]
         print(f"=== {r['variant']} model ===")
         print(f"  OOS predictions: {r['oos_days_with_prediction']} "
@@ -188,6 +232,8 @@ def main():
         "metric_definition": "directional accuracy = share of nonzero-signal days where sign(signal) == sign(next-day xau return)",
         "threshold_model": {k: v for k, v in thr.items() if k != "predictions"},
         "always_model": {k: v for k, v in alw.items() if k != "predictions"},
+        "cotgate_model": {k: v for k, v in cot.items() if k != "predictions"},
+        "cot_gate_rule": "suppress threshold signal when mm_net pctile(3y) >0.9 or <0.1; report usable +4d",
         "monthly_thresholds": month_log,
         "note": "First scored window for lab-gold-thb-causality. Research only.",
     }
