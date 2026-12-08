@@ -102,6 +102,10 @@ comms:
     totalDocuments=426,241 vs ~310,698 baseline = +37% growth (spec tolerates growth; stats cached ~13h); (3) >=2
     post-compaction ops backups exist (mddb-ops-20261206-1813, -20261207-0230) BUT service regressed — timed out
     2026-12-08 04:00 and 09:05, no mddb-ops-20261208 backup; (4) '
+- at: 2026-12-08 22:06
+  from: devin
+  text: 'raised request post-gate-redispatch: Time gate not reached: spec forbids deletion before Sun 2026-12-13
+    00:00+07 (compaction Dec 6, 7 stable days) and the em'
 action:
   type: dispatch
   status: running
@@ -112,3 +116,25 @@ action:
   attempts: 1
 claim:
   since: 2026-12-08 21:58
+requests:
+- id: post-gate-redispatch
+  ask: 'Time gate not reached: spec forbids deletion before Sun 2026-12-13 00:00+07 (compaction Dec 6, 7 stable
+    days) and the emergency clause needs /home free <50G (currently 53G). This dispatch ran 2026-12-08 via auto-dispatch
+    wave 48 — the overnight dispatcher does not parse spec-embedded date gates, and its ledger will not re-send
+    this card. Pre-flight audit is clean otherwise (health 200, docs +37% growth ok, 2 post-compact ops backups
+    exist). Only ~3.0G remains to delete — the 31G+3.77G rollbacks were already auto-pruned by keep-newest-1 retention
+    on Dec 6. How should the card be re-armed?'
+  status: open
+  at: 2026-12-08 22:06
+  from: devin
+  options:
+  - id: queue-now
+    label: Re-queue now — next dispatch re-verifies the gate; deletes early only if /home drops <50G
+    action: queue
+  - id: hold-sunday
+    label: Hold — re-queue manually after Sun 2026-12-13 00:00+07
+    action: hold
+  - id: close
+    label: Close — precompact rollback no longer needed
+    action: close
+  suggested: queue-now
