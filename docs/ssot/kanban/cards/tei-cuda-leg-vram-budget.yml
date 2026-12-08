@@ -223,6 +223,17 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691208-200929-context-sys-2038-deployed-tei- no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-08 22:19
+  from: chaba
+  text: 'merge-sweep: dispatch/25691208-200929-context-sys-2038-deployed-tei- conflicts with origin/master: CONFLICT
+    (directory rename split): Unclear where to rename ansible/files/con01/containers to; it was renamed to multiple
+    other directories, with no destination getting a majority of the files.
+
+    CONFLIC — merge aborted, card stays for human resolution'
+- at: 2026-12-08 22:19
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691208-200929-context-sys-2038-deployed-tei-:
+    3 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: done
@@ -236,6 +247,32 @@ action:
     Consumed 3min 16.631s CPU time over 2h 8min 172ms wall clock time, 2.8G memory peak, 596.8M memory swap peak.'
   sweep:
     stale_running: 2026-12-08 22:19
+    conflict_sig: 'a55ae1a1ffee|CONFLICT (directory rename split): Unclear where to rename ansible/files/con01/containers
+      to; it was renamed to multiple other directories, with no destination getting a majority of the files.
+
+      CONFLIC'
 claim:
   since: 2026-12-08 20:08
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691208-200929-context-sys-2038-deployed-tei-: 3 commit(s) conflict with
+    origin/master in chaba — conflicted paths: CONFLICT (directory rename split): Unclear where to rename ansible/files/con01/containers
+    to; it was renamed to multiple other directories, with no destination getting a majority of the files.
+
+    CONFLIC. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691208-200929-context-sys-2038-deployed-tei-
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-08 22:19
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
