@@ -1,7 +1,7 @@
 id: mddb-backup-service-starved-by-90min-cap-2dea1d
 title: mddb-backup.service starved by 90min cap — no mddb-ops backup since 2026-12-07 (ops DB regrew to 21.8G)
 column: doing
-updated: 2026-12-09 03:55
+updated: 2026-12-09 04:07
 brief: Nightly mddb-backup on idc03 backs up mddb:11023 -> mddb-ops:11026 -> mddb-cms:11027 sequentially under TimeoutStartSec=5400
   (90min). The main-mddb leg alone now takes ~76min; the ops leg (DB regrown 3.1G->21.8G since the 2026-12-06 compaction)
   cannot finish in the remainder, so the service is SIGTERM-killed mid-sweep every night.
@@ -111,5 +111,12 @@ comms:
     ssot.jobs.yml env; (b) free disk via declared mddb-backup-offload (offload running now, ~27G eligible); (c)
     after the 04:03 kill, make-up run of ops+cms legs under the NEW unit via temporary INSTANCES drop-in (keeps
     is-active guards working for 04:34 ops-restart); (d) sentinel false-he'
+- at: 2026-12-09 04:07
+  from: devin
+  text: '[progress 04:10] Fix committed on dispatch branch (ssot.jobs.yml timeout 90m->4h + NATIVE_WAIT_S=3600,
+    rendered unit live on idc03, sentinel heal now requires ExecMainStatus=0 — unit-tested: killed-run stays open,
+    clean-run heals). Tonight 02:33 run SURVIVED the 90min mark — daemon-reload applied 4h to the in-flight activation;
+    ops native staged file completed server-side ~04:02, pull_staged streaming now (602M/6.5G), cms leg next, ETA
+    ~05:0x exit 0 = done-run 1/2. Offload rsync to idc02 running'
 claim:
   since: 2026-12-09 03:33
