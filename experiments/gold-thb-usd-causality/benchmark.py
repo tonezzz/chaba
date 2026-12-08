@@ -121,6 +121,50 @@ def score_trades(trades, span_ret=None, span_bars=None):
     return out
 
 
+def score_equity(dates, net, bh=None):
+    """Position-model scorecard: net = daily strategy returns
+    (fraction, cost-adjusted, 0 = flat) aligned to dates.
+
+    Unlike score_trades there is no trade list — exposure, compounding,
+    vol and Sharpe are the honest metrics for always-on signals."""
+    net = np.asarray(net, dtype=float)
+    ok = ~np.isnan(net)
+    if int(ok.sum()) < 60:
+        return {"n_days": 0}
+    d = pd.to_datetime(pd.Series(dates))[ok].reset_index(drop=True)
+    r = net[ok]
+    eq = np.cumprod(1 + r)
+    dd = float((eq / np.maximum.accumulate(eq) - 1).min())
+    sd = float(r.std())
+    out = {
+        "n_days": int(len(r)),
+        "exposure_pct": round(100.0 * float((r != 0).mean()), 1),
+        "total_pct": round(float((eq[-1] - 1) * 100), 1),
+        "maxdd_pct": round(dd * 100, 1),
+        "ann_vol_pct": round(sd * math.sqrt(252) * 100, 1),
+        "sharpe": round(float(r.mean() / sd * math.sqrt(252)), 2)
+                  if sd > 0 else None,
+    }
+    if bh is not None:
+        out["bh_pct"] = round(bh * 100, 1)
+
+    def _tot(mask):
+        sub = r[mask]
+        if len(sub) < 20:
+            return None
+        return round(float((np.cumprod(1 + sub)[-1] - 1) * 100), 1)
+
+    med = d.median()
+    out["h1_pct"] = _tot((d <= med).values)
+    out["h2_pct"] = _tot((d > med).values)
+    for name, m in (("pre-2021", d < pd.Timestamp("2021-01-01")),
+                    ("2021+", d >= pd.Timestamp("2021-01-01"))):
+        t = _tot(m.values)
+        if t is not None:
+            out[name] = t
+    return out
+
+
 def score_events(events):
     """events: [{'date','label','fwd'}] -> per-label forward-return
     stats vs the unconditional baseline. No compounding (windows
@@ -419,6 +463,89 @@ def diag_structure(df1h):
 
 
 # ------------------------------------------------------------------
+# position-model signals (daily macro drivers -> dir * next-day ret)
+# ------------------------------------------------------------------
+
+def macro_frame():
+    """Gold daily close aligned with macro series on gold's dates.
+
+    Macro values are back-filled (ffill) so a gold trading day always
+    sees the latest published observation — point-in-time safe."""
+    gold = load_daily_close()
+    out = pd.DataFrame({"gold": gold})
+    for fname, key in (("real10y.csv", "real10y"), ("dxy.csv", "dxy"),
+                       ("zq.csv", "zq"), ("vix.csv", "vix"),
+                       ("fed_balance.csv", "walcl")):
+        p = DATA / fname
+        if not p.exists():
+            continue
+        s = pd.read_csv(p, parse_dates=["date"]).set_index("date")
+        s = pd.to_numeric(s["close"], errors="coerce").sort_index()
+        out[key] = s.reindex(gold.index, method="ffill")
+    return out
+
+
+def pos_returns(df, direction, cost=TC):
+    """Daily net returns for a -1/0/+1 position series.
+
+    Earns dir_t * ret_{t+1}; pays half the round-trip cost on every
+    unit of position change (entry or exit = TC/2)."""
+    g = df["gold"]
+    ret = g.pct_change().shift(-1)
+    d = direction.reindex(df.index).fillna(0.0)
+    turnover = d.diff().abs().fillna(d.abs())
+    return d * ret - (cost / 2) * turnover
+
+
+def macro_position_signals(df):
+    """Pre-registered directional hypotheses from the gold driver
+    map. Thresholds are domain-fixed, not fitted:
+
+      real10y  — DFII10 20d change; |Δ|>15bp -> short gold when
+                 yields rise, long when they fall (core driver)
+      dxy      — dollar index 20d return; |r|>2% -> fade the dollar
+                 (USD up -> short gold, USD down -> long)
+      zq       — fed funds futures 20d return; |r|>0.3pt (~30bp of
+                 policy repricing) -> long gold when cuts are
+                 priced in, short when hikes are
+      vix      — VIX > 25 -> long gold (safe-haven bid; asymmetric,
+                 no short leg — low VIX has no gold signal)
+      walcl    — Fed balance sheet 13w pct change; |chg|>1% ->
+                 long when liquidity expanding, short when QT
+    """
+    out = {}
+    idx = df.index
+
+    d = df["real10y"].diff(20)
+    dir_ = pd.Series(0.0, index=idx)
+    dir_[d < -0.15] = 1.0
+    dir_[d > 0.15] = -1.0
+    out["real10y_20d"] = pos_returns(df, dir_)
+
+    r = df["dxy"].pct_change(20)
+    dir_ = pd.Series(0.0, index=idx)
+    dir_[r < -0.02] = 1.0    # dollar weak -> long gold
+    dir_[r > 0.02] = -1.0   # dollar strong -> short gold
+    out["dxy_20d"] = pos_returns(df, dir_)
+
+    r = df["zq"].pct_change(20)
+    dir_ = pd.Series(0.0, index=idx)
+    dir_[r > 0.003] = 1.0   # ZQ up = cuts priced -> long gold
+    dir_[r < -0.003] = -1.0
+    out["zq_20d"] = pos_returns(df, dir_)
+
+    dir_ = (df["vix"] > 25).astype(float)
+    out["vix_spike"] = pos_returns(df, dir_)
+
+    r = df["walcl"].pct_change(65)   # ~13 weeks
+    dir_ = pd.Series(0.0, index=idx)
+    dir_[r > 0.01] = 1.0
+    dir_[r < -0.01] = -1.0
+    out["walcl_13w"] = pos_returns(df, dir_)
+    return out
+
+
+# ------------------------------------------------------------------
 # main
 # ------------------------------------------------------------------
 
@@ -468,15 +595,28 @@ def main():
     trade_signals["vah_break_1d_26y"] = score_trades(
         vd_trades, span_ret=bh_d, span_bars=len(df_d))
 
+    # ---- macro position signals (daily, ~12y aligned) ----
+    mdf = macro_frame()
+    position_signals = {}
+    if "real10y" in mdf and mdf["real10y"].notna().sum() > 500:
+        g = mdf["gold"]
+        bh_m = float(g.iloc[-1] / g.iloc[0] - 1)
+        for name, net in macro_position_signals(mdf).items():
+            position_signals[name] = score_equity(
+                mdf.index, net.values, bh=bh_m)
+
     out["trade_signals"] = trade_signals
+    out["position_signals"] = position_signals
     out["event_signals"] = event_signals
     out["diagnostics"] = diagnostics
 
     n_trade = sum(1 for v in trade_signals.values() if v.get("n"))
     n_pos = sum(1 for v in trade_signals.values()
                 if v.get("n") and v.get("avg_pct", 0) > 0)
-    out["meta"]["hypotheses"] = n_trade
-    out["meta"]["net_positive"] = n_pos
+    n_possig = sum(1 for v in position_signals.values()
+                   if v.get("n_days") and v.get("total_pct", 0) > 0)
+    out["meta"]["hypotheses"] = n_trade + len(position_signals)
+    out["meta"]["net_positive"] = n_pos + n_possig
 
     (DATA / "benchmark.json").write_text(json.dumps(out, indent=2))
 
@@ -499,6 +639,21 @@ def main():
               f"{m['maxdd_pct']:>6} {str(exp):>5} "
               f"{str(h1):>7} {str(h2):>7} {str(bh):>7}")
 
+    if position_signals:
+        print("\n== macro position signals (daily, net of turnover) ==")
+        print(f"{'signal':<14} {'days':>5} {'exp%':>6} {'tot%':>7} "
+              f"{'maxDD':>6} {'vol%':>6} {'sharpe':>7} {'h1%':>7} "
+              f"{'h2%':>7} {'pre21':>7} {'21+':>7} {'bh%':>7}")
+        for name, m in position_signals.items():
+            if not m.get("n_days"):
+                continue
+            print(f"{name:<14} {m['n_days']:>5} {m['exposure_pct']:>6} "
+                  f"{m['total_pct']:>7} {m['maxdd_pct']:>6} "
+                  f"{m['ann_vol_pct']:>6} {str(m['sharpe']):>7} "
+                  f"{str(m.get('h1_pct')):>7} {str(m.get('h2_pct')):>7} "
+                  f"{str(m.get('pre-2021')):>7} {str(m.get('2021+')):>7} "
+                  f"{str(m.get('bh_pct')):>7}")
+
     print("\n== bias labels -> fwd20 (event study, gross) ==")
     ev = event_signals["bias_labels_fwd20"]
     u = ev["_unconditional"]
@@ -514,9 +669,10 @@ def main():
     for k, v in diagnostics.items():
         print(f"  {k}: {json.dumps(v)[:180]}")
 
-    print(f"\n{n_trade} tradeable hypotheses scored; "
-          f"{n_pos} net-positive after costs. "
-          f"Diagnostics reported separately.")
+    n_hyp = out["meta"]["hypotheses"]
+    print(f"\n{n_trade} trade + {len(position_signals)} position "
+          f"hypotheses scored; {out['meta']['net_positive']} "
+          f"net-positive after costs. Diagnostics reported separately.")
     print("wrote data/benchmark.json")
 
 
