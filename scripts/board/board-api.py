@@ -4593,7 +4593,7 @@ def _gemini_thai(html_text: str) -> str:
 
 
 LESSON_LEVELS = {"intro", "working", "deep"}
-LESSON_SOURCES = {"chat", "voice", "link"}
+LESSON_SOURCES = {"chat", "voice", "link", "mining"}
 
 
 

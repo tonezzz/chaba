@@ -1516,19 +1516,26 @@ jobs:
     for free local drafts). gemini_rest direct path kept as fallback (ENRICH_PROVIDER=gemini or automatic on a
     failed litellm reply for gemini-* models).'
 - id: devin-session-mining
-  name: Devin session mining — cross-session pattern report
+  name: Devin session mining — cross-session lessons + miss cards
   host: idc03
   dispatch: systemd
   emit_run: true
   on_calendar: 'Sun *-*-* 13:00:00'
   persistent: true
   timeout: 2h
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-mining.py --limit 30 --chars 3000 --batch 2 --model summary --timeout 300
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-mining.py --limit 30 --chars 3000 --batch 2 --model summary --timeout 300 --promote
   env_file: '%h/.config/secrets/litellm-chaba.env'
   note: 'added 2026-12-08 (DEV-2022, card session-mining-gateway-blocked-20261207):
     weekly cross-session mining over ada-ha-bank-devin-tony -> findings report
-    in ada-cms-pages/session-mining-<date> (proposals only, never auto-filed;
-    promote via lesson-add.py / board-api). Tuned for degraded-lane reality:
+    in ada-cms-pages/session-mining-<date>. --promote added 2026-12-09 (card
+    devin-session-mining): recurring findings (>=2 verified sessions or >=2
+    batches) file durable writes via board-api loopback — lesson-kind ->
+    /lesson upsert by topic slug (existing topics skipped, curated content
+    never auto-appended), process-miss/card-kind -> audit-miss-session-mining-*
+    backlog cards (deterministic id dedupes; done cards not reopened). Caps:
+    3 lessons + 2 cards per run. Host stays idc03 not tony_omen (card spec
+    suggested omen): litellm-chaba.env, MDDB, and the board-api loopback all
+    live here — omen has none of the three. Tuned for degraded-lane reality:
     batch=2 x chars=3000 (~7k prompts) on the summary lane (qwen3:8b@kkmac ->
     gemini-flash-lite@free -> cf-* $0 legs) — chat-local could not complete
     mining-sized prompts 2026-12-07/08 (OPS-2074); the script refuses to publish

@@ -1,9 +1,9 @@
 [Unit]
-Description=Devin session mining — cross-session pattern report (job:devin-session-mining, rendered from ssot.jobs.yml — do not edit)
+Description=Devin session mining — cross-session lessons + miss cards (job:devin-session-mining, rendered from ssot.jobs.yml — do not edit)
 
 [Service]
 Type=oneshot
 TimeoutStartSec=7200
-ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-mining.py --limit 30 --chars 3000 --batch 2 --model summary --timeout 300
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-mining.py --limit 30 --chars 3000 --batch 2 --model summary --timeout 300 --promote
 ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job devin-session-mining --host idc03 --unit %n
 EnvironmentFile=%h/.config/secrets/litellm-chaba.env
