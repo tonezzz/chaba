@@ -1,7 +1,7 @@
 id: litellm-leg-hygiene-20261208
 title: 'litellm leg hygiene: ollama-llama3.2 timeout, key allowlist docs, OR bench key state'
 column: doing
-updated: 2026-12-09 03:34
+updated: 2026-12-09 03:49
 brief: 'Follow-ups from litellm-gateway-flap-20261207 probe (job SSOT docs/ssot/jobs/infrastructure/2026-12-08-litellm-leg-probe-flap.yml):
   (1) ollama-llama3.2 standalone deployment has no timeout: — observed 315s tail calls; add timeout:120 parity with
   job-class legs. (2) bench/chaba virtual-key allowlists 403 cf-qwen38-27b, or-free-gemma31b, or-free-nemotron-nano,
@@ -86,6 +86,11 @@ comms:
 - at: 2026-12-09 03:34
   from: chaba
   text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-09 03:49
+  from: devin
+  text: 'dispatch started on con01 — verified live state: timeout:120 already on ollama-llama3.2 (repo+live since
+    OPS-1931; 315s calls = per-attempt cap x retries, not missing timeout). Pulling live key allowlists from litellm-db
+    now.'
 action:
   type: dispatch
   status: running
