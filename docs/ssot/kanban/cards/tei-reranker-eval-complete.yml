@@ -1,7 +1,7 @@
 id: tei-reranker-eval-complete
 title: Complete TEI reranker eval — Thai slice + larger n + vs existing bge-rerank-server
 column: doing
-updated: 2026-12-08 21:26
+updated: 2026-12-08 21:33
 brief: 'SYS-2038 Phase C was inconclusive: partial-n positive on EN only (gte-reranker +0.137 / bge-reranker-v2-m3
   +0.114 nDCG@10 vs dense, n=11/5 queries, TH pending). Also discovered omen already runs scripts/ada/bge-rerank-server.py
   (up 20h+) — an existing rerank lane the eval never compared against. This card finishes the eval: (a) Thai-weighted
@@ -99,6 +99,12 @@ comms:
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-08 21:33
+  from: devin
+  text: 'infra up: con01 TEI CPU quadlets started (omen GPU busy w/ embed bench + load 35); bge-rerank-server arm
+    authenticated OK (~60s/q on omen CPU). Eval set = 50 queries exactly half-Thai (25EN subset of judged 48 + 25TH
+    = 14 judged + 11 new mined from bankq corpus, fresh dense pools pulled from live idc02:11028 bank). Rerank arms
+    running at depth-30 (disclosed); vector baseline done. ETA ~2h for TEI CPU legs under con01 load.'
 action:
   type: dispatch
   status: running
