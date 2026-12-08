@@ -84,6 +84,35 @@ Override: `-e census_trend_host=<host>` or env `HW_CENSUS_TREND_HISTORY`;
 disable with `-e census_trend_feed=false`. No pruning yet — ~15 lines
 per run, ≈800KB/yr at weekly cadence.
 
+## Alerting — hw-census-watch.py
+
+`scripts/ada/hw-census-watch.py` turns the trend feed into kanban cards
+(`hw-auto-<host>-<dev>.yml`, `column: review`) + board_notify push,
+mirroring `disk-trend-watch.py`. It rides the `kanban-sync.timer` tick
+(idc03) and fetches the jsonl from `tony-dell` over ssh each run.
+
+What it adds over the playbook's instant grade:
+
+- **Decay deltas** — `reallocated`/`pending`/`media_errors` growing
+  vs the earliest sample in the 45d window → crit (active decay),
+  even when the instant grade is only warn.
+- **Wear slope** — NVMe `pct_used` +10pts over window (floor 70%) → warn.
+- **Sustained temp** — last 3 samples all ≥60C, or latest ≥75C → warn.
+  Instant 55–64C spikes stay report-only (probe temps are load-spiky).
+- Auto-close on recovery; drives absent from the latest run close only
+  when their host still reported (flap guard). `unknown` health
+  (QEMU/Apple/no-SMART) is never carded.
+
+```bash
+python3 scripts/ada/hw-census-watch.py --report      # table, no writes
+python3 scripts/ada/hw-census-watch.py --selftest    # fixture end-to-end
+python3 scripts/ada/hw-census-watch.py --history F   # local jsonl
+```
+
+Env: `HW_CENSUS_TREND_HOST`, `HW_CENSUS_TREND_PATH`,
+`HW_CENSUS_WINDOW_D` (45), `HW_CENSUS_TEMP_SUSTAIN_C` (60),
+`HW_CENSUS_TEMP_HOT_C` (75), `HW_CENSUS_NOTIFY_CHANNELS` (ha,yomi).
+
 ## Limits / gotchas
 
 - **Point-in-time artifacts + append-only trend** — per-run JSONs are

@@ -57,6 +57,10 @@ python3 scripts/board/runner-fleet-health.py || echo "runner-fleet-health failed
 # the served checkout so the detached worktree stays ff-clean.
 python3 scripts/ada/disk-trend-watch.py --reports-root "$SRC/reports" \
     || echo "disk-trend-watch failed (non-fatal)"
+# hw-census: drive-health trend cards from the census jsonl on tony-dell
+# (fetched over ssh); cards land in this worktree like disk-auto-*.
+python3 scripts/ada/hw-census-watch.py --reports-root "$SRC/reports" \
+    || echo "hw-census-watch failed (non-fatal)"
 # release-lifecycle gate check: bounce `release:`-tracked cards in
 # review/done that lack the required comms-tag evidence; stamps soak_until
 # on first sight in review (the beta soak timer).
