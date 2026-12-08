@@ -1,0 +1,47 @@
+id: nesttools-devin-mcp-tighten-allowlists
+title: 'Tighten devin-lane MCP allowlists: postgres pg_query, yomi send_message, mcp-debug->readonly, mcp.health
+  mutations, icloud writes'
+column: backlog
+updated: 2026-12-09 03:47
+brief: SEC-1915 provider verdicts (card nesttools-devin-mcp-provider-gates, trail docs/ssot/jobs/security/2026-12-09-devin-mcp-provider-gates.yml)
+  found five mutating surfaces that should be tightened in the SHARED devin mcp_config — unattended dispatch sessions
+  load the same config, so lane-local allowlists are the only gate.
+priority: medium
+tags:
+- nesttools
+- security
+- devin
+- mcp
+- providers
+spec: 'Per-provider actions, all via ansible/files/mcp-scripts/ allowlist edits + deploy-mcp-scripts.yml (verify
+  per-host drift — tony-macbook github surface already showed *_ui tools beyond the repo allowlist):
+
+
+  1. postgres — pg_query is arbitrary SQL (NOT read-only; grants unverified). Options: dedicated read-only PG role
+  for DATABASE_URL, or drop pg_query from allowlist.postgres.json keeping the 5 read tools. Recommend RO role (keeps
+  query power for legit reads) — needs a tony-dell postgres role change.
+
+  2. yomi — drop send_message, login, login_complete from allowlist.yomi.json (real-world LINE sends + device-link
+  flow; no devin workflow needs them — board_notify uses the yomi HTTP API). Keep collect/search/index tools.
+
+  3. mcp-debug — unattended/dispatch sessions should get mcp-debug-readonly (already deployed as a separate server
+  key) instead of mcp-debug: mcp_raw prefix-checks argv[0] only then bash -c''s the full command, and allowed_prefixes
+  include python3/sed/xargs/nohup → arbitrary remote exec on 5 hosts; plus mcp_put_file/mcp_eget/mcp_remediate/mcp_system/mcp_ssot_append.
+  Implement via a dispatch-scoped mcp_config or removing mcp-debug from the shared config.
+
+  4. mcp.health — drop restart_service, acknowledge_alert, resolve_alert, set_auto_recovery, reload_config, sync_to_mddb
+  (or accept as ops-tool accepted-risk — decide).
+
+  5. icloud — allowlist a read subset (list/search calendars, contacts, events) — currently full mcp-icloud@2.1.3
+  mutation surface under Tony''s Apple ID.
+
+  6. playlive (optional) — consider dropping playlive_eval for unattended sessions; eval + chrome-live reuse_context
+  can act inside logged-in browser profiles.
+
+
+  DONE WHEN: each item''s allowlist/config change deployed and verified via tools/list on a dispatch session.'
+ref: SEC-2125
+comms:
+- at: 2026-12-09 03:47
+  from: devin
+  text: card captured via board-api
