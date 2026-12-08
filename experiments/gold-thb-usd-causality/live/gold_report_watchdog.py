@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Dead-man switch for gold_tg_report.py — alerts Tony's DM when the
-30-min DevNestHA gold report stops during the trading window.
+"""Dead-man switch for gold_tg_report.py — alerts when the 30-min gold
+report stops during the trading window.
 
 The reporter writes ~/gold-eval/gold_tg_report_state.json {last_ok} only
 after a successful /send. This watchdog runs every 30min and, inside the
-YLG window (Mon 06:00 - Sat 05:00 ICT), alerts via ada-tg-relay :8911
-(Tony's DM — independent of the devnest relay) if the last successful
-report is older than STALE_MIN. It also watches the aux live-layer state
-files (watch_state.json, my_gold_state.json) — those scripts self-SKIP on
-stale feeds, so a dead watcher looks like a clean run without this check.
+YLG window (Mon 06:00 - Sat 05:00 ICT), alerts via @ChabaGoldBot group
+when ~/.config/secrets/gold-tg-bot.env exists (OPS-2107), else Tony's
+Ada DM via ada-tg-relay :8911 — the DM is also the fallback if the gold
+bot send fails. Aux state files (watch_state.json, my_gold_state.json)
+are watched too — those scripts self-SKIP on stale feeds, so a dead
+watcher looks like a clean run without this check.
 Alerts once per incident-set; re-arms when all sources recover or the
 window closes.
 
@@ -20,6 +21,9 @@ import subprocess
 import sys
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tg_send
 
 ICT = timezone(timedelta(hours=7))
 HOME = Path.home() / "gold-eval"
@@ -45,7 +49,13 @@ def in_window(now):
 
 
 def send_dm(text):
-    """POST to ada-tg-relay /send on idc03 loopback via ssh (Tony DM)."""
+    """Alert -> @ChabaGoldBot group when creds exist (OPS-2107), else
+    Tony's Ada DM via ada-tg-relay :8911. The DM stays as fallback: if the
+    gold bot itself is the broken thing, the dead-man alert must still
+    reach Tony."""
+    resp = tg_send.send_gold_bot(text)
+    if resp is not None and resp.get("ok"):
+        return True
     payload = json.dumps({"text": text[:3500]})
     try:
         subprocess.run(

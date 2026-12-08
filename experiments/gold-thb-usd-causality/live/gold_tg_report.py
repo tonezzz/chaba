@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""Gold trade topic reporter — DevNestHA intraday market + suggestion card.
+"""Gold trade reporter — intraday market + suggestion card.
 
-Cron every 30min inside the YLG trading window (Mon 06:00-Sat 05:00 ICT).
-Live prices via watch.yahoo_last (GC=F, THB=X); daily context via
-paper_trade.load(); bias = eval_steps ladder_trend rules (the variant that
-won the step-ladder backtest, KNB-2091). Posts a compact plain-text card
-to the DevNestHA 'Gold trade' forum topic (thread 287) through the
-devnest-tg-relay loopback /send on idc03 (ssh, port 8919).
+Runs every 30min; live prices via watch.yahoo_last (GC=F, THB=X); daily
+context via paper_trade.load(); bias = eval_steps ladder_trend rules with
+live-overlaid hysteresis THB state (the variant that won the step-ladder
+backtest, KNB-2091/OPS-2055).
+
+Transport (OPS-2107): posts to the dedicated @ChabaGoldBot 'ChabaGold'
+group via direct Bot API when ~/.config/secrets/gold-tg-bot.env exists;
+until then falls back to the DevNestHA 'Gold trade' forum topic (thread
+287) through devnest-tg-relay /send on idc03 (ssh, port 8919). Edit-in-
+place: an unchanged change-signature edits the previous card instead of
+posting a new one, so the surface accumulates one card per meaningful
+change, not one per tick.
 
 Position + asks come from ~/gold-eval/gold_position.json (shared with
 watch.py / my_gold.py — edit there when orders change in the YLG app).
@@ -14,13 +20,13 @@ watch.py / my_gold.py — edit there when orders change in the YLG app).
 Run:  .venv/bin/python live/gold_tg_report.py   (from the lab dir)
 """
 import json
-import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paper_trade as pt  # load(), BG_OZ, SPIKE, MED_N, REGIME_*
+import tg_send             # gold-bot direct API / relay fallback
 import watch as w         # yahoo_last(), zone()
 
 ICT = timezone(timedelta(hours=7))
@@ -37,8 +43,9 @@ SELL_OFFSETS = (0.004, 0.008, 0.012)    # eval_steps SELL_OFFSETS
 STALE_H = 3
 LAB_STALE_D = 4                   # daily rows older than this -> warn
 STATE = Path.home() / "gold-eval" / "gold_tg_report_state.json"
-THREAD_ID = 287
+THREAD_ID = 287                   # DevNestHA fallback topic
 PROJECT_ID = "gold-trade"
+RELAY_PORT = 8919
 
 
 def bias(row, thb_st) -> str:
@@ -58,48 +65,42 @@ def bias(row, thb_st) -> str:
     return "HOLD"
 
 
-def send_tg(text):
-    """POST to devnest-tg-relay /send on idc03 loopback via ssh.
-
-    Explicit message_thread_id wins over project routing in route_send —
-    delivery does not depend on the topic registry staying intact."""
-    payload = json.dumps({
-        "text": text[:3500],
-        "message_thread_id": THREAD_ID,
-        "project_id": PROJECT_ID,
-    })
-    try:
-        r = subprocess.run(
-            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
-             "idc03", "curl -s -m 8 -X POST http://127.0.0.1:8919/send "
-             "-H 'Content-Type: application/json' --data-binary @-"],
-            input=payload, text=True, timeout=20, capture_output=True)
-        # relay answers {"ok": true|false, ...} — ssh/curl succeeding is
-        # not delivery; the watchdog's last_ok depends on this check
-        try:
-            return bool(json.loads(r.stdout or "{}").get("ok"))
-        except Exception:
-            return '"ok": true' in (r.stdout or "")
-    except Exception as e:
-        print(f"tg send failed: {e}", file=sys.stderr)
-        return False
-
-
-def gate_lines(row, thb_st) -> str:
-    """Show which bias gates pass/fail on the last completed daily row —
-    makes HOLD/ACCUMULATE/DISTRIBUTE explainable at a glance."""
+def _gates(row, thb_st):
+    """ACC/DIS gate pass-fail on the last completed daily row — shared by
+    the display lines and the change signature."""
     thb = row["thb"]
     hi, lo = pt.REGIME_HI, pt.REGIME_LO
     sma = row.get("sma200")
-    acc = [("r5<=0", row["r5_xau"] <= 0), ("thb_st=below", thb_st == "below"),
-           (f"thb<={hi}", thb <= hi),
+    acc = [("r5<=0", bool(row["r5_xau"] <= 0)),
+           ("thb_st=below", thb_st == "below"),
+           (f"thb<={hi}", bool(thb <= hi)),
            ("xau>sma200", bool(sma == sma and row["xau"] > sma))]
-    dis = [("r5>+3%", row["r5_xau"] > pt.SPIKE), ("thb_st=above", thb_st == "above"),
-           (f"{lo}<=thb<={hi}", lo <= thb <= hi)]
+    dis = [("r5>+3%", bool(row["r5_xau"] > pt.SPIKE)),
+           ("thb_st=above", thb_st == "above"),
+           (f"{lo}<=thb<={hi}", bool(lo <= thb <= hi))]
+    return acc, dis
+
+
+def gate_lines(row, thb_st) -> str:
+    """Show which bias gates pass/fail — makes HOLD/ACCUMULATE/
+    DISTRIBUTE explainable at a glance."""
+    acc, dis = _gates(row, thb_st)
 
     def fmt(conds):
         return " ".join(f"{n}[{'ok' if ok else '--'}]" for n, ok in conds)
     return f"ACC: {fmt(acc)}\nDIS: {fmt(dis)}"
+
+
+def send_tg(text, edit_message_id=None):
+    """Gold-bot direct API when creds exist, else devnest relay :8919.
+    Returns the normalized {ok, message_id} dict, or None on transport
+    failure."""
+    resp = tg_send.send_gold_bot(text, edit_message_id=edit_message_id)
+    if resp is not None:
+        return resp
+    return tg_send.send_relay(
+        RELAY_PORT, text, thread_id=THREAD_ID, project_id=PROJECT_ID,
+        edit_message_id=edit_message_id)
 
 
 def fmt(x, nd=2):
@@ -142,6 +143,25 @@ def main():
         if len(comp) >= 6 else float("nan")
     floor_pct = (thb_bg / FLOOR_THB_BG - 1) * 100
     recent_pnl = RECENT_BG * (usd_bg - RECENT_COST)
+    zone_ = w.zone(usd_bg)
+    lab_stale = lab_age > LAB_STALE_D
+
+    # change signature: bias + hysteresis state + gate pattern + zone +
+    # floor side + stale flag. Price drift alone does NOT post — it edits
+    # the live card.
+    acc_g, dis_g = _gates(row, thb_st)
+    sig = json.dumps([b, thb_st, [ok for _, ok in acc_g],
+                      [ok for _, ok in dis_g], zone_,
+                      "above" if thb_bg >= FLOOR_THB_BG else "below",
+                      lab_stale])
+    prev = {}
+    if STATE.exists():
+        try:
+            prev = json.loads(STATE.read_text())
+        except Exception:
+            prev = {}
+    edit_id = prev.get("message_id") if prev.get("signature") == sig \
+        else None
 
     lines = [
         f"[gold] {now:%Y-%m-%d %H:%M} ICT",
@@ -155,11 +175,11 @@ def main():
         f"@${RECENT_COST:,.0f} -> {recent_pnl:+,.0f} USD "
         f"({(usd_bg/RECENT_COST-1)*100:+.1f}%)",
     ]
-    if lab_age > LAB_STALE_D:
+    if lab_stale:
         lines.append(f"WARN lab daily stale (last {lab_last}) — "
                      f"bias may be wrong")
     ask_txt = " + ".join(f"{q:.0f}BG@${p:,.0f}" for p, q in ASKS)
-    lines.append(f"Asks: {ask_txt} | zone {w.zone(usd_bg)} "
+    lines.append(f"Asks: {ask_txt} | zone {zone_} "
                  f"(<{min(p for p,_ in ASKS):.0f}/mid/{max(p for p,_ in ASKS):.0f})")
 
     if b == "ACCUMULATE":
@@ -177,13 +197,22 @@ def main():
         lines.append("SUGGEST HOLD — no ladder armed.")
 
     msg = "\n".join(lines)
-    ok = send_tg(msg)
+    resp = send_tg(msg, edit_message_id=edit_id)
+    mode = "edit" if edit_id is not None else "post"
+    if resp is not None and not resp.get("ok") and edit_id is not None:
+        # stale message_id (deleted card etc.) — fall back to a new post
+        resp = send_tg(msg)
+        mode = "post(fallback)"
+    ok = bool(resp and resp.get("ok"))
+    mid = (resp or {}).get("message_id") or edit_id
+    via = "goldbot" if tg_send.gold_bot_creds() else "relay8919"
     print(f"{now:%Y-%m-%d %H:%M} ICT bias={b} usd_bg={usd_bg:.0f} "
-          f"thb_bg={thb_bg:,.0f} sent={ok}")
+          f"thb_bg={thb_bg:,.0f} via={via} mode={mode} mid={mid} ok={ok}")
     if ok:
         STATE.write_text(json.dumps(
             {"last_ok": now.isoformat(), "bias": b,
-             "usd_bg": round(usd_bg, 2)}))
+             "usd_bg": round(usd_bg, 2), "message_id": mid,
+             "signature": sig}))
     else:
         print(msg, file=sys.stderr)
 

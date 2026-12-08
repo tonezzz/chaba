@@ -2,8 +2,9 @@
 """Intraday gold/THB watcher — TG alerts on signal-state transitions.
 
 Cron every 30min. Fetches live GC=F + THB=X (Yahoo), overlays on lab daily
-series, posts to ada-tg-relay /send on idc03 (via ssh loopback) ONLY when a
-tracked state flips — no heartbeat spam.
+series, posts via @ChabaGoldBot group when gold-tg-bot.env creds exist
+(OPS-2107), else Tony's Ada DM via ada-tg-relay :8911 (ssh idc03 loopback)
+— ONLY when a tracked state flips, no heartbeat spam.
 
 Tracked states:
   sell_window : r5_xau > +3% AND thb > med20 AND thb <= 34.85  (sell gate)
@@ -24,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paper_trade as pt  # load(), BG_OZ, SPIKE, MED_N, REGIME_*
+import tg_send             # gold-bot direct API / relay fallback
 
 ICT = timezone(timedelta(hours=7))
 STATE = Path.home() / "gold-eval/watch_state.json"
@@ -79,7 +81,12 @@ def yahoo_last(symbol, interval="5m", rng="1d"):
 
 
 def send_tg(text):
-    """POST to ada-tg-relay /send on idc03 loopback via ssh."""
+    """Gold alerts -> @ChabaGoldBot group when creds exist (OPS-2107),
+    else Tony's Ada DM via ada-tg-relay :8911. A gold-bot failure falls
+    back to the DM so a bot outage never silences a zone-cross."""
+    resp = tg_send.send_gold_bot(text)
+    if resp is not None and resp.get("ok"):
+        return True
     payload = json.dumps({"text": text[:3500]})
     try:
         subprocess.run(
