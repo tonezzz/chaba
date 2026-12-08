@@ -46,3 +46,10 @@ comms:
     SystemExit bug had to be patched twice by hand. Fix: canonical-source decision + version stamp/assert at cell-1
     or runner start. (2) DRAIN NOTIFICATION — queue drains silently; wire a drain-digest (per-pack DONE/FAIL + artifact
     paths) to Telegram via publication layer + '
+- at: 2026-12-08 19:33
+  from: devin
+  text: '2026-12-08 addendum — 4th gap found while arming auto-queue: colab-t4-connect.service exits 0 on SUCCESS
+    and never refires (Restart=on-failure only). If the T4 dies mid-queue, the lane waits for next boot/login —
+    observed live: old runtime auto-disconnected on inactivity, service was inactive until manually restarted. Fix
+    options: systemd timer re-arm (e.g. colab-t4-connect.timer every 30-60m checking runtime-sessions freshness),
+    or Restart=always + idle-exit detection in the script. Service man'
