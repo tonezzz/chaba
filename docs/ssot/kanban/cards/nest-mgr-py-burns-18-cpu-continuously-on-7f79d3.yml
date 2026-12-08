@@ -1,0 +1,21 @@
+id: nest-mgr-py-burns-18-cpu-continuously-on-7f79d3
+title: nest-mgr.py burns ~18% CPU continuously on idc03 — 60s tick loop doing heavy per-tick work
+column: backlog
+updated: 2026-12-08 16:13
+priority: medium
+tags:
+- nest-mgr
+- cpu
+- idc03
+- efficiency
+spec: 'Found 2026-12-07 during idc03 dig: nest-mgr.service (~/.local/share/nest/nest-mgr.py --loop, observer-governor
+  + CMS publisher) holds ~17.9% CPU continuously = ~4.3 CPU-hours/day on a 4-core box already at load ~10-12. Cumulative
+  CPUUsageNSec ~183k sec over ~12 days confirms it is constant, not bursty. TICK_S=60, PUBLISH_S=900 — per-tick
+  work (node probing/state scan?) is too expensive for the cadence. PROFILE FIRST: py-spy or cProfile one tick,
+  find the hot path (likely /proc scan, docker/podman inspect per node, or CMS render), then either cheapen the
+  tick, raise TICK_S, or move work to publish cadence. idc03 is the CPU-tightest host — this is free headroom.'
+ref: OPS-2094
+comms:
+- at: 2026-12-08 16:13
+  from: tony
+  text: card captured via board-api
