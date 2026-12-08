@@ -2,8 +2,9 @@
 # weaviate converge — OPS-1892 (codify the hand-written unit as a quadlet).
 #
 # Steady state (what converge-check --check --diff verifies):
-#   ansible/files/idc02/containers/weaviate.container ==
+#   stacks/idc02/weaviate/weaviate.container ==
 #   ~/.config/containers/systemd/weaviate.container  (copy-only, idempotent)
+#   (OPS-2071: canonical moved from ansible/files/idc02/containers/ to stacks/)
 #
 # One-time migration lane (weaviate_apply=true): the live weaviate.service
 # was a HAND-WRITTEN user unit running `podman run` directly — no quadlet
@@ -29,7 +30,7 @@
   become: false
   vars:
     weaviate_apply: false
-    weaviate_files: '{{ playbook_dir }}/../files/idc02/containers'
+    weaviate_files: '{{ playbook_dir }}/../stacks/idc02/weaviate'
     weaviate_quadlet_live: /home/tony/.config/containers/systemd/weaviate.container
     weaviate_legacy_unit: /home/tony/.config/systemd/user/weaviate.service
     weaviate_legacy_backup_dir: /home/tony/.config/containers/weaviate/legacy-unit-backup

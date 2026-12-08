@@ -43,7 +43,9 @@
   vars:
     tony_omen_user_services_apply: false
     omen_user_units_src: "{{ playbook_dir }}/../files/tony-omen/user-units"
-    omen_user_containers_src: "{{ playbook_dir }}/../files/tony-omen/containers"
+    # OPS-2071: quadlet canonicals live in stacks/tony-omen/<svc>/ —
+    # derive each container's dir from its filename.
+    omen_user_containers_src: "{{ playbook_dir }}/../stacks/tony-omen"
     omen_user_unit_dest: /home/tony/.config/systemd/user
     omen_user_container_dest: /home/tony/.config/containers/systemd
     omen_user_dropin_dest: /home/tony/.config/systemd/user/ollama.service.d
@@ -147,7 +149,7 @@
 
     - name: Install podman quadlets
       ansible.builtin.copy:
-        src: "{{ omen_user_containers_src }}/{{ item }}"
+        src: "{{ omen_user_containers_src }}/{{ item | regex_replace('\\.container$', '') }}/{{ item }}"
         dest: "{{ omen_user_container_dest }}/{{ item }}"
         owner: tony
         group: tony

@@ -9,12 +9,14 @@ Classes:
 Canonical resolution order per (host, service):
   stacks/<host>/<svc>/<svc>.container
   stacks/services/<svc>/<svc>.container
-  ansible/files/<host>/**/<svc>.container
+  ansible/files/<host>/**/<svc>.container   # retired OPS-2071 — kept as
+                                          # fallback + resurrection tripwire
 
-Mirror check (OPS-2071): ansible/files/<host>/**/<svc>.container is the
-container-quadlet-converge deploy source — when a stacks/ canonical also
-exists the two repo copies must agree, or a converge run silently
-regresses live to the stale side. Reported as MIRROR-DIVERGED.
+Mirror check (OPS-2071): ansible/files/<host>/**/<svc>.container was the
+container-quadlet-converge deploy source until the single-canonical
+switch — the dirs are now deleted and the converge playbook fileglobs
+stacks/ directly. Any ansible/files quadlet that reappears is reported
+as MIRROR-DIVERGED, i.e. a resurrection of the dual-canonical bug.
 
 UNKNOWN+DRIFT+MIRROR sets are compared against
 ~/var/chaba/quadlet-catalog-audit.json; a board-api /inbox note fires only
