@@ -1,0 +1,28 @@
+id: mddb-add-ready-endpoint-503-until-vector-a6da78
+title: 'mddb: add /ready endpoint — 503 until vector-index load + follower snapshot apply finish'
+column: backlog
+updated: 2026-12-08 20:41
+brief: con01 follower served warming-invisible health for ~45-60min during vector rebuild (MEM-1920 eval). /health
+  stays 200 healthy while vectorIndex.progress runs; no readiness probe exists.
+priority: low
+tags:
+- mddb
+- upstream
+- observability
+spec: 'Upstream-worthy small patch in mddb-fork (tradik/mddb upstream candidate). Add GET /ready and /v1/ready beside
+  /health in services/mddbd/routes.go: 503 {status:warming_up, phase, vectorIndex:{ready:false,progress}} until
+  s.Ready AND vector load done (s.vectorLoad.Load()==nil || progress()==nil); for followers (s.ReplicationClient)
+  also 503 while needSnapshot/snapshot apply in progress — expose a snapshotInProgress flag on ReplicationClient
+  if none exists. Keep /health pure liveness; do NOT fold readiness into its status. Reuse startupClock.healthHandler
+  shape for the warming body. Tests: extend db_probe_test/handlers_test pattern — ready flips 503->200 after loadVectorIndex
+  finishes; follower case can stub needSnapshot. Eval trail: chaba docs/ssot/jobs/mddb/2026-12-08-follower-warmup-health-eval.yml.
+  NOTE: con01 allowlist flat,quantized has zero Persistable coverage — even with /ready the rebuild recurs every
+  boot; durable fix is checkpoint coverage (see MEM-2025 gap card) or adding a Persistable algo.'
+action:
+  type: dispatch
+  repo: mddb-fork
+ref: MEM-2108
+comms:
+- at: 2026-12-08 20:41
+  from: devin
+  text: card captured via board-api
