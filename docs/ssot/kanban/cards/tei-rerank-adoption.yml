@@ -1,7 +1,7 @@
 id: tei-rerank-adoption
 title: Adopt bge-reranker-v2-m3 rerank stage — serving/host/depth decision + LiteLLM-or-direct integration
 column: doing
-updated: 2026-12-09 09:26
+updated: 2026-12-09 10:07
 brief: 'Follow-up to tei-reranker-eval-complete (done 2026-12-08). Eval verdict: ADOPT-WORTHY — bge-reranker-v2-m3
   nDCG@10 0.752 vs vector 0.539 (+0.213, CI[+0.125,+0.301]) on 50q half-Thai; consistent EN +0.249 / TH +0.175.
   tei-gte rejected (+0.114, TH only +0.056). tei-bge ≈ bge-server = TEI serving parity. OPEN DECISIONS for this
@@ -68,6 +68,13 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.25931467140569825 choice=replan backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-12-09 10:07
+  from: devin
+  text: 'DONE — latency bench complete, no prod wiring. HEADLINE: CPU rerank is 10-120s/query at useful depths even
+    on quietest host (con01 TEI-CPU d30 p50 59.8s p95 113s) = async-only; omen GPU fp16 probe = 96ms/pair ~3s at
+    d30, fits +1.15G VRAM beside llama pins; TEI turing/cuda image CANNOT serve this XLM-R arch (candle backend
+    init fail) so GPU leg = bge-rerank-server.py fp16 not TEI cuda; omen TEI-CPU never started (host in swap-death);
+    depth knee = 20 (nDCG 0.718 vs 0.752 @d30, keeps 84% lift, d30 '
 action:
   type: dispatch
   status: running
