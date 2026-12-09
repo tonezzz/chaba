@@ -1540,7 +1540,22 @@ tools:
     ada-voice: calendar_write
     ada-dev: calendar_write
   source: ada-voice:backend/realtime_provider.py
-  notes: CALENDAR_WRITE_TOOLS
+  notes: >-
+    CALENDAR_WRITE_TOOLS. SEC-1913 verdict 2026-12-09
+    (nesttools-door-google-gdrive) — lane-only → accepted-risk-with-reason.
+    Writes go direct to the Google Calendar API via
+    backend/google_calendar.py; per-identity OAuth refresh tokens live on
+    the ada backends with narrow scopes (calendar.readonly +
+    calendar.events + tasks — NO drive scope; drive uses the separate
+    rclone token on idc03). In-lane gates verified: confirmed=true +
+    server-minted cfm-* token (120s TTL, voice-affirm strip),
+    ADA_READ_ONLY kill switch, secondary-speaker block
+    (secondary:false), per-lane write: routing (kk lane writes land on
+    HER account via the google-kk provider). Low-sensitivity,
+    mostly-reversible writes on Tony's own calendar; a service door
+    cannot enforce the confirmed/owner tier until the signed actor
+    envelope lands (nesttools-lane-identity-contract) — revisit a
+    google-api door then, not before.
 - name: cal.tasks
   kind: tool
   sig: action,task_list,title,due,notes,task_id,confirmed,confirm_token
@@ -1555,7 +1570,14 @@ tools:
     ada-voice: tasks
     ada-dev: tasks
   source: ada-voice:backend/realtime_provider.py
-  notes: CALENDAR_WRITE_TOOLS; action=list read carve-out
+  notes: >-
+    CALENDAR_WRITE_TOOLS; action=list read carve-out. SEC-1913 verdict
+    2026-12-09 (nesttools-door-google-gdrive) — lane-only →
+    accepted-risk-with-reason. Same gate family and write path as
+    cal.write (google_calendar.py → Google Tasks API direct, per-identity
+    OAuth on ada backends, tasks scope only); add/done/move on Tony's own
+    task list is the lowest-sensitivity row in the group — done/move are
+    reversible, add creates a single task.
 - name: cms.read
   kind: tool
   sig: action,key,query,lang,limit
@@ -1689,7 +1711,23 @@ tools:
     ada-voice: docs
     ada-dev: docs
   source: ada-voice:backend/realtime_provider.py
-  notes: DOC_CONFIRMED per-action; whole tool owner-tier scoped (DOC_TOOLS)
+  notes: >-
+    DOC_CONFIRMED per-action; whole tool owner-tier scoped (DOC_TOOLS).
+    SEC-1913 verdict 2026-12-09 (nesttools-door-google-gdrive) —
+    door-enforced (audit corrected: the 2026-12-06 audit scored this
+    lane-only on a 'writes go straight to Google APIs' premise that does
+    not hold for the archive leg). action=archive terminates at the
+    doc-archive service (idc03 tailnet :11025, X-API-Key) — POST
+    /v1/archive does slug validation, ≤50-file + size caps, sha256/dhash
+    dedup, uploads to gdrive:ada-nest/ada-documents/<YYYY>/<slug>/ and
+    writes the MDDB documents metadata doc server-side; the documents
+    bank itself is writable:false so doc-archive is the ONLY write path.
+    action=search|get read the bank + stream pages via doc-archive;
+    action=print is a read + local print/display leg. Verified live
+    2026-12-09: /health 200 drive=reachable, unauthenticated POST
+    /v1/archive → 401. Residual (same as every door row): the shared
+    API key cannot verify lane tier — DOC_CONFIRMED/owner-tier stays
+    in-lane until the signed actor envelope lands.
 - name: docs.drive
   kind: tool
   sig: action,query,mime,limit,file_id,content,screen,target,confirmed,confirm_token
@@ -1705,7 +1743,25 @@ tools:
     ada-voice: drive
     ada-dev: drive
   source: ada-voice:backend/realtime_provider.py
-  notes: DRIVE_CONFIRMED per-action; owner-tier (DRIVE_TOOLS)
+  notes: >-
+    DRIVE_CONFIRMED per-action; owner-tier (DRIVE_TOOLS). SEC-1913
+    verdict 2026-12-09 (nesttools-door-google-gdrive) — door-enforced
+    (audit corrected). All four actions terminate at the doc-archive
+    service on idc03 tailnet :11025 behind X-API-Key — search → GET
+    /v1/drive/search, show/get → GET /v1/drive/file/{id}, update → PUT
+    /v1/drive/file/{id} (in-place content replace; google-native types
+    refused, 25MB cap). The Drive OAuth (rclone [gdrive] refresh token,
+    dedicated GCP client gen-lang-client-0694401188) lives ONLY on
+    idc03 — ada backends hold DOC_ARCHIVE_API_KEY, not Google tokens.
+    Verified live 2026-12-09: /health 200 drive=reachable; unauthenticated
+    file/update calls → 401; the 2026-10-10 session-audit 'drive get
+    failed' error string matches doc_archive.py's FastAPI detail format.
+    Residuals: shared API key — the door cannot verify lane tier
+    (DRIVE_CONFIRMED/owner-tier stays in-lane, identity-contract gap
+    shared with board-api); PUT /v1/drive/file can update ANY file the
+    whole-drive token sees — deliberately broad ('whole-Drive access
+    beyond the archive tree'), narrowing to an allowlist is optional
+    hardening, not a gap.
 - name: media.camera_snapshot
   kind: tool
   sig: view,source,channel,camera,query,lat,lon,heading,mode,screen,target,confirmed

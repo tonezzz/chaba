@@ -427,3 +427,60 @@ source (`mcp-servers/*`, `ansible/files/mcp-scripts/`,
   reconciliation (folded into SEC-2125).
 
 Trail doc: `docs/ssot/jobs/security/2026-12-09-devin-mcp-provider-gates.yml`.
+
+## Post-audit addendum — Google Calendar/Tasks + Drive/Docs verdicts
+(2026-12-09, card `nesttools-door-google-gdrive` / SEC-1913)
+
+The four Google rows were re-traced to their real write paths. The
+audit's shared premise — "Google OAuth refresh tokens live on the ada
+backend hosts; writes go straight to Google APIs" — holds for
+**calendar/tasks only**. The drive/docs rows terminate at a service
+door the audit did not credit:
+
+- **`docs.drive` — corrected to door-enforced.** All four actions call
+  the `doc-archive` service (idc03 tailnet `:11025`, `X-API-Key`):
+  search → `GET /v1/drive/search`, show/get → `GET /v1/drive/file/{id}`,
+  update → `PUT /v1/drive/file/{id}` (in-place content replace;
+  google-native types refused, 25 MB cap). The Drive OAuth — rclone
+  `[gdrive]` refresh token under dedicated GCP client
+  `gen-lang-client-0694401188` — lives ONLY on idc03; ada backends hold
+  `DOC_ARCHIVE_API_KEY`, not Google tokens. Verified live 2026-12-09:
+  `/health` → `{"ok":true,"drive":"reachable"}`, unauthenticated
+  file/update calls → 401, and the 2026-10-10 session-audit `drive get
+  failed` error string is doc_archive.py's FastAPI `detail` format —
+  proof the voice tool calls this service. (`stacks/idc01/doc-archive/`
+  README §"Drive browse/edit": "Ada's `drive_*` tools call these".)
+- **`docs.archive` — corrected to door-enforced.** `action=archive` →
+  `POST /v1/archive` (slug regex, ≤50 files, sha256/dhash dedup,
+  `gdrive:ada-nest/ada-documents/<YYYY>/<slug>/` + MDDB `documents`
+  metadata written server-side); the `documents` bank is
+  `writable: false`, so doc-archive is the ONLY write path.
+  search/get/print are reads (bank + page streams) plus a local
+  print/display leg.
+- **`cal.write` / `cal.tasks` — lane-only → accepted-risk-with-reason.**
+  These genuinely bypass every door: `backend/google_calendar.py`
+  calls the Calendar/Tasks APIs direct with per-identity OAuth refresh
+  tokens on the ada backends. Compensating controls verified in SSOT +
+  code references: `CALENDAR_WRITE_TOOLS` → `confirmed=true` +
+  server-minted `cfm-*` token (120s TTL, `_CONFIRM_RE` voice-affirm
+  strip), `ADA_READ_ONLY` kill switch, secondary-speaker block
+  (`secondary: false`), per-lane `write:` routing (the kk lane writes
+  to HER OWN Google account via the `google-kk` provider). Scopes are
+  narrow (`calendar.readonly` + `calendar.events` + `tasks` — no drive)
+  and the data is low-sensitivity, mostly-reversible personal
+  scheduling. A google-api door would add credential centralization
+  but NO tier enforcement until the signed actor envelope exists
+  (`nesttools-lane-identity-contract`) — same reasoning as the
+  2026-12-08 HA-actuation verdict. Revisit then; flip to door-required
+  if the token's scopes widen or calendar sensitivity grows.
+
+Residual shared with every door row: doc-archive's `X-API-Key` is a
+shared bearer — the door authenticates the caller holds the key and
+validates shape server-side, but cannot verify lane tier
+(`DRIVE_CONFIRMED`/`DOC_CONFIRMED`/owner-tier stay in-lane). That is
+the identity-contract gap, not a new finding. One optional hardening
+noted: `PUT /v1/drive/file/{id}` can update ANY file the whole-drive
+token sees — deliberately broad per the service README; an allowlist
+narrowing is possible but not required.
+
+Trail doc: `docs/ssot/jobs/security/2026-12-09-nesttools-google-gdrive-verdicts.yml`.
