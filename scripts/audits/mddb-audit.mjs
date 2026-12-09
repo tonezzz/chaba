@@ -186,25 +186,32 @@ async function checkMddbStats() {
 }
 
 async function probeSearch(base, collection, query) {
-  const { body, durationMs } = await postJson(`${base}/v1/search`, {
+  // /v1/search ignores 'query' (filter/list only) — the embed path this
+  // probe exists to cover is /v1/vector-search
+  // (card mddb-search-query-param-ignored).
+  const { body, durationMs } = await postJson(`${base}/v1/vector-search`, {
     collection,
     query,
-    limit: 3,
+    topK: 3,
   }).catch((e) => {
-    issue(`MDDB /v1/search ${collection}@${base} unreachable: ${e.message}`);
+    issue(`MDDB /v1/vector-search ${collection}@${base} unreachable: ${e.message}`);
     return { body: null, durationMs: 0 };
   });
   if (!body) return;
 
+  const results = Array.isArray(body) ? body : (body.results || []);
   if (durationMs > MAX_RESPONSE_MS) {
-    warn(`MDDB /v1/search ${collection}@${base} slow: ${durationMs}ms`);
+    warn(`MDDB /v1/vector-search ${collection}@${base} slow: ${durationMs}ms`);
   }
-  if (!Array.isArray(body) || body.length === 0) {
-    issue(`MDDB /v1/search ${collection}@${base} returned no results for "${query}"`);
+  if (!results.length) {
+    issue(`MDDB /v1/vector-search ${collection}@${base} returned no results for "${query}"`);
   } else {
-    const keys = body.map((d) => d.key).join(", ");
+    const keys = results
+      .map((r) => (r.document || r).key)
+      .filter(Boolean)
+      .join(", ");
     note(
-      `MDDB /v1/search ${collection}@${base} OK: "${query}" returned ${body.length} result(s) (${durationMs}ms): ${keys.slice(0, 80)}`
+      `MDDB /v1/vector-search ${collection}@${base} OK: "${query}" returned ${results.length} result(s) (${durationMs}ms): ${keys.slice(0, 80)}`
     );
   }
 }

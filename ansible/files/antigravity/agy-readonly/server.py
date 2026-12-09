@@ -155,27 +155,33 @@ def tool_board_get(args):
 # ---------------------------------------------------------------- mddb
 
 def tool_mddb_search(args):
+    # MDDB has no keyword endpoint — /v1/search ignores 'query'
+    # (filter/list only). Semantic match is /v1/vector-search
+    # (card mddb-search-query-param-ignored).
     coll = args.get("collection", "")
     query = args.get("query", "")
     limit = int(args.get("limit", 8))
     if not coll or not query:
         return _text("collection and query required", True)
     try:
-        raw = _http_json(f"{MDDB_URL}/search",
-                         {"collection": coll, "query": query, "limit": limit})
+        raw = _http_json(f"{MDDB_URL}/vector-search",
+                         {"collection": coll, "query": query,
+                          "topK": limit, "includeContent": True})
     except urllib.error.HTTPError as e:
         return _text(f"HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:2000]}", True)
     except Exception as e:
         return _text(f"mddb unreachable: {e}", True)
     try:
-        docs = json.loads(raw)
-        docs = docs if isinstance(docs, list) else docs.get("results") or docs.get("documents") or []
+        resp = json.loads(raw)
+        results = resp.get("results") or []
         out = []
-        for d in docs[:limit]:
+        for it in results[:limit]:
+            d = it.get("document") or it
             meta = d.get("meta") or d.get("metadata") or {}
             title = d.get("title") or meta.get("title") or d.get("key") or ""
+            score = it.get("score") or ""
             content = (d.get("contentMd") or d.get("content") or "")[:800]
-            out.append(f"### {title}\n{content}")
+            out.append(f"### {title} (score={score})\n{content}")
         return _text("\n\n".join(out) if out else "no hits")
     except Exception:
         return _text(raw[:MAX_BODY])
@@ -199,10 +205,12 @@ def tool_mddb_vector_search(args):
         resp = json.loads(raw)
         results = resp.get("results") or []
         out = []
-        for d in results[:top_k]:
-            content = (d.get("content") or d.get("contentMd") or "")[:800]
-            score = d.get("score") or d.get("similarity") or ""
-            out.append(f"### score={score}\n{content}")
+        for it in results[:top_k]:
+            d = it.get("document") or it
+            content = (d.get("contentMd") or d.get("content") or "")[:800]
+            score = it.get("score") or d.get("score") or ""
+            title = d.get("key") or ""
+            out.append(f"### {title} score={score}\n{content}")
         return _text("\n\n".join(out) if out else "no hits")
     except Exception:
         return _text(raw[:MAX_BODY])
@@ -239,8 +247,9 @@ SURFACES = {
     ],
     "mddb": [
         {"name": "mddb_search",
-         "description": "Keyword search an MDDB collection (e.g. chaba-lessons, "
-                        "kb-system, ada-cms-pages). Returns doc titles + excerpts.",
+         "description": "Semantic search an MDDB collection (e.g. chaba-lessons, "
+                        "kb-system, ada-cms-pages) — MDDB has no keyword endpoint; "
+                        "/v1/search is filter/list only. Returns doc titles + excerpts.",
          "inputSchema": {"type": "object", "properties": {
              "collection": {"type": "string"},
              "query": {"type": "string"},

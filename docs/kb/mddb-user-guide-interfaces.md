@@ -77,6 +77,10 @@ mcp_call_tool("mddb", "list_collections", {})
 - `/v1/vector-stats`: Search subsystem statistics
 - `/v1/vector-search`: Semantic search
 - `/v1/vector-reindex`: Reindex collections
+- `/v1/search`: Filter/list only — **ignores `query`** (no keyword or
+  relevance matching; use `filterMeta`/`filter` to narrow, or
+  `/v1/vector-search` for query relevance). Single-doc fetch is
+  `POST /v1/get {collection,key,lang}`.
 
 **Usage Examples**:
 

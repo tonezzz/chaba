@@ -7,7 +7,7 @@ Date: 2026-09-27 · bench: `ada-voice/tests/bench_recall.py`
 | Path | p50 | p95 | What it does |
 |---|---|---|---|
 | mddb `/v1/vector-search` | **1–2 ms** | 2 ms | semantic over bank docs (embeddings precomputed; query embed path warm ~31ms cold) |
-| mddb `/v1/search` (keyword) | 3 ms | 4 ms | keyword — floods raw results, weak ranking |
+| mddb `/v1/search` (filter/list) | 3 ms | 4 ms | ignores `query` — filterMeta/filter listing only, no ranking |
 | mddb `/v1/get` | 1 ms | 2 ms | exact-key fetch |
 | weaviate `nearVector` (768d) | **29 ms** | 57 ms | ANN on tony-dell — mostly tailnet RTT |
 | ollama `nomic-embed-text` | ~1 s | — | raw embedding call (avoid on hot path) |
