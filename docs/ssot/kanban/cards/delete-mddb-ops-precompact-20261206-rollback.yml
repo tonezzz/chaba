@@ -1,7 +1,7 @@
 id: delete-mddb-ops-precompact-20261206-rollback
 title: delete mddb-ops precompact-20261206 rollback (30G) on idc03 — after Sunday stable window
 column: review
-updated: 2026-12-09 10:17
+updated: 2026-12-09 18:30
 brief: 'Time-gated deletion of the 30G pre-compaction rollback left by the 2026-12-06 mddb-ops compaction (PR #320
   lane, MEM-1855).'
 priority: medium
@@ -152,6 +152,13 @@ comms:
 - at: 2026-12-09 10:17
   from: chaba
   text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-09 18:30
+  from: tony
+  text: 'answered post-gate-redispatch: queue-now — Re-queue now — next dispatch re-verifies the gate; deletes early
+    only if /home drops <50G'
+- at: 2026-12-09 18:30
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 action:
   type: dispatch
   status: done
@@ -175,7 +182,7 @@ requests:
     this card. Pre-flight audit is clean otherwise (health 200, docs +37% growth ok, 2 post-compact ops backups
     exist). Only ~3.0G remains to delete — the 31G+3.77G rollbacks were already auto-pruned by keep-newest-1 retention
     on Dec 6. How should the card be re-armed?'
-  status: open
+  status: answered
   at: 2026-12-08 22:06
   from: devin
   options:
@@ -190,4 +197,6 @@ requests:
     action: close
   suggested: queue-now
   escalated_at: 2026-12-09 10:17
+  answer: queue-now — Re-queue now — next dispatch re-verifies the gate; deletes early only if /home drops <50G
 review_kind: verify
+awaiting_action: true
