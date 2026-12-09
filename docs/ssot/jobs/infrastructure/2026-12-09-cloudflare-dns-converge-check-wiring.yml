@@ -1,0 +1,82 @@
+title: cloudflare-dns-converge wired into converge-check drift detection (report-only)
+subtitle: surf-thailand.com DNS zone gets daily --check drift detection; apply stays manual and can never auto-apply
+icon: radar
+date: 2026-12-09
+status: deployed
+card: conformance-cloudflare-dns-converge-drift-detection
+ref: OPS-2121
+check: tests/ops/test_converge_check.py
+
+context:
+  symptom: "Conformance verdict debt
+    (docs/reports/conformance/verdicts/ansible-playbooks-cloudflare-dns-converge-yml.json):
+    cloudflare-dns-converge.yml was well-gated but absent from
+    scripts/ops/converge-check.py CONVERGES — the governed
+    surf-thailand.com zone had no scheduled drift detection; drift
+    accumulated silently until someone ran the playbook by hand."
+  root_cause: "The play computed its live-vs-desired diff but only
+    printed it via debug — converge-check detects drift via DRIFT-AUDIT
+    verdict lines or changed tasks under --check --diff, and this play
+    emits neither (its uri GETs are read-only, create/update are gated
+    on cf_dns_apply AND not ansible_check_mode)."
+
+changes:
+  - "ansible/playbooks/cloudflare-dns-converge.yml: new 'Emit
+    drift-audit verdict' debug task prints one canonical
+    'DRIFT-AUDIT playbook=cloudflare-dns-converge.yml host=<h>
+    drift=yes|no detail=...' line. drift=yes iff to_create or
+    to_update is non-empty — the same condition the post-apply assert
+    enforces. 'unmanaged' live records (never auto-deleted) appear in
+    detail but do NOT flip drift — they are a codify-or-retire review
+    note visible in the converge-check job log, not converge drift."
+  - "ansible/playbooks/cloudflare-dns-converge.yml: new assert task
+    enforces the documented apply contract — cf_dns_apply=true now
+    hard-requires -e card_id=<id> (the header always claimed this;
+    nothing checked it). Skipped under --check."
+  - "scripts/ops/converge-check.py: CONVERGES pair
+    (playbooks/cloudflare-dns-converge.yml, idc03, cf_dns_apply) added —
+    idc03 is the cfat_ token host and the play's default target.
+    Playbook added to DIGEST_ONLY_PLAYBOOKS: a real apply mutates live
+    edge DNS via CF API (uri POST/PUT), side effects --check cannot
+    see, so drift is detected + carded + consult-advised but NEVER
+    auto-applied; repair stays manual via ansible-run.sh with
+    -e cf_dns_apply=true -e card_id=<id>."
+  - "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml:
+    playbook_registry entry so the locate step can discover the play."
+  - "tests/ops/test_converge_check.py: CloudflareDnsConvergeTests —
+    pins the idc03 pair, DIGEST_ONLY membership, both apply paths
+    blocked (classify_apply + consult_apply_safe), exactly one
+    DRIFT-AUDIT task whose template renders to a DRIFT_RE-parseable
+    line with correct yes/no, and the fixture-row digest_only flag."
+
+verification:
+  tests: "python3 -m unittest tests.ops.test_converge_check -> 48
+    tests OK (4 new)"
+  template_render: "jinja2-rendered both new templates against clean /
+    create+update / unmanaged-only diff shapes — DRIFT_RE parses all
+    three; unmanaged-only yields drift=no with the stray names in
+    detail"
+  run_check_sim: "mocked subprocess.run ansible output through
+    mod.run_check -> clean/drift statuses map correctly; unmanaged-only
+    stays clean"
+  yaml: "yaml.safe_load OK on playbook + ssot.ansible-change-procedure.yml;
+    py_compile converge-check.py OK"
+  live: "first real signal lands on the next ansible-converge-check.timer
+    run (tony-dell, daily 07:17) — needs the served checkout to carry
+    this merge plus the vault password file already present on tony-dell"
+
+notes:
+  - "Under converge-check's --check --diff the play performs only
+    read-only CF API GETs (uri tasks carry check_mode:false so they
+    still execute); POST/PUT create/update are double-gated on
+    cf_dns_apply AND not ansible_check_mode, and the card_id assert
+    adds a third gate on real applies."
+  - "unmanaged->drift decision: kept drift=create/update only to match
+    the playbook's own convergence assert. If Tony wants uncodified
+    live records to card daily, flip the drift= expression to include
+    cf_diff.unmanaged | length > 0 — one-line change, flagged on the
+    card comms."
+  - "mn01 (dispatch host) has no ansible-playbook — the playbook itself
+    was verified by yaml.safe_load + jinja2 template render + the
+    mocked run_check parse, not a live --check run; first live run is
+    the scheduled job on tony-dell."

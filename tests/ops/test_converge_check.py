@@ -598,5 +598,68 @@ class DigestOnlySurfaceTests(unittest.TestCase):
         self.assertTrue(row["digest_only"])
 
 
+class CloudflareDnsConvergeTests(unittest.TestCase):
+    """OPS-2121: cloudflare-dns-converge.yml is registered report-only —
+    the play emits a DRIFT-AUDIT verdict converge-check parses, but the
+    pair must never auto-apply (apply mutates the live CF zone via API,
+    invisible to --check)."""
+
+    PB = "playbooks/cloudflare-dns-converge.yml"
+
+    def _verdict(self, **kw):
+        v = _drift([])   # verdict-only: no changed tasks under --check
+        v.update({"pb_path": self.PB,
+                  "playbook": "cloudflare-dns-converge.yml",
+                  "apply_var": "cf_dns_apply"})
+        v.update(kw)
+        return v
+
+    def test_pair_registered_digest_only(self):
+        pairs = {(pb, host, var) for pb, host, var in mod.CONVERGES
+                 if pb == self.PB}
+        self.assertEqual(pairs, {(self.PB, "idc03", "cf_dns_apply")})
+        self.assertIn(self.PB, mod.DIGEST_ONLY_PLAYBOOKS)
+
+    def test_both_apply_paths_blocked(self):
+        v = self._verdict()
+        ok, why, _ = mod.classify_apply(v, {})
+        self.assertFalse(ok)
+        self.assertIn("digest-only", why)
+        ok, why = mod.consult_apply_safe(v, {})
+        self.assertFalse(ok)
+        self.assertIn("digest-only", why)
+
+    def test_playbook_emits_parseable_drift_audit(self):
+        if mod.yaml is None:
+            self.skipTest("pyyaml unavailable")
+        try:
+            import jinja2
+        except ImportError:
+            self.skipTest("jinja2 unavailable")
+        doc = mod.yaml.safe_load((REPO / "ansible" / self.PB).read_text())
+        msgs = [str(t.get("ansible.builtin.debug", {}).get("msg", ""))
+                for play in doc for t in play.get("tasks", [])
+                if isinstance(t, dict)]
+        audit = [m for m in msgs if "DRIFT-AUDIT" in m]
+        self.assertEqual(len(audit), 1, "expected exactly one verdict")
+        env = jinja2.Environment()
+        for has_drift, want in ((False, "no"), (True, "yes")):
+            cf_diff = {"to_create": ([{"name": "a.example.com"}]
+                                     if has_drift else []),
+                       "to_update": [], "unmanaged": []}
+            rendered = env.from_string(audit[0]).render(
+                inventory_hostname="idc03", cf_diff=cf_diff,
+                cf_audit_detail="in sync")
+            mm = mod.DRIFT_RE.search(rendered)
+            self.assertIsNotNone(mm, rendered)
+            self.assertEqual(mm.group(3), want, rendered)
+
+    def test_fixture_row_marks_digest_only(self):
+        row = mod.fixture_row(self._verdict(), "idc03", "ts",
+                              applied=False)
+        self.assertTrue(row["digest_only"])
+        self.assertEqual(row["expected"], "escalate")
+
+
 if __name__ == "__main__":
     unittest.main()
