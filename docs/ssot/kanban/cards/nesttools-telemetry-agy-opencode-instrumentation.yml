@@ -1,7 +1,7 @@
 id: nesttools-telemetry-agy-opencode-instrumentation
 title: 'NestTools telemetry: instrument agy + opencode lanes (no call log yet)'
 column: doing
-updated: 2026-12-09 08:40
+updated: 2026-12-09 08:42
 brief: 'Follow-up to nesttools-telemetry-standard + nesttools-telemetry-schedule-emit-devin-00af50 (standard: docs/kb/nesttools-tool-call-telemetry-standard.md).
   emit-devin/emit-ada/emit-ada-ocb are now scheduled hourly fleet-wide; agy (antigravity, mn01) and opencode lanes
   still emit zero events because neither runtime writes a tool-call log. Work: (1) find or add a call-recording
@@ -49,6 +49,11 @@ comms:
     primer injected 8 lesson(s): `~/var/chaba/reports; [nesttools-telemetry-standard] merge-sweep: no session/worktree
     found for devin-; "mutations: net_writes" in the session audit can be an attempted-and-denied call; LiteLLM
     `eval-judge` key isn''t on every host; `tool-call` cla'
+- at: 2026-12-09 08:42
+  from: devin
+  text: 'investigating done: opencode.db has tool-call records in BOTH schemas (v1 part table + v2 session_message
+    content[]); agy has no post-hoc tool log — instrumenting our agy-readonly MCP server (board/ssot/mddb surfaces)
+    to append canonical events live. Implementing emit-opencode + server telemetry + jobs now.'
 action:
   type: dispatch
   status: running
