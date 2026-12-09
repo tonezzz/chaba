@@ -1,7 +1,7 @@
 id: llm-speculative-decode-bench
 title: 'LLM lane: speculative-decoding bench on omen GPU (draft+verify ~1.5-2x decode)'
 column: doing
-updated: 2026-12-09 18:31
+updated: 2026-12-09 18:35
 brief: 'Bench llama.cpp server speculative decoding on tony-omen GTX 1650: draft qwen3:0.6b or llama3.2:1b -> target
   llama3.2:3b (fits 4GB with draft ~0.5GiB). Expected ~1.5-2x decode tok/s vs ollama''s measured 47 tok/s baseline
   (ssot.model-routing bench_evidence). BLOCKED until tei-hf-serving-eval closes — omen is bench-saturated. Ollama
@@ -221,6 +221,11 @@ comms:
     CPU-only (api/ps size_vram=0): agent-loop ben; Check `sha256sum` of BOTH `~/.local/bin/runner-agent` and `<exec
     checkout>/scrip; Drift flags flap transiently: chaba-repo-sync updates the checkout copy, and unt; [ncm-code-blocks-detail-composer]
     Baseline robustness check d'
+- at: 2026-12-09 18:35
+  from: devin
+  text: 'attempt-2 on tony-dell. Preconditions checked: omen load 3.4/4.2/4.8 on 12c (~0.4 load/core, normalized);
+    nvidia-smi shows GPU free (6MiB, no tei-cuda container active — tei-cuda-leg-vram-budget bench ended 12-08 ~22:18,
+    its live claim on mn01 is merge-conflict work only). Claiming the omen GPU window for this bench.'
 action:
   type: dispatch
   status: running
