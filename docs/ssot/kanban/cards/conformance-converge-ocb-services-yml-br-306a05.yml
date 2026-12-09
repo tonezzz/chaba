@@ -1,0 +1,19 @@
+id: conformance-converge-ocb-services-yml-br-306a05
+title: 'conformance: converge-ocb-services.yml broken — templates/ocb-converge.sh.j2 never committed'
+column: backlog
+updated: 2026-12-09 21:37
+priority: high
+tags:
+- conformance
+- ansible
+- ocb
+spec: 'ansible/playbooks/converge-ocb-services.yml renders templates/ocb-converge.sh.j2 which does not exist anywhere
+  in the repo — playbook fails at the template task on master since introduction (pre-existing, documented in docs/ssot/jobs/infrastructure/2026-12-05-ansible-ssot-parity.yml).
+  It is still advertised in ssot.ansible-change-procedure.yml playbook_registry, so agents reach for a dead door.
+  Fix: restore the template (per-host expected_services/expected_absent converge script) or retire the playbook
+  + registry entry. Evidence: docs/reports/conformance/verdicts/ansible-playbooks-converge-ocb-services-yml.json'
+ref: OPS-2146
+comms:
+- at: 2026-12-09 21:37
+  from: devin
+  text: card captured via board-api

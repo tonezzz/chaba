@@ -1,0 +1,19 @@
+id: conformance-idc02-web-srv-caddyfile-wear-5997c2
+title: 'conformance: idc02 web-srv Caddyfile wears a GENERATED banner but no generator emits it'
+column: backlog
+updated: 2026-12-09 21:37
+priority: medium
+tags:
+- conformance
+- ansible
+- caddy
+spec: 'ansible/files/idc02/web-srv/Caddyfile header claims generated from docs/ssot/infrastructure/ssot.routes.yml
+  + scripts/render-routes.py, but render-routes.py only writes stacks/web/Caddyfile.generated + routes.json — nothing
+  regenerates this file, so ssot.routes.yml edits never reach the idc02 web origin and the file is effectively hand-maintained.
+  Fix: either wire an emitter for this path or drop the banner and register it as a hand-maintained second Caddy
+  surface in ssot.routes.yml consumers. Evidence: docs/reports/conformance/verdicts/ansible-files-idc02-web-srv-caddyfile.json'
+ref: OPS-2144
+comms:
+- at: 2026-12-09 21:37
+  from: devin
+  text: card captured via board-api

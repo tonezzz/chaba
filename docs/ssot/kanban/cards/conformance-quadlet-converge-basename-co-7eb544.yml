@@ -1,0 +1,19 @@
+id: conformance-quadlet-converge-basename-co-7eb544
+title: 'conformance: quadlet converge basename collision on idc03 (chaba-postgres/chaba-redis flat vs dir copies)'
+column: backlog
+updated: 2026-12-09 21:37
+priority: medium
+tags:
+- conformance
+- ansible
+- quadlets
+spec: 'container-quadlet-converge.yml fileglobs stacks/<host> depth<=2 and flattens to basename dest — stacks/idc03/chaba-postgres.container
+  and stacks/idc03/chaba-postgres/chaba-postgres.container (same for chaba-redis) collide on ~/.config/containers/systemd/<name>.container;
+  copy-loop order picks the winner and a future functional edit to one copy can be silently shadowed (today diff
+  is comment-only). Fix: keep the <svc>/ dir canonical and delete the flat duplicates, or make the playbook/audit
+  fail on basename collisions. Evidence: docs/reports/conformance/verdicts/ansible-playbooks-container-quadlet-converge-yml.json'
+ref: OPS-2145
+comms:
+- at: 2026-12-09 21:37
+  from: devin
+  text: card captured via board-api
