@@ -1,6 +1,6 @@
 id: mddb-backup-service-starved-by-90min-cap-2dea1d
 title: mddb-backup.service starved by 90min cap — no mddb-ops backup since 2026-12-07 (ops DB regrew to 21.8G)
-column: backlog
+column: doing
 updated: 2026-12-09 18:29
 brief: Nightly mddb-backup on idc03 backs up mddb:11023 -> mddb-ops:11026 -> mddb-cms:11027 sequentially under TimeoutStartSec=5400
   (90min). The main-mddb leg alone now takes ~76min; the ops leg (DB regrown 3.1G->21.8G since the 2026-12-06 compaction)
@@ -43,13 +43,14 @@ spec: 'Evidence (verified 2026-12-08 ~22:1x +07 on idc03):
 action:
   type: dispatch
   repo: chaba
-  status: queued
+  status: running
   lane: codemod
   lane_source: kw
-  attempts: 0
+  attempts: 1
   last_failure: 'stagnation-gate HALT (noul p=0.37780672553176314, choice=halt, streak=2): no exit record — unit
     not-found reports collected defaults (unproven, not ok) 2-08-2.service: Sending signal SIGTERM to process 1899314
     (sleep) on client request. | devin-task-20261209-044951-evidence-verified-2026-12-08-2.ser'
+  runner: tony-dell
 ref: MEM-2122
 comms:
 - at: 2026-12-08 22:06
@@ -194,5 +195,8 @@ comms:
 - at: 2026-12-09 18:29
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.96 > 1.5)'
+- at: 2026-12-09 18:29
+  from: tony-dell
+  text: claimed
 claim:
-  since: 2026-12-09 04:49
+  since: 2026-12-09 18:29
