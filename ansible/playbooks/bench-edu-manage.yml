@@ -25,7 +25,7 @@
   hosts: all   # always narrow with --limit; confirm target in inventory
   gather_facts: false
   vars:
-    repo: /home/tony/CascadeProjects/chaba
+    repo: "{{ chaba_repo_path | default('~/CascadeProjects/chaba') }}"
     venv: "{{ repo }}/.venv-bench"
     chaba_ref: origin/master
     bench_manage_repo: false
@@ -54,6 +54,15 @@
     vault_litellm_key: ""
 
   tasks:
+    - name: Refuse unscoped runs
+      ansible.builtin.assert:
+        that:
+          - (ansible_limit | default('all')) not in ['', 'all']
+        fail_msg: >-
+          bench-edu-manage provisions a repo venv and may run the benchmark on
+          every targeted host — always pass --limit <host|group>
+          (e.g. --limit idc03).
+
     - name: ensure repo checkout
       ansible.builtin.git:
         repo: https://github.com/tonezzz/chaba.git
