@@ -1,7 +1,7 @@
 id: mddb-add-ready-endpoint-503-until-vector-a6da78
 title: 'mddb: add /ready endpoint — 503 until vector-index load + follower snapshot apply finish'
-column: doing
-updated: 2026-12-09 09:17
+column: review
+updated: 2026-12-09 09:18
 brief: con01 follower served warming-invisible health for ~45-60min during vector rebuild (MEM-1920 eval). /health
   stays 200 healthy while vectorIndex.progress runs; no readiness probe exists.
 priority: low
@@ -21,12 +21,16 @@ spec: 'Upstream-worthy small patch in mddb-fork (tradik/mddb upstream candidate)
 action:
   type: dispatch
   repo: mddb-fork
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: idc02
   attempts: 1
+  result: 'exit=0 .local/share/devin-dispatch/tasks/20261209-090750-upstream-worthy-small-patch-in/transcript.json
+    | devin-task-20261209-090750-upstream-worthy-small-patch-in.service: Consumed 1min 21.962s CPU time, 1.0G memory
+    peak, 780.0K memory swap peak.'
+  verified: true
 ref: MEM-2108
 comms:
 - at: 2026-12-08 20:41
@@ -86,5 +90,29 @@ comms:
     apply not in flight; /health untouched as liveness. ReplicationClient gained snapshotInProgress flag; loadVectorIndex
     feeds progress counters. Tests in ready_test.go cover 503->200 flip, init phase, follower snapshot, route registration.
     go build/vet/test green in golang:1.27.1 containe'
+- at: 2026-12-09 09:18
+  from: idc02
+  text: 'finished (ok): exit=0 .local/share/devin-dispatch/tasks/20261209-090750-upstream-worthy-small-patch-in/transcript.json
+    | devin-task-202'
+- at: 2026-12-09 09:18
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-09 09:18
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 09:18
+  from: chaba
+  text: pushed dispatch/20261209-090750-upstream-worthy-small-patch-in to origin
+- at: 2026-12-09 09:18
+  from: chaba
+  text: 'test gate skipped: no tests/ dir in merged tree'
+- at: 2026-12-09 09:18
+  from: chaba
+  text: auto-merged f080ccb1 (dispatch/20261209-090750-upstream-worthy-small-patch-in) → origin/main
+- at: 2026-12-09 09:18
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-090750-upstream-worthy-small-patch-in,
+    branch dispatch/20261209-090750-upstream-worthy-small-patch-in'
 claim:
   since: 2026-12-09 09:07
+review_kind: verify
