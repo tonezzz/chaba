@@ -1,7 +1,7 @@
 id: idc03-cpu-saturation-starves-batch-fleet
 title: idc03 CPU saturation starves weight-50 job fleet — root cause of today's timer-alert wave
-column: doing
-updated: 2026-12-09 06:04
+column: backlog
+updated: 2026-12-10 06:16
 brief: '2026-12-07 evidence: idc03 (4 cores) load ~25, cpu pressure avg300=90%, mddbd pegged 98% CPU for 7h+, mddb
   /v1/search handlers taking 34-48s vs 30s write timeout. systemd-governance batch class (weight 50) starves ~89
   job units — board-invariants killed at TimeoutStartSec=120 every run, board-janitor ~50% ticks timing out, plus
@@ -87,6 +87,10 @@ comms:
   from: chaba
   text: 'stalled-claim reaper: in doing >24h with no claim/runner/session — returns to backlog next pass if still
     untouched (doing means a live claim exists)'
+- at: 2026-12-10 06:16
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
+    — doing means a live claim exists'
 requests:
 - id: capacity-direction-for-idc03-4c-chronic-cd17e2
   ask: 'Capacity direction for idc03 (4c, chronic ~3.5x oversubscribed; tony-dell 8c and tony-omen 12c have headroom;
