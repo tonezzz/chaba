@@ -2,7 +2,7 @@ id: nesttools-ha-write-proxy-door-board-api-619318
 title: 'NestTools: HA write-proxy door — board-api /ha or dedicated service holding HA tokens with per-identity
   entity policy'
 column: doing
-updated: 2026-12-09 08:39
+updated: 2026-12-09 08:43
 brief: 'Follow-on from nesttools-door-ha-actuation (SEC-1910 verdicts, 2026-12-08): voice-lane HA writes (control_entity,
   tv_action, speaker.enroll) are accepted-risk under the in-lane acl_decision() boundary; devin mcp.ha_* bypass
   it entirely. Design the door option (a) from the SEC-1901 audit.'
@@ -81,6 +81,12 @@ comms:
     keyed off the ssot.tools.yml `backend:` string can be stal; The card lives in the chaba kanban but the fix target
     was the ada-voice repo — c; [nesttools-devin-mcp-provider-gates] primer injected 8 lesson(s): kind=provider
     ; runbook docs/kb/lane-identity-contract.md: Lane identity cont'
+- at: 2026-12-09 08:43
+  from: devin
+  text: 'design pass in progress — evidence gathered: all live voice backends co-locate on idc03 loopback (door
+    adds ~0 latency for tony lanes), HA LLATs cannot be read-scoped (any lane token = full actuation, so writes-only
+    proxy = bypassable door), svc-* non-admin user precedent exists (ha-svc-user.py), per-lane LLATs already minted
+    for ada lanes. Drafting decision-ready design doc now.'
 action:
   type: dispatch
   status: running
