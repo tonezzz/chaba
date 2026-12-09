@@ -1,7 +1,7 @@
 id: tei-rerank-adoption
 title: Adopt bge-reranker-v2-m3 rerank stage — serving/host/depth decision + LiteLLM-or-direct integration
 column: review
-updated: 2026-12-09 10:19
+updated: 2026-12-09 18:31
 brief: 'Follow-up to tei-reranker-eval-complete (done 2026-12-08). Eval verdict: ADOPT-WORTHY — bge-reranker-v2-m3
   nDCG@10 0.752 vs vector 0.539 (+0.213, CI[+0.125,+0.301]) on 50q half-Thai; consistent EN +0.249 / TH +0.175.
   tei-gte rejected (+0.114, TH only +0.056). tei-bge ≈ bge-server = TEI serving parity. OPEN DECISIONS for this
@@ -126,6 +126,12 @@ comms:
 - at: 2026-12-09 10:19
   from: chaba
   text: 'merge-sweep: verified — held in review (open request(s) [''latency-bench-done-reports-tei''] block close)'
+- at: 2026-12-09 18:31
+  from: tony
+  text: 'answered latency-bench-done-reports-tei-rerank-la-87a42b: proceed'
+- at: 2026-12-09 18:31
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 action:
   type: dispatch
   status: done
@@ -149,10 +155,12 @@ requests:
     leg — only sub-5s path (~3s d30), gated on VRAM budget cleanup; B) con01 dedicated-CPU TEI async rerank — ships
     now, no user-facing latency, d20; C) staged: async CPU now + GPU sync when VRAM frees (recommended); D) hold
     — do not adopt.'
-  status: open
+  status: answered
   at: 2026-12-09 10:07
   from: devin
   options:
   - proceed
   - hold
+  answer: proceed
 review_kind: verify
+awaiting_action: true
