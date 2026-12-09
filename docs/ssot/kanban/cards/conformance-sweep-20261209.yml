@@ -1,7 +1,7 @@
 id: conformance-sweep-20261209
 title: 'conformance-sweep 20261209: 5 units vs SSOT (auto-queued)'
-column: doing
-updated: 2026-12-09 21:38
+column: review
+updated: 2026-12-09 21:43
 brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
   record verdicts via conformance-frontier.py, card drift.
 priority: medium
@@ -41,9 +41,12 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
+  result: 'exit=0 rg.opencontainers.image.title=github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691209-213416-ssot-conformance-sweep-analyze.service:
+    Consumed 1min 50.965s CPU time over 3min 50.477s wall clock time, 2G memory peak.'
+  verified: true
 ref: AUD-2143
 comms:
 - at: 2026-12-09 21:33
@@ -75,5 +78,36 @@ comms:
     w/o emitter -> OPS-2144; quadlet basename collision idc03 -> OPS-2145), 1 drift (converge-ocb-services.yml missing
     ocb-converge.sh.j2, broken since intro -> OPS-2146). Verdicts committed e25aae61d65 under docs/reports/conformance/verdicts/;
     all recorded via conformance-frontier.'
+- at: 2026-12-09 21:43
+  from: tony-dell
+  text: 'finished (ok): exit=0 rg.opencontainers.image.title=github-mcp-server, org.opencontainers.image.version=1.11.0)
+    | devin-task-25691209-2'
+- at: 2026-12-09 21:43
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-09 21:43
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 21:43
+  from: chaba
+  text: pushed dispatch/25691209-213416-ssot-conformance-sweep-analyze to origin
+- at: 2026-12-09 21:43
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-09 21:43
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-09 21:43
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out,
+    tests/board/test_lane_envelope_staging.py::QueueEnvelopeStagingTest::test_staged_card_claims_on_capable_host'
+- at: 2026-12-09 21:43
+  from: chaba
+  text: auto-merged 910897fc (dispatch/25691209-213416-ssot-conformance-sweep-analyze) → origin/master
+- at: 2026-12-09 21:43
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691209-213416-ssot-conformance-sweep-analyze,
+    branch dispatch/25691209-213416-ssot-conformance-sweep-analyze'
 claim:
   since: 2026-12-09 21:33
+review_kind: verify
