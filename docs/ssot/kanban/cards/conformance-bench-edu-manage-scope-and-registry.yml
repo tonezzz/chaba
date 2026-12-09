@@ -1,7 +1,7 @@
 id: conformance-bench-edu-manage-scope-and-registry
 title: 'bench-edu-manage.yml: add --limit scope guard + playbook_registry entry'
 column: doing
-updated: 2026-12-09 08:43
+updated: 2026-12-09 08:46
 priority: low
 tags:
 - conformance
@@ -59,6 +59,10 @@ comms:
     assert added as first task — unscoped runs now fail; (2) bench-edu-manage.yml registered in playbook_registry;
     (3) repo var now uses chaba_repo_path inventory var (per-host overrides, e.g. idc03->chaba-tony-dell) instead
     of hardcoded path. ansible --syntax-check PASS. Outcome doc: dispatch-outcome-20261209-084226-bench-edu-manage-yml-add-limit.md'
+- at: 2026-12-09 08:46
+  from: chaba
+  text: 'merge-sweep: devin-task-20261207-115517 no longer active on idc02 but card still says running — sweeping
+    its branch'
 action:
   type: dispatch
   status: running
@@ -68,5 +72,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-09 08:46
 claim:
   since: 2026-12-09 08:41
