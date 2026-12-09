@@ -2,7 +2,7 @@ id: nesttools-restrict-devin-mcp-ha-michael-484d06
 title: 'NestTools: restrict devin mcp.ha_michael (michael-ha prod) to read-only tools until a checked mutation path
   exists'
 column: review
-updated: 2026-12-09 08:57
+updated: 2026-12-09 09:02
 brief: 'Verdict recorded 2026-12-08 on nesttools-door-ha-actuation: devin-lane mcp.ha_michael exposes full entity/service
   control (ha_mcp_tools ha_call_service verified live) over HTTP with token-in-URL and no per-tool policy — on a
   THIRD-PARTY household (Michael production HA). Restrict the devin surface to read tools; mutations need a checked
@@ -114,6 +114,14 @@ comms:
 - at: 2026-12-09 08:57
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-09 09:02
+  from: chaba
+  text: 'merge-sweep: dispatch/20261209-084931-context-docs-reports-nesttools conflicts with origin/master: ansible/playbooks/deploy-mcp-scripts.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-09 09:02
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261209-084931-context-docs-reports-nesttools:
+    2 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: done
@@ -125,6 +133,27 @@ action:
   result: 'exit=0 /share/devin-dispatch/tasks/20261209-084931-context-docs-reports-nesttools/transcript.json | devin-task-20261209-084931-context-docs-reports-nesttools.service:
     Consumed 26.446s CPU time over 7min 55.264s wall clock time, 726.1M memory peak.'
   verified: false
+  sweep:
+    conflict_sig: 00adaf473198|ansible/playbooks/deploy-mcp-scripts.yml
 claim:
   since: 2026-12-09 08:48
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261209-084931-context-docs-reports-nesttools: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: ansible/playbooks/deploy-mcp-scripts.yml. Merge mn01:/home/tony/CascadeProjects/dispatch-wt-20261209-084931-context-docs-reports-nesttools
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-09 09:02
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
