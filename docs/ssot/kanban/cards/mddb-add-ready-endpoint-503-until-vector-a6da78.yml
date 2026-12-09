@@ -1,7 +1,7 @@
 id: mddb-add-ready-endpoint-503-until-vector-a6da78
 title: 'mddb: add /ready endpoint — 503 until vector-index load + follower snapshot apply finish'
 column: backlog
-updated: 2026-12-08 20:41
+updated: 2026-12-09 08:37
 brief: con01 follower served warming-invisible health for ~45-60min during vector rebuild (MEM-1920 eval). /health
   stays 200 healthy while vectorIndex.progress runs; no readiness probe exists.
 priority: low
@@ -21,8 +21,22 @@ spec: 'Upstream-worthy small patch in mddb-fork (tradik/mddb upstream candidate)
 action:
   type: dispatch
   repo: mddb-fork
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
 ref: MEM-2108
 comms:
 - at: 2026-12-08 20:41
   from: devin
   text: card captured via board-api
+- at: 2026-12-09 08:37
+  from: chaba
+  text: classified as free_lane (kw:probe conf 1.00)
+- at: 2026-12-09 08:37
+  from: chaba
+  text: lane_envelope not staged (foreign-repo) — fell back to executor=devin
+- at: 2026-12-09 08:37
+  from: tony
+  text: queued for processing
+claim: {}
