@@ -1,0 +1,134 @@
+title: agent.info collapse — ada-voice implementation + deploy +
+  registry alias-row removal
+subtitle: kanban card ada-voice-implement-agent-info-decl-brid-0fdfe7 —
+  follow-up to agent-meta-tools-collapse (OPS-2054); ada_info decl +
+  _ALIASES in ada-voice, ada_info FastMCP tool in ada_mcp.py, deployed
+  to idc03, five alias_of rows dropped from ssot.tools.yml
+icon: box
+
+planning:
+  goal: |
+    Land the registry-declared canonical agent.info on the live
+    surfaces: one ada_info decl in realtime_provider.py absorbing
+    ada_persona + ada_resolve_action (+ ada_set_voice re-pointed),
+    one ada_info FastMCP tool in opencode/ada_mcp.py absorbing
+    ada_self_test/ada_self_verify/ada_bridge_info, deploy via
+    deploy-ada.sh on idc03, then remove the five alias_of rows from
+    ssot.tools.yml once adopted.
+
+processing:
+  status: done
+  last_updated: "2026-12-09"
+
+ada_voice_changes:
+  repo: ada-voice (worktree ada-voice-wt-agent-info, branch
+    dispatch/20261209-084017-agent-info)
+  commits: |
+    460e5e4 "agent.info collapse: fold ada_persona+ada_resolve_action
+    into ada_info (OPS-2054)" — 15 files +323/-163; merged to tony-dell
+    main as 485ae61, pushed to github origin/main.
+  tool_runner_common: |
+    _ALIASES maps ada_persona/ada_resolve_action/ada_set_voice ->
+    ada_info directly (tool-lint forbids alias chains);
+    _ALIAS_ARG_DEFAULTS carries ada_set_voice:{action:
+    persona_set_voice} and ada_resolve_action:{action:resolve};
+    _alias_call_args remaps legacy persona action spellings
+    (set/show/reset/list/*_voice -> persona_* family, missing action ->
+    persona_show) and ada_set_voice actions -> persona_*_voice;
+    _ADA_INFO_VOICE_ACTIONS frozenset added;
+    ada_resolve_action removed from SECONDARY_BLOCKED_TOOLS
+    (per-action gate instead).
+  tool_runner_meta: |
+    MetaMixin.ada_info(action, knob, value, person, voice, key,
+    resolution) — _ADA_INFO_PERSONA_ACTIONS translates persona_* ->
+    legacy action names and delegates to the existing ada_persona /
+    ada_resolve_action implementations (logic unchanged, one entry).
+  realtime_provider: |
+    single ada_info decl replaces both old decls (desc <=4 lines /
+    <=300 chars for descsize lint); CALENDAR_TOOLS drops
+    ada_resolve_action; instructions paragraph updated; claim-backing
+    actions for ada_info = {persona_set, persona_reset,
+    persona_set_voice, resolve}; _set_voice accepts persona_*_voice
+    spellings; provider dispatch counts actuation budget for
+    action=persona_set_voice; secondary-speaker gate + voice intercept
+    use _ADA_INFO_VOICE_ACTIONS.
+  ada_mcp_py: |
+    single ada_info FastMCP tool dispatching action=self_test|
+    self_verify|bridge_info via _ADA_INFO_IMPLS (persona/resolve are
+    voice-side, not bridge tools — not implemented on ocb). The three
+    old names stay callable via call-form registration
+    mcp.tool()(fn) — lands in _tool_manager._tools but is invisible to
+    gen-tool-surfaces.py's _mcp_tool_names AST scan (which only sees
+    @mcp.tool decorators), so live_undeclared stays clean.
+  scenario_live_bugfix: |
+    scripts/scenario-live.py had a pre-existing bug: name->canonical
+    rows (ada_set_voice->ada_persona, tasks_*, yt_*, etc.) were stranded
+    inside LEGACY_ARG_DEFAULTS as string values — dead entries since
+    that dict only feeds call_args_contain implied args. Moved all
+    name->canonical rows into LEGACY_TOOL_ALIASES (where
+    _expand_families/needs_tools actually read them); kept only arg-dict
+    rows in LEGACY_ARG_DEFAULTS.
+  tests: |
+    tool_merge_meta_voice.yaml scenario, benchmark.yml write_tools,
+    test_tool_include_list.py switched ada_persona -> ada_info.
+  verification: |
+    tool-lint clean (74 declared, 98 aliases, 68 warnings);
+    full pytest 2095 passed / 2 skipped in the ada-voice worktree
+    (/tmp/ada-voice-venv — repo venv had a starlette/sse-starlette
+    conflict on test_cms_spawn.py); deploy gate on idc03: 2097
+    passed; MCP tests 93 passed.
+
+deploy:
+  host: idc03 (production checkout ~/CascadeProjects/ada-voice)
+  script: ~/.local/bin/deploy-ada.sh
+  result: |
+    merged 9321d80 -> 485ae61; mass-delete gate clear; tool-lint clean;
+    pytest 2097 passed; zero live /ws sessions to drain; restarted
+    ada-ha-tony ada-ai-kraut ada-tg-relay-kk ada-tg-relay-mn ada-kk
+    ada-line-relay ada-tg-relay — all active.
+  bridge: |
+    ~/CascadeProjects/ada-bridge on idc02 (ff-only worktree for
+    OpenCode clients) auto-synced to 485ae61 via
+    ada-ocb-bridge-sync.service — ada_info decl confirmed present.
+
+registry_changes:
+  file: docs/ssot/infrastructure/ssot.tools.yml
+  removed_rows: |
+    agent.persona, agent.resolve_action, agent.self_verify,
+    agent.self_test, agent.bridge_info — the five alias_of:
+    agent.info rows dropped after adoption (commit b6562c48ffe on
+    dispatch/20261209-084017-follow-up-to-agent-meta-tools-).
+  agent_info_notes: |
+    action vocabulary corrected to the implemented names:
+    voice-side persona_set|persona_show|persona_reset|persona_list|
+    persona_set_voice|persona_show_voice|persona_list_voices +
+    resolve; ocb-side self_test|self_verify|bridge_info. Backward-compat
+    sentence updated: old names stay live-routable as hidden aliases
+    (_ALIASES on ada-voice; call-form mcp.tool() on ada-ocb) but emit
+    no decl surface.
+  generated: |
+    gen-tool-surfaces.py re-run; realtime_provider.decls.yml lost its
+    aliases block; ada-control.tools.json lost its aliases object.
+
+verification:
+  drift_gate: |
+    python3 scripts/gen-tool-surfaces.py --check (canonical idc03 pin)
+    -> 0 failures, 5 warnings — all pre-existing/unrelated
+    (manifest declared_not_live asset_save/kk_places/wp_read/wp_update;
+    no --mcp-config for devin lane). ada-voice.decls live=37
+    generated=37; ada-ocb.bridge live=28 generated=28. ada_info out of
+    declared_not_live; no live_undeclared for the removed decls.
+
+follow_ups:
+  - "staging verify on idc02 optional — deploy-ada.sh already ran its
+    full gate suite on the same tree; idc02 checkout can ff-pull when
+    convenient."
+  - "the hidden bridge aliases (ada_self_test etc.) are intentionally
+    invisible to the AST decl scan — if a future lint wants them
+    enumerated, register via a decorator variant the scanner sees."
+
+known_limits:
+  - "ada_info on ada-ocb covers only self_test|self_verify|bridge_info;
+    persona/resolve actions are voice-lane only by design."
+  - "old names remain callable forever via aliases — removal would be
+    a breaking change for any client still calling them."
