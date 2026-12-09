@@ -1,0 +1,21 @@
+id: ada-voice-implement-agent-info-decl-brid-0fdfe7
+title: 'ada-voice: implement agent.info decl + bridge tool, alias old agent.* names'
+column: backlog
+updated: 2026-12-09 07:12
+priority: low
+tags:
+- nesttools
+- ada-voice
+spec: 'Follow-up to agent-meta-tools-collapse (OPS-2054). Registry now declares canonical agent.info (action,knob,value,person,voice,key,resolution)
+  on ada-voice/ada-dev/ada-ocb with the five old rows as alias_of records — see docs/ssot/jobs/mcp-tools/2026-12-09-agent-meta-tools-collapse.yml.
+  Work needed in ada-voice repo (deploy-gated per its AGENTS.md): (1) realtime_provider.py — replace ada_persona
+  + ada_resolve_action decls with one ada_info decl (action=persona*|resolve, union params), dispatch in the tool
+  handler, add _ALIASES entries ada_persona->ada_info, ada_resolve_action->ada_info; (2) opencode/ada_mcp.py — single
+  ada_info FastMCP tool action=self_test|self_verify|bridge_info (+persona/resolve if wanted) with aliases for ada_self_test/ada_self_verify/ada_bridge_info;
+  (3) deploy via deploy-ada.sh on idc03, then gen-tool-surfaces.py --check goes fully clean (ada_info leaves declared_not_live).
+  After adoption, remove the five alias_of rows from ssot.tools.yml.'
+ref: ADA-2139
+comms:
+- at: 2026-12-09 07:12
+  from: devin
+  text: card captured via board-api
