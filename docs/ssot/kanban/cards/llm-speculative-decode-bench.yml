@@ -1,7 +1,7 @@
 id: llm-speculative-decode-bench
 title: 'LLM lane: speculative-decoding bench on omen GPU (draft+verify ~1.5-2x decode)'
 column: doing
-updated: 2026-12-09 19:17
+updated: 2026-12-09 19:29
 brief: 'Bench llama.cpp server speculative decoding on tony-omen GTX 1650: draft qwen3:0.6b or llama3.2:1b -> target
   llama3.2:3b (fits 4GB with draft ~0.5GiB). Expected ~1.5-2x decode tok/s vs ollama''s measured 47 tok/s baseline
   (ssot.model-routing bench_evidence). BLOCKED until tei-hf-serving-eval closes — omen is bench-saturated. Ollama
@@ -230,6 +230,13 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.2782321712634556 choice=replan backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-12-09 19:29
+  from: devin
+  text: 'DONE (attempt 2, tony-dell). VERDICT NEGATIVE: draft-model spec decode on omen GTX1650 = 37.8 tok/s vs
+    47.3 baseline (0.80x) — the 1650 is power-capped, draft compute competes for the same SMs. n_max 2/3/8 all lose;
+    ngram-mod ~neutral. Acceptance 0.63-0.77 EN / 0.49 TH. Recommendation: DROP spec leg on this host; revisit on
+    a bandwidth-bound GPU. Side-finding: raw llama-server TTFT 144ms vs ollama ~10s on identical weights. Deliverables:
+    reports/llm-speculative-2026-12-09.md + 3 reports/model-be'
 action:
   type: dispatch
   status: running
