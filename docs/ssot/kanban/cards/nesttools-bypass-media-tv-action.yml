@@ -107,6 +107,10 @@ comms:
 - at: 2026-12-09 07:04
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-09 08:04'
+- at: 2026-12-09 07:04
+  from: chaba
+  text: 'merge-sweep: devin-task-nesttools-bypass-media-tv-action-1796774599 no longer active on idc02 but card
+    still says running — sweeping its branch'
 spec: Verify that the `media.tv_action` policy is ungated on `ada-dev` and `ada-voice` environments. Use the `chaba`
   repo on `idc02` or `idc03`. Ensure the change is documented in the `chaba` board and that the `ada-voice` and
   `ada-dev` services are updated accordingly. A testable done-condition is that the policy change is reflected in
@@ -162,5 +166,7 @@ action:
     process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-tv-action-1796774599.service:
     Failed with result ''exit-code''.'
   runner: idc02
+  sweep:
+    stale_running: 2026-12-09 07:04
 claim:
   since: 2026-12-09 07:03
