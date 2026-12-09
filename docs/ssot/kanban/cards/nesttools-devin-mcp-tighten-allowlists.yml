@@ -2,7 +2,7 @@ id: nesttools-devin-mcp-tighten-allowlists
 title: 'Tighten devin-lane MCP allowlists: postgres pg_query, yomi send_message, mcp-debug->readonly, mcp.health
   mutations, icloud writes'
 column: doing
-updated: 2026-12-09 08:39
+updated: 2026-12-09 08:46
 brief: SEC-1915 provider verdicts (card nesttools-devin-mcp-provider-gates, trail docs/ssot/jobs/security/2026-12-09-devin-mcp-provider-gates.yml)
   found five mutating surfaces that should be tightened in the SHARED devin mcp_config — unattended dispatch sessions
   load the same config, so lane-local allowlists are the only gate.
@@ -76,6 +76,12 @@ comms:
     must enumerate the LIVE tools/list — mcp.health was scored; [ansible-ssot-policy-docs] primer injected 8 lesson(s):
     ansible-run.sh ledger is; Deployed allowlist copies drift per host — tony-macbook''s github surface exposed;
     [ansible-ssot-parity-loader-gates] primer injected 8 lesson(s'
+- at: 2026-12-09 08:46
+  from: devin
+  text: 'in progress: enumerated live surfaces (icloud 41 tools via mn01 probe, mcp-health 21, mcp-debug 40+). Plan:
+    yomi drop 3, new allowlists for mcp-health(15 RO)/icloud(26 RO)/mcp-debug-readonly(8, OPS-0902 set)/playlive-unattended(-eval);
+    dispatch-scoped shadow via devin-dispatch.sh writing .devin/mcp_config.local.json per worktree (session itself
+    is permission-blocked from writing it — verified); postgres RO role on tony-dell chaba-postgres-16.'
 action:
   type: dispatch
   status: running
