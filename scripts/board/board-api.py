@@ -5748,14 +5748,23 @@ def _meta_first(meta: dict, name: str) -> str:
 
 
 def report_search(query: str, limit: int = 10) -> list:
-    docs = _mddb_post("search", {"collection": MDDB_PAGES,
-                                 "query": query, "limit": limit})
-    if not isinstance(docs, list):
-        docs = docs.get("result", docs.get("docs", []))
-    return [{"slug": d.get("key"),
-             "title": _meta_first(d.get("meta"), "title"),
-             "updated": _meta_first(d.get("meta"), "updated")}
-            for d in docs[:limit]]
+    # /v1/search ignores 'query' (filter/list only) — relevance matching
+    # goes through /v1/vector-search (card mddb-search-query-param-ignored).
+    res = _mddb_post("vector-search",
+                     {"collection": MDDB_PAGES, "query": query,
+                      "topK": limit})
+    items = res.get("results") if isinstance(res, dict) else res
+    docs = []
+    for it in items or []:
+        d = (it.get("document") or it) if isinstance(it, dict) else {}
+        if not isinstance(d, dict):
+            continue
+        docs.append({"slug": d.get("key"),
+                     "title": _meta_first(d.get("meta"), "title"),
+                     "updated": _meta_first(d.get("meta"), "updated"),
+                     "score": it.get("score")
+                     if isinstance(it, dict) else None})
+    return docs[:limit]
 
 
 def report_note_append(slug: str, text: str, lang: str) -> dict:

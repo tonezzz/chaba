@@ -358,15 +358,21 @@ def ad_mddb(root: Path, query: str, plan: dict) -> dict:
     results = []
     for coll in plan["mddb_collections"]:
         try:
+            # /v1/search ignores 'query' (filter/list only) — semantic
+            # matching is /v1/vector-search (card
+            # mddb-search-query-param-ignored).
             req = urllib.request.Request(
-                f"{plan['mddb_url']}/v1/search",
+                f"{plan['mddb_url']}/v1/vector-search",
                 data=json.dumps({"collection": coll, "query": query,
-                                 "limit": plan["max_results"]}).encode(),
+                                 "topK": plan["max_results"],
+                                 "includeContent": True}).encode(),
                 headers={"content-type": "application/json"},
                 method="POST")
             with urllib.request.urlopen(
                     req, timeout=MDDB_SEARCH_TIMEOUT) as r:
-                docs = json.loads(r.read())
+                payload = json.loads(r.read())
+            docs = (payload.get("results") or []) \
+                if isinstance(payload, dict) else (payload or [])
         except urllib.error.HTTPError as e:
             # a missing collection is a skip, not a failure of the
             # source — the plane may simply not carry it
@@ -379,7 +385,12 @@ def ad_mddb(root: Path, query: str, plan: dict) -> dict:
             return _env("mddb", STATUS_UNAVAILABLE,
                         reason=f"{type(e).__name__}: {e}",
                         results=results, count=len(results))
-        for d in docs or []:
+        for it in docs or []:
+            score = it.get("score") if isinstance(it, dict) else None
+            d = (it.get("document") or it) \
+                if isinstance(it, dict) else {}
+            if not isinstance(d, dict):
+                continue
             meta = d.get("meta") or {}
 
             def m1(k):   # meta values are single-element lists
@@ -393,7 +404,8 @@ def ad_mddb(root: Path, query: str, plan: dict) -> dict:
                 "path": path or coll,
                 "title": m1("title"),
                 "excerpt": str(text).strip().replace("\n", " ")[:300],
-                "relevance": d.get("score") or d.get("distance"),
+                "relevance": score if score is not None
+                else d.get("score") or d.get("distance"),
                 "citation": {"collection": coll,
                              "id": d.get("id") or d.get("key"),
                              "path": path}})
