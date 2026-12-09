@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-09 11:24
+updated: 2026-12-09 12:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -264,5 +264,10 @@ comms:
     — journal: 58 attempt(s), 55 success(es), consec-fail=3 — last error: ''con01: 0 shipped (110 lines matched,
     398 dups capped, 1 failed)'''
   req: jhs-con01-log-shipper-severe-new-e0
+- at: 2026-12-09 12:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: retry-storm-watch (Retry-storm / hot-container watch (podman CPU
+    + log sigs)) — timer-no-next-elapse — journal: 347 attempt(s), 347 success(es), consec-fail=0'
+  req: jhs-con01-retry-storm-watch-new-e2
 action:
   status: done
