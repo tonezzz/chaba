@@ -28,6 +28,10 @@
 # ~/.config/secrets/ (run-github-mcp.sh sources github-mcp.env at runtime).
 # allowlist.alphavantage.json is deliberately UNMANAGED — it embeds a live
 # Alpha Vantage apikey in the bridge URL; secrets never enter git.
+# allowlist.ha-michael.json IS managed (2026-12-09,
+# nesttools-restrict-devin-mcp-ha-michael-484d06): its MCP_BRIDGE_URL token
+# is already committed in docs/ssot/infrastructure/ssot.home-assistant.mcp.yml,
+# so git holds no new secret.
 #
 # Drift audit: remote sha256 of every deployed name is compared against the
 # controller's canonical copy BEFORE the converge copies run, and a
@@ -60,6 +64,7 @@
     mcp_scripts_matrix:
       tony-dell:
         - allowlist.github.json
+        - allowlist.ha-michael.json
         - allowlist.mcp-kornia.json
         - allowlist.playlive.json
         - allowlist.postgres.json
@@ -77,6 +82,7 @@
         - mcp-notebooklm-ssh.sh
         - mcp-notebooklm.sh
         - mcp-single-instance.sh
+        - mcp-stdio-bridge.py
         - mcp-workflows-podman-ssh.sh
         - mcp-yomi.sh
         - mddb-bridge.py
@@ -89,6 +95,7 @@
         - switch-profile.sh
       tony-macbook:
         - allowlist.github.json
+        - allowlist.ha-michael.json
         - allowlist.playlive.json
         - allowlist.postgres.json
         - allowlist.yomi.json
@@ -104,6 +111,7 @@
         - mcp-github-proxy.py
         - mcp-notebooklm.sh
         - mcp-single-instance.sh
+        - mcp-stdio-bridge.py
         - mcp-workflows-podman-ssh.sh
         - mcp-yomi.sh
         - mddb-bridge.py
@@ -117,6 +125,7 @@
       tony-omen:
         # allowlist.alphavantage.json intentionally absent — embeds a live
         # API key, stays host-local (secrets never enter git).
+        - allowlist.ha-michael.json
         - allowlist.mcp-kornia.json
         - allowlist.playlive.json
         - google-chrome-launcher.sh

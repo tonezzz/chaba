@@ -1,0 +1,156 @@
+title: michael-ha devin MCP restricted to read-only tools —
+  mcp-allowlist + mcp-stdio-bridge implementation
+subtitle: kanban card nesttools-restrict-devin-mcp-ha-michael-484d06
+  (ref SEC-1910) — executes the restricted-allowlist verdict on
+  mcp.ha_michael
+date: 2026-12-09
+domain: mcp-tools
+card: nesttools-restrict-devin-mcp-ha-michael-484d06
+
+planning:
+  goal: |
+    DONE WHEN (card spec): devin-lane calls to michael-ha MCP mutating
+    tools (ha_call_service, ha_reload_core, anything write/delete/
+    service) are blocked or gated, while read tools still work.
+    Options: (a) HTTP variant of mcp-allowlist.py [preferred],
+    (b) ha_mcp_tools-side per-token scoping, (c) drop michael-ha from
+    dispatch mcp_config.
+
+processing:
+  status: implemented-awaiting-converge
+  last_updated: "2026-12-09"
+  runner: mn01 (devin-dispatch)
+
+decision:
+  option_taken: a
+  rationale: >-
+    (a) was already half-built: mcp-stdio-bridge.py (stdio <->
+    streamable-HTTP) existed per-host on tony-omen and its docstring
+    documents exactly this pattern — a remote HTTP MCP sitting BEHIND
+    mcp-allowlist.py as a stdio child (alphavantage precedent). No new
+    proxy code was needed; the work was promoting the bridge to the
+    shared pool, writing the allowfile, rewiring ssot.mcp.yml, and
+    fixing a bridge SSE-parsing bug the live probe exposed.
+    (b) rejected: ha_mcp_tools policy.enabled lives on MICHAEL's HA
+    instance — third-party household prod; we do not change their config
+    for our lane restriction (and tony-ha shows the policy feature is
+    real but per-instance, not per-token anyway).
+    (c) rejected: ~/.config/devin/mcp_config.json is shared by
+    interactive and dispatch devin sessions on a host — removing the
+    server would kill interactive reads too; the verdict wants reads
+    kept.
+
+live_surface_census:
+  probed_at: "2026-12-09"
+  endpoint: http://100.80.105.88:9584/<token> (token already committed
+    in docs/ssot/infrastructure/ssot.home-assistant.mcp.yml)
+  server: ha-mcp 9.2.0, protocol 2025-03-26, streamable-HTTP, no
+    mcp-session-id issued
+  total_tools: 77
+  read_only_allowlisted: 32
+  mutating_blocked: 45
+  method: >-
+    tools/list enumerated live; the allow set is exactly the tools the
+    upstream annotates readOnlyHint=true (destructiveHint=false
+    throughout). Mutating set = ha_call_service, ha_call_event,
+    ha_reload_core, ha_restart, ha_bulk_control, ha_config_set_*/
+    remove_*/delete_*, ha_manage_* (app/backup/blueprints/energy_prefs/
+    hacs/pipeline/radio/theme/updates), ha_set_*/ha_remove_* (area_or_
+    floor/device/entity/integration/todo_item/zone/helpers_integrations).
+
+changes:
+  - >-
+    ansible/files/tony-omen/mcp-scripts/mcp-stdio-bridge.py ->
+    ansible/files/mcp-scripts/mcp-stdio-bridge.py (git mv to shared
+    pool) AND _sse_payloads() rewritten: str.splitlines() shredded the
+    single data: payload at U+2028/U+0085/U+2029 chars inside JSON
+    strings (ha-mcp emits them) -> every tools/list returned
+    "bridge: empty reply". Now splits on '\n' only, joins multi-
+    data:-line events per SSE spec, tolerates prefix-less continuation
+    lines. Verified live: tools/list returns all 77 upstream tools
+    unfiltered through the bridge alone.
+  - >-
+    ansible/files/mcp-scripts/allowlist.ha-michael.json (new,
+    ansible-managed): command=/usr/bin/python3
+    ~/.config/devin/mcp-scripts/mcp-stdio-bridge.py, env
+    MCP_BRIDGE_URL=<michael-ha endpoint> (env form keeps the token out
+    of ps; token already committed in ssot.home-assistant.mcp.yml so no
+    new secret enters git — unlike allowlist.alphavantage.json which
+    stays unmanaged), allow=[32 readOnlyHint=true tool names].
+  - >-
+    docs/ssot/infrastructure/ssot.mcp.yml michael-ha: url-form ->
+    allowlist form (allowlist: allowlist.ha-michael.json, filter:
+    allowlist, filtered_tools: the 32 names; url/implementation kept as
+    upstream documentation — allowlist branch wins at generation).
+  - >-
+    ansible/playbooks/deploy-mcp-scripts.yml matrix: +allowlist.
+    ha-michael.json on tony-dell/tony-omen/tony-macbook, +mcp-stdio-
+    bridge.py on tony-dell/tony-macbook (omen already had it via the
+    host dir — now resolves from shared pool).
+  - >-
+    docs/ssot/infrastructure/ssot.tools.yml mcp.ha_michael notes:
+    implementation recorded.
+
+verify: >-
+  Live end-to-end on mn01 against the real endpoint (read-only calls
+  only): MCP_ALLOWFILE=<test copy> python3
+  ansible/files/mcp-scripts/mcp-allowlist.py --list-only -> exactly 32
+  tools; serve-mode tools/call ha_call_service + ha_reload_core ->
+  -32601 allowlist rejection (never reach upstream); tools/call
+  ha_get_state(sun.sun) -> real upstream result (state=above_horizon).
+  generate-mcp-config.py --host tony_omen/tony_dell emits
+  {command: python3 mcp-allowlist.py --allowfile .../allowlist.ha-
+  michael.json} for michael-ha; mcp-config-merge.py shows expected
+  url->command/args drift, no unresolved placeholders.
+
+rollout:
+  - >-
+    Order matters within converge-check: deploy-mcp-scripts.yml
+    (CONVERGES lines ~150-154) runs before deploy-devin-mcp-config.yml
+    (~161-163), so the allowfile lands before mcp_config repoints —
+    no fail-open window in the normal path. If mcp_config is applied
+    first anyway, a missing allowfile degrades to warn+pass-through
+    (same as today, not worse).
+  - >-
+    After merge: chaba-repo-sync on omen/dell picks up the repo;
+    converge-check (or gated ansible-playbook
+    deploy-mcp-scripts.yml + deploy-devin-mcp-config.yml
+    -e mcp_config_apply=true) installs allowlist.ha-michael.json +
+    mcp-stdio-bridge.py and rewrites the michael-ha entry.
+  - >-
+    tony-macbook: mcp_config.json is hand-managed (outside
+    agent_lane_hosts). deploy-mcp-scripts now places both files there;
+    the michael-ha entry still needs a manual edit to
+    command/args + --allowfile form IF macbook carries michael-ha
+    (provider-gates audit ran on a macbook dispatch session and
+    enumerated michael-ha live, so it does).
+  - >-
+    Escape hatch (per mcp-allowlist.py contract): MCP_ALLOWLIST_OFF=1
+    in the server env, empty the allow list, or repoint mcp_config
+    back to the bare url — full surface restored, no code change.
+  - >-
+    New upstream tools stay hidden until allowlist.ha-michael.json is
+    updated (fail-closed for reads too) — deliberate for a
+    third-party prod household.
+
+followups:
+  - >-
+    macbook hand-edit of mcp_config.json michael-ha entry (needs
+    host access — outside dispatch scope).
+  - >-
+    Same restricted-allowlist pattern is the template if other
+    third-party/remote MCP surfaces need read-only lanes
+    (nesttools-devin-mcp-tighten-allowlists SEC-2125 owns the broader
+    tighten pass).
+
+lessons:
+  - >-
+    mcp-stdio-bridge.py _sse_payloads used str.splitlines() — splits on
+    U+2028/U+0085/U+2029 inside JSON strings; ha-mcp tool descriptions
+    contain them, so tools/list silently returned "empty reply".
+    Split SSE bodies on '\n' only.
+  - >-
+    The michael-ha MCP endpoint token is already committed in
+    ssot.home-assistant.mcp.yml — allowlist.ha-michael.json is
+    ansible-managed (no new secret), unlike the alphavantage
+    unmanaged-allowfile precedent.

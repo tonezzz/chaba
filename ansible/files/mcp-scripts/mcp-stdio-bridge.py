@@ -43,15 +43,51 @@ TIMEOUT = 120
 
 
 def _sse_payloads(text):
-    """Yield JSON payloads from data: lines of an SSE response body."""
-    for line in text.splitlines():
+    """Yield JSON payloads from an SSE response body.
+
+    Events are separated by blank lines; ``data:`` lines carry the
+    payload (multiple data: lines in one event join with '\\n' per the
+    SSE spec). Split on '\\n' only — NEVER str.splitlines(), which also
+    breaks on U+2028/U+0085/U+2029 inside JSON string values. ha-mcp
+    emits those characters, so a payload that is a single data: field
+    on the wire was previously shredded into unparseable fragments and
+    every tools/list came back as "empty reply" (2026-12-09,
+    nesttools-restrict-devin-mcp-ha-michael-484d06).
+    """
+    data_lines = []
+
+    def flush():
+        if not data_lines:
+            return None
+        payload = "\n".join(data_lines)
+        data_lines.clear()
+        try:
+            return json.loads(payload)
+        except json.JSONDecodeError:
+            return None
+
+    for line in text.split("\n"):
+        if line.endswith("\r"):
+            line = line[:-1]
+        if line == "":
+            msg = flush()
+            if msg is not None:
+                yield msg
+            continue
         if line.startswith("data:"):
-            payload = line[5:].strip()
-            if payload:
-                try:
-                    yield json.loads(payload)
-                except json.JSONDecodeError:
-                    continue
+            chunk = line[5:]
+            if chunk.startswith(" "):
+                chunk = chunk[1:]
+            data_lines.append(chunk)
+        elif line.startswith(("event:", "id:", "retry:", ":")):
+            continue
+        elif data_lines:
+            # Continuation of a payload split across lines without a
+            # repeated data: prefix.
+            data_lines.append(line)
+    msg = flush()
+    if msg is not None:
+        yield msg
 
 
 def main():
