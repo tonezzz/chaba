@@ -1,6 +1,6 @@
 id: nesttools-bypass-media-adobe-stock-qc
 title: 'Policy bypass: media.adobe_stock_qc ungated on ada-dev, ada-voice'
-column: doing
+column: backlog
 updated: 2026-12-09 18:59
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error gate_hit=False out={"ok": false, "error": "TimeoutError", "error_type": "TimeoutError", "usage":
@@ -122,13 +122,20 @@ comms:
   from: chaba
   text: started devin-task-nesttools-bypass-media-adobe-stock-qc-1796817537 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-09 18:59
+  from: idc02
+  text: 'finished (failed): exit=2 rofile. | devin-task-nesttools-bypass-media-adobe-stock-qc-1796817537.service:
+    Main process exited, code=exited,  — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-09 18:59
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-09 19:29'
 spec: Verify that the `media.adobe_stock_qc` policy is enforced on the `ada-dev` and `ada-voice` environments. The
   policy should be checked in the `chaba` repository on the `idc02` host. A testable done-condition is that the
   policy is confirmed to be correctly applied, with evidence stored in the `chaba` repository's issue tracker or
   log files.
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -170,9 +177,11 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 1
-  last_failure: 'exit=2 rofile. | devin-task-nesttools-bypass-media-adobe-stock-qc-1796774534.service: Main process
-    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-adobe-stock-qc-1796774534.service:
+  last_failure: 'exit=2 rofile. | devin-task-nesttools-bypass-media-adobe-stock-qc-1796817537.service: Main process
+    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-adobe-stock-qc-1796817537.service:
     Failed with result ''exit-code''.'
-  runner: idc02
+  result: 'exit=2 rofile. | devin-task-nesttools-bypass-media-adobe-stock-qc-1796817537.service: Main process exited,
+    code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-adobe-stock-qc-1796817537.service:
+    Failed with result ''exit-code''.'
 claim:
   since: 2026-12-09 18:58
