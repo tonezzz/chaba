@@ -1,7 +1,7 @@
 id: nesttools-door-google-gdrive
 title: 'NestTools: Google Calendar/Tasks + Drive writes bypass doors — cal.write, cal.tasks, docs.drive, docs.archive'
 column: doing
-updated: 2026-12-09 09:05
+updated: 2026-12-09 09:07
 brief: 'SEC-1901 audit: calendar/tasks/gdrive mutations use OAuth tokens held on the ada backend; CALENDAR_WRITE_TOOLS/DRIVE_TOOLS
   + confirm gates are in-lane only. No door exists for Google writes.'
 priority: low
@@ -79,6 +79,13 @@ comms:
   text: 'investigating: verified live — drive/docs writes actually terminate at the doc-archive service door (idc03:11025,
     X-API-Key; audit premise corrected), while cal.write/cal.tasks are genuinely direct-to-Google via google_calendar.py
     OAuth on ada backends. Recording per-row verdicts in ssot.tools.yml + trail doc.'
+- at: 2026-12-09 09:07
+  from: devin
+  text: 'DONE — verdicts recorded for all 4 rows (commit d6c72f2 on dispatch branch). CORRECTION to audit premise:
+    docs.drive + docs.archive are door-enforced — all actions terminate at the doc-archive service (idc03:11025,
+    X-API-Key) which holds the Drive OAuth; verified live (/health ok, unauth writes 401, session-audit error fingerprint
+    matches doc_archive.py). cal.write + cal.tasks are genuinely lane-only → accepted-risk-with-reason (narrow scopes
+    calendar.events+tasks, per-identity OAuth incl. kk ow'
 action:
   type: dispatch
   status: running
