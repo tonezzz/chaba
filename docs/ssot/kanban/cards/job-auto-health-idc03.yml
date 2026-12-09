@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-09 23:23
+updated: 2026-12-10 01:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1819,5 +1819,12 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-idc03-takeout-nest-pack-worker-rec-e3
+- at: 2026-12-10 01:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: device-telemetry-prune (Device telemetry retention prune (7d))
+    — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1
+    — last error: ''{"ok": true, "job": "device-telemetry-prune", "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_error": "TimeoutError: timed out"}'''
+  req: jhs-idc03-device-telemetry-prune-new-e4
 action:
   status: done
