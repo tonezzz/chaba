@@ -1,0 +1,20 @@
+id: test-managed-coverage-seed-case-stale-af-bd8be0
+title: test_managed_coverage seed case stale after litellm-ledger idc03->idc02 move (MEM-1879)
+column: backlog
+updated: 2026-12-09 08:56
+priority: low
+tags:
+- tests
+- managed-coverage
+- drift
+spec: 'Found 2026-12-09 during jobs-emit-run-coverage-gate dispatch: tests/test_managed_coverage.py::test_seed_cases_resolve
+  fails on master — it asserts idc03/litellm-ledger.service resolves via ssot.jobs.yml, but the job moved to idc02
+  on 2026-12-06 (MEM-1879; ssot.audit.hosts.yml idc03 entries correctly carry expected_state:inactive + MOVED notes,
+  idc02 entries are the derived active pair). Fix: update the seed-case subject to idc02/litellm-ledger.service
+  (resolves via jobs_units) and optionally assert the idc03 inactive-marker entries resolve via unmanaged markers.
+  Verified pre-existing: fails identically with the dispatch changes stashed.'
+ref: OPS-2141
+comms:
+- at: 2026-12-09 08:56
+  from: devin
+  text: card captured via board-api
