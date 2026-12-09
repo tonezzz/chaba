@@ -1,7 +1,7 @@
 id: nesttools-telemetry-agy-opencode-instrumentation
 title: 'NestTools telemetry: instrument agy + opencode lanes (no call log yet)'
 column: doing
-updated: 2026-12-09 08:45
+updated: 2026-12-09 08:46
 brief: 'Follow-up to nesttools-telemetry-standard + nesttools-telemetry-schedule-emit-devin-00af50 (standard: docs/kb/nesttools-tool-call-telemetry-standard.md).
   emit-devin/emit-ada/emit-ada-ocb are now scheduled hourly fleet-wide; agy (antigravity, mn01) and opencode lanes
   still emit zero events because neither runtime writes a tool-call log. Work: (1) find or add a call-recording
@@ -61,6 +61,10 @@ comms:
     real latency, permission->denied, running deferred; verified live on tony-dell (964 events, idempotent rerun)
     + 5 new unit tests. agy: no post-hoc log exists (protobuf steps, user-only transcripts) so instrumented the
     fleet-owned agy-readonly MCP server (ansible/files/antigravity/a'
+- at: 2026-12-09 08:46
+  from: chaba
+  text: 'merge-sweep: devin-task-25691209-083956-nesttools-telemetry-instrument no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -70,5 +74,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-09 08:46
 claim:
   since: 2026-12-09 08:39
