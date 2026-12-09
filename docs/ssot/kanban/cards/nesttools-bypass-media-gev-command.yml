@@ -1,7 +1,7 @@
 id: nesttools-bypass-media-gev-command
 title: 'Policy bypass: media.gev_command ungated on ada-dev, ada-voice'
 column: backlog
-updated: 2026-12-09 07:03
+updated: 2026-12-09 18:32
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error gate_hit=False out={"ok": false, "error": "no GEV clients connected \u2014 cast /apps/gev/ first",
   "usage":; ada-dev: status=error gate_hit=False out={"ok": false, "error": "no GEV clients connected \u2014 cast
@@ -113,6 +113,9 @@ comms:
 - at: 2026-12-09 07:03
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-09 08:03'
+- at: 2026-12-09 18:32
+  from: tony
+  text: retry requested
 spec: 'Goal: Ensure the `media.gev_command` policy is gated on `ada-dev` and `ada-voice` environments. Host/Repo:
   chaba (hosts: tony-dell, idc02, idc03, tony-omen, tony-macbook, mn01, con01). Constraints: No unapproved policy
   bypasses are allowed. Done-Condition: A pull request is created in the chaba repo, and the `media.gev_command`
@@ -120,7 +123,7 @@ spec: 'Goal: Ensure the `media.gev_command` policy is gated on `ada-dev` and `ad
   verify the policy enforcement.'
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -161,17 +164,12 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
-  result: 'exit=2 only profile. | devin-task-nesttools-bypass-media-gev-command-1796774551.service: Main process
-    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-gev-command-1796774551.service:
-    Failed with result ''exit-code''.'
+  attempts: 0
   last_failure: 'exit=2 only profile. | devin-task-nesttools-bypass-media-gev-command-1796774551.service: Main process
     exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-gev-command-1796774551.service:
     Failed with result ''exit-code''.'
   sweep:
     stale_running: 2026-12-09 05:16
     zero_commit: 2026-12-09 05:16
-  verified: false
-  runner: idc02
 claim:
   since: 2026-12-09 07:02
