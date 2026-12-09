@@ -1,0 +1,573 @@
+title: NestTools HA write-proxy door — decision-ready design
+subtitle: kanban card nesttools-ha-write-proxy-door-board-api-619318
+  (SEC-1910 follow-on) — door shape, token custody plan,
+  actor-envelope dependency, migration order for voice HA writes +
+  devin mcp.ha_*
+icon: shield
+
+planning:
+  goal: |
+    From docs/reports/nesttools-write-door-audit-2026-12-06.md + the
+    SEC-1910 verdicts recorded 2026-12-08 (trail
+    2026-12-08-nesttools-ha-actuation-door-verdicts.yml): the door
+    option was deferred, not rejected — a board-api /ha proxy today can
+    only enforce transport+shape because per-entity/per-speaker policy
+    lives in acl_decision() and cannot cross the wire until the signed
+    actor envelope exists (docs/kb/lane-identity-contract.md). The real
+    prize is TOKEN CUSTODY: ada-voice backends and devin
+    mcp_config.json hold HA long-lived tokens / token-in-URL endpoints,
+    so any lane compromise = full HA control regardless of in-lane
+    gates. DONE WHEN: a decision-ready design (door shape, token
+    custody plan, actor-envelope dependency, migration order for
+    control_entity/tv_action/speaker.enroll + devin mcp.ha_*) is
+    recorded — implementation is a follow-on once the identity
+    contract lands.
+
+processing:
+  status: done-design-recorded
+  last_updated: "2026-12-09"
+  runner: devin-dispatch worktree
+    dispatch-wt-20261209-083931-finding-chain-docs-reports-nes
+  evidence_base:
+    - docs/reports/nesttools-write-door-audit-2026-12-06.md
+    - docs/ssot/jobs/mcp-tools/2026-12-08-nesttools-ha-actuation-door-verdicts.yml
+    - docs/ssot/infrastructure/ssot.tools.yml rows ha.control_entity,
+      media.tv_action, speaker.enroll, mcp.ha_home, mcp.ha_mn_ha_dev,
+      mcp.ha_michael
+    - docs/kb/lane-identity-contract.md (signed-actor dependency)
+    - docs/kb/ha-ada-isolation.md + jobs/home-assistant/
+      2026-10-15-ha-ada-isolation-phase-ab.yml (svc-* user precedent,
+      per-lane LLATs, owner-LLAT purge 2026-10-27)
+    - docs/ssot/infrastructure/ssot.home-assistant.instances.yml +
+      ssot.services.yml + ssot.home-assistant.mcp.yml (instance
+      topology, ha_mcp_tools endpoints, token custody map)
+    - "HA REST API docs (contributors.home-assistant.io): admin-gated
+      endpoints are POST /api/states/<e>, POST /api/template,
+      POST /api/events, GET /api/stream — GET /api/states* and
+      POST /api/services/<d>/<s> are NOT admin-gated"
+
+# ---------------------------------------------------------------------------
+# DECISION SUMMARY — the four card questions answered up front
+# ---------------------------------------------------------------------------
+decision_summary:
+  q1_read_path: >-
+    FULL PROXY (reads + writes) for agent lanes — NOT writes-only.
+    Decisive fact: HA long-lived tokens cannot be read-scoped (no
+    per-entity/per-service/per-method ACL exists — verified in
+    ha-ada-isolation.md "HA has no per-entity ACL" and HA docs: only
+    endpoint-level admin gating, no token scopes). A lane that keeps
+    ANY HA token keeps full actuation capability and bypasses a
+    writes-only door trivially — "writes-only + retained read tokens"
+    is not partial custody, it is NO custody for the threat that
+    matters (actuation). The door therefore holds the ONLY agent-lane
+    HA credentials and lanes hold zero HA tokens; reads are served
+    from a door-side per-instance state cache so voice latency does
+    not regress (see read_path below).
+  q2_gate_dependency: >-
+    BUILD NOW with per-lane door keys + asserted actor envelope —
+    do NOT wait for the signed actor. Per-lane door keys are a
+    VERIFIABLE credential today (possession = lane identity,
+    enforced door-side) — strictly stronger than asserted actor,
+    which is forgeable by the lane itself. They deliver real
+    lane-level policy immediately: guest deny-patterns, devin
+    per-instance scopes, per-lane rate limits, per-lane audit
+    attribution, per-lane revocation without touching HA. The
+    signed actor envelope later adds WITHIN-lane identity
+    (speaker person + owner/secondary tier) for per-entity
+    enforcement — the door's policy engine and audit schema are
+    designed to consume actor.auth:"signed" via a verifier registry
+    without re-architecture (lane-identity-contract §3).
+  q3_instances: >-
+    v1 scope = tony-ha + mn-ha-dev. michael-ha EXCLUDED — third-party
+    production household; pulling a door token onto it requires the
+    pending Phase-B svc-user approval AND the restricted-allowlist
+    verdict implementation. ada-ai-kraut :8003 keeps its owner LLAT
+    until then (documented residual — currently the worst single
+    custody hole: an owner token in an idc03 backend env).
+    ada-ha (:8125) / kk-ha (:8126) optional v1.1 — ada-kk holds no HA
+    creds today; lab instances, low value.
+  q4_guest_lane: >-
+    MAP to door policy — the guest lane gets its own door key and
+    the door enforces its HA slice server-side: domain allowlist +
+    entity_id deny-patterns (lock|cover|button|gate|garage|door|
+    siren|alarm) checked on BOTH entity_id and service domain. This
+    is strictly stronger than today, where deny-patterns live only
+    in lane code/instructions (chaba-guest-service.md: "there is no
+    code-level block, so the HA credential scoping is the real
+    fence" — and today even that is just a non-admin token with full
+    service-call reach). CHABA_ALLOW's non-HA tools (guest memory,
+    weather reads) stay lane-side — the door owns only the HA slice.
+
+# ---------------------------------------------------------------------------
+# 1. DOOR SHAPE
+# ---------------------------------------------------------------------------
+door_shape:
+  recommendation: >-
+    Dedicated `ha-door.service` on idc03 — NOT endpoints inside
+    board-api. Loopback bind (suggest 127.0.0.1:18787, next-free at
+    implementation) + tailnet front via the existing :10000 path
+    router (/ha/* -> ha-door; the :10000 front config lives outside
+    this repo — tailscale-serve/Caddy on idc03, implementation
+    detail).
+  why_not_board_api_process:
+    - >-
+      board-api serializes every mutation under a flock + immediate
+      git commit; voice HA reads are the highest-frequency consumer
+      and must never queue behind a card commit or a slow git op.
+    - >-
+      A 9.7k-line monolith restart/bug must not kill the voice HA
+      read path; the door needs a background state-cache poller — a
+      different runtime shape than board-api's request doors.
+    - >-
+      Independent deploy/restart cadence (deploy-ada-style canary
+      does not apply, but HA-door changes shouldn't bounce the whole
+      fleet write plane).
+    - >-
+      Fallback considered: /ha inside board-api reuses
+      caller_identity()/actor()/secrets conventions and the existing
+      front — rejected on the coupling grounds above; viable if
+      Tony prefers one service and accepts the coupling.
+  api:
+    auth: >-
+      `Authorization: Bearer <DOOR_KEY_<lane>>` — per-lane random
+      256-bit keys in the lane's env file (same custody class as
+      today's HA tokens, but revocable at the door without touching
+      HA). Key -> lane -> policy-profile mapping is door-side
+      config. Transport identity (tailnet/loopback) still required
+      as the floor, same posture as board-api.
+    endpoints:
+      - "GET  /ha/<instance>/states?entity_id=<e>&refresh=0 — cached state read (refresh=1 forces live HA fetch)"
+      - "POST /ha/<instance>/call — {op, ...} dispatch: get_state | service | history | logbook | camera | template(denied v1)"
+      - "GET  /ha/<instance>/health — door+liveness per instance (no HA creds needed)"
+    ops_to_ha_rest:
+      get_state: "GET /api/states/<entity_id> (or cache)"
+      states: "GET /api/states (cache-backed; entity filter server-side)"
+      service: "POST /api/services/<domain>/<service> {entity_id?, data} — allowlisted domains per policy profile"
+      history/logbook: "GET /api/history/period + /api/logbook — needed by home_search kind=event; ADMIN-GATING MUST BE VERIFIED at implementation (HA marks some read endpoints admin; svc-ada evidence covers states+services only)"
+      camera: "GET /api/camera_proxy — gated per policy profile (guest denied); only if a migrated tool needs it — ada_camera_snapshot reads via vms today, so likely not required v1"
+      denied_v1: "POST /api/states/<e>, POST /api/template, POST /api/events, GET /api/stream — admin-gated or unnecessary; hard-deny at the door"
+    actor_envelope: >-
+      Optional body field `actor: {lane, principal, tier, session,
+      auth, asserted_at}` per lane-identity-contract §3 — recorded in
+      audit ALWAYS; `auth:"asserted"` today (advisory/narrowing
+      only, never grants); `auth:"signed"` activates the verifier
+      registry + per-entity/per-speaker policy when OPS-1890/1891
+      land it. `from`-style attribution derives from the door key,
+      not the body.
+  state_cache:
+    - >-
+      Per-instance background poller: GET /api/states every
+      POLL_S (default 5s — matches the existing office_lights ~5s
+      cadence) + per-entity attribute cache.
+    - >-
+      Reads default to cache with `age_s` in the response;
+      `refresh=1` forces a live upstream fetch (bounded timeout).
+    - >-
+      Stale-while-error: on upstream failure serve last cache with
+      `stale:true` + age — voice degrades to slightly-old state
+      instead of erroring; HA-down still surfaces as stale-forever,
+      which callers can detect via age_s.
+    - >-
+      Effect: voice reads get FASTER than today for idc03 lanes
+      (loopback cache hit vs tailnet HTTPS to tony-omen:8123) and
+      HA load drops (one poller vs per-call REST).
+  policy_engine:
+    - >-
+      Profile per door-key lane: {allowed_domains[], denied_entity_patterns[],
+      denied_service_patterns[], rate_limit, instance_scope[]}.
+      Loaded from a generated SSOT artifact (proposed
+      docs/ssot/infrastructure/ssot.ha-door.yml — emitted/validated
+      like other SSOT; registry declares, door enforces).
+    - >-
+      Checks run on BOTH entity_id (object_id + domain prefix
+      inheritance, same semantics as acl_decision's dangerous-entity
+      map) and service domain/name — guest's cover.* denial is a
+      domain-level rule.
+    - >-
+      v1 enforcement = lane-level (door key) + coarse entity rules.
+      Per-entity/per-speaker tiers stay in-lane (acl_decision)
+      until signed actor; the engine's decision function takes
+      (lane_key, actor) so the signed path slots in.
+  audit:
+    - >-
+      Every call appends ~/.local/state/ha-door/audit.jsonl on
+      idc03: {at, lane, instance, op, entity_id, domain, service,
+      actor, decision(allow|deny:<rule>), upstream_status, dur_ms}.
+    - >-
+      Denied calls additionally emit a best-effort ops event via
+      board-api (denied actuation attempts are security signals —
+      a guest probing lock.* should be visible).
+    - >-
+      This is the "single audited point for every actuation" the
+      deferral note asked for — it exists from day one even while
+      per-entity policy is still in-lane.
+  rate_limits:
+    - >-
+      Per-lane-key token bucket (guest tightest, e.g. 30/min;
+      voice lanes higher; devin moderate). Protects HA from a
+      tool-loop lane — complements the cgroup caps.
+
+# ---------------------------------------------------------------------------
+# 2. READ-PATH ANALYSIS (Q1 detail)
+# ---------------------------------------------------------------------------
+read_path_analysis:
+  current_state: >-
+    ada backends on idc03 call HA REST directly over tailnet:
+    tony-ha via https://tony-omen.taila0626a.ts.net:8123
+    (HOME_ASSISTANT_URL in ~/.config/secrets/tony-ha/backend.env),
+    michael-ha via the :18123 omen SSH tunnel / direct tailnet,
+    plus the office_lights ~5s /api/states poller. REST only — no
+    websocket (ha-ada-isolation coupling map, verified 2026-10-15).
+    chaba-guest on tony-omen :8014 reaches tony-ha at loopback
+    127.0.0.1:8123.
+  latency_budget: >-
+    idc03 lanes: today = loopback -> tailnet-HTTPS -> omen:8123.
+    Via door = loopback -> door (in-proc cache hit ~0.1ms) -> same
+    tailnet hop ONLY on cache miss/refresh. Net faster for the
+    dominant read path.
+    chaba-guest (omen): today = loopback -> omen:8123. Via door =
+    omen -> idc03 tailnet -> omen:8123 — adds one tailnet round
+    trip (~10-30ms) to guest reads/actuation. Acceptable: guest
+    tier, low frequency, and the cache absorbs repeat reads.
+    devin lanes: already tailnet-bound to idc03:10000 for
+    board-api — same dependency class as today.
+  availability: >-
+    Door down = agent-lane HA dead (no fallback — that IS the
+    design). Mitigations: dedicated tiny service with
+    Restart=always; for idc03-hosted lanes the door shares the
+    lane's host fate anyway (idc03 down = ada-ha-tony down
+    regardless); stale-while-error covers door<->HA partitions,
+    not door-process death. board-api availability is NOT coupled
+    (dedicated service — see door_shape).
+  rejected_alternative: >-
+    Writes-only proxy keeping lane read tokens — rejected because
+    HA tokens cannot be read-scoped: the retained token still
+    actuates, so the door is bypassable and custody is zero for
+    the actuation threat. Partial custody would require HA-side
+    read-only credentials, which do not exist.
+
+# ---------------------------------------------------------------------------
+# 3. TOKEN CUSTODY PLAN
+# ---------------------------------------------------------------------------
+token_custody:
+  door_side:
+    - >-
+      idc03:~/.config/secrets/ha-door.env (0600, converge-managed per
+      ssot.secrets.yml conventions): per-instance upstream URL +
+      HA credential + per-lane DOOR_KEY_* entries.
+    - >-
+      tony-ha: NEW `svc-ha-door` non-admin HA user + LLAT via
+      scripts/ada/ha-svc-user.py (proven Phase-B tooling — creates
+      user, runs OAuth leg, mints per-lane LLATs). Needed surface is
+      non-admin-safe: GET /api/states*, POST /api/services/* (not
+      admin-gated — svc-ada proves daily), GET /api/config,
+      camera_proxy. Admin-gated endpoints the door needs NONE of.
+      VERIFY at implementation: history/logbook read gating for
+      home_search kind=event; if admin-gated, promote svc-ha-door
+      to system-admin (svc-chaba-scripts precedent 2026-11-25) or
+      defer that op.
+    - >-
+      mn-ha-dev: dedicated svc token on the dev instance (dev box —
+      admin acceptable if needed; lowest ceremony).
+    - >-
+      michael-ha: NO credential in v1 (see q3).
+  lane_side:
+    - >-
+      Per migrated lane: HOME_ASSISTANT_URL/TOKEN env pair replaced
+      by DOOR_URL + DOOR_KEY_<lane>; tool_runner/ha.py (ada-voice
+      repo — separate dispatch worktree per precedent) points at
+      the door. Rollback = flip env back while the lane LLAT is
+      still valid.
+    - >-
+      Per-lane HA LLATs already exist for ada lanes (Phase B minted
+      ada-ha-tony + ada-pi-pwa tokens under svc-ada) — revoke each
+      lane's LLAT after its door cutover soaks (recommend 48-72h
+      with audit-count comparison: door call count ~= prior direct
+      call count).
+    - >-
+      chaba-guest.env svc-chaba-guest LLAT revoked after guest
+      migration.
+    - >-
+      devin: mcp_config.json URL tokens removed; thin stdio shim
+      `ha-door-mcp` per host (mcp-allowlist.py pattern) holds
+      DOOR_KEY_devin_<host> and translates MCP tools/call -> door
+      /ha/<instance>/call — preserves the MCP UX while custody
+      moves. ha_mcp_tools keeps running for interactive/manual
+      use (its URL secrets get rotated + scrubbed from SSOT — see
+      findings below).
+  residual_out_of_scope_v1:
+    - >-
+      Infra consumers keep direct tokens (trusted code on trusted
+      hosts): nodered-ha.env (svc-nodered), home-assistant-token.env
+      (svc-chaba-scripts — ADMIN since 2026-11-25), ha-live bridge,
+      chaba scripts, michael-ha-via-omen-tunnel consumers,
+      OpenClaw gateway read-only MCP, telemetry push.
+    - >-
+      telemetry-ha-push.env on omen holds a TONY OWNER LLAT
+      (is_admin/is_owner — jobs/home-assistant/
+      2026-11-24-omen-battery-charge-band.yml auth_note). Largest
+      non-door custody hole after michael-ha; candidate for the
+      Phase-6 hygiene card.
+    - >-
+      ada-ai-kraut :8003 michael-ha owner LLAT — unchanged until
+      michael-ha door phase (Phase B approval pending on
+      ha-ada-isolation card + restricted-allowlist card
+      nesttools-restrict-devin-mcp-ha-michael-484d06).
+
+# ---------------------------------------------------------------------------
+# 4. ACTOR-ENVELOPE DEPENDENCY
+# ---------------------------------------------------------------------------
+actor_envelope_dependency:
+  now: >-
+    Per-lane door keys ARE the verifiable identity — possession of
+    DOOR_KEY_<lane> proves the lane at the door (keys provisioned
+    into the same per-lane env stores that hold HA tokens today —
+    ~/.config/secrets/<instance>/backend.env on idc03,
+    chaba-guest.env on omen, per-host devin env on omen/dell/macbook).
+    No new trust domain is created; custody class is identical,
+    blast radius is smaller (door key = one lane's policy scope,
+    not full HA).
+  asserted_actor: >-
+    Lanes may send actor:{lane, principal, tier, session, auth:
+    "asserted", asserted_at} — audit-only + coarse narrowing. A
+    compromised lane can forge its own actor fields, so asserted
+    actor NEVER widens policy; it only enriches the audit record
+    (which speaker/session drove the call, for post-hoc review).
+  signed_actor_later: >-
+    When lane-identity-contract ships (consumers OPS-1890 thin
+    adapter, OPS-1891 generators), the door adds a verifier
+    registry: per-lane HMAC keys in ~/.config/secrets/ on idc03,
+    assertions <=10min TTL. auth:"signed" then authorizes
+    per-entity/per-speaker policy enforcement INSIDE the door —
+    e.g. secondary speakers denied on owner_only entities, guest
+    name-binding attributed. The policy engine signature
+    (lane_key, actor) -> decision is already shaped for this; no
+    re-architecture.
+  stays_lane_side: >-
+    Voice consent gates (confirmed=true, confirm_token cfm-*,
+    _CONFIRM_RE voice-affirm, SECONDARY_BLOCKED_TOOLS) remain
+    lane-side — they are user-consent UX, not transport policy.
+    The door records the asserted confirmed flag for audit but
+    does not re-verify it (it cannot — the voice affirm happened
+    in-lane). Documented honestly: door+lane-key proves WHICH
+    lane, not WHICH human confirmed.
+
+# ---------------------------------------------------------------------------
+# 5. INSTANCES (Q3 detail)
+# ---------------------------------------------------------------------------
+instances:
+  tony-ha:
+    ha_rest: "https://tony-omen.taila0626a.ts.net:8123 (HA binds loopback on omen; tailscale serve terminates TLS)"
+    door_credential: "svc-ha-door non-admin LLAT (new, via ha-svc-user.py)"
+    upstream_from_door: "idc03 -> tony-omen tailnet (same path lanes use today)"
+    policy_scope: >-
+      Full agent surface: voice lanes (owner+secondary — per-entity
+      tiers stay in-lane until signed actor), guest profile
+      (allowlist+deny-patterns), devin operator profile.
+    consumers_migrating:
+      - ada-ha-tony :8002 (ada-ha-tony.env — svc-ada LLAT per-lane)
+      - ada-pi-pwa standby env (ada-pi-pwa.env — same svc-ada user, separate LLAT; unit retired but env may serve scripts)
+      - chaba-guest :8014 on omen (chaba-guest.env — svc-chaba-guest LLAT)
+      - devin mcp.ha_home (mcp_config URL token -> ha-door-mcp shim)
+  mn-ha-dev:
+    ha_rest: "https://mn01.taila0626a.ts.net:8124 (tailscale serve) / http://mn01:8124"
+    door_credential: "svc token on dev instance (admin acceptable — dev box)"
+    policy_scope: "Full — dev instance, lowest ceremony; preferred target for devin HA work per SEC-1910 verdict"
+    consumers_migrating:
+      - devin mcp.ha_mn_ha_dev (mcp_config URL token -> shim)
+  michael-ha:
+    excluded_v1: true
+    reason: >-
+      Third-party production household. Door custody requires an
+      HA credential on michael-ha — the Phase-B svc-user approval
+      is still pending (request on ha-ada-isolation card) and the
+      devin surface verdict is restricted-allowlist pending
+      nesttools-restrict-devin-mcp-ha-michael-484d06. Migrating
+      ada-ai-kraut's owner LLAT through the door is the RIGHT end
+      state but gated on Tony's approval — do not pull a door token
+      onto someone else's production HA unilaterally.
+    residual: "ada-ai-kraut :8003 keeps owner LLAT; devin mcp.ha_michael stays restricted-allowlist — both documented accepted-risk/restricted until the follow-on cards land"
+  not_in_scope:
+    - "ada-ha :8125 lab (tony-omen) — optional v1.1 if a lane holds creds"
+    - "kk-ha :8126 — ada-kk holds no HOME_ASSISTANT_* today; nothing to migrate"
+
+# ---------------------------------------------------------------------------
+# 6. GUEST LANE (Q4 detail)
+# ---------------------------------------------------------------------------
+guest_lane:
+  mapping: >-
+    CHABA_ALLOW + CHABA_DECLARATIONS stay lane-side for non-HA
+    tools (guest memory file-store, weather/state reads that don't
+    touch HA). The door owns the HA slice: guest gets
+    DOOR_KEY_ada-voice-guest -> policy profile `guest`:
+    - allowed service domains: light, switch, fan, input_boolean,
+      media_player (+ climate if voice uses it — confirm against
+      CHABA_DECLARATIONS control_entity schema at implementation)
+    - denied domains outright: cover, lock, button, gate, garage,
+      siren, alarm, rest_command, shell_command, script, automation,
+      homeassistant (reload/core), persistent_notification
+    - denied entity patterns on entity_id AND object_id:
+      lock|cover|button|gate|garage|door|siren|alarm (the existing
+      in-lane deny list, promoted to server-side enforcement)
+    - reads: states/cache allowed for non-denied entities
+  why_stronger: >-
+    Today the deny-patterns exist only in lane code + instructions
+    (chaba-guest-service.md explicitly: "there is no code-level
+    block"). A guest-lane bug or prompt injection that reaches
+    control_entity with a cover entity currently relies on the
+    lane's own filtering; at the door the same call is refused
+    regardless of what the lane believes it sent. Guest door-key
+    compromise = guest scope only, revocable instantly.
+  note: >-
+    Guest backend lives on tony-omen :8014 — its door calls cross
+    the tailnet to idc03 (adds ~10-30ms vs today's loopback HA
+    read). Acceptable for the guest tier; the state cache absorbs
+    repeat reads.
+
+# ---------------------------------------------------------------------------
+# 7. MIGRATION ORDER
+# ---------------------------------------------------------------------------
+migration_order:
+  phase_0_build_shadow:
+    - >-
+      ha-door.service on idc03 + policy config + audit + state
+      cache; svc-ha-door user minted on tony-ha; svc token on
+      mn-ha-dev. Deploy in observe mode: door live, lanes still
+      direct — validate upstream reachability, cache freshness,
+      policy decisions against replayed/expected calls.
+  phase_1_tony_voice:
+    - >-
+      ada-ha-tony :8002 env flip (HOME_ASSISTANT_* -> DOOR_URL +
+      DOOR_KEY_ada-voice) — one env change migrates reads AND
+      writes together (same tool_runner/ha.py path). Soak 48-72h:
+      audit count ~= prior call volume; then revoke the lane's
+      svc-ada LLAT. Rollback = env flip back (LLAT still valid
+      during soak).
+    - >-
+      This single cutover moves control_entity, get_home_state,
+      home_search, tv_action (rest_command.tv_action rides the
+      generic service op) — the whole tony-ha voice actuation
+      surface.
+  phase_2_guest_and_labs:
+    - >-
+      chaba-guest :8014 (deny-pattern enforcement proof — watch
+      audit for refused cover/lock probes); ada-pi-pwa.env standby
+      creds; ada-ha-ada :8006 if it holds tony-ha/ada-ha creds
+      (verify at implementation).
+  phase_3_speaker_enroll:
+    - >-
+      speaker.enroll's HA leg (person binding) rides the generic
+      service op once the exact HA call is identified in
+      ada-voice source (likely person/device_tracker or a
+      rest_command — needs source read at implementation). The
+      voiceprint store stays lane-local BY DESIGN (it's not HA);
+      migration is partial — only the HA-binding leg crosses the
+      door. who='guest' name-binding is ungated today and stays so
+      (policy profile, not a new gate).
+  phase_4_devin:
+    - >-
+      ha-door-mcp stdio shim per devin host (omen, dell, macbook)
+      holding DOOR_KEY_devin_<host>; mcp_config.json home-assistant
+      / mn-ha-dev / michael-dev entries repointed. tony-ha +
+      mn-ha-dev reach full door policy; michael-ha shim returns
+      read-only until its own card lands (or keep mcp.ha_michael
+      restricted-allowlist as-is — do NOT route it through the
+      door in v1).
+  phase_5_signed_actor_activation:
+    - >-
+      When lane-identity-contract lands: provision per-lane
+      signing keys, flip auth:"asserted" -> "signed" per lane,
+      activate per-entity/per-speaker policy in the door engine.
+      No client re-architecture — the actor field already flows.
+  phase_6_hygiene_separate_cards:
+    - >-
+      michael-ha door phase (gated on Phase B approval +
+      restricted-allowlist implementation); infra-consumer token
+      hygiene (nodered, svc-chaba-scripts scope review,
+      telemetry-ha-push owner LLAT — largest remaining hole);
+      ha_mcp private_* secret rotation + SSOT scrub (filed
+      separately — see findings).
+
+# ---------------------------------------------------------------------------
+# 8. FINDINGS / CARD-ADJACENT ITEMS
+# ---------------------------------------------------------------------------
+findings:
+  - >-
+    ha_mcp_tools `private_*` URL secrets are COMMITTED in
+    docs/ssot/infrastructure/ssot.services.yml (tony-ha
+    private_CtYu…, mn-ha-dev private_B3WM…, michael-ha
+    private_oBVC…) and ssot.home-assistant.mcp.yml endpoints —
+    gen-tool-surfaces.py redacts them to <PRIVATE_TOKEN> proving
+    the system treats them as secret, but the source SSOT carries
+    live credentials that grant full HA control via
+    ha_call_service. Tailnet-reachability bounds exposure to
+    tailnet members + repo readers, but it contradicts the
+    secrets posture. Filed as a follow-on card (rotate the three
+    MCP secrets in each HA instance + scrub SSOT to
+    <PRIVATE_*> placeholders).
+  - >-
+    battery-charge-band job doc claims non-admin svc users get
+    401 on ALL service calls — contradicted by svc-ada production
+    evidence (control_entity works daily on a non-admin LLAT) and
+    HA REST docs (POST /api/services is not admin-gated). Likely a
+    stale-token artifact; flagged so implementation verifies the
+    door user's exact endpoint matrix rather than assuming.
+  - >-
+    ada-pi-pwa :8001 retired 2026-11-17 but its env
+    (ada-pi-pwa.env, svc-ada standby LLAT) persists — include in
+    the custody sweep so no svc-ada LLAT outlives its consumer.
+
+# ---------------------------------------------------------------------------
+# 9. OPEN QUESTIONS (listed for Tony / implementation — not guessed)
+# ---------------------------------------------------------------------------
+open_questions:
+  - >-
+    michael-ha door phase timing — recommend defer until Phase B
+    svc-user approval + restricted-allowlist card land; confirm.
+  - >-
+    history/logbook admin-gating on the target HA version —
+    home_search kind=event needs it; verify svc-ha-door's reach
+    before committing the read surface (fallback: promote to
+    system-admin per svc-chaba-scripts precedent).
+  - >-
+    State-cache staleness default (5s proposed, matching
+    office_lights cadence) — acceptable for voice reads?
+  - >-
+    Door-in-board-api vs dedicated service — recommendation is
+    dedicated (coupling grounds above); Tony can override to the
+    simpler /ha-in-board-api shape at the cost of the read path
+    sharing board-api's flock/commit lifecycle.
+  - >-
+    Whether infra consumers (nodered, scripts, telemetry) should
+    EVER route through the door — recommended no for v1 (trusted
+    code, some need admin), revisit in Phase-6 hygiene card.
+
+residual_risks:
+  - >-
+    Post-migration lane compromise yields that lane's door-key
+    scope only — strictly better than today (full HA). Door-key
+    revocation is instant and touches no HA state.
+  - >-
+    Door host compromise = all held HA tokens — same trust class
+    as idc03 already holding wp-boards.env; mitigate with 0600
+    env, audit, rate limits, and per-instance token separation
+    (revoking tony-ha's LLAT doesn't touch mn-ha-dev's).
+  - >-
+    Asserted actor is forgeable within a lane — mitigated by
+    key->lane policy being the enforcement layer; signed actor
+    closes the within-lane gap.
+  - >-
+    michael-ha owner LLAT + telemetry owner LLAT remain the two
+    largest custody holes outside v1 scope — both carded/tracked.
+
+links:
+  - docs/reports/nesttools-write-door-audit-2026-12-06.md
+  - docs/ssot/jobs/mcp-tools/2026-12-08-nesttools-ha-actuation-door-verdicts.yml
+  - docs/kb/lane-identity-contract.md
+  - docs/kb/ha-ada-isolation.md
+  - docs/kb/board-api-write-door.md
+  - docs/ssot/infrastructure/ssot.home-assistant.instances.yml
+  - docs/ssot/infrastructure/ssot.home-assistant.mcp.yml
+  - scripts/ada/ha-svc-user.py
+  - card nesttools-restrict-devin-mcp-ha-michael-484d06 (sibling)
+  - card ha-ada-isolation (Phase B michael-ha approval pending)
