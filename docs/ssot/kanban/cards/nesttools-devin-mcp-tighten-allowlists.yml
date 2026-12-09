@@ -2,7 +2,7 @@ id: nesttools-devin-mcp-tighten-allowlists
 title: 'Tighten devin-lane MCP allowlists: postgres pg_query, yomi send_message, mcp-debug->readonly, mcp.health
   mutations, icloud writes'
 column: doing
-updated: 2026-12-09 08:58
+updated: 2026-12-09 09:01
 brief: SEC-1915 provider verdicts (card nesttools-devin-mcp-provider-gates, trail docs/ssot/jobs/security/2026-12-09-devin-mcp-provider-gates.yml)
   found five mutating surfaces that should be tightened in the SHARED devin mcp_config — unattended dispatch sessions
   load the same config, so lane-local allowlists are the only gate.
@@ -89,6 +89,10 @@ comms:
     on chaba-postgres-16, wrapper prefers postgres-mcp-ro.env (dell+omen seeded), pg_query kept bounded by DB grants.
     yomi 10->7 (send/login dropped, idc03 relay too). mcp-debug: devin-dispatch.sh now writes .devin/mcp_config.local.json
     shadowing m'
+- at: 2026-12-09 09:01
+  from: chaba
+  text: 'merge-sweep: devin-task-25691209-083910-per-provider-actions-all-via-a no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -98,5 +102,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-09 09:01
 claim:
   since: 2026-12-09 08:38
