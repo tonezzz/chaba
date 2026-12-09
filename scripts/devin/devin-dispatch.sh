@@ -263,6 +263,63 @@ json.dump(usage, open(f"{d}/usage.json", "w"), indent=1)
 PY
 }
 
+# SEC-2125 (card nesttools-devin-mcp-tighten-allowlists): unattended
+# dispatch sessions get the tightened MCP surface via a project-scope
+# shadow. Devin merges .devin/mcp_config*.json mcpServers BY NAME over
+# ~/.config/devin/mcp_config.json (project > user), so pointing a key at
+# mcp-allowlist.py + a tightened allowfile replaces that server for this
+# worktree only — interactive sessions keep the full surface.
+#
+# Shadow map: server key -> allowlist file in ~/.config/devin/mcp-scripts/.
+# A key is shadowed only when (a) it exists in the user mcp_config and
+# (b) the allowlist file is deployed on this host — hosts without the
+# files (mn01 has no devin mcp_config at all) are untouched.
+#
+# .devin/mcp_config.local.json is covered by .git/info/exclude and the
+# dispatch session itself is permission-blocked from writing it (verified
+# 2026-12-09), so the shadow cannot be self-removed mid-run. Never fatal:
+# a shadow failure must not block a dispatch.
+_mcp_shadow_write() { # worktree
+  local wt="$1"
+  [ -d "$wt" ] || return 0
+  python3 - "$wt" <<'PY' || echo "warn: mcp shadow write failed for $wt" >&2
+import json, os, sys
+wt = sys.argv[1]
+home = os.path.expanduser("~")
+msdir = os.path.join(home, ".config/devin/mcp-scripts")
+usercfg_path = os.path.join(home, ".config/devin/mcp_config.json")
+SHADOW = {
+    # RCE-grade full mcp-debug -> audited OPS-0902 8-tool read-only set
+    "mcp-debug": "allowlist.mcp-debug-readonly.json",
+    # playlive minus playlive_eval (arbitrary JS in logged-in profiles)
+    "playlive": "allowlist.playlive-unattended.json",
+}
+try:
+    user_keys = set(json.load(open(usercfg_path)).get("mcpServers", {}))
+except Exception:
+    user_keys = set()
+servers = {}
+for key, allowfile in SHADOW.items():
+    af = os.path.join(msdir, allowfile)
+    if key in user_keys and os.path.isfile(af) and \
+            os.path.isfile(os.path.join(msdir, "mcp-allowlist.py")):
+        servers[key] = {
+            "command": "/usr/bin/python3",
+            "args": [os.path.join(msdir, "mcp-allowlist.py"),
+                     "--allowfile", af],
+        }
+if not servers:
+    sys.exit(0)
+devin_dir = os.path.join(wt, ".devin")
+os.makedirs(devin_dir, exist_ok=True)
+out = os.path.join(devin_dir, "mcp_config.local.json")
+with open(out, "w") as f:
+    json.dump({"mcpServers": servers}, f, indent=2)
+    f.write("\n")
+print(f"mcp shadow: {sorted(servers)} -> {out}")
+PY
+}
+
 _devin_run() { # unit worktree prompt_file extra-args...
   local unit="$1" wt="$2" prompt="$3"; shift 3
   # Model preflight BEFORE systemd-run (devin-executor-model-routing):
@@ -349,6 +406,7 @@ cmd_start() {
   mkdir -p "$dir"
   git -C "$root" worktree add "$wt" -b "dispatch/$id" "$base" >/dev/null 2>&1 || {
     echo "worktree failed for $root (base $base)" >&2; exit 1; }
+  _mcp_shadow_write "$wt"
   cat > "$dir/prompt.txt" <<EOF
 You are running unattended via devin-dispatch (a headless, user-triggered
 session). Work only inside this worktree. Do not commit to the default

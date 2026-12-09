@@ -268,7 +268,8 @@ servers:
     description: Database operations and management
     implementation: node /home/tony/.local/mcp-postgres-itunified/node_modules/@itunified.io/mcp-postgres/dist/index.js
     wrapper: run-postgres-mcp.sh
-    filter: none
+    filter: allowlist
+    allowlist: allowlist.postgres.json
     filtered_tools:
     - pg_query
     - pg_query_explain
@@ -284,18 +285,25 @@ servers:
     single_instance: true
     status: operational
     scope: agent-lanes
-    per_host:
-      tony_dell:
-        allowlist: allowlist.postgres.json
     config_files:
     - devin: true
     - windsurf: false
+    notes: >-
+      SEC-2125 (2026-12-09): allowlist hoisted from per_host.tony_dell to
+      top-level — tony-omen generated UNFILTERED (full pg_* surface) before.
+      pg_query is arbitrary SQL; kept deliberately because run-postgres-mcp.sh
+      now prefers ~/.config/secrets/postgres-mcp-ro.env (dedicated PG role
+      devin_ro, pg_read_all_data only — writes fail at the DB layer). The RW
+      DATABASE_URL in postgres-mcp.env still feeds run-postgres-crud-mcp.sh.
+      Hosts without the ro env file fall back to the RW url with a stderr
+      warning — deploy the secrets file everywhere the wrapper runs.
   yomi:
     name: Yomi LINE Integration
     description: LINE conversation archive and viewer
     implementation: node /home/tony/.yomi/mcpb/run.mjs
     wrapper: mcp-yomi.sh
-    filter: none
+    filter: allowlist
+    allowlist: allowlist.yomi.json
     filtered_tools:
     - list_conversations
     - get_chat_messages
@@ -303,12 +311,15 @@ servers:
     single_instance: false
     status: operational
     scope: agent-lanes
-    per_host:
-      tony_dell:
-        allowlist: allowlist.yomi.json
     config_files:
     - devin: true
     - windsurf: true
+    notes: >-
+      SEC-2125 (2026-12-09): allowlist tightened 10->7 and hoisted from
+      per_host.tony_dell to top-level (omen was unfiltered). Dropped
+      send_message (real-world E2EE LINE sends), login/login_complete
+      (device-link flow). board_notify uses the yomi HTTP API, not this MCP.
+      idc03 carries an ssh-relay variant of the same allowlist.
   playlive:
     name: Playlive Browser Automation
     description: Consolidated browser automation for local and remote testing
@@ -324,6 +335,12 @@ servers:
       chain), env (PLAYLIVE_HOSTS_FILE) and tool patterns; implementation above
       documents the inner runner only — the allowlist branch wins at generation.
       Host registry is docs/ssot/infrastructure/playlive-hosts.yml.
+
+      SEC-2125 item 6 (2026-12-09): allowlist.playlive-unattended.json is the
+      dispatch shadow — identical minus playlive_eval (arbitrary JS inside
+      logged-in browser profiles). devin-dispatch.sh points the worktree''s
+      ''playlive'' key at it via .devin/mcp_config.local.json; interactive
+      sessions keep this full allowlist.
 
       '
     config_files:
@@ -348,7 +365,18 @@ servers:
       the canonical form. tony_omen live instead runs mcp-debug.sh, the LOCAL
       mcp_debug backend on the omen chaba checkout (different backend, declared
       per_host 2026-12-06 to match live; revisit whether omen should use the dell
-      backend instead).'
+      backend instead).
+
+      SEC-2125 (2026-12-09): mcp-debug stays in the shared config for
+      interactive sessions, but devin-dispatch.sh now writes
+      .devin/mcp_config.local.json into every new dispatch worktree —
+      project-scope mcpServers merge BY NAME over the user config, so the
+      ''mcp-debug'' key is shadowed by mcp-allowlist.py +
+      allowlist.mcp-debug-readonly.json (the audited OPS-0902 8-tool
+      read-only surface). Dispatch sessions therefore never see mcp_raw /
+      mcp_put_file / mcp_remediate / mcp_system / mcp_ssot_append. The
+      session itself is permission-blocked from writing that file (verified
+      2026-12-09), so the shadow cannot be self-removed mid-run.'
   alphavantage:
     name: Alpha Vantage Financial Data
     description: Financial market data API integration
@@ -501,7 +529,15 @@ servers:
     description: Centralized health check and telemetry orchestrator on tony-dell
     implementation: bash /home/tony/.config/devin/mcp-scripts/mcp-health-ssh.sh
     wrapper: none
-    filter: none
+    filter: allowlist
+    allowlist: allowlist.mcp-health.json
+    filtered_tools:
+    - acknowledge_alert
+    - resolve_alert
+    - restart_service
+    - reload_config
+    - set_auto_recovery
+    - sync_to_mddb
     single_instance: true
     status: operational
     scope: agent-lanes
@@ -736,14 +772,40 @@ servers:
     description: iCloud access via the SSH wrapper on tony-omen
     implementation: /home/tony/.config/devin/mcp-scripts/mcp-icloud-ssh.sh
     wrapper: none
-    filter: none
+    filter: allowlist
+    allowlist: allowlist.icloud.json
+    filtered_tools:
+    - set-mode
+    - send-email
+    - mark-as-read
+    - create-event
+    - update-event
+    - delete-event
+    - create-contact
+    - delete-contact
+    - create-reminder
+    - update-reminder
+    - complete-reminder
+    - delete-reminder
+    - create-note
+    - send-message
+    - react-message
+    - open-safari-url
+    - close-safari-tab
+    - list-chats
+    - read-messages
     single_instance: false
     status: operational
     scope: [tony_omen]
     config_files:
     - devin: true
     - windsurf: true
-    notes: 'Declared 2026-11-20 from live config; present on both omen devin and windsurf surfaces.'
+    notes: 'Declared 2026-11-20 from live config; present on both omen devin and windsurf surfaces.
+      SEC-2125 (2026-12-09): allowlist.icloud.json keeps the 22 readOnlyHint tools
+      (calendars/contacts/events/reminders/notes/emails/safari-reads) and drops all
+      mutators plus list-chats/read-messages (private iMessage/SMS content stays
+      out of unattended sessions). Verified against live tools/list on mn01
+      icloud-mcp@2.1.3 (41 tools).'
   mcp-kornia:
     name: Kornia GS Capture Evaluator
     description: Read-only Gaussian Splat capture-set evaluation — image metrics, view matching, mask proposals, manifest scoring, run comparison
