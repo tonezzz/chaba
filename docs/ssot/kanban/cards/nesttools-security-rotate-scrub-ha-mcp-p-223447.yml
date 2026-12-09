@@ -1,0 +1,27 @@
+id: nesttools-security-rotate-scrub-ha-mcp-p-223447
+title: 'NestTools security: rotate + scrub ha_mcp private_* URL secrets committed in SSOT'
+column: backlog
+updated: 2026-12-09 08:44
+brief: 'Found during nesttools-ha-write-proxy-door design (2026-12-09): the ha_mcp_tools access tokens are live
+  credentials committed in docs/ssot/infrastructure/ssot.services.yml (tony-ha private_CtYu…, mn-ha-dev private_B3WM…,
+  michael-ha private_oBVC…) and ssot.home-assistant.mcp.yml endpoint fields. gen-tool-surfaces.py already redacts
+  them to <PRIVATE_TOKEN>, proving the posture treats them as secret — but the source SSOT carries them verbatim.
+  Anyone with repo read + tailnet reach gets full HA control via ha_call_service on all three instances.'
+priority: low
+tags:
+- nesttools
+- security
+- ha
+- secrets
+spec: 'DONE WHEN: (1) the three ha_mcp_tools secret_path values are rotated/regenerated in each HA instance (tony-ha,
+  mn-ha-dev, michael-ha — ha_mcp_tools UI or .storage), (2) mcp_config.json on tony-omen/tony-dell/tony-macbook
+  + OpenClaw gateway home-assistant entry + scripts/home-assistant/ha-mcp-call.py consumers repointed to the new
+  URLs, (3) SSOT fields scrubbed to <PRIVATE_*> placeholders matching the generated-surfaces convention, (4) secrets
+  live only in ~/.config/secrets/ per the secrets boundary. Blast radius check first: grep consumers of the three
+  URLs before rotating. Related: nesttools-ha-write-proxy-door-board-api-619318 (the door makes these tokens door-side
+  eventually anyway).'
+ref: SEC-1910
+comms:
+- at: 2026-12-09 08:44
+  from: tony
+  text: card captured via board-api
