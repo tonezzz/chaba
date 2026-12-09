@@ -24,6 +24,10 @@
 #   # gated apply:
 #   scripts/ansible-run.sh playbooks/cloudflare-dns-converge.yml --limit idc03 \
 #     -e cf_dns_apply=true -e card_id=OPS-XXXX
+#
+# converge-check.py runs this playbook --check --diff daily on idc03
+# (report-only pair, DIGEST_ONLY — drift is carded but never
+# auto-applied) and reads the DRIFT-AUDIT verdict emitted below.
 
 - name: Cloudflare DNS converge — surf-thailand.com
   hosts: "{{ cf_controller | default('idc03') }}"
@@ -114,6 +118,50 @@
           unmanaged_live_records: "{{ cf_diff.unmanaged | map(attribute='name') | list }}"
           desired_count: "{{ cf_dns_records | length }}"
           live_count: "{{ cf_records.json.result | length }}"
+
+    # DRIFT-AUDIT verdict for converge-check.py — drift=yes iff desired
+    # records are missing or content/proxied/ttl-drifted (the same
+    # condition the post-apply assert enforces). `unmanaged` live records
+    # appear in detail but do NOT flip drift — the playbook never
+    # deletes, so unmanaged is a codify-or-retire review note surfaced in
+    # the converge-check job log, not converge drift.
+    - name: Build drift-audit detail
+      ansible.builtin.set_fact:
+        cf_audit_detail: >-
+          {%- set parts = [] -%}
+          {%- if cf_diff.to_create | length > 0 -%}
+          {%- set _ = parts.append('create: ' ~ (cf_diff.to_create | map(attribute='name') | join(', '))) -%}
+          {%- endif -%}
+          {%- if cf_diff.to_update | length > 0 -%}
+          {%- set _ = parts.append('update: ' ~ (cf_diff.to_update | map(attribute='name') | join(', '))) -%}
+          {%- endif -%}
+          {%- if cf_diff.unmanaged | length > 0 -%}
+          {%- set _ = parts.append('unmanaged live (never auto-deleted): ' ~ (cf_diff.unmanaged | map(attribute='name') | join(', '))) -%}
+          {%- endif -%}
+          {{ parts | join(' | ') if parts else 'in sync' }}
+      changed_when: false
+
+    - name: Emit drift-audit verdict
+      ansible.builtin.debug:
+        msg: >-
+          DRIFT-AUDIT playbook=cloudflare-dns-converge.yml
+          host={{ inventory_hostname }}
+          drift={{ 'yes' if (cf_diff.to_create | length > 0 or cf_diff.to_update | length > 0) else 'no' }}
+          detail={{ cf_audit_detail }}
+
+    # card_id is documented as required for apply but was never enforced —
+    # DNS mutations are edge infrastructure and must carry a board ref.
+    - name: Assert card_id present when applying
+      ansible.builtin.assert:
+        that:
+          - card_id is defined
+          - card_id | length > 0
+        fail_msg: >-
+          cf_dns_apply=true requires -e card_id=<id> — see playbook
+          header for the gated apply contract.
+      when:
+        - cf_dns_apply
+        - not ansible_check_mode
 
     - name: Create missing records
       ansible.builtin.uri:

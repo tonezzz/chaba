@@ -379,6 +379,20 @@ CONVERGES = [
      "quadlet_apply"),
     ("playbooks/container-quadlet-converge.yml", "mn01",
      "quadlet_apply"),
+    # cloudflare-dns-converge.yml converges the governed
+    # surf-thailand.com Cloudflare DNS zone to ansible/inventory/
+    # cloudflare/dns-records.surf-thailand.yml. Runs on idc03 (the
+    # cfat_ token host, secrets_vault['cloudflare.env']); the play emits
+    # a DRIFT-AUDIT verdict computed from the live-vs-desired diff —
+    # under --check only read-only GETs run (uri tasks are
+    # check_mode:false), create/update stay gated on cf_dns_apply AND
+    # not ansible_check_mode, deletes are never performed. DIGEST-ONLY:
+    # a real apply mutates live edge DNS through the CF API — side
+    # effects --check cannot see — so drift is detected, carded and
+    # consult-advised but never auto-applied; repair stays manual via
+    # ansible-run.sh with -e cf_dns_apply=true -e card_id=<id>.
+    # Codified 2026-12-09 (OPS-2121, conformance verdict debt).
+    ("playbooks/cloudflare-dns-converge.yml", "idc03", "cf_dns_apply"),
 ]
 
 # Playbooks whose apply path carries side effects the per-task module
@@ -408,6 +422,13 @@ DIGEST_ONLY_PLAYBOOKS = frozenset({
     # surface task sits behind include_tasks (unmapped by pmap anyway).
     # Drift is detected + carded; repair stays manual via ansible-run.sh.
     "playbooks/deploy-nesttools-surfaces.yml",
+    # cloudflare-dns-converge apply mutates the live Cloudflare zone via
+    # API calls (uri POST/PUT) — edge DNS changes must never be an
+    # unattended auto-apply, and --check cannot see those side effects.
+    # Drift is verdict-only anyway (no changed tasks under --check), so
+    # classify_apply already rejects it; listed here to make the
+    # no-auto-apply posture explicit and survive future task changes.
+    "playbooks/cloudflare-dns-converge.yml",
 })
 
 # OPS-1675 'uncodified manual change' class: diff paths inside these
