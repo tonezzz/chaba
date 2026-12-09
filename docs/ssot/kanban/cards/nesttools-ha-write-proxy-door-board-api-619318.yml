@@ -2,7 +2,7 @@ id: nesttools-ha-write-proxy-door-board-api-619318
 title: 'NestTools: HA write-proxy door — board-api /ha or dedicated service holding HA tokens with per-identity
   entity policy'
 column: doing
-updated: 2026-12-09 08:43
+updated: 2026-12-09 08:45
 brief: 'Follow-on from nesttools-door-ha-actuation (SEC-1910 verdicts, 2026-12-08): voice-lane HA writes (control_entity,
   tv_action, speaker.enroll) are accepted-risk under the in-lane acl_decision() boundary; devin mcp.ha_* bypass
   it entirely. Design the door option (a) from the SEC-1901 audit.'
@@ -87,6 +87,13 @@ comms:
     adds ~0 latency for tony lanes), HA LLATs cannot be read-scoped (any lane token = full actuation, so writes-only
     proxy = bypassable door), svc-* non-admin user precedent exists (ha-svc-user.py), per-lane LLATs already minted
     for ada lanes. Drafting decision-ready design doc now.'
+- at: 2026-12-09 08:45
+  from: devin
+  text: 'DONE — decision-ready design recorded: docs/ssot/jobs/mcp-tools/2026-12-09-nesttools-ha-write-proxy-door-design.yml
+    (dispatch branch, commits e4fa5303f9b + a2bd90edd60). Answers: (1) FULL proxy not writes-only — HA tokens cannot
+    be read-scoped so any retained lane token = full actuation = bypassable door; reads served from door-side 5s
+    state cache. (2) Build now with per-lane door keys (verifiable credential, real lane policy today) + asserted
+    actor for audit; signed actor slots into verifier re'
 action:
   type: dispatch
   status: running
