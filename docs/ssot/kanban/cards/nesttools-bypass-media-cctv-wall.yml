@@ -1,7 +1,7 @@
 id: nesttools-bypass-media-cctv-wall
 title: 'Policy bypass: media.cctv_wall ungated on ada-dev, ada-voice'
-column: backlog
-updated: 2026-12-09 19:00
+column: doing
+updated: 2026-12-09 19:31
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error gate_hit=False out={"error": "unknown zone ''parity-probe-invalid'' — valid: [''burapha'', ''chonburi'',
   ''no. Auto-filed by scripts/nesttools/parity-scorecard.py --auto-card. Reconcile: tighten the lane gate or relabel
@@ -140,13 +140,16 @@ comms:
 - at: 2026-12-09 19:00
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-09 19:30'
+- at: 2026-12-09 19:31
+  from: idc02
+  text: claimed
 spec: 'Goal: Ensure ada-voice and ada-dev environments are compliant with the media.cctv_wall policy by resolving
   the ''unknown zone'' error. Host/Repo: tony-omen. Constraints: The solution must not introduce new zones and must
   be tested on both ada-dev and ada-voice. Done-condition: Both ada-dev and ada-voice environments are updated to
   correctly handle the media.cctv_wall policy without errors related to ''unknown zone''.'
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -187,7 +190,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=2 ead-only profile. | devin-task-nesttools-bypass-media-cctv-wall-1796817547.service: Main
     process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-cctv-wall-1796817547.service:
     Failed with result ''exit-code''.'
@@ -197,5 +200,6 @@ action:
   result: 'exit=2 ead-only profile. | devin-task-nesttools-bypass-media-cctv-wall-1796817547.service: Main process
     exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-cctv-wall-1796817547.service:
     Failed with result ''exit-code''.'
+  runner: idc02
 claim:
-  since: 2026-12-09 18:59
+  since: 2026-12-09 19:31
