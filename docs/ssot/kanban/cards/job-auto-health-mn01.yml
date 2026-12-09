@@ -1,7 +1,7 @@
 id: job-auto-health-mn01
 title: Job health sweep — declared-job failures on mn01
 column: review
-updated: 2026-12-09 11:27
+updated: 2026-12-09 12:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -203,5 +203,11 @@ comms:
     - tool-events-emit-devin: units-missing:tool-events-emit-devin.service,tool-events-emit-devin.timer (consec=0,
     failing since 2026-12-08)'
   req: jhs-mn01-summary-2026-12-09
+- at: 2026-12-09 12:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on mn01: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    consecutive-failures:3 — journal: 168 attempt(s), 142 success(es), consec-fail=3 — last error: ''mn01: 0 shipped
+    (1278 lines matched, 3270 dups capped, 1 failed)'''
+  req: jhs-mn01-log-shipper-new-e2
 action:
   status: done
