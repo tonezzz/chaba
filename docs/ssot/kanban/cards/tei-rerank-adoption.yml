@@ -1,7 +1,7 @@
 id: tei-rerank-adoption
 title: Adopt bge-reranker-v2-m3 rerank stage — serving/host/depth decision + LiteLLM-or-direct integration
-column: doing
-updated: 2026-12-09 10:16
+column: review
+updated: 2026-12-09 10:17
 brief: 'Follow-up to tei-reranker-eval-complete (done 2026-12-08). Eval verdict: ADOPT-WORTHY — bge-reranker-v2-m3
   nDCG@10 0.752 vs vector 0.539 (+0.213, CI[+0.125,+0.301]) on 50q half-Thai; consistent EN +0.249 / TH +0.175.
   tei-gte rejected (+0.114, TH only +0.056). tei-bge ≈ bge-server = TEI serving parity. OPEN DECISIONS for this
@@ -83,9 +83,39 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261209-084101-see-reports-tei-rerank-eval-20 no longer active on idc02 but card
     still says running — sweeping its branch'
+- at: 2026-12-09 10:17
+  from: idc02
+  text: 'finished (ok): exit=0 local/share/devin-dispatch/tasks/20261209-084101-see-reports-tei-rerank-eval-20/transcript.json
+    | devin-task-2026'
+- at: 2026-12-09 10:17
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 10:17
+  from: chaba
+  text: banked 2 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 10:17
+  from: chaba
+  text: pushed dispatch/20261209-084101-see-reports-tei-rerank-eval-20 to origin
+- at: 2026-12-09 10:17
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-09 10:17
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-09 10:17
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out,
+    tests/board/test_lane_envelope_staging.py::QueueEnvelopeStagingTest::test_staged_card_claims_on_capable_host'
+- at: 2026-12-09 10:17
+  from: chaba
+  text: auto-merged c8782b08 (dispatch/20261209-084101-see-reports-tei-rerank-eval-20) → origin/master
+- at: 2026-12-09 10:17
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261209-084101-see-reports-tei-rerank-eval-20,
+    branch dispatch/20261209-084101-see-reports-tei-rerank-eval-20'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: paid_frontier
   lane_source: kw
   runner: idc02
@@ -93,6 +123,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-09 10:16
+  result: 'exit=0 local/share/devin-dispatch/tasks/20261209-084101-see-reports-tei-rerank-eval-20/transcript.json
+    | devin-task-20261209-084101-see-reports-tei-rerank-eval-20.service: Consumed 2min 56.877s CPU time, 998.6M
+    memory peak, 21.5M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-09 08:39
 requests:
@@ -107,3 +141,4 @@ requests:
   options:
   - proceed
   - hold
+review_kind: verify
