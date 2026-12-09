@@ -1,7 +1,7 @@
 id: mddb-backup-service-starved-by-90min-cap-2dea1d
 title: mddb-backup.service starved by 90min cap — no mddb-ops backup since 2026-12-07 (ops DB regrew to 21.8G)
-column: doing
-updated: 2026-12-09 18:43
+column: review
+updated: 2026-12-09 18:44
 brief: Nightly mddb-backup on idc03 backs up mddb:11023 -> mddb-ops:11026 -> mddb-cms:11027 sequentially under TimeoutStartSec=5400
   (90min). The main-mddb leg alone now takes ~76min; the ops leg (DB regrown 3.1G->21.8G since the 2026-12-06 compaction)
   cannot finish in the remainder, so the service is SIGTERM-killed mid-sweep every night.
@@ -43,7 +43,7 @@ spec: 'Evidence (verified 2026-12-08 ~22:1x +07 on idc03):
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: codemod
   lane_source: kw
   attempts: 1
@@ -51,6 +51,8 @@ action:
     not-found reports collected defaults (unproven, not ok) 2-08-2.service: Sending signal SIGTERM to process 1899314
     (sleep) on client request. | devin-task-20261209-044951-evidence-verified-2026-12-08-2.ser'
   runner: tony-dell
+  result: 'exit=0 asks/25691209-183021-evidence-verified-2026-12-08-2/transcript.json | devin-task-25691209-183021-evidence-verified-2026-12-08-2.service:
+    Consumed 36.049s CPU time over 13min 1.018s wall clock time, 1.3G memory peak, 465.7M memory swap peak.'
 ref: MEM-2122
 comms:
 - at: 2026-12-08 22:06
@@ -222,5 +224,28 @@ comms:
     exit==0 heal gate, is-active/activating guard fixes x3, collector exit-field fix + 10 passing tests, trail doc
     docs/ssot/jobs/infrastructure/2026-12-09-mddb-backup-timeout-4h-sentinel-heal.yml. Verified: 07:34 run exit
     0 all 3 legs incl mddb-ops-20261209-0734.db.gz; manual verification '
+- at: 2026-12-09 18:44
+  from: tony-dell
+  text: 'finished (ok): exit=0 asks/25691209-183021-evidence-verified-2026-12-08-2/transcript.json | devin-task-25691209-183021-evidence-verifie'
+- at: 2026-12-09 18:44
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 18:44
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 18:44
+  from: chaba
+  text: pushed dispatch/25691209-183021-evidence-verified-2026-12-08-2 to origin
+- at: 2026-12-09 18:44
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 6932fb2e151)
+
+    error: unable to write file .dispatch-scratch/nestroot/doc-pilot/audio/music-bed-ducked-v1.wav
+
+    error: unable to write file .dispatch-scratch/nestroot/doc — close will block until merged'
+- at: 2026-12-09 18:44
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-09 18:29
+review_kind: verify
