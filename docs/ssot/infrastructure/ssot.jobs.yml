@@ -62,9 +62,12 @@ conventions:
     %h/var/chaba/reports/job-runs.jsonl and mirrors it to the MDDB
     job-runs collection. Best-effort: emit failure never fails the job.
     Fleet-wide since 2026-12-07 (job-run-metadata-rollout-distill);
-    every declared job carries it. Readers: scripts/lib/jobruns.py,
-    scripts/ops/job-runs.py (query), job-run-distill.py (regressions),
-    fleet-jobs-report.py (collector).
+    every declared job carries it, and render-jobs.py validate()
+    requires the key on every dispatch:systemd job — emit_run: false
+    is the explicit opt-out (jobs-emit-run-coverage-gate). Readers:
+    scripts/lib/jobruns.py, scripts/ops/job-runs.py (query),
+    job-run-distill.py (regressions), fleet-jobs-report.py
+    (collector).
 
     '
   emit_metrics: 'list of keys lifted into the run envelope''s metrics
