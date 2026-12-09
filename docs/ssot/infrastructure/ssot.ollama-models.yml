@@ -26,10 +26,14 @@
 #   role:       primary | chat | embed | vision | fallback | spare |
 #               experiment — intended use, documentation + audit tag.
 #   keep_alive: intended residency hint ("5m" default, "-1" never unload,
-#               "24h" ...). INFORMATIONAL — ollama has no per-model
-#               keep_alive in the store; residency is driven by
-#               OLLAMA_KEEP_ALIVE env / request params. Recorded so the
-#               intent is auditable; not enforced by the playbook.
+#               "24h" ...). Ollama has NO per-model keep_alive in the
+#               store (Modelfile 'PARAMETER keep_alive' rejected on
+#               0.40.3 — tested 2026-12-08); residency is driven by
+#               OLLAMA_KEEP_ALIVE env (the default) / request params.
+#               Enforcement where it matters: on tony-omen the env
+#               default is 15m and models marked "-1 (timer-pinned)" are
+#               re-pinned by ollama-warm-bge.timer via request-level
+#               keep_alive:-1 — everything else is auditable intent only.
 #   gpu:        offload expectation note (e.g. "full offload expected —
 #               8GB+ VRAM", "cpu-only host"). INFORMATIONAL.
 #   used_by:    litellm model_name legs that route here (audit trail).
@@ -81,27 +85,35 @@ hosts:
     models:
       - name: llama3.2:3b
         role: fallback
+        keep_alive: 15m              # env default — releases VRAM after idle
         used_by: [ollama-llama3.2, gh-radar, gpu-llama-worker]  # litellm chain tail + local lanes
       - name: moondream:latest
         role: vision
+        keep_alive: 15m              # env default — ephemeral (ITEM 3, card tei-cuda-leg-vram-budget)
         used_by: [ollama-moondream]    # `vision` fallback chain
       - name: bge-m3:latest
         role: embed
+        keep_alive: "-1 (timer-pinned)"  # request-level keep_alive:-1, re-pinned every 10m by ollama-warm-bge.timer
         note: embed-pool primary upstream (100.75.102.88:11434)
       - name: nomic-embed-text:latest
         role: embed
+        keep_alive: 15m              # env default — fallback lane, no pin
         note: embed fallback / gemini-ollama-proxy OLLAMA_FALLBACK_MODEL name
       - name: hermes3:8b
         role: chat
+        keep_alive: 15m              # env default — ~4.5GB off-card when loaded; must self-release
         used_by: [voice-miniapp]       # ~/voice-miniapp/server.py LLM=
       - name: llama3.2:1b
         role: experiment
+        keep_alive: 15m
         note: model-bench weekly target (scripts/bench/targets.weekly.yml)
       - name: qwen3:0.6b
         role: experiment
+        keep_alive: 15m
         note: model-bench weekly target (scripts/bench/targets.weekly.yml)
       - name: phi3:latest
         role: spare
+        keep_alive: 15m              # env default — was a 2.0GiB permanent pin under env=-1
         used_by: [gpu-llama-worker]    # Phi-3-mini-4k-instruct-q4 alias target
         note: also the base for recreating phi3-gguf via `ollama create` if needed
 

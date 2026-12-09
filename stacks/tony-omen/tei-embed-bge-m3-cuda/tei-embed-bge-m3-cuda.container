@@ -20,12 +20,19 @@ AddDevice=nvidia.com/gpu=all
 PublishPort=100.75.102.88:11440:80
 Volume=tei-hf-cache:/data
 Environment=HF_HOME=/data
-Exec=--model-id BAAI/bge-m3 --port 80 --max-client-batch-size 128
+# --dtype float16: mandatory on the 4GB GTX 1650 — default fp32 load is
+# ~2.6GB+workspace and OOMs against any resident ollama model (verified
+# 2026-12-08, CUDA_ERROR_OUT_OF_MEMORY at candle Bert init).
+# --max-batch-tokens 4096 (from default 16384): shrinks init-time
+# workspace so the fp16 model wins the VRAM race against co-resident
+# ollama models on the 4GB card.
+Exec=--model-id BAAI/bge-m3 --port 80 --max-client-batch-size 128 --dtype float16 --max-batch-tokens 4096
 
 [Service]
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=120
+TimeoutStartSec=1200
 CPUWeight=50
 MemoryMax=8G
 

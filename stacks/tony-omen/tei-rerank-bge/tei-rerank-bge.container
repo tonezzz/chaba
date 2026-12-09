@@ -12,12 +12,13 @@ ContainerName=tei-rerank-bge
 PublishPort=100.75.102.88:11441:80
 Volume=tei-hf-cache:/data
 Environment=HF_HOME=/data
-Exec=--model-id BAAI/bge-reranker-v2-m3 --port 80
+Exec=--model-id BAAI/bge-reranker-v2-m3 --port 80 --max-batch-tokens 8192
 
 [Service]
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=120
+TimeoutStartSec=1200
 CPUWeight=50
 MemoryMax=8G
 
