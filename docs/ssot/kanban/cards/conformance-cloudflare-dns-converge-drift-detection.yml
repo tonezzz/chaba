@@ -1,7 +1,7 @@
 id: conformance-cloudflare-dns-converge-drift-detection
 title: 'cloudflare-dns-converge.yml: wire into converge-check drift detection (or document on-demand-only)'
 column: doing
-updated: 2026-12-09 08:40
+updated: 2026-12-09 08:47
 priority: medium
 tags:
 - conformance
@@ -49,6 +49,13 @@ comms:
     live DNS — never auto-apply), (3) playbook_registry entry in ssot.ansible-change-procedure.yml, (4) registry
     invariant test. unmanaged live records go in detail but do not flip drift=yes (matches playbook post-apply assert
     semantics).'
+- at: 2026-12-09 08:47
+  from: devin
+  text: done (commit 4589dbf5f1e on dispatch branch). cloudflare-dns-converge.yml now emits a canonical DRIFT-AUDIT
+    verdict (drift=yes iff to_create/to_update non-empty — same condition as its post-apply assert; unmanaged live
+    records appear in detail but never flip drift, since the play never deletes). converge-check.py registers (playbooks/cloudflare-dns-converge.yml,
+    idc03, cf_dns_apply) report-only + DIGEST_ONLY_PLAYBOOKS — drift is detected/carded/consult-advised daily but
+    can NEVER auto-apply (rea
 action:
   type: dispatch
   status: running
