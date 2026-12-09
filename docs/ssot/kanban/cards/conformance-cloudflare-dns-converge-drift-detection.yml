@@ -1,7 +1,7 @@
 id: conformance-cloudflare-dns-converge-drift-detection
 title: 'cloudflare-dns-converge.yml: wire into converge-check drift detection (or document on-demand-only)'
 column: doing
-updated: 2026-12-09 08:39
+updated: 2026-12-09 08:40
 priority: medium
 tags:
 - conformance
@@ -42,6 +42,13 @@ comms:
     fleet ansible runs go through the tony-dell contro; [ansible-backup-verify-playbook] primer injected 8 lesson(s):
     editing `ssot.jobs; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [ansible-ssot-parity-loader-gates]
     primer injected 8 lesson(s'
+- at: 2026-12-09 08:40
+  from: devin
+  text: 'progress: plan is (1) emit DRIFT-AUDIT verdict from cloudflare-dns-converge.yml diff task so converge-check
+    can see drift under --check, (2) register report-only CONVERGES pair idc03 + DIGEST_ONLY_PLAYBOOKS (apply mutates
+    live DNS — never auto-apply), (3) playbook_registry entry in ssot.ansible-change-procedure.yml, (4) registry
+    invariant test. unmanaged live records go in detail but do not flip drift=yes (matches playbook post-apply assert
+    semantics).'
 action:
   type: dispatch
   status: running
