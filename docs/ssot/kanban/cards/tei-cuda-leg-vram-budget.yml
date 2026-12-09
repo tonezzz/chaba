@@ -1,7 +1,7 @@
 id: tei-cuda-leg-vram-budget
 title: TEI-CUDA leg + omen VRAM budget — GPU embed bench follow-up to SYS-2038
 column: doing
-updated: 2026-12-09 18:41
+updated: 2026-12-09 18:42
 brief: 'Follow-up to SYS-2038 (tei-hf-serving-eval). Preconditions verified live 2026-12-07: nvidia-container-toolkit
   1.20.2 IS installed on tony-omen and ~3GB VRAM was free (GTX 1650 4GB; Ollama bge-m3 pinned at ~0.6GiB). Three
   work items: (1) deploy TEI CUDA image as second quadlet and run the three-way bench (Ollama-GPU vs TEI-CPU vs
@@ -269,6 +269,13 @@ comms:
     tony-omen quadlets: AddDevice=CDI (master) + fp16/max-batch-tokens/TimeoutStartSec (branch) — neither repo copy
     was complete; union = verified live config. con01 stacks already identical. Playbook auto-merged (stacks repoint
     + VRAM-budget tasks). Commit 2f4dfebc897.'
+- at: 2026-12-09 18:42
+  from: devin
+  text: 'DONE (attempt 2): merge-conflict resolved + landed-ready. Branch dispatch/20261209-183234-context-sys-2038-deployed-tei-
+    contains master + merge 2f4dfebc897 — fast-forward landable by merge-sweep. All attempt-1 deliverables preserved:
+    tei-eval-cuda-2026-12-08.md report (verdicts: TEI-CUDA parity PASS 0.999545 but ~2x slower -> NO pool admission;
+    VRAM budget codified, gated apply pending; moondream GPU 309s contended -> no ADA_VISION flip). Resolution detail
+    + verify steps in dispatch-outcome-202'
 action:
   type: dispatch
   status: running
