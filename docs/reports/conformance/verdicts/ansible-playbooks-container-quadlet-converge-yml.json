@@ -1,0 +1,25 @@
+{
+  "unit": "ansible/playbooks/container-quadlet-converge.yml",
+  "purpose": "Converge rootless podman quadlet files from stacks/<host>/<svc>/ canonicals to ~/.config/containers/systemd/ on the 6 Linux fleet hosts (OPS-2071).",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Single-canonical design is explicit and enforced: stacks/ is the only source; a pre_task assert fails loudly if the deleted ansible/files/<host>/containers mirror reappears.",
+    "Spec-only dir registry (quadlet_spec_only_dirs) verified accurate: every listed dir (idc02 jack-ide, idc03 chaba-board, con01 cline-kanban, tony-omen mn-ha-dev, tony-dell ada-ha/gesture-relay/mn-ha-dev/node-red/notebooklm-rest/tony-ha) does contain *.container/*.network files that must not deploy — checked against actual find output for all 6 hosts.",
+    "Safe converge semantics: copy + daemon-reload only on change, no container restarts; dead residue moved (never deleted) to ~/.local/share/chaba-backups/quadlet-sweep/; .secret files and ~/.config/secrets/ deliberately unmanaged per the secrets boundary.",
+    "Usage examples in header route through scripts/ansible-run.sh (run-ledger mandate)."
+  ],
+  "drift_or_risk": [
+    "BASENAME COLLISION on idc03: stacks/idc03/chaba-postgres.container AND stacks/idc03/chaba-postgres/chaba-postgres.container both match the find (depth<=2) and flatten to the same dest ~/.config/containers/systemd/chaba-postgres.container — same for chaba-redis.container. Copy loop order decides the winner; the two postgres files differ (comment lines only today) so a future functional edit to one copy can be silently shadowed. Flat top-level *.container files also bypass the <host>/<svc>/ catalog convention.",
+    "spec_only_dirs is a manually-maintained blocklist: a NEW spec dir with quadlet files will deploy silently unless added — documented in the var comment, but no audit ties it to a SSOT declaration (quadlet-catalog-audit.py exists as the drift detector)."
+  ],
+  "verdict": "debt",
+  "followups": [
+    {"kind": "card", "ref": "conformance-quadlet-basename-collision", "note": "Remove or reconcile the flat stacks/idc03/{chaba-postgres,chaba-redis}.container duplicates (keep the <svc>/ dir canonical) or make the playbook fail on basename collisions; consider having quadlet-catalog-audit.py flag dup basenames."}
+  ],
+  "children": [],
+  "evidence": "read playbook; enumerated all *.container/*.network/*.volume under stacks/<host> for all 6 targets and diffed the two colliding pairs (comment-only diff); verified quadlet-catalog-audit.py exists; checked spec_only_dirs coverage"
+}
