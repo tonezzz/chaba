@@ -1,7 +1,7 @@
 id: lesson-polish-run
 title: 'lesson-polish: Fable pass on audit-flagged lessons (auto-queued)'
-column: doing
-updated: 2026-12-09 07:46
+column: review
+updated: 2026-12-09 07:47
 brief: Auto-queued by chaba-lessons-audit when R1/R3/R4 flags > 0 — the Fable polish pass; standing card, re-armed
   each audit run (AUD-0831 loop).
 priority: medium
@@ -36,7 +36,7 @@ action:
   type: dispatch
   repo: chaba
   executor: devin
-  status: running
+  status: done
   attempts: 1
   sweep:
     stale_running: 2026-11-27 07:59
@@ -45,9 +45,10 @@ action:
     stalled_claim: 2026-11-28 18:26
     stalled_claim_escalated: 2026-11-28 20:44
     merge_err: 2026-12-07 08:52
-  result: 'exit=0 /share/devin-dispatch/tasks/20261208-074102-recurring-lesson-polish-pass-q/transcript.json | devin-task-20261208-074102-recurring-lesson-polish-pass-q.service:
-    Consumed 18.943s CPU time over 12min 1.840s wall clock time, 520.5M memory peak.'
+  result: 'exit=0 /share/devin-dispatch/tasks/20261209-074153-recurring-lesson-polish-pass-q/transcript.json | devin-task-20261209-074153-recurring-lesson-polish-pass-q.service:
+    Consumed 22.135s CPU time over 4min 55.833s wall clock time, 478.9M memory peak.'
   runner: tony-macbook
+  verified: false
 ref: OPS-1477
 comms:
 - at: 2026-11-27 07:41
@@ -1116,6 +1117,28 @@ comms:
     - R1 overdue -> identical content re-filed, staggered next_review 2026-12-16..21 (sha1%7): 14b954a10af8->12-16,
     4fb9d2ceaa33->12-18, 620e9fdf3aff->12-17, 751096f30ede->12-21, a3c239d5b1ed->12-18, b08308a3819d->12-19, ba2db0f8e0a7->12-16,
     c3cf65922e93->12-16, e1e15af7e11d->12-16. Bodies verifi'
+- at: 2026-12-09 07:47
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261209-074153-recurring-lesson-polish-pass-q/transcript.json
+    | devin-task-20261209-'
+- at: 2026-12-09 07:47
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 07:47
+  from: chaba
+  text: 'session-end checkpoint 9ddc4fa6: 3 leftover file(s) committed'
+- at: 2026-12-09 07:47
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 07:47
+  from: chaba
+  text: pushed dispatch/20261209-074153-recurring-lesson-polish-pass-q to origin
+- at: 2026-12-09 07:47
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-09 07:47
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-09 07:41
 review_kind: verify
