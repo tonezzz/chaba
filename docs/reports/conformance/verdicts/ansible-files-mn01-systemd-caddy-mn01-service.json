@@ -1,0 +1,21 @@
+{
+  "unit": "ansible/files/mn01/systemd/caddy-mn01.service",
+  "purpose": "User-scope systemd unit running Caddy for mn01 apps (Caddyfile.mn01, /apps/* proxy + static).",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Correct user-unit shape: %h-based ExecStart, WantedBy=default.target, Type=simple — appropriate for a rootless user service on mn01.",
+    "Declared in expected state: ssot.audit.hosts.yml mn01 expected_services lists caddy-mn01.service (line ~1677) and ssot.services.yml:1002 registers it — declare-verify symmetry satisfied.",
+    "Deployed by the governed path: ansible/playbooks/caddy-converge.yml copies it to ~/.config/systemd/user/caddy-mn01.service, daemon-reloads, try-restarts on change, and includes a migrate-bare-caddy-process task plus is-active probe."
+  ],
+  "drift_or_risk": [
+    "Minor: no ExecReload — acceptable because Caddy reloads via its admin API / `caddy reload`, not systemd; the playbook handles reload semantics itself."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read unit (12 lines); cross-checked ssot.audit.hosts.yml mn01 block, ssot.services.yml:1002, and caddy-converge.yml deploy/migrate/verify tasks"
+}

@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/converge-ocb-services.yml",
+  "purpose": "Audit-only-by-default fleet converge of ssot.audit.hosts.yml expected_services/expected_absent via a rendered per-host ocb-converge.sh; -e apply=true to enforce. Registered in playbook_registry.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Registered in ssot.ansible-change-procedure.yml playbook_registry with accurate description ('audit-only fleet converge of ssot.audit.hosts.yml; -e apply=true to enforce').",
+    "Correct gated-apply shape: apply_flag defaults false, convergence script run with failed_when:false so audit mode can't hard-fail the play; preflight import_playbook wraps pre and post verify (service_cutover profile).",
+    "Uses the shared SSOT loader (tasks/ssot-host-context.yml — exists) against ssot.audit.hosts.yml, consistent with the SSOT<->Ansible parity direction."
+  ],
+  "drift_or_risk": [
+    "PLAYBOOK IS BROKEN — template ansible/playbooks/templates/ocb-converge.sh.j2 does not exist anywhere in the repo (verified: find ansible -name '*ocb*' lists no such file; the task will fail at 'Render the per-host convergence script'). Documented as pre-existing in docs/ssot/jobs/infrastructure/2026-12-05-ansible-ssot-parity.yml ('broken since introduction, unrelated to that change') and itemized in card ansible-ssot-parity-loader-gates (now column:done) — but no dedicated restore/retire card exists, so the playbook remains non-functional on master.",
+    "Registered-but-dead: playbook_registry advertises this playbook to agents as a first-class converge door while it cannot complete — worse than unregistered."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {"kind": "card", "ref": "conformance-ocb-converge-missing-template", "note": "Restore ansible/playbooks/templates/ocb-converge.sh.j2 (the per-host expected_services/expected_absent converge script) or retire converge-ocb-services.yml + its playbook_registry entry. Evidence: docs/ssot/jobs/infrastructure/2026-12-05-ansible-ssot-parity.yml lines ~99-111."}
+  ],
+  "children": ["ansible/playbooks/templates/ocb-converge.sh.j2"],
+  "evidence": "read playbook; verified missing template via filesystem search; confirmed prior documentation in 2026-12-05-ansible-ssot-parity.yml job SSOT; checked playbook_registry entry"
+}
