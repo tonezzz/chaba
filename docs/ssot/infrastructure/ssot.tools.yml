@@ -1433,37 +1433,21 @@ tools:
   notes: >-
     Collapse of the agent.* meta-tools (card agent-meta-tools-collapse,
     OPS-2054, Reports:NestTools-Efficiency agent family) — one decl instead
-    of per-tool self-reference decls on every voice session. action values:
-    persona|persona_voice|get_voice|set_voice|list_voices (absorbs
-    agent.persona), resolve (absorbs agent.resolve_action: key+resolution),
-    self_test|self_verify|bridge_info (absorbs the ada-ocb probes). Per-action
-    gates preserved in-tool/at the door — persona set/reset stays
-    persona_write-token gated, resolve stays SECONDARY_BLOCKED, read actions
-    stay free; policy:mixed reflects the per-action split. Backward-compat:
-    the five absorbed rows carry alias_of: agent.info — their surface names
-    stay live-routable during transition but emit no decl surface.
-- name: agent.persona
-  kind: tool
-  alias_of: agent.info
-  sig: action,knob,value,person,voice
-  req: action
-  policy: read
-  mutates: true
-  secondary: false
-  backend: local persona store
-  transport: native-decl
-  agents:
-  - ada-voice
-  - ada-dev
-  surfaces:
-    ada-voice: ada_persona
-    ada-dev: ada_persona
-  source: ada-voice:backend/realtime_provider.py
-  notes: read path free; set/reset secondary-blocked via persona_write token.
-    Absorbed into agent.info(action=persona*) 2026-12-09 (card
-    agent-meta-tools-collapse) — alias retained for backward-compat during
-    transition; surface names kept here as the alias map, emitters skip
-    alias_of rows.
+    of per-tool self-reference decls on every voice session. Implemented
+    2026-12-09 (card ada-voice-implement-agent-info-decl-brid-0fdfe7,
+    ada-voice dispatch/20261209-084017-agent-info): voice-side action
+    values persona_set|persona_show|persona_reset|persona_list|
+    persona_set_voice|persona_show_voice|persona_list_voices (absorbs
+    agent.persona + ada_set_voice) and resolve (absorbs
+    agent.resolve_action: key+resolution); ada-ocb action values
+    self_test|self_verify|bridge_info (absorbs the bridge probes).
+    Per-action gates preserved in-tool/at the door — persona set/reset
+    stays persona_write-token gated, resolve stays SECONDARY_BLOCKED,
+    read actions stay free; policy:mixed reflects the per-action split.
+    The five absorbed alias_of rows were removed after adoption — the
+    old surface names stay live-routable as hidden aliases
+    (tool_runner._ALIASES on ada-voice; call-form mcp.tool() registration
+    on ada-ocb) but emit no decl surface.
 - name: speaker.enroll
   kind: tool
   sig: who,name,ha_person,display_name,confirmed
@@ -1625,26 +1609,6 @@ tools:
     ada-dev: cms_edit
   source: ada-voice:backend/realtime_provider.py
   notes: CMS_WRITE_TOOLS + pending-confirm handshake
-- name: agent.resolve_action
-  kind: tool
-  alias_of: agent.info
-  sig: key,resolution
-  req: key,resolution
-  policy: read
-  mutates: true
-  secondary: false
-  backend: conversation_memory proposals
-  transport: native-decl
-  agents:
-  - ada-voice
-  - ada-dev
-  surfaces:
-    ada-voice: ada_resolve_action
-    ada-dev: ada_resolve_action
-  source: ada-voice:backend/realtime_provider.py
-  notes: SECONDARY_BLOCKED. Absorbed into agent.info(action=resolve)
-    2026-12-09 (card agent-meta-tools-collapse) — alias retained for
-    backward-compat during transition.
 - name: dev.dispatch
   kind: tool
   sig: action,repo,task,task_id,message,confirmed,confirm_token
@@ -1834,21 +1798,6 @@ tools:
   surfaces:
     ada-ocb: ada_adobe_stock_reuse
   source: ada-voice:opencode/ada_mcp.py
-- name: agent.self_verify
-  kind: tool
-  alias_of: agent.info
-  sig: ada_self_verify()
-  policy: read
-  backend: local (evidence-bound code)
-  transport: stdio-mcp
-  agents:
-  - ada-ocb
-  surfaces:
-    ada-ocb: ada_self_verify
-  source: ada-voice:opencode/ada_mcp.py
-  notes: Absorbed into agent.info(action=self_verify) 2026-12-09 (card
-    agent-meta-tools-collapse) — alias retained for backward-compat
-    during transition.
 - name: board.status
   kind: tool
   sig: ada_status(card_reference)
@@ -2065,21 +2014,6 @@ tools:
   surfaces:
     ada-ocb: ada_spend_summary
   source: ada-voice:opencode/ada_mcp.py
-- name: agent.self_test
-  kind: tool
-  alias_of: agent.info
-  sig: ada_self_test()
-  policy: read
-  backend: local contract test
-  transport: stdio-mcp
-  agents:
-  - ada-ocb
-  surfaces:
-    ada-ocb: ada_self_test
-  source: ada-voice:opencode/ada_mcp.py
-  notes: Absorbed into agent.info(action=self_test) 2026-12-09 (card
-    agent-meta-tools-collapse) — alias retained for backward-compat
-    during transition.
 - name: dev.debug_opencode
   kind: tool
   sig: ada_debug_opencode()
@@ -2128,21 +2062,6 @@ tools:
     ada-ocb: ada_card_action
   source: ada-voice:opencode/ada_mcp.py
   notes: ada_card_action:mutation (queue|hold); two-call confirmation gate
-- name: agent.bridge_info
-  kind: tool
-  alias_of: agent.info
-  sig: ada_bridge_info()
-  policy: read
-  backend: local
-  transport: stdio-mcp
-  agents:
-  - ada-ocb
-  surfaces:
-    ada-ocb: ada_bridge_info
-  source: ada-voice:opencode/ada_mcp.py
-  notes: Absorbed into agent.info(action=bridge_info) 2026-12-09 (card
-    agent-meta-tools-collapse) — alias retained for backward-compat
-    during transition.
 - name: mcp.github
   kind: provider
   sig: per-tool via mcp_list_tools
