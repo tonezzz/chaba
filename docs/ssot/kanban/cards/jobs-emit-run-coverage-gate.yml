@@ -1,7 +1,7 @@
 id: jobs-emit-run-coverage-gate
 title: 'render-jobs --check: assert every dispatch:systemd job declares emit_run'
 column: doing
-updated: 2026-12-09 08:57
+updated: 2026-12-09 09:01
 priority: low
 tags:
 - observability
@@ -65,6 +65,10 @@ comms:
     rejected, emit_run:false+emit_metrics is a contradiction error, emit_metrics alone does not excuse the missing
     key. Dispatcher jobs exempt (no ExecStopPost hook). Gate fires on render/--check/--install + jobs-render-drift.py
     + managed-coverage.py since all call validate(). Verify: '
+- at: 2026-12-09 09:01
+  from: chaba
+  text: 'merge-sweep: devin-task-20261209-084956-found-2026-12-08-card-job-run- no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -73,5 +77,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-09 09:01
 claim:
   since: 2026-12-09 08:49
