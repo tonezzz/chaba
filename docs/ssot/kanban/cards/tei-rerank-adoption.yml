@@ -75,6 +75,10 @@ comms:
     d30, fits +1.15G VRAM beside llama pins; TEI turing/cuda image CANNOT serve this XLM-R arch (candle backend
     init fail) so GPU leg = bge-rerank-server.py fp16 not TEI cuda; omen TEI-CPU never started (host in swap-death);
     depth knee = 20 (nDCG 0.718 vs 0.752 @d30, keeps 84% lift, d30 '
+- at: 2026-12-09 10:07
+  from: devin
+  text: 'raised request latency-bench-done-reports-tei-rerank-la-87a42b: Latency bench done (reports/tei-rerank-latency-2026-12-09.md).
+    Which adoption path? A) omen GPU fp16 bge-server leg — on'
 action:
   type: dispatch
   status: running
@@ -85,3 +89,15 @@ action:
   attempts: 1
 claim:
   since: 2026-12-09 08:39
+requests:
+- id: latency-bench-done-reports-tei-rerank-la-87a42b
+  ask: 'Latency bench done (reports/tei-rerank-latency-2026-12-09.md). Which adoption path? A) omen GPU fp16 bge-server
+    leg — only sub-5s path (~3s d30), gated on VRAM budget cleanup; B) con01 dedicated-CPU TEI async rerank — ships
+    now, no user-facing latency, d20; C) staged: async CPU now + GPU sync when VRAM frees (recommended); D) hold
+    — do not adopt.'
+  status: open
+  at: 2026-12-09 10:07
+  from: devin
+  options:
+  - proceed
+  - hold
