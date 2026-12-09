@@ -1,7 +1,7 @@
 id: mddb-backup-service-starved-by-90min-cap-2dea1d
 title: mddb-backup.service starved by 90min cap — no mddb-ops backup since 2026-12-07 (ops DB regrew to 21.8G)
-column: review
-updated: 2026-12-09 18:44
+column: done
+updated: 2026-12-09 18:46
 brief: Nightly mddb-backup on idc03 backs up mddb:11023 -> mddb-ops:11026 -> mddb-cms:11027 sequentially under TimeoutStartSec=5400
   (90min). The main-mddb leg alone now takes ~76min; the ops leg (DB regrown 3.1G->21.8G since the 2026-12-06 compaction)
   cannot finish in the remainder, so the service is SIGTERM-killed mid-sweep every night.
@@ -53,6 +53,7 @@ action:
   runner: tony-dell
   result: 'exit=0 asks/25691209-183021-evidence-verified-2026-12-08-2/transcript.json | devin-task-25691209-183021-evidence-verified-2026-12-08-2.service:
     Consumed 36.049s CPU time over 13min 1.018s wall clock time, 1.3G memory peak, 465.7M memory swap peak.'
+  verified: true
 ref: MEM-2122
 comms:
 - at: 2026-12-08 22:06
@@ -249,3 +250,7 @@ comms:
 claim:
   since: 2026-12-09 18:29
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-09 18:46
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691209-183021-evidence-verified-2026-12-08-2.md
