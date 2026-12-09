@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-09 21:24
+updated: 2026-12-09 22:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1805,5 +1805,14 @@ comms:
     / slow / dead-while-reachable -> inbox)) — timer-no-next-elapse — journal: 103 attempt(s), 103 success(es),
     consec-fail=0'
   req: jhs-idc03-embed-upstream-watch-new-e2
+- at: 2026-12-09 22:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: takeout-nest-pack-worker (Takeout-nest pack worker — idc03) —
+    timer-no-next-elapse — journal: 1572 attempt(s), 1572 success(es), consec-fail=0'
+  req: jhs-idc03-takeout-nest-pack-worker-new-e2
+- at: 2026-12-09 22:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: embed-upstream-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-embed-upstream-watch-rec-e3
 action:
   status: done
