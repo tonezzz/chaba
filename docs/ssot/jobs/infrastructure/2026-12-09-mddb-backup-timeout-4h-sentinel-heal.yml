@@ -1,0 +1,134 @@
+title: mddb-backup 90min starvation — 4h timeout + sentinel false-heal fix
+subtitle: card mddb-backup-service-starved-by-90min-cap-2dea1d — ops DB regrowth pushed the sequential sweep past the cap; timer-alert auto-resolved a still-failing unit
+icon: database
+version: 1
+date: 2026-12-09
+host: idc03
+card: mddb-backup-service-starved-by-90min-cap-2dea1d
+
+summary: |
+  Nightly mddb-backup on idc03 loops mddb(leader) -> mddb-ops -> mddb-cms
+  sequentially under one TimeoutStartSec. As the DBs regrew (leader ~31G,
+  ops ~23G post-2026-12-06 compaction) the sweep needs ~1h40m+ while the
+  cap was 90m — every run since 2026-12-07 was SIGTERM-killed mid-ops-leg
+  and no mddb-ops-*.db.gz landed after 2026-12-07. Fix: timeout 90m -> 4h
+  plus MDDB_BACKUP_NATIVE_WAIT_S 1800 -> 3600 (leader native staging alone
+  took ~25min at 31G). Also root-caused and patched the timer-sentinel
+  false auto-resolve that closed timer-alert-idc03-mddb-backup while the
+  unit was still failing.
+
+changes:
+
+  ssot_jobs: |
+    docs/ssot/infrastructure/ssot.jobs.yml job mddb-backup (idc03):
+    timeout 90m -> 4h, env MDDB_BACKUP_NATIVE_WAIT_S=3600. Rendered unit
+    systemd/generated/idc03/mddb-backup.service gains
+    TimeoutStartSec=14400 + Environment="MDDB_BACKUP_NATIVE_WAIT_S=3600".
+    Rationale for keeping ONE unit: the backup-running guards
+    (scripts/mddb/ops-daily-restart.sh, scripts/mddb/restart-with-health.sh,
+    ansible/playbooks/mddb-ops-maintenance.yml) all check
+    `systemctl --user is-active mddb-backup.service` — splitting per-bank
+    units would require updating every guard or a slow bank's container
+    restart would kill its own backup. 4h still lands inside the
+    02:30 -> ~06:30 window; ops-daily-restart (04:34) and the weekly
+    mddb-restart (Sun 05:00) skip while the service is-active, so a long
+    run defers restarts instead of dying to them.
+
+  disk_headroom: |
+    The 2x-expected-dump guard (stacks/idc03/mddb/mddb-backup.sh
+    headroom_ok) needs ~46G free for a 23G ops DB; / sat at 35-36G
+    because the killed runs orphaned a 22.3G staged file in
+    mddb-ops:/app/backups plus ~12G of .tmp pull debris. Declared
+    mddb-backup-offload.sh (weekly Sun 10:00 job, idc03 ->
+    idc02:~/mddb-backups-idc03, KEEP_LOCAL=1 per instance, verified
+    remote copy before local delete) was run manually 2026-12-09 ~03:55 —
+    13 files / 30 GiB eligible. Orphaned staged/tmp artifacts are removed
+    after each timeout kill.
+
+  restart_guard_fix: |
+    SECOND latent bug exposed by the 4h window: the "skip while backup
+    runs" guards never fired. `systemctl --user is-active
+    mddb-backup.service` exits 3 on "activating" — and a Type=oneshot is
+    "activating" for its entire run — so `is-active ... >/dev/null`
+    guards in scripts/mddb/ops-daily-restart.sh (daily 04:31) and
+    scripts/mddb/restart-with-health.sh (Sun 05:00) always evaluated
+    false. Tonight mddb-ops-daily-restart fired 04:31:26 mid-pull_staged,
+    SIGTERM-ing mddb-ops, truncating the 1.4G gz pull, and forcing the
+    filecopy fallback. Masked historically because the 90min cap killed
+    backups before 04:31 every night. Fixed all three sites to match
+    state text (active|activating|reloading): the two scripts plus the
+    mddb-ops-maintenance.yml compact assert (`stdout != 'active'` let
+    "activating" through; the earlier gate-eval in the same file was
+    already correct). Attempt-2 hot-patched the live copies on idc03
+    (~/.local/bin/mddb-restart-with-health.sh — the mddb-restart.service
+    drop-in target — and the exec-checkout scripts/mddb/*.sh, dirty in
+    ~/CascadeProjects/chaba until merge makes them canonical; git-safe-pull
+    autostash preserves them across syncs), so the 2026-12-10 04:32
+    mddb-ops-daily-restart is already guarded even if merge lags.
+
+  sentinel_collector_fix: |
+    Attempt-2 catch, replicated here: the heal gate reads state.exit
+    but timer-timeline-update.py never persisted ExecMainStatus into
+    state.json — the exit=="0" requirement would have silently disabled
+    auto-heal fleet-wide. state.json timers entries now carry "exit"
+    (scripts/ada/timer-timeline-update.py). tests/ops/
+    test_timer_sentinel_heal.py covers heal / killed-run (exit=15) /
+    exit-code / missing-field / dash-field — 10 pass. Both scripts
+    deploy to tony-omen via repo-sync after merge; until the collector's
+    next tick writes "exit", heal stays off (conservative direction).
+
+  live_state_2026-12-09: |
+    Verified on idc03 ~18:40 +07: mddb-backup.service
+    TimeoutStartUSec=4h, Environment MDDB_BACKUP_NATIVE_WAIT_S=3600.
+    The 07:34 manual re-run completed all three legs exit 0:
+    mddb-20261209-0734.db.gz (6.9G, 08:13),
+    mddb-ops-20261209-0734.db.gz (4.3G, 08:52, native server-verified),
+    mddb-cms-20261209-0734.db.gz (789M, 10:18). The 02:33 timer run was
+    killed at the 4h mark 06:33 after filecopy fallback failed open-
+    verify x3 on the live bbolt copy (invalid freelist — expected for
+    a non-atomic cat of a written DB); artifact kept as
+    mddb-ops-20261209-0233.db.gz.UNVERIFIED. Attempt-2's transient
+    mddb-backup-ops-makeup unit also landed mddb-ops-20261209-0532.db.gz
+    (4.1G) + mddb-cms-20261209-0552.db.gz (06:07/06:22).
+
+  sentinel_fix: |
+    scripts/ada/timer-sentinel.py _heal_reason now ALSO requires
+    state.exit (ExecMainStatus) == "0" before auto-closing a
+    timer-alert-* card. Evidence from omen's timer-timeline ledger:
+    between sweeps 2026-12-08T03:08Z and 03:23Z (+07 10:08->10:23, right
+    after four systemctl daemon-reload requests at 10:18-10:19) EVERY
+    failed idc03 unit flipped Result=failed/timeout -> success and
+    svc_active=failed -> inactive while PRESERVING ExecMainStatus
+    (15=SIGTERM, 1=exit-code) and ExecMainExitTimestampMonotonic. The
+    existing exit_mono>0 guard could not see it (timestamps preserved);
+    exit=="0" can. Deploys to tony-omen via the normal repo-sync after
+    merge — sentinel keeps running the old code until then.
+    Follow-up worth carding: identify what issued those daemon-reloads
+    (kanban-sync / install-hooks / render-jobs --install candidates) and
+    whether systemd 255's daemon-reload drops the failed bit on dead
+    oneshots — the preserve-ExecMain*/clear-Result signature matches a
+    unit re-realization, not reset-failed (reset-failed zeroes
+    ExecMainStatus AND exit timestamps; verified on tony-dell systemd 259
+    with a scratch oneshot).
+
+verification:
+
+  - |
+    journalctl --user -u mddb-backup.service on idc03 — look for
+    "backup ok (native, server-verified): /home/tony/mddb-backups/mddb-ops-<stamp>.db.gz"
+    and a clean "backup run complete" + exit 0.
+  - |
+    ls -lh ~/mddb-backups/mddb-ops-*.db.gz — newest stamp must be >= the
+    fix date; done-when needs 2 consecutive nightly (02:30 timer) runs.
+  - |
+    timer-sentinel heal path — a timer-alert-* card for a unit whose
+    last exit was non-zero must stay open even if Result reads success.
+
+done_when: |
+  >=2 consecutive nightly mddb-backup.timer runs produce
+  mddb-ops-YYYYMMDD-*.db.gz AND exit 0 (card spec). Strict reading:
+  2026-12-10 and 2026-12-11 02:30 +07 — post-merge observation. Softer
+  evidence also accumulating: the 2026-12-09 07:34 service run exited 0
+  with all three legs (run 1), a manual verification run was fired
+  ~19:00 +07 same evening (run 2 candidate), so 12-10 + 12-11 nightly
+  runs would make three consecutive exit-0 sweeps.

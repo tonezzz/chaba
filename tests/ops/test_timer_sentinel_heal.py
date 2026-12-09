@@ -4,6 +4,13 @@ OPS-1761: systemd Result=success is per-boot runtime state — after a
 reboot a oneshot that has not run yet reports the default "success".
 The sentinel must only auto-close a timer-alert card when the collector
 saw a real service exit in the current boot (exit_mono > 0).
+
+2026-12-09 (card mddb-backup-service-starved-by-90min-cap): a
+fleet-wide state event flipped failed units to Result=success /
+inactive while PRESERVING ExecMainStatus (15=SIGTERM) and exit
+timestamps — exit_mono alone could not see it. Heal now also requires
+state.exit (ExecMainStatus) == "0"; the collector
+(timer-timeline-update.py) must persist that field into state.json.
 """
 
 from __future__ import annotations
@@ -39,14 +46,15 @@ class HealReasonTest(unittest.TestCase):
         # the per-boot default success, no exit timestamp, last="-".
         t = {"enabled": "enabled", "result": "success",
              "failed_now": False, "last": "-", "last_us": 0,
-             "exit_mono": 0}
+             "exit": "0", "exit_mono": 0}
         self.assertIsNone(
             mod._heal_reason(CID, sweep_with(t), sweep_age_min=5))
 
     def test_real_successful_run_this_boot_heals(self):
         t = {"enabled": "enabled", "result": "success",
              "failed_now": False, "last": "12-05 14:00",
-             "last_us": 1765000000000000, "exit_mono": 3600000000}
+             "last_us": 1765000000000000, "exit": "0",
+             "exit_mono": 3600000000}
         reason = mod._heal_reason(CID, sweep_with(t), sweep_age_min=5)
         self.assertIsNotNone(reason)
         self.assertIn("result=success", reason)
@@ -55,28 +63,69 @@ class HealReasonTest(unittest.TestCase):
         # state.json written by a pre-exit_mono collector — stay open.
         t = {"enabled": "enabled", "result": "success",
              "failed_now": False, "last": "12-05 14:00",
-             "last_us": 1765000000000000}
+             "last_us": 1765000000000000, "exit": "0"}
+        self.assertIsNone(
+            mod._heal_reason(CID, sweep_with(t), sweep_age_min=5))
+
+    def test_result_flip_with_sigterm_exit_does_not_heal(self):
+        # 2026-12-08 incident: unit killed at timeout (ExecMainStatus=15)
+        # but a later state event flipped Result back to success with
+        # exit timestamps preserved — exit_mono > 0 yet the last run did
+        # NOT succeed. Must stay open.
+        t = {"enabled": "enabled", "result": "success",
+             "failed_now": False, "last": "12-08 09:05",
+             "last_us": 1765000000000000, "exit": "15",
+             "exit_mono": 3600000000}
+        self.assertIsNone(
+            mod._heal_reason(CID, sweep_with(t), sweep_age_min=5))
+
+    def test_result_flip_with_exit_code_does_not_heal(self):
+        t = {"enabled": "enabled", "result": "success",
+             "failed_now": False, "last": "12-08 09:05",
+             "last_us": 1765000000000000, "exit": "1",
+             "exit_mono": 3600000000}
+        self.assertIsNone(
+            mod._heal_reason(CID, sweep_with(t), sweep_age_min=5))
+
+    def test_missing_exit_field_is_unverifiable(self):
+        # state.json written by a collector that predates the exit
+        # field — heal must stay off rather than trust Result alone.
+        t = {"enabled": "enabled", "result": "success",
+             "failed_now": False, "last": "12-05 14:00",
+             "last_us": 1765000000000000, "exit_mono": 3600000000}
+        self.assertIsNone(
+            mod._heal_reason(CID, sweep_with(t), sweep_age_min=5))
+
+    def test_dash_exit_field_is_unverifiable(self):
+        # Collector default when ExecMainStatus reads empty ("-").
+        t = {"enabled": "enabled", "result": "success",
+             "failed_now": False, "last": "12-05 14:00",
+             "last_us": 1765000000000000, "exit": "-",
+             "exit_mono": 3600000000}
         self.assertIsNone(
             mod._heal_reason(CID, sweep_with(t), sweep_age_min=5))
 
     def test_still_failing_does_not_heal(self):
         t = {"enabled": "enabled", "result": "exit-code",
              "failed_now": True, "last": "12-05 14:00",
-             "last_us": 1765000000000000, "exit_mono": 3600000000}
+             "last_us": 1765000000000000, "exit": "1",
+             "exit_mono": 3600000000}
         self.assertIsNone(
             mod._heal_reason(CID, sweep_with(t), sweep_age_min=5))
 
     def test_disabled_timer_does_not_heal(self):
         t = {"enabled": "disabled", "result": "success",
              "failed_now": False, "last": "12-05 14:00",
-             "last_us": 1765000000000000, "exit_mono": 3600000000}
+             "last_us": 1765000000000000, "exit": "0",
+             "exit_mono": 3600000000}
         self.assertIsNone(
             mod._heal_reason(CID, sweep_with(t), sweep_age_min=5))
 
     def test_host_unreachable_does_not_heal(self):
         t = {"enabled": "enabled", "result": "success",
              "failed_now": False, "last": "12-05 14:00",
-             "last_us": 1765000000000000, "exit_mono": 3600000000}
+             "last_us": 1765000000000000, "exit": "0",
+             "exit_mono": 3600000000}
         sweep = sweep_with(t)
         sweep["host_ok"] = {HOST: False}
         self.assertIsNone(mod._heal_reason(CID, sweep, sweep_age_min=5))

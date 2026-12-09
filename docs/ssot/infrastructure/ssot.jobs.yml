@@ -2641,12 +2641,27 @@ jobs:
   emit_run: true
   on_calendar: '*-*-* 02:30:00'
   persistent: true
-  timeout: 90m
+  timeout: 4h
   exec: '%h/mddb-backup.sh'
+  env:
+    MDDB_BACKUP_NATIVE_WAIT_S: '3600'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-1). 2026-12-06:
     15m -> 45m -> 90m. The leader alone takes ~16m; with mddb-ops at 26G
     the full three-instance sweep cannot fit in 45m under load. 90m still
-    ends before the 04:20 device-telemetry-prune timer.'
+    ends before the 04:20 device-telemetry-prune timer. 2026-12-09:
+    90m -> 4h (card mddb-backup-service-starved-by-90min-cap): leader DB
+    regrew to ~31G (~50min leg), mddb-ops to ~23G — sequential sweep
+    needs ~1h40m+ and grows ~5-8G/day while the ops host-logs ingest
+    storm (MEM-1855) is unfixed; every night since 12-07 was SIGTERM-killed
+    mid-ops-leg so no mddb-ops-*.db.gz landed. 4h keeps the whole sweep
+    inside the 02:30->~06:30 window; the mddb-ops-daily-restart (04:34)
+    and weekly mddb-restart (Sun 05:00) guards already skip while
+    mddb-backup.service is-active, so a long run defers restarts rather
+    than being killed by them. NATIVE_WAIT_S 1800->3600: leader native
+    staging alone took ~25min at 31G and would soon exceed 30min,
+    forcing the far slower filecopy+open-verify fallback. Split
+    per-bank units remain the fallback if growth continues — the real
+    fix is ops DB regrowth (compaction cadence / MEM-1855).'
 - id: mddb-ops-growth-check
   name: mddb-ops bbolt growth check -> reports/mddb-growth + inbox on threshold
   host: idc02
