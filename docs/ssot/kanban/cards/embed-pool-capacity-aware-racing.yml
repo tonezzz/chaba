@@ -1,7 +1,7 @@
 id: embed-pool-capacity-aware-racing
 title: Embed pool Phase 2 — capacity producers + capacity-weighted racing
-column: backlog
-updated: 2026-12-09 05:20
+column: doing
+updated: 2026-12-09 07:03
 priority: medium
 spec: 'Phase 2 of embed-pool-control-plane (MEM-1881), after Phase 1 landed (ssot.embed-pool.yml + embed-pool-render.py
   + embed-pool-converge.yml). (a) Per-host capacity producers reusing the nest-mgr/kk_mac_capacity_producer pattern,
@@ -173,9 +173,12 @@ comms:
   text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
     exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
     produced nothing; auto-retry queued (attempt 2/2)'
+- at: 2026-12-09 07:03
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -216,7 +219,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   result: 'exit=2 ead-only profile. | devin-task-embed-pool-capacity-aware-racing-1796768310.service: Main process
@@ -226,5 +229,6 @@ action:
     stale_running: 2026-12-09 05:20
     zero_commit: 2026-12-09 05:20
   verified: false
+  runner: idc02
 claim:
-  since: 2026-12-09 05:18
+  since: 2026-12-09 07:03
