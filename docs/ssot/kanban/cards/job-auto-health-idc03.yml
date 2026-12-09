@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-10 03:27
+updated: 2026-12-10 04:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1832,5 +1832,20 @@ comms:
     — timer-no-next-elapse — journal: 4 attempt(s), 1 success(es), consec-fail=1 — last error: ''{"ok": true, "job":
     "mddb-backup", "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": "mddb 200"}'''
   req: jhs-idc03-mddb-backup-new-e2
+- at: 2026-12-10 04:23
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (12 job(s)):
+
+    - ada-tg-webhook-watch: timer-no-next-elapse (consec=1, failing since 2026-12-08)
+
+    - device-telemetry-prune: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-10)
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
+
+    - log-shipper: consecutive-failures:19 (consec=19, failing since 2026-12-09)
+
+    - log-shipper-severe: consecutive-failures:19 (consec=19, failing since 2026'
+  req: jhs-idc03-summary-2026-12-10
 action:
   status: done
