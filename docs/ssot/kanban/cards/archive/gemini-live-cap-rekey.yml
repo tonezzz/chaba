@@ -1,81 +1,101 @@
-id: timer-alert-tony-omen-ada-pi-orch-bench
-title: Timer ada-pi-orch-bench on tony-omen failing
+id: gemini-live-cap-rekey
+title: 'Un-latch lane tony: Gemini monthly cap + key rotation'
 column: done
-updated: 2026-12-01 19:36
-priority: high
-tags:
-- timer-alert
-- auto
-- by:timer-sentinel
-note: 'Last run (11-16 06:30) of `ada-pi-orch-bench.service` on `tony-omen` result=timeout — investigate journal:
-  `journalctl --user -u ada-pi-orch-bench.service` on the host. See CMS `timer-timeline-tony-omen`.'
-ref: ADA-0132
+updated: 2026-12-10 04:24
+ref: ADA-0761
 comms:
-- at: 2026-11-16 06:45
+- at: 2026-10-20 20:08
   from: devin
-  text: card captured via board-api
-- at: 2026-11-16 06:55
-  from: devin
-  text: '[still suspicious] Last run (11-16 06:30) of `ada-pi-orch-bench.service` on `tony-omen` result=timeout
-    — investigate journal: `journalctl --user -u ada-pi-orch-bench.service` on the host. See CMS `timer-timeline-tony-omen`.'
-- at: 2026-11-16 13:20
+  text: 'Cause found 2026-10-20: Gemini project (fp 9c8a82ea4d) hit its MONTHLY billing cap; ada backend latched
+    ProviderCapLatched at 2026-10-18T09:19+07 in ~/CascadeProjects/ada-voice/data/lane-budget.json on idc03. All
+    tony-lane voice sessions fail at provider-connect (sessions still attempted: 10-19 x3, 10-20 11:59). Nothing
+    in usage.jsonl since = suppressed, not idle.
+
+
+    FIX STEPS (keys pending from Tony via ~/.config/secrets/gemini-keys.template.env):
+
+    1) Put paid-project key into idc03 ~/.config/secr'
+- at: 2026-10-29 01:21
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (gemini-3.5-flash-lite) — review before queueing
-- at: 2026-11-17 18:07
+- at: 2026-11-10 07:06
+  from: devin
+  text: 'raised request post-deploy-live-test-is-blocked-nest-st-ed7263: Post-deploy live test is blocked: nest_status.yaml
+    connected to Ada on idc03 but the provider rejected the session befor'
+- at: 2026-11-10 19:16
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-11-12 08:33
+  from: tony
+  text: 'answered post-deploy-live-test-is-blocked-nest-st-ed7263: wait — wait for the 2026-12-01 rollover (recommended;
+    no spend)'
+- at: 2026-11-12 08:33
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-11-12 09:07
+  from: chaba
+  text: 'answer-sweep: executed ''wait — wait for the 2026-12-01 rollover (recommended; no spe'' -> put on hold'
+- at: 2026-11-14 14:14
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:17
+- at: 2026-11-14 14:14
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:09
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-17 18:25
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:37
+- at: 2026-11-17 18:43
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 18:40
+- at: 2026-11-17 18:45
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-17 21:06
-  from: chaba
-  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 15:59
-  from: devin
-  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
-- at: 2026-11-18 15:59
-  from: tony
-  text: closed by tony
-- at: 2026-11-18 17:29
-  from: chaba
-  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 18:11
-  from: chaba
-  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 18:13
+- at: 2026-11-17 19:02
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 21:18
+- at: 2026-11-17 21:13
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 22:03
-  from: chaba
-  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-18 22:08
-  from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-19 17:01
+- at: 2026-11-18 17:25
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-19 18:53
+- at: 2026-11-18 18:16
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 18:18
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 21:21
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:09
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-18 22:11
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 17:03
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-19 18:54
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -83,120 +103,113 @@ comms:
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-19 20:04
+- at: 2026-11-19 20:05
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-20 18:50
+- at: 2026-11-20 18:53
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-21 17:43
+- at: 2026-11-21 17:47
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-23 06:42
-  from: tony
-  text: moved done -> backlog
-- at: 2026-11-23 06:42
-  from: devin
-  text: '[reopened — condition recurred] Last run (11-23 06:30) of `ada-pi-orch-bench.service` on `tony-omen` result=timeout
-    — investigate journal: `journalctl --user -u ada-pi-orch-bench.service` on the host. See CMS `timer-timeline-tony-omen`.'
-- at: 2026-11-23 06:52
-  from: devin
-  text: '[still suspicious] Last run (11-23 06:30) of `ada-pi-orch-bench.service` on `tony-omen` result=timeout
-    — investigate journal: `journalctl --user -u ada-pi-orch-bench.service` on the host. See CMS `timer-timeline-tony-omen`.'
-- at: 2026-11-23 14:08
+- at: 2026-11-23 14:07
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-23 14:19
+- at: 2026-11-23 14:20
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-23 16:13
+- at: 2026-11-23 16:21
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-23 19:03
+- at: 2026-11-23 19:11
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:11
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-23 19:43
   from: devin
-  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
-- at: 2026-11-23 19:03
-  from: tony
-  text: closed by tony
-- at: 2026-11-23 19:04
-  from: chaba
-  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-23 19:05
-  from: chaba
-  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 00:12
+  text: 'STATE CHANGE 2026-11-23 ~19:30 (from card ada-scenario-casting-service-failed-on-i-340465): the lane-budget
+    latch on idc03 data/lane-budget.json was STALE — cleared it after verifying the same key fp 9c8a82ea4d now works:
+    generateContent HTTP 200 AND a real Gemini Live session connected on ada-ha-tony (gemini-3.1-flash-live-preview,
+    real turns). Tony lane voice is UN-LATCHED and serving again — no rekey/top-up spend was needed; whatever replenished
+    the project billing (top-up or cap semantics) a'
+- at: 2026-11-24 00:13
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 08:11
+- at: 2026-11-24 08:12
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 08:13
+- at: 2026-11-24 08:14
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 08:22
+- at: 2026-11-24 08:24
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 08:32
+- at: 2026-11-24 08:33
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 08:39
+- at: 2026-11-24 08:41
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 11:42
+- at: 2026-11-24 11:43
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 12:04
+- at: 2026-11-24 12:09
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 17:02
+- at: 2026-11-24 15:17
+  from: chaba
+  text: classified as manual (kw:rotation conf 1.00)
+- at: 2026-11-24 17:04
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-24 21:12
+- at: 2026-11-24 21:13
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 07:44
+- at: 2026-11-25 07:50
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 16:49
+- at: 2026-11-25 16:50
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 16:52
-  from: chaba
-  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 16:53
-  from: chaba
-  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
 - at: 2026-11-25 16:59
   from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:02
+  from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 17:12
+- at: 2026-11-25 17:06
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
+- at: 2026-11-25 17:13
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-25 17:27
+- at: 2026-11-25 17:28
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
@@ -204,60 +217,91 @@ comms:
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:49
+- at: 2026-11-26 03:52
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:49
+- at: 2026-11-26 03:52
   from: chaba
   text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:49
+- at: 2026-11-26 03:56
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:49
+- at: 2026-11-26 03:56
   from: chaba
   text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:50
+- at: 2026-11-26 03:58
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:58
+- at: 2026-11-26 04:01
   from: chaba
   text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 03:58
+- at: 2026-11-26 04:05
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-26 20:31
+- at: 2026-11-26 20:35
   from: chaba
   text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — redeploy it (scp scripts/board/runner-agent.py <host>:~/.local/bin/runner-agent)'
-- at: 2026-11-30 06:46
+- at: 2026-11-26 20:52
+  from: chaba
+  text: 'TRIAGE 2026-11-26 batch 2: DECISION NEEDED: needs a new paid-project Gemini key from Tony at the template
+    path before the lane-budget latch can be cleared. Secret must be supplied, not dispatched.'
+- at: 2026-11-26 21:00
+  from: chaba
+  text: 'HUMAN CALL 2026-11-26: Tony elected to supply a new paid-project Gemini key. Awaiting the secret; no key
+    is invented or logged.'
+- at: 2026-12-01 19:34
+  from: devin
+  text: '2026-12-01 note (Devin, unrelated session): the LiteLLM gateway''s paid-Gemini 429s cleared today — gemini-3.5-flash,
+    gemini-3.1-pro, gemini-3.5-flash-lite-free and gemini-3.5-flash-free all probe 200 again and were re-enabled
+    in the opencode picker configs (20 litellm models now). gemini-3.1-pro-free still 429s. This card''s blocker
+    is unchanged: it needs Tony''s new paid-project key for the ada-voice tony lane ProviderCapLatched state — a
+    different cap surface than the LiteLLM gateway spend cap.'
+- at: 2026-12-02 17:47
+  from: devin
+  text: 'REKEY DONE 2026-12-02 (Devin): new paid-project key entered via Ansible vault — never touched chat. Path:
+    Tony dropped key at tony-dell ~/.config/secrets/gemini_api_key_tony.txt -> encrypted into idc03 vault secrets_vault[gemini-keys.env].vars.GEMINI_API_KEY_TONY
+    (fp 9c8a82ea4d -> 8095ec53e41f), committed+pushed (chaba 7eddba9dec1), applied via secrets-converge.yml --limit
+    idc03 -e secrets_apply=true. ALSO updated ~/.config/secrets/tony-ha/backend.env GEMINI_API_KEY (the file ada-ha-tony
+    actuall'
+- at: 2026-12-02 17:47
+  from: devin
+  text: closed by devin
+- at: 2026-12-10 04:24
   from: tony
-  text: moved done -> backlog
-- at: 2026-11-30 06:46
+  text: archived (7d in done, board over card cap)
+spec: 'Goal: Un-latch the tony lane in ada-voice by putting a new paid-project Gemini key into idc03 at ~/.config/secrets/
+  (following ~/.config/secrets/gemini-keys.template.env) and clearing the ProviderCapLatched state in ~/CascadeProjects/ada-voice/data/lane-budget.json.
+  Host: idc03. Repo: ada-voice. Constraints: Keys are pending from Tony via the specified template path; do not
+  invent paths or hostnames outside the provided context. Testable done-condition: Verify that provider-connect
+  succeeds for tony-lane voice sessions and lane-budget.json no longer reflects the ProviderCapLatched error state.'
+requests:
+- id: post-deploy-live-test-is-blocked-nest-st-ed7263
+  ask: 'Post-deploy live test is blocked: nest_status.yaml connected to Ada on idc03 but the provider rejected the
+    session before model generation (ProviderCapLatched: Gemini prepayment credits depleted). Current lane budget
+    still shows a Tony-lane latch through the 2026-12-01 period end. No top-up or latch reset was performed. Which
+    next step do you want?'
+  status: answered
+  at: 2026-11-10 07:06
   from: devin
-  text: '[reopened — condition recurred] Last run (11-30 06:30) of `ada-pi-orch-bench.service` on `tony-omen` result=timeout
-    — investigate journal: `journalctl --user -u ada-pi-orch-bench.service` on the host. See CMS `timer-timeline-tony-omen`.'
-- at: 2026-11-30 06:55
-  from: devin
-  text: '[still suspicious] Last run (11-30 06:30) of `ada-pi-orch-bench.service` on `tony-omen` result=timeout
-    — investigate journal: `journalctl --user -u ada-pi-orch-bench.service` on the host. See CMS `timer-timeline-tony-omen`.'
-- at: 2026-12-01 19:36
-  from: devin
-  text: '[auto-resolved] last run result=success at - — closing (timer-sentinel KNB-0577)'
-- at: 2026-12-01 19:36
-  from: tony
-  text: closed by tony
-spec: Investigate the timeout failure of `ada-pi-orch-bench.service` on host `tony-omen` by inspecting the systemd
-  user journal via `journalctl --user -u ada-pi-orch-bench.service` and referencing CMS `timer-timeline-tony-omen`.
-  The target host is `tony-omen` and the relevant repository is `ada-pi`. Constraints are to rely strictly on the
-  provided card details and host logs without inventing paths or making unauthorized system modifications. The done-condition
-  is met when the root cause of the timeout is identified from the journal and documented alongside the CMS timeline
-  reference.
+  options:
+  - wait — wait for the 2026-12-01 rollover (recommended; no spend)
+  - top-up — authorize a paid-project key/top-up (spend required)
+  - defer — keep deployment and accept no live prompt test until later
+  suggested: wait — wait for the 2026-12-01 rollover (recommended; no spend)
+  escalated_at: 2026-11-10 19:16
+  answer: wait — wait for the 2026-12-01 rollover (recommended; no spend)
+  executed: 2026-11-12 hold
 action:
   status: done
+  type: dispatch
+  lane: manual
+  lane_source: kw
+claim: {}
