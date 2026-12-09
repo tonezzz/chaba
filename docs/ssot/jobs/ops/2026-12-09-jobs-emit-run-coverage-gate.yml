@@ -1,0 +1,55 @@
+title: jobs emit_run coverage gate — render-jobs validate() requires the declaration
+subtitle: Card jobs-emit-run-coverage-gate — closes the silent-bypass gap found by job-run-metadata-unified-sink
+date: 2026-12-09
+card: jobs-emit-run-coverage-gate
+
+summary: |
+  The 7 superseded-branch-audit host entries added 2026-12-05 were the
+  only ssot.jobs.yml jobs missing emit_run — post-rollout manifest
+  additions had no gate, so every future job could silently bypass the
+  job-runs/MDDB emit contract. render-jobs.py validate() now fails any
+  dispatch:systemd job that does not declare emit_run. Because
+  validate() runs before every mode (render, --check, --install), the
+  gate fires at authoring time, in CI (ci-standard.sh check 3b), in
+  jobs-render-drift.py, and in managed-coverage.py — one code path,
+  no separate linter.
+
+rules:
+  required: |
+    Every dispatch:systemd job MUST carry the emit_run key:
+      - emit_run: true  — wires the ExecStopPost job-emit hook
+        (scripts/ops/job-emit.py -> job-runs.jsonl + MDDB job-runs).
+      - emit_run: false — explicit opt-out for a job that genuinely
+        should not emit. Renders no ExecStopPost.
+    Non-bool emit_run values are rejected (a string "yes" is truthy
+    and would silently emit).
+  emit_metrics: |
+    emit_metrics does NOT excuse a missing emit_run key — the gate
+    requires the explicit declaration either way (the manifest
+    convention is emit_run: true + emit_metrics: [...]).
+  contradiction: |
+    emit_run: false together with emit_metrics is an error:
+    render_service wires ExecStopPost on either key, so the job would
+    still emit and the opt-out would be a lie.
+  scope: |
+    dispatch:systemd jobs only, including enabled: false ones (the
+    declaration must survive parking — re-enabling must not silently
+    change emit behavior). dispatch:dispatcher jobs are exempt: they
+    run under job-dispatcher.py which has no ExecStopPost hook and
+    writes the legacy results/timeline.jsonl record instead. If the
+    dispatcher lane ever gains job-runs emit, revisit — an emit_run
+    key on a dispatcher job is currently inert.
+
+verify: |
+  - python3 scripts/render-jobs.py --check            # OK 461 jobs, 8 hosts
+  - python3 -m pytest tests/ops/test_render_jobs.py   # EmitRunGate x9
+  - negative probe: strip emit_run from one job in a --manifest copy
+    -> rc=2 "systemd jobs must declare emit_run"
+
+lessons:
+  - "Putting the emit_run rule in validate() (not a --check-only flag)
+    gates render AND install too — a non-compliant manifest cannot
+    produce units anywhere, which is the point."
+  - "emit_metrics implies emission in render_service
+    (emit_run OR emit_metrics wires ExecStopPost) — any opt-out flag
+    must be checked against both keys or it lies."

@@ -82,6 +82,26 @@ def validate(man):
                 )
         if j.get("dispatch") == "systemd" and "on_calendar" not in j and "every" not in j:
             errs.append(f"{jid}: systemd jobs need on_calendar: or every:")
+        if j.get("dispatch") == "systemd":
+            # job-run-metadata-unified-sink contract: every systemd job
+            # must declare emit intent — true wires the ExecStopPost
+            # job-emit hook, false is the explicit opt-out. An absent
+            # key silently bypassed the job-runs/MDDB emit path once
+            # already (2026-12-05 superseded-branch-audit entries).
+            # dispatch:dispatcher jobs are exempt — they run under
+            # job-dispatcher.py, which has no ExecStopPost hook.
+            if "emit_run" not in j:
+                errs.append(
+                    f"{jid}: systemd jobs must declare emit_run "
+                    "(true, or false to opt out of the job-runs emit contract)")
+            elif not isinstance(j["emit_run"], bool):
+                errs.append(f"{jid}: emit_run must be a bool")
+            elif j["emit_run"] is False and j.get("emit_metrics"):
+                # render_service wires ExecStopPost on emit_metrics too —
+                # the job would still emit, so the opt-out is a lie.
+                errs.append(
+                    f"{jid}: emit_run: false contradicts emit_metrics — "
+                    "metrics lift requires the run envelope")
         sli, slb = j.get("start_limit_interval"), j.get("start_limit_burst")
         if (sli is None) != (slb is None):
             errs.append(f"{jid}: start_limit_interval and start_limit_burst must be set together")
