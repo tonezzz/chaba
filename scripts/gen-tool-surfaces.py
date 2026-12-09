@@ -167,6 +167,39 @@ def is_tools_d_row(row: dict[str, Any]) -> bool:
     return "tools.d/" in str(row.get("source") or "")
 
 
+def is_alias_row(row: dict[str, Any]) -> bool:
+    """Registry rows carrying `alias_of: <canonical>` are absorbed-name
+    records kept for backward-compat during a surface collapse (card
+    agent-meta-tools-collapse). They document the alias->canonical map
+    but emit NO decl/manifest/bridge surface — the canonical row owns
+    the one exposed name. The drift gate still accepts their surface
+    names live (transition window)."""
+    return bool(row.get("alias_of"))
+
+
+def ada_alias_map(reg: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """lane-group -> {exposed alias name: canonical name} for alias_of
+    rows. 'ada-voice' covers builtin decls + tools.d manifest names;
+    'ada-ocb' covers ada-control bridge tool names."""
+    out: dict[str, dict[str, str]] = {"ada-voice": {}, "ada-ocb": {}}
+    for row in reg.get("tools", []):
+        if row.get("kind") != "tool" or not is_alias_row(row):
+            continue
+        canon = str(row["alias_of"])
+        agents = set(row.get("agents") or [])
+        if agents & {"ada-voice", "ada-dev", "ada-voice-guest"}:
+            surf = (lane_surface(row, "ada-voice")
+                    or lane_surface(row, "ada-dev")
+                    or lane_surface(row, "ada-voice-guest"))
+            if surf:
+                out["ada-voice"][surf] = canon
+        if "ada-ocb" in agents:
+            for n in surface_names(
+                    (row.get("surfaces") or {}).get("ada-ocb")):
+                out["ada-ocb"][n] = canon
+    return out
+
+
 def ada_manifest_surfaces(reg: dict[str, Any]) -> dict[str, bool]:
     """exposed surface name -> True when any contributing registry row
     carries mutates: true. Parallel to ada_manifest_rows' filtering —
@@ -175,7 +208,8 @@ def ada_manifest_surfaces(reg: dict[str, Any]) -> dict[str, bool]:
     mutates key; the flag surfaces as a '# mutates: true' comment)."""
     out: dict[str, bool] = {}
     for row in reg.get("tools", []):
-        if row.get("kind") != "tool" or row.get("status") == "disabled":
+        if (row.get("kind") != "tool" or row.get("status") == "disabled"
+                or is_alias_row(row)):
             continue
         agents = row.get("agents") or []
         if not ({"ada-voice", "ada-dev"} & set(agents)):
@@ -242,7 +276,8 @@ def ada_manifest_rows(reg: dict[str, Any]) -> dict[str, dict[str, Any]]:
     ada-voice/ada-dev surface is a tools.d module."""
     by_surface: dict[str, list[dict[str, Any]]] = {}
     for row in reg.get("tools", []):
-        if row.get("kind") != "tool" or row.get("status") == "disabled":
+        if (row.get("kind") != "tool" or row.get("status") == "disabled"
+                or is_alias_row(row)):
             continue
         agents = row.get("agents") or []
         if not ({"ada-voice", "ada-dev"} & set(agents)):
@@ -267,7 +302,8 @@ def ada_decl_rows(reg: dict[str, Any]) -> list[dict[str, Any]]:
     native-decl rows reachable from ada-voice/ada-dev)."""
     out = []
     for row in reg.get("tools", []):
-        if row.get("kind") != "tool" or row.get("status") == "disabled":
+        if (row.get("kind") != "tool" or row.get("status") == "disabled"
+                or is_alias_row(row)):
             continue
         agents = set(row.get("agents") or [])
         if not agents & {"ada-voice", "ada-dev", "ada-voice-guest"}:
@@ -302,7 +338,8 @@ def ada_channel_decls(reg: dict[str, Any]) -> dict[str, list[str]]:
     """
     out: dict[str, set[str]] = {c: set() for c in CHANNELS}
     for row in reg.get("tools", []):
-        if row.get("kind") != "tool" or row.get("status") == "disabled":
+        if (row.get("kind") != "tool" or row.get("status") == "disabled"
+                or is_alias_row(row)):
             continue
         agents = set(row.get("agents") or [])
         if not agents & {"ada-voice", "ada-dev", "ada-voice-guest"}:
@@ -321,7 +358,8 @@ def ocb_tool_rows(reg: dict[str, Any]) -> list[dict[str, Any]]:
     """ada-control bridge tool list — one entry per exposed name."""
     out = []
     for row in reg.get("tools", []):
-        if row.get("kind") != "tool":
+        if (row.get("kind") != "tool" or row.get("status") == "disabled"
+                or is_alias_row(row)):
             continue
         if "ada-ocb" not in (row.get("agents") or []):
             continue
@@ -534,6 +572,12 @@ def emit_all(reg: dict[str, Any], mcp: dict[str, Any], host: str,
         if d.get("channels"):
             dlines.append("  channels:")
             dlines += [f"  - {c}" for c in d["channels"]]
+    alias_map = ada_alias_map(reg)
+    if alias_map["ada-voice"]:
+        dlines.append("aliases:  # alias_of rows — live-routable during")
+        dlines.append("           # transition, emit no decl (agent.info collapse)")
+        for name, canon in sorted(alias_map["ada-voice"].items()):
+            dlines.append(f"  {name}: {canon}")
     files["ada-voice/realtime_provider.decls.yml"] = (
         "\n".join(dlines) + "\n", "yaml")
 
@@ -561,10 +605,12 @@ def emit_all(reg: dict[str, Any], mcp: dict[str, Any], host: str,
                    ensure_ascii=False) + "\n", "json")
 
     tools = ocb_tool_rows(reg)
+    ocb_doc: dict[str, Any] = {"_generated": JSON_MARKER,
+                               "server": "ada-control", "tools": tools}
+    if ada_alias_map(reg)["ada-ocb"]:
+        ocb_doc["aliases"] = dict(sorted(ada_alias_map(reg)["ada-ocb"].items()))
     files["ada-ocb/ada-control.tools.json"] = (
-        json.dumps({"_generated": JSON_MARKER,
-                    "server": "ada-control", "tools": tools},
-                   indent=2, ensure_ascii=False) + "\n", "json")
+        json.dumps(ocb_doc, indent=2, ensure_ascii=False) + "\n", "json")
 
     servers = devin_servers(reg, mcp, host, profile)
     files[f"devin/mcpServers.{gmc_host(host)}.json"] = (
@@ -756,6 +802,11 @@ def _manifest_spec_equal(gen: dict[str, Any], live: dict[str, Any]) -> list[str]
 
 def drift_check(args, reg, mcp, artifacts) -> dict[str, Any]:
     report: dict[str, Any] = {"failures": [], "warnings": [], "checks": {}}
+    # alias_of rows: their surface names may still be live while the
+    # canonical collapse rolls out — warn, don't fail (transition window)
+    alias_map = ada_alias_map(reg)
+    alias_voice = alias_map["ada-voice"]
+    alias_ocb = alias_map["ada-ocb"]
 
     # -- artifact freshness: committed files == fresh generation
     out_dir = Path(args.out_dir)
@@ -778,8 +829,13 @@ def drift_check(args, reg, mcp, artifacts) -> dict[str, Any]:
         for name, live in sorted(live_tools.items()):
             gen = gen_manifest.get(name)
             if gen is None:
-                report["failures"].append(
-                    f"ada-voice manifest live_undeclared: {name}")
+                if name in alias_voice:
+                    report["warnings"].append(
+                        f"ada-voice manifest alias (transition): {name} "
+                        f"-> {alias_voice[name]}")
+                else:
+                    report["failures"].append(
+                        f"ada-voice manifest live_undeclared: {name}")
                 continue
             for d in _manifest_spec_equal(gen, live):
                 report["failures"].append(
@@ -799,8 +855,13 @@ def drift_check(args, reg, mcp, artifacts) -> dict[str, Any]:
         live_names = _ast_decl_names(provider_text)
         gen_names = {d["name"] for d in ada_decl_rows(reg)}
         for n in sorted(live_names - gen_names):
-            report["failures"].append(
-                f"realtime_provider live_undeclared decl: {n}")
+            if n in alias_voice:
+                report["warnings"].append(
+                    f"realtime_provider alias (transition): {n} "
+                    f"-> {alias_voice[n]}")
+            else:
+                report["failures"].append(
+                    f"realtime_provider live_undeclared decl: {n}")
         for n in sorted(gen_names - live_names):
             report["warnings"].append(
                 f"realtime_provider declared_not_live decl: {n}")
@@ -833,8 +894,13 @@ def drift_check(args, reg, mcp, artifacts) -> dict[str, Any]:
         bridge_names = _mcp_tool_names(mcp_text)
         gen_names = {t["name"] for t in ocb_tool_rows(reg)}
         for n in sorted(bridge_names - gen_names):
-            report["failures"].append(
-                f"ada_mcp.py live_undeclared tool: {n}")
+            if n in alias_ocb:
+                report["warnings"].append(
+                    f"ada_mcp.py alias (transition): {n} "
+                    f"-> {alias_ocb[n]}")
+            else:
+                report["failures"].append(
+                    f"ada_mcp.py live_undeclared tool: {n}")
         for n in sorted(gen_names - bridge_names):
             report["warnings"].append(
                 f"ada_mcp.py declared_not_live tool: {n}")
