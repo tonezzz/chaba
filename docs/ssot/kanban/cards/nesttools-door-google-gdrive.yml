@@ -1,7 +1,7 @@
 id: nesttools-door-google-gdrive
 title: 'NestTools: Google Calendar/Tasks + Drive writes bypass doors — cal.write, cal.tasks, docs.drive, docs.archive'
-column: doing
-updated: 2026-12-09 09:07
+column: review
+updated: 2026-12-09 09:13
 brief: 'SEC-1901 audit: calendar/tasks/gdrive mutations use OAuth tokens held on the ada backend; CALENDAR_WRITE_TOOLS/DRIVE_TOOLS
   + confirm gates are in-lane only. No door exists for Google writes.'
 priority: low
@@ -86,13 +86,46 @@ comms:
     X-API-Key) which holds the Drive OAuth; verified live (/health ok, unauth writes 401, session-audit error fingerprint
     matches doc_archive.py). cal.write + cal.tasks are genuinely lane-only → accepted-risk-with-reason (narrow scopes
     calendar.events+tasks, per-identity OAuth incl. kk ow'
+- at: 2026-12-09 09:13
+  from: tony-dell
+  text: 'finished (ok): exit=0 ontextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691209-085825-finding-from-docs-rep'
+- at: 2026-12-09 09:13
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-09 09:13
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-09 09:13
+  from: chaba
+  text: pushed dispatch/25691209-085825-finding-from-docs-reports-nest to origin
+- at: 2026-12-09 09:13
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-09 09:13
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-09 09:13
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_dispatch_close_out.py::Case::test_lessons_banked_at_close_out,
+    tests/board/test_lane_envelope_staging.py::QueueEnvelopeStagingTest::test_staged_card_claims_on_capable_host'
+- at: 2026-12-09 09:13
+  from: chaba
+  text: auto-merged a8094ec4 (dispatch/25691209-085825-finding-from-docs-reports-nest) → origin/master
+- at: 2026-12-09 09:13
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691209-085825-finding-from-docs-reports-nest,
+    branch dispatch/25691209-085825-finding-from-docs-reports-nest'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: tony-dell
   repo: chaba
   attempts: 1
+  result: 'exit=0 ontextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691209-085825-finding-from-docs-reports-nest.service:
+    Consumed 2min 45.552s CPU time over 9min 45.760s wall clock time, 1.3G memory peak, 647.2M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-09 08:57
+review_kind: verify
