@@ -250,7 +250,11 @@
         - name: compact | Assert backup inactive
           ansible.builtin.assert:
             that:
-              - mddb_ops_backup_state.stdout != 'active'
+              # 2026-12-09: a oneshot reads "activating" for its whole run and
+              # is-active exits non-zero — != 'active' let compaction proceed
+              # mid-backup. Treat every running-ish state as busy.
+              - (mddb_ops_backup_state.stdout | default('') | trim) not in
+                ['active', 'activating', 'reloading']
             fail_msg: mddb-backup is running — wait for it to finish first
           tags: [compact]
 
