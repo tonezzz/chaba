@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-09 18:27
+updated: 2026-12-09 19:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -732,5 +732,29 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: queue-mgr — was failing (timer-no-next-elapse), now green.'
   req: jhs-tony_dell-queue-mgr-rec-e5
+- at: 2026-12-09 19:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: takeout-nest-pack-worker (Takeout-nest pack worker — tony-dell)
+    — timer-no-next-elapse — journal: 1392 attempt(s), 1392 success(es), consec-fail=0'
+  req: jhs-tony_dell-takeout-nest-pack-worker-new-e4
+- at: 2026-12-09 19:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: tony-dell-monitor (Tony Dell 24/7 cross-host monitor (every
+    2min, observe-only)) — timer-no-next-elapse — journal: 1483 attempt(s), 1482 success(es), consec-fail=0'
+  req: jhs-tony_dell-tony-dell-monitor-new-e9
+- at: 2026-12-09 19:27
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on tony_dell (22 job(s)):
+
+    - aihub-credit-usage-sweep: consecutive-failures:8 (consec=8, failing since 2026-12-06)
+
+    - devnest-capacity-broker: consecutive-failures:212 (consec=212, failing since 2026-12-09)
+
+    - devnest-report-feed: consecutive-failures:199 (consec=199, failing since 2026-12-06)
+
+    - gmail-bank-fetch: units-missing:gmail-bank-fetch.service,gmail-bank-fetch.timer (consec=0, failing since 2026-12-09)
+
+    - gmail-statement-index: units-missing:gmail-sta'
+  req: jhs-tony_dell-summary-2026-12-09
 action:
   status: done
