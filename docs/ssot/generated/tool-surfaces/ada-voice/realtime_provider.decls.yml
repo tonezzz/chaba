@@ -23,6 +23,14 @@ decls:
   guest_scoped: false
   sig: bank,key,reason,confirmed,confirm_token
   req: bank,key
+- name: ada_info
+  canonical: agent.info
+  policy: mixed
+  secondary: false
+  guest_scoped: false
+  mutates: true
+  sig: action,knob,value,person,voice,key,resolution
+  req: action
 - name: ada_memory_search
   canonical: memory.search
   policy: read
@@ -37,28 +45,12 @@ decls:
   guest_scoped: false
   sig: action,node,bank,key,outcome,note,source,reset,collection,product,url,mode,topic,depth,identity,entity_id,tool,confirmed,confirm_token
   req: action
-- name: ada_persona
-  canonical: agent.persona
-  policy: read
-  secondary: false
-  guest_scoped: false
-  mutates: true
-  sig: action,knob,value,person,voice
-  req: action
 - name: ada_remember
   canonical: memory.remember
   policy: confirmed
   secondary: false
   guest_scoped: true
   sig: bank,text,key,subject,attribute,kind,private,note,challenge_id,habit_key,observed,confidence,reason,item_identified,consumption_visible,classified_unhealthy,valid_until,supersedes,confirmed,confirm_token,prime
-- name: ada_resolve_action
-  canonical: agent.resolve_action
-  policy: read
-  secondary: false
-  guest_scoped: false
-  mutates: true
-  sig: key,resolution
-  req: key,resolution
 - name: ada_session_recall
   canonical: memory.session_recall
   policy: read
@@ -266,3 +258,7 @@ decls:
   mutates: true
   sig: action,query,url,language
   req: action
+aliases:  # alias_of rows — live-routable during
+           # transition, emit no decl (agent.info collapse)
+  ada_persona: agent.info
+  ada_resolve_action: agent.info

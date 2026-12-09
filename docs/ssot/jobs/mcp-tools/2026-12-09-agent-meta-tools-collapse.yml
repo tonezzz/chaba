@@ -1,0 +1,106 @@
+title: Collapse agent.* meta-tools into agent.info — registry + surface generators
+subtitle: kanban card agent-meta-tools-collapse (ref OPS-2054) —
+  ssot.tools.yml gains canonical agent.info row; the five absorbed
+  agent.* rows carry alias_of=agent.info; gen-tool-surfaces.py learns
+  alias_of rows (no emitted surface, drift gate accepts live alias
+  names during transition)
+icon: box
+
+planning:
+  goal: |
+    Reports:NestTools-Efficiency flagged the agent.* meta-tools
+    (persona, self_test, self_verify, bridge_info, resolve_action) as
+    per-session decl-space consumers for self-reference. Collapse them
+    into one agent.info tool with an action param at the registry
+    layer, keep backward-compat aliases during transition, regenerate
+    surfaces, measure the decl-token delta.
+
+processing:
+  status: done
+  last_updated: "2026-12-09"
+
+registry_changes:
+  canonical_row: |
+    agent.info — kind:tool, sig action,knob,value,person,voice,key,
+    resolution; req action; policy mixed (per-action gates preserved
+    in-tool: persona set/reset persona_write-token, resolve
+    SECONDARY_BLOCKED, reads free); mutates true; secondary false;
+    transport "native-decl + stdio-mcp" (precedent: media.adobe_stock_qc,
+    memory.search); agents ada-voice/ada-dev/ada-ocb; surfaces all
+    three -> ada_info.
+  alias_rows: |
+    agent.persona, agent.resolve_action, agent.self_test,
+    agent.self_verify, agent.bridge_info each gained
+    `alias_of: agent.info` and kept their surfaces/agents/sig — the
+    row IS the alias map (exposed name -> canonical). action values:
+    persona|persona_voice|get_voice|set_voice|list_voices (persona),
+    resolve (resolve_action), self_test|self_verify|bridge_info (ocb
+    probes).
+
+generator_changes:
+  file: scripts/gen-tool-surfaces.py
+  changes:
+  - "is_alias_row() + ada_alias_map() helpers; alias_of rows skipped by
+    every emitter (manifest rows/surfaces, decl rows, channel-decls,
+    ocb tool rows — ocb_tool_rows also gained the missing
+    status:disabled skip, no live rows affected)"
+  - "drift_check accepts alias surface names live as warnings
+    ('alias (transition): name -> canonical') instead of
+    live_undeclared failures, per surface group (manifest+decls share
+    the ada-voice alias set; bridge uses ada-ocb set)"
+  - "artifacts now carry the transition map: realtime_provider.decls.yml
+    gains an `aliases:` block; ada-control.tools.json gains an
+    `aliases` object"
+
+verification:
+  regen: "python3 scripts/gen-tool-surfaces.py --host tony_omen && --host tony_dell"
+  check: |
+    python3 scripts/gen-tool-surfaces.py --check --mcp-config ... ->
+    0 failures, 12 warnings. Expected transition warnings:
+    realtime_provider alias ada_persona/ada_resolve_action -> agent.info;
+    ada_mcp.py alias ada_self_test/ada_self_verify/ada_bridge_info ->
+    agent.info; declared_not_live ada_info on both surfaces until the
+    ada-voice side lands. (idc03 canonical checkout reached over ssh.)
+  yaml: "ssot.tools.yml parses; pytest tests/ada/test_tools_commands_catalog.py 5/5"
+  note: "ssot-validate-all.mjs reports 2 pre-existing YAML errors in
+    unrelated job files (jobs/ada/2026-12-09-ada-memory-search-mddb-timeout,
+    jobs/home-assistant/2026-12-09-sw-file-cache-upstream-issue) — not
+    from this change."
+
+token_delta:
+  method: "live decl dicts from ada-voice@idc02 checkout
+    realtime_provider.py evaluated with real voice_config.GEMINI_VOICES;
+    JSON chars/4 ~= tokens (same convention as nesttools dead-tools job)"
+  voice: |
+    ada_persona 1691 chars (~422 tok) + ada_resolve_action 455 chars
+    (~113 tok) = 2146 chars (~536 tok) -> projected ada_info decl
+    1588 chars (~397 tok). Net ~-558 chars ~ -140 tok per voice
+    session decl payload; channel-decls net -1 name per channel
+    (2 removed, 1 added). Savings are modest because the persona
+    schema dominates; a slimmer final decl (lazy schema or trimmed
+    descriptions) would widen it.
+  ocb: |
+    ada-control bridge 3 zero-arg meta tools -> 1 ada_info(action=...);
+    est. ~2 tool envelopes ~ -150-250 tok on the opencode lane
+    (docstring+empty-schema tools; estimate, not wire-measured).
+
+follow_ups:
+  - "ada-voice adoption (separate repo, deploy-gated): add ada_info
+    decl to realtime_provider.py dispatching action=persona*|resolve,
+    add _ALIASES entries ada_persona/ada_resolve_action -> ada_info;
+    opencode/ada_mcp.py: single ada_info tool with action=
+    self_test|self_verify|bridge_info (+persona/resolve passthroughs
+    if wanted) and _ALIASES or FastMCP aliases for the three old names.
+    Until then drift gate reports declared_not_live ada_info — by
+    design."
+  - "after adoption, delete the five alias_of rows (or flip to
+    status:deprecated) and drop the aliases blocks from generated
+    artifacts."
+
+known_limits:
+  - "registry is catalog-of-record; no live surface changed — the token
+    saving is realized only after the ada-voice decl/bridge lands"
+  - "parity-scorecard/dead-tools still see alias rows' surfaces as
+    declared (they ARE still live) — consistent during transition;
+    revisit when aliases are removed"
+  - "guest lane untouched: none of the five were guest-scoped"
