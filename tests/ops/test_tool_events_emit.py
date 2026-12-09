@@ -226,5 +226,144 @@ class EmitAdaOcb(unittest.TestCase):
         self.assertIn("error", res)
 
 
+class EmitOpencode(unittest.TestCase):
+    """emit-opencode — v1 `part` + v2 `session_message` tool parts."""
+
+    def setUp(self):
+        import sqlite3
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.sink = self.dir / "sink.jsonl"
+        self.db = self.dir / "opencode.db"
+        self.now_ms = int(self._now().timestamp() * 1000)
+        con = sqlite3.connect(self.db)
+        con.executescript("""
+            create table part (id text primary key, message_id text,
+                session_id text, time_created int, time_updated int,
+                data text);
+            create table session_message (id text primary key,
+                session_id text, type text, seq int, time_created int,
+                time_updated int, data text);
+        """)
+        self.con = con
+
+    def tearDown(self):
+        self.con.close()
+        self.tmp.cleanup()
+
+    def _now(self):
+        return datetime.now().astimezone()
+
+    def _events(self):
+        return [json.loads(l) for l in self.sink.read_text().splitlines()]
+
+    def _v1_part(self, pid, sid, tool, status, start, end, err=None,
+                 call_id="call-x"):
+        st = {"status": status, "input": {"command": "SECRETARG"},
+              "time": {"start": start, "end": end}}
+        if err is not None:
+            st["error"] = err
+        self.con.execute(
+            "insert into part values (?,?,?,?,?,?)",
+            (pid, "m" + pid, sid, start, end,
+             json.dumps({"type": "tool", "tool": tool,
+                         "callID": call_id, "state": st})))
+
+    def _v2_msg(self, mid, sid, tools):
+        content = [{"type": "tool", "id": t[0], "name": t[1],
+                    "state": {"status": t[2],
+                              "input": {"filePath": "SECRETARG"},
+                              **({"error": t[4]} if len(t) > 4 else {})},
+                    "time": {"created": t[3][0], "ran": t[3][1],
+                             "completed": t[3][2]}}
+                   for t in tools]
+        self.con.execute(
+            "insert into session_message values (?,?,?,?,?,?,?)",
+            (mid, sid, "assistant", 1, self.now_ms, self.now_ms,
+             json.dumps({"content": content,
+                         "finish": "stop"})))
+
+    def test_both_schemas_emit_with_latency(self):
+        t0 = self.now_ms - 5000
+        self._v1_part("p1", "ses_old", "bash", "completed",
+                      t0, t0 + 800, call_id="call-1")
+        self._v2_msg("msg1", "ses_new", [
+            ("call-2", "read", "completed", (t0, t0 + 10, t0 + 60)),
+        ])
+        self.con.commit()
+        res = mod.emit_opencode(self.db, self.sink, days=30)
+        self.assertEqual(res["emitted"], 2)
+        self.assertTrue(res["v1"] and res["v2"])
+        evs = {e["session"]: e for e in self._events()}
+        self.assertEqual(evs["ses_old"]["latency_ms"], 800)
+        self.assertTrue(evs["ses_old"]["ok"])
+        self.assertEqual(evs["ses_new"]["latency_ms"], 50)
+        self.assertEqual(evs["ses_new"]["tool"], "read")
+        blob = self.sink.read_text()
+        self.assertNotIn("SECRETARG", blob)
+
+    def test_error_and_denied_mapping(self):
+        t0 = self.now_ms - 5000
+        self._v1_part("p1", "s", "bash", "error", t0, t0 + 5,
+                      err="Permission denied: this prevents you from "
+                          "using this tool", call_id="c1")
+        self._v2_msg("m1", "s", [
+            ("c2", "edit", "error",
+             (t0, t0 + 1, t0 + 9),
+             {"type": "permission.rejected",
+              "message": "Permission denied"}),
+            ("c3", "bash", "error",
+             (t0, t0 + 1, t0 + 9),
+             {"type": "tool.execution", "message": "exit 1"}),
+        ])
+        self.con.commit()
+        mod.emit_opencode(self.db, self.sink, days=30)
+        by_tool = {}
+        for e in self._events():
+            by_tool.setdefault(e["tool"], []).append(e)
+        self.assertEqual(by_tool["bash"][0]["error_type"], "denied")
+        self.assertEqual(by_tool["edit"][0]["error_type"], "denied")
+        self.assertEqual(by_tool["bash"][1]["error_type"], "failed_status")
+        self.assertTrue(all(not e["ok"] for e in self._events()))
+
+    def test_running_deferred_then_interrupted(self):
+        t0 = self.now_ms - 1000
+        old = self.now_ms - 3 * 3600 * 1000
+        self._v1_part("p1", "s", "bash", "running", t0, None,
+                      call_id="young")
+        self._v1_part("p2", "s", "bash", "running", old, None,
+                      call_id="stale")
+        self.con.commit()
+        res = mod.emit_opencode(self.db, self.sink, days=30,
+                                grace_s=7200)
+        self.assertEqual(res["emitted"], 1)
+        self.assertEqual(res["deferred"], 1)
+        ev = self._events()[0]
+        self.assertEqual(ev["error_type"], "interrupted")
+        self.assertIn("stale", ev["event_id"])
+
+    def test_migrated_duplicate_call_ids_dedupe(self):
+        # same call present in v1 part AND v2 session_message with the
+        # same call id -> one event (event_id dedupe)
+        t0 = self.now_ms - 5000
+        self._v1_part("p1", "ses_x", "read", "completed",
+                      t0, t0 + 100, call_id="call-dup")
+        self._v2_msg("m1", "ses_x", [
+            ("call-dup", "read", "completed",
+             (t0, t0 + 5, t0 + 100)),
+        ])
+        self.con.commit()
+        res = mod.emit_opencode(self.db, self.sink, days=30)
+        self.assertEqual(res["emitted"], 1)
+        self.assertEqual(len(self._events()), 1)
+        # rerun fully idempotent
+        res2 = mod.emit_opencode(self.db, self.sink, days=30)
+        self.assertEqual(res2["emitted"], 0)
+
+    def test_missing_db_errors(self):
+        res = mod.emit_opencode(self.dir / "nope.db", self.sink)
+        self.assertIn("error", res)
+
+
 if __name__ == "__main__":
     unittest.main()

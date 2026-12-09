@@ -24,14 +24,50 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
+from datetime import datetime
 
 CHABA_REPO = os.environ.get("CHABA_REPO", os.path.expanduser("~/CascadeProjects/chaba"))
 SSOT_ROOT = os.path.join(CHABA_REPO, "docs", "ssot")
 BOARD_API = os.environ.get("BOARD_API", "https://idc03.taila0626a.ts.net:10000").rstrip("/")
 MDDB_URL = os.environ.get("MDDB_URL", "http://100.102.134.91:11023/v1").rstrip("/")
+
+# --- NestTools telemetry (card nesttools-telemetry-agy-opencode-
+# instrumentation) -------------------------------------------------------
+# agy has no post-hoc tool-call log, so this server IS the call-recording
+# surface for the MCP tools it owns (board/ssot/mddb). Every tools/call
+# appends one canonical tool_call event — names + status only, never
+# args/results — to the standard sink. Best-effort: telemetry failure
+# must never break the MCP response path.
+TOOL_CALLS_LOG = os.environ.get(
+    "CHABA_TOOL_CALLS_LOG",
+    os.path.expanduser("~/var/chaba/reports/tool-calls.jsonl"))
+_TELEMETRY_HOST = os.uname().nodename.split(".")[0]
+# agy spawns one stdio server process per session; a per-process id is
+# the closest session identifier the MCP protocol exposes.
+_AGY_SESSION = "agy-" + uuid.uuid4().hex[:12]
+
+
+def _emit_tool_call(tool, rpc_id, t0, ok, error_type):
+    try:
+        ev = {
+            "v": 1, "event": "tool_call",
+            "event_id": f"agy:{_TELEMETRY_HOST}:{_AGY_SESSION}:{rpc_id}",
+            "lane": "agy", "host": _TELEMETRY_HOST,
+            "session": _AGY_SESSION, "tool": str(tool),
+            "ts": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "latency_ms": int((time.monotonic() - t0) * 1000),
+            "ok": ok, "error_type": error_type,
+        }
+        os.makedirs(os.path.dirname(TOOL_CALLS_LOG), exist_ok=True)
+        with open(TOOL_CALLS_LOG, "a") as f:
+            f.write(json.dumps(ev, ensure_ascii=False) + "\n")
+    except Exception:
+        pass
 
 BOARD_READ_RE = re.compile(r"^/(card/[^/?]+|queue|cards|host-status)(\?|$)")
 MAX_BODY = 200_000
@@ -250,13 +286,20 @@ def handle(msg):
         params = msg.get("params") or {}
         name = params.get("name")
         fn = DISPATCH.get(name)
+        t0 = time.monotonic()
         if not fn or name not in {t["name"] for t in SURFACES[CURRENT_SURFACE]}:
+            _emit_tool_call(name, id_, t0, False, "failed_status")
             return {"jsonrpc": "2.0", "id": id_,
                     "error": {"code": -32601, "message": f"unknown tool: {name}"}}
         try:
-            return {"jsonrpc": "2.0", "id": id_,
-                    "result": fn(params.get("arguments") or {})}
+            result = fn(params.get("arguments") or {})
+            _emit_tool_call(name, id_, t0,
+                            not result.get("isError"),
+                            None if not result.get("isError")
+                            else "failed_status")
+            return {"jsonrpc": "2.0", "id": id_, "result": result}
         except Exception as e:
+            _emit_tool_call(name, id_, t0, False, "unknown")
             return {"jsonrpc": "2.0", "id": id_, "result": _text(str(e), True)}
     return {"jsonrpc": "2.0", "id": id_,
             "error": {"code": -32601, "message": f"unknown method: {method}"}}

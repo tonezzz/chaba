@@ -15,6 +15,9 @@ Subcommands:
                real latency_ms from the two line timestamps
   emit-ada-ocb export ada-control calls.jsonl entries (opencode bridge
                audit log) — self-contained lines, no pairing needed
+  emit-opencode export opencode session-db tool calls — v1 `part`
+               rows and v2 session_message assistant content[] tool
+               parts, whichever schema the installed opencode writes
   census       aggregate the sink into per-lane/tool stats —
                the OPS-1925 dead-tools input
 """
@@ -389,6 +392,177 @@ def emit_ada_ocb(audit_dir: Path, sink: Path = DEFAULT_SINK) -> dict:
             "scanned_lines": lines_seen, "sink": str(sink)}
 
 
+# ------------------------------------------------------------------ opencode
+
+# opencode session store (~/.local/share/opencode/opencode.db) carries
+# tool calls in TWO schemas depending on the installed version:
+#   v1: `part` rows whose data JSON has type=="tool" — fields
+#       tool/callID/state.{status,input,time.{start,end},error}
+#   v2: `session_message` rows type=="assistant" whose data.content[]
+#       holds {type:"tool", id, name, state:{status,input,error{type,
+#       message}}, time:{created,ran,completed}} — all ms epochs
+# Both are post-hoc (the runtime writes them), so a still-running call
+# younger than grace_s is deferred; older ones emit interrupted.
+_OC_DENY_RE = re.compile(r"prevents you from using this|permission",
+                         re.IGNORECASE)
+
+
+def _oc_ms_iso(ms) -> str | None:
+    try:
+        return iso(float(ms) / 1000.0)
+    except (TypeError, ValueError):
+        return None
+
+
+def _oc_verdict(status: str, err_obj, now_ms: float,
+                ts_ms: float | None, grace_ms: float) -> tuple:
+    """(emit?, ok, error_type) for one opencode tool state."""
+    if status == "completed":
+        return True, True, None
+    if status == "error":
+        et = "failed_status"
+        blob = ""
+        if isinstance(err_obj, dict):
+            blob = f"{err_obj.get('type') or ''} {err_obj.get('message') or ''}"
+            if str(err_obj.get("type") or "").startswith("permission"):
+                et = "denied"
+        else:
+            blob = str(err_obj or "")
+        if et == "failed_status" and _OC_DENY_RE.search(blob):
+            et = "denied"
+        return True, False, et
+    # running/pending/unknown — defer young calls, stale ones interrupted
+    if ts_ms and (now_ms - ts_ms) < grace_ms:
+        return False, False, None
+    return True, False, "interrupted"
+
+
+def emit_opencode(db_path: Path, sink: Path = DEFAULT_SINK,
+                  days: float = 30, grace_s: float = 7200) -> dict:
+    """Export opencode tool calls (v1 `part` + v2 `session_message`).
+
+    Names + status only — state.input/output payloads are never copied
+    into events (secret-scrubbing rule). latency_ms comes from the
+    recorded start/end (or ran/completed) timestamps when present.
+    """
+    db_path = Path(db_path).expanduser()
+    if not db_path.exists():
+        return {"error": f"no opencode.db at {db_path}", "emitted": 0}
+    cutoff_ms = (time.time() - days * 86400) * 1000 if days else 0
+    db = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    tables = {r[0] for r in db.execute(
+        "select name from sqlite_master where type='table'")}
+    have = load_sink_ids(sink)
+    events, seen = [], set()
+    skipped_existing = scanned = deferred = 0
+    now_ms = time.time() * 1000
+    grace_ms = grace_s * 1000
+
+    def _emit(session: str, cid: str, tool: str, ts_ms,
+              lat_ms, ok: bool, err) -> None:
+        nonlocal skipped_existing
+        if not cid:
+            cid = "h" + hashlib.sha1(
+                f"{session}|{tool}|{ts_ms}".encode()).hexdigest()[:16]
+        eid = f"opencode:{HOST}:{session}:{cid}"
+        if eid in have or eid in seen:
+            if eid in have:
+                skipped_existing += 1
+            return
+        seen.add(eid)
+        events.append({
+            "v": SCHEMA_V, "event": "tool_call", "event_id": eid,
+            "lane": "opencode", "host": HOST, "session": session,
+            "tool": str(tool or "?"), "ts": _oc_ms_iso(ts_ms) or iso(None),
+            "latency_ms": lat_ms, "ok": ok, "error_type": err,
+        })
+
+    # ---- v1 schema: part rows with data.type == "tool" ----
+    if "part" in tables:
+        q = ("select session_id, id, time_created, data from part"
+             " where json_extract(data,'$.type')='tool'")
+        if cutoff_ms:
+            q += " and time_created >= ?"
+        for sid, pid, tc, raw in db.execute(
+                q, (cutoff_ms,) if cutoff_ms else ()):
+            try:
+                d = json.loads(raw)
+            except Exception:
+                continue
+            scanned += 1
+            st = d.get("state") or {}
+            status = str(st.get("status") or "")
+            tt = st.get("time") or {}
+            start_ms = tt.get("start") or tc
+            end_ms = tt.get("end")
+            lat = int(end_ms - start_ms) \
+                if isinstance(start_ms, (int, float)) \
+                and isinstance(end_ms, (int, float)) else None
+            emit, ok, err = _oc_verdict(
+                status, st.get("error"), now_ms,
+                start_ms if isinstance(start_ms, (int, float)) else tc,
+                grace_ms)
+            if not emit:
+                deferred += 1
+                continue
+            cid = str(d.get("callID") or "") or (
+                "h" + hashlib.sha1(f"{pid}|{raw[:200]}".encode()
+                                   ).hexdigest()[:16])
+            _emit(str(sid), cid, str(d.get("tool") or "?"),
+                  start_ms, lat, ok, err)
+
+    # ---- v2 schema: session_message assistant content[] tool parts ----
+    if "session_message" in tables:
+        q = ("select session_id, id, time_created, data from session_message"
+             " where type='assistant'")
+        if cutoff_ms:
+            q += " and time_created >= ?"
+        for sid, mid, tc, raw in db.execute(
+                q, (cutoff_ms,) if cutoff_ms else ()):
+            try:
+                d = json.loads(raw)
+            except Exception:
+                continue
+            content = d.get("content")
+            if not isinstance(content, list):
+                continue
+            for idx, it in enumerate(content):
+                if not isinstance(it, dict) or it.get("type") != "tool":
+                    continue
+                scanned += 1
+                st = it.get("state") or {}
+                status = str(st.get("status") or "")
+                tt = it.get("time") or {}
+                created = tt.get("created") or tc
+                ran = tt.get("ran")
+                completed = tt.get("completed")
+                lat = None
+                if isinstance(ran, (int, float)) \
+                        and isinstance(completed, (int, float)):
+                    lat = int(completed - ran)
+                elif isinstance(created, (int, float)) \
+                        and isinstance(completed, (int, float)):
+                    lat = int(completed - created)
+                emit, ok, err = _oc_verdict(
+                    status, st.get("error"), now_ms,
+                    created if isinstance(created, (int, float)) else tc,
+                    grace_ms)
+                if not emit:
+                    deferred += 1
+                    continue
+                cid = str(it.get("id") or "")
+                if not cid:
+                    cid = f"{mid}:{idx}"
+                _emit(str(sid), cid, str(it.get("name") or "?"),
+                      created, lat, ok, err)
+    db.close()
+    n = append_events(events, sink)
+    return {"emitted": n, "skipped_existing": skipped_existing,
+            "scanned": scanned, "deferred": deferred,
+            "v1": "part" in tables, "v2": "session_message" in tables,
+            "sink": str(sink)}
+
+
 # ------------------------------------------------------------------ census
 
 def _census_local(paths: list[Path], cutoff: float) -> dict:
@@ -560,6 +734,15 @@ def main() -> int:
     o.add_argument("--dir", default="~/.local/share/ada-control",
                    help="ada-control audit dir (or the calls.jsonl file)")
     o.add_argument("--sink", default=str(DEFAULT_SINK))
+    p = sub.add_parser("emit-opencode", help="export opencode session-db "
+                                           "tool calls to the sink")
+    p.add_argument("--db",
+                   default="~/.local/share/opencode/opencode.db")
+    p.add_argument("--days", type=float, default=30,
+                   help="only scan rows created within N days (0 = all)")
+    p.add_argument("--grace-s", type=float, default=7200,
+                   help="non-final calls younger than this are deferred")
+    p.add_argument("--sink", default=str(DEFAULT_SINK))
     c = sub.add_parser("census", help="aggregate the tool-call sink")
     c.add_argument("--days", type=float, default=14)
     c.add_argument("--hosts", default=HOST,
@@ -582,6 +765,12 @@ def main() -> int:
 
     if args.cmd == "emit-ada-ocb":
         res = emit_ada_ocb(Path(args.dir), Path(args.sink).expanduser())
+        print(json.dumps(res, indent=2))
+        return 0 if "error" not in res else 1
+
+    if args.cmd == "emit-opencode":
+        res = emit_opencode(Path(args.db), Path(args.sink).expanduser(),
+                            args.days, args.grace_s)
         print(json.dumps(res, indent=2))
         return 0 if "error" not in res else 1
 

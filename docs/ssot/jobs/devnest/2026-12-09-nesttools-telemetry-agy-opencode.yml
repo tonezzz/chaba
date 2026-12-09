@@ -1,0 +1,123 @@
+title: NestTools telemetry — agy + opencode lane instrumentation
+subtitle: Card nesttools-telemetry-agy-opencode-instrumentation (OPS-2119)
+  — spec item 4 of nesttools-telemetry-schedule-emit-devin-00af50
+icon: activity
+date: 2026-12-09
+card: nesttools-telemetry-agy-opencode-instrumentation
+ref: >-
+  OPS-2119 (feeds OPS-1925 dead-tools; standard
+  docs/kb/nesttools-tool-call-telemetry-standard.md)
+
+summary: |
+  The last two telemetry lanes emitted zero events because neither
+  runtime wrote a parseable call log. This change adds both surfaces:
+  opencode gets a post-hoc exporter over its session sqlite store
+  (which DOES record every tool call — in two different schemas), and
+  agy gets in-process instrumentation inside the fleet-owned
+  agy-readonly MCP server, the only call-recording surface agy exposes
+  that we control.
+
+emit_opencode:
+  source: |
+    ~/.local/share/opencode/opencode.db opened mode=ro. Tool calls live
+    in TWO schemas depending on the installed opencode version:
+      v1 `part` rows — data.type=="tool", fields
+         tool / callID / state.{status,input,time.{start,end},error}
+      v2 `session_message` rows type='assistant' — data.content[] items
+         {type:"tool", id, name, state:{status,input,error{type,
+         message}}, time:{created,ran,completed}} (all ms epochs)
+    tony-dell's db carries BOTH (v1 stopped being written ~2026-11;
+    v2 is live). Migrated sessions duplicate the same call in both
+    tables with IDENTICAL call ids — event_id dedupe collapses the
+    overlap (verified: 1236 rows scanned -> 964 unique events).
+  verdict: |
+    status completed -> ok; error -> failed_status, or denied when
+    error.type startswith 'permission' / message matches the
+    permission-deny signature; running/pending younger than --grace-s
+    (2h) defer to next run, older emit interrupted. latency_ms is REAL:
+    v1 end-start, v2 completed-ran (fallback completed-created).
+    --days 30 bounds the scan. state.input/output NEVER copied —
+    names+status only per the standard's scrubbing rule.
+  verified: |
+    pytest tests/ops/test_tool_events_emit.py — 15 tests (5 new
+    EmitOpencode: both-schema emit+latency, denied/failed mapping,
+    running defer->interrupted, migrated-call-id dedupe, missing db).
+    Live on tony-dell: emit-opencode wrote 964 events to
+    ~/var/chaba/reports/tool-calls.jsonl in <1s; rerun idempotent
+    (0 emitted, all skipped_existing).
+
+agy_instrumentation:
+  why_in_process: |
+    agy (antigravity CLI, mn01 eval lane) has NO post-hoc tool-call
+    log: conversations/*.db `steps` are protobuf blobs (2-4 trajectory
+    rows per conversation, no per-tool-call records), brain/*/
+    transcript*.jsonl carries only USER_INPUT/SYSTEM_MESSAGE steps,
+    and cli logs are glog noise. The only readable call surface is the
+    MCP layer itself.
+  what_changed: |
+    ansible/files/antigravity/agy-readonly/server.py — the canonical
+    read-only MCP server (board/ssot/mddb surfaces) deployed to
+    ~/.local/share/agy-readonly/server.py on mn01 by
+    deploy-nesttools-surfaces.yml — now appends one canonical
+    tool_call event per tools/call: real latency_ms (monotonic),
+    ok from result.isError, lane "agy". Best-effort: telemetry
+    failure never breaks the MCP response path. session is a
+    per-process id (agy-<rand12>) — agy spawns one stdio server per
+    session and MCP exposes no session id; documented floor.
+    event_id agy:<host>:<session>:<jsonrpc-id>.
+  coverage_caveat: |
+    Only the surfaces THIS server owns are captured (board_get,
+    ssot_grep/read, mddb_search/vector_search). agy builtin tools
+    (file/shell) and the remote docs-chaba + context7 servers bypass
+    it — full agy coverage would need an agy-side hook that does not
+    exist today. lane string is "agy" per the standard's example;
+    the parity catalog calls the lane "antigravity" — census groups
+    by whatever lane string events carry, join is a consumer concern.
+  verified: |
+    Local stdio smoke: initialize + ssot_grep + unknown-tool call ->
+    2 canonical events (ok + failed_status), correct latency, no
+    args in events. ast.parse clean (playbook validate=ast).
+    Deploys on next deploy-nesttools-surfaces.yml converge (kind:file,
+    checksum-gated) — NOT deployed by this dispatch.
+
+jobs_declared:
+  tool-events-emit-opencode: |
+    ssot.jobs.yml x7 — con01, tony_omen, tony_dell, idc02, idc03,
+    mn01, macbook (= ansible opencode_hosts group, curl-installed
+    binary verified on all 7 2026-12-01). every:1h, timeout 10m,
+    condition_path on ~/.local/share/opencode/opencode.db. Units
+    rendered into systemd/generated/<host>/ and docs/ssot/generated/
+    jobs.<host>.yml via render-jobs.py + render-jobs-catalog.py;
+    install rides the daily jobs-units-converge pass post-merge.
+  agy: "no emit job — events are appended live by the instrumented
+    MCP server; nothing to schedule."
+
+known_gaps:
+  - "agy coverage is MCP-surfaces-only (board/ssot/mddb) — builtin
+    tools and remote MCP servers (docs-chaba, context7) are
+    invisible until agy grows a hook or a proxying MCP layer."
+  - "agy session id is per-server-process, not per-agy-conversation —
+    census can count calls per tool but cannot reconstruct agy
+    sessions."
+  - "opencode-serve (:4096 on idc02/idc03/tony-omen/con01) shares the
+    same opencode.db store — serve-driven sessions are captured too;
+    Jack IDE's disposable home
+    (~/.local/share/jack-ide/opencode-home) is a SEPARATE store and is
+    NOT covered (no job declared for it)."
+  - "parity-scorecard ALL_LANES does not yet list opencode/antigravity
+    — utilization rows for these lanes are a follow-up; the census
+    command itself already aggregates any lane string in the sink."
+
+lessons:
+  - "opencode.db is NOT one schema — v1 `part` and v2
+    `session_message.content[]` coexist on upgraded hosts, and
+    migrated sessions duplicate calls with identical call ids; any
+    exporter must read both and dedupe on the call id."
+  - "agy leaves no usable post-hoc trace (protobuf step blobs,
+    user-only transcripts) — when a lane's runtime can't be wrapped,
+    instrument the fleet-owned MCP server it calls; document the
+    coverage boundary honestly."
+  - "jobs-render-drift.py --repo-only checks BOTH
+    systemd/generated/<host>/ units AND docs/ssot/generated/
+    jobs.<host>.yml catalogs — run render-jobs.py AND
+    render-jobs-catalog.py after editing ssot.jobs.yml."
