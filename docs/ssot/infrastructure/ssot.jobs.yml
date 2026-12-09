@@ -7660,6 +7660,96 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     parity-scorecard OCB_LOG_HOSTS but has a live calls.jsonl (7
     lines, 2026-12-06 dispatch-worktree bridge run) — emitting anyway;
     consider adding mn01 to OCB_LOG_HOSTS in a follow-up.'
+- id: tool-events-emit-opencode
+  name: NestTools telemetry — emit opencode tool_call events to sink
+  host: con01
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/opencode/opencode.db'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-opencode
+  note: 'Card nesttools-telemetry-agy-opencode-instrumentation — emit-
+    opencode exports tool calls from the opencode session store
+    (~/.local/share/opencode/opencode.db) as canonical tool_call events.
+    Reads BOTH schemas the fleet''s opencode versions write: v1 `part`
+    rows (data.type==tool) and v2 `session_message` assistant
+    content[] tool parts — whichever exists, often both (migrated
+    sessions carry identical call ids in each; event_id dedupe
+    collapses the overlap). latency_ms is REAL (state.time /
+    time.ran->completed); ok from status completed vs error
+    (permission.* -> denied); non-final calls younger than --grace-s
+    (2h) defer, older emit interrupted. --days 30 scan window.
+    Names+status only — state.input/output never copied. Hosts = the
+    ansible opencode_hosts group (curl-installed binary verified on
+    all 7, 2026-12-01): con01, tony_omen, tony_dell, idc02, idc03,
+    mn01, macbook — condition_path skips hosts whose opencode has
+    never run.'
+- id: tool-events-emit-opencode
+  name: NestTools telemetry — emit opencode tool_call events to sink
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/opencode/opencode.db'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-opencode
+  note: 'Same job as the con01 entry — see that note.'
+- id: tool-events-emit-opencode
+  name: NestTools telemetry — emit opencode tool_call events to sink
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/opencode/opencode.db'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-opencode
+  note: 'Same job as the con01 entry — see that note. tony-dell db
+    ~65MB+WAL, first emit (2026-12-09) exported 964 events in <1s.'
+- id: tool-events-emit-opencode
+  name: NestTools telemetry — emit opencode tool_call events to sink
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/opencode/opencode.db'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-opencode
+  note: 'Same job as the con01 entry — see that note. idc02''s curl-
+    installed opencode is a stale v1.19.6 leftover (opencode-upgrade
+    fails loudly there) — the emitter covers both schemas so the
+    version split does not matter.'
+- id: tool-events-emit-opencode
+  name: NestTools telemetry — emit opencode tool_call events to sink
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/opencode/opencode.db'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-opencode
+  note: 'Same job as the con01 entry — see that note.'
+- id: tool-events-emit-opencode
+  name: NestTools telemetry — emit opencode tool_call events to sink
+  host: mn01
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/opencode/opencode.db'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-opencode
+  note: 'Same job as the con01 entry — see that note.'
+- id: tool-events-emit-opencode
+  name: NestTools telemetry — emit opencode tool_call events to sink
+  host: macbook
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 10m
+  condition_path: '%h/.local/share/opencode/opencode.db'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/nesttools/tool-events.py emit-opencode
+  note: 'Same job as the con01 entry — see that note. tony-macbook
+    sleeps often; monotonic every: timer catches up on wake.'
 - id: thai-assets-lab
   name: Thai assets lab — KAsset fund NAV + SET index daily upsert
   host: tony_dell
