@@ -1,0 +1,178 @@
+id: 2026-12-09-devin-mcp-tighten-allowlists
+date: 2026-12-09
+domain: security
+card: nesttools-devin-mcp-tighten-allowlists
+ref: SEC-2125
+summary: >-
+  Tightened every mutating devin-lane MCP provider surface found by the
+  SEC-1915 provider-gates audit (card nesttools-devin-mcp-provider-gates).
+  All changes deployed and verified via mcp-allowlist.py --list-only
+  (the same tools/list a new session sees) on tony-dell and tony-omen.
+
+changes:
+  postgres:
+    decision: dedicated read-only PG role (card's recommended option)
+    done:
+      - >-
+        Role devin_ro created on tony-dell chaba-postgres-16
+        (docker exec psql -U chaba): LOGIN + pg_read_all_data only —
+        verified SELECT works (93 tables visible) and CREATE TABLE /
+        catalog writes are denied.
+      - >-
+        ~/.config/secrets/postgres-mcp-ro.env written on tony-dell and
+        tony-omen (DATABASE_URL=postgresql://devin_ro:***@tony-dell:5432/chaba,
+        mode 0600). tony-macbook UNREACHABLE at deploy time — its
+        postgres-mcp.env stays RW until the ro file is seeded there;
+        the wrapper falls back with a stderr warning.
+      - >-
+        ansible/files/mcp-scripts/run-postgres-mcp.sh now prefers
+        postgres-mcp-ro.env, falls back to postgres-mcp.env (RW, still
+        used by run-postgres-crud-mcp.sh) with a WARN. Deployed via
+        deploy-mcp-scripts.yml.
+      - >-
+        pg_query KEPT in allowlist.postgres.json — arbitrary SQL is now
+        bounded by DB grants. Verified: --list-only shows the same 6
+        tools and the spawned server connects as devin_ro.
+      - >-
+        allowlist hoisted from per_host.tony_dell to top-level in
+        ssot.mcp.yml — tony-omen's generated config was UNFILTERED
+        (raw run-postgres-mcp.sh, full pg_* surface incl. pg_insert/
+        pg_update/pg_delete/pg_upsert). Omen now gets the same 6-tool
+        allowlist; allowlist.postgres.json + allowlist.yomi.json added
+        to omen's deploy matrix.
+  yomi:
+    done:
+      - >-
+        allowlist.yomi.json 10->7 tools: dropped send_message (real-world
+        E2EE LINE sends), login, login_complete (device-link flow). Kept
+        list/get/collect/search/get_scope_policy read+index tools.
+      - >-
+        Same edit applied to ansible/files/idc03/mcp-scripts/
+        allowlist.yomi.json (ssh-relay variant) and deployed to idc03.
+      - >-
+        Hoisted to top-level (omen was unfiltered). Verified --list-only:
+        7 tools on dell.
+  mcp-debug:
+    decision: dispatch-scoped shadow, interactive keeps full mcp-debug
+    done:
+      - >-
+        NEW ansible/files/mcp-scripts/allowlist.mcp-debug-readonly.json —
+        the audited OPS-0902 8-tool read-only set (mcp_debug, mcp_health,
+        mcp_get_file, mcp_read_ssot, mcp_search_ssot, mcp_ssot_query,
+        mcp_ssot_get, mcp_mddb_doc) over mcp-debug-ssh.sh. Deployed to
+        dell/omen/macbook matrix.
+      - >-
+        scripts/devin/devin-dispatch.sh cmd_start now calls
+        _mcp_shadow_write after `git worktree add`: writes
+        .devin/mcp_config.local.json into the fresh worktree shadowing
+        'mcp-debug' -> the readonly allowlist and 'playlive' -> the
+        unattended allowlist. Devin merges project mcpServers BY NAME
+        over user config (project > user), so dispatch sessions get the
+        tightened surface while interactive sessions keep full
+        mcp-debug. Shadow is written only for keys present in the user
+        mcp_config AND whose allowlist file exists on the host —
+        mn01 (no devin mcp_config) and macbook-unreachable are untouched.
+      - >-
+        .devin/mcp_config.local.json is gitignored via .git/info/exclude
+        and the dispatch session itself is permission-blocked from
+        writing it (verified live 2026-12-09 — write tool AND exec
+        redirect both rejected), so the shadow cannot be self-removed.
+      - >-
+        runner-tooling.manifest.json pins bumped: devin_dispatch (new
+        source) plus pre-existing drift on runner_agent + dispatch_repos
+        (sources changed without pin bumps on master — contract test was
+        already failing; now green).
+      - >-
+        Installed to ~/.local/bin/devin-dispatch on tony-dell via
+        sync-runner-tools.sh (post-commit). Other hosts converge via
+        runner-tools-converge (2h timer) / repo-sync tick after merge.
+  mcp-health:
+    decision: drop mutators (not ops accepted-risk)
+    done:
+      - >-
+        NEW ansible/files/mcp-scripts/allowlist.mcp-health.json — 15
+        read tools kept; acknowledge_alert, resolve_alert,
+        restart_service, reload_config, set_auto_recovery, sync_to_mddb
+        filtered out. Wired top-level in ssot.mcp.yml (agent-lanes =
+        omen+dell). Verified --list-only: 15 tools.
+  icloud:
+    done:
+      - >-
+        NEW ansible/files/mcp-scripts/allowlist.icloud.json — 22
+        readOnlyHint tools kept (calendars/contacts/events/reminders/
+        notes/emails/safari reads); all 16 mutators dropped plus
+        list-chats/read-messages (private iMessage/SMS content excluded
+        from unattended surface). Wired in ssot.mcp.yml (scope
+        tony_omen). Live surface enumerated first via direct MCP
+        handshake to mn01 icloud-mcp@2.1.3 (41 tools). Verified
+        --list-only on omen: 22 tools.
+  playlive:
+    done:
+      - >-
+        NEW ansible/files/mcp-scripts/allowlist.playlive-unattended.json —
+        13 tools, identical to allowlist.playlive.json minus
+        playlive_eval (arbitrary JS inside logged-in browser profiles).
+        Consumed by the devin-dispatch worktree shadow; interactive
+        sessions keep the 14-tool allowlist. Verified --list-only: 13.
+
+deploy:
+  - ansible/playbooks/deploy-mcp-scripts.yml --limit tony-dell,tony-omen,idc03
+    — all converged, DRIFT-AUDIT clean post-run.
+  - ansible/playbooks/deploy-devin-mcp-config.yml -e mcp_config_apply=true
+    — regenerated ~/.config/devin/mcp_config.json on omen+dell via
+    mcp-config-merge.py (live secrets preserved, google-home extra kept
+    on omen). Dell diff: mcp-health only (postgres/yomi already
+    allowlisted). Omen diff: postgres/yomi/mcp-health/icloud ->
+    allowlist proxy + colab-mcp BROWSER env (declared 2026-12-06, was
+    missing live).
+  - tony-macbook: SSH timed out — allowlist files + shadow logic will
+    converge when reachable; its hand-managed mcp_config.json still
+    needs the same proxy wiring done manually or via a future converge.
+
+verification: >-
+  python3 ~/.config/devin/mcp-scripts/mcp-allowlist.py --list-only
+  --allowfile <each> on tony-dell: postgres 6 (as devin_ro), yomi 7,
+  mcp-health 15, mcp-debug-readonly 8, playlive-unattended 13;
+  icloud 22 on tony-omen. Live mcp_config.json entries confirmed to
+  route through mcp-allowlist.py on both hosts. This dispatch session
+  predates the changes (full surfaces still loaded) — the NEXT dispatch
+  gets the shadowed mcp-debug/playlive.
+
+gaps:
+  - >-
+    tony-macbook unreachable — allowlists not deployed there, its
+    hand-managed mcp_config not rewired, postgres-mcp-ro.env not seeded.
+    Re-run deploy-mcp-scripts.yml --limit tony-macbook + seed the ro env
+    when it is back.
+  - >-
+    mn01 has no devin mcp_config/mcp-scripts — nothing to tighten; the
+    shadow writer skips it by design.
+  - >-
+    idc02/idc03 ssh-relay allowlists: only the yomi variant existed and
+    was updated; postgres relay keeps pg_query (safe now that the dell
+    backend runs as devin_ro — the relay execs run-postgres-mcp.sh on
+    tony-dell-m2m which sources the ro env).
+  - >-
+    mcp-debug full surface remains for INTERACTIVE devin sessions by
+    design — the RCE-grade mcp_raw is one config-edit away for a human;
+    that is the accepted operator-lane risk the card scoped around.
+
+lessons:
+  - >-
+    Devin merges .devin/mcp_config.local.json mcpServers BY NAME over
+    ~/.config/devin/mcp_config.json (project > user) — per-worktree
+    shadows are the clean way to give dispatch sessions a different MCP
+    surface without touching the shared config; the session itself is
+    permission-blocked from writing the file.
+  - >-
+    ssot.mcp.yml per_host.<host>.allowlist only filters the named host —
+    tony-omen generated UNFILTERED postgres/yomi/github/mcp-health/
+    icloud until the allowlists were hoisted to top-level.
+  - >-
+    deploy-devin-mcp-config.yml + mcp-config-merge.py is the governed
+    path for mcp_config.json (secrets stay live, placeholders never
+    written); generate-mcp-config.py alone would drop real tokens.
+  - >-
+    runner-tooling.manifest.json pin drift was already red on master
+    (runner_agent, dispatch_repos) — the contract test catches it;
+    bump all stale pins in the same commit as any tooling change.

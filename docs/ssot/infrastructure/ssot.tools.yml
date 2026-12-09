@@ -2164,7 +2164,11 @@ tools:
     grants unverified — pg_connect refused from tony-macbook 2026-12-09).
     The old "filtered read toolset" label was wrong. Tighten: dedicated
     read-only PG role or drop pg_query — tracked on
-    nesttools-devin-mcp-tighten-allowlists.
+    nesttools-devin-mcp-tighten-allowlists. RESOLVED 2026-12-09 (SEC-2125):
+    dedicated role devin_ro (pg_read_all_data) created on chaba-postgres-16;
+    run-postgres-mcp.sh prefers ~/.config/secrets/postgres-mcp-ro.env;
+    pg_query kept — writes now fail at the DB layer. Allowlist also hoisted
+    to top-level so tony-omen is filtered too (was unfiltered).
 - name: mcp.yomi
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2185,7 +2189,10 @@ tools:
     link flow) and collect_messages (local index write). No devin workflow
     needs sends — board_notify uses the yomi HTTP API, not this MCP.
     Tighten: drop send_message/login/login_complete from the allowlist —
-    tracked on nesttools-devin-mcp-tighten-allowlists.
+    tracked on nesttools-devin-mcp-tighten-allowlists. RESOLVED 2026-12-09
+    (SEC-2125): allowlist.yomi.json now 7 read/index tools on dell+omen
+    (top-level, omen was unfiltered) and the idc03 ssh-relay variant;
+    verified via mcp-allowlist.py --list-only.
 - name: mcp.playlive
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2208,7 +2215,11 @@ tools:
     and chrome-live reuse_context can attach to a logged-in Chrome
     profile — accepted-risk-with-reason for the operator lane; tighten
     option (drop eval for unattended sessions) noted on
-    nesttools-devin-mcp-tighten-allowlists.
+    nesttools-devin-mcp-tighten-allowlists. RESOLVED 2026-12-09 (SEC-2125):
+    allowlist.playlive-unattended.json (13 tools, no eval) deployed; the
+    devin-dispatch worktree shadow (.devin/mcp_config.local.json) points
+    dispatch sessions at it while interactive sessions keep the 14-tool
+    allowlist.
 - name: mcp.debug
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2234,6 +2245,11 @@ tools:
     mcp-debug-readonly (read/SSOT/file-read tools only). Tighten:
     unattended dispatch sessions should get mcp-debug-readonly, not
     mcp-debug — tracked on nesttools-devin-mcp-tighten-allowlists.
+    RESOLVED 2026-12-09 (SEC-2125): devin-dispatch.sh writes
+    .devin/mcp_config.local.json into each new worktree shadowing
+    'mcp-debug' -> mcp-allowlist.py + allowlist.mcp-debug-readonly.json
+    (OPS-0902 8-tool set, verified via --list-only). Interactive sessions
+    keep full mcp-debug.
 - name: mcp.alphavantage
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2354,6 +2370,11 @@ tools:
     sync_to_mddb — "requires user confirmation" is lane-side only.
     Tighten: drop restart/recovery/config tools or accept as ops-tool
     accepted-risk — tracked on nesttools-devin-mcp-tighten-allowlists.
+    RESOLVED 2026-12-09 (SEC-2125): decision = drop, not accept-risk —
+    allowlist.mcp-health.json keeps the 15 read tools and filters out
+    acknowledge_alert/resolve_alert/restart_service/reload_config/
+    set_auto_recovery/sync_to_mddb on both agent-lane hosts; verified via
+    --list-only.
 - name: mcp.ha_home
   kind: provider
   sig: per-tool via mcp_list_tools
@@ -2509,7 +2530,11 @@ tools:
     under Tony's Apple ID — real-world PII mutation. Tighten recommended:
     allowlist a read subset (list/search events, contacts, calendars) for
     the shared devin config — tracked on
-    nesttools-devin-mcp-tighten-allowlists.
+    nesttools-devin-mcp-tighten-allowlists. RESOLVED 2026-12-09 (SEC-2125):
+    allowlist.icloud.json keeps the 22 readOnlyHint tools (calendars/
+    contacts/events/reminders/notes/emails/safari reads) and drops all 16
+    mutators plus list-chats/read-messages (private iMessage/SMS excluded
+    from unattended surface); verified live on omen via --list-only.
 - name: mcp.colab_upstream
   kind: provider
   sig: per-tool via mcp_list_tools

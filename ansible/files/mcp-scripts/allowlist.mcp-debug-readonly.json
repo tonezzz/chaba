@@ -1,0 +1,17 @@
+{
+  "comment": "SEC-2125 — devin-lane read-only shadow of mcp-debug for unattended dispatch sessions. devin-dispatch.sh writes .devin/mcp_config.local.json into each new worktree pointing the 'mcp-debug' key at this allowfile, shadowing the user-level full mcp-debug (merge-by-name, project > user). Tool set = the audited OPS-0902 opencode read-only surface (ansible/files/tony-macbook/opencode/allowlist.mcp-debug-readonly.json): registered compact debug commands + read-only file/SSOT/mddb reads. mcp_raw/mcp_put_file/mcp_eget/mcp_remediate/mcp_system/mcp_ssot_append/clipboard writes stay denied by omission. Rollback: stop writing the shadow in devin-dispatch.sh.",
+  "command": [
+    "/bin/bash",
+    "/home/tony/.config/devin/mcp-scripts/mcp-debug-ssh.sh"
+  ],
+  "allow": [
+    "mcp_debug",
+    "mcp_health",
+    "mcp_get_file",
+    "mcp_read_ssot",
+    "mcp_search_ssot",
+    "mcp_ssot_query",
+    "mcp_ssot_get",
+    "mcp_mddb_doc"
+  ]
+}
