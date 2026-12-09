@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-10 04:26
+updated: 2026-12-10 05:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -355,5 +355,21 @@ comms:
   text: '[job-health-sweep] NEW failure on con01: takeout-nest-pack-worker (Takeout-nest pack worker — con01) —
     timer-no-next-elapse — journal: 1859 attempt(s), 1859 success(es), consec-fail=0'
   req: jhs-con01-takeout-nest-pack-worker-new-e6
+- at: 2026-12-10 05:26
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on con01 (8 job(s)):
+
+    - audit-edge-upstreams: consecutive-failures:64 (consec=64, failing since 2026-12-06)
+
+    - chaba-system-report: consecutive-failures:4 (consec=4, failing since 2026-12-06)
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
+
+    - log-shipper: consecutive-failures:21 (consec=21, failing since 2026-12-09)
+
+    - log-shipper-severe: consecutive-failures:21 (consec=21, failing since 2026-12-09)
+
+    - runner-tools-converge: conse'
+  req: jhs-con01-summary-2026-12-10
 action:
   status: done
