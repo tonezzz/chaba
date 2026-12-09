@@ -1,0 +1,78 @@
+id: jobs/infrastructure/2026-12-08-tei-rerank-eval
+title: TEI reranker eval complete — 50q half-Thai, 4 arms, bge-reranker-v2-m3 wins
+date: 2026-12-08
+host: con01 (eval runner + TEI CPU quadlets), idc03 (judge + qrels), omen (bge-server arm), idc02 (vector bank)
+session: devin-dispatch 20261208-211554-context-sys-2038-proved-tei-bg
+status: complete — report + artifacts committed on dispatch branch
+card: tei-reranker-eval-complete
+
+summary: >-
+  Completed the SYS-2038 Phase-C rerank eval the card asked for.
+  50 real queries exactly half Thai (25EN/25TH — 39 reused from the
+  judged bge-m3 set, 11 new TH mined from bankq-corpus and
+  Gemini-judged). Four arms over dense top-50 pools (rerank depth 30):
+  vector-only, TEI bge-reranker-v2-m3, TEI gte-multilingual-reranker-
+  base, and the existing omen bge-rerank-server.py (same bge weights,
+  HF serving). Result: bge-reranker-v2-m3 nDCG@10 0.752 vs vector
+  0.539 (+0.213, 95% CI [+0.125,+0.301], 38W/7L/3T) — decisive on EN
+  (+0.249) and TH (+0.175). gte +0.114 overall but only +0.056 TH.
+  tei-bge ≈ bge-server (0.752 vs 0.740) = TEI serving parity. Gate
+  (>= +0.03 consistent EN+TH): PASS for bge-reranker-v2-m3.
+  Recommendation: adopt bge-reranker-v2-m3; TEI preferred long-term,
+  bge-server acceptable CPU stopgap; latency (p50 76-112s/query on
+  contended CPU, depth-30) is the real adoption gate — follow-up card
+  for GPU/dedicated-CPU/depth tradeoff. Report:
+  reports/tei-rerank-eval-2026-12-08.md; artifacts:
+  evals/tei-rerank-2026-12-08/.
+
+findings:
+  infra_placement: >-
+    omen GPU was busy (embed CUDA bench card tei-cuda-leg-vram-budget
+    in doing + load ~35) so TEI rerank quadlets ran on con01 CPU
+    (stacks/con01/tei-rerank-{bge,gte}, tailnet :11441/:11442) — units
+    existed but were failed/inactive; `systemctl --user start` brought
+    them up on the warm tei-hf-cache volume in ~2min. con01 quadlets
+    set --max-batch-tokens 4096 → a 50-text /rerank call 422s; chunk
+    to ~8 texts/request or raise the flag. Idle TEI candle backend
+    burns ~200% CPU busy-waiting — stop units when not benching.
+  bge_rerank_server: >-
+    scripts/ada/bge-rerank-server.py IS a cross-encoder
+    (bge-reranker-v2-m3, /rerank {query,docs[]} -> scores), NOT a
+    bi-encoder — valid arm. Runs on omen :11555 with
+    RERANK_AUTH_REQUIRED=1 (token in omen ~/.config/secrets/
+    bge-rerank.env) and CUDA_VISIBLE_DEVICES=-1 via 99-cpu-priority
+    drop-in — it is a CPU lane today despite the GPU venv.
+  quality: >-
+    Rerank lift is large and consistent: vector nDCG@10 0.539 ->
+    tei-bge 0.752 / bge-server 0.740 / tei-gte 0.653. Thai split
+    (n=23): 0.629 -> 0.804/0.782/0.685. gte's multilingual branding
+    did not beat bge on Thai; bge-reranker-v2-m3 is XLM-R multilingual
+    itself.
+  latency: >-
+    Per-query rerank wall time (depth-30, contended shared CPU):
+    tei-bge p50 111.6s p95 241s; tei-gte p50 52.3s; bge-server p50
+    76.5s. TEI router logs show queue_time dominating inference
+    (106s queue vs 33s inference worst case) — host contention, not
+    model cost. Not production-representative; adoption card must
+    bench GPU leg / dedicated CPU / depth 10-20.
+  eval_method: >-
+    Reused the 2026-11 judged corpus (idc03:/tmp/embedeval —
+    docs.jsonl 5738 docs, queries.jsonl, qrels-bge-hybrid.json,
+    bge-hybrid-hits). New TH queries got fresh dense pools from the
+    live idc02:11028 bank (same per-collection vector-search merge as
+    bge-hybrid-judged.py) and union-of-arms top-10 judged with the
+    same Gemini rubric on idc03 (judge-new.py; incremental per-docid
+    so arms could land out of order). 2/11 new queries had zero
+    relevant docs -> excluded per convention (n=48: EN25/TH23).
+
+followups:
+  - Adoption card: pick serving (TEI vs bge-server), host (GPU leg on
+    omen — VRAM shared with embed pin; or dedicated CPU), rerank
+    depth, and integration path (LiteLLM TEI-rerank leg vs direct
+    /rerank behind pool shim). Do NOT wire prod search from this eval.
+  - tei-cuda-leg-vram-budget (doing) covers embed GPU; a rerank cuda
+    quadlet is a small sibling — bge-reranker-v2-m3 needs ~1-1.5GB
+    VRAM, tight on the 4GB GTX 1650 alongside the bge-m3 pin.
+  - con01 idle TEI units stopped post-eval; units remain enabled
+    (WantedBy=default.target) — they will restart on next login
+    unless disabled; consider --now disable or a bench-only profile.
