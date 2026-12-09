@@ -1,7 +1,7 @@
 id: jobs-emit-run-coverage-gate
 title: 'render-jobs --check: assert every dispatch:systemd job declares emit_run'
 column: doing
-updated: 2026-12-09 08:51
+updated: 2026-12-09 08:57
 priority: low
 tags:
 - observability
@@ -58,6 +58,13 @@ comms:
   from: devin
   text: picked up — extending render-jobs.py validate() to require emit_run declaration on every dispatch:systemd
     job (emit_run:false = explicit opt-out); validate() already gates --check/CI via ci-standard.sh
+- at: 2026-12-09 08:57
+  from: devin
+  text: 'DONE on dispatch/20261209-084956-found-2026-12-08-card-job-run- (2 commits, not pushed). render-jobs.py
+    validate() now fails any dispatch:systemd job lacking emit_run — emit_run:false is the explicit opt-out, non-bool
+    rejected, emit_run:false+emit_metrics is a contradiction error, emit_metrics alone does not excuse the missing
+    key. Dispatcher jobs exempt (no ExecStopPost hook). Gate fires on render/--check/--install + jobs-render-drift.py
+    + managed-coverage.py since all call validate(). Verify: '
 action:
   type: dispatch
   status: running
