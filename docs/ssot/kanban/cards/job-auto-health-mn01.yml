@@ -1,7 +1,7 @@
 id: job-auto-health-mn01
 title: Job health sweep — declared-job failures on mn01
 column: review
-updated: 2026-12-09 09:23
+updated: 2026-12-09 11:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -183,5 +183,25 @@ comms:
   text: '[job-health-sweep] NEW failure on mn01: tool-events-emit-opencode (NestTools telemetry — emit opencode
     tool_call events to sink) — units-missing:tool-events-emit-opencode.service,tool-events-emit-opencode.timer'
   req: jhs-mn01-tool-events-emit-opencode-new-e0
+- at: 2026-12-09 11:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on mn01: log-shipper-severe (Log shipper — severe kinds fast lane) — consecutive-failures:3
+    — journal: 169 attempt(s), 130 success(es), consec-fail=3 — last error: ''mn01: 0 shipped (190 lines matched,
+    3102 dups capped, 1 failed)'''
+  req: jhs-mn01-log-shipper-severe-new-e2
+- at: 2026-12-09 11:27
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on mn01 (5 job(s)):
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-06)
+
+    - log-shipper-severe: consecutive-failures:3 (consec=3, failing since 2026-12-09)
+
+    - tool-events-emit-ada-ocb: units-missing:tool-events-emit-ada-ocb.service,tool-events-emit-ada-ocb.timer (consec=0,
+    failing since 2026-12-08)
+
+    - tool-events-emit-devin: units-missing:tool-events-emit-devin.service,tool-events-emit-devin.timer (consec=0,
+    failing since 2026-12-08)'
+  req: jhs-mn01-summary-2026-12-09
 action:
   status: done
