@@ -1,7 +1,7 @@
 id: mddb-add-ready-endpoint-503-until-vector-a6da78
 title: 'mddb: add /ready endpoint — 503 until vector-index load + follower snapshot apply finish'
 column: doing
-updated: 2026-12-09 09:07
+updated: 2026-12-09 09:17
 brief: con01 follower served warming-invisible health for ~45-60min during vector rebuild (MEM-1920 eval). /health
   stays 200 healthy while vectorIndex.progress runs; no readiness probe exists.
 priority: low
@@ -79,5 +79,12 @@ comms:
     is liveness-only by design — readiness signals live in n; mddb /v1/health during startup returns 503 warming_up
     from the early listener wh; [idc02-zram-swap-earlyoom-relief] primer injected 8 lesson(s): [timer-alert-idc0;
     idc02 also runs non-fleet mddb containers (`mddb-ops` on trad'
+- at: 2026-12-09 09:17
+  from: devin
+  text: 'Done on dispatch branch (commit 5d74cb2a): GET /ready + /v1/ready added beside /health in services/mddbd
+    — 503 warming_up {phase, vectorIndex:{ready,progress}} until init+vector load done and (followers) snapshot
+    apply not in flight; /health untouched as liveness. ReplicationClient gained snapshotInProgress flag; loadVectorIndex
+    feeds progress counters. Tests in ready_test.go cover 503->200 flip, init phase, follower snapshot, route registration.
+    go build/vet/test green in golang:1.27.1 containe'
 claim:
   since: 2026-12-09 09:07
