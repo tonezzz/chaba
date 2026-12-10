@@ -1,0 +1,271 @@
+#!/usr/bin/env bash
+# ocb-converge.sh — converge this host's ssot.audit.hosts.yml service
+# declarations. Rendered by ansible/playbooks/converge-ocb-services.yml
+# from ansible/playbooks/templates/ocb-converge.sh.j2 — do not edit on host.
+#
+# Modes (the playbook exports APPLY):
+#   APPLY=0  audit-only — print drift, change nothing (playbook default)
+#   APPLY=1  enforce — start/enable declared-active units, stop/disable
+#            declared-inactive/absent units
+#
+# Contract mirrors scripts/audit-hosts.py diff_against_ssot: expected_state
+# active|inactive|absent per entry, scope user|system, type
+# service|socket|timer|oneshot|scope. The playbook runs become:false:
+# systemctl read probes work unprivileged at system scope, but mutations
+# go through `sudo -n` (passwordless sudoers only) and report FAIL where
+# unavailable. Transient *.scope units cannot be enabled — an absent
+# running scope is stopped, a missing active scope is reported, never
+# auto-started.
+
+set -uo pipefail
+export APPLY="${APPLY:-0}"
+
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/ocb-converge.XXXXXX")" || exit 1
+trap 'rm -rf "$WORK"' EXIT
+
+cat >"$WORK/expected_services.json" <<'OJS'
+{{ expected_services | to_json }}
+OJS
+
+cat >"$WORK/expected_absent.json" <<'OJS'
+{{ expected_absent | to_json }}
+OJS
+
+python3 -u - "$WORK" <<'OCP'
+import json, os, subprocess, sys
+
+work = sys.argv[1]
+APPLY = os.environ.get("APPLY") == "1"
+EUID = os.geteuid()
+
+counts = {"OK": 0, "FIXED": 0, "DRIFT": 0, "FAIL": 0}
+_inv_cache = {}
+
+def load(name):
+    with open(os.path.join(work, name)) as f:
+        return json.load(f)
+
+def say(status, name, msg=""):
+    counts[status] += 1
+    print(f"{status:5} {name}" + (f" — {msg}" if msg else ""), flush=True)
+
+def run(cmd, timeout=30):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, (p.stdout + p.stderr).strip()
+    except Exception as e:
+        return 99, str(e)
+
+def probe_cmd(scope):
+    # Read-only systemctl works unprivileged even at system scope.
+    return ["systemctl", "--user"] if scope == "user" else ["systemctl"]
+
+def mutate_cmd(scope):
+    if scope == "user":
+        return ["systemctl", "--user"]
+    return ["systemctl"] if EUID == 0 else ["sudo", "-n", "systemctl"]
+
+def inv(scope):
+    """-> (active:set, all_units:set, files:dict) or (None,None,errmsg)."""
+    if scope in _inv_cache:
+        return _inv_cache[scope]
+    cmd = probe_cmd(scope)
+    active, allu, files = set(), set(), {}
+    rc, out = run(cmd + ["list-units", "--all", "--no-legend", "--plain",
+                         "--no-pager"])
+    if rc == 0:
+        for line in out.splitlines():
+            p = line.split()
+            if not p:
+                continue
+            allu.add(p[0])
+            if len(p) > 2 and p[2] == "active":
+                active.add(p[0])
+    rc, out = run(cmd + ["list-unit-files", "--no-legend", "--plain",
+                         "--no-pager"])
+    if rc == 0:
+        for line in out.splitlines():
+            p = line.split()
+            if p:
+                files[p[0]] = p[1] if len(p) > 1 else ""
+    if not active and not allu:
+        res = (None, None, f"systemctl probe failed ({scope}): {out[:120]}")
+    else:
+        res = (active, allu, files)
+    _inv_cache[scope] = res
+    return res
+
+def scope_matches(name, units):
+    """Transient scope names carry a pid suffix: app-foo-1234.scope."""
+    return {u for u in units
+            if u == name or u == name + ".scope"
+            or (u.startswith(name + "-") and u.endswith(".scope"))}
+
+def is_enabled(unit, scope):
+    rc, out = run(probe_cmd(scope) + ["is-enabled", unit])
+    return out.splitlines()[0].strip() if out else "unknown"
+
+# Scope is passed via this module global, set per entry before act() runs.
+mutate_cmd_scope = None
+
+def act(args, what):
+    global mutate_cmd_scope
+    if not APPLY:
+        return False, "would " + what
+    rc, out = run(mutate_cmd_scope + args, timeout=60)
+    return rc == 0, "" if rc == 0 else (out[:160] or f"{what} failed")
+
+def converge_entry(e):
+    global mutate_cmd_scope
+    name = e.get("name")
+    if not name:
+        return
+    typ = e.get("type", "service")
+    scope = e.get("scope", "user")
+    want = e.get("expected_state") or "active"
+    mutate_cmd_scope = mutate_cmd(scope)
+    active, allu, files = inv(scope)
+    if active is None:
+        say("FAIL", name, files)
+        return
+
+    if typ == "scope":
+        running = scope_matches(name, active)
+        if want == "active":
+            if running:
+                say("OK", name)
+            else:
+                say("DRIFT", name,
+                    "transient scope not running — cannot auto-start")
+        elif running:
+            for u in sorted(running):
+                if APPLY:
+                    ok, err = act(["stop", u], f"stop {u}")
+                    say("FIXED" if ok else "FAIL", name,
+                        f"stopped {u}" if ok else err)
+                else:
+                    say("DRIFT", name,
+                        f"declared non-running but active: {u}")
+        else:
+            say("OK", name)
+        return
+
+    running = name in active
+    have_file = name in files
+    masked = files.get(name, "").startswith("masked")
+
+    if typ == "oneshot" and want == "active":
+        # Contract (audit-hosts.py): unit file exists and isn't masked;
+        # oneshots legitimately sit inactive between triggers.
+        if masked:
+            if APPLY:
+                ok, err = act(["unmask", name], f"unmask {name}")
+                say("FIXED" if ok else "FAIL", name,
+                    "unmasked" if ok else err)
+            else:
+                say("DRIFT", name, "masked — would unmask")
+        elif have_file:
+            say("OK", name)
+        else:
+            say("DRIFT", name, "oneshot unit file missing — deploy playbook's job")
+        return
+
+    if want == "active":
+        if not have_file:
+            say("DRIFT", name, "unit file missing — cannot start")
+            return
+        if not running:
+            if APPLY:
+                ok, err = act(["enable", "--now", name],
+                              f"enable --now {name}")
+                say("FIXED" if ok else "FAIL", name,
+                    "started+enabled" if ok else err)
+            else:
+                say("DRIFT", name, "declared active but not running")
+            return
+        state = is_enabled(name, scope)
+        if state == "disabled":
+            if APPLY:
+                ok, err = act(["enable", name], f"enable {name}")
+                say("FIXED" if ok else "FAIL", name,
+                    "enabled" if ok else err)
+            else:
+                say("DRIFT", name, "running but disabled")
+        elif state in ("enabled", "enabled-runtime", "static", "indirect",
+                       "generated", "alias", "transient"):
+            say("OK", name)
+        elif state == "masked":
+            say("DRIFT", name, "running but masked — unmask is a manual call")
+        else:
+            say("DRIFT", name, f"is-enabled={state}")
+        return
+
+    # want in (inactive, absent): stop + disable
+    acted = False
+    if running:
+        if APPLY:
+            ok, err = act(["stop", name], f"stop {name}")
+            if not ok:
+                say("FAIL", name, err)
+                return
+            say("FIXED", name, "stopped")
+            acted = True
+        else:
+            say("DRIFT", name, "declared non-running but active")
+            acted = True
+    state = is_enabled(name, scope)
+    if state == "enabled":
+        if APPLY:
+            ok, err = act(["disable", name], f"disable {name}")
+            if not ok:
+                say("FAIL", name, err)
+                return
+            say("FIXED", name, "disabled")
+        else:
+            say("DRIFT", name, "enabled but declared non-running")
+        acted = True
+    if not acted:
+        say("OK", name)
+
+for e in load("expected_services.json") or []:
+    converge_entry(e)
+
+for a in load("expected_absent.json") or []:
+    if isinstance(a, str):
+        a = {"name": a}
+    name = a.get("name")
+    if not name:
+        continue
+    scope = a.get("scope", "user")
+    mutate_cmd_scope = mutate_cmd(scope)
+    active, allu, files = inv(scope)
+    if active is None:
+        say("FAIL", name, files)
+        continue
+    typ = a.get("type", "service")
+    hits = scope_matches(name, active) if typ == "scope" else (
+        {u for u in active if u == name or u.endswith("/" + name)})
+    if not hits:
+        say("OK", name)
+        continue
+    for u in sorted(hits):
+        base = u[:-6] if u.endswith(".scope") else u
+        if APPLY:
+            ok, err = act(["stop", u], f"stop {u}")
+            if not ok:
+                say("FAIL", name, err)
+                continue
+            if is_enabled(base, scope) == "enabled":
+                ok2, err2 = act(["disable", base], f"disable {base}")
+                if not ok2:
+                    say("FAIL", name, err2)
+                    continue
+            say("FIXED", name, f"stopped {u}")
+        else:
+            say("DRIFT", name, f"declared absent but running: {u}")
+
+print(f"ocb-converge: APPLY={int(APPLY)} "
+      f"OK={counts['OK']} FIXED={counts['FIXED']} "
+      f"DRIFT={counts['DRIFT']} FAIL={counts['FAIL']}")
+sys.exit(0)
+OCP
