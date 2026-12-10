@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-10 06:22) of `nlm-queue-watch.service` on `idc03` result=exit-code — investigate journal: `journalctl
-  --user -u nlm-queue-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+note: 'Last run (12-10 06:22) of `nlm-queue-watch.service` on `idc03` result=exit-code — investigate journal:
+  `journalctl --user -u nlm-queue-watch.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: OPS-2151
 comms:
 - at: 2026-12-10 06:34
@@ -16,5 +16,14 @@ comms:
   text: card captured via board-api
 - at: 2026-12-10 06:44
   from: devin
-  text: '[still suspicious] Last run (12-10 06:22) of `nlm-queue-watch.service` on `idc03` result=exit-code — investigate
-    journal: `journalctl --user -u nlm-queue-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+  text: '[still suspicious] Last run (12-10 06:22) of `nlm-queue-watch.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u nlm-queue-watch.service` on the host. See CMS `timer-timeline-idc03`.'
+- at: 2026-12-10 07:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: 'Investigate the failure of the user systemd timer `nlm-queue-watch.service` on host idc03, which
+  exited with a non-zero exit code at 06:22 on 12-10. Repo: chaba (fleet ops, systemd, host services,
+  timer). Constraints: run diagnostics via SSH/journalctl on idc03 as specified in the card note and review
+  CMS timer-timeline-idc03 without modifying production configs unless root cause is clear. Done-condition:
+  identify the root cause of the exit-code failure in the journal logs, document the finding in the card
+  comments, and either resolve the underlying issue or provide a clear remediation plan.'
