@@ -52,10 +52,28 @@ def test_seed_cases_resolve():
         f = by_subject.get(subj)
         assert f is not None and f["severity"] == "OK", (subj, f)
 
-    # jobs-rendered units resolve via (a).
-    f = by_subject.get("idc03/litellm-ledger.service")
-    assert f is not None and f["severity"] == "OK"
-    assert "ssot.jobs.yml" in f["detail"]
+    # jobs-rendered units resolve via (a). litellm-ledger moved
+    # idc03->idc02 2026-12-06 (MEM-1879) — the idc02 pair is the live
+    # ssot.jobs.yml render now.
+    for subj in ("idc02/litellm-ledger.service",
+                 "idc02/litellm-ledger.timer"):
+        f = by_subject.get(subj)
+        assert f is not None and f["severity"] == "OK", (subj, f)
+        assert "ssot.jobs.yml" in f["detail"]
+
+    # idc03 leftovers after the move: the kept stacks files still
+    # resolve as managed artifacts (not job renders); moved units with
+    # no leftover file land in the WARN unmanaged tail, never FAIL.
+    for subj in ("idc03/litellm-ledger.service",
+                 "idc03/litellm-ledger.timer"):
+        f = by_subject.get(subj)
+        assert f is not None and f["severity"] == "OK", (subj, f)
+        assert "ssot.jobs.yml" not in f["detail"]
+    for subj in ("idc03/litellm-restart.timer",
+                 "idc03/litellm-budget-watch.timer",
+                 "idc03/litellm-spend-hook.service"):
+        f = by_subject.get(subj)
+        assert f is not None and f["severity"] == "WARN", (subj, f)
 
 
 def test_uncovered_is_warn_not_fail():
