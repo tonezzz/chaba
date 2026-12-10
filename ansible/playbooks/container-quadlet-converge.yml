@@ -5,8 +5,10 @@
 # ansible/files/<host>/containers/ is DELETED — the earlier mirror
 # approach (04e0f33aadc) still required two repo copies to agree
 # forever, which is what diverged silently in the first place. This
-# playbook now fileglobs stacks/ directly; a pre_task fails loudly if
-# the legacy ansible/files containers dir reappears. Live quadlets
+# playbook now fileglobs stacks/ directly; pre_tasks fail loudly if
+# the legacy ansible/files containers dir reappears or if two deployable
+# files share a basename (flat + <svc>/ duplicates flatten to the same
+# dest — OPS-2145). Live quadlets
 # under ~/.config/containers/systemd/ were refreshed FROM live into
 # stacks/ on 2026-12-08 (all 6 hosts) so converge is currently a no-op;
 # quadlet-catalog-audit.py flags live-vs-stacks DRIFT from here on.
@@ -87,18 +89,35 @@
       register: quadlet_find
       delegate_to: localhost
 
+    - name: Select deployable quadlet files (spec-only dirs excluded)
+      ansible.builtin.set_fact:
+        quadlet_deploy_files: >-
+          {{ quadlet_find.files
+             | rejectattr('path', 'search',
+                 '/' ~ '(' ~ (quadlet_spec_only_dirs[inventory_hostname]
+                        | default(['__none__'])
+                        | map('regex_escape') | join('|')) ~ ')/')
+             | list }}
+
+    - name: Guard — no basename collisions among deployable quadlets
+      ansible.builtin.assert:
+        that: >-
+          (quadlet_deploy_files | map(attribute='path') | map('basename')
+           | list | unique | list | length) == (quadlet_deploy_files | length)
+        fail_msg: >-
+          basename collision under stacks/{{ inventory_hostname }}/ — two
+          quadlet files flatten to the same
+          ~/.config/containers/systemd/ dest and the copy loop order picks
+          the winner silently. Keep the <svc>/ dir canonical and delete the
+          flat/top-level duplicate.
+      delegate_to: localhost
+
     - name: Deploy canonical quadlet files
       ansible.builtin.copy:
         src: '{{ item.path }}'
         dest: '{{ quadlet_dest_root }}/{{ item.path | basename }}'
         mode: '0644'
-      loop: >-
-        {{ quadlet_find.files
-           | rejectattr('path', 'search',
-               '/' ~ '(' ~ (quadlet_spec_only_dirs[inventory_hostname]
-                      | default(['__none__'])
-                      | map('regex_escape') | join('|')) ~ ')/')
-           | list }}
+      loop: '{{ quadlet_deploy_files }}'
       loop_control:
         label: '{{ item.path | basename }}'
       register: quadlet_files

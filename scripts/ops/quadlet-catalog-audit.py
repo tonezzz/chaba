@@ -18,7 +18,7 @@ switch — the dirs are now deleted and the converge playbook fileglobs
 stacks/ directly. Any ansible/files quadlet that reappears is reported
 as MIRROR-DIVERGED, i.e. a resurrection of the dual-canonical bug.
 
-UNKNOWN+DRIFT+MIRROR sets are compared against
+UNKNOWN+DRIFT+MIRROR+COLLISION sets are compared against
 ~/var/chaba/quadlet-catalog-audit.json; a board-api /inbox note fires only
 when the set changes (deduped).
 Run on idc03: python3 scripts/ops/quadlet-catalog-audit.py [--json]
@@ -79,6 +79,46 @@ def norm(t):
     return "\n".join(l.strip() for l in t.splitlines()
                      if l.strip() and not l.strip().startswith("#"))
 
+def basename_collisions():
+    """Repo-internal check mirroring container-quadlet-converge: the
+    playbook fileglobs stacks/<host> (depth<=2, *.container/*.network/
+    *.volume) minus quadlet_spec_only_dirs and flattens to basename dest
+    ~/.config/containers/systemd/<name>. Two repo files with the same
+    basename race in the copy loop — the loser is silently shadowed
+    (OPS-2145: flat stacks/idc03/<svc>.container vs <svc>/<svc>.container).
+    quadlet_spec_only_dirs is read from the playbook vars when PyYAML is
+    available; on parse failure every stacks file counts as deployable."""
+    spec = {}
+    try:
+        import yaml
+        pb = yaml.safe_load(
+            (REPO / "ansible/playbooks/container-quadlet-converge.yml")
+            .read_text())
+        spec = pb[0]["vars"]["quadlet_spec_only_dirs"]
+    except Exception:
+        pass
+    quadlet_suffixes = {".container", ".network", ".volume"}
+    out = []
+    for host in HOSTS:
+        root = REPO / "stacks" / host
+        if not root.is_dir():
+            continue
+        specdirs = set(spec.get(host) or [])
+        groups = {}
+        for p in sorted(root.rglob("*")):
+            if not p.is_file() or ".git" in p.parts:
+                continue
+            rel = p.relative_to(root)
+            if len(rel.parts) > 2 or p.suffix not in quadlet_suffixes:
+                continue
+            if len(rel.parts) == 2 and rel.parts[0] in specdirs:
+                continue
+            groups.setdefault(p.name, []).append(rel.as_posix())
+        for name, paths in sorted(groups.items()):
+            if len(paths) > 1:
+                out.append(f"stacks/{host}/ {name}: " + " vs ".join(paths))
+    return out
+
 def mirror_divergence(idx):
     """Repo-internal check: every ansible/files/<host>/**/*.container that
     has a stacks/ canonical (host dir or shared services/) must match it.
@@ -136,7 +176,9 @@ def main():
         report[h] = res
 
     mirror = mirror_divergence(idx)
+    coll = basename_collisions()
     report["__repo_mirror__"] = {"MIRROR-DIVERGED": mirror}
+    report["__repo_collisions__"] = {"COLLISION": coll}
 
     if as_json:
         print(json.dumps(report, indent=2)); return 0
@@ -152,23 +194,30 @@ def main():
         print(f"  {h}: match={len(v['MATCH'])} drift={len(v['DRIFT'])} UNKNOWN={len(v['UNKNOWN'])}")
         for t in v["UNKNOWN"]: print(f"      ? {t}")
         for t in v["DRIFT"]:   print(f"      ~ {t}")
-    print(f"TOTAL unknown={total_u} drift={total_d} mirror-diverged={len(mirror)}")
+    print(f"TOTAL unknown={total_u} drift={total_d} mirror-diverged={len(mirror)} collisions={len(coll)}")
     for t in mirror: print(f"      ! {t}")
+    for t in coll:   print(f"      # {t}")
 
-    # deduped inbox note on UNKNOWN/MIRROR set change
+    # deduped inbox note on UNKNOWN/MIRROR/COLLISION set change
     sig = {h: sorted(v.get("UNKNOWN", [])) for h, v in report.items()
-           if isinstance(v, dict) and h != "__repo_mirror__"}
+           if isinstance(v, dict)
+           and h not in ("__repo_mirror__", "__repo_collisions__")}
     sig = {h: s for h, s in sig.items() if s}
     msig = sorted(mirror)
+    csig = sorted(coll)
     prev = {}
     prev_mirror = []
+    prev_coll = []
     if STATE.exists():
         try:
-            prev = json.loads(STATE.read_text()).get("unknown", {})
-            prev_mirror = json.loads(STATE.read_text()).get("mirror", [])
+            _prev = json.loads(STATE.read_text())
+            prev = _prev.get("unknown", {})
+            prev_mirror = _prev.get("mirror", [])
+            prev_coll = _prev.get("collisions", [])
         except Exception: pass
     STATE.parent.mkdir(parents=True, exist_ok=True)
     STATE.write_text(json.dumps({"unknown": sig, "mirror": msig,
+                                 "collisions": csig,
                                  "at": __import__('datetime').datetime.now().isoformat()}, indent=2))
     lines = []
     if sig != prev:
@@ -177,6 +226,9 @@ def main():
     if msig != prev_mirror:
         lines.append(f"quadlet-catalog-audit: MIRROR-DIVERGED set changed ({len(msig)} total)")
         for t in msig: lines.append(f"  {t}")
+    if csig != prev_coll:
+        lines.append(f"quadlet-catalog-audit: BASENAME-COLLISION set changed ({len(csig)} total)")
+        for t in csig: lines.append(f"  {t}")
     if lines:
         body = {"text": "\n".join(lines)[:3500],
                 "label": "quadlet-catalog-audit", "priority": "low",
