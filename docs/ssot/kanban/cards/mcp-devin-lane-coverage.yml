@@ -1,7 +1,7 @@
 id: mcp-devin-lane-coverage
 title: 'MCP fleet finding mcp-devin-lane-coverage: lane-coverage on devin'
 column: backlog
-updated: 2026-12-09 19:34
+updated: 2026-12-10 10:00
 brief: 'Auto-filed by scripts/mcp-fleet-findings.py (daily mcp-fleet-report, meta 2026-12-08). coverage 90.9% (20/22
   expected rows), floor 90%; missing: mcp.colab_upstream, mcp.ha_mn_ha_dev — servers: mcp.colab_upstream, mcp.ha_mn_ha_dev.
   Evidence: reports/mcp-fleet/MCP-FLEET-REPORT.md on the job host + Reports:Fleet-MCP-Inventory wiki. Finding id
@@ -142,9 +142,12 @@ comms:
 - at: 2026-12-09 19:34
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-09 20:34'
+- at: 2026-12-10 10:00
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -185,16 +188,12 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
-  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  attempts: 0
+  last_failure: 'exit=2 -coverage staged read-only profile. | devin-task-mcp-devin-lane-coverage-1796819602.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-mcp-devin-lane-coverage-1796819602.service:
+    Failed with result ''exit-code''.'
   sweep:
     stale_running: 2026-12-09 05:20
     zero_commit: 2026-12-09 19:34
-  result: 'exit=2 -coverage staged read-only profile. | devin-task-mcp-devin-lane-coverage-1796819602.service: Main
-    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-mcp-devin-lane-coverage-1796819602.service:
-    Failed with result ''exit-code''.'
-  runner: idc02
-  verified: false
 claim:
   since: 2026-12-09 19:33
