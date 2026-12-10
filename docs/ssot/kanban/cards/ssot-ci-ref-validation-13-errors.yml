@@ -1,0 +1,21 @@
+id: ssot-ci-ref-validation-13-errors
+title: 'SSOT CI validate red: 13 cross-reference errors'
+column: backlog
+updated: 2026-12-10 14:21
+brief: 'GitHub CI job "validate" (python3 scripts/ssot-validate-refs.py) fails with 13 errors on master; unrelated
+  to PR #341 YAML syntax fixes. Pre-existing.'
+priority: medium
+tags:
+- ssot,ci,refs
+spec: 'Observed 2026-12-10 from PR #341 CI (run 48491082400). Two groups: (1) 10 refs in docs/ssot/infrastructure/ssot.data-catalog.yml
+  point at docs/ssot/ssot.search-indexes.yml#indexes[id=...] but that file is missing (indexes: mddb, board-api,
+  ssot-repo, hotmail-meta, gmail-index, bank-manifest, bank-statement-pdfs, bank-pdf-index, bank-alerts, info-find-cache
+  + gdrive path). (2) 3 job files use a prose sentence as ref: docs/ssot/jobs/devnest/2026-12-09-nesttools-telemetry-agy-opencode.yml
+  (OPS-2119...), docs/ssot/jobs/devnest/2026-12-08-nesttools-telemetry-emit-schedule.yml (DEV-2061...), docs/ssot/jobs/session-summary/2026-12-08-session-mining-gateway-tuning.yml
+  (DEV-2022 / DEV-2076 / OPS-2074). Done condition: ssot-validate-refs.py exits 0 on master and CI validate is green.
+  Note branch protection currently requires no checks, so this does not block merges.'
+ref: KNB-2164
+comms:
+- at: 2026-12-10 14:21
+  from: tony
+  text: card captured via board-api
