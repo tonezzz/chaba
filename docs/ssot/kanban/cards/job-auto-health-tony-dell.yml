@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-10 18:24
+updated: 2026-12-10 19:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1233,5 +1233,43 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: tony-dell-mcp-health — was failing (consecutive-failures:8),
     now green.'
   req: jhs-tony_dell-tony-dell-mcp-health-rec-e2
+- at: 2026-12-10 19:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: chaba-route-health (Chaba edge route health probe (every 5min
+    — dead-upstream tripwire)) — timer-no-next-elapse — journal: 632 attempt(s), 632 success(es), consec-fail=0'
+  req: jhs-tony_dell-chaba-route-health-new-e2
+- at: 2026-12-10 19:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: devnest-capacity-broker (DevNest shared capacity broker) —
+    timer-no-next-elapse — journal: 631 attempt(s), 183 success(es), consec-fail=0'
+  req: jhs-tony_dell-devnest-capacity-broker-new-e3
+- at: 2026-12-10 19:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: ha-auth-watch (HA invalid-auth watch (every 15min)) — consecutive-failures:3
+    — journal: 211 attempt(s), 202 success(es), consec-fail=3 — last error: ''polled 2 instance(s): 0 new auth-failure
+    line(s) (1 deduped), 1 error(s)'''
+  req: jhs-tony_dell-ha-auth-watch-new-e1
+- at: 2026-12-10 19:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: network-scan-tony (Tony LAN Network Scan) — consecutive-failures:3
+    — journal: 211 attempt(s), 200 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "network-scan-tony",
+    "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": "mddb 200"}'''
+  req: jhs-tony_dell-network-scan-tony-new-e1
+- at: 2026-12-10 19:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: tony-dell-mcp-health (Query tony-omen mcp-health critical
+    score (every 5min)) — consecutive-failures:10 — journal: 633 attempt(s), 603 success(es), consec-fail=10 — last
+    error: ''{"timestamp":"2026-12-10T12:23:48Z","mcp-health":"failed"}'''
+  req: jhs-tony_dell-tony-dell-mcp-health-new-e2
+- at: 2026-12-10 19:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: nest-queue-health — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-tony_dell-nest-queue-health-rec-e15
+- at: 2026-12-10 19:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: tony-dell-monitor — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-tony_dell-tony-dell-monitor-rec-e15
 action:
   status: done
