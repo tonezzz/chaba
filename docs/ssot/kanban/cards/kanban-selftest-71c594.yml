@@ -1,7 +1,7 @@
 id: kanban-selftest-71c594
 title: kanban-selftest
 column: doing
-updated: 2026-12-10 10:37
+updated: 2026-12-10 10:46
 priority: medium
 note: Created via user request to queue kanban-selftest
 ref: KNB-1540
@@ -919,6 +919,13 @@ comms:
   text: 'self-test attempt 11 (tony-dell dispatch 2026-12-10 10:37): session live — claim 10:36, started 10:37.
     Verifying loop evidence then hunting residual dispatch-pipeline bugs (prior runs fixed: close_out landed-check,
     attempt-cap resets x2).'
+- at: 2026-12-10 10:46
+  from: devin
+  text: 'self-test attempt 11 progress: loop evidence verified (claim 10:36, dispatch unit active, comms round-trip
+    ok). Found+fixing on dispatch branch: (1) test-gate uv fallback — 38 pytest-unavailable held merges on mn01
+    since 12-01, gate now rewrites to `uv run --with pytest` when no interpreter qualifies; (2) pre-existing red
+    test_lessons_banked_at_close_out — re-run close_out re-banked 0 lessons once the branch landed (three-dot diff
+    empty); added merge-delta recovery. 63/63 close_out tests + smoke'
 action:
   type: dispatch
   status: running
