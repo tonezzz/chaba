@@ -17,7 +17,7 @@ planning:
     dispatch mcp_config.
 
 processing:
-  status: merged-awaiting-converge
+  status: converged-verified
   last_updated: "2026-12-10"
   runner: mn01 (devin-dispatch)
   landing: >-
@@ -28,9 +28,27 @@ processing:
     entries). Resolved as union — both entry sets kept, ha-michael
     ordered alphabetically — and merged onto current master as
     37e61799da7 on dispatch/20261210-100100-context-docs-reports-
-    nesttools. Enforcement still lands via converge-check
-    (deploy-mcp-scripts + deploy-devin-mcp-config auto-apply) on
-    tony-omen/tony-dell after repo-sync; macbook stays hand-managed.
+    nesttools; merge-sweep landed it as 088ccede.
+  converge: >-
+    Automated path stalled: ansible-converge-check.service timed out
+    at its 1h limit on 2026-12-10 07:19->08:19 (pre-dated the merge
+    anyway; last_run stayed 2026-12-08, next timer fire ~16h out —
+    card timer-alert-tony-dell-ansible-converge-check). Enforcement
+    was applied manually 2026-12-10 ~15:25 +07 from the tony-dell
+    controller checkout (which had the merge): deploy-mcp-scripts.yml
+    --limit tony-omen,tony-dell (changed=2/host: allowlist.ha-michael
+    .json + mcp-stdio-bridge.py — omen's old per-host bridge replaced
+    by the SSE-fixed shared one) then deploy-devin-mcp-config.yml
+    -e mcp_config_apply=true (backup + install, michael-ha url->
+    command/args only; no other drift). Verified live post-apply:
+    both hosts' mcp_config carry the allowlist form, all three
+    mcp-scripts files sha256-match canonical, deployed
+    --list-only returns exactly 32 read tools with zero mutating
+    names, live tools/call ha_get_state(sun.sun) returned real
+    upstream data, and a mock-child test on the identical
+    mcp-allowlist.py proved tools/call ha_call_service/ha_reload_core
+    -> -32601 without reaching upstream. tony-macbook remains
+    hand-managed + unreachable — carded separately.
 
 decision:
   option_taken: a
