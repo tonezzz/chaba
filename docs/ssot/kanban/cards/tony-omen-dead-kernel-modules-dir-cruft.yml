@@ -1,7 +1,7 @@
 id: tony-omen-dead-kernel-modules-dir-cruft
 title: 'tony-omen: orphaned depmod dirs under /lib/modules for dead kernels 7.0.0-27..43'
 column: doing
-updated: 2026-12-10 10:28
+updated: 2026-12-10 10:32
 brief: 'Found during tony-omen-purge-stale-nvidia-package-rem-250547 (2026-12-10): apt purge of 11 rc-state nvidia
   packages warned that /lib/modules/7.0.0-{27,28,29,30,31,34,38,42,43}-generic were not empty. Verified: no installed
   package references those kernel versions (dpkg-query installed grep empty) and dpkg -S owns nothing in the dirs
@@ -58,6 +58,11 @@ comms:
     absent" was stale within hours — a parallel dispat; `ansible.builtin.cron state=absent` matches ONLY `# Ansible:
     <name>` headers — h; [lesson-audit-scheduled] primer injected 8 lesson(s): [lesson-audit-scheduled] L; [secrets-converge-apply-is-not-a-clean-no-209bfd]
     TRUE drift '
+- at: 2026-12-10 10:32
+  from: devin
+  text: 'progress: card premise verified — all 9 kvers (27,28,29,30,31,34,38,42,43) have linux-image/linux-modules/zfs
+    packages in rc state (files already removed, conffiles only). /lib/modules dirs are true orphans (~67M under
+    /usr/lib/modules). Removing via ansible file state=absent now; will also dpkg --purge the rc stubs.'
 action:
   type: dispatch
   status: running
