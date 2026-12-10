@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-10 16:25
+updated: 2026-12-10 17:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1193,5 +1193,26 @@ comms:
 
     - gmail-stateme'
   req: jhs-tony_dell-summary-2026-12-10
+- at: 2026-12-10 17:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: ha-auth-watch (HA invalid-auth watch (every 15min)) — consecutive-failures:6
+    — journal: 225 attempt(s), 219 success(es), consec-fail=6 — last error: ''polled 2 instance(s): 0 new auth-failure
+    line(s) (1 deduped), 1 error(s)'''
+  req: jhs-tony_dell-ha-auth-watch-new-e0
+- at: 2026-12-10 17:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: queue-mgr (Queue mgr — mirror ada-nest Drive queue to WP nest_job)
+    — timer-no-next-elapse — journal: 675 attempt(s), 675 success(es), consec-fail=0'
+  req: jhs-tony_dell-queue-mgr-new-e10
+- at: 2026-12-10 17:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
+    now green.'
+  req: jhs-tony_dell-opencode-models-verify-rec-e8
+- at: 2026-12-10 17:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: tony-dell-monitor — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-tony_dell-tony-dell-monitor-rec-e14
 action:
   status: done
