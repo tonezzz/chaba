@@ -1,7 +1,7 @@
 id: conformance-sweep-20261210
 title: 'conformance-sweep 20261210: 5 units vs SSOT (auto-queued)'
-column: doing
-updated: 2026-12-10 21:43
+column: review
+updated: 2026-12-10 21:46
 brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
   record verdicts via conformance-frontier.py, card drift.
 priority: medium
@@ -41,9 +41,13 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   runner: tony-dell
   attempts: 1
+  result: 'exit=0 b/github-mcp-server, io.modelcontextprotocol.server.name=io.github.github/github-mcp-server) |
+    devin-task-25691210-213341-ssot-conformance-sweep-analyze.service: Consumed 29.644s CPU time over 9min 57.357s
+    wall clock time, 1.1G memory peak.'
+  verified: true
 ref: AUD-2174
 comms:
 - at: 2026-12-10 21:32
@@ -71,5 +75,33 @@ comms:
   from: devin
   text: 'done: 5/5 units audited, verdicts committed in worktree (358fe29) + recorded via conformance-frontier (4
     conformant, 1 debt). Debt filed as DEV-2176 conformance-devin-desktop-gpu-off-check-mode. Outcome doc: dispatch-outcome-25691210-213341-ssot-conformance-sweep-analyze.md'
+- at: 2026-12-10 21:46
+  from: tony-dell
+  text: 'finished (ok): exit=0 b/github-mcp-server, io.modelcontextprotocol.server.name=io.github.github/github-mcp-server)
+    | devin-task-2569121'
+- at: 2026-12-10 21:46
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-10 21:46
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-10 21:46
+  from: chaba
+  text: pushed dispatch/25691210-213341-ssot-conformance-sweep-analyze to origin
+- at: 2026-12-10 21:46
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-10 21:46
+  from: chaba
+  text: auto-merged e451924c (dispatch/25691210-213341-ssot-conformance-sweep-analyze) → origin/master
+- at: 2026-12-10 21:46
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691210-213341-ssot-conformance-sweep-analyze,
+    branch dispatch/25691210-213341-ssot-conformance-sweep-analyze'
 claim:
   since: 2026-12-10 21:33
+review_kind: verify
