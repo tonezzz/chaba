@@ -7,6 +7,7 @@
 # drop files into gdrive:immich-library (that tree is Immich-managed).
 # Resumable: rclone skips files already on Drive (size+modtime match).
 set -u
+RCLONE=/home/tony/.local/bin/rclone   # ~/.local/bin not on systemd user PATH
 GVFS=/run/user/1000/gvfs
 DEST="gdrive:iphone-dcim-import/dcim"
 STATE=/home/tony/.local/state/iphone-dcim-sync
@@ -25,7 +26,7 @@ while true; do
     continue
   fi
   echo "$(date -Is) syncing $MNT -> $DEST"
-  rclone copy "$MNT" "$DEST" \
+  "$RCLONE" copy "$MNT" "$DEST" \
     --transfers 8 --checkers 16 \
     --retries 10 --low-level-retries 30 \
     --timeout 10m --contimeout 60s \
@@ -35,5 +36,6 @@ while true; do
   echo "$(date -Is) rclone exit=$rc"
   # rc=0 = full pass complete. Anything else = retry (resume) after cooldown.
   [ "$rc" -eq 0 ] && break
+  sleep 60
 done
 echo "$(date -Is) sync complete"
