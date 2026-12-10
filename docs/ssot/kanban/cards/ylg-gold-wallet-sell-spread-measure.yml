@@ -1,7 +1,7 @@
 id: ylg-gold-wallet-sell-spread-measure
 title: Measure real YLG Gold Wallet sell-side spread (round-trip cost ground truth)
-column: doing
-updated: 2026-12-10 10:03
+column: done
+updated: 2026-12-10 10:05
 brief: Step-ladder backtest (lesson-6b1be864c39d) assumes YLG RT ~0.5-1.0% but only BUY fills are observed (~spot
   parity ±0.5%). Sell-side discount is unmeasured — it decides whether intraday stepping survives costs. All 18
   executed buys in gold-ledger.csv price within ±0.5% of GC=F parity.
@@ -138,7 +138,7 @@ comms:
     Caveat: public board proxy for the in-app quote; option (b) next real sell fill remains the app-side confirmation.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   repo: chaba
@@ -150,5 +150,10 @@ action:
     stalled_claim_escalated: 2026-12-09 13:34
   last_failure: finish/reconcile lost; no live unit, no fresh heartbeat
   runner: con01
+  verified: true
 claim:
   since: 2026-12-10 10:00
+auto_close:
+  by: merge-sweep
+  at: 2026-12-10 10:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261210-100056-get-ground-truth-cheaply-a-in-.md
