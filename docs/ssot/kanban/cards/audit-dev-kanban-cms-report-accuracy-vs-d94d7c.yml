@@ -1,7 +1,7 @@
 id: audit-dev-kanban-cms-report-accuracy-vs-d94d7c
 title: Audit dev-kanban CMS report accuracy vs live board
-column: doing
-updated: 2026-12-10 10:04
+column: backlog
+updated: 2026-12-10 10:05
 priority: medium
 note: Audit discrepancies between dev-kanban page and live Kanban board card states.
 ref: AUD-1544
@@ -726,6 +726,13 @@ comms:
   from: chaba
   text: started devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179687 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-10 10:05
+  from: idc02
+  text: 'finished (failed): exit=2 devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179687.service: Main
+    process exited, code=exited, statu — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-10 10:05
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-10 10:35'
 spec: Goal is to audit discrepancies between the dev-kanban CMS page (updated at 2026-11-30 06:13 UTC) and the live
   Kanban board card states, specifically checking structural inaccuracies such as incorrectly categorized 'done'
   cards or missing active items like storage, swap, and key faults. Host is con01 and repo is chaba. Constraints
@@ -734,7 +741,7 @@ spec: Goal is to audit discrepancies between the dev-kanban CMS page (updated at
   dev-kanban CMS page and the live board.
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -775,13 +782,15 @@ action:
       stale_s: 300
     timeout_s: 420
   attempts: 1
-  last_failure: 'exit=2 devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179681.service: Main process exited,
-    code=exited, status=2/INVALIDARGUMENT | devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179681.service:
+  last_failure: 'exit=2 devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179687.service: Main process exited,
+    code=exited, status=2/INVALIDARGUMENT | devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179687.service:
     Failed with result ''exit-code''.'
   repo: chaba
   sweep:
     stale_running: 2026-12-05 21:14
     zero_commit: 2026-12-09 19:01
-  runner: idc02
+  result: 'exit=2 devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179687.service: Main process exited,
+    code=exited, status=2/INVALIDARGUMENT | devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179687.service:
+    Failed with result ''exit-code''.'
 claim:
   since: 2026-12-10 10:04
