@@ -1,7 +1,7 @@
 id: config-drift-audit
 title: Ansible config drift — codified host config diverged
 column: review
-updated: 2026-12-10 06:53
+updated: 2026-12-11 06:56
 brief: Automated drift sweep (scripts/ops/config-drift-audit.py) ran the codified host-config playbooks in report
   mode and found divergence. Each comment names the playbook/host and the drift detail. Converge with the playbook's
   *_apply run; the card auto-closes when green.
@@ -135,6 +135,13 @@ comms:
 - at: 2026-12-10 06:53
   from: chaba
   text: "[config-drift-audit 2026-12-10 06:48] drift signature changed:\n- con01-base.yml @ con01: drift — 0 junk
+    file(s), staticroute cron.d missing/drifted\n  fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/con01-base.yml
+    --limit con01 -e con01_base_apply=true\n- fleet-health.yml @ tony-omen: drift — failed-units: chaba-backup-monitor.service,
+    chaba-backup.service, yomi-process.service\n  fix: no converge playbook — investigate tony-omen (cd ~/CascadeProjects/chaba
+    && scripts/ansible-ru"
+- at: 2026-12-11 06:56
+  from: chaba
+  text: "[config-drift-audit 2026-12-11 06:51] drift signature changed:\n- con01-base.yml @ con01: drift — 0 junk
     file(s), staticroute cron.d missing/drifted\n  fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/con01-base.yml
     --limit con01 -e con01_base_apply=true\n- fleet-health.yml @ tony-omen: drift — failed-units: chaba-backup-monitor.service,
     chaba-backup.service, yomi-process.service\n  fix: no converge playbook — investigate tony-omen (cd ~/CascadeProjects/chaba
