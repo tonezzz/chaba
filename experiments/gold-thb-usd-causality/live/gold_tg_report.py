@@ -91,6 +91,15 @@ def gate_lines(row, thb_st) -> str:
     return f"ACC: {fmt(acc)}\nDIS: {fmt(dis)}"
 
 
+def conf_label(conds):
+    """Confidence of a signal side from its gate list: HIGH when every
+    gate passes, MED at half or more, LOW otherwise."""
+    n_ok, n = sum(1 for _, ok in conds), len(conds)
+    ratio = n_ok / n if n else 0.0
+    return ("HIGH" if ratio >= 1.0 else "MED" if ratio >= 0.5 else "LOW",
+            n_ok, n)
+
+
 def send_tg(text, edit_message_id=None):
     """Gold-bot direct API when creds exist, else devnest relay :8919.
     Returns the normalized {ok, message_id} dict, or None on transport
@@ -139,10 +148,12 @@ def main():
 
     usd_bg = xau_now * BG_OZ
     thb_bg = xau_now * thb_now * BG_OZ
-    r5_live = xau_now / float(comp["xau"].iloc[-5]) - 1 \
-        if len(comp) >= 6 else float("nan")
+    xau_5ago = float(comp["xau"].iloc[-5]) if len(comp) >= 6 else None
+    r5_live = xau_now / xau_5ago - 1 if xau_5ago else float("nan")
     floor_pct = (thb_bg / FLOOR_THB_BG - 1) * 100
-    recent_pnl = RECENT_BG * (usd_bg - RECENT_COST)
+    recent_pnl = (RECENT_BG * (usd_bg - RECENT_COST)
+                  if RECENT_BG is not None and RECENT_COST is not None
+                  else None)
     zone_ = w.zone(usd_bg)
     lab_stale = lab_age > LAB_STALE_D
 
@@ -171,16 +182,33 @@ def main():
         f"r5 {r5_live*100:+.1f}% | bias {b} (thb_st {thb_st or '?'})"
         + (f" | XAU {xau_vs_sma:+.1f}% vs SMA200" if xau_vs_sma == xau_vs_sma else ""),
         gate_lines(row, thb_st),
-        f"You: {POSITION_BG:.0f} BG | recent {RECENT_BG:.0f}BG "
-        f"@${RECENT_COST:,.0f} -> {recent_pnl:+,.0f} USD "
-        f"({(usd_bg/RECENT_COST-1)*100:+.1f}%)",
     ]
+    if xau_5ago:
+        buy_lvl = xau_5ago * BG_OZ                 # r5 = 0
+        sell_lvl = xau_5ago * (1 + pt.SPIKE) * BG_OZ   # r5 = +3%
+        bl, bn, bt = conf_label(acc_g)
+        sl, sn, st_n = conf_label(dis_g)
+        lines.append(f"Next BUY ${fmt(buy_lvl, 0)}/BG "
+                     f"(THB {fmt(buy_lvl * thb_now, 0)}/BG) "
+                     f"conf {bl} {bn}/{bt}")
+        lines.append(f"Next SELL ${fmt(sell_lvl, 0)}/BG "
+                     f"(THB {fmt(sell_lvl * thb_now, 0)}/BG) "
+                     f"conf {sl} {sn}/{st_n}")
+    if POSITION_BG is not None:
+        pos_line = f"You: {POSITION_BG:.0f} BG"
+        if recent_pnl is not None:
+            pos_line += (f" | recent {RECENT_BG:.0f}BG @${RECENT_COST:,.0f}"
+                         f" -> {recent_pnl:+,.0f} USD "
+                         f"({(usd_bg/RECENT_COST-1)*100:+.1f}%)")
+        lines.append(pos_line)
+    if ASKS:
+        ask_txt = " + ".join(f"{q:.0f}BG@${p:,.0f}" for p, q in ASKS)
+        lines.append(f"Asks: {ask_txt} | zone {zone_} "
+                     f"(<{min(p for p, _ in ASKS):.0f}/mid/"
+                     f"{max(p for p, _ in ASKS):.0f})")
     if lab_stale:
         lines.append(f"WARN lab daily stale (last {lab_last}) — "
                      f"bias may be wrong")
-    ask_txt = " + ".join(f"{q:.0f}BG@${p:,.0f}" for p, q in ASKS)
-    lines.append(f"Asks: {ask_txt} | zone {zone_} "
-                 f"(<{min(p for p,_ in ASKS):.0f}/mid/{max(p for p,_ in ASKS):.0f})")
 
     if b == "ACCUMULATE":
         lines.append(f"SUGGEST BUY ladder — {CLIP_BG:.0f} BG clip:")
@@ -188,8 +216,8 @@ def main():
             px = usd_bg * (1 + o)
             lines.append(f"  {CLIP_BG*wt:.1f} BG @ ${fmt(px,0)}/BG ({o*100:+.1f}%)")
     elif b == "DISTRIBUTE":
-        q = POSITION_BG / 3
-        lines.append(f"SUGGEST SELL ladder — thirds of {POSITION_BG:.0f} BG:")
+        q = POSITION_BG / 3 if POSITION_BG else CLIP_BG
+        lines.append(f"SUGGEST SELL ladder — thirds of {POSITION_BG or 0:.0f} BG:")
         for o in SELL_OFFSETS:
             px = usd_bg * (1 + o)
             lines.append(f"  {q:.0f} BG @ ${fmt(px,0)}/BG ({o*100:+.1f}%)")

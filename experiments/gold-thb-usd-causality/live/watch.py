@@ -36,20 +36,28 @@ STALE_H = 3
 UA = {"User-Agent": "Mozilla/5.0"}
 
 
+def _opt_float(v):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
 def load_pos():
     """Tony's gold position + resting orders — single source is
-    ~/gold-eval/gold_position.json (edit there when orders change)."""
+    ~/gold-eval/gold_position.json (edit there when orders change).
+    Values the file does not carry stay None / [] so every surface can
+    hide them instead of inventing a position or phantom asks."""
     try:
         pos = json.loads(POS_PATH.read_text())
     except Exception:
         pos = {}
-    asks = pos.get("asks") or [{"px": 1800.0, "bg": 5.0},
-                             {"px": 1810.0, "bg": 5.0}]
     return {
-        "position_bg": float(pos.get("position_bg", 66.0)),
-        "recent_bg": float(pos.get("recent_bg", 15.0)),
-        "recent_cost": float(pos.get("recent_cost_usd_bg", 1738.41)),
-        "asks": [(float(a["px"]), float(a.get("bg", 0))) for a in asks],
+        "position_bg": _opt_float(pos.get("position_bg")),
+        "recent_bg": _opt_float(pos.get("recent_bg")),
+        "recent_cost": _opt_float(pos.get("recent_cost_usd_bg")),
+        "asks": [(float(a["px"]), float(a.get("bg", 0)))
+                 for a in (pos.get("asks") or [])],
         "floor_thb_bg": float(pos.get("floor_thb_bg", 60750.0)),
     }
 

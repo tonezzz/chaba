@@ -71,6 +71,23 @@ def suggestion(r5, thb, med20, vol5, usd_bg, thb_st):
 
 
 def render(now, xau, thb, med20, r5, vol5, usd_bg, xau_thb_bg, st, call, why):
+    pos_bg, rec_bg, rec_cost = (POS['position_bg'], POS['recent_bg'],
+                                POS['recent_cost'])
+    asks = POS['asks']
+    hold = (f"* '''{pos_bg:.0f} baht-weight bars (บาททอง, 96.5%)''' — physical, shop/YLG channel"
+            if pos_bg is not None else
+            "* Position not tracked (no position_bg in gold_position.json)")
+    if rec_bg is not None and rec_cost is not None:
+        hold += f"\n* Recent clips: {rec_bg:.0f} BG @ ~${rec_cost:,.0f}/BG cost"
+    if pos_bg is not None and rec_bg is not None:
+        hold += (f"\n* Older ~{pos_bg - rec_bg:.0f} BG: cost basis not in "
+                 f"CONFIG — add when known")
+    orders = "\n".join(
+        f"* SELL {bg:.0f} BG @ ${px:,.0f}/BG (≈${px/pt.BG_OZ:,.0f}/oz XAU)"
+        for px, bg in asks) or "* No working orders"
+    if pos_bg is not None:
+        orders += (f"\n* {pos_bg - sum(bg for _, bg in asks):.0f} BG "
+                   f"uncommitted — strategy decides the rest")
     return f"""= My Gold — Tony's position tracker =
 
 Live state of Tony's Thai gold holdings (96.5% baht-weight bars).
@@ -84,13 +101,10 @@ AUTO-UPDATED by my_gold.py (tony-dell) — do not hand-edit.
 
 == Holdings ==
 
-* '''{POS['position_bg']:.0f} baht-weight bars (บาททอง, 96.5%)''' — physical, shop/YLG channel
-* Recent clips: {POS['recent_bg']:.0f} BG @ ~${POS['recent_cost']:,.0f}/BG cost
-* Older ~{POS['position_bg'] - POS['recent_bg']:.0f} BG: cost basis not in CONFIG — add when known
+{hold}
 
 == Open orders (working) ==
-{chr(10).join(f"* SELL {bg:.0f} BG @ ${px:,.0f}/BG (≈${px/pt.BG_OZ:,.0f}/oz XAU)" for px, bg in POS["asks"])}
-* {POS['position_bg'] - sum(bg for _, bg in POS["asks"]):.0f} BG uncommitted — strategy decides the rest
+{orders}
 
 == Market snapshot ==
 
