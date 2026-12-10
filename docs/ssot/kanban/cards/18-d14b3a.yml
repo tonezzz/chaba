@@ -1,16 +1,16 @@
 id: 18-d14b3a
 title: รายงานจราจร กทม. 18 เส้นทางเลี่ยง
-column: backlog
-updated: 2026-12-09 18:30
+column: done
+updated: 2026-12-10 17:12
 priority: medium
-note: กทม. แจ้งเตือนหลีกเลี่ยง 18 เส้นทาง และระวังขับช้า 3 เส้นทาง (วิภาวดี, พหลโยธิน, พระราม 2 ฯลฯ) จาก
-  The Standard News
+note: กทม. แจ้งเตือนหลีกเลี่ยง 18 เส้นทาง และระวังขับช้า 3 เส้นทาง (วิภาวดี, พหลโยธิน, พระราม 2 ฯลฯ) จาก The Standard
+  News
 ref: OPS-1738
 comms:
 - at: 2026-12-04 15:52
   from: ada
-  text: กทม. แจ้งเตือนหลีกเลี่ยง 18 เส้นทาง และระวังขับช้า 3 เส้นทาง (วิภาวดี, พหลโยธิน, พระราม 2 ฯลฯ)
-    จาก The Standard News
+  text: กทม. แจ้งเตือนหลีกเลี่ยง 18 เส้นทาง และระวังขับช้า 3 เส้นทาง (วิภาวดี, พหลโยธิน, พระราม 2 ฯลฯ) จาก The Standard
+    News
 - at: 2026-12-09 01:23
   from: backlog-spec-enrich
   text: raised a decision request — spec needs owner input
@@ -19,19 +19,29 @@ comms:
   text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
 - at: 2026-12-09 18:30
   from: tony
-  text: 'answered the-card-requests-a-dispatch-s-3c97bd: Use repo chaba on host mn01 to set up a notification
-    script or log the transit warning.'
+  text: 'answered the-card-requests-a-dispatch-s-3c97bd: Use repo chaba on host mn01 to set up a notification script
+    or log the transit warning.'
 - at: 2026-12-09 18:30
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 - at: 2026-12-10 01:22
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-10 17:12
+  from: devin
+  text: 'Set up on mn01 (2026-12-10): added scripts/ada/bkk-traffic-advisory-log.py in chaba (local checkout) and
+    copied to mn01 ~/CascadeProjects/chaba/scripts/ada/. Ran on mn01 — logged advisory to /home/tony/.local/state/bkk-traffic-advisory/advisories.jsonl
+    (host mn01). Advisory recorded: BMA avoid 18 routes / slow 3 routes (Vibhavadi, Phahonyothin, Rama 2 etc.),
+    source The Standard News (owner-captured 2026-12-04). Note: script is uncommitted in local chaba checkout due
+    unrelated dirty tree; on mn01'
+- at: 2026-12-10 17:12
+  from: devin
+  text: closed by devin
 requests:
 - id: the-card-requests-a-dispatch-s-3c97bd
-  ask: The card requests a dispatch spec for processing Bangkok traffic advisories (18 avoid, 3 slow)
-    from The Standard News, but it is unclear whether this should be ingested into mddb-fork as a document
-    report, broadcast via ada-voice, or processed as a cron/automation task in chaba.
+  ask: The card requests a dispatch spec for processing Bangkok traffic advisories (18 avoid, 3 slow) from The Standard
+    News, but it is unclear whether this should be ingested into mddb-fork as a document report, broadcast via ada-voice,
+    or processed as a cron/automation task in chaba.
   options:
   - ★ Use repo mddb-fork on host tony-dell to ingest the traffic advisory report into the corpus.
   - Use repo chaba on host mn01 to set up a notification script or log the transit warning.
@@ -41,9 +51,10 @@ requests:
   from: backlog-spec-enrich
   escalated_at: 2026-12-09 13:31
   answer: Use repo chaba on host mn01 to set up a notification script or log the transit warning.
-awaiting_action: true
-spec: Set up a notification script or log the transit warning regarding the BMA 18 alternative routes
-  and 3 slow-driving routes using the chaba repo on host mn01, as instructed by the owner. The goal is
-  to record or notify the traffic warning from The Standard News. Constraints include using only the specified
-  repo and host. The done-condition is verified when the notification script is set up or the transit
-  warning is successfully logged in the chaba repo on mn01.
+spec: Set up a notification script or log the transit warning regarding the BMA 18 alternative routes and 3 slow-driving
+  routes using the chaba repo on host mn01, as instructed by the owner. The goal is to record or notify the traffic
+  warning from The Standard News. Constraints include using only the specified repo and host. The done-condition
+  is verified when the notification script is set up or the transit warning is successfully logged in the chaba
+  repo on mn01.
+action:
+  status: done
