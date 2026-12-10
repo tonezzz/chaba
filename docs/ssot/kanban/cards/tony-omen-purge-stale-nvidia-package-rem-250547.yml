@@ -1,7 +1,7 @@
 id: tony-omen-purge-stale-nvidia-package-rem-250547
 title: 'tony-omen: purge stale nvidia package remnants (580 stack, dead-kernel linux-modules, rc configs)'
-column: doing
-updated: 2026-12-10 10:19
+column: done
+updated: 2026-12-10 10:20
 brief: 'Found during omen-gpu-driver-mismatch verification 2026-12-06: after the 595.112.07 reboot, tony-omen still
   carries 14 rc-state (config-files only) nvidia packages — old 580 driver stack, linux-modules-nvidia-595-open
   for dead kernels 7.0.0-27..43, nvidia-dkms-595-open 595.99.02, nvidia-persistenced 620.70.10. Harmless but drift-inducing;
@@ -78,7 +78,7 @@ comms:
     still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: codemod
   lane_source: kw
   runner: con01
@@ -86,5 +86,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-10 10:19
+  verified: true
 claim:
   since: 2026-12-10 10:09
+auto_close:
+  by: merge-sweep
+  at: 2026-12-10 10:20
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261210-101016-on-tony-omen-dpkg-query-w-f-db.md
