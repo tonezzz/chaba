@@ -26,9 +26,11 @@ Variants (same signals — isolates the stepping effect):
   ladder_trend — ladder + ACCUMULATE only when xau > SMA200 (bear-regime
                  knife-catch guard; invented param, flagged)
 
-Costs: half-spread per fill; RT in {0.1%, 0.5%, 1.0%} — YLG est. 0.5-1.0%
-vs GC futures 0.1%. Fill at rung price always (conservative: ignores
-gap-through improvement; a limit would fill at open if it gapped past).
+Costs: half-spread per fill; RT in {0.15%, 0.5%, 1.0%} — YLG quoted
+spread measured ~0.12% RT (2026-12-09, docs/kb/gold-trading-ylg.md);
+0.15% = measured+margin, 0.5%/1.0% kept as stress bounds. Fill at rung
+price always (conservative: ignores gap-through improvement; a limit
+would fill at open if it gapped past).
 
 Run:  .venv/bin/python eval_steps.py --data data --start 2025-01-01
 """
@@ -49,7 +51,7 @@ TWAP_HOURS = [2, 10, 18]         # UTC slice hours
 SPIKE = 0.03
 REGIME_HI, REGIME_LO = 34.85, 30.90
 MED_N = 20
-COSTS_RT = [0.001, 0.005, 0.010]
+COSTS_RT = [0.0015, 0.005, 0.010]
 GRID_BUY = [0.997, 0.994, 0.991]
 GRID_SELL = [1.003, 1.006, 1.009]
 BG_OZ = 0.4729           # 1 BG (96.5%) in troy oz — for USD/BG display

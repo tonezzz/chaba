@@ -31,6 +31,44 @@ conversions MUST use the 96.5% factor — the earlier 100%-purity factor
 
 Full methodology + corrected P&L: `gdrive:takeout-nest/classified/gold-ledger-notes.md`
 
+## Live quote feed & measured spread (2026-12-09)
+
+Public board, no login: `GET https://register.ylgbullion.co.th/api/price/gold`
+(`Referer: https://www.ylg.co.th/`) — backs the quote tables on
+ylgcorporation.co.th / ylg.co.th. Fields: `bar96.tin` = YLG buys =
+**customer SELL** price, `bar96.tout` = YLG sells = **customer BUY**
+price (THB per 1 บาททอง); `spot.tin/tout` = USD/troy-oz reference;
+`exchange_sale`/`exchange_buy` = USDTHB. Same 96.5% bar family as the
+Gold Wallet app, but the **in-app quote itself is unverified**.
+
+Measured 2026-12-09 03:35–03:55 ICT (7 snapshots ~2.5 min apart;
+GC=F ≈ 3,790, USDTHB ≈ 33.81):
+
+- `bar96` spread **70–75 THB** on ~60,300 THB mid → **round-trip cost
+  ≈ 0.12%** (0.116–0.124%). Stable across the window.
+- Both quotes straddle YLG's own spot parity at ~±0.05–0.08% (using
+  YLG's FX mid ≈ 33.85) — tight and near-symmetric.
+- GC=F front month traded **+0.54–0.67% above** YLG's spot mid
+  (futures basis). Both YLG quotes therefore print ~0.4–0.6% **below**
+  GC=F parity — this is why real fills land "within ±0.5% of GC=F
+  parity". The offset is common to both legs, so it cancels in
+  round-trip P&L but inflates mark-to-market of open BG vs real
+  YLG sell-out value by ~the basis.
+
+Re-confirmed 2026-12-10 10:02 ICT (single snapshot): spread **70 THB**
+on 60,610 mid → RT **0.116%**; bar96 mid within ~0.005% of spot×FX×0.4729
+parity; GC=F basis +0.44% (3,798.9 vs spot mid 3,782.21).
+
+`eval_steps.py` `COSTS_RT` default is now `[0.0015, 0.005, 0.010]`:
+0.15% = measured ~0.12% + margin (app-vs-board and off-peak widening
+unverified); 0.5%/1.0% retained as stress bounds per card
+`ylg-gold-wallet-sell-spread-measure`.
+
+Caveats: quoted spread only — no commission observed in confirmations,
+but the Paotang THB↔USD settlement leg is unmeasured. Re-check on the
+next real sell fill (record fill vs same-hour XAU close) to confirm
+the app-side spread matches the public board.
+
 ## Authoritative records (better than slip photos)
 
 Sender `ylggoldwallet@ylgcorporation.co.th` (also
