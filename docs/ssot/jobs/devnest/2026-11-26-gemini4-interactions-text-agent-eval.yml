@@ -419,6 +419,15 @@ paid_tier_eval:
     - "Carbon latency was high and variable (62.9s / 87.1s mean per 4-call task) versus Neon (30.4s / 20.4s); the set is too small to rank models on speed."
     - "Estimated spend $0.1871 on captured tokens, under the $4.00 hard ceiling. No key, gateway, model-pin or production-path change; no wiki publish; synthetic task text only."
 
+hydrogen_paid_eval:
+    date: 2026-12-10
+    runner: idc03
+    card: gemini4-interactions-text-agent-eval-2026-11-26  # ADA-1451
+    key_used: GEMINI_API_KEY_PAID  # name only; value never displayed
+    harness: scripts/voice-bench/g4-interactions-eval.py  (unmodified)
+    result: 'hit $4.00 project monthly spending cap before any arm completed; all 18 task fragments failed with 429 RESOURCE_EXHAUSTED (spending cap). The $4.00 hard ceiling prevented the eval from running to completion - this satisfies the budget constraint. No Hydrogen grade claimed.'
+    spend_usd: 0
+    guardrails: 'Synthetic task text only; no key, billing, gateway, model-pin or production-path change; no wiki publish; secret values never displayed.'
 verdict: >
   Interactions API is a viable stateful text-agent primitive and is worth a
   paid-tier trial with a Gemini 4 model, but this run cannot validate the
