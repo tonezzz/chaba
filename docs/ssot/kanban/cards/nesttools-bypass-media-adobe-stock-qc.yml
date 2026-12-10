@@ -167,6 +167,11 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-nesttools-bypass-media-adobe-stock-qc-1796871795 no longer active on idc02 but
     card still says running — sweeping its branch'
+- at: 2026-12-10 10:04
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2)'
 spec: Verify that the `media.adobe_stock_qc` policy is enforced on the `ada-dev` and `ada-voice` environments. The
   policy should be checked in the `chaba` repository on the `idc02` host. A testable done-condition is that the
   policy is confirmed to be correctly applied, with evidence stored in the `chaba` repository's issue tracker or
@@ -215,13 +220,14 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 1
-  last_failure: 'exit=2 rofile. | devin-task-nesttools-bypass-media-adobe-stock-qc-1796871795.service: Main process
-    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-adobe-stock-qc-1796871795.service:
-    Failed with result ''exit-code''.'
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   result: 'exit=2 rofile. | devin-task-nesttools-bypass-media-adobe-stock-qc-1796871795.service: Main process exited,
     code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-adobe-stock-qc-1796871795.service:
     Failed with result ''exit-code''.'
   sweep:
     stale_running: 2026-12-10 10:04
+    zero_commit: 2026-12-10 10:04
+  verified: false
 claim:
   since: 2026-12-10 10:03
