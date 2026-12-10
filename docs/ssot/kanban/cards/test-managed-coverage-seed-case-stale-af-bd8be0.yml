@@ -1,7 +1,7 @@
 id: test-managed-coverage-seed-case-stale-af-bd8be0
 title: test_managed_coverage seed case stale after litellm-ledger idc03->idc02 move (MEM-1879)
 column: doing
-updated: 2026-12-10 10:14
+updated: 2026-12-10 10:18
 priority: low
 tags:
 - tests
@@ -65,6 +65,10 @@ comms:
     stacks-artifact resolution (not jobs); artifact-less moved units (litellm-restart.timer, litellm-budget-watch.timer,
     litellm-spend-hook.service) assert WARN tail. Note: idc03 entries carry expected_state:inactive+MOVED notes,
     not managed:false/unmanaged_reason markers — pinned '
+- at: 2026-12-10 10:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261210-101141-found-2026-12-09-during-jobs-e no longer active on idc02 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -73,5 +77,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-10 10:18
 claim:
   since: 2026-12-10 10:10
