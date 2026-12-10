@@ -1,7 +1,7 @@
 id: nesttools-security-rotate-scrub-ha-mcp-p-223447
 title: 'NestTools security: rotate + scrub ha_mcp private_* URL secrets committed in SSOT'
-column: backlog
-updated: 2026-12-10 10:22
+column: doing
+updated: 2026-12-10 11:58
 brief: 'Found during nesttools-ha-write-proxy-door design (2026-12-09): the ha_mcp_tools access tokens are live
   credentials committed in docs/ssot/infrastructure/ssot.services.yml (tony-ha private_CtYu…, mn-ha-dev private_B3WM…,
   michael-ha private_oBVC…) and ssot.home-assistant.mcp.yml endpoint fields. gen-tool-surfaces.py already redacts
@@ -57,9 +57,12 @@ comms:
 - at: 2026-12-10 10:22
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.90 > 1.5)'
+- at: 2026-12-10 11:58
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -100,12 +103,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'exit=2 devin-task-nesttools-security-rotate-scrub-ha-mcp-p-223447-17968.service: Main process exited,
     code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-security-rotate-scrub-ha-mcp-p-223447-17968.service:
     Failed with result ''exit-code''.'
   last_failure: 'exit=2 devin-task-nesttools-security-rotate-scrub-ha-mcp-p-223447-17968.service: Main process exited,
     code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-security-rotate-scrub-ha-mcp-p-223447-17968.service:
     Failed with result ''exit-code''.'
+  runner: idc02
 claim:
-  since: 2026-12-10 10:09
+  since: 2026-12-10 11:58
