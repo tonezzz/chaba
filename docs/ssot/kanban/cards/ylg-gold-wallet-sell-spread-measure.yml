@@ -1,7 +1,7 @@
 id: ylg-gold-wallet-sell-spread-measure
 title: Measure real YLG Gold Wallet sell-side spread (round-trip cost ground truth)
 column: backlog
-updated: 2026-12-09 13:46
+updated: 2026-12-10 10:00
 brief: Step-ladder backtest (lesson-6b1be864c39d) assumes YLG RT ~0.5-1.0% but only BUY fills are observed (~spot
   parity ±0.5%). Sell-side discount is unmeasured — it decides whether intraday stepping survives costs. All 18
   executed buys in gold-ledger.csv price within ±0.5% of GC=F parity.
@@ -109,13 +109,16 @@ comms:
   text: 'stalled-claim reaper: moved doing/running -> backlog/failed — status=running still has no live devin-task
     unit (20261209-033454-get-ground-truth-cheaply-a-in-) and no fresh runner report after stalled flag (>10h, runner=tony-omen).
     No auto-requeue; inspect/retry manually.'
+- at: 2026-12-10 10:00
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: devin
   lane_source: fallback
   repo: chaba
-  attempts: 1
+  attempts: 0
   sweep:
     stale_running: 2026-12-09 04:03
     dirty: 2
