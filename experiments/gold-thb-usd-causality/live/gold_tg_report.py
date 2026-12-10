@@ -35,6 +35,7 @@ POS = w.POS                     # ~/gold-eval/gold_position.json via watch.py
 POSITION_BG = POS["position_bg"]
 RECENT_BG, RECENT_COST = POS["recent_bg"], POS["recent_cost"]
 ASKS = POS["asks"]               # [(usd_per_bg, bg), ...]
+USD_LOTS = POS["usd_lots"]        # [{"usd", "at"}, ...] held sell proceeds
 FLOOR_THB_BG = POS["floor_thb_bg"]
 CLIP_BG = 5.0
 BUY_OFFSETS = (0.0, -0.004, -0.008)     # eval_steps BUY_OFFSETS
@@ -206,6 +207,18 @@ def main():
         lines.append(f"Asks: {ask_txt} | zone {zone_} "
                      f"(<{min(p for p, _ in ASKS):.0f}/mid/"
                      f"{max(p for p, _ in ASKS):.0f})")
+    if USD_LOTS:
+        usd_total = sum(l["usd"] for l in USD_LOTS)
+        first = min(l["at"] for l in USD_LOTS)
+        due = min(datetime.strptime(l["at"], "%Y-%m-%d").date()
+                  for l in USD_LOTS) + timedelta(days=21)
+        days_left = (due - today).days
+        conv = thb_st == "above"
+        lines.append(
+            f"USD {usd_total:,.0f} held (since {first}) | USD/THB "
+            f"{fmt(thb_now)} vs med20 {fmt(med20_live, 3)} -> "
+            f"{'CONVERT' if conv else 'HOLD'} at >"
+            f"{fmt(med20_live + pt.HYST_BUF, 3)} | {days_left}d to 21d deadline")
     if lab_stale:
         lines.append(f"WARN lab daily stale (last {lab_last}) — "
                      f"bias may be wrong")

@@ -12,6 +12,9 @@ Tracked states:
                 zones: below (lowest ask) | mid | above (highest ask)
   floor       : XAU-THB/BG vs GATA floor 60,750
   regime      : USD/THB vs 34.85 (weak-baht) / 30.90 (strong-baht)
+  usd_convert : held sell-proceeds USD -> convert window opens when
+                USD/THB > med20 + dead band (OPS-2049, 21d deadline)
+  usd_deadline: earliest 21d conversion deadline within 3 days
 
 State: ~/gold-eval/watch_state.json   Run log: stdout -> watch_cron.log
 """
@@ -58,6 +61,9 @@ def load_pos():
         "recent_cost": _opt_float(pos.get("recent_cost_usd_bg")),
         "asks": [(float(a["px"]), float(a.get("bg", 0)))
                  for a in (pos.get("asks") or [])],
+        "usd_lots": [{"usd": float(l["usd"]), "at": str(l["at"])}
+                     for l in (pos.get("usd_lots") or [])
+                     if l.get("usd") and l.get("at")],
         "floor_thb_bg": float(pos.get("floor_thb_bg", 60750.0)),
     }
 
@@ -180,6 +186,33 @@ def main():
     if prev.get("regime") is not None and prev["regime"] != cur_rg:
         alerts.append(f"USD/THB {thb_now:.2f} regime -> {cur_rg}")
 
+    # USD leg from gold sells (OPS-2049: convert USD->THB within 21d).
+    # Window opens when USD/THB is above med20+dead-band (hysteresis),
+    # i.e. baht weak = more THB per USD.
+    usd_lots = POS["usd_lots"]
+    usd_total = sum(l["usd"] for l in usd_lots)
+    days_left = None
+    cur_uc, cur_ud = "na", "na"
+    if usd_lots:
+        due = min(datetime.strptime(l["at"], "%Y-%m-%d").date()
+                  for l in usd_lots) + timedelta(days=21)
+        days_left = (due - today).days
+        cur_uc = "on" if thb_st == "above" else "off"
+        cur_ud = "due" if days_left <= 3 else "ok"
+        if prev.get("usd_convert") not in (None, "na") \
+                and prev["usd_convert"] != cur_uc:
+            alerts.append(
+                (f"USD-CONVERT window OPEN (USD/THB {thb_now:.2f} > "
+                 f"med20+buf {med20 + pt.HYST_BUF:.2f}) — convert "
+                 f"${usd_total:,.0f} USD->THB, {days_left}d to deadline")
+                if cur_uc == "on" else
+                f"USD-CONVERT window CLOSED (USD/THB {thb_now:.2f} back "
+                f"below median+buf) — {days_left}d to deadline")
+        if prev.get("usd_deadline") not in (None, "na") \
+                and prev["usd_deadline"] != cur_ud and cur_ud == "due":
+            alerts.append(f"USD-CONVERT deadline near: {days_left}d left "
+                          f"for ${usd_total:,.0f} held USD")
+
     vol5 = float(df["vol5"].iloc[-1]) if "vol5" in df else float("nan")
     snap = (f"XAU ${xau_now:,.1f} | USD/THB {thb_now:.2f} (med20 {med20:.3f}"
             f" st={thb_st})"
@@ -198,12 +231,13 @@ def main():
         print(f"{now:%Y-%m-%d %H:%M} ICT ALERT {'; '.join(alerts)} | {snap}")
     else:
         print(f"{now:%Y-%m-%d %H:%M} ICT ok sell={cur_sw} zone={cur_z} "
-              f"floor={cur_fl} rg={cur_rg} | {snap}")
+              f"floor={cur_fl} rg={cur_rg} usd={cur_uc}/{cur_ud} | {snap}")
 
     STATE.write_text(json.dumps({
         "armed": True,
         "state": {"sell_window": cur_sw, "zone": cur_z, "floor": cur_fl,
-                  "regime": cur_rg},
+                  "regime": cur_rg, "usd_convert": cur_uc,
+                  "usd_deadline": cur_ud},
         "ts": now.isoformat(), "snap": snap}))
 
 
