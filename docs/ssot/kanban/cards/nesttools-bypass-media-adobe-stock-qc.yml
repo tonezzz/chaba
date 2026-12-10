@@ -1,7 +1,7 @@
 id: nesttools-bypass-media-adobe-stock-qc
 title: 'Policy bypass: media.adobe_stock_qc ungated on ada-dev, ada-voice'
-column: backlog
-updated: 2026-12-10 10:11
+column: doing
+updated: 2026-12-10 11:55
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error gate_hit=False out={"ok": false, "error": "TimeoutError", "error_type": "TimeoutError", "usage":
   "Adobe Sto; ada-dev: status=error gate_hit=False out={"ok": false, "error": "TimeoutError", "error_type": "TimeoutError",
@@ -175,13 +175,16 @@ comms:
 - at: 2026-12-10 10:11
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-10 11:55
+  from: idc02
+  text: claimed
 spec: Verify that the `media.adobe_stock_qc` policy is enforced on the `ada-dev` and `ada-voice` environments. The
   policy should be checked in the `chaba` repository on the `idc02` host. A testable done-condition is that the
   policy is confirmed to be correctly applied, with evidence stored in the `chaba` repository's issue tracker or
   log files.
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -222,7 +225,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=2; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   result: 'exit=2 rofile. | devin-task-nesttools-bypass-media-adobe-stock-qc-1796871795.service: Main process exited,
@@ -232,5 +235,6 @@ action:
     stale_running: 2026-12-10 10:04
     zero_commit: 2026-12-10 10:04
   verified: false
+  runner: idc02
 claim:
-  since: 2026-12-10 10:03
+  since: 2026-12-10 11:55
