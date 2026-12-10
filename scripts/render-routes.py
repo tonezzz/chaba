@@ -7,7 +7,10 @@ served by the edge as /apps/routes.json and mirrored into HA www dirs as
 /local/routes.json for dashboard cards — see `consumers:` in the SSOT.
 
 Also validates: duplicate ids, prefix shadowing, upstream hygiene.
-Usage: render-routes.py [--check]   (--check = validate only, no write)
+Usage: render-routes.py [--check] [--caddy[=<surface>]]
+  --check           validate only, no write
+  --caddy           emit every Caddy surface in CADDY_SURFACES
+  --caddy=<surface> emit one surface (tony-dell-web, idc02-web-srv)
 """
 import json
 import re
@@ -105,6 +108,7 @@ def validate(registry: dict) -> list[str]:
 # registry. Routes marked `custom: true` keep a hand-tuned block here.
 
 CADDY_OUT = REPO / "stacks/web/Caddyfile.generated"
+IDC02_WEBSRV_OUT = REPO / "ansible/files/idc02/web-srv/Caddyfile"
 
 CADDY_PREAMBLE = """{
 	admin localhost:2018
@@ -171,6 +175,45 @@ CADDY_POSTAMBLE = """
 	file_server
 }
 """
+
+# idc02 web-srv is the same route surface on a different site head: the
+# web quadlet publishes only 127.0.0.1:8099:80 (caddy-edge :8088 fronts
+# it), so the app site binds container-loopback explicitly. Derived from
+# CADDY_PREAMBLE so :80/global/pwa/sw.js edits stay shared.
+CADDY_IDC02_PREAMBLE = CADDY_PREAMBLE.replace(
+    "\n:8080 {\n", "\nhttp://127.0.0.1:8080 {\n\tbind 127.0.0.1\n", 1)
+
+# Edge-policy blocks emitted inside the app site for surfaces that list
+# them in `extra` — deliberately NOT registry routes: a retired-app
+# tombstone has no upstream/static root for check-routes.py to probe.
+CADDY_YOLO_TOMBSTONE = """
+	@retired_yolo path /apps/yolo /apps/yolo/*
+	handle @retired_yolo {
+		respond "Computer-vision YOLO has been retired." 410
+	}
+"""
+
+# Caddyfile emission targets — keys match `edges:` names in
+# ssot.routes.yml. A route is emitted on a surface when it has no
+# `edges:` key or the surface is listed.
+CADDY_SURFACES = {
+    # emit target is the gitignored scratch file; the committed/deployed
+    # copy is stacks/web/Caddyfile (tony-dell mount + tony-omen converge).
+    "tony-dell-web": {
+        "out": CADDY_OUT,
+        "preamble": CADDY_PREAMBLE,
+        "postamble": CADDY_POSTAMBLE,
+        "extra": [CADDY_YOLO_TOMBSTONE],
+    },
+    # emit target IS the ansible payload — caddy-converge.yml
+    # caddy_extra_targets copies it to ~/web-srv/caddy/Caddyfile.
+    "idc02-web-srv": {
+        "out": IDC02_WEBSRV_OUT,
+        "preamble": CADDY_IDC02_PREAMBLE,
+        "postamble": CADDY_POSTAMBLE,
+        "extra": [CADDY_YOLO_TOMBSTONE],
+    },
+}
 
 # Hand-tuned blocks for routes flagged `custom: true` — preserved verbatim
 # from the manual Caddyfile (mixed sub-handles, multi-pattern routes).
@@ -361,16 +404,16 @@ CUSTOM_BLOCKS = {
 }
 
 HLS_BLOCK = """
-	header Access-Control-Allow-Origin "*"
-	header Access-Control-Allow-Headers "Origin, Range"
-	header Access-Control-Expose-Headers "Content-Length, Content-Range"
-	header Cache-Control "no-cache, no-store"
-	@m3u8{r} path *.m3u8
-	header @m3u8{r} Content-Type "application/vnd.apple.mpegurl"
-	@ts{r} path *.ts
-	header @ts{r} Content-Type "video/mp2t"
-	@vtt{r} path *.vtt
-	header @vtt{r} Content-Type "text/vtt"
+		header Access-Control-Allow-Origin "*"
+		header Access-Control-Allow-Headers "Origin, Range"
+		header Access-Control-Expose-Headers "Content-Length, Content-Range"
+		header Cache-Control "no-cache, no-store"
+		@m3u8{r} path *.m3u8
+		header @m3u8{r} Content-Type "application/vnd.apple.mpegurl"
+		@ts{r} path *.ts
+		header @ts{r} Content-Type "video/mp2t"
+		@vtt{r} path *.vtt
+		header @vtt{r} Content-Type "text/vtt"
 """
 
 AUTH_WRITE_BLOCK = """		@anon_write_{r} {
@@ -450,15 +493,17 @@ def _emit_route(r: dict) -> str:
     return ""
 
 
-def emit_caddy(registry: dict) -> str:
-    parts = [CADDY_PREAMBLE]
+def emit_caddy(registry: dict, surface: str = "tony-dell-web") -> str:
+    s = CADDY_SURFACES[surface]
+    parts = [s["preamble"]]
     for r in registry["routes"]:
-        if r.get("edges") and "tony-dell-web" not in r["edges"]:
+        if r.get("edges") and surface not in r["edges"]:
             continue
         block = _emit_route(r)
         if block:
             parts.append(block)
-    parts.append(CADDY_POSTAMBLE)
+    parts += s.get("extra", [])
+    parts.append(s["postamble"])
     return "\n".join(parts)
 
 
@@ -475,9 +520,19 @@ def main():
     OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
     print(f"wrote {OUT} ({len(payload['routes'])} routes, "
           f"{len(errs)} warnings)")
-    if "--caddy" in sys.argv:
-        CADDY_OUT.write_text(emit_caddy(registry))
-        print(f"wrote {CADDY_OUT}")
+    caddy = next((a for a in sys.argv
+                  if a == "--caddy" or a.startswith("--caddy=")), None)
+    if caddy:
+        only = caddy.partition("=")[2] or None
+        if only and only not in CADDY_SURFACES:
+            print(f"unknown caddy surface {only!r}; known: "
+                  f"{', '.join(CADDY_SURFACES)}", file=sys.stderr)
+            return 2
+        for name, s in CADDY_SURFACES.items():
+            if only and name != only:
+                continue
+            s["out"].write_text(emit_caddy(registry, name))
+            print(f"wrote {s['out']}")
     return 0
 
 

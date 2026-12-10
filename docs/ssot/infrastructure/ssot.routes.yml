@@ -20,6 +20,13 @@ edges:
     kind: caddy                    # mn01 :8080 behind tailscale-serve /
     listen: "http://127.0.0.1:8080 via tailscale-serve /"
     serves: [tailnet, funnel]
+  idc02-web-srv:
+    kind: caddy-container          # `web` quadlet (stacks/idc02/web/web.container),
+                                   # Caddyfile = ansible/files/idc02/web-srv/Caddyfile
+                                   # -> ~/web-srv/caddy/Caddyfile via caddy-converge
+    listen: "http://:80 in-container; host 127.0.0.1:8099 (caddy-edge :8088 catch-all + tailscale serve)"
+    serves: [tailnet, public]
+    note: "primary /apps origin since OPS-0731 (2026-10-20); emitted by render-routes.py --caddy surface idc02-web-srv"
   vps-public:
     kind: caddy-edge               # quadlet on idc02/idc03 public IP
     listen: "https://*-ha.surf-thailand.com behind Cloudflare Access"
@@ -169,6 +176,7 @@ routes:
   - {id: usage-feed,       kind: static, path: /feeds/usage.json,      edges: [vps-public], owner: chaba, public_host: surf-thailand.com, auth: bearer-token, note: "Caddyfile idc02: @ok header Authorization 'Bearer <CHABA_USAGE_FEED_TOKEN>' else 403; file_server root /data/www. LIVE 2026-10-15 — apex chosen because monitor.* rides CF Access (302 login on every path); verified 403 anon / 200 bearer"}
   - {id: jev-bench,        kind: static, path: /apps/jev-bench/*,      owner: chaba, headers: {Cross-Origin-Opener-Policy: same-origin, Cross-Origin-Embedder-Policy: require-corp, Cross-Origin-Resource-Policy: cross-origin, Cache-Control: "public, max-age=86400"}}
   - {id: webgpu-bench,     kind: static, path: /apps/webgpu-bench/*,   owner: chaba, note: "OPS-0779 — iPhone WebGPU worker probe; CDN-loaded transformers.js so NO cross-origin isolation headers"}
+  - {id: embed-nest,       kind: proxy,  path: /apps/embed-nest/*,     strip: /apps/embed-nest, upstream: "http://idc03.taila0626a.ts.net:11440", auth: tailnet-identity-write, owner: nest, note: "MEM-0805 lane B — nest-worker bridge (browser/WebGPU workers join the embed pool); hand-added to stacks/web/Caddyfile 2026-11-24, registered here 2026-12-10"}
   - {id: gev-cmd,          kind: proxy,  path: /apps/gev-cmd/*,        strip: /apps/gev-cmd, upstream: "100.123.163.11:8790", owner: gev}
   - {id: gev-api,          kind: proxy,  path: /apps/gev/api/*,        upstream: "100.123.163.11:4173", owner: gev}
   - {id: gev,              kind: static, path: /apps/gev/*,            owner: gev}
@@ -192,6 +200,9 @@ routes:
   # notebooklm-rest :3011 owns auth (only consumer was ai-hub-extension preset)
   - {id: yt-live,          kind: static, path: /apps/yt-live/*,        hls: true, owner: chaba, note: "voice-dub media — cast fetches LAN:80 directly"}
   - {id: walldance-live,   kind: static, path: /apps/walldance-live/*, hls: true, owner: chaba}
+  # yolo 410 tombstone is NOT a routes[] entry — retired-app edge policy,
+  # emitted per-surface by render-routes.py (CADDY_YOLO_TOMBSTONE) so
+  # check-routes.py doesn't fs-probe a deliberately-absent /apps/yolo.
   - {id: dance2energy,     kind: static, path: /apps/dance2energy/*,   owner: chaba}
   - {id: vms-snap,         kind: proxy,  path: /apps/vms-snap/*,       strip: /apps/vms-snap, upstream: "100.106.196.22:8377", owner: vms, note: "xmeye channel snapshots (vms-snap shim on mn01) — /apps/eye ?src=vms:<ch>"}
   - {id: eye-mddb,         kind: proxy,  path: /apps/eye-mddb/v1/add,  upstream: "100.102.134.91:11023", owner: chaba, custom: true, note: "MDDB write lane for /apps/eye bench+detections — only /v1/add proxied, tailnet-identity-write"}
@@ -212,8 +223,8 @@ routes:
   - {id: trade-api,        kind: proxy,  path: "{/apps/trade/api/*,/apps/trade/api/ws/*,/api/ws/*}", strip: /apps/trade, upstream: "100.102.134.91:9002", upstream_host: localhost, ws: true, owner: trade, custom: true, note: "three handle variants + /api/ws alias — hand block in renderer"}
   - {id: trade,            kind: static, path: /apps/trade/*,          owner: trade, headers: {Cache-Control: "public, max-age=3600"}}
   - {id: node-red,         kind: proxy,  path: /apps/node-red/*,       upstream: "100.75.102.88:1880", owner: nodered, note: "omen since 2026-10-19/20 (ph5)"}
-  - {id: board,            kind: static, path: /apps/board/*,          owner: chaba}
-  - {id: board2,           kind: static, path: /apps/board2/*,         owner: chaba, note: "tabbed comparison view (render-board2.py)"}
+  - {id: board,            kind: static, path: /apps/board/*,          owner: chaba, headers: {Cache-Control: "no-store"}, note: "render-busted cards.json — no-store stops PWA cache growth (45GB on tony-dell, a3790c494a1); was hand-added to stacks/web/Caddyfile, registered 2026-12-10"}
+  - {id: board2,           kind: static, path: /apps/board2/*,         owner: chaba, headers: {Cache-Control: "no-store"}, note: "tabbed comparison view (render-board2.py); same no-store rationale as board"}
   - {id: board-gantt,      kind: static, path: /apps/board-gantt/*,    owner: chaba, note: "kanban gantt timeline view — frappe/gantt, project:slug hierarchy"}
   - {id: board-diagram,    kind: static, path: /apps/board-diagram/*,  owner: chaba, note: "kanban lane diagrams (diagram-design style, live cards.json)"}
 
@@ -232,7 +243,7 @@ routes:
   #     web-srv-sync.timer rsyncs the served checkout (tightened to :00/15/30/45).
 
   - {id: sw,               kind: static, path: /apps/sw.js,            owner: chaba, note: "shared service worker"}
-  - {id: authelia-pilot,   kind: static, path: /apps/authelia-pilot/*, owner: chaba, custom: true, auth: authelia-totp, note: "Authelia forward_auth gate (password+TOTP) in front of a trivial static page — pilot only, card authelia-totp-sso-pilot; hand block in render-routes.py CUSTOM_BLOCKS + live Caddyfile"}
+  - {id: authelia-pilot,   kind: static, path: /apps/authelia-pilot/*, owner: chaba, custom: true, auth: authelia-totp, edges: [tony-dell-web], note: "Authelia forward_auth gate (password+TOTP) in front of a trivial static page — pilot only, card authelia-totp-sso-pilot; hand block in render-routes.py CUSTOM_BLOCKS + live Caddyfile. edges: tony-dell-web only — forward_auth upstream 127.0.0.1:9091 is dell-local, dead on idc02"}
 
 consumers:
   # app code that resolves endpoints from routes.json instead of
@@ -245,3 +256,13 @@ consumers:
   cards_using:
     - {file: "stacks/tony-dell/tony-ha/www/ada-voice-card.js", resolves: ada-tony, field: ws}
     - {file: "stacks/tony-dell/tony-ha/www/ada-chat-card.js",  resolves: ada-tony, field: ws}
+  # Caddyfile surfaces emitted by `render-routes.py --caddy` — the edge
+  # keys above double as surface names; a route lands on a surface when
+  # it has no `edges:` or lists the surface.
+  caddy_surfaces:
+    tony-dell-web:
+      emit: stacks/web/Caddyfile.generated          # gitignored scratch
+      committed: stacks/web/Caddyfile               # deployed: tony-dell web mount + tony-omen via caddy-converge
+    idc02-web-srv:
+      emit: ansible/files/idc02/web-srv/Caddyfile   # IS the ansible payload
+      deploy: "caddy-converge.yml caddy_extra_targets -> ~/web-srv/caddy/Caddyfile (`web` container :8099)"
