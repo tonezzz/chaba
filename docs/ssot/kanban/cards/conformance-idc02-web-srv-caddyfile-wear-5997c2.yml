@@ -1,7 +1,7 @@
 id: conformance-idc02-web-srv-caddyfile-wear-5997c2
 title: 'conformance: idc02 web-srv Caddyfile wears a GENERATED banner but no generator emits it'
 column: doing
-updated: 2026-12-10 10:09
+updated: 2026-12-10 10:22
 priority: medium
 tags:
 - conformance
@@ -46,6 +46,13 @@ comms:
   from: devin
   text: 'investigating: comparing ansible/files/idc02/web-srv/Caddyfile vs stacks/web/Caddyfile.generated + ssot.routes.yml
     consumers to decide emitter-vs-hand-maintained'
+- at: 2026-12-10 10:22
+  from: devin
+  text: 'DONE (commit 2cbd378ff50 on dispatch branch). Chose emitter path: render-routes.py now has CADDY_SURFACES
+    — `--caddy` emits all surfaces, `--caddy=idc02-web-srv` emits the ansible payload directly (derived preamble:
+    http://127.0.0.1:8080 + bind). ssot.routes.yml gained the idc02-web-srv edge + consumers.caddy_surfaces doc.
+    Registry fixes folded in: embed-nest route registered (idc02 gains it), board/board2 no-store headers registered
+    (idc02 gains the PWA-cache fix), authelia-pilot edges:[tony-de'
 action:
   type: dispatch
   status: running
