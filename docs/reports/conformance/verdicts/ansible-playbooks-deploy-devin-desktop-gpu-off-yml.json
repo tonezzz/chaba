@@ -1,0 +1,29 @@
+{
+  "unit": "ansible/playbooks/deploy-devin-desktop-gpu-off.yml",
+  "purpose": "Pin Devin Desktop to software rendering by setting disable-hardware-acceleration=true in ~/.devin/argv.json (workaround for the 2026-11-26 tony-dell crash loop), and remove the obsolete ~/.config/Devin/argv.json pin.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Correct root cause documented: product.json dataFolderName '.devin' means the app reads ~/.devin/argv.json, not ~/.config/Devin/argv.json; the playbook even cleans up the earlier mistaken location.",
+    "Payload ansible/files/devin-argv-pin.py exists, is idempotent (preserves keys/comments, timestamped backup on change, prints CHANGED/OK/ERROR), and the playbook verifies post-state by slurping argv.json and asserting the key — producer proof built in.",
+    "No handler/restart by design — takes effect on next launch; a healthy running instance is untouched, matching the change-procedure's disruption-minimization spirit.",
+    "devin_cli capability is declared for every host this playbook could reach (ssot.host-software.yml hosts block)."
+  ],
+  "drift_or_risk": [
+    "CHECK MODE IS NOT READ-ONLY: the converge step is ansible.builtin.script (../files/devin-argv-pin.py), and the script module does not support check mode — under the documented '--check --diff' preflight (step 4 of ssot.ansible-change-procedure.yml workflow, and the playbook's own usage line) the script still executes and WRITES ~/.devin/argv.json on the target. Repo convention for mutating scripts is explicit 'check_mode: false' + an apply flag derived from ansible_check_mode (see prune-worktrees.yml PRUNE_APPLY pattern, deploy-devin-mcp-config.yml merge script which only writes /tmp). argv-pin.py has no dry-run/apply switch, so --check silently converges instead of previewing.",
+    "Host scope is broader than the app's footprint: hosts: all:!macos:!disabled includes headless servers (idc02/idc03/con01) and tony-macbook where Devin Desktop GUI does not run; a forgetful run without --limit would create stray ~/.devin/argv.json on hosts that never had it. Usage docs do say --limit tony-dell, and target_policy requires --limit, so this is latent rather than active drift.",
+    "Not registered in playbook_registry — acceptable (registry is curated, not exhaustive) but this is a named single-purpose converge play an agent might look for."
+  ],
+  "verdict": "debt",
+  "followups": [
+    {
+      "kind": "card",
+      "ref": "conformance-devin-desktop-gpu-off-check-mode (DEV-2176)",
+      "note": "Make --check honest: add check_mode:false + pass an apply flag to devin-argv-pin.py (e.g. argv-pin.py --check prints would-change), or guard the script task and add a read-only diff task; consider narrowing hosts: to GUI desktop hosts or a dedicated group."
+    }
+  ],
+  "evidence": "read playbook + ansible/files/devin-argv-pin.py (no check/apply switch — writes unconditionally on change); compared script-module check-mode handling against repo convention in prune-worktrees.yml and deploy-devin-mcp-config.yml; verified devin_cli declared for all reachable hosts in ssot.host-software.yml; YAML parse OK"
+}
