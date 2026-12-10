@@ -1,7 +1,7 @@
 id: nesttools-restrict-devin-mcp-ha-michael-484d06
 title: 'NestTools: restrict devin mcp.ha_michael (michael-ha prod) to read-only tools until a checked mutation path
   exists'
-column: backlog
+column: doing
 updated: 2026-12-10 15:03
 brief: 'Verdict recorded 2026-12-08 on nesttools-door-ha-actuation: devin-lane mcp.ha_michael exposes full entity/service
   control (ha_mcp_tools ha_call_service verified live) over HTTP with token-in-URL and no per-tool policy — on a
@@ -211,13 +211,16 @@ comms:
   text: 'Triage (2026-12-10, owner requested retry): re-armed dispatch via /action do=retry (attempt cap was reached).
     Security-sensitive: restrict devin mcp.ha_michael (3rd-party Michael HA) to read-only until checked mutation
     path exists.'
+- at: 2026-12-10 15:03
+  from: mn01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: fallback
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     conflict_sig: 00adaf473198|ansible/playbooks/deploy-mcp-scripts.yml
     session_gone: 2026-12-09 17:34
@@ -225,8 +228,9 @@ action:
   last_failure: attempt cap reached (2/2) — /action do=retry re-arms it
   result: 'exit=0 /share/devin-dispatch/tasks/20261210-100100-context-docs-reports-nesttools/transcript.json | devin-task-20261210-100100-context-docs-reports-nesttools.service:
     Consumed 34.241s CPU time over 4min 25.568s wall clock time, 541.7M memory peak.'
+  runner: mn01
 claim:
-  since: 2026-12-10 10:00
+  since: 2026-12-10 15:03
 review_kind: verify
 requests:
 - id: merge-conflict
