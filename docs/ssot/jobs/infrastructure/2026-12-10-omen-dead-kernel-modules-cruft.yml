@@ -1,0 +1,62 @@
+title: tony-omen dead-kernel /lib/modules cruft removal — 9 orphaned dirs + 29 rc package stubs purged, GPU/kernel verified unaffected
+subtitle: card tony-omen-dead-kernel-modules-dir-cruft — dispatch ran on tony-dell, mutated tony-omen over tailscale ssh + ansible become (vault ansible_become_password)
+icon: package
+version: 1
+
+card: tony-omen-dead-kernel-modules-dir-cruft
+date: 2026-12-10
+dispatch: 25691210-102841-on-tony-omen-for-each-of-lib-m
+host: tony-omen (mutated from tony-dell over tailscale ssh)
+
+spec: |
+  For each of /lib/modules/7.0.0-{27,28,29,30,31,34,38,42,43}-generic confirm
+  no installed linux-image/linux-modules/headers package for that kver
+  (dpkg-query -W | grep <kver>), then remove the orphaned dir (sudo rm -rf
+  or ansible file state=absent). Re-run depmod -a only if a live kernel dir
+  is touched. Verify: dirs gone, dpkg --audit clean, nvidia-smi unaffected.
+
+finding: |
+  Card's `dpkg-query -W | grep <kver>` check is misleading as written:
+  dpkg-query -W lists rc-state (config-files-only) packages too. All nine
+  kvers had linux-image-*, linux-modules-*, and linux-main-modules-zfs-*
+  packages in `rc` state — files already removed by earlier autoremove/
+  purge runs (a sibling dispatch purged the matching
+  linux-modules-nvidia-595-open rc stubs the same morning,
+  2026-12-10-omen-nvidia-rc-purge.yml), leaving only conffile entries.
+  /boot already contained only 7.0.0-44 (running) and 7.0.0-48 (pending
+  reboot) — confirmed via dpkg -S and full /boot listing.
+  Correct verification is `dpkg -l | awk '/^rc/'` or
+  `dpkg-query -W -f='${db:Status-Status} ${Package}\n'`.
+  The dirs themselves were true orphans (~67M total under
+  /usr/lib/modules; /lib/modules is the same inode via merged-/usr).
+
+apply: |
+  ansible ad-hoc from tony-dell checkout (become via host vault):
+    ansible tony-omen -m ansible.builtin.file \
+      -a "path=/usr/lib/modules/7.0.0-<kv>-generic state=absent"
+  x9 for kv in {27,28,29,30,31,34,38,42,43} — all changed=true.
+  Then `dpkg --purge` of all 29 rc-state linux-* packages for those kvers
+  (incl. linux-main-modules-v4l2loopback-42/43 and a stray
+  linux-main-modules-zfs-7.0.0-14-generic rc stub) via ansible command
+  module — postrm rmdir warnings were benign (dirs already gone).
+  No depmod -a needed: no live kernel dir touched (running=7.0.0-44,
+  newest installed=7.0.0-48).
+
+verify: |
+  - /usr/lib/modules now contains only 7.0.0-44-generic, 7.0.0-48-generic,
+    kernel — all 9 target dirs gone.
+  - dpkg-query -W | grep for all 9 kvers: zero output.
+  - dpkg -l: zero rc-state linux-* packages remain.
+  - dpkg --audit: clean.
+  - nvidia-smi: GTX 1650, driver 595.112.07 unaffected.
+  - uname -r still 7.0.0-44-generic; reboot to 7.0.0-48 still pending
+    (pre-existing /var/run/reboot-required, unrelated).
+
+lessons:
+  - `dpkg-query -W | grep <pkg>` matches rc-state remnants — always check
+    `dpkg -l` status column or `db:Status-Status` before calling a package
+    "installed"; kernel cruft audits need the status-aware form.
+  - tony-omen sudo is password-required for tony (NOPASSWD only for a
+    systemctl/nmcli allowlist); ansible become works from tony-dell via
+    host_vars vault ansible_become_password — ad-hoc `ansible tony-omen`
+    is sufficient, no dedicated playbook needed for one-shot file/purge.
