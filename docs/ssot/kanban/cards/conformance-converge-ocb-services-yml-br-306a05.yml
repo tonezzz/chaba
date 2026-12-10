@@ -1,7 +1,7 @@
 id: conformance-converge-ocb-services-yml-br-306a05
 title: 'conformance: converge-ocb-services.yml broken — templates/ocb-converge.sh.j2 never committed'
 column: doing
-updated: 2026-12-10 10:02
+updated: 2026-12-10 10:13
 priority: high
 tags:
 - conformance
@@ -45,6 +45,13 @@ comms:
     attempt 2 on tony-dell: attemp; Debt precedent: playbook_registry omission alone was judged debt for ada-ocb
     com; systemd/generated/ + docs/ssot/generated are committed render output; any ssot.j; [ansible-sshd-hardening-dropins]
     playbook+SSOT written; --che'
+- at: 2026-12-10 10:13
+  from: devin
+  text: 'Fixed by restoring the template (kept the playbook — it is the registered enablement owner referenced by
+    *-base.yml). New ansible/playbooks/templates/ocb-converge.sh.j2 renders a per-host converge script from ssot.audit.hosts.yml
+    expected_services/expected_absent: audit-only by default, -e apply=true enforces start/enable + stop/disable,
+    mirrors audit-hosts.py semantics (oneshot=file-exists, transient scopes report-only). Playbook render+run tasks
+    now check_mode:false with APPLY forced 0 under -'
 action:
   type: dispatch
   status: running
