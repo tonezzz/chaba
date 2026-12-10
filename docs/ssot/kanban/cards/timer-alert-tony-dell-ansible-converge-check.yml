@@ -1,14 +1,14 @@
 id: timer-alert-tony-dell-ansible-converge-check
 title: Timer ansible-converge-check on tony-dell failing
 column: backlog
-updated: 2026-12-09 08:44
+updated: 2026-12-10 15:14
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-09 08:19) of `ansible-converge-check.service` on `tony-dell` result=timeout — investigate
-  journal: `journalctl --user -u ansible-converge-check.service` on the host. See CMS `timer-timeline-tony-dell`.'
+note: 'Last run (12-09 08:19) of `ansible-converge-check.service` on `tony-dell` result=timeout — investigate journal:
+  `journalctl --user -u ansible-converge-check.service` on the host. See CMS `timer-timeline-tony-dell`.'
 ref: OPS-2140
 comms:
 - at: 2026-12-09 08:34
@@ -16,14 +16,20 @@ comms:
   text: card captured via board-api
 - at: 2026-12-09 08:44
   from: devin
-  text: '[still suspicious] Last run (12-09 08:19) of `ansible-converge-check.service` on `tony-dell`
-    result=timeout — investigate journal: `journalctl --user -u ansible-converge-check.service` on the
-    host. See CMS `timer-timeline-tony-dell`.'
+  text: '[still suspicious] Last run (12-09 08:19) of `ansible-converge-check.service` on `tony-dell` result=timeout
+    — investigate journal: `journalctl --user -u ansible-converge-check.service` on the host. See CMS `timer-timeline-tony-dell`.'
 - at: 2026-12-09 19:25
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: 'Goal: Investigate the timeout failure of `ansible-converge-check.service` on `tony-dell` by inspecting
-  its systemd user journal and reviewing CMS `timer-timeline-tony-dell`. Host: tony-dell. Repo: chaba.
-  Constraints: Rely strictly on local journal logs and CMS timeline data; do not modify system state unless
-  root cause is identified and verified. Done-condition: A summary of the journal investigation and root
-  cause for the timeout is produced and posted to the card/CMS timeline.'
+- at: 2026-12-10 15:14
+  from: devin
+  text: 'Fresh evidence 2026-12-10: ansible-converge-check.service timed out again — started 07:19, killed by systemd
+    at 08:19 (1h limit), state last_run still 2026-12-08 07:17, next timer fire 2026-12-11 ~07:20. This stall delayed
+    a security converge >24h (nesttools-restrict-devin-mcp-ha-michael had to be applied by hand). The run reaches
+    deploy-mcp-scripts/deploy-devin-mcp-config ~11min in but the full CONVERGES list does not fit in 1h — consider
+    raising TimeoutStartSec, sharding the list, or prioritiz'
+spec: 'Goal: Investigate the timeout failure of `ansible-converge-check.service` on `tony-dell` by inspecting its
+  systemd user journal and reviewing CMS `timer-timeline-tony-dell`. Host: tony-dell. Repo: chaba. Constraints:
+  Rely strictly on local journal logs and CMS timeline data; do not modify system state unless root cause is identified
+  and verified. Done-condition: A summary of the journal investigation and root cause for the timeout is produced
+  and posted to the card/CMS timeline.'
