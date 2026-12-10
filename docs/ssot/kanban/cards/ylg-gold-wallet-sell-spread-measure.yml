@@ -1,6 +1,6 @@
 id: ylg-gold-wallet-sell-spread-measure
 title: Measure real YLG Gold Wallet sell-side spread (round-trip cost ground truth)
-column: backlog
+column: doing
 updated: 2026-12-10 10:00
 brief: Step-ladder backtest (lesson-6b1be864c39d) assumes YLG RT ~0.5-1.0% but only BUY fills are observed (~spot
   parity ±0.5%). Sell-side discount is unmeasured — it decides whether intraday stepping survives costs. All 18
@@ -112,17 +112,22 @@ comms:
 - at: 2026-12-10 10:00
   from: tony
   text: retry requested
+- at: 2026-12-10 10:00
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: fallback
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-09 04:03
     dirty: 2
     stalled_claim: 2026-12-09 09:34
     stalled_claim_escalated: 2026-12-09 13:34
   last_failure: finish/reconcile lost; no live unit, no fresh heartbeat
-claim: {}
+  runner: con01
+claim:
+  since: 2026-12-10 10:00
