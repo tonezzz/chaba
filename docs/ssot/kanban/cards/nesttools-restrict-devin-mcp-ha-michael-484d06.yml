@@ -2,7 +2,7 @@ id: nesttools-restrict-devin-mcp-ha-michael-484d06
 title: 'NestTools: restrict devin mcp.ha_michael (michael-ha prod) to read-only tools until a checked mutation path
   exists'
 column: doing
-updated: 2026-12-10 15:07
+updated: 2026-12-10 15:14
 brief: 'Verdict recorded 2026-12-08 on nesttools-door-ha-actuation: devin-lane mcp.ha_michael exposes full entity/service
   control (ha_mcp_tools ha_call_service verified live) over HTTP with token-in-URL and no per-tool policy — on a
   THIRD-PARTY household (Michael production HA). Restrict the devin surface to read tools; mutations need a checked
@@ -235,6 +235,13 @@ comms:
     mcp-scripts dirs. Root cause: ansible-converge-check timed out at 1h this morning (last_run still 2026-12-08,
     next run ~16h) and predated the merge anyway. Applying the documented converge path manually now: deploy-mcp-scripts
     + deploy-devin-mcp-config -e mcp_config_apply=true from tony'
+- at: 2026-12-10 15:14
+  from: devin
+  text: 'DONE — enforcement now live on both agent_lane_hosts. Merge 088ccede had landed but converge-check timed
+    out (1h limit, killed 08:19, predated merge; next run ~16h) so omen+dell still ran bare-url michael-ha. Applied
+    documented converge path manually from tony-dell controller: deploy-mcp-scripts (allowlist.ha-michael.json +
+    SSE-fixed mcp-stdio-bridge.py, sha-verified) + deploy-devin-mcp-config -e mcp_config_apply=true (michael-ha
+    url->allowlist command/args, backup taken, no other drift). Verifi'
 action:
   type: dispatch
   status: running
