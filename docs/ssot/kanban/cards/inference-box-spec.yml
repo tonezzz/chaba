@@ -1,7 +1,7 @@
 id: inference-box-spec
 title: Cheap dedicated inference box — spec + purchase decision
-column: doing
-updated: 2026-12-10 10:14
+column: review
+updated: 2026-12-10 10:15
 brief: 'Fleet has no owned GPU inference node: primary chat/agent/summary/classify lane rides kk-mac qwen3:8b (member
   device, sleeps, 69C at 32B — retired); batch lanes degraded (session-mining can''t complete on chat-local); omen
   GTX1650 4GB = embed/vision only. Spec''d 3 tiers; recommendation = used RTX 3090 24GB tower (~฿35-45k all-in)
@@ -71,14 +71,36 @@ comms:
     and hold (3090 used ฿20.5-28.9k, Mac mini M4 24GB ~฿34k, AOOSTAR N100 ~฿13k). Deliverable: docs/ssot/jobs/infrastructure/2026-12-10-inference-box-purchase-decision.yml
     — tier analysis + recommendation (Tier 1 RTX 3090 tower ~฿40k: only ansible-managed always-on GPU option with
     32B he'
+- at: 2026-12-10 10:15
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261210-100905-purpose-dedicated-always-on-ol/transcript.json
+    | devin-task-20261210-'
+- at: 2026-12-10 10:15
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-10 10:15
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-10 10:15
+  from: chaba
+  text: pushed dispatch/20261210-100905-purpose-dedicated-always-on-ol to origin
+- at: 2026-12-10 10:15
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-10 10:15
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: mn01
   repo: chaba
   attempts: 1
+  result: 'exit=0 /share/devin-dispatch/tasks/20261210-100905-purpose-dedicated-always-on-ol/transcript.json | devin-task-20261210-100905-purpose-dedicated-always-on-ol.service:
+    Consumed 35.688s CPU time over 5min 30.028s wall clock time, 394.1M memory peak.'
+  verified: false
 claim:
   since: 2026-12-10 10:08
 requests:
@@ -109,3 +131,4 @@ requests:
     label: Defer — no purchase now
     action: hold
   suggested: tier1-3090
+review_kind: verify
