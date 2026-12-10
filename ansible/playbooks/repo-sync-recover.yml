@@ -1,35 +1,17 @@
 ---
-# repo-sync-recover.yml — unstuck chaba checkouts fleet-wide.
+# repo-sync-recover.yml — unstuck chaba exec checkouts fleet-wide.
 #
 # Companion to audit-stale-checkouts.yml (detect-only). This playbook can
 # APPLY the safe subset of its decision list:
 #
-# PROBE COVERAGE (2026-12-07, card repo-sync-recover-probe-misses-served):
-# the probe covers EVERY declared long-lived chaba checkout, not just the
-# exec one — the canonical ~/CascadeProjects/chaba plus every
-# ~/CascadeProjects/chaba* clone that carries a <gitdir>/chaba-role stamp
-# and the repo marker files (scripts/git-safe-pull.sh + docs/ssot/).
-# Linked worktrees (.git file) and sibling chaba-* projects (raceman,
-# kbman, h3 — different repos, no stamp) are excluded by construction.
-# This is what would have caught the 2026-12-07 idc03 incident: the
-# SERVED writer ~/CascadeProjects/chaba-tony-dell sat diverged 93/8 for
-# hours while the exec checkout probed clean.
-#
-# RECOVERY is still exec-checkout-only (the canonical path): non-exec
-# checkouts are classified and reported/alerted, never auto-pulled —
-# the served writer self-heals via kanban-commit every ~15min and job /
-# readonly checkouts have their own sync lanes; auto-rescuing their WIP
-# would race their owners.
-#
 #   clean-behind  behind>0, no tracked changes, on master
-#                 -> git merge --ff-only first (no locks/scan — the common
-#                    case); falls back to scripts/git-safe-pull.sh when ff
-#                    is not possible (untracked collisions, residual dirt)
+#                 -> scripts/git-safe-pull.sh (ff/rebase + untracked
+#                    collision rename, the declared sync path)
 #   wip-behind    behind>0 + tracked dirty, on master, no merge/rebase in
 #                 progress
 #                 -> commit tracked WIP to rescue/<host>-wip-<epoch>
 #                    (pushed to origin; bundle fallback), back to master,
-#                    then the same ff-only -> safe-pull path
+#                    then git-safe-pull.sh
 #
 # NEVER touched (reported as attention, board-alerted):
 #   stuck      — .git/MERGE_HEAD|rebase-merge|rebase-apply|CHERRY_PICK_HEAD
@@ -41,23 +23,6 @@
 #                non-bare checkout or stale mirror — behind/ahead are
 #                measured against the WRONG upstream, never auto-pull)
 #   missing    — no checkout at the canonical path
-#
-# Attention also fires when a checkout's behind > repo_sync_stale_behind
-# (200) regardless of class — a persistently-behind host means the
-# recover lane is failing or not running (OPS-2059, con01 978-behind
-# wedge 2026-12-07).
-#
-# Extra modes:
-#   -e tooling_refresh=true  refresh repo_sync_tooling_files straight from
-#                 origin/master (fetch + git show) on EVERY checkout whose
-#                 class is current/clean-behind/wip-behind — including the
-#                 served writer, whose kanban-commit pulls through
-#                 git-safe-pull.sh every ~15min. Never touches
-#                 locally-modified files.
-#   -e recover_scope=ff-only with recover=true limits recovery to
-#                 clean-behind hosts (daily lane); wip-behind rescue stays
-#                 on the weekly full run so daily passes make no
-#                 rescue-branch noise.
 #
 # Untracked files are never committed, moved, or deleted — git-safe-pull's
 # untracked-collision handling renames only files the merge would overwrite.
@@ -72,14 +37,15 @@
 #   ansible-playbook playbooks/repo-sync-recover.yml --limit idc02      # report one
 #   ansible-playbook playbooks/repo-sync-recover.yml -e recover=true \
 #     -e board_notify=true -e board_api_base=https://idc03.taila0626a.ts.net:10000
-#   ansible-playbook playbooks/repo-sync-recover.yml -e tooling_refresh=true
-#   ansible-playbook playbooks/repo-sync-recover.yml -e recover=true -e recover_scope=ff-only
 #
 # Artifacts: reports/ansible-benchmark/repo-sync-recover/<host>.yml
 #            reports/ansible-benchmark/repo-sync-recover/<host>-wip-<epoch>.patch
 
-- name: Probe + classify chaba checkouts (all declared roles)
-  hosts: all:!disabled:!macos
+- name: Probe + classify chaba exec checkouts
+  # tony-macbook is a sleeping laptop: when off-net it made every run exit 4
+  # (unreachable) and fail the unit. Exclude it here; --limit tony-macbook
+  # still works when you want its report while it is online.
+  hosts: all:!disabled:!macos:!tony-macbook
   gather_facts: false
   become: false
   strategy: free
@@ -87,169 +53,47 @@
     repo_sync_recover_path: "/home/{{ ansible_user }}/CascadeProjects/chaba"
     repo_sync_origin_allow: "github\\.com|gh-chaba"
     report_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/repo-sync-recover"
-    # Sync-critical files refreshed directly from origin/master when
-    # -e tooling_refresh=true — the cure can't wait for the sync it fixes
-    # (con01 wedge 2026-12-07: perf fix sat unreachable in the repo the
-    # wedged host couldn't pull). Only files clean-vs-HEAD are touched.
-    repo_sync_tooling_files:
-      - scripts/git-safe-pull.sh
-      - scripts/git-safe-push.sh
-      - scripts/board/reconcile-local-conflicts.py
-      - scripts/board/merge-card-yaml.py
-    # checkout.behind above this -> attention even when class is benign
-    # (clean-behind/wip-behind stay recoverable; the alert catches a
-    # recover lane that is failing or not running — OPS-2059)
-    repo_sync_stale_behind: 200
 
   tasks:
     - name: Probe checkout state (read-only)
       ansible.builtin.shell: |
         set -u
-        python3 - "{{ repo_sync_recover_path }}" "{{ repo_sync_origin_allow }}" "{{ repo_sync_stale_behind }}" <<'PY'
-        import json, os, re, subprocess, sys
-
-        primary, allow_pat, stale_behind = sys.argv[1], sys.argv[2], int(sys.argv[3])
-        allow = re.compile(allow_pat)
-        root = os.path.dirname(primary)  # .../CascadeProjects
-        ATTENTION = ('stuck', 'diverged', 'ahead-only', 'on-branch',
-                     'bad-origin', 'missing', 'probe-error')
-
-        def git(repo, *a, timeout=90):
-            try:
-                r = subprocess.run(['git', '-C', repo, *a],
-                                   capture_output=True, text=True,
-                                   timeout=timeout,
-                                   env={**os.environ, 'GIT_TERMINAL_PROMPT': '0'})
-                return (r.returncode, (r.stdout or '').strip())
-            except Exception:
-                return 1, ''
-
-        def sh(*a, timeout=30):
-            try:
-                r = subprocess.run(a, capture_output=True, text=True, timeout=timeout)
-                return (r.stdout or '').strip()
-            except Exception:
-                return ''
-
-        def gitdir(repo):
-            rc, out = git(repo, 'rev-parse', '--absolute-git-dir', timeout=30)
-            return out if rc == 0 else ''
-
-        def role(repo):
-            gd = gitdir(repo)
-            if not gd:
-                return ''
-            try:
-                with open(os.path.join(gd, 'chaba-role')) as f:
-                    return f.read().strip()
-            except OSError:
-                return ''
-
-        def is_declared_checkout(path):
-            # Long-lived chaba checkout = role stamp + repo marker files.
-            # .git must be a DIRECTORY — linked worktrees carry a .git file
-            # and are excluded. Sibling CascadeProjects/chaba-* projects
-            # (raceman/kbman/h3 — different repos, never stamped by
-            # install-hooks.sh) fail both tests.
-            if not os.path.isdir(os.path.join(path, '.git')):
-                return False
-            if not role(path):
-                return False
-            return (os.path.isfile(os.path.join(path, 'scripts/git-safe-pull.sh'))
-                    and os.path.isdir(os.path.join(path, 'docs/ssot')))
-
-        def discover():
-            cands = [primary]
-            try:
-                names = sorted(os.listdir(root))
-            except OSError:
-                names = []
-            prim_real = os.path.realpath(primary)
-            for name in names:
-                if not name.startswith('chaba'):
-                    continue
-                p = os.path.join(root, name)
-                if os.path.realpath(p) == prim_real:
-                    continue
-                if is_declared_checkout(p):
-                    cands.append(p)
-            return cands
-
-        def classify(c):
-            if not c.get('exists'):
-                return 'missing'
-            if c.get('in_progress') or c.get('index_lock'):
-                return 'stuck'
-            if not allow.search(c.get('origin_url') or ''):
-                return 'bad-origin'
-            if (c.get('branch') or '') != 'master':
-                return 'on-branch'
-            a, b = int(c.get('ahead') or 0), int(c.get('behind') or 0)
-            if a > 0 and b > 0:
-                return 'diverged'
-            if a > 0:
-                return 'ahead-only'
-            if b > 0 and int(c.get('tracked_dirty') or 0) > 0:
-                return 'wip-behind'
-            if b > 0:
-                return 'clean-behind'
-            return 'current'
-
-        def probe(repo):
-            if not os.path.isdir(os.path.join(repo, '.git')):
-                return {'exists': False, 'path': repo, 'role': '',
-                        'class': 'missing'}
-            git(repo, 'fetch', '-q', 'origin')  # best-effort, 90s cap
-            out = {
-                'exists': True, 'path': repo, 'role': role(repo),
-                'head': git(repo, 'rev-parse', '--short', 'HEAD')[1],
-                'branch': git(repo, 'branch', '--show-current')[1],
-                'origin_master': git(repo, 'rev-parse', '--short',
-                                     'origin/master')[1],
-                'origin_url': git(repo, 'remote', 'get-url', 'origin')[1],
-                'behind': int(git(repo, 'rev-list', '--count',
-                                  'HEAD..origin/master')[1] or 0),
-                'ahead': int(git(repo, 'rev-list', '--count',
-                                 'origin/master..HEAD')[1] or 0),
-            }
-            st = subprocess.run(['git', '-C', repo, 'status', '--porcelain'],
-                                capture_output=True, text=True,
-                                timeout=120).stdout.splitlines()
-            tracked = [l for l in st if l and not l.startswith('??')]
-            untracked = [l for l in st if l.startswith('??')]
-            out['tracked_dirty'] = len(tracked)
-            out['untracked'] = len(untracked)
-            out['dirty_sample'] = (tracked + untracked)[:20]
-            gd = gitdir(repo)
-            out['in_progress'] = [n for n in
-                ('rebase-merge', 'rebase-apply', 'MERGE_HEAD',
-                 'CHERRY_PICK_HEAD') if gd and os.path.exists(os.path.join(gd, n))]
-            out['index_lock'] = bool(gd and os.path.exists(
-                os.path.join(gd, 'index.lock')))
-            out['sync_result'] = sh('systemctl', '--user', 'show',
-                'chaba-repo-sync.service', '-p', 'Result', '--value')
-            out['class'] = classify(out)
-            return out
-
-        results = []
-        for p in discover():
-            try:
-                results.append(probe(p))
-            except Exception as e:
-                # one bad checkout must not sink the whole host report
-                results.append({'exists': True, 'path': p,
-                                'role': role(p), 'class': 'probe-error',
-                                'error': str(e)[:200]})
-        labels = []
-        for c in results:
-            base = os.path.basename(c['path'].rstrip('/'))
-            if c['class'] in ATTENTION:
-                labels.append(base + '=' + c['class'])
-            elif int(c.get('behind') or 0) > stale_behind:
-                labels.append(base + '=behind:' + str(c['behind']))
-        print(json.dumps({'checkouts': results,
-                          'attention_labels': labels,
-                          'attention': bool(labels)}))
+        REPO="{{ repo_sync_recover_path }}"
+        if [ ! -d "$REPO/.git" ]; then
+          python3 -c 'import json; print(json.dumps({"exists": false, "path": "{{ repo_sync_recover_path }}"}))'
+          exit 0
+        fi
+        GIT_TERMINAL_PROMPT=0 timeout 60 git -C "$REPO" fetch -q origin 2>/dev/null || true
+        python3 - "$REPO" <<'PY'
+        import json, subprocess, sys
+        repo = sys.argv[1]
+        def sh(*a):
+            r = subprocess.run(a, cwd=repo, capture_output=True, text=True)
+            return (r.stdout or '').strip()
+        out = {
+          'exists': True, 'path': repo,
+          'head': sh('git','rev-parse','--short','HEAD'),
+          'branch': sh('git','branch','--show-current'),
+          'origin_master': sh('git','rev-parse','--short','origin/master'),
+          'origin_url': sh('git','remote','get-url','origin'),
+          'behind': int(sh('git','rev-list','--count','HEAD..origin/master') or 0),
+          'ahead': int(sh('git','rev-list','--count','origin/master..HEAD') or 0),
+        }
+        st = subprocess.run(['git','status','--porcelain'], cwd=repo,
+                            capture_output=True, text=True).stdout.splitlines()
+        tracked = [l for l in st if l and not l.startswith('??')]
+        untracked = [l for l in st if l.startswith('??')]
+        out['tracked_dirty'] = len(tracked)
+        out['untracked'] = len(untracked)
+        out['dirty_sample'] = (tracked + untracked)[:20]
+        rp = subprocess.run(['bash','-lc',
+              'ls -d .git/rebase-merge .git/rebase-apply .git/MERGE_HEAD .git/CHERRY_PICK_HEAD 2>/dev/null || true'],
+              cwd=repo, capture_output=True, text=True).stdout.split()
+        out['in_progress'] = rp
+        out['index_lock'] = bool(subprocess.run(
+              ['bash','-lc','ls .git/index.lock 2>/dev/null || true'],
+              cwd=repo, capture_output=True, text=True).stdout.strip())
+        print(json.dumps(out))
         PY
       args:
         executable: /bin/bash
@@ -260,105 +104,24 @@
 
     - name: Parse probe
       ansible.builtin.set_fact:
-        probe_json: "{{ checkout_probe.stdout | default('{}') | from_json }}"
+        checkout: "{{ checkout_probe.stdout | default('{}') | from_json }}"
       when: checkout_probe.rc == 0
 
-    - name: Derive checkout facts
+    - name: Classify checkout
       ansible.builtin.set_fact:
-        checkout_list: "{{ probe_json.checkouts | default([]) }}"
-        checkout: >-
-          {{ probe_json.checkouts | default([])
-             | selectattr('path', 'equalto', repo_sync_recover_path)
-             | list | first | default({}) }}
         recover_class: >-
-          {{ (probe_json.checkouts | default([])
-              | selectattr('path', 'equalto', repo_sync_recover_path)
-              | list | first | default({})).class | default('unprobed') }}
-        tooling_targets: >-
-          {{ probe_json.checkouts | default([])
-             | selectattr('class', 'in', ['current', 'clean-behind', 'wip-behind'])
-             | map(attribute='path') | list }}
-        attention_labels: "{{ probe_json.attention_labels | default([]) }}"
-        attention_host: "{{ probe_json.attention | default(false) }}"
-        attention_fp: "{{ (probe_json.attention_labels | default([])) | join('+') }}"
+          {{
+            'missing' if not (checkout.exists | default(false)) else
+            'stuck' if ((checkout.in_progress | default([]) | length) > 0 or (checkout.index_lock | default(false))) else
+            'bad-origin' if not ((checkout.origin_url | default('')) is search(repo_sync_origin_allow)) else
+            'on-branch' if ((checkout.branch | default('')) != 'master') else
+            'diverged' if ((checkout.ahead | default(0) | int) > 0 and (checkout.behind | default(0) | int) > 0) else
+            'ahead-only' if ((checkout.ahead | default(0) | int) > 0) else
+            'wip-behind' if ((checkout.behind | default(0) | int) > 0 and (checkout.tracked_dirty | default(0) | int) > 0) else
+            'clean-behind' if ((checkout.behind | default(0) | int) > 0) else
+            'current'
+          }}
       when: checkout_probe.rc == 0
-
-    - name: Refresh sync-critical tooling from origin/master
-      ansible.builtin.shell: |
-        set -uo pipefail
-        python3 - <<'PY'
-        import json, os, subprocess, sys
-
-        targets = json.loads(os.environ.get('TOOLING_TARGETS_JSON', '[]'))
-        files = json.loads(os.environ.get('TOOLING_FILES_JSON', '[]'))
-        env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0'}
-
-        def git(repo, *a, timeout=90):
-            try:
-                r = subprocess.run(['git', '-C', repo, *a],
-                                   capture_output=True, timeout=timeout, env=env)
-                return r.returncode, r.stdout
-            except Exception:
-                return 1, b''
-
-        refreshed = {}
-        for repo in targets:
-            if not os.path.isdir(os.path.join(repo, '.git')):
-                continue
-            git(repo, 'fetch', '-q', 'origin')  # best-effort
-            got = []
-            for f in files:
-                rc, _ = git(repo, 'cat-file', '-e', 'origin/master:' + f)
-                if rc != 0:
-                    continue
-                # never clobber local edits: tracked file must be clean
-                # vs HEAD, untracked local file must not exist
-                rc, _ = git(repo, 'ls-files', '--error-unmatch', f)
-                if rc == 0:
-                    rc, _ = git(repo, 'diff', '--quiet', 'HEAD', '--', f)
-                    if rc != 0:
-                        continue
-                elif os.path.exists(os.path.join(repo, f)):
-                    continue
-                rc, blob = git(repo, 'show', 'origin/master:' + f)
-                if rc != 0:
-                    continue
-                path = os.path.join(repo, f)
-                try:
-                    with open(path, 'rb') as fh:
-                        cur = fh.read()
-                except OSError:
-                    cur = None
-                if cur == blob:
-                    continue
-                tmp = path + '.nrs'
-                try:
-                    with open(tmp, 'wb') as fh:
-                        fh.write(blob)
-                    os.replace(tmp, path)
-                    got.append(f)
-                except OSError:
-                    try:
-                        os.unlink(tmp)
-                    except OSError:
-                        pass
-            if got:
-                refreshed[repo] = got
-        print(json.dumps({'refreshed': refreshed}))
-        PY
-      environment:
-        TOOLING_TARGETS_JSON: "{{ tooling_targets | default([]) | to_json }}"
-        TOOLING_FILES_JSON: "{{ repo_sync_tooling_files | to_json }}"
-      args:
-        executable: /bin/bash
-      register: tooling_result
-      when:
-        - tooling_refresh | default(false) | bool
-        - tooling_targets is defined
-        - (tooling_targets | length) > 0
-      changed_when: false
-      failed_when: false
-      check_mode: no
 
     - name: Recover eligible checkout (rescue WIP -> pull -> verify)
       ansible.builtin.shell: |
@@ -396,18 +159,7 @@
             git -C "$REPO" checkout -q master || { echo '{"class":"'"$CLASS"'","error":"return to master failed"}'; exit 1; }
           fi
           BEFORE=$(git -C "$REPO" rev-parse --short HEAD)
-          # fast path: plain ff-only merge — no locks, no autostash, no
-          # untracked-collision scan. Fails cleanly (no state) on dirty
-          # trees or untracked collisions -> falls back to git-safe-pull.
-          if git -C "$REPO" merge --ff-only -q origin/master >/dev/null 2>&1; then
-            AFTER=$(git -C "$REPO" rev-parse --short HEAD)
-            OM=$(git -C "$REPO" rev-parse --short origin/master)
-            if [ "$AFTER" = "$OM" ]; then
-              RESULT="$RESULT"' ,"action": "recovered-ff", "before": "'"$BEFORE"'", "after": "'"$AFTER"'"'
-            else
-              RESULT="$RESULT"' ,"action": "ff-unverified", "before": "'"$BEFORE"'", "after": "'"$AFTER"'", "origin_master": "'"$OM"'"'
-            fi
-          elif bash "$REPO/scripts/git-safe-pull.sh" "$REPO" >/dev/null 2>&1; then
+          if bash "$REPO/scripts/git-safe-pull.sh" "$REPO" >/dev/null 2>&1; then
             AFTER=$(git -C "$REPO" rev-parse --short HEAD)
             OM=$(git -C "$REPO" rev-parse --short origin/master)
             if [ "$AFTER" = "$OM" ]; then
@@ -428,7 +180,6 @@
       when:
         - recover | default(false) | bool
         - (recover_class | default('')) in ['clean-behind', 'wip-behind']
-        - (recover_scope | default('full')) == 'full' or (recover_class | default('')) == 'clean-behind'
       changed_when: true
       failed_when: false
 
@@ -446,15 +197,10 @@
         content: |
           host: {{ inventory_hostname }}
           recover: {{ recover | default(false) | bool }}
-          # class/checkout/result describe the CANONICAL exec checkout
-          # ({{ repo_sync_recover_path }}) — the only one recover touches.
           class: {{ recover_class | default('unprobed') }}
           checkout: {{ checkout | default({}) | to_nice_json }}
           result: {{ (recover_result.stdout | default('{}') | from_json) | to_nice_json }}
-          tooling: {{ (tooling_result.stdout | default('{}') | from_json) | to_nice_json }}
-          attention: {{ attention_labels | default([]) | to_json }}
-          checkouts: {{ checkout_list | default([]) | to_nice_json }}
-      when: checkout_list is defined
+      when: checkout is defined
       check_mode: no
 
 - name: Summarize + notify board-api
@@ -463,7 +209,7 @@
   become: false
   vars:
     report_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/repo-sync-recover"
-    audited_hosts: "{{ groups['all'] | difference(groups['disabled'] | default([])) | difference(groups['macos'] | default([])) | sort }}"
+    audited_hosts: "{{ groups['all'] | difference(groups['disabled'] | default([])) | difference(groups['macos'] | default([])) | difference(['tony-macbook']) | sort }}"
     board_notify: false
     board_api_base: "https://idc03.taila0626a.ts.net:10000"
     board_from: "devin"
@@ -475,19 +221,11 @@
             audited_hosts
             | select('in', hostvars)
             | map('extract', hostvars)
-            | selectattr('attention_host', 'defined')
-            | selectattr('attention_host')
+            | selectattr('recover_class', 'defined')
+            | selectattr('recover_class', 'in', ['stuck', 'diverged', 'ahead-only', 'on-branch', 'bad-origin', 'missing'])
             | map(attribute='inventory_hostname')
             | list
           }}
-        attention_detail: >-
-          {%- set parts = [] -%}
-          {%- for h in audited_hosts -%}
-            {%- if h in hostvars and (hostvars[h].attention_host | default(false)) -%}
-              {%- set _ = parts.append(h ~ ':' ~ (hostvars[h].attention_labels | default([]) | join(','))) -%}
-            {%- endif -%}
-          {%- endfor -%}
-          {{ parts | join(' ') }}
 
     - name: Build action summary + fingerprint
       ansible.builtin.set_fact:
@@ -503,8 +241,8 @@
         recover_fingerprint: >-
           {%- set parts = [] -%}
           {%- for h in audited_hosts -%}
-            {%- if h in hostvars and (hostvars[h].attention_host | default(false)) -%}
-              {%- set _ = parts.append(h ~ ':' ~ hostvars[h].attention_fp) -%}
+            {%- if h in hostvars and hostvars[h].recover_class is defined -%}
+              {%- set _ = parts.append(h ~ ':' ~ hostvars[h].recover_class) -%}
             {%- endif -%}
           {%- endfor -%}
           {{ parts | join('|') }}
@@ -529,7 +267,7 @@
         board_comment_text: >-
           repo-sync-recover {{ 'RECOVER' if (recover | default(false) | bool) else 'REPORT' }}:
           classes fp={{ recover_fingerprint }}.
-          attention(needs-decision)={{ attention_detail or 'none' }}.
+          attention(needs-decision)={{ attention_hosts | join(',') or 'none' }}.
           recovered={{ recover_actions | join(',') or 'none' }}.
           See reports/ansible-benchmark/repo-sync-recover/.
       when:
