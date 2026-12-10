@@ -414,12 +414,16 @@ result. Keep 3.5 as the comparison baseline.
 
 ### Gemini 4 models (post-reset probe 2026-11-27; paid repeat 2026-12-02)
 
-- **gemini-4-hydrogen**: one raw REST POST to `/v1beta/interactions` on the
-  free key returned **HTTP 503 service_unavailable** ("currently experiencing
-  high demand"), `retry-after: 30`. Hydrogen free-tier pricing is documented as
-  free of charge, but 503 high demand was observed on 2026-11-26 and again on
-  2026-11-27. The six-task eval was skipped (no retry loop); no Hydrogen result
-  is claimed yet.
+- **gemini-4-hydrogen**: access works on the free key (single
+  `/v1beta/interactions` call returned HTTP 200 on 2026-12-10; the earlier 503
+  was transient high demand). The eval is **quota-infeasible**: the free tier
+  allows **20 interactions/day** and the six-task design needs **48** (24 per
+  arm), so no retry can complete it. A bounded attempt finished 4 of 6 stateful
+  tasks (tool 3/4, cross-turn recall 4/4) before the cap, which matches the paid
+  Neon/Carbon signal but is not a complete arm; no Hydrogen grade is claimed.
+  Options: a 3-task single-arm sample (12 calls), a paid run (well under $0.50),
+  or leave the row ungraded. Evidence: `hydrogen_free_tier_eval` in the job
+  receipt.
 - **gemini-4-neon** and **gemini-4-carbon**: free tier still reports 0 input
   tokens/min. On paid capacity (2026-12-02) both completed the six-task
   Interactions run: Neon scored 6/6 recall in both arms with 5/6 stateful and
