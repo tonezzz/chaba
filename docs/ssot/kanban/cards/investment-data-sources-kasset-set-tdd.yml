@@ -1,13 +1,13 @@
 id: investment-data-sources-kasset-set-tdd
 title: 'Investment data sources: KAsset (Kasikorn Asset) + SET/TSD — extend trading-data hunt'
 column: backlog
-updated: 2026-12-08 19:32
+updated: 2026-12-10 09:59
 brief: 'Tony 2026-12-07: ''also add KAsset and SET'' to the Find-Gold-trading-data hunt (session history_21663b17393c49f8,
-  OPS-1732 covers Takeout). KAsset = Kasikorn Asset Management (NOT a data API — his fund account): K-My
-  Funds app / K-Cyber Invest web hold mutual-fund + provident-fund transactions, per-year allocated history,
-  e-slips, statements via email request — incl. any gold funds (K-Gold series). No public API; export
-  is manual in-app or emailed statement. SET angle splits two ways: (a) personal records = TSD e-Service
-  Investor Portal (WISET app / set.or.th) — securities-holding confirmations'
+  OPS-1732 covers Takeout). KAsset = Kasikorn Asset Management (NOT a data API — his fund account): K-My Funds app
+  / K-Cyber Invest web hold mutual-fund + provident-fund transactions, per-year allocated history, e-slips, statements
+  via email request — incl. any gold funds (K-Gold series). No public API; export is manual in-app or emailed statement.
+  SET angle splits two ways: (a) personal records = TSD e-Service Investor Portal (WISET app / set.or.th) — securities-holding
+  confirmations'
 priority: medium
 tags:
 - ops
@@ -18,8 +18,8 @@ comms:
   text: card captured via board-api
 - at: 2026-12-07 19:46
   from: devin
-  text: 'raised request scope-check-kasset-kasikorn-asset-your-f-932009: Scope check: KAsset=Kasikorn
-    Asset (your fund account — K-My Funds app/K-Cyber Invest, manual export only, no API). SET '
+  text: 'raised request scope-check-kasset-kasikorn-asset-your-f-932009: Scope check: KAsset=Kasikorn Asset (your
+    fund account — K-My Funds app/K-Cyber Invest, manual export only, no API). SET '
 - at: 2026-12-08 08:01
   from: chaba
   text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
@@ -32,11 +32,18 @@ comms:
 - at: 2026-12-10 01:22
   from: backlog-spec-enrich
   text: raised a decision request — spec needs owner input
+- at: 2026-12-10 09:59
+  from: tony
+  text: 'answered kasset-kasikorn-asset-requires-1b57de: ★ Use chaba repo on host tony-dell to implement the ingestion
+    runbook and TDD tests'
+- at: 2026-12-10 09:59
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 requests:
 - id: scope-check-kasset-kasikorn-asset-your-f-932009
-  ask: 'Scope check: KAsset=Kasikorn Asset (your fund account — K-My Funds app/K-Cyber Invest, manual
-    export only, no API). SET splits: TSD e-Service=your shareholding docs vs SET market-data API=paid
-    feed for trade system. What should this card cover?'
+  ask: 'Scope check: KAsset=Kasikorn Asset (your fund account — K-My Funds app/K-Cyber Invest, manual export only,
+    no API). SET splits: TSD e-Service=your shareholding docs vs SET market-data API=paid feed for trade system.
+    What should this card cover?'
   status: answered
   at: 2026-12-07 19:46
   from: devin
@@ -47,16 +54,17 @@ requests:
   escalated_at: 2026-12-08 08:01
   answer: export-runbook
 - id: kasset-kasikorn-asset-requires-1b57de
-  ask: KAsset (Kasikorn Asset) requires a manual export from the K-My Funds app or K-Cyber Invest since
-    there is no public API, and Tony provided an 'export-runbook' in response to the scope check. However,
-    the card title mentions extending the 'trading-data hunt' with TDD (Test-Driven Development) for both
-    KAsset and SET/TSD, but the appropriate repository and ingestion target for these Thai financial data
-    sources are not specified in the whitelist.
+  ask: KAsset (Kasikorn Asset) requires a manual export from the K-My Funds app or K-Cyber Invest since there is
+    no public API, and Tony provided an 'export-runbook' in response to the scope check. However, the card title
+    mentions extending the 'trading-data hunt' with TDD (Test-Driven Development) for both KAsset and SET/TSD, but
+    the appropriate repository and ingestion target for these Thai financial data sources are not specified in the
+    whitelist.
   options:
   - ★ Use chaba repo on host tony-dell to implement the ingestion runbook and TDD tests
   - Use mddb-fork repo on host tony-dell to store and parse the manual export files
   - Postpone the KAsset/SET TDD integration until an automated API becomes available
-  status: open
+  status: answered
   at: 2026-12-10 01:22
   from: backlog-spec-enrich
+  answer: ★ Use chaba repo on host tony-dell to implement the ingestion runbook and TDD tests
 awaiting_action: true
