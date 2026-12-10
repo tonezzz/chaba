@@ -1,0 +1,33 @@
+id: mddb-make-quantizedvectorindex-persistab-0047f4
+title: 'mddb: make QuantizedVectorIndex Persistable — .ann checkpoint coverage for flat,quantized banks'
+column: backlog
+updated: 2026-12-10 10:11
+priority: low
+tags:
+- mddb
+- vector-index
+- upstream
+spec: 'Follow-up to srch-023-checkpoint-coverage-flat-quanti-7c6707 (decision doc docs/ssot/jobs/mddb/2026-12-10-srch-023-checkpoint-coverage-decision.yml).
+
+
+  Context: v2.19.14 SRCH-023 vector-index checkpoints persist only Persistable searchers (hnsw/ivf/pq/opq/sq/sq4).
+  flat and QuantizedVectorIndex are not Persistable, so every bank pinned MDDB_VECTOR_ALGORITHMS=flat,quantized
+  (idc03 leader :11023, cms :11027, idc01 leader+follower, con01 follower) rebuilds every collection index from
+  stored vectors on each boot — ~40s leader / ~10s cms today, recurring forever.
+
+
+  Do: make QuantizedVectorIndex implement vec.Persistable (persist codebooks + assignments + annStamp) so .ann checkpoints
+  cover the disk-only quantized path prod actually uses. No serving-index change — pure rebuild-skip, zero recall
+  delta. Try upstream tradik/mddb first (issue/PR); fork patch in mddb-fork as fallback. Flat can stay non-persistable
+  (upstream design: it IS its vectors; ~40s rebuild acceptable).
+
+
+  Done when: quantized-pinned bank writes <db>.ann artifacts and a restart reads them back (verify via podman exec
+  ls /app/data/mddb.db.ann + journal checkpoint-read lines, same method as docs/ssot/jobs/mddb/2026-12-06-vector-index-checkpoint-verify.yml).'
+note: Spawned by decision on MEM-2025 card. Option (b) enable-hnsw was rejected — it changes the serving index (approximate
+  NN) and needs its own recall bench; revisit only if index-build time grows ~10x.
+ref: MEM-2158
+comms:
+- at: 2026-12-10 10:11
+  from: devin
+  text: card captured via board-api
