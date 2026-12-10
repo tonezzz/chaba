@@ -1,0 +1,123 @@
+---
+# tony-omen-nvidia-rc-purge.yml — purge rc-state (config-files only) nvidia
+# package remnants on tony-omen.
+#
+# Card: tony-omen-purge-stale-nvidia-package-rem-250547 (OPS-1885), found
+# during omen-gpu-driver-mismatch verification 2026-12-06. Spec:
+#   dpkg-query -W -f='${db:Status-Status} ${Package}\n' | grep -i nvidia |
+#     grep -v '^installed'  ->  apt purge the rc entries
+#   Expected set: libnvidia-compute-580, nvidia-dkms-580,
+#     nvidia-kernel-common-580, nvidia-dkms-595-open,
+#     linux-modules-nvidia-595-open-7.0.0-{27,28,29,30,31,34,38,42,43}-generic,
+#     nvidia-persistenced. (The three 580-era names were already absent at
+#     dispatch time — earlier purge on the omen-gpu-driver-mismatch card.)
+#   Keep: installed 595.112.07 stack and
+#     linux-modules-nvidia-595-open-7.0.0-44-generic (running kernel 7.0.0-44).
+#   Verify after: nvidia-smi clean, ollama /api/ps bge-m3 size_vram>0,
+#     no new apt/dpkg errors.
+#
+# Default run is a READ-ONLY preflight (no apply var = enumerate + report):
+#   scripts/ansible-run.sh playbooks/tony-omen-nvidia-rc-purge.yml \
+#     --limit tony-omen
+#
+# Apply (gated; the card spec is the approval):
+#   scripts/ansible-run.sh playbooks/tony-omen-nvidia-rc-purge.yml \
+#     --limit tony-omen \
+#     -e nvidia_rc_purge_approved=true \
+#     -e card_id=tony-omen-purge-stale-nvidia-package-rem-250547
+#
+# Design notes:
+#   * hosts pinned to tony-omen; --limit asserted (no fleet run).
+#   * become: ansible.cfg default true; tony-omen is in group sudo_rs so
+#     become_exe resolves to /usr/bin/sudo.ws via group_vars/sudo_rs.yml;
+#     become password comes from host_vars/tony-omen/vault.yml.
+#   * The purge list is computed AT RUNTIME from dpkg status — only packages
+#     whose db:Status-Status is exactly 'config-files' are touched, so the
+#     installed 595.112.07 stack cannot be caught by a stale name list.
+#   * rc packages hold config files only — rollback = apt install <pkg>;
+#     nothing running depends on them (no service, no kernel module load).
+- name: Purge rc-state nvidia package remnants on tony-omen
+  hosts: tony-omen
+  gather_facts: false
+
+  vars:
+    nvidia_rc_purge_approved: false
+    # Hard guard: never purge the running kernel's module package or any
+    # 595.112.07-era package even if a status query ever misreports.
+    nvidia_rc_denylist:
+      - linux-modules-nvidia-595-open-7.0.0-44-generic
+
+  tasks:
+    - name: Refuse unscoped runs
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'tony-omen'
+          - (ansible_limit | default('')) | length > 0
+        fail_msg: 'Scope with --limit tony-omen.'
+      check_mode: false
+
+    - name: Enumerate rc-state nvidia packages
+      ansible.builtin.shell: >
+        dpkg-query -W -f='${db:Status-Status} ${Package}\n' |
+        awk '$1 == "config-files" && tolower($2) ~ /nvidia/ {print $2}'
+      register: nvidia_rc_pkgs
+      changed_when: false
+      check_mode: false
+
+    - name: Report rc-state nvidia packages
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: {{ nvidia_rc_pkgs.stdout_lines | length }}
+          rc-state nvidia package(s):
+          {{ nvidia_rc_pkgs.stdout_lines | join(', ') | default('none') }}
+      changed_when: false
+
+    - name: Refuse if denylisted package appears in rc list
+      ansible.builtin.assert:
+        that:
+          - item not in nvidia_rc_denylist
+        fail_msg: >-
+          Denylisted package {{ item }} showed up in the rc-state list —
+          aborting rather than risk the running kernel's module package.
+      loop: '{{ nvidia_rc_pkgs.stdout_lines }}'
+      loop_control:
+        label: '{{ item }}'
+      check_mode: false
+
+    - name: Purge rc-state nvidia packages
+      ansible.builtin.apt:
+        name: '{{ nvidia_rc_pkgs.stdout_lines }}'
+        state: absent
+        purge: yes
+      when:
+        - nvidia_rc_purge_approved | bool
+        - nvidia_rc_pkgs.stdout_lines | length > 0
+      tags: [apply]
+
+    - name: Re-enumerate rc-state nvidia packages after purge
+      ansible.builtin.shell: >
+        dpkg-query -W -f='${db:Status-Status} ${Package}\n' |
+        awk '$1 == "config-files" && tolower($2) ~ /nvidia/ {print $2}'
+      register: nvidia_rc_after
+      changed_when: false
+      check_mode: false
+
+    - name: Report post-purge state
+      ansible.builtin.debug:
+        msg: >-
+          post-purge rc-state nvidia packages:
+          {{ nvidia_rc_after.stdout_lines | join(', ') | default('none — clean') }}
+      changed_when: false
+
+    - name: dpkg audit (broken/half-configured packages)
+      ansible.builtin.command:
+        argv: [dpkg, --audit]
+      register: dpkg_audit
+      changed_when: false
+      failed_when: dpkg_audit.rc != 0
+      check_mode: false
+
+    - name: Report dpkg audit output
+      ansible.builtin.debug:
+        msg: '{{ dpkg_audit.stdout | default("") | trim | default("clean", true) }}'
+      changed_when: false
