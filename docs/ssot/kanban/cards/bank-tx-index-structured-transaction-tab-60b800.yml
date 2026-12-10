@@ -1,7 +1,7 @@
 id: bank-tx-index-structured-transaction-tab-60b800
 title: bank-tx-index — structured transaction table over pdf-index.db + alert JSONL
 column: doing
-updated: 2026-12-10 10:26
+updated: 2026-12-10 10:28
 spec: 'Trigger: Tony asked kasikorn income >THB20,000 — took 20min of Graph spelunking when pdf-index.db already
   had all decrypted statements. Deliverables: (1) txns table + indexer script in scripts/ops/, (2) query CLI, (3)
   refresh wiring (post-index hook or timer), (4) AGENTS.md quick-ref line, (5) verification: known txns (e.g. 76,510.19
@@ -84,6 +84,13 @@ comms:
   from: devin
   text: 'dispatch re-check: scripts + CLI + AGENTS.md all landed (39862f2), but merge 89da67ae1 silently reverted
     the ssot.jobs.yml refresh wiring — restoring exec chain + re-rendering unit now.'
+- at: 2026-12-10 10:28
+  from: devin
+  text: 'DONE (dispatch 20261210-102353, commits a1c04d4+b1857c4). Found: indexer+CLI+AGENTS.md landed 2026-12-07
+    (39862f2) and txns.db verified live (6,379 rows) — BUT merge 89da67ae1 silently reverted the bank-statement-harvest
+    refresh wiring in ssot.jobs.yml (and rendered+live units followed). Restored exec chain + OPS-2063 note verbatim,
+    regenerated systemd/generated/tony_dell/bank-statement-harvest.service, trail at docs/ssot/jobs/ops/2026-12-10-bank-tx-refresh-wiring-merge-loss.yml.
+    Verified on ton'
 action:
   sweep:
     stalled_claim: 2026-12-09 06:02
