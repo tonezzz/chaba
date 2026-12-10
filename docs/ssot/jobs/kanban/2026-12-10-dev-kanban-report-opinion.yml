@@ -1,0 +1,106 @@
+title: "dev-kanban report opinion — reconcile latest [opinion] vs live YAML board"
+subtitle: >-
+  Card dev-kanban-report-opinion-6703ef (verify_only). Reconciled Ada's
+  latest dev-kanban report opinion against a fresh kanban-cms render of
+  docs/ssot/kanban/cards/*.yml and the live ada-cms-pages dev-kanban
+  document. Verdict: accurate as of publish; all deltas are normal
+  post-publish card movement within FRESH_FOR.
+icon: 📋
+id: 2026-12-10-dev-kanban-report-opinion
+status: done
+owner: devin-dispatch
+project: chaba
+card: dev-kanban-report-opinion-6703ef
+ref: KNB-1685
+started: "2026-12-10"
+completed: "2026-12-10"
+
+context:
+  ask: >-
+    Reconcile and record the latest opinion on the dev-kanban report
+    against the live YAML board state. Verify accurate card counts,
+    section alignment, and automation health without modifying live
+    state unless justified. Done when a verified opinion record is
+    committed and logged in comms.
+  report_surface: >-
+    The dev-kanban "report" is a generated CMS page (ada-cms-pages,
+    slug dev-kanban) produced by scripts/ada/kanban-cms.py from
+    docs/ssot/kanban/cards/*.yml (non-recursive glob; archive/ excluded).
+    It republishes via kanban-sync at most hourly (FRESH_FOR=3600) and
+    skips the MDDB write when content is unchanged and fresh.
+  latest_opinion: >-
+    Ada comms 2026-12-04 17:55: "dev-kanban (updated 2026-12-04)
+    accurately reflects the SSOT card counts and sections, but
+    automation health section is currently sparse while several host
+    timers show failures in review."
+
+verification:
+  live_page:
+    slug: dev-kanban
+    meta_updated: "2026-12-10T03:19:13+00:00"
+    meta_fresh_for: 3600
+    header_count: 611
+    note: >-
+      Fetched via scripts/ada/cms-report-note.py dev-kanban --read.
+      Published ~5 min before this session ran — inside FRESH_FOR.
+  yaml_now:
+    total_cards: 613
+    breakdown: >-
+      done 486, backlog 84, review 39, doing 2, lab 2 — of which
+      80 carry `program:` (rendered under Program: sections, not the
+      column sections) and 20 are cms-auto-* health cards (19 done,
+      1 review).
+    render_sections: >-
+      python3 scripts/ada/kanban-cms.py --check reproduces the page
+      structure exactly: Automation health 1 row, Needs attention (11),
+      Backlog (83), Done top-15 of 415 non-program, Doing (2), Lab (2),
+      7 Program groups.
+  drift_explained:
+    page_only_cards: >-
+      7 cards visible on the live page but absent from the fresh render
+      (ansible-fleet-service-drift, ansible-log-shipper-alert,
+      conformance-cloudflare-dns-converge-drift-detection,
+      consumer-canary-standing-retired-hostnam-6aa4a2,
+      devjev-education-publish, nesttools-devin-mcp-tighten-allowlists,
+      nesttools-door-ha-actuation) — all now column: done (updated
+      2026-12-10 06:01–07:51), moved out of the shown sections after
+      publish.
+    render_only_cards: >-
+      mddb-make-quantizedvectorindex-persistab-0047f4 and
+      tony-omen-dead-kernel-modules-dir-cruft — new backlog cards
+      created by the 2026-12-10 10:22 dispatch wave, after the
+      10:19 (+07) publish.
+    section_count_deltas: >-
+      Doing 8 -> 2 and Backlog 82 -> 83 on the page vs render are the
+      same card movements (6 cards left doing; +2 new backlog, -1 net
+      elsewhere). Consistent, not corruption.
+  automation_health:
+    scope: >-
+      The report's Automation health section only reflects cms-auto-*
+      cards — CMS page-freshness automations — NOT host systemd timer
+      health. Ada's recurring caveat ("host timers show failures in
+      review") refers to job-auto-health-*/jobrun-regress-* cards under
+      Program: chaba-ci, which the report does surface in the chaba-ci
+      program table.
+    current: >-
+      1 open cms-auto card: cms-auto-where-things-go (review,
+      "last_run 38m overdue, interval 60m"). Live page and render agree.
+      19 cms-auto cards are done/closed.
+
+verdict: >-
+  ACCURATE. The dev-kanban report is a point-in-time render of the YAML
+  board; every count and section matches the generator's logic, and all
+  observed deltas vs a fresh render are post-publish card movement within
+  the hourly FRESH_FOR window. No live-state modification was needed or
+  made. The report cannot be "stale-wrong" — it is regenerated from the
+  same YAML it is judged against; worst case is publish lag, currently
+  ~5 min old.
+
+followups:
+  - >-
+    If Tony wants the report to also summarize host-timer/job health
+    (not just cms-auto-* cards), that is a kanban-cms.py feature card —
+    the data already exists as job-auto-health-*/jobrun-regress-* cards.
+  - >-
+    cms-auto-where-things-go overdue streak is tracked on its own card;
+    no action taken here per verify_only scope.
