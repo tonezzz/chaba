@@ -1,0 +1,23 @@
+id: tony-omen-dead-kernel-modules-dir-cruft
+title: 'tony-omen: orphaned depmod dirs under /lib/modules for dead kernels 7.0.0-27..43'
+column: backlog
+updated: 2026-12-10 10:17
+brief: 'Found during tony-omen-purge-stale-nvidia-package-rem-250547 (2026-12-10): apt purge of 11 rc-state nvidia
+  packages warned that /lib/modules/7.0.0-{27,28,29,30,31,34,38,42,43}-generic were not empty. Verified: no installed
+  package references those kernel versions (dpkg-query installed grep empty) and dpkg -S owns nothing in the dirs
+  — they hold only depmod metadata (modules.alias/.dep/.symbols etc, ~11 files each, no .ko). Orphaned cruft from
+  earlier kernel removals; harmless but drift-inducing.'
+priority: low
+tags:
+- ops
+- tony-omen
+- cleanup
+spec: 'On tony-omen: for each of /lib/modules/7.0.0-{27,28,29,30,31,34,38,42,43}-generic confirm no installed linux-image/linux-modules/headers
+  package for that kver (dpkg-query -W | grep <kver>), then remove the orphaned dir (sudo rm -rf or ansible file
+  state=absent). Re-run depmod -a only if a live kernel dir is touched — these are dead kvers so plain removal is
+  fine. Verify: dirs gone, dpkg --audit clean, nvidia-smi unaffected.'
+ref: OPS-2159
+comms:
+- at: 2026-12-10 10:17
+  from: tony
+  text: card captured via board-api
