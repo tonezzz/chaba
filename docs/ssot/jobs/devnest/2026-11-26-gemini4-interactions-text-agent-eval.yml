@@ -419,6 +419,35 @@ paid_tier_eval:
     - "Carbon latency was high and variable (62.9s / 87.1s mean per 4-call task) versus Neon (30.4s / 20.4s); the set is too small to rank models on speed."
     - "Estimated spend $0.1871 on captured tokens, under the $4.00 hard ceiling. No key, gateway, model-pin or production-path change; no wiki publish; synthetic task text only."
 
+  hydrogen_free_tier_eval:
+    date: 2026-12-10
+    runner: idc03
+    card: gemini4-interactions-text-agent-eval-2026-11-26  # ADA-1451
+    key_used: GEMINI_API_KEY_MICHAEL  # name only; value never displayed
+    harness: scripts/voice-bench/g4-interactions-eval.py  (unmodified)
+    attempts:
+      - run: 'monolithic harness, 1700s wall'
+        exit: 124
+        result_json: false
+        observed: '4/6 stateful tasks logged (tool 3/4, recall 4/4, no errors), ~425s/task; harness writes JSON only after the final arm, so no document was produced.'
+      - run: 'monolithic harness, 9000s wall'
+        exit: 124
+        result_json: false
+        observed: "Zero tasks logged: calls hung after the earlier run had consumed the day's Hydrogen quota."
+      - run: 'single tool-enabled interactions call, isolated'
+        observed: '7.0s OK (201 input / 16 output tokens); an earlier identical call exceeded 240s. Latency is bimodal: fast or hung, not uniformly slow.'
+    quota_probe:
+      hydrogen: 'HTTP 429 RESOURCE_EXHAUSTED — limit: 20 requests per day on Free Tier, retry in ~3h24m.'
+      baseline_gemini-3.5-flash-lite: 'HTTP 429 — 500 generate_content requests/day free tier exhausted.'
+    requirement: 'The six-task eval needs 48 Hydrogen calls (stateful 6x4 + stateless 6x4); the stateful arm alone needs 24. A 20/day cap cannot complete either arm in one day.'
+    conclusion: 'Quota-infeasible, not blocked by availability. Hydrogen free tier permits 20 interactions/day while the eval design needs 48, so retrying later cannot complete it. Partial evidence only: 4 of 6 stateful tasks finished with tool 3/4 and cross-turn recall 4/4, which is consistent with the paid Neon/Carbon result but is not a complete arm and is not claimed as a Hydrogen grade.'
+    options:
+      - 'Quota-sized sample: 3 tasks, stateful arm only (12 calls), complete within one day; smaller but valid comparison to the paid full arms.'
+      - 'Run Hydrogen on the paid key: 48 calls at paid rates; estimated well under $0.50 based on the 2026-12-02 Neon/Carbon spend of $0.1871.'
+      - 'Leave Hydrogen ungraded: record the quota limit and the 4-task partial and close the model row.'
+    spend_usd: 0
+    guardrails: 'Synthetic task text only; no key, billing, gateway, model-pin or production-path change; no wiki publish; secret values never displayed.'
+
 hydrogen_paid_eval:
     date: 2026-12-10
     runner: idc03
