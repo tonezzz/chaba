@@ -1,7 +1,7 @@
 id: mddb-build-rollout-quantized-persist-ima-69424e
 title: 'mddb: build + rollout quantized-persist image, verify .ann on flat,quantized banks'
-column: doing
-updated: 2026-12-10 11:35
+column: review
+updated: 2026-12-10 11:42
 priority: medium
 tags:
 - mddb
@@ -81,15 +81,48 @@ comms:
   from: devin
   text: 'raised request chaba-glossary-is-now-the-fleet-s-only-q-ba450b: chaba-glossary is now the fleet''s only
     quantized (int8+diskOnly) collection — keep it as permanent checkpoint coverage, '
+- at: 2026-12-10 11:42
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261210-105341-follow-up-to-mddb-make-quantiz/transcript.json
+    | devin-task-20261210-1'
+- at: 2026-12-10 11:42
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-10 11:42
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-10 11:42
+  from: chaba
+  text: pushed dispatch/20261210-105341-follow-up-to-mddb-make-quantiz to origin
+- at: 2026-12-10 11:42
+  from: chaba
+  text: merge push needed 3 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-10 11:42
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py
+    tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board
+- at: 2026-12-10 11:42
+  from: chaba
+  text: auto-merged b283c6bd (dispatch/20261210-105341-follow-up-to-mddb-make-quantiz) → origin/master
+- at: 2026-12-10 11:42
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261210-105341-follow-up-to-mddb-make-quantiz,
+    branch dispatch/20261210-105341-follow-up-to-mddb-make-quantiz'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
   runner: mn01
   repo: chaba
   attempts: 1
+  result: 'exit=0 share/devin-dispatch/tasks/20261210-105341-follow-up-to-mddb-make-quantiz/transcript.json | devin-task-20261210-105341-follow-up-to-mddb-make-quantiz.service:
+    Consumed 42.532s CPU time over 42min 51.806s wall clock time, 277.5M memory peak.'
+  verified: true
 claim:
   since: 2026-12-10 10:53
 requests:
@@ -103,3 +136,4 @@ requests:
   options:
   - proceed
   - hold
+review_kind: verify
