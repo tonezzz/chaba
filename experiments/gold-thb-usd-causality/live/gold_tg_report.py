@@ -94,7 +94,7 @@ def gate_lines(row, thb_st) -> str:
 def conf_label(conds):
     """Confidence of a signal side from its gate list: HIGH when every
     gate passes, MED at half or more, LOW otherwise."""
-    n_ok, n = sum(1 for _, ok in conds), len(conds)
+    n_ok, n = sum(1 for _, ok in conds if ok), len(conds)
     ratio = n_ok / n if n else 0.0
     return ("HIGH" if ratio >= 1.0 else "MED" if ratio >= 0.5 else "LOW",
             n_ok, n)
