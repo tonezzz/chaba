@@ -232,7 +232,10 @@ def main():
             say(f'FATAL: {k} not set')
             return 1
     model = env.get('GEMINI_MODEL') or 'gemini-3.5-flash-lite'
-    model_fb = env.get('GEMINI_MODEL_FALLBACK') or 'or-gemini-3.5-flash-lite'
+    # Fallback lane is opt-in: every Gemini alias on the gateway shares the
+    # same quota/spend cap, so a same-gateway default adds nothing. Set
+    # GEMINI_MODEL_FALLBACK when a genuinely separate vision lane exists.
+    model_fb = env.get('GEMINI_MODEL_FALLBACK') or ''
 
     st = load_state()
     seen = st.setdefault('seen', {})
