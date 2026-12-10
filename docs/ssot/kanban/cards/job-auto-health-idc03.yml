@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-10 23:24
+updated: 2026-12-11 00:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1964,5 +1964,33 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: chaba-repo-sync — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-chaba-repo-sync-rec-e4
+- at: 2026-12-11 00:27
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (10 job(s)):
+
+    - ada-tg-webhook-watch: timer-no-next-elapse (consec=0, failing since 2026-12-08)
+
+    - device-telemetry-prune: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
+    2026-12-10)
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
+
+    - mddb-backup: consecutive-failures:3 (consec=3, failing since 2026-12-10)
+
+    - tool-events-emit-ada: units-missing:tool-events-emit-ada.service,tool-events'
+  req: jhs-idc03-summary-2026-12-11
+- at: 2026-12-11 00:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-board-render — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-chaba-board-render-rec-e14
+- at: 2026-12-11 00:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: rika-hmi-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-rika-hmi-watch-rec-e5
+- at: 2026-12-11 00:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc03-takeout-nest-pack-worker-rec-e5
 action:
   status: done
