@@ -13,7 +13,7 @@ note: 'Parent: lab-gold-thb-causality (done). Infra landed 2026-12-05: collect.p
   .venv on tony-dell, ssot.jobs gold-thb-usd-lab daily 06:30. Fresh baseline: Granger THB->XAU F=33 p~0; walk-forward
   Sharpe 1.64 vs BH 0.57; score_window last-30 56.7% (metric not met). COT source: cftc.gov deafut.txt contract
   088691 GOLD.'
-updated: 2026-12-10 10:41
+updated: 2026-12-10 10:47
 comms:
 - at: 2026-12-06 16:36
   from: devin
@@ -104,6 +104,13 @@ comms:
   text: 'attempt 2 on tony-dell: attempt-1 branch never pushed (6 dirty files lost on con01) — redoing cleanly.
     Plan: sentgate+sentaug variants in score_window.py, run vs live data (news_sentiment.csv has 5d so far — eval
     will be preliminary, ~30d gate stands), consolidate vector-analysis lesson, job doc with metrics.'
+- at: 2026-12-10 10:47
+  from: devin
+  text: 'sentiment leg landed d9ca49ec042 (attempt 2, tony-dell): score_window.py now scores sentgate (suppress
+    THB call when sentiment opposes), sentaug (|sent|>=0.10 takes the call), sentsolo (pure sentiment) + sentiment_coverage
+    block isolating covered days vs threshold. First run vs live data: threshold OOS 57.98%/last-30 40.0%; sentgate
+    57.96%, sentaug 57.91%, sentsolo 0/3 — only 3 OOS days have sentiment coverage (Dec 6-8), so NO verdict possible
+    yet; ~30d gate (~Jan-4) stands, card review_by 2027-'
 spec: 'Goal: integrate sentiment features from news_sentiment.py into the gold-thb-usd lab model once ~30 days of
   data accumulate (~Jan 4, 2027), evaluate against baseline OOS and score_window metrics, and consolidate legacy
   education pages. Host/Repo: tony-dell / chaba. Constraints: rely on existing SSOT job infrastructure on tony-dell
