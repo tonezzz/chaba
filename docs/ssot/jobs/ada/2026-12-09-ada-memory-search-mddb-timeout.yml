@@ -51,32 +51,39 @@ live_evidence_2026_12_09:
     OUTAGE — reproduced on demand.
   - mddb journal: /v1/search handlers elapsed 30-54s vs 30s write
     timeout; "search rejected: concurrency limit reached" inUse=4.
-  - vector-search from idc03 (leader-local): devin-handoff 503@10s,
+  - >-
+    vector-search from idc03 (leader-local): devin-handoff 503@10s,
     ada-ha-bank-general 8.7s, ada-ha-bank-devin-tony 9.2s — vs <1.5s
     from idc02 earlier same hour before saturation peaked.
   - render-handoff-inbox.py processes confirmed running on mn01
     (since 05:19) and tony-macbook (since 04:47); killed both.
 
 fixes_landed_this_dispatch:
-  - scripts/ada/sync-ada-memory-to-mddb.py: Mddb.list_docs gained a
+  - >-
+    scripts/ada/sync-ada-memory-to-mddb.py: Mddb.list_docs gained a
     `flt` param forwarded as the SRCH-017 `filter` operator field.
-  - scripts/devin/render-handoff-inbox.py: list_docs now passes
+  - >-
+    scripts/devin/render-handoff-inbox.py: list_docs now passes
     filter={"kind": {"not": ["lesson","job","job-answer"]}} — server
     keeps only ~3.1k non-ledger docs instead of paging 252k. Verified
     live: filtered /v1/search returns real spec docs; `not` keeps
     docs with absent/unknown kind. Client-side key-prefix + DEAD_STATES
     checks unchanged as second gate.
-  - scripts/board/dispatch_repos.py + scripts/board/lesson_primer.py:
+  - >-
+    scripts/board/dispatch_repos.py + scripts/board/lesson_primer.py:
     LESSON_BANK_COLLECTION default ada-ha-bank-devin-handoff ->
     devin-lesson-bank (new dedicated collection; env override kept).
     Stops new lesson docs inflating the handoff bank. Primer loses
     access to the legacy 249k docs — acceptable: ~99% duplicates and
     the primer only reads the newest 500 anyway.
-  - scripts/embed/embed-lane.py: devin-handoff removed from BANK_COLLS
+  - >-
+    scripts/embed/embed-lane.py: devin-handoff removed from BANK_COLLS
     (re-add after the ledger purge shrinks the collection).
-  - docs/ssot/infrastructure/ssot.mddb-retention.yml: added
+  - >-
+    docs/ssot/infrastructure/ssot.mddb-retention.yml: added
     devin-lesson-bank sweep (180d, path=auto).
-  - docs/ssot/infrastructure/ssot.jobs.yml: embed-lane-banks note no
+  - >-
+    docs/ssot/infrastructure/ssot.jobs.yml: embed-lane-banks note no
     longer hardcodes the stale collection count.
 
 not_done_needs_tony:
@@ -88,7 +95,8 @@ not_done_needs_tony:
     /v1/export + /v1/delete-batch exact keys, or shorten the lesson/
     answer/ window in ssot.mddb-retention.yml. Raised as a board
     request on the card.
-  - ada-voice 8s tool timeout: judged CORRECT as-is — it is a
+  - >-
+    ada-voice 8s tool timeout: judged CORRECT as-is — it is a
     deliberate voice-latency guard (comment in tool_runner/memory.py);
     the store, not the timeout, was the problem. Revisit only if bank
     count grows or embed latency rises.

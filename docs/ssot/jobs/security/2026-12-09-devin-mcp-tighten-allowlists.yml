@@ -1,4 +1,5 @@
 id: 2026-12-09-devin-mcp-tighten-allowlists
+title: devin-lane MCP allowlist tightening deployed — mutating surfaces shadowed on omen+dell, tony-macbook pending
 date: 2026-12-09
 domain: security
 card: nesttools-devin-mcp-tighten-allowlists
@@ -118,14 +119,16 @@ changes:
 deploy:
   - ansible/playbooks/deploy-mcp-scripts.yml --limit tony-dell,tony-omen,idc03
     — all converged, DRIFT-AUDIT clean post-run.
-  - ansible/playbooks/deploy-devin-mcp-config.yml -e mcp_config_apply=true
+  - >-
+    ansible/playbooks/deploy-devin-mcp-config.yml -e mcp_config_apply=true
     — regenerated ~/.config/devin/mcp_config.json on omen+dell via
     mcp-config-merge.py (live secrets preserved, google-home extra kept
     on omen). Dell diff: mcp-health only (postgres/yomi already
     allowlisted). Omen diff: postgres/yomi/mcp-health/icloud ->
     allowlist proxy + colab-mcp BROWSER env (declared 2026-12-06, was
     missing live).
-  - tony-macbook: SSH timed out — allowlist files + shadow logic will
+  - >-
+    tony-macbook: SSH timed out — allowlist files + shadow logic will
     converge when reachable; its hand-managed mcp_config.json still
     needs the same proxy wiring done manually or via a future converge.
 
