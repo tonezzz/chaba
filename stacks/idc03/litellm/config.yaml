@@ -333,6 +333,18 @@ model_list:
       model: ollama_chat/qwen3:8b
       api_base: http://127.0.0.1:11447
       timeout: 120
+  # voice-free — free-first interactive fallback for degraded ada-voice text turns
+  # (2026-12-09 incident: raw OR :free aliases shared account-wide daily cap -> 429
+  # storm; this chain spreads load across independent $0 pools before OR :free).
+  - model_name: voice-free
+    litellm_params:
+      model: openai/@cf/qwen/qwen3.8-27b
+      api_base: https://api.cloudflare.com/client/v4/accounts/ea384314a1d3abf699998fe0b4b2adad/ai/v1
+      api_key: os.environ/CF_API_WORKER_TOKEN
+      merge_reasoning_content_in_choices: true
+    model_info:
+      max_input_tokens: 262144
+      max_output_tokens: 8192
   - model_name: image
     litellm_params:
       model: gemini/gemini-3.1-flash-image
@@ -588,6 +600,26 @@ router_settings:
         disable_fallbacks: true
       - ollama-llama3.2
       - colab-gemma3
+    # voice-free: free-first interactive fallback (ada-voice degraded text turns).
+    # Independent $0 pools first; OR :free pinned (shared daily cap); paid lite
+    # pinned as last-resort safety net; slow/ephemeral tail.
+    - voice-free:
+      - gemini-3.5-flash-lite-free
+      - cf-gpt-oss-120b
+      - ollama-qwen38b-kkmac
+      - ollama-qwen7b
+      - model: or-free-nemotron-35
+        disable_fallbacks: true
+      - model: or-free-nemotron-nano
+        disable_fallbacks: true
+      - model: or-free-gemma31b
+        disable_fallbacks: true
+      - model: or-free-nemotron-ultra
+        disable_fallbacks: true
+      - model: gemini-3.5-flash-lite
+        disable_fallbacks: true
+      - colab-gemma3
+      - ollama-llama3.2
     - bench:
       - gemini-3.5-flash-lite-free
       - cf-qwen38-27b
