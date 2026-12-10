@@ -4,7 +4,7 @@ brief: 'Extend the rebuilt gold lab (gold-thb-usd-lab daily job, live 2026-12-06
   sentiment is already collecting (data/news_sentiment.csv, lexicon scorer); still needed: CFTC COT managed-money
   positioning (weekly, free), DXY/TIPS yields, and the sentiment-vs-THB signal integration test once ~30d of sentiment
   history exists. Also flip NEWS_SENTIMENT_SCORER=llm when the gemini proxy (:4000) recovers — it timed out 2026-12-05.'
-column: doing
+column: done
 lab:
   hypothesis: news sentiment and/or COT positioning add directional accuracy beyond the THB->XAU causality signal
   metric: sentiment-gated or sentiment-augmented variant beats 58.2% OOS baseline on score_window
@@ -13,7 +13,7 @@ note: 'Parent: lab-gold-thb-causality (done). Infra landed 2026-12-05: collect.p
   .venv on tony-dell, ssot.jobs gold-thb-usd-lab daily 06:30. Fresh baseline: Granger THB->XAU F=33 p~0; walk-forward
   Sharpe 1.64 vs BH 0.57; score_window last-30 56.7% (metric not met). COT source: cftc.gov deafut.txt contract
   088691 GOLD.'
-updated: 2026-12-10 10:47
+updated: 2026-12-10 10:49
 comms:
 - at: 2026-12-06 16:36
   from: devin
@@ -119,7 +119,7 @@ spec: 'Goal: integrate sentiment features from news_sentiment.py into the gold-t
   threshold.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: kw
   repo: chaba
@@ -134,5 +134,10 @@ action:
     Failed with result ''exit-code''. | devin-task-20261210-102431-goal-integrate-sentiment-featu.service: Consumed
     1min 20.957s CPU time.'
   runner: tony-dell
+  verified: true
 claim:
   since: 2026-12-10 10:37
+auto_close:
+  by: merge-sweep
+  at: 2026-12-10 10:49
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691210-103730-goal-integrate-sentiment-featu.md
