@@ -1,7 +1,7 @@
 id: inference-box-spec
 title: Cheap dedicated inference box — spec + purchase decision
 column: doing
-updated: 2026-12-10 10:11
+updated: 2026-12-10 10:13
 brief: 'Fleet has no owned GPU inference node: primary chat/agent/summary/classify lane rides kk-mac qwen3:8b (member
   device, sleeps, 69C at 32B — retired); batch lanes degraded (session-mining can''t complete on chat-local); omen
   GTX1650 4GB = embed/vision only. Spec''d 3 tiers; recommendation = used RTX 3090 24GB tower (~฿35-45k all-in)
@@ -60,6 +60,10 @@ comms:
   text: 'dispatch started (mn01): verified live fleet state — kk-mac ollama :11434 unreachable + admission shim
     :11447 503 right now; omen/dell/idc02/idc03 ollama all 200. Re-verifying TH prices (3090 used ฿20.5-28.9k confirmed,
     Mac mini M4 24GB ฿32-35k, AOOSTAR WTR Pro N100 ~$316+ barebones). Writing decision doc + board request next.'
+- at: 2026-12-10 10:13
+  from: devin
+  text: 'raised request inference-tier-decision: Purchase decision needed: which tier for the dedicated always-on
+    Ollama node? Verified live today — kk-mac :11434 unreac'
 action:
   type: dispatch
   status: running
@@ -70,3 +74,31 @@ action:
   attempts: 1
 claim:
   since: 2026-12-10 10:08
+requests:
+- id: inference-tier-decision
+  ask: 'Purchase decision needed: which tier for the dedicated always-on Ollama node? Verified live today — kk-mac
+    :11434 unreachable + admission shim 503 (agent-local/summary/classify/bench leg-1 DOWN, chains on $0/paid fallbacks);
+    prices re-verified (3090 used ฿20.5-28.9k, Mac mini M4 24GB ฿32-35k, AOOSTAR N100 ~฿13k). Full analysis + post-purchase
+    ansible checklist: docs/ssot/jobs/infrastructure/2026-12-10-inference-box-purchase-decision.yml. RECOMMEND tier1:
+    only option that is ansible-managed + always-on + fast enough for chat/agent legs + 24GB headroom for 14B/32B
+    experiments; est. opex ~฿450-900/mo electricity vs ~฿50-90 for the others.'
+  status: open
+  at: 2026-12-10 10:13
+  from: devin
+  options:
+  - id: tier1-3090
+    label: Tier 1 — used RTX 3090 24GB tower, ~฿40k all-in (recommended)
+    action: queue
+  - id: tier2-macmini
+    label: Tier 2 — Mac mini M4 24GB, ~฿34k (joins as unmanaged ollama_remote)
+    action: queue
+  - id: tier3-n100
+    label: Tier 3 — N100 CPU batch lane only, ~฿13k (rescope card off kk-mac chat legs)
+    action: queue
+  - id: tier1-plus-3
+    label: Tier 1 now + N100 batch node later (~฿53k total)
+    action: queue
+  - id: defer
+    label: Defer — no purchase now
+    action: hold
+  suggested: tier1-3090
