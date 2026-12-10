@@ -18,7 +18,8 @@ immich-slip-watch.timer (ssot.jobs.yml).
 
 Env (from ~/.config/secrets/):
   immich.env          IMMICH_BASE_URL, IMMICH_API_KEY
-  gemini-api-key.env  GEMINI_BASE_URL, GEMINI_API_KEY, GEMINI_MODEL?
+  gemini-api-key.env  GEMINI_BASE_URL, GEMINI_API_KEY, GEMINI_MODEL?,
+                      GEMINI_MODEL_FALLBACK?
 """
 import base64, hashlib, json, os, re, subprocess, sys, tempfile, time
 import urllib.request, urllib.error
@@ -36,7 +37,9 @@ if not os.path.exists(RCLONE):
 
 RECENT_DAYS = 14          # only classify assets taken recently
 MAX_PER_RUN = 100         # VLM-call cap per pass
-RETRY_MAX = 5             # transient-error attempts before permanent skip
+RETRY_MAX = 50            # transient-error attempts before permanent skip
+                          # (high on purpose: a 429/quota outage must not
+                          # drop a slip forever)
 SLIP_CONF = 0.7
 IMG_EXT = {'.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif', '.gif', '.bmp'}
 MIME = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
@@ -149,6 +152,18 @@ def vlm(image_path, prompt, env, model, timeout=120):
     return None, 'retries exhausted'
 
 
+def vlm_fb(image_path, prompt, env, model, fallback, timeout=120):
+    """vlm with a fallback lane: on a rate-limit/timeout error retry the
+    same prompt on the fallback model before giving up this run."""
+    out, err = vlm(image_path, prompt, env, model, timeout)
+    if err and err not in ('unsupported', 'too_large') \
+            and fallback and fallback != model:
+        say(f'  {os.path.basename(image_path)}: {err} on {model} '
+            f'-> fallback {fallback}')
+        out, err = vlm(image_path, prompt, env, fallback, timeout)
+    return out, err
+
+
 def load_state():
     try:
         return json.load(open(STATE_FILE))
@@ -217,6 +232,7 @@ def main():
             say(f'FATAL: {k} not set')
             return 1
     model = env.get('GEMINI_MODEL') or 'gemini-3.5-flash-lite'
+    model_fb = env.get('GEMINI_MODEL_FALLBACK') or 'or-gemini-3.5-flash-lite'
 
     st = load_state()
     seen = st.setdefault('seen', {})
@@ -304,7 +320,7 @@ def main():
             tf.write(blob)
             tmp = tf.name
         try:
-            verdict, err = vlm(tmp, SLIP_PROMPT, env, model)
+            verdict, err = vlm_fb(tmp, SLIP_PROMPT, env, model, model_fb)
             if err:
                 _retry_or_skip(f'classify_err:{err}')
                 continue
@@ -313,7 +329,7 @@ def main():
                 seen[aid] = {'skip': 'not_slip',
                              'kind': verdict.get('kind')}
                 continue
-            fields, ferr = vlm(tmp, EXTRACT_PROMPT, env, model)
+            fields, ferr = vlm_fb(tmp, EXTRACT_PROMPT, env, model, model_fb)
             if ferr:
                 fields = {}
             if sha1 in hashes:
