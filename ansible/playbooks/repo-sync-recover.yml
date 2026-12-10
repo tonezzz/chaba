@@ -42,7 +42,10 @@
 #            reports/ansible-benchmark/repo-sync-recover/<host>-wip-<epoch>.patch
 
 - name: Probe + classify chaba exec checkouts
-  hosts: all:!disabled:!macos
+  # tony-macbook is a sleeping laptop: when off-net it made every run exit 4
+  # (unreachable) and fail the unit. Exclude it here; --limit tony-macbook
+  # still works when you want its report while it is online.
+  hosts: all:!disabled:!macos:!tony-macbook
   gather_facts: false
   become: false
   strategy: free
@@ -206,7 +209,7 @@
   become: false
   vars:
     report_out: "{{ playbook_dir }}/../../reports/ansible-benchmark/repo-sync-recover"
-    audited_hosts: "{{ groups['all'] | difference(groups['disabled'] | default([])) | difference(groups['macos'] | default([])) | sort }}"
+    audited_hosts: "{{ groups['all'] | difference(groups['disabled'] | default([])) | difference(groups['macos'] | default([])) | difference(['tony-macbook']) | sort }}"
     board_notify: false
     board_api_base: "https://idc03.taila0626a.ts.net:10000"
     board_from: "devin"
