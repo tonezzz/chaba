@@ -1,7 +1,7 @@
 id: tony-omen-dead-kernel-modules-dir-cruft
 title: 'tony-omen: orphaned depmod dirs under /lib/modules for dead kernels 7.0.0-27..43'
 column: doing
-updated: 2026-12-10 10:33
+updated: 2026-12-10 10:34
 brief: 'Found during tony-omen-purge-stale-nvidia-package-rem-250547 (2026-12-10): apt purge of 11 rc-state nvidia
   packages warned that /lib/modules/7.0.0-{27,28,29,30,31,34,38,42,43}-generic were not empty. Verified: no installed
   package references those kernel versions (dpkg-query installed grep empty) and dpkg -S owns nothing in the dirs
@@ -70,6 +70,10 @@ comms:
     (conffiles only), now fully purged: 29 rc linux-* stubs gone incl. stray zfs-7.0.0-14. Verified: dirs gone,
     dpkg --audit clean, zero rc linux pkgs, nvidia-smi 595.112.07 unaffected, running kernel 7.0.0-44 untouched
     (48 pending reboot, pre-existing). No depmod needed. Record: docs/sso'
+- at: 2026-12-10 10:34
+  from: chaba
+  text: 'merge-sweep: devin-task-25691210-102841-on-tony-omen-for-each-of-lib-m no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -79,5 +83,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-10 10:34
 claim:
   since: 2026-12-10 10:28
