@@ -1,7 +1,7 @@
 id: conformance-converge-ocb-services-yml-br-306a05
 title: 'conformance: converge-ocb-services.yml broken — templates/ocb-converge.sh.j2 never committed'
 column: doing
-updated: 2026-12-10 10:13
+updated: 2026-12-10 10:16
 priority: high
 tags:
 - conformance
@@ -52,6 +52,10 @@ comms:
     expected_services/expected_absent: audit-only by default, -e apply=true enforces start/enable + stop/disable,
     mirrors audit-hosts.py semantics (oneshot=file-exists, transient scopes report-only). Playbook render+run tasks
     now check_mode:false with APPLY forced 0 under -'
+- at: 2026-12-10 10:16
+  from: chaba
+  text: 'merge-sweep: devin-task-25691210-100219-ansible-playbooks-converge-ocb no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -61,5 +65,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-10 10:16
 claim:
   since: 2026-12-10 10:01
