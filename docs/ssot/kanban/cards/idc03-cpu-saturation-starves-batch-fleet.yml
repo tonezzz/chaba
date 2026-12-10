@@ -1,7 +1,7 @@
 id: idc03-cpu-saturation-starves-batch-fleet
 title: idc03 CPU saturation starves weight-50 job fleet — root cause of today's timer-alert wave
-column: backlog
-updated: 2026-12-10 06:16
+column: done
+updated: 2026-12-10 07:55
 brief: '2026-12-07 evidence: idc03 (4 cores) load ~25, cpu pressure avg300=90%, mddbd pegged 98% CPU for 7h+, mddb
   /v1/search handlers taking 34-48s vs 30s write timeout. systemd-governance batch class (weight 50) starves ~89
   job units — board-invariants killed at TimeoutStartSec=120 every run, board-janitor ~50% ticks timing out, plus
@@ -91,6 +91,15 @@ comms:
   from: chaba
   text: 'stalled-claim reaper: moved doing -> backlog — flagged stalled and still in doing >24h with no claim/runner/session
     — doing means a live claim exists'
+- at: 2026-12-10 07:55
+  from: devin
+  text: 'Triage close (2026-12-10): both owner requests answered (rebalance, secrets-sync). Mitigation executed
+    per card comms: 15 jobs rebalanced off idc03 to tony-dell/tony-omen, secrets synced; job fleet recovered (board-invariants/janitor/merge-sweep/ada-memory-sync
+    green post-reclassify). Remaining chronic load tracked by mddb-stall-reindex-loop-20261207 / capacity decisions;
+    no dispatch action pending on this card.'
+- at: 2026-12-10 07:55
+  from: devin
+  text: closed by devin
 requests:
 - id: capacity-direction-for-idc03-4c-chronic-cd17e2
   ask: 'Capacity direction for idc03 (4c, chronic ~3.5x oversubscribed; tony-dell 8c and tony-omen 12c have headroom;
@@ -116,7 +125,7 @@ requests:
   - trim-intervals
   - service-migration
   answer: secrets-sync
-awaiting_action: true
 action:
   sweep:
     stalled_claim: 2026-12-10 06:04
+  status: done
