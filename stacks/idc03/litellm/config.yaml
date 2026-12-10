@@ -205,6 +205,13 @@ model_list:
       model: ollama_chat/qwen2.5:7b-instruct
       api_base: http://127.0.0.1:11446
 
+  # tony-omen local ollama (GTX 1650) — fast local tool-capable model
+  - model_name: ollama-qwen3-14b-omen
+    litellm_params:
+      model: ollama_chat/qwen3:14b
+      api_base: http://100.75.102.88:11434
+      timeout: 180
+
   # -- agent-local — OPS-1363: free_lane agentic dispatch alias (GATE PASS
   # 2026-11-25, p1-info-find-agent-local-test 16/16 @ $0). kk-mac leg-1 via
   # the admission shim is qwen3:8b since 2026-11-30 — the former 32b leg
@@ -311,9 +318,9 @@ model_list:
       api_base: https://openrouter.ai/api/v1
   - model_name: summary
     litellm_params:
-      model: ollama_chat/qwen3:8b
-      api_base: http://127.0.0.1:11447
-      timeout: 120
+      model: ollama_chat/qwen3:14b
+      api_base: http://100.75.102.88:11434
+      timeout: 180
   - model_name: voice-aux
     litellm_params:
       model: gemini/gemini-3.5-flash-lite
@@ -535,6 +542,7 @@ router_settings:
     - gemini-3.5-flash-lite: [gemini-3.5-flash-lite-free, cf-qwen38-27b, cf-gpt-oss-120b, or-gemini-3.5-flash-lite, ollama-qwen38b-kkmac, ollama-qwen7b, colab-gemma3, ollama-llama3.2]
     - summary:
       - gemini-3.5-flash-lite-free
+      - ollama-qwen3-14b-omen
       - cf-qwen38-27b
       - cf-gpt-oss-120b
       - ollama-qwen7b
