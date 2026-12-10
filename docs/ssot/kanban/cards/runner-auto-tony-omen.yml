@@ -1,5 +1,5 @@
 id: runner-auto-tony-omen
-title: Runner host `tony-omen` fails 7 dispatch bootstrap check(s)
+title: Runner host `tony-omen` fails 1 dispatch bootstrap check(s)
 brief: Automated fleet audit found provisioning gaps on tony-omen that will strand dispatch cards. Read the note,
   fix on the host, close the card.
 column: review
@@ -8,51 +8,11 @@ generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: high
-note: 'Failing: git fetch origin failed AND 3 commits behind last-fetched ref — clone can''t refresh (fatal: unable
-  to access ''https://github.com/tonezzz/chaba.git/'': Could not resol); runner-agent installed but no repo push-capable
-  (no push:<repo> label, every probe fails) — this host can only strand dispatch branches; ~/.local/bin/dispatch-repos
-  sha 95415fd878b0125d != pin 0fc94703c4a13da0 — installed build is stale; ~/.local/bin/job-run sha 36c1a49a0a3b1ef5
-  != repo 9de2f66a8329847d (scripts/devin/job-run.sh) — installed copy drifted; redeploy via manual (repo-canonical
-  scripts/devin/job-run.sh). If the host copy is intentionally ahead, port it into the repo FIRST; ~/.local/bin/devin-usage
-  sha 17fb5db6bd97c225 != repo e4d8f1354f48a49b (scripts/devin/devin-usage.py) — installed copy drifted; redeploy
-  via manual (repo-canonical scripts/devin/devin-usage.py). If the host copy is intentionally ahe'
+note: 'Failing: probe failed: ssh: connect to host 100.75.102.88 port 22: Connection timed out.'
 help: 'Per-check fixes:
 
-  - clone-fetch: git fetch origin fails on the host — check egress/DNS to github.com from <host>.
-
-  - no-push-creds: A dispatch runner that can''t push ANY repo only strands branches (relay salvages them, but the
-  host is a liability). Give it a push-capable deploy key per repo and declare push:<repo> in RUNNER_LABELS, or
-  drop it from the fleet.
-
-  - tool-pin: A deployed tool''s sha differs from the pin read from origin/master (scripts/devin/runner-tooling.manifest.json).
-  Refresh the checkout FIRST (git -C ~/CascadeProjects/chaba pull --ff-only), then run scripts/devin/sync-runner-tools.sh.
-  If the checkout matches the pin but the install does not, the sync was skipped — check the sync-runner-tools journal
-  line (dirty source / no pin / never-downgrade). Do not edit the manifest on a host; bump it in the same commit
-  as the tool.
-
-  - local-bin: A ~/.local/bin script declared in scripts/devin/local-bin-deploys.manifest.json differs from its
-  repo source at origin/master (or a required deploy is missing). Converge via the entry''s deploy path — the ansible
-  playbook for ansible-managed entries, or scp the repo source for ''manual'' entries. If the installed copy is
-  intentionally ahead of repo, port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07
-  desktop-standard.sh power-profile regression).
-
-  - local-bin: A ~/.local/bin script declared in scripts/devin/local-bin-deploys.manifest.json differs from its
-  repo source at origin/master (or a required deploy is missing). Converge via the entry''s deploy path — the ansible
-  playbook for ansible-managed entries, or scp the repo source for ''manual'' entries. If the installed copy is
-  intentionally ahead of repo, port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07
-  desktop-standard.sh power-profile regression).
-
-  - local-bin: A ~/.local/bin script declared in scripts/devin/local-bin-deploys.manifest.json differs from its
-  repo source at origin/master (or a required deploy is missing). Converge via the entry''s deploy path — the ansible
-  playbook for ansible-managed entries, or scp the repo source for ''manual'' entries. If the installed copy is
-  intentionally ahead of repo, port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07
-  desktop-standard.sh power-profile regression).
-
-  - local-bin: A ~/.local/bin script declared in scripts/devin/local-bin-deploys.manifest.json differs from its
-  repo source at origin/master (or a required deploy is missing). Converge via the entry''s deploy path — the ansible
-  playbook for ansible-managed entries, or scp the repo source for ''manual'' entries. If the installed copy is
-  intentionally ahead of repo, port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07
-  desktop-standard.sh power-profile regression).'
+  - unreachable: ssh <host> fails — the runner can''t be probed, claimed, or salvaged. Check tailscale + sshd +
+  the key on the host.'
 updated: '2026-12-09'
 comms:
 - at: 2026-11-26 20:59
