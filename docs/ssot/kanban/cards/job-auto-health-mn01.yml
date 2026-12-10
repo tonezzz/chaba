@@ -1,7 +1,7 @@
 id: job-auto-health-mn01
 title: Job health sweep — declared-job failures on mn01
 column: review
-updated: 2026-12-09 17:27
+updated: 2026-12-10 07:28
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -227,5 +227,20 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on mn01: devin-dispatch-watch — was failing (timer-no-next-elapse), now green.'
   req: jhs-mn01-devin-dispatch-watch-rec-e3
+- at: 2026-12-10 07:28
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on mn01 (6 job(s)):
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-06)
+
+    - log-shipper: consecutive-failures:22 (consec=22, failing since 2026-12-09)
+
+    - log-shipper-severe: consecutive-failures:23 (consec=23, failing since 2026-12-09)
+
+    - tool-events-emit-ada-ocb: units-missing:tool-events-emit-ada-ocb.service,tool-events-emit-ada-ocb.timer (consec=0,
+    failing since 2026-12-08)
+
+    - tool-events-emit-devin: units-missing:tool-events-emit-'
+  req: jhs-mn01-summary-2026-12-10
 action:
   status: done
