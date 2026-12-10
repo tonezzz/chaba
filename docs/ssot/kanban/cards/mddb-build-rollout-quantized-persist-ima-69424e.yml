@@ -1,7 +1,7 @@
 id: mddb-build-rollout-quantized-persist-ima-69424e
 title: 'mddb: build + rollout quantized-persist image, verify .ann on flat,quantized banks'
 column: doing
-updated: 2026-12-10 10:57
+updated: 2026-12-10 11:35
 priority: medium
 tags:
 - mddb
@@ -70,6 +70,13 @@ comms:
     via Dockerfile.release (go build CGO_ENABLED=0 + podman build). 2.19.14-mem1904 retained on all hosts = rollback.
     NOTE: idc01 is permanently retired (ssh dead since 2026-10-12, OPS-0096) — its stacks/ quadlets are stale; treating
     rollout targets as idc03 cms+ops+leader and con01 follower only.'
+- at: 2026-12-10 11:35
+  from: devin
+  text: 'DONE — localhost/mddb:2.19.14-quantpersist (af45c5ce, persist-quantized@906cea45) rolled out staged: cms
+    :11027, ops :11026, con01 follower :11123, leader :11023 — all healthy, 2.19.14-mem1904 retained everywhere
+    = rollback. VERIFIED live: .ann checkpoints written + read back on all three vector banks (journal "read from
+    their checkpoint" caughtUp=0, vector-stats indexPersistence.source=disk). CAVEAT: fleet had ZERO quantized collections
+    (all float32) so the index was empty — set chaba-glossary '
 action:
   type: dispatch
   status: running
