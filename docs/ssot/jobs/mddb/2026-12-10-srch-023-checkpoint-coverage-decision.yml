@@ -1,0 +1,88 @@
+---
+id: srch-023-checkpoint-coverage-decision-20261210
+title: "SRCH-023 checkpoint coverage on flat,quantized banks — decision: accept + pursue upstream Persistable quantized"
+subtitle: >-
+  Card srch-023-checkpoint-coverage-flat-quanti-7c6707 (ref MEM-2025).
+  Decides among (a) accept embed-lane-only coverage, (b) enable hnsw on
+  leader/cms, (c) upstream/fork Persistable QuantizedVectorIndex.
+  Decision: (a) now, (c) carded as follow-up, (b) rejected pending evidence.
+date: 2026-12-10
+domain: mddb
+card: srch-023-checkpoint-coverage-flat-quanti-7c6707
+status: decided
+owner: devin
+
+inputs:
+  - docs/ssot/jobs/mddb/2026-12-06-vector-index-checkpoint-verify.yml
+  - docs/ssot/jobs/mddb/2026-12-08-follower-warmup-health-eval.yml
+  - docs/ssot/jobs/mddb/2026-10-08-mddb-flat-vs-quantized-bench.yml
+  - stacks/idc03/mddb/mddb.container, stacks/idc03/mddb-cms/mddb-cms.container,
+    stacks/idc01/mddb/mddb.container, stacks/idc01/mddb-follower/mddb-follower.container,
+    stacks/con01/mddb-follower/mddb-follower.container — all pin
+    MDDB_VECTOR_ALGORITHMS=flat,quantized
+  - stacks/idc03/mddb-ops/mddb-ops.container, stacks/idc02/mddb-ops/mddb-ops.container,
+    stacks/idc02/mddb-embed/mddb-embed.container — NO pin in repo
+
+facts:
+  - "Checkpoints (.ann) only cover Persistable searchers: hnsw/ivf/pq/opq/sq/sq4.
+     flat and QuantizedVectorIndex are not Persistable by upstream design
+     ('they are their vectors'), so annStamp()==0 and the writer skips every
+     collection on the pinned banks. Verified in code + on disk
+     2026-12-06; env pins re-confirmed in repo 2026-12-10."
+  - "DISCREPANCY: the verify doc and card spec say idc03 mddb-ops :11026 is
+     flat,quantized, but stacks/idc03/mddb-ops/mddb-ops.container has no
+     MDDB_VECTOR_ALGORITHMS line — if the live container matches the repo
+     unit, ops runs ALL algorithms (like idc02 embed) and should already
+     get .ann coverage. Needs one podman inspect on idc03 to resolve;
+     does not change the decision for leader/cms/follower but corrects
+     the '4 of 5 banks' count to at most 3."
+  - "Cost of the gap today is index-build time only: leader ~40s for
+     266k docs / 65 collections, cms ~10s for 17.7k. The ~35-45min restart
+     figure was embedding catch-up (leader/cms) and ~13G snapshot apply
+     (con01 follower) — neither is addressed by .ann checkpoints."
+  - "During the rebuild window vector search on not-yet-loaded collections
+     answers 503 + Retry-After (v2.19.14 #346), and /ready (fork patch,
+     merged 2026-12-09) reports warming_up — observability of the gap is
+     already handled separately (MEM-2108 card, done)."
+  - "Quantized is the disk-only path actually configured per-collection;
+     the 2026-10-08 bench showed int8+diskOnly recall ~0.87 vs flat and
+     flat was kept for accuracy at these sizes — i.e. prod runs flat for
+     most collections and quantized where configured; both are
+     non-Persistable today."
+
+decision:
+  choice: "(a) ACCEPT — SRCH-023 checkpoint payoff is embed-lane-only under
+    the current MDDB_VECTOR_ALGORITHMS=flat,quantized allowlist. No prod
+    config change."
+  rejected:
+    - option: "(b) enable hnsw on leader/cms"
+      why: >-
+        hnsw IS Persistable, but adding it to the allowlist changes which
+        index serves queries — approximate NN vs today's flat exact scan —
+        a recall/latency change that needs its own bench (the Oct bench
+        already showed flat beats int8-quantized on recall at these
+        sizes). It buys checkpoint coverage for a ~40s rebuild at the cost
+        of a serving-path change + extra RAM. Revisit only if index-build
+        time grows by an order of magnitude or restart frequency makes the
+        503+Retry-After window operationally painful.
+    - option: "(c) done here"
+      why: >-
+        Making QuantizedVectorIndex Persistable is real upstream/fork
+        engineering (persist format for codebooks + assignments), not a
+        config flip — correctly scoped as its own card, not this one.
+  follow_up: >-
+    New card filed via board-api: make QuantizedVectorIndex implement
+    vec.Persistable — try upstream tradik/mddb first (issue/PR), fork patch
+    as fallback. Quantized persistence is the bigger win: it covers the
+    disk-only path prod actually uses without changing the serving index
+    (no recall delta — it only skips rebuild). Flat stays non-persistable
+    upstream by design and its ~40s rebuild is acceptable.
+
+verification: |
+  Repo-side: stacks/*/mddb*.container all carry
+  Environment=MDDB_VECTOR_ALGORITHMS=flat,quantized (idc03 mddb + mddb-cms,
+  idc01 mddb + follower, con01 follower); idc02 embed container has no such
+  line — matches the verify job doc's live findings.
+  Live-side (already evidenced 2026-12-06, not re-run): zero .ann on the
+  four restricted banks ~25min after index load; 22-file 116.9MB .ann on
+  idc02 embed with 51-282ms checkpoint reads.
