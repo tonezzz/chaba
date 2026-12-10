@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-10 22:23
+updated: 2026-12-10 23:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1084,5 +1084,36 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: wp-watch — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc02-wp-watch-rec-e4
+- at: 2026-12-10 23:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-recover-ff (Daily clean-behind ff-only checkout
+    recovery) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''tony-omen                  : ok=5    changed=1    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0'''
+  req: jhs-idc02-ansible-repo-sync-recover-ff-new-e0
+- at: 2026-12-10 23:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-report (Daily chaba exec-checkout drift report
+    -> board-api) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''tony-omen                  : ok=5    changed=1    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0'''
+  req: jhs-idc02-ansible-repo-sync-report-new-e0
+- at: 2026-12-10 23:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-tooling (Daily sync-tooling refresh (patch git-safe-pull
+    et al from origin/master)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
+    0 success(es), consec-fail=1 — last error: ''tony-omen                  : ok=6    changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0'''
+  req: jhs-idc02-ansible-repo-sync-tooling-new-e0
+- at: 2026-12-10 23:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 37 attempt(s), 37 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e8
+- at: 2026-12-10 23:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e17
+- at: 2026-12-10 23:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: retry-storm-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-retry-storm-watch-rec-e5
 action:
   status: done
