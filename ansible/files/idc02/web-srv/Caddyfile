@@ -14,22 +14,6 @@ http://:80 {
 		}
 		format json
 	}
-
-	handle /apps/yt-cache {
-		redir * /apps/yt-cache/ 308
-	}
-	handle_path /apps/yt-cache/* {
-		root * /srv/media/yt-cache
-		file_server browse
-	}
-
-	handle /apps/yt-corpus {
-		redir * /apps/yt-corpus/ 308
-	}
-	handle_path /apps/yt-corpus/* {
-		root * /srv/media/yt-corpus
-		file_server browse
-	}
 	@root80 path /
 	handle @root80 {
 		reverse_proxy idc02.taila0626a.ts.net:8092 {
@@ -45,6 +29,10 @@ http://127.0.0.1:8080 {
 	bind 127.0.0.1
 	root * /srv/public
 
+	handle /health {
+		respond "ok" 200
+	}
+
 	# Ensure PWA shell and catalog metadata are always revalidated
 	@pwa_shell path_regexp (\.(html|json|yml)|/)$
 	header @pwa_shell Cache-Control "no-cache"
@@ -54,6 +42,24 @@ http://127.0.0.1:8080 {
 		root * /srv/public
 		file_server
 		header Cache-Control "no-cache, no-store, must-revalidate"
+	}
+
+
+	handle /apps/yt-cache {
+		redir * /apps/yt-cache/ 308
+	}
+	handle_path /apps/yt-cache/* {
+		root * /srv/media/yt-cache
+		file_server browse
+	}
+
+
+	handle /apps/yt-corpus {
+		redir * /apps/yt-corpus/ 308
+	}
+	handle_path /apps/yt-corpus/* {
+		root * /srv/media/yt-corpus
+		file_server browse
 	}
 
 	handle /apps/board-api {
@@ -123,6 +129,18 @@ http://127.0.0.1:8080 {
 		file_server
 	}
 
+	handle /apps/embed-nest {
+		redir * /apps/embed-nest/ 308
+	}
+	handle_path /apps/embed-nest/* {
+		@anon_write_embed-nest {
+			not method GET HEAD
+			not header Tailscale-User-Login *
+		}
+		respond @anon_write_embed-nest "forbidden: embed-nest writes need a tailnet identity" 403
+		reverse_proxy http://idc03.taila0626a.ts.net:11440
+	}
+
 	handle /apps/gev-cmd {
 		redir * /apps/gev-cmd/ 308
 	}
@@ -145,6 +163,7 @@ http://127.0.0.1:8080 {
 		file_server
 	}
 
+
 	handle /apps/gev-live {
 		redir /apps/gev-live/ 308
 	}
@@ -164,6 +183,7 @@ http://127.0.0.1:8080 {
 		reverse_proxy 100.123.163.11:8790
 	}
 
+
 	handle /apps/gesture-live {
 		redir /apps/gesture-live/ 308
 	}
@@ -178,6 +198,7 @@ http://127.0.0.1:8080 {
 			reverse_proxy 100.123.163.11:8794
 		}
 	}
+
 
 	handle /apps/gesture {
 		redir * /apps/gesture/ 308
@@ -299,11 +320,6 @@ http://127.0.0.1:8080 {
 		file_server
 	}
 
- @retired_yolo path /apps/yolo /apps/yolo/*
- handle @retired_yolo {
-   respond "Computer-vision YOLO has been retired." 410
- }
-
 	handle /apps/dance2energy {
 		redir * /apps/dance2energy/ 308
 	}
@@ -318,6 +334,7 @@ http://127.0.0.1:8080 {
 	handle_path /apps/vms-snap/* {
 		reverse_proxy 100.106.196.22:8377
 	}
+
 
 	# MDDB write lane for /apps/eye — exposes ONLY /v1/add (bench rows
 	# bench/edge-* and the eye/latest detections doc). Writes need a
@@ -344,6 +361,7 @@ http://127.0.0.1:8080 {
 		root * /srv/public/chaba-h3
 		file_server
 	}
+
 
 	@root path /
 	handle @root {
@@ -390,11 +408,10 @@ http://127.0.0.1:8080 {
 		file_server
 	}
 
-	handle /apps/camwall/data {
-		redir * /apps/camwall/data/ 308
+	handle /apps/camwall {
+		redir * /apps/camwall/ 308
 	}
-	handle /apps/camwall/data/* {
-		uri strip_prefix /apps/camwall
+	handle_path /apps/camwall/* {
 		reverse_proxy http://100.102.134.91:8380 http://100.123.163.11:8380 {
 			lb_policy least_conn
 			lb_retries 2
@@ -430,6 +447,7 @@ http://127.0.0.1:8080 {
 		reverse_proxy 100.102.134.91:3010
 	}
 
+
 	handle /api {
 		redir * /api/ 308
 	}
@@ -450,6 +468,7 @@ http://127.0.0.1:8080 {
 	handle_path /frigate/* {
 		reverse_proxy frigate:5000
 	}
+
 
 	handle /apps/trade/api/* {
 		uri strip_prefix /apps/trade
@@ -498,6 +517,7 @@ http://127.0.0.1:8080 {
 	}
 	handle_path /apps/board/* {
 		root * /srv/public/apps/board
+		header Cache-Control "no-store"
 		file_server
 	}
 
@@ -506,6 +526,7 @@ http://127.0.0.1:8080 {
 	}
 	handle_path /apps/board2/* {
 		root * /srv/public/apps/board2
+		header Cache-Control "no-store"
 		file_server
 	}
 
@@ -529,6 +550,13 @@ http://127.0.0.1:8080 {
 		root * /srv/public/apps/sw.js
 		file_server
 	}
+
+
+	@retired_yolo path /apps/yolo /apps/yolo/*
+	handle @retired_yolo {
+		respond "Computer-vision YOLO has been retired." 410
+	}
+
 
 	# Pretty URLs: /cameras -> /cameras.json
 	rewrite /cameras /cameras.json

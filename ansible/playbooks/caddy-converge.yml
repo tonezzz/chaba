@@ -64,9 +64,10 @@
         runtime: host
         container: ''
     # Secondary Caddyfiles on the same host (OPS-1929 follow-up):
-    # idc02's web container mounts ~/web-srv/caddy/Caddyfile — a
-    # generated-routes variant that was hand-synced and had drifted
-    # (8 stray .bak/~ files). Same copy->validate->reload contract.
+    # idc02's web container mounts ~/web-srv/caddy/Caddyfile — emitted
+    # from ssot.routes.yml by `render-routes.py --caddy` (surface
+    # idc02-web-srv; was hand-synced and had drifted, 8 stray .bak/~
+    # files, until 2026-12-10). Same copy->validate->reload contract.
     caddy_extra_targets:
       idc02:
         - src: '{{ playbook_dir }}/../files/idc02/web-srv/Caddyfile'

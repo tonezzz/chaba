@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-06 17:03 +07",
+  "generated": "2026-12-10 10:20 +07",
   "schema": 1,
   "edges": {
     "tony-dell-web": {
@@ -17,6 +17,15 @@
         "tailnet",
         "funnel"
       ]
+    },
+    "idc02-web-srv": {
+      "kind": "caddy-container",
+      "listen": "http://:80 in-container; host 127.0.0.1:8099 (caddy-edge :8088 catch-all + tailscale serve)",
+      "serves": [
+        "tailnet",
+        "public"
+      ],
+      "note": "primary /apps origin since OPS-0731 (2026-10-20); emitted by render-routes.py --caddy surface idc02-web-srv"
     },
     "vps-public": {
       "kind": "caddy-edge",
@@ -37,6 +46,7 @@
       "kind": "tailscale-serve",
       "mounts": {
         "/": "http://127.0.0.1:80",
+        ":8443": "http://127.0.0.1:3000",
         ":8446": "http://127.0.0.1:9091"
       }
     },
@@ -288,6 +298,12 @@
       "kind": "static",
       "path": "/apps/webgpu-bench",
       "owner": "chaba"
+    },
+    "embed-nest": {
+      "kind": "proxy",
+      "path": "/apps/embed-nest",
+      "owner": "nest",
+      "http": "http://idc03.taila0626a.ts.net:11440/apps/embed-nest"
     },
     "gev-cmd": {
       "kind": "proxy",
