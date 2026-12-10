@@ -1,6 +1,6 @@
 id: nesttools-security-rotate-scrub-ha-mcp-p-223447
 title: 'NestTools security: rotate + scrub ha_mcp private_* URL secrets committed in SSOT'
-column: doing
+column: backlog
 updated: 2026-12-10 10:10
 brief: 'Found during nesttools-ha-write-proxy-door design (2026-12-09): the ha_mcp_tools access tokens are live
   credentials committed in docs/ssot/infrastructure/ssot.services.yml (tony-ha private_CtYu…, mn-ha-dev private_B3WM…,
@@ -44,9 +44,16 @@ comms:
   from: chaba
   text: started devin-task-nesttools-security-rotate-scrub-ha-mcp-p-223447-17968 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-10 10:10
+  from: idc02
+  text: 'finished (failed): exit=2 devin-task-nesttools-security-rotate-scrub-ha-mcp-p-223447-17968.service: Main
+    process exited, code=exited, statu — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-10 10:10
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-10 10:40'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -86,8 +93,13 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  runner: idc02
   repo: chaba
   attempts: 1
+  result: 'exit=2 devin-task-nesttools-security-rotate-scrub-ha-mcp-p-223447-17968.service: Main process exited,
+    code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-security-rotate-scrub-ha-mcp-p-223447-17968.service:
+    Failed with result ''exit-code''.'
+  last_failure: 'exit=2 devin-task-nesttools-security-rotate-scrub-ha-mcp-p-223447-17968.service: Main process exited,
+    code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-security-rotate-scrub-ha-mcp-p-223447-17968.service:
+    Failed with result ''exit-code''.'
 claim:
   since: 2026-12-10 10:09
