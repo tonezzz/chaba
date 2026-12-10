@@ -1,0 +1,171 @@
+id: inference-box-purchase-decision-20261210
+title: "inference box purchase decision — tier analysis + verified prices + post-purchase ansible checklist"
+card: inference-box-spec
+ref: OPS-2116
+host: mn01 (dispatch worktree); live probes via tailnet from mn01
+date: 2026-12-10
+status: awaiting-decision   # board request raised on inference-box-spec — tier + budget is Tony's call (spend gate)
+
+context: >
+  Card spec (written 2026-12-08) already carries the three-tier hardware
+  analysis. This pass re-verified the two things that decay: LIVE fleet
+  state (is the kk-mac dependency still the real problem?) and TH street
+  prices (do the baht figures still hold?). Purchase itself is a spend
+  gate — nothing bought, nothing deployed.
+
+live_state_verified_2026_12_10: |
+  Probed from mn01 over tailnet ~10:15 +07:
+  - kk-mac 100.108.217.17:11434 /api/tags -> TIMEOUT (unreachable).
+  - kkmac admission shim http://100.102.134.91:11447/api/tags -> 503
+    (deny path live; kk-mac leg-1 of agent-local/summary/classify/
+    bench/tool-call/eval-judge chains is DOWN right now — chains fall
+    through to cf-*/or-free-*/paid legs).
+  - tony-omen :11434 -> 200 (qwen3:14b pulled but undeclared —
+    extras_policy:report so it only shows in audit, fine);
+    api/ps shows bge-m3 + llama3.2:1b resident.
+  - tony-dell :11446 -> 200 (qwen2.5:7b-instruct loaded, 914MB VRAM;
+    NOTE: live /api/tags also lists bge-m3:latest which is NOT in the
+    dell catalog block under extras_policy:strict — possible catalog
+    drift worth a look on next ollama-models.yml run).
+  - idc03 :11434 -> 200, idc02 :11434 -> 200 (embed lanes fine).
+  - litellm gateway 100.102.134.91:4000/health/liveliness -> 200.
+  Takeaway: the card's premise is live-verified TODAY — the primary
+  chat/agent/summary/classify lane has zero owned always-on capacity;
+  every kk-mac sleep/outage silently re-routes $0-class work onto
+  paid-or-free fallbacks.
+
+price_reverification_2026_12_10: |
+  - RTX 3090 24GB used (Shopee/IT shops, Priceza+BigGo sweep):
+    Zotac ฿20,500 / Manli Gallardo ฿23,390 / Dell ฿25,500 /
+    Zotac Trinity ฿21,000 / MSI Suprim X ฿22,900 / Gigabyte Turbo
+    ฿24,900 / ROG Strix ฿26,900-28,900. Spec range ฿20.5-28.9k HOLDS.
+    Shop warranty 7d typical; several list "psu ขั้นต่ำ 850W" caveats.
+  - Mac mini M4 24GB/512: GCS ฿34,900; Quiz ฿31,960 NON-VAT (~฿34.2k
+    with VAT — effectively tied with GCS). Spec range ฿32-43k holds;
+    M4 Pro 24GB is ฿45.7k+ if more GPU wanted (still no ansible).
+  - AOOSTAR WTR Pro N100: barebones ~$316 (≈฿11k), 16GB/512GB ~$370
+    (≈฿13k), 32GB/1TB ~$433 (≈฿15k) via SZBOX/Geekbuying/AliExpress.
+    Spec's ~฿12-13k holds for the 16/512 config; 32GB pushes ~฿15k.
+    N100 = 4C/4T 6W Alder Lake-N, 1x DDR4 SODIMM to 32GB, 1x M.2 NVMe.
+  - STRIX HALO / Tesla P40 / 16GB cards: skip list unchanged (agree —
+    P40 Pascal driver pain is real; 16GB caps ~14B which fails the
+    stated 32B-experiment headroom goal).
+
+tiers:
+  tier1_rtx3090_tower:
+    cost: "~฿35-45k all-in (GPU ฿20.5-28.9k + used tower w/ PCIe x16 +
+      650-850W PSU ~฿8-15k + spare PSU ฿2-3k)"
+    perf: "8B Q4 ~80t/s, 14B ~45-55t/s, 32B Q4 ~20-25t/s; 24GB VRAM fits
+      qwen3:32b Q4_K_M (~20GB) tight-but-usable at bounded ctx; 70B does
+      NOT fit (~40GB)"
+    manageability: "FULL — joins ollama_hosts + ollama_managed ansible
+      groups, Ubuntu+Ollama, OLLAMA_* env converged by ollama-tune.yml,
+      model catalog by ollama-models.yml, picked up by hw-census
+      automatically once on tailnet+inventory"
+    power: "~350W GPU load / ~100W idle -> est. 150-250W avg always-on
+      = ~110-180 kWh/mo = ~฿450-900/mo at ฿4-5/kWh. Undervolt (~0.9V)
+      commonly drops inference draw to ~250W. THIS IS THE BIGGEST
+      OPEX DIFFERENCE vs the other tiers (~10x)."
+    risks: "used-mining-card risk (mitigate: 7d shop warranty, stress
+      test day-1 — memtest_vulkan/ollama soak + nvidia-smi), noise
+      (tower fans — needs a rack/closet spot, NOT a desk), physical
+      install labor"
+    verdict: "RECOMMENDED — only tier that is simultaneously
+      ansible-managed, always-on, GPU-fast enough for interactive
+      chat/agent legs, AND has headroom for the 14B/32B experiments
+      the card asks for."
+  tier2_macmini_m4:
+    cost: "~฿32-36k (Quiz ฿31,960+VAT / GCS ฿34,900)"
+    perf: "8B ~40-60t/s (120GB/s unified), 14B good, 32B Q4 tight in
+      24GB unified (~15-20t/s); silent, ~5-10W idle"
+    manageability: "POOR for this fleet — joins as ollama_remote like
+      kk-mac: no ssh ansible, second macOS host to patch/backup/sleep-
+      manage. You would own TWO member-grade macOS inference nodes
+      instead of eliminating the dependency class."
+    verdict: "Only wins on silence/power/warranty. Strictly worse than
+      tier1 on the axis the card cares about (managed always-on infra).
+      Skip unless the box must live somewhere noise/power-constrained."
+  tier3_n100_batch:
+    cost: "~฿12-15k"
+    perf: "8B Q4 ~5-8t/s CPU-only — NOT viable for chat/agent legs;
+      ideal always-on batch lane (session-mining, enrichment,
+      classify bulk) and a real fix for the degraded chat-local lane"
+    manageability: "full ansible (Ubuntu server)"
+    verdict: "Does NOT satisfy the card's stated purpose (taking 8B
+      chat/agent/summary/classify legs off kk-mac) — it fixes a
+      DIFFERENT gap (batch lane). Correct as a SECOND purchase after
+      tier1, wrong as the answer to this card alone."
+
+recommendation: >
+  TIER 1 (used RTX 3090 tower, budget ฿40k ceiling). Rationale: it is
+  the only option that removes the kk-mac member-device dependency for
+  ALL the legs the card names, keeps the node inside ansible
+  management (every other tier either can't serve the legs or can't be
+  managed), and the 24GB VRAM is the cheapest path to 32B experiments.
+  Buy list: used RTX 3090 24GB from a shop with >=7d warranty
+  (฿20.5-25k sweet spot — Zotac/Manli/Dell cards at ฿20.5-23.4k),
+  used tower with free PCIe x16 + 650-850W 80+ PSU, spare PSU.
+  Test-before-pay checklist: bench with memtest_vulkan or
+  `ollama run` soak, nvidia-smi temp/power under load, check for
+  mining artifacts; reject cards >70C hotspot or with coil whine +
+  artifacting.
+  If budget is capped at ~฿15k, answer tier3 instead and re-scope the
+  card to 'batch lane only' — do NOT buy tier2 as a kk-mac replacement
+  (you'd trade one unmanaged macOS node for another).
+  TIER1+TIER3 combo (~฿50k) is the end-state if batch volume justifies
+  it — sequence tier1 first.
+
+post_purchase_checklist: |
+  Ordered; each step verified before the next. Naming placeholder
+  `inference-01` (fleet has no role-name convention for this — Tony's
+  call, tony-* prefix matches workstation naming).
+  1. Physical: tower in rack/closet, PSU, Ubuntu Server install
+     (headless, openssh), Tailscale join -> tailnet IP.
+  2. ansible/inventory/hosts.yml: add host under `all` children +
+     `ollama_hosts` (ollama-tune.yml env converge) + `ollama_managed`
+     (ollama-models.yml catalog converge); host_vars with
+     ansible_host/ansible_user.
+  3. ssot.ollama-models.yml: new host block (endpoint, tailnet_ip,
+     extras_policy: strict, gpu note "RTX 3090 24GB") + models:
+     qwen3:8b (primary, used_by agent-local/summary/classify/bench/
+     tool-call/eval-judge), qwen2.5:7b-instruct (chat-local candidate),
+     qwen3:14b + qwen3:32b (experiment), llama3.2:3b (spare);
+     litellm_endpoints += its api_base.
+  4. playbooks/ollama-tune.yml converge -> OLLAMA_NUM_PARALLEL=4ish,
+     KEEP_ALIVE=30m-24h, MAX_LOADED_MODELS sized to 24GB (2x32B won't
+     co-reside; 8B+14B fine).
+  5. stacks/idc02/litellm/config.yaml (canonical; idc03 copy is
+     rollback-only): new ollama_chat/* deployment @ new host api_base;
+     repoint qwen3:8b legs in job_classes chains — agent-local,
+     summary, classify, bench, tool-call, eval-judge lead with the
+     new node; KEEP kk-mac leg later in each chain as overflow (do
+     not remove — member device still serves when awake); consider
+     chat-local primary move off tony-dell (3090 ~4x the contended
+     CPU tok/s).
+  6. Pull models via ollama-models.yml --limit <host>
+     -e ollama_models_apply=true; verify scripts/ops/
+     ollama-catalog-check.py clean + converge-check DRIFT-AUDIT.
+  7. Live probe each repointed model_name; watch LiteLLM_SpendLogs
+     for the new deployment winning leg-1.
+  8. Rollback = config edit + litellm restart on idc02 (chains are
+     ordered; kk-mac/tonydell legs remain in place until the new node
+     proves stable for a week).
+  9. hw-census picks the host up automatically once in `all` +
+     tailnet (playbook targets all:!macos:!disabled).
+
+decision_requested: |
+  Board request raised on inference-box-spec: pick tier + budget.
+  Options: tier1-3090 (~฿40k, recommended), tier2-macmini (~฿34k),
+  tier3-n100 (~฿13k, rescope to batch lane), tier1+tier3 later.
+  Spend is Tony's gate — dispatch stops here until answered.
+
+followups_after_decision:
+  - "On tier1 answer: dispatch a prep card — hostname decision, rack
+    location, purchase checklist execution (Tony buys; agent can't)."
+  - "On any answer: file the 'post-purchase ansible checklist' above
+    as the implementation card spec so the build dispatch has it
+    verbatim."
+  - "Separate small fix surfaced during verification: tony-dell live
+    /api/tags shows undeclared bge-m3:latest under
+    extras_policy:strict — reconcile catalog or remove model on next
+    ollama-models.yml run."
