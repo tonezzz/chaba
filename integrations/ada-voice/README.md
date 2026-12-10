@@ -1943,12 +1943,20 @@ Full ada-voice suite green at merge: 2076 passed / 5 skipped;
 
 ## Drop 25 — board-api `/wp` door + `backend/wp_door.py` client (SEC-1901)
 
-**Status (2026-12-07): writers rewired — card
-`cms-wp-client-door-bypass` landed the tools.d half on ada-voice
-dispatch branch `dispatch/25691207-161845-wp-door` (commit 7b0d221,
-unmerged). Remaining: `wp_read`/`wp_update`/`cms_publish_page`/
-`cms_edit` + env-strip stay with `nesttools-ada-voice-wp-door-rewire`
-(SEC-2048).**
+**Status (2026-12-10): FULL rewire landed on ada-voice branch
+`dispatch/20261210-102518-wp-door-rewire` (unmerged — merge +
+deploy-ada.sh promotion is the follow-through; the earlier
+`dispatch/25691207-161845-wp-door` branch was lost unmerged and this
+dispatch redid it). `backend/wp_client.py` is DELETED; every WP path
+imports `wp_door`: wp_post/wp_chat_page/cpt_post/place_report seats,
+ada_render_video's render_job log, and the wp_read/wp_update drops
+(themselves landed door-ified + manifest/tool_guide/surface-debt
+rows). cms_publish_page/cms_edit needed nothing — verified they write
+MDDB ada-cms-pages only (the audit's wp_client claim was stale; the
+registry rows are corrected). Remaining after merge+deploy: strip
+WP_SITE_URL/WP_APP_USER/WP_APP_PASSWORD from ada backend env
+(`~/.config/secrets/wp-boards.env` on service hosts — governed deploy
+step).**
 
 ### Why
 

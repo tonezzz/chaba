@@ -100,7 +100,7 @@ vocab:
     board-api: https://idc03.taila0626a.ts.net:10000 (also /apps/board-api via tony-dell Caddy) — unified mutation door
     mddb: idc03 :11023 memory / :11027 cms / :9000 mcp — per collection
     ha: Home Assistant via ha_client / ha-mcp (tony-ha, michael-ha)
-    wp-boards: boards WordPress site — writes via wp_client or board-api doors
+    wp-boards: boards WordPress site — writes via board-api /wp door (wp_client deleted from ada-voice 2026-12-10)
     vcast: screen/display services on tony-dell
 inventory:
   sources:
@@ -383,7 +383,9 @@ tools:
   timeout_s: 220
   manifest_extras:
     daily_cap_usd: 5.0
-  backend: veo-api + wp-boards upload
+  backend: veo-api + board-api /wp render_job (was wp-boards upload;
+    door-ified on ada-voice dispatch/20261210-102518-wp-door-rewire,
+    pending merge+deploy)
   transport: native-decl
   agents:
   - ada-voice
@@ -494,7 +496,9 @@ tools:
   mutates: true
   secondary: true
   timeout_s: 60
-  backend: nominatim + wp-boards public post
+  backend: nominatim + board-api /wp place upsert (was wp-boards
+    public post; door-ified on ada-voice
+    dispatch/20261210-102518-wp-door-rewire, pending merge+deploy)
   transport: native-decl
   agents:
   - ada-voice
@@ -537,7 +541,9 @@ tools:
   mutates: true
   secondary: true
   timeout_s: 60
-  backend: wp-boards via wp_client
+  backend: board-api /wp via wp_door (was wp-boards via wp_client;
+    door-ified on ada-voice dispatch/20261210-102518-wp-door-rewire,
+    pending merge+deploy)
   transport: native-decl
   agents:
   - ada-voice
@@ -557,7 +563,9 @@ tools:
   mutates: true
   secondary: true
   timeout_s: 60
-  backend: wp-boards via wp_client
+  backend: board-api /wp via wp_door (was wp-boards via wp_client;
+    door-ified on ada-voice dispatch/20261210-102518-wp-door-rewire,
+    pending merge+deploy)
   transport: native-decl
   agents:
   - ada-voice
@@ -575,7 +583,9 @@ tools:
   mutates: true
   secondary: true
   timeout_s: 60
-  backend: wp-boards CPTs via wp_client
+  backend: board-api /wp via wp_door (was wp-boards CPTs via
+    wp_client; door-ified on ada-voice
+    dispatch/20261210-102518-wp-door-rewire, pending merge+deploy)
   transport: native-decl
   agents:
   - ada-voice
@@ -595,8 +605,9 @@ tools:
   secondary: true
   timeout_s: 30
   status: staged
-  backend: wp-boards REST (staged wp-boards.env path; door-ified to
-    board-api /wp get|list|tags under SEC-2048 when the drop lands)
+  backend: board-api /wp get|list|tags via wp_door (staged drop
+    door-ified 2026-12-10 under SEC-2048; lands with ada-voice
+    dispatch/20261210-102518-wp-door-rewire)
   transport: native-decl
   agents:
   - ada-voice
@@ -623,8 +634,9 @@ tools:
   secondary: true
   timeout_s: 30
   status: staged
-  backend: wp-boards REST (staged wp-boards.env path; door-ified to
-    board-api /wp update under SEC-2048 when the drop lands)
+  backend: board-api /wp update via wp_door (staged drop
+    door-ified 2026-12-10 under SEC-2048; lands with ada-voice
+    dispatch/20261210-102518-wp-door-rewire)
   transport: native-decl
   agents:
   - ada-voice
@@ -1583,7 +1595,10 @@ tools:
   req: slug,title,content,summary,domain,fresh_for,confidence
   policy: confirmed
   secondary: false
-  backend: wp-boards
+  backend: mddb ada-cms-pages (+ chaba cms-publish-site static lane —
+    NOT wp-boards; audit row corrected 2026-12-10
+    nesttools-ada-voice-wp-door-rewire — cms.py writes MDDB only, no
+    wp_client import exists in tool_runner/)
   transport: native-decl
   agents:
   - ada-voice
@@ -1599,7 +1614,8 @@ tools:
   req: action
   policy: confirmed
   secondary: false
-  backend: wp-boards
+  backend: mddb ada-cms-pages (+ chaba cms-publish-site static lane —
+    NOT wp-boards; same audit correction as cms.publish_page)
   transport: native-decl
   agents:
   - ada-voice
