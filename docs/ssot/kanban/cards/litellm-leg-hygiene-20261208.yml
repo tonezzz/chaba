@@ -1,7 +1,7 @@
 id: litellm-leg-hygiene-20261208
 title: 'litellm leg hygiene: ollama-llama3.2 timeout, key allowlist docs, OR bench key state'
 column: done
-updated: 2026-12-10 09:59
+updated: 2026-12-10 15:02
 brief: 'Follow-ups from litellm-gateway-flap-20261207 probe (job SSOT docs/ssot/jobs/infrastructure/2026-12-08-litellm-leg-probe-flap.yml):
   (1) ollama-llama3.2 standalone deployment has no timeout: — observed 315s tail calls; add timeout:120 parity with
   job-class legs. (2) bench/chaba virtual-key allowlists 403 cf-qwen38-27b, or-free-gemma31b, or-free-nemotron-nano,
@@ -155,6 +155,12 @@ comms:
 - at: 2026-12-10 09:59
   from: tony
   text: 'answered verified-live-litellm-db-probes-1-done-i-0f28ac: proceed'
+- at: 2026-12-10 15:02
+  from: devin
+  text: 'Owner clarification (2026-12-10, via Devin triage): ''proceed'' = both recommended — (1) extend bench/cline
+    allowlists to cover live $0 cf-* legs / intended $0 chain legs (incl renamed cf-qwen38-27b/cf-llama4-scout/cf-gemma4-26b;
+    drop dead cf names); (2) re-mint OPENROUTER_BENCH_API_KEY now via provisioning API (exhausted $30 lifetime cap,
+    limit_reset=null). Apply via governed LiteLLM key/SSOT path.'
 action:
   type: dispatch
   status: done
