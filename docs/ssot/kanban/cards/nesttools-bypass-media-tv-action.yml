@@ -1,7 +1,7 @@
 id: nesttools-bypass-media-tv-action
 title: 'Policy bypass: media.tv_action ungated on ada-dev, ada-voice'
-column: doing
-updated: 2026-12-10 11:55
+column: backlog
+updated: 2026-12-10 11:56
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error gate_hit=False out={"ok": false, "error": "tv_action parity_probe_nonexistent: unknown command: parity_prob;
   ada-dev: status=error gate_hit=False out={"ok": false, "error": "HOME_ASSISTANT_TOKEN is not set", "error_type":
@@ -182,13 +182,20 @@ comms:
 - at: 2026-12-10 11:55
   from: chaba
   text: started devin-task-nesttools-bypass-media-tv-action-1796878527 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-10 11:56
+  from: idc02
+  text: 'finished (failed): exit=2 ead-only profile. | devin-task-nesttools-bypass-media-tv-action-1796878527.service:
+    Main process exited, code=exi — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-10 11:56
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-10 12:56'
 spec: Verify that the `media.tv_action` policy is ungated on `ada-dev` and `ada-voice` environments. Use the `chaba`
   repo on `idc02` or `idc03`. Ensure the change is documented in the `chaba` board and that the `ada-voice` and
   `ada-dev` services are updated accordingly. A testable done-condition is that the policy change is reflected in
   the `ada-voice` and `ada-dev` environments and the change is logged in the `chaba` board.
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -230,14 +237,14 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  last_failure: 'exit=2 ead-only profile. | devin-task-nesttools-bypass-media-tv-action-1796871859.service: Main
-    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-tv-action-1796871859.service:
+  last_failure: 'exit=2 ead-only profile. | devin-task-nesttools-bypass-media-tv-action-1796878527.service: Main
+    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-tv-action-1796878527.service:
     Failed with result ''exit-code''.'
   sweep:
     stale_running: 2026-12-09 07:04
     zero_commit: 2026-12-09 07:04
-  result: 'exit=2 ead-only profile. | devin-task-nesttools-bypass-media-tv-action-1796871859.service: Main process
-    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-tv-action-1796871859.service:
+  result: 'exit=2 ead-only profile. | devin-task-nesttools-bypass-media-tv-action-1796878527.service: Main process
+    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-tv-action-1796878527.service:
     Failed with result ''exit-code''.'
   runner: idc02
 claim:
