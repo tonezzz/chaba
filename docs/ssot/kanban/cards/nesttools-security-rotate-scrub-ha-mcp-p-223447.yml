@@ -1,7 +1,7 @@
 id: nesttools-security-rotate-scrub-ha-mcp-p-223447
 title: 'NestTools security: rotate + scrub ha_mcp private_* URL secrets committed in SSOT'
-column: doing
-updated: 2026-12-10 11:58
+column: backlog
+updated: 2026-12-10 11:59
 brief: 'Found during nesttools-ha-write-proxy-door design (2026-12-09): the ha_mcp_tools access tokens are live
   credentials committed in docs/ssot/infrastructure/ssot.services.yml (tony-ha private_CtYu…, mn-ha-dev private_B3WM…,
   michael-ha private_oBVC…) and ssot.home-assistant.mcp.yml endpoint fields. gen-tool-surfaces.py already redacts
@@ -64,9 +64,16 @@ comms:
   from: chaba
   text: started devin-task-nesttools-security-rotate-scrub-ha-mcp-p-223447-17968 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-10 11:59
+  from: idc02
+  text: 'finished (failed): exit=2 devin-task-nesttools-security-rotate-scrub-ha-mcp-p-223447-17968.service: Main
+    process exited, code=exited, statu — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-10 11:59
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-10 12:59'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
