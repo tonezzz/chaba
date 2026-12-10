@@ -4,7 +4,7 @@ brief: 'Extend the rebuilt gold lab (gold-thb-usd-lab daily job, live 2026-12-06
   sentiment is already collecting (data/news_sentiment.csv, lexicon scorer); still needed: CFTC COT managed-money
   positioning (weekly, free), DXY/TIPS yields, and the sentiment-vs-THB signal integration test once ~30d of sentiment
   history exists. Also flip NEWS_SENTIMENT_SCORER=llm when the gemini proxy (:4000) recovers — it timed out 2026-12-05.'
-column: backlog
+column: doing
 lab:
   hypothesis: news sentiment and/or COT positioning add directional accuracy beyond the THB->XAU causality signal
   metric: sentiment-gated or sentiment-augmented variant beats 58.2% OOS baseline on score_window
@@ -13,7 +13,7 @@ note: 'Parent: lab-gold-thb-causality (done). Infra landed 2026-12-05: collect.p
   .venv on tony-dell, ssot.jobs gold-thb-usd-lab daily 06:30. Fresh baseline: Granger THB->XAU F=33 p~0; walk-forward
   Sharpe 1.64 vs BH 0.57; score_window last-30 56.7% (metric not met). COT source: cftc.gov deafut.txt contract
   088691 GOLD.'
-updated: 2026-12-10 10:34
+updated: 2026-12-10 10:37
 comms:
 - at: 2026-12-06 16:36
   from: devin
@@ -86,6 +86,9 @@ comms:
 - at: 2026-12-10 10:34
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 0.89 > 0.75)'
+- at: 2026-12-10 10:37
+  from: tony-dell
+  text: claimed
 spec: 'Goal: integrate sentiment features from news_sentiment.py into the gold-thb-usd lab model once ~30 days of
   data accumulate (~Jan 4, 2027), evaluate against baseline OOS and score_window metrics, and consolidate legacy
   education pages. Host/Repo: tony-dell / chaba. Constraints: rely on existing SSOT job infrastructure on tony-dell
@@ -94,11 +97,11 @@ spec: 'Goal: integrate sentiment features from news_sentiment.py into the gold-t
   threshold.'
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: kw
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-10 10:32
     dirty: 6
@@ -108,5 +111,6 @@ action:
   last_failure: 'exit=1  exited, code=exited, status=1/FAILURE | devin-task-20261210-102431-goal-integrate-sentiment-featu.service:
     Failed with result ''exit-code''. | devin-task-20261210-102431-goal-integrate-sentiment-featu.service: Consumed
     1min 20.957s CPU time.'
+  runner: tony-dell
 claim:
-  since: 2026-12-10 10:24
+  since: 2026-12-10 10:37
