@@ -1,0 +1,36 @@
+id: usd-held-conversion-advisor-7f3a2c
+title: USD-conversion advisor for held sell proceeds (rate vs med20, deadline, alerts)
+column: backlog
+updated: 2026-12-10 17:11
+brief: 'Gold sells credit USD to the YLG wallet and Tony holds it. OPS-2049 rule: convert USD->THB within 21d of
+  a sale (post-spike drift -1.51%/90d); convert immediately when USD/THB > 20d median at sale. Nothing tracks the
+  held USD today.'
+priority: medium
+tags:
+- gold-lab
+- usd
+- fx
+spec: 'CONTEXT: Tony 2026-12-10 holds $18,050 from two executed sells (5 BG @ $1,800 on 12-09, 5 BG @ $1,810 on
+  12-10). The gold stack tracks BG position but not the USD leg, so the 21d conversion deadline and the convert-now
+  window are invisible.
+
+
+  BUILD:
+
+  1. gold_position.json gains usd_lots: [{usd, at}] - one entry per sale, edited when USD is converted.
+
+  2. gold_tg_report.py card line: USD total held, USD/THB vs med20 (+hysteresis), CONVERT/HOLD call, days left to
+  the 21d deadline (earliest lot).
+
+  3. watch.py alert on the USD/THB hysteresis state flipping above the median (convert window opens) and on a lot
+  entering the last 3 days of its deadline.
+
+  4. Practical convert trigger = USD/THB > med20 + 0.03 (33.93 at today''s 33.898 median).
+
+
+  DONE WHEN: the TG card shows the USD leg and the watcher alerts on window-open / deadline-close.'
+ref: OPS-2166
+comms:
+- at: 2026-12-10 17:11
+  from: tony
+  text: card captured via board-api
