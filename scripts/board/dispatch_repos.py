@@ -32,6 +32,7 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -2019,7 +2020,9 @@ def _resolve_side(wt: Path, path: str, side: str) -> bool:
 #      worktree's git-common parent; dispatch worktrees carry no .venv
 #      of their own, this is where ada-voice's lives
 #   4. <repos.conf path>/{.venv,venv}/bin/python[3]
-#   5. "" — command keeps system python3
+#   5. uv run --with pytest (when ambient python3 lacks pytest but a uv
+#      binary exists — mn01-class runners; see _uv_pytest_prefix)
+#   6. "" — command keeps system python3
 #
 # The probe is `import pytest`, not mere existence: chaba's venv/ has
 # no pytest and must NOT win over a pytest-capable system python, else
@@ -2071,7 +2074,10 @@ REPO_TESTS = {
               "tests/ops/test_backlog_spec_enrich.py "
               "tests/test_ssot_validate_refs.py "
               "-x -q",
-              "timeout": 240},
+              "timeout": 240,
+              # uv fallback deps — the smoke set's only third-party
+              # imports are pytest + yaml
+              "uv_with": ["pytest", "pyyaml"]},
     "ada-voice": {"command": "python3 -m pytest tests -k 'not slow' -x -q",
                "timeout": 300},
     # Unlisted repos get the default command — but only when the merged
@@ -2147,6 +2153,52 @@ _PY_LEAD_RE = re.compile(r"^\s*python[\d.]*(?=\s)")  # python, python3, python3.
 _TEST_PATH_RE = re.compile(r"(^|/)tests?/|test_[\w.-]*\.py$")
 
 
+def _uv_bin() -> str:
+    """uv binary for the gate's interpreter fallback; "" when absent."""
+    return shutil.which("uv") or ""
+
+
+def _uv_pytest_prefix(repo_name: str) -> str:
+    """`uv run ... python` argv-lead for a pytest gate on a host with no
+    pytest-capable interpreter — "" when uv itself is missing.
+
+    mn01-class runners: system python3 has no pytest and no checkout
+    venv does either, but uv is on PATH — every mn01 dispatch merge was
+    held 'pytest unavailable — no test evidence' (38 holds
+    2026-12-01→10) until merge-sweep rescued it minutes later. uv run
+    --with supplies an ephemeral env; --no-project keeps it from
+    syncing the repo's own project env; deps come from
+    REPO_TESTS[repo]["uv_with"] (default pytest+pyyaml — the smoke
+    gate's only third-party imports)."""
+    uv = _uv_bin()
+    if not uv:
+        return ""
+    ent = REPO_TESTS.get(repo_name or "") or {}
+    deps = ent.get("uv_with") or ["pytest", "pyyaml"]
+    return " ".join([shlex.quote(uv), "run", "--quiet", "--no-project"]
+                    + [f"--with={d}" for d in deps] + ["python"])
+
+
+def _needs_uv_gate(cmd: str, py: str) -> bool:
+    """True when the resolved gate still leads with bare python3, no
+    venv/pin interpreter qualified, and ambient python3 can't import
+    pytest — the uv fallback's exact niche. A pytest-capable system
+    python keeps the plain command; a missing uv leaves the
+    fail-closed unrunnable path untouched."""
+    return (not py and bool(_PY_LEAD_RE.match(cmd))
+            and not _has_pytest(Path("python3")))
+
+
+def _uv_gate_cmd(cmd: str, repo_name: str) -> str:
+    """Rewrite a python-led gate command onto the uv runner; "" when no
+    uv prefix applies (non-python command or uv absent)."""
+    prefix = _uv_pytest_prefix(repo_name)
+    lead = _PY_LEAD_RE.match(cmd)
+    if not prefix or not lead:
+        return ""
+    return f"{prefix}{cmd[lead.end():]}"
+
+
 def _prune_missing_test_paths(cmd: str, wt: Path) -> str:
     """Drop pytest path args that don't exist in the merged tree.
 
@@ -2202,6 +2254,10 @@ def run_test_gate(wt: Path, repo_name: str) -> dict:
         return {"ran": False, "ok": True,
                 "skipped": "no tests/ dir in merged tree"}
     cmd, py = _resolve_gate_cmd(cmd, wt, repo_name, cfg)
+    if _needs_uv_gate(cmd, py):
+        uvc = _uv_gate_cmd(cmd, repo_name)
+        if uvc:
+            cmd, py = uvc, "uv"
     cmd = _prune_missing_test_paths(cmd, wt)
     interp = py or ("python3" if _PY_LEAD_RE.match(cmd) else None)
     timeout = int(cfg["timeout"])
@@ -2284,6 +2340,10 @@ def _gate_failures(wt: Path, repo_name: str) -> tuple:
         # baseline compare; the branch result stands
         return None, {"command": cmd, "skipped": "non-pytest gate"}
     cmd, py = _resolve_gate_cmd(cmd, wt, repo_name, cfg)
+    if _needs_uv_gate(cmd, py):
+        uvc = _uv_gate_cmd(cmd, repo_name)
+        if uvc:
+            cmd, py = uvc, "uv"
     cmd = _prune_missing_test_paths(cmd, wt)
     cmd = _gate_failfast_strip(cmd)
     try:
@@ -2316,7 +2376,12 @@ def _baseline_failures(base_wt: Path, repo_name: str,
             not _PY_LEAD_RE.match(cfg["command"]):
         return None
     _, py = _resolve_gate_cmd(cfg["command"], base_wt, repo_name, cfg)
-    interp = py or "python3"
+    lead = shlex.quote(py) if py else "python3"
+    if not py and _PY_LEAD_RE.match(cfg["command"]) \
+            and not _has_pytest(Path("python3")):
+        up = _uv_pytest_prefix(repo_name)
+        if up:
+            lead = up
     # nodeids run ONE PER pytest call: a single missing pathspec (a
     # branch-only test file) makes pytest exit 4 and run nothing,
     # which would misclassify every pre-existing failure as new.
@@ -2325,8 +2390,8 @@ def _baseline_failures(base_wt: Path, repo_name: str,
     for nodeid in nodeids[:48]:      # beyond this the suite is red
         if time.time() > deadline:   # enough that no compare is safe
             return None
-        cmd = " ".join([shlex.quote(interp), "-m", "pytest", "-q",
-                        "-rf", "--tb=no", shlex.quote(nodeid)])
+        cmd = (f"{lead} -m pytest -q -rf --tb=no "
+               f"{shlex.quote(nodeid)}")
         try:
             r = subprocess.run(["bash", "-c", cmd], cwd=str(base_wt),
                                capture_output=True, text=True,
@@ -2693,14 +2758,54 @@ def _session_outcome_texts(s: dict) -> list:
     root = None
     rev = "HEAD"
 
-    def _diff_names(r: Path, ref_rev: str) -> set:
-        for base in (f"origin/{default}", default):
+    def _is_ancestor(r: Path, a: str, b: str) -> bool:
+        return sh(["git", "-C", str(r), "merge-base", "--is-ancestor",
+                   a, b], timeout=20).returncode == 0
+
+    def _merge_delta_names(r: Path, ref_rev: str, base: str) -> set:
+        """Outcome-doc names a landed session added — recovered from
+        the merge commit that carried ref_rev into base. Once the
+        branch tip IS the merge-base the three-dot diff is empty, so
+        a re-run close_out (or a GC'd-worktree fallback) found nothing
+        and re-banked zero lessons (test_lessons_banked_at_close_out,
+        red on master 2026-12-10)."""
+        lg = sh(["git", "-C", str(r), "log", "--merges", "-n", "50",
+                 "--format=%H %P", base], timeout=30)
+        if lg.returncode != 0:
+            return set()
+        for ln in (lg.stdout or "").splitlines():
+            parts = ln.split()
+            if len(parts) < 3:
+                continue
+            m, first, others = parts[0], parts[1], parts[2:]
+            # carried = reachable from a non-first parent but NOT from
+            # the first — an already-on-master commit (empty-session
+            # head, old base) is an ancestor of BOTH and would
+            # misattribute every merge's outcome docs to this session
+            if _is_ancestor(r, ref_rev, first):
+                continue
+            if not any(_is_ancestor(r, ref_rev, p) for p in others):
+                continue
             d = sh(["git", "-C", str(r), "diff", "--name-only",
-                    "--diff-filter=ACMR", f"{base}...{ref_rev}", "--",
+                    "--diff-filter=ACMR", f"{m}^1", m, "--",
                     "dispatch-outcome*.md"], timeout=30)
             if d.returncode == 0:
                 return set((d.stdout or "").split())
         return set()
+
+    def _diff_names(r: Path, ref_rev: str) -> set:
+        names: set = set()
+        for base in (f"origin/{default}", default):
+            d = sh(["git", "-C", str(r), "diff", "--name-only",
+                    "--diff-filter=ACMR", f"{base}...{ref_rev}", "--",
+                    "dispatch-outcome*.md"], timeout=30)
+            if d.returncode != 0:
+                continue
+            got = set((d.stdout or "").split())
+            if got:
+                return got
+            names |= _merge_delta_names(r, ref_rev, base)
+        return names
 
     via_show = False
     if wt:

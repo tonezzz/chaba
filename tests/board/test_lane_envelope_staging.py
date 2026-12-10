@@ -160,6 +160,12 @@ class QueueEnvelopeStagingTest(_ApiCase):
                  ("OPENCODE_LANES", "DISPATCH", "LABELS", "HOST")}
         saved_fn = {k: getattr(mod, k) for k in
                     ("opencode_bin", "push_capable", "shutil_which")}
+        # _staged_lane_defer probes the LIVE lane_gate.admit — stage
+        # state on the test host (S0 vs the envelope's S3) made this
+        # fail 'wrong_stage' depending on where it ran. The test's
+        # contract is "a capable host claims", so admit is stubbed.
+        lg = getattr(mod.oc_profiles_module(), "lane_gate", None)
+        admit0 = getattr(lg, "admit", None) if lg is not None else None
         try:
             mod.DISPATCH = str(SCRIPT)
             mod.push_capable = lambda repo: True
@@ -167,6 +173,9 @@ class QueueEnvelopeStagingTest(_ApiCase):
             mod.LABELS = set()
             mod.OPENCODE_LANES = True
             mod.opencode_bin = lambda: "/x/opencode"
+            if lg is not None:
+                lg.admit = lambda env, **kw: {"admit": True,
+                                              "reasons": []}
             card = _card(action={"type": "dispatch", "lane": "free_lane"})
             self.queue(card)
             mod.HOST = "idc02"
@@ -179,6 +188,8 @@ class QueueEnvelopeStagingTest(_ApiCase):
         finally:
             for k, v in {**saved, **saved_fn}.items():
                 setattr(mod, k, v)
+            if lg is not None and admit0 is not None:
+                lg.admit = admit0
 
 
 class QueueEnvelopeEscapeTest(_ApiCase):

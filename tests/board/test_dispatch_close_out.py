@@ -1032,6 +1032,74 @@ class Case(unittest.TestCase):
         cmd, py = dr._resolve_gate_cmd("make test", self.wt, "chaba", cfg)
         self.assertEqual((cmd, py), ("make test", ""))
 
+    # ----------------------------------------- uv interpreter fallback
+    # mn01-class runners (38 'pytest unavailable' held merges
+    # 2026-12-01→10, all rescued by merge-sweep): no venv pytest, ambient
+    # python3 without pytest, but uv on PATH. The gate rewrites the
+    # python-led command to `uv run --with pytest` instead of holding
+    # the merge unrunnable.
+
+    def test_uv_gate_cmd_shape(self):
+        """Unit: the rewrite keeps the pytest tail, carries the repo's
+        uv_with deps, and refuses non-python commands / missing uv."""
+        self.assertEqual(dr._uv_gate_cmd("make test", "chaba"), "")
+        with mock.patch.object(dr, "_uv_bin", return_value=""):
+            self.assertEqual(
+                dr._uv_gate_cmd("python3 -m pytest t -q", "chaba"), "")
+        with mock.patch.object(dr, "_uv_bin", return_value="/x/uv"):
+            cmd = dr._uv_gate_cmd("python3 -m pytest tests -x -q",
+                                  "chaba")
+            self.assertTrue(
+                cmd.startswith("/x/uv run --quiet --no-project"), cmd)
+            self.assertIn("--with=pytest", cmd)
+            self.assertIn("--with=pyyaml", cmd)
+            self.assertTrue(cmd.endswith("python -m pytest tests -x -q"),
+                            cmd)
+            # unlisted repo falls back to the default dep set
+            cmd2 = dr._uv_gate_cmd("python3 -m pytest t -q", "other-repo")
+            self.assertIn("--with=pytest", cmd2)
+            self.assertIn("--with=pyyaml", cmd2)
+
+    def test_needs_uv_gate(self):
+        """The niche is exactly: python-led cmd + no resolved interpreter
+        + ambient python3 lacks pytest."""
+        with mock.patch.object(dr, "_has_pytest", return_value=True):
+            self.assertFalse(
+                dr._needs_uv_gate("python3 -m pytest t", ""))
+        with mock.patch.object(dr, "_has_pytest", return_value=False):
+            self.assertTrue(
+                dr._needs_uv_gate("python3 -m pytest t", ""))
+            self.assertFalse(
+                dr._needs_uv_gate("python3 -m pytest t", "/venv/py"))
+            self.assertFalse(dr._needs_uv_gate("make test", ""))
+
+    @unittest.skipUnless(_pytest_on("python3", sys.executable),
+                         "pytest not installed")
+    def test_gate_uv_fallback_unholds_merge(self):
+        """E2e: with no pytest-capable interpreter and a uv binary, the
+        close-out merge gate runs the suite under `uv run` and lands —
+        instead of the OPS-1191 unrunnable hold."""
+        self._pin_repos_conf()
+        # fake uv: skip `run` + option tokens, exec the command after
+        # `python` (here: real pytest via the ambient interpreter)
+        uv = self.tmp / "fakebin" / "uv"
+        uv.parent.mkdir(parents=True, exist_ok=True)
+        uv.write_text("#!/bin/sh\n"
+                      "while [ \"$1\" != python ]; do shift; done\n"
+                      "shift\n"
+                      "exec python3 \"$@\"\n")
+        uv.chmod(0o755)
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        with mock.patch.object(dr, "_has_pytest", return_value=False), \
+                mock.patch.object(dr, "_uv_bin", return_value=str(uv)):
+            res = dr.close_out(self.card)
+        self.assertTrue(res["merged"], res)
+        self.assertTrue(res["tests"]["ok"], res)
+        self.assertIn("uv run", res["tests"]["command"])
+        self.assertIn("--with=pytest", res["tests"]["command"])
+        self.assertEqual(res["tests"]["python"], "uv")
+        self.assertTrue(self.remote_has("master", "feature.py"))
+
     @unittest.skipUnless(
         subprocess.run(["python3", "-c", "import pytest"],
                        capture_output=True).returncode == 0,
