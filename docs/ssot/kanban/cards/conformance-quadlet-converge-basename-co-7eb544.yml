@@ -1,7 +1,7 @@
 id: conformance-quadlet-converge-basename-co-7eb544
 title: 'conformance: quadlet converge basename collision on idc03 (chaba-postgres/chaba-redis flat vs dir copies)'
 column: doing
-updated: 2026-12-10 10:09
+updated: 2026-12-10 10:11
 priority: medium
 tags:
 - conformance
@@ -45,6 +45,13 @@ comms:
     primer injected 8 lesson(s; Ansible-regenerated quadlets can drop `EnvironmentFile=` silently — diff the gen;
     DRIFT-AUDIT field order is a contract: playbook=/host=/drift=/detail= must stay ; Podman quadlet `print`/`list`
     only resolve quadlets already i'
+- at: 2026-12-10 10:11
+  from: devin
+  text: 'progress: flat stacks/idc03/{chaba-postgres,chaba-redis}.container duplicates deleted (<svc>/ dirs kept
+    canonical; postgres comment-only diff merged into canonical). Playbook now asserts unique basenames across deployable
+    quadlets; quadlet-catalog-audit.py gained a BASENAME-COLLISION repo check wired into the deduped inbox signature.
+    Verified: ansible --syntax-check OK; localhost test play shows deploy=20 uniq=20 pass and fails on a planted
+    dup.'
 action:
   type: dispatch
   status: running
