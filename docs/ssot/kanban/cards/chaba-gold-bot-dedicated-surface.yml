@@ -82,6 +82,10 @@ comms:
     ok 09:49 via relay fallback (no creds yet). All 6 gold timers active; watchdog state intact ({}, no pending
     alerts). Only remaining step is Tony''s manual one: create @ChabaGoldBot + ChabaGold group + drop gold-tg-bot.env
     on tony-dell. Request raised on the card.'
+- at: 2026-12-10 10:02
+  from: devin
+  text: 'raised request manual-step-needed-1-botfather-newbot-ch-86b9ca: Manual step needed: (1) BotFather -> /newbot
+    -> @ChabaGoldBot, copy token. (2) Create private TG group ChabaGold, add @C'
 action:
   sweep:
     stalled_claim: 2026-12-10 06:04
@@ -95,3 +99,17 @@ action:
   attempts: 1
 claim:
   since: 2026-12-10 10:01
+requests:
+- id: manual-step-needed-1-botfather-newbot-ch-86b9ca
+  ask: 'Manual step needed: (1) BotFather -> /newbot -> @ChabaGoldBot, copy token. (2) Create private TG group ChabaGold,
+    add @ChabaGoldBot, post any message once (so we can read chat_id). (3) On tony-dell create ~/.config/secrets/chmod
+    600 ~/.config/secrets/gold-tg-bot.env containing GOLD_TG_TOKEN=<token> and GOLD_TG_CHAT_ID=<chat_id> (get chat_id
+    via getUpdates or @userinfobot). No restart needed — tg_send.py reads the file on every send. Once the file
+    lands, next 30-min tick posts the first card into ChabaGold and edit-in-place takes over; thread 287 stops receiving
+    posts automatically.'
+  status: open
+  at: 2026-12-10 10:02
+  from: devin
+  options:
+  - proceed
+  - hold
