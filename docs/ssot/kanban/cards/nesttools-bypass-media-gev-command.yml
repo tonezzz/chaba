@@ -1,7 +1,7 @@
 id: nesttools-bypass-media-gev-command
 title: 'Policy bypass: media.gev_command ungated on ada-dev, ada-voice'
 column: backlog
-updated: 2026-12-10 10:04
+updated: 2026-12-10 10:05
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error gate_hit=False out={"ok": false, "error": "no GEV clients connected \u2014 cast /apps/gev/ first",
   "usage":; ada-dev: status=error gate_hit=False out={"ok": false, "error": "no GEV clients connected \u2014 cast
@@ -167,6 +167,11 @@ comms:
 - at: 2026-12-10 10:04
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-10 10:34'
+- at: 2026-12-10 10:05
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2)'
 spec: 'Goal: Ensure the `media.gev_command` policy is gated on `ada-dev` and `ada-voice` environments. Host/Repo:
   chaba (hosts: tony-dell, idc02, idc03, tony-omen, tony-macbook, mn01, con01). Constraints: No unapproved policy
   bypasses are allowed. Done-Condition: A pull request is created in the chaba repo, and the `media.gev_command`
@@ -216,14 +221,14 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 1
-  last_failure: 'exit=2 only profile. | devin-task-nesttools-bypass-media-gev-command-1796871808.service: Main process
-    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-gev-command-1796871808.service:
-    Failed with result ''exit-code''.'
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
     stale_running: 2026-12-09 05:16
-    zero_commit: 2026-12-09 05:16
+    zero_commit: 2026-12-10 10:05
   result: 'exit=2 only profile. | devin-task-nesttools-bypass-media-gev-command-1796871808.service: Main process
     exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-gev-command-1796871808.service:
     Failed with result ''exit-code''.'
+  verified: false
 claim:
   since: 2026-12-10 10:03
