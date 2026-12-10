@@ -14,8 +14,9 @@ confirmed=true/confirm_token before run() is reached (audit-logged,
 single-use bound tokens). The tool still double-checks nothing is
 silently writable: every call is a real mutation of a public site.
 
-Env (wp-boards.env on the backend host): same as wp_post —
-    WP_SITE_URL, WP_APP_USER, WP_APP_PASSWORD
+Every call goes through backend/wp_door — board-api POST /wp; this
+host holds no wp-boards.env (card nesttools-ada-voice-wp-door-rewire,
+SEC-2048).
 """
 
 from __future__ import annotations
@@ -23,19 +24,15 @@ from __future__ import annotations
 import re
 from typing import Any
 
-import httpx
-
-from backend import wp_client as wp
+from backend import wp_door as wp
 
 DECLARATION = {
     "name": "wp_update",
     "description": (
-        "Change an existing boards-site post or page — new title, new "
-        "content, or a status move (publish/draft/private/trash — use "
-        "status=publish to push a previewed draft live). Confirmed "
-        "write: describe the exact change, get an explicit yes, then "
-        "call with confirmed=true. Find the id with wp_read; new posts "
-        "go to wp_post."
+        "Change an existing boards-site post or page — new title, "
+        "content, or status move (publish/draft/private/trash). "
+        "Confirmed write: get an explicit yes, then confirmed=true. "
+        "Find the id with wp_read; new posts go to wp_post."
     ),
     "parameters": {
         "type": "object",
@@ -87,6 +84,16 @@ def _text(rendered: str) -> str:
     return _WS_RE.sub(" ", _TAG_RE.sub(" ", rendered or "")).strip()
 
 
+def _row_fields(data: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": data.get("id"),
+        "post_type": data.get("type"),
+        "title": _text((data.get("title") or {}).get("rendered") or ""),
+        "status": data.get("status"),
+        "link": wp.https(data.get("link") or ""),
+    }
+
+
 async def run(runner: Any, **args: Any) -> dict:
     pid = args.get("id")
     post_type = str(args.get("post_type") or "posts").strip().lower()
@@ -110,66 +117,60 @@ async def run(runner: Any, **args: Any) -> dict:
         return {"ok": False,
                 "error": "nothing to change — pass title=, content=, "
                          "and/or status="}
-    env = wp.env()
-    if not wp.configured(env):
+    if not wp.configured():
         return {"ok": False,
-                "error": "wp-boards.env missing WP_SITE_URL/"
-                         "WP_APP_USER/WP_APP_PASSWORD on this host"}
+                "error": "board-api /wp door unreachable — BOARD_API "
+                         "unset and no default resolved"}
 
     try:
-        async with httpx.AsyncClient(timeout=30,
-                                     follow_redirects=True) as client:
-            # Read first — the result reports the transition
-            # ("draft -> publish") and a 404 here is the honest
-            # 'post does not exist' miss before any write is claimed.
-            r = await wp.api(client, env, "GET",
-                             f"{post_type}/{int(pid)}")
-            if r.status_code == 404:
+        # Read first — the result reports the transition
+        # ("draft -> publish") and a miss here is the honest
+        # 'post does not exist' before any write is claimed.
+        res = await wp.get(post_type, id=int(pid),
+                           fields="id,type,title,status,link")
+        if not res.get("ok"):
+            err = res.get("error") or "lookup failed"
+            if "404" in err:
                 return {"ok": False,
                         "error": f"no {post_type} entry with id {pid} "
                                  "— check wp_read list"}
-            if r.status_code != 200:
-                return {"ok": False,
-                        "error": f"lookup failed {r.status_code}: "
-                                 f"{r.text[:160]}"}
-            before = r.json()
-            prev_status = before.get("status")
-            prev_title = _text(
-                (before.get("title") or {}).get("rendered") or "")
+            return {"ok": False, "error": err}
+        before = res.get("post") or {}
+        prev_status = before.get("status")
+        prev_title = _text(
+            (before.get("title") or {}).get("rendered") or "")
 
-            payload: dict[str, Any] = {}
-            if title:
-                payload["title"] = title
-            if content.strip():
-                payload["content"] = wp.paragraphs(content)
-            if status:
-                payload["status"] = status
-            r = await wp.api(client, env, "POST",
-                             f"{post_type}/{int(pid)}", json=payload)
-            if r.status_code not in (200, 201):
-                return {"ok": False,
-                        "error": f"update failed {r.status_code}: "
-                                 f"{r.text[:160]}"}
-            after = r.json()
-            new_status = after.get("status")
-            return {
-                "ok": True,
-                "id": after.get("id"),
-                "post_type": after.get("type") or post_type,
-                "title": _text(
-                    (after.get("title") or {}).get("rendered") or ""),
-                "prev_title": prev_title if title else None,
-                "status": new_status,
-                "transition": (f"{prev_status} -> {new_status}"
-                               if status and prev_status != new_status
-                               else None),
-                "link": wp.https(after.get("link") or ""),
-                "note": ("live — the link resolves publicly"
-                         if new_status == "publish" else
-                         f"status is {new_status} — not publicly "
-                         "visible" if new_status != "trash" else
-                         "in the trash — restorable via "
-                         "status=draft/publish"),
-            }
+        fields: dict[str, Any] = {}
+        if title:
+            fields["title"] = title
+        if content.strip():
+            fields["content_html"] = wp.paragraphs(content)
+        if status:
+            fields["status"] = status
+        res = await wp.update(post_type, id=int(pid), **fields)
+        if not res.get("ok"):
+            return {"ok": False,
+                    "error": f"update failed: {res.get('error')}"}
+        after = res.get("post") or {}
+        row = _row_fields(after)
+        new_status = row["status"] or after.get("status")
+        return {
+            "ok": True,
+            "id": row["id"] or pid,
+            "post_type": row["post_type"] or post_type,
+            "title": row["title"],
+            "prev_title": prev_title if title else None,
+            "status": new_status,
+            "transition": (f"{prev_status} -> {new_status}"
+                           if status and prev_status != new_status
+                           else None),
+            "link": row["link"],
+            "note": ("live — the link resolves publicly"
+                     if new_status == "publish" else
+                     f"status is {new_status} — not publicly "
+                     "visible" if new_status != "trash" else
+                     "in the trash — restorable via "
+                     "status=draft/publish"),
+        }
     except Exception as exc:
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}

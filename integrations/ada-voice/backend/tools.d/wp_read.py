@@ -9,14 +9,15 @@ title + rendered body text for Ada to read back in chat — the draft
 preview, since a WP draft link only renders for logged-in wp-admin
 sessions (members don't have those).
 
-Read-only by construction: every call is a GET through
-backend/wp_client (same wp-boards.env app password as wp_post — reads
-see private + draft records the anonymous edge can't).
+Read-only by construction: every call is a GET-shaped op through
+backend/wp_door (board-api POST /wp get|list|tags — the door holds the
+wp-boards creds; this host has none, SEC-2048). Reads see private +
+draft records the anonymous edge can't.
 
-Env (wp-boards.env on the backend host):
-    WP_SITE_URL     — e.g. https://boards.surf-thailand.com/wp
-    WP_APP_USER     — WP username the app password belongs to
-    WP_APP_PASSWORD — application password (24 chars, revocable)
+post_type is the door allowlist: posts, pages, place, trip, render_job,
+expense, contact, reminder, asset — the dedicated-door CPTs (lesson,
+news, nest_job, report, activity) are refused; read those through their
+own surfaces.
 """
 
 from __future__ import annotations
@@ -24,18 +25,15 @@ from __future__ import annotations
 import re
 from typing import Any
 
-import httpx
-
-from backend import wp_client as wp
+from backend import wp_door as wp
 
 DECLARATION = {
     "name": "wp_read",
     "description": (
-        "Look at the boards WordPress site — action=list posts/pages "
-        "(or a CPT kind) with optional status/person/search filters, "
-        "action=get one entry by id or slug and return its title + "
-        "body text to read back (draft preview — members have no "
-        "wp-admin login, so the text is the preview). Read-only."
+        "Read-only browse of the boards WordPress site — action=list "
+        "posts/pages/CPT rows (status/person/search filters), action="
+        "get one entry's title + body text (the draft preview; members "
+        "have no wp-admin login)."
     ),
     "parameters": {
         "type": "object",
@@ -48,7 +46,7 @@ DECLARATION = {
                 "type": "string",
                 "description": "posts (default), pages, or a CPT kind "
                                "like expense/contact/reminder/asset/"
-                               "place/trip/news/lesson.",
+                               "place/trip/render_job.",
             },
             "status": {
                 "type": "string",
@@ -58,7 +56,7 @@ DECLARATION = {
             "person": {
                 "type": "string",
                 "description": "Filter posts by member tag: tony, kk, "
-                               "nhong (list only).",
+                               "nhong (list, posts only).",
             },
             "search": {
                 "type": "string",
@@ -88,28 +86,20 @@ DECLARATION = {
 }
 
 # post_type rides the REST route — keep it to the wp/v2 collection-name
-# charset so a weird arg can't escape the collection shape.
+# charset so a weird arg can't escape the collection shape. The door
+# allowlist (wp_door.POST_TYPES) is the real gate.
 _TYPE_RE = re.compile(r"^[a-z0-9_]+$")
 _TAG_RE = re.compile(r"<[^>]+>")
 _WS_RE = re.compile(r"\s+")
 PREVIEW_CHARS = 1200
 LIST_MAX = 20
+_LIST_FIELDS = "id,title,status,date,modified,link"
+_GET_FIELDS = "id,type,title,status,date,modified,link,content"
 
 
 def _text(rendered: str) -> str:
     """rendered HTML -> speakable plain text."""
     return _WS_RE.sub(" ", _TAG_RE.sub(" ", rendered or "")).strip()
-
-
-async def _tag_id(client: httpx.AsyncClient, env: dict[str, str],
-                  slug: str) -> int | None:
-    """Read-only tag lookup — wp.ensure_tag would CREATE a missing tag,
-    which a read tool must not do."""
-    r = await wp.api(client, env, "GET", "tags", params={"slug": slug})
-    tags = r.json() if r.status_code == 200 else []
-    if isinstance(tags, list) and tags:
-        return tags[0].get("id")
-    return None
 
 
 def _row(p: dict[str, Any]) -> dict[str, Any]:
@@ -123,13 +113,15 @@ def _row(p: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-async def _list(client: httpx.AsyncClient, env: dict[str, str],
-                args: dict[str, Any]) -> dict[str, Any]:
+async def _list(args: dict[str, Any]) -> dict[str, Any]:
     post_type = str(args.get("post_type") or "posts").strip().lower()
     status = str(args.get("status") or "publish").strip().lower()
     search = str(args.get("search") or "").strip()
     person = str(args.get("person") or "").strip().lower()
-    limit = min(int(args.get("limit") or 10), LIST_MAX)
+    try:
+        limit = min(max(int(args.get("limit") or 10), 1), LIST_MAX)
+    except (TypeError, ValueError):
+        limit = 10
 
     if not _TYPE_RE.match(post_type):
         return {"ok": False,
@@ -138,30 +130,22 @@ async def _list(client: httpx.AsyncClient, env: dict[str, str],
     if status not in ("publish", "draft", "private", "trash",
                       "pending", "any"):
         return {"ok": False, "error": f"bad status {status!r}"}
-    params: dict[str, Any] = {"per_page": limit, "status": status,
-                              "_fields": "id,title,status,date,modified,link"}
-    if search:
-        params["search"] = search
-    if person:
-        if person not in wp.PEOPLE:
-            return {"ok": False,
-                    "error": f"person must be one of {wp.PEOPLE}"}
-        if post_type != "posts":
-            return {"ok": False,
-                    "error": "person= filters posts by member tag — "
-                             "CPT kinds attribute via saved_by meta "
-                             "instead; drop person= and filter in chat"}
-        tid = await _tag_id(client, env, person)
-        if not tid:
-            return {"ok": False,
-                    "error": f"no member tag {person!r} on the site"}
-        params["tags"] = tid
-
-    r = await wp.api(client, env, "GET", post_type, params=params)
-    if r.status_code != 200:
+    if person and person not in wp.PEOPLE:
         return {"ok": False,
-                "error": f"list failed {r.status_code}: {r.text[:160]}"}
-    rows = r.json()
+                "error": f"person must be one of {wp.PEOPLE}"}
+    if person and post_type != "posts":
+        return {"ok": False,
+                "error": "person= filters posts by member tag — "
+                         "CPT kinds attribute via saved_by meta "
+                         "instead; drop person= and filter in chat"}
+
+    res = await wp.list_posts(
+        post_type, search=search, status=status, person=person,
+        per_page=limit, fields=_LIST_FIELDS)
+    if not res.get("ok"):
+        return {"ok": False,
+                "error": res.get("error") or "list failed"}
+    rows = res.get("posts")
     if not isinstance(rows, list):
         return {"ok": False,
                 "error": f"unexpected list shape for {post_type}"}
@@ -169,34 +153,32 @@ async def _list(client: httpx.AsyncClient, env: dict[str, str],
             "count": len(rows), "items": [_row(p) for p in rows]}
 
 
-async def _get(client: httpx.AsyncClient, env: dict[str, str],
-               args: dict[str, Any]) -> dict[str, Any]:
+async def _get(args: dict[str, Any]) -> dict[str, Any]:
     post_type = str(args.get("post_type") or "posts").strip().lower()
     pid = args.get("id")
     slug = str(args.get("slug") or "").strip()
     full = bool(args.get("full"))
 
     if not _TYPE_RE.match(post_type):
-        return {"ok": False,
-                "error": f"bad post_type {post_type!r}"}
+        return {"ok": False, "error": f"bad post_type {post_type!r}"}
     if not pid and not slug:
         return {"ok": False, "error": "action=get needs id= or slug="}
 
     if pid:
-        r = await wp.api(client, env, "GET", f"{post_type}/{int(pid)}")
+        res = await wp.get(post_type, id=int(pid), fields=_GET_FIELDS)
     else:
-        r = await wp.api(client, env, "GET", post_type,
-                         params={"slug": slug, "status": "any",
-                                 "per_page": 1})
-    if r.status_code != 200:
-        return {"ok": False,
-                "error": f"get failed {r.status_code}: {r.text[:160]}"}
-    data = r.json()
-    if isinstance(data, list):
-        if not data:
+        res = await wp.get(post_type, slug=slug, fields=_GET_FIELDS)
+    if not res.get("ok"):
+        err = res.get("error") or "get failed"
+        if "404" in err or "no " in err.lower():
             return {"ok": False,
-                    "error": f"no {post_type} entry for slug {slug!r}"}
-        data = data[0]
+                    "error": f"no {post_type} entry for "
+                             f"{'id ' + str(pid) if pid else 'slug ' + slug!r}"}
+        return {"ok": False, "error": err}
+    data = res.get("post")
+    if not isinstance(data, dict):
+        return {"ok": False,
+                "error": f"unexpected get shape for {post_type}"}
 
     body = _text((data.get("content") or {}).get("rendered") or "")
     truncated = len(body) > PREVIEW_CHARS and not full
@@ -225,19 +207,16 @@ async def _get(client: httpx.AsyncClient, env: dict[str, str],
 
 async def run(runner: Any, **args: Any) -> dict:
     action = str(args.get("action") or "").strip().lower()
-    env = wp.env()
-    if not wp.configured(env):
+    if not wp.configured():
         return {"ok": False,
-                "error": "wp-boards.env missing WP_SITE_URL/"
-                         "WP_APP_USER/WP_APP_PASSWORD on this host"}
+                "error": "board-api /wp door unreachable — BOARD_API "
+                         "unset and no default resolved"}
     try:
-        async with httpx.AsyncClient(timeout=30,
-                                     follow_redirects=True) as client:
-            if action == "list":
-                return await _list(client, env, args)
-            if action == "get":
-                return await _get(client, env, args)
-            return {"ok": False,
-                    "error": "action must be list or get"}
+        if action == "list":
+            return await _list(args)
+        if action == "get":
+            return await _get(args)
+        return {"ok": False,
+                "error": "action must be list or get"}
     except Exception as exc:
         return {"ok": False, "error": f"{type(exc).__name__}: {exc}"}

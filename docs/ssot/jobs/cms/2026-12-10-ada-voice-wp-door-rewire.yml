@@ -1,0 +1,81 @@
+job: ada-voice-wp-door-rewire
+title: ada-voice WP surface fully rewired onto board-api /wp; wp_client deleted
+date: 2026-12-10
+domain: cms
+card: nesttools-ada-voice-wp-door-rewire
+summary: >-
+  SEC-2048 follow-through to nesttools-door-wp-cms-writes (Drop 25).
+  The earlier tools.d-half branch (dispatch/25691207-161845-wp-door
+  @7b0d221) was lost unmerged — never reached origin — so this
+  dispatch redid the whole rewire on ada-voice
+  dispatch/20261210-102518-wp-door-rewire @77b6d10 (PUSHED, unmerged;
+  merge + deploy-ada.sh is the follow-through). backend/wp_client.py
+  is deleted; backend/wp_door.py is the only WP client. The staged
+  wp_read/wp_update drops landed door-ified in the same branch.
+changes:
+  ada-voice_branch: >-
+    dispatch/20261210-102518-wp-door-rewire @77b6d10.
+    backend/wp_door.py (board-api POST /wp client + helpers moved off
+    wp_client: PEOPLE/PUBLIC_BASE/media_local_path/sniff_media/https/
+    paragraphs/find_page/ensure_page; POST_TYPES incl. render_job).
+    Rewired: tools.d/wp_post.py, wp_chat_page.py, cpt_post.py,
+    place_report.py, ada_render_video.py render_job log. New live
+    tools: tools.d/wp_read.py + wp_update.py (door-ified staged drops;
+    manifest policy=read/confirmed, tool_guide entries,
+    ssot.tool-surface coverage_debt rows). backend/wp_client.py
+    DELETED. tests/test_cpt_post.py + test_render_video.py repointed
+    at wp_door. docs/ssot/ssot.tool-surface.yml coverage_debt +=
+    wp_read/wp_update.
+  audit_correction: >-
+    cms_publish_page/cms_edit do NOT write WP — tool_runner/cms.py
+    writes MDDB ada-cms-pages only (no wp_client import anywhere in
+    tool_runner/). The 2026-12-06 write-door audit's "wp-boards via
+    wp_client" rows for cms.publish_page/cms.edit were stale;
+    ssot.tools.yml backend fields corrected to mddb ada-cms-pages.
+    place_report/kk_places/trip_calendar/map_embed inherit via
+    cms_publish_page + chaba trip-calendar.py (already door-ified) —
+    nothing to rewire there.
+  chaba_side: >-
+    integrations/ada-voice/backend/wp_door.py synced to the landed
+    version; staged drops tools.d/wp_read.py + wp_update.py replaced
+    with the door-ified versions; manifest.wp_read/wp_update.yml +
+    tool_guide.wp_*.yml credential notes updated; README Drop 25 status
+    flipped to FULL rewire; ssot.tools.yml backend strings for
+    cms.wp_post/cms.chat_page/cms.cpt_post/cms.place_report/
+    media.render_video/cms.wp_read/cms.wp_update now say
+    board-api /wp via wp_door (pending merge+deploy noted).
+verify: >-
+  ada-voice: pytest tests/test_cpt_post.py test_wp_tool.py
+  test_render_video.py test_tool_audit.py — 97 passed; full suite ran
+  to 1496 passed before the (now-fixed) tool-lint failure stopped it;
+  scripts/tool-lint.py clean (76 declared, 31 debt). wp_door live:
+  list_posts(posts) + tags(slug=tony) against
+  https://idc03.taila0626a.ts.net:10000/wp returned ok:true.
+followups:
+  - >-
+    Merge dispatch/20261210-102518-wp-door-rewire into ada-voice main,
+    deploy via deploy-ada.sh (gates: tool-lint + pytest green).
+  - >-
+    AFTER deploy verified: strip WP_SITE_URL/WP_APP_USER/
+    WP_APP_PASSWORD from ~/.config/secrets/wp-boards.env on the ada
+    service hosts (idc03 etc.) — governed deploy step, do NOT do it
+    before the door-ified build is live or WP writes break.
+    wp_agent_users.env stays server-side in board-api.
+  - >-
+    Flip ssot.tools.yml cms.wp_read/cms.wp_update status staged->active
+    once the branch deploys.
+lessons:
+  - >-
+    Dispatch branches can be lost unmerged — always check
+    `git ls-remote origin` for the prior branch before redoing work;
+    this card's whole first attempt (@7b0d221) existed only as a card
+    comms claim.
+  - >-
+    Audit "backend:" strings lie — cms_publish_page/cms_edit were
+    flagged as wp_client writers but actually write MDDB
+    ada-cms-pages; verify by tracing imports in tool_runner/, not the
+    registry.
+  - >-
+    wp_door needs the pure helpers (PEOPLE/media_local_path/https/
+    paragraphs) copied over when wp_client is deleted — writers import
+    them through the `wp` alias.
