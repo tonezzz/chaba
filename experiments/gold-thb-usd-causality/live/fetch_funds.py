@@ -369,6 +369,27 @@ def merge_siamchart(siam, dry=False):
 
 # ---------- driver ----------
 
+def report_holdings(cfg):
+    """Value Tony's fund units at each series' latest NAV. Units come
+    from the last consolidated statement (as_of in the config) and only
+    change on a buy/redeem; NAVs refresh daily."""
+    total = 0.0
+    for h in cfg.get("holdings") or []:
+        try:
+            _, data = load_csv(DATA / h["file"])
+            last = max(data)
+            nav = float(data[last][0])
+            val = float(h["units"]) * nav
+            total += val
+            print(f"holding {h['fund']}: {float(h['units']):,.4f} units "
+                  f"x {nav:.4f} ({last}) = {val:,.2f} THB "
+                  f"[units as of {h.get('as_of', '?')}]")
+        except Exception as e:
+            print(f"ERROR holding {h.get('fund')}: {e}", file=sys.stderr)
+    if total:
+        print(f"holdings total: {total:,.2f} THB")
+
+
 def main():
     global DATA
     args = sys.argv[1:]
@@ -402,6 +423,8 @@ def main():
             merge_siamchart(siam, dry=dry)
         except Exception as e:
             print(f"ERROR siamchart: {e}", file=sys.stderr)
+
+    report_holdings(cfg)
 
 
 if __name__ == "__main__":
