@@ -1,7 +1,7 @@
 id: tony-omen-purge-stale-nvidia-package-rem-250547
 title: 'tony-omen: purge stale nvidia package remnants (580 stack, dead-kernel linux-modules, rc configs)'
 column: doing
-updated: 2026-12-10 10:10
+updated: 2026-12-10 10:15
 brief: 'Found during omen-gpu-driver-mismatch verification 2026-12-06: after the 595.112.07 reboot, tony-omen still
   carries 14 rc-state (config-files only) nvidia packages — old 580 driver stack, linux-modules-nvidia-595-open
   for dead kernels 7.0.0-27..43, nvidia-dkms-595-open 595.99.02, nvidia-persistenced 620.70.10. Harmless but drift-inducing;
@@ -61,6 +61,10 @@ comms:
 - at: 2026-12-10 10:10
   from: devin
   text: 'started on con01: tony-omen reachable via ssh; enumerating rc-state nvidia packages before purge'
+- at: 2026-12-10 10:15
+  from: chaba
+  text: ansible-run playbook playbooks/tony-omen-nvidia-rc-purge.yml limit=tony-omen apply=True check=False rc=0
+    dur=57s git=cd2804297a2 host=con01 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 action:
   type: dispatch
   status: running
