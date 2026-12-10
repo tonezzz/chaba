@@ -1,0 +1,44 @@
+id: conformance-devin-desktop-gpu-off-check-mode
+title: 'conformance: deploy-devin-desktop-gpu-off.yml --check is not read-only (script module writes argv.json)'
+column: backlog
+updated: 2026-12-10 21:42
+brief: 'Found by conformance-sweep 2026-12-10: the playbook''s documented ''--check --diff'' preflight actually
+  converges — ansible.builtin.script ignores check mode and devin-argv-pin.py has no dry-run/apply switch.'
+priority: low
+tags:
+- ssot
+- conformance
+- ansible
+- debt
+spec: 'Verdict: docs/reports/conformance/verdicts/ansible-playbooks-deploy-devin-desktop-gpu-off-yml.json (debt).
+
+
+  ansible/playbooks/deploy-devin-desktop-gpu-off.yml runs ''ansible.builtin.script: ../files/devin-argv-pin.py''
+  with no check_mode guard. The script module does not support check mode, so the documented preflight (''ansible-playbook
+  --check --diff --limit tony-dell ...'', step 4 of ssot.ansible-change-procedure.yml) still executes the script,
+  which writes ~/.devin/argv.json on the target whenever the pin is missing/drifted — a mutation during what should
+  be a read-only plan.
+
+
+  Repo convention for mutating scripts: explicit ''check_mode: false'' + an apply flag derived from ansible_check_mode
+  (see prune-worktrees.yml PRUNE_APPLY env pattern; deploy-devin-mcp-config.yml''s merge script is safe only because
+  it writes /tmp).
+
+
+  Fix options (pick one): (a) add a --check/--apply mode to ansible/files/devin-argv-pin.py and pass it from the
+  playbook; (b) guard the script task ''when: not ansible_check_mode'' and add a read-only diff/report task for
+  --check; (c) accept and document that --check converges (weakest — breaks the plan-stage contract).
+
+
+  Secondary (same card, optional): hosts: all:!macos:!disabled is broader than Devin Desktop''s GUI footprint (idc02/idc03/con01/tony-macbook
+  would get a stray ~/.devin/argv.json on a forgetful run); consider narrowing to a desktop group or documenting
+  --limit as mandatory.
+
+
+  Verify: run ''ansible-playbook playbooks/deploy-devin-desktop-gpu-off.yml --check --diff --limit <host>'' against
+  a drifted argv.json and confirm no write occurs.'
+ref: DEV-2176
+comms:
+- at: 2026-12-10 21:42
+  from: devin
+  text: card captured via board-api
