@@ -639,8 +639,42 @@ servers:
     description: Michael production Home Assistant MCP bridge, direct on michael-ha
       host (100.80.105.88)
     implementation: http://100.80.105.88:9584/<PRIVATE_TOKEN>
+    allowlist: allowlist.ha-michael.json
+    filter: allowlist
+    filtered_tools:
+    - ha_config_get_automation
+    - ha_config_get_calendar_events
+    - ha_config_get_category
+    - ha_config_get_dashboard
+    - ha_config_get_label
+    - ha_config_get_scene
+    - ha_config_get_script
+    - ha_config_list_dashboard_resources
+    - ha_config_list_groups
+    - ha_config_list_helpers
+    - ha_eval_template
+    - ha_get_app
+    - ha_get_automation_traces
+    - ha_get_camera_image
+    - ha_get_device
+    - ha_get_entity
+    - ha_get_entity_exposure
+    - ha_get_hacs_info
+    - ha_get_history
+    - ha_get_integration
+    - ha_get_logs
+    - ha_get_operation_status
+    - ha_get_overview
+    - ha_get_skill_guide
+    - ha_get_state
+    - ha_get_system_health
+    - ha_get_todo
+    - ha_get_zone
+    - ha_list_floors_areas
+    - ha_list_services
+    - ha_report_issue
+    - ha_search
     wrapper: none
-    filter: none
     url: http://100.80.105.88:9584/<PRIVATE_TOKEN>
     single_instance: false
     status: operational
@@ -648,10 +682,29 @@ servers:
     config_files:
     - devin: true
     - windsurf: false
-    notes: 'Private token is configured in ~/.config/devin/mcp_config.json.
-      Repointed tony-dell:19584 ssh-tunnel -> direct http://100.80.105.88:9584
+    notes: 'RESTRICTED-ALLOWLIST since 2026-12-09 (card
+      nesttools-restrict-devin-mcp-ha-michael-484d06; SEC-1910 verdict
+      restricted-allowlist): THIRD-PARTY household production HA — the devin
+      lane gets read-only tools only until a checked mutation path exists.
+      Live config routes through mcp-allowlist.py -> mcp-stdio-bridge.py ->
+      the streamable-HTTP upstream; allowlist.ha-michael.json
+      (ansible-managed — the endpoint token is already committed in
+      ssot.home-assistant.mcp.yml, so no new secret enters git) admits
+      exactly the 32 tools upstream annotates readOnlyHint=true
+      (enumerated live 2026-12-09, ha-mcp 9.2.0, 77 tools total).
+      ha_call_service, ha_reload_core, ha_restart, ha_config_set_*/
+      remove_*, ha_manage_*, ha_set_*, ha_remove_*, ha_bulk_control,
+      ha_call_event are hidden from tools/list and rejected on tools/call.
+      New upstream tools stay hidden until the allowlist is updated
+      (fail-closed). url/implementation above document the upstream only —
+      the allowlist branch wins at generation. Repointed
+      tony-dell:19584 ssh-tunnel -> direct http://100.80.105.88:9584
       2026-10-26 (card ha-mcp-endpoint-repoint); tunnel no longer required.
-      A secondary forward also answers at tony-omen:19584.
+      A secondary forward also answers at tony-omen:19584. Escape hatch:
+      MCP_ALLOWLIST_OFF=1 in the server env or drop the allowlist: key and
+      regenerate. tony-macbook mcp_config.json is hand-managed (outside
+      agent_lane_hosts) — apply the same command/args + allowfile wiring
+      there by hand if it carries michael-ha.
 
       '
   notebooklm:
