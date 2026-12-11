@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-11 11:25
+updated: 2026-12-11 12:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1216,5 +1216,35 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
     timer-no-next-elapse — journal: 2026 attempt(s), 2026 success(es), consec-fail=0'
   req: jhs-idc02-takeout-nest-pack-worker-new-e10
+- at: 2026-12-11 12:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cms-publish-site (CMS -> www static publish (every 15min)) — timer-no-next-elapse
+    — journal: 140 attempt(s), 140 success(es), consec-fail=0'
+  req: jhs-idc02-cms-publish-site-new-e0
+- at: 2026-12-11 12:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    consecutive-failures:3 — journal: 35 attempt(s), 21 success(es), consec-fail=3 — last error: ''idc02: 0 shipped
+    (1372 lines matched, 4450 dups capped, 1 failed)'''
+  req: jhs-idc02-log-shipper-new-e9
+- at: 2026-12-11 12:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper-severe (Log shipper — severe kinds fast lane) — consecutive-failures:3
+    — journal: 35 attempt(s), 22 success(es), consec-fail=3 — last error: ''idc02: 0 shipped (514 lines matched,
+    2778 dups capped, 1 failed)'''
+  req: jhs-idc02-log-shipper-severe-new-e3
+- at: 2026-12-11 12:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-cam-wall-pull-vps-rec-e19
+- at: 2026-12-11 12:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-kk-mac-model-status-rec-e9
+- at: 2026-12-11 12:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e11
 action:
   status: done
