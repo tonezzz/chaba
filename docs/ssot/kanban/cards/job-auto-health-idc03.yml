@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-11 11:27
+updated: 2026-12-11 12:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -2054,5 +2054,25 @@ comms:
   text: '[job-health-sweep] NEW failure on idc03: rika-hmi-watch (RK600 HMI reachability watch (2 min)) — timer-no-next-elapse
     — journal: 1693 attempt(s), 1693 success(es), consec-fail=0'
   req: jhs-idc03-rika-hmi-watch-new-e5
+- at: 2026-12-11 12:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    consecutive-failures:3 — journal: 57 attempt(s), 28 success(es), consec-fail=3 — last error: ''idc03: 0 shipped
+    (1474 lines matched, 1188 dups capped, 1 failed)'''
+  req: jhs-idc03-log-shipper-new-e2
+- at: 2026-12-11 12:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: log-shipper-severe (Log shipper — severe kinds fast lane) — consecutive-failures:3
+    — journal: 57 attempt(s), 28 success(es), consec-fail=3 — last error: ''idc03: 0 shipped (548 lines matched,
+    225 dups capped, 1 failed)'''
+  req: jhs-idc03-log-shipper-severe-new-e3
+- at: 2026-12-11 12:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-repo-sync — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-chaba-repo-sync-rec-e5
+- at: 2026-12-11 12:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: rika-hmi-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-rika-hmi-watch-rec-e6
 action:
   status: done
