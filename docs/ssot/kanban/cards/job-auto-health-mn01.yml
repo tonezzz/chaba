@@ -1,7 +1,7 @@
 id: job-auto-health-mn01
 title: Job health sweep — declared-job failures on mn01
 column: review
-updated: 2026-12-11 15:27
+updated: 2026-12-12 00:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -348,5 +348,25 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on mn01: devin-dispatch-watch — was failing (timer-no-next-elapse), now green.'
   req: jhs-mn01-devin-dispatch-watch-rec-e10
+- at: 2026-12-12 00:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on mn01: retry-storm-watch (Retry-storm / hot-container watch (podman CPU
+    + log sigs)) — timer-no-next-elapse — journal: 781 attempt(s), 780 success(es), consec-fail=0'
+  req: jhs-mn01-retry-storm-watch-new-e1
+- at: 2026-12-12 00:27
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on mn01 (7 job(s)):
+
+    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-06)
+
+    - log-shipper: consecutive-failures:15 (consec=15, failing since 2026-12-11)
+
+    - log-shipper-severe: consecutive-failures:16 (consec=16, failing since 2026-12-11)
+
+    - retry-storm-watch: timer-no-next-elapse (consec=0, failing since 2026-12-12)
+
+    - tool-events-emit-ada-ocb: units-missing:tool-events-emit-ada-ocb.service,tool-events-emit-ada-ocb.timer (consec=0,
+    fail'
+  req: jhs-mn01-summary-2026-12-12
 action:
   status: done
