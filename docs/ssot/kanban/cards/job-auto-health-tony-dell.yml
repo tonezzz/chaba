@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-11 06:26
+updated: 2026-12-11 08:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1452,5 +1452,17 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
     now green.'
   req: jhs-tony_dell-opencode-models-verify-rec-e10
+- at: 2026-12-11 08:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: aihub-devin-usage-freshness (AI Hub Devin usage dump freshness
+    (bridge capture staleness)) — consecutive-failures:3 — journal: 11 attempt(s), 8 success(es), consec-fail=3
+    — last error: ''# - alerting: if exit code == 1 warn, == 2 crit (pipe JSON to your notifier), == 3 treat as
+    error.'''
+  req: jhs-tony_dell-aihub-devin-usage-freshness-new-e0
+- at: 2026-12-11 08:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: chaba-repo-sync (15-min chaba checkout sync (git-safe-pull))
+    — timer-no-next-elapse — journal: 230 attempt(s), 228 success(es), consec-fail=0'
+  req: jhs-tony_dell-chaba-repo-sync-new-e2
 action:
   status: done
