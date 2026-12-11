@@ -1,0 +1,116 @@
+title: lesson-polish pass 2026-12-11 — 29 flags cleared; weekly cohort stagger + devjev canonical-title repair
+subtitle: standing lesson-polish-run dispatch; 28 overdue re-files + 1 R3 pointer, plus a same-sha case-drift dup caught and repaired in-pass
+icon: education
+version: 1
+
+card: lesson-polish-run
+date: 2026-12-11
+dispatch: 20261211-074202-recurring-lesson-polish-pass-q
+attempt: daily audit re-arm (2026-12-11 07:40 run reported 29 R1/R3/R4 flags)
+
+summary: |
+  Re-audited via POST /lesson {op:list, content:1} (288 lessons, wiki-primary
+  store) and applied scripts/lessons-audit.py audit_one — 29 polish-flagged
+  rows = 28x R1:overdue (all next_review=2026-12-10, the 12-03 cohort) +
+  1x R3:no-pointer (lesson-61a68f0ff43e devjev, next_review=2027-01-09 —
+  fresh, not overdue). 0 R4:orphan, 0 level-invalid/no-next-review.
+  R2 thin x5 and R5 consider-thai x88 left untouched per scope.
+
+  All 28 overdue lessons re-filed through POST /lesson with
+  format=wikitext, byte-identical bodies (verified by full before/after
+  diff), and next_review STAGGERED 2026-12-18..2026-12-24 via
+  sha1(slug)%7 off today+7 — the anti-mass-alignment rule from 12-03/12-08.
+  level/source/status/learned_at/no_th preserved by the door; only
+  meta.updated bumped to 2026-12-11.
+
+  no_th handling: True on 26 (25 Thai-bearing skip re-translate; 1
+  Thai-free already-exempt keeps exemption). OMITTED on the 2 Thai-free
+  non-exempt lessons (lesson-021c1115f64a, lesson-ad209dd0ef19) so the
+  door's free LiteLLM leg could still run — 021c1115f64a translated
+  clean (=== ไทย === appended, +1872ch, R5 cleared as a bonus, no
+  wrongful exemption minted); ad209dd0ef19 degraded soft (th=false),
+  stays Thai-free non-exempt — same outcome as the 12-08 pass.
+
+  R3:no-pointer on devjev -> additive '''SSOT/KB pointer:''' line appended
+  to the EN body tail (Thai-free => tail == inside-EN-body; pointers name
+  real artifacts: docs/ssot/jobs/experiments/2026-11-26-ncm-code-blocks-
+  design-review.yml, 2026-11-27-ncm-variant-b-p3-shadow.yml, card
+  devjev-education-publish.yml OPS-2155, docs/kb/jev-code-decision.md
+  OPS-0825, docs/kb/ncm-jev-nest-exploration-procedure.md). next_review
+  preserved at 2027-01-09 via explicit override.
+
+  CANONICAL-TITLE REPAIR (same pass): devjev's lesson lives at
+  Education:DevJev (camelCase — published via /publish with explicit
+  meta.wiki_title) but lesson_wiki_title('devjev') derives
+  Education:Devjev, so the /lesson re-file CREATED a second page
+  (pageid 471) instead of updating — op:list showed slug
+  lesson-61a68f0ff43e twice (289 rows). Corpus scan confirmed devjev was
+  the ONLY non-canonical wiki_title in all 288 lessons (no other latent
+  hazards). Repaired per the 12-05 migration playbook, inverted:
+  /publish kind=lesson sinks=[wiki-education] meta.wiki_title=
+  Education:Devjev rewrote the derived-title page as THE canonical page
+  (pointer content + learned_at restored to 2026-12-10 — the create path
+  had drifted it to 2026-12-11), then /wiki/page rewrote
+  Education:DevJev to #REDIRECT [[Education:Devjev]]. Post-repair op:list:
+  288 rows, zero dup slugs, single devjev row at Education:Devjev.
+  Future /lesson re-files for topic=devjev now land on the canonical
+  page — the dup cannot recur.
+
+per_lesson_actions:
+  - |
+    28x R1:overdue -> /lesson re-file {topic, content verbatim wikitext,
+    level/source/status preserved, format=wikitext, staggered
+    next_review=today+7+sha1(slug)%7, no_th per Thai/exempt rule}:
+    lesson-01ce25840fd0 (12-23), lesson-021c1115f64a (12-22, TH leg ran
+    -> === ไทย === appended), lesson-263eef1b54f3 (12-24),
+    lesson-299755d6d6fa (12-24), lesson-34d534c1f525 (12-23),
+    lesson-51569f4faa8f (12-20), lesson-5f11787309ee (12-20),
+    lesson-601ae55c3bba (12-19), lesson-6b97f4617b12 (12-24),
+    lesson-8a595342ffa9 (12-20), lesson-8ff14a0af65f (12-23),
+    lesson-91c9501b4ba5 (12-24), lesson-9559d7a3e16e (12-18),
+    lesson-95610f8e4c00 (12-23), lesson-a0c4dda93e72 (12-21),
+    lesson-a75e0e78d835 (12-18), lesson-ad209dd0ef19 (12-21, TH degraded
+    -> stays Thai-free), lesson-b1ae05d0856f (12-21),
+    lesson-c0dba8521398 (12-18), lesson-c1f2f06ac5ac (12-19),
+    lesson-c5d028344307 (12-23), lesson-c81fa66280af (12-19),
+    lesson-cdf16adca87b (12-24), lesson-dffe269a27c5 (12-21),
+    lesson-e28c8a7bef45 (12-22), lesson-edde193739f5 (12-18),
+    lesson-fe9ce7525b69 (12-20), lesson-feaeaddd9feb (12-19).
+    27/28 bodies byte-identical; 021c1115f64a +Thai section only.
+  - |
+    lesson-61a68f0ff43e devjev (R3:no-pointer): pointer line appended
+    (+364ch), re-filed via /publish wiki-education to canonical
+    Education:Devjev with learned_at=2026-12-10 restored,
+    next_review=2027-01-09 preserved, no_th exemption kept;
+    Education:DevJev redirected. MDDB chaba-lessons mirror updated via
+    on_delivered hook.
+
+verification: |
+  Fresh op:list content=1 after all writes (288 lessons — back to
+  pre-pass count; the stray page dropped out as a redirect): 0
+  R1/R3/R4 polish flags (signature ''), 90 flagged rows = R5 x87 +
+  R2 thin x5 (both out of scope; R5 88->87 because 021c1115f64a gained
+  its Thai section). Per-slug diff vs pre-pass snapshot: 27x content
+  byte-identical with only next_review/meta.updated changed;
+  021c1115f64a content = before + === ไทย === tail; devjev content =
+  before + pointer tail; learned_at/level/status/source/no_th unchanged
+  on all 29. All 29 /lesson writes + 1 /publish + 1 /wiki/page returned
+  success with wiki+mddb delivered. Report:
+  docs/reports/lesson-audit/lesson-polish-after-2026-12-11.json.
+  Runner: .dispatch-scratch/lesson-polish-20261211.py,
+  responses in .dispatch-scratch/run-results-20261211.json.
+
+notes: |
+  NEW HAZARD CLASS found this pass: /lesson upsert derives the wiki
+  title via lesson_wiki_title(topic) — all-lowercase topics collapse
+  camelCase ('devjev' -> Education:Devjev). Any lesson whose page was
+  published with an explicit meta.wiki_title that differs from the
+  derived form is a latent dup-on-write hazard: the first /lesson
+  re-file CREATES a second page (action='created' in the response is
+  the tell) and op:list shows the slug twice. Scan: compare every
+  op:list row's wiki_title against pub.lesson_wiki_title(topic) — this
+  pass found devjev as the only offender in 288 lessons. Repair =
+  /publish to the derived title with corrected meta, then /wiki/page
+  #REDIRECT the drifted title (the 12-05 migration playbook, inverted).
+  A 'created' (not 'updated') response on a re-file should ALWAYS be
+  treated as a dup-hazard alarm, not a normal write.
