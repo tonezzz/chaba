@@ -1,0 +1,28 @@
+{
+  "unit": "ansible/playbooks/deploy-litellm-gateway.yml",
+  "purpose": "Idempotent converge of the idc03 LiteLLM gateway (config.yaml + quadlet container units + user units) from stacks/idc03/litellm/ with drift guard, restart gate and health probe.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Hard target guard: hosts: idc03 plus an assert refusing any other inventory_hostname — matches the always-explicit-target policy.",
+    "Drift guard covers EVERY managed artifact (config, both container units, four user units) via content comparison, refuses to overwrite unreconciled live-only edits unless litellm_drift_ack=true, and prints the exact overwrite list.",
+    "Restart is double-gated (litellm_changed AND litellm_restart_ok AND not check_mode) with a stated rollback path (timestamped <path>~ backups via copy backup:true) — satisfies the approval/rollback steps of the change procedure.",
+    "Real consumer proof: uri probe on /health/liveliness with 15x4s retries plus a hard assert — producer+consumer verification, not just changed=0.",
+    "--check --diff is a genuine simulation: all mutating shell steps guarded by not ansible_check_mode; documented why systemctl --user is used instead of the systemd module.",
+    "ansible-playbook --syntax-check clean; yaml.safe_load clean; all referenced source artifacts exist under stacks/idc03/litellm/.",
+    "Header documents usage, safety model and the companion verify-litellm-gateway.yml post-gate."
+  ],
+  "drift_or_risk": [
+    "Not listed in playbook_registry of ssot.ansible-change-procedure.yml — registry is explicitly curated/non-exhaustive so this is informational, not drift; worth adding if agents keep missing it.",
+    "Not a converge-check.py CONVERGES entry — it has its own verify playbook instead, acceptable but means nightly converge-check does not watch litellm drift."
+  ],
+  "verdict": "conformant",
+  "followups": [
+    {"kind": "card", "ref": "conformance-litellm-registry-coverage", "note": "Optional: add deploy-litellm-gateway.yml to playbook_registry and/or a converge-check CONVERGES entry so litellm drift is watched nightly."}
+  ],
+  "children": [],
+  "evidence": "read full playbook; yaml.safe_load + ansible-playbook --syntax-check (clean); verified stacks/idc03/litellm/ contains every managed source; cross-checked ssot.ansible-change-procedure.yml workflow gates, playbook_registry, converge-check.py CONVERGES table"
+}
