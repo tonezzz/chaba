@@ -1,14 +1,14 @@
 id: timer-alert-idc03-fleet-jobs-report
 title: Timer fleet-jobs-report on idc03 failing
-column: backlog
-updated: 2026-12-11 08:25
+column: done
+updated: 2026-12-11 16:15
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-11 07:56) of `fleet-jobs-report.service` on `idc03` result=timeout — investigate journal:
-  `journalctl --user -u fleet-jobs-report.service` on the host. See CMS `timer-timeline-idc03`.'
+note: 'Last run (12-11 07:56) of `fleet-jobs-report.service` on `idc03` result=timeout — investigate journal: `journalctl
+  --user -u fleet-jobs-report.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: KNB-2179
 comms:
 - at: 2026-12-11 08:15
@@ -16,14 +16,21 @@ comms:
   text: card captured via board-api
 - at: 2026-12-11 08:25
   from: devin
-  text: '[still suspicious] Last run (12-11 07:56) of `fleet-jobs-report.service` on `idc03` result=timeout
-    — investigate journal: `journalctl --user -u fleet-jobs-report.service` on the host. See CMS `timer-timeline-idc03`.'
+  text: '[still suspicious] Last run (12-11 07:56) of `fleet-jobs-report.service` on `idc03` result=timeout — investigate
+    journal: `journalctl --user -u fleet-jobs-report.service` on the host. See CMS `timer-timeline-idc03`.'
 - at: 2026-12-11 13:20
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: Investigate the timeout failure of `fleet-jobs-report.service` on host idc03, where the last run
-  occurred on 12-11 at 07:56 with a result of timeout. Target host is idc03 and target repo is chaba.
-  Constraints are to inspect the systemd journal using `journalctl --user -u fleet-jobs-report.service`
-  on idc03 and reference CMS `timer-timeline-idc03` as noted in the card. The verifiable done-condition
-  is a documented diagnosis of the root cause of the timeout in the journal logs and CMS timeline for
-  `fleet-jobs-report.service` on idc03.
+- at: 2026-12-11 16:15
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-11 15:55 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-11 16:15
+  from: tony
+  text: closed by tony
+spec: Investigate the timeout failure of `fleet-jobs-report.service` on host idc03, where the last run occurred
+  on 12-11 at 07:56 with a result of timeout. Target host is idc03 and target repo is chaba. Constraints are to
+  inspect the systemd journal using `journalctl --user -u fleet-jobs-report.service` on idc03 and reference CMS
+  `timer-timeline-idc03` as noted in the card. The verifiable done-condition is a documented diagnosis of the root
+  cause of the timeout in the journal logs and CMS timeline for `fleet-jobs-report.service` on idc03.
+action:
+  status: done
