@@ -1,0 +1,30 @@
+id: deploy-mcp-verify-script-yml-bypasses-gi-42cbe0
+title: deploy-mcp-verify-script.yml bypasses git checkouts + blanket fleet target (conformance debt)
+column: backlog
+updated: 2026-12-11 21:37
+spec: 'Conformance verdict debt (docs/reports/conformance/verdicts/ansible-playbooks-deploy-mcp-verify-script-yml.json,
+  card conformance-sweep-20261211).
+
+
+  Findings:
+
+  1. Writes scripts/verify-all-mcp-servers.py directly into live git checkouts (~/CascadeProjects/chaba, chaba-tony-dell)
+  bypassing repo-sync/git. On idc03 chaba-tony-dell is the SERVED writer checkout — a divergent copy dirties the
+  writer tree and can collide with git-safe-pull/kanban-commit. Content stays correct only while the controller
+  checkout is fresh; a stale controller regresses the script fleet-wide.
+
+  2. hosts: all:!disabled is a blanket pattern vs the change-procedure target_policy (explicit group or --limit).
+
+  3. checkout_roots hardcodes two dir names; differently-named exec checkouts are silently skipped.
+
+  4. No DRIFT-AUDIT line, no converge-check CONVERGES entry, no playbook_registry entry — drift is never detected.
+
+
+  Options: (a) retire the playbook — chaba-repo-sync.timer already delivers scripts/ to exec checkouts via git (recommended);
+  (b) keep but restrict to an explicit group, add DRIFT-AUDIT + registry + CONVERGES wiring; (c) leave as documented
+  one-shot and mark the playbook header accordingly.'
+ref: OPS-2183
+comms:
+- at: 2026-12-11 21:37
+  from: devin
+  text: card captured via board-api
