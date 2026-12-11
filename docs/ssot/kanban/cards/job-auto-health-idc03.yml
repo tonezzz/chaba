@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-12 05:25
+updated: 2026-12-12 06:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -2172,5 +2172,25 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: device-telemetry-prune — was failing (timer-no-next-elapse), now
     green.'
   req: jhs-idc03-device-telemetry-prune-rec-e6
+- at: 2026-12-12 06:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: job-run-distill (Job-run regression distill -> auto-cards on slowdown/rc-streak)
+    — timer-no-next-elapse — journal: 2 attempt(s), 2 success(es), consec-fail=0'
+  req: jhs-idc03-job-run-distill-new-e2
+- at: 2026-12-12 06:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-dispatch (Kanban action drain (every 2 min)) — timer-no-next-elapse
+    — journal: 1735 attempt(s), 1735 success(es), consec-fail=0'
+  req: jhs-idc03-kanban-dispatch-new-e7
+- at: 2026-12-12 06:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: rika-hmi-watch (RK600 HMI reachability watch (2 min)) — timer-no-next-elapse
+    — journal: 1736 attempt(s), 1736 success(es), consec-fail=0'
+  req: jhs-idc03-rika-hmi-watch-new-e8
+- at: 2026-12-12 06:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: nlm-queue-watch — was failing (zero-successes:2 attempt(s), 0 success(es)
+    in journal window), now green.'
+  req: jhs-idc03-nlm-queue-watch-rec-e1
 action:
   status: done
