@@ -1,7 +1,7 @@
 id: idc02-disk-97-12g-free-backup-container-a7a6d2
 title: idc02 disk 97% (12G free) — backup + container accumulation
-column: doing
-updated: 2026-12-12 20:11
+column: review
+updated: 2026-12-12 20:24
 priority: high
 spec: '2026-12-12 host-status check: idc02 / at 279G/290G (97%, 12G free). Breakdown of /home/tony (238G): mddb-backups-idc03
   56G, CascadeProjects 46G, .config/containers/mddb-embed 18G, .local/share/containers 15G, web-srv 17G, mddb-backups
@@ -72,9 +72,39 @@ comms:
     1e0e6bd, 7a087b8). Request idc02-archive-retention-policy raised with options (ship-through to gdrive recommended).
     NOTE: gdrive-backup job on idc02 is now dead config — its SRC dir ~/.local/share/mddb-backups was deleted today
     after archiving the last 2 files to gdrive; retire/rep'
+- at: 2026-12-12 20:24
+  from: tony-macbook
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261212-195755-2026-12-12-host-status-check-i/transcript.json
+    | devin-task-20261212-'
+- at: 2026-12-12 20:24
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 20:24
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 20:24
+  from: chaba
+  text: pushed dispatch/20261212-195755-2026-12-12-host-status-check-i to origin
+- at: 2026-12-12 20:24
+  from: chaba
+  text: merge push needed 3 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-12 20:24
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py
+    tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board
+- at: 2026-12-12 20:24
+  from: chaba
+  text: auto-merged 3eaa424e (dispatch/20261212-195755-2026-12-12-host-status-check-i) → origin/master
+- at: 2026-12-12 20:24
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-195755-2026-12-12-host-status-check-i,
+    branch dispatch/20261212-195755-2026-12-12-host-status-check-i'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: tony-macbook
@@ -83,6 +113,9 @@ action:
   sweep:
     stale_running: 2026-12-12 20:01
     session_gone: 2026-12-12 20:01
+  result: 'exit=0 /share/devin-dispatch/tasks/20261212-195755-2026-12-12-host-status-check-i/transcript.json | devin-task-20261212-195755-2026-12-12-host-status-check-i.service:
+    Consumed 41.056s CPU time over 13min 8.897s wall clock time, 519.6M memory peak.'
+  verified: true
 claim:
   since: 2026-12-12 19:57
 requests:
@@ -117,3 +150,4 @@ requests:
       at 79%/62G, weeks of runway but rebuilds the same wall)
     action: none
   suggested: ship-through
+review_kind: verify
