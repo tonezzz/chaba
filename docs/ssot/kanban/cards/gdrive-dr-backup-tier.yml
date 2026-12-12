@@ -1,7 +1,7 @@
 id: gdrive-dr-backup-tier
 title: gdrive DR backup tier + restore-drill hardening (ansible-actuated)
 column: backlog
-updated: 2026-12-12 17:52
+updated: 2026-12-12 17:53
 brief: 'Tony 2026-12-12: move as much backup to gdrive (plenty of space) + improve backup/restore plan with ansible
   actuation. Current state: fleet restic -> sftp:tony-dell:/dell-backup/restic-fleet/<host> (single-copy on 15yo
   degrading-flagged HGST); mddb-backups offload idc03->idc02 armed Sun; rclone gdrive: remote exists on tony-dell+macbook
@@ -46,3 +46,16 @@ comms:
     Scope=all tiers: fleet-restic + mddb-backups-idc03 rclone-sync + secrets + vault. Remote=reuse tony-dell gdrive:.
     Spec in card body is implementable as-is: new scripts/ops/restic-gdrive-mirror.sh + timer, ansible/playbooks/restic-gdrive-mirror.yml
     (fleet-restic.yml pattern, gated '
+- at: 2026-12-12 17:53
+  from: chaba
+  text: classified as paid_frontier (kw:hardening conf 1.00)
+- at: 2026-12-12 17:53
+  from: devin
+  text: re-spawned from report page
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  lane: paid_frontier
+  lane_source: kw
+claim: {}
