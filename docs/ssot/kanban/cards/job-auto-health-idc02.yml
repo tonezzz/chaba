@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-13 01:27
+updated: 2026-12-13 02:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1547,5 +1547,28 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
     timer-no-next-elapse — journal: 2632 attempt(s), 2632 success(es), consec-fail=0'
   req: jhs-idc02-takeout-nest-pack-worker-new-e15
+- at: 2026-12-13 02:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-recover-ff (Daily clean-behind ff-only checkout
+    recovery) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''tony-omen                  : ok=6    changed=2    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0'''
+  req: jhs-idc02-ansible-repo-sync-recover-ff-new-e1
+- at: 2026-12-13 02:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-report (Daily chaba exec-checkout drift report
+    -> board-api) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''tony-omen                  : ok=5    changed=1    unreachable=0    failed=0    skipped=2    rescued=0    ignored=0'''
+  req: jhs-idc02-ansible-repo-sync-report-new-e1
+- at: 2026-12-13 02:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ansible-repo-sync-tooling (Daily sync-tooling refresh (patch git-safe-pull
+    et al from origin/master)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
+    0 success(es), consec-fail=1 — last error: ''tony-omen                  : ok=6    changed=1    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0'''
+  req: jhs-idc02-ansible-repo-sync-tooling-new-e1
+- at: 2026-12-13 02:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-takeout-nest-pack-worker-rec-e16
 action:
   status: done
