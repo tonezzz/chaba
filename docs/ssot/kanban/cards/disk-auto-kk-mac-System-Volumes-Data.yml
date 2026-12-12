@@ -2,7 +2,7 @@ id: disk-auto-kk-mac-System-Volumes-Data
 title: Disk kk-mac /System/Volumes/Data critical
 brief: Disk space on kk-mac (/System/Volumes/Data) is running critically low — check the note for the rate and top
   growers, then free space or close the card.
-column: review
+column: done
 review_kind: triage
 generated: disk-trend-watch
 area: monitoring
@@ -12,7 +12,7 @@ help: 'Free space or slow the growth — check the top growers in reports/disk-t
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: '2026-12-12'
+updated: 2026-12-12 17:12
 comms:
 - at: 2026-11-14 14:06
   from: chaba
@@ -236,6 +236,9 @@ comms:
     / 15Gi avail / 97% full. Disk-trend CRIT_PCT=90, so this is still critical; 15Gi free is exactly the mddb guard
     floor, not headroom. The 14:51 ''moved review -> done'' was premature. Card stays open; reclaiming data on kk-mac
     needs Tony approval before any destructive cleanup.'
+- at: 2026-12-12 17:12
+  from: tony
+  text: closed by tony
 action:
   status: done
 claim: {}
