@@ -1,0 +1,28 @@
+{
+ "unit": "ansible/playbooks/backup-heartbeat-converge.yml",
+ "slug": "ansible-playbooks-backup-heartbeat-converge-yml",
+ "audited_at": "2026-12-12T21:13:00+07:00",
+ "auditor": "devin",
+ "verdict": "conformant",
+ "purpose": "Converge backup-producer heartbeat hooks fleet-wide: installs scripts/ops/backup-heartbeat-report.sh to ~/.local/bin and writes per-unit systemd user drop-ins (zz-backup-heartbeat.conf) rendered from docs/ssot/ssot.backup-repos.yml by scripts/backup-heartbeat-render.py, on every jobs_units host; arms the idc03 backup-freshness-watch.timer only under apply.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Push-model design matches the declared producer->board-api contract: drop-ins post ok:true via ExecStartPost only on success and ok:false via ExecStopPost on failure — the watcher can distinguish 'ran and failed' from 'never ran', which is exactly the backup-freshness-watch contract in ssot.jobs.yml.",
+  "Single source of truth respected: hook content is rendered from ssot.backup-repos.yml via backup-heartbeat-render.py (verified present); the playbook holds no per-unit copy of the drop-in content.",
+  "Check-mode honest: header documents 'the copy IS the converge' — plain --check --diff reports which units lack the hook; the read-only census probe runs check_mode:false deliberately so --check sees pre-converge state, and its comment says exactly that.",
+  "Apply is narrow and gated: only the watcher timer arm is behind backup_heartbeat_apply=true AND inventory_hostname == 'idc03', with failed_when:false so a not-yet-installed unit reports instead of failing the converge — correct ordering vs jobs-units-converge owning unit installs.",
+  "Empty-plan hosts exit early via meta end_host when the renderer returns zero drop-ins — no spurious writes on non-backup hosts.",
+  "Registered in converge-check.py CONVERGES for every jobs_units host (verified lines ~299-309), so missing hooks surface as digest drift — declare-verify symmetry holds."
+ ],
+ "drift_or_risk": [
+  "MINOR: the file/drop-in writes themselves are NOT apply-gated (only the timer arm is) — a real run writes user-scope systemd drop-ins with no approval var. This matches the declared copy-is-the-converge model (same as jobs-units-converge) and is documented in the header, so it is a design choice, not drift; noted because var_contract lists gated_apply vars for approval-gated runs and this playbook's apply surface is the drop-in writes.",
+  "MINOR: bhb_plan uses lookup('pipe', 'python3 <renderer> --host <jobs_host>') — a controller-side shell-out per host; if the renderer is missing/broken on the controller the play fails at var evaluation with a less obvious error. Renderer verified present in this checkout.",
+  "MINOR: dropin_path is regex_replace('^~/','')'d then prefixed with /home/{{ansible_user}} — assumes ansible_user fact/var is set for every jobs_units host; hosts.yml defines ansible_user per host (verified pattern used by sibling plays)."
+ ],
+ "followups": [],
+ "evidence": "yaml.safe_load parse OK; cross-checked renderer + helper + ssot.backup-repos.yml + converge-check.py CONVERGES entries + hosts.yml jobs_units group all present and consistent; ansible-playbook unavailable on this host (controller-side run only)."
+}

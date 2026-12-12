@@ -1,0 +1,28 @@
+{
+ "unit": "ansible/playbooks/deploy-runner-agent.yml",
+ "slug": "ansible-playbooks-deploy-runner-agent-yml",
+ "audited_at": "2026-12-12T21:14:00+07:00",
+ "auditor": "devin",
+ "verdict": "conformant",
+ "purpose": "Idempotent convergence of installed ~/.local/bin/runner-agent to the controller checkout's scripts/board/runner-agent.py — checksum-gated copy + user-scope runner-agent restart handler. Split into a portable play (ignore_unreachable) and an always-on play (hard-fail) so sleeping laptops cannot fail the nightly unit.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Registered first-class in playbook_registry (ssot.ansible-change-procedure.yml) and is the declared converge door for runner-agent drift — the same file audit-hosts hashes, so playbook and drift check share one source of truth.",
+  "Idempotent by construction: ansible.builtin.copy is checksum-gated; a fleet run is a no-op when in sync — safe for the nightly runner-agent-converge.timer on tony-dell (declared in SSOT controller note).",
+  "Portable/always-on two-play split correctly preserves ansible exit semantics: portable hosts get ignore_unreachable (laptop sleep is normal), always-on keeps hard-fail so real outages still alert — and the header documents the 2026-11-27 incident that motivated it.",
+  "Paths use ~ / remote $HOME deliberately (not ansible_facts.user_dir) in the portable play so an unreachable-at-gather host cannot turn an ignored unreachable into a real task failure — subtle and correct.",
+  "macOS excluded (all:!macos / portable:!disabled) matching known_ground_truth: kk-mac has its own launchd + never-downgrade sync path and is not part of this converge.",
+  "Restart handler uses no_block + ignore_errors so a sleeping/off-net laptop cannot stall the fleet run (documented >2m hang on tony-macbook); runner-agent is a oneshot timer service whose restart is called out in the header per the approval/notify convention.",
+  "History of loss is recorded in the header (restored 2026-11-25 from untracked snapshot f6c323dab1) — the file is now committed and referenced by a live timer, closing that gap."
+ ],
+ "drift_or_risk": [
+  "MINOR: gather_facts: true on both plays is heavier than needed (no facts are consumed — paths are ~-based); harmless but adds an SSH round-trip per host on a nightly run.",
+  "MINOR: the converge is not in converge-check.py CONVERGES as a --check drift probe (deploy-runner-tools.yml is); runner-agent drift is instead covered by the audit-hosts sha256 check + board-api eligibility gate, which is the declared mechanism — noted for completeness, not a gap."
+ ],
+ "followups": [],
+ "evidence": "yaml.safe_load parse OK; cross-checked playbook_registry entry, hosts.yml group exclusions (macos/portable/disabled), runner-agent-converge.timer reference in ssot.ansible-change-procedure.yml controller note, and known_ground_truth runner_agent_pin semantics; ansible-playbook unavailable on this host."
+}
