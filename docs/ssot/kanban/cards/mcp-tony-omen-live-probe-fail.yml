@@ -1,6 +1,6 @@
 id: mcp-tony-omen-live-probe-fail
 title: 'MCP fleet finding mcp-tony-omen-live-probe-fail: live-probe-fail on tony_omen'
-column: backlog
+column: doing
 updated: 2026-12-12 18:46
 brief: 'Auto-filed by scripts/mcp-fleet-findings.py (daily mcp-fleet-report, meta 2026-12-08). in-scope declared
   servers failed the live initialize/tools-list probe — servers: colab-mcp, google-home-lan. Evidence: reports/mcp-fleet/MCP-FLEET-REPORT.md
@@ -196,13 +196,16 @@ comms:
 - at: 2026-12-12 18:46
   from: tony
   text: retry requested
+- at: 2026-12-12 18:46
+  from: idc02
+  text: claimed
 spec: 'Goal: Ensure the live-probe-fail issue on tony_omen is acknowledged and logged. Host/repo: chaba. Constraints:
   The card must be dispatched to an available runner. Done-condition: The card is marked as ''done'' with a timestamp
   and a log entry for the live-probe-fail issue on tony_omen. The fleet should acknowledge the issue and update
   the status accordingly.'
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -243,12 +246,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=2 aged read-only profile. | devin-task-mcp-tony-omen-live-probe-fail-1797073218.service: Main
     process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-mcp-tony-omen-live-probe-fail-1797073218.service:
     Failed with result ''exit-code''.'
   sweep:
     stale_running: 2026-12-09 19:34
     zero_commit: 2026-12-09 19:34
+  runner: idc02
 claim:
-  since: 2026-12-12 18:00
+  since: 2026-12-12 18:46
