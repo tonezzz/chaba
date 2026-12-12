@@ -1,7 +1,7 @@
 id: idc03-disk-89-mddb-data-93g-backups-68g-a1521b
 title: idc03 disk 89% — mddb data 93G + backups 68G; needs retention/GC decision
 column: doing
-updated: 2026-12-12 20:07
+updated: 2026-12-12 20:16
 tags:
 - idc03
 - disk
@@ -161,6 +161,13 @@ comms:
     cms 11G->6.6G, ops 36G->5.6G, leader ~49G->8.1G. Disk now 55% (133G free) - was 89% at card open, 79% mid-sweep.
     Restic prune ran (0 reclaimed, dedup) + monthly retention codified in ssot.jobs.yml. Card still doing - close
     when running session confirms con01 replication healthy.'
+- at: 2026-12-12 20:16
+  from: devin
+  text: 'con01 replication VERIFIED healthy (devin ~20:16): leader ''replication leader started'' 20:13:39 currentLSN=8861532798;
+    follower ''streaming binlog'' 20:13:44 fromLSN=8861532798 = exact match, zero lag at connect. No stream errors
+    since reconnect; follower binlog actively written 20:15:13. All retention decisions executed + verified: disk
+    89%->55% (133G free), 3 banks compacted (ops 36G->5.6G, cms 11G->6.6G, leader ~49G->8.1G), restic monthly prune
+    codified. NOTE for later: con01 follower DB still '
 action:
   type: dispatch
   status: running
