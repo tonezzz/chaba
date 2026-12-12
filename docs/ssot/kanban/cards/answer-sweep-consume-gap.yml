@@ -1,6 +1,6 @@
 id: answer-sweep-consume-gap
 title: 'answer-sweep: answered requests don''t advance cards — Tony answers, card stays parked, sweep re-asks'
-column: backlog
+column: doing
 updated: 2026-12-12 19:28
 brief: 'Tony answers board requests; cards stay idle/failed because decision-answers execute nothing; spec-compose
   ask resolves ''spec-written'' without verifying spec: exists. Result: repeated asks on the same card + spec-less
@@ -51,10 +51,17 @@ comms:
 - at: 2026-12-12 19:28
   from: tony
   text: queued for processing
+- at: 2026-12-12 19:28
+  from: tony-dell
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
-claim: {}
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-12 19:28
