@@ -1,7 +1,7 @@
 id: jobrun-regress-ansible-converge-check-tony-dell
 title: Job-run regression — ansible-converge-check on tony_dell
 column: backlog
-updated: 2026-12-12 17:54
+updated: 2026-12-12 19:55
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -74,9 +74,12 @@ comms:
 - at: 2026-12-12 17:54
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-12 18:54'
+- at: 2026-12-12 19:55
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -117,13 +120,9 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
-  result: 'exit=2 devin-task-jobrun-regress-ansible-converge-check-tony-dell-17970.service: Main process exited,
-    code=exited, status=2/INVALIDARGUMENT | devin-task-jobrun-regress-ansible-converge-check-tony-dell-17970.service:
-    Failed with result ''exit-code''.'
+  attempts: 0
   last_failure: 'exit=2 devin-task-jobrun-regress-ansible-converge-check-tony-dell-17970.service: Main process exited,
     code=exited, status=2/INVALIDARGUMENT | devin-task-jobrun-regress-ansible-converge-check-tony-dell-17970.service:
     Failed with result ''exit-code''.'
-  runner: idc02
 claim:
   since: 2026-12-12 17:53
