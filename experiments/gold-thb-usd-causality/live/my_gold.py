@@ -35,6 +35,7 @@ POS = w.POS
 _repo_trades = Path(__file__).resolve().parent.parent / "trades.jsonl"
 TRADES = (_repo_trades if _repo_trades.exists()
           else Path.home() / "gold-eval" / "trades.jsonl")
+EVENTS = Path.home() / "gold-eval" / "ylg_email_events.jsonl"
 FLOOR_THB_BG = POS["floor_thb_bg"]
 
 
@@ -107,7 +108,7 @@ def render(now, xau, thb, med20, r5, vol5, usd_bg, xau_thb_bg, st, call,
         cb_sec = f"""
 == Cost basis — FIFO / LIFO / average ==
 
-Ledger: trades.jsonl (YLG monthly statements + slip OCR). {len(cb_res)} methods, same fills.
+Ledger: trades.jsonl (YLG monthly statements) + ylg_email_events.jsonl (order confirmations, auto-synced). {len(cb_res)} methods, same fills.
 
 {{| class="wikitable"
 ! Method !! Realized USD !! Remaining cost !! Avg $/BG !! Unrealized @{usd_bg:,.0f}
@@ -205,7 +206,9 @@ def main():
                     "strong" if thb < pt.REGIME_LO else "neutral")
     st["floor"] = "above" if xau_thb_bg >= FLOOR_THB_BG else "below"
 
-    cb_res = cb.compute(TRADES, usd_bg) if TRADES.exists() else None
+    cb_res = (cb.compute(TRADES, usd_bg,
+                         extra_paths=(EVENTS,) if EVENTS.exists() else ())
+              if TRADES.exists() else None)
     if cb_res:
         st["cb"] = "|".join(
             f"{m}:{v['remaining_bg']:.0f}/{v['realized']:.0f}"
