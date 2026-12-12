@@ -11,7 +11,7 @@ note: 'tony-dell sdb HGST HTS721010A9E630 931.5GB — flags: interface_crc_error
 help: 'Re-run ansible/playbooks/hardware-census.yml --limit tony-dell for a fresh probe; runbook docs/kb/hardware-census.md.
   History: hw-census-trend.jsonl on tony-dell. Crit = pending/media errors or growing reallocated sectors — plan
   replacement; warn = watch.'
-updated: '2026-12-12'
+updated: 2026-12-12 21:14
 comms:
 - at: 2026-12-10 09:58
   from: tony
@@ -26,5 +26,12 @@ comms:
     79G, restic-fleet 42G (ACTIVE fleet backup target), models 33G. Health: kernel log shows ZERO sdb/CRC errors
     in last 7 days and fleet-restic-backup.service ran clean today 04:30 Result=success — backups ARE landing. The
     interface_crc_errors SMART flag (199/UDMA_CRC) typically indic'
+- at: 2026-12-12 21:14
+  from: devin
+  text: 'CORROBORATION (2026-12-12 ~21:00): independent check agrees with 17:26 assessment — journalctl -k shows
+    0 sdb/ATA errors in 14d; smartd syslog shows only routine attr changes (temp 56-61C, spin-up 114-123 normal
+    variance), no realloc/pending/UNC; UDMA_CRC(199) stable, no change events in window. dell-restic-critical ran
+    clean 17h ago; home/offsite timers armed. Verdict: interface-level flag, media healthy, backups landing — monitor
+    via smartd+hw-auto cards, no migration warranted now.'
 action:
   status: done
