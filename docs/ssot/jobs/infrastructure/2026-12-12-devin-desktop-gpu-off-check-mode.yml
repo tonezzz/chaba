@@ -1,0 +1,77 @@
+title: deploy-devin-desktop-gpu-off --check made read-only + scope narrowed to devin_desktop_hosts
+subtitle: >-
+  Conformance fix (card conformance-devin-desktop-gpu-off-check-mode /
+  DEV-2176, verdict debt): ansible.builtin.script ignores check mode, so
+  the documented '--check --diff' preflight was silently converging
+  ~/.devin/argv.json. devin-argv-pin.py gained --check/--apply modes and
+  the playbook passes the flag derived from ansible_check_mode under
+  check_mode: false (prune-worktrees PRUNE_APPLY convention). Host scope
+  narrowed from all:!macos:!disabled to devin_desktop_hosts.
+id: 2026-12-12-devin-desktop-gpu-off-check-mode
+status: done
+owner: devin-dispatch
+project: chaba
+card: conformance-devin-desktop-gpu-off-check-mode
+
+change:
+  playbook: ansible/playbooks/deploy-devin-desktop-gpu-off.yml
+  script: ansible/files/devin-argv-pin.py
+  hosts_before: "all:!macos:!disabled (included headless idc02/idc03/con01)"
+  hosts_after: "devin_desktop_hosts (tony-dell, tony-omen, tony-macbook, mn01 — hosts with the .deb installed)"
+  pattern: "check_mode: false on the script task + '--check'/'--apply' argv derived from ansible_check_mode; script --check prints WOULD-CHANGE/IN-SYNC and never writes or creates ~/.devin/"
+
+adjacent_fixes_in_same_script:
+  missing_file_noop: >-
+    Old script pre-seeded `original` with the desired content when
+    argv.json was absent, so updated == original -> printed OK and NEVER
+    wrote the file (pin silently absent on fresh installs; the playbook
+    then failed later at slurp/assert). New code treats missing/blank as
+    empty input -> --apply creates the file (CHANGED), --check reports
+    WOULD-CHANGE.
+  append_comma_bug: >-
+    Old append branch inserted '\t"disable-hardware-acceleration": true,'
+    before the last '}' unconditionally — when the previous entry lacked
+    a trailing comma (VS Code's own argv.json style, e.g.
+    "password-store": "basic" last) the result was invalid JSON. New code
+    adds the separator comma only when needed, emits no trailing comma,
+    and skips trailing // comment lines so the comma never lands inside
+    a comment. Verified JSON-valid on realistic fixtures.
+
+verified_state:
+  script_unit_cases:
+    - "missing file: --check WOULD-CHANGE, creates nothing; --apply CHANGED + file; re-apply OK; --check IN-SYNC"
+    - "drifted value false: --check WOULD-CHANGE (file untouched); --apply CHANGED + .bak; --check IN-SYNC"
+    - "commented key: --check WOULD-CHANGE; --apply uncomments"
+    - "no key + last entry no comma: valid JSON out (was corrupt before)"
+    - "trailing // comment preserved, comma placed before it"
+    - "no closing brace: ERROR rc=2 in both modes"
+    - "empty file: --check WOULD-CHANGE; --apply writes template"
+    - "bare invocation defaults to --apply (backward compat)"
+  playbook_check_runs:
+    argvtest_local_missing: "scratch inventory host (local connection) in devin_desktop_hosts; con01 has no ~/.devin — --check reported changed/WOULD-UPDATE, ~/.devin still absent after"
+    tony-dell: "--check --diff: in-sync, changed=0; argv.json sha256 5353aea5... identical before/after"
+    tony-omen: "--check --diff: in-sync, changed=0"
+    tony-macbook: "--check --diff: WOULD-UPDATE (real drift — pin commented out); file untouched, still commented, mtime 2026-10-21"
+    mn01: "--check --diff: WOULD-UPDATE (real drift — pin commented out); file untouched, mtime 2026-06-30"
+
+findings_for_followup:
+  laptop_pin_drift: >-
+    tony-macbook and mn01 argv.json carry the pin COMMENTED OUT
+    ('// "disable-hardware-acceleration": true,') — Devin Desktop there
+    runs hardware-accelerated. --check now reports this honestly as
+    WOULD-UPDATE. NOT applied in this session (GUI rendering change on
+    laptops is a deliberate-run decision); a plain
+    'ansible-playbook playbooks/deploy-devin-desktop-gpu-off.yml
+    --limit tony-macbook,mn01' converges it — the uncommented-key path
+    is covered by the same playbook.
+  playbook_registry: "still unregistered — acceptable per verdict (curated, not exhaustive)"
+
+constraints_honored:
+  - "no apply run against any real host — --check only; drift left for a deliberate converge"
+  - "no commits to default branch; work committed on dispatch branch only"
+  - "backup behavior preserved: timestamped .bak next to argv.json on real change"
+
+lessons:
+  - "ansible.builtin.script + --check = silent converge unless the payload script itself takes a mode flag; check_mode:false + flag derived from ansible_check_mode is the repo pattern"
+  - "when a 'missing file' case pre-seeds the desired content as input, idempotent-compare logic prints OK without ever writing — treat absent as empty, not as already-converged"
+  - "text insertion before a closing brace must add the separator comma conditionally and skip trailing // comment lines, or argv.json-style files get corrupted"
