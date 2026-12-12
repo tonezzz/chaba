@@ -15,7 +15,12 @@
 #         the restic_backup inventory group + ssot.jobs.yml producers)
 #   * per repo runs `restic snapshots --latest 1 --json` (read-only) and
 #     computes snapshot age vs the producing job's cadence from
-#     ssot.jobs.yml (stale > 2x cadence = finding)
+#     ssot.jobs.yml (stale > 2x cadence = finding); a declared repo may
+#     also set max_age_hours to tighten the bound (26h for daily
+#     producers — the gdrive-dr-backup-tier <26h probe)
+#   * declared repos are merged into probe candidates per host, so repos
+#     no env file/dir scan can yield (rclone:gdrive:... mirror repos on
+#     tony-dell) are still verified; env_file supplies the password
 #   * hosts with no repos report verdict `skipped`; unreachable hosts
 #     report `unreachable`; probe failures report `error`
 #   * writes reports/ansible-benchmark/backup-verify/<ts>/<host>.json and
@@ -79,26 +84,43 @@
           env_file: restic-dell.env
           job: dell-restic-critical
           job_host: tony_dell
+          max_age_hours: 26
           note: dell critical+home repo; freshness bound by daily critical leg
         # Per-host fleet repos physically on dell sdb — also checked
         # client-side via each host's restic-fleet.env sftp view.
+        # max_age_hours 26 = the card's "last snapshot <26h" probe for
+        # daily producers (tightens the default 2x-cadence bound).
+        # Split-by-geography (gdrive-dr-backup-tier, Tony 2026-12-12):
+        # idc02/idc03 now write gdrive-DIRECT — their legacy sdb repos
+        # are frozen (retired: report but never alert); LAN hosts keep
+        # sdb primary.
         - repo: /dell-backup/restic-fleet/idc02
           env_file: restic-fleet-idc02.env
           job: fleet-restic-backup
           job_host: idc02
+          retired: true
+          note: >-
+            FROZEN legacy repo — idc02 writes rclone:gdrive:chaba-restic/
+            idc02 directly since 2026-12-12; kept on sdb as history.
         - repo: /dell-backup/restic-fleet/idc03
           env_file: restic-fleet-idc03.env
           job: fleet-restic-backup
           job_host: idc03
+          retired: true
+          note: >-
+            FROZEN legacy repo — idc03 writes rclone:gdrive:chaba-restic/
+            idc03 directly since 2026-12-12; kept on sdb as history.
         - repo: /dell-backup/restic-fleet/mn01
           env_file: restic-fleet-mn01.env
           job: fleet-restic-backup
           job_host: mn01
+          max_age_hours: 26
         - repo: /dell-backup/restic-fleet/tony-macbook
           env_file: restic-fleet-tony-macbook.env
           job: fleet-restic-backup
           job_host: macbook
           cadence_hours: 24
+          max_age_hours: 26
           note: >-
             fleet-restic-backup timer is live on tony-macbook
             (timer-alert-tony-macbook-fleet-restic-backup) but has NO
@@ -108,6 +130,31 @@
           env_file: restic-fleet-tony-omen.env
           job: fleet-restic-backup
           job_host: tony_omen
+          max_age_hours: 26
+        # g2s pull-mirror repos (restic-gdrive-mirror g2s legs) — the
+        # remote hosts' gdrive primaries copied back onto sdb nightly
+        # ~06:45; snapshot times mirror the gdrive repos so <26h holds.
+        - repo: /dell-backup/restic-fleet-gdrive-mirror/idc02
+          env_file: restic-fleet-idc02.env
+          job: restic-gdrive-mirror
+          job_host: tony_dell
+          max_age_hours: 26
+          note: sdb pull-mirror of rclone:gdrive:chaba-restic/idc02
+        - repo: /dell-backup/restic-fleet-gdrive-mirror/idc03
+          env_file: restic-fleet-idc03.env
+          job: restic-gdrive-mirror
+          job_host: tony_dell
+          max_age_hours: 26
+          note: sdb pull-mirror of rclone:gdrive:chaba-restic/idc03
+        - repo: /dell-backup/restic-fleet-gdrive-mirror/con01
+          env_file: restic-fleet-con01.env
+          job: restic-gdrive-mirror
+          job_host: tony_dell
+          max_age_hours: 26
+          note: >-
+            sdb pull-mirror of rclone:gdrive:chaba-restic/con01 —
+            restic-fleet-con01.env must be provisioned on tony-dell
+            (same password as con01's own restic-fleet.env).
         # Weekly consolidated offsite repo — lives on idc03
         # (sftp:tony@idc03:restic-offsite from dell-restic-offsite-copy.sh),
         # written weekly Sun 06:00 by tony-dell. Password only exists on
@@ -117,16 +164,82 @@
           job: dell-restic-offsite
           job_host: tony_dell
           note: weekly Sun 06:00 offsite copy; repo physically on idc03
+        # gdrive repos — probed from tony-dell (the only host guaranteed
+        # to have rclone + the gdrive: remote + every env file).
+        # s2g mirrors (LAN primaries -> gdrive, written by
+        # restic-gdrive-mirror s2g legs nightly ~06:45):
+        - repo: rclone:gdrive:chaba-restic/tony-dell
+          env_file: restic-dell.env
+          job: restic-gdrive-mirror
+          job_host: tony_dell
+          max_age_hours: 26
+        - repo: rclone:gdrive:chaba-restic/tony-omen
+          env_file: restic-fleet-tony-omen.env
+          job: restic-gdrive-mirror
+          job_host: tony_dell
+          max_age_hours: 26
+        - repo: rclone:gdrive:chaba-restic/tony-macbook
+          env_file: restic-fleet-tony-macbook.env
+          job: restic-gdrive-mirror
+          job_host: tony_dell
+          max_age_hours: 26
+        - repo: rclone:gdrive:chaba-restic/mn01
+          env_file: restic-fleet-mn01.env
+          job: restic-gdrive-mirror
+          job_host: tony_dell
+          max_age_hours: 26
+        # remote-host gdrive PRIMARIES (written direct by the hosts'
+        # fleet-restic-backup timers ~04:30-04:50; tony-dell's g2s pull
+        # preserves snapshot times). Same fleet passwords — the same
+        # env files authenticate (RESTIC_FROM_PASSWORD defaults to
+        # RESTIC_PASSWORD on the mirror side).
+        - repo: rclone:gdrive:chaba-restic/idc02
+          env_file: restic-fleet-idc02.env
+          job: fleet-restic-backup
+          job_host: idc02
+          max_age_hours: 26
+        - repo: rclone:gdrive:chaba-restic/idc03
+          env_file: restic-fleet-idc03.env
+          job: fleet-restic-backup
+          job_host: idc03
+          max_age_hours: 26
+        - repo: rclone:gdrive:chaba-restic/con01
+          env_file: restic-fleet-con01.env
+          job: fleet-restic-backup
+          job_host: con01
+          max_age_hours: 26
       idc02:
+        # legacy sdb repo — frozen since the gdrive-direct switch
         - repo: sftp:tony@tony-dell:/dell-backup/restic-fleet/idc02
           env_file: restic-fleet.env
           job: fleet-restic-backup
           job_host: idc02
+          retired: true
+          note: >-
+            FROZEN — this host now writes rclone:gdrive:chaba-restic/
+            idc02 directly (split-by-geography, 2026-12-12).
+        # current primary — this host's own gdrive repo via its
+        # restic-fleet.env (rclone: backend; needs rclone+gdrive:
+        # remote provisioned on idc02)
+        - repo: rclone:gdrive:chaba-restic/idc02
+          env_file: restic-fleet.env
+          job: fleet-restic-backup
+          job_host: idc02
+          max_age_hours: 26
       idc03:
         - repo: sftp:tony@tony-dell:/dell-backup/restic-fleet/idc03
           env_file: restic-fleet.env
           job: fleet-restic-backup
           job_host: idc03
+          retired: true
+          note: >-
+            FROZEN — this host now writes rclone:gdrive:chaba-restic/
+            idc03 directly (split-by-geography, 2026-12-12).
+        - repo: rclone:gdrive:chaba-restic/idc03
+          env_file: restic-fleet.env
+          job: fleet-restic-backup
+          job_host: idc03
+          max_age_hours: 26
         # ~/restic-offsite exists on idc03 but holds NO password env —
         # the repo is encrypted and its secret lives only on tony-dell.
         # This entry documents the repo; expect verdict=error
@@ -137,22 +250,33 @@
           job: dell-restic-offsite
           job_host: tony_dell
           note: creds not provisioned on idc03 by design; verified via tony-dell
+      con01:
+        # new restic_backup member (split-by-geography) — gdrive-direct
+        # primary; probed locally once restic-fleet.env + rclone exist
+        - repo: rclone:gdrive:chaba-restic/con01
+          env_file: restic-fleet.env
+          job: fleet-restic-backup
+          job_host: con01
+          max_age_hours: 26
       tony-omen:
         - repo: sftp:tony@tony-dell:/dell-backup/restic-fleet/tony-omen
           env_file: restic-fleet.env
           job: fleet-restic-backup
           job_host: tony_omen
+          max_age_hours: 26
       mn01:
         - repo: sftp:tony@tony-dell:/dell-backup/restic-fleet/mn01
           env_file: restic-fleet.env
           job: fleet-restic-backup
           job_host: mn01
+          max_age_hours: 26
       tony-macbook:
         - repo: sftp:tony@tony-dell:/dell-backup/restic-fleet/tony-macbook
           env_file: restic-fleet.env
           job: fleet-restic-backup
           job_host: macbook
           cadence_hours: 24
+          max_age_hours: 26
           note: producer job missing from ssot.jobs.yml — cadence declared directly
 
     backup_verify_deep: false
@@ -267,6 +391,12 @@
         def repo_key_and_restic(repo):
             """-> (key, restic_repo, view, repo_path)."""
             repo = repo.strip()
+            if repo.startswith("rclone:"):
+                # gdrive DR mirror repos (restic rclone: backend) — only
+                # meaningful on hosts with rclone + the gdrive: remote
+                # (tony-dell); repo_exists stays None (not a local dir).
+                return ("rclone:" + repo[len("rclone:"):], repo,
+                        "rclone", repo)
             if repo.startswith("sftp:"):
                 tgt, path = split_sftp(repo)
                 if tgt is None:
@@ -332,6 +462,31 @@
                     continue
                 key, rr, view, rpath = repo_key_and_restic(p)
                 add_candidate(key, rr, view, rpath, "dir:" + pat)
+
+        # 3) declared repos for THIS host — picks up repos no env file or
+        #    dir scan can yield (e.g. rclone:gdrive:... mirror repos,
+        #    declared-only sftp views). env_file supplies credentials.
+        this_host = os.environ.get("BACKUP_VERIFY_SELF", "")
+        declared = json.loads(
+            os.environ.get("BACKUP_VERIFY_DECLARED") or "{}")
+        for ih, entries in declared.items():
+            if ih != this_host:
+                continue
+            for ent in entries or []:
+                repo = ent.get("repo", "")
+                if not repo:
+                    continue
+                key, rr, view, rpath = repo_key_and_restic(repo)
+                if key in cands:
+                    continue
+                ef = ent.get("env_file") or ""
+                vals = parse_env_file(secrets_dir / ef) if ef else {}
+                add_candidate(key, rr, view, rpath,
+                              "declared:" + (ef or repo),
+                              env_file=ef or None,
+                              password=vals.get("RESTIC_PASSWORD", ""),
+                              password_file=vals.get(
+                                  "RESTIC_PASSWORD_FILE", ""))
 
         def run_restic(args, env, timeout):
             t0 = time.time()
@@ -433,6 +588,7 @@
         BACKUP_VERIFY_DEEP_BUDGET: "{{ backup_verify_deep_budget }}"
         BACKUP_VERIFY_SNAP_TIMEOUT: "{{ backup_verify_snap_timeout }}"
         BACKUP_VERIFY_SELF: "{{ inventory_hostname }}"
+        BACKUP_VERIFY_DECLARED: "{{ backup_verify_declared_repos | to_json }}"
       register: backup_probe_raw
       changed_when: false
       failed_when: false
@@ -629,6 +785,8 @@
                 rec = {"repo": repo, "repo_key": key, "repo_path": path,
                        "env_file": ent.get("env_file"),
                        "cadence_hours": cad, "producer": producer,
+                       "max_age_hours": ent.get("max_age_hours"),
+                       "retired": ent.get("retired"),
                        "note": ent.get("note")}
                 resolved_declared.setdefault(ih, []).append(rec)
                 global_by_key.setdefault(key, rec)
@@ -645,7 +803,7 @@
                 return g
             return global_by_path.get(e.get("repo_path"))
 
-        RANK = {"ok": 0, "stale": 1, "missing": 2, "error": 3}
+        RANK = {"ok": 0, "retired": 0, "stale": 1, "missing": 2, "error": 3}
         now = datetime.now(timezone.utc)
 
         def parse_ts(s):
@@ -659,6 +817,12 @@
         def eval_repo(ih, e):
             dec = match_declared(ih, e)
             cad = dec["cadence_hours"] if dec else floor_cadence(ih)
+            max_age = dec.get("max_age_hours") if dec else None
+            # freshness bound = tighter of 2x producer cadence and the
+            # declared max_age_hours (<26h probe for daily producers)
+            bound = (2 * cad) if cad else None
+            if max_age is not None and (bound is None or max_age < bound):
+                bound = max_age
             verdict, detail = "ok", ""
             lt = e.get("latest_snapshot_time")
             age_h = None
@@ -670,6 +834,13 @@
             if e.get("view", "").startswith("local") and \
                     e.get("repo_exists") is False:
                 verdict, detail = "missing", "repo path does not exist"
+            elif dec and dec.get("retired"):
+                # frozen legacy repo (e.g. sdb repos superseded by
+                # gdrive-direct primaries) — report but never alert
+                verdict = "retired"
+                detail = (dec.get("note") or "repo frozen — superseded")
+                if age_h is not None:
+                    detail += "; last snapshot %.1fh old" % age_h
             elif e.get("snap_rc") is None:
                 verdict = "error"
                 detail = e.get("snap_stderr") or "restic not run"
@@ -684,11 +855,12 @@
                 if isinstance(deep, dict) and deep.get("rc") not in (None, 0):
                     verdict = "error"
                     detail = "deep check failed rc=%s" % deep.get("rc")
-                elif cad and age_h is not None and age_h > 2 * cad:
+                elif bound is not None and age_h is not None \
+                        and age_h > bound:
                     verdict = "stale"
-                    detail = ("latest snapshot %.1fh old > 2x cadence %.1fh"
-                              % (age_h, cad))
-                elif cad is None:
+                    detail = ("latest snapshot %.1fh old > freshness "
+                              "bound %.1fh" % (age_h, bound))
+                elif bound is None:
                     detail = "no cadence bound (undeclared repo)"
             out = dict(e)
             out.update({
@@ -696,6 +868,8 @@
                 "declared_repo": dec["repo"] if dec else None,
                 "producer": dec["producer"] if dec else None,
                 "cadence_hours": cad,
+                "max_age_hours": max_age,
+                "freshness_bound_hours": bound,
                 "age_hours": age_h,
                 "verdict": verdict,
                 "detail": detail})
@@ -726,8 +900,13 @@
                 if not repos:
                     verdict = "skipped"
                 else:
-                    verdict = max((r["verdict"] for r in repos),
-                                  key=lambda v: RANK[v])
+                    # worst repo wins; "retired" ranks with "ok" and
+                    # never becomes the host verdict (iterating keeps
+                    # "ok" on ties — deterministic)
+                    verdict = "ok"
+                    for r in repos:
+                        if RANK[r["verdict"]] > RANK[verdict]:
+                            verdict = r["verdict"]
                 rep = {"host": ih, "verdict": verdict,
                        "probed_at": probe.get("probed_at"),
                        "restic_binary": probe.get("restic_binary"),
@@ -736,7 +915,7 @@
                        "backup_jobs": discovery_jobs(ih)}
                 totals[verdict] += 1
                 for r in repos:
-                    if r["verdict"] != "ok":
+                    if r["verdict"] not in ("ok", "retired"):
                         findings.append({
                             "host": ih, "repo": r.get("repo"),
                             "verdict": r["verdict"],
@@ -773,6 +952,7 @@
                                       "verdict": r["verdict"],
                                       "age_hours": r.get("age_hours"),
                                       "cadence_hours": r.get("cadence_hours"),
+                                      "max_age_hours": r.get("max_age_hours"),
                                       "detail": r.get("detail")}
                                      for r in rep.get("repos", [])],
                            "backup_jobs": [j["id"] for j in
