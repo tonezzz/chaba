@@ -237,9 +237,12 @@ comms:
 - at: 2026-12-12 18:46
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-12 18:46
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -280,17 +283,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
-  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  attempts: 0
+  last_failure: 'exit=2 -coverage staged read-only profile. | devin-task-mcp-devin-lane-coverage-1797066013.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-mcp-devin-lane-coverage-1797066013.service:
+    Failed with result ''exit-code''.'
   sweep:
     stale_running: 2026-12-09 05:20
     zero_commit: 2026-12-12 16:31
-  result: 'exit=2 -coverage staged read-only profile. | devin-task-mcp-devin-lane-coverage-1797066013.service: Main
-    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-mcp-devin-lane-coverage-1797066013.service:
-    Failed with result ''exit-code''.'
-  runner: idc02
-  verified: false
 claim:
   since: 2026-12-12 16:31
 requests:
@@ -330,4 +329,3 @@ requests:
   at: 2026-12-12 16:46
   from: chaba
   answer: spec-written — spec composed into the card spec — resolve this ask ★
-awaiting_action: true
