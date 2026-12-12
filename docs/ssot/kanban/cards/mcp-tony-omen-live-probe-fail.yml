@@ -1,7 +1,7 @@
 id: mcp-tony-omen-live-probe-fail
 title: 'MCP fleet finding mcp-tony-omen-live-probe-fail: live-probe-fail on tony_omen'
 column: doing
-updated: 2026-12-12 17:27
+updated: 2026-12-12 17:28
 brief: 'Auto-filed by scripts/mcp-fleet-findings.py (daily mcp-fleet-report, meta 2026-12-08). in-scope declared
   servers failed the live initialize/tools-list probe — servers: colab-mcp, google-home-lan. Evidence: reports/mcp-fleet/MCP-FLEET-REPORT.md
   on the job host + Reports:Fleet-MCP-Inventory wiki. Finding id mcp-tony-omen-live-probe-fail is stable per host+kind.
@@ -151,6 +151,13 @@ comms:
 - at: 2026-12-12 17:27
   from: chaba
   text: started devin-task-mcp-tony-omen-live-probe-fail-1797071235 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-12 17:28
+  from: devin
+  text: 'Root-caused remaining tony_omen probe failures during OPS-2188 DNS verification (2026-12-12): google-home-lan
+    = mn01 google-home-mcp.service crash-loop (conmon k8s-file --log-tag, port 8004 down) -> new card OPS-2205 mn01-podman-conmon-k8s-file-logtag-crashloop;
+    notebooklm = same mn01 conmon crash-loop on notebooklm-mcp.service (also OPS-2205); yomi = ~/.yomi/mcpb/run.mjs
+    missing on tony-omen (local install broken, not DNS); colab-mcp = persistent no-initialize-response, still needs
+    its own tria'
 spec: 'Goal: Ensure the live-probe-fail issue on tony_omen is acknowledged and logged. Host/repo: chaba. Constraints:
   The card must be dispatched to an available runner. Done-condition: The card is marked as ''done'' with a timestamp
   and a log entry for the live-probe-fail issue on tony_omen. The fleet should acknowledge the issue and update
