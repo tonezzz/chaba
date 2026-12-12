@@ -1,7 +1,7 @@
 id: spike-tela-minimax-h3-ref2va-fl2va-video-54003c
 title: 'Spike: Tela + MiniMax-H3 Ref2VA/FL2VA video gen on the Colab lane (L4 vs T4)'
 column: doing
-updated: 2026-12-12 21:42
+updated: 2026-12-12 21:48
 brief: 'Field report (lesson-f6c75140cab7): Tela single-binary engine runs MiniMax-H3 INT4 in 13.8GB VRAM on Colab
   L4 via Colab CLI, ~10-12s/shot, assets on Drive. Evaluate as a colab pack.'
 priority: low
@@ -116,6 +116,10 @@ comms:
     of the 13.8GB<16GB VRAM fit; L4=sm_89 is the minimum Colab GPU. google-colab-cli supports --gpu L4 (entitlement-gated;
     account is AI Pro ~200CCU). Building verdict doc + staged pack tela-ref2va-swap (needs.gpu_gb:20 refuses T4)
     + COLAB_GPU_TYPE path in connect script.'
+- at: 2026-12-12 21:48
+  from: devin
+  text: 'raised request verdict-written-t4-cannot-run-tela-sm-75-cd9704: Verdict written: T4 cannot run Tela (sm_75
+    vs required sm_86+); L4 is the minimum. Pack+connect path staged in worktree '
 action:
   type: dispatch
   status: running
@@ -166,3 +170,15 @@ action:
   runner: idc02
 claim:
   since: 2026-12-12 21:34
+requests:
+- id: verdict-written-t4-cannot-run-tela-sm-75-cd9704
+  ask: 'Verdict written: T4 cannot run Tela (sm_75 vs required sm_86+); L4 is the minimum. Pack+connect path staged
+    in worktree commit 73d1e15. Next step needs your call — options: (a) verify L4 entitlement then supervised L4
+    spike run (~30GB weights first boot, est ~1-3 CU); (b) park as backlog until L4 lane is wanted; (c) also note:
+    queue-runner.py quota ledger on Drive is still the pre-hardening copy — deploy needs approval.'
+  status: open
+  at: 2026-12-12 21:48
+  from: devin
+  options:
+  - proceed
+  - hold
