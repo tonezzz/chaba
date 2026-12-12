@@ -1,7 +1,7 @@
 id: timer-alert-idc02-ada-ocb-eval
 title: Timer ada-ocb-eval on idc02 failing
 column: doing
-updated: 2026-12-12 19:26
+updated: 2026-12-12 19:30
 priority: high
 tags:
 - timer-alert
@@ -533,6 +533,13 @@ comms:
   text: 'attempt 3 picked up (dispatch 20261212-192543): will re-verify runner-agent.py on idc02 via scp + journalctl
     --user -u ada-ocb-eval.service for the 12-12 12:23 exit-code. Prior runs showed the real defect is ada-voice
     eval fixture rot (ADA-1836) — will check if it recurred.'
+- at: 2026-12-12 19:30
+  from: devin
+  text: 'DONE (attempt 3): runner-agent.py scp verified md5 32476b76 both sides (remote already current — drift
+    flag stale). REAL ROOT CAUSE of 12-12 12:23 exit-code: NOT fixture rot — idc02 mddb-ops.service (:11025, the
+    eval+bridge ssot write target) was SIGTERMed 12:09 during a mass service stop churn and stayed dead 7h (Restart=on-failure
+    ignores clean stops). All 10 eval cases PASSED but MDDB /add refused -> exit 1; same outage failed ada-ocb-smoke
+    18:00/19:00. FIXED: started mddb-ops (health 200 aft'
 requests:
 - id: multiple-runner-agents-across-fa4249
   ask: Multiple runner-agents across hosts (tony-dell, tony-omen, mn01) are deferring execution because the installed
