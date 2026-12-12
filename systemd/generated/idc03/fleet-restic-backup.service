@@ -1,8 +1,8 @@
 [Unit]
-Description=Daily fleet restic backup to gdrive rclone primary (rebuild set) (job:fleet-restic-backup, rendered from ssot.jobs.yml — do not edit)
+Description=Daily fleet restic backup to tony-dell sdb (rebuild set) (job:fleet-restic-backup, rendered from ssot.jobs.yml — do not edit)
 
 [Service]
 Type=oneshot
-TimeoutStartSec=7200
+TimeoutStartSec=1800
 ExecStart=/usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
 ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job fleet-restic-backup --host idc03 --unit %n

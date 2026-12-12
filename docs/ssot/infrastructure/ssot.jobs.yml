@@ -6404,7 +6404,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 07:15:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_paper_trade.py --from 2015-06-01 --tag insample >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos >> %h/set-eval/paper/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_paper_trade.py --from 2015-06-01 --tag insample --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos --mtf-log >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos-mtf-g0 --mtf-gate 0 >> %h/set-eval/paper/cron.log 2>&1'
   note: 'OPS-2222 / card set-trading-strategy — forward OOS evidence for
     the only positive-Sharpe variant from set_backtest.py first pass:
     D_dual_mom on MAI (long when mom6m(mai)>0 & mom6m(usd_thb)<0; exit
@@ -6414,7 +6414,11 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     tradable — signal-quality evidence only; execution mapping (MAI ETF
     / constituents via Tony''s securities broker) decided only if OOS
     holds. Runs after thai-assets-lab (06:50) refreshes the CSVs.
-    Ledgers: ~/set-eval/paper/ledger_{insample,oos}.csv.'
+    Ledgers: ~/set-eval/paper/ledger_{insample,oos,oos-mtf-g0}.csv.
+    --mtf-log + oos-mtf-g0 variant added 2026-12-12 (MTF overlay on
+    SET, same machinery as gold OPS-2214): in-sample MAI y10 sharpe
+    0.47->0.54, trades 49->26, maxdd -22.8->-16.3% at gate 0; gate is
+    entry-only, exits unchanged.'
 - id: set-stock-screen
   name: SET50 stock daily screen — CSV refresh + buy-zone TG card
   host: tony_dell
