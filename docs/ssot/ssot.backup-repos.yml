@@ -63,7 +63,10 @@ fields:
 
 repos:
   # --- fleet restic -> tony-dell sdb (restic-fleet/<host>) ---
-  - id: restic-idc02-sdb
+  # Split-by-geography (SYS-2208, 2026-12-12): the three remote VPS
+  # write rclone:gdrive:chaba-restic/<host> DIRECT as primary; tony-dell
+  # pulls a restic-copy mirror onto sdb. LAN hosts keep sdb primary.
+  - id: restic-idc02-gdrive
     host: idc02
     unit: fleet-restic-backup.service
     job: fleet-restic-backup
@@ -71,7 +74,9 @@ repos:
     cadence: daily
     stale_after_h: 26
     age_probe: restic
-  - id: restic-idc03-sdb
+    note: gdrive-primary; sdb copy arrives via restic-gdrive-mirror
+      s2g leg on tony-dell.
+  - id: restic-idc03-gdrive
     host: idc03
     unit: fleet-restic-backup.service
     job: fleet-restic-backup
@@ -79,6 +84,20 @@ repos:
     cadence: daily
     stale_after_h: 26
     age_probe: restic
+    note: gdrive-primary; sdb copy arrives via restic-gdrive-mirror
+      s2g leg on tony-dell.
+  - id: restic-con01-gdrive
+    host: con01
+    unit: fleet-restic-backup.service
+    job: fleet-restic-backup
+    kind: restic
+    cadence: daily
+    stale_after_h: 26
+    age_probe: restic
+    note: gdrive-primary; sdb copy arrives via restic-gdrive-mirror
+      s2g leg on tony-dell. con01 joined the fleet with the
+      gdrive-tier converge (restic 0.18.0 installed by hand —
+      ansible coverage gap carded).
   - id: restic-tony-omen-sdb
     host: tony_omen
     unit: fleet-restic-backup.service
@@ -98,8 +117,8 @@ repos:
   - id: restic-tony-macbook-sdb
     host: macbook
     unit: fleet-restic-backup.service
-    job: null        # ansible-managed unit (playbooks/fleet-restic.yml),
-                     # not in ssot.jobs.yml — job:null marks that
+    job: fleet-restic-backup   # declared in ssot.jobs.yml; unit itself
+                               # is ansible-managed (fleet-restic.yml)
     kind: restic
     cadence: daily
     stale_after_h: 50   # laptop sleeps; Persistent catches up but a
@@ -194,6 +213,20 @@ repos:
     stale_after_h: 26
     age_probe: "glob:~/.config/containers/postgres/backups/chaba-latest.dump"
 
+  # --- gdrive mirror leg (tony-dell pulls remote-tier repos onto sdb;
+  #  the job itself is the freshness producer for the whole s2g leg) ---
+  - id: restic-gdrive-mirror-tony-dell
+    host: tony_dell
+    unit: restic-gdrive-mirror.service
+    job: restic-gdrive-mirror
+    kind: mirror
+    cadence: daily
+    stale_after_h: 26
+    age_probe: none    # mirror state lives in its own journal/state
+                       # file; `at` (ExecStartPost) is the signal
+    note: covers g2s (LAN hosts -> gdrive) AND s2g (VPS gdrive ->
+      sdb) legs plus the file-tier rclone syncs in one run.
+
   # --- gdrive tier (idc02 mddb-dump offload; SYS-2208 gdrive tier
   # landing adds more repos here when the mirror job ships) ---
   - id: gdrive-backup-idc02
@@ -249,6 +282,10 @@ repos:
 excluded_jobs:
   - dell-restic-check        # monthly read-only `restic check`, not a
                              # producer — no snapshots to freshness-check
+  - dell-restic-offsite-prune  # monthly `restic forget` retention prune —
+                             # deletes snapshots, produces none
+  - restic-restore-drill     # quarterly restore VERIFICATION — proves a
+                             # restore works; job-health owns its failures
   - backup-freshness-watch   # the watcher itself
   - mddb-pre-upgrade-prune   # retention prune (deletes), not a producer
                              # (matched via name text, kept for safety)
