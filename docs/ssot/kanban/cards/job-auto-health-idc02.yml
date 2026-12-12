@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-12 20:24
+updated: 2026-12-12 22:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -1524,5 +1524,15 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc02-cam-wall-pull-vps-rec-e25
+- at: 2026-12-12 22:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: chaba-host-loads (Host-loads sampler (fleet load/mem/disk -> system-report
+    monitor page)) — timer-no-next-elapse — journal: 493 attempt(s), 493 success(es), consec-fail=0'
+  req: jhs-idc02-chaba-host-loads-new-e3
+- at: 2026-12-12 22:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: wp-watch (WP watch (5 min)) — timer-no-next-elapse — journal:
+    494 attempt(s), 494 success(es), consec-fail=0'
+  req: jhs-idc02-wp-watch-new-e5
 action:
   status: done
