@@ -1,7 +1,7 @@
 id: conformance-frontier
 title: 'conformance-frontier: SSOT-vs-code verdict register (comm sink)'
-column: backlog
-updated: 2026-12-12 19:18
+column: doing
+updated: 2026-12-12 19:19
 brief: Standing register for the conformance-sweep engine. NOT dispatchable — no action. Agents record unit verdicts
   as cv|unit|verdict|ref comms here; the nightly job syncs them into reports/conformance/frontier.json on the exec
   host.
@@ -455,9 +455,12 @@ comms:
 - at: 2026-12-12 19:18
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 19:19
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -498,7 +501,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 rmance-frontier staged read-only profile. | devin-task-conformance-frontier-1797076049.service:
     Main process exited, code=exited, st'
@@ -508,8 +511,9 @@ action:
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 rmance-frontier staged read-only profile. | devin-task-conformance-frontier-1797076049.service:
     Main process exited, code=exited, status=2/INVALIDARGUME'
+  runner: idc02
 claim:
-  since: 2026-12-12 18:47
+  since: 2026-12-12 19:19
 spec: 'Goal: Maintain the SSOT-vs-code verdict register comm sink for scripts/ops/conformance-frontier.py by receiving
   and recording conformance verdict comm lines. Repo: chaba (matching fleet ops, scripts, and ssot docs keywords).
   Constraints: Do not move or archive verdict files, as the sweep depends on comm history; each verdict must follow
