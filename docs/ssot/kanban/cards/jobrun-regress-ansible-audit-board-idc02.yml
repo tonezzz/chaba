@@ -1,7 +1,7 @@
 id: jobrun-regress-ansible-audit-board-idc02
 title: Job-run regression — ansible-audit-board on idc02
-column: review
-updated: 2026-12-12 06:30
+column: backlog
+updated: 2026-12-12 17:13
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -26,3 +26,55 @@ comms:
 - at: 2026-12-12 06:30
   from: chaba
   text: auto-card from job-run-distill
+- at: 2026-12-12 17:13
+  from: chaba
+  text: classified as free_lane (kw:plan conf 1.00)
+- at: 2026-12-12 17:13
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-12 17:13
+  from: tony
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/jobrun-regress-ansible-audit-board-idc02.json
+  target_host: idc02
+  lane_envelope:
+    id: jobrun-regress-ansible-audit-board-idc02
+    card: jobrun-regress-ansible-audit-board-idc02
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/jobrun-regress-ansible-audit-board-idc02.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+claim: {}
