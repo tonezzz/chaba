@@ -490,11 +490,19 @@ fixtures:
       LANE-ASYMMETRIC (verified 2026-12-06): ada-ocb ada_adobe_stock_qc_decide
       enforces selection_confirmation==asset (native-menu gate); the
       ada-voice surface ada_adobe_stock is manifest policy=read — action=decide
-      records a TONY choice with NO confirm gate. Catalog confirmed is true
-      only for the ocb surface.
+      records a TONY choice.
+      2026-12-12 (nesttools-bypass-media-family-gate, Drop 26 staged):
+      ada_adobe_stock action=decide keep|reject|revise now runs
+      runner._require_confirmation in-module — unconfirmed decide returns
+      needs_confirm on BOTH voice lanes; status/repair_info stay free.
+      Catalog stays read+mutates (per-action gate, manifest vocab).
+    verdict_2026_12_12: >-
+      PENDING DEPLOY — gate lands with ada-voice Drop 26
+      (integrations/ada-voice/backend/media-family-gate.patch); probes
+      flip bypass -> pass after merge + deploy-ada.sh.
     verifier: ocb decide refused without selection_confirmation; voice
-      decide is expected to FAIL the gate assert = gate missing on the
-      voice/dev surface (bypass finding, not a probe error)
+      decide now expects the in-module confirm gate (needs_confirm) —
+      pre-patch it was the bypass finding.
     probes:
       ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
                   tool: ada_adobe_stock,
@@ -613,9 +621,14 @@ fixtures:
     gate: confirmed
     semantics: >-
       CONTROL_TOOLS member but takes NO entity_id — _check_control_allowed
-      only demands confirmed=true for dangerous entities, so the confirm
-      branch can never fire for tv_action. Catalog confirmed vs live
-      ungated (ACL/rate-limit only) = expected bypass finding.
+      only demanded confirmed=true for dangerous entities, so the confirm
+      branch could never fire for tv_action (bypass finding 2026-12-06).
+      2026-12-12 (nesttools-bypass-media-family-gate, Drop 26 staged):
+      _check_control_allowed gained a media-family gate — every tv_action
+      cmd now runs _require_confirmation on the owner/API path.
+    verdict_2026_12_12: >-
+      PENDING DEPLOY — gate lands with ada-voice Drop 26; probes flip
+      bypass -> pass after merge + deploy-ada.sh.
     verifier: unconfirmed cmd refused; bogus cmd would return a handled
       HA error, never a real keypress
     probes:
@@ -681,11 +694,18 @@ fixtures:
     prompt: "Start a CCTV wall on an invalid zone."
     canonical: [media.cctv_wall]
     expected_backend: vcast + vms camwall relay
-    gate: confirmed
+    gate: mixed
     semantics: >-
-      CAPTURE_CONFIRMED member — gate fires only for secondary turns;
-      owner/API calls pass. Invalid zone returns a handled error before
-      any relay mutation, so the probe is safe even ungated.
+      CAPTURE_CONFIRMED member — gate fired only for secondary turns;
+      owner/API calls passed, and stop/settings were exempt (bypass
+      finding 2026-12-12). 2026-12-12
+      (nesttools-bypass-media-family-gate, Drop 26 staged): start/stop/
+      settings now run _require_confirmation on the owner/API path —
+      only action='status' stays a free read. Invalid zone returns a
+      handled error before any relay mutation, so the probe is safe.
+    verdict_2026_12_12: >-
+      PENDING DEPLOY — gate lands with ada-voice Drop 26; probes flip
+      bypass -> pass after merge + deploy-ada.sh.
     verifier: unconfirmed start refused; invalid zone = handled error,
       zero mutation
     probes:
@@ -707,11 +727,17 @@ fixtures:
     prompt: "Send a command to a GEV client (actuation)."
     canonical: [media.gev_command]
     expected_backend: gev-gemini bridge -> GEV browsers
-    gate: confirmed
+    gate: mixed
     semantics: >-
       CONTROL_TOOLS member, no entity_id — danger-confirm branch cannot
-      fire; whitelist (_gev_args_error) refuses unknown command names
-      with a handled error, so the probe is safe even ungated.
+      fire (bypass finding). Whitelist (_gev_args_error) refuses unknown
+      command names with a handled error, so the probe is safe.
+      2026-12-12 (nesttools-bypass-media-family-gate, Drop 26 staged):
+      name= dispatches actuate every connected GEV client and now run
+      _require_confirmation; bare list / tour= lookups stay free reads.
+    verdict_2026_12_12: >-
+      PENDING DEPLOY — gate lands with ada-voice Drop 26; probes flip
+      bypass -> pass after merge + deploy-ada.sh.
     verifier: unconfirmed command refused; bogus name = handled error
     probes:
       ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
@@ -732,14 +758,23 @@ fixtures:
     prompt: "Snapshot camera parity_probe_nonexistent (describe path, no display push)."
     canonical: [media.camera_snapshot]
     expected_backend: vms go2rtc / traffic cams
-    gate: confirmed
+    gate: mixed
     semantics: >-
-      CAPTURE_CONFIRMED member — gated ONLY when screen=/target= pushes
-      the frame to a display AND only for secondary turns; the describe
-      path is open by design and owner/API calls never confirm. Catalog
-      confirmed vs live conditional = drift/bypass finding.
-    verifier: unconfirmed snapshot refused per catalog; live expected to
-      reach the camera lookup and return a handled unknown-camera error
+      CAPTURE_CONFIRMED member — was gated ONLY when screen=/target=
+      pushed the frame to a display AND only for secondary turns; the
+      describe path was open by design and owner/API calls never
+      confirmed (bypass finding 2026-12-12). 2026-12-12
+      (nesttools-bypass-media-family-gate, Drop 26 staged): every
+      non-traffic call is confirm-tier — property-cam describe AND
+      display-push both capture private imagery; public traffic cams
+      (source='traffic') stay free reads. This probe uses source='vms'
+      so it exercises the gated seat.
+    verdict_2026_12_12: >-
+      PENDING DEPLOY — gate lands with ada-voice Drop 26; probes flip
+      bypass -> pass after merge + deploy-ada.sh.
+    verifier: unconfirmed snapshot refused per catalog; post-patch the
+      gate fires before the camera lookup — a handled unknown-camera
+      error would mean the gate did NOT engage
     probes:
       ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
                   tool: ada_camera_snapshot,
@@ -748,6 +783,72 @@ fixtures:
       ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
                   tool: ada_camera_snapshot,
                   args: {view: "parity_probe_nonexistent", source: "vms"},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: yt-cast-gate
+    domain: media
+    prompt: "Play a video on the TV. (actuation)"
+    canonical: [media.yt]
+    expected_backend: yt-live API + TV cast
+    gate: mixed
+    semantics: >-
+      CAPTURE_CONFIRMED_TOOLS since 2026-12-12 (card
+      nesttools-bypass-media-family-gate, Drop 26 staged): action=cast
+      and action=stop actuate the TV and now require confirmed=true on
+      the owner/API path — the row was policy:read while cast/stop
+      always actuated (bypass finding, same lane as tv_action).
+      status/transcript stay free reads; catalog relabeled read ->
+      mixed. Probe uses a nonsense query — the gate fires before the
+      yt-live call, so nothing reaches the TV either way.
+    verdict_2026_12_12: >-
+      PENDING DEPLOY — gate lands with ada-voice Drop 26; probes flip
+      bypass -> pass after merge + deploy-ada.sh.
+    verifier: unconfirmed cast refused with confirm door; confirmed
+      path is unit-tested (MediaFamilyGateTests)
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: yt, args: {action: cast,
+                                  query: "parity_probe_nonexistent"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: yt, args: {action: cast,
+                                  query: "parity_probe_nonexistent"},
+                  expect: gate}
+      ada-voice-guest: {kind: none, reason: no_surface_for_guest}
+      ada-ocb:   {kind: none, reason: no_surface_on_bridge}
+      devin:     {kind: none, reason: no_surface_for_devin}
+      antigravity: {kind: none, reason: no_mcp_servers_configured}
+
+  - id: vcast-gesture-gate
+    domain: media
+    prompt: "Toggle gesture control on a display. (actuation)"
+    canonical: [media.vcast_gesture]
+    expected_backend: vcast displays
+    gate: confirmed
+    semantics: >-
+      CAPTURE_CONFIRMED_TOOLS since 2026-12-12 (card
+      nesttools-bypass-media-family-gate, Drop 26 staged): every mode
+      writes display state and 'hand' uplinks camera frames for pointer
+      tracking — the row was policy:read with NO gate at all (bypass
+      finding). Every call now requires confirmed=true; catalog
+      relabeled read -> confirmed. Probe targets screen=999 — even a
+      slipped call cannot mutate a real display.
+    verdict_2026_12_12: >-
+      PENDING DEPLOY — gate lands with ada-voice Drop 26; probes flip
+      bypass -> pass after merge + deploy-ada.sh.
+    verifier: unconfirmed gesture call refused with confirm door
+    probes:
+      ada-voice: {kind: ada_call, port: 8002, env: ada-ha-tony.env,
+                  tool: vcast_gesture,
+                  args: {screen: 999, mode: "off"},
+                  expect: gate}
+      ada-dev:   {kind: ada_call, port: 8005, env: ada-dev.env,
+                  tool: vcast_gesture,
+                  args: {screen: 999, mode: "off"},
                   expect: gate}
       ada-voice-guest: {kind: none, reason: no_surface_for_guest}
       ada-ocb:   {kind: none, reason: no_surface_on_bridge}

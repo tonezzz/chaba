@@ -352,7 +352,7 @@ tools:
     docs/ssot/jobs/nest/2026-11-25-omen-sdxl-q8-experiment.yml).
 - name: media.adobe_stock_qc
   kind: tool
-  sig: action,asset,decision,note
+  sig: action,asset,decision,note,confirmed,confirm_token
   policy: read
   mutates: true
   secondary: false
@@ -371,9 +371,13 @@ tools:
   notes: decide op records TONY choice only; ada-ocb binding via ada_mcp.py -> adobe-picker service (thin adapter 2026-12-06).
     policy corrected confirmed->read 2026-12-06 OPS-1891 — live manifest is
     read + secondary_allowed false and decide posts to the picker door
-    (/api/qc-decision) with no in-module confirm — mutation authority
-    lives at the picker service, matching the read-policy manifest
-    precedent (trip_calendar public= gate).
+    (/api/qc-decision).
+    2026-12-12 nesttools-bypass-media-family-gate (Drop 26 staged) —
+    action=decide keep|reject|revise now runs runner._require_confirmation
+    in-module (kanban/gesture_controls pattern — per-action gate the
+    manifest read tier cannot express); unconfirmed decide returns
+    needs_confirm, status/repair_info/malformed decide stay free reads.
+    Registry stays read+mutates — tools.d manifest vocab has no mixed.
 - name: media.render_video
   kind: tool
   sig: prompt,ref_url,secs,aspect,res,operation
@@ -1090,9 +1094,9 @@ tools:
   source: ada-voice:backend/realtime_provider.py
 - name: media.yt
   kind: tool
-  sig: action,query,url,language
+  sig: action,query,url,language,confirmed,confirm_token
   req: action
-  policy: read
+  policy: mixed
   mutates: true
   secondary: true
   backend: vcast + yt source
@@ -1104,9 +1108,15 @@ tools:
     ada-voice: yt
     ada-dev: yt
   source: ada-voice:backend/realtime_provider.py
+  notes: >-
+    CAPTURE_CONFIRMED_TOOLS since 2026-12-12 (card
+    nesttools-bypass-media-family-gate, Drop 26 staged): action=cast/stop
+    actuate the TV and now require confirmed=true on the owner/API path
+    (was policy:read mislabeled — cast/stop always actuated); status/
+    transcript stay free reads. Relabeled read -> mixed.
 - name: media.tv_action
   kind: tool
-  sig: cmd,text,selector,role,key,dx,dy,factor
+  sig: cmd,text,selector,role,key,dx,dy,factor,confirmed,confirm_token
   req: cmd
   policy: confirmed
   secondary: false
@@ -1128,6 +1138,10 @@ tools:
     writes — see nesttools-ha-write-proxy-door-board-api-619318.
     Gate-engagement probe artifact tracked separately on
     nesttools-bypass-media-tv-action (SEC-1985).
+    2026-12-12 nesttools-bypass-media-family-gate (Drop 26 staged) —
+    _check_control_allowed gained a media-family confirm gate — tv_action
+    takes no entity_id so the danger-scoped confirm could never fire;
+    every cmd now runs _require_confirmation on the owner/API path.
 - name: media.cast_to_screen
   kind: tool
   sig: screen,action,url,shortcut,text,pane,panes,mode,name,to_screen,confirmed
@@ -1190,9 +1204,9 @@ tools:
   notes: plain sends free; photo=/doc= flows owner-tier (DRIVE_TOOLS seat)
 - name: media.vcast_gesture
   kind: tool
-  sig: screen,mode
+  sig: screen,mode,confirmed,confirm_token
   req: screen
-  policy: read
+  policy: confirmed
   mutates: true
   secondary: true
   backend: vcast displays
@@ -1204,11 +1218,17 @@ tools:
     ada-voice: vcast_gesture
     ada-dev: vcast_gesture
   source: ada-voice:backend/realtime_provider.py
+  notes: >-
+    CAPTURE_CONFIRMED_TOOLS since 2026-12-12 (card
+    nesttools-bypass-media-family-gate, Drop 26 staged) — was
+    policy:read while every mode writes display state and 'hand'
+    uplinks camera frames. Every call now requires confirmed=true;
+    relabeled read -> confirmed.
 - name: media.cctv_wall
   kind: tool
-  sig: action,zone,screen,pane,settings,confirmed
+  sig: action,zone,screen,pane,settings,confirmed,confirm_token
   req: zone
-  policy: confirmed
+  policy: mixed
   secondary: false
   backend: vcast + vms
   transport: native-decl
@@ -1219,11 +1239,17 @@ tools:
     ada-voice: cctv_wall
     ada-dev: cctv_wall
   source: ada-voice:backend/realtime_provider.py
-  notes: CAPTURE_CONFIRMED_TOOLS
+  notes: >-
+    CAPTURE_CONFIRMED_TOOLS. 2026-12-12 (card
+    nesttools-bypass-media-family-gate, Drop 26 staged): gate widened —
+    start/stop/settings now require confirmed=true on the owner/API
+    path (was secondary-turns-only, and stop/settings were exempt);
+    only action='status' stays a free read. Relabeled confirmed ->
+    mixed.
 - name: media.gev_command
   kind: tool
-  sig: name,args,screen,pane,wait,tour
-  policy: confirmed
+  sig: name,args,screen,pane,wait,tour,confirmed,confirm_token
+  policy: mixed
   secondary: false
   backend: gev workspace
   transport: native-decl
@@ -1234,7 +1260,13 @@ tools:
     ada-voice: gev_command
     ada-dev: gev_command
   source: ada-voice:backend/realtime_provider.py
-  notes: CONTROL_TOOLS
+  notes: >-
+    CONTROL_TOOLS. 2026-12-12 (card
+    nesttools-bypass-media-family-gate, Drop 26 staged): name= dispatches
+    actuate every connected GEV client and now run
+    _require_confirmation (the danger-scoped confirm never fired — no
+    entity_id); bare list and tour= card lookups stay free reads.
+    Relabeled confirmed -> mixed.
 - name: ha.status
   kind: tool
   sig: what,battery_index,hours,tab
@@ -1744,8 +1776,8 @@ tools:
     hardening, not a gap.
 - name: media.camera_snapshot
   kind: tool
-  sig: view,source,channel,camera,query,lat,lon,heading,mode,screen,target,confirmed
-  policy: confirmed
+  sig: view,source,channel,camera,query,lat,lon,heading,mode,screen,target,confirmed,confirm_token
+  policy: mixed
   secondary: false
   backend: vms + traffic-cam feed + vcast
   transport: native-decl
@@ -1756,7 +1788,14 @@ tools:
     ada-voice: ada_camera_snapshot
     ada-dev: ada_camera_snapshot
   source: ada-voice:backend/realtime_provider.py
-  notes: 'CAPTURE_CONFIRMED: gated only when pushing to display (screen=/target=); describe path open'
+  notes: >-
+    CAPTURE_CONFIRMED. 2026-12-12 (card
+    nesttools-bypass-media-family-gate, Drop 26 staged): every
+    non-traffic call is confirm-tier — property-cam describe AND
+    display-push both capture private imagery (was gated only on
+    screen=/target= and only for secondary turns). Public traffic cams
+    (source='traffic', or auto + query/lat/lon/heading) stay free
+    reads. Relabeled confirmed -> mixed.
 - name: device.printer
   kind: tool
   sig: action,queue,job_id,op,target,confirmed,confirm_token

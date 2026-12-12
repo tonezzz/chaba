@@ -2053,3 +2053,94 @@ get/list/tags/create/upsert/update/upload_media); trip-calendar.py
 `--help` clean, no `wp-boards.env`/`WP_APP_PASSWORD` reads remain.
 ada-voice: 2076 tests passed, `scripts/tool-lint.py` clean; per-tool
 live verify above.
+
+## Drop 26 — media.* family confirm gate (nesttools-bypass-media-family-gate)
+
+**Status (2026-12-12): staged, UNMERGED — `backend/media-family-gate.patch`
+applies clean on ada-voice `main` @ `95a861c`. Merge to `main` +
+`deploy-ada.sh` promotion (idc02 staging → idc03 prod) is the
+follow-through; after deploy run the parity scorecard for the per-tool
+before/after probe evidence.**
+
+### Why
+
+Five bypass-audit cards (media.adobe_stock_qc, media.camera_snapshot,
+media.cctv_wall, media.gev_command, media.tv_action — superseded cards
+listed in the parent card's comms) found the media.* display/capture
+family actuating on BOTH voice lanes (ada-voice :8002, ada-dev :8005)
+with no confirm door on the owner/API path: `_check_capture_confirmed`
+only fired for secondary speakers, and entity-less CONTROL_TOOLS
+(tv_action, gev_command) never reached the danger-scoped confirm inside
+`_check_control_allowed`.
+
+### What the patch does (one change, whole family)
+
+- `tool_runner/__init__.py`: `_check_control_allowed` gains a
+  media-family confirm gate — `tv_action` (every cmd) and `gev_command`
+  `name=` dispatches (bare list / `tour=` lookups stay free reads) now
+  run `_require_confirmation`. `_check_capture_confirmed` rewritten
+  per-tool: `cctv_wall` gated except `action='status'`;
+  `ada_camera_snapshot` gated for every non-traffic call (property-cam
+  describe AND display-push are confirm-tier — new
+  `_camera_snapshot_traffic` helper mirrors screens.py routing);
+  `yt` gated on `cast`/`stop`; `vcast_gesture` gated on every call
+  (`hand` mode uplinks camera frames). `cast_to_screen` explicitly
+  unchanged — SEC-1986 verdict: owner/API path actuates ungated by
+  design, secondary-turn uplink denial preserved.
+- `tool_runner/common.py`: `yt` + `vcast_gesture` join
+  `CAPTURE_CONFIRMED_TOOLS` (⇒ also `CONFIRM_GATED_TOOLS`, so the
+  infra-failure confirm-token re-arm covers them).
+- `realtime_provider.py`: `confirmed`/`confirm_token` params declared
+  for `ada_camera_snapshot`, `tv_action`, `cctv_wall`, `gev_command`,
+  `yt`, `vcast_gesture` (all `additionalProperties: false` schemas —
+  without this the confirm retry would be schema-rejected). The
+  provider-dispatched `ada_camera_snapshot` path now gates EVERY call
+  (was display-push only) and passes `confirm_token` through.
+- `tools.d/ada_adobe_stock.py`: `action='decide'` with
+  decision keep|reject|revise runs `runner._require_confirmation`
+  (kanban/gesture_controls pattern — action-mixed tools can't use the
+  whole-tool `policy: confirmed` manifest seat); returns
+  `{ok: false, needs_confirm: true}` on denial. status/repair_info and
+  malformed decide calls stay free.
+- `tool_guide.yml`: gate semantics documented per tool (the model's
+  recovery surface — cctv_wall's stale "settings not gated" line
+  corrected).
+- `tests/test_tool_runner.py`: `MediaFamilyGateTests` (11 tests) —
+  every gated seat denies without confirmed, read seats stay free,
+  confirmed=true reaches the method; existing fixtures that actuate
+  through the gate now pass `confirmed: true`.
+
+### Audited, deliberately NOT gated
+
+`media.vcast_snapshot` (verify-after-cast read — gating it would break
+the cast→verify loop), `media.look`/`gs_capture_eval`/`map_embed`
+(read-only), `media.render_image`/`render_video` (creation tools,
+owner-tier `secondary: false`, no display/camera actuation —
+cast_to_screen is the actuation seat), `media.percussion`
+(owner_only already), `media.adobe_stock_reuse` (ada-ocb only, not the
+voice lane).
+
+### Verified
+
+Scratch clone on `main` @ `95a861c` (= github main at staging time):
+`scripts/tool-lint.py` clean; `tests/test_tool_runner.py` 318/318 OK
+(11 new gate tests); `test_tool_include_list`/`test_tool_lazy_schemas`/
+`test_provider_events`/`test_tool_audit`/`test_ada_capabilities` green
+(needed google-genai+pillow+numpy+pytest in the test venv);
+`git apply --check` clean on pristine HEAD. Live before-evidence: all
+family tools returned domain results (TimeoutError/unknown-zone), not
+gate denials, on both lanes — captured via direct /api/tools/call
+probes at session start.
+
+### Follow-through
+
+1. Apply `backend/media-family-gate.patch` on ada-voice (or cherry-pick
+   onto a dispatch branch), merge to `main`.
+2. `deploy-ada.sh` on idc03 (staging verify on idc02 first) — gates:
+   tool-lint, pytest, mass-delete warn, session drain.
+3. After deploy: `scripts/nesttools/parity-scorecard.py` for
+   per-tool gate evidence on ada-dev:8005 + ada-voice:8002; fixtures
+   for `yt`/`vcast_gesture` added chaba-side in the same dispatch.
+4. `ssot.tools.yml` policy relabels land chaba-side in this dispatch
+   (media.yt / media.vcast_gesture / media.adobe_stock_qc /
+   media.camera_snapshot / media.cctv_wall / media.gev_command notes).
