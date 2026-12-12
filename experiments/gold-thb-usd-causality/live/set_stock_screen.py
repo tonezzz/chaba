@@ -203,7 +203,9 @@ def main():
         RELAY_PORT, text, thread_id=THREAD_ID, project_id=PROJECT_ID,
         edit_message_id=mid if st.get("signature") == sig else None)
     ok = bool(resp and resp.get("ok"))
-    new_mid = (resp or {}).get("message_id")
+    if not ok and resp and "not modified" in str(resp.get("error", "")):
+        ok = True   # Telegram 400 when edited text == current text
+    new_mid = (resp or {}).get("message_id") or mid
     if ok and new_mid:
         STATE.write_text(json.dumps(
             {"message_id": int(new_mid), "signature": sig,

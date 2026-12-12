@@ -1639,9 +1639,25 @@ def route_send(body: dict) -> dict:
         # Edit-in-place: refresh a previously posted card without adding
         # a new topic message. editMessageText has no thread param —
         # forum message_ids are unique across the whole chat.
-        result = _api("editMessageText", {
-            "chat_id": chat_id, "message_id": int(edit_id),
-            "text": text[:4000]})
+        try:
+            result = _api("editMessageText", {
+                "chat_id": chat_id, "message_id": int(edit_id),
+                "text": text[:4000]})
+        except HTTPError as exc:
+            # Telegram answers HTTP 400 "message is not modified" when
+            # the card text is identical — that is success, not failure.
+            detail = ""
+            try:
+                detail = exc.read().decode("utf-8", "replace")
+            except Exception:
+                pass
+            if "message is not modified" in detail:
+                return {
+                    "ok": True, "chat_id": chat_id, "edited": True,
+                    "unchanged": True, "message_id": int(edit_id),
+                    "message_thread_id": thread_id,
+                }
+            raise
         mid = (result.get("result") or {}).get("message_id")
         return {
             "ok": True,
