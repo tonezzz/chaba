@@ -1,6 +1,6 @@
 id: nesttools-security-rotate-scrub-ha-mcp-p-223447
 title: 'NestTools security: rotate + scrub ha_mcp private_* URL secrets committed in SSOT'
-column: doing
+column: review
 updated: 2026-12-12 22:17
 brief: 'Found during nesttools-ha-write-proxy-door design (2026-12-09): the ha_mcp_tools access tokens are live
   credentials committed in docs/ssot/infrastructure/ssot.services.yml (tony-ha private_CtYu…, mn-ha-dev private_B3WM…,
@@ -155,9 +155,39 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261212-213421-done-when-1-the-three-ha-mcp-t no longer active on idc02 but card
     still says running — sweeping its branch'
+- at: 2026-12-12 22:17
+  from: idc02
+  text: 'finished (ok): exit=0 local/share/devin-dispatch/tasks/20261212-213421-done-when-1-the-three-ha-mcp-t/transcript.json
+    | devin-task-2026'
+- at: 2026-12-12 22:17
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium profile=ops-readonly
+- at: 2026-12-12 22:17
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 22:17
+  from: chaba
+  text: pushed dispatch/20261212-213421-done-when-1-the-three-ha-mcp-t to origin
+- at: 2026-12-12 22:17
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-12 22:17
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-12 22:17
+  from: chaba
+  text: auto-merged aa3a8082 (dispatch/20261212-213421-done-when-1-the-three-ha-mcp-t) → origin/master
+- at: 2026-12-12 22:17
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-213421-done-when-1-the-three-ha-mcp-t,
+    branch dispatch/20261212-213421-done-when-1-the-three-ha-mcp-t'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -205,5 +235,10 @@ action:
   runner: idc02
   sweep:
     stale_running: 2026-12-12 22:17
+  result: 'exit=0 local/share/devin-dispatch/tasks/20261212-213421-done-when-1-the-three-ha-mcp-t/transcript.json
+    | devin-task-20261212-213421-done-when-1-the-three-ha-mcp-t.service: Consumed 2min 39.770s CPU time, 901.7M
+    memory peak, 39.6M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-12 21:33
+review_kind: verify
