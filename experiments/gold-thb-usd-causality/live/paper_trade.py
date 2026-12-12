@@ -19,6 +19,7 @@ Run:  .venv/bin/python paper_trade.py --from 2026-11-01 --tag oos
 """
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -99,7 +100,8 @@ def load(hyst=HYST_BUF):
     return df.dropna(subset=["r5_xau", "med20"])
 
 
-def run(df, start, vol_buy_max=None, vol_sell_min=None):
+def run(df, start, vol_buy_max=None, vol_sell_min=None, mtf_gate=None,
+        mtf_sell_max=None):
     pos = "FLAT"
     entry_thb = sell_xau = sell_date = conv_deadline = None
     trades = []
@@ -127,8 +129,13 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None):
         v5 = None if (isinstance(v5, float) and np.isnan(v5)) else float(v5)
 
         if pos == "FLAT":
-            if (r["r5_xau"] <= 0 and r["thb_state"] == "below" and not weak
-                    and vol_ok("BUY", v5)):
+            buy_ok = (r["r5_xau"] <= 0 and r["thb_state"] == "below" and not weak
+                      and vol_ok("BUY", v5))
+            if mtf_gate is not None:
+                ms = r.get("mtf_score")
+                ms = 0.0 if (ms is None or (isinstance(ms, float) and np.isnan(ms))) else float(ms)
+                buy_ok = buy_ok and ms >= mtf_gate
+            if buy_ok:
                 pos = "LONG"
                 entry_thb = px_bg
                 action = "BUY"
@@ -137,8 +144,13 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None):
                                    vol5=round(v5, 2) if v5 is not None else None))
 
         elif pos == "LONG":
-            if (r["r5_xau"] > SPIKE and r["thb_state"] == "above"
-                    and not weak and not strong and vol_ok("SELL", v5)):
+            sell_ok = (r["r5_xau"] > SPIKE and r["thb_state"] == "above"
+                       and not weak and not strong and vol_ok("SELL", v5))
+            if mtf_sell_max is not None:
+                ms = r.get("mtf_score")
+                if not (ms is None or (isinstance(ms, float) and np.isnan(ms))):
+                    sell_ok = sell_ok and float(ms) <= mtf_sell_max
+            if sell_ok:
                 pos = "USD_LEG"
                 sell_xau = r["xau"]
                 sell_date = d
@@ -173,14 +185,22 @@ def run(df, start, vol_buy_max=None, vol_sell_min=None):
         else:
             mtm = trades[-1]["pnl_thb"] if trades and "pnl_thb" in trades[-1] else 0.0
 
-        rows.append(dict(date=str(d.date()), xau=round(r["xau"], 2),
-                         thb=round(thb, 4), xau_thb_bg=round(px_bg, 2),
-                         r5_xau=round(r["r5_xau"], 4),
-                         thb_gt_med=bool(thb > r["med20"]),
-                         thb_state=r["thb_state"],
-                         vol5=round(v5, 3) if v5 is not None else "",
-                         regime=regime, pos=pos, action=action,
-                         mtm_thb=round(float(mtm), 2)))
+        row = dict(date=str(d.date()), xau=round(r["xau"], 2),
+                   thb=round(thb, 4), xau_thb_bg=round(px_bg, 2),
+                   r5_xau=round(r["r5_xau"], 4),
+                   thb_gt_med=bool(thb > r["med20"]),
+                   thb_state=r["thb_state"],
+                   vol5=round(v5, 3) if v5 is not None else "",
+                   regime=regime, pos=pos, action=action,
+                   mtm_thb=round(float(mtm), 2))
+        if "mtf_score" in df.columns:
+            for c in ("mtf_w", "mtf_m", "mtf_q", "mtf_y", "mtf_score",
+                      "mtf_voters"):
+                mv = r.get(c)
+                row[c] = ("" if mv is None or (isinstance(mv, float)
+                                               and np.isnan(mv))
+                          else round(float(mv), 3))
+        rows.append(row)
 
     return pd.DataFrame(rows), trades
 
@@ -210,10 +230,25 @@ def main():
     ap.add_argument("--vol-sell-min", type=float, default=None)
     ap.add_argument("--hyst", type=float, default=HYST_BUF,
                     help="THB dead-band vs med20; 0 disables hysteresis")
+    ap.add_argument("--to", dest="end", default=None,
+                    help="last date included (YYYY-MM-DD); default = data end")
+    ap.add_argument("--mtf-log", action="store_true",
+                    help="log mtf_* columns to the ledger (no gate)")
+    ap.add_argument("--mtf-gate", type=float, default=None,
+                    help="FLAT->BUY requires mtf_score >= N (implies --mtf-log)")
+    ap.add_argument("--mtf-sell-max", type=float, default=None,
+                    help="block SELL_GOLD while mtf_score > N (implies --mtf-log)")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     df = load(hyst=a.hyst)
-    led, trades = run(df, a.start, a.vol_buy_max, a.vol_sell_min)
+    if a.end:
+        df = df[df.index <= pd.Timestamp(a.end)]
+    if a.mtf_log or a.mtf_gate is not None or a.mtf_sell_max is not None:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import mtf as mtf_mod
+        df = df.join(mtf_mod.mtf_features(df))
+    led, trades = run(df, a.start, a.vol_buy_max, a.vol_sell_min,
+                      mtf_gate=a.mtf_gate, mtf_sell_max=a.mtf_sell_max)
     tag = a.tag
     led.to_csv(OUT / f"ledger_{tag}.csv", index=False)
     with open(OUT / f"trades_{tag}.json", "w") as f:
@@ -223,6 +258,9 @@ def main():
     s["vol_buy_max"] = a.vol_buy_max
     s["vol_sell_min"] = a.vol_sell_min
     s["hyst_buf"] = a.hyst
+    s["mtf_gate"] = a.mtf_gate
+    s["mtf_sell_max"] = a.mtf_sell_max
+    s["end"] = a.end or str(df.index[-1].date())
     with open(OUT / f"summary_{tag}.json", "w") as f:
         json.dump(s, f, indent=2)
     print(json.dumps(s, indent=2))
