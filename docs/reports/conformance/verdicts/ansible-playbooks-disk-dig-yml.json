@@ -1,0 +1,31 @@
+{
+ "unit": "ansible/playbooks/disk-dig.yml",
+ "slug": "ansible-playbooks-disk-dig-yml",
+ "audited_at": "2026-12-12T21:51:00+07:00",
+ "auditor": "devin",
+ "verdict": "conformant",
+ "purpose": "Read-only fleet disk whale-hunt: one python probe per host (df mounts with the same SKIP_FS/SKIP_MT filters as disk-headroom, worst-mount du -d1 top-N with live-process annotation, nest-worker breakdown, bounded recent-large-file find) -> per-host JSON + fleet summary.yml under reports/ansible-benchmark/disk-dig/<ts>/ on the controller.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Read-only contract is airtight: probe task is check_mode:no + changed_when:false + failed_when:false + ignore_unreachable:true, so `--check --diff` still yields a genuine report while nothing mutates — exactly the procedure's diagnose step; every probe subprocess is timeout-bounded (du 240s, find 60s, ps/df 30s) and du timeouts degrade the report rather than failing the play.",
+  "Filter parity verified: SKIP_FS/SKIP_MT sets are character-identical to disk-headroom.yml's probe, so dig verdicts are directly comparable to the headroom audit — the header's claim holds; worst-mount selection (max pct, tie-break -avail_gb) is deterministic.",
+  "Controller-side write pattern is the documented --limit-safe idiom: ONE play on hosts:all:!macos:!disabled with delegate_to:localhost + run_once for dir creation, per-host JSON, summary render, and display — so --limit can't filter out the aggregator; audited_hosts = all minus macos minus disabled mirrors the baseline group intent and respects the portable/offline caveat (unreachable hosts just produce no report).",
+  "Target set vs SSOT: `all:!macos:!disabled` covers every managed Linux host including portable laptops and excludes kk-mac (macos group) and retired idc01 (disabled group) per inventory — consistent with host-roles.yml roles; no host outside the declared fleet is probed.",
+  "Artifact placement conforms to the prep/plan/apply artifact contract: reports/ansible-benchmark/disk-dig/<ts>/<host>.json + summary.yml on the controller, timestamped dir frozen once via set_fact (now() re-evaluation bug explicitly avoided); template ansible/playbooks/templates/disk-dig-summary.j2 exists.",
+  "Provenance documented: codifies the manual dig loop run 2026-12-06 (OPS-2013 part A), companion to disk-headroom.yml/disk-remediate.yml — the trio forms the declared disk lane referenced across ssot.jobs.yml notes.",
+  "ansible-playbook --syntax-check clean."
+ ],
+ "drift_or_risk": [
+  "MINOR: du_top drops rows[0] assuming the queried path's own total sorts largest — true in practice (parent total >= any child) but a timed-out/partial du could lack the total line and silently drop a real top dir; bounded by the timeout-degrades-not-fails design.",
+  "MINOR: 'live' annotation is a raw substring check of each path against `ps -eo args` output — crude (matches unrelated cmdlines containing the path string, misses bind-mounted/proc-hidden processes); documented heuristic, acceptable for a diagnosis aid.",
+  "MINOR: nest_worker total_gb placeholder field is computed then overwritten by a second du -s — dead first computation (sum over empty list = 0.0) is confusing but harmless; cosmetic.",
+  "MINOR: ansible-lint yaml[truthy] on check_mode:no — intentional read-only-probe idiom shared with disk-headroom; lint-clean otherwise (run_once/jinja-spacing style warnings only)."
+ ],
+ "followups": [],
+ "children": [],
+ "evidence": "ansible-playbook --syntax-check clean; ansible-lint warnings only (yaml[truthy] on intentional check_mode:no, run-once, jinja spacing); byte-compared SKIP_FS/SKIP_MT vs disk-headroom.yml; verified templates/disk-dig-summary.j2 exists, inventory group membership (macos/disabled/portable) vs ssot.host-roles.yml, and ssot.jobs.yml references to the disk lane."
+}
