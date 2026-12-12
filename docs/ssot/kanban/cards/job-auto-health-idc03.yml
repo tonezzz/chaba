@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-12 19:24
+updated: 2026-12-12 20:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -2354,5 +2354,35 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: log-shipper-severe — was failing (consecutive-failures:3), now green.'
   req: jhs-idc03-log-shipper-severe-rec-e4
+- at: 2026-12-12 20:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: embed-lane-lessons (Embed lane — lesson CPT vectors (nomic) refresh)
+    — timer-no-next-elapse — journal: 1 attempt(s), 1 success(es), consec-fail=0'
+  req: jhs-idc03-embed-lane-lessons-new-e1
+- at: 2026-12-12 20:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: ops-health-report (Ops health report every 15min) — consecutive-failures:3
+    — journal: 121 attempt(s), 116 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "ops-health-report",
+    "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_error": "TimeoutError: timed out"}'''
+  req: jhs-idc03-ops-health-report-new-e1
+- at: 2026-12-12 20:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: ada-tg-webhook-watch — was failing (units-missing:ada-tg-webhook-watch.service,ada-tg-webhook-watch.timer),
+    now green.'
+  req: jhs-idc03-ada-tg-webhook-watch-rec-e1
+- at: 2026-12-12 20:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: backup-freshness-watch — was failing (units-missing:backup-freshness-watch.service,backup-freshness-watch.timer),
+    now green.'
+  req: jhs-idc03-backup-freshness-watch-rec-e1
+- at: 2026-12-12 20:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: house-timeline — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-house-timeline-rec-e1
+- at: 2026-12-12 20:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc03-takeout-nest-pack-worker-rec-e9
 action:
   status: done
