@@ -1,7 +1,7 @@
 id: gold-step-advisor-morning-brief
 title: 'Gold step-advisor: daily buy/sell ladder suggestions in morning brief (backtested)'
 column: review
-updated: 2026-12-12 17:27
+updated: 2026-12-12 17:32
 brief: 'Tony 2026-12-08: wants every morning (or on ask) a market summary + his situation + suggestion — hold, or
   setup buy at 2-3 positions / sell at 2-3 positions. Backtest DONE: eval_steps.py (experiments/gold-thb-usd-causality/)
   shows price-ladder + SMA200-gate beat single-shot and buy-hold on 2y 1h data; grid rejected. Lesson: Education:Gold-Step-Ladder-Strategy-Evaluation
@@ -164,6 +164,13 @@ comms:
     Step advisor section in tech_snapshot.py (PR #343 merged), gold_position.json authoritative at 51.00 BG. ONLY
     remaining check: confirm the ## Step advisor block appears in the Sun 2026-12-13 06:30 morning lesson (first
     full run post-merge; Sat 06:30 ran pre-merge code path timing). If the block renders, this card can close.'
+- at: 2026-12-12 17:32
+  from: devin
+  text: 'Follow-up fix 2026-12-12: tech_snapshot.py position facts were hardcoded (BG_HELD=66, recent-3=15BG@1738
+    — the SOLD lots), so brief_lesson would have reported stale position after the 51 BG reconciliation. Now reads
+    ~/gold-eval/gold_position.json via load_position() (constants = fallback only, updated to current). Committed
+    9b785ae, pushed, synced to tony-dell, verified live: morning_brief.md shows ~51 BG held, recent lot 5BG@1838,
+    P&L -314. Brief text relabeled recent-3 -> recent lot.'
 action:
   type: dispatch
   status: done
