@@ -69,6 +69,14 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261212-200910-test-embed-pool-render-fast-ga no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-12 20:19
+  from: chaba
+  text: 'merge-sweep: dispatch/20261212-200910-test-embed-pool-render-fast-ga conflicts with origin/master: tests/ops/test_embed_pool_render.py
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-12 20:19
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261212-200910-test-embed-pool-render-fast-ga:
+    2 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: running
@@ -80,5 +88,25 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-12 20:19
+    conflict_sig: d1befba3201d|tests/ops/test_embed_pool_render.py
 claim:
   since: 2026-12-12 20:08
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261212-200910-test-embed-pool-render-fast-ga: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: tests/ops/test_embed_pool_render.py. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261212-200910-test-embed-pool-render-fast-ga
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-12 20:19
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
