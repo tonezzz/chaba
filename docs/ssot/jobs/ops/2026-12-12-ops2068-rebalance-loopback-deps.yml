@@ -1,0 +1,55 @@
+title: OPS-2068 rebalance broke loopback-only TG/MDDB consumers — ada-tg-webhook-watch rc-streak fix
+subtitle: jobs moved off idc03 cannot reach ada-tg-relay /send (127.0.0.1:8911) or the MDDB leader; revert host or provide a remote path
+icon: wrench
+version: 1
+
+card: jobrun-regress-ada-tg-webhook-watch-tony-omen
+date: 2026-12-12
+dispatch: 20261212-195720-job-run-regression-ada-tg-webh
+
+finding: |
+  Commit 496c4d31f4e (2026-12-08, OPS-2068) moved 15 jobs off saturated
+  idc03 to tony_dell/tony_omen. Two of the tony_omen moves —
+  ada-tg-webhook-watch and devin-dispatch-tg-watch — are structurally
+  broken there: board_notify's tg channel POSTs to the ada-tg-relay
+  /send listener which binds 127.0.0.1:8911 on idc03 only (loopback
+  contract, no auth, deliberately not exposed), and devin-dispatch-tg-watch
+  additionally reads the dispatch ledger from the MDDB leader on idc03
+  (connection refused from tony_omen). Every 5m tick on tony_omen got
+  ECONNREFUSED; telegram-webhook-watch exits 1 on alert-delivery failure
+  -> 1000+ run rc-streak -> this card. devin-dispatch-tg-watch exits 0
+  (retains for retry) so it failed silently — TG notifications for
+  dispatch state changes have been dead since 2026-12-08.
+
+  A stale-branch merge (60ab5bf590fa, dispatch/iphone-immich, merged
+  2026-12-08 14:34) resurrected the pre-rebalance host:idc03 entries in
+  ssot.jobs.yml, so the file carried BOTH entries per job id. The idc03
+  units were still installed and healthy the whole time — verified
+  `telegram-webhook-watch: healthy` rc=0 on idc03 2026-12-12 20:01.
+
+  The same defect likely affects the tony_dell moves that use
+  board_notify tg (hotmail/gmail-mail-watch confirmed
+  `POST 127.0.0.1:8911/send failed: Connection refused` on tony-dell
+  2026-12-12) and jobs needing idc03-local MDDB (news-flood rc=1 on
+  tony_dell). Those are outside this card's scope but are live
+  regressions — job-run-distill will card the rc-failing ones; the
+  exit-0 silent ones need a sweep.
+
+action: |
+  ssot.jobs.yml: deleted the two host:tony_omen entries
+  (ada-tg-webhook-watch, devin-dispatch-tg-watch); the resurrected
+  host:idc03 entries remain as the sole declarations. Re-rendered;
+  removed stale systemd/generated/tony_omen units for both jobs.
+  tony_omen: `systemctl --user disable --now` both timers, removed
+  unit files, daemon-reload, reset-failed — streak source eliminated.
+  idc03: no change needed — units already installed/enabled; timer
+  re-armed and service verified healthy (ExecMainStatus=0).
+
+rule: |
+  Do NOT move a job that uses board_notify channel=tg (or reads
+  idc03-local MDDB/served checkout) off idc03 unless a remote send
+  path exists. board_notify tg is loopback-only by design; the
+  correct remote pattern is an idc03-side reader or an authenticated
+  relay endpoint (does not exist yet — card it before moving such
+  jobs again). OPS-2068's rebalance should have grepped job exec/env
+  for board_notify/MDDB deps before moving.
