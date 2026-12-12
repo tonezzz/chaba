@@ -1,7 +1,7 @@
 id: set-trading-strategy
 title: SET index trading strategy — research, backtest, paper-trade
 column: backlog
-updated: 2026-12-12 19:45
+updated: 2026-12-12 19:47
 brief: 'Tony 2026-12-12: add SET trading to the gold-eval system. Data layer DONE — thai-assets-lab collects set/set50/set100/sethd/mai/tdex-set50
   + k-fixed-a/k-wpbalanced NAVs daily; analyze_thai.py causality panel live. Plan: (1) SET strategy candidates reusing
   gold pattern (trend-gated momentum, regime filters), backtest on existing daily CSVs; (2) OOS paper-trade via
@@ -57,3 +57,13 @@ comms:
     thai-assets-lab: refreshes data/set50_stocks/*.csv from siamchart year zip (upsert, self-healing), computes
     BUY_ZONE/ABOVE/BELOW vs SMA200+r5, posts signature-gated edit-in-place card. First card live mid=397 — currently
     14 BUY_ZONE names led by BANPU/KCE/CRC. Also fixed devnest-tg-'
+- at: 2026-12-12 19:47
+  from: devin
+  text: 'MTF overlay extended to SET (2026-12-12, commit 3d22cebadc4) — same machinery as gold OPS-2214.
+
+
+    BACKTEST (set_backtest.py --mtf-gate N, all 4 families x 6 indices x full+y10):
+
+    - On MAI (the live instrument) D_dual_mom + gate 0: y10 sharpe 0.47->0.54, ret +45.9->+48.2%, trades 49->26,
+    maxdd -22.8->-16.3%. Robust across gates -1.5/0/2 (y10 sharpe 0.54/0.54/0.56; full-history sharpe 0.44/0.33/0.44
+    vs base 0.38). Ledger-verify insample 2015-06->2026-10: gate0 28rt +52.4% sharpe0.52 maxdd-17.4 vs ba'
