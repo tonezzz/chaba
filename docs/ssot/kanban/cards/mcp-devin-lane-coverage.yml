@@ -1,7 +1,7 @@
 id: mcp-devin-lane-coverage
 title: 'MCP fleet finding mcp-devin-lane-coverage: lane-coverage on devin'
 column: backlog
-updated: 2026-12-12 19:31
+updated: 2026-12-12 19:33
 brief: 'Auto-filed by scripts/mcp-fleet-findings.py (daily mcp-fleet-report, meta 2026-12-08). coverage 90.9% (20/22
   expected rows), floor 90%; missing: mcp.colab_upstream, mcp.ha_mn_ha_dev — servers: mcp.colab_upstream, mcp.ha_mn_ha_dev.
   Evidence: reports/mcp-fleet/MCP-FLEET-REPORT.md on the job host + Reports:Fleet-MCP-Inventory wiki. Finding id
@@ -295,6 +295,16 @@ comms:
 - at: 2026-12-12 19:31
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 19:33
+  from: idc02
+  text: claimed
+- at: 2026-12-12 19:33
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-12 19:33
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-12 20:03'
 action:
   type: dispatch
   status: queued
@@ -338,15 +348,18 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 0
-  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 -coverage staged read-only profile. | devin-task-mcp-devin-lane-coverage-1797077875.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT '
+  attempts: 1
+  last_failure: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended
+    S3 idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses
+    with a declared matching subject_host + mcp_debug allowlist'
   sweep:
     stale_running: 2026-12-09 05:20
     zero_commit: 2026-12-12 18:47
+  result: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended S3
+    idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses with
+    a declared matching subject_host + mcp_debug allowlist'
 claim:
-  since: 2026-12-12 19:17
+  since: 2026-12-12 19:33
 requests:
 - id: the-previous-execution-failed-795196
   ask: The previous execution failed with 'exit=2 -coverage staged read-only profile' because the runner used the
