@@ -1,7 +1,7 @@
 id: gdrive-dr-backup-tier
 title: gdrive DR backup tier + restore-drill hardening (ansible-actuated)
 column: done
-updated: 2026-12-12 20:14
+updated: 2026-12-13 06:03
 brief: 'Tony 2026-12-12: move as much backup to gdrive (plenty of space) + improve backup/restore plan with ansible
   actuation. Current state: fleet restic -> sftp:tony-dell:/dell-backup/restic-fleet/<host> (single-copy on 15yo
   degrading-flagged HGST); mddb-backups offload idc03->idc02 armed Sun; rclone gdrive: remote exists on tony-dell+macbook
@@ -148,6 +148,14 @@ comms:
     the fleet-restic role, or restic-gdrive-mirror.sh (repo_leg inits only DST repos; remote primaries are g2s SOURCES).
     Every fleet backup tomorrow ~04:30-04:50 would have FATALd on empty repos. FIXED LIVE: ran `restic -r $RESTIC_REPOSITORY
     init'
+- at: 2026-12-13 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (3a32763) [2026-12-12T13:28]
+    — maps to SYS-2208'
+- at: 2026-12-13 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (3a32763)
+    [2026-12-12T13:28] — maps to SYS-2208'
 action:
   type: dispatch
   repo: chaba
