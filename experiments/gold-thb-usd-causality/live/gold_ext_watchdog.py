@@ -137,11 +137,12 @@ def main():
         print(f"{now:%Y-%m-%d %H:%M} ICT closed (outside window)")
         return
 
-    # open grace: GC=F reopens ~Mon 05:00-06:00 ICT; feeds need ~1h to
-    # print fresh bars — weekend-stale states would false-alert.
-    if now.weekday() == 0 and now.time() < time(7, 0):
+    # open grace: GC=F reopens Sun 18:00 ET (~Mon 06:00 ICT) but watch/
+    # report self-SKIP until a <3h-fresh bar prints and then need one
+    # successful send — weekend-stale states would false-alert 07:00-08:00.
+    if now.weekday() == 0 and now.time() < time(9, 0):
         STATE.write_text(json.dumps(st))
-        print(f"{now:%Y-%m-%d %H:%M} ICT open-grace (Mon <07:00)")
+        print(f"{now:%Y-%m-%d %H:%M} ICT open-grace (Mon <09:00)")
         return
 
     remote = fetch_remote()

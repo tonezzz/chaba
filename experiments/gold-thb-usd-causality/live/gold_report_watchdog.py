@@ -86,12 +86,12 @@ def main():
         print(f"{now:%Y-%m-%d %H:%M} ICT closed (outside window)")
         return
 
-    # open grace: GC=F reopens Sun 18:00 ET (~Mon 05:00-06:00 ICT); feeds
-    # need ~1h to print fresh bars. Without this, weekend-stale state
-    # files false-alert every Monday morning.
-    if now.weekday() == 0 and now.time() < time(7, 0):
+    # open grace: GC=F reopens Sun 18:00 ET (~Mon 06:00 ICT) but watch/
+    # report self-SKIP until a <3h-fresh bar prints and then need one
+    # successful send — weekend-stale state files false-alerted at 07:00.
+    if now.weekday() == 0 and now.time() < time(9, 0):
         WD_STATE.write_text(json.dumps(st))
-        print(f"{now:%Y-%m-%d %H:%M} ICT open-grace (Mon <07:00)")
+        print(f"{now:%Y-%m-%d %H:%M} ICT open-grace (Mon <09:00)")
         return
 
     last_ok = None
