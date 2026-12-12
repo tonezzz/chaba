@@ -1,7 +1,7 @@
 id: jobrun-regress-ada-tg-webhook-watch-tony-omen
 title: Job-run regression — ada-tg-webhook-watch on tony_omen
 column: doing
-updated: 2026-12-12 20:02
+updated: 2026-12-12 20:07
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -156,6 +156,13 @@ comms:
     gets connection refused -> rc=1 streak. A stale merge (60ab5bf5) also resurrected the original host:idc03 entries,
     so idc03 copies are installed+healthy (verified rc=0 healthy 20:01). Fix: drop the tony_omen entries (ada-tg-webhook-watch
     + same-defect devin-dispatch-tg-watch), k'
+- at: 2026-12-12 20:07
+  from: devin
+  text: 'done: removed host:tony_omen entries for ada-tg-webhook-watch + devin-dispatch-tg-watch from ssot.jobs.yml
+    (commit c23d16b9 on dispatch branch), deleted stale generated units, disabled+removed live units on tony_omen.
+    idc03 copies verified healthy (rc=0). Wider finding: OPS-2068 rebalance broke ALL moved jobs using board_notify
+    tg / idc03 MDDB — hotmail/gmail-mail-watch on tony_dell silently fail TG delivery, news-flood rc=1; documented
+    in docs/ssot/jobs/ops/2026-12-12-ops2068-rebalance-loopback'
 action:
   type: dispatch
   status: running
