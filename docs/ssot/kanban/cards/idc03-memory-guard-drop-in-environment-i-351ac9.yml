@@ -2,7 +2,7 @@ id: idc03-memory-guard-drop-in-environment-i-351ac9
 title: idc03-memory-guard drop-in Environment= is dead config for quadlet containers — GOMEMLIMIT/embedding overrides
   never apply
 column: doing
-updated: 2026-12-12 20:16
+updated: 2026-12-12 20:18
 tags:
 - idc03
 - ansible
@@ -99,6 +99,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/idc03-memory-guard.yml limit=idc03 apply=True check=False rc=0 dur=28s git=7b23115898f
     host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-12 20:18
+  from: devin
+  text: 'DONE (verified live 2026-12-12 ~20:20+07). Commits on dispatch branch (not pushed): ec22b55 repo fix, 7b23115
+    masked-litellm guard fix, b3637fb outcome doc. Live applied: quadlet converge -> mddb.container GOMEMLIMIT=2800MiB
+    + mddb.service restart (/health 200, ~50s warmup); mddb-ops=1300MiB via mddb-ops-maintenance converge; guard
+    playbook re-run ok=18 failed=0, live drop-ins now Memory*-only. podman inspect Config.Env: mddb 2800MiB/GOGC=150/embeddings
+    OFF (deliberate since 2026-12-07, restore '
 action:
   type: dispatch
   status: running
