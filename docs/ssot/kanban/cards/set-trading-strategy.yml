@@ -1,7 +1,7 @@
 id: set-trading-strategy
 title: SET index trading strategy — research, backtest, paper-trade
 column: backlog
-updated: 2026-12-12 19:17
+updated: 2026-12-12 19:21
 brief: 'Tony 2026-12-12: add SET trading to the gold-eval system. Data layer DONE — thai-assets-lab collects set/set50/set100/sethd/mai/tdex-set50
   + k-fixed-a/k-wpbalanced NAVs daily; analyze_thai.py causality panel live. Plan: (1) SET strategy candidates reusing
   gold pattern (trend-gated momentum, regime filters), backtest on existing daily CSVs; (2) OOS paper-trade via
@@ -29,3 +29,10 @@ comms:
     proceeds without it; Phase C needs a broker account — candidates Bualuang/Innovest/KGI, instrument likely SET50
     ETF (TDEX.BK already in data panel) or index stocks. Open sub-question for later: which broker + does he already
     have an account.'
+- at: 2026-12-12 19:21
+  from: devin
+  text: 'Phase A first pass DONE (commit 900c6cf). set_backtest.py: 4 families x 6 indices x full+10y, 0.15%/side,
+    correct next-day-fill sim. RESULT: no timing edge — every variant underperforms buy-and-hold. 10y window: best
+    = dual-mom on MAI +49%/sharpe0.5, everything else flat-to-negative; full history: buy-hold SET +217%/SET50 +440%
+    vs best strategy +75% (MAI dual-mom). C_gold_analog (THB-state pattern) actively harmful on SET — it was gold-specific.
+    Read: SET is rangebound/choppy, not trending like '
