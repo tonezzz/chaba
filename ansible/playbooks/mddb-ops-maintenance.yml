@@ -4,7 +4,9 @@
 # Two lanes in one file:
 #
 #   converge (default, safe for converge-check --check --diff):
-#     deploys the canonical mddb-ops quadlet from ansible/files/idc03/,
+#     deploys the canonical mddb-ops quadlet from
+#     stacks/idc03/mddb-ops/mddb-ops.container (OPS-2071 single
+#     canonical — the ansible/files mirror was removed under MEM-2207),
 #     daemon-reloads the user manager, and restarts mddb-ops.service
 #     ONLY when the file content changed. Copy-only converge, same
 #     model as deploy-mcp-scripts.yml — the apply var is accepted for
@@ -38,7 +40,7 @@
   vars:
     mddb_ops_data_dir: /home/tony/.config/containers/mddb-ops/data
     mddb_ops_db_name: mddb.db
-    mddb_ops_files: '{{ playbook_dir }}/../files/idc03'
+    mddb_ops_files: '{{ playbook_dir }}/../../stacks/idc03/mddb-ops'
     mddb_ops_quadlet_live: /home/tony/.config/containers/systemd/mddb-ops.container
     mddb_ops_health_url: http://100.102.134.91:11026/health
     mddb_ops_stats_url: http://100.102.134.91:11026/v1/stats

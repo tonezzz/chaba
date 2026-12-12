@@ -19,8 +19,18 @@
 # MemoryMax caps RAM only; swap was unbounded (litellm 4.4G, box 91% through
 # 12.5G swap). Runtime cgroup memory caps are applied with
 # systemctl set-property (NO service restart); drop-ins make them persistent.
-# OOMScoreAdjust and GOMEMLIMIT are exec-time settings, so they take effect at
-# each unit's next natural restart — deliberately not forced here.
+# OOMScoreAdjust is an exec-time setting, so it takes effect at each unit's
+# next natural restart — deliberately not forced here.
+#
+# ENV BOUNDARY (MEM-2207, 2026-12-12): these are quadlet-generated units.
+# systemd Environment= on the generated .service sets env on the podman
+# CLIENT process only — it never enters the container's OCI env spec, so
+# podman inspect .Config.Env (the ground truth) shows only what the
+# .container file declares. Container env (GOMEMLIMIT/GOGC/MDDB_EMBEDDING_*)
+# canonically lives in stacks/idc03/<svc>/<svc>.container, deployed by
+# container-quadlet-converge.yml. This play manages cgroup properties and
+# OOM preference ONLY — do not add Environment= lines here expecting them
+# to reach the container.
 #
 # Usage (controller = tony-dell; ALWAYS --limit):
 #   ansible-playbook playbooks/idc03-memory-guard.yml --check --diff --limit idc03
@@ -135,16 +145,15 @@
         mode: "0644"
         content: |
           # Managed by chaba/ansible (idc03-memory-guard.yml). Do not edit on host.
-          # idc03 has 15 GiB, not idc01's 31 GiB. Preserve the restart policy and
-          # the gemini-ollama-proxy embedding settings from the old drop-ins.
+          # idc03 has 15 GiB, not idc01's 31 GiB.
+          # MEM-2207: Environment= lines were removed — on quadlet-generated
+          # units they only reach the podman client, never the container.
+          # Container env (GOMEMLIMIT=2800MiB, GOGC=150, embedding config)
+          # canonically lives in stacks/idc03/mddb/mddb.container.
           [Unit]
           StartLimitIntervalSec=300
 
           [Service]
-          Environment=GOMEMLIMIT=2800MiB
-          Environment=GOGC=150
-          Environment=MDDB_EMBEDDING_PROVIDER=gemini-ollama-proxy
-          Environment=GEMINI_OLLAMA_PROXY_URL=http://127.0.0.1:11435
           MemoryMin=2048M
           MemoryHigh=3800M
           MemoryMax=4500M
@@ -161,7 +170,9 @@
         mode: "0644"
         content: |
           # Managed by chaba/ansible (idc03-memory-guard.yml). Do not edit on host.
-          # Aligns the cgroup cap with the quadlet's GOMEMLIMIT=2000MiB.
+          # Aligns the cgroup cap with the quadlet's GOMEMLIMIT=1500MiB
+          # (stacks/idc03/mddb-cms/mddb-cms.container — env lives there,
+          # not in this drop-in; see MEM-2207 note in the play header).
           [Service]
           MemoryMin=512M
           MemoryHigh=2048M
