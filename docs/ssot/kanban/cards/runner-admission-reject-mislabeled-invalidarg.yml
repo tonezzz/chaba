@@ -1,7 +1,7 @@
 id: runner-admission-reject-mislabeled-invalidarg
 title: 'runner-agent: staged-profile admission rejections recorded as exit=2/INVALIDARGUMENT — real reasons lost'
 column: backlog
-updated: 2026-12-12 15:58
+updated: 2026-12-12 17:15
 brief: When the staged-profile admission gate refuses a dispatch (profile-result.json admit:false + reasons), the
   unit exits 2 and the runner records status=2/INVALIDARGUMENT — a systemd-flavored label that hides the actual
   rejection reasons. Cards bounce doing->backlog with no actionable info; retry-ledger shows a cluster of fails=2
@@ -18,3 +18,19 @@ comms:
 - at: 2026-12-12 15:58
   from: tony
   text: card captured via board-api
+- at: 2026-12-12 17:15
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-12 17:15
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-12 17:15
+  from: tony
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}
