@@ -1,0 +1,62 @@
+id: vi-quant-hybrid-stock-framework-phase-0-77135e
+title: VI-Quant hybrid stock framework — Phase 0/1 scorecard (ThaiVI selection × quant timing)
+column: backlog
+updated: 2026-12-12 20:36
+brief: 'Build the VI-quant hybrid framework drafted 2026-12-12 (lesson: vi-quant-hybrid-framework / Education:Vi-Quant-Hybrid-Framework).
+  ThaiVI-style business scoring for WHAT to own + Vortex/quant trigger for WHEN to enter. Phase 0/1 = fundamentals
+  scorecard REPORT first (no real money, no recurring job yet).'
+priority: medium
+tags:
+- trading
+- analysis
+- tools
+spec: 'CONTEXT: Tony asked to explain ''VI traders strategy'' → board.thaivi.org = Thai Value Investor Association
+  (value investing, Buffett/Graham). Hybrid framework: machine scores breadth, human does scuttlebutt depth.
+
+
+  DATA FINDINGS (probed live 2026-12-12): (a) Alpha Vantage does NOT cover Thai SET (SYMBOL_SEARCH returns only
+  Frankfurt/US listings) — Thai leg needs another source; (b) AV free key = 25 req/day shared with trade app, exhausted
+  daily; (c) AV fundamentals endpoints (COMPANY_OVERVIEW, INCOME_STATEMENT, BALANCE_SHEET, CASH_FLOW, ANALYTICS_*)
+  are PREMIUM-gated — $49.99/mo for 75/min. US prices work free via GLOBAL_QUOTE/TIME_SERIES within the 25/day cap.
+
+
+  RECOMMENDED V0 DATA PATH: prices = existing Yahoo chunked fetcher in scripts/candle-backtest.py (free, covers
+  .BK + US); fundamentals = Yahoo quoteSummary unofficial modules (free, partial .BK coverage — VERIFY in Phase
+  0) with AV premium $49.99/mo as US fallback. Do NOT build on the 25/day AV free quota.
+
+
+  LAYER 1 — VI Business Score (0-100, quarterly): profitability quality (ROE>15%, ROIC>10%, margin stability, w20),
+  earnings consistency (>=4/5y profitable, w15), balance sheet (net debt/EBITDA<3, interest coverage>3, FCF+ >=4/5y,
+  w20), moat proxies (margin stability vs sector, asset-light, intangibles, w15), owner alignment (insider ownership,
+  dividend consistency >=5y, auditor churn, w10), valuation/MOS (FCF & owner-earnings yield, P/E & P/B vs sector,
+  w20). GATE: score>=60 AND price <= ~77% of estimated intrinsic value. Moat/scuttlebutt NOT auto-scored — output
+  is candidate list + dossier for human review.
+
+
+  LAYER 2 — Entry trigger (daily, VI-qualified only): VI-pure = buy below MOS threshold; hybrid default = Vortex
+  VI+ crosses above VI- with price>200d SMA and ADX>20-25 (compute Vortex locally from OHLCV — AV has no Vortex
+  endpoint); secondary = pullback to rising 200d SMA.
+
+
+  LAYER 3 — Risk/exit: hard exit on thesis break (not price); catastrophic stop -30% or weekly close <200w SMA;
+  max 5-10% per position; >=30% cash always; portfolio -20% drawdown freezes buys.
+
+
+  LAYER 4 — Validation: reuse candle-backtest.py methodology (chunked bars, Welch t vs baseline, regime splits);
+  point-in-time fundamentals needed for honest backtest (ANALYTICS_SLIDING_WINDOW equivalent or archived snapshots
+  — current-snapshot fundamentals cannot be backtested naively).
+
+
+  PHASE 0 TASKS: (1) verify Yahoo quoteSummary fundamentals coverage/quality for a sample of .BK + US tickers; (2)
+  if insufficient, evaluate free alternatives (simfin, FMP free tier, SET API) vs AV premium $49.99/mo — spend is
+  Tony''s gate; (3) build vi-score.py producing ranked candidate list + dossier for ~150-name universe (SET50/SET100
+  liquid + S&P500/N100); (4) output = report/markdown + JSON, no DB writes, no recurring job.
+
+
+  DONE CONDITION: a scored candidate report exists that a VI-literate reviewer can sanity-check (recognizable quality
+  names, sensible MOS flags, documented data-source gaps).'
+ref: DEV-2230
+comms:
+- at: 2026-12-12 20:36
+  from: tony
+  text: card captured via board-api
