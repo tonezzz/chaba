@@ -6450,6 +6450,22 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     gold_tg_report last_ok >75min stale inside YLG window (Mon 06:00-Sat
     05:00 ICT); alerts once per incident, re-arms on recovery/window
     close. Replaces cron 7,37 * * * * + 7,37 0-5 * * 6.'
+- id: gold-ext-watchdog
+  name: Gold external dead-man — idc03-side alert when tony-dell gold jobs die
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 30m
+  timeout: 5m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/gold_ext_watchdog.py
+  note: 'External dead-man for the gold-* set — covers the failure the
+    local gold-report-watchdog cannot report (it lives on the host it
+    monitors). Every 30min inside the YLG window (Mon 06:00-Sat 05:00
+    ICT, Mon<07:00 open grace) SSHes tony-dell and checks
+    gold_tg_report_state.json last_ok + watch_state.json/my_gold_state.json
+    ts (>75min stale = silent). Alerts Tony Ada DM via ada-tg-relay
+    :8911 localhost. Alerts once per incident-set, re-arms on recovery
+    or window close. State ~/.local/state/gold-ext-watchdog.json.'
 - id: search-index-audit
   name: Search-index freshness audit — read-only probe of all declared indexes (OPS-1843)
   host: tony_dell
