@@ -6415,6 +6415,26 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     / constituents via Tony''s securities broker) decided only if OOS
     holds. Runs after thai-assets-lab (06:50) refreshes the CSVs.
     Ledgers: ~/set-eval/paper/ledger_{insample,oos}.csv.'
+- id: set-stock-screen
+  name: SET50 stock daily screen — CSV refresh + buy-zone TG card
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:20:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_stock_screen.py >> %h/set-eval/screen.log 2>&1'
+  note: 'OPS-2222 / card set-trading-strategy — daily refresh of
+    data/set50_stocks/<T>.csv for all SET50 constituents (siamchart
+    current-year EOD zip, ~8MB, self-healing within the year) then a
+    trend screen: BUY ZONE = close>SMA200 & r5<=0, ABOVE, BELOW.
+    Posts/edits a card in DevNestHA ''SET stocks'' topic (thread 393,
+    project set-stocks) via devnest-tg-relay :8919 — signature-gated
+    edit-in-place (new card only when buy-zone membership or index
+    regime flips). Screen JSON: data/set50_stock_screen.json; state
+    ~/set-eval/screen_state.json; log ~/set-eval/screen.log. Screen is
+    a screen, not a signal — in-sample trend edge is regime-dependent
+    (see set50_stock_analysis.json).'
 - id: gold-watch
   name: Gold intraday watcher — 30min signal-state TG alerts
   host: tony_dell
