@@ -6400,7 +6400,8 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   host: tony_dell
   dispatch: systemd
   emit_run: true
-  every: 30m
+  on_calendar: '*-*-* *:0/30:00'
+  jitter: 0
   timeout: 5m
   exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/watch.py >> %h/gold-eval/watch_cron.log 2>&1'
   note: 'Live GC=F+THB=X vs lab daily medians; TG-alerts ONLY on state
@@ -6443,7 +6444,8 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   host: tony_dell
   dispatch: systemd
   emit_run: true
-  every: 30m
+  on_calendar: '*-*-* *:0/30:00'
+  jitter: 0
   timeout: 5m
   exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/gold_report_watchdog.py >> %h/gold-eval/gold_watchdog.log 2>&1'
   note: 'Alerts via @ChabaGoldBot group when gold-tg-bot.env creds
