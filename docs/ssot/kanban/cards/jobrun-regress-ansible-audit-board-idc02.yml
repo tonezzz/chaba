@@ -1,7 +1,7 @@
 id: jobrun-regress-ansible-audit-board-idc02
 title: Job-run regression — ansible-audit-board on idc02
 column: doing
-updated: 2026-12-12 19:58
+updated: 2026-12-12 20:05
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -143,6 +143,13 @@ comms:
     primer injected 8 lesson(s): idc02''s kanban-; `scripts/render-jobs.py --host <h>` re-renders ALL units for
     that host and surfa; editing `ssot.jobs.yml` requires re-running `scripts/render-jobs.py --host <h>` ; render-jobs
     --install on a remote host: ship scripts/render-j'
+- at: 2026-12-12 20:05
+  from: devin
+  text: 'root cause: jobs-render-drift phase-1 gate FAILs — real fleet drift, not job bug. (1) superseded-branch-audit.service
+    missing ExecStopPost job-emit line on 6 hosts (render rolled out, units never reinstalled); (2) tony_dell bank-statement-harvest.service
+    ExecStart missing bank-pdf-index/bank-tx-index (ssot changed 2026-12-10 a1c04d4, units not reinstalled); (3)
+    idc02 orphan units ansible-repo-sync-audit+converge (jobs removed from ssot.jobs.yml, units still installed+enabled).
+    Remediating via re'
 action:
   type: dispatch
   status: running
