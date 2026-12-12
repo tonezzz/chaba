@@ -11,35 +11,59 @@
 # "disable-hardware-acceleration": true). ~/.config/Devin/argv.json is the
 # user-data dir and is NOT read — earlier revisions wrote there by mistake.
 #
+# Scope: devin_desktop_hosts — the hosts with the devin-desktop .deb
+# installed (tony-dell, tony-omen, tony-macbook, mn01). Headless servers
+# never get a stray ~/.devin/argv.json.
+#
+# Check mode IS read-only: ansible.builtin.script has no native check
+# mode, so the task runs with check_mode: false and passes --check to
+# devin-argv-pin.py, which reports WOULD-CHANGE/IN-SYNC without writing.
+#
 # Usage:
-#   ansible-playbook playbooks/deploy-devin-desktop-gpu-off.yml --check --diff --limit tony-dell
+#   ansible-playbook playbooks/deploy-devin-desktop-gpu-off.yml --check --diff
+#   ansible-playbook playbooks/deploy-devin-desktop-gpu-off.yml
 #   ansible-playbook playbooks/deploy-devin-desktop-gpu-off.yml --limit tony-dell
 #
 # No handler: takes effect on the NEXT launch; a healthy running instance is
 # not restarted. The helper preserves existing keys/comments and makes a
 # timestamped backup of argv.json when it changes.
 
-- name: Pin Devin Desktop software rendering on selected hosts
-  hosts: all:!macos:!disabled
+- name: Pin Devin Desktop software rendering on devin_desktop_hosts
+  hosts: devin_desktop_hosts
   gather_facts: true
   become: false
 
   tasks:
     - name: Enable software rendering in the app's argv.json
-      ansible.builtin.script: ../files/devin-argv-pin.py
+      ansible.builtin.script:
+        cmd: >-
+          {{ playbook_dir }}/../files/devin-argv-pin.py
+          {{ '--check' if ansible_check_mode else '--apply' }}
+      args:
+        executable: python3
       register: argv_pin
-      changed_when: "'CHANGED' in argv_pin.stdout"
-      failed_when: "'ERROR' in argv_pin.stdout or argv_pin.rc != 0"
+      check_mode: false
+      changed_when: >-
+        'CHANGED' in argv_pin.stdout or 'WOULD-CHANGE' in argv_pin.stdout
+      failed_when: argv_pin.rc != 0
+
+    - name: Stat the app's argv.json
+      ansible.builtin.stat:
+        path: "{{ ansible_facts['user_dir'] }}/.devin/argv.json"
+      register: argv_stat
 
     - name: Read back the app's argv.json
       ansible.builtin.slurp:
         src: "{{ ansible_facts['user_dir'] }}/.devin/argv.json"
       register: argv_check
+      when: argv_stat.stat.exists
 
     - name: Assert software-rendering pin is active
       ansible.builtin.assert:
         that:
-          - (argv_check.content | b64decode | regex_search('(?m)^\\s*"disable-hardware-acceleration"\\s*:\\s*true')) is not none
+          - argv_stat.stat.exists | default(false) | bool
+          - >-
+            (argv_check.content | default('') | b64decode | regex_search('(?m)^\s*"disable-hardware-acceleration"\s*:\s*true')) is not none
         fail_msg: "{{ inventory_hostname }}: ~/.devin/argv.json lacks disable-hardware-acceleration=true"
       when: not ansible_check_mode
 
@@ -50,4 +74,7 @@
 
     - name: Report convergence
       ansible.builtin.debug:
-        msg: "{{ inventory_hostname }}: {{ 'UPDATED' if argv_pin.changed else 'in-sync' }}"
+        msg: >-
+          {{ inventory_hostname }}: {{
+            'WOULD-UPDATE' if (ansible_check_mode and argv_pin.changed)
+            else ('UPDATED' if argv_pin.changed else 'in-sync') }}
