@@ -1,7 +1,7 @@
 id: nesttools-security-rotate-scrub-ha-mcp-p-223447
 title: 'NestTools security: rotate + scrub ha_mcp private_* URL secrets committed in SSOT'
 column: doing
-updated: 2026-12-12 22:10
+updated: 2026-12-12 22:17
 brief: 'Found during nesttools-ha-write-proxy-door design (2026-12-09): the ha_mcp_tools access tokens are live
   credentials committed in docs/ssot/infrastructure/ssot.services.yml (tony-ha private_CtYu…, mn-ha-dev private_B3WM…,
   michael-ha private_oBVC…) and ssot.home-assistant.mcp.yml endpoint fields. gen-tool-surfaces.py already redacts
@@ -151,6 +151,10 @@ comms:
     secrets expansion), OpenClaw gateway (restarted), ha-mcp-call.py + deploy-mn-ha-dev.sh (secrets fallback), audit-mcp-verify.yml
     (vault). SSOT scrubbed to <PRIVATE_TOKEN>; secrets in ~/.config/secrets/ha-mcp-urls.env x5 hosts + vault ha_mcp_urls;
     cataloged ssot.secrets.y'
+- at: 2026-12-12 22:17
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-213421-done-when-1-the-three-ha-mcp-t no longer active on idc02 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -199,5 +203,7 @@ action:
     quota_exceeded:S2 did 5/5 | exit=2 devin-task-nesttools-security-rotate-scrub-ha-mcp-p-223447-17970.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nestto'
   runner: idc02
+  sweep:
+    stale_running: 2026-12-12 22:17
 claim:
   since: 2026-12-12 21:33
