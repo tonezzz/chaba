@@ -6388,12 +6388,14 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 06:45:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos >> %h/gold-eval/paper/cron.log 2>&1 && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos-vol --vol-buy-max 1.0 --vol-sell-min 1.0 >> %h/gold-eval/paper/cron.log 2>&1'
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos --mtf-log >> %h/gold-eval/paper/cron.log 2>&1 && .venv/bin/python live/paper_trade.py --from 2026-11-01 --tag oos-vol --vol-buy-max 1.0 --vol-sell-min 1.0 --mtf-log >> %h/gold-eval/paper/cron.log 2>&1'
   note: 'OPS-2055 — paper-trade the new-ideas gold strategy (buy r5_xau<=0
     & THB-below-med20-hysteresis; sell r5>+3% & THB-above; convert <=21d;
     96.5% BG units). Runs baseline + volume-filtered variants daily after
     the 06:30 lab collect. Ledgers: ~/gold-eval/paper/ledger_{oos,oos-vol}.csv.
-    Hysteresis buf 0.03 added 2026-12-08 (median-hover flapping fix).'
+    Hysteresis buf 0.03 added 2026-12-08 (median-hover flapping fix).
+    --mtf-log added 2026-12-12 (OPS-2214): observe-only mtf_w/m/q/y/score
+    columns, no gate — builds OOS evidence for the MTF overlay.'
 - id: gold-watch
   name: Gold intraday watcher — 30min signal-state TG alerts
   host: tony_dell
