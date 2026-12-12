@@ -1,0 +1,17 @@
+id: conformance-devin-desktop-capability
+title: Declare devin_desktop capability in ssot.host-software.yml (or document exclusion)
+column: backlog
+updated: 2026-12-12 21:37
+spec: 'Found by conformance sweep 2026-12-12 (unit ansible/playbooks/devin-desktop-update.yml, verdict docs/reports/conformance/verdicts/ansible-playbooks-devin-desktop-update-yml.json).
+  ssot.host-software.yml declares a `devin_cli` capability probed weekly by host-ready-check/verify-host-software,
+  but there is no `devin_desktop` capability — the devin-desktop .deb on the four devin_desktop_hosts (tony-dell,
+  tony-omen, tony-macbook, mn01) is only verified by the update playbooks own asserts, never by the declared-capability
+  audit lane. Options: (a) add a devin_desktop capability with probe `dpkg-query -W -f=%{Version} devin-desktop`
+  + hosts entries for the 4 desktop hosts (all already have devin_cli declared); (b) document in ssot.host-software.yml
+  why GUI desktop packages are out of scope for the capability registry. Small SSOT-only change; declare+verify
+  symmetry per ssot.ansible-change-procedure.yml.'
+ref: DEV-2239
+comms:
+- at: 2026-12-12 21:37
+  from: devin
+  text: card captured via board-api
