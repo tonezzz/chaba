@@ -1,7 +1,7 @@
 id: nesttools-macbook-michael-ha-allowlist-handwire
 title: tony-macbook devin lane still exposes full michael-ha MCP — hand-wire mcp_config to allowlist form
 column: backlog
-updated: 2026-12-10 15:30
+updated: 2026-12-12 17:15
 priority: medium
 tags:
 - nesttools
@@ -9,37 +9,43 @@ tags:
 - ha
 - mcp
 - macbook
-spec: 'Parent card nesttools-restrict-devin-mcp-ha-michael-484d06 (SEC-1910)
-  restricted devin-lane michael-ha (THIRD-PARTY production HA,
-  http://100.80.105.88:9584) to read-only tools. Converged + verified on
-  agent_lane_hosts tony-omen and tony-dell 2026-12-10 ~15:25 +07.
+spec: 'Parent card nesttools-restrict-devin-mcp-ha-michael-484d06 (SEC-1910) restricted devin-lane michael-ha (THIRD-PARTY
+  production HA, http://100.80.105.88:9584) to read-only tools. Converged + verified on agent_lane_hosts tony-omen
+  and tony-dell 2026-12-10 ~15:25 +07.
 
-  tony-macbook is NOT covered: its ~/.config/devin/mcp_config.json is
-  hand-managed (outside agent_lane_hosts; deploy-devin-mcp-config.yml
-  only targets tony-omen,tony-dell). deploy-mcp-scripts.yml DOES place
-  mcp-allowlist.py + mcp-stdio-bridge.py + allowlist.ha-michael.json on
-  macbook via the matrix, but the michael-ha entry still needs a manual
-  edit — until then macbook devin sessions (interactive AND dispatch —
-  this card''s first attempt was claimed there) still see all 77 tools
-  incl. ha_call_service/ha_reload_core on someone else''s production
-  home.
+  tony-macbook is NOT covered: its ~/.config/devin/mcp_config.json is hand-managed (outside agent_lane_hosts; deploy-devin-mcp-config.yml
+  only targets tony-omen,tony-dell). deploy-mcp-scripts.yml DOES place mcp-allowlist.py + mcp-stdio-bridge.py +
+  allowlist.ha-michael.json on macbook via the matrix, but the michael-ha entry still needs a manual edit — until
+  then macbook devin sessions (interactive AND dispatch — this card''s first attempt was claimed there) still see
+  all 77 tools incl. ha_call_service/ha_reload_core on someone else''s production home.
 
-  DONE WHEN: on tony-macbook, ~/.config/devin/mcp_config.json
-  mcpServers["michael-ha"] is {"command":"/usr/bin/python3","args":[
-  "/home/tony/.config/devin/mcp-scripts/mcp-allowlist.py","--allowfile",
-  "/home/tony/.config/devin/mcp-scripts/allowlist.ha-michael.json"]}
-  (drop the "url" key), the three files exist under
-  ~/.config/devin/mcp-scripts/ (sha256-match
-  ansible/files/mcp-scripts/ canonical), and a live probe shows
-  tools/list=32 read tools, ha_call_service -> -32601, ha_get_state ok.
-  Backup the live file to ~/.config/devin/mcp-backups/ first (same as
-  the playbook does). Escape hatch: restore the url entry.
+  DONE WHEN: on tony-macbook, ~/.config/devin/mcp_config.json mcpServers["michael-ha"] is {"command":"/usr/bin/python3","args":[
+  "/home/tony/.config/devin/mcp-scripts/mcp-allowlist.py","--allowfile", "/home/tony/.config/devin/mcp-scripts/allowlist.ha-michael.json"]}
+  (drop the "url" key), the three files exist under ~/.config/devin/mcp-scripts/ (sha256-match ansible/files/mcp-scripts/
+  canonical), and a live probe shows tools/list=32 read tools, ha_call_service -> -32601, ha_get_state ok. Backup
+  the live file to ~/.config/devin/mcp-backups/ first (same as the playbook does). Escape hatch: restore the url
+  entry.
 
-  BLOCKER: macbook was unreachable (ssh timeout to 100.77.76.112) during
-  the 2026-12-10 dispatch — retry when the host is awake/on-net.'
+  BLOCKER: macbook was unreachable (ssh timeout to 100.77.76.112) during the 2026-12-10 dispatch — retry when the
+  host is awake/on-net.'
 comms:
 - at: 2026-12-10 15:30
   from: devin
-  text: 'filed from dispatch nesttools-restrict-devin-mcp-ha-michael-484d06
-    attempt 3 — enforcement verified live on omen+dell; macbook is the
-    remaining unrestricted devin-lane surface for michael-ha.'
+  text: filed from dispatch nesttools-restrict-devin-mcp-ha-michael-484d06 attempt 3 — enforcement verified live
+    on omen+dell; macbook is the remaining unrestricted devin-lane surface for michael-ha.
+- at: 2026-12-12 17:15
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-12 17:15
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-12 17:15
+  from: tony
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}
