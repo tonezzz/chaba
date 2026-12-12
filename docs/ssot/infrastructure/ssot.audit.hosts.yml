@@ -2123,6 +2123,19 @@ hosts:
           saturated idc02's 2 slots -> 16s timeouts -> 504 during queue
           drains. Local idc03 ollama stays OUT of the pool (~16-36s/embed
           on the 15GiB hot box). Timeout 16s (OPS-1521), defer 2500ms."
+      - name: embed-nest-bridge.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: "MEM-0805 lane B — ollama-shaped /api/embed + worker
+          long-poll bridge on tailnet 100.102.134.91:11440 (deployed
+          2026-12-12; route /apps/embed-nest/* was live since 2026-11-24
+          pointing at a never-installed backend — edge-upstream audit
+          finding). Unit canonical: ansible/files/idc03/user-units/
+          embed-nest-bridge.service; in the pool's defer tier via
+          ssot.embed-pool.yml pool.extra_defer_upstreams. 503s fast with
+          no workers by design."
       - name: llm-admission-shim.service
         type: service
         scope: user

@@ -59,7 +59,9 @@ edges:
       /: http://127.0.0.1:8002                    # ada-ha-tony (root repointed off ada-pi-pwa :8001, retired 2026-10-23)
       /apps/ha/ada-tony: http://127.0.0.1:8002    # ada-ha-tony backend
       /apps/ha/ada-michael: http://127.0.0.1:8003 # ada-ai-kraut backend (renamed from ada-ha-michael 2026-10-16)
-      /apps/ha/ada-dev: http://127.0.0.1:8005     # RETIRED backend 2026-11-27 — ada-dev moved to tony-omen (SYS-0151/OPS-1511); live mount still configured on idc03 serve, proxies to dead :8005 (502). Removal pending — see jobs/mcp-tools/2026-12-06-ada-dev-lane-repoint
+      # /apps/ha/ada-dev RETIRED 2026-12-12 — backend moved idc03->tony-omen
+      #   (SYS-0151/OPS-1511); mount proxied dead :8005, removed from live
+      #   serve. See jobs/mcp-tools/2026-12-06-ada-dev-lane-repoint.
       /apps/ha/ada-ha: http://127.0.0.1:8006      # ada-ha-ada backend (Ada lab lane, added 2026-10-23)
       /apps/ha/ada-kk: http://127.0.0.1:8007      # ada-kk backend (Kaewta — KK member node, 2026-10-09)
       /apps/roster-shim: http://127.0.0.1:8796    # roster lane shim — /<lane>/ws per agent (devin, nest); card roster-devin-nest-shims, 2026-11-24
@@ -167,7 +169,7 @@ routes:
   - {id: board-api,        kind: proxy,  path: /apps/board-api/*,      strip: /apps/board-api, upstream: "https://idc03.taila0626a.ts.net:10000", auth: tailnet-identity-write, owner: chaba, note: "canonical writer on idc03 — forward via tailscale serve so tailnet identity headers stay valid. 2026-10-22: CF-Access-gated public vhosts (tony-ha.surf-thailand.com) inject X-Board-Edge-Key (BOARD_EDGE_KEY env on the edge, BOARD_API_EDGE_KEY on the api) so public-edge writes verify as edge:<cf-email>; tailnet front :8088 keeps tailnet-only guard"}
   - {id: report-api,       kind: proxy,  path: /apps/system-report/api/*, strip: /apps/system-report/api, upstream: "idc02.taila0626a.ts.net:8792", auth: tailnet-identity-write, owner: chaba}
   - {id: system-report,    kind: static, path: /apps/system-report/*,  owner: chaba, public_host: monitor.surf-thailand.com}
-  - {id: or-panel-api,     kind: proxy,  path: /apps/or-panel/api/*, strip: /apps/or-panel/api, upstream: "https://idc03.taila0626a.ts.net:18443", owner: chaba, note: "spend-hook :18001 on idc03 via tailscale serve :18443 (card or-spend-observability); lives inside each web origin's Caddyfile, NOT the edge"}
+  - {id: or-panel-api,     kind: proxy,  path: /apps/or-panel/api/*, strip: /apps/or-panel/api, upstream: "https://idc02.taila0626a.ts.net:18443", owner: chaba, note: "spend-hook :18001 — service moved idc03->idc02 2026-12-06 (MEM-1879); repointed 2026-12-12 to idc02 tailscale serve :18443 -> 127.0.0.1:18001 (was dead idc03 mount -> retired loopback). Lives inside each web origin's Caddyfile, NOT the edge"}
   - {id: or-panel,         kind: static, path: /apps/or-panel/*,      owner: chaba, note: "OR spend panel static (stacks/web/public/apps/or-panel); edge handle -> :8099 web origin added 2026-11-13"}
   # usage-feed — card wp-usage-pull-render-plesk-worker (OPS-0661):
   # idc03 usage-feed.py pushes aggregate JSON into the idc02 caddy-edge

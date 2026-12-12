@@ -516,6 +516,23 @@ def audit_caddy(host: str) -> tuple[list[dict], list[str]]:
 
 # ------------------------------------------------------------- audit
 
+def expect_down_upstreams() -> set[str]:
+    """Upstreams of routes declared `expect_down` in ssot.routes.yml —
+    stopped-by-design surfaces (e.g. the on-demand frigate NVR) that the
+    audit must not fail on. check-routes.py already honors the flag;
+    this closes the same blind spot one layer down."""
+    try:
+        doc = yaml.safe_load(
+            (REPO_ROOT / "docs/ssot/infrastructure/ssot.routes.yml").read_text())
+    except Exception:
+        return set()
+    out = set()
+    for r in (doc or {}).get("routes") or []:
+        if r.get("expect_down") and r.get("upstream"):
+            out.add(str(r["upstream"]).rstrip("/"))
+    return out
+
+
 def audit_host(host: str) -> dict:
     result = {"host": host, "checked_at": now_iso(), "rows": [],
               "errors": [], "unreachable": False}
@@ -533,6 +550,15 @@ def audit_host(host: str) -> dict:
     crows, cnotes = audit_caddy(host)
     result["rows"].extend(crows)
     result["errors"].extend(cnotes)
+    down = expect_down_upstreams()
+    if down:
+        for row in result["rows"]:
+            if (row["status"] in ("dead", "degraded")
+                    and row["upstream"].rstrip("/") in down):
+                row["status"] = "skipped"
+                row["evidence"] = (
+                    f"{row['evidence']} — expect_down route in "
+                    "ssot.routes.yml")
     return result
 
 
