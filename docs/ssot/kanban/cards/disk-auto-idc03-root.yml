@@ -1,20 +1,23 @@
 id: disk-auto-idc03-root
 title: Disk idc03 / critical
-brief: Disk space on idc03 (/) is running critically low — check the note for the rate and top growers,
-  then free space or close the card.
+brief: Disk space on idc03 (/) is running critically low — check the note for the rate and top growers, then free
+  space or close the card.
 column: backlog
 review_kind: triage
 generated: disk-trend-watch
 area: monitoring
 priority: high
 note: 90% used (30.6 GiB free)
-help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder
-  loop (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
+help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
+  (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: 2026-12-12 17:35
+updated: 2026-12-12 19:27
 action:
-  status: idle
+  status: queued
+  type: dispatch
+  lane: devin
+  lane_source: fallback
 comms:
 - at: 2026-12-06 16:38
   from: devin
@@ -27,8 +30,8 @@ comms:
   text: closed by chaba
 - at: 2026-12-08 21:06
   from: chaba
-  text: 'review-sweep: condition cleared — / 82% used, 53.3GiB free (bars: <85.0% used AND >15.0GiB free).
-    Closing; disk-trend-watch remains the alert path.'
+  text: 'review-sweep: condition cleared — / 82% used, 53.3GiB free (bars: <85.0% used AND >15.0GiB free). Closing;
+    disk-trend-watch remains the alert path.'
 - at: 2026-12-09 08:37
   from: tony
   text: closed by tony
@@ -37,43 +40,48 @@ comms:
   text: closed by chaba
 - at: 2026-12-09 12:01
   from: chaba
-  text: 'review-sweep: condition cleared — / 79% used, 63.5GiB free (bars: <85.0% used AND >15.0GiB free).
-    Closing; disk-trend-watch remains the alert path.'
+  text: 'review-sweep: condition cleared — / 79% used, 63.5GiB free (bars: <85.0% used AND >15.0GiB free). Closing;
+    disk-trend-watch remains the alert path.'
 - at: 2026-12-11 12:02
   from: chaba
   text: 'review-sweep: still pressured — / 87% used, 38.6GiB free. Card stays in review.'
 - at: 2026-12-12 17:15
   from: devin
-  text: 'DISK AUDIT (2026-12-12): / 90% = 259G/290G, ~31G free, growing ~6GiB/day. Breakdown: MDDB live
-    data ~93G (mddb.db 46G + mddb-ops 36G + mddb-cms 11G under ~/.config/containers/mddb*/), backups ~68G
-    (~/mddb-backups 30G local snapshots + ~/restic-offsite 38G restic repo on same disk), podman ~13G
-    images + 6G volumes, CascadeProjects 14G. AUTOMATIC RELIEF ARMED: mddb-backup-offload.timer fires
-    Sun 10:01 — ships ~24-28G to idc02:~/mddb-backups-idc03, keeps newest-1/instance locally, verified-size-bef'
+  text: 'DISK AUDIT (2026-12-12): / 90% = 259G/290G, ~31G free, growing ~6GiB/day. Breakdown: MDDB live data ~93G
+    (mddb.db 46G + mddb-ops 36G + mddb-cms 11G under ~/.config/containers/mddb*/), backups ~68G (~/mddb-backups
+    30G local snapshots + ~/restic-offsite 38G restic repo on same disk), podman ~13G images + 6G volumes, CascadeProjects
+    14G. AUTOMATIC RELIEF ARMED: mddb-backup-offload.timer fires Sun 10:01 — ships ~24-28G to idc02:~/mddb-backups-idc03,
+    keeps newest-1/instance locally, verified-size-bef'
 - at: 2026-12-12 17:15
   from: devin
-  text: 'sweep 2026-12-12: T1 remediation applied via disk-remediate.yml (+0.2G: pip/apt/tmp); still 90%
-    (30.8GiB free). Whale map: ~/.config/containers/mddb* 96G live DBs, ~/restic-offsite 38G repo, ~/mddb-backups
-    30G (policy-compliant: 3 copies, <80G cap). Root loop: mddb-backup.service now FAILS under pressure
-    — Dec 12 run SKIPPED the 46G mddb bank (needs 86G headroom) then timed out at 06:34 after 2h20m on
-    mddb-ops, yet job-run ledger logged ok:true (false success). Last good mddb+mddb-ops dumps are '
+  text: 'sweep 2026-12-12: T1 remediation applied via disk-remediate.yml (+0.2G: pip/apt/tmp); still 90% (30.8GiB
+    free). Whale map: ~/.config/containers/mddb* 96G live DBs, ~/restic-offsite 38G repo, ~/mddb-backups 30G (policy-compliant:
+    3 copies, <80G cap). Root loop: mddb-backup.service now FAILS under pressure — Dec 12 run SKIPPED the 46G mddb
+    bank (needs 86G headroom) then timed out at 06:34 after 2h20m on mddb-ops, yet job-run ledger logged ok:true
+    (false success). Last good mddb+mddb-ops dumps are '
 - at: 2026-12-12 17:16
   from: devin
-  text: 'raised request disk-still-at-ceiling-after-t1-which-t2-0ca03f: Disk still at ceiling after T1.
-    Which T2/T3 lever?'
+  text: 'raised request disk-still-at-ceiling-after-t1-which-t2-0ca03f: Disk still at ceiling after T1. Which T2/T3
+    lever?'
 - at: 2026-12-12 17:25
   from: tony
-  text: 'answered disk-still-at-ceiling-after-t1-which-t2-0ca03f: retention-tighten — Cut mddb-backup
-    KEEP_COPIES 3->2 and CAP_GB 80->40 (frees ~15-20G, weaker rollback depth)'
+  text: 'answered disk-still-at-ceiling-after-t1-which-t2-0ca03f: retention-tighten — Cut mddb-backup KEEP_COPIES
+    3->2 and CAP_GB 80->40 (frees ~15-20G, weaker rollback depth)'
 - at: 2026-12-12 17:25
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 - at: 2026-12-12 17:35
   from: chaba
-  text: 'answer-sweep: executed ''retention-tighten — Cut mddb-backup KEEP_COPIES 3->2 and CAP'' -> put
-    on hold'
+  text: 'answer-sweep: executed ''retention-tighten — Cut mddb-backup KEEP_COPIES 3->2 and CAP'' -> put on hold'
 - at: 2026-12-12 19:22
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-12 19:27
+  from: chaba
+  text: classified as devin (fallback conf 0.34)
+- at: 2026-12-12 19:27
+  from: tony
+  text: queued for processing
 requests:
 - id: disk-still-at-ceiling-after-t1-which-t2-0ca03f
   ask: Disk still at ceiling after T1. Which T2/T3 lever?
@@ -94,11 +102,12 @@ requests:
   - id: accept
     label: 'Accept: mddb bank backup keeps skipping until space frees; monitor only'
     action: none
-  answer: retention-tighten — Cut mddb-backup KEEP_COPIES 3->2 and CAP_GB 80->40 (frees ~15-20G, weaker
-    rollback depth)
+  answer: retention-tighten — Cut mddb-backup KEEP_COPIES 3->2 and CAP_GB 80->40 (frees ~15-20G, weaker rollback
+    depth)
   executed: 2026-12-12 hold
-spec: 'Goal: Execute the approved retention-tighten lever on idc03 root by cutting mddb-backup KEEP_COPIES
-  from 3 to 2 and CAP_GB from 80 to 40 to free disk space. Host: idc03. Repo: chaba. Constraints: Rely
-  only on the retention-tighten instruction provided in recent comms; do not invent paths or unmentioned
-  commands. Testable done-condition: mddb-backup configuration is updated on idc03 to KEEP_COPIES=2 and
-  CAP_GB=40, and root disk usage drops below the critical 90% threshold.'
+spec: 'Goal: Execute the approved retention-tighten lever on idc03 root by cutting mddb-backup KEEP_COPIES from
+  3 to 2 and CAP_GB from 80 to 40 to free disk space. Host: idc03. Repo: chaba. Constraints: Rely only on the retention-tighten
+  instruction provided in recent comms; do not invent paths or unmentioned commands. Testable done-condition: mddb-backup
+  configuration is updated on idc03 to KEEP_COPIES=2 and CAP_GB=40, and root disk usage drops below the critical
+  90% threshold.'
+claim: {}
