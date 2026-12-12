@@ -1,7 +1,7 @@
 id: jobrun-regress-ansible-converge-check-tony-dell
 title: Job-run regression — ansible-converge-check on tony_dell
 column: doing
-updated: 2026-12-12 20:07
+updated: 2026-12-12 20:14
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -103,6 +103,10 @@ comms:
     12-09+ runs cross the 60m TimeoutStartSec. Journal shows check phase emits no progress until all pairs finish.
     Fix: parallelize the independent --check --diff runs (CONVERGE_CHECK_WORKERS=4, order-preserving) + per-check
     progress logging; tests added.'
+- at: 2026-12-12 20:14
+  from: devin
+  text: 'attempt 2 continuing prior dispatch work: fix already committed on branch (parallel --check workers + progress
+    logs); unit tests pass (51+59). Writing job SSOT trail and final verification now.'
 action:
   type: dispatch
   status: running
