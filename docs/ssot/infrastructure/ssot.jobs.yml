@@ -2761,17 +2761,19 @@ jobs:
   exec: /usr/bin/python3 scripts/ada/memory-standard.py --notify
   note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
 - id: dispatch-wt-clean
-  name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
+  name: Dispatch worktree cleanup (retain 7d + merged fast-path, salvage dirty)
   host: idc02
   dispatch: systemd
   emit_run: true
-  on_calendar: 'Sun *-*-* 04:30:00'
+  on_calendar: '*-*-* 04:30:00'
   persistent: true
   exec: '%h/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh'
-  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
-    identical unit on all 5 job hosts.'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared);
+    daily on idc02 since 2026-12-12 — dispatch churn (~17G/day) outpaced
+    the weekly cadence; merged fast-path reaps clean merged worktrees
+    regardless of age (idc02-disk-97 card).'
 - id: dispatch-wt-clean
-  name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
+  name: Dispatch worktree cleanup (retain 7d + merged fast-path, salvage dirty)
   host: idc03
   dispatch: systemd
   emit_run: true
@@ -2781,7 +2783,7 @@ jobs:
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
     identical unit on all 5 job hosts.'
 - id: dispatch-wt-clean
-  name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
+  name: Dispatch worktree cleanup (retain 7d + merged fast-path, salvage dirty)
   host: tony_dell
   dispatch: systemd
   emit_run: true
@@ -2791,7 +2793,7 @@ jobs:
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
     identical unit on all 5 job hosts.'
 - id: dispatch-wt-clean
-  name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
+  name: Dispatch worktree cleanup (retain 7d + merged fast-path, salvage dirty)
   host: tony_omen
   dispatch: systemd
   emit_run: true
@@ -2801,7 +2803,7 @@ jobs:
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
     identical unit on all 5 job hosts.'
 - id: dispatch-wt-clean
-  name: Weekly dispatch worktree cleanup (retain 7d, salvage dirty)
+  name: Dispatch worktree cleanup (retain 7d + merged fast-path, salvage dirty)
   host: mn01
   dispatch: systemd
   emit_run: true
