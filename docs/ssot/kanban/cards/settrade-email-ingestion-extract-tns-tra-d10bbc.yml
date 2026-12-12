@@ -1,7 +1,7 @@
 id: settrade-email-ingestion-extract-tns-tra-d10bbc
 title: 'SETTRADE email ingestion: extract TNS Trade Settlement Alerts from hotmail+gmail into trades JSONL'
-column: backlog
-updated: 2026-12-12 19:35
+column: doing
+updated: 2026-12-12 19:55
 priority: medium
 spec: 'Tony request 2026-12-12: SETTRADE data sits unprocessed in email for years.
 
@@ -106,9 +106,12 @@ comms:
     promos, AliExpress broadcast promos. Inbox 313->264. Gmail tonezzzz@: created Newsletters label (Label_164),
     moved 37 msgs (AliExpress selections/promotion, SCB survey, Dropbox/Cloudflare em-* streams); transaction@notice.aliexpress
     kept as order notices. ALSO: 972'
+- at: 2026-12-12 19:55
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -149,12 +152,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-12 19:20
     zero_commit: 2026-12-12 19:20
   verified: false
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: idc02
 claim:
-  since: 2026-12-12 19:20
+  since: 2026-12-12 19:55
