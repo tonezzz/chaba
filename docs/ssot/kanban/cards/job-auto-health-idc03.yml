@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-12 22:27
+updated: 2026-12-12 23:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -2411,5 +2411,19 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-cam-wall-pull-vps-rec-e9
+- at: 2026-12-12 23:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-dispatch (Kanban action drain (every 2 min)) — timer-no-next-elapse
+    — journal: 999 attempt(s), 999 success(es), consec-fail=0'
+  req: jhs-idc03-kanban-dispatch-new-e9
+- at: 2026-12-12 23:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: rika-hmi-watch (RK600 HMI reachability watch (2 min)) — timer-no-next-elapse
+    — journal: 999 attempt(s), 999 success(es), consec-fail=0'
+  req: jhs-idc03-rika-hmi-watch-new-e11
+- at: 2026-12-12 23:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-deploy-preflight-rec-e6
 action:
   status: done
