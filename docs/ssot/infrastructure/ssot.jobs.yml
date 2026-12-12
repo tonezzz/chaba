@@ -2799,39 +2799,29 @@ jobs:
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
     identical unit on all 5 job hosts.'
 - id: fleet-restic-backup
-  name: "Daily fleet restic backup to gdrive rclone primary (rebuild set)"
+  name: Daily fleet restic backup to tony-dell sdb (rebuild set)
   host: idc02
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-* 04:45:00'
   persistent: true
-  timeout: 2h
+  timeout: 30m
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
-  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared).
-    Split-by-geography (card gdrive-dr-backup-tier, Tony 2026-12-12):
-    remote VPS hosts write DIRECT to rclone:gdrive:chaba-restic/<host>
-    as primary — needs rclone + gdrive: remote + RESTIC_PASSWORD in
-    restic-fleet.env (secrets flow). Legacy sdb repo
-    /dell-backup/restic-fleet/idc02 is frozen (backup-verify verdict
-    retired); tony-dell pulls a local mirror nightly via
-    restic-gdrive-mirror g2s legs.'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
+    — staggered per host to avoid hammering the dell sdb target;
+    live had TimeoutStartSec=infinity, capped at 30m.'
 - id: fleet-restic-backup
-  name: "Daily fleet restic backup to gdrive rclone primary (rebuild set)"
+  name: Daily fleet restic backup to tony-dell sdb (rebuild set)
   host: idc03
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-* 04:30:00'
   persistent: true
-  timeout: 2h
+  timeout: 30m
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
-  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared).
-    Split-by-geography (card gdrive-dr-backup-tier, Tony 2026-12-12):
-    remote VPS hosts write DIRECT to rclone:gdrive:chaba-restic/<host>
-    as primary — needs rclone + gdrive: remote + RESTIC_PASSWORD in
-    restic-fleet.env (secrets flow). Legacy sdb repo
-    /dell-backup/restic-fleet/idc03 is frozen (backup-verify verdict
-    retired); tony-dell pulls a local mirror nightly via
-    restic-gdrive-mirror g2s legs.'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
+    — staggered per host to avoid hammering the dell sdb target;
+    live had TimeoutStartSec=infinity, capped at 30m.'
 - id: fleet-restic-backup
   name: Daily fleet restic backup to tony-dell sdb (rebuild set)
   host: tony_omen
@@ -7982,6 +7972,25 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     06:30 — clear of the nightly mirror (06:45) and fleet window.
     Install after merge + repo-sync: render-jobs.py --host tony_dell
     --ids restic-restore-drill --install.'
+- id: backup-freshness-watch
+  name: Backup freshness watch — declared-repo heartbeat staleness (30min)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 30min
+  timeout: 5m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/backup-freshness-watch.py
+  note: 'card backup-freshness-heartbeat (2026-12-12) — push model:
+    producers POST /backup-heartbeat on board-api (drop-in hooks via
+    ansible/playbooks/backup-heartbeat-converge.yml, declared set in
+    docs/ssot/ssot.backup-repos.yml); this is the single aggregation
+    point. Alerts on stale (>stale_after_h), reported-failure
+    (ok:false), no-heartbeat (dead producer), and undeclared backup
+    jobs/repos — auto card backup-auto-freshness + /inbox on new
+    findings, auto-close when green. idc03-only by design (anti-SPOF:
+    each host reports its own; heartbeats queue in board-api state if
+    the watcher host is down). Install after merge + repo-sync:
+    render-jobs.py --host idc03 --ids backup-freshness-watch --install.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

@@ -1,0 +1,171 @@
+---
+# backup-heartbeat-converge.yml — converge backup-producer heartbeat
+# hooks fleet-wide (card backup-freshness-heartbeat, 2026-12-12).
+#
+# Push model: every declared backup producer reports its run outcome to
+# board-api POST /backup-heartbeat. The hook is a systemd drop-in
+# <unit>.service.d/zz-backup-heartbeat.conf rendered from
+# docs/ssot/ssot.backup-repos.yml by scripts/backup-heartbeat-render.py:
+#
+#   ExecStartPost=-~/.local/bin/backup-heartbeat-report.sh --repo <id> ...
+#     (runs only when the backup's ExecStart chain succeeded -> ok:true)
+#   ExecStopPost=-/bin/sh -c 'if [ "$SERVICE_RESULT" != success ]; then
+#       exec ... --fail ...; fi'
+#     (always runs; posts ok:false only on a failed run -> the watcher
+#      distinguishes "ran and failed" from "never ran")
+#
+# This playbook installs the shared helper
+# (scripts/ops/backup-heartbeat-report.sh -> ~/.local/bin/) and the
+# per-unit drop-ins on every jobs_units host, then daemon-reloads.
+# Drop-ins are the converge itself: a plain --check --diff reports
+# exactly which units lack the hook; real writes need a real run
+# (copy is check-mode safe, same model as jobs-units-converge.yml).
+# The idc03 watcher timer (backup-freshness-watch.timer, rendered from
+# ssot.jobs.yml) is armed only under -e backup_heartbeat_apply=true —
+# jobs-units-converge owns rendered-unit installs generally; this task
+# just guarantees the watcher is armed once the manifest lands.
+#
+# Repo staleness itself is NOT checked here — backup-freshness-watch
+# (ssot.jobs.yml, idc03 30min) is the alerting lane; converge-check
+# picks this playbook up via CONVERGES so missing hooks surface as
+# digest drift.
+#
+# Usage (from ansible/, controller = tony-dell):
+#   ansible-playbook playbooks/backup-heartbeat-converge.yml --check --diff
+#   scripts/ansible-run.sh playbooks/backup-heartbeat-converge.yml \
+#     --limit idc03 -e backup_heartbeat_apply=true
+# Rollback: delete ~/.config/systemd/user/<unit>.service.d/
+#   zz-backup-heartbeat.conf + ~/.local/bin/backup-heartbeat-report.sh
+#   and daemon-reload; producers keep working, heartbeats stop.
+
+- name: Converge backup heartbeat hooks fleet-wide
+  hosts: jobs_units
+  gather_facts: false
+  become: false
+
+  vars:
+    backup_heartbeat_apply: false
+    bhb_renderer: "{{ playbook_dir }}/../../scripts/backup-heartbeat-render.py"
+    bhb_helper_src: "{{ playbook_dir }}/../../scripts/ops/backup-heartbeat-report.sh"
+    bhb_plan: >-
+      {{ lookup('pipe', 'python3 ' ~ bhb_renderer ~ ' --host ' ~ jobs_host)
+         | from_json }}
+
+  tasks:
+    - name: No declared backup repos on this host — skip
+      ansible.builtin.meta: end_host
+      when: bhb_plan.dropins | length == 0
+
+    - name: Report heartbeat hook plan for this host
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} (jobs_host={{ jobs_host }}):
+          {{ bhb_plan.dropins | length }} drop-in(s) —
+          {{ bhb_plan.dropins | map(attribute='repo') | join(', ') }}
+
+    - name: Install shared heartbeat helper
+      ansible.builtin.copy:
+        src: "{{ bhb_helper_src }}"
+        dest: "/home/{{ ansible_user }}/.local/bin/backup-heartbeat-report.sh"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+      register: bhb_helper
+      notify: Reload user systemd
+
+    - name: Ensure heartbeat drop-in directories exist
+      ansible.builtin.file:
+        path: "/home/{{ ansible_user }}/.config/systemd/user/{{ item.unit }}.service.d"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+      loop: "{{ bhb_plan.dropins }}"
+      loop_control:
+        label: "{{ item.unit }}"
+
+    - name: Write heartbeat drop-ins
+      ansible.builtin.copy:
+        content: "{{ item.content }}"
+        dest: "/home/{{ ansible_user }}/{{ item.dropin_path }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+      loop: "{{ bhb_plan.dropins }}"
+      loop_control:
+        label: "{{ item.repo }} -> {{ item.unit }}"
+      register: bhb_dropins
+      notify: Reload user systemd
+
+    # Read-only census (check_mode:false so --check --diff still sees
+    # real state): which declared units are missing the hook in their
+    # effective unit files — catches hooks planted in the unit file
+    # itself instead of the drop-in.
+    - name: Probe installed units for heartbeat hooks
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF' '{{ bhb_plan.dropins | to_json }}'
+        import json, pathlib, sys
+        home = pathlib.Path.home()
+        want = json.loads(sys.argv[1])
+        out = []
+        for d in want:
+            unit = d["unit"]
+            dropin = (home / ".config/systemd/user" / (unit + ".d")
+                      / "zz-backup-heartbeat.conf")
+            unit_file = home / ".config/systemd/user" / unit
+            hooked = dropin.is_file() or (
+                unit_file.is_file()
+                and b"backup-heartbeat-report.sh" in unit_file.read_bytes())
+            out.append({"repo": d["repo"], "unit": unit,
+                        "hooked": hooked})
+        print(json.dumps(out))
+        PYEOF
+      args:
+        executable: /bin/bash
+      register: bhb_probe
+      changed_when: false
+      # The probe reads real files — under --check the copies above
+      # haven't landed, so "hooked" reflects pre-converge state, which
+      # is exactly what the preflight report wants.
+      check_mode: false
+
+    - name: Report units still lacking the heartbeat hook
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: unhooked units —
+          {{ (bhb_probe.stdout | from_json)
+              | selectattr('hooked', 'equalto', false)
+              | map(attribute='repo') | join(', ') or 'none' }}
+
+    - name: Arm backup-freshness-watch timer on idc03 (apply-gated)
+      ansible.builtin.systemd:
+        name: backup-freshness-watch.timer
+        scope: user
+        enabled: true
+        state: started
+      when:
+        - inventory_hostname == 'idc03'
+        - backup_heartbeat_apply | bool
+      failed_when: false   # unit may not be installed until
+                           # jobs-units-converge lands the manifest —
+                           # report, don't fail the converge
+
+    - name: Watcher timer state on idc03 (read-only)
+      ansible.builtin.command: systemctl --user is-enabled backup-freshness-watch.timer
+      register: bhb_watch_timer
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when: inventory_hostname == 'idc03'
+
+    - name: Report watcher timer state on idc03
+      ansible.builtin.debug:
+        msg: >-
+          idc03 backup-freshness-watch.timer:
+          {{ bhb_watch_timer.stdout | default('n/a') }}
+      when: inventory_hostname == 'idc03'
+
+  handlers:
+    - name: Reload user systemd
+      ansible.builtin.command: systemctl --user daemon-reload
+      changed_when: true
