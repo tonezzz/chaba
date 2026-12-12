@@ -1,7 +1,7 @@
 id: idc02-disk-92-after-absorbing-idc03-mddb-1a726c
 title: idc02 disk 92% after absorbing idc03 mddb-backups offload — needs own sweep/retention decision
 column: doing
-updated: 2026-12-12 19:59
+updated: 2026-12-12 20:14
 tags:
 - idc02
 - disk
@@ -47,6 +47,10 @@ comms:
 - at: 2026-12-12 19:59
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 20:14
+  from: devin
+  text: 'raised request retention-policy-for-idc02-mddb-backups-a81989: Retention policy for idc02:~/mddb-backups-idc03
+    (56G, unbounded — offload ships weekly, nothing prunes remote)? Options:'
 action:
   type: dispatch
   status: running
@@ -57,3 +61,16 @@ action:
   attempts: 1
 claim:
   since: 2026-12-12 19:56
+requests:
+- id: retention-policy-for-idc02-mddb-backups-a81989
+  ask: 'Retention policy for idc02:~/mddb-backups-idc03 (56G, unbounded — offload ships weekly, nothing prunes remote)?
+    Options: A) keep newest-7-per-instance or 14d + 40G cap, prune remote-side in offload script after gdrive mirror
+    verifies (RECOMMENDED — steady ~20-35G); B) newest-2-3/instance + deep history on gdrive only — needs sync leg
+    changed to copy first (rclone sync propagates deletes); C) status quo — will hit the wall again within weeks.
+    Full analysis: docs/ssot/jobs/mddb/2026-12-12-idc02-mddb-archive-retention.yml'
+  status: open
+  at: 2026-12-12 20:14
+  from: devin
+  options:
+  - proceed
+  - hold
