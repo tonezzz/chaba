@@ -12,7 +12,7 @@ help: 'Free space or slow the growth — check the top growers in reports/disk-t
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: 2026-12-12 20:33
+updated: 2026-12-12 20:38
 action:
   status: done
   type: dispatch
@@ -159,6 +159,11 @@ comms:
     (mddb 46->8.3G, ops 39->5.7G, cms 11->6.7G) + backups trimmed to 1-per-bank. Now 55%, 133G free — tonight''s
     02:34 backup has headroom. Keep open until that run lands, then it self-resolves. ~/restic-offsite 38G flagged
     legacy (superseded by direct-to-gdrive) — under review.'
+- at: 2026-12-12 20:38
+  from: devin
+  text: 'correction on my earlier comment: ~/restic-offsite (38G) is NOT legacy — it''s tony-dell''s weekly offsite
+    replica (dell-restic-offsite.timer Sun 06:00 -> sftp:idc03:restic-offsite, last write Dec 6 on-schedule, next
+    run Dec 13). Do not offload/delete; declared in ssot.disaster-recovery.yml.'
 requests:
 - id: disk-still-at-ceiling-after-t1-which-t2-0ca03f
   ask: Disk still at ceiling after T1. Which T2/T3 lever?
