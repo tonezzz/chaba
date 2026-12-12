@@ -1,7 +1,7 @@
 id: answer-sweep-consume-gap
 title: 'answer-sweep: answered requests don''t advance cards — Tony answers, card stays parked, sweep re-asks'
-column: doing
-updated: 2026-12-12 20:16
+column: done
+updated: 2026-12-12 20:17
 brief: 'Tony answers board requests; cards stay idle/failed because decision-answers execute nothing; spec-compose
   ask resolves ''spec-written'' without verifying spec: exists. Result: repeated asks on the same card + spec-less
   dispatches that fail and need retry.'
@@ -81,7 +81,7 @@ comms:
     card still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -90,5 +90,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-12 20:16
+  verified: true
 claim:
   since: 2026-12-12 19:28
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 20:17
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691212-192911-goal-close-the-gap-between-req.md
