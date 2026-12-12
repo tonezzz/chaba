@@ -1,7 +1,7 @@
 id: gdrive-dr-backup-tier
 title: gdrive DR backup tier + restore-drill hardening (ansible-actuated)
 column: doing
-updated: 2026-12-12 17:56
+updated: 2026-12-12 17:57
 brief: 'Tony 2026-12-12: move as much backup to gdrive (plenty of space) + improve backup/restore plan with ansible
   actuation. Current state: fleet restic -> sftp:tony-dell:/dell-backup/restic-fleet/<host> (single-copy on 15yo
   degrading-flagged HGST); mddb-backups offload idc03->idc02 armed Sun; rclone gdrive: remote exists on tony-dell+macbook
@@ -72,6 +72,10 @@ comms:
     CDN beats WAN->home-sdb for both backup and restore, and eliminates mirror lag. LAN hosts tony-dell/tony-omen/mn01(/macbook
     if in restic_backup group) keep sdb primary + nightly restic-copy mirror to gdrive. rclone+gdrive token needed
     on idc02/idc03/con01 (secrets flow, same '
+- at: 2026-12-12 17:57
+  from: devin
+  text: 'dispatch started — building mirror script + ansible role + restore drill + runbook per decided spec (hub-and-spoke,
+    all tiers, tony-dell gdrive: remote). Decisions already on card (17:52 comms) — no open asks.'
 action:
   type: dispatch
   repo: chaba
