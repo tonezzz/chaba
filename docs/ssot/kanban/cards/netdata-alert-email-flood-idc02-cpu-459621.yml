@@ -1,7 +1,7 @@
 id: netdata-alert-email-flood-idc02-cpu-459621
 title: netdata-alert-email-flood-idc02-cpu
 column: doing
-updated: 2026-12-12 20:07
+updated: 2026-12-12 20:09
 note: 'Gmail tonezzzz@ inbox held 972 no-reply@netdata.cloud mails — repeated CPU/load alarm cycles on idc02 (Escalated
   to Critical ~95% CPU, Warning ~85%, Recovered), spanning weeks. Mails moved to Netdata-Alerts label 2026-12-12
   (reversible). Root cause is alarm tuning, not the mails: idc02 CPU pressure is a known issue (nest-mgr CPU card
@@ -50,6 +50,13 @@ comms:
     claim (claim_id b56743a2, parent tony-omen). Parent does NOT re-evaluate child alarms (alarm_log shows tony-omen
     only), so fix belongs in idc02 /etc/netdata/health.d override. idc03 flaps worse (47 transitions/7d) — same
     override will cover it. Building ansible playbook now.'
+- at: 2026-12-12 20:09
+  from: devin
+  text: 'DONE — option (a) implemented + deployed live. New ansible/playbooks/netdata-alarm-tuning.yml installs
+    /etc/netdata/health.d/chaba-cpu-usage.conf: same-name template override of stock 10min_cpu_usage with wider
+    hysteresis (warn 88/65, crit 97/80) + delay up 1h down 1h multiplier 2 max 8h, to: sysadmin kept. Converged
+    + verified via netdata API on idc02 AND idc03 (idc03 flapped worse, ~47 transitions/7d — same fix applied).
+    Recheck idempotent (changed=0). Alarm now latches through normal oscillat'
 action:
   type: dispatch
   status: running
