@@ -1,0 +1,37 @@
+id: mn01-idc02-audit-stack-unit-failures-aud-1a526d
+title: mn01+idc02 audit-stack unit failures — audit-rules, dailyaidecheck
+column: backlog
+updated: 2026-12-12 10:18
+tags:
+- mn01
+- idc02
+- audit
+- aide
+- sweep-2026-12-12
+spec: '2026-12-12 sweep, needs root on both hosts (agents have no sudo):
+
+
+  mn01:
+
+  - audit-rules.service fails since 12-09: `/usr/sbin/augenrules: No rules directory - /etc/audit/rules.d`. Fix:
+  `sudo mkdir -p /etc/audit/rules.d` (empty ruleset loads clean) OR disable/mask the unit if audit is not wanted
+  on mn01.
+
+  - dailyaidecheck.service fails daily 03:03: aide exits 1 — `WARN: it is not possible to use mail(1) unless aide
+  is run as root or as non-root with added capabilities`. Unit runs as _aide with CAP_DAC_READ_SEARCH+CAP_AUDIT_WRITE
+  but no mail capability. Fix: configure aide not to mail (aide.conf MAILTO or /etc/default) or accept-and-mute
+  in fleet-health.
+
+  - polkit-agent-helper@0-8199-... failed once 12-12 06:31 after TERM — transient per-session helper, cosmetic;
+  reset-failed needs root.
+
+
+  idc02: dailyaidecheck.service same aide mail failure daily 02:28 (+ `fold: write error: Broken pipe`).
+
+
+  DONE WHEN: systemctl --failed clean on mn01/idc02 (or units masked with reason recorded in ssot).'
+ref: AUD-2191
+comms:
+- at: 2026-12-12 10:18
+  from: tony
+  text: card captured via board-api

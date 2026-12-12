@@ -1,0 +1,30 @@
+id: idc03-disk-89-mddb-data-93g-backups-68g-a1521b
+title: idc03 disk 89% — mddb data 93G + backups 68G; needs retention/GC decision
+column: backlog
+updated: 2026-12-12 10:18
+tags:
+- idc03
+- disk
+- mddb
+- sweep-2026-12-12
+spec: '2026-12-12 sweep: idc03 / at 89% (257G/290G), drift threshold 85%.
+
+
+  Breakdown of /home/tony (214G): .config/containers/*/data = mddb 44G + mddb-ops 36G(+3G stale mddb.db.precompact-1796536549
+  leftover from 12-06) + mddb-cms 11G; restic-offsite 38G; mddb-backups 30G; .local 21G; CascadeProjects 14G.
+
+
+  podman image prune freed ~0 (images in use). Quick win: delete the 3G precompact leftover after verifying compaction
+  completed 12-06.
+
+
+  DECISIONS: mddb collection retention/GC policy (host-logs is highest-volume), restic-offsite prune policy, whether
+  mddb-backups 30G duplicates restic-offsite.
+
+
+  DONE WHEN: / < 80% with a documented retention policy.'
+ref: MEM-2190
+comms:
+- at: 2026-12-12 10:18
+  from: tony
+  text: card captured via board-api

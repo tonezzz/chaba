@@ -1,0 +1,39 @@
+id: idc03-resource-pressure-load-20-swap-9-4-afe9dc
+title: idc03 resource pressure — load ~20, swap 9.4G, disk 89%; mddb-ops congestion failing fleet jobs
+column: backlog
+updated: 2026-12-12 10:18
+tags:
+- idc03
+- capacity
+- mddb-ops
+- sweep-2026-12-12
+spec: '2026-12-12 sweep findings on idc03 (primary public VPS, 4vCPU/16G/290G):
+
+
+  - load average ~20 (r=25 runnable), us=70% — CPU saturated
+
+  - swap: 9.4G used of ~16G RAM; free ~330MB — memory pressure + swap thrash
+
+  - disk /: 89% (256G/290G)
+
+  - mddb-ops logs: repeated `search rejected: concurrency limit reached inUse=4 capacity=4` (rejectedTotal>780)
+
+  - mddb-ops /v1/ingest hangs >60s (verified from mn01) -> mn01 log-shipper + log-shipper-severe consec=24 failures;
+  same endpoint backs kk_mac_admission -> jevnest-kk-mac-capacity-producer consec=6 TimeoutError
+
+
+  Top consumers: 3x mddbd (~14-28% CPU, ~4.6GB RSS), tailscaled 37% CPU (9886min since Nov23), doc-archive uvicorn
+  23%, jev serve 21%, board-janitor 35%, fuse-overlayfs in D-state.
+
+
+  DECISIONS NEEDED: (a) capacity — resize VPS or reduce co-located services (doc-archive? jev? netdata?); (b) mddb-ops
+  concurrency/write-timeout tuning vs load; (c) whether fleet jobs should degrade gracefully when mddb-ops is saturated
+  (shipper already holds cursor honestly — good).
+
+
+  DONE WHEN: load <8 sustained, mddb-ops ingest p95 <30s, log-shipper + jevnest producers green.'
+ref: OPS-2189
+comms:
+- at: 2026-12-12 10:18
+  from: tony
+  text: card captured via board-api
