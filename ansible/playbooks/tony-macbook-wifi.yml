@@ -1,0 +1,120 @@
+---
+# tony-macbook-wifi.yml — codify the BCM43602 brcmfmac commonring fix.
+#
+# Context: 2026-12-12 tony-macbook Wi-Fi was dead — brcmfmac msgbuf
+# "Failed to reserve space in commonring" -> escan/scan error -12 (ENOMEM),
+# zero visible SSIDs, host reachable only via Bluetooth PAN. Root cause is
+# the known Ubuntu 26.04 / kernel 7.0.0-48 + linux-firmware-broadcom
+# 20260319 regression on BCM43602 (same signature as ubuntu-bugs report for
+# MacBookPro12,1): IOMMU DMA mapping starves the firmware commonring.
+# Workaround: intel_iommu=off pci=noaer on the kernel cmdline.
+#
+# Applied by hand 2026-12-12 (ansible ad-hoc sed + update-grub + reboot);
+# this playbook keeps it declarative. NVRAM txt
+# (/lib/firmware/brcm/brcmfmac43602-pcie.txt, md5 98a55f7e...) is the Apple
+# board file and already correct — do not "fix" it with the generic one.
+#
+# Default run is READ-ONLY (reports grub/cmdline drift):
+#   scripts/ansible-run.sh playbooks/tony-macbook-wifi.yml \
+#     --check --diff --limit tony-macbook
+#
+# Real converge (edits /etc/default/grub + update-grub; reboot still
+# required manually for the new cmdline to take effect):
+#   scripts/ansible-run.sh playbooks/tony-macbook-wifi.yml \
+#     --limit tony-macbook -e tony_macbook_wifi_apply=true
+- name: tony-macbook Wi-Fi — brcmfmac commonring kernel-cmdline fix
+  hosts: tony-macbook
+  gather_facts: false
+  become: false
+
+  vars:
+    tony_macbook_wifi_apply: false
+    grub_default: /etc/default/grub
+    wanted_params:
+      - intel_iommu=off
+      - pci=noaer
+
+  tasks:
+    - name: Refuse unscoped runs
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'tony-macbook'
+          - (ansible_limit | default('')) | length > 0
+        fail_msg: >-
+          This playbook is scoped to tony-macbook; always pass
+          --limit tony-macbook.
+      check_mode: false
+
+    - name: Read /etc/default/grub
+      ansible.builtin.slurp:
+        src: "{{ grub_default }}"
+      check_mode: false
+      changed_when: false
+      become: true
+      register: grub_raw
+
+    - name: Extract GRUB_CMDLINE_LINUX_DEFAULT
+      ansible.builtin.set_fact:
+        grub_cmdline: >-
+          {{ (grub_raw.content | b64decode)
+             | regex_findall('GRUB_CMDLINE_LINUX_DEFAULT="([^"]+)"')
+             | first | default('') }}
+
+    - name: Compute grub drift
+      ansible.builtin.set_fact:
+        grub_missing: >-
+          {{ wanted_params | reject('in', grub_cmdline.split()) | list }}
+        grub_drift: >-
+          {{ (wanted_params | reject('in', grub_cmdline.split()) | list) | length > 0 }}
+
+    - name: Report grub drift
+      ansible.builtin.debug:
+        msg: >-
+          missing={{ grub_missing }};
+          apply={{ tony_macbook_wifi_apply | bool }}.
+          NOTE: grub change needs a reboot to take effect.
+      changed_when: grub_drift | bool
+
+    - name: Apply kernel cmdline params to GRUB_CMDLINE_LINUX_DEFAULT
+      ansible.builtin.replace:
+        path: "{{ grub_default }}"
+        regexp: '^GRUB_CMDLINE_LINUX_DEFAULT="([^"]*)"'
+        replace: 'GRUB_CMDLINE_LINUX_DEFAULT="\1 {{ wanted_params | join(" ") }}"'
+      become: true
+      when: (tony_macbook_wifi_apply | bool) and (grub_drift | bool)
+      notify: Update grub
+      tags: [apply]
+
+    - name: Read running kernel cmdline
+      ansible.builtin.slurp:
+        src: /proc/cmdline
+      check_mode: false
+      changed_when: false
+      register: proc_cmdline_raw
+
+    - name: Report live cmdline state
+      ansible.builtin.debug:
+        msg: >-
+          live cmdline has all wanted params:
+          {{ wanted_params | difference((proc_cmdline_raw.content | b64decode).split()) | length == 0 }}
+          (false => reboot pending after grub change)
+      changed_when: false
+
+    - name: Verify wlp3s0 has a carrier
+      ansible.builtin.command: iw dev wlp3s0 link
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: wifi_link
+
+    - name: Report wifi link state
+      ansible.builtin.debug:
+        msg: >-
+          wlp3s0 {{ 'CONNECTED' if ('Connected to' in (wifi_link.stdout | default(''))) else 'not associated' }}
+      changed_when: false
+
+  handlers:
+    - name: Update grub
+      ansible.builtin.command: update-grub
+      become: true
+      tags: [apply]

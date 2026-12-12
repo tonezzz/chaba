@@ -1,0 +1,224 @@
+---
+# tony-macbook-remmina.yml — codify Remmina client + xrdp server on tony-macbook.
+#
+# Context: 2026-12-12 Tony asked for Remmina access to tony-macbook. Dell-side
+# profiles already exist in ~/.config/remmina/ on tony-dell
+# (tony-macbook-ssh.remmina, tony-macbook-rdp.remmina -> 100.77.76.112).
+# This playbook converges the MacBook side:
+#   * remmina + remmina-plugin-rdp (local client)
+#   * xrdp + xorgxrdp serving the XFCE session on :3389 (user tony)
+#   * ~/.xsession -> xfce4-session
+#   * polkit colord rule so logins do not hit the color-manager prompt
+#
+# Default run is a READ-ONLY preflight (apply tasks are gated off):
+#   scripts/ansible-run.sh playbooks/tony-macbook-remmina.yml \
+#     --check --diff --limit tony-macbook
+#
+# Real converge (become password comes from vault-become.yml; no -K needed):
+#   scripts/ansible-run.sh playbooks/tony-macbook-remmina.yml \
+#     --limit tony-macbook -e tony_macbook_remmina_apply=true
+#
+# Design notes:
+#   * hosts is pinned to tony-macbook; --limit is asserted. No fleet run.
+#   * ansible.cfg sets become=True globally; this play sets become:false so
+#     probes work without sudo. Privileged tasks opt back in via become:true.
+#   * Ad-hoc equivalent (kept for reference): ~/bin/setup-macbook-remmina.sh.
+- name: Remmina client + xrdp server on tony-macbook (scoped, idempotent)
+  hosts: tony-macbook
+  gather_facts: false
+  become: false
+
+  vars:
+    tony_macbook_remmina_apply: false
+    remmina_packages:
+      - remmina
+      - remmina-plugin-rdp
+      - xrdp
+      - xorgxrdp
+    xsession_path: /home/tony/.xsession
+    xsession_content: "xfce4-session\n"
+    colord_polkit_path: /etc/polkit-1/localauthority/50-local.d/45-allow-colord.rules
+    colord_polkit_content: |
+      polkit.addRule(function(action, subject) {
+          if ((action.id == "org.freedesktop.color-manager.create-device" ||
+               action.id == "org.freedesktop.color-manager.create-profile" ||
+               action.id == "org.freedesktop.color-manager.delete-device" ||
+               action.id == "org.freedesktop.color-manager.delete-profile" ||
+               action.id == "org.freedesktop.color-manager.modify-device" ||
+               action.id == "org.freedesktop.color-manager.modify-profile") &&
+              subject.isInGroup("users")) {
+              return polkit.Result.YES;
+          }
+      });
+
+  tasks:
+    - name: Refuse unscoped runs
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'tony-macbook'
+          - (ansible_limit | default('')) | length > 0
+        fail_msg: >-
+          This playbook is scoped to tony-macbook; always pass
+          --limit tony-macbook.
+      check_mode: false
+
+    - name: Probe installed packages
+      ansible.builtin.command:
+        argv:
+          - dpkg-query
+          - -W
+          - -f=${Package} ${Status}\n
+          - "{{ item }}"
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: pkg_probe
+      loop: "{{ remmina_packages }}"
+
+    - name: Compute package drift
+      ansible.builtin.set_fact:
+        missing_packages: >-
+          {{ pkg_probe.results
+             | selectattr('rc', 'ne', 0)
+             | map(attribute='item') | list }}
+
+    - name: Report package drift
+      ansible.builtin.debug:
+        msg: >-
+          missing={{ missing_packages }}
+          (desired: all of {{ remmina_packages | join(', ') }} installed)
+      changed_when: missing_packages | length > 0
+
+    - name: Read ~/.xsession (may not exist yet)
+      ansible.builtin.slurp:
+        src: "{{ xsession_path }}"
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: xsession_raw
+
+    - name: Compute .xsession drift
+      ansible.builtin.set_fact:
+        xsession_drift: >-
+          {{ (xsession_raw.content | default('') | b64decode) != xsession_content }}
+
+    - name: Report .xsession drift
+      ansible.builtin.debug:
+        msg: "{{ xsession_path }} -> '{{ xsession_content | trim }}' (drift: {{ xsession_drift | bool }})"
+      changed_when: xsession_drift | bool
+
+    - name: Read colord polkit rule (may not exist yet)
+      ansible.builtin.slurp:
+        src: "{{ colord_polkit_path }}"
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      become: true
+      register: polkit_raw
+
+    - name: Compute polkit drift
+      ansible.builtin.set_fact:
+        polkit_drift: >-
+          {{ (polkit_raw.content | default('') | b64decode) != colord_polkit_content }}
+
+    - name: Report polkit drift
+      ansible.builtin.debug:
+        msg: "{{ colord_polkit_path }} converged: {{ not (polkit_drift | bool) }}"
+      changed_when: polkit_drift | bool
+
+    - name: Probe xrdp service state
+      ansible.builtin.command:
+        argv: [systemctl, is-active, xrdp]
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: xrdp_state
+
+    - name: Report xrdp state
+      ansible.builtin.debug:
+        msg: "xrdp is {{ xrdp_state.stdout }} (desired active/enabled)"
+      changed_when: xrdp_state.stdout != 'active'
+
+    # ---- Apply half: opt-in only ----
+    - name: Install Remmina + xrdp packages
+      ansible.builtin.apt:
+        name: "{{ remmina_packages }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      become: true
+      when: (tony_macbook_remmina_apply | bool) and (missing_packages | length > 0)
+      tags: [apply]
+
+    - name: Write XFCE .xsession for xrdp
+      ansible.builtin.copy:
+        dest: "{{ xsession_path }}"
+        mode: '0600'
+        content: "{{ xsession_content }}"
+      when: (tony_macbook_remmina_apply | bool) and (xsession_drift | bool)
+      tags: [apply]
+
+    - name: Ensure polkit local authority dir exists
+      ansible.builtin.file:
+        path: /etc/polkit-1/localauthority/50-local.d
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+      become: true
+      when: tony_macbook_remmina_apply | bool
+      tags: [apply]
+
+    - name: Install colord polkit rule
+      ansible.builtin.copy:
+        dest: "{{ colord_polkit_path }}"
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
+        content: "{{ colord_polkit_content }}"
+      become: true
+      when: (tony_macbook_remmina_apply | bool) and (polkit_drift | bool)
+      notify: Reload polkit
+      tags: [apply]
+
+    - name: Enable and start xrdp
+      ansible.builtin.systemd:
+        name: xrdp
+        enabled: true
+        state: started
+      become: true
+      when: tony_macbook_remmina_apply | bool
+      notify: Restart xrdp
+      tags: [apply]
+
+    # ---- Post-apply verification (read-only, runs in check mode too) ----
+    - name: Probe xrdp TCP listener on :3389
+      ansible.builtin.command:
+        argv: [ss, -tlnH, "sport = :3389"]
+      check_mode: false
+      changed_when: false
+      failed_when: false
+      register: xrdp_listen
+      when: (xrdp_state.stdout == 'active') or (tony_macbook_remmina_apply | bool)
+
+    - name: Report :3389 listener
+      ansible.builtin.debug:
+        msg: "xrdp :3389 listening: {{ (xrdp_listen.stdout | default('')) | length > 0 }}"
+      changed_when: false
+      when: xrdp_listen is defined
+
+  handlers:
+    - name: Restart xrdp
+      ansible.builtin.systemd:
+        name: xrdp
+        state: restarted
+      become: true
+      tags: [apply]
+
+    - name: Reload polkit
+      ansible.builtin.systemd:
+        name: polkit
+        state: reloaded
+      become: true
+      tags: [apply]
