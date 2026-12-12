@@ -1,7 +1,7 @@
 id: gdrive-dr-backup-tier
 title: gdrive DR backup tier + restore-drill hardening (ansible-actuated)
 column: doing
-updated: 2026-12-12 18:09
+updated: 2026-12-12 18:18
 brief: 'Tony 2026-12-12: move as much backup to gdrive (plenty of space) + improve backup/restore plan with ansible
   actuation. Current state: fleet restic -> sftp:tony-dell:/dell-backup/restic-fleet/<host> (single-copy on 15yo
   degrading-flagged HGST); mddb-backups offload idc03->idc02 armed Sun; rclone gdrive: remote exists on tony-dell+macbook
@@ -93,6 +93,13 @@ comms:
     con01 joins restic_backup); LAN hosts keep sdb primary + s2g mirror; NEW g2s leg on tony-dell pulls gdrive->/dell-backup/restic-fleet-gdrive-mirror/<host>
     for the 3 remotes. backup-verify gains retired-repo verdict for frozen legacy sdb repos. Mirror script restructure
     in progress.'
+- at: 2026-12-12 18:18
+  from: devin
+  text: 'DONE (dispatch, split-by-geography per 17:56+17:58 comms). Commit a131ef504e0 on dispatch branch — 32 files.
+    REMOTE: idc02/idc03/con01 write restic DIRECT to rclone:gdrive:chaba-restic/<host> (restic_repo_url in hosts.yml;
+    con01 NEW to restic_backup @04:50); fleet-restic role preflights+installs rclone and hard-asserts gdrive: remote
+    on apply. MIRROR (tony-dell 06:45): s2g legs copy LAN repos (/dell-backup/restic + restic-fleet/{tony-omen,tony-macbook,mn01})
+    -> gdrive; g2s legs pull remote prima'
 action:
   type: dispatch
   repo: chaba
