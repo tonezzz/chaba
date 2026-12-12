@@ -1,7 +1,7 @@
 id: gdrive-dr-backup-tier
 title: gdrive DR backup tier + restore-drill hardening (ansible-actuated)
 column: done
-updated: 2026-12-12 18:28
+updated: 2026-12-12 20:14
 brief: 'Tony 2026-12-12: move as much backup to gdrive (plenty of space) + improve backup/restore plan with ansible
   actuation. Current state: fleet restic -> sftp:tony-dell:/dell-backup/restic-fleet/<host> (single-copy on 15yo
   degrading-flagged HGST); mddb-backups offload idc03->idc02 armed Sun; rclone gdrive: remote exists on tony-dell+macbook
@@ -141,6 +141,13 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-175413-proposal-recommendation-keep-r,
     branch dispatch/20261212-175413-proposal-recommendation-keep-r on tony-macbook'
+- at: 2026-12-12 20:14
+  from: devin
+  text: 'FOLLOW-UP FIX (found during idc02-disk card probe ~20:10): the apply flipped RESTIC_REPOSITORY to rclone:gdrive:chaba-restic/<host>
+    on idc02/idc03/con01 at 19:35 but the gdrive repos were never `restic init`d — no init step exists in fleet-restic-backup.sh,
+    the fleet-restic role, or restic-gdrive-mirror.sh (repo_leg inits only DST repos; remote primaries are g2s SOURCES).
+    Every fleet backup tomorrow ~04:30-04:50 would have FATALd on empty repos. FIXED LIVE: ran `restic -r $RESTIC_REPOSITORY
+    init'
 action:
   type: dispatch
   repo: chaba
