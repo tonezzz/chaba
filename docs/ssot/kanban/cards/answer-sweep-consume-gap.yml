@@ -1,7 +1,7 @@
 id: answer-sweep-consume-gap
 title: 'answer-sweep: answered requests don''t advance cards — Tony answers, card stays parked, sweep re-asks'
 column: doing
-updated: 2026-12-12 19:29
+updated: 2026-12-12 20:14
 brief: 'Tony answers board requests; cards stay idle/failed because decision-answers execute nothing; spec-compose
   ask resolves ''spec-written'' without verifying spec: exists. Result: repeated asks on the same card + spec-less
   dispatches that fail and need retry.'
@@ -64,6 +64,13 @@ comms:
     [root cause + fix 17:28 +07] Not a lifecycle bounce. S; "worktree already exists" was a hard fail with no liveness/evidence
     check — lane; An auto-closed (done) dispatch card can be re-queued without `/action do=retry` ; Drift-defer
     cards are often already healed by the time a disp'
+- at: 2026-12-12 20:14
+  from: devin
+  text: 'done — commit 8c5e7e3 on dispatch/25691212-192911-goal-close-the-gap-between-req. answer-sweep now consumes
+    dead letters: all-asks-resolved + awaiting_action + unarmed dispatch -> compose_spec() writes spec: from title/goal/note
+    + answered Q&A, then re-arms via apply_verb (retry honored, cap respected). spec-compose spec-written verifies
+    spec: non-empty in BOTH answer-sweep triage and board-api _exec_option_action; queue|retry refused at do_action
+    AND apply_verb while spec empty + answered-unexe'
 action:
   type: dispatch
   status: running
