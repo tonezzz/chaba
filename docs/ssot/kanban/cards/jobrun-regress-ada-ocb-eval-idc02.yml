@@ -1,7 +1,7 @@
 id: jobrun-regress-ada-ocb-eval-idc02
 title: Job-run regression — ada-ocb-eval on idc02
-column: backlog
-updated: 2026-12-12 19:25
+column: doing
+updated: 2026-12-12 19:31
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -69,9 +69,12 @@ comms:
 - at: 2026-12-12 19:25
   from: tony
   text: retry requested
+- at: 2026-12-12 19:31
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -112,9 +115,10 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=2 d-only profile. | devin-task-jobrun-regress-ada-ocb-eval-idc02-1797072718.service: Main
     process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-jobrun-regress-ada-ocb-eval-idc02-1797072718.service:
     Failed with result ''exit-code''.'
+  runner: idc02
 claim:
-  since: 2026-12-12 17:51
+  since: 2026-12-12 19:31
