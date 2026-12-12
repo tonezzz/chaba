@@ -2,17 +2,17 @@ id: disk-auto-idc03-root
 title: Disk idc03 / critical
 brief: Disk space on idc03 (/) is running critically low — check the note for the rate and top growers, then free
   space or close the card.
-column: done
+column: review
 review_kind: triage
 generated: disk-trend-watch
 area: monitoring
 priority: high
-note: 'Auto-recovered 2026-12-12: idc03 / back in bounds (55%, slope 3.76 GiB/d)'
+note: 90% used (30.6 GiB free)
 help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: '2026-12-12'
+updated: 2026-12-12 20:33
 action:
   status: done
   type: dispatch
@@ -153,6 +153,12 @@ comms:
 - at: 2026-12-12 19:35
   from: chaba
   text: 'merge-sweep: verified — held in review (review_kind=triage — human-gated)'
+- at: 2026-12-12 20:33
+  from: devin
+  text: 'tony 2026-12-12: accepted ''accept'' — and the landscape changed anyway: mddb compaction reclaimed ~75G
+    (mddb 46->8.3G, ops 39->5.7G, cms 11->6.7G) + backups trimmed to 1-per-bank. Now 55%, 133G free — tonight''s
+    02:34 backup has headroom. Keep open until that run lands, then it self-resolves. ~/restic-offsite 38G flagged
+    legacy (superseded by direct-to-gdrive) — under review.'
 requests:
 - id: disk-still-at-ceiling-after-t1-which-t2-0ca03f
   ask: Disk still at ceiling after T1. Which T2/T3 lever?
