@@ -33,7 +33,7 @@ assets:
     title: MDDB document store (all collections)
     domain: knowledge
     kind: http-api
-    ref: "ssot.search-indexes.yml#indexes[id=mddb]"
+    ref: "infrastructure/ssot.search-indexes.yml#indexes[id=mddb]"
     location: "http://100.102.134.91:11023"
     access: "HTTP /v1/search|cross-search|vector-search|stats; MCP mddb tools"
     schema:
@@ -53,7 +53,7 @@ assets:
     title: Kanban/cards write+read door
     domain: ops
     kind: http-api
-    ref: "ssot.search-indexes.yml#indexes[id=board-api]"
+    ref: "infrastructure/ssot.search-indexes.yml#indexes[id=board-api]"
     location: "https://idc03.taila0626a.ts.net:10000"
     access: "GET /cards /card/<id> /health; POST card/comment/request/respond/action/pipeline/lesson/job/report/inbox/publish"
     schema:
@@ -112,7 +112,7 @@ assets:
     title: Chaba git checkouts (SSOT YAML, docs, scripts)
     domain: knowledge
     kind: git
-    ref: "ssot.search-indexes.yml#indexes[id=ssot-repo]"
+    ref: "infrastructure/ssot.search-indexes.yml#indexes[id=ssot-repo]"
     location: "~/CascadeProjects/chaba* on every managed host"
     access: "grep/glob/ripgrep on any current checkout"
     schema:
@@ -211,7 +211,7 @@ assets:
     title: Hotmail mailbox metadata index
     domain: mail
     kind: file-jsonl
-    ref: "ssot.search-indexes.yml#indexes[id=hotmail-meta]"
+    ref: "infrastructure/ssot.search-indexes.yml#indexes[id=hotmail-meta]"
     location: "tony-dell:~/hotmail-meta.jsonl"
     access: "ssh tony-dell; grep/jq/python"
     schema:
@@ -231,7 +231,7 @@ assets:
     title: Gmail bank-mail metadata index
     domain: mail
     kind: gdrive-jsonl
-    ref: "ssot.search-indexes.yml#indexes[id=gmail-index]"
+    ref: "infrastructure/ssot.search-indexes.yml#indexes[id=gmail-index]"
     location: "gdrive:bank-statements/index/*.jsonl"
     access: "rclone cat gdrive:bank-statements/index/<bank>.jsonl"
     schema:
@@ -251,7 +251,7 @@ assets:
     title: Bank-statement harvest manifest
     domain: files
     kind: gdrive-jsonl
-    ref: "ssot.search-indexes.yml#indexes[id=bank-manifest]"
+    ref: "infrastructure/ssot.search-indexes.yml#indexes[id=bank-manifest]"
     location: "gdrive:bank-statements/_manifest.jsonl"
     access: "rclone cat"
     schema:
@@ -271,7 +271,7 @@ assets:
     title: Bank statement PDFs on Drive
     domain: files
     kind: gdrive-pdfs
-    ref: "ssot.search-indexes.yml#indexes[id=bank-statement-pdfs]"
+    ref: "infrastructure/ssot.search-indexes.yml#indexes[id=bank-statement-pdfs]"
     location: "gdrive:bank-statements/<bank>/<yyyymm>-<name>.pdf"
     access: "rclone lsf/lsjson; content via bank-pdf-index FTS or fetch"
     schema:
@@ -291,7 +291,7 @@ assets:
     title: Statement-PDF full-text index (SQLite FTS5)
     domain: files
     kind: sqlite-fts
-    ref: "ssot.search-indexes.yml#indexes[id=bank-pdf-index]"
+    ref: "infrastructure/ssot.search-indexes.yml#indexes[id=bank-pdf-index]"
     location: "tony-dell:~/bank-harvest/pdf-index.db"
     access: "ssh tony-dell sqlite3 FTS5 queries"
     schema:
@@ -318,7 +318,7 @@ assets:
     title: Bank transaction-alert body index
     domain: mail
     kind: dir-jsonl
-    ref: "ssot.search-indexes.yml#indexes[id=bank-alerts]"
+    ref: "infrastructure/ssot.search-indexes.yml#indexes[id=bank-alerts]"
     location: "tony-dell:~/bank-alerts/*.jsonl + gdrive:bank-alerts/*.jsonl"
     access: "grep/jq per-domain JSONL (local or rclone)"
     schema:
@@ -341,7 +341,7 @@ assets:
     title: Info-find findings cache (session audits, fleet-synced)
     domain: ops
     kind: gdrive-tree
-    ref: "ssot.search-indexes.yml#indexes[id=info-find-cache] + gdrive:search-index/findings/"
+    ref: "infrastructure/ssot.search-indexes.yml#indexes[id=info-find-cache]"
     location: "gdrive:search-index/findings/<host>/<project>/sessions/<id>/{audit.ndjson,*.json}"
     access: "rclone cat/lsf; local ~/.cache/devin/info-find before sync"
     schema:
