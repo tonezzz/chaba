@@ -2,7 +2,7 @@ id: idc03-memory-guard-drop-in-environment-i-351ac9
 title: idc03-memory-guard drop-in Environment= is dead config for quadlet containers — GOMEMLIMIT/embedding overrides
   never apply
 column: doing
-updated: 2026-12-12 20:07
+updated: 2026-12-12 20:11
 tags:
 - idc03
 - ansible
@@ -86,6 +86,11 @@ comms:
     > high 2048M, 627k high-events, /v1/health timing out, mddbd D-state) — same class as the mddb-ops wedge. Plan:
     strip dead Environment= from guard drop-ins, canonize env in quadlets (mddb GOMEMLIMIT->2800 per guard intent),
     repoint mddb-ops-maintenance to stacks/ canonical + drop an'
+- at: 2026-12-12 20:11
+  from: devin
+  text: 'run2: repo fix already committed (ec22b55). Live state: mddb-ops=1300MiB + mddb-cms=1500MiB already correct;
+    mddb still 3000MiB (quadlet not yet converged) and live drop-in still carries dead Environment= lines. Applying
+    quadlet converge + mddb restart + guard playbook re-run now.'
 action:
   type: dispatch
   status: running
