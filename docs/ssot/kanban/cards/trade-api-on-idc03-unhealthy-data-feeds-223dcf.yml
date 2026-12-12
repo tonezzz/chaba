@@ -1,0 +1,22 @@
+id: trade-api-on-idc03-unhealthy-data-feeds-223dcf
+title: trade-api on idc03 unhealthy — data feeds stale, importer/scheduler not migrated
+column: backlog
+updated: 2026-12-12 11:41
+brief: 'trade-api.service (uvicorn src.legacy_api:app, podman quadlet) is active on idc03 :9002 but /api/health
+  reports unhealthy: THB 19d old (tol 1d), DXY 75d (tol 30d), JPY/CAD/CHF/AUD/NZD 22d (tol 7d), disk 88.7%. The
+  trade stack moved dell->idc03 in the host migration but no import/scheduler job appears in ssot.jobs.yml for it
+  — data stopped updating after the move.'
+priority: medium
+tags:
+- trade
+- idc03
+- data-pipeline
+spec: 1) Find how data was refreshed pre-migration (cron/systemd timer on tony-dell or inside container). 2) Declare
+  the job in ssot.jobs.yml for idc03 (or fix source endpoints if they broke in migration). 3) Verify /api/health
+  returns healthy and data_freshness checks pass. 4) Decide with Tony whether the Dollar Price DB is still a needed
+  surface or should be retired (gold lab superseded much of it).
+ref: OPS-2197
+comms:
+- at: 2026-12-12 11:41
+  from: tony
+  text: card captured via board-api
