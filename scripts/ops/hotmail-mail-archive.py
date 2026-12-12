@@ -14,6 +14,8 @@ Rules (first match wins, substring match on sender address):
 
   krungthai|ktb.co.th|kasikornbank            -> Finance/Bank-Statements
   ttbwealth|ylggoldwallet|ylgcorporation       -> Finance/Investments
+  researchttbw|research@thanachartsec|ka.enews@kasikornasset
+                                             -> Finance/Investments
   mea.or.th|amazonaws|aws.amazon|invoicing@aws|secureserver.net|mwa.co.th|godaddy
                                              -> Finance/Receipts-Invoices
   readyidc.com                                 -> Business/Infrastructure
@@ -75,6 +77,13 @@ RULES = [
     (["kasikornbank"], "Finance/Bank-Statements"),
     (["ttbwealth", "ylggoldwallet", "ylgcorporation"],
      "Finance/Investments"),
+    # broker research newsletters (card mail-research-retention-7d,
+    # OPS-2211) — before the thanachartsec Notifications catch-all;
+    # sender substrings, NOT domains, so eTrade confirmations on
+    # thanachartsec.co.th keep their normal retention.
+    (["researchttbw", "thanachartsec_research",
+      "research@thanachartsec", "ka.enews@kasikornasset"],
+     "Finance/Investments"),
     (["ktcrealprivileges", "clickktc"], "Notifications"),
     (["ktc.co.th"], "Finance/Bank-Statements"),
     (["ttbbank.com"], "Finance/Bank-Statements"),
@@ -101,6 +110,18 @@ NOISE_DOMAINS = [
     "notices.dropbox.com", "outreach.impact.com", "investingmail.com",
     "enews-airfrance.com", "th.email.samsung.com", "notice.alibaba.com",
     "github.com",
+]
+
+# Research/report newsletter senders — substring match on the From
+# address (card mail-research-retention-7d, OPS-2211). These are
+# consumed by the market-report ingest (KNB-2210) and are safe to file
+# after NOISE_DAYS; kept as senders, not domains, so transactional mail
+# on the same domain (e.g. thanachartsec eTrade) keeps AFTER_DAYS.
+NOISE_SENDERS = [
+    "researchttbw",                 # ttb wealth research P.M. Strategy / Daily Research
+    "thanachartsec_research",       # Thanachart Research P.M. Strategy
+    "research@thanachartsec",       # Thanachart research alias
+    "ka.enews@kasikornasset",       # KAsset weekly market report (dead since 2024-08)
 ]
 
 
@@ -145,6 +166,8 @@ def sender_of(m):
 
 
 def is_noise_sender(sender):
+    if any(n in sender for n in NOISE_SENDERS):
+        return True
     domain = sender.rsplit("@", 1)[-1]
     return any(domain == d or domain.endswith("." + d)
                for d in NOISE_DOMAINS)
