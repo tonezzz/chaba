@@ -1,7 +1,7 @@
 id: embed-pool-capacity-aware-racing
 title: Embed pool Phase 2 — capacity producers + capacity-weighted racing
-column: backlog
-updated: 2026-12-12 17:16
+column: doing
+updated: 2026-12-12 17:17
 priority: medium
 spec: 'Phase 2 of embed-pool-control-plane (MEM-1881), after Phase 1 landed (ssot.embed-pool.yml + embed-pool-render.py
   + embed-pool-converge.yml). (a) Per-host capacity producers reusing the nest-mgr/kk_mac_capacity_producer pattern,
@@ -269,9 +269,12 @@ comms:
 - at: 2026-12-12 17:16
   from: tony
   text: retry requested
+- at: 2026-12-12 17:17
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -312,12 +315,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=2 ead-only profile. | devin-task-embed-pool-capacity-aware-racing-1796878604.service: Main
     process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-embed-pool-capacity-aware-racing-1796878604.service:
     Failed with result ''exit-code''.'
   sweep:
     stale_running: 2026-12-09 05:20
     zero_commit: 2026-12-09 19:01
+  runner: idc02
 claim:
-  since: 2026-12-10 11:56
+  since: 2026-12-12 17:17
