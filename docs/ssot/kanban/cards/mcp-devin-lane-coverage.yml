@@ -1,7 +1,7 @@
 id: mcp-devin-lane-coverage
 title: 'MCP fleet finding mcp-devin-lane-coverage: lane-coverage on devin'
 column: backlog
-updated: 2026-12-12 19:27
+updated: 2026-12-12 19:28
 brief: 'Auto-filed by scripts/mcp-fleet-findings.py (daily mcp-fleet-report, meta 2026-12-08). coverage 90.9% (20/22
   expected rows), floor 90%; missing: mcp.colab_upstream, mcp.ha_mn_ha_dev — servers: mcp.colab_upstream, mcp.ha_mn_ha_dev.
   Evidence: reports/mcp-fleet/MCP-FLEET-REPORT.md on the job host + Reports:Fleet-MCP-Inventory wiki. Finding id
@@ -286,9 +286,12 @@ comms:
 - at: 2026-12-12 19:27
   from: tony
   text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-12 19:28
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -329,18 +332,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
+  attempts: 0
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 -coverage staged read-only profile. | devin-task-mcp-devin-lane-coverage-1797077875.service:
-    Main process exited, code=exited, statu'
+    Main process exited, code=exited, status=2/INVALIDARGUMENT '
   sweep:
     stale_running: 2026-12-09 05:20
     zero_commit: 2026-12-12 18:47
-  verified: false
-  runner: idc02
-  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 -coverage staged read-only profile. | devin-task-mcp-devin-lane-coverage-1797077875.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT '
 claim:
   since: 2026-12-12 19:17
 requests:
