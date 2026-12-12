@@ -1,7 +1,7 @@
 id: jobrun-regress-ada-ocb-eval-idc02
 title: Job-run regression — ada-ocb-eval on idc02
-column: backlog
-updated: 2026-12-12 19:32
+column: doing
+updated: 2026-12-12 20:26
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -95,9 +95,12 @@ comms:
   text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
     unit: exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
     legitimately produced nothing; auto-retry queued (attempt 2/2)'
+- at: 2026-12-12 20:26
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -138,7 +141,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=2; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
@@ -148,5 +151,6 @@ action:
     stale_running: 2026-12-12 19:32
     zero_commit: 2026-12-12 19:32
   verified: false
+  runner: idc02
 claim:
-  since: 2026-12-12 19:31
+  since: 2026-12-12 20:26
