@@ -62,13 +62,38 @@ Spec-compose (KNB-0180 option 2, phase 1 — card
 answer-sweep-auto-compose-spec): when every ask on a card is
 answered/closed/executed, awaiting_action is still set, and the card
 is an unarmed dispatch with no `spec:`, the answers are decision
-dead-letters — the gap is composition, not answers. The sweep raises
+dead-letters — the gap is composition, not answers. Phase 1 raised
 ONE consolidated `spec-compose-<date>` request inlining the answered
-asks+answers so a human (or phase-2 template composition, a later
-card) can write the spec. Detection + raise only: the sweep NEVER
-arms dispatch here — the spec quality bar is unresolved. The
-spec-compose-* request id on the card is the re-raise guard: once
-raised (open, answered, or closed), the card never gets a second one.
+asks+answers so a human could write the spec; the spec-compose-*
+request id is the re-raise guard.
+
+Consume-gap phase 2 (card answer-sweep-consume-gap, 2026-12-12 — the
+mcp-devin-lane-coverage burn): phase 1 parked cards waiting on a
+human spec-writing + queue click that never came. Now, when every ask
+is resolved, awaiting_action is set, the card is an unarmed dispatch,
+and the only residue is answered-but-unexecuted asks whose answers
+map to no verb (decision dead letters — the answers ARE the marching
+orders):
+
+  1. spec-less -> compose_spec() renders title/goal/note/brief plus
+     every answered ask->answer verbatim into card['spec'] (the
+     composition is mechanical — the material is already on the card);
+  2. apply_verb 'queue' re-arms through the SAME guards as every
+     queue door (attempt cap, manual executor/lane, dispatch type) —
+     and apply_verb itself refuses queue/retry while spec: is empty
+     AND answered-unexecuted asks remain (board-api do_action carries
+     the same backstop via dr.specless_answer_gap);
+  3. on a successful arm every pending ask is stamped executed — the
+     dead letters are consumed, awaiting_action clears.
+
+A queue DEFER (attempt cap, guard refusal) leaves the asks
+unexecuted — awaiting_action persists for human do=retry/triage, and
+the spec compose is NOT rolled back (spec: written is strictly
+better). spec-compose-* asks still get the phase-1 raise as a
+fallback when the consume path can't run (e.g. compose produced
+nothing), and their 'spec-written' option only resolves when spec:
+is verifiably non-empty — answering it can no longer stamp executed
+on an empty spec.
 
 Usage: answer-sweep.py [--dry-run]
 Env:   CHABA_REPO (cards checkout), ANSWER_SWEEP_MAX (executions cap,
@@ -409,6 +434,129 @@ def raise_spec_compose(card: dict, ref: str | None = None) -> str | None:
     return rid
 
 
+def compose_spec(card: dict) -> str:
+    """Mechanical spec composition — consume-gap phase 2.
+
+    The dead-letter answers ARE the marching orders: render the card's
+    title/goal/note/brief plus every answered ask->answer verbatim so
+    dispatch_task.build_task_text has real material instead of the
+    title+note fallback. spec-compose-* asks are process artifacts,
+    not decisions — excluded from the material. Returns '' only when
+    there is literally nothing to say (no title-ish fields and no
+    answered asks)."""
+    lines = []
+    for key in ("title", "goal", "note", "brief"):
+        v = _clean(str(card.get(key) or "")).strip()
+        if v:
+            lines.append(v)
+    answered = [r for r in _all_asks(card)
+                if not str(r.get("id") or "").startswith(SPEC_COMPOSE_PREFIX)
+                and (str(r.get("answer") or "").strip()
+                     or r.get("executed"))]
+    if answered:
+        lines.append("")
+        lines.append("Decisions captured in answered board asks "
+                     "(answer-sweep auto-compose):")
+        for r in answered[:20]:
+            q = _clean(str(r.get("ask") or r.get("question") or ""))[:300]
+            a = _clean(str(r.get("answer") or ""))[:400]
+            lines.append(f"- {r.get('id') or 'ask'}: {q}")
+            if a:
+                lines.append(f"  answer: {a}")
+        if len(answered) > 20:
+            lines.append(f"- … +{len(answered) - 20} more answered ask(s)")
+    return "\n".join(lines).strip()[:12000]
+
+
+def deadletter_blockers(card: dict) -> list[str]:
+    """Pending asks whose classified verb must NOT be auto-queued over —
+    a deferred 'close'/'hold' answer is triage, not marching orders.
+    'queue'- and 'retry'-mapped and unmapped (decision) answers don't
+    block: the re-arm IS their execution (consume_deadletters picks the
+    retry verb when a pending answer asked for it — fresh budget is the
+    recorded intent, not autonomous churn)."""
+    out = []
+    for r in pending(card):
+        act, _why = classify(r)
+        if act in ("close", "hold"):
+            out.append(act)
+    return out
+
+
+def deadletter_ready(card: dict) -> bool:
+    """The consume-gap state (phase 2): awaiting_action set, EVERY ask
+    resolved (answered/closed/executed — nothing left for a human to
+    answer), at least one answered-unexecuted ask (pending — the
+    dead letters), dispatch-typed and unarmed, and no pending answer
+    mapping to close/hold (retry maps are honored, not blocked).
+    Unlike spec_compose_ready this does
+    NOT require spec: empty — spec-ful cards with decision dead
+    letters re-arm the same way (the answers live on the card the
+    dispatch reads)."""
+    if card.get("column") in ("done", "lab"):
+        return False
+    if not card.get("awaiting_action"):
+        return False
+    a = _act(card)
+    if a.get("type") != "dispatch":
+        return False
+    if str(a.get("status") or "") in SPEC_COMPOSE_SKIP_STATUS:
+        return False
+    asks = _all_asks(card)
+    if not asks or not all(_ask_resolved(r) for r in asks):
+        return False
+    if not pending(card):
+        return False
+    return not deadletter_blockers(card)
+
+
+def consume_deadletters(card: dict, ref: str,
+                        budget: list[int]) -> list[str]:
+    """Close the 'answered -> parked' gap (consume-gap phase 2).
+
+    spec-less -> compose_spec() writes card['spec'] first (the queue
+    guard refuses spec-less arming while asks are unexecuted); then
+    apply_verb 'queue' re-arms through the standard guards. On success
+    every pending ask is stamped executed — consumed, awaiting_action
+    clears. On DEFER the asks stay unexecuted and the flag persists;
+    a written spec is kept (strictly better than the empty one)."""
+    notes = []
+    if budget[0] <= 0:
+        return ["answer-sweep: dead-letter consume deferred — "
+                "ANSWER_SWEEP_MAX reached"]
+    composed = False
+    if not str(card.get("spec") or "").strip():
+        spec = compose_spec(card)
+        if not spec:
+            return ["answer-sweep: dead-letter consume deferred — "
+                    "spec compose produced nothing"]
+        card["spec"] = spec
+        composed = True
+    # a pending 'retry' answer is a recorded fresh-budget intent —
+    # honor it (attempts reset) instead of plain queue's cap refusal
+    verb = "retry" if any(classify(r)[0] == "retry"
+                          for r in pending(card)) else "queue"
+    out = apply_verb(card, verb)
+    if out.startswith("DEFER:"):
+        why = out[6:]
+        notes.append(f"answer-sweep: dead-letter consume deferred — "
+                     f"{why}")
+        if composed:
+            notes.append("answer-sweep: spec: auto-composed from the "
+                         "answered asks (kept — spec-less queue stays "
+                         "refused)")
+        return notes
+    n = len(pending(card))
+    for r in pending(card):
+        r["executed"] = f"{ref} consume"
+    notes.append(
+        f"answer-sweep: consumed {n} dead-letter "
+        f"answer(s) -> {out}" + (" (spec auto-composed)" if composed
+                                else ""))
+    budget[0] -= 1
+    return notes
+
+
 def close_ok(card: dict) -> tuple[bool, str]:
     """Merge-guard for the close verb — stricter than the board button:
     an unresolvable guard defers instead of allowing."""
@@ -442,6 +590,18 @@ def apply_verb(card: dict, verb: str) -> str:
         # Tony's hands — an answered 'queue' must not arm it for runners
         return "DEFER:action executor/lane=manual — Tony's hands, " \
                "not dispatch-claimable"
+    if verb in ("queue", "retry") \
+            and not str(card.get("spec") or "").strip() \
+            and pending(card):
+        # consume-gap backstop (mirrors board-api do_action via
+        # dr.specless_answer_gap): never arm a dispatch while
+        # answered-but-unexecuted asks sit on a spec-less card — the
+        # prompt would fall back to title+note. consume_deadletters
+        # writes spec: from the answers BEFORE calling here, so the
+        # auto-rearm path passes; a human-written spec: passes too.
+        return ("DEFER:spec: empty with answered-but-unexecuted "
+                "asks — answer-sweep auto-composes spec: from the "
+                "answers; a human can write spec: directly")
     if verb == "queue":
         a.setdefault("type", "dispatch")
         # same attempt-cap guard as board-api do_action queue — an
@@ -540,6 +700,20 @@ def triage_card(card: dict, ref: str, budget: list[int]) -> tuple[list, list]:
             notes.append(note_extra)
 
     for r, why in noops:  # resolution receipts — always safe to stamp
+        rid = str(r.get("id") or "")
+        if rid.startswith(SPEC_COMPOSE_PREFIX) \
+                and not str(card.get("spec") or "").strip():
+            # spec-compose verify (consume-gap): 'spec-written' resolves
+            # the ask ONLY when spec: is verifiably non-empty — the
+            # 2026-12-12 mcp-devin-lane-coverage stamp closed the ask
+            # on an empty spec and the card re-armed spec-less. Left
+            # unexecuted, consume_deadletters auto-composes spec: from
+            # the inlined answers and re-arms on this same pass.
+            notes.append(
+                f"answer-sweep: '{_clean(r.get('answer'))[:60]}' leaves "
+                f"{rid} unresolved — card spec: still empty "
+                "(auto-compose owns it)")
+            continue
         r["executed"] = f"{ref} none"
         acted.append(str(r.get("id") or "ask"))
         notes.append(f"answer-sweep: '{_clean(r.get('answer'))[:60]}' "
@@ -632,9 +806,10 @@ def main(cards=None) -> int:
             kinds = [(str(r.get("id")), classify(r)) for r in reqs]
             flag = "" if card.get("awaiting_action") else " +flag"
             compose = " +spec-compose" if spec_compose_ready(card) else ""
+            consume = " +consume" if deadletter_ready(card) else ""
             print(f"  {cid}: " + "; ".join(
                 f"{rid}={act or 'unmapped'} ({why})"
-                for rid, (act, why) in kinds) + flag + compose)
+                for rid, (act, why) in kinds) + flag + compose + consume)
         print(f"answer-sweep: dry-run — {len(cands)} card(s) with "
               "answered requests")
         return 0
@@ -651,18 +826,34 @@ def main(cards=None) -> int:
                 acted, notes = [], []  # flag hygiene only on done/lab
             else:
                 acted, notes = triage_card(card, ref, budget)
-                # KNB-0180 option 2 phase 1: all asks resolved +
+                # consume-gap phase 2: dead-letter answers ARE the
+                # marching orders — compose spec: if needed and re-arm
+                # through the standard queue guards. Skipped when this
+                # pass just executed a 'hold' (a same-tick hold must
+                # not be overridden by the consume re-arm).
+                held_now = any(
+                    str(r.get("executed") or "") == f"{ref} hold"
+                    for r in _all_asks(card))
+                if deadletter_ready(card) and not held_now:
+                    notes += consume_deadletters(card, ref, budget)
+                    acted += [str(r.get("id") or "ask")
+                              for r in _all_asks(card)
+                              if str(r.get("executed") or "")
+                              == f"{ref} consume"]
+                # KNB-0180 option 2 phase 1 fallback: all asks resolved +
                 # awaiting_action + unarmed dispatch + no spec -> raise
                 # the single consolidated spec-compose request. Raise
-                # only — never arms dispatch (quality bar unresolved).
+                # only — never arms dispatch (the consume path owns
+                # arming now; this covers the degenerate compose-
+                # produced-nothing case).
                 if spec_compose_ready(card):
                     rid = raise_spec_compose(card, ref)
                     if rid:
                         notes.append(
                             f"answer-sweep: raised {rid} — all asks "
-                            "answered, dispatch card has no spec; spec "
-                            "composition stays human (phase 1, no "
-                            "auto-queue)")
+                            "answered, dispatch card has no spec and "
+                            "auto-compose produced nothing; spec "
+                            "composition stays human (phase 1 fallback)")
             # deferred-verb notes repeat every tick — dedup against the
             # card's recent comms so a held card doesn't spam the log
             recent = {str(m.get("text")) for m in
