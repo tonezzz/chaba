@@ -1,6 +1,6 @@
 id: jobrun-regress-audit-edge-upstreams-con01
 title: Job-run regression — audit-edge-upstreams on con01
-column: doing
+column: backlog
 updated: 2026-12-12 17:23
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
@@ -67,9 +67,14 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-jobrun-regress-audit-edge-upstreams-con01-1797070614 no longer active on idc02
     but card still says running — sweeping its branch'
+- at: 2026-12-12 17:23
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -109,10 +114,13 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  runner: idc02
   repo: chaba
   attempts: 1
   sweep:
     stale_running: 2026-12-12 17:23
+    zero_commit: 2026-12-12 17:23
+  verified: false
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 claim:
   since: 2026-12-12 17:16
