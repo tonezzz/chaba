@@ -19,7 +19,9 @@ mai, tdex-set50). Prints a table + writes data/set_backtest_results.json.
 
 Run on tony-dell: .venv/bin/python set_backtest.py
 """
+import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -98,7 +100,15 @@ def simulate(df, entry_fn, exit_fn):
                 if pnls else None)
 
 
-def strategies(df):
+def _mtf_ok(r, gate):
+    """Entry allowed only if MTF score >= gate; NaN/warmup -> 0 (neutral)."""
+    s = r.get("mtf_score")
+    if s is None or (isinstance(s, float) and np.isnan(s)):
+        s = 0.0
+    return float(s) >= gate
+
+
+def strategies(df, mtf_gate=None):
     out = {}
     out["A_trend_pullback"] = simulate(
         df,
@@ -128,10 +138,36 @@ def strategies(df):
         ret=round(ret, 3), cagr=round((1 + ret) ** (1 / yrs) - 1, 3),
         sharpe=None, maxdd=round((px / px.cummax() - 1).min(), 3),
         trades=1, win=None)
+    if mtf_gate is not None and "mtf_score" in df.columns:
+        g = lambda r: _mtf_ok(r, mtf_gate)
+        out["A_trend_pullback_mtf"] = simulate(
+            df,
+            lambda r: r["px"] > r["sma200"] and r["r5"] <= DIP and g(r),
+            lambda r, h: r["r5"] > SPIKE or r["px"] < r["sma200"])
+        out["B_mean_revert_mtf"] = simulate(
+            df,
+            lambda r: r["r5"] <= OVERSOLD and g(r),
+            lambda r, h: r["r5"] >= SPIKE or h >= MAX_HOLD_MR)
+        if "thb_below" in df.columns:
+            out["C_gold_analog_mtf"] = simulate(
+                df,
+                lambda r: r["r5"] <= DIP and bool(r["thb_below"]) and g(r),
+                lambda r, h: (r["r5"] > SPIKE and not bool(r["thb_below"]))
+                or r["px"] < r["sma200"])
+            out["D_dual_mom_mtf"] = simulate(
+                df,
+                lambda r: (not np.isnan(r.get("mom6m", np.nan))
+                           and r["mom6m"] > 0
+                           and r.get("thb_mom6m", 0) < 0 and g(r)),
+                lambda r, h: r["px"] < r["sma200"])
     return out
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mtf-gate", type=float, default=None,
+                    help="add *_mtf variants: entries require mtf_score >= N")
+    a = ap.parse_args()
     thb = load("usd_thb.csv") if (DATA / "usd_thb.csv").exists() else None
     results = {}
     for fn in ["set.csv", "set50.csv", "set100.csv", "sethd.csv",
@@ -142,12 +178,16 @@ def main():
         name = fn.replace(".csv", "")
         px = load(fn)
         df = prep(px, thb)
+        if a.mtf_gate is not None:
+            sys.path.insert(0, str(Path(__file__).parent / "live"))
+            import mtf as mtf_mod
+            df = df.join(mtf_mod.mtf_features(df, col="px"))
         # warmup: need sma200 + thb med20 -> restrict to last ~10y for
         # comparable modern-regime window AND full history separately
         res = {}
-        res["full"] = strategies(df)
+        res["full"] = strategies(df, mtf_gate=a.mtf_gate)
         df10 = df[df.index >= df.index[-1] - pd.DateOffset(years=10)]
-        res["y10"] = strategies(df10)
+        res["y10"] = strategies(df10, mtf_gate=a.mtf_gate)
         results[name] = res
         print(f"== {name} ({df.index[0].date()} -> {df.index[-1].date()})")
         for strat, m in res["y10"].items():

@@ -28,6 +28,7 @@ Run:  .venv/bin/python live/set_paper_trade.py --from 2015-06-01 --tag insample
 """
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -60,7 +61,7 @@ def _f(v):
         else round(float(v), 4)
 
 
-def run(df, start, end=None):
+def run(df, start, end=None, mtf_gate=None, mtf_sell_max=None):
     start_ts = pd.Timestamp(start)
     end_ts = pd.Timestamp(end) if end else None
     rows, trades = [], []
@@ -79,9 +80,15 @@ def run(df, start, end=None):
             continue
         action = ""
         mom6, thb6, sma = r["mom6m"], r["thb_mom6m"], r["sma200"]
+        ms = r.get("mtf_score")
+        ms = None if (ms is None or (isinstance(ms, float) and np.isnan(ms))) \
+            else float(ms)
         if pos == "FLAT":
-            if not (np.isnan(mom6) or np.isnan(thb6) or np.isnan(sma)) \
-                    and mom6 > 0 and thb6 < 0:
+            buy_ok = not (np.isnan(mom6) or np.isnan(thb6) or np.isnan(sma)) \
+                and mom6 > 0 and thb6 < 0
+            if mtf_gate is not None:
+                buy_ok = buy_ok and (ms or 0.0) >= mtf_gate
+            if buy_ok:
                 pos = "LONG"
                 entry_px, entry_date = px, d
                 equity *= 1 - COST
@@ -90,7 +97,8 @@ def run(df, start, end=None):
                                    px=round(px, 2),
                                    mom6m=round(float(mom6), 4),
                                    thb_mom6m=round(float(thb6), 4)))
-        elif px < sma:
+        elif px < sma and (mtf_sell_max is None or ms is None
+                           or ms <= mtf_sell_max):
             pnl = px / entry_px - 1 - 2 * COST
             equity *= 1 - COST
             trades.append(dict(date=str(d.date()), side="SELL",
@@ -102,11 +110,17 @@ def run(df, start, end=None):
         mtm = (px / entry_px - 1) * 100 if pos == "LONG" else \
             (trades[-1]["pnl_pct"] if trades and "pnl_pct" in trades[-1]
              else 0.0)
-        rows.append(dict(date=str(d.date()), px=round(px, 2),
-                         sma200=_f(sma), mom6m=_f(mom6), thb=_f(r["thb"]),
-                         thb_mom6m=_f(thb6), pos=pos, action=action,
-                         mtm_pct=round(float(mtm), 2),
-                         eq=round(equity, 6)))
+        row = dict(date=str(d.date()), px=round(px, 2),
+                   sma200=_f(sma), mom6m=_f(mom6), thb=_f(r["thb"]),
+                   thb_mom6m=_f(thb6), pos=pos, action=action,
+                   mtm_pct=round(float(mtm), 2),
+                   eq=round(equity, 6))
+        if "mtf_score" in df.columns:
+            for c in ("mtf_w", "mtf_m", "mtf_q", "mtf_y", "mtf_score",
+                      "mtf_voters"):
+                mv = r.get(c)
+                row[c] = _f(mv)
+        rows.append(row)
         prev_px = px
     return pd.DataFrame(rows), trades, equity
 
@@ -145,12 +159,23 @@ def main():
     ap.add_argument("--from", dest="start", default="2026-12-12")
     ap.add_argument("--to", dest="end", default=None)
     ap.add_argument("--tag", default="oos")
+    ap.add_argument("--mtf-log", action="store_true",
+                    help="log mtf_* columns to the ledger (no gate)")
+    ap.add_argument("--mtf-gate", type=float, default=None,
+                    help="FLAT->BUY requires mtf_score >= N (implies --mtf-log)")
+    ap.add_argument("--mtf-sell-max", type=float, default=None,
+                    help="block px<sma200 exit while mtf_score > N")
     a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     df = load()
     if a.end:
         df = df[df.index <= pd.Timestamp(a.end)]
-    led, trades, eq = run(df, a.start, a.end)
+    if a.mtf_log or a.mtf_gate is not None or a.mtf_sell_max is not None:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import mtf as mtf_mod
+        df = df.join(mtf_mod.mtf_features(df, col="px"))
+    led, trades, eq = run(df, a.start, a.end, mtf_gate=a.mtf_gate,
+                          mtf_sell_max=a.mtf_sell_max)
     if led.empty:
         print(json.dumps({"tag": a.tag, "start": a.start,
                           "end": a.end or str(df.index[-1].date()),
@@ -163,6 +188,8 @@ def main():
     s["tag"] = a.tag
     s["start"] = a.start
     s["end"] = a.end or str(df.index[-1].date())
+    s["mtf_gate"] = a.mtf_gate
+    s["mtf_sell_max"] = a.mtf_sell_max
     with open(OUT / f"summary_{a.tag}.json", "w") as f:
         json.dump(s, f, indent=2)
     print(json.dumps(s, indent=2))
