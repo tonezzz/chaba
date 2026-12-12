@@ -1,0 +1,14 @@
+id: job-emit-misleading-ok-field
+title: job-emit prints ok:true on failed runs — journal line hides service_result/rc
+column: backlog
+updated: 2026-12-12 20:38
+brief: 'job-emit.py:333 prints {ok:true,...} after every ExecStopPost emit — ''ok'' means emit succeeded, not the
+  job. Journal readers see green on timeout/failed runs (mddb-backup Dec 12: service_result=timeout logged ok:true).
+  The ledger envelope itself is truthful (service_result/rc recorded correctly); only the journal stdout misleads.
+  Fix: include service_result+rc in the printed summary.'
+priority: medium
+ref: OPS-2231
+comms:
+- at: 2026-12-12 20:38
+  from: tony
+  text: card captured via board-api
