@@ -1,6 +1,6 @@
 id: idc03-resource-pressure-load-20-swap-9-4-afe9dc
 title: idc03 resource pressure — load ~20, swap 9.4G, disk 89%; mddb-ops congestion failing fleet jobs
-column: doing
+column: backlog
 updated: 2026-12-12 17:23
 tags:
 - idc03
@@ -85,15 +85,24 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261212-172111-2026-12-12-sweep-findings-on-i no longer active on tony-macbook
     but card still says running — sweeping its branch'
+- at: 2026-12-12 17:23
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: devin
   lane_source: kw
-  runner: tony-macbook
   repo: chaba
   attempts: 1
   sweep:
     stale_running: 2026-12-12 17:23
+    zero_commit: 2026-12-12 17:23
+  verified: false
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: unit ExecMainStatus=0
+    Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing'
 claim:
   since: 2026-12-12 17:20
