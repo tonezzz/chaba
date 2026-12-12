@@ -1,7 +1,7 @@
 id: idc03-disk-89-mddb-data-93g-backups-68g-a1521b
 title: idc03 disk 89% — mddb data 93G + backups 68G; needs retention/GC decision
 column: doing
-updated: 2026-12-12 19:56
+updated: 2026-12-12 20:07
 tags:
 - idc03
 - disk
@@ -154,6 +154,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/mddb-ops-maintenance.yml limit=idc03 apply=True check=False rc=0 dur=1066s
     git=8c49fc2664b host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-12 20:07
+  from: devin
+  text: 'verify ~20:15 (devin session): leader compact DONE - mddb data dir now 8.3G total (mddb.db 8.1GiB, was
+    ~49G); container healthy post-restart, writes flowing (binlog retention + stats OK at 20:06). All 3 banks compacted:
+    cms 11G->6.6G, ops 36G->5.6G, leader ~49G->8.1G. Disk now 55% (133G free) - was 89% at card open, 79% mid-sweep.
+    Restic prune ran (0 reclaimed, dedup) + monthly retention codified in ssot.jobs.yml. Card still doing - close
+    when running session confirms con01 replication healthy.'
 action:
   type: dispatch
   status: running
