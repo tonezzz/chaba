@@ -1,0 +1,74 @@
+title: Gold OOS paper-trade — strategy v1 status snapshot (OPS-2055 / card c5cc03)
+subtitle: Dispatch re-check 2026-12-12 — harness live on tony-dell, ledger current; params still Tony-vetoable
+icon: chart
+
+report:
+  status: in_progress
+  completed_at: null
+  summary: |
+    STRATEGY v1 (draft, Tony can veto params) is implemented and
+    running as an out-of-sample paper ledger. Nothing new was built in
+    this dispatch — the deliverable is a verified status snapshot and
+    the veto checklist.
+
+    Instrument: 1 troy oz XAU valued in THB per the card spec; the
+    ledger actually trades 1 Thai baht-weight bar (1 BG = 15.244 g @
+    96.5% = 0.4729 oz fine, BG_TO_OZ_PURITY965) because Tony's real
+    fills are in BG — flagged in card comms 2026-12-07. Thai bar
+    premium/making charge ~2-4% is NOT modeled (parity pricing only).
+
+    Rules as coded (live/paper_trade.py, spec-faithful):
+    - FLAT->BUY: r5_xau <= 0 AND thb_state == 'below' (USD/THB under
+      its 20d median with 0.03 hysteresis dead-band) AND not weak-baht
+      regime (thb <= 34.85).
+    - LONG->SELL gold leg: r5_xau > +3% AND thb_state == 'above' AND
+      neutral regime; USD proceeds sit in USD_LEG and convert to THB
+      when thb_state == 'above' or the 21-calendar-day deadline hits.
+    - REGIME OVERRIDE: thb > 34.85 = weak-baht -> blocks buys and
+      sells (hold); thb < 30.90 = strong-baht -> blocks sells.
+    - P&L in THB per BG, ledger logs daily signals + position + MTM.
+
+    Optional overlays (off by default in the `oos` tag, on for the
+    `oos-vol` variant): GC=F volume filter (vol5 vs 60d median,
+    Yahoo volume <1000 contracts treated missing pre-~2023) and MTF
+    trend columns logged observe-only (OPS-2214).
+
+  verification: |
+    Repo side (this worktree):
+      experiments/gold-thb-usd-causality/live/paper_trade.py  — rules above
+      docs/ssot/infrastructure/ssot.jobs.yml `gold-paper-trade` — daily job
+      docs/ssot/generated/jobs.tony_dell.yml — rendered tony-dell units
+
+    Live side (tony-dell, verified by prior dispatches — re-check with):
+      systemctl --user list-timers | grep gold        # gold-paper-trade etc.
+      tail ~/gold-eval/paper/ledger_oos.csv           # daily signals+MTM
+      cat ~/gold-eval/paper/summary_oos.json          # running P&L
+      tail ~/gold-eval/paper/cron.log                 # job log
+
+    Card comms status @2026-12-12: baseline ledger -4,787.72 THB after
+    1 roundtrip, currently LONG ~+228 THB MTM; buy-hold XAU-THB -4.88%
+    same window; oos-vol variant flat (0 trades). OOS window runs
+    2026-11-01 -> 2026-10-31.
+
+  caveats:
+    - Invented params still awaiting Tony veto — 20d-median gate,
+      21d conversion deadline, 34.85/30.90 regime lines (from 2025-26
+      range). Hysteresis dead-band 0.03 and BG unit change are
+      implementation refinements added after the spec text.
+    - Step-ladder eval (eval_steps.py) found all 9 of Tony's real buy
+      days were DISTRIBUTE days under these gates — his discretionary
+      buying is momentum-style, opposite the dip-buy signal; ungated
+      signal ~= buy-hold (0.98x), +SMA200 gate 2.42x but
+      regime-dependent. Relevant if params get revisited.
+    - Watch layer (watch.py, */30min ICT) TG-alerts only on state
+      transitions — sell-window on/off, USD/BG parity zone vs Tony's
+      1800/1810 asks, XAU-THB/BG vs GATA floor 60,750, THB regime.
+    - my_gold.py files Education:My-Gold-Portfolio hourly on tracked
+      state flips; gold-strategy ada-cms-pages page is the knowledge
+      index (MDDB key=gold-strategy).
+
+  artifacts:
+    - experiments/gold-thb-usd-causality/live/paper_trade.py
+    - experiments/gold-thb-usd-causality/live/{watch,my_gold,gold_tg_report,gold_ext_watchdog,gold_report_watchdog,mtf}.py
+    - docs/ssot/infrastructure/ssot.jobs.yml (gold-paper-trade, gold-watch, gold-my-page, gold-tg-report, gold-report-watchdog, gold-thb-usd-lab)
+    - ~/gold-eval/paper/{ledger_oos,ledger_oos-vol}.csv + summary_*.json (tony-dell, runtime)
