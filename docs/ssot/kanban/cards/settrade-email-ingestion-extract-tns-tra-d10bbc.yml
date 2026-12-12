@@ -1,6 +1,6 @@
 id: settrade-email-ingestion-extract-tns-tra-d10bbc
 title: 'SETTRADE email ingestion: extract TNS Trade Settlement Alerts from hotmail+gmail into trades JSONL'
-column: doing
+column: backlog
 updated: 2026-12-12 19:20
 priority: medium
 spec: 'Tony request 2026-12-12: SETTRADE data sits unprocessed in email for years.
@@ -81,9 +81,14 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-settrade-email-ingestion-extract-tns-tra-d10bbc-17970 no longer active on idc02
     but card still says running — sweeping its branch'
+- at: 2026-12-12 19:20
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -123,10 +128,13 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  runner: idc02
   repo: chaba
   attempts: 1
   sweep:
     stale_running: 2026-12-12 19:20
+    zero_commit: 2026-12-12 19:20
+  verified: false
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 claim:
   since: 2026-12-12 19:20
