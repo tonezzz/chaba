@@ -1,7 +1,7 @@
 id: jobrun-regress-ada-tg-webhook-watch-tony-omen
 title: Job-run regression — ada-tg-webhook-watch on tony_omen
 column: doing
-updated: 2026-12-12 19:57
+updated: 2026-12-12 20:02
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -149,6 +149,13 @@ comms:
     declared+generated yet never installed on the target h; ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen
     (memory-reca; [idc03-load-gate-and-sampler-check] primer injected 8 lesson(s): idc02''s kanban-; [test-managed-coverage-seed-case-stale-af-bd8be0]
     primer inje'
+- at: 2026-12-12 20:02
+  from: devin
+  text: 'root cause found: OPS-2068 rebalance (496c4d31, 2026-12-08) moved ada-tg-webhook-watch idc03->tony_omen,
+    but board_notify tg hits the ada-tg-relay /send which is loopback-only on idc03 (:8911) — every notify on tony_omen
+    gets connection refused -> rc=1 streak. A stale merge (60ab5bf5) also resurrected the original host:idc03 entries,
+    so idc03 copies are installed+healthy (verified rc=0 healthy 20:01). Fix: drop the tony_omen entries (ada-tg-webhook-watch
+    + same-defect devin-dispatch-tg-watch), k'
 action:
   type: dispatch
   status: running
