@@ -1,0 +1,19 @@
+id: dispatch-dirty-worktree-guard
+title: 'dispatch-wt-sweep: warn before reap drops uncommitted work (dirty-ended guard)'
+column: done
+updated: 2026-12-12 21:27
+brief: 'DONE 2026-12-12: gap found live — stagnation-gate-killed dispatch left worktree dirty; close-out checkpoint
+  never ran, merge-sweep only watches merge-pending cards, 3d reap would silently drop uncommitted files (salvage
+  = committed HEAD only). Fix: every sweep pass scans ALL dispatch-wt-* — dirty + no active unit + provable end
+  >1h (exit_code mtime / meta.finished_at) -> one card comm per task; reap discloses dropped count. Verified live
+  on the real Dec-9 orphan (warn->salvage 3df18118->wip ref->reap+disclose). Commit 33b38d65e41, 21 tests pass.'
+priority: medium
+review_kind: verify
+tags:
+- dispatch
+- kanban
+ref: OPS-2237
+comms:
+- at: 2026-12-12 21:27
+  from: tony
+  text: card captured via board-api
