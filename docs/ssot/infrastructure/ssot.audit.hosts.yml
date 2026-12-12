@@ -1056,9 +1056,9 @@ hosts:
       # system-scope fleet units found live by the 2026-10-12 census
       - {name: caddy-mddb.service, type: service, scope: system}
       - {name: go2rtc-omen.service, type: service, scope: system}
-      - {name: yomi-api.service, type: service, scope: system}
-      - {name: yomi-process.service, type: service, scope: system,
-         note: failed at census — card tracks whether it should run or retire}
+      # yomi-api.service + yomi-process.service removed 2026-12-12 —
+      # whole omen yomi stack retired (OPS-2193), moved to tony-dell
+      # user units + idc03 job queue; see expected_absent.
       # --- timer census 2026-10-13 (OPS-0531 sweep): live fleet timers declared so drift-reconcile flags disabled/missing ticks ---
       - {name: ada-gh-runs-watch.timer, type: timer, scope: user}
       - {name: ada-pi-orch-bench.timer, type: timer, scope: user}
@@ -1167,8 +1167,9 @@ hosts:
       - {name: telemetry-ha-push-ada.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:telemetry-ha-push-ada. Device telemetry -> ada-ha sensor mirror (job:telemetry-ha-push-ada, rendered from ssot.jobs.yml \u2014 do not edit)"}
       - {name: telemetry-ha-push.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:telemetry-ha-push. Device telemetry -> tony-ha sensor mirror (job:telemetry-ha-push, rendered from ssot.jobs.yml \u2014 do not edit)"}
       - {name: xiaomi-cam-resolve.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: already declared in ssot.jobs.yml — hand unit needs render-jobs.py --install normalize, not a new entry (unit still active; job no longer in ssot.jobs.yml). Xiaomi Cam IP Resolve (job:xiaomi-cam-resolve, rendered from ssot.jobs.yml \u2014 do not edit)"}
-      - {name: yomi-fetch.timer, type: timer, scope: system, note: "Timer census 2026-11-27 -> owner set 2026-12-03: host-local exception — system-scope unit; render-jobs.py emits user units only (ansible candidate if fleet-managed later). Run Yomi fetch every 15 minutes"}
-      - {name: yomi-process.timer, type: timer, scope: system, note: "Timer census 2026-11-27 -> owner set 2026-12-03: host-local exception — system-scope unit; render-jobs.py emits user units only (ansible candidate if fleet-managed later). Run Yomi process from midnight to 7 AM"}
+      # yomi-fetch.timer + yomi-process.timer removed 2026-12-12 —
+      # omen yomi stack retired (OPS-2193); canonical timers are the
+      # tony-dell user units + idc03 ssot.jobs.yml yomi-* jobs.
       - {name: runner-agent.service, type: service, scope: user, expected_state: inactive, note: "static unit fired by runner-agent.timer; parked with the disabled timer"}
       - {name: runner-agent.timer, type: timer, scope: user, expected_state: inactive, note: "disabled on omen; card timer-alert-tony-omen-runner-agent tracks the revival decision"}
       - {name: ghostroute-watcher.service, type: service, scope: user, expected_state: inactive, note: "stopped + disabled 2026-11-26 (job 2026-11-26-openclaw-tg-error-loop.yml); re-enable only with owner approval"}
@@ -1227,6 +1228,30 @@ hosts:
         note: "audit suite moved to con01 (tony_dell->idc02 2026-10-04,
           idc02->con01 in the 2026-10-25 absorber shed, jobs 766462b4e) —
           omen timer disabled, undeclared in the tony_omen jobs pack"
+      - name: yomi-api.service
+        scope: system
+        note: "RETIRED 2026-12-12 (OPS-2193) — omen yomi stack moved to
+          tony-dell user units + idc03 ssot.jobs.yml yomi-* jobs; unit
+          files + secrets env deleted via tony-omen-services.yml, must
+          not return"
+      - name: yomi-fetch.service
+        scope: system
+        note: "RETIRED 2026-12-12 (OPS-2193) — see yomi-api.service"
+      - name: yomi-fetch.timer
+        scope: system
+        note: "RETIRED 2026-12-12 (OPS-2193) — see yomi-api.service"
+      - name: yomi-fetch-on-boot.service
+        scope: system
+        note: "RETIRED 2026-12-12 (OPS-2193) — see yomi-api.service"
+      - name: yomi-process.service
+        scope: system
+        note: "RETIRED 2026-12-12 (OPS-2193) — see yomi-api.service"
+      - name: yomi-process.timer
+        scope: system
+        note: "RETIRED 2026-12-12 (OPS-2193) — see yomi-api.service"
+      - name: yomi-process-on-boot.service
+        scope: system
+        note: "RETIRED 2026-12-12 (OPS-2193) — see yomi-api.service"
       - name: chaba-audit-watchdog.timer
         scope: user
         note: "retired with the suite move — watchdog is undeclared in
@@ -1307,7 +1332,13 @@ hosts:
       - name: xiaomi-token-refresh.service
         reason: "Masked 2026-11-26 by owner decision (no valid passToken cookie; refresh script could not re-login). A masked unit can still surface in list-units --failed, so this is not host drift. Cameras keep streaming on the stored token until expiry. Do NOT unmask without verifying a fresh token in account.xiaomi.com in the browser (see the .timer declaration above)."
         action: ignore
-      - {name: yomi-process.service, note: "system service fails with start-limit-hit at 2026-11-27 census; card tracks whether to revive or retire (triage group C)"}
+      - {name: yomi-api.service, scope: system, note: "RETIRED 2026-12-12 (OPS-2193) — omen yomi stack moved to tony-dell user units + idc03 job queue; unit files deleted, must not return"}
+      - {name: yomi-fetch.service, scope: system, note: "RETIRED 2026-12-12 (OPS-2193) — see yomi-api.service"}
+      - {name: yomi-fetch.timer, scope: system, note: "RETIRED 2026-12-12 (OPS-2193) — see yomi-api.service"}
+      - {name: yomi-fetch-on-boot.service, scope: system, note: "RETIRED 2026-12-12 (OPS-2193) — see yomi-api.service"}
+      - {name: yomi-process.service, scope: system, note: "RETIRED 2026-12-12 (OPS-2193) — resolves the start-limit-hit triage note; unit files deleted"}
+      - {name: yomi-process.timer, scope: system, note: "RETIRED 2026-12-12 (OPS-2193) — see yomi-api.service"}
+      - {name: yomi-process-on-boot.service, scope: system, note: "RETIRED 2026-12-12 (OPS-2193) — see yomi-api.service"}
       - {name: overnight-assessment.timer, scope: system, note: "RETIRED 2026-12-01 (card tony-omen-base-followups) — ran stale tony-dell-hardcoded overnight-jobs-expanded.sh; canonical fleet assessment is idc03 orchestrate.py (ssot.jobs.yml), host-local canonical on omen is chaba-assessment.timer -> overnight-assessment.mjs"}
       - name: ada-pi-orch-bench.service
         reason: "2026-11-30 run started 04:30 and was killed at the 2h systemd cap (06:30, status=15/TERM). ssot.jobs.yml declares timeout: 2h but expects ~30-60min CPU-heavy work; the run consumed the entire budget. Do not clear until a bounded run succeeds; needs an owner decision on bench limit vs timeout."

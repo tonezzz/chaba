@@ -38,17 +38,25 @@
 #      entry could only fail. Four entries remain declared.
 #
 # Also codified (verbatim, were live-only): chaba-backup.{service,timer},
-# chaba-backup-monitor.{service,timer}, yomi-fetch.{service,timer},
-# yomi-fetch-on-boot.service, yomi-process.{service,timer},
-# yomi-process-on-boot.service, yomi-process.service.d/override.conf
-# (secret-free version).
+# chaba-backup-monitor.{service,timer}. (yomi-* units were codified here
+# too until OPS-2193 retired the whole stack — see decision 4.)
+#
+#   4) yomi-* system stack RETIRED (2026-12-12, card OPS-2193): the whole
+#      omen-side pipeline — yomi-api.service, yomi-fetch.{service,timer},
+#      yomi-fetch-on-boot.service, yomi-process.{service,timer},
+#      yomi-process-on-boot.service, yomi-process.service.d/ drop-in and
+#      the two ~/.config/secrets/yomi-*.env files — was stopped, disabled
+#      and deleted. Yomi moved to tony-dell user units + the idc03 job
+#      queue (ssot.jobs.yml yomi-* jobs are host: idc03/tony_dell only);
+#      omen's LINE token was already expired ("Access token refresh
+#      required") so the fetch leg could not produce anyway. Unit files
+#      removed from ansible/files/tony-omen/units/; secrets_slots entry
+#      dropped from inventory vars. Data dirs (~/.yomi 1.1G,
+#      ~/.local/share/yomi 29M) left in place pending owner decision.
 #
 # Deliberately NOT touched:
 #   * ~/.config/systemd/user/* — owned by ssot.jobs.yml rendering +
 #     converge-ocb-services.
-#   * yomi-process.service runtime failure (start-limit-hit, oneshot
-#     exits nonzero) — tracked in ssot.audit.hosts.yml expected_absent;
-#     this playbook only moves its secret, does not revive/retire it.
 #   * systemd-logind is never restarted; unit changes only daemon-reload.
 #
 # Usage (from ansible/ on the controller):
@@ -73,6 +81,22 @@
       - chaba-backup.timer
       - chaba-backup-monitor.service
       - chaba-backup-monitor.timer
+    # yomi-* removed 2026-12-12 (OPS-2193) — stack retired, see header.
+    omen_svc_retired:
+      - /etc/systemd/system/overnight-assessment.service
+      - /etc/systemd/system/overnight-assessment.timer
+      - /etc/systemd/system/yomi-api.service
+      - /etc/systemd/system/yomi-fetch.service
+      - /etc/systemd/system/yomi-fetch.timer
+      - /etc/systemd/system/yomi-fetch-on-boot.service
+      - /etc/systemd/system/yomi-process.service
+      - /etc/systemd/system/yomi-process.timer
+      - /etc/systemd/system/yomi-process-on-boot.service
+      - /etc/systemd/system/yomi-process.service.d
+      - /etc/systemd/system/yomi-api.service.d
+      - /home/tony/.config/secrets/yomi-api.env
+      - /home/tony/.config/secrets/yomi-process.env
+    omen_svc_retired_unit_names:
       - yomi-api.service
       - yomi-fetch.service
       - yomi-fetch.timer
@@ -80,25 +104,12 @@
       - yomi-process.service
       - yomi-process.timer
       - yomi-process-on-boot.service
-    omen_svc_dropins:
-      - yomi-process.service.d/override.conf
-    omen_svc_retired:
-      - /etc/systemd/system/overnight-assessment.service
-      - /etc/systemd/system/overnight-assessment.timer
     omen_svc_retired_timers:
       - overnight-assessment.timer
     omen_svc_enable:
       chaba-assessment.timer: true
       chaba-backup.timer: true
       chaba-backup-monitor.timer: true
-      yomi-api.service: true
-      yomi-fetch.timer: true
-      yomi-fetch-on-boot.service: true
-      yomi-process.timer: true
-      yomi-process-on-boot.service: true
-    omen_secrets_dir: /home/tony/.config/secrets
-    omen_yomi_api_env: "{{ omen_secrets_dir }}/yomi-api.env"
-    omen_yomi_process_env: "{{ omen_secrets_dir }}/yomi-process.env"
 
   tasks:
     - name: Refuse unscoped or unexpected-host runs
@@ -128,18 +139,6 @@
       loop_control:
         label: "{{ item.item }}"
 
-    - name: Report yomi-api.service.d drop-in dir state
-      ansible.builtin.stat:
-        path: /etc/systemd/system/yomi-api.service.d
-      register: omen_yomi_api_dropin_dir
-      check_mode: false
-
-    - name: Show yomi-api.service.d state
-      ansible.builtin.debug:
-        msg: >-
-          /etc/systemd/system/yomi-api.service.d ->
-          {{ 'PRESENT (leaked-key drop-in, must go)' if omen_yomi_api_dropin_dir.stat.exists else 'absent (good)' }}
-
     # ---------- report: plaintext secrets in live units ----------
     - name: Scan live system units for inline secrets (report)
       ansible.builtin.shell: >-
@@ -156,28 +155,6 @@
         msg: >-
           {{ 'clean' if (omen_secret_scan.stdout | trim | length == 0)
              else omen_secret_scan.stdout_lines | join(', ') }}
-
-    # ---------- report: secrets env files ----------
-    - name: Stat yomi secrets env files
-      ansible.builtin.stat:
-        path: "{{ item }}"
-      register: omen_secrets_stat
-      loop:
-        - "{{ omen_yomi_api_env }}"
-        - "{{ omen_yomi_process_env }}"
-      loop_control:
-        label: "{{ item }}"
-      check_mode: false
-
-    - name: Report secrets env file state
-      ansible.builtin.debug:
-        msg: >-
-          {{ item.item }} ->
-          {{ 'MISSING' if not item.stat.exists
-             else ('mode=' ~ item.stat.mode ~ ' owner=' ~ item.stat.pw_name) }}
-      loop: "{{ omen_secrets_stat.results }}"
-      loop_control:
-        label: "{{ item.item }}"
 
     - name: Report crontab assessment/backup entries (pre-change view)
       ansible.builtin.command: crontab -l
@@ -207,6 +184,18 @@
           | selectattr('item', 'equalto', '/etc/systemd/system/overnight-assessment.timer')
           | map(attribute='stat.exists') | first | default(false) | bool
 
+    - name: Disable + stop retired yomi units (OPS-2193)
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: false
+        state: stopped
+      become: true
+      loop: "{{ omen_svc_retired_unit_names }}"
+      loop_control:
+        label: "{{ item }}"
+      when: tony_omen_services_apply | bool
+      failed_when: false
+
     - name: Remove retired overnight-assessment units
       ansible.builtin.file:
         path: "{{ item }}"
@@ -215,14 +204,6 @@
       loop: "{{ omen_svc_retired }}"
       loop_control:
         label: "{{ item }}"
-      when: tony_omen_services_apply | bool
-      notify: reload systemd
-
-    - name: Remove leaked-key yomi-api.service.d drop-in dir
-      ansible.builtin.file:
-        path: /etc/systemd/system/yomi-api.service.d
-        state: absent
-      become: true
       when: tony_omen_services_apply | bool
       notify: reload systemd
 
@@ -241,30 +222,6 @@
       when: tony_omen_services_apply | bool
       notify: reload systemd
 
-    - name: Ensure yomi-process.service.d directory exists
-      ansible.builtin.file:
-        path: /etc/systemd/system/yomi-process.service.d
-        state: directory
-        owner: root
-        group: root
-        mode: "0755"
-      become: true
-      when: tony_omen_services_apply | bool
-
-    - name: Deploy secret-free yomi-process drop-in
-      ansible.builtin.copy:
-        src: "{{ omen_svc_files }}/{{ item }}"
-        dest: "/etc/systemd/system/{{ item }}"
-        owner: root
-        group: root
-        mode: "0644"
-      become: true
-      loop: "{{ omen_svc_dropins }}"
-      loop_control:
-        label: "{{ item }}"
-      when: tony_omen_services_apply | bool
-      notify: reload systemd
-
     - name: Assert codified unit/timer enablement
       ansible.builtin.systemd:
         name: "{{ item.key }}"
@@ -274,29 +231,6 @@
       loop: "{{ omen_svc_enable | dict2items }}"
       loop_control:
         label: "{{ item.key }}"
-      when: tony_omen_services_apply | bool
-
-    # ---------- apply: secrets env files (from vault) ----------
-    - name: Write yomi-api secrets env file
-      ansible.builtin.copy:
-        content: >-
-          POSTGRES_PASSWORD={{ yomi_api_env.POSTGRES_PASSWORD }}
-          GEMINI_API_KEY={{ yomi_api_env.GEMINI_API_KEY }}
-        dest: "{{ omen_yomi_api_env }}"
-        owner: tony
-        group: tony
-        mode: "0600"
-      register: omen_yomi_api_env_write
-      when: tony_omen_services_apply | bool
-
-    - name: Write yomi-process secrets env file
-      ansible.builtin.copy:
-        content: >-
-          GEMINI_API_KEY={{ yomi_process_env.GEMINI_API_KEY }}
-        dest: "{{ omen_yomi_process_env }}"
-        owner: tony
-        group: tony
-        mode: "0600"
       when: tony_omen_services_apply | bool
 
     # ---------- apply: user crontab ----------
@@ -395,17 +329,6 @@
         state: absent
       when: tony_omen_services_apply | bool
 
-    # ---------- apply: restart yomi-api to pick up EnvironmentFile ----------
-    - name: Restart yomi-api.service (env file change)
-      ansible.builtin.systemd:
-        name: yomi-api.service
-        state: restarted
-        daemon_reload: true
-      become: true
-      when:
-        - tony_omen_services_apply | bool
-        - omen_yomi_api_env_write is changed
-
     # ---------- report: post-change verification ----------
     - name: Report codified unit states
       ansible.builtin.command: systemctl is-enabled {{ item.key }}
@@ -454,7 +377,7 @@
       ansible.builtin.stat:
         path: "{{ item }}"
       register: omen_svc_retired_stat_after
-      loop: "{{ omen_svc_retired + ['/etc/systemd/system/yomi-api.service.d'] }}"
+      loop: "{{ omen_svc_retired }}"
       loop_control:
         label: "{{ item }}"
       check_mode: false
