@@ -1,0 +1,35 @@
+id: settrade-email-ingestion-extract-tns-tra-d10bbc
+title: 'SETTRADE email ingestion: extract TNS Trade Settlement Alerts from hotmail+gmail into trades JSONL'
+column: backlog
+updated: 2026-12-12 17:38
+priority: medium
+spec: 'Tony request 2026-12-12: SETTRADE data sits unprocessed in email for years.
+
+
+  FOUND (inventory done):
+
+  - Hotmail (tonezzz@hotmail.com): 33 TNS Trade Settlement Alert emails 2013-01→2025-10 (clusters 2013:18, 2014:5,
+  2017:1, 2021:2, 2022:3, 2025:4) from SETITPAdmin@settrade.com; plus 13 Cash Deposit, Stock Withdraw, collateral
+  notices, 5 dividend notices (TSD_InvestorService@set.or.th). Live-verified: 2025-10-15 alert = Thanachart Securities
+  Cash ATS acct 2039791, BANPU 14,000@4.40, net 61,463.55 — fully structured bilingual body.
+
+  - Gmail (tonezzzz@gmail.com): ~69 settlement-ish from:settrade.com, era 2011-2017 (older format, needs parse check).
+
+
+  WORK:
+
+  1. Fetch all settlement alerts via scripts/hotmail-graph.py (idc03/dell) + scripts/gmail.py.
+
+  2. Parse doc-number/date/security/qty/price/fees/net → normalized JSONL per docs/runbooks/investment-data-sources-kasset-set.md
+  conventions, under ~/gold-eval/imports/settrade-email/ (local, NOT committed — personal financial data).
+
+  3. Dedupe by Doc.Number (CN* contract number); validate required fields.
+
+  4. Report coverage; THEN ask Tony before moving/labeling the source emails (mailbox mutation).
+
+  5. Optional follow-up: same treatment for Cash Deposit/Withdraw + dividend notices as account-events JSONL.'
+ref: OPS-2209
+comms:
+- at: 2026-12-12 17:38
+  from: tony
+  text: card captured via board-api
