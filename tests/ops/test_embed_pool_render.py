@@ -2,9 +2,12 @@
 
 Pins the Phase-1 contract: ssot.embed-pool.yml is the single declaration
 of embed-pool upstreams; the renderer emits exactly the enabled hosts'
-URLs split primary/overflow, disabled hosts (kk-mac offline, idc03 local
-exclusion, tony-dell wrong vector space) never reach the drop-in, and the
-manifest validates clean.
+URLs split primary/overflow, disabled hosts (idc03 local exclusion,
+macbook unverified) never reach the drop-in, and the manifest validates
+clean. Current pool (2026-12-12): tony-omen is the sole primary; idc02
+was demoted to overflow (MEM-1880), con01 is the deferred tier, kk-mac
+re-entered via the :11447 admission shim, and tony-dell via the :11446
+ssh tunnel — both as overflow.
 """
 
 from __future__ import annotations
@@ -34,17 +37,21 @@ class EmbedPoolRenderTest(unittest.TestCase):
 
     def test_enabled_membership(self):
         prim, ovf = mod.pool_members(self.doc)
-        # Live pool at 2026-12-06 minus the dead kk-mac entry.
+        # Live pool at 2026-12-12: omen sole primary; idc02 demoted to
+        # overflow (MEM-1880); kk-mac/tony-dell join via shim/tunnel
+        # upstream overrides, not their tailnet binds.
+        self.assertEqual(prim, ["http://100.75.102.88:11434"])
         self.assertEqual(
-            prim,
-            ["http://100.75.102.88:11434", "http://100.123.163.11:11434"])
-        self.assertEqual(ovf, ["http://100.72.146.39:11434"])
+            ovf,
+            ["http://100.123.163.11:11434", "http://100.72.146.39:11434",
+             "http://127.0.0.1:11447", "http://127.0.0.1:11446"])
 
     def test_disabled_hosts_never_render(self):
         content = mod.render_content(self.doc)
-        for dead in ("127.0.0.1:11447", "100.108.217.17",
-                     "100.102.134.91:11434", "100.68.142.13",
-                     "100.77.76.112"):
+        # idc03 local exclusion + macbook unverified; the tailnet binds of
+        # override-routed hosts (kk-mac, tony-dell) must not leak either.
+        for dead in ("100.102.134.91:11434", "100.77.76.112",
+                     "100.108.217.17", "100.68.142.13"):
             self.assertNotIn(dead, content)
 
     def test_plan_shape_for_shim_host(self):
@@ -53,10 +60,11 @@ class EmbedPoolRenderTest(unittest.TestCase):
         self.assertEqual(plan["scope"], "user")
         self.assertTrue(plan["path"].endswith(
             "embed-pool-shim.service.d/zzzzzz-embed-pool-ssot.conf"))
-        self.assertIn("EMBED_POOL_UPSTREAMS=http://100.75.102.88:11434,"
-                      "http://100.123.163.11:11434", plan["content"])
-        self.assertIn("EMBED_POOL_DEFER_UPSTREAMS=http://100.72.146.39:11434",
+        self.assertIn("EMBED_POOL_UPSTREAMS=http://100.75.102.88:11434\n",
                       plan["content"])
+        self.assertIn("EMBED_POOL_DEFER_UPSTREAMS=http://100.123.163.11:11434,"
+                      "http://100.72.146.39:11434,http://127.0.0.1:11447,"
+                      "http://127.0.0.1:11446", plan["content"])
         self.assertIn("EMBED_POOL_TIMEOUT_S=16", plan["content"])
         self.assertIn("EMBED_POOL_DEFER_AFTER_MS=2500", plan["content"])
         # legacy hand drop-ins are slated for removal
@@ -65,10 +73,12 @@ class EmbedPoolRenderTest(unittest.TestCase):
                             plan["legacy_dropin_paths"]))
         # expected membership mirrors what /health should report
         self.assertEqual(plan["expected_upstreams"],
-                         ["http://100.75.102.88:11434",
-                          "http://100.123.163.11:11434"])
+                         ["http://100.75.102.88:11434"])
         self.assertEqual(plan["expected_defer_upstreams"],
-                         ["http://100.72.146.39:11434"])
+                         ["http://100.123.163.11:11434",
+                          "http://100.72.146.39:11434",
+                          "http://127.0.0.1:11447",
+                          "http://127.0.0.1:11446"])
 
     def test_plan_empty_off_shim_host(self):
         self.assertEqual(mod.render_plan(self.doc, "idc02"), {})
@@ -84,9 +94,11 @@ class EmbedPoolRenderTest(unittest.TestCase):
     def test_validation_catches_enabled_without_pool_model(self):
         import copy
         doc = copy.deepcopy(self.doc)
-        doc["hosts"]["tony-dell"]["enabled"] = True
+        # macbook is the only enabled:false host without bge-m3 — flipping
+        # it must trip the model-space check (tony-dell is already enabled).
+        doc["hosts"]["macbook"]["enabled"] = True
         errs = mod.validate(doc)
-        self.assertTrue(any("tony-dell" in e and "bge-m3" in e
+        self.assertTrue(any("macbook" in e and "bge-m3" in e
                             for e in errs))
 
     def test_validation_catches_duplicate_upstreams(self):
