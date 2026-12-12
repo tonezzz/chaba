@@ -1,7 +1,7 @@
 id: jobrun-regress-ansible-converge-check-tony-dell
 title: Job-run regression — ansible-converge-check on tony_dell
 column: doing
-updated: 2026-12-12 20:16
+updated: 2026-12-12 20:18
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -114,6 +114,10 @@ comms:
     b6b8b41493f, 8a1e71c44c5, 59cfa238734. Verified: pytest converge_check+embed_pool_render 59 passed; unittest
     converge_check 51 OK; py_compile clean; merge-tree vs origin/master clean. Trail: docs/ssot/jobs/infrastructure/2026-12-12-converge-check-parallel-check-phase.yml
     and dispatc'
+- at: 2026-12-12 20:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-195915-job-run-regression-ansible-con no longer active on idc02 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -162,5 +166,7 @@ action:
     code=exited, status=2/INVALIDARGUMENT | devin-task-jobrun-regress-ansible-converge-check-tony-dell-17970.service:
     Failed with result ''exit-code''.'
   runner: idc02
+  sweep:
+    stale_running: 2026-12-12 20:18
 claim:
   since: 2026-12-12 19:58
