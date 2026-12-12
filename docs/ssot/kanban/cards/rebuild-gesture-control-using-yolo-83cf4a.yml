@@ -1,7 +1,7 @@
 id: rebuild-gesture-control-using-yolo-83cf4a
 title: Rebuild gesture control using YOLO
 column: backlog
-updated: 2026-12-10 10:00
+updated: 2026-12-12 19:27
 priority: medium
 note: Explore rebuilding gesture control using YOLO instead of MediaPipe on the client/PWA side.
 ref: OPS-1742
@@ -33,25 +33,75 @@ comms:
 - at: 2026-12-10 19:21
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-12 19:27
+  from: chaba
+  text: classified as free_lane (kw:testable conf 1.00)
+- at: 2026-12-12 19:27
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-12 19:27
+  from: tony
+  text: queued for processing
 requests:
 - id: we-need-to-decide-where-the-yo-3fa9c7
-  ask: We need to decide where the YOLO-based gesture control client code should live and how it integrates
-    with vcast-real@1.service on idc02, as no repository in the allowed whitelist clearly matches the
-    vcast codebase.
+  ask: We need to decide where the YOLO-based gesture control client code should live and how it integrates with
+    vcast-real@1.service on idc02, as no repository in the allowed whitelist clearly matches the vcast codebase.
   options:
-  - ★ Use the chaba repo to track deployment configuration and ansible playbooks for idc02 while keeping
-    client code in an unlisted vcast repository
+  - ★ Use the chaba repo to track deployment configuration and ansible playbooks for idc02 while keeping client
+    code in an unlisted vcast repository
   - Postpone gesture control migration until the vcast codebase is added to the repository whitelist
   - Explore implementation entirely within the ada-voice repository if the PWA surface is hosted there
   status: answered
   at: 2026-12-10 01:22
   from: backlog-spec-enrich
-  answer: ★ Use the chaba repo to track deployment configuration and ansible playbooks for idc02 while
-    keeping client code in an unlisted vcast repository
-awaiting_action: true
-spec: 'Goal: Rebuild V-Cast hand-gesture control by replacing browser-side MediaPipe with a YOLO-based
-  detector, using the chaba repo to track deployment configuration and ansible playbooks for idc02 while
-  keeping client code in an unlisted vcast repository. Host: idc02. Constraints: Verify against live vcast
-  code before building, and ensure the deployment configuration is tracked via the chaba repo. Testable
-  done-condition: vcast-real@1.service on idc02 successfully runs the YOLO-based gesture control replacing
-  MediaPipe, with deployment configuration verified in the chaba repo.'
+  answer: ★ Use the chaba repo to track deployment configuration and ansible playbooks for idc02 while keeping client
+    code in an unlisted vcast repository
+spec: 'Goal: Rebuild V-Cast hand-gesture control by replacing browser-side MediaPipe with a YOLO-based detector,
+  using the chaba repo to track deployment configuration and ansible playbooks for idc02 while keeping client code
+  in an unlisted vcast repository. Host: idc02. Constraints: Verify against live vcast code before building, and
+  ensure the deployment configuration is tracked via the chaba repo. Testable done-condition: vcast-real@1.service
+  on idc02 successfully runs the YOLO-based gesture control replacing MediaPipe, with deployment configuration verified
+  in the chaba repo.'
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/rebuild-gesture-control-using-yolo-83cf4a.json
+  target_host: idc02
+  lane_envelope:
+    id: rebuild-gesture-control-using-yolo-83cf4a
+    card: rebuild-gesture-control-using-yolo-83cf4a
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/rebuild-gesture-control-using-yolo-83cf4a.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+claim: {}
