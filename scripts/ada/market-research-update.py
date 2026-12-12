@@ -494,7 +494,7 @@ def publish_page(en_block, th_block, now):
         if d_cur and d_new and d_cur >= d_new:
             print(f"research block already at {d_cur} "
                   f"(new {d_new}) — skipping page publish")
-            return
+            return False
     for lang, block in (("en", en_block), ("th", th_block)):
         doc = pages.get(lang) or {}
         body = apply_block((doc.get("contentMd") or
@@ -517,6 +517,7 @@ def publish_page(en_block, th_block, now):
         mru._post("add", {"collection": mru.COLLECTION, "key": PAGE,
                           "lang": lang, "contentMd": body, "meta": meta},
                   timeout=120)
+    return True
 
 
 # ---------- main ----------
@@ -533,7 +534,9 @@ def candidates(state, force):
     for term in SENDER_SLUGS:
         for m in search_mail(term):
             mid = m.get("id")
-            if not mid or mid in seen or mid in out:
+            if not mid or mid in out:
+                continue
+            if mid in seen and not force:
                 continue
             if (failed.get(mid) or 0) >= MAX_FAILS:
                 continue
@@ -629,10 +632,12 @@ def main():
         for issue, sender, _, subject in issues:
             key = store_issue(issue, sender, subject, now)
             print(f"  stored {COLLECTION}/{key}")
-        publish_page(render_block(newest, "en"),
-                     render_block(newest, "th"), now)
-        print(f"published {PAGE} research block — "
-              f"{newest.get('report_date')} SET={newest.get('set_level')}")
+        if publish_page(render_block(newest, "en"),
+                        render_block(newest, "th"), now):
+            print(f"published {PAGE} research block — "
+                  f"{newest.get('report_date')} SET={newest.get('set_level')}")
+        else:
+            print("page publish skipped (block guard)")
     except Exception as e:
         print(f"error: publish failed: {e}", file=sys.stderr)
         return 1
