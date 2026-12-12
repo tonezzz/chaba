@@ -1,7 +1,7 @@
 id: idc03-resource-pressure-load-20-swap-9-4-afe9dc
 title: idc03 resource pressure — load ~20, swap 9.4G, disk 89%; mddb-ops congestion failing fleet jobs
 column: doing
-updated: 2026-12-12 17:31
+updated: 2026-12-12 17:36
 tags:
 - idc03
 - capacity
@@ -114,6 +114,10 @@ comms:
     bug: quadlet GOMEMLIMIT=2000MiB > MemoryHigh=1536M so GC target sits inside the throttle zone. (2) daily-restart
     skipped today: mddb-backup was activating 02:34-06:34 (its podman exec into the wedged DB hung until the 2h
     unit timeout) -> backup-running guard skipped the 04:30 restart.'
+- at: 2026-12-12 17:36
+  from: devin
+  text: 'raised request idc03-capacity-decision-needed-verified-a7a6e2: idc03 capacity decision needed. Verified:
+    mddb-ops DB regrew 3.1G->36G in 6d (~9GiB/day); ingest dead, load ~24 on 4vCPU'
 action:
   type: dispatch
   status: running
@@ -131,3 +135,17 @@ action:
   runner: idc02
 claim:
   since: 2026-12-12 17:27
+requests:
+- id: idc03-capacity-decision-needed-verified-a7a6e2
+  ask: 'idc03 capacity decision needed. Verified: mddb-ops DB regrew 3.1G->36G in 6d (~9GiB/day); ingest dead, load
+    ~24 on 4vCPU. Tonight''s Sun 06:30 compact WILL SKIP — gate needs ~82GiB free, only ~48GiB. Options: (A) RECOMMENDED
+    — free disk now (prune idc03 ~/mddb-backups 26G->newest-1, copies verified on idc02) + run compact early + then
+    decide service cuts vs VPS resize; (B) resize VPS first (4->8vCPU/32G) and let compact run when disk allows
+    — slower relief; (C) compact-in-place variant — needs mddb-fork source check, unverified. Also: job-runs embed
+    storm on mddb-cms (~1 core retry churn) — worth a follow-up card to disable embeddings for that collection?'
+  status: open
+  at: 2026-12-12 17:36
+  from: devin
+  options:
+  - proceed
+  - hold
