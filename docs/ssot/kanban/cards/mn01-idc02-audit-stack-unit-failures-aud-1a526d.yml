@@ -1,7 +1,7 @@
 id: mn01-idc02-audit-stack-unit-failures-aud-1a526d
 title: mn01+idc02 audit-stack unit failures — audit-rules, dailyaidecheck
 column: backlog
-updated: 2026-12-12 11:56
+updated: 2026-12-12 15:23
 tags:
 - mn01
 - idc02
@@ -51,3 +51,10 @@ comms:
     with missing-path watches) BUT no audit-rules.service unit exists there (auditd installed, auditd.service enabled
     only) — rules never load, so inert. If audit-rules gets enabled on idc02 it will fail identically; apply same
     fix or remove files. Also: 99-chaba.rules is NOT in ansibl'
+- at: 2026-12-12 15:23
+  from: devin
+  text: 'Codified + verified. PR #346 adds ansible/files/audit/99-chaba.rules (dead-path watches commented with
+    note header) + playbooks/audit-aide-converge.yml (report-by-default; -e audit_aide_apply=true applies: deploy
+    rules, remove stock rules.d/audit.rules, force augenrules regen, restart audit-rules.service, swap stale aide.conf).
+    Applied live to mn01+idc02: mn01 audit-rules ExecMainStatus=0, deployed md5 2ed15644 matches repo file; idc02
+    rules.d cleaned, aide.conf new syntax. mn01 aide.db present;'
