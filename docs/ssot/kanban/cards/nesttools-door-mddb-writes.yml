@@ -1,7 +1,7 @@
 id: nesttools-door-mddb-writes
 title: 'NestTools: mddb bank writes bypass doors — memory.remember/forget, devin ledger, docs, telemetry, mcp.mddb'
-column: doing
-updated: 2026-12-12 18:46
+column: backlog
+updated: 2026-12-12 18:47
 brief: 'SEC-1901 audit: every mddb write from agent lanes goes direct to the mddb API with the backend''s key —
   per-bank allowed_tools ACLs and confirm gates are in-lane only. Decide a /memory door vs per-bank accepted-risk.'
 priority: medium
@@ -212,9 +212,14 @@ comms:
 - at: 2026-12-12 18:46
   from: chaba
   text: started devin-task-nesttools-door-mddb-writes-1797075996 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-12 18:47
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -256,12 +261,11 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 1
-  last_failure: 'exit=2 tes staged read-only profile. | devin-task-nesttools-door-mddb-writes-1796878664.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-door-mddb-writes-1796878664.service:
-    Failed with result ''exit-code''.'
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
     stale_running: 2026-12-09 19:34
-    zero_commit: 2026-12-09 19:34
-  runner: idc02
+    zero_commit: 2026-12-12 18:47
+  verified: false
 claim:
   since: 2026-12-12 18:46
