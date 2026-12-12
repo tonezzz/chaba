@@ -1,14 +1,14 @@
 id: timer-alert-tony-omen-staleness-sentinel
 title: Timer staleness-sentinel on tony-omen failing
-column: backlog
-updated: 2026-12-10 17:35
+column: done
+updated: 2026-12-12 12:16
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-10 15:16) of `staleness-sentinel.service` on `tony-omen` result=timeout — investigate
-  journal: `journalctl --user -u staleness-sentinel.service` on the host. See CMS `timer-timeline-tony-omen`.'
+note: 'Last run (12-10 15:16) of `staleness-sentinel.service` on `tony-omen` result=timeout — investigate journal:
+  `journalctl --user -u staleness-sentinel.service` on the host. See CMS `timer-timeline-tony-omen`.'
 ref: OPS-2165
 comms:
 - at: 2026-12-10 15:34
@@ -21,9 +21,17 @@ comms:
 - at: 2026-12-10 19:21
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: 'Investigate the timeout failure of `staleness-sentinel.service` on host `tony-omen` by inspecting
-  its systemd user journal via `journalctl --user -u staleness-sentinel.service`, and cross-reference
-  the CMS timeline `timer-timeline-tony-omen`. Target repository is `chaba` since it handles host services,
-  timers, and systemd monitoring. Constraints: use only facts provided in the card, do not invent paths
-  or decisions, and operate solely on the specified host and service. The verifiable done-condition is
-  a documented diagnosis in the card comms explaining the root cause of the systemd timer timeout on `tony-omen`.'
+- at: 2026-12-12 12:16
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-12 12:06 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-12 12:16
+  from: tony
+  text: closed by tony
+spec: 'Investigate the timeout failure of `staleness-sentinel.service` on host `tony-omen` by inspecting its systemd
+  user journal via `journalctl --user -u staleness-sentinel.service`, and cross-reference the CMS timeline `timer-timeline-tony-omen`.
+  Target repository is `chaba` since it handles host services, timers, and systemd monitoring. Constraints: use
+  only facts provided in the card, do not invent paths or decisions, and operate solely on the specified host and
+  service. The verifiable done-condition is a documented diagnosis in the card comms explaining the root cause of
+  the systemd timer timeout on `tony-omen`.'
+action:
+  status: done
