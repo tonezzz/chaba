@@ -1,0 +1,35 @@
+id: backup-freshness-heartbeat
+title: Backup freshness heartbeat — alert when any repo's newest snapshot >26h
+column: backlog
+updated: 2026-12-12 18:06
+brief: 'Tony 2026-12-12. Weakest link in the new backup design (SYS-2208): silent backup failure — dead timer, unwritable
+  repo, expired gdrive OAuth all fail silently until restore time. Need per-repo freshness monitoring + alert. Push
+  model preferred: producers report, one watcher alerts.'
+priority: high
+tags:
+- infra
+- backup
+spec: 'PUSH MODEL (recommended): each backup producer reports success+snapshot-age after each run; one watcher on
+  idc03 alerts on staleness. Producers: (a) fleet-restic-backup.sh — already POSTs board-api on failure; add ExecStartPost
+  or in-script success POST {repo: restic-<host>-<tier>, last_ok, snapshot_age_h}; (b) mddb-backup.sh + mddb-backup-offload.sh
+  same; (c) secrets-backup, obsidian-vault-backup, yomi-backup units — ExecStartPost curl to board-api /inbox or
+  a dedicated /heartbeat endpoint (small board-api addition if needed: POST /backup-heartbeat {repo, ts, age_h}
+  storing latest-per-repo in a state file, GET for watcher). WATCHER: new small job backup-freshness-watch on idc03
+  (ssot.jobs.yml, timer ~30min) — reads heartbeat state, alerts via existing ada-report-fail/board comment+inbox
+  when any declared repo''s age >26h or heartbeat missing entirely (dead producer = also alert, distinguishes ''ran
+  and failed'' vs ''never ran''). DECLARED REPO SET: source of truth = ssot.jobs.yml backup entries or a small ssot.backup-repos.yml
+  listing expected repos per host/tier (sdb-primary, gdrive, mddb-backups, secrets, vault) — watcher fails loudly
+  on undeclared new backup job (same pattern as job-health-sweep). DEVNEST ROLE: dispatch builds the script+unit+board-api
+  endpoint; NOT a runner task itself. ANSIBLE ROLE: playbooks/backup-heartbeat-converge.yml (or extend fleet-restic.yml)
+  ensures ExecStartPost hooks present on all backup units fleet-wide + watcher unit armed on idc03; read-only --check
+  preflight reports which units lack the hook; gated --limit apply. Also fold into converge-check digest: repo staleness
+  = drift signal. ANTI-SPOF NOTE: push model means no single checker host — each host reports its own; idc03 watcher
+  is the only aggregation point (if idc03 down, alerts queue via board-api anyway). DEPENDS ON: SYS-2208 gdrive
+  tier landing first for the gdrive repos to exist; can build heartbeat infra now against sdb/mddb/secrets tiers
+  and add gdrive repos when mirror job ships. DONE WHEN: kill a backup timer on a test host -> alert fires <90min;
+  restore it -> heartbeat resumes; all declared repos show fresh in watcher report.'
+ref: SYS-2213
+comms:
+- at: 2026-12-12 18:06
+  from: tony
+  text: card captured via board-api
