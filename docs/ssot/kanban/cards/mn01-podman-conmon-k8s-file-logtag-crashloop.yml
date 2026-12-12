@@ -2,7 +2,7 @@ id: mn01-podman-conmon-k8s-file-logtag-crashloop
 title: 'mn01 rootless podman quadlets crash-loop: conmon k8s-file rejects --log-tag (google-home-mcp, notebooklm-mcp
   down)'
 column: doing
-updated: 2026-12-12 19:58
+updated: 2026-12-12 19:59
 priority: high
 tags:
 - mn01
@@ -57,6 +57,11 @@ comms:
     rejects --log-tag just like 2.1.10 — the prior fix job''s ; mn01 containers.conf `log_driver=k8s-file`+`log_tag`
     is incompatible with conmon; conmon 2.1.10 k8s-file rejects --log-tag; podman sends it only when containers.c;
     conmon 2.1.13 k8s-file rejects --log-tag just like 2.1.10 — '''
+- at: 2026-12-12 19:59
+  from: devin
+  text: 'verified: fix already landed earlier today via mcp-fleet sweep (job doc docs/ssot/jobs/infrastructure/2026-12-12-mcp-fleet-sweep-omen-dns-mn01-quadlets.yml).
+    mn01: all 5 quadlets carry LogDriver=journald, google-home-mcp+notebooklm-mcp active since 17:28, containers
+    up ~3h, POST /mcp 200. No commit needed — global containers.conf footgun tracked separately on card mn01-containers-conf-k8s-file-log-driver-d5ed5d.'
 action:
   type: dispatch
   status: running
