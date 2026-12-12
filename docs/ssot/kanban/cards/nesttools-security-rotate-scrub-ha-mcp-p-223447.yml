@@ -1,7 +1,7 @@
 id: nesttools-security-rotate-scrub-ha-mcp-p-223447
 title: 'NestTools security: rotate + scrub ha_mcp private_* URL secrets committed in SSOT'
 column: doing
-updated: 2026-12-12 21:46
+updated: 2026-12-12 22:10
 brief: 'Found during nesttools-ha-write-proxy-door design (2026-12-09): the ha_mcp_tools access tokens are live
   credentials committed in docs/ssot/infrastructure/ssot.services.yml (tony-ha private_CtYu…, mn-ha-dev private_B3WM…,
   michael-ha private_oBVC…) and ssot.home-assistant.mcp.yml endpoint fields. gen-tool-surfaces.py already redacts
@@ -144,6 +144,13 @@ comms:
   from: devin
   text: 'rotation done+verified: all 3 secret_paths regenerated via .storage edit (webhook_id untouched), new URLs
     answer MCP initialize 200, old URLs 404. Repointing consumers now.'
+- at: 2026-12-12 22:10
+  from: devin
+  text: 'DONE. All 3 secret_paths rotated via .storage edit + restart, verified live (initialize 200, ha_get_state
+    ok, old URLs 404). Consumers repointed: mcp_config.json x3 hosts, allowlist (${HA_MCP_MICHAEL_URL} via new mcp-allowlist.py
+    secrets expansion), OpenClaw gateway (restarted), ha-mcp-call.py + deploy-mn-ha-dev.sh (secrets fallback), audit-mcp-verify.yml
+    (vault). SSOT scrubbed to <PRIVATE_TOKEN>; secrets in ~/.config/secrets/ha-mcp-urls.env x5 hosts + vault ha_mcp_urls;
+    cataloged ssot.secrets.y'
 action:
   type: dispatch
   status: running
