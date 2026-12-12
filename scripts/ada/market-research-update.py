@@ -389,8 +389,10 @@ def render_block(issue, lang="en"):
         if issue.get("set_level") is not None:
             chg = issue.get("set_change")
             pct = issue.get("set_pct") or ""
-            L.append(f"- SET {_fmt_level(issue['set_level'])} "
-                     f"({chg:+,.2f}, {pct})")
+            line = f"- SET {_fmt_level(issue['set_level'])}"
+            if chg is not None:
+                line += f" ({chg:+,.2f}, {pct})"
+            L.append(line)
         L.append(f"- Bias: {bias}")
         L.append(f"- Support: {_join_levels(issue.get('support'))} · "
                  f"Resistance: {_join_levels(issue.get('resistance'))}")
@@ -407,8 +409,10 @@ def render_block(issue, lang="en"):
         if issue.get("set_level") is not None:
             chg = issue.get("set_change")
             pct = issue.get("set_pct") or ""
-            L.append(f"- SET {_fmt_level(issue['set_level'])} "
-                     f"({chg:+,.2f}, {pct})")
+            line = f"- SET {_fmt_level(issue['set_level'])}"
+            if chg is not None:
+                line += f" ({chg:+,.2f}, {pct})"
+            L.append(line)
         L.append(f"- มุมมอง: {bias}")
         L.append(f"- แนวรับ: {_join_levels(issue.get('support'))} · "
                  f"แนวต้าน: {_join_levels(issue.get('resistance'))}")
@@ -473,8 +477,24 @@ def _page_docs():
             if d.get("key") == PAGE and d.get("lang") in ("en", "th")}
 
 
+def _block_date(markdown):
+    m = re.search(r"(\d{4}-\d{2}-\d{2})", markdown or "")
+    return m.group(1) if m else None
+
+
 def publish_page(en_block, th_block, now):
     pages = _page_docs()
+    # regression guard: a catch-up/backfill run must never roll the
+    # block back to an older issue than the one already published
+    cur = ((pages.get("en") or {}).get("contentMd")) or ""
+    m = re.search(re.escape(BLOCK_BEGIN) + r"(.*?)"
+                  + re.escape(BLOCK_END), cur, re.S)
+    if m:
+        d_cur, d_new = _block_date(m.group(1)), _block_date(en_block)
+        if d_cur and d_new and d_cur >= d_new:
+            print(f"research block already at {d_cur} "
+                  f"(new {d_new}) — skipping page publish")
+            return
     for lang, block in (("en", en_block), ("th", th_block)):
         doc = pages.get(lang) or {}
         body = apply_block((doc.get("contentMd") or
