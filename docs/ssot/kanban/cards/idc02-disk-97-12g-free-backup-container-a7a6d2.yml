@@ -1,7 +1,7 @@
 id: idc02-disk-97-12g-free-backup-container-a7a6d2
 title: idc02 disk 97% (12G free) — backup + container accumulation
 column: doing
-updated: 2026-12-12 20:07
+updated: 2026-12-12 20:09
 priority: high
 spec: '2026-12-12 host-status check: idc02 / at 279G/290G (97%, 12G free). Breakdown of /home/tony (238G): mddb-backups-idc03
   56G, CascadeProjects 46G, .config/containers/mddb-embed 18G, .local/share/containers 15G, web-srv 17G, mddb-backups
@@ -50,6 +50,17 @@ comms:
     forever) uploading to gdrive:backups/mddb then delete; orphaned leader mddb.db 5.2G (no container, uid100999)
     gzipping->gdrive->delete. KEY FINDING: ~/mddb-backups-idc03 (56G) has ZERO retention — offload script prunes
     idc03-local only, ships everything here; ~10-12G/day inbound'
+- at: 2026-12-12 20:09
+  from: devin
+  text: 'raised request idc02-cleanup-done-97-90-31g-free-remain-7f4456: idc02 cleanup done: / 97%->90% (31G free).
+    Remaining whale: ~/mddb-backups-idc03 56G has ZERO retention — offload ships '
+- at: 2026-12-12 20:09
+  from: devin
+  text: 'RECLAIM DONE: / 97%/11G -> 90%/31G free. +6.7G podman unused images, +3.3G stale embed dump beyond retention,
+    +6.4G orphaned .local/share/mddb-backups .db files (were stuck as gdrive-backup KEEP=2 newest forever — uploaded
+    size-verified to gdrive:backups/mddb then deleted), +5.2G orphaned leader mddb.db uid100999 no-container (gzip->gdrive
+    verified->deleted data dir). dailyaidecheck fail confirmed expected (aideinit --init still running ~8h). Remaining
+    decision posted as request: retention polic'
 action:
   type: dispatch
   status: running
@@ -63,3 +74,14 @@ action:
     session_gone: 2026-12-12 20:01
 claim:
   since: 2026-12-12 19:57
+requests:
+- id: idc02-cleanup-done-97-90-31g-free-remain-7f4456
+  ask: 'idc02 cleanup done: / 97%->90% (31G free). Remaining whale: ~/mddb-backups-idc03 56G has ZERO retention
+    — offload ships ~10-12G/day here, sole deep archive (idc03 restic rebuild-set excludes ~/mddb-backups). Pick
+    archive policy:'
+  status: open
+  at: 2026-12-12 20:09
+  from: devin
+  options:
+  - proceed
+  - hold
