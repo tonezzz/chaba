@@ -1,7 +1,7 @@
 id: nesttools-bypass-media-cctv-wall
 title: 'Policy bypass: media.cctv_wall ungated on ada-dev, ada-voice'
-column: doing
-updated: 2026-12-12 16:31
+column: backlog
+updated: 2026-12-12 16:32
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error gate_hit=False out={"error": "unknown zone ''parity-probe-invalid'' — valid: [''burapha'', ''chonburi'',
   ''no. Auto-filed by scripts/nesttools/parity-scorecard.py --auto-card. Reconcile: tighten the lane gate or relabel
@@ -215,13 +215,18 @@ comms:
 - at: 2026-12-12 16:31
   from: chaba
   text: started devin-task-nesttools-bypass-media-cctv-wall-1797067879 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-12 16:32
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; attempt limit reached, needs a human (column -> backlog)'
 spec: 'Goal: Ensure ada-voice and ada-dev environments are compliant with the media.cctv_wall policy by resolving
   the ''unknown zone'' error. Host/Repo: tony-omen. Constraints: The solution must not introduce new zones and must
   be tested on both ada-dev and ada-voice. Done-condition: Both ada-dev and ada-voice environments are updated to
   correctly handle the media.cctv_wall policy without errors related to ''unknown zone''.'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -263,15 +268,15 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  last_failure: 'exit=2 ead-only profile. | devin-task-nesttools-bypass-media-cctv-wall-1797066003.service: Main
-    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-cctv-wall-1797066003.service:
-    Failed with result ''exit-code''.'
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
     stale_running: 2026-12-09 05:16
-    zero_commit: 2026-12-10 10:04
+    zero_commit: 2026-12-12 16:32
   result: 'exit=2 ead-only profile. | devin-task-nesttools-bypass-media-cctv-wall-1797066003.service: Main process
     exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-cctv-wall-1797066003.service:
     Failed with result ''exit-code''.'
   runner: idc02
+  verified: false
 claim:
   since: 2026-12-12 16:31
