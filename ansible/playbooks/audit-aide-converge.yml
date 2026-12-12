@@ -1,0 +1,132 @@
+---
+# audit-aide-converge.yml — codify the 2026-12-12 AUD-2191 sweep fixes.
+#
+# Root causes fixed live on 2026-12-12 (see card AUD-2191 comms):
+#
+#   audit-rules.service @mn01 failed daily since 2026-12-09:
+#     * /etc/audit/rules.d/audit.rules — stock example file with RHEL-isms
+#       (/etc/sysconfig/network, /etc/selinux/) that do not exist on Ubuntu;
+#       auditctl -w on a missing path aborts the whole ruleset load.
+#     * 99-chaba.rules (hand-installed 2026-11-26, claims Ansible-managed
+#       but was never in the repo) watched 8 more absent paths
+#       (/var/lib/docker, /etc/kubernetes, /var/lib/kubelet, ...).
+#     * augenrules does not regenerate /etc/audit/audit.rules on its own
+#       once it exists ("No change") — the stale generated file kept
+#       loading the old ruleset until it was deleted once.
+#
+#   dailyaidecheck.service @mn01+idc02 failed in <1s daily:
+#     /etc/aide/aide.conf was a stale pre-0.19 conffile using `database=`.
+#     aide 0.19.2 requires database_in=/database_out= (parse error rc=17).
+#     The packaged conf lives at /usr/share/aide/config/aide/aide.conf.
+#     /var/lib/aide/aide.db was also never initialized (aideinit run
+#     manually during the sweep — one-time op, not automated here).
+#
+# Scope: mn01 + idc02 (same manual deployment on both; idc02 has no
+# audit-rules.service unit so its rules.d is inert but equally wrong).
+#
+# Default run is a read-only report; apply with:
+#   ansible-playbook playbooks/audit-aide-converge.yml -e audit_aide_apply=true
+- name: audit rules + aide config converge
+  hosts: mn01,idc02
+  gather_facts: false
+  become: true
+
+  vars:
+    audit_aide_apply: false
+    audit_aide_files: "{{ playbook_dir }}/../files/audit"
+
+  tasks:
+    - name: Stat live audit rules state (report)
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/audit/rules.d/99-chaba.rules
+        - /etc/audit/rules.d/audit.rules
+        - /etc/audit/audit.rules
+        - /etc/aide/aide.conf
+        - /var/lib/aide/aide.db
+        - /usr/lib/systemd/system/audit-rules.service
+      register: audit_aide_stat
+
+    - name: Report audit/aide drift
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}:
+          99-chaba.rules={{ 'present' if audit_aide_stat.results[0].stat.exists else 'absent' }}
+          stock-audit.rules={{ 'present' if audit_aide_stat.results[1].stat.exists else 'absent' }}
+          generated={{ 'present' if audit_aide_stat.results[2].stat.exists else 'absent' }}
+          aide.conf={{ 'present' if audit_aide_stat.results[3].stat.exists else 'absent' }}
+          aide.db={{ 'present' if audit_aide_stat.results[4].stat.exists else 'absent' }}
+          audit-rules.unit={{ 'present' if audit_aide_stat.results[5].stat.exists else 'absent' }}
+
+    - name: Check aide.conf syntax generation (report)
+      ansible.builtin.shell: >
+        grep -q '^database_in=' /etc/aide/aide.conf 2>/dev/null && echo new || echo old
+      changed_when: false
+      register: aide_conf_era
+      failed_when: false
+
+    - name: Report aide.conf era
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: aide.conf syntax = {{ aide_conf_era.stdout }}"
+
+    - name: Ensure /etc/audit/rules.d exists
+      ansible.builtin.file:
+        path: /etc/audit/rules.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+      when: audit_aide_apply | bool
+
+    - name: Deploy codified 99-chaba.rules
+      ansible.builtin.copy:
+        src: "{{ audit_aide_files }}/99-chaba.rules"
+        dest: /etc/audit/rules.d/99-chaba.rules
+        owner: root
+        group: root
+        mode: "0640"
+      when: audit_aide_apply | bool
+
+    - name: Remove stock example audit.rules (RHEL paths break Ubuntu load)
+      ansible.builtin.file:
+        path: /etc/audit/rules.d/audit.rules
+        state: absent
+      when: audit_aide_apply | bool
+
+    - name: Remove stale generated audit.rules to force regen
+      ansible.builtin.file:
+        path: /etc/audit/audit.rules
+        state: absent
+      when: audit_aide_apply | bool
+
+    - name: Regenerate and load audit rules
+      ansible.builtin.command: augenrules --load
+      when:
+        - audit_aide_apply | bool
+        - audit_aide_stat.results[5].stat.exists
+      register: augenrules_load
+      changed_when: augenrules_load.rc == 0
+
+    - name: Restart audit-rules.service
+      ansible.builtin.systemd:
+        name: audit-rules.service
+        state: restarted
+      when:
+        - audit_aide_apply | bool
+        - audit_aide_stat.results[5].stat.exists
+
+    - name: Replace stale pre-0.19 aide.conf with packaged conf
+      ansible.builtin.shell: >
+        grep -q '^database_in=' /etc/aide/aide.conf 2>/dev/null ||
+        cp /usr/share/aide/config/aide/aide.conf /etc/aide/aide.conf
+      when: audit_aide_apply | bool
+      register: aide_conf_swap
+      changed_when: aide_conf_era.stdout == 'old'
+
+    - name: Report post-apply state
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }} apply done:
+          augenrules_rc={{ augenrules_load.rc | default('skipped') }}
+          aide.db={{ 'present' if audit_aide_stat.results[4].stat.exists else 'absent — run aideinit -y once' }}

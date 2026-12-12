@@ -1,0 +1,108 @@
+# Audit rules for Chaba infrastructure - managed by Ansible
+# Based on CIS Benchmark and NIST 800-53
+
+# Delete all existing rules
+-D
+
+# Buffer size
+-b 8192
+
+# Failure mode
+-f 1
+
+# Audit kernel module loading
+-w /sbin/insmod -p x -k modules
+-w /sbin/rmmod -p x -k modules
+-w /sbin/modprobe -p x -k modules
+-a always,exit -F arch=b64 -S init_module -S delete_module -k modules
+
+# Audit system calls
+-a always,exit -F arch=b64 -S adjtimex -S settimeofday -S clock_settime -k time-change
+-a always,exit -F arch=b32 -S adjtimex -S settimeofday -S clock_settime -S stime -k time-change
+-w /etc/localtime -p wa -k time-change
+
+# Audit user/group changes
+-w /etc/group -p wa -k identity
+-w /etc/passwd -p wa -k identity
+-w /etc/gshadow -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/security/opasswd -p wa -k identity
+
+# Audit network changes
+-a always,exit -F arch=b64 -S sethostname -S setdomainname -k system-locale
+-a always,exit -F arch=b32 -S sethostname -S setdomainname -k system-locale
+-w /etc/hosts -p wa -k system-locale
+-w /etc/hostname -p wa -k system-locale
+# -w /etc/sysconfig/network -p wa -k system-locale   # absent on Ubuntu — see note above
+
+# Audit MAC policy changes
+-w /etc/selinux/ -p wa -k MAC-policy
+# -w /usr/share/selinux/ -p wa -k MAC-policy   # absent on Ubuntu — see note above
+
+# Audit login/logout events
+-w /var/log/lastlog -p wa -k logins
+# -w /var/run/faillock/ -p wa -k logins   # absent on Ubuntu — see note above
+
+# Audit session initiation
+# -w /var/run/utmp -p wa -k session   # absent on Ubuntu — see note above
+-w /var/log/wtmp -p wa -k session
+-w /var/log/btmp -p wa -k session
+
+# Audit sudo usage
+-w /etc/sudoers -p wa -k sudo
+-w /etc/sudoers.d/ -p wa -k sudo
+
+# Audit file permission changes
+-a always,exit -F arch=b64 -S chmod -S fchmod -S fchmodat -F auid>=1000 -F auid!=4294967295 -k perm_mod
+-a always,exit -F arch=b32 -S chmod -S fchmod -S fchmodat -F auid>=1000 -F auid!=4294967295 -k perm_mod
+-a always,exit -F arch=b64 -S chown -S fchown -S fchownat -S lchown -F auid>=1000 -F auid!=4294967295 -k perm_mod
+-a always,exit -F arch=b32 -S chown -S fchown -S fchownat -S lchown -F auid>=1000 -F auid!=4294967295 -k perm_mod
+
+# Audit unauthorized access attempts
+-a always,exit -F arch=b64 -S creat -S open -S openat -S truncate -S ftruncate -F exit=-EACCES -F auid>=1000 -F auid!=4294967295 -k access
+-a always,exit -F arch=b32 -S creat -S open -S openat -S truncate -S ftruncate -F exit=-EACCES -F auid>=1000 -F auid!=4294967295 -k access
+-a always,exit -F arch=b64 -S creat -S open -S openat -S truncate -S ftruncate -F exit=-EPERM -F auid>=1000 -F auid!=4294967295 -k access
+-a always,exit -F arch=b32 -S creat -S open -S openat -S truncate -S ftruncate -F exit=-EPERM -F auid>=1000 -F auid!=4294967295 -k access
+
+# Audit mount operations
+-a always,exit -F arch=b64 -S mount -F auid>=1000 -F auid!=4294967295 -k mounts
+-a always,exit -F arch=b32 -S mount -F auid>=1000 -F auid!=4294967295 -k mounts
+
+# Audit delete operations
+-a always,exit -F arch=b64 -S unlink -S unlinkat -S rename -S renameat -F auid>=1000 -F auid!=4294967295 -k delete
+-a always,exit -F arch=b32 -S unlink -S unlinkat -S rename -S renameat -F auid>=1000 -F auid!=4294967295 -k delete
+
+# Audit privilege escalation
+-a always,exit -F arch=b64 -S execve -C uid!=euid -F euid=0 -k setuid
+-a always,exit -F arch=b32 -S execve -C uid!=euid -F euid=0 -k setuid
+
+# NOTE (2026-12-12, AUD-2191): watches on paths absent on Ubuntu
+# are commented out — auditctl -w errors "No such file or directory"
+# and aborts the whole ruleset load. Re-enable per-host if the
+# path ever exists (e.g. docker installed).
+# Audit Docker/Podman
+-w /usr/bin/docker -p x -k docker
+-w /usr/bin/podman -p x -k podman
+# -w /var/lib/docker/ -p wa -k docker   # absent on Ubuntu — see note above
+-w /var/lib/containers/ -p wa -k podman
+# -w /etc/docker/ -p wa -k docker   # absent on Ubuntu — see note above
+-w /etc/containers/ -p wa -k podman
+
+# Audit Kubernetes (if applicable)
+# -w /etc/kubernetes/ -p wa -k kubernetes   # absent on Ubuntu — see note above
+# -w /var/lib/kubelet/ -p wa -k kubernetes   # absent on Ubuntu — see note above
+
+# Audit Chaba specific paths
+-w /home/tony/CascadeProjects/ -p wa -k chaba
+-w /home/tony/.config/containers/ -p wa -k chaba
+-w /home/tony/.config/systemd/user/ -p wa -k chaba
+-w /home/tony/.config/secrets/ -p wa -k chaba
+
+# Audit SSH
+-w /etc/ssh/ -p wa -k ssh
+
+# Audit Tailscale
+-w /var/lib/tailscale/ -p wa -k tailscale
+
+# Make the configuration immutable
+-e 2
