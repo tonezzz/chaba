@@ -1,7 +1,7 @@
 id: gdrive-dr-backup-tier
 title: gdrive DR backup tier + restore-drill hardening (ansible-actuated)
 column: backlog
-updated: 2026-12-12 17:37
+updated: 2026-12-12 17:49
 brief: 'Tony 2026-12-12: move as much backup to gdrive (plenty of space) + improve backup/restore plan with ansible
   actuation. Current state: fleet restic -> sftp:tony-dell:/dell-backup/restic-fleet/<host> (single-copy on 15yo
   degrading-flagged HGST); mddb-backups offload idc03->idc02 armed Sun; rclone gdrive: remote exists on tony-dell+macbook
@@ -32,3 +32,10 @@ comms:
 - at: 2026-12-12 17:37
   from: tony
   text: card captured via board-api
+- at: 2026-12-12 17:49
+  from: devin
+  text: 'TONY DECISIONS (2026-12-12): (1)~~mirror~~ TOPOLOGY OPEN — Tony asked ''can hosts back up direct to gdrive
+    instead of copying via tony-dell?'' Analysis posted in session: direct is feasible (restic rclone: backend,
+    rclone+token on all 6 hosts via ansible fleet-restic role extension) and removes sdb-drive dependency from write
+    path, but loses fast local restore tier + makes gdrive single-point + spreads oauth token to 6 hosts. Options:
+    A) hub-and-spoke host->sdb->gdrive-mirror (resilient, 2 tiers);'
