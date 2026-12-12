@@ -62,6 +62,12 @@ comms:
   text: 'verified: fix already landed earlier today via mcp-fleet sweep (job doc docs/ssot/jobs/infrastructure/2026-12-12-mcp-fleet-sweep-omen-dns-mn01-quadlets.yml).
     mn01: all 5 quadlets carry LogDriver=journald, google-home-mcp+notebooklm-mcp active since 17:28, containers
     up ~3h, POST /mcp 200. No commit needed — global containers.conf footgun tracked separately on card mn01-containers-conf-k8s-file-log-driver-d5ed5d.'
+- at: 2026-12-12 19:59
+  from: devin
+  text: 'no-op: already fixed upstream — commit c0853539a56 (mcp-fleet sweep) added LogDriver=journald to both stacks/mn01
+    quadlets and deployed via container-quadlet-converge. Live verify on mn01: units active since 17:28, NRestarts
+    frozen at 2508, containers up ~3h, http://100.106.196.22:8004/mcp POST 200. All 5 mn01 quadlets audited — none
+    silently affected. Remaining footgun (containers.conf global k8s-file+log_tag) is tracked on card mn01-containers-conf-k8s-file-log-driver-d5ed5d.'
 action:
   type: dispatch
   status: running
