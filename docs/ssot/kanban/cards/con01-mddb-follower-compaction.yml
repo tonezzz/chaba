@@ -1,0 +1,26 @@
+id: con01-mddb-follower-compaction
+title: con01 mddb-follower compaction — 25.5G replica DB has no compact lane
+column: backlog
+updated: 2026-12-12 20:22
+brief: 'idc03''s 3 mddb banks just got compacted (ops 36G->5.6G, cms 11G->6.6G, leader ~49G->8.1G) via the generalized
+  mddb-ops-maintenance.yml compact lane (-e mddb_compact_target). con01''s mddb-follower replica was NOT covered:
+  DB is 25.5G and grows forever via replication (bbolt never shrinks on delete — same high-water wall that hit idc03).
+  Follower also holds ~17G stale rollback files (mddb.db.pre-2.19.14 8.2G + mddb.db.pre-reseed2-20261113 8.8G).'
+priority: medium
+tags:
+- mddb
+- disk
+- con01
+spec: 'Design question first: is ''mddbd -compact-db'' safe on a replication FOLLOWER? The follower streams binlog
+  from leader idc03:11024 — compaction swaps mddb.db offline, so the stream will break mid-run; need to verify resume
+  semantics (does follower re-connect and continue from LSN, or does it need reseed?). If safe: extend ansible/playbooks/mddb-ops-maintenance.yml
+  compact lane to hosts: con01 with a follower bank entry (container mddb-follower, data ~/.config/containers/mddb-follower/data,
+  no /health gate on leader ports — check follower''s own health endpoint), add a weekly mddb-follower-compact job
+  in ssot.jobs.yml staggered off the idc03 cadence, and declare-verify in the same change. Also decide on the ~17G
+  .pre-* rollback files on con01 (delete vs keep — they are pre-upgrade/pre-reseed artifacts, likely safe to drop
+  but irreversible). Con01 disk currently 57% — not urgent, but the DB grows with every replicated write.'
+ref: MEM-2229
+comms:
+- at: 2026-12-12 20:22
+  from: tony
+  text: card captured via board-api
