@@ -1,7 +1,7 @@
 id: jobrun-regress-ansible-audit-board-idc02
 title: Job-run regression — ansible-audit-board on idc02
-column: backlog
-updated: 2026-12-12 19:55
+column: doing
+updated: 2026-12-12 19:57
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -130,9 +130,12 @@ comms:
   from: devin
   text: 'routing edited: executor=devin by devin: stage S3 envelope unadmissible in S2 lane — admission refused
     every claim; devin executor needs no envelope'
+- at: 2026-12-12 19:57
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -173,12 +176,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
     quota_exceeded:S2 did 5/5 | exit=2 . | devin-task-jobrun-regress-ansible-audit-board-idc02-1797075544.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-jobr'
   sweep:
     stale_running: 2026-12-12 17:17
     zero_commit: 2026-12-12 17:17
+  runner: idc02
 claim:
-  since: 2026-12-12 18:39
+  since: 2026-12-12 19:57
