@@ -462,41 +462,6 @@ http://:80 {
 		reverse_proxy frigate:5000
 	}
 
-	handle /apps/trade/api/* {
-		uri strip_prefix /apps/trade
-		reverse_proxy 100.102.134.91:9002 {
-			header_up Host localhost
-			header_up X-Forwarded-Prefix /apps/trade
-		}
-	}
-
-	handle /apps/trade/api/ws/* {
-		uri strip_prefix /apps/trade
-		reverse_proxy 100.102.134.91:9002 {
-			header_up Host localhost
-			header_up X-Forwarded-Prefix /apps/trade
-			header_up Connection {>Connection}
-			header_up Upgrade {>Upgrade}
-		}
-	}
-
-	handle /api/ws/* {
-		reverse_proxy 100.102.134.91:9002 {
-			header_up Host localhost
-			header_up Connection {>Connection}
-			header_up Upgrade {>Upgrade}
-		}
-	}
-
-	handle /apps/trade {
-		redir * /apps/trade/ 308
-	}
-	handle_path /apps/trade/* {
-		root * /srv/public/apps/trade
-		header Cache-Control "public, max-age=3600"
-		file_server
-	}
-
 	handle /apps/node-red {
 		redir * /apps/node-red/ 308
 	}

@@ -150,7 +150,7 @@ services:
   yomi:           {host: idc03, listen: "100.102.134.91:3000", tailnet: "http://100.102.134.91:3000", note: "migrated from tony-dell 2026-10-19 (constellation move w/ pg+redis+trade); tailnet-only bind"}
   weaviate:       {host: idc02, listen: "100.123.163.11:8084", tailnet: "http://100.123.163.11:8084", note: "migrated 2026-10-19"}
   gpu-queue:      {host: idc02, listen: "100.123.163.11:3001", tailnet: "http://100.123.163.11:3001", note: "migrated 2026-10-19"}
-  trade-api:      {host: idc03, listen: "100.102.134.91:9002", tailnet: "http://100.102.134.91:9002", note: "migrated from tony-dell 2026-10-19 (constellation move w/ pg+redis+yomi); tailnet-only bind"}
+  # trade-api retired 2026-12-12 (OPS-2197) — service parked on idc03, feeds were stale since migration; Dollar Price DB superseded by gold lab
   input-bridge:   {host: idc03, listen: "0.0.0.0:3010", tailnet: "http://100.102.134.91:3010"}
   authelia:       {host: tony-dell, listen: "127.0.0.1:9091", tailnet: "https://tony-dell.taila0626a.ts.net:8446", note: "Authelia forward-auth SSO pilot (password+TOTP) — podman quadlet stacks/tony-dell/authelia/, portal via tailscale serve :8446; card authelia-totp-sso-pilot, runbook docs/kb/authelia-forward-auth.md"}
   cms-render:     {host: idc03, listen: "100.102.134.91:8010", tailnet: "http://100.102.134.91:8010", note: "chaba-cms-render FastAPI (apps/cms-render) — live MDDB->HTML; public as cms.surf-thailand.com via idc02 caddy-edge behind CF Access"}
@@ -220,8 +220,7 @@ routes:
   # imagen routes archived 2026-10-07 — omen-layout cargo cult, dead on
   # dell. Worker topology lives in gpu-queue; knowledge preserved in
   # docs/kb/imagen-archive-2026-10-07.md
-  - {id: trade-api,        kind: proxy,  path: "{/apps/trade/api/*,/apps/trade/api/ws/*,/api/ws/*}", strip: /apps/trade, upstream: "100.102.134.91:9002", upstream_host: localhost, ws: true, owner: trade, custom: true, note: "three handle variants + /api/ws alias — hand block in renderer"}
-  - {id: trade,            kind: static, path: /apps/trade/*,          owner: trade, headers: {Cache-Control: "public, max-age=3600"}}
+  # trade-api + /apps/trade routes retired 2026-12-12 (OPS-2197)
   - {id: node-red,         kind: proxy,  path: /apps/node-red/*,       upstream: "100.75.102.88:1880", owner: nodered, note: "omen since 2026-10-19/20 (ph5)"}
   - {id: board,            kind: static, path: /apps/board/*,          owner: chaba, headers: {Cache-Control: "no-store"}, note: "render-busted cards.json — no-store stops PWA cache growth (45GB on tony-dell, a3790c494a1); was hand-added to stacks/web/Caddyfile, registered 2026-12-10"}
   - {id: board2,           kind: static, path: /apps/board2/*,         owner: chaba, headers: {Cache-Control: "no-store"}, note: "tabbed comparison view (render-board2.py); same no-store rationale as board"}
