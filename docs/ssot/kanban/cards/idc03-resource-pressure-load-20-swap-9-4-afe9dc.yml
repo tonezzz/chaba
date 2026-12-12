@@ -1,7 +1,7 @@
 id: idc03-resource-pressure-load-20-swap-9-4-afe9dc
 title: idc03 resource pressure — load ~20, swap 9.4G, disk 89%; mddb-ops congestion failing fleet jobs
 column: review
-updated: 2026-12-12 17:50
+updated: 2026-12-12 18:20
 tags:
 - idc03
 - capacity
@@ -158,6 +158,10 @@ comms:
 - at: 2026-12-12 17:50
   from: chaba
   text: 'merge-sweep: verified — held in review (open request(s) [''idc03-capacity-decision-needed''] block close)'
+- at: 2026-12-12 18:20
+  from: devin
+  text: 'raised request idc03-capacity-direction-pick-one-a-tune-654866: idc03 capacity direction — pick one: (a)
+    TUNE-FIRST: approve deploying prepared GOMEMLIMIT 2000->1300MiB quadlet fix via'
 action:
   type: dispatch
   status: done
@@ -190,3 +194,20 @@ requests:
   options:
   - proceed
   - hold
+- id: idc03-capacity-direction-pick-one-a-tune-654866
+  ask: 'idc03 capacity direction — pick one: (a) TUNE-FIRST: approve deploying prepared GOMEMLIMIT 2000->1300MiB
+    quadlet fix via mddb-ops-maintenance converge from dell, let MEM-2190 disk/retention + Sunday compact proceed,
+    revisit resize only if load stays >8. (b) RESIZE VPS now (e.g. 4c/16G -> 8c/32G) — spend decision, guaranteed
+    relief. (c) REDUCE CO-TENANTS: move doc-archive(+con01 mirror workload), jev-bench/jev serve, vcast-headless
+    off idc03. NOTE: mddb-ops writes still >250s under current load even post-restart — tuning alone may not hit
+    DONE-WHEN; (b) or (c) gives guaranteed relief. Also note disk 90% blocks mddb-backup (needs 86G headroom) —
+    MEM-2190 retention decision is on the critical path regardless.'
+  status: open
+  at: 2026-12-12 18:20
+  from: devin
+  options:
+  - 'a: tune-first + approve GOMEMLIMIT deploy'
+  - 'b: resize VPS now'
+  - 'c: reduce co-tenants'
+  - a now, decide b/c at review
+  suggested: 'a: tune-first + approve GOMEMLIMIT deploy'
