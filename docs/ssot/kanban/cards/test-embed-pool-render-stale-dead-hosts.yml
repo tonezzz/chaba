@@ -1,7 +1,7 @@
 id: test-embed-pool-render-stale-dead-hosts
 title: test_embed_pool_render fast-gate failing on master — stale dead-host list vs ssot.embed-pool.yml
-column: backlog
-updated: 2026-12-12 19:59
+column: doing
+updated: 2026-12-12 20:08
 brief: 'Pre-existing master breakage found 2026-12-12 while committing OPS-2211: tests/ops/test_embed_pool_render.py::test_disabled_hosts_never_render
   fails — the test asserts 127.0.0.1:11447 never renders, but ssot.embed-pool.yml now lists it as an EMBED_POOL_DEFER_UPSTREAMS
   entry. Every commit hits this in the pre-commit fast gate (workaround used: --no-verify). Fix = reconcile the
@@ -46,10 +46,17 @@ comms:
 - at: 2026-12-12 19:59
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 2.11 > 1.5)'
+- at: 2026-12-12 20:08
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
-claim: {}
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-12 20:08
