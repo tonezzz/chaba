@@ -607,6 +607,37 @@ sessions:
       - "card iphone-slip-ingest-immich (OPS-1786)"
       - "scripts/immich/iphone-dcim-sync.sh + iphone-dcim-mount-keep.sh"
       - "ansible/files/con01/user-units/immich-import.service + immich-server.service.d/10-import-ordering.conf"
+  - focus: candlestick fact-check -> gold-strategy hub -> review-column triage sweep
+    date: "2026-12-12"
+    source: user request (continue thread)
+    plan:
+      - Backtest Thai candlestick cheat-sheet claims on real data; file the lesson
+      - Centralize gold-strategy knowledge in one recalable hub (en+th)
+      - Triage review column: real items vs auto-alert noise; fix group C
+    done:
+      - "Backtest ~125k stock-days (12 SET + 8 US): patterns show no standalone edge; evening_star only real signal (-0.76%/10d, t=-2.1); bearish signals anti-predictive under bull drift. Filed lesson-552bed5c398b -> mddb chaba-lessons"
+      - "Created gold-strategy knowledge-hub in ada-cms-pages (en + th mirror, verified); pinned refs OPS-2055"
+      - "Found + carded MDDB /v1/search ignores query params (MEM-2117, fixed Dec 9 by dispatch); semantic = POST /v1/vector-search, filterMeta camelCase"
+      - "Runner drift converged: kk-mac clone 14154->0 behind + sync-runner-tools; 11 ~/.local/bin files redeployed on 4 hosts, sha256-verified; kk-mac ssh = kkkakk@ via idc03 only"
+      - "idc03 disk: T1 remediate (+0.2G); root cause = backup vicious cycle (46G bank skipped on headroom); fleet dispatch compacted banks same-day -> 55%/133G free; retention-tighten KEEP_COPIES 2/CAP 40 implemented by dispatch 20261212-192853"
+      - "restic-offsite 38G verified NOT legacy — tony-dell's weekly offsite replica on idc03 (sftp target, on-schedule); correction posted to card"
+      - "OPS-0526 closed (conflict file gone); OPS-2091 closed (TG-topic delivery accepted); OPS-2231 created+fixed+closed (job-emit journal line now prints service_result+rc; ledger was always truthful)"
+    follow_up:
+      - "OPS-2116 inference box purchase — open decision (tier1 used 3090 ~40k recommended; kk-mac ollama lane down, on paid fallbacks)"
+      - "OPS-2072 KAsset+SET/TSD — request answered (chaba repo on tony-dell), awaiting implementation claim"
+      - "disk-auto-idc03-root stays open until tonight's 02:30 mddb-backup verifies all banks land"
+      - "Review column still holds ~12 alert cards: jobrun-regress x7 + job-auto-health x5 (failing jobs per host) — not yet triaged"
+      - "Working tree had a stale-buffer jobs.yml revert (erased compact-lane + oos-mtf-g0 text) — restored to HEAD; watch for it recurring (editor overwrites)"
+    next_action: "OPS-2116 tier answer from Tony is the only real gate; then runner-audit clears + tonight's backup verification"
+    decisions:
+      - id: kk-mac-access-via-idc03-kkkakk
+        title: "kk-mac is probed as kkkakk@ from idc03's ssh config (member device) — not tony@ from dev hosts; runner fixes route ssh idc03 -> ssh kk-mac"
+      - id: restic-offsite-is-dell-replica
+        title: "~/restic-offsite on idc03 = tony-dell's weekly offsite replica (dell-restic-offsite.timer Sun 06:00); never offload — declared in ssot.disaster-recovery.yml"
+    kb_items:
+      - "card OPS-2231 (job-emit journal line), OPS-0526, OPS-2091 closed; MEM-2117 search fix verified"
+      - "cards commented: runner-auto-{kk-mac,tony-dell,tony-omen,mn01,tony-macbook}, disk-auto-idc03-root"
+      - "dispatch-outcome-20261212-192853-goal-execute-the-approved-rete.md (retention-tighten trail)"
 
 related_files:
   - docs/ssot/ssot.focus.current.yml
