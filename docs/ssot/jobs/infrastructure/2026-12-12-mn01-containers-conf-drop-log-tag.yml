@@ -1,0 +1,52 @@
+id: 2026-12-12-mn01-containers-conf-drop-log-tag
+title: mn01 containers.conf — drop log_tag (decision for k8s-file footgun card)
+date: 2026-12-12
+card: mn01-containers-conf-k8s-file-log-driver-d5ed5d
+ref: OPS-2206
+runner: mn01 devin-dispatch worktree (executed on mn01 itself)
+
+decision: >-
+  Option (b): remove `log_tag` from ~/.config/containers/containers.conf,
+  keep `log_driver = "k8s-file"`. Rationale: podman only sends conmon's
+  `--log-tag` flag when containers.conf sets log_tag; k8s-file without a
+  tag works fine (proven on con01/idc02/idc03 since 2026-11-26 and on
+  tony-dell today). Dropping the tag is the minimal blast-radius fix —
+  flipping the global driver to journald would move every container's
+  logs and change `podman logs`/rotation behavior fleet-wide for no
+  benefit, and option (c) leaves the footgun armed for the next
+  LogDriver-less quadlet.
+
+root_cause_confirmed: >-
+  Reproduced live on mn01 before the fix: `podman run --rm
+  quay.io/podman/hello` failed with `conmon:e] k8s-file doesn't support
+  --log-tag` / `conmon failed: exit status 1`. podman 5.7.0 + conmon
+  2.1.13 — the same combo that crash-looped google-home-mcp and
+  notebooklm-mcp for ~5 days. This also disproves the 2026-11-26 job's
+  assumption that conmon 2.1.13 accepts --log-tag (it was never tested
+  on dell/omen; both are now confirmed safe only because their
+  containers.conf no longer sets log_tag).
+
+actions:
+  - "Backup: ~/.config/containers/containers.conf.bak-20261212 (pre-edit md5 13a262fe163aba606a214586e7a6ae66 — the same fleet-wide file pushed 2026-11-26, 'Managed by Ansible' comment is still a fiction: no playbook owns it)"
+  - "Deleted line 61 `log_tag = \"{{.Name}}/{{.ID}}\"`; log_driver=k8s-file kept (line 60)"
+  - "Post-fix verify: `podman run --rm quay.io/podman/hello` completed cleanly using the default k8s-file driver — a LogDriver-less container can no longer crash-loop on mn01"
+  - "All 5 mn01 quadlet dirs (google-home-mcp, icloud-mcp, mn-ha-dev, notebooklm-mcp, xmeye-vms) already carry explicit LogDriver=journald — double coverage now"
+
+fleet_state_audit:
+  - "con01/idc02/idc03: log_tag removed 2026-11-26 (job 2026-11-26-podman-conmon-log-tag-fix), k8s-file kept — already safe"
+  - "tony-dell: log_tag commented out in containers.conf after it broke web.service — already safe (conmon 2.1.13 / podman 5.7.0)"
+  - "tony-omen: containers.conf has no log_driver/log_tag at all (Aug-6 204-byte file) — already safe"
+  - "mn01: fixed here — no fleet host now sets log_tag, so the k8s-file+--log-tag landmine is defused everywhere"
+
+verification:
+  - "podman run --rm quay.io/podman/hello on mn01: OK post-fix (was: conmon k8s-file --log-tag exit 1)"
+  - "podman info LogDriver = k8s-file; systemctl --user units google-home-mcp/icloud-mcp/mn-ha-dev/notebooklm-mcp/xmeye-vms all active running; containers Up (google-home/notebooklm Up 3h post earlier fix)"
+
+residual:
+  - "containers.conf provenance still unknown — file claims 'Managed by Ansible' but no playbook/template emits it; fleet copy appeared 2026-11-26 (see 2026-11-26-podman-conmon-log-tag-fix.yml provenance_caveat). If some session re-pushes the file WITH log_tag, the bug returns on every conmon-2.1.13 host. Worth a card to either adopt the file into ansible or strip the 'Managed by Ansible' fiction."
+  - "mn01 quadlets pin LogDriver=journald while the global default is k8s-file — logs for those containers go to journald; consistent with dell/omen quadlets, no action needed."
+
+rollback: >
+  cp ~/.config/containers/containers.conf.bak-20261212
+  ~/.config/containers/containers.conf — but do NOT restore log_tag;
+  it re-arms the conmon crash-loop.
