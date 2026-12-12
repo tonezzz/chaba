@@ -1,6 +1,6 @@
 id: mcp-tony-omen-live-probe-fail
 title: 'MCP fleet finding mcp-tony-omen-live-probe-fail: live-probe-fail on tony_omen'
-column: doing
+column: backlog
 updated: 2026-12-12 19:18
 brief: 'Auto-filed by scripts/mcp-fleet-findings.py (daily mcp-fleet-report, meta 2026-12-08). in-scope declared
   servers failed the live initialize/tools-list probe — servers: colab-mcp, google-home-lan. Evidence: reports/mcp-fleet/MCP-FLEET-REPORT.md
@@ -220,13 +220,25 @@ comms:
 - at: 2026-12-12 19:18
   from: chaba
   text: started devin-task-mcp-tony-omen-live-probe-fail-1797077882 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-12 19:18
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-12 19:18
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-12 19:18
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-12 20:18'
 spec: 'Goal: Ensure the live-probe-fail issue on tony_omen is acknowledged and logged. Host/repo: chaba. Constraints:
   The card must be dispatched to an available runner. Done-condition: The card is marked as ''done'' with a timestamp
   and a log entry for the live-probe-fail issue on tony_omen. The fleet should acknowledge the issue and update
   the status accordingly.'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -268,12 +280,16 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5 | exit=2 aged read-only profile. | devin-task-mcp-tony-omen-live-probe-fail-1797077882.service:
+    Main process exited, code=exited, status=2/IN'
   sweep:
     stale_running: 2026-12-09 19:34
     zero_commit: 2026-12-12 18:47
   verified: false
   runner: idc02
+  result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5 | exit=2 aged read-only profile. | devin-task-mcp-tony-omen-live-probe-fail-1797077882.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devi'
 claim:
   since: 2026-12-12 19:18
