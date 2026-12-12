@@ -1,7 +1,7 @@
 id: backup-auto-freshness
 title: Backup freshness watch — stale/missing backup heartbeats
 column: review
-updated: 2026-12-12 20:54
+updated: 2026-12-12 20:55
 brief: Automated fleet sweep (scripts/ops/backup-freshness-watch.py, ssot.backup-repos.yml, card backup-freshness-heartbeat).
   Backup producers push heartbeats to board-api /backup-heartbeat; this card lists declared repos whose last success
   is stale, whose last run reported failure, or that never reported at all. Fix the producer/host; the card auto-closes
@@ -55,3 +55,28 @@ comms:
   text: '[backup-freshness-watch] RECOVERED: restic-idc03-sdb — was failing (no-heartbeat — producer never reported
     (dead timer/host or heartbeat hook not installed)), now green.'
   req: bfw-restic-idc03-sdb-rec-e1
+- at: 2026-12-12 20:55
+  from: chaba
+  text: '[backup-freshness-watch] NEW finding: repo:restic-idc03-sdb (undeclared@?) — undeclared-heartbeat-repo
+    — board-api holds heartbeats for ''restic-idc03-sdb'' not declared in ssot.backup-repos.yml'
+  req: bfw-repo:restic-idc03-sdb-new-e0
+- at: 2026-12-12 20:55
+  from: chaba
+  text: '[backup-freshness-watch] NEW finding: restic-con01-gdrive (restic@con01) — no-heartbeat — producer never
+    reported (dead timer/host or heartbeat hook not installed)'
+  req: bfw-restic-con01-gdrive-new-e0
+- at: 2026-12-12 20:55
+  from: chaba
+  text: '[backup-freshness-watch] NEW finding: restic-gdrive-mirror-tony-dell (mirror@tony_dell) — no-heartbeat
+    — producer never reported (dead timer/host or heartbeat hook not installed)'
+  req: bfw-restic-gdrive-mirror-tony-dell-new-e0
+- at: 2026-12-12 20:55
+  from: chaba
+  text: '[backup-freshness-watch] NEW finding: restic-idc02-gdrive (restic@idc02) — no-heartbeat — producer never
+    reported (dead timer/host or heartbeat hook not installed)'
+  req: bfw-restic-idc02-gdrive-new-e0
+- at: 2026-12-12 20:55
+  from: chaba
+  text: '[backup-freshness-watch] NEW finding: restic-idc03-gdrive (restic@idc03) — no-heartbeat — producer never
+    reported (dead timer/host or heartbeat hook not installed)'
+  req: bfw-restic-idc03-gdrive-new-e0
