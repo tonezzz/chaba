@@ -12,7 +12,7 @@ help: 'Free space or slow the growth — check the top growers in reports/disk-t
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: 2026-12-12 17:16
+updated: 2026-12-12 17:25
 action:
   status: done
 comms:
@@ -60,10 +60,17 @@ comms:
   from: devin
   text: 'raised request disk-still-at-ceiling-after-t1-which-t2-0ca03f: Disk still at ceiling after T1. Which T2/T3
     lever?'
+- at: 2026-12-12 17:25
+  from: tony
+  text: 'answered disk-still-at-ceiling-after-t1-which-t2-0ca03f: retention-tighten — Cut mddb-backup KEEP_COPIES
+    3->2 and CAP_GB 80->40 (frees ~15-20G, weaker rollback depth)'
+- at: 2026-12-12 17:25
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 requests:
 - id: disk-still-at-ceiling-after-t1-which-t2-0ca03f
   ask: Disk still at ceiling after T1. Which T2/T3 lever?
-  status: open
+  status: answered
   at: 2026-12-12 17:16
   from: devin
   options:
@@ -80,3 +87,6 @@ requests:
   - id: accept
     label: 'Accept: mddb bank backup keeps skipping until space frees; monitor only'
     action: none
+  answer: retention-tighten — Cut mddb-backup KEEP_COPIES 3->2 and CAP_GB 80->40 (frees ~15-20G, weaker rollback
+    depth)
+awaiting_action: true

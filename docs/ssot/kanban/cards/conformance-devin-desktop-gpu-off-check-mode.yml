@@ -1,7 +1,7 @@
 id: conformance-devin-desktop-gpu-off-check-mode
 title: 'conformance: deploy-devin-desktop-gpu-off.yml --check is not read-only (script module writes argv.json)'
 column: doing
-updated: 2026-12-12 17:20
+updated: 2026-12-12 17:25
 brief: 'Found by conformance-sweep 2026-12-10: the playbook''s documented ''--check --diff'' preflight actually
   converges — ansible.builtin.script ignores check mode and devin-argv-pin.py has no dry-run/apply switch.'
 priority: low
@@ -82,6 +82,13 @@ comms:
     flag in the playbook; also narrowing hosts: to devin_desktop_hosts (secondary item). Found adjacent bug: missing
     argv.json made the script print OK without ever writing — rewriting fixes that too. Verifying locally then --check
     against tony-dell.'
+- at: 2026-12-12 17:25
+  from: devin
+  text: 'DONE (commit fa33d6602c2 on dispatch branch). Option (a): devin-argv-pin.py gained --check/--apply; playbook
+    runs it check_mode:false with flag from ansible_check_mode — --check now truly read-only (WOULD-CHANGE/IN-SYNC).
+    Also narrowed hosts: to devin_desktop_hosts (secondary item). Fixed 2 adjacent script bugs: missing argv.json
+    printed OK without writing; append branch could emit invalid JSON (missing separator comma). Verified: --check
+    --diff all 4 hosts — dell/omen in-sync changed=0 (hash id'
 action:
   type: dispatch
   status: running
