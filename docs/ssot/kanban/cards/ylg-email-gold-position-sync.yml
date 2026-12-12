@@ -1,0 +1,25 @@
+id: ylg-email-gold-position-sync
+title: YLG email to gold_position.json auto-sync
+column: backlog
+updated: 2026-12-12 16:10
+brief: Parse YLG Gold Wallet Hotmail and auto-update gold_position.json on tony-dell. Manual reconciliation 2026-12-12
+  took ~30min; should be a scheduled job.
+priority: medium
+tags:
+- gold
+- automation
+spec: 'Source: tonezzz@hotmail.com via scripts/hotmail-graph.py (~/bank-harvest on tony-dell). YLG sender ylggoldwallet@ylgcorporation.co.th
+  (new domain; legacy ylgbullion.co.th). Signals: Daily Statement PDFs (daily_YYYYMMDD_00231489.pdf, authoritative
+  balances + txn ids like S-20261211-18956), Monthly Statement PDFs (B/F + monthly BUY/SELL aggregates), inline
+  order confirmations (no attachment; Thai body has order no B-/S-YYYYMMDD-NNNN, qty BG, spot USD/BG, USD total).
+  Target: ~/gold-eval/gold_position.json schema — position_bg, recent_bg/recent_cost_usd_bg, asks, usd_lots (unconverted
+  sell proceeds for the 21d USD-to-THB tracker), buy_lots provenance. Consumers: watch.py/my_gold.py/gold_tg_report.py
+  via watch.py normalizer. Constraints: confirmations have NO attachment (parse inline body); mail-read --full breaks
+  on some message IDs (plain mail-read works); merge-not-overwrite so manual edits survive; fire only on authoritative
+  daily-statement balances or confirmed order mails. Complement slip-watch.py (Immich photos) which covers photo
+  evidence only.'
+ref: OPS-2201
+comms:
+- at: 2026-12-12 16:10
+  from: tony
+  text: card captured via board-api
