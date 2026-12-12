@@ -141,8 +141,26 @@ secrets_slots:
 - name: or-tony-mddb.txt
   format: raw
   consumers: []
+# rclone.conf lives in the rclone tool dir, not secrets_dir — dest/src_*
+# keys are the secrets role's GAP2 extension (card
+# ansible-coverage-gaps-restic-secrets-jobs). Bootstrap-fetches the
+# canonical gdrive conf from tony-dell when the local file is absent;
+# vault seeding of secrets_vault['rclone.conf'] makes it fully managed.
+- name: rclone.conf
+  format: raw
+  dest: /home/tony/.config/rclone/rclone.conf
+  src_host: tony-dell
+  src_path: .config/rclone/rclone.conf
+  consumers: []
 - name: restic-fleet.env
   consumers: []
+  # Live file is authoritative for the repo URL + password: the repo
+  # moved to rclone:gdrive:chaba-restic/idc03 (gdrive-dr-backup-tier) and
+  # fleet-restic.yml owns the RESTIC_REPOSITORY line from inventory —
+  # a stale vault seed must never revert it (GAP2).
+  rotating_vars:
+  - RESTIC_REPOSITORY
+  - RESTIC_PASSWORD
 - name: rikacloud.env
   consumers: []
 - name: telegram-bot.env

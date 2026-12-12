@@ -5,7 +5,9 @@ Sibling of timer-catalog-audit / quadlet-catalog-audit. For every job host:
 
   declared slots  — ansible/inventory/host_vars/<host>/vars.yml secrets_slots[].name
                     (relative paths inside secrets_dir = ~/.config/secrets;
-                    no secrets_dir overrides exist fleet-wide)
+                    no secrets_dir overrides exist fleet-wide). Slots with a
+                    `dest:` key live in tool dirs outside secrets_dir and are
+                    probed separately (DEST-MISSING / DEST-MODE).
   live files      — `find ~/.config/secrets -type f` over ssh (names+modes only,
                     NEVER contents — secrets policy)
 
@@ -45,23 +47,33 @@ DEFAULT_HOSTS = ["idc02", "idc03", "con01", "tony-dell", "tony-omen", "mn01"]
 EXTRA_HOST_VARS = ["tony-macbook"]
 
 
-def declared_slots(host: str) -> set:
-    """-> set of slot names (relative paths) declared for host."""
+def declared_slots(host: str):
+    """-> ({dir slot names}, {name: dest}) for a host_vars dir.
+
+    Slots carrying `dest:` live outside ~/.config/secrets (tool dirs —
+    the secrets role's GAP2 extension); they are audited separately via
+    `dest_files`, never against the secrets-dir census.
+    """
     p = HOST_VARS / host / "vars.yml"
     if not p.exists():
-        return set()
+        return set(), {}
     import yaml
     doc = yaml.safe_load(p.read_text()) or {}
     slots = doc.get("secrets_slots") or []
-    out = set()
+    names, dests = set(), {}
     for s in slots:
         if isinstance(s, dict):
             n = s.get("name")
+            d = s.get("dest")
         else:
-            n = s
+            n, d = s, None
         if n:
-            out.add(str(n).lstrip("./"))
-    return out
+            n = str(n).lstrip("./")
+            if d:
+                dests[n] = str(d)
+            else:
+                names.add(n)
+    return names, dests
 
 
 def live_files(host: str):
@@ -86,14 +98,52 @@ def live_files(host: str):
     return out
 
 
+def dest_files(host: str, dests: dict):
+    """-> {slot name: mode-octal|'MISSING'} for slots with `dest:` overrides.
+
+    One ssh call stats every declared dest path (names+modes only, never
+    contents). None = unreachable/probe failed.
+    """
+    if not dests:
+        return {}
+    import shlex
+    paths = " ".join(shlex.quote(d) for d in dests.values())
+    cmd = ("for f in " + paths + "; do "
+           "if [ -f \"$f\" ]; then stat -c '%a' \"$f\"; else echo MISSING; fi; "
+           "done")
+    try:
+        r = subprocess.run(
+            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host, cmd],
+            capture_output=True, text=True, timeout=30)
+    except Exception:
+        return None
+    if r.returncode != 0:
+        return None
+    out = {}
+    for (name, _), mode in zip(dests.items(), r.stdout.split()):
+        out[name] = mode
+    return out
+
+
 def classify(host: str):
-    slots = declared_slots(host)
+    slots, dests = declared_slots(host)
     files = live_files(host)
-    res = {"slots": len(slots), "files": 0 if files is None else len(files)}
+    res = {"slots": len(slots), "files": 0 if files is None else len(files),
+           "dest_slots": len(dests)}
     if files is None:
         res["unreachable"] = True
         return res
     res["missing"] = sorted(slots - set(files))
+    if dests:
+        df = dest_files(host, dests)
+        if df is None:
+            res["dest-audit-error"] = True
+        else:
+            res["dest-missing"] = sorted(
+                n for n, m in df.items() if m == "MISSING")
+            res["dest-mode-drift"] = sorted(
+                f"{n} -> {dests[n]} ({m})"
+                for n, m in df.items() if m not in ("MISSING", "600"))
     undecl = set(files) - slots
     res["undeclared"] = sorted(p for p in undecl if not is_archive_path(p))
     res["archived"] = sorted(p for p in undecl if is_archive_path(p))
@@ -138,14 +188,21 @@ def post_inbox(report: dict):
             continue
         miss, md = c.get("missing", []), c.get("mode-drift", [])
         und, umd = c.get("undeclared", []), c.get("undeclared-mode-drift", [])
-        flag = miss or md
+        dmiss = c.get("dest-missing", [])
+        dmd = c.get("dest-mode-drift", [])
+        flag = miss or md or dmiss or dmd
         actionable |= bool(flag)
         lines.append(
             f"{h}: slots={c['slots']} files={c['files']} "
+            f"dest-slots={c.get('dest_slots', 0)} "
             f"missing={len(miss)} mode-drift={len(md)} "
             f"undeclared={len(und)} archived={len(c.get('archived', []))}")
         for m in miss:
             lines.append(f"  MISSING {m}")
+        for m in dmiss:
+            lines.append(f"  DEST-MISSING {m}")
+        for m in dmd:
+            lines.append(f"  DEST-MODE {m}")
         for m in md:
             lines.append(f"  MODE {m}")
         for m in umd:
@@ -195,8 +252,13 @@ def main():
             print(f"  {h}: UNREACHABLE")
             continue
         print(f"  {h}: slots={c['slots']} files={c['files']} "
+              f"dest-slots={c.get('dest_slots', 0)} "
               f"missing={len(c['missing'])} mode-drift={len(c['mode-drift'])} "
               f"undeclared={len(c['undeclared'])} archived={len(c.get('archived', []))}")
+        for m in c.get("dest-missing", []):
+            print(f"    DEST-MISSING {m}")
+        for m in c.get("dest-mode-drift", []):
+            print(f"    DEST-MODE {m}")
         for m in c["missing"]:
             print(f"    MISSING {m}")
         for m in c["mode-drift"]:

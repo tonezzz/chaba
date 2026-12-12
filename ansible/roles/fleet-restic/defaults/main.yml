@@ -38,3 +38,16 @@ restic_script_dest: "{{ restic_bin_dir }}/fleet-restic-backup.sh"
 restic_systemd_user_dir: "{{ ansible_facts['user_dir'] }}/.config/systemd/user"
 restic_env_file: "{{ ansible_facts['user_dir'] }}/.config/secrets/restic-fleet.env"
 restic_log_dir: "{{ ansible_facts['user_dir'] }}/var/log"
+
+# restic client binary — installed ONLY when the preflight finds no restic
+# on PATH or ~/.local/bin (card ansible-coverage-gaps-restic-secrets-jobs,
+# GAP1: con01 needed a hand-installed 0.18.0 during SYS-2208). Pinned
+# release + per-asset sha256 (restic-<ver>-checksums/SHA256SUMS on the
+# GitHub release); user-local static binary, no sudo, no apt.
+restic_version: "0.20.0"
+# sha256 of restic_<ver>_<platform>.bz2 per release asset platform.
+restic_release_sha256:
+  linux_amd64: "0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7"
+  linux_arm64: "1188daded239bccb5952a01d2ad33e77a0d3dc34f9d9fc1e7fdda618d44938ef"
+  darwin_amd64: "21f0070ef2bc6f3da2e33c070628e3e026e5237ba5fcddb1f9e0e8cabdd809d5"
+  darwin_arm64: "0962c515acd9fb6937a658e9d8505200f72a6a0c6a2d334c0290b8002377dfb7"
