@@ -8126,6 +8126,34 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     nightly backup window, and prune-old-docs 09:30. Headroom gate is
     1.2x DB + 10GiB (relaxed 2026-12-12); a skip is a successful run,
     not a failure.
+- id: mddb-follower-compact
+  name: MDDB con01 follower-bank weekly compaction — bbolt byte reclaim
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Thu *-*-* 07:00:00 Asia/Bangkok'
+  persistent: true
+  timeout: 3h
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ansible-run.sh playbooks/mddb-follower-compact.yml --limit con01 -e mddb_follower_compact_apply=true -e card_id=con01-mddb-follower-compaction
+  note: >-
+    2026-12-12 (card con01-mddb-follower-compaction / MEM-2229): con01
+    runs mddb-follower, a read-only (MDDB_MODE=ro) replica of the idc03
+    leader streaming binlog over gRPC :11024 — same bbolt high-water
+    growth as the idc03 banks (25.5G DB on 2026-12-12 vs ~8G compacted
+    leader). Separate playbook mddb-follower-compact.yml (hosts: con01)
+    rather than another mddb_compact_target — follower post-checks
+    differ: no write probe (ro mode), no doc-count assert (countsPending
+    never completes on a replica); verification is /v1/replication/status
+    connected + current_lsn >= pre-LSN + leader-side confirmed_lsn
+    catch-up. Compact preserves all KV incl. replication position;
+    binlog/meta untouched by the DB swap so the stream resumes from
+    last applied LSN (~5s retry loop, proven across the 2026-12-12
+    leader restarts). Thursday 07:00 +07 completes the Sun/Mon/Wed/Thu
+    stagger and sits clear of fleet-restic-backup (reads files only,
+    no conflict). ~45min read outage on the con01 replica weekly
+    worst-case; idc03 leader unaffected. Install after merge +
+    repo-sync: render-jobs.py --host tony_dell --ids mddb-follower-compact
+    --install.
 - id: dell-restic-offsite-prune
   name: Monthly prune of idc03 offsite restic repo (retention policy)
   host: tony_dell

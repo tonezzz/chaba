@@ -1,0 +1,268 @@
+---
+# mddb-follower compaction — MEM-2229 (card con01-mddb-follower-compaction)
+#
+# con01 runs `mddb-follower`: a read-only (MDDB_MODE=ro) replica of the
+# idc03 leader (:11023) streaming binlog over gRPC :11024. bbolt never
+# shrinks on delete — the follower DB hit 25.5G (2026-12-12) while the
+# compacted leader sits at ~8G, and it grows with every replicated write.
+# This playbook is the follower-side counterpart of the idc03 compact lane
+# in mddb-ops-maintenance.yml (-e mddb_compact_target=<ops|leader|cms>).
+#
+#   Manual run (gated):
+#       ansible-playbook -i inventory/hosts.yml playbooks/mddb-follower-compact.yml \
+#         --limit con01 -e mddb_follower_compact_apply=true
+#
+# Follower-specific differences vs the idc03 lane:
+#   - MDDB_MODE=ro: no /v1/add write probe — post-checks use
+#     /v1/replication/status instead (connected + current_lsn >= pre-LSN +
+#     leader-side confirmed_lsn catches up).
+#   - /v1/stats on a follower never finishes countsPending (totalDocuments
+#     stays 0) — no doc-count assert; LSN continuity + bbolt's built-in
+#     integrity check carry the no-loss guarantee.
+#   - No mddb-backup/prune units on con01 — those gates don't apply.
+#   - Replication stream breaks while the service is stopped; the fork
+#     auto-reconnects (~5s retry) and resumes from the last applied LSN.
+#     binlog + binlog.meta are NOT touched by -compact-db (only mddb.db is
+#     swapped), so resume state survives.
+#
+# Restart cadence lives in ssot.jobs.yml (mddb-follower-compact, weekly
+# Thu 07:00 — staggered after the idc03 Sun/Mon/Wed bank compactions).
+
+- name: mddb-follower compaction (con01 replica of idc03 leader)
+  hosts: con01
+  gather_facts: true
+  # Same constraint as the idc03 lane: user systemd --user + rootless
+  # podman — as root, systemctl --user has no manager and podman sees the
+  # wrong image store.
+  become: false
+  vars:
+    mddb_follower_compact_apply: false
+    mddb_follower_container: mddb-follower
+    mddb_follower_service: mddb-follower.service
+    mddb_follower_data_dir: /home/tony/.config/containers/mddb-follower/data
+    mddb_follower_db_name: mddb.db
+    mddb_follower_health_url: http://100.72.146.39:11123/health
+    mddb_follower_stats_url: http://100.72.146.39:11123/v1/stats
+    mddb_follower_repl_url: http://100.72.146.39:11123/v1/replication/status
+    mddb_follower_leader_repl_url: http://100.102.134.91:11023/v1/replication/status
+  tasks:
+    # ── compact pre-flight gates — every gate must pass or the run
+    #    skips with a reason; a skipped compaction is a successful play.
+    - name: compact gates — evaluate pre-flight conditions
+      when: mddb_follower_compact_apply | bool
+      become: false
+      tags: [compact]
+      block:
+        - name: compact | Assert target host is con01
+          ansible.builtin.assert:
+            that:
+              - inventory_hostname == 'con01'
+            fail_msg: mddb follower compaction is only declared for con01
+          tags: [compact]
+
+        - name: compact | Gate — follower /health on :11123
+          ansible.builtin.uri:
+            url: '{{ mddb_follower_health_url }}'
+            status_code: 200
+            timeout: 15
+          register: mddb_follower_health_pre
+          retries: 3
+          delay: 5
+          until: mddb_follower_health_pre.status == 200
+          tags: [compact]
+
+        - name: compact | Assert {{ mddb_follower_service }} is active before stopping it
+          ansible.builtin.command: systemctl --user is-active {{ mddb_follower_service }}
+          environment:
+            XDG_RUNTIME_DIR: '/run/user/{{ ansible_user_uid }}'
+          register: mddb_follower_state
+          failed_when: mddb_follower_state.stdout != 'active'
+          changed_when: false
+          tags: [compact]
+
+        - name: compact | Gate — replication stream connected pre-run
+          ansible.builtin.uri:
+            url: '{{ mddb_follower_repl_url }}'
+            return_content: true
+            timeout: 15
+          register: mddb_follower_repl_pre
+          retries: 3
+          delay: 5
+          until: >-
+            (mddb_follower_repl_pre.json.connected | default(false)) == true
+          tags: [compact]
+
+        - name: compact | Record pre-compaction LSN
+          ansible.builtin.set_fact:
+            mddb_follower_lsn_pre: '{{ mddb_follower_repl_pre.json.current_lsn | int }}'
+          tags: [compact]
+
+        - name: compact | Read current DB size
+          ansible.builtin.stat:
+            path: '{{ mddb_follower_data_dir }}/{{ mddb_follower_db_name }}'
+          register: mddb_follower_db_stat
+          tags: [compact]
+
+        - name: compact | Check disk headroom via df
+          ansible.builtin.command: df -B1 --output=avail '{{ mddb_follower_data_dir }}'
+          register: mddb_follower_df
+          changed_when: false
+          tags: [compact]
+
+        - name: compact | Assert enough free space for compacted copy
+          ansible.builtin.assert:
+            that:
+              - >-
+                (mddb_follower_df.stdout_lines | default([], true) | last
+                | default('0') | trim | int) > (mddb_follower_db_stat.stat.size * 1.2 | int)
+            fail_msg: >-
+              free space {{ mddb_follower_df.stdout_lines | default([], true) | last
+              | default('?') }} is not > 1.2x DB size
+              {{ mddb_follower_db_stat.stat.size }} — free space or skip compaction
+          tags: [compact]
+
+        - name: compact | Resolve container image from live unit
+          ansible.builtin.command: >-
+            podman inspect {{ mddb_follower_container }} --format '{{ '{{.ImageName}}' }}'
+          register: mddb_follower_image
+          changed_when: false
+          failed_when: false
+          tags: [compact]
+
+        - name: compact | Assert image resolved
+          ansible.builtin.assert:
+            that:
+              - mddb_follower_image.stdout | trim | length > 0
+            fail_msg: could not resolve {{ mddb_follower_container }} image — is the container present?
+          tags: [compact]
+
+        - name: compact | Timestamp for rollback/compacted filenames
+          ansible.builtin.set_fact:
+            mddb_follower_compact_ts: '{{ lookup("pipe", "date +%s") }}'
+          tags: [compact]
+
+        - name: compact | Stop follower (replication stream pauses; reconnects on start)
+          ansible.builtin.command: systemctl --user stop {{ mddb_follower_service }}
+          environment:
+            XDG_RUNTIME_DIR: '/run/user/{{ ansible_user_uid }}'
+          changed_when: true
+          tags: [compact]
+
+        - name: compact | Run mddbd -compact-db (offline; bbolt integrity check built in)
+          ansible.builtin.command: >-
+            podman run --rm --name {{ mddb_follower_container }}-compact-{{ mddb_follower_compact_ts }}
+            -v {{ mddb_follower_data_dir }}:/app/data
+            {{ mddb_follower_image.stdout | trim }}
+            -compact-db=/app/data/{{ mddb_follower_db_name }}
+            -compact-to=/app/data/mddb-compact-{{ mddb_follower_compact_ts }}.db
+          async: 7200
+          poll: 30
+          register: mddb_follower_compact_run
+          tags: [compact]
+
+        - name: compact | Verify compacted file exists
+          ansible.builtin.stat:
+            path: '{{ mddb_follower_data_dir }}/mddb-compact-{{ mddb_follower_compact_ts }}.db'
+          register: mddb_follower_compact_stat
+          tags: [compact]
+
+        - name: compact | Assert compacted DB is valid
+          ansible.builtin.assert:
+            that:
+              - mddb_follower_compact_stat.stat.exists
+              - mddb_follower_compact_stat.stat.size > 0
+              - mddb_follower_compact_stat.stat.size < mddb_follower_db_stat.stat.size
+            fail_msg: >-
+              compacted file missing/empty/not-smaller — aborting BEFORE swap;
+              {{ mddb_follower_service }} is stopped, restart it manually or re-run with fix.
+          tags: [compact]
+
+        - name: compact | Swap files (podman unshare — data dir is container-uid owned)
+          ansible.builtin.command: >-
+            podman unshare sh -c 'cd {{ mddb_follower_data_dir }} &&
+            mv {{ mddb_follower_db_name }} {{ mddb_follower_db_name }}.precompact-{{ mddb_follower_compact_ts }} &&
+            mv mddb-compact-{{ mddb_follower_compact_ts }}.db {{ mddb_follower_db_name }}'
+          changed_when: true
+          tags: [compact]
+
+        - name: compact | Start follower
+          ansible.builtin.command: systemctl --user start {{ mddb_follower_service }}
+          environment:
+            XDG_RUNTIME_DIR: '/run/user/{{ ansible_user_uid }}'
+          changed_when: true
+          tags: [compact]
+
+        - name: compact | Health-gate follower
+          ansible.builtin.uri:
+            url: '{{ mddb_follower_health_url }}'
+            status_code: 200
+          register: mddb_follower_health_post
+          retries: 60
+          delay: 5
+          until: mddb_follower_health_post.status == 200
+          tags: [compact]
+
+        # Replication resume is THE post-check for a follower: the stream
+        # broke during the stop; on start the fork retries every ~5s and
+        # resumes from the last applied LSN (binlog/meta untouched by the
+        # DB swap). current_lsn must be >= pre-LSN — new leader writes
+        # stream in during catch-up, so equality is not expected, but a
+        # lower LSN would mean state was lost.
+        - name: compact | Wait for replication stream to resume
+          ansible.builtin.uri:
+            url: '{{ mddb_follower_repl_url }}'
+            return_content: true
+            timeout: 15
+          register: mddb_follower_repl_post
+          retries: 60
+          delay: 10
+          until: >-
+            (mddb_follower_repl_post.json.connected | default(false)) == true and
+            (mddb_follower_repl_post.json.current_lsn | default(0) | int) >=
+            mddb_follower_lsn_pre
+          tags: [compact]
+
+        - name: compact | Assert replication caught up (leader confirms follower LSN)
+          ansible.builtin.uri:
+            url: '{{ mddb_follower_leader_repl_url }}'
+            return_content: true
+            timeout: 15
+          register: mddb_follower_leader_repl
+          retries: 12
+          delay: 10
+          until: >-
+            (mddb_follower_leader_repl.json.followers | default([]) |
+             selectattr('follower_id', 'equalto', 'con01') |
+             map(attribute='confirmed_lsn') | map('int') | list |
+             first | default(0, true)) >= mddb_follower_lsn_pre
+          tags: [compact]
+
+        # ── post-checks: rollback retention (keep newest 1 — unbounded
+        #    precompact files caused the 2026-12-06 disk incident).
+        - name: compact | Post — df after compaction
+          ansible.builtin.command: df -B1 --output=avail '{{ mddb_follower_data_dir }}'
+          register: mddb_follower_df_post
+          changed_when: false
+          tags: [compact]
+
+        - name: compact | Post — prune old precompact rollbacks (keep newest 1)
+          ansible.builtin.command: >-
+            podman unshare sh -c 'cd {{ mddb_follower_data_dir }} &&
+            ls -1 {{ mddb_follower_db_name }}.precompact-* 2>/dev/null | sort |
+            head -n -1 | while read f; do rm -f "$f" && echo "pruned $f"; done'
+          register: mddb_follower_rollback_prune
+          changed_when: mddb_follower_rollback_prune.stdout | trim | length > 0
+          tags: [compact]
+
+        - name: compact | Report result + rollback path
+          ansible.builtin.debug:
+            msg: >-
+              mddb-follower compaction complete — DB {{ mddb_follower_db_stat.stat.size }} ->
+              {{ mddb_follower_compact_stat.stat.size }} bytes,
+              LSN {{ mddb_follower_lsn_pre }} -> {{ mddb_follower_repl_post.json.current_lsn }},
+              connected={{ mddb_follower_repl_post.json.connected }},
+              df avail {{ (mddb_follower_df.stdout_lines | default([], true) | last | default('?') | trim) }} ->
+              {{ (mddb_follower_df_post.stdout_lines | default([], true) | last | default('?') | trim) }}B.
+              Rollback retained: {{ mddb_follower_data_dir }}/{{ mddb_follower_db_name }}.precompact-{{ mddb_follower_compact_ts }}
+              (older pruned: {{ mddb_follower_rollback_prune.stdout | default('none') | trim }})
+          tags: [compact]
