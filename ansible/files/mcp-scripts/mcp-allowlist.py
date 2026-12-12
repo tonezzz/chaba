@@ -84,13 +84,61 @@ def _allowed(name, patterns):
     return any(fnmatch.fnmatchcase(name, p) for p in patterns)
 
 
+def _secrets_env() -> dict:
+    """KEY=VALUE pairs from ~/.config/secrets/*.env (last file wins per key)."""
+    out = {}
+    secdir = os.path.expanduser("~/.config/secrets")
+    try:
+        names = sorted(os.listdir(secdir))
+    except OSError:
+        return out
+    for name in names:
+        if not name.endswith(".env"):
+            continue
+        try:
+            with open(os.path.join(secdir, name)) as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith("#") and "=" in line:
+                        k, _, v = line.partition("=")
+                        out[k.strip()] = v.strip().strip('"').strip("'")
+        except OSError:
+            continue
+    return out
+
+
+def _expand_env_extra(env_extra):
+    """Expand ``${VAR}``/``$VAR`` in allowfile env values.
+
+    Resolution order: process env, then ~/.config/secrets/*.env — so an
+    allowfile can carry ``"MCP_BRIDGE_URL": "${HA_MCP_MICHAEL_URL}"`` and the
+    credential stays out of both git and the deployed JSON (secrets boundary,
+    card nesttools-security-rotate-scrub-ha-mcp-p-223447). Unresolved
+    ``${...}`` references are left verbatim so a missing secret fails loudly
+    downstream instead of silently emptying the value.
+    """
+    if not env_extra:
+        return env_extra
+    secrets = _secrets_env()
+
+    def repl(m):
+        var = m.group(1) or m.group(2)
+        if var in os.environ:
+            return os.environ[var]
+        return secrets.get(var, m.group(0))
+
+    import re
+    pat = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)")
+    return {k: pat.sub(repl, str(v)) for k, v in env_extra.items()}
+
+
 class Proxy:
     def __init__(self, cmd, env_extra, patterns):
         if os.environ.get("MCP_ALLOWLIST_OFF") == "1":
             patterns = []
         self.patterns = patterns
         env = dict(os.environ)
-        env.update(env_extra or {})
+        env.update(_expand_env_extra(env_extra) or {})
         self.proc = subprocess.Popen(
             cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=None, env=env, text=True, bufsize=1,

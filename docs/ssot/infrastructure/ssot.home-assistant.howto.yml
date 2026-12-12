@@ -100,7 +100,7 @@ runbooks:
     purpose: Reload mn-ha-dev core config via HA-MCP without a full container restart.
     steps:
     - Ensure mn-ha-dev.service is active on mn01 (migrated tony-dell -> idc03 2026-10-09 -> idc02 2026-10-26 -> mn01 2026-11-25)
-    - Run scripts/home-assistant/ha-mcp-call.py --url http://127.0.0.1:9585/private_B3WMIAChoseTpDS7fwgwRw
+    - Run scripts/home-assistant/ha-mcp-call.py --url http://127.0.0.1:9585/<PRIVATE_TOKEN>
       --tool ha_reload_core
     - Wait for http://127.0.0.1:8124/ to respond with HTTP 200
     - Verify the target view (e.g. /tony-test/pf3) renders the updated cards
@@ -122,14 +122,14 @@ runbooks:
   get_ha_state_via_mcp:
     purpose: Read a single entity state through the HA-MCP server.
     steps:
-    - Run scripts/home-assistant/ha-mcp-call.py --url http://127.0.0.1:9585/private_B3WMIAChoseTpDS7fwgwRw
+    - Run scripts/home-assistant/ha-mcp-call.py --url http://127.0.0.1:9585/<PRIVATE_TOKEN>
       --tool ha_get_state --arg entity_id=sensor.<entity>
     - Check the response JSON for state, attributes, and last_updated
     ssot: ssot.home-assistant.mcp.yml
   call_ha_service_via_mcp:
     purpose: Call a Home Assistant service without a REST token.
     steps:
-    - Run scripts/home-assistant/ha-mcp-call.py --url http://127.0.0.1:9585/private_B3WMIAChoseTpDS7fwgwRw
+    - Run scripts/home-assistant/ha-mcp-call.py --url http://127.0.0.1:9585/<PRIVATE_TOKEN>
       --tool ha_call_service --arg domain=<domain> --arg service=<service> --arg data='{}'
     - For template.reload use domain=template, service=reload; for automation.trigger
       use domain=automation, service=trigger, data='{"entity_id":"automation.<name>"}'
