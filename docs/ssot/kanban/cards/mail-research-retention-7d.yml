@@ -1,0 +1,28 @@
+id: mail-research-retention-7d
+title: Research/report mail — 1-week inbox retention (auto-file after 7d)
+column: backlog
+updated: 2026-12-12 17:39
+brief: 'Tony 2026-12-12: ''auto clear all old report email, retention 1 week.'' Today research newsletters sit UNREAD
+  in the Hotmail inbox indefinitely (ttb wealth research P.M. Strategy + Daily Research arrive daily; stale-unread
+  archive rule is 30d). Both archive jobs already have a noise fast-track: mail older than NOISE_DAYS=7 but younger
+  than AFTER_DAYS=30 gets filed early. Add research/report senders to that fast-track so they leave the inbox after
+  1 week. Interpretation: ''clear'' = filed to Archive (recoverable, consistent with hotmail-mail-archive/gmail-mail-archive
+  ''filed, never deleted'' design)'
+priority: medium
+tags:
+- ops,mail,gmail,hotmail
+spec: 'Change: scripts/ops/hotmail-mail-archive.py + scripts/ops/gmail-mail-archive.py on chaba master (served checkout
+  = idc03). (1) hotmail: NOISE_DOMAINS is domain-match only — add a NOISE_SENDERS substring list (or extend is_noise_sender)
+  covering researchttbw, research@thanachartsec, thanachartsec_research, ka.enews, ka.cyberinvest market notes if
+  any; route hits to existing topic rules (ttbwealth already -> Finance/Investments; add thanachartsec/kasikornasset
+  research -> Finance/Investments, NOT Notifications, and do NOT let domain-level noise catch thanachartsec eTrade).
+  (2) gmail: NOISE_DOMAINS feeds a from: OR-query — add sender substrings that Gmail from: supports (ka.enews@kasikornasset.com,
+  researchttbw if any land there). (3) Verify: dry-run both scripts, confirm a >7d research mail would file and
+  a same-age eTrade/statement mail would not; then let the daily timers run. (4) Docs: update the two scripts''
+  docstrings + ssot.jobs.yml notes if behavior text changes. Related: market-report-research-ingest (KNB-2210) consumes
+  the same mail stream — landing order irrelevant, retention only affects inbox copy after the PDF is fetched.'
+ref: OPS-2211
+comms:
+- at: 2026-12-12 17:39
+  from: tony
+  text: card captured via board-api
