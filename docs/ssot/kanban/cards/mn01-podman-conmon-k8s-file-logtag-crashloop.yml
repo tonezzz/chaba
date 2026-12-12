@@ -1,0 +1,27 @@
+id: mn01-podman-conmon-k8s-file-logtag-crashloop
+title: 'mn01 rootless podman quadlets crash-loop: conmon k8s-file rejects --log-tag (google-home-mcp, notebooklm-mcp
+  down)'
+column: backlog
+updated: 2026-12-12 17:27
+priority: high
+tags:
+- mn01
+- podman
+- conmon
+- mcp-fleet
+- sweep-2026-12-12
+spec: 'Found 2026-12-12 while verifying tony-omen DNS fix (card tony-omen-external-dns-outage-nm-eno1-pr-058aa4).
+  On mn01, rootless podman quadlet units google-home-mcp.service and notebooklm-mcp.service are in activating/auto-restart
+  with restart counter ~2500. journalctl --user shows: conmon <id> <error>: k8s-file doesn''t support --log-tag
+  ; podman create/remove churn; Main process exited status=126. Same failure class as archived card gemini-ollama-proxy-conmon-logtag-failure
+  (tony-dell, OPS-1514) — podman 5.7.0 sends --log-tag that conmon 2.1.13 k8s-file log driver rejects. Impact: google-home-lan
+  MCP endpoint http://100.106.196.22:8004/mcp connection-refused for all fleet consumers (omen probe failing); notebooklm-mcp
+  container down so notebooklm MCP lane dead fleet-wide. Likely fix per prior card: drop --log-tag / switch log
+  driver in containers.conf or the quadlet, or pin conmon. Check ~/.config/containers/containers.conf on mn01 and
+  whether other rootless quadlets are silently affected. Verify: systemctl --user status google-home-mcp notebooklm-mcp
+  active; curl http://100.106.196.22:8004/mcp responds; mcp-inventory probe shows google-home-lan + notebooklm ok.'
+ref: OPS-2205
+comms:
+- at: 2026-12-12 17:27
+  from: devin
+  text: card captured via board-api
