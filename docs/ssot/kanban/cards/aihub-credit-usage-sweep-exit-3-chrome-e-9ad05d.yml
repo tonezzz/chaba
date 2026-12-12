@@ -1,7 +1,7 @@
 id: aihub-credit-usage-sweep-exit-3-chrome-e-9ad05d
 title: aihub-credit-usage-sweep exit 3 — Chrome extension polling stalled
 column: doing
-updated: 2026-12-12 17:16
+updated: 2026-12-12 17:29
 tags:
 - tony-dell
 - aihub
@@ -54,6 +54,13 @@ comms:
   from: devin
   text: dispatch picked up on con01 — ssh to tony-dell works; checking 14:41 sweep result + bridge/extension live
     state before deciding fix (keepalive vs watchdog vs tolerance).
+- at: 2026-12-12 17:29
+  from: devin
+  text: 'DONE (code). Root cause: NOT MV3 suspend — Chrome was fully closed on tony-dell ~55h (Dec 10 01:32 -> Dec
+    12 08:52 per systemd scopes); bridge + LXQt session stayed up, ext 1-min alarm works whenever Chrome runs. Sweep
+    self-recovered rc=1 at 14:41. Fix on dispatch branch (2 commits): (1) sweep self-heal — on timeout with no chrome
+    browser process, relaunch via session-env + transient systemd-run --user (setsid fallback), second 120s wait
+    before exit 3; (2) expected_alert_exit honored — warn/crit'
 action:
   type: dispatch
   status: running
