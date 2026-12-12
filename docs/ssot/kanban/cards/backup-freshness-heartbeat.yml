@@ -1,7 +1,7 @@
 id: backup-freshness-heartbeat
 title: Backup freshness heartbeat — alert when any repo's newest snapshot >26h
-column: doing
-updated: 2026-12-12 18:23
+column: done
+updated: 2026-12-12 18:32
 brief: 'Tony 2026-12-12. Weakest link in the new backup design (SYS-2208): silent backup failure — dead timer, unwritable
   repo, expired gdrive OAuth all fail silently until restore time. Need per-repo freshness monitoring + alert. Push
   model preferred: producers report, one watcher alerts.'
@@ -82,10 +82,46 @@ comms:
   text: 'merge-sweep: landing devin-task-20261212-180859-push-model-recommended-each-ba failed: worktree add: Command
     ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-qf64u6cf'',
     ''origin/master'']'' timed out after 60 seconds'
+- at: 2026-12-12 18:26
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261212-180859-push-model-recommended-each-ba/transcript.json
+    | devin-t'
+- at: 2026-12-12 18:26
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-12 18:26
+  from: chaba
+  text: 'session-end checkpoint aaea5922: 20 leftover file(s) committed'
+- at: 2026-12-12 18:26
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 18:26
+  from: chaba
+  text: pushed dispatch/20261212-180859-push-model-recommended-each-ba to origin
+- at: 2026-12-12 18:26
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-12 18:26
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-12 18:32
+  from: chaba
+  text: 'merge-sweep: merged 1780539a (dispatch/20261212-180859-push-model-recommended-each-ba from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-180859-push-model-recommended-each-ba.md)
+    — auto-closed'
+- at: 2026-12-12 18:32
+  from: local
+  text: 'pub milestone: card verified: backup-freshness-heartbeat on idc03 — merged 1780539a (dispatch/20261212-180859-push-model-recommended-each-ba
+    from con01) -> origin/master — verified — auto- — merged 1780539a (dispatch/20261212-180859-push-model-recommended-each-ba
+    from con01) -> origin/master — verified — auto-closed [evt-73a7d13cc329ac58]'
+- at: 2026-12-12 18:32
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-180859-push-model-recommended-each-ba,
+    branch dispatch/20261212-180859-push-model-recommended-each-ba on con01'
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   task_class: verify_only
   executor: claude
   executor_source: queue
@@ -93,5 +129,15 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-12 18:21
+    merge_err: 2026-12-12 18:24
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261212-180859-push-model-recommended-each-ba/transcript.json
+    | devin-task-20261212-180859-push-model-recommended-each-ba.service: Consumed 42.754s CPU time, 380.4M memory
+    peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-12 18:08
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 18:32
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261212-180859-push-model-recommended-each-ba.md

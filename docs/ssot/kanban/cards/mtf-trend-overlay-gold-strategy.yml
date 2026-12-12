@@ -1,0 +1,58 @@
+id: mtf-trend-overlay-gold-strategy
+title: MTF trend overlay for gold strategy (weekly/monthly/quarterly/yearly bias)
+column: backlog
+updated: 2026-12-12 18:37
+brief: 'Tony 2026-12-12: compare market trend across hour/day/week/month/3-month/year for the trade strategy — use
+  established MTFA techniques, not invented. Lesson: Education:Multi-Timeframe Trend Analysis (MTFA).'
+priority: medium
+tags:
+- gold
+- research
+spec: 'Design (practitioner canon: HTF trend filter + weighted vote, ~4-6x TF discipline):
+
+
+  DATA: resample existing daily xau_thb_bg (xau_usd x usd_thb) in experiments/gold-thb-usd-causality — W-FRI/ME/QE/YE.
+  No new data needed. ~570w/135m/45q/11y bars from 2014+.
+
+
+  TREND STATE per TF (canonical measures): week=close vs 40w SMA + 13w ret sign; month=close vs 10m SMA + 12-1 momentum;
+  quarter=2Q ret sign; year=12m ret sign (regime flag only). dead-band +/-2% around MA (hysteresis lesson from thb_state
+  flapping).
+
+
+  COMBINE: weighted vote {year 3, quarter 2, month 1.5, week 1} -> mtf_score -7.5..+7.5. Simpler alt: HTF filter
+  = BUY only if week+month not both down.
+
+
+  APPLY in live/paper_trade.py behind flags: --mtf-log (observe-only ledger cols mtf_w/m/q/y/score, zero gate change),
+  --mtf-gate N (FLAT->BUY requires score>=N; try 0 and -1.5). Exits unchanged v1.
+
+
+  CORRECTNESS (critical): resampled HTF bar usable only AFTER it closes — shift trend series 1 daily bar before
+  joining (Monday sees last completed W-FRI week). The look-ahead leak inflated a published Sharpe 6x; naive resample+merge
+  is the bug to avoid.
+
+
+  EVAL: in-sample 2015->2026-10 via existing run()/summarize(); compare vs baseline + vol-gated variant (pnl, win
+  rate, n trades vs buy-hold). Live OOS ledger untouched until a gated variant beats baseline; winner becomes v2
+  spec for Tony veto (invented params flagged).
+
+
+  DEFER: 1h TF — XAU/USD leg only, GC=F 1h ~2y history, revisit for entry timing.'
+ref: OPS-2214
+comms:
+- at: 2026-12-12 18:30
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 18:37
+  from: devin
+  text: 'In-sample results (2015-06-01 -> 2026-10-31, daily xau_thb_bg, W-FRI/ME/QE/YE resample, HTF bars usable
+    only after close = +1 trading day):
+
+
+    IMPLEMENTED: live/mtf.py (per-TF state = mean of close-vs-SMA + momentum, dead-band; weighted vote w1/m1.5/q2/y3
+    -> mtf_score -7.5..+7.5) + paper_trade.py flags --mtf-log / --mtf-gate N / --mtf-sell-max N / --to. Ledger gains
+    mtf_w/m/q/y/score/voters cols. Sanity: --mtf-log reproduces baseline exactly (47,767.66 THB).
+
+
+    VARIANTS (baseline = 15 roundtrips, +4'

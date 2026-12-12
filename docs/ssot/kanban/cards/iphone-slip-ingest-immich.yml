@@ -1,7 +1,7 @@
 id: iphone-slip-ingest-immich
 title: iPhone slip ingest — Immich album-scoped auto-backup → classify → Drive filing
 column: done
-updated: 2026-12-12 17:51
+updated: 2026-12-12 18:28
 brief: 'Automatic background capture of bank/gold slips received on iPhone: self-hosted Immich with selective album
   backup, watcher polls Immich API, classify.py verdict, file into gdrive:Gold Trading Slips/Buy|Sell Slips. Follows
   OPS-1732/OPS-1783.'
@@ -171,6 +171,13 @@ comms:
   text: 'answered verified-everything-on-the-iphone-is-now-178e20: Tony (chat 2026-12-12): the ~150G figure was
     his GOOGLE PHOTOS library (already archived via takeout-nest on Drive), not iCloud and not on-device. iPhone
     local DCIM ~2.4G is the whole on-device librar'
+- at: 2026-12-12 18:28
+  from: devin
+  text: 'Slip/doc albums live in Immich. Two albums created: "Gold Slips" (buy+sell gold slips) and "Other Docs"
+    (other financial docs). slip-watch.py now adds every newly classified slip to the right album after gdrive filing
+    — album failures queue in state (album_pending) and retry next run, never blocking filing. Backfill run: all
+    90 registered slips linked (26 gold / 64 docs, assetCount verified). Watcher timer run clean with new code.
+    Merged to master (5e1648e9cb2), deployed to con01 exec checkout. '
 requests:
 - id: two-tony-actions-to-finish-1-iphone-setu-ae0ed5
   ask: 'Two Tony actions to finish: (1) iPhone setup — install Immich app, sign in to http://100.72.146.39:2283

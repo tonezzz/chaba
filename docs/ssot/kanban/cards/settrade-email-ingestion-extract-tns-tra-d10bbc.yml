@@ -1,7 +1,7 @@
 id: settrade-email-ingestion-extract-tns-tra-d10bbc
 title: 'SETTRADE email ingestion: extract TNS Trade Settlement Alerts from hotmail+gmail into trades JSONL'
 column: backlog
-updated: 2026-12-12 17:56
+updated: 2026-12-12 18:28
 priority: medium
 spec: 'Tony request 2026-12-12: SETTRADE data sits unprocessed in email for years.
 
@@ -40,3 +40,10 @@ comms:
     22 securities, 78 buys / 49 sells, acct 2039791 (Thanachart Cash ATS). Coverage: hotmail 33 index alerts (9
     folder-moved ids recovered via live search) + gmail 69 candidates; dedupe by doc_number across mailboxes. Format
     findings: doc prefixes CN=sell-credit / DN=buy-debit, contract'
+- at: 2026-12-12 18:28
+  from: devin
+  text: 'COMPLETE 2026-12-12 (account-events + mailbox cleanup). account-events.jsonl: 555 classified emails → 18
+    unique financial events (9 cash deposits, 2 cash withdrawals, 2 securities withdrawals, 5 TSD dividend notices)
+    + 455 pdf_doc covers; cross-mailbox dedupe verified (all gmail financial notices duplicate hotmail). scripts/lab/settrade_account_events.py
+    on master 9c58fd72218. MAILBOXES CLEANED: hotmail 329 msgs → Archive + SETTRADE category (verified); gmail 328
+    msgs → label SETTRADE + INBOX re'

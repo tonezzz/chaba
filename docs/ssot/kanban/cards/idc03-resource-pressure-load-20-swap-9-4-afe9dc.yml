@@ -1,7 +1,7 @@
 id: idc03-resource-pressure-load-20-swap-9-4-afe9dc
 title: idc03 resource pressure — load ~20, swap 9.4G, disk 89%; mddb-ops congestion failing fleet jobs
 column: review
-updated: 2026-12-12 18:20
+updated: 2026-12-12 18:35
 tags:
 - idc03
 - capacity
@@ -162,6 +162,46 @@ comms:
   from: devin
   text: 'raised request idc03-capacity-direction-pick-one-a-tune-654866: idc03 capacity direction — pick one: (a)
     TUNE-FIRST: approve deploying prepared GOMEMLIMIT 2000->1300MiB quadlet fix via'
+- at: 2026-12-12 18:25
+  from: devin
+  text: '2026-12-12 18:2x ICT mitigation: root cause of acute episode — mddb-ops fuse-overlayfs stuck 53min D-state
+    on mem_cgroup_handle_over_high (memory.high throttle) -> >60s /v1/ingest hangs -> shipper/producer failures.
+    Restarted mddb-ops.service (precedented by mddb-ops-daily-restart). Result: D-state cleared, /health 200/7ms
+    :11026, load1 22.5->14.9 in ~90s. Chronic capacity issue unchanged (3x mddbd ~4.6G+3.2G swap, tailscaled ~37%CPU/~4TB,
+    doc-archive 23%, jev 21%) — resize-vs-reduce decision st'
+- at: 2026-12-12 18:27
+  from: devin
+  text: 'OUTCOME 18:30+07 — mddb-ops was wedged ~19h in memcg reclaim (cgroup 1.65G > high 1.5G; GOMEMLIMIT=2000MiB
+    > MemoryHigh=1536M config bug). Restarted it 17:26 (and it was restarted again ~18:20 by unknown actor) — reads
+    healthy, but WRITES still degraded: /v1/add 76s, /v1/ingest batches timeout; both idc03 shipper lanes failed
+    post-restart with cursor held (honest, will replay). DONE-WHEN NOT fully met — needs the capacity decision.
+    DELIVERABLES: (1) prepared fix committed on dispatch branch — GO'
+- at: 2026-12-12 18:35
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 18:35
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 18:35
+  from: chaba
+  text: pushed dispatch/20261212-172111-2026-12-12-sweep-findings-on-i to origin
+- at: 2026-12-12 18:35
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-12 18:35
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py
+    tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board
+- at: 2026-12-12 18:35
+  from: chaba
+  text: auto-merged ba554305 (dispatch/20261212-172111-2026-12-12-sweep-findings-on-i) → origin/master
+- at: 2026-12-12 18:35
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-172111-2026-12-12-sweep-findings-on-i,
+    branch dispatch/20261212-172111-2026-12-12-sweep-findings-on-i'
 action:
   type: dispatch
   status: done

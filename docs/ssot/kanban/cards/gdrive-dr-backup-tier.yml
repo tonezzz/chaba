@@ -1,7 +1,7 @@
 id: gdrive-dr-backup-tier
 title: gdrive DR backup tier + restore-drill hardening (ansible-actuated)
-column: doing
-updated: 2026-12-12 18:18
+column: done
+updated: 2026-12-12 18:28
 brief: 'Tony 2026-12-12: move as much backup to gdrive (plenty of space) + improve backup/restore plan with ansible
   actuation. Current state: fleet restic -> sftp:tony-dell:/dell-backup/restic-fleet/<host> (single-copy on 15yo
   degrading-flagged HGST); mddb-backups offload idc03->idc02 armed Sun; rclone gdrive: remote exists on tony-dell+macbook
@@ -100,13 +100,64 @@ comms:
     con01 NEW to restic_backup @04:50); fleet-restic role preflights+installs rclone and hard-asserts gdrive: remote
     on apply. MIRROR (tony-dell 06:45): s2g legs copy LAN repos (/dell-backup/restic + restic-fleet/{tony-omen,tony-macbook,mn01})
     -> gdrive; g2s legs pull remote prima'
+- at: 2026-12-12 18:24
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-175413-proposal-recommendation-keep-r no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-12 18:25
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-175413-proposal-recommendation-keep-r no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-12 18:27
+  from: tony-macbook
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261212-175413-proposal-recommendation-keep-r/transcript.json
+    | devin-task-20261212-17541'
+- at: 2026-12-12 18:27
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-12 18:27
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 18:27
+  from: chaba
+  text: pushed dispatch/20261212-175413-proposal-recommendation-keep-r to origin
+- at: 2026-12-12 18:27
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-12 18:27
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-12 18:28
+  from: chaba
+  text: 'merge-sweep: merged 94878ea4 (dispatch/20261212-175413-proposal-recommendation-keep-r from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-175413-proposal-recommendation-keep-r.md)
+    — auto-closed'
+- at: 2026-12-12 18:28
+  from: local
+  text: 'pub milestone: card verified: gdrive-dr-backup-tier on idc03 — merged 94878ea4 (dispatch/20261212-175413-proposal-recommendation-keep-r
+    from tony-macbook) -> origin/master — verified — merged 94878ea4 (dispatch/20261212-175413-proposal-recommendation-keep-r
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-cd5cb7c99252eca1]'
+- at: 2026-12-12 18:28
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-175413-proposal-recommendation-keep-r,
+    branch dispatch/20261212-175413-proposal-recommendation-keep-r on tony-macbook'
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   lane: paid_frontier
   lane_source: kw
   runner: tony-macbook
   attempts: 1
+  sweep:
+    stale_running: 2026-12-12 18:25
+  result: 'exit=0 e/devin-dispatch/tasks/20261212-175413-proposal-recommendation-keep-r/transcript.json | devin-task-20261212-175413-proposal-recommendation-keep-r.service:
+    Consumed 1min 59.813s CPU time over 25min 5.045s wall clock time, 538.4M memory peak.'
+  verified: true
 claim:
   since: 2026-12-12 17:53
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 18:28
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261212-175413-proposal-recommendation-keep-r.md
