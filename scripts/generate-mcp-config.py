@@ -232,7 +232,12 @@ def build_server_config(name: str, cfg: dict[str, Any], ssot: dict[str, Any], pr
         args = [pat, runner, resolved_path]
 
     elif wrapper.endswith(".sh") and wrapper != "mcp-single-instance.sh":
-        wpath = resolve_value(wrapper_path(wrapper), ssot, profile)
+        # .sh wrappers are deploy-target filenames under MCP_SCRIPTS_DIR
+        # (deploy-mcp-scripts.yml installs them flat). Emit the absolute
+        # runtime path even when the file is absent on the generating
+        # host — a bare name exec-fails rc=127 on hosts where PATH lacks
+        # mcp-scripts (live colab-mcp breakage, 2026-12-12).
+        wpath = resolve_value(str(MCP_SCRIPTS_DIR / wrapper), ssot, profile)
         if single_instance:
             command = str(MCP_SCRIPTS_DIR / "mcp-single-instance.sh")
             pat = pattern or wrapper.replace(".sh", "")
