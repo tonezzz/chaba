@@ -42,6 +42,13 @@ runner:
       offline_ok        — unreachable host is normal (laptops)
       retired           — host out of the placement contract; not audited
       oom_kills_tolerance, expected_resources — resource thresholds
+      expected_boot_target, expected_display_manager — boot contract:
+        `systemctl get-default` must equal expected_boot_target and
+        `systemctl is-active display-manager.service` must equal
+        expected_display_manager (active|inactive). Undeclared = unchecked
+        (macOS/HAOS have no systemctl). Added 2026-12-05 after tony-omen
+        ran multi-user.target (text screen) ~3 weeks unnoticed — card
+        audit-gap-boot-target-display-manager-dr-2d2274.
 
     "
 hosts:
@@ -82,6 +89,11 @@ hosts:
     tags:
       - headless-primary
       - testing
+    # Boot contract: physical seat host — must boot graphical.target with a
+    # live display manager (GDM LXQt :0 seat, decision 2026-12-01). Catches
+    # the silent multi-user.target fallback (tony-omen incident 2026-12-02).
+    expected_boot_target: graphical.target
+    expected_display_manager: active
     expected_services:
       - name: app-devin-desktop
         type: scope
@@ -866,6 +878,10 @@ hosts:
     tags:
       - primary
       - web-server
+    # Boot contract: primary seat host — graphical.target + live DM (gdm).
+    # Restored 2026-12-02 after ~3 weeks on multi-user.target went unnoticed.
+    expected_boot_target: graphical.target
+    expected_display_manager: active
     expected_services:
       - name: arp-inventory-scan.service
         type: service
@@ -1587,6 +1603,9 @@ hosts:
       - laptop
       - portable
       - dev
+    # Boot contract: laptop seat — graphical.target + live DM when awake.
+    expected_boot_target: graphical.target
+    expected_display_manager: active
     expected_services:
       - name: ssh.service
         type: service
@@ -1673,6 +1692,9 @@ hosts:
       - portable
       - subnet-router
       - dev-host
+    # Boot contract: physical PC seat in mn-home — graphical.target + live DM.
+    expected_boot_target: graphical.target
+    expected_display_manager: active
     expected_services:
       - name: caddy-mn01.service
         type: service
@@ -1972,6 +1994,14 @@ hosts:
       - vps
       - ada
       - mddb-leader
+    # Boot contract: declared headless — multi-user.target, no display
+    # manager. NOTE 2026-12-05: live host boots graphical.target (no DM
+    # unit installed, so functionally identical) — the audit flags this
+    # delta until converged (`systemctl set-default multi-user.target`)
+    # or the declaration is amended. See card
+    # audit-gap-boot-target-display-manager-dr-2d2274.
+    expected_boot_target: multi-user.target
+    expected_display_manager: inactive
     expected_services:
       - name: ssh.service
         type: service
@@ -2662,6 +2692,14 @@ hosts:
       - public
       - vps
       - onboarding
+    # Boot contract: declared headless — multi-user.target, no display
+    # manager. NOTE 2026-12-05: live host boots graphical.target (no DM
+    # unit installed, so functionally identical) — the audit flags this
+    # delta until converged (`systemctl set-default multi-user.target`)
+    # or the declaration is amended. See card
+    # audit-gap-boot-target-display-manager-dr-2d2274.
+    expected_boot_target: multi-user.target
+    expected_display_manager: inactive
     expected_services:
       - name: ssh.service
         type: service
@@ -3043,6 +3081,14 @@ hosts:
       - public
       - vps
       - onboarding
+    # Boot contract: declared headless — multi-user.target, no display
+    # manager. NOTE 2026-12-05: live host boots graphical.target (no DM
+    # unit installed, so functionally identical) — the audit flags this
+    # delta until converged (`systemctl set-default multi-user.target`)
+    # or the declaration is amended. See card
+    # audit-gap-boot-target-display-manager-dr-2d2274.
+    expected_boot_target: multi-user.target
+    expected_display_manager: inactive
     expected_services:
       - name: ssh.service
         type: service
