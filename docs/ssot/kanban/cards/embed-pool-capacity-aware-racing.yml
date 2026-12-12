@@ -1,7 +1,7 @@
 id: embed-pool-capacity-aware-racing
 title: Embed pool Phase 2 — capacity producers + capacity-weighted racing
-column: doing
-updated: 2026-12-12 17:57
+column: backlog
+updated: 2026-12-12 17:58
 priority: medium
 spec: 'Phase 2 of embed-pool-control-plane (MEM-1881), after Phase 1 landed (ssot.embed-pool.yml + embed-pool-render.py
   + embed-pool-converge.yml). (a) Per-host capacity producers reusing the nest-mgr/kk_mac_capacity_producer pattern,
@@ -297,9 +297,13 @@ comms:
 - at: 2026-12-12 17:57
   from: chaba
   text: started devin-task-embed-pool-capacity-aware-racing-1797073024 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-12 17:58
+  from: idc02
+  text: 'finished (failed): exit=2 ead-only profile. | devin-task-embed-pool-capacity-aware-racing-1797073024.service:
+    Main process exited, code=exi — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -341,12 +345,16 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=2; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  last_failure: 'exit=2 ead-only profile. | devin-task-embed-pool-capacity-aware-racing-1797073024.service: Main
+    process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-embed-pool-capacity-aware-racing-1797073024.service:
+    Failed with result ''exit-code''.'
   sweep:
     stale_running: 2026-12-09 05:20
     zero_commit: 2026-12-12 17:23
   verified: false
   runner: idc02
+  result: 'exit=2 ead-only profile. | devin-task-embed-pool-capacity-aware-racing-1797073024.service: Main process
+    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-embed-pool-capacity-aware-racing-1797073024.service:
+    Failed with result ''exit-code''.'
 claim:
   since: 2026-12-12 17:57
