@@ -1,0 +1,22 @@
+id: mn01-containers-conf-k8s-file-log-driver-d5ed5d
+title: mn01 containers.conf k8s-file log-driver footgun — flip global default or drop log_tag
+column: backlog
+updated: 2026-12-12 17:30
+priority: medium
+tags:
+- mn01
+- podman
+- quadlet
+- infra
+spec: 'Found 2026-12-12 during mcp-fleet sweep (card mcp-fleet-open-findings-omen-probe-fails-55fbd5, job doc docs/ssot/jobs/infrastructure/2026-12-12-mcp-fleet-sweep-omen-dns-mn01-quadlets.yml).
+  mn01 ~/.config/containers/containers.conf sets log_driver=k8s-file + log_tag; conmon 2.1.13 rejects --log-tag
+  for k8s-file, so any quadlet without an explicit LogDriver=journald override crash-loops on start (google-home-mcp
+  + notebooklm-mcp were dead ~5d, restart counter ~2500). Fixed those two quadlets; the global default remains a
+  footgun for the next quadlet. Options: (a) flip global log_driver to journald, (b) drop log_tag, (c) leave + rely
+  on per-quadlet LogDriver. DONE WHEN: decision recorded and containers.conf or quadlets adjusted so a LogDriver-less
+  quadlet cannot crash-loop.'
+ref: SYS-2206
+comms:
+- at: 2026-12-12 17:30
+  from: devin
+  text: card captured via board-api
