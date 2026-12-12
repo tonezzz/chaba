@@ -1,7 +1,7 @@
 id: jobrun-regress-audit-edge-upstreams-con01
 title: Job-run regression — audit-edge-upstreams on con01
-column: doing
-updated: 2026-12-12 17:57
+column: backlog
+updated: 2026-12-12 17:58
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -90,9 +90,16 @@ comms:
   from: chaba
   text: started devin-task-jobrun-regress-audit-edge-upstreams-con01-1797073034 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-12 17:58
+  from: idc02
+  text: 'finished (failed): exit=2 | devin-task-jobrun-regress-audit-edge-upstreams-con01-1797073034.service: Main
+    process exited, code=exited, stat — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-12 17:58
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-12 18:58'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -138,8 +145,12 @@ action:
     stale_running: 2026-12-12 17:23
     zero_commit: 2026-12-12 17:23
   verified: false
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=2; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  last_failure: 'exit=2 | devin-task-jobrun-regress-audit-edge-upstreams-con01-1797073034.service: Main process
+    exited, code=exited, status=2/INVALIDARGUMENT | devin-task-jobrun-regress-audit-edge-upstreams-con01-1797073034.service:
+    Failed with result ''exit-code''.'
   runner: idc02
+  result: 'exit=2 | devin-task-jobrun-regress-audit-edge-upstreams-con01-1797073034.service: Main process exited,
+    code=exited, status=2/INVALIDARGUMENT | devin-task-jobrun-regress-audit-edge-upstreams-con01-1797073034.service:
+    Failed with result ''exit-code''.'
 claim:
   since: 2026-12-12 17:57
