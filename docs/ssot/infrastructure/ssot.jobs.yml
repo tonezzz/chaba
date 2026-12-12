@@ -6435,6 +6435,26 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     ~/set-eval/screen_state.json; log ~/set-eval/screen.log. Screen is
     a screen, not a signal — in-sample trend edge is regime-dependent
     (see set50_stock_analysis.json).'
+- id: set-factor-paper
+  name: SET50 momentum-factor paper-trade — daily OOS refresh
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:30:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2016-01-01 --tag insample >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_factor_paper.py --score mom6 --from 2026-12-12 --tag oos >> %h/set-eval/paper/cron.log 2>&1'
+  note: 'OPS-2222 / card set-trading-strategy — forward OOS evidence for
+    the momentum factor, the only stock-level variant that beat SET50
+    buy-hold in factor_test.py: top10 of 51 SET50 stocks by 6m momentum,
+    monthly rebalance, equal weight + drift, 0.15%/turnover. Insample
+    2016->2026-12 (lookahead-fixed): +183% vs bench +23%, sharpe 0.58,
+    maxdd -39% — in-sample + survivorship caveat (current constituents
+    only), hence OOS tag from 2026-12-12 accumulating forward. Timing
+    strategies (trend/dualmom baskets) both LOST to buy-hold insample
+    (-19%/-36%) — momentum selection is the live hypothesis. Ledgers:
+    ~/set-eval/paper/ledger_{insample,oos}_mom6.csv. Runs after
+    set-stock-screen (07:20) refreshes stock CSVs.'
 - id: gold-watch
   name: Gold intraday watcher — 30min signal-state TG alerts
   host: tony_dell

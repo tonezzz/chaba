@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""SET50 momentum-factor paper-trade — OPS-2222 OOS evidence.
+
+Monthly-rebalanced top-N momentum basket on the SET50 universe —
+the one variant that beat buy-hold in factor_test.py (in-sample,
+2016->2026: top10 mom6 +206%/sharpe 0.61 vs SET50 +23%). This ledger
+accumulates forward OOS evidence like set_paper_trade.py does for the
+index dual-mom.
+
+Rules (factor_test.py, unchanged):
+  score   : mom6 = close.pct_change(126)   [--score mom6|mom12|mom12m1]
+  rebalance: month-end, top --topn (default 10) by score, equal weight
+  drift   : weights drift with prices between rebalances
+  cost    : 0.15% x portfolio turnover at each rebalance
+  bench   : SET50 index close over same window
+
+Universe: data/set50_stocks/*.csv minus index tickers (51 names,
+survivorship caveat — current constituents only).
+
+Run:  .venv/bin/python live/set_factor_paper.py --from 2016-01-01 \
+          --tag insample
+      .venv/bin/python live/set_factor_paper.py --from 2026-12-12 \
+          --tag oos
+"""
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parent.parent
+DATA = ROOT / "data"
+STK = DATA / "set50_stocks"
+OUT = Path.home() / "set-eval" / "paper"
+COST = 0.0015
+INDEX_TICKERS = {"SET", "SET50", "SET100", "SETHD", "MAI"}
+
+
+def load():
+    px = {}
+    for f in sorted(STK.glob("*.csv")):
+        t = f.stem
+        if t in INDEX_TICKERS:
+            continue
+        df = pd.read_csv(f, parse_dates=["date"]).set_index("date")
+        px[t] = df["close"].astype(float).sort_index()
+    P = pd.DataFrame(px).sort_index()
+    bench = pd.read_csv(DATA / "set50.csv", parse_dates=["date"]
+                        ).set_index("date")["close"].astype(float) \
+        .sort_index()
+    cal = bench.index
+    P = P.reindex(cal, method="ffill")
+    return P, bench
+
+
+def scores(P, kind):
+    if kind == "mom6":
+        return P.pct_change(126)
+    if kind == "mom12":
+        return P.pct_change(252)
+    if kind == "mom12m1":
+        return P.shift(21).pct_change(231)
+    raise ValueError(kind)
+
+
+def run(P, bench, score_kind, topn, start, end=None):
+    S = scores(P, score_kind)
+    start_ts = pd.Timestamp(start)
+    end_ts = pd.Timestamp(end) if end else None
+    # rebalances only inside the window — OOS stays clean (flat until
+    # first month-end, all decisions within [start, end])
+    rebal = set(P.loc[P.index >= start_ts].resample("ME").last().index)
+    eq = 1.0
+    cur_w = pd.Series(0.0, index=P.columns)   # weights earning today
+    bidx = bench.index[bench.index >= start_ts]
+    bench_b0 = float(bench.loc[bidx[0]]) if len(bidx) \
+        else float(bench.iloc[-1])
+    prev_px = None
+    rows = []
+    for d in P.index:
+        if end_ts is not None and d > end_ts:
+            break
+        # 1) earn today's close-to-close return with CURRENT weights
+        if prev_px is not None and d >= start_ts:
+            r = (P.loc[d] / prev_px - 1).fillna(0.0)
+            eq *= 1 + float((cur_w * r).sum())
+            rows.append(dict(
+                date=str(d.date()), eq=round(eq, 6),
+                bench_eq=round(float(bench.loc[d] / bench_b0), 6),
+                n_hold=int((cur_w > 0).sum()),
+                holdings=",".join(cur_w[cur_w > 0].index)[:200]))
+        prev_px = P.loc[d]
+        # 2) month-end close: rebalance for TOMORROW + charge turnover
+        if d in rebal:
+            sc = S.loc[:d].iloc[-1].dropna()
+            pick = sc.nlargest(topn).index
+            new_w = pd.Series(0.0, index=P.columns)
+            new_w[pick] = 1.0 / len(pick)
+            to = float((new_w - cur_w).abs().sum())
+            eq *= 1 - COST * to
+            cur_w = new_w
+            if rows:
+                rows[-1]["turnover_bps"] = round(to * 1e4, 1)
+                rows[-1]["eq"] = round(eq, 6)
+    for r_ in rows:
+        r_.setdefault("turnover_bps", 0.0)
+    return pd.DataFrame(rows), eq
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--score", choices=["mom6", "mom12", "mom12m1"],
+                    default="mom6")
+    ap.add_argument("--topn", type=int, default=10)
+    ap.add_argument("--from", dest="start", default="2026-12-12")
+    ap.add_argument("--to", dest="end", default=None)
+    ap.add_argument("--tag", default="oos")
+    a = ap.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    P, bench = load()
+    # warmup: scores need ~1y history before start
+    P = P[P.index >= pd.Timestamp(a.start) - pd.DateOffset(years=2)]
+    bench = bench[bench.index >= pd.Timestamp(a.start)
+                  - pd.DateOffset(years=2)]
+    led, eq = run(P, bench, a.score, a.topn, a.start, a.end)
+    if led.empty:
+        print(json.dumps({"tag": a.tag, "score": a.score,
+                          "note": "no rows >= --from yet"}, indent=2))
+        return
+    led.to_csv(OUT / f"ledger_{a.tag}_{a.score}.csv",
+               index=False)
+    eqs = led["eq"].astype(float)
+    dr = eqs.pct_change().dropna()
+    yrs = (pd.Timestamp(led["date"].iloc[-1])
+           - pd.Timestamp(led["date"].iloc[0])).days / 365.25
+    s = {
+        "universe": f"top{a.topn} of 51 SET50 stocks",
+        "score": a.score, "rebal": "monthly", "cost": COST,
+        "window": [led["date"].iloc[0], led["date"].iloc[-1]],
+        "total_ret_pct": round((eq - 1) * 100, 2),
+        "cagr_pct": round((eq ** (1 / yrs) - 1) * 100, 2) if yrs else None,
+        "sharpe": round(float(dr.mean() / dr.std() * np.sqrt(252)), 2)
+        if len(dr) > 2 and dr.std() else None,
+        "maxdd_pct": round(float((eqs / eqs.cummax() - 1).min()) * 100, 2),
+        "bench_ret_pct": round(float(
+            led["bench_eq"].iloc[-1] / led["bench_eq"].iloc[0] - 1) * 100, 2),
+        "final_holdings": led["holdings"].iloc[-1],
+        "tag": a.tag, "start": a.start,
+        "end": a.end or str(P.index[-1].date()),
+    }
+    with open(OUT / f"summary_{a.tag}_{a.score}.json",
+              "w") as f:
+        json.dump(s, f, indent=2)
+    print(json.dumps(s, indent=2))
+
+
+if __name__ == "__main__":
+    main()
