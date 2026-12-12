@@ -1,7 +1,7 @@
 id: backup-freshness-heartbeat
 title: Backup freshness heartbeat — alert when any repo's newest snapshot >26h
 column: doing
-updated: 2026-12-12 18:17
+updated: 2026-12-12 18:21
 brief: 'Tony 2026-12-12. Weakest link in the new backup design (SYS-2208): silent backup failure — dead timer, unwritable
   repo, expired gdrive OAuth all fail silently until restore time. Need per-repo freshness monitoring + alert. Push
   model preferred: producers report, one watcher alerts.'
@@ -68,6 +68,10 @@ comms:
     helper, backup-freshness-watch job on idc03 (30min, rendered units committed), backup-heartbeat-converge.yml
     playbook, converge-check digest entries, 6/6 unit tests green, render-jobs --check OK. Outcome doc: dispatch-outcome-20261212-180859-push-model-recommended-each-ba.md.
     Live en'
+- at: 2026-12-12 18:21
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-180859-push-model-recommended-each-ba no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   repo: chaba
@@ -77,5 +81,7 @@ action:
   executor_source: queue
   runner: con01
   attempts: 1
+  sweep:
+    stale_running: 2026-12-12 18:21
 claim:
   since: 2026-12-12 18:08
