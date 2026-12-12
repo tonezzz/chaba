@@ -1,7 +1,7 @@
 id: jobrun-regress-ansible-converge-check-tony-dell
 title: Job-run regression — ansible-converge-check on tony_dell
-column: doing
-updated: 2026-12-12 17:53
+column: backlog
+updated: 2026-12-12 17:54
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -67,9 +67,16 @@ comms:
   from: chaba
   text: started devin-task-jobrun-regress-ansible-converge-check-tony-dell-17970 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-12 17:54
+  from: idc02
+  text: 'finished (failed): exit=2 devin-task-jobrun-regress-ansible-converge-check-tony-dell-17970.service: Main
+    process exited, code=exited, statu — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-12 17:54
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-12 18:54'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
