@@ -564,6 +564,30 @@ sessions:
     kb_items:
       - "/home/tony/CascadeProjects/chaba-tony-dell/reports/meta.overnight-assessment.yml"
 
+  - date: "2026-12-12"
+    focus: mn-ha Kraut windspeed unit verification + get_rk600_weather wind_kt dispatch/deploy
+    source: "Tony: check mn-ha TG group windspeed unit conversion -> verify Kraut reports kt on mn-ha + michael-ha -> yes use kt, dispatch -> yes pick up deploy verify -> tidy up finish close"
+    plan:
+      - Audit every wind-reporting surface feeding KrautMNBot group -5426710106
+      - Verify windspeed unit conversion live against ground truth
+      - Fix the m/s leak on get_rk600_weather and deploy
+    done:
+      - "Audited all 4 wind paths: weather_station tool (kt), rika-wx-alert (kt, e2>=772=15kt), weather-bakeoff/rain-watch (kts), get_rk600_weather (raw HA sensors = m/s since 2026-11-24 relabel) — 3/4 correct, 1 gap carded KNB-2100"
+      - "Live-verified chain: RikaCloud e2 raw/100=m/s x1.94384=kt; michael-ha Modbus sensor agrees; michael-ha dashboards intentionally stay m/s (Tony 2026-11-24 decision, untouched)"
+      - "Dispatched OPS-2101 (ada-voice, free_lane->devin, idc02): _wind_kt() + _WIND_KT_FACTORS in backend/home_assistant.py, wind_kt in rk600_weather() output, tool_guide kt narration rule, tests — merged bb911d95/87de2b3e, card auto-verified"
+      - "Deployed to idc03 prod via deploy-ada.sh detached (systemd-run): tool-lint clean, pytest 2097 pass, drain clean, all 7 ada services restarted+active @9321d80"
+      - "Consumer-verified: POST :8003/api/tools/call get_rk600_weather returns wind_kt=2.51 with raw 1.29 m/s"
+      - "Closed KNB-2100 superseded; comms on OPS-2101 record deploy+verify"
+    follow_up: []
+    next_action: "none — wind surface fully in kt; watch Kraut narrations for any residual m/s phrasing"
+    decisions:
+      - id: kraut-wind-narrate-kt
+        title: "Kraut narrates windspeed in knots on all mn-ha/michael-ha surfaces; get_rk600_weather emits wind_kt (unit-aware) rather than relabeling raw sensors"
+    kb_items:
+      - "lesson rk600-windspeed-unit-chain"
+      - "lesson deploy-ada-over-ssh-run-detached (lesson-827363ef68f3)"
+      - "card OPS-2101 kraut-weather-emit-wind-kt-on-get-rk600-95ed6e"
+
 related_files:
   - docs/ssot/ssot.focus.current.yml
   - docs/ssot/ssot.focus.yml
