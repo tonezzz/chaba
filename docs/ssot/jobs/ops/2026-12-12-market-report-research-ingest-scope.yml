@@ -1,0 +1,168 @@
+title: Broker research mail → market-report ingest — scope-1 recon verified (sender watchlist, fetch path, extraction, sink, cadence)
+subtitle: Card market-report-research-ingest (KNB-2210) — live-verified the ttbwealth PDF path end-to-end; mail-side steps need a secrets-bearing host (tony_dell/idc03)
+card: market-report-research-ingest
+date: 2026-12-12
+host_scope: mn01 dispatch worktree — network-verified CDN + MDDB; mailbox not reachable from mn01 (no hotmail-graph.env here; secrets live on tony_dell + idc03)
+
+summary: |
+  Scope-1 recon for KNB-2210. Verified from this host: the ttbwealth
+  research PDF CDN is publicly fetchable with a browser UA (Incapsula
+  lets plain curl through after a 307 cookie dance — a real
+  Mozilla UA + cookie jar works first try), the T<yymmdd>-1.pdf
+  enumeration covers the recent back-catalog with clean
+  weekday/holiday gaps, and pdftotext extraction yields every field
+  the card asks for (SET level, bias, support/resistance, named
+  picks + targets). The CMS sink surface (ada-cms-pages
+  market-report en+th with <!-- market:auto --> managed block) is
+  confirmed live in MDDB. The mail leg (hotmail-graph mail-read →
+  body HTML → PDF URL regex) is fully specified but NOT live-tested
+  here — no Graph secrets on mn01; first live run must happen on
+  tony_dell or idc03.
+
+sender_watchlist:
+  active: |
+    researchttbw1/2/3@ttbwealth.co.th — daily "Technical P.M.
+    Strategy" (~14:00 ICT, lands in Hotmail inbox UNREAD) + "Daily
+    Research" single-stock notes. 100+ recent per card brief; latest
+    verified PDF = Friday 2026-12-11.
+  dormant: |
+    research@thanachartsec / thanachartsec_research@ — no recent mail
+    observed; ingest rules should carry them but tolerate silence.
+    Their report PDFs (if they resume) will NOT match the ttbwealth
+    CDN pattern — per-sender URL regex config, don't assume one host.
+  dead: |
+    ka.enews@kasikornasset.com — stopped 2024-08 (card brief). Keep
+    in sender rules for completeness/back-catalog; expect zero hits.
+    Kasikorn research does not exist as mail at all (KBank app only)
+    — explicitly out of scope.
+  already_carded: |
+    mail-research-retention-7d (OPS-2211, merged 2026-12-12 #352)
+    already routes these senders to Archive/Finance/Investments and
+    fast-tracks them out of the inbox after 7d — the ingest MUST
+    therefore search the whole mailbox (or run daily), not just the
+    inbox. Confirmed in scripts/ops/hotmail-mail-archive.py: noise
+    window marks unread→read then files to Archive/Finance/
+    Investments (flat, no year subfolder).
+
+fetch_path:
+  mail_side: |
+    scripts/hotmail-graph.py mail-list/mail-search → message id →
+    mail-read <id> --json returns full body.content (HTML). Regex
+    cdn\.ttbwealth\.co\.th/research/[A-Za-z0-9_-]+\.pdf (and any other
+    per-sender host patterns). Daily cadence means inbox listing
+    (mail-list -n ~100, client-side sender-substring filter — same
+    convention as mail-finance-digest.py) is sufficient for fresh
+    ingest; backfill uses mail-search "from:researchttbw" or listing
+    the Archive/Finance/Investments folder.
+  pdf_side_verified: |
+    curl -A "Mozilla/5.0 ... Chrome/126.0" -c/-b cookie jar
+    https://cdn.ttbwealth.co.th/research/T261211-1.pdf → 200,
+    application/pdf, 270KB. Incapsula 307s once then serves; plain
+    requests with a browser UA + cookie handling work — no JS
+    challenge observed. No auth.
+  enumeration_verified: |
+    Pattern T<yymmdd>-1.pdf, ONE report per trading day (probed
+    -2..-5 on multiple days → all 404; D/R prefixes → 404).
+    Coverage Dec-2026: 01,02,03,04,08,09,11 = 200; 05/06 weekend,
+    07 = 404 (anomaly — Monday, possibly unpublished that day),
+    10 = 404 (Constitution Day holiday), 12+ future = 404.
+    Nov-2026: 29,30 = 200. Dec-2025: 29 = 200, 30/31 = 404
+    (year-end break). Back-catalog enumerable by walking weekdays;
+    gaps are holidays/unpublished days, not fetch failures.
+    "Daily Research" single-stock notes were NOT found under this
+    pattern — their PDF URL/host must come from the mail body regex
+    (open question below).
+
+extraction_verified: |
+  pdftotext (poppler, present on mn01) on T261211-1.pdf produces
+  clean text incl.: report title + date line; headline; SET level
+  ("ดัชนี SET อยู่ที่ 1,437.11 จุด -18.33 จุด -1.26%"); bias call in
+  quotes ("Selective" / "ซื้อ" GLOBAL); แนวรับ support "1,432 /
+  1,420"; แนวต้าน resistance "1,445 / 1,452"; Most Active table;
+  Futures S50/GO levels; และ per-stock technical picks with
+  "ซื้อ"/"ขาย" + target (e.g. GLOBAL ซื้อ target 9.7 บาท, BGRIM ซื้อ).
+  Thai text extracts fine (font encoding OK). Extraction is regex-
+  friendly; no OCR needed. Fields to pull per card spec: set_level,
+  set_change, bias, support[], resistance[], picks[{ticker,call,
+  target,note}], report_date, source_url.
+
+sink_design:
+  surface: |
+    ada-cms-pages collection, key market-report, lang en+th —
+    confirmed live in MDDB (100.102.134.91:11027/v1, reachable from
+    mn01 tailnet). Page currently has ONE managed block delimited by
+    <!-- market:auto --> … <!-- /market:auto --> written by
+    scripts/ada/market-report-update.py (runs tony_omen 06:45 ICT).
+  recommended: |
+    Sibling script scripts/ada/market-research-update.py (same
+    stdlib-only contract) that manages a SECOND block
+    <!-- market:research --> … <!-- /market:research --> inside the
+    same page body — reuses market-report-update.py's get_page/
+    apply_block/publish helpers verbatim (import or copy the ~60
+    lines; apply_block is marker-generic only by constant, so
+    parameterize BLOCK_BEGIN/END). Keeps the 06:45 snapshot job and
+    the ~14:45 research job independent — either can fail without
+    clobbering the other's block. Alternative considered: extend
+    market-report-update.py with a --research mode; rejected —
+    different schedule, different host (needs mail secrets),
+    different failure domain.
+  per_issue_mddb: |
+    Optional per card: one doc per issue in a dedicated collection
+    (e.g. ada-market-research, key = report date) so Ada can answer
+    "what did TTB say about SET yesterday" by retrieval rather than
+    only seeing today's block. Cheap to add once the page block
+    works; meta: kind=report, domain=finance, source=ttbwealth.
+  watch_out: |
+    market-report page currently renders ALL "unavailable" — the
+    trade-api (127.0.0.1:9002 on tony_omen) and/or Yahoo fetches are
+    failing as of 2026-12-12 06:46 ICT run. Separate live issue;
+    verify-by-surface for THIS card should check the research block
+    renders even while the snapshot block is degraded.
+
+cadence_host:
+  host: tony_dell |
+    Mail secrets (~/.config/secrets/hotmail-graph.env) exist on
+    tony_dell + idc03 only. tony_dell already runs the whole mail
+    job family (hotmail-mail-watch 15m, hotmail-mail-archive 04:45,
+    gmail-mail-watch, mail-finance-digest) — natural home. MDDB is
+    tailnet-reachable (market-report-update.py on tony_omen proves
+    the pattern). idc03 is the alternative (served checkout, also
+    has secrets) but tony_dell keeps all Graph-mail consumers
+    colocated.
+  schedule: |
+    systemd timer OnCalendar=*-*-* 14:45:00 Asia/Bangkok (P.M.
+    Strategy lands ~14:00 ICT; 45min buffer), Persistent=true.
+    Weekends/holidays self-skip: script exits 0 when no new sender
+    mail in window — no mail, no write, no stale block churn.
+    State file ~/.local/state/market-research-ingest.json {"seen":
+    [message-ids], "last_run": ts} mirroring hotmail-mail-watch.py;
+    OFF SWITCH touch ~/.config/market-research-ingest.off.
+    ssot.jobs.yml entry + scripts/ops→scripts/ada placement per
+    convention; emit_run true.
+
+implementation_checklist:
+  - "1. scripts/ada/market-research-update.py — mail-list inbox (sender substring filter: researchttbw, thanachartsec_research, research@thanachartsec, ka.enews@kasikornasset) → unseen ids → mail-read --json → per-sender URL regex → fetch PDF (browser UA + cookie jar) → pdftotext → field extraction → render <!-- market:research --> block en+th → apply_block+publish to ada-cms-pages (copy helpers from market-report-update.py)."
+  - "2. First live run on tony_dell: capture one real mail body, confirm the cdn.ttbwealth.co.th regex + check whether Daily Research mails carry a different URL pattern (adjust SENDER_RULES)."
+  - "3. ssot.jobs.yml job entry market-research-ingest on tony_dell 14:45 ICT + install timer via the jobs converge path (ansible-first skill)."
+  - "4. Optional: per-issue MDDB docs for Ada retrieval."
+  - "5. Backfill (optional): enumerate T<yymmdd>-1.pdf over trailing ~60 weekdays for the archive; only if Tony wants history — daily forward ingest is the core ask."
+  - "6. verify-by-surface: render market-report page (CMS/ada-cms-pages or the public page) shows the research block with real SET/bias/picks; ask Ada the outlook question."
+
+open_questions:
+  - "Daily Research single-stock notes: PDF URL pattern/host unknown — likely revealed by the first live mail-read; rules are per-sender regex so this is a config addition, not a redesign."
+  - "T261207-1.pdf 404 anomaly (Mon 2026-12-07) — unpublished that day or alternate filename; mail-driven path unaffected."
+  - "Thanachartsec dormant reports: unknown CDN/URL — dormant, low priority; regex config when/if mail resumes."
+  - "Incapsula could tighten (JS challenge) later — fetch helper should treat non-PDF/HTML-challenge responses as skip-with-warning, never crash the job."
+
+verified_state:
+  pdf_fetch: "T261211-1.pdf (P.M. Strategy 2026-12-11) + T261204-1.pdf fetched 200 application/pdf via browser-UA curl from mn01"
+  enumeration: "Dec-2026 weekdays 01,02,03,04,08,09,11 → 200; weekends/Constitution-Day/future → 404; Nov-30, Dec-2025-29 → 200"
+  extraction: "pdftotext output contains SET level, bias quote, support/resistance, Most Active, futures levels, named picks with calls+targets"
+  sink: "ada-cms-pages market-report en+th live in MDDB; managed-block pattern confirmed; page currently all-unavailable (snapshot sources down — separate issue)"
+  mail_access: "NOT verified — no hotmail-graph.env on mn01; mail leg must be first-run on tony_dell/idc03"
+
+lessons:
+  - "cdn.ttbwealth.co.th sits behind Incapsula: plain curl gets a 307 cookie bounce — a real browser UA (Mozilla Chrome string) through it on first try; no JS challenge observed 2026-12-12."
+  - "P.M. Strategy enumeration is strictly T<yymmdd>-1.pdf one-per-trading-day; probing -2..-5 and D/R prefixes all 404 — don't bother, use mail body regex as source of truth."
+  - "Research mail is filed to Archive/Finance/Investments after 7d (OPS-2211) — ingest must not assume inbox-only; daily cadence or mailbox-wide search required."
+  - "market-report CMS page can show all-'unavailable' while still 'working' — verify-by-surface for new blocks must check the specific block, not just page 200."
