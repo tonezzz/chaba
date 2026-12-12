@@ -1,6 +1,6 @@
 id: audit-dev-kanban-cms-report-accuracy-vs-d94d7c
 title: Audit dev-kanban CMS report accuracy vs live board
-column: doing
+column: backlog
 updated: 2026-12-12 19:31
 priority: medium
 note: Audit discrepancies between dev-kanban page and live Kanban board card states.
@@ -800,6 +800,11 @@ comms:
   from: chaba
   text: started devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179707 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-12 19:31
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
 spec: Goal is to audit discrepancies between the dev-kanban CMS page (updated at 2026-11-30 06:13 UTC) and the live
   Kanban board card states, specifically checking structural inaccuracies such as incorrectly categorized 'done'
   cards or missing active items like storage, swap, and key faults. Host is con01 and repo is chaba. Constraints
@@ -808,7 +813,7 @@ spec: Goal is to audit discrepancies between the dev-kanban CMS page (updated at
   dev-kanban CMS page and the live board.
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -849,13 +854,12 @@ action:
       stale_s: 300
     timeout_s: 420
   attempts: 1
-  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 devin-task-audit-dev-kanban-cms-report-accuracy-vs-d94d7c-179707.service:
-    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-audit-'
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   repo: chaba
   sweep:
     stale_running: 2026-12-05 21:14
-    zero_commit: 2026-12-09 19:01
-  runner: idc02
+    zero_commit: 2026-12-12 19:31
+  verified: false
 claim:
   since: 2026-12-12 19:31
