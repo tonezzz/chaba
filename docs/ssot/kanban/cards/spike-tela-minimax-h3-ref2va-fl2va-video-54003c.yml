@@ -1,7 +1,7 @@
 id: spike-tela-minimax-h3-ref2va-fl2va-video-54003c
 title: 'Spike: Tela + MiniMax-H3 Ref2VA/FL2VA video gen on the Colab lane (L4 vs T4)'
 column: doing
-updated: 2026-12-12 21:35
+updated: 2026-12-12 21:42
 brief: 'Field report (lesson-f6c75140cab7): Tela single-binary engine runs MiniMax-H3 INT4 in 13.8GB VRAM on Colab
   L4 via Colab CLI, ~10-12s/shot, assets on Drive. Evaluate as a colab pack.'
 priority: low
@@ -109,6 +109,13 @@ comms:
     Colab ↔ Google Drive dataset/artifact cac; `test -d /content` in prep is the cheap way to pin a pack to the
     Colab lane; fle; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; ssot.devnest-lanes.yml
     was invalid YAML (unquoted colon in ju'
+- at: 2026-12-12 21:42
+  from: devin
+  text: 'progress: prior failures were executor-envelope infra (opencode S3 lane), not task — rerun as devin executor.
+    Findings so far: Tela real (sfumato-ai/tela, prebuilt fatbin sm_86/89/120 only) — T4=sm_75 CANNOT run it regardless
+    of the 13.8GB<16GB VRAM fit; L4=sm_89 is the minimum Colab GPU. google-colab-cli supports --gpu L4 (entitlement-gated;
+    account is AI Pro ~200CCU). Building verdict doc + staged pack tela-ref2va-swap (needs.gpu_gb:20 refuses T4)
+    + COLAB_GPU_TYPE path in connect script.'
 action:
   type: dispatch
   status: running
