@@ -18,10 +18,21 @@ find_mount() {
   find "$GVFS" -maxdepth 1 -type d -name 'gphoto2:host=*' 2>/dev/null | head -1
 }
 
+# gvfs does not auto-mount PTP after boot/login - poke it via gio using
+# the URI advertised by `gio mount -l` (2026-12-12: sync stalled ~3.5h
+# until a manual mount; companion unit iphone-dcim-mount.service does
+# the same job on a 30s cadence).
+ensure_mount() {
+  local uri
+  uri=$(gio mount -l 2>/dev/null | grep -oE 'gphoto2://[^/" ]+' | head -1)
+  [ -n "$uri" ] && gio mount "$uri" >/dev/null 2>&1
+}
+
 while true; do
   MNT=$(find_mount)
   if [ -z "$MNT" ]; then
     echo "$(date -Is) waiting for iPhone gphoto2 mount under $GVFS"
+    ensure_mount
     sleep 60
     continue
   fi
