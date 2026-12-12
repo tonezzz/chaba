@@ -1,7 +1,7 @@
 id: backup-freshness-heartbeat
 title: Backup freshness heartbeat — alert when any repo's newest snapshot >26h
 column: doing
-updated: 2026-12-12 18:16
+updated: 2026-12-12 18:17
 brief: 'Tony 2026-12-12. Weakest link in the new backup design (SYS-2208): silent backup failure — dead timer, unwritable
   repo, expired gdrive OAuth all fail silently until restore time. Need per-repo freshness monitoring + alert. Push
   model preferred: producers report, one watcher alerts.'
@@ -61,6 +61,13 @@ comms:
     (19 declared repos), producer drop-in renderer + backup-heartbeat-report.sh, watcher job backup-freshness-watch
     on idc03 (30min), backup-heartbeat-converge.yml playbook, converge-check entries, unit tests 6/6 green. Not
     deployed — needs board-api restart + playbook apply post-merge.'
+- at: 2026-12-12 18:17
+  from: devin
+  text: 'DONE (build-only dispatch): full push-model heartbeat infra landed in worktree dispatch-wt-20261212-180859
+    — board-api /backup-heartbeat endpoint, ssot.backup-repos.yml (19 repos), producer drop-in renderer + report
+    helper, backup-freshness-watch job on idc03 (30min, rendered units committed), backup-heartbeat-converge.yml
+    playbook, converge-check digest entries, 6/6 unit tests green, render-jobs --check OK. Outcome doc: dispatch-outcome-20261212-180859-push-model-recommended-each-ba.md.
+    Live en'
 action:
   type: dispatch
   repo: chaba
