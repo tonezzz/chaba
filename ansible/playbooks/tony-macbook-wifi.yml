@@ -10,7 +10,10 @@
 # Workaround: intel_iommu=off pci=noaer on the kernel cmdline.
 #
 # Applied by hand 2026-12-12 (ansible ad-hoc sed + update-grub + reboot);
-# this playbook keeps it declarative. NVRAM txt
+# this playbook keeps it declarative and also deploys the Desktop
+# "WiFi First-Aid" kit (ansible/files/wifi-first-aid.sh +
+# WiFi-First-Aid.desktop -> ~/bin + ~/Desktop, pkexec'd on double-click).
+# NVRAM txt
 # (/lib/firmware/brcm/brcmfmac43602-pcie.txt, md5 98a55f7e...) is the Apple
 # board file and already correct — do not "fix" it with the generic one.
 #
@@ -112,6 +115,45 @@
         msg: >-
           wlp3s0 {{ 'CONNECTED' if ('Connected to' in (wifi_link.stdout | default(''))) else 'not associated' }}
       changed_when: false
+
+    # ---- First-aid kit: Desktop "WiFi First-Aid" icon -> pkexec script ----
+    - name: Ensure ~/bin and ~/Desktop exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0755'
+      loop:
+        - /home/tony/bin
+        - /home/tony/Desktop
+      when: tony_macbook_wifi_apply | bool
+      tags: [apply]
+
+    - name: "Install wifi-first-aid script (root-owned — runs via pkexec)"
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/wifi-first-aid.sh"
+        dest: /home/tony/bin/wifi-first-aid.sh
+        owner: root
+        group: root
+        mode: '0755'
+      become: true
+      when: tony_macbook_wifi_apply | bool
+      tags: [apply]
+
+    - name: Install Desktop launcher
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/WiFi-First-Aid.desktop"
+        dest: /home/tony/Desktop/WiFi-First-Aid.desktop
+        mode: '0755'
+      when: tony_macbook_wifi_apply | bool
+      tags: [apply]
+
+    - name: Mark launcher trusted for XFCE
+      ansible.builtin.command: >-
+        gio set /home/tony/Desktop/WiFi-First-Aid.desktop metadata::trusted true
+      changed_when: false
+      failed_when: false
+      when: tony_macbook_wifi_apply | bool
+      tags: [apply]
 
   handlers:
     - name: Update grub
