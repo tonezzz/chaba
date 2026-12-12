@@ -1,7 +1,7 @@
 id: mn01-idc02-audit-stack-unit-failures-aud-1a526d
 title: mn01+idc02 audit-stack unit failures — audit-rules, dailyaidecheck
 column: backlog
-updated: 2026-12-12 11:55
+updated: 2026-12-12 11:56
 tags:
 - mn01
 - idc02
@@ -44,3 +44,10 @@ comms:
     (a) stale stock /etc/audit/rules.d/audit.rules (RHEL-isms /etc/sysconfig/network, /etc/selinux/) renamed audit.rules.stock-disabled;
     (b) 99-chaba.rules itself had 8 watches on paths absent on Ubuntu (/etc/sysconfig/network, /usr/share/selinux/,
     /var/run/faillock/, /var/run/utmp, /var/lib/docker/, /etc/docker/, '
+- at: 2026-12-12 11:56
+  from: devin
+  text: 'Follow-up ~12:05: mn01 polkit-agent-helper reset-failed done — mn01 now only shows dailyaidecheck (pending
+    aideinit). idc02 has the SAME dormant landmine in /etc/audit/rules.d (99-chaba.rules + stock audit.rules, both
+    with missing-path watches) BUT no audit-rules.service unit exists there (auditd installed, auditd.service enabled
+    only) — rules never load, so inert. If audit-rules gets enabled on idc02 it will fail identically; apply same
+    fix or remove files. Also: 99-chaba.rules is NOT in ansibl'
