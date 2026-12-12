@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
-column: done
-updated: 2026-12-12 17:12
+column: review
+updated: 2026-12-12 19:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -2297,5 +2297,62 @@ comms:
 - at: 2026-12-12 17:12
   from: tony
   text: closed by tony
+- at: 2026-12-12 19:24
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-12 19:24
+  from: chaba
+  text: '[job-health-sweep] 16 job(s) failing again on idc03 — card reopened.'
+- at: 2026-12-12 19:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: backup-freshness-watch (Backup freshness watch — declared-repo
+    heartbeat staleness (30min)) — units-missing:backup-freshness-watch.service,backup-freshness-watch.timer'
+  req: jhs-idc03-backup-freshness-watch-new-e0
+- at: 2026-12-12 19:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-bge-education-shadow (BGE education shadow refresh (lesson
+    sync + snapshot + report)) — zero-successes:2 attempt(s), 0 success(es) in journal window — journal: 2 attempt(s),
+    0 success(es), consec-fail=2 — last error: ''{"ok": true, "job": "chaba-bge-education-shadow", "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": "mddb 200"}'''
+  req: jhs-idc03-chaba-bge-education-shadow-new-e6
+- at: 2026-12-12 19:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: device-telemetry-prune (Device telemetry retention prune (7d))
+    — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es), consec-fail=1
+    — last error: ''TimeoutError: timed out'''
+  req: jhs-idc03-device-telemetry-prune-new-e6
+- at: 2026-12-12 19:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: quadlet-catalog-audit (Quadlet catalog audit - fleet .container
+    files vs stacks/ canonicals) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
+    0 success(es), consec-fail=1 — last error: ''KeyError: ''UNKNOWN'''''
+  req: jhs-idc03-quadlet-catalog-audit-new-e0
+- at: 2026-12-12 19:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: takeout-nest-pack-worker (Takeout-nest pack worker — idc03) —
+    timer-no-next-elapse — journal: 1757 attempt(s), 1757 success(es), consec-fail=0'
+  req: jhs-idc03-takeout-nest-pack-worker-new-e8
+- at: 2026-12-12 19:24
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (16 job(s)):
+
+    - ada-tg-webhook-watch: timer-no-next-elapse (consec=0, failing since 2026-12-08)
+
+    - backup-freshness-watch: units-missing:backup-freshness-watch.service,backup-freshness-watch.timer (consec=0,
+    failing since 2026-12-12)
+
+    - chaba-bge-education-shadow: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing
+    since 2026-12-12)
+
+    - device-telemetry-prune: zero-successes:1 attempt(s), 0 success(es) in journal window (co'
+  req: jhs-idc03-summary-2026-12-12
+- at: 2026-12-12 19:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: log-shipper — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-log-shipper-rec-e3
+- at: 2026-12-12 19:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: log-shipper-severe — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-log-shipper-severe-rec-e4
 action:
   status: done
