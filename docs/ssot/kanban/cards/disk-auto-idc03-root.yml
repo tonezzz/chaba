@@ -12,7 +12,7 @@ help: 'Free space or slow the growth — check the top growers in reports/disk-t
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: '2026-12-12'
+updated: 2026-12-12 17:15
 action:
   status: done
 comms:
@@ -42,3 +42,10 @@ comms:
 - at: 2026-12-11 12:02
   from: chaba
   text: 'review-sweep: still pressured — / 87% used, 38.6GiB free. Card stays in review.'
+- at: 2026-12-12 17:15
+  from: devin
+  text: 'DISK AUDIT (2026-12-12): / 90% = 259G/290G, ~31G free, growing ~6GiB/day. Breakdown: MDDB live data ~93G
+    (mddb.db 46G + mddb-ops 36G + mddb-cms 11G under ~/.config/containers/mddb*/), backups ~68G (~/mddb-backups
+    30G local snapshots + ~/restic-offsite 38G restic repo on same disk), podman ~13G images + 6G volumes, CascadeProjects
+    14G. AUTOMATIC RELIEF ARMED: mddb-backup-offload.timer fires Sun 10:01 — ships ~24-28G to idc02:~/mddb-backups-idc03,
+    keeps newest-1/instance locally, verified-size-bef'
