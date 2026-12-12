@@ -1,6 +1,6 @@
 id: job-emit-misleading-ok-field
 title: job-emit prints ok:true on failed runs — journal line hides service_result/rc
-column: backlog
+column: done
 updated: 2026-12-12 20:38
 brief: 'job-emit.py:333 prints {ok:true,...} after every ExecStopPost emit — ''ok'' means emit succeeded, not the
   job. Journal readers see green on timeout/failed runs (mddb-backup Dec 12: service_result=timeout logged ok:true).
@@ -12,3 +12,13 @@ comms:
 - at: 2026-12-12 20:38
   from: tony
   text: card captured via board-api
+- at: 2026-12-12 20:38
+  from: devin
+  text: 'fixed: job-emit.py now prints service_result + rc alongside the emit-status ok (commit pushed to origin/master).
+    Verified ledger was always truthful — job-runs.jsonl showed service_result=timeout for the Dec 10+12 mddb-backup
+    failures; only the journal stdout was misleading. Hosts converge via repo-sync.'
+- at: 2026-12-12 20:38
+  from: devin
+  text: closed by devin
+action:
+  status: done
