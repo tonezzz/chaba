@@ -1,14 +1,14 @@
 id: timer-alert-tony-omen-xiaomi-cam-resolve
 title: Timer xiaomi-cam-resolve on tony-omen failing
-column: backlog
-updated: 2026-12-09 17:54
+column: done
+updated: 2026-12-12 12:16
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-05 16:09) of `xiaomi-cam-resolve.service` on `tony-omen` result=exit-code — investigate
-  journal: `journalctl --user -u xiaomi-cam-resolve.service` on the host. See CMS `timer-timeline-tony-omen`.'
+note: 'Last run (12-05 16:09) of `xiaomi-cam-resolve.service` on `tony-omen` result=exit-code — investigate journal:
+  `journalctl --user -u xiaomi-cam-resolve.service` on the host. See CMS `timer-timeline-tony-omen`.'
 ref: MED-1830
 comms:
 - at: 2026-12-05 16:18
@@ -20,10 +20,9 @@ comms:
     — investigate journal: `journalctl --user -u xiaomi-cam-resolve.service` on the host. See CMS `timer-timeline-tony-omen`.'
 - at: 2026-12-05 16:38
   from: devin
-  text: 'Checked 16:40: unit itself is healthy — runs finish Result=success every ~5min. The alert condition
-    is environmental: both Xiaomi cams are offline (MACs not found on LAN), resolver keeps last-known
-    IPs by design. Not a unit failure; consider whether the alert should key on cam-offline state instead
-    of unit Result.'
+  text: 'Checked 16:40: unit itself is healthy — runs finish Result=success every ~5min. The alert condition is
+    environmental: both Xiaomi cams are offline (MACs not found on LAN), resolver keeps last-known IPs by design.
+    Not a unit failure; consider whether the alert should key on cam-offline state instead of unit Result.'
 - at: 2026-12-05 16:47
   from: devin
   text: '[auto-resolved] last run result=success at 12-05 16:38 — closing (timer-sentinel KNB-0577)'
@@ -35,9 +34,8 @@ comms:
   text: moved done -> backlog
 - at: 2026-12-09 17:44
   from: devin
-  text: '[reopened — condition recurred] Last run (12-09 17:36) of `xiaomi-cam-resolve.service` on `tony-omen`
-    result=exit-code — investigate journal: `journalctl --user -u xiaomi-cam-resolve.service` on the host.
-    See CMS `timer-timeline-tony-omen`.'
+  text: '[reopened — condition recurred] Last run (12-09 17:36) of `xiaomi-cam-resolve.service` on `tony-omen` result=exit-code
+    — investigate journal: `journalctl --user -u xiaomi-cam-resolve.service` on the host. See CMS `timer-timeline-tony-omen`.'
 - at: 2026-12-09 17:54
   from: devin
   text: '[still suspicious] Last run (12-09 17:36) of `xiaomi-cam-resolve.service` on `tony-omen` result=exit-code
@@ -45,10 +43,16 @@ comms:
 - at: 2026-12-09 19:25
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-12 12:16
+  from: devin
+  text: '[auto-resolved] last run result=success at 12-12 12:10 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-12 12:16
+  from: tony
+  text: closed by tony
 action:
   status: done
-spec: 'Goal: Investigate and resolve the failing user-level systemd service `xiaomi-cam-resolve.service`
-  on host `tony-omen`. Host: tony-omen. Repo: chaba. Constraints: Only inspect logs and state via `journalctl
-  --user -u xiaomi-cam-resolve.service` on the target host as indicated by the recurring alert and CMS
-  `timer-timeline-tony-omen`. Done-condition: The service run completes with exit status 0 or the root
-  cause of the exit-code failure is diagnosed and addressed with proof from journal output.'
+spec: 'Goal: Investigate and resolve the failing user-level systemd service `xiaomi-cam-resolve.service` on host
+  `tony-omen`. Host: tony-omen. Repo: chaba. Constraints: Only inspect logs and state via `journalctl --user -u
+  xiaomi-cam-resolve.service` on the target host as indicated by the recurring alert and CMS `timer-timeline-tony-omen`.
+  Done-condition: The service run completes with exit status 0 or the root cause of the exit-code failure is diagnosed
+  and addressed with proof from journal output.'
