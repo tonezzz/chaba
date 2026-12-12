@@ -12,59 +12,25 @@ host: idc03 (probed), idc02 (dispatch), mn01/tony-dell (job state)
 status: diagnosis-complete-decisions-requested
 
 live_state_verified: |
-  Probed idc03 directly (ssh, BatchMode) during the dispatch window:
-  - uptime load1/5/15 = 14.5/18.9/17.0 at 17:30, rising to
-    21.7/23.7/20.1 at 17:36 — still climbing, not recovering.
-  - 4 vCPU; %Cpu ~64us/23sy/13wa at sample; swap 8.8G/12G used,
-    MemAvailable ~4.6G but free ~300MB — kswapd0 active (226h CPU).
-  - Top CPU: mddbd x3 — mddb-cms PID 2489605 at 44-103% CPU,
-    mddb-ops (fresh, PID 3009151) ~12-18%, leader mddb ~14%.
-    tailscaled 37% avg (10,001 CPU-min since Nov 23; cumulative tx
-    counters show ~1.7TB sent to con01, ~1.4TB to idc02 — worth a
-    separate look but not the instantaneous driver).
-    doc-archive uvicorn ~23%, jev serve ~21%, netdata ~5%,
-    kanban job python3 bursts 30-80% every 1-2min.
-  - mddb-ops :11026 /health TIMED OUT (>15-20s) at 17:32 and again
-    ~17:36, ~10min after its 17:26 restart — server is up
-    ("HTTP listening" logged 17:26:40) but CPU-starved/wedged under
-    load; startup itself took 25s incl. 21s "opening database".
-  - mddb-ops service was manually restarted at 17:23:48 (SIGTERM
-    timed out -> SIGKILL -> auto-restart); consumed 13h14m CPU in
-    its previous incarnation. Cause of the restart not identified in
-    journal — possibly the first dispatch attempt or an operator.
-  - mddb.db (ops bank) = 36G on disk, mtime live. Growth-check
-    history (idc02 reports/mddb-growth/stats.jsonl): 3.33GiB Dec-6
-    (post-compact) -> 4.86 -> 5.65 -> 15.64 (+10.8GiB/24h) ->
-    24.91 (+9.3GiB/24h) -> unreachable Dec-10 -> 35.12GiB Dec-11
-    (file_gt trip, inbox note posted) -> unreachable Dec-12 ->
-    ~36G now. Regrowth ~5-10GiB/day.
-  - mddb-cms (PID 2489605, :11027, 11G DB) is the single hottest
-    process: journal shows a continuous embedding retry storm —
-    every job-runs/job-emit doc triggers embed attempts against
-    MDDB_EMBEDDING_API_URL=:11436 (embed-pool-shim), all upstreams
-    (local/idc02/omen/con01 ollama + deferred kk-mac) returning
-    504 "no upstream answered in time"; 3 attempts/doc then
-    requeue (maxAttempts=50), droppedTotal climbing (63+). Each doc
-    also pays bbolt write + FTS/vector index churn — this is the
-    100% CPU.
-  - embed-pool-shim itself is alive but every upstream leg is
-    saturated (fleet-wide CPU exhaustion; ollama /api/version 200s
-    but embed calls time out at 8-16s shim budgets).
-  - mn01 log-shipper + log-shipper-severe: still failed (last run
-    16:54, "mddb add failed — cursor replays unshipped",
-    consec failures continue). Cursor-honest behaviour confirmed —
-    no data loss, just backlog.
-  - jevnest-kk-mac-capacity-producer (tony_dell, every 5m, timeout
-    4m/budget 90s): TimeoutError consec=6 — same mddb-ops saturation
-    via kk_mac_admission path.
-  - mddb-backup.service FAILED at 06:34 (start timeout) — nightly
-    backups stale since ~Dec-9; newest local mddb-ops backup is
-    Dec-9.
-  - Disk /: 242G/290G used (84%; was 89% at sweep). ~/.config/
-    containers = 93G (mddb leader 46G + ops 36G + cms 11G data),
-    ~/mddb-backups 26G, ~/restic-offsite 38G, journald only 461M,
-    podman reclaimable <1G. An rsync offload of mddb-backups ->
-    idc02:mddb-backups-idc03 (56G already there) was in-flight.
+  Probed idc03 over ssh 2026-12-12 ~17:30-17:40 +07 (4vCPU/16G, swap
+  8.8/12G used, kswapd0 active). load1/5/15 = 14.5/18.9/17.0 rising to
+  21.7/23.7/20.1 — climbing, not recovering. Top CPU: mddbd x3 —
+  mddb-cms PID 2489605 at 44-103% (embedding retry storm vs saturated
+  :11436 upstreams, 504s, requeue maxAttempts=50), mddb-ops ~12-18%,
+  leader ~14%; tailscaled ~37% avg (~1.7TB tx to con01 cumulative —
+  separate look); doc-archive ~23%, jev ~21%, kanban python bursts.
+  mddb-ops :11026 /health timed out twice after its 17:26 restart
+  (CPU-starved wedge; restart cause unidentified). mddb.db (ops) =
+  36G live, regrowth ~5-10GiB/day since Dec-6 compact floor 3.1GiB
+  (series: idc02 reports/mddb-growth/stats.jsonl; 15.64->24.91->
+  35.12GiB Dec-10..11). mddb-cms DB 11G. mddb-backup FAILED 06:34 —
+  backups stale since ~Dec-9. Disk / 242/290G (84%; was 89%);
+  ~/.config/containers 93G, ~/mddb-backups 26G, ~/restic-offsite 38G;
+  rsync offload mddb-backups->idc02 in-flight. mn01 log-shippers
+  backlog-honest (cursor replays, no loss); jevnest kk-mac producer
+  TimeoutError consec=6. Full probe transcript in the dispatch
+  record + card comms (condensed per SSOT prose rule — the decision-
+  relevant numbers above are unchanged).
 
 root_cause_chain: |
   1. mddb-ops host-logs bank regrows ~5-10GiB/day (bbolt never

@@ -9,52 +9,20 @@ dispatch: 20261211-074202-recurring-lesson-polish-pass-q
 attempt: daily audit re-arm (2026-12-11 07:40 run reported 29 R1/R3/R4 flags)
 
 summary: |
-  Re-audited via POST /lesson {op:list, content:1} (288 lessons, wiki-primary
-  store) and applied scripts/lessons-audit.py audit_one — 29 polish-flagged
-  rows = 28x R1:overdue (all next_review=2026-12-10, the 12-03 cohort) +
-  1x R3:no-pointer (lesson-61a68f0ff43e devjev, next_review=2027-01-09 —
-  fresh, not overdue). 0 R4:orphan, 0 level-invalid/no-next-review.
-  R2 thin x5 and R5 consider-thai x88 left untouched per scope.
-
-  All 28 overdue lessons re-filed through POST /lesson with
-  format=wikitext, byte-identical bodies (verified by full before/after
-  diff), and next_review STAGGERED 2026-12-18..2026-12-24 via
-  sha1(slug)%7 off today+7 — the anti-mass-alignment rule from 12-03/12-08.
-  level/source/status/learned_at/no_th preserved by the door; only
-  meta.updated bumped to 2026-12-11.
-
-  no_th handling: True on 26 (25 Thai-bearing skip re-translate; 1
-  Thai-free already-exempt keeps exemption). OMITTED on the 2 Thai-free
-  non-exempt lessons (lesson-021c1115f64a, lesson-ad209dd0ef19) so the
-  door's free LiteLLM leg could still run — 021c1115f64a translated
-  clean (=== ไทย === appended, +1872ch, R5 cleared as a bonus, no
-  wrongful exemption minted); ad209dd0ef19 degraded soft (th=false),
-  stays Thai-free non-exempt — same outcome as the 12-08 pass.
-
-  R3:no-pointer on devjev -> additive '''SSOT/KB pointer:''' line appended
-  to the EN body tail (Thai-free => tail == inside-EN-body; pointers name
-  real artifacts: docs/ssot/jobs/experiments/2026-11-26-ncm-code-blocks-
-  design-review.yml, 2026-11-27-ncm-variant-b-p3-shadow.yml, card
-  devjev-education-publish.yml OPS-2155, docs/kb/jev-code-decision.md
-  OPS-0825, docs/kb/ncm-jev-nest-exploration-procedure.md). next_review
-  preserved at 2027-01-09 via explicit override.
-
-  CANONICAL-TITLE REPAIR (same pass): devjev's lesson lives at
-  Education:DevJev (camelCase — published via /publish with explicit
-  meta.wiki_title) but lesson_wiki_title('devjev') derives
-  Education:Devjev, so the /lesson re-file CREATED a second page
-  (pageid 471) instead of updating — op:list showed slug
-  lesson-61a68f0ff43e twice (289 rows). Corpus scan confirmed devjev was
-  the ONLY non-canonical wiki_title in all 288 lessons (no other latent
-  hazards). Repaired per the 12-05 migration playbook, inverted:
-  /publish kind=lesson sinks=[wiki-education] meta.wiki_title=
-  Education:Devjev rewrote the derived-title page as THE canonical page
-  (pointer content + learned_at restored to 2026-12-10 — the create path
-  had drifted it to 2026-12-11), then /wiki/page rewrote
-  Education:DevJev to #REDIRECT [[Education:Devjev]]. Post-repair op:list:
-  288 rows, zero dup slugs, single devjev row at Education:Devjev.
-  Future /lesson re-files for topic=devjev now land on the canonical
-  page — the dup cannot recur.
+  Re-audited via /lesson op:list (288 lessons) + lessons-audit.py
+  audit_one: 29 polish flags = 28x R1:overdue (12-03 cohort,
+  next_review 2026-12-10) + 1x R3:no-pointer (devjev). All resolved:
+  28 re-filed byte-identical with next_review staggered
+  2026-12-18..24 (sha1(slug)%7 anti-mass-alignment); devjev got an
+  additive SSOT/KB pointer line. Same-pass repair: devjev's
+  non-canonical wiki_title (Education:DevJev vs derived Devjev) made
+  the re-file CREATE a dup page — fixed via /publish to the canonical
+  title + #REDIRECT on the drifted one; only offender in 288, dup
+  cannot recur. Post-pass: 0 R1/R3/R4; R5 x87 + R2 x5 out of scope.
+  Per-lesson detail in per_lesson_actions below; full report
+  docs/reports/lesson-audit/lesson-polish-after-2026-12-11.json;
+  mechanics condensed per SSOT prose rule (card comms + git history
+  hold the long form).
 
 per_lesson_actions:
   - |

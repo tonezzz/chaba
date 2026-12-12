@@ -6,64 +6,32 @@ report:
   status: completed
   completed_at: "2026-12-12"
   summary: |
-    Goal: replace the ~30min manual reconciliation Tony did on
-    2026-12-12 with a scheduled job that parses YLG Gold Wallet mail
-    and keeps ~/gold-eval/gold_position.json honest.
+    Replaces Tony's ~30min manual gold_position.json reconciliation
+    with scheduled job ylg-email-sync (tony_dell, every 30m;
+    experiments/gold-thb-usd-causality/live/ylg_email_sync.py,
+    stdlib-only, Graph via scripts/hotmail-graph.py).
 
-    Deliverable: experiments/gold-thb-usd-causality/live/
-    ylg_email_sync.py (stdlib only; imports scripts/hotmail-graph.py
-    for Graph OAuth2, pdftotext -layout for PDFs with pypdf fallback).
-    Declared as job ylg-email-sync in ssot.jobs.yml — tony_dell,
-    every 30m, rendered units under systemd/generated/tony_dell/.
-    Activates via the normal jobs-units-converge flow after merge.
+    Signals: daily statement PDFs (position_bg authority — per-order
+    txn rows, txn id == order id), monthly statement PDFs (fallback +
+    provenance), inline Thai order-confirm mails (per-trade record —
+    verified confirm == executed trade). Sender ylggoldwallet@* on
+    ylgcorporation.co.th + legacy ylgbullion.co.th.
 
-    Signals handled (sender ylggoldwallet@*, both
-    ylgcorporation.co.th and legacy ylgbullion.co.th):
+    Merge contract (merge-not-overwrite): position_bg = newest daily
+    stmt close; buy_lots dedup by order-id + (date,bg,usd_bg) tuple,
+    LIFO sell flips on sync entries only; asks/floor_thb_bg/note/
+    unknown keys never touched; usd_lots opt-in via
+    ylg_sync.usd_lots_from_sells; per-order events ->
+    ~/gold-eval/ylg_email_events.jsonl (trades.jsonl deliberately not
+    written — monthly aggregates would double-count). State/watermark
+    in ~/.local/state/ylg-email-sync/state.json; off-switch
+    ~/.config/ylg-email-sync.off.
 
-    - Daily Statement PDFs (daily_YYYYMMDD_00231489.pdf, arrives
-      ~05:30 ICT covering the prior trade day): per-order txn rows —
-      txn id IS the order id (S-20261211-18956) — plus closing
-      YLGBGUSD(BG) balance. AUTHORITATIVE for position_bg. Observed
-      gap: statements only exist for some trade days (none for
-      Dec-9/10/12-2026 despite sells) — newest-wins, gaps are normal.
-    - Monthly Statement PDFs (monthly_YYYYMM_*.pdf): B/F balance,
-      BUY/SELL aggregates (avg USD/BG, USD total, BG qty), closing
-      balance — position fallback + provenance.
-    - Inline order confirmations (NO attachment; Thai body):
-      หมายเลขคำสั่งซื้อขาย B-/S-YYYYMMDD-NNNN, จำนวนทอง BG,
-      ราคาต่อหน่วย USD/BG, จำนวนเงิน USD. Verified confirm mail ==
-      executed trade: the failed 1754.38 sell and expired 1843.28 ask
-      produced NO confirmation; all 3 Dec sell confirms + 4 buy
-      confirms match statement/slip records exactly.
-
-    Merge contract (merge-not-overwrite; verified against the real
-    reconciled file — zero diff on already-correct data):
-
-    - position_bg: closing BG of newest daily stmt (monthly fallback);
-      "ylg_sync".freeze_position:true in the JSON opts out.
-    - buy_lots: appends unseen confirmed buys (dedup by order-id
-      substring AND (date,bg,usd_bg) tuple — manual entries lack
-      order_id but carry trade facts). Sync-created entries carry
-      src="ylg-email-sync"+order_id; status flips held->sold-<date>
-      via LIFO vs confirmed sells (lot.date <= sell.date) on sync
-      entries ONLY — manual entries' status never touched.
-    - recent_bg/recent_cost_usd_bg: recomputed as newest held
-      buy_lots entry (any src; file status is the contract).
-    - usd_lots: untouched by default — Dec-2026 sell proceeds settle
-      THB-direct via Paotang (no USD held, 21d tracker N/A). Opt-in
-      per-file "ylg_sync".usd_lots_from_sells:true appends
-      {usd,at,oid} per confirmed sell.
-    - asks / floor_thb_bg / note / unknown keys: never touched.
-    - trades.jsonl deliberately NOT written (its monthly-aggregate
-      rows would double-count per-order email rows); per-order events
-      go to ~/gold-eval/ylg_email_events.jsonl instead.
-
-    Infra: scan watermark + processed-id + accumulated
-    events/statements in ~/.local/state/ylg-email-sync/state.json
-    (survives restarts and mail aging out of the window); 48h overlap,
-    45d bootstrap, 40-page cap with watermark backoff; per-message
-    retry x5; off-switch ~/.config/ylg-email-sync.off; env overrides
-    YLG_GOLD_EVAL/YLG_STATE_DIR/YLG_GRAPH_PY/YLG_SCAN_DAYS for tests.
+    Verified live 2026-12-12 (verification: below): 273 inbox msgs ->
+    13 YLG docs, zero-diff merge on the reconciled file, idempotent
+    re-run. Signal/merge edge cases condensed here per SSOT prose
+    rule — full contract in the script docstring + card OPS-2201;
+    caveats/artifacts/lessons below are unchanged.
 
   caveats:
     - Daily statements are NOT sent every trade day (Dec-9/10/12-2026

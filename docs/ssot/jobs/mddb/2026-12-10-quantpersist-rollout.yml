@@ -13,52 +13,20 @@ status: done
 owner: devin
 
 summary: |
-  Image built on tony-dell from ~/CascadeProjects/mddb-fork branch
-  persist-quantized @ 906cea45 (base fix/content-md-alias-mem1904 =
-  deploy line): CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build
-  -ldflags="-s -w" -o mddbd-linux-amd64 in services/mddbd, then
-  podman build -f services/mddbd/Dockerfile.release (context = binary +
-  Dockerfile) -> localhost/mddb:2.19.14-quantpersist id af45c5cea0f3,
-  86.7MB amd64. `mddbd --version` = 2.19.14. 2.19.14-mem1904 images
-  retained on every host = instant rollback (repin Image= +
-  daemon-reload + restart).
-
-  KEY FINDING: no collection on any bank used quantization — every
-  /v1/collection-configs entry fleet-wide was default/float32, so
-  QuantizedVectorIndex.Add early-returns (QuantNone) and the index is
-  EMPTY. The earlier premise "QuantizedVectorIndex was the only
-  populated index on flat,quantized banks" does not hold for current
-  data: with all-float32 collections the quantized index holds nothing
-  and there was never anything to checkpoint. To satisfy the card's
-  done-when, chaba-glossary was set to {quantization: int8,
-  diskOnlyVectors: true} on the leader :11023 (replicates to con01) and
-  on cms :11027 — smallest real collection with stored vectors, fully
-  reversible via PUT /v1/collection-config + restart. diskOnlyVectors
-  exercises exactly the new code path (disk-only collections offered
-  only the {"quantized": true} checkpoint restore).
-
-  Rollout (staged, podman save | ssh load per host, quadlet Image=
-  repin, daemon-reload, restart):
-  - idc03 mddb-cms :11027 — PASS. .ann written ~seconds after first
-    index load; second boot logged "vector indexes read from their
-    checkpoint" collection=chaba-glossary caughtUp=0; vector-stats
-    indexPersistence.source=disk, indexes.quantized=disk.
-  - idc03 mddb-ops :11026 — PASS (health). Zero vector documents on
-    this bank (no embedding provider configured) so no .ann possible;
-    restart also cleared a pre-existing wedge (port listening with
-    Recv-Q 8193, not accepting, podman exec hung — up 31h on mem1904).
-  - con01 mddb-follower :11123 — PASS. Config arrived via replication;
-    two restarts: first populated quantized + wrote .ann, second read
-    it ("read from their checkpoint" caughtUp=0). Replication tail-
-    resumed both times, no snapshot.
-  - idc03 mddb leader :11023 — PASS. Same two-restart verify; index
-    load 1m52s -> 1m01s on the checkpoint-read boot. con01 follower
-    resumed TAIL (no snapshot). vector-stats source=disk confirmed.
-  - idc01 — NOT DONE: host permanently retired (OPS-0096, ssh dead
-    since 2026-10-12); stacks/idc01 quadlets are stale SSOT.
-  - idc02 mddb-embed :11028 — NOT MIGRATED: card stage list excludes
-    it; all-indexes bank with ~35min rebuild cost and no quantized
-    collections either. Still on 2.19.14-mem1904.
+  Built localhost/mddb:2.19.14-quantpersist on tony-dell (mddb-fork
+  persist-quantized @906cea45, base = deploy line) and rolled out
+  staged to idc03 leader/cms/ops + con01 follower — all PASS
+  (mddb-ops restart also cleared a 31h wedge; zero vectors so no .ann,
+  N/A). KEY FINDING: zero prod collections used quantization
+  (all float32), so the patch was dormant — chaba-glossary set
+  {quantization:int8, diskOnlyVectors:true} on leader+cms to exercise
+  it; now the fleet's only quantized collections (revert = PUT
+  collection-config + restart). idc01 retired (OPS-0096), idc02-embed
+  intentionally not migrated. Rollback = repin 2.19.14-mem1904
+  (retained on every host). Per-host evidence condensed per SSOT
+  prose rule — full detail in artifacts:/findings:/verification:
+  below + card mddb-build-rollout-quantized-persist-ima-69424e
+  (MEM-2160).
 
 artifacts:
   image: "localhost/mddb:2.19.14-quantpersist af45c5cea0f3 (tony-dell,

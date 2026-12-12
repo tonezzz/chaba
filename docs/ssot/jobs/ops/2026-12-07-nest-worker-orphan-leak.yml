@@ -15,54 +15,27 @@ summary: |
   hand, disk 91%->78%.
 
 fixes: |
-  a) scripts/ada/nest-worker.py — run_timed(): every pack step
-     (venv create, prep, run_sh, venv run) now runs under
-     start_new_session=True and, on timeout, _kill_group() SIGTERMs the
-     whole process GROUP (90s grace so tools' own TERM handlers can
-     rmtree ~13G scratch), then SIGKILLs survivors. PackTimeout is
-     caught in run_pack -> pack marked `failed` (terminal, same as any
-     run failure) instead of crashing the worker and leaving the pack
-     claimed until the 60min stale-claim window — which is what let
-     each 6h timeout leak one orphan AND re-burn the full budget.
-
-  b) tools/classify.py (live copy gdrive:takeout-nest/tools/classify.py,
-     patched 2026-12-07 ~20:24 +07; rollback copy at
-     tools/classify.py.bak-20261207 on the same remote) — orphan
-     watchdog: PR_SET_PDEATHSIG(SIGTERM) via libc prctl covers the
-     blocking rclone/urlopen phases; a getppid()!=_ORIG_PPID check at
-     the top of the per-file loop covers everything else. Heartbeat
-     rework: every 50 files OR every 120s (whichever first) logs
-     files/imgs/ok/hits/errors/img-per-sec/elapsed — previously the
-     %25 log was skipped by continue paths and the multi-hour album
-     rclone copy logged nothing (stats were captured, not streamed).
-     Album + hits copies now use rc_stream(): inherited stderr so
-     rclone --stats reaches the journal, and the child is killed on
-     any exception (no rclone grandchild leak). classify_image logs
-     each retry. Orphan exit code 3.
-
-  c) scripts/ada/nest-worker.py — reap_orphans() runs at pass start and
-     before each pack claim: SIGTERMs (then SIGKILLs after 120s) any
-     process whose cwd sits under WORKDIR and either shows ' (deleted)'
-     or has no nest-worker.py ancestor — the orphan signature. Legit
-     pack children chain up to a live nest-worker (this process
-     included) and are spared; a plausibility guard requires the
-     cmdline to reference WORKDIR or 'nest-worker' so stray shells
-     parked in the cache are not touched.
-
-  d) takeout-nest-worker.service — VERIFIED NO CHANGE NEEDED: the
-     transient unit already runs KillMode=control-group (systemd
-     default), so `systemctl --user stop/restart` cgroup-kills
-     grandchildren including orphans. The gap was that the unit never
-     stops during normal operation — covered by (a)+(c). The pending
-     ssot.jobs.yml replacement (takeout-nest-pack-worker.timer,
-     oneshot+OnUnitActiveSec=1min, on unmerged branch
-     dispatch/20261206-112009) inherits the same cgroup kill.
-
-  e) scripts/ops/nest-worker-gc.py — report gains `orphaned_procs`
-     (pids whose cwd is a deleted dir under the cache root) so the
-     next incident is visible in reports/nest-worker-gc/latest.json.
-     is_live() semantics unchanged — orphans still hold the gate while
-     alive; the reaper is what removes them.
+  a) scripts/ada/nest-worker.py — run_timed(): pack steps run under
+     start_new_session; on timeout _kill_group() SIGTERMs the process
+     GROUP (90s grace) then SIGKILLs; PackTimeout -> pack `failed`
+     (terminal) instead of crash + 60min stale-claim orphan leak.
+  b) tools/classify.py (live gdrive:takeout-nest/tools/classify.py,
+     rollback .bak-20261207 beside it) — orphan watchdog:
+     PR_SET_PDEATHSIG + getppid()!=_ORIG_PPID check (exit 3);
+     heartbeat every 50 files/120s; rc_stream() rclone copies; per-
+     retry logging.
+  c) nest-worker.py reap_orphans() at pass start + before each claim:
+     kills deleted-cwd / no-worker-ancestor procs under WORKDIR;
+     live-worker children spared via cmdline plausibility guard.
+  d) takeout-nest-worker.service — VERIFIED NO CHANGE NEEDED
+     (KillMode=control-group already cgroup-kills on stop; gap was
+     the unit never stops in normal operation — covered by a+c).
+  e) scripts/ops/nest-worker-gc.py — report gains orphaned_procs
+     field (deleted-cwd pids under cache root).
+  Mechanism detail condensed per SSOT prose rule — source: merge
+  commits on master + card nest-worker-pack-timeout-leaks-classify-
+  44ba9d comms; repo_sync_debt: below still tracks the classify.py
+  canonical-copy lag.
 
 deploy_path: |
   nest-worker.py + nest-worker-gc.py reach hosts via the normal
