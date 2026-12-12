@@ -1,7 +1,7 @@
 id: ssot-ci-ref-validation-13-errors
 title: 'SSOT CI validate red: 13 cross-reference errors'
 column: doing
-updated: 2026-12-12 17:18
+updated: 2026-12-12 17:26
 brief: 'GitHub CI job "validate" (python3 scripts/ssot-validate-refs.py) fails with 13 errors on master; unrelated
   to PR #341 YAML syntax fixes. Pre-existing.'
 priority: medium
@@ -71,6 +71,13 @@ comms:
     by ssot-validate-refs.py get_path — will fix path + teach validator the selector. (2) 3 job files use prose
     in ref: fields containing / or . — rewriting to card-ID refs with # comments per existing convention. Fixing
     now.'
+- at: 2026-12-12 17:26
+  from: devin
+  text: 'DONE on dispatch branch (commit 700eaf3d530, not pushed). All 13 ref errors fixed: 10 data-catalog refs
+    repointed to infrastructure/ssot.search-indexes.yml#indexes[id=X] (canonical file exists on master; the [id=]
+    selector syntax was also unsupported — get_path() now resolves name[key=value] list selectors, +2 unit tests),
+    3 job-file prose refs rewritten as card IDs with lineage in # comments. ssot-validate-refs.py exits 0: 9889
+    files, no broken refs. CAVEAT: full CI validate still has 2 OTHER p'
 requests:
 - id: how-should-the-10-refs-to-missing-docs-s-38faa0
   ask: 'How should the 10 refs to missing docs/ssot/ssot.search-indexes.yml be resolved? The 3 job files whose ref:
