@@ -2,7 +2,7 @@ id: idc03-memory-guard-drop-in-environment-i-351ac9
 title: idc03-memory-guard drop-in Environment= is dead config for quadlet containers — GOMEMLIMIT/embedding overrides
   never apply
 column: doing
-updated: 2026-12-12 19:59
+updated: 2026-12-12 20:07
 tags:
 - idc03
 - ansible
@@ -79,6 +79,13 @@ comms:
 - at: 2026-12-12 19:59
   from: chaba
   text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 20:07
+  from: devin
+  text: 'investigating — live state re-verified: mddb GOMEMLIMIT=3000/no-embed-env, cms=1500+ollama:11436, ops=2000
+    (repo already 1300, deploy approved on parent card). ALSO found mddb-cms actively memcg-wedged (current 2152M
+    > high 2048M, 627k high-events, /v1/health timing out, mddbd D-state) — same class as the mddb-ops wedge. Plan:
+    strip dead Environment= from guard drop-ins, canonize env in quadlets (mddb GOMEMLIMIT->2800 per guard intent),
+    repoint mddb-ops-maintenance to stacks/ canonical + drop an'
 action:
   type: dispatch
   status: running
