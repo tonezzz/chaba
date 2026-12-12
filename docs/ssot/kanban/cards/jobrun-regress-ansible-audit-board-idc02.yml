@@ -1,7 +1,7 @@
 id: jobrun-regress-ansible-audit-board-idc02
 title: Job-run regression — ansible-audit-board on idc02
 column: doing
-updated: 2026-12-12 20:05
+updated: 2026-12-12 20:19
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -150,6 +150,13 @@ comms:
     ExecStart missing bank-pdf-index/bank-tx-index (ssot changed 2026-12-10 a1c04d4, units not reinstalled); (3)
     idc02 orphan units ansible-repo-sync-audit+converge (jobs removed from ssot.jobs.yml, units still installed+enabled).
     Remediating via re'
+- at: 2026-12-12 20:19
+  from: devin
+  text: 'fixed: phase-1 jobs-render-drift had 16 FAILs — repo side (e8dd8fc stale-base clobber of set-paper-trade
+    manifest hunk; set-stock-screen/set-factor-paper declared but never rendered; fleet-restic-backup rename unrendered)
+    committed as 514204b389e + job trail a5ba2553e95; host side reinstalled stale tony_dell gold-* units + macbook
+    superseded-branch-audit.service via render-jobs --install. jobs-render-drift now 0 fail (was 16); parity+coverage
+    gates clean. Next scheduled run 06:30 goes green afte'
 action:
   type: dispatch
   status: running
