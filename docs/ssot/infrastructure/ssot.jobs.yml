@@ -6396,6 +6396,25 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Hysteresis buf 0.03 added 2026-12-08 (median-hover flapping fix).
     --mtf-log added 2026-12-12 (OPS-2214): observe-only mtf_w/m/q/y/score
     columns, no gate — builds OOS evidence for the MTF overlay.'
+- id: set-paper-trade
+  name: SET paper-trade ledgers — daily OOS refresh (MAI dual-momentum)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:15:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/set_paper_trade.py --from 2015-06-01 --tag insample >> %h/set-eval/paper/cron.log 2>&1 && .venv/bin/python live/set_paper_trade.py --from 2026-12-12 --tag oos >> %h/set-eval/paper/cron.log 2>&1'
+  note: 'OPS-2222 / card set-trading-strategy — forward OOS evidence for
+    the only positive-Sharpe variant from set_backtest.py first pass:
+    D_dual_mom on MAI (long when mom6m(mai)>0 & mom6m(usd_thb)<0; exit
+    when px<sma200; 0.15%/side). Insample 2015-06->2026-12: +75.1% vs
+    buy-hold -67.9%, sharpe 0.63 — in-sample, hence the OOS tag from
+    2026-12-12 accumulating forward daily. MAI index is not directly
+    tradable — signal-quality evidence only; execution mapping (MAI ETF
+    / constituents via Tony''s securities broker) decided only if OOS
+    holds. Runs after thai-assets-lab (06:50) refreshes the CSVs.
+    Ledgers: ~/set-eval/paper/ledger_{insample,oos}.csv.'
 - id: gold-watch
   name: Gold intraday watcher — 30min signal-state TG alerts
   host: tony_dell
