@@ -226,6 +226,7 @@ def main():
                 "from_ath_pct": pct(px, ath)},
         "regime": reg, "macro": macro, "sentiment": sent,
         "model": score, "position": pos,
+        "step_advisor": step_advisor(),
     }
     (DATA / "tech_snapshot.json").write_text(json.dumps(snap, indent=2))
 
@@ -239,6 +240,97 @@ def main():
     print(f"snapshot -> data/tech_snapshot.json, morning_brief.md "
           f"({last_date}), brief_lesson.wikitext | bias={bias}")
     return 0
+
+
+CLIP_BG = 5.0            # Tony's observed clip size (BG per clip)
+BUY_LADDER = [(0.40, 0.000), (0.30, -0.004), (0.30, -0.008)]
+SELL_LADDER = [(1 / 3, 0.004), (1 / 3, 0.008), (1 / 3, 0.012)]
+
+
+def _conf(conds):
+    """HIGH when every gate passes, MED at half or more, else LOW."""
+    n_ok = sum(1 for _, ok in conds if ok)
+    ratio = n_ok / len(conds) if conds else 0.0
+    return ("HIGH" if ratio >= 1.0 else "MED" if ratio >= 0.5 else "LOW",
+            n_ok, len(conds))
+
+
+def step_advisor():
+    """OPS-2091 — daily step-ladder advisor.
+
+    Same gates as live/gold_tg_report.bias (eval_steps ladder_trend
+    variant: SMA200 trend gate + hysteresis THB state) and the OPS-2055
+    spec. Daily bars strictly before today; ref = last completed close.
+    Returns a render-ready dict; None on failure (brief still renders).
+    """
+    try:
+        sys.path.insert(0, str(ROOT / "live"))
+        import paper_trade as pt
+        df = pt.load()
+        df["sma200"] = df["xau"].rolling(200).mean()
+        row = df.iloc[-1]
+        xau, thb = float(row["xau"]), float(row["thb"])
+        r5 = float(row["r5_xau"])
+        sma = row["sma200"]
+        thb_st = row["thb_state"] or "?"
+        acc = [("r5<=0", r5 <= 0),
+               ("thb_st=below", thb_st == "below"),
+               (f"thb<={pt.REGIME_HI}", thb <= pt.REGIME_HI),
+               ("xau>sma200", bool(sma != sma or xau > sma))]
+        dis = [("r5>+3%", r5 > pt.SPIKE),
+               ("thb_st=above", thb_st == "above"),
+               (f"{pt.REGIME_LO}<=thb<={pt.REGIME_HI}",
+                pt.REGIME_LO <= thb <= pt.REGIME_HI)]
+        if all(ok for _, ok in acc):
+            bias = "ACCUMULATE"
+        elif all(ok for _, ok in dis):
+            bias = "DISTRIBUTE"
+        else:
+            bias = "HOLD"
+        ref_usd_bg = xau * pt.BG_OZ
+        ref_thb_bg = ref_usd_bg * thb
+        held = None
+        try:
+            held = float(json.loads(
+                (Path.home() / "gold-eval" / "gold_position.json")
+                .read_text()).get("position_bg"))
+        except Exception:
+            held = BG_HELD
+        ladders = {"buy": [], "sell": []}
+        if bias == "ACCUMULATE":
+            for frac, off in BUY_LADDER:
+                px = ref_usd_bg * (1 + off)
+                ladders["buy"].append({
+                    "qty_bg": round(CLIP_BG * frac, 2),
+                    "usd_bg": round(px, 2),
+                    "thb_bg": round(px * thb, 0),
+                    "xau": round(px / pt.BG_OZ, 1),
+                    "off_pct": round(off * 100, 1)})
+        elif bias == "DISTRIBUTE" and held:
+            for frac, off in SELL_LADDER:
+                px = ref_usd_bg * (1 + off)
+                ladders["sell"].append({
+                    "qty_bg": round(held * frac, 1),
+                    "usd_bg": round(px, 2),
+                    "thb_bg": round(px * thb, 0),
+                    "xau": round(px / pt.BG_OZ, 1),
+                    "off_pct": round(off * 100, 1)})
+        conf, n_ok, n = _conf(acc if bias == "ACCUMULATE"
+                              else dis if bias == "DISTRIBUTE" else acc + dis)
+        return {
+            "bias": bias, "asof": str(df.index[-1].date()),
+            "xau": round(xau, 2), "usd_thb": round(thb, 2),
+            "r5_xau_pct": round(r5 * 100, 2), "thb_state": thb_st,
+            "ref_usd_bg": round(ref_usd_bg, 2),
+            "ref_thb_bg": round(ref_thb_bg, 0),
+            "acc_gates": [{"name": n_, "ok": bool(ok)} for n_, ok in acc],
+            "dis_gates": [{"name": n_, "ok": bool(ok)} for n_, ok in dis],
+            "confidence": conf, "gates_passed": f"{n_ok}/{n}",
+            "held_bg": held, "clip_bg": CLIP_BG,
+            "ladders": ladders,
+        }
+    except Exception as e:
+        return {"error": str(e)[:160]}
 
 
 def call_bias(s):
@@ -325,7 +417,74 @@ def render_md(s, bias, reasons):
           f"(฿{p['recent3_pnl_spot_thb']:+,.0f})",
           f"- Spot is {p['spot_vs_floor_pct']:+.1f}% vs GATA buy-back floor — "
           "check YLG in-app S-quote before selling", ""]
+    adv = s.get("step_advisor") or {}
+    if adv and not adv.get("error"):
+        L += _advisor_md(adv)
     return "\n".join(L)
+
+
+def _advisor_md(adv):
+    """Markdown lines for the Step advisor section (OPS-2091)."""
+    L = ["## Step advisor (OPS-2091 ladder rules)", "",
+         f"**Bias: {adv['bias']}** — asof {adv['asof']} | "
+         f"XAU ${adv['xau']:,.2f} | USD/THB {adv['usd_thb']:.2f} | "
+         f"ref ${adv['ref_usd_bg']:,.2f}/BG (฿{adv['ref_thb_bg']:,.0f}/BG) | "
+         f"confidence {adv['confidence']} ({adv['gates_passed']} gates) | "
+         f"thb_state {adv['thb_state']}", ""]
+    L.append("Gates — ACC: " + " ".join(
+        f"{g['name']}[{'ok' if g['ok'] else '--'}]"
+        for g in adv["acc_gates"]) + " · DIS: " + " ".join(
+        f"{g['name']}[{'ok' if g['ok'] else '--'}]"
+        for g in adv["dis_gates"]))
+    L.append("")
+    for side, label in (("buy", "BUY ladder"), ("sell", "SELL ladder")):
+        rows = adv["ladders"].get(side) or []
+        if not rows:
+            continue
+        L.append(f"{label}:")
+        L.append("| qty BG | USD/BG | THB/BG | XAU $/oz | vs ref |")
+        L.append("|---|---|---|---|---|")
+        for r in rows:
+            L.append(f"| {r['qty_bg']} | ${r['usd_bg']:,.2f} | "
+                     f"฿{r['thb_bg']:,.0f} | ${r['xau']:,.1f} | "
+                     f"{r['off_pct']:+.1f}% |")
+        L.append("")
+    if not adv["ladders"]["buy"] and not adv["ladders"]["sell"]:
+        L.append("No ladder armed (HOLD).")
+        L.append("")
+    return L
+
+
+def _advisor_wt(adv):
+    """Wikitext lines for the Step advisor section (OPS-2091)."""
+    L = ["=== Step advisor ===", "",
+         f"* Bias: '''{adv['bias']}''' — asof {adv['asof']} | "
+         f"confidence {adv['confidence']} ({adv['gates_passed']} gates) | "
+         f"thb_state {adv['thb_state']}",
+         f"* Ref ${adv['ref_usd_bg']:,.2f}/BG "
+         f"(฿{adv['ref_thb_bg']:,.0f}/BG, XAU ${adv['xau']:,.2f})",
+         "* Gates — ACC: " + " ".join(
+             f"{g['name']}[{'ok' if g['ok'] else '--'}]"
+             for g in adv["acc_gates"]) + " · DIS: " + " ".join(
+             f"{g['name']}[{'ok' if g['ok'] else '--'}]"
+             for g in adv["dis_gates"]), ""]
+    for side, label in (("buy", "BUY ladder"), ("sell", "SELL ladder")):
+        rows = adv["ladders"].get(side) or []
+        if not rows:
+            continue
+        L.append(f"* {label}:")
+        L.append('{| class="wikitable" style="font-size:0.9em"')
+        L.append("! qty BG !! USD/BG !! THB/BG !! XAU $/oz !! vs ref")
+        for r in rows:
+            L.append(f"|-\n| {r['qty_bg']} || ${r['usd_bg']:,.2f} || "
+                     f"฿{r['thb_bg']:,.0f} || ${r['xau']:,.1f} || "
+                     f"{r['off_pct']:+.1f}%")
+        L.append("|}")
+        L.append("")
+    if not adv["ladders"]["buy"] and not adv["ladders"]["sell"]:
+        L.append("* No ladder armed (HOLD).")
+        L.append("")
+    return L
 
 
 def render_wikitext(s, bias, reasons):
@@ -387,7 +546,11 @@ def render_wikitext(s, bias, reasons):
           f"'''${p['recent3_pnl_spot_usd']:+,.0f}''' "
           f"(฿{p['recent3_pnl_spot_thb']:+,.0f})",
           f"* Spot {p['spot_vs_floor_pct']:+.1f}% vs GATA buy-back floor — "
-          "check YLG in-app S-quote before selling", "",
+          "check YLG in-app S-quote before selling", ""]
+    adv = s.get("step_advisor") or {}
+    if adv and not adv.get("error"):
+        L += _advisor_wt(adv)
+    L += ["",
           "''Auto-generated by experiments/gold-thb-usd-causality/"
           "tech_snapshot.py — research surface, not financial advice."
           " Related: [[Education:Gold-Technical-Indicators-Field-Guide]], "
