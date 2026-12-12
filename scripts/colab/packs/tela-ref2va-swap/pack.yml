@@ -1,0 +1,102 @@
+# tela-ref2va-swap — MiniMax-H3 Ref2VA character swap via sfumato-ai/tela
+# on a Colab L4 runtime (card spike-tela-minimax-h3-ref2va-fl2va-video-54003c,
+# field report lesson-f6c75140cab7 / Education:Minimax-H3-Video-Gen-On-Colab-L4).
+#
+# HARD GPU FLOOR: Tela's prebuilt fatbin only ships sm_86/sm_89/sm_120
+# (RTX 30/40/50). Colab T4 is sm_75 — unsupported at the ISA level, so
+# needs.gpu_gb:20 makes this pack refuse every T4 runtime (15GB) and only
+# claim on L4 (23.7GB) or bigger. An L4 runtime must be allocated first —
+# colab-t4-connect.mjs only selects T4 today (COLAB_GPU_TYPE=L4 path added
+# 2026-12-12, untested live).
+#
+# Weights (~30GB) stage Drive-cache-first per docs/kb/colab-gdrive-cache.md:
+#   <MyDrive>/colab-cache/tela-h3-int4/  (complete = .complete marker)
+# Miss -> hf download straight to local ~/.tela/models, then best-effort
+# archive back to the cache so the next boot skips the pull.
+#
+# Assets: Pika-Labs/Pika-H3-Flex examples/assets/ref2va/{character.jpg,
+# environment.jpg,motion.mp4} — a real Ref2VA character+env+motion set —
+# fetched into inputs/ at prep (~7MB). Prompt is the six-section format
+# tela docs require (short prompts collapse into copying <Video 1>).
+name: tela-ref2va-swap
+needs:
+  gpu_gb: 20        # L4=23.7GB; T4=15GB refuses (and sm_75 can't run Tela anyway)
+  ram_gb: 8
+  disk_gb: 60       # ~30GB weights + binary + inputs + mp4 out
+  egress_only_ok: true
+timeout_s: 3600     # one 73-frame 1280x704 shot; field report ~10-12s/shot w/ LoRA, we run base 20-step
+est_s: 2700
+artifacts:
+  - packs/tela-ref2va-swap/out/swap.mp4
+  - packs/tela-ref2va-swap/out/render-report.json
+  - packs/tela-ref2va-swap/out/render-report.md
+prep: |
+  set -e
+  # Defense in depth: the gpu_gb floor already refused small GPUs at claim
+  # time, but a mislabeled runtime must fail here, not inside a 30GB pull.
+  GPU_NAME=$(nvidia-smi --query-gpu=name --format=csv,noheader | head -1)
+  GPU_MIB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | head -1)
+  echo "gpu: $GPU_NAME ${GPU_MIB}MiB"
+  case "$GPU_NAME" in
+    *L4*|*A100*|*H100*|*G4*|*RTX*) ;;
+    *) echo "SKIP: '$GPU_NAME' is not an L4-class GPU (Tela needs sm_86+)" >&2; exit 1;;
+  esac
+  # --- tela binary (prebuilt fatbin, no Python tree) ---
+  if [ ! -x "$HOME/.local/bin/tela" ]; then
+    curl -fsSL https://raw.githubusercontent.com/sfumato-ai/tela/main/install.sh | sh \
+      || { echo "cu134 install failed — retrying cu128" >&2
+           TELA_CUDA=cu128 curl -fsSL https://raw.githubusercontent.com/sfumato-ai/tela/main/install.sh | sh; }
+  fi
+  "$HOME/.local/bin/tela" --version 2>/dev/null || "$HOME/.local/bin/tela" doctor | head -20 || true
+  command -v ffmpeg >/dev/null || { apt-get update -qq && apt-get install -y -qq ffmpeg; }
+  # --- weights: Drive cache first, HF fallback, then archive ---
+  MODELS=$HOME/.tela/models
+  mkdir -p "$MODELS"/{diffusion_models,text_encoders,vae,loras}
+  CACHE="$(dirname "$NEST_ROOT")/colab-cache/tela-h3-int4"
+  mkdir -p "$CACHE"
+  if [ -f "$CACHE/.complete" ]; then
+    echo "cache hit: $CACHE"
+    cp -a "$CACHE/diffusion_models/." "$MODELS/diffusion_models/"
+    cp -a "$CACHE/text_encoders/."  "$MODELS/text_encoders/"
+    cp -a "$CACHE/vae/."            "$MODELS/vae/"
+  else
+    HFCLI=$(command -v hf || command -v huggingface-cli || true)
+    [ -n "$HFCLI" ] || { pip install -q huggingface_hub && HFCLI=$(command -v hf || command -v huggingface-cli); }
+    export HFCLI
+    DL=/tmp/h3-dl; rm -rf "$DL"; mkdir -p "$DL"
+    echo "cache miss — downloading ~30GB weights from HF ($HFCLI)"
+    timeout 5400 sh -c '
+      set -e
+      "$HFCLI" download sfumato-ai/MiniMax-H3-INT4 dit/minimax-h3-ref2va-int4.safetensors --local-dir /tmp/h3-dl
+      "$HFCLI" download sfumato-ai/MiniMax-H3-INT4 text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors --local-dir /tmp/h3-dl
+      "$HFCLI" download Comfy-Org/MiniMax-H3 vae/minimax_h3_video_vae_int8_convrot.safetensors --local-dir /tmp/h3-dl
+      "$HFCLI" download Comfy-Org/MiniMax-H3 vae/minimax_h3_audio_vae_fp32.safetensors --local-dir /tmp/h3-dl
+    ' || { echo "weight download failed/timeout" >&2; exit 1; }
+    mkdir -p "$MODELS/diffusion_models" "$MODELS/text_encoders" "$MODELS/vae"
+    mv "$DL/dit/minimax-h3-ref2va-int4.safetensors"        "$MODELS/diffusion_models/"
+    mv "$DL/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors" "$MODELS/text_encoders/"
+    mv "$DL/vae/minimax_h3_video_vae_int8_convrot.safetensors"    "$MODELS/vae/"
+    mv "$DL/vae/minimax_h3_audio_vae_fp32.safetensors"            "$MODELS/vae/"
+    # best-effort archive for the next boot — .complete only after all 4
+    # land, so a killed archive just reads as a miss next time
+    ( timeout 2400 sh -c '
+        set -e
+        C="'"$CACHE"'"; M="'"$MODELS"'"
+        mkdir -p "$C/diffusion_models" "$C/text_encoders" "$C/vae"
+        cp "$M/diffusion_models/minimax-h3-ref2va-int4.safetensors" "$C/diffusion_models/"
+        cp "$M/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors" "$C/text_encoders/"
+        cp "$M/vae/minimax_h3_video_vae_int8_convrot.safetensors" "$C/vae/"
+        cp "$M/vae/minimax_h3_audio_vae_fp32.safetensors" "$C/vae/"
+        touch "$C/.complete"
+      ' && echo "weights archived to $CACHE" ) &
+  fi
+  # --- Ref2VA assets (Pika-H3-Flex example set, ~7MB) ---
+  mkdir -p "$PACK_DIR/inputs"
+  for f in character.jpg environment.jpg motion.mp4; do
+    [ -s "$PACK_DIR/inputs/$f" ] || timeout 300 curl -fsSL -o "$PACK_DIR/inputs/$f" \
+      "https://huggingface.co/Pika-Labs/Pika-H3-Flex/resolve/main/examples/assets/ref2va/$f"
+  done
+  ls -la "$PACK_DIR/inputs"
+  echo "tela-ref2va-swap prep OK"
+run_sh: |
+  python3 "$PACK_DIR/render.py"
