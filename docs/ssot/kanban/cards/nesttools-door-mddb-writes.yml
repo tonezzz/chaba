@@ -1,7 +1,7 @@
 id: nesttools-door-mddb-writes
 title: 'NestTools: mddb bank writes bypass doors — memory.remember/forget, devin ledger, docs, telemetry, mcp.mddb'
 column: doing
-updated: 2026-12-12 21:11
+updated: 2026-12-12 21:17
 brief: 'SEC-1901 audit: every mddb write from agent lanes goes direct to the mddb API with the backend''s key —
   per-bank allowed_tools ACLs and confirm gates are in-lane only. Decide a /memory door vs per-bank accepted-risk.'
 priority: medium
@@ -273,6 +273,13 @@ comms:
   text: 'attempt 3 (devin executor) running: traced all mddb-mutating rows to collections; building board-api /memory
     door (option a) + per-collection verdict policy in ssot.mddb-write-door.yml; registry banks enforced server-side
     via ada-memory-banks.yml writable/allowed_tools'
+- at: 2026-12-12 21:17
+  from: devin
+  text: 'DONE (attempt 3, devin executor, commit 21e1aa73a00). Chose option (a): board-api POST /memory write door
+    implemented — registry banks enforced server-side (writable/write_policy=confirmed/allowed_tools for actor=ada/{instance}),
+    non-registry collections governed by new docs/ssot/infrastructure/ssot.mddb-write-door.yml with per-instance
+    routing; unlisted collections refused. Verdicts: remember/forget/asset_save/devin-handoff+devin-lesson-bank/conv_journal/mcp.mddb-mutations
+    = door-required; agen'
 action:
   type: dispatch
   status: running
