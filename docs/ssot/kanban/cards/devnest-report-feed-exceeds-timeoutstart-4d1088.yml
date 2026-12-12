@@ -1,7 +1,7 @@
 id: devnest-report-feed-exceeds-timeoutstart-4d1088
 title: devnest-report-feed exceeds TimeoutStartSec=180 — killed at 3min every run
 column: doing
-updated: 2026-12-12 17:18
+updated: 2026-12-12 17:19
 tags:
 - tony-dell
 - devnest
@@ -75,6 +75,12 @@ comms:
   text: 'Root cause: per-candidate `rclone lsf` seen-probes — one slow gdrive call per report in the 168h window
     blew the 3m cap. Fix: single `lsf sources/` listing cached per run (O(1) network calls) + timeout 3m->10m in
     ssot.jobs.yml + re-rendered unit. Unit tests added; unittest suite green.'
+- at: 2026-12-12 17:19
+  from: devin
+  text: 'DONE on dispatch branch adac59d2abd. Fix: seen-checks batched into one rclone lsf sources/ listing per
+    run (was one probe per candidate report — that is what ate the 3m), timeout 3m->10m in ssot.jobs.yml, unit re-rendered
+    (TimeoutStartSec=600). tests/devnest/test_report_feed.py added, 8/8 unittest OK, render-jobs --check clean.
+    After merge+checkout-sync+daemon-reload on tony-dell, done-condition = 24h of clean runs. Deliverables: dispatch-outcome-20261212-171706-2026-12-12-sweep-devnest-repor.md'
 action:
   type: dispatch
   status: running
