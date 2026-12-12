@@ -1,7 +1,7 @@
 id: idc03-resource-pressure-load-20-swap-9-4-afe9dc
 title: idc03 resource pressure — load ~20, swap 9.4G, disk 89%; mddb-ops congestion failing fleet jobs
 column: doing
-updated: 2026-12-12 17:30
+updated: 2026-12-12 17:31
 tags:
 - idc03
 - capacity
@@ -107,6 +107,13 @@ comms:
   from: devin
   text: attempt 2 on idc02 — SSH to idc03 confirmed; collecting live state (load, mddbd, mddb-ops units, log-shipper/jevnest
     impact) before deciding deliverable
+- at: 2026-12-12 17:31
+  from: devin
+  text: 'FINDINGS 17:35+07 — (1) mddb-ops was WEDGED ~19h: cgroup memory.current 1.65G > memory.high 1.5G -> mddbd
+    + fuse-overlayfs in D-state mem_cgroup_handle_over_high since ~Dec11 22:18; /v1/* all timed out. Root config
+    bug: quadlet GOMEMLIMIT=2000MiB > MemoryHigh=1536M so GC target sits inside the throttle zone. (2) daily-restart
+    skipped today: mddb-backup was activating 02:34-06:34 (its podman exec into the wedged DB hung until the 2h
+    unit timeout) -> backup-running guard skipped the 04:30 restart.'
 action:
   type: dispatch
   status: running
