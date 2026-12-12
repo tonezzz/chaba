@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import paper_trade as pt
 import watch as w
+import costbasis as cb
 
 ICT = timezone(timedelta(hours=7))
 STATE = Path.home() / "gold-eval/my_gold_state.json"
@@ -31,6 +32,7 @@ API = "https://idc03.taila0626a.ts.net:10000/lesson"
 TOPIC = "My-Gold-Portfolio"
 MAX_AGE_H = 20
 POS = w.POS
+TRADES = Path.home() / "gold-eval" / "trades.jsonl"
 FLOOR_THB_BG = POS["floor_thb_bg"]
 
 
@@ -70,7 +72,8 @@ def suggestion(r5, thb, med20, vol5, usd_bg, thb_st):
             "no signal — keep asks working, wait for next setup." + vol_note)
 
 
-def render(now, xau, thb, med20, r5, vol5, usd_bg, xau_thb_bg, st, call, why):
+def render(now, xau, thb, med20, r5, vol5, usd_bg, xau_thb_bg, st, call,
+           why, cb_res=None):
     pos_bg, rec_bg, rec_cost = (POS['position_bg'], POS['recent_bg'],
                                 POS['recent_cost'])
     asks = POS['asks']
@@ -88,6 +91,25 @@ def render(now, xau, thb, med20, r5, vol5, usd_bg, xau_thb_bg, st, call, why):
     if pos_bg is not None:
         orders += (f"\n* {pos_bg - sum(bg for _, bg in asks):.0f} BG "
                    f"uncommitted — strategy decides the rest")
+    cb_sec = ""
+    if cb_res:
+        rows = "\n".join(
+            f"| {m.upper():5} | {v['realized']:+,.0f} "
+            f"| ${v['cost']:,.0f} ({v['remaining_bg']:.0f} BG) "
+            f"| ${v['avg_cost']:,.0f} "
+            f"| {v['unrealized']:+,.0f} |"
+            for m, v in cb_res.items())
+        cb_sec = f"""
+== Cost basis — FIFO / LIFO / average ==
+
+Ledger: trades.jsonl (YLG monthly statements + slip OCR). {len(cb_res)} methods, same fills.
+
+{{| class="wikitable"
+! Method !! Realized USD !! Remaining cost !! Avg $/BG !! Unrealized @{usd_bg:,.0f}
+|-
+{rows}
+|}}
+"""
     return f"""= My Gold — Tony's position tracker =
 
 Live state of Tony's Thai gold holdings (96.5% baht-weight bars).
@@ -102,7 +124,7 @@ AUTO-UPDATED by my_gold.py (tony-dell) — do not hand-edit.
 == Holdings ==
 
 {hold}
-
+{cb_sec}
 == Open orders (working) ==
 {orders}
 
@@ -178,8 +200,14 @@ def main():
                     "strong" if thb < pt.REGIME_LO else "neutral")
     st["floor"] = "above" if xau_thb_bg >= FLOOR_THB_BG else "below"
 
+    cb_res = cb.compute(TRADES, usd_bg) if TRADES.exists() else None
+    if cb_res:
+        st["cb"] = "|".join(
+            f"{m}:{v['remaining_bg']:.0f}/{v['realized']:.0f}"
+            for m, v in cb_res.items())
+
     body = render(now, xau, thb, med20, r5, vol5, usd_bg, xau_thb_bg,
-                  st, call, why)
+                  st, call, why, cb_res)
     h = hashlib.sha1(body.encode()).hexdigest()[:12]
 
     prev = {}
