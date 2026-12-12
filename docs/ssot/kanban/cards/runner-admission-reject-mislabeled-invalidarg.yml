@@ -1,6 +1,6 @@
 id: runner-admission-reject-mislabeled-invalidarg
 title: 'runner-agent: staged-profile admission rejections recorded as exit=2/INVALIDARGUMENT — real reasons lost'
-column: review
+column: done
 updated: 2026-12-12 17:35
 brief: When the staged-profile admission gate refuses a dispatch (profile-result.json admit:false + reasons), the
   unit exits 2 and the runner records status=2/INVALIDARGUMENT — a systemd-flavored label that hides the actual
@@ -85,6 +85,10 @@ comms:
 - at: 2026-12-12 17:35
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-12 17:35
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691212-171707-evidence-idc02-local-share-dev,
+    branch dispatch/25691212-171707-evidence-idc02-local-share-dev on tony-dell'
 action:
   type: dispatch
   status: done
@@ -98,7 +102,11 @@ action:
     stale_running: 2026-12-12 17:34
   result: 'exit=0 /25691212-171707-evidence-idc02-local-share-dev/transcript.json | devin-task-25691212-171707-evidence-idc02-local-share-dev.service:
     Consumed 7min 7.087s CPU time over 9min 41.344s wall clock time, 1.2G memory peak, 574.3M memory swap peak.'
-  verified: false
+  verified: true
 claim:
   since: 2026-12-12 17:16
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 17:35
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691212-171707-evidence-idc02-local-share-dev.md
