@@ -1,7 +1,7 @@
 id: audit-gap-boot-target-display-manager-dr-2d2274
 title: 'Audit gap: boot target / display-manager drift on workstation hosts'
 column: review
-updated: 2026-12-12 17:22
+updated: 2026-12-12 17:25
 priority: medium
 tags:
 - ansible
@@ -168,6 +168,12 @@ comms:
   from: chaba
   text: 'auto-merge not done: merge: merge: dispatch/20261212-171338-found-2026-12-02-tony-omen-ran - not something
     we can merge — close will block until merged'
+- at: 2026-12-12 17:25
+  from: tony
+  text: 'answered vps-boot-target-drift-idc02-idc03-con01-1299f7: proceed'
+- at: 2026-12-12 17:25
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 action:
   type: dispatch
   status: done
@@ -192,9 +198,11 @@ requests:
     drift` on each until resolved. A) converge: run `systemctl set-default multi-user.target` on the three VPS (recommended
     — zero behavioral change, no DM unit installed, fully reversible) or B) amend ssot.audit.hosts.yml declarations
     to graphical.target+inactive. Which?'
-  status: open
+  status: answered
   at: 2026-12-12 17:16
   from: devin
   options:
   - proceed
   - hold
+  answer: proceed
+awaiting_action: true
