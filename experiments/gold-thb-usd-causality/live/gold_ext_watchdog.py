@@ -55,8 +55,10 @@ def in_window(now):
 def fetch_remote():
     """One ssh call: dump the three state files with name markers.
     Returns {name: parsed-json-or-None} or None when host unreachable."""
+    # leading `echo` per section: state files have no trailing newline,
+    # so a bare === marker would glue onto the previous JSON's last line
     script = "; ".join(
-        f'echo "==={n}"; cat ~/gold-eval/{f} 2>/dev/null || true'
+        f'echo; echo "==={n}"; cat ~/gold-eval/{f} 2>/dev/null || true'
         for n, f, _ in REMOTE_FILES)
     try:
         out = subprocess.run(
