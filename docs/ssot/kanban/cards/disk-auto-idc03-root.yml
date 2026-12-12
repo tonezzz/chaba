@@ -12,7 +12,7 @@ help: 'Free space or slow the growth — check the top growers in reports/disk-t
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: 2026-12-12 17:15
+updated: 2026-12-12 17:16
 action:
   status: done
 comms:
@@ -56,3 +56,27 @@ comms:
     3 copies, <80G cap). Root loop: mddb-backup.service now FAILS under pressure — Dec 12 run SKIPPED the 46G mddb
     bank (needs 86G headroom) then timed out at 06:34 after 2h20m on mddb-ops, yet job-run ledger logged ok:true
     (false success). Last good mddb+mddb-ops dumps are '
+- at: 2026-12-12 17:16
+  from: devin
+  text: 'raised request disk-still-at-ceiling-after-t1-which-t2-0ca03f: Disk still at ceiling after T1. Which T2/T3
+    lever?'
+requests:
+- id: disk-still-at-ceiling-after-t1-which-t2-0ca03f
+  ask: Disk still at ceiling after T1. Which T2/T3 lever?
+  status: open
+  at: 2026-12-12 17:16
+  from: devin
+  options:
+  - id: offload-backups
+    label: ★ Archive-offload mddb-backups + restic-offsite to gdrive (rclone->verify->delete via archive-offload.yml,
+      frees ~68G, approval-gated step)
+    action: queue
+  - id: retention-tighten
+    label: Cut mddb-backup KEEP_COPIES 3->2 and CAP_GB 80->40 (frees ~15-20G, weaker rollback depth)
+    action: hold
+  - id: move-mddb
+    label: Relocate mddb data dirs or backup dir to a bigger disk/host (bigger change, needs planning)
+    action: hold
+  - id: accept
+    label: 'Accept: mddb bank backup keeps skipping until space frees; monitor only'
+    action: none

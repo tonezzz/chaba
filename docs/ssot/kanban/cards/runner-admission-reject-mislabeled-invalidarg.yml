@@ -1,7 +1,7 @@
 id: runner-admission-reject-mislabeled-invalidarg
 title: 'runner-agent: staged-profile admission rejections recorded as exit=2/INVALIDARGUMENT — real reasons lost'
-column: backlog
-updated: 2026-12-12 17:15
+column: doing
+updated: 2026-12-12 17:16
 brief: When the staged-profile admission gate refuses a dispatch (profile-result.json admit:false + reasons), the
   unit exits 2 and the runner records status=2/INVALIDARGUMENT — a systemd-flavored label that hides the actual
   rejection reasons. Cards bounce doing->backlog with no actionable info; retry-ledger shows a cluster of fails=2
@@ -27,10 +27,24 @@ comms:
 - at: 2026-12-12 17:15
   from: tony
   text: queued for processing
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-12 17:16
+  from: tony-dell
+  text: claimed
+- at: 2026-12-12 17:16
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
-claim: {}
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-12 17:16
