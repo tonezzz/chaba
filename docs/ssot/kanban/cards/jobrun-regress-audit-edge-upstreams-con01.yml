@@ -1,7 +1,7 @@
 id: jobrun-regress-audit-edge-upstreams-con01
 title: Job-run regression — audit-edge-upstreams on con01
 column: doing
-updated: 2026-12-12 17:17
+updated: 2026-12-12 17:23
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -63,6 +63,10 @@ comms:
   from: chaba
   text: started devin-task-jobrun-regress-audit-edge-upstreams-con01-1797070614 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-12 17:23
+  from: chaba
+  text: 'merge-sweep: devin-task-jobrun-regress-audit-edge-upstreams-con01-1797070614 no longer active on idc02
+    but card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -108,5 +112,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-12 17:23
 claim:
   since: 2026-12-12 17:16
