@@ -1,7 +1,7 @@
 id: runner-admission-reject-mislabeled-invalidarg
 title: 'runner-agent: staged-profile admission rejections recorded as exit=2/INVALIDARGUMENT — real reasons lost'
 column: doing
-updated: 2026-12-12 17:26
+updated: 2026-12-12 17:34
 brief: When the staged-profile admission gate refuses a dispatch (profile-result.json admit:false + reasons), the
   unit exits 2 and the runner records status=2/INVALIDARGUMENT — a systemd-flavored label that hides the actual
   rejection reasons. Cards bounce doing->backlog with no actionable info; retry-ledger shows a cluster of fails=2
@@ -63,6 +63,10 @@ comms:
     + d99281851da on dispatch/25691212-171707-evidence-idc02-local-share-dev; runner-tooling manifest pin bumped.
     Claim-time check: _staged_lane_defer already hard-defers wrong_stage/quota_exceeded/kill_switch at claim since
     2026-12-08 — evidence failure likely predates it or hi'
+- at: 2026-12-12 17:34
+  from: chaba
+  text: 'merge-sweep: devin-task-25691212-171707-evidence-idc02-local-share-dev no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -72,5 +76,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-12 17:34
 claim:
   since: 2026-12-12 17:16
