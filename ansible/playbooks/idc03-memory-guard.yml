@@ -70,11 +70,16 @@
     # Bounds are ceilings above the observed hot set, not targets; litellm's
     # 3072 is deliberately below its bloated 4.4G cold-page accumulation so
     # the kernel reclaims dormant pages under pressure instead of swap-thrashing.
+    # litellm.service is NOT listed: masked on idc03 since 2026-12-08 —
+    # the gateway moved to idc02 under MEM-1879 (litellm-idc02-migration.yml)
+    # where the quadlet itself carries MemoryMax=5G/SwapMax=2G. The
+    # litellm.service.d drop-in below is still installed as the bound for
+    # the masked rollback copy (its quadlet has no Memory* lines), but
+    # set-property cannot target a masked unit.
     guard_units:
       - {name: mddb.service, high_mib: 3800, max_mib: 4500, swap_max_mib: 2048, oom: -500, min_mib: 2048}
       - {name: mddb-cms.service, high_mib: 2048, max_mib: 2500, swap_max_mib: 1024, oom: -400, min_mib: 512}
       - {name: mddb-ops.service, high_mib: 1536, max_mib: 2048, swap_max_mib: 512, oom: -400, min_mib: 256}
-      - {name: litellm.service, high_mib: 1200, max_mib: 1600, swap_max_mib: 3072, oom: 500, min_mib: 1024}
       - {name: jevos.service, high_mib: 1200, max_mib: 1600, swap_max_mib: 2048, oom: 500}
       - {name: runner-agent.service, high_mib: 400, max_mib: 600, swap_max_mib: 512, oom: 500}
 
@@ -197,7 +202,11 @@
           OOMScoreAdjust=-400
       tags: [guard]
 
-    - name: Bound litellm gateway (new workload, previously unlimited)
+    - name: Bound litellm rollback copy (unit masked — bound applies on unmask)
+      # litellm.service is masked on idc03 since the MEM-1879 move to idc02;
+      # this drop-in is dormant until the rollback path is unmasked. It is
+      # deliberately absent from guard_units (set-property cannot target a
+      # masked unit) — the file is the persistent bound, not a live apply.
       ansible.builtin.copy:
         dest: "{{ user_systemd_dir }}/litellm.service.d/60-idc03-memory.conf"
         owner: tony
