@@ -61,9 +61,19 @@ def pool_members(doc: dict):
     return primaries, overflows
 
 
+def extra_defer_upstreams(doc: dict) -> list:
+    """Non-host defer-tier upstreams (pool.extra_defer_upstreams) —
+    e.g. the embed-nest-bridge, an ollama-shaped door that is not a
+    fleet ollama host. Appended after the overflow hosts."""
+    pool = doc.get("pool") or {}
+    return [str(u).rstrip("/")
+            for u in (pool.get("extra_defer_upstreams") or [])]
+
+
 def render_content(doc: dict) -> str:
     pool = doc.get("pool") or {}
     primaries, overflows = pool_members(doc)
+    overflows = overflows + extra_defer_upstreams(doc)
     body = HEADER + "[Service]\n"
     body += f"Environment=EMBED_POOL_UPSTREAMS={','.join(primaries)}\n"
     body += f"Environment=EMBED_POOL_DEFER_UPSTREAMS={','.join(overflows)}\n"
@@ -88,6 +98,7 @@ def render_plan(doc: dict, ansible_host: str) -> dict:
     dropin = shim.get("dropin", "zzzzzz-embed-pool-ssot.conf")
     legacy_dir = Path(d)
     primaries, overflows = pool_members(doc)
+    overflows = overflows + extra_defer_upstreams(doc)
     return {
         "scope": scope,
         "unit": unit,
@@ -151,6 +162,12 @@ def validate(doc: dict) -> list:
             seen_urls[url] = name
             if not url.startswith("http://") and not url.startswith("https://"):
                 errs.append(f"{name}: upstream {url!r} not http(s)")
+    for url in extra_defer_upstreams(doc):
+        if not url.startswith("http://") and not url.startswith("https://"):
+            errs.append(f"pool.extra_defer_upstreams: {url!r} not http(s)")
+        elif url in seen_urls:
+            errs.append(f"pool.extra_defer_upstreams: {url} duplicates "
+                        f"host upstream {seen_urls[url]}")
     return errs
 
 
