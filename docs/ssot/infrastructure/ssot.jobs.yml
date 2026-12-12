@@ -695,7 +695,11 @@ jobs:
     Gates (in the playbook, skip = exit 0 with reason): /health 200 on
     :11026; mddb-backup/prune-old-docs/device-telemetry-prune inactive;
     host-logs-drain.py not running (nohup process, not a unit); df avail
-    >= 2x DB size + 10GiB; /v1/stats baseline reachable. Post-checks:
+    >= 1.2x DB size + 10GiB (relaxed from 2x+10GiB 2026-12-12 — the
+    compact-to file can never exceed the input DB and the lane's
+    pre-swap assert already requires >1.2x; card
+    idc03-disk-89-mddb-data-93g-backups-68g-a1521b); /v1/stats baseline
+    reachable. Post-checks:
     health 200, totalDocuments >= baseline, /v1/add probe <10s on
     compact-probe collection (doc deleted after), df delta reported,
     and mddb.db.precompact-* retention — keep newest 1, older deleted on
@@ -705,6 +709,14 @@ jobs:
     are candidates for the same cadence later — not declared here.
     Every run posts a board-api comment to the card via ansible-ledger
     (apply var + card_id).
+    2026-12-12 update (card idc03-disk-89-mddb-data-93g-backups-68g-a1521b,
+    Tony "proceed" on the retention decisions): the compact lane is now
+    multi-bank via -e mddb_compact_target=<ops|leader|cms>; cms and
+    leader cadence declared as mddb-cms-compact / mddb-leader-compact
+    below. Leader carries binlog replication to con01 — compaction
+    preserves KV data and the fork auto-resnapshots followers on LSN
+    gaps, but the first leader run should be watched via
+    /v1/replication/status.
 - id: embed-lane-news
   name: Embed lane — news title vectors (nomic) refresh
   host: idc03
@@ -8076,6 +8088,65 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     on tony_dell + idc03 only (NOT tony_omen/mn01). 14:45 ICT lands after the ~14:25 P.M.
     Strategy mail; persistent catchup covers host sleep. State:
     ~/.local/state/market-research-ingest.json; off-switch: ~/.config/market-research-ingest.off.'
+- id: mddb-cms-compact
+  name: MDDB cms-bank weekly compaction — bbolt byte reclaim
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Mon *-*-* 07:00:00 Asia/Bangkok'
+  persistent: true
+  timeout: 3h
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ansible-run.sh playbooks/mddb-ops-maintenance.yml --limit idc03 --tags compact -e mddb_ops_compact_apply=true -e mddb_compact_target=cms -e card_id=idc03-disk-89-mddb-data-93g-backups-68g-a1521b
+  note: >-
+    2026-12-12 (card idc03-disk-89-mddb-data-93g-backups-68g-a1521b):
+    same compact lane as mddb-ops-compact, target cms :11027 (11G DB,
+    no replication/binlog — standalone content store). Monday 07:00 +07
+    sits after the nightly mddb-backup window (02:30 + 4h cap) and clear
+    of prune-old-docs 09:30; different day than ops (Sun) so two
+    compactions never overlap. Gates skip-with-reason when headroom or
+    conflicting units make it unsafe — a skip is a successful run.
+- id: mddb-leader-compact
+  name: MDDB leader-bank weekly compaction — bbolt byte reclaim
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Wed *-*-* 07:00:00 Asia/Bangkok'
+  persistent: true
+  timeout: 3h
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ansible-run.sh playbooks/mddb-ops-maintenance.yml --limit idc03 --tags compact -e mddb_ops_compact_apply=true -e mddb_compact_target=leader -e card_id=idc03-disk-89-mddb-data-93g-backups-68g-a1521b
+  note: >-
+    2026-12-12 (card idc03-disk-89-mddb-data-93g-backups-68g-a1521b):
+    same compact lane, target leader :11023 (embed leader for
+    Ada memory + CMS + SSOT sync; was 46G DB pre-compact 2026-12-12,
+    now ~8G; ~45min downtime weekly worst-case, 07:00 +07 =
+    low-usage window). Leader has binlog replication to con01: the
+    compact preserves all KV data and the fork falls back to
+    re-snapshot on LSN gaps, but watch /v1/replication/status after the
+    first runs. Wednesday slot clear of ops (Sun) / cms (Mon) compacts,
+    nightly backup window, and prune-old-docs 09:30. Headroom gate is
+    1.2x DB + 10GiB (relaxed 2026-12-12); a skip is a successful run,
+    not a failure.
+- id: dell-restic-offsite-prune
+  name: Monthly prune of idc03 offsite restic repo (retention policy)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-01 08:00:00'
+  persistent: true
+  timeout: 6h
+  exec: '%h/.local/bin/dell-restic-offsite-prune.sh'
+  note: '2026-12-12 (card idc03-disk-89-mddb-data-93g-backups-68g-a1521b,
+    Tony "proceed"): the offsite repo on idc03 had NO forget/prune —
+    39 snapshots / 38G in 3 weeks, unbounded growth on a 79%-full disk.
+    Script runs restic forget --group-by host,tags --keep-last 4
+    --keep-weekly 4 then prune (repack), ionice/nice, password from
+    ~/.config/secrets/restic-offsite.env on tony-dell only. Grouped
+    keep is deliberate — a global keep-last would let tony-dell''s high
+    snapshot count starve fleet hosts. Monthly 1st 08:00 sits after
+    dell-restic-check (01:30 + 6h cap) and before memory-recall-judge
+    (10:45); first manual run executed 2026-12-12 from this script.
+    Install after merge + repo-sync: render-jobs.py --host tony_dell
+    --ids dell-restic-offsite-prune --install.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

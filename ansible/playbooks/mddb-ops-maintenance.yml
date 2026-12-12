@@ -24,6 +24,11 @@
 #     no-loss assert, /v1/add probe <10s on compact-probe (deleted after),
 #     df delta, and precompact rollback retention (keep newest 1 —
 #     unbounded rollback files caused the 2026-12-06 disk incident).
+#     Multi-bank (2026-12-12, card idc03-disk-89-mddb-data-93g-backups-68g-a1521b):
+#     -e mddb_compact_target=<ops|leader|cms> selects the bank; default ops.
+#     leader (:11023) has binlog replication to con01 — compaction preserves
+#     all KV data and the fork auto-resnapshots followers on LSN gaps, but
+#     the first leader run should be watched via /v1/replication/status.
 #
 # Restart cadence itself is NOT here — it lives in ssot.jobs.yml
 # (mddb-ops-daily-restart 04:30 daily + mddb-restart Sun 05:00 all banks),
@@ -46,6 +51,30 @@
     mddb_ops_stats_url: http://100.102.134.91:11026/v1/stats
     mddb_ops_compact_apply: false
     mddb_ops_maintenance_apply: false  # converge-check compat; ignored
+    # Compact lane target — ops is the original MEM-1868 scope; leader/cms
+    # added 2026-12-12 (same bbolt growth shape, card
+    # idc03-disk-89-mddb-data-93g-backups-68g-a1521b). The converge lane
+    # above stays ops-only regardless of target.
+    mddb_compact_target: ops
+    mddb_compact_banks:
+      ops:
+        data_dir: /home/tony/.config/containers/mddb-ops/data
+        container: mddb-ops
+        service: mddb-ops.service
+        health_url: http://100.102.134.91:11026/health
+        stats_url: http://100.102.134.91:11026/v1/stats
+      leader:
+        data_dir: /home/tony/.config/containers/mddb/data
+        container: mddb
+        service: mddb.service
+        health_url: http://100.102.134.91:11023/health
+        stats_url: http://100.102.134.91:11023/v1/stats
+      cms:
+        data_dir: /home/tony/.config/containers/mddb-cms/data
+        container: mddb-cms
+        service: mddb-cms.service
+        health_url: http://100.102.134.91:11027/health
+        stats_url: http://100.102.134.91:11027/v1/stats
   tasks:
     # ── converge lane ────────────────────────────────────────────────
     - name: Deploy canonical mddb-ops quadlet
@@ -91,9 +120,23 @@
       become: false
       tags: [compact]
       block:
-        - name: compact | Gate — mddb-ops /health on :11026
+        - name: compact | Resolve target bank
+          ansible.builtin.assert:
+            that:
+              - mddb_compact_target in mddb_compact_banks
+            fail_msg: >-
+              unknown mddb_compact_target '{{ mddb_compact_target }}' —
+              declared: {{ mddb_compact_banks.keys() | list | join(', ') }}
+          tags: [compact]
+
+        - name: compact | Set bank connection facts
+          ansible.builtin.set_fact:
+            m_c: '{{ mddb_compact_banks[mddb_compact_target] }}'
+          tags: [compact]
+
+        - name: compact | Gate — {{ mddb_compact_target }} /health
           ansible.builtin.uri:
-            url: '{{ mddb_ops_health_url }}'
+            url: '{{ m_c.health_url }}'
             status_code: [200]
             timeout: 10
           register: mddb_ops_gate_health
@@ -129,19 +172,19 @@
 
         - name: compact | Gate — DB size + disk free
           ansible.builtin.stat:
-            path: '{{ mddb_ops_data_dir }}/{{ mddb_ops_db_name }}'
+            path: '{{ m_c.data_dir }}/{{ mddb_ops_db_name }}'
           register: mddb_ops_gate_db
           tags: [compact]
 
         - name: compact | Gate — df avail on data fs
-          ansible.builtin.command: df -B1 --output=avail '{{ mddb_ops_data_dir }}'
+          ansible.builtin.command: df -B1 --output=avail '{{ m_c.data_dir }}'
           register: mddb_ops_gate_df
           changed_when: false
           tags: [compact]
 
         - name: compact | Gate — /v1/stats reachable (doc-count baseline)
           ansible.builtin.uri:
-            url: '{{ mddb_ops_stats_url }}'
+            url: '{{ m_c.stats_url }}'
             return_content: true
             timeout: 15
           register: mddb_ops_gate_stats
@@ -153,7 +196,7 @@
           ansible.builtin.set_fact:
             mddb_ops_gate_failures: >-
               {{ mddb_ops_gate_failures | default([]) +
-                 ['mddb-ops /health status=' ~
+                 ['{{ mddb_compact_target }} /health status=' ~
                   (mddb_ops_gate_health.status | default('unreachable') | string)] }}
           when: (mddb_ops_gate_health.status | default(0) | int) != 200
           tags: [compact]
@@ -190,15 +233,23 @@
               {{ mddb_ops_gate_stats.json.totalDocuments | default(0) | int }}
           tags: [compact]
 
-        - name: compact | Gate eval — disk headroom (>= 2x DB + 10GiB)
+        - name: compact | Gate eval — disk headroom (>= 1.2x DB + 10GiB)
+          # 2026-12-12 (card idc03-disk-89-mddb-data-93g-backups-68g-a1521b):
+          # was 2x DB + 10GiB — unreachable on idc03's 290G disk once all
+          # three banks regrew (ops alone needed 82G free of 62G). The
+          # compact-to file can never exceed the input DB size (bbolt
+          # compact drops freelist pages), and the lane's own pre-swap
+          # assert already requires >1.2x DB — aligning the gate to the
+          # same bound keeps >=20% + 10GiB margin over worst-case output
+          # while letting compaction run at realistic headroom.
           ansible.builtin.set_fact:
             mddb_ops_gate_failures: >-
               {{ mddb_ops_gate_failures | default([]) +
-                 ['disk avail ' ~ mddb_ops_gate_avail ~ 'B < 2xDB(' ~
+                 ['disk avail ' ~ mddb_ops_gate_avail ~ 'B < 1.2xDB(' ~
                   mddb_ops_gate_db_bytes ~ 'B)+10GiB — free space or skip'] }}
           when: >-
             mddb_ops_gate_avail | int <
-            (mddb_ops_gate_db_bytes | int * 2 + 10737418240)
+            (mddb_ops_gate_db_bytes | int * 6 / 5 + 10737418240)
           tags: [compact]
 
         - name: compact | Gate eval — stats unreachable
@@ -237,7 +288,7 @@
           ansible.builtin.assert:
             that:
               - inventory_hostname == 'idc03'
-            fail_msg: mddb-ops compaction is only declared for idc03
+            fail_msg: mddb bank compaction is only declared for idc03
           tags: [compact]
 
         - name: compact | Refuse while mddb-backup is running
@@ -260,8 +311,8 @@
             fail_msg: mddb-backup is running — wait for it to finish first
           tags: [compact]
 
-        - name: compact | Assert mddb-ops is active before stopping it
-          ansible.builtin.command: systemctl --user is-active mddb-ops.service
+        - name: compact | Assert {{ mddb_compact_target }} is active before stopping it
+          ansible.builtin.command: systemctl --user is-active {{ m_c.service }}
           environment:
             XDG_RUNTIME_DIR: '/run/user/{{ ansible_user_uid }}'
           register: mddb_ops_state
@@ -271,12 +322,12 @@
 
         - name: compact | Read current DB size
           ansible.builtin.stat:
-            path: '{{ mddb_ops_data_dir }}/{{ mddb_ops_db_name }}'
+            path: '{{ m_c.data_dir }}/{{ mddb_ops_db_name }}'
           register: mddb_ops_db_stat
           tags: [compact]
 
         - name: compact | Check disk headroom via df
-          ansible.builtin.command: df -B1 --output=avail '{{ mddb_ops_data_dir }}'
+          ansible.builtin.command: df -B1 --output=avail '{{ m_c.data_dir }}'
           register: mddb_ops_df
           changed_when: false
           tags: [compact]
@@ -295,7 +346,7 @@
 
         - name: compact | Read pre-compaction document count
           ansible.builtin.uri:
-            url: '{{ mddb_ops_stats_url }}'
+            url: '{{ m_c.stats_url }}'
             return_content: true
           register: mddb_ops_stats_pre
           tags: [compact]
@@ -307,7 +358,7 @@
 
         - name: compact | Resolve container image from live unit
           ansible.builtin.command: >-
-            podman inspect mddb-ops --format '{{ '{{.ImageName}}' }}'
+            podman inspect {{ m_c.container }} --format '{{ '{{.ImageName}}' }}'
           register: mddb_ops_image
           changed_when: false
           failed_when: false
@@ -317,7 +368,7 @@
           ansible.builtin.assert:
             that:
               - mddb_ops_image.stdout | trim | length > 0
-            fail_msg: could not resolve mddb-ops image — is the container present?
+            fail_msg: could not resolve {{ m_c.container }} image — is the container present?
           tags: [compact]
 
         - name: compact | Timestamp for rollback/compacted filenames
@@ -325,8 +376,8 @@
             mddb_ops_compact_ts: '{{ lookup("pipe", "date +%s") }}'
           tags: [compact]
 
-        - name: compact | Stop mddb-ops (writes pause; shippers cursor-hold)
-          ansible.builtin.command: systemctl --user stop mddb-ops.service
+        - name: compact | Stop {{ mddb_compact_target }} bank (writes pause; shippers cursor-hold)
+          ansible.builtin.command: systemctl --user stop {{ m_c.service }}
           environment:
             XDG_RUNTIME_DIR: '/run/user/{{ ansible_user_uid }}'
           changed_when: true
@@ -334,8 +385,8 @@
 
         - name: compact | Run mddbd -compact-db (offline; bbolt integrity check built in)
           ansible.builtin.command: >-
-            podman run --rm --name mddb-ops-compact-{{ mddb_ops_compact_ts }}
-            -v {{ mddb_ops_data_dir }}:/app/data
+            podman run --rm --name {{ m_c.container }}-compact-{{ mddb_ops_compact_ts }}
+            -v {{ m_c.data_dir }}:/app/data
             {{ mddb_ops_image.stdout | trim }}
             -compact-db=/app/data/{{ mddb_ops_db_name }}
             -compact-to=/app/data/mddb-compact-{{ mddb_ops_compact_ts }}.db
@@ -346,7 +397,7 @@
 
         - name: compact | Verify compacted file exists and is smaller
           ansible.builtin.stat:
-            path: '{{ mddb_ops_data_dir }}/mddb-compact-{{ mddb_ops_compact_ts }}.db'
+            path: '{{ m_c.data_dir }}/mddb-compact-{{ mddb_ops_compact_ts }}.db'
           register: mddb_ops_compact_stat
           tags: [compact]
 
@@ -357,27 +408,27 @@
               - mddb_ops_compact_stat.stat.size > 0
             fail_msg: >-
               compacted file missing/empty/not-smaller — aborting BEFORE swap;
-              mddb-ops is stopped, restart it manually or re-run with fix.
+              {{ mddb_compact_target }} bank is stopped, restart it manually or re-run with fix.
           tags: [compact]
 
         - name: compact | Swap files (podman unshare — data dir is container-uid owned)
           ansible.builtin.command: >-
-            podman unshare sh -c 'cd {{ mddb_ops_data_dir }} &&
+            podman unshare sh -c 'cd {{ m_c.data_dir }} &&
             mv {{ mddb_ops_db_name }} {{ mddb_ops_db_name }}.precompact-{{ mddb_ops_compact_ts }} &&
             mv mddb-compact-{{ mddb_ops_compact_ts }}.db {{ mddb_ops_db_name }}'
           changed_when: true
           tags: [compact]
 
-        - name: compact | Start mddb-ops
-          ansible.builtin.command: systemctl --user start mddb-ops.service
+        - name: compact | Start {{ mddb_compact_target }} bank
+          ansible.builtin.command: systemctl --user start {{ m_c.service }}
           environment:
             XDG_RUNTIME_DIR: '/run/user/{{ ansible_user_uid }}'
           changed_when: true
           tags: [compact]
 
-        - name: compact | Health-gate mddb-ops
+        - name: compact | Health-gate {{ mddb_compact_target }} bank
           ansible.builtin.uri:
-            url: '{{ mddb_ops_health_url }}'
+            url: '{{ m_c.health_url }}'
             status_code: 200
           register: mddb_ops_health_post
           retries: 40
@@ -387,17 +438,24 @@
 
         - name: compact | Read post-compaction stats
           ansible.builtin.uri:
-            url: '{{ mddb_ops_stats_url }}'
+            url: '{{ m_c.stats_url }}'
             return_content: true
           register: mddb_ops_stats_post
-          # /v1/stats reports totalDocuments:0 while the collection
-          # manager is still loading after restart (seen 2026-12-06:
-          # assert false-failed 353506->0, docs were fine ~2min later).
-          # Wait for collections to populate = warmup done; the doc-count
-          # assert below remains the real gate.
-          retries: 20
+          # /v1/stats reports totalDocuments:0 and countsPending:true on
+          # every collection while the counter sweep runs after restart
+          # (seen 2026-12-06 ops: false-fail 353506->0, docs fine ~2min
+          # later; seen again 2026-12-12 cms: collections populated at
+          # ~1min but counts still pending at ~5min). Wait for counts to
+          # actually finish — collections>0 alone is NOT sufficient —
+          # before the doc-count assert below.
+          retries: 40
           delay: 15
-          until: (mddb_ops_stats_post.json.collections | default([]) | length) > 0
+          until: >-
+            (mddb_ops_stats_post.json.collections | default([]) | length) > 0 and
+            (mddb_ops_stats_post.json.totalDocuments | default(0) | int) > 0 and
+            (mddb_ops_stats_post.json.collections | default([]) |
+             map(attribute='countsPending', default=false) |
+             select('truthy') | list | length == 0)
           tags: [compact]
 
         - name: compact | Assert no documents lost
@@ -412,8 +470,8 @@
             fail_msg: >-
               doc count dropped {{ mddb_ops_docs_pre }} ->
               {{ mddb_ops_stats_post.json.totalDocuments }} (>2%) —
-              rollback: mv {{ mddb_ops_data_dir }}/{{ mddb_ops_db_name }}.precompact-{{ mddb_ops_compact_ts }}
-              back over {{ mddb_ops_data_dir }}/{{ mddb_ops_db_name }} via podman unshare
+              rollback: mv {{ m_c.data_dir }}/{{ mddb_ops_db_name }}.precompact-{{ mddb_ops_compact_ts }}
+              back over {{ m_c.data_dir }}/{{ mddb_ops_db_name }} via podman unshare
           tags: [compact]
 
         # ── post-checks (MEM-1868): write probe, df delta, rollback
@@ -422,14 +480,14 @@
         #    recovery.
         - name: compact | Post — write probe on throwaway collection
           ansible.builtin.uri:
-            url: '{{ mddb_ops_stats_url | regex_replace("/stats$", "") }}/add'
+            url: '{{ m_c.stats_url | regex_replace("/stats$", "") }}/add'
             method: POST
             body_format: json
             body:
               collection: compact-probe
               key: 'probe-{{ mddb_ops_compact_ts }}'
               lang: en
-              contentMd: 'mddb-ops compaction post-check probe {{ mddb_ops_compact_ts }}'
+              contentMd: '{{ mddb_compact_target }} compaction post-check probe {{ mddb_ops_compact_ts }}'
               meta:
                 kind: ['compact-probe']
                 ts: ['{{ ansible_date_time.iso8601 }}']
@@ -455,7 +513,7 @@
 
         - name: compact | Post — delete probe doc (best effort)
           ansible.builtin.uri:
-            url: '{{ mddb_ops_stats_url | regex_replace("/stats$", "") }}/delete'
+            url: '{{ m_c.stats_url | regex_replace("/stats$", "") }}/delete'
             method: POST
             body_format: json
             body:
@@ -470,7 +528,7 @@
           tags: [compact]
 
         - name: compact | Post — df after compaction
-          ansible.builtin.command: df -B1 --output=avail '{{ mddb_ops_data_dir }}'
+          ansible.builtin.command: df -B1 --output=avail '{{ m_c.data_dir }}'
           register: mddb_ops_df_post
           changed_when: false
           tags: [compact]
@@ -481,7 +539,7 @@
           # rollback; older ones are deleted on each successful
           # compaction. Filename epoch sorts chronologically.
           ansible.builtin.command: >-
-            podman unshare sh -c 'cd {{ mddb_ops_data_dir }} &&
+            podman unshare sh -c 'cd {{ m_c.data_dir }} &&
             ls -1 {{ mddb_ops_db_name }}.precompact-* 2>/dev/null | sort |
             head -n -1 | while read f; do rm -f "$f" && echo "pruned $f"; done'
           register: mddb_ops_rollback_prune
@@ -491,13 +549,13 @@
         - name: compact | Report result + rollback path
           ansible.builtin.debug:
             msg: >-
-              compaction complete — DB {{ mddb_ops_db_stat.stat.size }} ->
+              {{ mddb_compact_target }} compaction complete — DB {{ mddb_ops_db_stat.stat.size }} ->
               {{ mddb_ops_compact_stat.stat.size }} bytes,
               docs {{ mddb_ops_docs_pre }} -> {{ mddb_ops_stats_post.json.totalDocuments }},
               write probe {{ mddb_ops_probe.elapsed }}s,
               df avail {{ (mddb_ops_df.stdout_lines | default([], true) | last | default('?') | trim) }} ->
               {{ (mddb_ops_df_post.stdout_lines | default([], true) | last | default('?') | trim) }}B.
-              Rollback retained: {{ mddb_ops_data_dir }}/{{ mddb_ops_db_name }}.precompact-{{ mddb_ops_compact_ts }}
+              Rollback retained: {{ m_c.data_dir }}/{{ mddb_ops_db_name }}.precompact-{{ mddb_ops_compact_ts }}
               (newest of {{ (mddb_ops_rollback_prune.stdout_lines | default([]) | length) + 1 }};
               older pruned: {{ mddb_ops_rollback_prune.stdout | default('none') | trim }})
           tags: [compact]
