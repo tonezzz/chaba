@@ -1,7 +1,7 @@
 id: nesttools-bypass-media-family-gate
 title: 'Policy bypass: media.* family ungated on ada-dev + ada-voice (consolidated)'
 column: doing
-updated: 2026-12-12 17:35
+updated: 2026-12-12 17:57
 brief: 'Consolidates 5 sibling cards (adobe_stock_qc, camera_snapshot, cctv_wall, gev_command, tv_action) — same
   root fix: gate the whole media.* family instead of patching one tool per attempt.'
 priority: medium
@@ -65,6 +65,13 @@ comms:
     + tools.d manifest), not a chaba registry. Live before-probe on ada-voice:8002 + ada-dev:8005 confirms all 5
     media.* tools execute ungated. Staging one ada-voice drop covering the whole family + registry/fixture updates
     in chaba.'
+- at: 2026-12-12 17:57
+  from: devin
+  text: 'media.* family gate implemented as ONE ada-voice patch (Drop 26 staged: integrations/ada-voice/backend/media-family-gate.patch,
+    applies clean on main@95a861c). All 5 bypass tools + 2 same-lane finds (yt cast/stop, vcast_gesture) now run
+    _require_confirmation on owner/API path both lanes; read seats stay free (cctv status, traffic cams, gev list/tour,
+    yt status/transcript, adobe status/repair). cast_to_screen unchanged per SEC-1986. Verified: tool-lint clean,
+    318/318 tool_runner tests (11 new gat'
 action:
   type: dispatch
   status: running
