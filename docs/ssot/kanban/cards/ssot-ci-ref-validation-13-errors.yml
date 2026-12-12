@@ -1,7 +1,7 @@
 id: ssot-ci-ref-validation-13-errors
 title: 'SSOT CI validate red: 13 cross-reference errors'
 column: doing
-updated: 2026-12-12 17:14
+updated: 2026-12-12 17:18
 brief: 'GitHub CI job "validate" (python3 scripts/ssot-validate-refs.py) fails with 13 errors on master; unrelated
   to PR #341 YAML syntax fixes. Pre-existing.'
 priority: medium
@@ -64,6 +64,13 @@ comms:
     checkpoint failed: commit: \U0001F50D Validating SSOT files... \U0001F4CB Foun; [timer-alert-tony-omen-focus-dispatcher-overnight]
     RESOLVED + VERIFIED 2026-12-0; [timer-alert-tony-omen-focus-dispatcher-overnight] Root cause found + fixed:
     doc; runbook docs/kb/yaml-syntax-error-patterns.md: YAML Syntax Er"
+- at: 2026-12-12 17:18
+  from: devin
+  text: '[progress] Root cause found: (1) data-catalog refs point at ssot.search-indexes.yml but canonical file
+    is docs/ssot/infrastructure/ssot.search-indexes.yml, and the indexes[id=X] list-selector syntax is unsupported
+    by ssot-validate-refs.py get_path — will fix path + teach validator the selector. (2) 3 job files use prose
+    in ref: fields containing / or . — rewriting to card-ID refs with # comments per existing convention. Fixing
+    now.'
 requests:
 - id: how-should-the-10-refs-to-missing-docs-s-38faa0
   ask: 'How should the 10 refs to missing docs/ssot/ssot.search-indexes.yml be resolved? The 3 job files whose ref:
@@ -95,3 +102,4 @@ action:
   repo: chaba
 claim:
   since: 2026-12-12 17:14
+awaiting_action: true
