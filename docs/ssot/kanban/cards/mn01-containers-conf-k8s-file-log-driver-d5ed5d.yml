@@ -1,7 +1,7 @@
 id: mn01-containers-conf-k8s-file-log-driver-d5ed5d
 title: mn01 containers.conf k8s-file log-driver footgun — flip global default or drop log_tag
 column: doing
-updated: 2026-12-12 19:58
+updated: 2026-12-12 19:59
 priority: medium
 tags:
 - mn01
@@ -52,6 +52,13 @@ comms:
     rejects --log-tag; podman sends it only when containers.c; Podman quadlet `print`/`list` only resolve quadlets
     already in ~/.config/contain; conmon 2.1.13 k8s-file rejects --log-tag just like 2.1.10 — the prior fix job''s
     ; conmon 2.1.13 k8s-file rejects --log-tag just like 2.1.10 — '''
+- at: 2026-12-12 19:59
+  from: devin
+  text: 'DONE — decision: option (b) drop log_tag. Reproduced conmon 2.1.13 k8s-file --log-tag crash on mn01 (podman
+    run failed pre-fix), removed log_tag from ~/.config/containers/containers.conf (backup .bak-20261212), verified
+    podman run OK on default k8s-file. Fleet audit: con01/idc02/idc03 + tony-dell already tag-free, tony-omen never
+    had it — landmine defused everywhere. Trail: docs/ssot/jobs/infrastructure/2026-12-12-mn01-containers-conf-drop-log-tag.yml
+    (commit 834a696e369).'
 action:
   type: dispatch
   status: running
