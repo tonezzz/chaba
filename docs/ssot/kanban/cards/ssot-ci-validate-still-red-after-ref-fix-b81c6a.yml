@@ -1,7 +1,7 @@
 id: ssot-ci-validate-still-red-after-ref-fix-b81c6a
 title: 'SSOT CI validate still red after ref fix: prose-smell (6 files) + optimize-gate (2 warnings)'
 column: review
-updated: 2026-12-12 20:19
+updated: 2026-12-12 20:20
 brief: 'Follow-up to ssot-ci-ref-validation-13-errors. Even with refs clean, the validate job has two more independent
   reds on master (verified 2026-10-12 in dispatch worktree): (1) python3 scripts/ssot-prose-smell.py exits 1 — 6
   flagged >40-line prose values: focus-inbox/2026-12-06-171945-podman-census-audit.yml, jobs/ada/2026-12-08-scenario-provider-dead-classify.yml,
@@ -80,9 +80,16 @@ comms:
   from: chaba
   text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261212-195855-make-github-workflows-ssot-yml:
     2 commit(s) conflict with origin/master '
+- at: 2026-12-12 20:20
+  from: con01
+  text: 'finished (ok): exit=0 ice: No such file or directory | devin-task-20261212-195855-make-github-workflows-ssot-yml.service:
+    Failed to ope'
+- at: 2026-12-12 20:20
+  from: chaba
+  text: ran under executor=devin provider=devin
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: con01
@@ -91,6 +98,10 @@ action:
   sweep:
     stale_running: 2026-12-12 20:18
     conflict_sig: 55aaf9cada49|reports/SSOT_OPTIMIZATION_WARNINGS.json
+  result: 'exit=0 ice: No such file or directory | devin-task-20261212-195855-make-github-workflows-ssot-yml.service:
+    Failed to open /run/user/1001/systemd/transient/devin-task-20261212-195855-make-github-workflows-ssot-yml.service:
+    No such file or directory'
+  verified: false
 claim:
   since: 2026-12-12 19:58
 review_kind: verify
