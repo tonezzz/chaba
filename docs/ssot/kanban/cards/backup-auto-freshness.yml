@@ -1,7 +1,7 @@
 id: backup-auto-freshness
 title: Backup freshness watch — stale/missing backup heartbeats
 column: review
-updated: 2026-12-12 19:38
+updated: 2026-12-12 20:39
 brief: Automated fleet sweep (scripts/ops/backup-freshness-watch.py, ssot.backup-repos.yml, card backup-freshness-heartbeat).
   Backup producers push heartbeats to board-api /backup-heartbeat; this card lists declared repos whose last success
   is stale, whose last run reported failure, or that never reported at all. Fix the producer/host; the card auto-closes
@@ -44,3 +44,9 @@ comms:
 
     - job:restic-gdrive-mir'
   req: bfw-newbatch-2026-12-12
+- at: 2026-12-12 20:39
+  from: chaba
+  text: '[backup-freshness-watch] NEW finding: job:dell-restic-offsite-prune@tony_dell (undeclared@tony_dell) —
+    undeclared-backup-job — ssot.jobs.yml declares dell-restic-offsite-prune on tony_dell but ssot.backup-repos.yml
+    has no heartbeat repo for it (add one + a converge drop-in)'
+  req: bfw-job:dell-restic-offsite-prune@tony_dell-new-e0
