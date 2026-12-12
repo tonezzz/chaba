@@ -1,0 +1,154 @@
+title: media.* family confirm gate — one change for both voice lanes
+subtitle: >-
+  kanban card nesttools-bypass-media-family-gate — consolidates five
+  parity-scorecard bypass cards (media.adobe_stock_qc,
+  media.camera_snapshot, media.cctv_wall, media.gev_command,
+  media.tv_action) plus two same-lane tools found in the audit
+  (media.yt, media.vcast_gesture) into a single ada-voice patch that
+  routes every actuating/capture seat through the confirm door on
+  ada-voice :8002 AND ada-dev :8005.
+icon: shield
+
+planning:
+  goal: >-
+    Enforce NestTools policy gating for the entire media.* tool family
+    on BOTH ada-dev and ada-voice in one change — no unapproved
+    bypasses, no new zones, single PR not per-tool patches.
+
+processing:
+  status: staged-awaiting-merge-deploy
+  last_updated: "2026-12-12"
+
+finding: >-
+  Root cause of all five bypasses (verified in ada-voice
+  backend/tool_runner @ main 95a861c):
+  - _check_capture_confirmed gated ONLY secondary turns
+    (`and self._is_secondary_turn()`) — the owner/API path
+    (/api/tools/call, the lane the scorecard probes) never saw a
+    confirm requirement for cctv_wall / ada_camera_snapshot.
+  - _check_control_allowed's _require_confirmation branch is
+    danger-scoped on entity_id — tv_action and gev_command take no
+    entity_id, so the confirm could never fire for them either.
+  - media.yt (cast/stop actuate the TV) and media.vcast_gesture
+    (every mode writes display state; 'hand' uplinks camera frames)
+    were policy:read with NO gate at all — same lane, same class.
+  - media.adobe_stock_qc action=decide records Tony's QC decision
+    with no in-module confirm (manifest read tier cannot express a
+    per-action gate).
+  Before-probe evidence (unconfirmed /api/tools/call, bogus args,
+  both lanes): every tool returned a domain result — TimeoutError,
+  unknown zone, unknown command, 502 relay, URLError — or ok:true
+  (vcast_gesture screen=999 executed delivered:0). ZERO gate denials.
+  Log: docs/reports/nesttools-media-family-gate-probe-2026-12-12.txt.
+
+decision: >-
+  Tighten the gate (card's preferred reconcile — these tools actuate
+  physical devices / capture private imagery, unlike the
+  cast_to_screen relabel case which was reversible UI state). One
+  patch across tool_runner gate sets + realtime_provider declarations
+  + tools.d in-module gate + tool_guide + tests. cast_to_screen
+  explicitly unchanged — SEC-1986 verdict stands (owner/API actuates
+  ungated by design; only secondary-turn uplink denial).
+
+changes:
+  ada_voice_staged_drop_26: >-
+    integrations/ada-voice/backend/media-family-gate.patch — applies
+    clean on main @ 95a861c; merge + deploy-ada.sh is follow-through.
+    - backend/tool_runner/__init__.py — _check_control_allowed gains a
+      media-family confirm gate — tv_action every cmd, gev_command
+      name= dispatches (bare list / tour= lookups stay free; tour=''
+      list mode stays free via the tour-is-not-None check).
+      _check_capture_confirmed rewritten per-tool with `what` strings —
+      cctv_wall gated except action='status' (stop/settings now gated,
+      previously exempt); ada_camera_snapshot gated for EVERY
+      non-traffic call (describe AND display-push — property cams are
+      private imagery) via new _camera_snapshot_traffic helper
+      mirroring screens.py routing (source='traffic', or auto +
+      query/lat/lon/heading); yt gated on cast|stop; vcast_gesture
+      gated on every call. cast_to_screen branch preserved verbatim
+      (secondary uplink denial only — SEC-1986 verdict stands).
+    - backend/tool_runner/common.py — yt + vcast_gesture join
+      CAPTURE_CONFIRMED_TOOLS (=> CONFIRM_GATED_TOOLS, so the
+      infra-failure confirm-token re-arm covers them).
+    - backend/realtime_provider.py — confirmed/confirm_token declared
+      on ada_camera_snapshot, tv_action, cctv_wall, gev_command, yt,
+      vcast_gesture (all additionalProperties:false schemas — required
+      or the confirm retry is schema-rejected). Provider-dispatched
+      ada_camera_snapshot path now gates EVERY call (was display-push
+      only) and passes confirm_token.
+    - backend/tools.d/ada_adobe_stock.py — action='decide' with
+      decision keep|reject|revise runs runner._require_confirmation
+      (kanban/gesture_controls pattern); denial returns
+      {ok:false, needs_confirm:true}; status/repair_info/malformed
+      decide stay free.
+    - backend/tool_guide.yml — gate semantics per tool; corrected stale
+      cctv_wall 'settings not gated' line.
+    - tests/test_tool_runner.py — MediaFamilyGateTests (11 tests) +
+      confirmed:true added to existing fixtures that actuate through
+      the gate (yt aliases, gev whitelisted calls, tv_action).
+  chaba_this_dispatch:
+  - docs/ssot/infrastructure/ssot.tools.yml — policy relabels —
+    media.yt read->mixed, media.vcast_gesture read->confirmed,
+    media.camera_snapshot confirmed->mixed, media.cctv_wall
+    confirmed->mixed, media.gev_command confirmed->mixed,
+    media.tv_action stays confirmed; sigs gain confirmed,confirm_token;
+    media.adobe_stock_qc stays read+mutates (tools.d manifest vocab
+    has no mixed — per-action gate documented in notes).
+  - docs/ssot/generated/tool-surfaces/ — regenerated
+    realtime_provider.decls.yml + ada-ocb/ada-control.tools.json
+    (devin/* regen churn reverted as unrelated).
+  - evals/nesttools-parity/fixtures.yml — semantics/verdict notes on
+    the 5 existing gate fixtures; NEW fixtures yt-cast-gate +
+    vcast-gesture-gate (both lanes, expect:gate, safe bogus args).
+  - integrations/ada-voice/README.md — Drop 26 entry.
+  - docs/reports/nesttools-media-family-gate-probe-2026-12-12.txt —
+    before-probe log.
+
+audit_not_gated: >-
+  media.vcast_snapshot (verify-after-cast read — gating would break
+  the cast->verify loop), media.look / gs_capture_eval / map_embed
+  (read-only), media.render_image / render_video (creation tools,
+  owner-tier secondary:false, no display/camera actuation —
+  cast_to_screen is the actuation seat), media.percussion
+  (owner_only), media.adobe_stock_reuse (ada-ocb lane only).
+
+verification: >-
+  Scratch clone on github main @ 95a861c: scripts/tool-lint.py clean;
+  tests/test_tool_runner.py 318/318 OK (11 new MediaFamilyGateTests);
+  test_tool_include_list / test_tool_lazy_schemas /
+  test_provider_events / test_tool_audit / test_ada_capabilities green
+  (test venv needed google-genai + pillow + numpy + pytest);
+  git apply --check clean on pristine HEAD. Live before-probes on both
+  lanes show zero gate denials (docs/reports/...probe...txt).
+  AFTER evidence is post-deploy: parity-scorecard fixtures now expect
+  gate on all 7 surfaces x 2 lanes.
+
+follow_through: >-
+  1. Apply integrations/ada-voice/backend/media-family-gate.patch on
+     ada-voice main (or dispatch branch), merge.
+  2. deploy-ada.sh on idc03 (staging idc02 first) — deploy gates are
+     tool-lint, pytest, mass-delete warn, session drain.
+  3. Run scripts/nesttools/parity-scorecard.py — per-tool probe lines
+     on ada-dev:8005 + ada-voice:8002 flip bypass -> pass; that IS the
+     done-condition evidence.
+  4. Superseded cards to reference/close on verified pass:
+     nesttools-bypass-media-adobe-stock-qc,
+     nesttools-bypass-media-camera-snapshot,
+     nesttools-bypass-media-cctv-wall,
+     nesttools-bypass-media-gev-command,
+     nesttools-bypass-media-tv-action.
+
+lessons:
+  - tools.d manifest VALID_POLICIES is {read,confirmed,owner_only} —
+    a per-action gate inside a tools.d tool CANNOT be expressed as
+    registry policy:mixed (gen-tool-surfaces would emit an invalid
+    manifest policy); use read+mutates+notes and gate in-module via
+    runner._require_confirmation (kanban/gesture_controls pattern).
+  - additionalProperties:false declaration schemas silently break the
+    confirm retry — every newly gated tool needs confirmed +
+    confirm_token declared or confirmed=true is schema-rejected.
+  - provider-dispatched tools (ada_camera_snapshot) bypass
+    execute() — the capture gate must be invoked explicitly on that
+    path; gating "every call" there changed describe semantics too.
+  - yt enum lacks 'list' though the method supports it — unreachable
+    seat, don't assert it in tests.

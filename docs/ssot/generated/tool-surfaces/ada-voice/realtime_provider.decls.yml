@@ -5,10 +5,10 @@
 decls:
 - name: ada_camera_snapshot
   canonical: media.camera_snapshot
-  policy: confirmed
+  policy: mixed
   secondary: false
   guest_scoped: false
-  sig: view,source,channel,camera,query,lat,lon,heading,mode,screen,target,confirmed
+  sig: view,source,channel,camera,query,lat,lon,heading,mode,screen,target,confirmed,confirm_token
 - name: ada_enroll_speaker
   canonical: speaker.enroll
   policy: mixed
@@ -80,10 +80,10 @@ decls:
   sig: screen,action,url,shortcut,text,pane,panes,mode,name,to_screen,confirmed
 - name: cctv_wall
   canonical: media.cctv_wall
-  policy: confirmed
+  policy: mixed
   secondary: false
   guest_scoped: false
-  sig: action,zone,screen,pane,settings,confirmed
+  sig: action,zone,screen,pane,settings,confirmed,confirm_token
   req: zone
 - name: chat_send
   canonical: comms.chat_send
@@ -162,10 +162,10 @@ decls:
   guest_scoped: true
 - name: gev_command
   canonical: media.gev_command
-  policy: confirmed
+  policy: mixed
   secondary: false
   guest_scoped: false
-  sig: name,args,screen,pane,wait,tour
+  sig: name,args,screen,pane,wait,tour,confirmed,confirm_token
 - name: ha_confidence
   canonical: ha.confidence
   policy: read
@@ -226,15 +226,15 @@ decls:
   policy: confirmed
   secondary: false
   guest_scoped: false
-  sig: cmd,text,selector,role,key,dx,dy,factor
+  sig: cmd,text,selector,role,key,dx,dy,factor,confirmed,confirm_token
   req: cmd
 - name: vcast_gesture
   canonical: media.vcast_gesture
-  policy: read
+  policy: confirmed
   secondary: true
   guest_scoped: false
   mutates: true
-  sig: screen,mode
+  sig: screen,mode,confirmed,confirm_token
   req: screen
 - name: vcast_snapshot
   canonical: media.vcast_snapshot
@@ -252,9 +252,9 @@ decls:
   req: query
 - name: yt
   canonical: media.yt
-  policy: read
+  policy: mixed
   secondary: true
   guest_scoped: false
   mutates: true
-  sig: action,query,url,language
+  sig: action,query,url,language,confirmed,confirm_token
   req: action
