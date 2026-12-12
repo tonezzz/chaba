@@ -1,0 +1,87 @@
+id: answer-sweep-consume-gap-impl
+title: answer-sweep consume-gap — answered asks now re-arm dispatch cards
+date: 2026-12-12
+card: answer-sweep-consume-gap
+status: implemented
+
+context: >
+  Card answer-sweep-consume-gap (dispatch worktree
+  dispatch-wt-25691212-192911-goal-close-the-gap-between-req). Phase 1
+  (KNB-0180 option 2, card answer-sweep-auto-compose-spec) detected the
+  dead-letter state but only raised a spec-compose-* ask for a human —
+  and even that ask could close on an empty spec. Live evidence
+  2026-12-12: mcp-devin-lane-coverage — Tony answered the enrich ask
+  twice, spec-compose-2026-12-12 was answered 'spec-written' and
+  stamped executed:none while spec: stayed empty, the card then burned
+  its attempt budget re-arming spec-less. rebuild-gesture-control and
+  disk-auto-idc03-root showed the same park pattern.
+
+changes:
+
+  - file: scripts/board/dispatch_repos.py
+    what: >
+      answered_unexecuted_asks(card) — requests[] + card-level ask with
+      status answered and no executed stamp; owned prefixes
+      (lab-review*, merge-conflict*) count only with explicit option
+      actions — mirrors answer-sweep.pending(). specless_answer_gap(card)
+      returns '' or the refusal reason: dispatch-typed card + empty
+      spec: + >=1 answered-unexecuted ask.
+
+  - file: scripts/board/board-api.py
+    what: >
+      do_action queue|retry call _refuse_specless_gap after the human-
+      queue checks and before the attempt-cap check: refuses with
+      awaiting_action + comms; answer-sweep auto-composes next tick.
+      _exec_option_action: spec-compose-* asks resolving to action
+      'none' ('spec-written') verify spec: non-empty before stamping
+      executed — empty spec leaves the ask unexecuted for the sweep.
+      _exec_option_action refusal detection now verifies the resulting
+      STATE (status==queued / column==done / status==idle) instead of
+      matching do_action's message prefixes — 'parked at attempt cap'
+      and 'queue refused — …' shapes used to stamp executed on a
+      refused transition (same defect class).
+
+  - file: scripts/board/answer-sweep.py
+    what: >
+      compose_spec(card) renders title/goal/note/brief plus every
+      answered ask->answer verbatim into spec: (spec-compose-* asks
+      excluded as process artifacts), capped 12000 chars.
+      deadletter_ready(card): awaiting_action + all asks resolved +
+      pending() non-empty + action.type=dispatch unarmed (not
+      queued/starting/running/done) + no pending close/hold answer;
+      spec: may be empty or present — spec-ful dead letters re-arm too.
+      deadletter_blockers: pending answers mapping to close/hold are
+      triage, not marching orders; queue/retry/unmapped don't block.
+      consume_deadletters: spec-less -> compose_spec writes card['spec']
+      (kept even when queue defers), then apply_verb queue — or retry
+      when a pending answer classified 'retry' (the recorded fresh-
+      budget intent). Success stamps every pending ask
+      executed='<date> consume'; awaiting_action clears. apply_verb
+      queue|retry refuse while spec: empty AND pending() non-empty —
+      the second-door mirror of the do_action backstop. triage_card
+      noop stamping applies the same spec-compose verify. main() runs
+      consume after triage (skipped when this pass executed a 'hold'),
+      phase-1 raise_spec_compose remains as the compose-empty fallback;
+      --dry-run marks '+consume'.
+
+  - file: scripts/devin/runner-tooling.manifest.json
+    what: dispatch_repos sha256 pin bumped (d8f0a831…) — pinned-runner-tool contract.
+
+semantics: >
+  Attempt cap is still respected: a capped card composes spec: but
+  queue DEFERs — awaiting_action persists for a human do=retry, which
+  then passes the spec-gap guard because spec: is no longer empty.
+  Auto-retry loops in kanban-dispatch/merge-sweep re-arm cards that
+  already ran (bounded by attempt caps) and were left unguarded — the
+  backstop covers the fresh-arm doors (do_action, answer verbs,
+  consume).
+
+verification: >
+  tests/board/test_answer_sweep.py 49 passed (new ConsumeGap class +
+  updated spec-compose e2e); tests/board board-api/dispatch subset
+  green; test_runner_tooling_contract green after pin bump.
+  Pre-existing/environmental failures unrelated: test_control_pane_
+  projection (generated board2/index.html absent in worktree),
+  test_fleet_host_parsing x3 (SSOT data drift — fleet_capabilities
+  identical HEAD vs change), test_runner_agent_retry x2 (/tmp tmpfs
+  2.0G < 2048MB claim-gate floor — passes with WAITING_DISK_MIN_MB=0).

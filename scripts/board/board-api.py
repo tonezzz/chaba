@@ -1767,6 +1767,23 @@ def _refuse_human_queue(card: dict, frm: str, verb: str,
         + f" — {reason}"
 
 
+def _refuse_specless_gap(card: dict, frm: str, verb: str) -> str:
+    """answer-sweep-consume-gap backstop: refuse to arm a dispatch card
+    whose spec: is empty while answered-but-unexecuted asks sit on it —
+    the dispatch prompt would fall back to title+note and the decision
+    answers would stay unexecuted (the mcp-devin-lane-coverage burn,
+    2026-12-12). answer-sweep auto-composes spec: from the answers on
+    its next tick; a human can also write spec: directly. Returns ''
+    when arming is safe."""
+    gap = dr.specless_answer_gap(card)
+    if not gap:
+        return ""
+    card["awaiting_action"] = True
+    comms_add(card, frm, f"{verb} refused — {gap}")
+    comms_add(card, "chaba", gap)
+    return f"{verb} refused — {gap}"
+
+
 def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
     """Queue-time classification (OPS-0838). Sets lane (and lane_source);
     the lane->model pick is executor-aware and resolves at claim/launch
@@ -1882,6 +1899,9 @@ def do_action(card: dict, verb: str, frm: str) -> str:
         if refused:
             return refused
         a.setdefault("type", "dispatch")
+        refused = _refuse_specless_gap(card, frm, verb)
+        if refused:
+            return refused
         # A plain re-queue is NOT a re-arm: it keeps attempts. Queueing a
         # card that already spent its budget recreates the claim churn —
         # park it and point the operator at do=retry (which resets
@@ -1935,6 +1955,9 @@ def do_action(card: dict, verb: str, frm: str) -> str:
     if verb == "retry":
         refused = _refuse_human_queue(card, frm, verb,
                                       queue_wait_reason(card))
+        if refused:
+            return refused
+        refused = _refuse_specless_gap(card, frm, verb)
         if refused:
             return refused
         a["status"] = "queued"
@@ -2667,6 +2690,17 @@ def _exec_option_action(card: dict, req: dict, sel_opt, frm: str) -> str:
     stamp = datetime.now().date().isoformat()
     opt_name = str(sel_opt.get("id") or sel_opt.get("label") or "?")
     if act == "none":
+        # spec-compose verify (answer-sweep-consume-gap): 'spec-written'
+        # resolves the ask ONLY when spec: is actually non-empty — the
+        # 2026-12-12 mcp-devin-lane-coverage stamp closed the ask while
+        # spec stayed empty and the card re-armed spec-less. Left
+        # unexecuted, the sweep auto-composes spec: from the inlined
+        # answers and re-arms on its next tick.
+        if str(req.get("id") or "").startswith("spec-compose-") \
+                and not str(card.get("spec") or "").strip():
+            return (f"option {opt_name!r}: deferred — card spec: still "
+                    "empty; answer-sweep auto-composes it from the "
+                    "answered asks")
         req["executed"] = f"{stamp} none@respond"
         return f"option {opt_name!r}: resolved — no board action"
     st = _act(card).get("status")
@@ -2678,8 +2712,18 @@ def _exec_option_action(card: dict, req: dict, sel_opt, frm: str) -> str:
             return f"option {opt_name!r}: already {st}"
         return ""   # retry/close/hold wait for the claim — sweep owns it
     out = do_action(card, act, frm)
-    if out.startswith(("not queued", "not re-queued",
-                       "classified as manual", "blocked")):
+    # verify the transition actually landed — refusal strings vary
+    # ('not queued', 'parked at attempt cap', 'queue refused — …') and
+    # a prefix check used to stamp executed on refusals it didn't know
+    # (answer-sweep-consume-gap: same defect class as spec-compose
+    # closing on an empty spec)
+    if act in ("queue", "retry"):
+        landed = _act(card).get("status") == "queued"
+    elif act == "close":
+        landed = card.get("column") == "done"
+    else:  # hold
+        landed = _act(card).get("status") == "idle"
+    if not landed:
         # guard refused — do_action already logged the reason; leave the
         # answer unexecuted so the sweep keeps it for triage/retry
         return f"option {opt_name!r}: deferred — {out[:120]}"

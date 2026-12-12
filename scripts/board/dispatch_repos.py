@@ -74,6 +74,74 @@ def dispatch_attempt_cap(card: dict) -> int:
     return max(1, cap)
 
 
+# --- answer-sweep-consume-gap: spec-less dead-letter queue guard ------
+# A dispatch card armed while answered-but-unexecuted asks sit on it
+# AND spec: is empty re-runs the title+note fallback prompt — the exact
+# failure the spec-compose guard exists to prevent (mcp-devin-lane-
+# coverage burned its attempt budget on it 2026-12-12). Every queue door
+# (board-api do_action, answer-sweep apply_verb) refuses; answer-sweep
+# composes the spec mechanically from the answers first.
+
+# Request-id prefixes whose answers another component executes — same
+# ownership split as answer-sweep.OWNED_PREFIXES: they count toward the
+# gap only when their options declare an explicit board action.
+OWNED_ASK_PREFIXES = ("lab-review", "merge-conflict")
+
+# Option action values that make an owned-prefix ask executable.
+_ASK_ACTIONS = {"queue", "retry", "close", "hold", "none"}
+
+
+def answered_unexecuted_asks(card: dict) -> list:
+    """requests[] dicts + the card-level `ask` with status 'answered' and
+    no `executed` stamp — the dead letters. Mirrors answer-sweep.pending():
+    owned prefixes count only when an option declares an explicit board
+    action (merge-conflict dict options execute; lab-review legacy and
+    string-option asks stay owned by their sweeps)."""
+    out = []
+    reqs = card.get("requests")
+    asks = [r for r in reqs if isinstance(r, dict)] \
+        if isinstance(reqs, list) else []
+    ask = card.get("ask")
+    if isinstance(ask, dict):
+        asks.append(ask)
+    for r in asks:
+        rid = str(r.get("id") or "")
+        owned = any(rid.startswith(p) for p in OWNED_ASK_PREFIXES)
+        explicit = any(
+            isinstance(o, dict)
+            and str(o.get("action") or "").strip().lower() in _ASK_ACTIONS
+            for o in (r.get("options") or []))
+        if owned and not explicit:
+            continue
+        if r.get("status") == "answered" and not r.get("executed"):
+            out.append(r)
+    return out
+
+
+def specless_answer_gap(card: dict) -> str:
+    """'' when arming the card is safe; else the refusal reason.
+
+    Fires only for dispatch-typed cards (type unset counts — the queue
+    doors setdefault type=dispatch) with an empty `spec:` and at least
+    one answered-but-unexecuted ask. spec: is the dispatch-prompt
+    source; arming without it builds the prompt from title+note while
+    the decision answers sit unexecuted — the consume gap."""
+    a = _act(card)
+    typ = str(a.get("type") or "dispatch")
+    if typ != "dispatch":
+        return ""
+    if str(card.get("spec") or "").strip():
+        return ""
+    dead = answered_unexecuted_asks(card)
+    if not dead:
+        return ""
+    ids = ", ".join(str(r.get("id") or "?") for r in dead[:5])
+    return (f"spec: is empty with {len(dead)} answered-but-unexecuted "
+            f"ask(s) ({ids}) — answer-sweep auto-composes spec: from "
+            "the answers; a human can also write spec: directly "
+            "(answer-sweep-consume-gap)")
+
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 try:
     import goals as goallib  # scripts/lib/goals.py — expected_goals exec
