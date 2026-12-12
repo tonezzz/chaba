@@ -2,7 +2,7 @@ id: disk-auto-idc03-root
 title: Disk idc03 / critical
 brief: Disk space on idc03 (/) is running critically low — check the note for the rate and top growers, then free
   space or close the card.
-column: backlog
+column: doing
 review_kind: triage
 generated: disk-trend-watch
 area: monitoring
@@ -14,10 +14,13 @@ help: 'Free space or slow the growth — check the top growers in reports/disk-t
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
 updated: 2026-12-12 19:28
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: devin
   lane_source: fallback
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-06 16:38
   from: devin
@@ -85,6 +88,9 @@ comms:
 - at: 2026-12-12 19:28
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.73 > 1.5)'
+- at: 2026-12-12 19:28
+  from: tony-macbook
+  text: claimed
 requests:
 - id: disk-still-at-ceiling-after-t1-which-t2-0ca03f
   ask: Disk still at ceiling after T1. Which T2/T3 lever?
@@ -113,4 +119,5 @@ spec: 'Goal: Execute the approved retention-tighten lever on idc03 root by cutti
   instruction provided in recent comms; do not invent paths or unmentioned commands. Testable done-condition: mddb-backup
   configuration is updated on idc03 to KEEP_COPIES=2 and CAP_GB=40, and root disk usage drops below the critical
   90% threshold.'
-claim: {}
+claim:
+  since: 2026-12-12 19:28
