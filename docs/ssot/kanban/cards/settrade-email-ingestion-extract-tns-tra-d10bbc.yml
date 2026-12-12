@@ -1,7 +1,7 @@
 id: settrade-email-ingestion-extract-tns-tra-d10bbc
 title: 'SETTRADE email ingestion: extract TNS Trade Settlement Alerts from hotmail+gmail into trades JSONL'
-column: backlog
-updated: 2026-12-12 19:19
+column: doing
+updated: 2026-12-12 19:20
 priority: medium
 spec: 'Tony request 2026-12-12: SETTRADE data sits unprocessed in email for years.
 
@@ -70,9 +70,12 @@ comms:
 - at: 2026-12-12 19:19
   from: devin
   text: queued for processing
+- at: 2026-12-12 19:20
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -112,4 +115,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-12 19:20
