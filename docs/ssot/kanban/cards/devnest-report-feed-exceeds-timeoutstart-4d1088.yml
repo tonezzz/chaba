@@ -1,7 +1,7 @@
 id: devnest-report-feed-exceeds-timeoutstart-4d1088
 title: devnest-report-feed exceeds TimeoutStartSec=180 — killed at 3min every run
 column: doing
-updated: 2026-12-12 17:17
+updated: 2026-12-12 17:18
 tags:
 - tony-dell
 - devnest
@@ -70,6 +70,11 @@ comms:
     devin-task-*` is the live-session source of truth, ; chaba-vault on idc03 is a DATA replica, not an exec checkout
     — code must run fro; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; idc03''s
     `~/CascadeProjects/chaba` exec checkout had dirty unr'
+- at: 2026-12-12 17:18
+  from: devin
+  text: 'Root cause: per-candidate `rclone lsf` seen-probes — one slow gdrive call per report in the 168h window
+    blew the 3m cap. Fix: single `lsf sources/` listing cached per run (O(1) network calls) + timeout 3m->10m in
+    ssot.jobs.yml + re-rendered unit. Unit tests added; unittest suite green.'
 action:
   type: dispatch
   status: running
