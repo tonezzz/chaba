@@ -16,6 +16,8 @@ years were collapsed 2026-12-07; search covers date filtering):
 
   krungthai|ktb.co.th|kasikornbank            -> Archive/Finance/Bank-Statements
   ttbwealth|ylggoldwallet|ylgcorporation       -> Archive/Finance/Investments
+  researchttbw|research@thanachartsec|ka.enews@kasikornasset
+                                             -> Archive/Finance/Investments
   mea.or.th|amazonaws|aws.amazon|invoicing@aws|secureserver.net|mwa.co.th|godaddy|payments-noreply@google|contabo
                                              -> Archive/Finance/Receipts-Invoices
   readyidc.com|cloudflare.com|airinside          -> Archive/Work/Infrastructure
@@ -74,6 +76,13 @@ RULES = [
     (["kasikornbank"], "Finance/Bank-Statements"),
     (["ttbwealth", "ylggoldwallet", "ylgcorporation"],
      "Finance/Investments"),
+    # broker research newsletters (card mail-research-retention-7d,
+    # OPS-2211) — before the thanachartsec Notifications catch-all;
+    # sender substrings, NOT domains, so eTrade confirmations on
+    # thanachartsec.co.th keep their normal retention.
+    (["researchttbw", "thanachartsec_research",
+      "research@thanachartsec", "ka.enews@kasikornasset"],
+     "Finance/Investments"),
     (["ktcrealprivileges", "clickktc"], "Notifications"),
     (["ktc.co.th", "ttbbank.com"], "Finance/Bank-Statements"),
     (["mea.or.th", "truecorp.co.th", "edoc@tks.co.th",
@@ -104,6 +113,17 @@ NOISE_DOMAINS = [
     "notices.dropbox.com", "outreach.impact.com", "investingmail.com",
     "enews-airfrance.com", "th.email.samsung.com", "notice.alibaba.com",
     "github.com",
+]
+
+# Research/report newsletter senders — joined into the server-side
+# from:{...} OR-group (card mail-research-retention-7d, OPS-2211).
+# Sender substrings, not domains, so transactional mail on the same
+# domain (e.g. thanachartsec eTrade) keeps AFTER_DAYS retention.
+NOISE_SENDERS = [
+    "researchttbw",                 # ttb wealth research P.M. Strategy / Daily Research
+    "thanachartsec_research",       # Thanachart Research P.M. Strategy
+    "research@thanachartsec",       # Thanachart research alias
+    "ka.enews@kasikornasset",       # KAsset weekly market report (dead since 2024-08)
 ]
 
 
@@ -237,7 +257,7 @@ def main():
     # only — sender filter runs server-side via from:{...} OR-group.
     noise_ids = []
     if 0 < NOISE_DAYS < AFTER_DAYS:
-        ors = " ".join(f"from:{d}" for d in NOISE_DOMAINS)
+        ors = " ".join(f"from:{d}" for d in NOISE_DOMAINS + NOISE_SENDERS)
         noise_ids = collect_ids(
             f"in:inbox newer_than:{AFTER_DAYS}d "
             f"older_than:{NOISE_DAYS}d {{{ors}}}", FETCH_N)
