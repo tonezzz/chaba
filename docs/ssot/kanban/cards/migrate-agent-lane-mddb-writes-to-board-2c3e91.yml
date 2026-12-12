@@ -2,12 +2,12 @@ id: migrate-agent-lane-mddb-writes-to-board-2c3e91
 title: Migrate agent-lane mddb writes to board-api /memory door
 column: backlog
 updated: 2026-12-12 21:14
-brief: 'SEC-1911 follow-up to nesttools-door-mddb-writes. The /memory write door is implemented (board-api POST
-  /memory, policy docs/ssot/infrastructure/ssot.mddb-write-door.yml, verdicts docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md)
+brief: 'SEC-1911 follow-up to nesttools-door-mddb-writes. The /memory write door is implemented (board-api
+  POST /memory, policy docs/ssot/infrastructure/ssot.mddb-write-door.yml, verdicts docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md)
   but no lane calls it yet — direct mddb writes still work. Migrate: (1) ada-voice ada_remember/ada_forget/asset_save
-  -> POST /memory bank=<slug> op=put|delete with tool= + confirmed assertion; guest kind=guest collection needs
-  a collections: rule once its name is pinned from ada-voice source. (2) comms.conv_journal CMS-surface write ->
-  /report or declared'
+  -> POST /memory bank=<slug> op=put|delete with tool= + confirmed assertion; guest kind=guest collection
+  needs a collections: rule once its name is pinned from ada-voice source. (2) comms.conv_journal CMS-surface
+  write -> /report or declared'
 tags:
 - nesttools
 - security
@@ -19,3 +19,18 @@ comms:
 - at: 2026-12-12 21:14
   from: devin
   text: card captured via board-api
+- at: 2026-12-13 01:24
+  from: backlog-spec-enrich
+  text: raised a decision request — spec needs owner input
+requests:
+- id: the-card-requests-migrating-ag-cb82cf
+  ask: The card requests migrating agent-lane mddb writes to board-api /memory door, but the correct repository
+    and target host are ambiguous. The keywords touch both 'ada-voice', 'mddb-fork', and 'chaba', and
+    no concrete repository or host path is specified in the card metadata.
+  options:
+  - ★ Use repo chaba on host tony-dell to update board-api memory door routes
+  - Use repo mddb-fork on host tony-dell to handle agent-lane writes directly
+  - Postpone migration until agent-lane persistence patterns are finalized
+  status: open
+  at: 2026-12-13 01:24
+  from: backlog-spec-enrich

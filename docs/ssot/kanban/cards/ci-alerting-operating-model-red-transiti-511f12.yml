@@ -2,13 +2,22 @@ id: ci-alerting-operating-model-red-transiti-511f12
 title: ci-alerting-operating-model-red-transition-notify
 column: backlog
 updated: 2026-12-12 20:14
-note: 'SSOT CI was red ~4 days (Dec-8→12) unnoticed until 161 GitHub failure-notification emails flooded the inbox
-  — alert channel = per-push email, no consumer. Checks themselves are good (policy engine over ~10k machine-written
-  YAML files); the operating model is broken. Three fixes from assessment (lesson-c9264eea67c2): (1) alert on master
-  red/green TRANSITION only — one notification each way, not per-push; implement via a small scheduled job comparing
-  last-run conclusion (gh api or webhook) and pos'
+note: 'SSOT CI was red ~4 days (Dec-8→12) unnoticed until 161 GitHub failure-notification emails flooded
+  the inbox — alert channel = per-push email, no consumer. Checks themselves are good (policy engine over
+  ~10k machine-written YAML files); the operating model is broken. Three fixes from assessment (lesson-c9264eea67c2):
+  (1) alert on master red/green TRANSITION only — one notification each way, not per-push; implement via
+  a small scheduled job comparing last-run conclusion (gh api or webhook) and pos'
 ref: OPS-2228
 comms:
 - at: 2026-12-12 20:14
   from: devin
   text: card captured via board-api
+- at: 2026-12-13 01:24
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: 'Goal: implement master red/green transition alerting to stop per-push notification floods, comparing
+  last-run conclusion via scheduled job. Host/repo: chaba (fleet ops, SSOT docs, ansible, dashboards,
+  host services, scripts). Constraints: implement transition-only alerts (one notification each way, not
+  per-push) based on the three fixes from assessment (lesson-c9264eea67c2). Testable done-condition: a
+  scheduled job successfully runs and sends an alert only when the master branch transitions between red
+  and green states, verified by checking job execution logs and confirming no per-push email floods occur.'
