@@ -48,15 +48,25 @@ mechanism:
     Byte reclaim is scheduled, not manual (MEM-1868, 2026-12-06):
     job:mddb-ops-compact (ssot.jobs.yml) runs the ansible compact lane
     (playbooks/mddb-ops-maintenance.yml --tags compact) on tony_dell
-    every Sun 06:30 +07 against mddb-ops :11026 only. The lane's
-    pre-flight gates skip-with-reason (health, conflicting units,
-    host-logs-drain, df >= 2x DB + 10GiB, stats baseline); post-checks
-    verify health/docs/write-probe/df. Each run leaves
+    every Sun 06:30 +07. Extended 2026-12-12 (card
+    idc03-disk-89-mddb-data-93g-backups-68g-a1521b, Tony "proceed") to
+    all three banks: the lane takes -e mddb_compact_target=<ops|leader|cms>
+    (default ops); job:mddb-cms-compact runs Mon 07:00 +07, and
+    job:mddb-leader-compact runs Wed 07:00 +07 — different days so two
+    compactions never overlap, all clear of the nightly backup window
+    and prune-old-docs 09:30. Pre-flight gates skip-with-reason (health,
+    conflicting units, host-logs-drain, df >= 1.2x DB + 10GiB — relaxed
+    from 2x+10GiB 2026-12-12 because the compact-to file can never exceed
+    the input DB size and the lane's own pre-swap assert already requires
+    >1.2x; stats baseline); post-checks verify
+    health/docs/write-probe/df. Each run leaves
     mddb.db.precompact-<ts> as rollback and prunes all but the newest —
     retention for rollback files is "keep newest 1, delete older on next
     successful compaction" (the unbounded leftovers caused the
-    2026-12-06 disk incident). Leader :11023 and cms :11027 are NOT yet
-    on this cadence — same growth shape, evaluate after ops proves out.
+    2026-12-06 disk incident). Leader :11023 carries binlog replication
+    to con01 — compaction preserves all KV data and the fork
+    auto-resnapshots followers on LSN gaps, but watch
+    /v1/replication/status after early leader runs.
 
 banks:
   leader:
@@ -84,7 +94,12 @@ sweeps:
       the /v1/search paging cap and the meta index small enough for
       sub-second writes. Was 14d until MEM-0871 (14d ~= 530k broke
       enumeration); tightened to 3d, then the bulk path made the tight
-      window affordable.
+      window affordable. 2026-12-12 (idc03 disk card): tightening to 1d
+      was considered to slow bbolt regrowth and REJECTED — scripts/ada/
+      logs-report.py needs a 7-day baseline window for its first-seen
+      markers, so <7d retention silently degrades the digest. Doc-count
+      retention does not slow file regrowth anyway (inflow=outflow at
+      steady state); weekly compaction is the byte-reclaim mechanism.
   - collection: host-logs
     banks: [leader]
     ts_key: ts
