@@ -1,7 +1,7 @@
 id: mcp-fleet-open-findings-omen-probe-fails-55fbd5
 title: mcp-fleet open findings — omen probe fails (likely DNS), dell notebooklm, devin lane gaps
 column: doing
-updated: 2026-12-12 17:23
+updated: 2026-12-12 17:30
 tags:
 - mcp-fleet
 - sweep-2026-12-12
@@ -78,6 +78,13 @@ comms:
   from: devin
   text: 'dispatch started (tony-macbook): triaging 3 findings — omen probe-fails (DNS OPS-2188?), dell notebooklm,
     devin lane gaps colab_upstream+ha_mn_ha_dev'
+- at: 2026-12-12 17:30
+  from: devin
+  text: 'DONE — all 3 findings root-caused + fixed. (1) omen probe-fails: DNS outage resolved (4 servers recovered);
+    google-home-lan+notebooklm were mn01 quadlets crash-looping on conmon k8s-file/--log-tag incompat — added LogDriver=journald,
+    converged, both active, re-probe 22/22 OK; colab-mcp was a generate-mcp-config.py bug emitting bare run-colab-mcp.sh
+    (rc=127) — fixed generator + live omen config, probe OK. (2) dell notebooklm = same mn01 root cause, re-probe
+    OK 49 tools (not expired Google session'
 action:
   type: dispatch
   status: running
