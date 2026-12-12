@@ -1,0 +1,105 @@
+id: 2026-12-12-tela-minimax-h3-colab-l4-eval
+title: Tela / MiniMax-H3 open-video-gen eval on the Colab lane — T4 dead, L4 path built
+card: spike-tela-minimax-h3-ref2va-fl2va-video-54003c
+ref: lesson-f6c75140cab7 (Education:Minimax-H3-Video-Gen-On-Colab-L4)
+date: 2026-12-12
+domain: devnest
+status: verdict-written-pack-staged
+executor-note: >
+  Prior dispatch attempts (2026-12-10 x2) failed at the executor layer —
+  opencode S3 lane envelope unadmissible in the S2 lane
+  (exit=2/INVALIDARGUMENT), never reached the task. Tony re-routed to
+  executor=devin 2026-12-12; this run is attempt 1 on devin.
+
+verdict: >
+  GO on L4, NO-GO on T4 — and the blocker is the GPU architecture, not
+  VRAM. Tela (github.com/sfumato-ai/tela, verified real: ~1.9k stars,
+  active) ships prebuilt fatbins for sm_86/sm_89/sm_120/sm_121 ONLY
+  (RTX 30/40/50). Colab T4 is sm_75 (Turing) — the binary cannot execute
+  there at any VRAM budget, so the field report's 13.8GB "borderline on
+  T4" framing is moot: T4 is disqualified by ISA. Colab L4 is sm_89
+  (Ada) with 23.7GB — exactly the field report's config and the
+  comfortable target. CU economics look good IF the account's AI Pro
+  allotment covers L4 (queue-runner.py comments record ~200 CCU/mo;
+  google-colab-cli supports --gpu L4 but entitlement is per-account —
+  `colab new --gpu L4` 400s when unentitled, one-command check).
+  Field-report cost (~2 CU / 5 shots) is plausible but unverified on
+  our account; L4 meters ~3-4x T4 per hour.
+
+findings:
+  tela:
+    install: "curl -fsSL install.sh | sh -> ~/.local/bin/tela (fatbin cu128/cu134, sm_86/89/120)"
+    models_root: "$TELA_MODELS ~/.tela/models; ComfyUI fallback read-only"
+    weights_total_gb: 30.3
+    weights_needed_for_ref2va_swap:
+      - "sfumato-ai/MiniMax-H3-INT4 dit/minimax-h3-ref2va-int4.safetensors (11.77GB)"
+      - "sfumato-ai/MiniMax-H3-INT4 text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors (14.73GB W4A8)"
+      - "Comfy-Org/MiniMax-H3 vae/minimax_h3_video_vae_int8_convrot.safetensors (2.8GB)"
+      - "Comfy-Org/MiniMax-H3 vae/minimax_h3_audio_vae_fp32.safetensors (0.6GB)"
+    all_public_ungated: true
+    ref2va_prompt_format: >
+      Six-section structured prompt REQUIRED (subject_definitions,
+      summary, retention_analysis, detailed_description,
+      overall_soundscape, non_diegetic_music) — short prompts collapse
+      into copying <Video 1>. --ref order sets <Picture N>/<Video N>.
+    optional_speed_lora: >
+      pika_h3_flex_ref2va_v1_bf16.safetensors (6-step) used in all doc
+      examples but its HF source repo was NOT located (Pika-Labs/
+      Pika-H3-Flex carries comfy/loras/*_comfy_bf16 1.96GB variants and
+      ref2va/adapter.safetensors 2.77GB — names differ). Spike runs
+      --lora none --steps 20 --spark on; card the lora hunt as follow-up.
+  lane_state_2026-12-12:
+    lane_alive: "heartbeat+lease fresh 12:48Z, worker colab-11de58d3 on kk-video-c9f99fee6146-preview-v2"
+    runtime: "Tesla T4 15.0GB / 13.6GB RAM (runtime-sessions records)"
+    auto_queue_armed: "gdrive:ada-nest/queue/auto-queue.enabled EXISTS — any successful connect auto-starts the shared queue"
+    quota_ledger: >
+      queue-runner.py quota block (pack-costs/quota-events/quota-status,
+      COLAB_MONTHLY_GPU_MIN + COLAB_QUOTA_ENFORCE) is merged in repo but
+      NOT DEPLOYED — gdrive:ada-nest/queue/runner.py is still the
+      2026-12-07 526-line pre-hardening copy. Deploy = rclone the repo
+      queue-runner.py + runtime_registry.py to queue/ (per
+      2026-12-09-colab-lane-hardening.yml); NOT done from this dispatch
+      (no deploy without approval).
+    gpu_floor_gate: >
+      queue-runner fits() compares needs.* to nvidia-smi caps — a pack
+      with needs.gpu_gb:20 can NEVER claim on T4 (15.0) and WILL claim
+      on L4 (23.7). Safe to stage, but NOT yet pushed to
+      gdrive:ada-nest/packs/: while pending it inflates every T4
+      runner's quota-status pending_gpu estimate by est_s=2700s.
+      Stage it (rclone copy scripts/colab/packs/tela-ref2va-swap ->
+      ada-nest/packs/) only when the L4 path is armed, or accept the
+      phantom-pending noise.
+
+deliverables:
+  - "scripts/colab/packs/tela-ref2va-swap/ — pack.yml + render.py + inputs/swap_prompt.txt."
+  - "scripts/colab/colab-t4-connect.mjs — COLAB_GPU_TYPE env (e.g. L4) selects the accelerator via Runtime→Change runtime type before connect; default unchanged (T4). UNTESTED live — first L4 boot needs one supervised verification; every step logs 'gpu-type' events."
+  - "ansible/files/playlive/colab-t4-connect.service.j2 — commented COLAB_GPU_TYPE=L4 line."
+
+pack_design:
+  needs: "gpu_gb:20 (T4 refuses), ram_gb:8, disk_gb:60, timeout_s:3600, est_s:2700"
+  weights: >
+    Drive-cache-first per colab-gdrive-cache runbook:
+    <MyDrive>/colab-cache/tela-h3-int4/ (.complete marker = all 4
+    files). Miss -> hf download ~30GB to local ~/.tela/models inside
+    prep (timeout 5400s), then best-effort background archive back to
+    Drive so later boots skip the pull.
+  assets: "Pika-H3-Flex example ref2va set (character.jpg, environment.jpg,
+    motion.mp4 854x480 10s) fetched to inputs/ at prep (~7MB)"
+  render: "one 73-frame 1280x704 shot, --quant dit=w4a8 text=w4a8
+    vae-video-dec=int8, six-section swap prompt, VRAM watcher +
+    render-report.{json,md} artifacts"
+
+open_questions_for_tony:
+  - "L4 entitlement: does the lane's Google account actually get L4 on AI Pro? One-command check: `colab new --gpu L4` (400 = no entitlement). UI check: Runtime→Change runtime type→Hardware accelerator list."
+  - "Spend shape: with auto-queue.enabled armed, an L4 boot drains the WHOLE pending queue at ~3-4x T4 CU rates. For the spike, recommended = manual/single-pack run (mcp-colab cells replicating prep+run, or a queue hold) rather than full-queue L4."
+  - "pika ref2va lora source — needed for the 6-step fast path?"
+
+next_steps:
+  - "Verify L4 entitlement (colab new --gpu L4 or UI picker)."
+  - "Supervised first L4 boot: COLAB_GPU_TYPE=L4 colab-t4-connect (or manual runtime-type pick), confirm 'gpu-type' state events + cell1 registers ~23.7GB."
+  - "Run tela-ref2va-swap once (pack_submit or manual cells); expect ~30GB first-boot weight pull."
+  - "If clip verifies: deploy hardened queue-runner.py+runtime_registry.py to Drive, set COLAB_MONTHLY_GPU_MIN budget, then decide L4-as-lane vs L4-as-spike-only."
+
+lessons-harvested:
+  - "Prior 'failures' were executor-envelope infra, not task — check comms before re-approaching."
+  - "T4-vs-L4 for CUDA engines: check sm_ arch FIRST — VRAM fit is necessary not sufficient."
