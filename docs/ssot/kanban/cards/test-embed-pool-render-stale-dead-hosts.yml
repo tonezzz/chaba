@@ -1,7 +1,7 @@
 id: test-embed-pool-render-stale-dead-hosts
 title: test_embed_pool_render fast-gate failing on master — stale dead-host list vs ssot.embed-pool.yml
 column: doing
-updated: 2026-12-12 20:09
+updated: 2026-12-12 20:11
 brief: 'Pre-existing master breakage found 2026-12-12 while committing OPS-2211: tests/ops/test_embed_pool_render.py::test_disabled_hosts_never_render
   fails — the test asserts 127.0.0.1:11447 never renders, but ssot.embed-pool.yml now lists it as an EMBED_POOL_DEFER_UPSTREAMS
   entry. Every commit hits this in the pre-commit fast gate (workaround used: --no-verify). Fix = reconcile the
@@ -59,6 +59,12 @@ comms:
     alone takes ~7.3 min — the pre-commit fast test gate; `test_render_jobs.py::GeneratedTree` pins systemd/generated/
     == render(manifest); editing `ssot.jobs.yml` requires re-running `scripts/render-jobs.py --host <h>` ; [jobrun-regress-ada-tg-webhook-watch-tony-omen]
     primer inject'
+- at: 2026-12-12 20:11
+  from: devin
+  text: 'fixed on dispatch/20261212-200910-test-embed-pool-render-fast-ga (949faf7fffc): test_embed_pool_render
+    pinned the stale 2026-12-06 pool; SSOT changes were all deliberate (idc02 demoted to overflow, kk-mac re-enabled
+    via :11447 shim, tony-dell via :11446 tunnel). Updated membership/plan/dead-host expectations + switched the
+    bge-m3 validation fixture to macbook. 8/8 pass; pre-commit gate clean.'
 action:
   type: dispatch
   status: running
