@@ -308,7 +308,7 @@ curl -s -o /dev/null -w '%{http_code}\n' \
 
 # e) ha_mcp_tools MCP endpoint — in-process inside tony-ha, binds the host
 #    net -> :9584 on whatever host runs it. Consumers point at
-#    http://tony-omen:9584/private_CtYuVkJEl28cp8qA8yXNCQ
+#    http://tony-omen:9584/<PRIVATE_TOKEN>
 #    (ssot.home-assistant.mcp.yml#tony_ha). Repoint MCP client configs to
 #    http://<standby>:9584/... (or add an idc02 :9584 shadow block if you
 #    want a stable name — optional, not currently shadowed).
