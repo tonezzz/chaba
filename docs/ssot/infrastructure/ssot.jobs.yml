@@ -6402,10 +6402,13 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   every: 30m
   timeout: 5m
   exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/watch.py >> %h/gold-eval/watch_cron.log 2>&1'
-  note: 'Live GC=F+THB=X vs lab daily medians; TG-alerts (ada-tg-relay via
-    ssh idc03 loopback) ONLY on state transitions — sell-window on/off,
-    USD/BG order zones, GATA floor, THB regime. Self-skips when GC=F bars
-    stale >3h (closed market). State ~/gold-eval/watch_state.json.'
+  note: 'Live GC=F+THB=X vs lab daily medians; TG-alerts ONLY on state
+    transitions — sell-window on/off, USD/BG order zones, GATA floor,
+    THB regime. Transport: @ChabaGoldBot group when
+    ~/.config/secrets/gold-tg-bot.env exists (OPS-2107), else Ada DM
+    via ada-tg-relay :8911 (also fallback on bot failure). Self-skips
+    when GC=F bars stale >3h (closed market). State
+    ~/gold-eval/watch_state.json.'
 - id: gold-my-page
   name: My-Gold-Portfolio wiki page — adaptive auto-update
   host: tony_dell
@@ -6419,21 +6422,21 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     >20h floor — adaptive cadence, no revision spam. HOLD/SELL/BUY
     suggestion block from OPS-2055 gates.'
 - id: gold-tg-report
-  name: Gold DevNestHA forum reporter — 30min market card (thread 287)
+  name: Gold ChabaGold reporter — 30min market card (edit-in-place)
   host: tony_dell
   dispatch: systemd
   emit_run: true
-  on_calendar: '*-*-* *:0/30:00'
-  jitter: 0
+  every: 30m
   timeout: 5m
   exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/gold_tg_report.py >> %h/gold-eval/gold_tg_report.log 2>&1'
-  note: 'Posts compact gold card to the ChabaGold TG group via direct
-    Bot API (@TONY_HA_GoldBot, ~/.config/secrets/gold-tg-bot.env;
-    OPS-2107) — falls back to devnest-tg-relay :8919 / DevNestHA
-    thread 287 when creds absent. Wall-clock :00/:30 (jitter 0 —
-    Tony wants exact half-hour marks, OPS-2107 follow-up).
-    ladder_trend bias + live hysteresis THB state; self-SKIPs when
-    GC=F stale >3h. Position/asks from ~/gold-eval/gold_position.json.'
+  note: 'Posts compact gold card to the ChabaGold Telegram group via
+    @ChabaGoldBot direct Bot API (~/.config/secrets/gold-tg-bot.env,
+    OPS-2107); falls back to DevNestHA Gold-trade thread 287 via
+    devnest-tg-relay :8919 when creds absent. Change-signature edit-in-
+    place: one live card edited per flip, new card only on bias/gate/
+    zone/floor/stale changes. ladder_trend bias + live hysteresis THB
+    state; self-SKIPs when GC=F stale >3h. Position/asks from
+    ~/gold-eval/gold_position.json.'
 - id: gold-report-watchdog
   name: Gold report dead-man switch — DM alert when reporter goes silent
   host: tony_dell
@@ -6442,10 +6445,11 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   every: 30m
   timeout: 5m
   exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python live/gold_report_watchdog.py >> %h/gold-eval/gold_watchdog.log 2>&1'
-  note: 'Alerts Tony DM (ada-tg-relay :8911) if gold_tg_report last_ok
-    >75min stale inside YLG window (Mon 06:00-Sat 05:00 ICT); alerts once
-    per incident, re-arms on recovery/window close. Replaces cron
-    7,37 * * * * + 7,37 0-5 * * 6.'
+  note: 'Alerts via @ChabaGoldBot group when gold-tg-bot.env creds
+    exist (OPS-2107), else/fallback Tony DM via ada-tg-relay :8911, if
+    gold_tg_report last_ok >75min stale inside YLG window (Mon 06:00-Sat
+    05:00 ICT); alerts once per incident, re-arms on recovery/window
+    close. Replaces cron 7,37 * * * * + 7,37 0-5 * * 6.'
 - id: search-index-audit
   name: Search-index freshness audit — read-only probe of all declared indexes (OPS-1843)
   host: tony_dell
