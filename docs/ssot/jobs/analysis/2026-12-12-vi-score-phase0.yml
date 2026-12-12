@@ -1,0 +1,75 @@
+title: 'VI-Quant hybrid framework — Phase 0 scorecard run (vi-quant-hybrid-stock-framework-phase-0)'
+subtitle: scripts/vi-score.py — Layer-1 business score over 149-name universe; 6 gated candidates
+icon: flask
+
+decision:
+  summary: >
+    Built scripts/vi-score.py (stdlib-only) implementing the card's
+    Layer-1 VI business score (weights: profitability 20, earnings
+    consistency 15, balance sheet 20, moat proxies 15, owner alignment
+    10, valuation/MOS 20) plus a crude intrinsic-value heuristic
+    (avg-3y FCF/share ÷ required yield 9% TH / 7% US, earnings-based IV
+    as cross-check, lower of the two). Gate = score>=60 AND
+    price <= 0.77*IV. Ran over 80 liquid SET names (ranked by median
+    daily turnover from the siamchart current-year EOD zip, NOT
+    official SET50/100 lists) + 70 US large caps = 149 scored
+    (THCOM.BK absent from Yahoo quoteSummary). Result: 6 gated
+    candidates, ALL Thai — BBL, TOP, RCL, SPALI, SIRI, AEONTS — plus
+    near-misses PTTEP (score 80, P/IV 0.78 just over the 0.77 line),
+    AMATA, TFG, BTG, THAI, ADVANC. Output:
+    reports/vi-score-2026-12-12.{md,json}; per-name trend dossier
+    (200d/200w SMA, Vortex VI+/VI-, ADX) computed from chunked Yahoo
+    bars via candle-backtest.fetch_bars.
+  data_findings: >
+    (1) Yahoo quoteSummary needs crumb auth; fc.yahoo.com 404s —
+    cookie bootstrap is guce.yahoo.com/consent (sets A1/A1S/GUC) then
+    /v1/test/getcrumb; getcrumb can return a JSON error that must be
+    validated (bogus crumb = every call 401s).
+    (2) quoteSummary covers .BK fundamentals: incomeStatementHistory,
+    balanceSheetHistory (4y each), summaryDetail, defaultKeyStatistics,
+    financialData incl. ROE/margins/debt/insider%/dividend yield.
+    (3) cashflowStatementHistory is GUTTED upstream (netIncome only,
+    even for AAPL) — do not rely on it.
+    (4) /ws/fundamentals-timeseries/v1/finance/timeseries/{sym}?type=
+    annualX&period1&period2 works for .BK AND US: annualFreeCashFlow,
+    annualOperatingCashFlow, annualCapitalExpenditure, annualNetIncome,
+    annualOperatingIncome, annualEBIT, annualDepreciationAndAmortization,
+    annualInterestExpense, annualStockholdersEquity, annualTotalAssets,
+    annualTotalDebt/LongTermDebt/CurrentDebt,
+    annualCashAndCashEquivalents, annualResearchAndDevelopment. No
+    EBITDA/dividends-paid/ROE/totalRevenue fields (EBITDA≈EBIT+D&A,
+    revenue from incomeStatementHistory).
+    (5) Yield fields are unit-inconsistent: dividendYield raw=fraction,
+    fiveYearAvgDividendYield raw=percent-number — parse fmt string.
+    (6) THCOM.BK returns "Quote not found" on quoteSummary (bars may
+    still exist); occasional transient 401s mid-run — retry w/ re-login.
+    (7) Alpha Vantage still unusable for this purpose (no SET coverage,
+    fundamentals premium-gated, 25/day shared quota) — confirmed
+    unnecessary: free Yahoo path covers both legs.
+  alternatives_evaluated: >
+    Phase-0 task (2) moot — Yahoo coverage proved sufficient for
+    breadth scoring. simfin/FMP/SET API remain options if point-in-time
+    history (Layer-4 backtest) or deeper Thai statements are needed
+    later; AV premium $49.99/mo stays Tony's gate, not required for V0.
+  caveats: >
+    IV is a screening heuristic, not a DCF — utilities/REITs get
+    depressed FCF-based IVs (high capex) and may be systematically
+    undervalued by the gate; Thai names have only ~4y fundamentals
+    (earnings-consistency depth capped at 0.94 vs US 1.0); moat
+    proxies are thin (no sector-relative margin data, no auditor
+    churn); fundamentals are current-snapshot — Layer-4 honest
+    backtest needs archived point-in-time data (Phase 1+).
+  files:
+    - scripts/vi-score.py
+    - docs/reports/2026-12-12-vi-score-phase0.md
+    - docs/reports/2026-12-12-vi-score-phase0.json
+    - docs/ssot/jobs/analysis/2026-12-12-vi-score-phase0.yml
+  note: >
+    reports/vi-score-2026-12-12.{md,json} are the script's default
+    output but reports/* is gitignored — the committed copies under
+    docs/reports/ are the durable artifacts.
+  verify: >
+    python3 scripts/vi-score.py --thai 5 --us 5 --no-bars --json /tmp/x.json
+    --md /tmp/x.md   # cached fundamentals make reruns fast;
+    --refresh forces refetch. Read docs/reports/2026-12-12-vi-score-phase0.md
+    — gated table + top-25 + per-name dossiers.

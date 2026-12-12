@@ -1,0 +1,891 @@
+#!/usr/bin/env python3
+"""vi-score.py — VI-Quant hybrid framework, Phase 0/1 scorecard.
+
+Layer-1 business score (0-100) for a ~150-name universe (liquid SET names
++ US large caps), producing a ranked candidate list + per-name dossier for
+human scuttlebutt review. No DB writes, no recurring job.
+
+Data path (verified 2026-12-12, see docs/ssot/jobs/analysis/
+2026-12-12-vi-score-phase0.yml):
+  - prices/trend   : Yahoo chart API via candle-backtest.fetch_bars
+                     (chunked; covers .BK + US, free)
+  - fundamentals   : Yahoo quoteSummary (crumb auth) for valuation/owner
+                     fields + /ws/fundamentals-timeseries for annual
+                     FCF/OCF/debt/equity series — works for .BK too
+                     (cashflowStatementHistory module itself is gutted;
+                     do NOT rely on it)
+  - Thai universe  : siamchart.com current-year EOD zip, ranked by
+                     median daily turnover value (value = close*vol)
+
+Scoring follows the card spec weights: profitability 20, earnings
+consistency 15, balance sheet 20, moat proxies 15, owner alignment 10,
+valuation/MOS 20. Gate: score>=60 AND price <= 0.77 * intrinsic value.
+
+Intrinsic value heuristic (documented, Phase-0 grade):
+  IV = avg3y owner-earnings-per-share / required yield
+       req yield = 9% TH (.BK), 7% US — crude country risk premium;
+       earnings-based IV (NI/share/yield) reported alongside; the lower
+       of the two is used when both exist (conservative).
+
+Usage:
+    vi-score.py                      # full run -> reports/vi-score-<date>.{md,json}
+    vi-score.py --thai 40 --us 40    # smaller universe
+    vi-score.py --no-bars            # skip price/trend fetch (fundamentals only)
+    vi-score.py --refresh            # ignore caches
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import importlib.util
+import json
+import math
+import random
+import re
+import statistics
+import sys
+import time
+import urllib.parse
+import urllib.request
+import zipfile
+from collections import defaultdict
+from datetime import datetime, timezone
+from http.cookiejar import CookieJar
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA_DIR = ROOT / "data" / "vi-score"
+FUND_DIR = DATA_DIR / "fundamentals"
+SIAMCHART_ZIP = "https://siamchart.com/downloads/set-archive_EOD.zip"
+QUOTE_SUMMARY = "https://query2.finance.yahoo.com/v10/finance/quoteSummary/"
+TIMESERIES = ("https://query2.finance.yahoo.com/ws/fundamentals-timeseries/"
+              "v1/finance/timeseries/")
+USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) chaba-vi-score/0.1"
+BAR_START = "2020-01-01"          # ~6y daily bars: 200d SMA + 200w SMA + VI/ADX
+REQUEST_SLEEP = 0.35
+GATE_SCORE = 60.0
+MOS_RATIO = 0.77
+REQ_YIELD = {"TH": 0.09, "US": 0.07}
+
+# SET index/ETF pseudo-tickers that pass the all-alpha filter but are not
+# operating companies (verified in the 2026 siamchart EOD zip).
+TH_EXCLUDE = {"SET", "SETHD", "SETESG", "SETWB", "SSET", "MAI", "TDEX"}
+
+# ~70-name US large-cap sample (S&P100-ish; Phase-0 universe, not a
+# constituents file — document as approximation).
+US_TICKERS = [
+    "AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "GOOG", "META", "AVGO", "TSLA",
+    "LLY", "JPM", "V", "MA", "XOM", "JNJ", "WMT", "PG", "COST", "HD", "NKE",
+    "UNH", "ABBV", "CRM", "ORCL", "AMD", "CSCO", "ADBE", "PEP", "KO", "MCD",
+    "BAC", "WFC", "GS", "MS", "C", "BLK", "SCHW", "AXP", "TMO", "DHR",
+    "ABT", "PFE", "MRK", "BMY", "AMGN", "GILD", "ISRG", "VRTX", "REGN",
+    "MAA", "PLD", "AMT", "EQIX", "SPG", "O", "WELL", "DLR", "NEE", "DUK",
+    "SO", "D", "AEP", "EXC", "SRE", "XEL", "LIN", "SHW", "ECL", "NEM",
+    "FCX", "CVX", "COP", "SLB", "HAL", "OXY", "VLO", "MPC", "PSX", "KMI",
+    "WMB", "ET", "EPD", "MAIN", "AWK", "WM", "RSG", "CTAS", "PKG", "IP",
+]
+
+TS_TYPES = [
+    "annualFreeCashFlow", "annualOperatingCashFlow", "annualCapitalExpenditure",
+    "annualNetIncome", "annualOperatingIncome", "annualPretaxIncome",
+    "annualGrossProfit", "annualEBIT", "annualDepreciationAndAmortization",
+    "annualInterestExpense", "annualStockholdersEquity", "annualTotalAssets",
+    "annualTotalDebt", "annualLongTermDebt", "annualCurrentDebt",
+    "annualCashAndCashEquivalents", "annualResearchAndDevelopment",
+    "annualSellingGeneralAndAdministrative",
+]
+
+QS_MODULES = "summaryDetail,defaultKeyStatistics,financialData"
+
+# ---------------------------------------------------------------- helpers --
+
+def _raw(node) -> float | None:
+    """Yahoo {raw,fmt} -> float."""
+    if not isinstance(node, dict):
+        return None
+    v = node.get("raw")
+    try:
+        return float(v) if v is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _pct(node) -> float | None:
+    """Yahoo '12.34%' fmt/raw -> fraction."""
+    if not isinstance(node, dict):
+        return None
+    v = node.get("raw")
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        f = None
+    if f is None:
+        s = node.get("fmt")
+        if isinstance(s, str) and s.endswith("%"):
+            try:
+                return float(s[:-1]) / 100.0
+            except ValueError:
+                return None
+        return None
+    # raw for percents is already a fraction (0.1234) on most modules
+    return f if abs(f) <= 1.5 else f / 100.0
+
+
+def _yld(node) -> float | None:
+    """Yield fields are unit-inconsistent on Yahoo: dividendYield raw is
+    a fraction (0.056) but fiveYearAvgDividendYield raw is percent units
+    (5.86). Prefer the fmt string; fall back to magnitude heuristic."""
+    if not isinstance(node, dict):
+        return None
+    s = node.get("fmt")
+    if isinstance(s, str) and s.endswith("%"):
+        try:
+            return float(s[:-1].replace(",", "")) / 100.0
+        except ValueError:
+            pass
+    v = node.get("raw")
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return None
+    return f if abs(f) <= 1.5 else f / 100.0
+
+
+def sat(x: float | None, target: float) -> float:
+    """Saturating score: 0 at/below 0, 1 at/above target."""
+    if x is None or not math.isfinite(x):
+        return 0.0
+    return max(0.0, min(1.0, x / target))
+
+
+def series_of(rows: list[dict], type_name: str) -> dict[str, float]:
+    """timeseries result -> {asOfDate: value} for one type."""
+    out = {}
+    for r in rows:
+        if r.get("meta", {}).get("type") != [type_name]:
+            continue
+        arr = r.get(type_name) or []
+        for e in arr:
+            d = e.get("asOfDate")
+            v = _raw(e.get("reportedValue"))
+            if d and v is not None:
+                out[d] = v
+    return out
+
+
+# ------------------------------------------------------------- universe ---
+
+def _download(url: str, dest: Path, refresh: bool = False) -> Path:
+    if dest.exists() and not refresh:
+        return dest
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(req, timeout=180) as r, open(dest, "wb") as f:
+        f.write(r.read())
+    return dest
+
+
+def thai_universe(top_n: int, refresh: bool = False) -> list[str]:
+    """Top-`top_n` SET common stocks by median daily turnover value
+    (close*vol) over the current year, from the siamchart EOD zip."""
+    zpath = DATA_DIR / "set-archive_EOD.zip"
+    _download(SIAMCHART_ZIP, zpath, refresh)
+    vals: dict[str, list[float]] = defaultdict(list)
+    with zipfile.ZipFile(zpath) as z:
+        for name in z.namelist():
+            if not name.endswith(".csv"):
+                continue
+            with z.open(name) as fh:
+                for row in csv.DictReader(io.TextIOWrapper(fh)):
+                    t = row.get("<TICKER>", "")
+                    if t in TH_EXCLUDE or not re.fullmatch(r"[A-Z]{3,6}", t):
+                        continue
+                    try:
+                        c, v = float(row["<CLOSE>"]), float(row["<VOL>"])
+                    except (KeyError, ValueError):
+                        continue
+                    if c > 0 and v > 0:
+                        vals[t].append(c * v)
+    ranked = sorted(vals.items(),
+                    key=lambda kv: -statistics.median(kv[1]))
+    return [t + ".BK" for t, _ in ranked[:top_n]]
+
+
+# ---------------------------------------------------------------- yahoo ---
+
+class Yahoo:
+    """Crumb-authenticated Yahoo quote client with polite pacing."""
+
+    def __init__(self, refresh: bool = False):
+        self.opener = urllib.request.build_opener(
+            urllib.request.HTTPCookieProcessor(CookieJar()))
+        self.crumb: str | None = None
+        self._session_file = DATA_DIR / "yahoo-session.json"
+        if not refresh and self._session_file.exists():
+            try:
+                s = json.loads(self._session_file.read_text())
+                self.crumb = s.get("crumb")
+            except (OSError, json.JSONDecodeError):
+                pass
+        if not self.crumb:
+            self._login()
+
+    def _login(self):
+        # Cookie bootstrap: finance.yahoo.com alone sets no cookies for
+        # urllib (bot page); guce.yahoo.com/consent 302 sets A1/A1S/GUC
+        # which getcrumb requires. fc.yahoo.com now 404s.
+        for u in ("https://guce.yahoo.com/consent", "https://finance.yahoo.com"):
+            try:
+                self.opener.open(urllib.request.Request(
+                    u, headers={"User-Agent": USER_AGENT}),
+                    timeout=30).read()
+            except Exception:  # noqa: BLE001 — best effort cookie seeding
+                pass
+        with self.opener.open(urllib.request.Request(
+                "https://query2.finance.yahoo.com/v1/test/getcrumb",
+                headers={"User-Agent": USER_AGENT}), timeout=30) as r:
+            crumb = r.read().decode().strip()
+        if crumb.startswith("{") or not crumb:
+            # getcrumb returned a JSON error (cookies rejected) — a
+            # bogus "crumb" makes every later call 401.
+            raise RuntimeError(f"getcrumb failed: {crumb[:120]}")
+        self.crumb = crumb
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        self._session_file.write_text(json.dumps({"crumb": self.crumb}))
+
+    def _get(self, url: str, tries: int = 4) -> dict:
+        last = None
+        for attempt in range(tries):
+            try:
+                req = urllib.request.Request(url, headers={
+                    "User-Agent": USER_AGENT,
+                    "Accept": "application/json"})
+                with self.opener.open(req, timeout=30) as r:
+                    return json.load(r)
+            except urllib.error.HTTPError as e:
+                last = e
+                if e.code == 401 and attempt < 2:
+                    # crumb/session expiry or throttle — re-login and retry
+                    self._login()
+                    time.sleep(1.0)
+                    continue
+                if e.code == 429:
+                    time.sleep(5 * (attempt + 1) + random.random() * 3)
+                    continue
+                if e.code in (400, 404):
+                    return {}
+                time.sleep(2 * (attempt + 1))
+            except Exception as e:  # noqa: BLE001
+                last = e
+                time.sleep(2 * (attempt + 1))
+        raise RuntimeError(f"yahoo GET failed {url[:90]}: {last}")
+
+    def quote_summary(self, symbol: str) -> dict:
+        for host in ("query2", "query1"):
+            url = (f"https://{host}.finance.yahoo.com/v10/finance/"
+                   f"quoteSummary/" + urllib.parse.quote(symbol, safe="")
+                   + f"?modules={QS_MODULES}&crumb={self.crumb}")
+            try:
+                d = self._get(url)
+            except RuntimeError:
+                continue
+            res = ((d.get("quoteSummary") or {}).get("result") or [None])[0]
+            time.sleep(REQUEST_SLEEP)
+            return res or {}
+        return {}
+
+    def timeseries(self, symbol: str) -> dict[str, dict[str, float]]:
+        p1 = int(datetime(2005, 1, 1, tzinfo=timezone.utc).timestamp())
+        p2 = int(datetime.now(timezone.utc).timestamp())
+        types = ",".join(TS_TYPES)
+        url = (TIMESERIES + urllib.parse.quote(symbol, safe="")
+               + f"?symbol={urllib.parse.quote(symbol, safe='')}"
+               + f"&type={types}&period1={p1}&period2={p2}")
+        d = self._get(url)
+        out: dict[str, dict[str, float]] = {}
+        for r in (d.get("timeseries") or {}).get("result") or []:
+            t = (r.get("meta") or {}).get("type") or [None]
+            if t and t[0]:
+                out[t[0]] = series_of([r], t[0])
+        time.sleep(REQUEST_SLEEP)
+        return out
+
+
+def _cache_get(path: Path) -> dict | None:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def fetch_fundamentals(y: Yahoo, symbol: str, refresh: bool) -> dict:
+    path = FUND_DIR / (re.sub(r"[^A-Za-z0-9.]", "_", symbol) + ".json")
+    if not refresh:
+        hit = _cache_get(path)
+        if hit:
+            return hit
+    qs = y.quote_summary(symbol)
+    ts = y.timeseries(symbol)
+    rec = {"symbol": symbol, "fetched_at": datetime.now(
+        timezone.utc).isoformat(), "quoteSummary": qs, "timeseries": ts}
+    FUND_DIR.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(rec))
+    return rec
+
+
+# --------------------------------------------------------- fundamentals ---
+
+def _hist_rows(qs: dict, module: str, inner: str) -> list[dict]:
+    return (((qs.get(module) or {}).get(inner)) or [])
+
+
+def _ann_series(ts: dict, type_name: str) -> list[tuple[str, float]]:
+    m = ts.get(type_name) or {}
+    return sorted(m.items())
+
+
+def _latest_ann(ts: dict, type_name: str) -> float | None:
+    rows = _ann_series(ts, type_name)
+    return rows[-1][1] if rows else None
+
+
+def _avg_last(ts: dict, type_name: str, n: int = 3) -> float | None:
+    rows = _ann_series(ts, type_name)
+    vals = [v for _, v in rows[-n:]]
+    vals = [v for v in vals if v is not None]
+    return sum(vals) / len(vals) if vals else None
+
+
+def _frac_positive(ts: dict, type_name: str, years: int = 5) -> tuple[float, int]:
+    rows = _ann_series(ts, type_name)[-years:]
+    if not rows:
+        return 0.0, 0
+    pos = sum(1 for _, v in rows if v > 0)
+    return pos / len(rows), len(rows)
+
+
+def _margin_cv(qs: dict, field: str, years: int = 5) -> float | None:
+    rows = _hist_rows(qs, "incomeStatementHistory",
+                      "incomeStatementHistory")[:years]
+    rev = [_raw(e.get("totalRevenue")) for e in rows]
+    marg = []
+    for e, r in zip(rows, rev):
+        f = _raw(e.get(field))
+        if f is not None and r:
+            marg.append(f / r)
+    if len(marg) < 2:
+        return None
+    m = statistics.mean(marg)
+    if m == 0:
+        return None
+    return statistics.pstdev(marg) / abs(m)
+
+
+def compute_metrics(rec: dict) -> dict:
+    """Pull scoring inputs out of a fundamentals record."""
+    qs = rec.get("quoteSummary") or {}
+    ts = rec.get("timeseries") or {}
+    sd = qs.get("summaryDetail") or {}
+    ks = qs.get("defaultKeyStatistics") or {}
+    fd = qs.get("financialData") or {}
+
+    m: dict = {"symbol": rec["symbol"]}
+    m["price"] = _raw(sd.get("regularMarketPrice")) or _raw(fd.get("currentPrice"))
+    m["market_cap"] = _raw(sd.get("marketCap"))
+    m["trailing_pe"] = _raw(sd.get("trailingPE")) or _raw(ks.get("trailingPE"))
+    m["forward_pe"] = _raw(sd.get("forwardPE")) or _raw(ks.get("forwardPE"))
+    m["price_book"] = _raw(sd.get("priceToBook")) or _raw(ks.get("priceToBook"))
+    m["dividend_yield"] = _yld(sd.get("dividendYield"))
+    m["dividend_rate"] = _raw(sd.get("dividendRate"))
+    m["div5y_avg_yield"] = _yld(sd.get("fiveYearAvgDividendYield"))
+    m["held_insiders"] = _pct(ks.get("heldPercentInsiders"))
+    m["held_institutions"] = _pct(ks.get("heldPercentInstitutions"))
+
+    # --- annual series ---
+    ni_rows = _ann_series(ts, "annualNetIncome")
+    fcf_rows = _ann_series(ts, "annualFreeCashFlow")
+    m["ni_history"] = [v for _, v in ni_rows]
+    m["fcf_history"] = [v for _, v in fcf_rows]
+    m["ni_frac_pos"], m["ni_years"] = _frac_positive(ts, "annualNetIncome")
+    m["fcf_frac_pos"], m["fcf_years"] = _frac_positive(ts, "annualFreeCashFlow")
+
+    equity = _latest_ann(ts, "annualStockholdersEquity")
+    assets = _latest_ann(ts, "annualTotalAssets")
+    debt = (_latest_ann(ts, "annualTotalDebt")
+            or ((_latest_ann(ts, "annualLongTermDebt") or 0)
+                + (_latest_ann(ts, "annualCurrentDebt") or 0)) or None)
+    cash = _latest_ann(ts, "annualCashAndCashEquivalents")
+    ebit = _latest_ann(ts, "annualEBIT")
+    da = _latest_ann(ts, "annualDepreciationAndAmortization")
+    opinc = _latest_ann(ts, "annualOperatingIncome")
+    int_exp = _latest_ann(ts, "annualInterestExpense")
+    capex = _latest_ann(ts, "annualCapitalExpenditure")
+    revenue_rows = _ann_series(ts, "annualTotalRevenue")
+    rev = revenue_rows[-1][1] if revenue_rows else None
+    if rev is None:
+        # fall back to income statement history latest
+        hist = _hist_rows(qs, "incomeStatementHistory", "incomeStatementHistory")
+        rev = _raw(hist[0].get("totalRevenue")) if hist else None
+    rd = _latest_ann(ts, "annualResearchAndDevelopment")
+
+    m["revenue"] = rev
+    m["equity"] = equity
+    m["assets"] = assets
+    m["debt"] = debt
+    m["cash"] = cash
+    m["ebit"] = ebit
+    m["da"] = da
+    m["opinc"] = opinc
+    m["int_exp"] = int_exp
+    m["capex"] = capex
+    m["rd"] = rd
+
+    # --- derived ratios ---
+    ni_latest = ni_rows[-1][1] if ni_rows else None
+    ebitda = (ebit + da) if (ebit is not None and da is not None) else ebit
+    m["ebitda"] = ebitda
+    if equity and ni_latest is not None:
+        m["roe"] = ni_latest / equity
+    else:
+        m["roe"] = _raw(fd.get("returnOnEquity"))
+    # ROIC approx: NOPAT / (equity + debt - cash)
+    tax_rate = 0.25
+    nopat = opinc * (1 - tax_rate) if opinc is not None else None
+    ic = None
+    if equity is not None:
+        ic = equity + (debt or 0) - (cash or 0)
+    if nopat is not None and ic and ic > 0:
+        m["roic"] = nopat / ic
+    else:
+        m["roic"] = None
+    net_debt = (debt or 0) - (cash or 0) if debt is not None or cash else None
+    m["net_debt"] = net_debt
+    if net_debt is not None and ebitda and ebitda > 0:
+        m["net_debt_ebitda"] = net_debt / ebitda
+    else:
+        m["net_debt_ebitda"] = None
+    if int_exp and int_exp > 0 and opinc is not None:
+        m["interest_coverage"] = opinc / int_exp
+    else:
+        m["interest_coverage"] = None
+
+    shares = (_raw(sd.get("sharesOutstanding"))
+              or _raw(ks.get("impliedSharesOutstanding")))
+    m["shares"] = shares
+    fcf_avg3 = _avg_last(ts, "annualFreeCashFlow", 3)
+    ni_avg3 = _avg_last(ts, "annualNetIncome", 3)
+    m["fcf_avg3"] = fcf_avg3
+    m["ni_avg3"] = ni_avg3
+    if shares and fcf_avg3:
+        m["fcf_yield"] = fcf_avg3 / (shares * m["price"]) if m["price"] else None
+        m["oe_per_share"] = fcf_avg3 / shares
+    else:
+        m["fcf_yield"] = None
+        m["oe_per_share"] = None
+    if shares and ni_avg3 and m["price"]:
+        m["earnings_yield"] = ni_avg3 / (shares * m["price"])
+    else:
+        m["earnings_yield"] = None
+
+    # margin stability (op margin CV over up to 5y)
+    m["op_margin_cv"] = _margin_cv(qs, "operatingIncome")
+    m["gross_margin_cv"] = _margin_cv(qs, "grossProfit")
+
+    # asset-light: capex / revenue
+    if capex is not None and rev and rev > 0:
+        # timeseries capex is negative; use magnitude
+        m["capex_rev"] = abs(capex) / rev
+    else:
+        m["capex_rev"] = None
+    m["has_rd"] = bool(rd and rev and rd / rev > 0.02)
+    m["rd_rev"] = (rd / rev) if (rd and rev and rev > 0) else None
+
+    # data sufficiency flags
+    m["has_fcf"] = bool(fcf_rows)
+    m["has_ni"] = bool(ni_rows)
+    m["has_bs"] = bool(equity or assets)
+    return m
+
+
+# --------------------------------------------------------------- scoring --
+
+def score(m: dict, region: str) -> tuple[float, dict]:
+    """Layer-1 VI business score -> (total 0-100, component breakdown)."""
+    c: dict[str, float] = {}
+
+    # profitability quality (w20): ROE>15%, ROIC>10%, margin stability
+    roe_s = sat(m.get("roe"), 0.20)          # full marks at 20% ROE
+    roic_s = sat(m.get("roic"), 0.15)
+    cv = m.get("op_margin_cv")
+    stab_s = 1.0 / (1.0 + (cv if cv is not None else 1.0)) if cv is not None else 0.3
+    c["profitability"] = 0.45 * roe_s + 0.30 * roic_s + 0.25 * stab_s
+
+    # earnings consistency (w15): >=4/5y profitable
+    frac = m.get("ni_frac_pos") or 0.0
+    yrs = m.get("ni_years") or 0
+    if yrs >= 3:
+        depth = min(yrs / 5.0, 1.0)
+        c["earnings_consistency"] = min(frac * (0.7 + 0.3 * depth), 1.0)
+    else:
+        c["earnings_consistency"] = 0.2  # insufficient history
+
+    # balance sheet (w20): net debt/EBITDA<3, interest coverage>3, FCF+ >=4/5y
+    nd = m.get("net_debt_ebitda")
+    if nd is None:
+        lev_s = 0.2
+    elif nd < 1.0:
+        lev_s = 1.0
+    elif nd < 4.0:
+        lev_s = (4.0 - nd) / 3.0
+    else:
+        lev_s = 0.0
+    cov = m.get("interest_coverage")
+    cov_s = sat(cov, 5.0) if cov is not None else 0.3
+    fcf_frac = m.get("fcf_frac_pos") or 0.0
+    fcf_yrs = m.get("fcf_years") or 0
+    fcf_s = min(fcf_frac, 1.0) if fcf_yrs >= 3 else 0.2
+    c["balance_sheet"] = 0.40 * lev_s + 0.25 * cov_s + 0.35 * fcf_s
+
+    # moat proxies (w15): margin stability vs sector (proxy: absolute
+    # stability), asset-light, intangibles/R&D
+    moat_s = 0.45 * stab_s
+    capex_rev = m.get("capex_rev")
+    moat_s += 0.30 * (1.0 if capex_rev is not None and capex_rev < 0.05
+                      else sat(max(0.0, 0.15 - (capex_rev or 0.99)) / 0.10, 1.0)
+                      if capex_rev is not None else 0.3)
+    moat_s += 0.25 * (1.0 if m.get("has_rd") else 0.4)
+    c["moat_proxies"] = min(moat_s, 1.0)
+
+    # owner alignment (w10): insider ownership, dividend consistency,
+    # (auditor churn: no free source — neutral partial)
+    ins = m.get("held_insiders")
+    ins_s = sat(ins, 0.30) if ins is not None else 0.3
+    dy = m.get("dividend_yield")
+    dy5 = m.get("div5y_avg_yield")
+    div_s = 0.0
+    if dy and dy > 0:
+        div_s += 0.5
+    if dy5 and dy5 > 0:
+        div_s += 0.5
+    if div_s == 0.0 and m.get("dividend_rate"):
+        div_s = 0.4
+    c["owner_alignment"] = 0.45 * ins_s + 0.45 * min(div_s, 1.0) + 0.10 * 0.5
+
+    # valuation/MOS (w20): FCF yield & owner-earnings yield vs required,
+    # P/E sanity vs 25x, P/B vs 3x
+    req = REQ_YIELD.get(region, 0.08)
+    fy = m.get("fcf_yield")
+    ey = m.get("earnings_yield")
+    yld_s = 0.0
+    if fy is not None:
+        yld_s = max(sat(fy, req), sat(ey or 0.0, req) * 0.7)
+    pe = m.get("trailing_pe")
+    pe_s = sat(max(0.0, 25.0 - (pe or 99.0)) / 15.0, 1.0) if pe else 0.3
+    pb = m.get("price_book")
+    pb_s = sat(max(0.0, 3.0 - (pb or 99.0)) / 2.0, 1.0) if pb else 0.3
+    c["valuation"] = 0.5 * yld_s + 0.25 * pe_s + 0.25 * pb_s
+
+    weights = {"profitability": 20, "earnings_consistency": 15,
+               "balance_sheet": 20, "moat_proxies": 15,
+               "owner_alignment": 10, "valuation": 20}
+    total = sum(c[k] * weights[k] for k in weights)
+    return total, c
+
+
+def intrinsic_value(m: dict, region: str) -> tuple[float | None, float | None, float | None]:
+    """(IV, iv_fcf, iv_earn) per share, or Nones."""
+    req = REQ_YIELD.get(region, 0.08)
+    px = m.get("price")
+    shares = m.get("shares")
+    if not px or not shares:
+        return None, None, None
+    iv_fcf = iv_earn = None
+    if m.get("oe_per_share"):
+        iv_fcf = m["oe_per_share"] / req
+    if m.get("ni_avg3"):
+        iv_earn = (m["ni_avg3"] / shares) / req
+    if iv_fcf and iv_fcf <= 0:
+        iv_fcf = None
+    if iv_earn and iv_earn <= 0:
+        iv_earn = None
+    if iv_fcf and iv_earn:
+        iv = min(iv_fcf, iv_earn)
+    else:
+        iv = iv_fcf or iv_earn
+    return iv, iv_fcf, iv_earn
+
+
+# ------------------------------------------------------------ price/trend --
+
+def _load_backtester():
+    spec = importlib.util.spec_from_file_location(
+        "candle_backtest", ROOT / "scripts" / "candle-backtest.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def trend_metrics(bars) -> dict:
+    """Entry-layer indicators from daily bars (Layer 2 support data)."""
+    if not bars or len(bars) < 60:
+        return {}
+    closes = [b.c for b in bars]
+    out: dict = {}
+    n = len(closes)
+
+    def sma(k: int, end: int | None = None) -> float | None:
+        win = closes[max(0, (end or n) - k):(end or n)]
+        return sum(win) / len(win) if len(win) == k else None
+
+    out["close"] = closes[-1]
+    out["sma200"] = sma(200)
+    out["sma200_prev40"] = sma(200, n - 40)
+    # weekly closes for 200w SMA (~1000 trading days)
+    wk = closes[::5]
+    out["sma200w"] = sum(wk[-200:]) / 200 if len(wk) >= 200 else None
+    out["above_200d"] = (closes[-1] > out["sma200"]) if out["sma200"] else None
+    out["above_200w"] = (closes[-1] > out["sma200w"]) if out["sma200w"] else None
+    out["sma200_rising"] = (out["sma200"] and out["sma200_prev40"]
+                            and out["sma200"] > out["sma200_prev40"])
+
+    # Vortex VI+/VI- (14)
+    k = min(14, n - 1)
+    vm_p = vm_m = tr_sum = 0.0
+    for i in range(n - k, n):
+        b, p = bars[i], bars[i - 1]
+        vm_p += abs(b.h - p.l)
+        vm_m += abs(b.l - p.h)
+        tr_sum += max(b.h - b.l, abs(b.h - p.c), abs(b.l - p.c))
+    out["vi_plus"] = vm_p / tr_sum if tr_sum else None
+    out["vi_minus"] = vm_m / tr_sum if tr_sum else None
+
+    # ADX(14), Wilder smoothing
+    trs, pms, mms = [], [], []
+    for i in range(1, n):
+        b, p = bars[i], bars[i - 1]
+        up, dn = b.h - p.h, p.l - b.l
+        trs.append(max(b.h - b.l, abs(b.h - p.c), abs(b.l - p.c)))
+        pms.append(up if up > dn and up > 0 else 0.0)
+        mms.append(dn if dn > up and dn > 0 else 0.0)
+    if len(trs) >= 28:
+        def wilder(xs):
+            s = sum(xs[:14])
+            out_s = [s]
+            for x in xs[14:]:
+                s = s - s / 14 + x
+                out_s.append(s)
+            return out_s
+        trw, pmw, mmw = wilder(trs), wilder(pms), wilder(mms)
+        dxs = []
+        for tr_, pm_, mm_ in zip(trw, pmw, mmw):
+            if tr_ == 0:
+                continue
+            pdi, mdi = 100 * pm_ / tr_, 100 * mm_ / tr_
+            s = pdi + mdi
+            dxs.append(100 * abs(pdi - mdi) / s if s else 0.0)
+        if len(dxs) >= 14:
+            adx = sum(dxs[:14]) / 14
+            for x in dxs[14:]:
+                adx = (adx * 13 + x) / 14
+            out["adx"] = adx
+            out["pdi"] = 100 * pmw[-1] / trw[-1] if trw[-1] else None
+            out["mdi"] = 100 * mmw[-1] / trw[-1] if trw[-1] else None
+    return out
+
+
+# ------------------------------------------------------------------ main --
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--thai", type=int, default=80)
+    ap.add_argument("--us", type=int, default=len(US_TICKERS))
+    ap.add_argument("--no-bars", action="store_true")
+    ap.add_argument("--refresh", action="store_true")
+    ap.add_argument("--json", type=Path, default=None)
+    ap.add_argument("--md", type=Path, default=None)
+    args = ap.parse_args()
+
+    today = datetime.now().strftime("%Y-%m-%d")
+    json_out = args.json or ROOT / "reports" / f"vi-score-{today}.json"
+    md_out = args.md or ROOT / "reports" / f"vi-score-{today}.md"
+
+    thai = thai_universe(args.thai, args.refresh)
+    us = US_TICKERS[: args.us]
+    universe = [(s, "TH") for s in thai] + [(s, "US") for s in us]
+    print(f"universe: {len(thai)} TH + {len(us)} US = {len(universe)}", flush=True)
+
+    y = Yahoo(refresh=args.refresh)
+    cb = None if args.no_bars else _load_backtester()
+
+    results = []
+    for idx, (sym, region) in enumerate(universe):
+        try:
+            rec = fetch_fundamentals(y, sym, args.refresh)
+        except Exception as e:  # noqa: BLE001
+            print(f"[{idx+1}/{len(universe)}] {sym}: FUNDAMENTALS FAIL {e}",
+                  file=sys.stderr)
+            continue
+        m = compute_metrics(rec)
+        if not m.get("price"):
+            # dead symbol / no quoteSummary data
+            print(f"[{idx+1}/{len(universe)}] {sym}: no price, skip",
+                  file=sys.stderr)
+            continue
+        total, comps = score(m, region)
+        iv, iv_fcf, iv_earn = intrinsic_value(m, region)
+        px = m["price"]
+        m["mos_flag"] = bool(iv and px <= MOS_RATIO * iv)
+        m.update({
+            "region": region, "score": round(total, 1),
+            "components": {k: round(v, 3) for k, v in comps.items()},
+            "iv": iv, "iv_fcf": iv_fcf, "iv_earn": iv_earn,
+            "mos_ratio_actual": (px / iv) if iv else None,
+        })
+        if cb:
+            try:
+                bars = cb.fetch_bars(sym, BAR_START,
+                                     datetime.now().strftime("%Y-%m-%d"),
+                                     refresh=args.refresh)
+                m.update(trend_metrics(bars))
+            except Exception as e:  # noqa: BLE001
+                m["trend_error"] = str(e)[:120]
+        results.append(m)
+        gate = "GATE" if (total >= GATE_SCORE and m["mos_flag"]) else "    "
+        print(f"[{idx+1}/{len(universe)}] {gate} {sym:10s} score={total:5.1f} "
+              f"px={px} iv={iv and round(iv,2)}", flush=True)
+
+    # cross-sectional context for the report
+    scored = sorted(results, key=lambda r: -r["score"])
+    gated = [r for r in results
+             if r["score"] >= GATE_SCORE and r["mos_flag"]]
+    payload = {
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "universe": {"th": thai, "us": us},
+        "gate": {"min_score": GATE_SCORE, "mos_ratio": MOS_RATIO,
+                 "req_yield": REQ_YIELD},
+        "n_scored": len(results),
+        "n_gated": len(gated),
+        "results": results,
+        "ranked": [r["symbol"] for r in scored],
+    }
+    json_out.parent.mkdir(parents=True, exist_ok=True)
+    json_out.write_text(json.dumps(payload, indent=1, default=str))
+    write_markdown(md_out, payload, gated)
+    print(f"\nwrote {json_out}\nwrote {md_out}")
+    print(f"scored={len(results)} gated={len(gated)}")
+    return 0
+
+
+def _f(x, nd=2):
+    return "—" if x is None else f"{x:.{nd}f}"
+
+
+def _pctf(x):
+    return "—" if x is None else f"{x*100:.1f}%"
+
+
+def write_markdown(path: Path, payload: dict, gated: list) -> None:
+    r = payload["results"]
+    lines = [
+        f"# VI-Quant Hybrid — Phase 0 scorecard ({payload['generated_at'][:10]})",
+        "",
+        f"Universe: {len(payload['universe']['th'])} liquid SET names "
+        f"(siamchart turnover rank) + {len(payload['universe']['us'])} US "
+        f"large caps. Scored {payload['n_scored']}; "
+        f"**{payload['n_gated']} pass the gate** (score≥60 AND price ≤ "
+        f"{payload['gate']['mos_ratio']:.0%} of intrinsic value).",
+        "",
+        "Data: Yahoo quoteSummary + fundamentals-timeseries (crumb auth) "
+        "for annual fundamentals; Yahoo chart API for prices/trend. "
+        "Thai cash-flow statement module is gutted upstream — FCF comes "
+        "from the timeseries endpoint. See "
+        "docs/ssot/jobs/analysis/2026-12-12-vi-score-phase0.yml.",
+        "",
+        "## Gated candidates (score + MOS)",
+        "",
+        "| Sym | Region | Score | Price | IV | P/IV | FCF yld | ROE | NetD/EBITDA | "
+        "Int cov | >200d | VI+/VI- | ADX |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for g in gated:
+        vi_p, vi_m = g.get("vi_plus"), g.get("vi_minus")
+        lines.append(
+            f"| {g['symbol']} | {g['region']} | {g['score']:.0f} | "
+            f"{_f(g.get('price'))} | {_f(g.get('iv'))} | "
+            f"{_f(g.get('mos_ratio_actual'),2)} | {_pctf(g.get('fcf_yield'))} | "
+            f"{_pctf(g.get('roe'))} | {_f(g.get('net_debt_ebitda'),1)} | "
+            f"{_f(g.get('interest_coverage'),1)} | "
+            f"{'Y' if g.get('above_200d') else 'n' if g.get('above_200d') is False else '—'} | "
+            f"{_f(vi_p,2)}/{_f(vi_m,2)} | {_f(g.get('adx'),0)} |")
+    lines += [
+        "",
+        "## Top 25 by score (regardless of gate)",
+        "",
+        "| Sym | Region | Score | Gate | Price | IV | P/IV | Components |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for g in sorted(r, key=lambda x: -x["score"])[:25]:
+        passed = "PASS" if (g["score"] >= GATE_SCORE and g["mos_flag"]) else "—"
+        comps = g.get("components") or {}
+        comp_s = " ".join(f"{k[:4]}={v:.2f}" for k, v in comps.items())
+        lines.append(
+            f"| {g['symbol']} | {g['region']} | {g['score']:.0f} | {passed} | "
+            f"{_f(g.get('price'))} | {_f(g.get('iv'))} | "
+            f"{_f(g.get('mos_ratio_actual'),2)} | {comp_s} |")
+    lines += [
+        "",
+        "## Dossiers — gated names",
+        "",
+    ]
+    for g in gated:
+        lines += [
+            f"### {g['symbol']} ({g['region']}) — score {g['score']:.0f}",
+            "",
+            f"- Price { _f(g.get('price')) } | IV {_f(g.get('iv'))} "
+            f"(FCF {_f(g.get('iv_fcf'))} / earn {_f(g.get('iv_earn'))}) | "
+            f"P/IV {_f(g.get('mos_ratio_actual'),2)}",
+            f"- ROE {_pctf(g.get('roe'))} | ROIC {_pctf(g.get('roic'))} | "
+            f"op-margin CV {_f(g.get('op_margin_cv'),2)}",
+            f"- Net debt/EBITDA {_f(g.get('net_debt_ebitda'),1)} | "
+            f"interest coverage {_f(g.get('interest_coverage'),1)} | "
+            f"FCF+ {_pctf(g.get('fcf_frac_pos'))} of {g.get('fcf_years')}y | "
+            f"NI+ {_pctf(g.get('ni_frac_pos'))} of {g.get('ni_years')}y",
+            f"- Div yield {_pctf(g.get('dividend_yield'))} (5y avg "
+            f"{_pctf(g.get('div5y_avg_yield'))}) | insiders "
+            f"{_pctf(g.get('held_insiders'))} | P/E {_f(g.get('trailing_pe'),1)} | "
+            f"P/B {_f(g.get('price_book'),2)}",
+            f"- Trend: px {'>' if g.get('above_200d') else '<'}200d "
+            f"({'rising' if g.get('sma200_rising') else 'flat/falling'}), "
+            f"{'>' if g.get('above_200w') else '<'}200w, "
+            f"VI+ {_f(g.get('vi_plus'),2)} vs VI- {_f(g.get('vi_minus'),2)}, "
+            f"ADX {_f(g.get('adx'),0)}",
+            f"- Components: " + " ".join(
+                f"{k}={v:.2f}" for k, v in (g.get("components") or {}).items()),
+            "",
+            "> Scuttlebutt needed: moat durability, owner quality, "
+            "earnings-quality flags (accruals), segment mix.",
+            "",
+        ]
+    lines += [
+        "## Known data gaps (Phase 0)",
+        "",
+        "- Yahoo `cashflowStatementHistory` module is gutted (netIncome "
+        "only); FCF/OCF/debt series come from `fundamentals-timeseries` "
+        "which itself lacks EBITDA, dividends-paid, and ROE fields — "
+        "EBITDA≈EBIT+D&A, ROE computed, dividends proxied by yield.",
+        "- Insider ownership exists for .BK (`heldPercentInsiders`) but "
+        "US coverage is spotty; auditor churn has no free source.",
+        "- Thai universe = top-80 by median daily turnover (siamchart "
+        "EOD zip), not official SET50/SET100 constituent lists.",
+        "- Intrinsic value is a crude FCF-yield heuristic (9% TH / 7% US "
+        "required yield) — a screening device, not a DCF.",
+        "- Fundamentals are current-snapshot only; Layer-4 honest "
+        "backtest needs point-in-time archives (Phase 1+).",
+        "",
+    ]
+    path.write_text("\n".join(lines))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
