@@ -1,0 +1,27 @@
+id: mcp-fleet-open-findings-omen-probe-fails-55fbd5
+title: mcp-fleet open findings — omen probe fails (likely DNS), dell notebooklm, devin lane gaps
+column: backlog
+updated: 2026-12-12 10:18
+tags:
+- mcp-fleet
+- sweep-2026-12-12
+spec: '2026-12-12 sweep, from reports/mcp-fleet (2026-12-11 19:36):
+
+
+  - mcp-tony-omen-live-probe-fail: 7/22 in-scope servers failed (alphavantage, colab-mcp, context7, docs-trade,
+  github, google-home-lan, notebooklm). MOST ARE REMOTE-API SERVERS — consistent with the omen external-DNS outage
+  (card OPS-2188); google-home-lan is LAN so may be separate. Re-probe after DNS fix before deeper triage.
+
+  - mcp-tony-dell-live-probe-fail: notebooklm only — likely expired Google session on dell; check `nlm login` state.
+
+  - mcp-devin-lane-coverage 90.9% (floor 90%): missing mcp.colab_upstream + mcp.ha_mn_ha_dev. mn-ha-dev service
+  IS alive on mn01:9585 (GET -> 405) — MCP initialize may need path/auth check; colab_upstream declaration vs actual
+  surface mismatch.
+
+
+  DONE WHEN: findings closed or re-scoped with evidence.'
+ref: OPS-2196
+comms:
+- at: 2026-12-12 10:18
+  from: tony
+  text: card captured via board-api

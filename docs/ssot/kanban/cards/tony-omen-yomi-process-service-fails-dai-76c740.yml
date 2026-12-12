@@ -1,0 +1,27 @@
+id: tony-omen-yomi-process-service-fails-dai-76c740
+title: tony-omen yomi-process.service fails daily — missing secrets env file
+column: backlog
+updated: 2026-12-12 10:18
+tags:
+- tony-omen
+- yomi
+- sweep-2026-12-12
+spec: '2026-12-12 sweep: yomi-process.timer fires 00:00 daily; service fails `Failed to load environment files`
+  — drop-in requires /home/tony/.config/secrets/yomi-process.env which does not exist (only yomi-api.env present).
+  Restart loop hits start-limit.
+
+
+  Context: yomi-api migrated to idc03 (2026-10-19); dell copy retired then re-enabled 11-25 (OPS-1382). Unclear
+  if yomi-process (summarize conversations via local llama :8001) is still intended on omen at all.
+
+
+  DECISION: restore the env file (from secrets vault?) or mask yomi-process.{service,timer} on omen per declared-or-dead
+  hygiene.
+
+
+  DONE WHEN: unit either runs green or is masked with SSOT note.'
+ref: OPS-2193
+comms:
+- at: 2026-12-12 10:18
+  from: tony
+  text: card captured via board-api

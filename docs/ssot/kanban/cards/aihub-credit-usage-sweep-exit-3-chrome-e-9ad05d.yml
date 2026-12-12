@@ -1,0 +1,27 @@
+id: aihub-credit-usage-sweep-exit-3-chrome-e-9ad05d
+title: aihub-credit-usage-sweep exit 3 — Chrome extension polling stalled
+column: backlog
+updated: 2026-12-12 10:18
+tags:
+- tony-dell
+- aihub
+- chrome-extension
+- sweep-2026-12-12
+spec: '2026-12-12 sweep: aihub-credit-usage-sweep@tony-dell fails consec=9 since 12-06 with stuck_ids (devin_usage,
+  gcp_billing, gcp_quotas, gemini_rate_limits) — bridge /health OK, commands queue but extension stops consuming.
+
+
+  Observed: page-dumps were fresh 08:53-09:00 then STOPPED (~75min gap at sweep time). Chrome process alive. Likely
+  MV3 service-worker suspend / extension idle death.
+
+
+  FIX IDEAS: extension keepalive (alarms.minimum 30s already? check), bridge-side watchdog that pokes extension,
+  or accept intermittent and raise sweep tolerance. Next sweep run 14:41 will show if it self-recovered.
+
+
+  DONE WHEN: 7 consecutive green sweeps.'
+ref: OPS-2195
+comms:
+- at: 2026-12-12 10:18
+  from: tony
+  text: card captured via board-api

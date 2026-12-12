@@ -1,0 +1,24 @@
+id: con01-staticroute-cron-d-drift-codified-9c2e54
+title: con01 staticroute cron.d drift — codified ansible fix never applied
+column: backlog
+updated: 2026-12-12 10:18
+tags:
+- con01
+- ansible
+- drift
+- sweep-2026-12-12
+spec: '2026-12-12 drift-audit: /etc/cron.d/staticroute on con01 still has the OLD hand-installed version (CRLF endings,
+  bashism `&>/dev/null`, no wait-for-route guard) while ansible/files/con01/cron.d-staticroute carries the fixed
+  version (comment: codified 2026-12-06 card legacy-cron-jobs-audit).
+
+
+  FIX: run `ansible-playbook playbooks/con01-base.yml --limit con01` (or the staticroute task only) from a checkout
+  with ansible — prod VPS change, needs approval.
+
+
+  DONE WHEN: config-drift-audit con01-base.yml verdict clean.'
+ref: OPS-2194
+comms:
+- at: 2026-12-12 10:18
+  from: tony
+  text: card captured via board-api

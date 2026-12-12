@@ -1,0 +1,29 @@
+id: devnest-report-feed-exceeds-timeoutstart-4d1088
+title: devnest-report-feed exceeds TimeoutStartSec=180 — killed at 3min every run
+column: backlog
+updated: 2026-12-12 10:18
+tags:
+- tony-dell
+- devnest
+- timeout
+- sweep-2026-12-12
+spec: '2026-12-12 sweep: devnest-report-feed.service on tony-dell fails every run with `start operation timed out`
+  (signal=TERM) at exactly 3min; unit has TimeoutStartSec=180, job needs longer (consumed ~3min CPU-light wall time
+  before kill).
+
+
+  Exec: `python3 %h/CascadeProjects/chaba/scripts/devnest/devnest_report_feed.py --max-age-hours 168 --max-new 10`
+  every ~15min.
+
+
+  FIX OPTIONS: (a) raise timeout in ssot.jobs.yml job def (e.g. timeout: 10m) and re-render units — proper checkout
+  needed, this mirror is readonly; (b) reduce --max-age-hours/--max-new if the feed genuinely only needs a smaller
+  window; (c) profile the script — it may be doing something O(n) that should be incremental.
+
+
+  DONE WHEN: service completes within timeout for 24h.'
+ref: KNB-2192
+comms:
+- at: 2026-12-12 10:18
+  from: tony
+  text: card captured via board-api
