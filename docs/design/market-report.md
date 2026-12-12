@@ -25,18 +25,22 @@ enough to warrant splitting — not for v1.
 
 ## 2. Data sources
 
-Everything except SET stocks is already in the trade prod DB
-(PostgreSQL on tony-dell, tailnet `100.68.142.13:5432`, db `trade`):
+**Sources (updated 2026-12-12):** the trade-api leg was retired with
+OPS-2197 and the trade DB feeds went stale (~Sep 28–Oct 20), so
+`market-report-update.py` now fetches everything from Yahoo chart API
+at render time — FX per-USD pairs (`THB=X`, `JPY=X`, `CNY=X` direct;
+`EURUSD=X`/`GBPUSD=X` inverted), `DX-Y.NYB` (DXY), `GC=F` (gold
+front-month ≈ spot XAU/USD), `CL=F` (WTI). Thai gold-bar fixing comes
+from `api.chnwt.dev/thai-gold-api/latest` (GTA fixing ~09:00 ICT,
+latest-only) with history accumulated in
+`reports/market-thai-gold.jsonl` for w/w/m/m deltas.
 
-| Section | Table | Key fields | Coverage |
-|---|---|---|---|
-| USD/THB + majors | `exchange_rates` | `date`, `quote_currency`, `rate` | 24 ccy, 1971+ |
-| DXY | `dollar_index` | `date`, `value` | 1973+ |
-| Thai gold bar | `commodity_prices` | `commodity='gold'`, `source='gta-api'` | 2006+ |
-| XAU/USD, WTI | `commodity_prices` | `symbol='XAUUSD'` / `'USOIL'` | 1986+ |
-
-Schema ref: `trade/src/models.py`. Series registry:
-`trade/config/ssot/ssot.datasource-catalog.sources.yml`.
+The trade prod DB (PostgreSQL on tony-dell, tailnet
+`100.68.142.13:5432`, db `trade`) still holds the long-history series
+(`exchange_rates` 24 ccy 1971+, `dollar_index` 1973+, `commodity_prices`
+1986+) — useful if the importer/scheduler is ever revived; the report
+no longer depends on it. Schema ref: `trade/src/models.py`. Series
+registry: `trade/config/ssot/ssot.datasource-catalog.sources.yml`.
 
 **Stocks:** no SET stock data in the DB; fetch at render time from Yahoo.
 Verified live 2026-10-06: `^SET.BK` (SET index — the earlier "dead ticker"

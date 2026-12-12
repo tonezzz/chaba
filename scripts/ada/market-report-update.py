@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
 """market-report-update.py — daily market snapshot -> CMS `market-report`.
 
-Fetches FX / DXY / commodities from the local trade API and a small SET
-watchlist from Yahoo, renders the managed <!-- market:auto --> block,
-publishes en+th pages to ada-cms-pages, updates the ada-cms-automation
-registry doc, and writes reports/market-summary.json for
-report-daily-brief.py (morning edition picks up the one-liner).
+Fetches FX / DXY / commodities from Yahoo chart API (same source as the
+SET watchlist — the trade-api leg was retired with OPS-2197 and the
+trade DB feeds went stale) plus the Thai gold-bar fixing from
+api.chnwt.dev, renders the managed <!-- market:auto --> block, publishes
+en+th pages to ada-cms-pages, updates the ada-cms-automation registry
+doc, and writes reports/market-summary.json for report-daily-brief.py
+(morning edition picks up the one-liner).
 
-Stdlib only — same contract as flood-news-update.py. The trade API is
-read via HTTP (dogfoods the service; no DB creds in this script).
+Stdlib only — same contract as flood-news-update.py.
 
 Env:
-    TRADE_API       default http://127.0.0.1:9002
     MDDB_BASE_URL   default http://100.102.134.91:11027/v1
     YAHOO_RANGE     default 2mo (lookback for stock deltas)
+    THAI_GOLD_API   default https://api.chnwt.dev/thai-gold-api/latest
+    GOLD_HISTORY    default <repo>/reports/market-thai-gold.jsonl
 
 Usage:
     market-report-update.py            # gated by registry interval
@@ -26,12 +28,17 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-TRADE = os.environ.get("TRADE_API", "http://127.0.0.1:9002").rstrip("/")
 MDDB = os.environ.get("MDDB_BASE_URL", "http://100.102.134.91:11027/v1").rstrip("/")
 YAHOO_RANGE = os.environ.get("YAHOO_RANGE", "2mo")
+THAI_GOLD_API = os.environ.get(
+    "THAI_GOLD_API", "https://api.chnwt.dev/thai-gold-api/latest")
+GOLD_HISTORY = os.environ.get("GOLD_HISTORY", os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "..",
+    "reports", "market-thai-gold.jsonl"))
 COLLECTION = "ada-cms-pages"
 REGISTRY = "ada-cms-automation"
 PAGE = "market-report"
@@ -46,8 +53,7 @@ SUMMARY_JSON = os.path.join(
 FX_MAJORS = ["THB", "EUR", "JPY", "CNY", "GBP"]
 WATCHLIST = [("^SET.BK", "SET"), ("PTT.BK", "PTT"), ("AOT.BK", "AOT"),
              ("KBANK.BK", "KBANK"), ("DELTA.BK", "DELTA")]
-SOURCES = ["trade-api (exchange_rates/dollar_index/commodity_prices)",
-           "yahoo-finance chart api"]
+SOURCES = ["yahoo-finance chart api", "api.chnwt.dev thai-gold-api"]
 SUMMARY = ("Daily market snapshot — USD/THB, gold, DXY, SET watchlist "
            "(^SET, PTT, AOT, KBANK, DELTA). Morning briefing reads the "
            "one-liner from here.")
@@ -83,40 +89,31 @@ def _stale(date_str, now):
     return (now.date() - datetime.fromisoformat(date_str).date()).days > STALE_DAYS
 
 
-def fetch_fx(ccy):
-    """-> [(date, rate)] or None. 3m window so the m/m delta resolves."""
+# FX (per USD) — Yahoo ticker + whether to invert. Report convention is
+# units of quote currency per 1 USD (matches the old exchange_rates
+# table): THB=X/JPY=X/CNY=X are already per-USD; EURUSD=X/GBPUSD=X are
+# USD-per-unit so they get inverted.
+FX_TICKERS = {
+    "THB": ("THB=X", False),
+    "EUR": ("EURUSD=X", True),
+    "JPY": ("JPY=X", False),
+    "CNY": ("CNY=X", False),
+    "GBP": ("GBPUSD=X", True),
+}
+
+# commodity_prices replacements — (commodity, symbol) -> Yahoo ticker.
+YAHOO_SERIES = {
+    ("GOLD", "GOLD"): "GC=F",        # COMEX gold front-month ≈ spot XAU/USD
+    ("OIL", "USOIL"): "CL=F",       # WTI crude futures
+    ("OIL", "WTI"): "CL=F",
+    ("OIL", "OIL"): "CL=F",
+}
+
+
+def _yahoo_series(ticker):
+    """-> [(date, close)] via Yahoo chart API, or None."""
     try:
-        d = _get(f"{TRADE}/api/exchange_rates/{ccy}?period=3m&limit=200")
-        return [(r["date"], r["rate"]) for r in d.get("data") or []]
-    except Exception as e:
-        print(f"warn: fx {ccy}: {e}", file=sys.stderr)
-        return None
-
-
-def fetch_dxy():
-    try:
-        d = _get(f"{TRADE}/api/dollar_index?period=3m&limit=200")
-        return [(r["date"], r["value"]) for r in d.get("data") or []]
-    except Exception as e:
-        print(f"warn: dxy: {e}", file=sys.stderr)
-        return None
-
-
-def fetch_commodity(commodity, symbol):
-    """commodity_prices mixes symbols — filter client-side."""
-    try:
-        d = _get(f"{TRADE}/api/commodity_prices/{commodity}?period=3m&limit=1000")
-        rows = [(r["date"], r["price"]) for r in d.get("data") or []
-                if (r.get("symbol") or "").upper() == symbol.upper()]
-        return rows or None
-    except Exception as e:
-        print(f"warn: {commodity}/{symbol}: {e}", file=sys.stderr)
-        return None
-
-
-def fetch_stock(ticker):
-    """-> (label-free series) [(date, close)] via Yahoo chart API."""
-    try:
+        time.sleep(0.4)  # pace calls — Yahoo 429s on bursts
         d = _get(f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}"
                  f"?interval=1d&range={YAHOO_RANGE}", timeout=15)
         res = (d.get("chart") or {}).get("result") or []
@@ -130,6 +127,85 @@ def fetch_stock(ticker):
     except Exception as e:
         print(f"warn: yahoo {ticker}: {e}", file=sys.stderr)
         return None
+
+
+def fetch_fx(ccy):
+    """-> [(date, rate)] units of ccy per 1 USD, or None."""
+    tick = FX_TICKERS.get(ccy)
+    if not tick:
+        return None
+    series = _yahoo_series(tick[0])
+    if series and tick[1]:
+        series = [(d, round(1 / v, 6)) for d, v in series if v]
+    return series or None
+
+
+def fetch_dxy():
+    return _yahoo_series("DX-Y.NYB")
+
+
+def _gold_history_load():
+    rows = []
+    try:
+        with open(GOLD_HISTORY) as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    r = json.loads(line)
+                    rows.append((r["date"], float(r["price"])))
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        print(f"warn: gold history read: {e}", file=sys.stderr)
+    return rows
+
+
+def _gold_history_save(rows):
+    try:
+        os.makedirs(os.path.dirname(GOLD_HISTORY), exist_ok=True)
+        with open(GOLD_HISTORY, "w") as f:
+            for d, v in rows:
+                f.write(json.dumps({"date": d, "price": v}) + "\n")
+    except Exception as e:
+        print(f"warn: gold history write: {e}", file=sys.stderr)
+
+
+def fetch_thai_gold_bar():
+    """-> [(date, price)] Thai gold-bar fixing (฿/baht-weight).
+
+    api.chnwt.dev exposes only /latest (GTA fixing ~09:00 ICT); history
+    accumulates in GOLD_HISTORY so w/w and m/m deltas resolve over time.
+    """
+    try:
+        d = _get(THAI_GOLD_API, timeout=15)
+        price = float(str(d["response"]["price"]["gold_bar"]["sell"]
+                           ).replace(",", ""))
+        today = datetime.now(ICT).date().isoformat()
+        rows = _gold_history_load()
+        if rows and rows[-1][0] == today:
+            rows[-1] = (today, price)
+        else:
+            rows.append((today, price))
+        _gold_history_save(rows)
+        return rows
+    except Exception as e:
+        print(f"warn: thai gold bar: {e}", file=sys.stderr)
+        return _gold_history_load() or None
+
+
+def fetch_commodity(commodity, symbol):
+    """-> [(date, price)] for the mapped Yahoo series, or None."""
+    if (commodity.upper(), symbol.upper()) == ("GOLD", "XAU-THB"):
+        return fetch_thai_gold_bar()
+    ticker = YAHOO_SERIES.get((commodity.upper(), symbol.upper()))
+    if not ticker:
+        return None
+    return _yahoo_series(ticker)
+
+
+def fetch_stock(ticker):
+    """-> [(date, close)] for a SET/stock ticker via Yahoo."""
+    return _yahoo_series(ticker)
 
 
 # ---------- render ----------
@@ -185,7 +261,7 @@ def render_block(now, en=True):
               f"- {_line('DXY', dxy, '', 2, True, now)}"]
         L += ["", "### Gold",
               f"- {_line('Thai gold bar (฿/baht-weight)', gold_thb, ' ฿', 0, True, now)}",
-              f"- {_line('Spot XAU/USD', gold_spot, ' $', 2, True, now)}"]
+              f"- {_line('Gold XAU/USD (GC=F)', gold_spot, ' $', 2, True, now)}"]
         L += ["", "### Energy",
               f"- {_line('WTI crude', oil, ' $', 2, True, now)}"]
         L += ["", "### SET watchlist"]
@@ -197,7 +273,7 @@ def render_block(now, en=True):
               f"- {_line('DXY', dxy, '', 2, True, now)}"]
         L += ["", "### ทองคำ",
               f"- {_line('ทองแท่ง (บาท/บาททองคำ)', gold_thb, ' ฿', 0, True, now)}",
-              f"- {_line('ทองคำโลก XAU/USD', gold_spot, ' $', 2, True, now)}"]
+              f"- {_line('ทองคำโลก XAU/USD (GC=F)', gold_spot, ' $', 2, True, now)}"]
         L += ["", "### พลังงาน",
               f"- {_line('น้ำมัน WTI', oil, ' $', 2, True, now)}"]
         L += ["", "### หุ้น SET เฝ้าดู"]
@@ -222,7 +298,7 @@ def render_block(now, en=True):
                  + ", ".join(missing_stocks))
 
     footer = (f"Generated by scripts/ada/market-report-update.py · "
-              f"sources: trade-api, yahoo-finance")
+              f"sources: yahoo-finance, thai-gold-api")
     L += ["", f"*{footer}*", BLOCK_END]
 
     # Compact one-liner for daily-brief consumption.
