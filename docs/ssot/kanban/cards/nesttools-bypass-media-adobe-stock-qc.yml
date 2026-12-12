@@ -1,7 +1,7 @@
 id: nesttools-bypass-media-adobe-stock-qc
 title: 'Policy bypass: media.adobe_stock_qc ungated on ada-dev, ada-voice'
-column: backlog
-updated: 2026-12-12 17:57
+column: doing
+updated: 2026-12-12 18:00
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error gate_hit=False out={"ok": false, "error": "TimeoutError", "error_type": "TimeoutError", "usage":
   "Adobe Sto; ada-dev: status=error gate_hit=False out={"ok": false, "error": "TimeoutError", "error_type": "TimeoutError",
@@ -227,13 +227,16 @@ comms:
     (Drop 26, integrations/ada-voice/backend/media-family-gate.patch). This tool's seat now requires confirmed=true
     on the owner/API path on ada-voice:8002 + ada-dev:8005 once merged+deployed; parity fixture expect:gate will
     flip bypass->pass on the next scorecard run. Close on verified pass.
+- at: 2026-12-12 18:00
+  from: idc02
+  text: claimed
 spec: Verify that the `media.adobe_stock_qc` policy is enforced on the `ada-dev` and `ada-voice` environments. The
   policy should be checked in the `chaba` repository on the `idc02` host. A testable done-condition is that the
   policy is confirmed to be correctly applied, with evidence stored in the `chaba` repository's issue tracker or
   log files.
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -274,7 +277,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=2 rofile. | devin-task-nesttools-bypass-media-adobe-stock-qc-1797071209.service: Main process
     exited, code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-adobe-stock-qc-1797071209.service:
     Failed with result ''exit-code''.'
@@ -284,5 +287,6 @@ action:
   result: 'exit=2 rofile. | devin-task-nesttools-bypass-media-adobe-stock-qc-1797071209.service: Main process exited,
     code=exited, status=2/INVALIDARGUMENT | devin-task-nesttools-bypass-media-adobe-stock-qc-1797071209.service:
     Failed with result ''exit-code''.'
+  runner: idc02
 claim:
-  since: 2026-12-12 17:26
+  since: 2026-12-12 18:00
