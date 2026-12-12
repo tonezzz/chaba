@@ -2,7 +2,7 @@ title: Broker research mail → market-report ingest — scope-1 recon verified 
 subtitle: Card market-report-research-ingest (KNB-2210) — live-verified the ttbwealth PDF path end-to-end; mail-side steps need a secrets-bearing host (tony_dell/idc03)
 card: market-report-research-ingest
 date: 2026-12-12
-host_scope: mn01 dispatch worktree — network-verified CDN + MDDB; mailbox not reachable from mn01 (no hotmail-graph.env here; secrets live on tony_dell + idc03)
+host_scope: mn01 dispatch worktree (original recon) + con01 re-verification 2026-12-12 — network-verified CDN + MDDB; mailbox not reachable from either (no hotmail-graph.env; secrets live on tony_dell + idc03)
 
 summary: |
   Scope-1 recon for KNB-2210. Verified from this host: the ttbwealth
@@ -60,6 +60,14 @@ fetch_path:
     application/pdf, 270KB. Incapsula 307s once then serves; plain
     requests with a browser UA + cookie handling work — no JS
     challenge observed. No auth.
+    Re-verified from con01 2026-12-12 ~19:45 ICT: first hit returned
+    HTTP 503 + Incapsula iframe challenge page with `retry-after: 5`
+    (visid_incap_/incap_ses_ cookies set); sleeping ~6s and retrying
+    with the cookie jar returned 200 application/pdf 270432 bytes —
+    identical size to the mn01-verified artifact. Fetch helper MUST
+    implement retry-on-503 honoring retry-after (or a short fixed
+    backoff, ≤3 tries); a bare single-shot curl will intermittently
+    see the challenge page.
   enumeration_verified: |
     Pattern T<yymmdd>-1.pdf, ONE report per trading day (probed
     -2..-5 on multiple days → all 404; D/R prefixes → 404).
@@ -152,7 +160,7 @@ open_questions:
   - "Daily Research single-stock notes: PDF URL pattern/host unknown — likely revealed by the first live mail-read; rules are per-sender regex so this is a config addition, not a redesign."
   - "T261207-1.pdf 404 anomaly (Mon 2026-12-07) — unpublished that day or alternate filename; mail-driven path unaffected."
   - "Thanachartsec dormant reports: unknown CDN/URL — dormant, low priority; regex config when/if mail resumes."
-  - "Incapsula could tighten (JS challenge) later — fetch helper should treat non-PDF/HTML-challenge responses as skip-with-warning, never crash the job."
+  - "Incapsula could tighten (JS challenge) later — fetch helper should treat non-PDF/HTML-challenge responses as skip-with-warning, never crash the job. Observed 2026-12-12: 503 + retry-after:5 iframe challenge that clears on a plain retry — implement bounded retry, not just skip."
 
 verified_state:
   pdf_fetch: "T261211-1.pdf (P.M. Strategy 2026-12-11) + T261204-1.pdf fetched 200 application/pdf via browser-UA curl from mn01"
@@ -162,7 +170,7 @@ verified_state:
   mail_access: "NOT verified — no hotmail-graph.env on mn01; mail leg must be first-run on tony_dell/idc03"
 
 lessons:
-  - "cdn.ttbwealth.co.th sits behind Incapsula: plain curl gets a 307 cookie bounce — a real browser UA (Mozilla Chrome string) through it on first try; no JS challenge observed 2026-12-12."
+  - "cdn.ttbwealth.co.th sits behind Incapsula: plain curl gets a 307 cookie bounce — a real browser UA (Mozilla Chrome string) through it on first try; no JS challenge observed 2026-12-12 on mn01, but con01 saw a 503 + retry-after:5 iframe challenge that cleared on retry ~6s later — fetch helper needs cookie jar + bounded retry."
   - "P.M. Strategy enumeration is strictly T<yymmdd>-1.pdf one-per-trading-day; probing -2..-5 and D/R prefixes all 404 — don't bother, use mail body regex as source of truth."
   - "Research mail is filed to Archive/Finance/Investments after 7d (OPS-2211) — ingest must not assume inbox-only; daily cadence or mailbox-wide search required."
   - "market-report CMS page can show all-'unavailable' while still 'working' — verify-by-surface for new blocks must check the specific block, not just page 200."
