@@ -1,7 +1,7 @@
 id: iphone-slip-ingest-immich
 title: iPhone slip ingest — Immich album-scoped auto-backup → classify → Drive filing
 column: done
-updated: 2026-12-12 15:46
+updated: 2026-12-12 17:10
 brief: 'Automatic background capture of bank/gold slips received on iPhone: self-hosted Immich with selective album
   backup, watcher polls Immich API, classify.py verdict, file into gdrive:Gold Trading Slips/Buy|Sell Slips. Follows
   OPS-1732/OPS-1783.'
@@ -155,6 +155,13 @@ comms:
     (30s gio-mount keeper, enabled) + ensure_mount in the sync script for future deploys (merged a8bd27be7e2). Immich
     side keeping pace: library at 427 assets (422 photos/5 videos, 462MB), total DB 1584 assets — app backup + 15-min
     import scans both feeding. con01 conn'
+- at: 2026-12-12 17:10
+  from: devin
+  text: '2026-12-12 VERIFY: sync genuinely complete — service exited 0 at 15:50 after full pass. Ground truth: iPhone
+    local DCIM = ~1.2k files / 2.4GiB staged on gdrive:iphone-dcim-import; Immich external-library last scan (17:00)
+    crawled 991 files, queued 0 imports — everything on-device is IN Immich (library: 970 assets / 2.5GB usage;
+    DB total 2,465 incl. app uploads). The >150G estimate was NOT on the phone — it''s iCloud Photos (Optimize Storage
+    keeps ~2.4G local). Tidy done: removed ~/immich-data/imp'
 requests:
 - id: two-tony-actions-to-finish-1-iphone-setu-ae0ed5
   ask: 'Two Tony actions to finish: (1) iPhone setup — install Immich app, sign in to http://100.72.146.39:2283
