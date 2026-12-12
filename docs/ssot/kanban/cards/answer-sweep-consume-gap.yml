@@ -1,7 +1,7 @@
 id: answer-sweep-consume-gap
 title: 'answer-sweep: answered requests don''t advance cards — Tony answers, card stays parked, sweep re-asks'
 column: doing
-updated: 2026-12-12 20:15
+updated: 2026-12-12 20:16
 brief: 'Tony answers board requests; cards stay idle/failed because decision-answers execute nothing; spec-compose
   ask resolves ''spec-written'' without verifying spec: exists. Result: repeated asks on the same card + spec-less
   dispatches that fail and need retry.'
@@ -75,6 +75,10 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.38011266271361116 choice=replan backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-12-12 20:16
+  from: chaba
+  text: 'merge-sweep: devin-task-25691212-192911-goal-close-the-gap-between-req no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -84,5 +88,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-12 20:16
 claim:
   since: 2026-12-12 19:28
