@@ -1,6 +1,6 @@
 id: jobrun-regress-ada-ocb-eval-idc02
 title: Job-run regression — ada-ocb-eval on idc02
-column: doing
+column: backlog
 updated: 2026-12-12 20:26
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
@@ -101,9 +101,21 @@ comms:
 - at: 2026-12-12 20:26
   from: chaba
   text: started devin-task-jobrun-regress-ada-ocb-eval-idc02-1797081973 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-12 20:26
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-12 20:26
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-12 20:26
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-12 21:26'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -145,10 +157,11 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=2; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5 | exit=2 d-only profile. | devin-task-jobrun-regress-ada-ocb-eval-idc02-1797081973.service:
+    Main process exited, code=exited, status=2/INVALI'
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 d-only profile. | devin-task-jobrun-regress-ada-ocb-eval-idc02-1797078672.service:
+    quota_exceeded:S2 did 5/5 | exit=2 d-only profile. | devin-task-jobrun-regress-ada-ocb-eval-idc02-1797081973.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-ta'
   sweep:
     stale_running: 2026-12-12 19:32
