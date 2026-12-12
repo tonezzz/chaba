@@ -1,7 +1,7 @@
 id: runner-admission-reject-mislabeled-invalidarg
 title: 'runner-agent: staged-profile admission rejections recorded as exit=2/INVALIDARGUMENT — real reasons lost'
-column: doing
-updated: 2026-12-12 17:34
+column: review
+updated: 2026-12-12 17:35
 brief: When the staged-profile admission gate refuses a dispatch (profile-result.json admit:false + reasons), the
   unit exits 2 and the runner records status=2/INVALIDARGUMENT — a systemd-flavored label that hides the actual
   rejection reasons. Cards bounce doing->backlog with no actionable info; retry-ledger shows a cluster of fails=2
@@ -67,9 +67,27 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-25691212-171707-evidence-idc02-local-share-dev no longer active on tony-dell but
     card still says running — sweeping its branch'
+- at: 2026-12-12 17:35
+  from: tony-dell
+  text: 'finished (ok): exit=0 /25691212-171707-evidence-idc02-local-share-dev/transcript.json | devin-task-25691212-171707-evidence-idc02-local'
+- at: 2026-12-12 17:35
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-12 17:35
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-12 17:35
+  from: chaba
+  text: pushed dispatch/25691212-171707-evidence-idc02-local-share-dev to origin
+- at: 2026-12-12 17:35
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-12 17:35
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -78,5 +96,9 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-12 17:34
+  result: 'exit=0 /25691212-171707-evidence-idc02-local-share-dev/transcript.json | devin-task-25691212-171707-evidence-idc02-local-share-dev.service:
+    Consumed 7min 7.087s CPU time over 9min 41.344s wall clock time, 1.2G memory peak, 574.3M memory swap peak.'
+  verified: false
 claim:
   since: 2026-12-12 17:16
+review_kind: verify
