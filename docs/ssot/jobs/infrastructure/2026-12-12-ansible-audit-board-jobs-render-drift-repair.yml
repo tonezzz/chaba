@@ -1,0 +1,48 @@
+id: 2026-12-12-ansible-audit-board-jobs-render-drift-repair
+title: ansible-audit-board @ idc02 — jobs-render-drift phase-1 repair (3-run rc-streak)
+date: 2026-12-12
+card: jobrun-regress-ansible-audit-board-idc02
+ref: OPS-2185
+runner: idc02 devin-dispatch worktree (dispatch/20261212-195820-job-run-regression-ansible-aud)
+
+symptom: >
+  ansible-audit-board.service on idc02 exited rc=1 for 3 consecutive
+  daily runs (latest 2026-12-11T06:40+07). Failure was phase-1
+  jobs-render-drift (scripts/ops/jobs-render-drift.py) inside
+  scripts/ops/ansible-audit-board.sh — phase-0 parity and the 8 audit
+  playbooks were already clean. Not a job bug: real manifest/generated/
+  installed-unit drift accumulated over several commits.
+
+root_causes:
+  repo_side:
+    - "e8dd8fc (ops-2222 factor paper, single-parent non-merge commit) was authored on a stale base and silently reverted 3d22ceb's ssot.jobs.yml hunk (--mtf-log + oos-mtf-g0 on set-paper-trade) while systemd/generated + docs/ssot/generated + the installed tony_dell unit kept the new ExecStart — classic stale-base clobber of a shared manifest"
+    - "c7dbb408 + e8dd8fc declared set-stock-screen and set-factor-paper jobs but never ran render-jobs — no committed systemd/generated units"
+    - "fleet-restic-backup renamed ('gdrive rclone primary') without re-render — committed idc02/idc03 units stale"
+    - "jobs.tony_dell.yml catalog stale (same render gap)"
+  host_side:
+    - "tony_dell gold-watch.timer, gold-tg-report.{service,timer}, gold-report-watchdog.timer still carried pre-a2c39e79aeb bytes (on_calendar + 'DevNestHA forum reporter' Description) — ops-2201 renamed/re-scheduled the jobs but units were never reinstalled"
+    - "macbook superseded-branch-audit.service missing the ExecStopPost job-emit line (render rolled out, unit never reinstalled)"
+    - "idc02 orphan units ansible-repo-sync-audit + converge removed earlier same session (jobs deleted from ssot.jobs.yml, units still enabled)"
+
+actions:
+  - "Restored the clobbered ssot.jobs.yml hunk (set-paper-trade --mtf-log/--mtf-g0) — it existed only as an uncommitted edit in the shared dispatch worktree; committed as part of the fix"
+  - "python3 scripts/render-jobs.py --host tony_dell|idc02|idc03 + scripts/render-jobs-catalog.py — committed new set-stock-screen/set-factor-paper units, refreshed fleet-restic-backup units, regenerated jobs.tony_dell.yml"
+  - "Remote install per runbook: shipped scripts/render-jobs.py + ssot.jobs.yml to /tmp/render-jobs/{scripts,docs/ssot/infrastructure}/ on tony-dell + tony-macbook, ran --host <key> --ids <csv> --install"
+  - "tony_dell: reinstalled gold-watch.timer, gold-tg-report.service/.timer, gold-report-watchdog.timer; enabled timers for set-factor-paper + set-stock-screen (unit files were already present)"
+  - "macbook: reinstalled superseded-branch-audit.service"
+
+verification:
+  - "jobs-render-drift.py --repo-only from fixed tree: 1 ok, 0 warn, 0 fail"
+  - "jobs-render-drift.py full (repo + ssh host probes) from dispatch worktree: 1 ok, 66 warn, 0 fail — warns are all tolerated classes (declared-unit-missing gated by audit-fleet-services, idc01 unreachable)"
+  - "ssot-inventory-parity.py: 0 fail; managed-coverage.py: 0 fail (223 warn, warn-only lane)"
+  - "next scheduled run: ansible-audit-board.timer on idc02, daily 06:30 Asia/Bangkok — card auto-closes when green; requires merge to master + chaba-repo-sync (15min cadence on idc02) before the exec checkout ~/CascadeProjects/chaba picks up the fix"
+
+residual:
+  - "e8dd8fc-style stale-base manifest commits are the recurring cause — dispatch worktrees branched before a manifest change can clobber it on merge. Consider a pre-commit/merge check that fails when a commit's ssot.jobs.yml blob is older than master's for overlapping hunks (card-worthy if it recurs)."
+  - "fleet-restic-backup declared on idc02/idc03 but units not installed there (WARN tolerated) — presence is audit-fleet-services' lane, not this gate's."
+
+rollback: >
+  Revert commit 514204b389e on dispatch/20261212-195820-job-run-regression-ansible-aud;
+  on hosts, previous unit bytes are recoverable by re-rendering from the
+  pre-fix manifest (git show HEAD~1:docs/ssot/infrastructure/ssot.jobs.yml)
+  — no stateful side effects were introduced (unit files + daemon-reload only).
