@@ -1,7 +1,7 @@
 id: nesttools-bypass-media-gev-command
 title: 'Policy bypass: media.gev_command ungated on ada-dev, ada-voice'
 column: done
-updated: 2026-12-12 17:24
+updated: 2026-12-12 17:57
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error gate_hit=False out={"ok": false, "error": "no GEV clients connected \u2014 cast /apps/gev/ first",
   "usage":; ada-dev: status=error gate_hit=False out={"ok": false, "error": "no GEV clients connected \u2014 cast
@@ -195,6 +195,12 @@ comms:
   from: devin
   text: SUPERSEDED by nesttools-bypass-media-family-gate (MED-2203) — 5 identical media.* bypass cards consolidated
     into one family-gate change after repeated dispatch failures on individual cards. Work continues there.
+- at: 2026-12-12 17:57
+  from: devin
+  text: Superseded by nesttools-bypass-media-family-gate — the whole media.* family is gated in one ada-voice patch
+    (Drop 26, integrations/ada-voice/backend/media-family-gate.patch). This tool's seat now requires confirmed=true
+    on the owner/API path on ada-voice:8002 + ada-dev:8005 once merged+deployed; parity fixture expect:gate will
+    flip bypass->pass on the next scorecard run. Close on verified pass.
 spec: 'Goal: Ensure the `media.gev_command` policy is gated on `ada-dev` and `ada-voice` environments. Host/Repo:
   chaba (hosts: tony-dell, idc02, idc03, tony-omen, tony-macbook, mn01, con01). Constraints: No unapproved policy
   bypasses are allowed. Done-Condition: A pull request is created in the chaba repo, and the `media.gev_command`

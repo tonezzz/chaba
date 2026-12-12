@@ -1,7 +1,7 @@
 id: nesttools-bypass-media-tv-action
 title: 'Policy bypass: media.tv_action ungated on ada-dev, ada-voice'
 column: done
-updated: 2026-12-12 17:24
+updated: 2026-12-12 17:57
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error gate_hit=False out={"ok": false, "error": "tv_action parity_probe_nonexistent: unknown command: parity_prob;
   ada-dev: status=error gate_hit=False out={"ok": false, "error": "HOME_ASSISTANT_TOKEN is not set", "error_type":
@@ -196,6 +196,12 @@ comms:
   from: devin
   text: SUPERSEDED by nesttools-bypass-media-family-gate (MED-2203) — 5 identical media.* bypass cards consolidated
     into one family-gate change after repeated dispatch failures on individual cards. Work continues there.
+- at: 2026-12-12 17:57
+  from: devin
+  text: Superseded by nesttools-bypass-media-family-gate — the whole media.* family is gated in one ada-voice patch
+    (Drop 26, integrations/ada-voice/backend/media-family-gate.patch). This tool's seat now requires confirmed=true
+    on the owner/API path on ada-voice:8002 + ada-dev:8005 once merged+deployed; parity fixture expect:gate will
+    flip bypass->pass on the next scorecard run. Close on verified pass.
 spec: Verify that the `media.tv_action` policy is ungated on `ada-dev` and `ada-voice` environments. Use the `chaba`
   repo on `idc02` or `idc03`. Ensure the change is documented in the `chaba` board and that the `ada-voice` and
   `ada-dev` services are updated accordingly. A testable done-condition is that the policy change is reflected in

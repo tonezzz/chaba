@@ -1,7 +1,7 @@
 id: nesttools-bypass-media-cctv-wall
 title: 'Policy bypass: media.cctv_wall ungated on ada-dev, ada-voice'
 column: done
-updated: 2026-12-12 17:24
+updated: 2026-12-12 17:57
 brief: 'nesttools-parity scorecard 2026-12-06: catalog policy ''confirmed'' but the gate did not engage — ada-voice:
   status=error gate_hit=False out={"error": "unknown zone ''parity-probe-invalid'' — valid: [''burapha'', ''chonburi'',
   ''no. Auto-filed by scripts/nesttools/parity-scorecard.py --auto-card. Reconcile: tighten the lane gate or relabel
@@ -230,6 +230,12 @@ comms:
   from: devin
   text: SUPERSEDED by nesttools-bypass-media-family-gate (MED-2203) — 5 identical media.* bypass cards consolidated
     into one family-gate change after repeated dispatch failures on individual cards. Work continues there.
+- at: 2026-12-12 17:57
+  from: devin
+  text: Superseded by nesttools-bypass-media-family-gate — the whole media.* family is gated in one ada-voice patch
+    (Drop 26, integrations/ada-voice/backend/media-family-gate.patch). This tool's seat now requires confirmed=true
+    on the owner/API path on ada-voice:8002 + ada-dev:8005 once merged+deployed; parity fixture expect:gate will
+    flip bypass->pass on the next scorecard run. Close on verified pass.
 spec: 'Goal: Ensure ada-voice and ada-dev environments are compliant with the media.cctv_wall policy by resolving
   the ''unknown zone'' error. Host/Repo: tony-omen. Constraints: The solution must not introduce new zones and must
   be tested on both ada-dev and ada-voice. Done-condition: Both ada-dev and ada-voice environments are updated to
