@@ -3672,13 +3672,14 @@ jobs:
   dispatch: systemd
   emit_run: true
   every: 15m
-  timeout: 3m
+  timeout: 10m
   persistent: false
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devnest/devnest_report_feed.py --max-age-hours 168 --max-new 10
   note: 'OPS-1002 — converts recent allowlisted durable reports into
-    bounded KK-Mac summary specs. Uses source markers for idempotency, excludes
-    KK-Mac self-reports to avoid feedback loops, and never creates synthetic
-    work. The shared capacity broker routes the resulting specs.'
+    bounded KK-Mac summary specs. Uses source markers for idempotency (one
+    sources/ listing per run — per-key lsf probes blew the old 3m cap),
+    excludes KK-Mac self-reports to avoid feedback loops, and never creates
+    synthetic work. The shared capacity broker routes the resulting specs.'
 - id: jevnest-kk-llm-metrics
   name: JevNest KK-LLM lane metrics rollup
   host: tony_dell

@@ -29,11 +29,22 @@ def rclone(*args: str, input_text: str | None = None) -> str:
     return p.stdout
 
 
-def seen(remote: str, key: str) -> bool:
+def seen_keys(remote: str) -> set[str]:
+    """One listing of {remote}/sources — replaces per-key lsf probes.
+
+    gdrive lsf is slow enough that probing once per candidate report blew
+    the unit's 3-minute TimeoutStartSec; a single directory listing is O(1)
+    network calls regardless of how many reports are in the window.
+    """
     try:
-        return bool(rclone("lsf", f"{remote}/sources/{key}.seen").strip())
+        out = rclone("lsf", f"{remote}/sources")
     except RuntimeError:
-        return False
+        return set()
+    return {
+        line.strip()[:-5]
+        for line in out.splitlines()
+        if line.strip().endswith(".seen")
+    }
 
 
 def recent_files(roots: list[Path], max_age_s: int) -> list[Path]:
@@ -85,12 +96,13 @@ def produce(
     max_new: int = 3,
 ) -> dict:
     result = {"submitted": [], "skipped": [], "rejected": []}
+    done = seen_keys(remote)
     for path in recent_files(roots, max_age_s):
         if len(result["submitted"]) >= max_new:
             break
         try:
             key, task = make_task(path, repo_root)
-            if seen(remote, key):
+            if key in done:
                 result["skipped"].append(f"{path.name}:seen")
                 continue
             rclone(
