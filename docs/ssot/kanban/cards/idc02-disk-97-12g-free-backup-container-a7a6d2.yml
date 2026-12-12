@@ -1,7 +1,7 @@
 id: idc02-disk-97-12g-free-backup-container-a7a6d2
 title: idc02 disk 97% (12G free) — backup + container accumulation
 column: doing
-updated: 2026-12-12 20:09
+updated: 2026-12-12 20:10
 priority: high
 spec: '2026-12-12 host-status check: idc02 / at 279G/290G (97%, 12G free). Breakdown of /home/tony (238G): mddb-backups-idc03
   56G, CascadeProjects 46G, .config/containers/mddb-embed 18G, .local/share/containers 15G, web-srv 17G, mddb-backups
@@ -61,6 +61,10 @@ comms:
     size-verified to gdrive:backups/mddb then deleted), +5.2G orphaned leader mddb.db uid100999 no-container (gzip->gdrive
     verified->deleted data dir). dailyaidecheck fail confirmed expected (aideinit --init still running ~8h). Remaining
     decision posted as request: retention polic'
+- at: 2026-12-12 20:10
+  from: devin
+  text: 'raised request idc02-archive-retention-policy: ~/mddb-backups-idc03 (56G) has zero retention — offload
+    ships ~10-12G/day, sole deep archive (idc03 restic excludes ~/md'
 action:
   type: dispatch
   status: running
@@ -85,3 +89,24 @@ requests:
   options:
   - proceed
   - hold
+- id: idc02-archive-retention-policy
+  ask: '~/mddb-backups-idc03 (56G) has zero retention — offload ships ~10-12G/day, sole deep archive (idc03 restic
+    excludes ~/mddb-backups). / now 90%/31G free after cleanup. Pick archive policy (details in card comms + docs/ssot/jobs/mddb/2026-12-12-idc02-backup-archive-audit.yml):'
+  status: open
+  at: 2026-12-12 20:10
+  from: devin
+  options:
+  - id: ship-through
+    label: ★ Ship-through to gdrive — files >14d old upload to gdrive:backups/mddb-idc03, verify-size, delete local
+      (new idc02 leg in gdrive-backup.sh pattern; replaces the now-dead gdrive-backup job whose SRC dir was deleted
+      today)
+    action: queue
+  - id: cap-archive
+    label: Cap on idc02 — keep newest-N per instance (e.g. 7 ≈ 1 week), prune rest. Simplest; loses pre-window history
+      entirely (nothing else holds it)
+    action: hold
+  - id: status-quo
+    label: Status quo — offload MIN_FREE_GB=20 guard self-skips when idc02 low; idc03 dumps pile up locally (idc03
+      at 79%/62G, weeks of runway but rebuilds the same wall)
+    action: none
+  suggested: ship-through
