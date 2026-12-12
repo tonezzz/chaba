@@ -409,14 +409,15 @@ assets:
       grain: one file per iPhone DCIM object (JPG/HEIC/PNG/MOV/AAE)
       fields: [dcim/<yyyymm_x>/<DCIM filename>]
       time_field: file mtime
-    volume: {hint: "bulk backlog ~150G once; transient — Immich copies assets into immich-library then staging can be purged"}
+    volume: {hint: "iPhone local DCIM turned out ~2.4G / ~1.2k files (2026-12-12) — the >150G estimate was iCloud-side, not on-device; staging is the permanent source for the external library, do NOT purge while the library exists"}
     sensitivity: confidential
     producer: "scripts/immich/iphone-dcim-sync.sh on tony-macbook (iphone-dcim-sync.service) — gvfs gphoto2 mount -> rclone -> Drive"
     consumers: [Immich external library 'iPhone DCIM import' (/import), immich-slip-watch.py via imported assets]
     report_use: >-
-      Bulk-ingest staging for the iPhone library; not an archive of
-      record — immich-library is. Safe to delete once a scan confirms
-      all files imported (checksum dedup makes re-import a no-op).
+      Source tree for Immich external library 'iPhone DCIM import'
+      (/import). Keep while the library exists — purging would offline
+      its 970 assets on the next scan. immich-library remains the
+      archive of record (Immich copies imports into upload/).
     census: {probe: rclone_stats, params: {path: "gdrive:iphone-dcim-import/"}}
 
   - id: iphone-slip-register
