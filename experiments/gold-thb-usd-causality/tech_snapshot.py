@@ -26,10 +26,24 @@ ROOT = Path(__file__).parent
 DATA = ROOT / "data"
 BRIEFS = DATA / "briefs"
 
-# ── position facts (update when ledger/statement changes) ──────────
-BG_HELD = 66.0
-RECENT3 = {"bg": 15.0, "cost_usd_per_bg": 1738.41,
-           "note": "Nov30+Dec2+Dec3 2026 buys"}
+# ── position facts — ~/gold-eval/gold_position.json is the source of
+# truth (shared with watch.py / my_gold.py / gold_tg_report.py);
+# constants below are last-resort fallbacks only ─────────────────
+BG_HELD = 51.0
+RECENT3 = {"bg": 5.0, "cost_usd_per_bg": 1837.74,
+           "note": "Nov16 2026 buy still held (fallback only)"}
+POS_PATH = Path.home() / "gold-eval" / "gold_position.json"
+
+
+def load_position():
+    try:
+        d = json.loads(POS_PATH.read_text())
+        return {"bg": float(d["position_bg"]),
+                "recent_bg": float(d.get("recent_bg") or 0.0),
+                "recent_cost": float(d.get("recent_cost_usd_bg") or 0.0)}
+    except Exception:
+        return {"bg": BG_HELD, "recent_bg": RECENT3["bg"],
+                "recent_cost": RECENT3["cost_usd_per_bg"]}
 BG_TO_OZ_PURITY965 = 0.4729   # 15.244g x 0.965 / 31.1035 — verified vs GATA
 ASSOC_BUYBACK_FLOOR_THB = 60750.0  # GATA 96.5% announced 2026-12-05
 # ───────────────────────────────────────────────────────────────────
@@ -189,16 +203,19 @@ def main():
         pass
 
     # position math
+    tpos = load_position()
     pos = {
-        "bg_held": BG_HELD,
+        "bg_held": tpos["bg"],
+        "recent_bg": tpos["recent_bg"],
+        "recent_cost_usd_bg": tpos["recent_cost"],
         "spot_usd_per_bg": round(spot_usd_bg, 2),
         "spot_thb_per_bg": round(spot_thb_bg, 0),
-        "recent3_cost_usd": round(RECENT3["cost_usd_per_bg"] * RECENT3["bg"], 0),
+        "recent3_cost_usd": round(tpos["recent_cost"] * tpos["recent_bg"], 0),
         "recent3_pnl_spot_usd": round(
-            (spot_usd_bg - RECENT3["cost_usd_per_bg"]) * RECENT3["bg"], 0),
+            (spot_usd_bg - tpos["recent_cost"]) * tpos["recent_bg"], 0),
         "recent3_pnl_spot_thb": round(
-            (spot_thb_bg - RECENT3["cost_usd_per_bg"] * thb_last)
-            * RECENT3["bg"], 0),
+            (spot_thb_bg - tpos["recent_cost"] * thb_last)
+            * tpos["recent_bg"], 0),
         "assoc_floor_thb": ASSOC_BUYBACK_FLOOR_THB,
         "spot_vs_floor_pct": round((spot_thb_bg / ASSOC_BUYBACK_FLOOR_THB
                                     - 1) * 100, 2),
@@ -289,13 +306,7 @@ def step_advisor():
             bias = "HOLD"
         ref_usd_bg = xau * pt.BG_OZ
         ref_thb_bg = ref_usd_bg * thb
-        held = None
-        try:
-            held = float(json.loads(
-                (Path.home() / "gold-eval" / "gold_position.json")
-                .read_text()).get("position_bg"))
-        except Exception:
-            held = BG_HELD
+        held = load_position()["bg"]
         ladders = {"buy": [], "sell": []}
         if bias == "ACCUMULATE":
             for frac, off in BUY_LADDER:
@@ -411,8 +422,9 @@ def render_md(s, bias, reasons):
           f"({s['sentiment'].get('date', '')}, "
           f"{s['sentiment'].get('headlines', '?')} headlines)", "",
           "## Your position", "",
-          f"- ~{p['bg_held']:.0f} BG held; recent-3 (15 BG @ "
-          f"${RECENT3['cost_usd_per_bg']:,.0f}/BG avg)",
+          f"- ~{p['bg_held']:.0f} BG held; recent lot "
+          f"({p['recent_bg']:.0f} BG @ "
+          f"${p['recent_cost_usd_bg']:,.0f}/BG)",
           f"- P&L @ spot: **${p['recent3_pnl_spot_usd']:+,.0f}** "
           f"(฿{p['recent3_pnl_spot_thb']:+,.0f})",
           f"- Spot is {p['spot_vs_floor_pct']:+.1f}% vs GATA buy-back floor — "
@@ -542,7 +554,7 @@ def render_wikitext(s, bias, reasons):
           f"(gate &gt;60%)",
           f"* News sentiment: {s['sentiment'].get('score', 'n/a')} "
           f"({s['sentiment'].get('date', '')})",
-          f"* ~{p['bg_held']:.0f} BG held; recent-3 P&amp;L @ spot: "
+          f"* ~{p['bg_held']:.0f} BG held; recent-lot P&amp;L @ spot: "
           f"'''${p['recent3_pnl_spot_usd']:+,.0f}''' "
           f"(฿{p['recent3_pnl_spot_thb']:+,.0f})",
           f"* Spot {p['spot_vs_floor_pct']:+.1f}% vs GATA buy-back floor — "
