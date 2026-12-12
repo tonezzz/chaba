@@ -330,7 +330,11 @@ def main() -> int:
         print(json.dumps(env, indent=1, default=str))
         return 0
     sinks = emit(env)
-    print(json.dumps({"ok": True, "job": a.job, **sinks}, default=str))
+    # "ok" = emit succeeded; surface the real run result so the journal
+    # line can't read green on a failed unit (OPS-2231).
+    print(json.dumps({"ok": True, "job": a.job,
+                      "service_result": env.get("service_result"),
+                      "rc": env.get("rc"), **sinks}, default=str))
     return 0
 
 

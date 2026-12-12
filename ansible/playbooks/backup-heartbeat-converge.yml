@@ -75,7 +75,7 @@
 
     - name: Ensure heartbeat drop-in directories exist
       ansible.builtin.file:
-        path: "/home/{{ ansible_user }}/.config/systemd/user/{{ item.unit }}.service.d"
+        path: "/home/{{ ansible_user }}/.config/systemd/user/{{ item.unit }}.d"
         state: directory
         owner: "{{ ansible_user }}"
         group: "{{ ansible_user }}"
@@ -87,7 +87,7 @@
     - name: Write heartbeat drop-ins
       ansible.builtin.copy:
         content: "{{ item.content }}"
-        dest: "/home/{{ ansible_user }}/{{ item.dropin_path }}"
+        dest: "/home/{{ ansible_user }}/{{ item.dropin_path | regex_replace('^~/', '') }}"
         owner: "{{ ansible_user }}"
         group: "{{ ansible_user }}"
         mode: '0644'
@@ -103,10 +103,10 @@
     # itself instead of the drop-in.
     - name: Probe installed units for heartbeat hooks
       ansible.builtin.shell: |
-        python3 - <<'PYEOF' '{{ bhb_plan.dropins | to_json }}'
-        import json, pathlib, sys
+        python3 - <<'PYEOF'
+        import json, os, pathlib
         home = pathlib.Path.home()
-        want = json.loads(sys.argv[1])
+        want = json.loads(os.environ["HB_WANT"])
         out = []
         for d in want:
             unit = d["unit"]
@@ -120,6 +120,8 @@
                         "hooked": hooked})
         print(json.dumps(out))
         PYEOF
+      environment:
+        HB_WANT: '{{ bhb_plan.dropins | to_json }}'
       args:
         executable: /bin/bash
       register: bhb_probe
