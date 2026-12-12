@@ -56,7 +56,9 @@ Env: BOARD_API/RUNNER_API override board-api, CHABA_REPO overrides repo
 root, CONVERGE_STATE overrides the state file, ANSIBLE_PLAYBOOK overrides
 the binary (default: PATH then /usr/bin — the tony-dell system ansible
 is the canonical scheduled-job controller), CONVERGE_AUTO_APPLY=0
-disables phase-2 auto-apply. Phase-3 consult env: CONVERGE_CONSULT=0
+disables phase-2 auto-apply, CONVERGE_CHECK_WORKERS sets the --check
+phase thread-pool size (default 4; 1 restores sequential checks).
+Phase-3 consult env: CONVERGE_CONSULT=0
 kills the lane, CONVERGE_CONSULT_MODEL/_MODEL_MANUAL pick the LiteLLM
 aliases, CONVERGE_CONSULT_TIMEOUT/_MAX_CALLS bound cost,
 CONVERGE_CONSULT_APPLY=1 enables the whitelisted-adjacent apply
@@ -68,6 +70,7 @@ converge-review.jsonl (append log, gitignored; substance-deduped by
 fingerprint so persistent drift doesn't multiply cases; promote into
 fixtures/ deliberately).
 """
+import concurrent.futures
 import hashlib
 import json
 import os
@@ -96,6 +99,17 @@ BOARD_API = (os.environ.get("BOARD_API") or os.environ.get("RUNNER_API")
              or "https://idc03.taila0626a.ts.net:10000").rstrip("/")
 CARD_PREFIX = "converge-digest-"
 ICT = timezone(timedelta(hours=7))
+
+# The --check --diff pairs are independent read-only ansible runs; a small
+# thread pool keeps the daily sweep inside the 60m unit timeout as
+# CONVERGES grows (95 pairs on 2026-12-12 pushed sequential runs past it —
+# card jobrun-regress-ansible-converge-check-tony-dell). CONVERGE_CHECK_WORKERS
+# overrides; 1 restores the original sequential behavior.
+try:
+    CHECK_WORKERS = max(
+        1, int(os.environ.get("CONVERGE_CHECK_WORKERS", "4")))
+except ValueError:
+    CHECK_WORKERS = 4
 
 # (playbook, host, apply_var) — the SAFE_CONVERGE set: playbooks whose
 # apply path is idempotent file/unit convergence. fleet-health has no
@@ -585,6 +599,53 @@ def run_check(playbook: str, host: str, var: str) -> dict:
             "status": "drift" if drift else "clean",
             "verdict": verdict_drift, "detail": detail,
             "changes": changes}
+
+
+def _check_item(item):
+    """One (playbook, host, var) -> run_check, with wall-time for logs."""
+    pb, host, var = item
+    t0 = time.monotonic()
+    v = run_check(pb, host, var)
+    return pb, host, var, v, time.monotonic() - t0
+
+
+def run_all_checks(items=None):
+    """Run every CONVERGES pair, returning (pb, host, var, verdict) rows
+    in declaration order. With CHECK_WORKERS > 1 the ansible --check runs
+    execute concurrently (they are independent read-only previews); results
+    are still collected and returned in CONVERGES order so downstream
+    grouping/digest output stays deterministic. Progress is printed per
+    completed check — the check phase used to emit nothing until all 95
+    pairs finished, which hid exactly where a timeout run died."""
+    items = list(CONVERGES if items is None else items)
+    total = len(items)
+    if CHECK_WORKERS <= 1 or total <= 1:
+        done = 0
+        out = []
+        for item in items:
+            pb, host, var, v, elapsed = _check_item(item)
+            done += 1
+            print(f"converge-check: check {done}/{total} "
+                  f"{pb}@{host} -> {v.get('status', '?')} "
+                  f"({elapsed:.0f}s)", flush=True)
+            out.append((pb, host, var, v))
+        return out
+
+    results: list = [None] * total
+    done = 0
+    with concurrent.futures.ThreadPoolExecutor(
+            max_workers=CHECK_WORKERS) as ex:
+        futs = {ex.submit(_check_item, item): i
+                for i, item in enumerate(items)}
+        for fut in concurrent.futures.as_completed(futs):
+            i = futs[fut]
+            pb, host, var, v, elapsed = fut.result()
+            results[i] = (pb, host, var, v)
+            done += 1
+            print(f"converge-check: check {done}/{total} "
+                  f"{pb}@{host} -> {v.get('status', '?')} "
+                  f"({elapsed:.0f}s)", flush=True)
+    return results
 
 
 # ------------------------------------------------- phase 2: auto-apply
@@ -1297,8 +1358,7 @@ def digest_comment(host: str, items: list[dict], ts: str) -> str:
 
 def main() -> int:
     ts = datetime.now(ICT).strftime("%Y-%m-%d %H:%M")
-    runs = [(pb, host, var, run_check(pb, host, var))
-            for pb, host, var in CONVERGES]
+    runs = run_all_checks()
     hosts: dict[str, list[dict]] = {}
     for pb, host, var, v in runs:
         v["apply_var"] = var
