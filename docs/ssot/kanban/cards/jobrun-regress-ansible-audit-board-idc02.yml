@@ -1,7 +1,7 @@
 id: jobrun-regress-ansible-audit-board-idc02
 title: Job-run regression — ansible-audit-board on idc02
 column: backlog
-updated: 2026-12-12 17:53
+updated: 2026-12-12 18:05
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -83,9 +83,12 @@ comms:
 - at: 2026-12-12 17:53
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-12 18:53'
+- at: 2026-12-12 18:05
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -126,17 +129,12 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
-  result: 'exit=2 . | devin-task-jobrun-regress-ansible-audit-board-idc02-1797072735.service: Main process exited,
-    code=exited, status=2/INVALIDARGUMENT | devin-task-jobrun-regress-ansible-audit-board-idc02-1797072735.service:
-    Failed with result ''exit-code''.'
+  attempts: 0
   last_failure: 'exit=2 . | devin-task-jobrun-regress-ansible-audit-board-idc02-1797072735.service: Main process
     exited, code=exited, status=2/INVALIDARGUMENT | devin-task-jobrun-regress-ansible-audit-board-idc02-1797072735.service:
     Failed with result ''exit-code''.'
   sweep:
     stale_running: 2026-12-12 17:17
     zero_commit: 2026-12-12 17:17
-  verified: false
-  runner: idc02
 claim:
   since: 2026-12-12 17:52
