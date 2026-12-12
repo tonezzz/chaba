@@ -1,7 +1,7 @@
 id: settrade-email-ingestion-extract-tns-tra-d10bbc
 title: 'SETTRADE email ingestion: extract TNS Trade Settlement Alerts from hotmail+gmail into trades JSONL'
 column: backlog
-updated: 2026-12-12 18:28
+updated: 2026-12-12 18:53
 priority: medium
 spec: 'Tony request 2026-12-12: SETTRADE data sits unprocessed in email for years.
 
@@ -47,3 +47,10 @@ comms:
     + 455 pdf_doc covers; cross-mailbox dedupe verified (all gmail financial notices duplicate hotmail). scripts/lab/settrade_account_events.py
     on master 9c58fd72218. MAILBOXES CLEANED: hotmail 329 msgs → Archive + SETTRADE category (verified); gmail 328
     msgs → label SETTRADE + INBOX re'
+- at: 2026-12-12 18:53
+  from: devin
+  text: 'PDF UNLOCK 2026-12-12: Tony provided ID last-4=6956. Password schemes discovered: tns<last4>* (Thanachart
+    era) AND ttbw<last4>* (TTB Wealth era ~2025+, cover emails confirm prefix change). ALL 237 gdrive bank-statements
+    PDFs now decrypted in place (218 tns + 4 ttbw + 15 already plain); manifest.jsonl appended 223 enc=decrypted-tns-pw
+    rows. Secrets: ~/.config/secrets/{tns,ttbw}-edoc-password.txt (0600). bank-harvest.py patched to try edoc pw
+    files — master 85e04020774, deployed copy synced. IN FL'
