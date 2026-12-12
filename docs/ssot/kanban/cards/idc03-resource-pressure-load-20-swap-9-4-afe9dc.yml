@@ -1,7 +1,7 @@
 id: idc03-resource-pressure-load-20-swap-9-4-afe9dc
 title: idc03 resource pressure — load ~20, swap 9.4G, disk 89%; mddb-ops congestion failing fleet jobs
 column: done
-updated: 2026-12-12 18:47
+updated: 2026-12-12 20:18
 tags:
 - idc03
 - capacity
@@ -217,6 +217,13 @@ comms:
 - at: 2026-12-12 18:46
   from: chaba
   text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-12 20:18
+  from: devin
+  text: 'MEM-2207 follow-on finding (verified live 2026-12-12 ~20:20+07): mddb-cms.service on idc03 is functionally
+    wedged — /health + /v1/stats return 000 even at 30s timeout. cgroup memory.current=2152087552 (~2053MiB) sits
+    ABOVE MemoryHigh=2048M; memory.events high=2,949,027 throttle events since the 19:18 restart (~850/s — throttled
+    essentially the whole uptime). anon=2027MiB vs GOMEMLIMIT=1500MiB in the quadlet — non-heap (quantized vector
+    index, bbolt cache) is pushing past the guard cap. No oom_ki'
 action:
   type: dispatch
   status: done
