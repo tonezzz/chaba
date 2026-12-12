@@ -1,7 +1,7 @@
 id: idc02-disk-97-12g-free-backup-container-a7a6d2
 title: idc02 disk 97% (12G free) — backup + container accumulation
 column: done
-updated: 2026-12-12 20:58
+updated: 2026-12-12 21:00
 priority: high
 spec: '2026-12-12 host-status check: idc02 / at 279G/290G (97%, 12G free). Breakdown of /home/tony (238G): mddb-backups-idc03
   56G, CascadeProjects 46G, .config/containers/mddb-embed 18G, .local/share/containers 15G, web-srv 17G, mddb-backups
@@ -120,6 +120,15 @@ comms:
 - at: 2026-12-12 20:58
   from: devin
   text: closed by devin
+- at: 2026-12-12 21:00
+  from: devin
+  text: 'Ansible/durability pass on the worktree-GC root cause (2026-12-12 eve):
+
+
+    SHIPPED — merged fast-path in scripts/ops/git-worktree-gc.sh (master 66591ce4ceb): a CLEAN worktree whose HEAD
+    is already an ancestor of the repo default branch is removed regardless of age (WT_GC_MERGED_FP=0 opts out).
+    Dirty worktrees still wait 7d + salvage; squash-merged branches fall through to retention (tip not an ancestor).
+    Verified DRY_RUN on idc02: flagged ada-bridge merged-clean; merged-dirty + unmerged left on re'
 action:
   type: dispatch
   status: done
