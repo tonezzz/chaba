@@ -1,0 +1,50 @@
+id: idc03-memory-guard-drop-in-environment-i-351ac9
+title: idc03-memory-guard drop-in Environment= is dead config for quadlet containers — GOMEMLIMIT/embedding overrides
+  never apply
+column: backlog
+updated: 2026-12-12 17:31
+tags:
+- idc03
+- ansible
+- memory
+- mddb
+- sweep-2026-12-12
+spec: 'Found during idc03-resource-pressure sweep (card idc03-resource-pressure-load-20-swap-9-4-afe9dc), verified
+  live 2026-12-12 ~17:30+07.
+
+
+  ansible/playbooks/idc03-memory-guard.yml writes 60-idc03-memory.conf drop-ins containing [Service] Environment=GOMEMLIMIT=2800MiB,
+  GOGC=150, MDDB_EMBEDDING_PROVIDER=gemini-ollama-proxy, GEMINI_OLLAMA_PROXY_URL for mddb.service (and Memory*-only
+  drop-ins for mddb-cms/mddb-ops/litellm/jevos/runner-agent).
+
+
+  PROBLEM: for quadlet-generated units, systemd Environment= sets env on the podman CLIENT process only — it does
+  not enter the OCI env spec. podman inspect <ctr> --format {{.Config.Env}} on idc03 shows the live values come
+  solely from the .container file Environment= lines:
+
+  - mddb: live GOMEMLIMIT=3000MiB (quadlet) — drop-in intends 2800MiB; MDDB_EMBEDDING_PROVIDER absent (quadlet has
+  it commented out; drop-in wants gemini-ollama-proxy)
+
+  - mddb-cms: live GOMEMLIMIT=1500MiB
+
+  - mddb-ops: live GOMEMLIMIT=2000MiB vs MemoryHigh=1536M (fixed separately in dispatch worktree -> 1300MiB)
+
+
+  So the playbook comments claim alignment that never happened; the mddb embedding-provider migration to gemini-ollama-proxy
+  silently never applied either.
+
+
+  FIX DIRECTION: env that must reach the container belongs in the .container file (quadlet Environment=), deployed
+  via the converge lane (mddb-ops-maintenance.yml for ops; equivalent for mddb/mddb-cms — check stacks/idc03/* canonical
+  copies). Either (a) move the intended env into the quadlet files and drop the dead Environment= lines from the
+  guard drop-ins, or (b) keep drop-ins Memory*/OOM only and document that env lives in quadlets. Also fix the stale
+  comment in mddb-cms drop-in referencing GOMEMLIMIT=2000MiB (live is 1500MiB).
+
+
+  DONE WHEN: podman inspect Config.Env on idc03 matches intended GOMEMLIMIT/embedding values for all three mddb
+  banks, and idc03-memory-guard.yml no longer implies drop-in env reaches containers.'
+ref: MEM-2207
+comms:
+- at: 2026-12-12 17:31
+  from: devin
+  text: card captured via board-api
