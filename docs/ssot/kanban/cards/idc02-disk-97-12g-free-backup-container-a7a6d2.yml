@@ -1,7 +1,7 @@
 id: idc02-disk-97-12g-free-backup-container-a7a6d2
 title: idc02 disk 97% (12G free) — backup + container accumulation
 column: doing
-updated: 2026-12-12 20:01
+updated: 2026-12-12 20:07
 priority: high
 spec: '2026-12-12 host-status check: idc02 / at 279G/290G (97%, 12G free). Breakdown of /home/tony (238G): mddb-backups-idc03
   56G, CascadeProjects 46G, .config/containers/mddb-embed 18G, .local/share/containers 15G, web-srv 17G, mddb-backups
@@ -43,6 +43,13 @@ comms:
   from: chaba
   text: 'merge-sweep: no session/worktree found for devin-task-20261207-115517 on tony-macbook — if the work was
     never pushed it may be gone'
+- at: 2026-12-12 20:07
+  from: devin
+  text: 'progress: / now 94%/18G free (was 97%/11G). Reclaimed: podman unused images -6.7G, stale embed backup straggler
+    -3.3G. In flight: 2 orphaned .local/share/mddb-backups .db files (6.4G, stuck as gdrive-backup KEEP=2 newest
+    forever) uploading to gdrive:backups/mddb then delete; orphaned leader mddb.db 5.2G (no container, uid100999)
+    gzipping->gdrive->delete. KEY FINDING: ~/mddb-backups-idc03 (56G) has ZERO retention — offload script prunes
+    idc03-local only, ships everything here; ~10-12G/day inbound'
 action:
   type: dispatch
   status: running
