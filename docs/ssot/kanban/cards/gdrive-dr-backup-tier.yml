@@ -1,7 +1,7 @@
 id: gdrive-dr-backup-tier
 title: gdrive DR backup tier + restore-drill hardening (ansible-actuated)
 column: doing
-updated: 2026-12-12 17:58
+updated: 2026-12-12 18:02
 brief: 'Tony 2026-12-12: move as much backup to gdrive (plenty of space) + improve backup/restore plan with ansible
   actuation. Current state: fleet restic -> sftp:tony-dell:/dell-backup/restic-fleet/<host> (single-copy on 15yo
   degrading-flagged HGST); mddb-backups offload idc03->idc02 armed Sun; rclone gdrive: remote exists on tony-dell+macbook
@@ -83,6 +83,9 @@ comms:
     gdrive-direct so their data would otherwise never reach sdb. ADD a third leg: on tony-dell, nightly ''restic
     copy'' FROM rclone:gdrive:chaba-restic/<host> TO a local repo /dell-backup/restic-fleet-gdrive-mirror/<host>
     for idc02/idc03/con01 (repo-to-repo copy, same restic semantics; tony-'
+- at: 2026-12-12 18:02
+  from: chaba
+  text: 'restic-restore-drill 2026-12-12 SKIP: no restic repos found under /dell-backup (is it mounted?)'
 action:
   type: dispatch
   repo: chaba
