@@ -1,0 +1,143 @@
+title: idc03 capacity sweep — load ~20-31, mddb-ops 36G DB regrowth, compact gate will skip on disk
+subtitle: >
+  Card idc03-resource-pressure-load-20-swap-9-4-afe9dc (OPS-2189).
+  Verified live over ssh from idc02 dispatch worktree, 2026-12-12
+  ~17:30-17:40 +07. Root cause is not service count alone — it is
+  mddb-ops bbolt regrowth (3.1G -> 36G in 6 days) colliding with a
+  nearly-full disk that will block tomorrow's scheduled compaction.
+date: 2026-12-12
+card: idc03-resource-pressure-load-20-swap-9-4-afe9dc
+ref: OPS-2189
+host: idc03 (probed), idc02 (dispatch), mn01/tony-dell (job state)
+status: diagnosis-complete-decisions-requested
+
+live_state_verified: |
+  Probed idc03 directly (ssh, BatchMode) during the dispatch window:
+  - uptime load1/5/15 = 14.5/18.9/17.0 at 17:30, rising to
+    21.7/23.7/20.1 at 17:36 — still climbing, not recovering.
+  - 4 vCPU; %Cpu ~64us/23sy/13wa at sample; swap 8.8G/12G used,
+    MemAvailable ~4.6G but free ~300MB — kswapd0 active (226h CPU).
+  - Top CPU: mddbd x3 — mddb-cms PID 2489605 at 44-103% CPU,
+    mddb-ops (fresh, PID 3009151) ~12-18%, leader mddb ~14%.
+    tailscaled 37% avg (10,001 CPU-min since Nov 23; cumulative tx
+    counters show ~1.7TB sent to con01, ~1.4TB to idc02 — worth a
+    separate look but not the instantaneous driver).
+    doc-archive uvicorn ~23%, jev serve ~21%, netdata ~5%,
+    kanban job python3 bursts 30-80% every 1-2min.
+  - mddb-ops :11026 /health TIMED OUT (>15-20s) at 17:32 and again
+    ~17:36, ~10min after its 17:26 restart — server is up
+    ("HTTP listening" logged 17:26:40) but CPU-starved/wedged under
+    load; startup itself took 25s incl. 21s "opening database".
+  - mddb-ops service was manually restarted at 17:23:48 (SIGTERM
+    timed out -> SIGKILL -> auto-restart); consumed 13h14m CPU in
+    its previous incarnation. Cause of the restart not identified in
+    journal — possibly the first dispatch attempt or an operator.
+  - mddb.db (ops bank) = 36G on disk, mtime live. Growth-check
+    history (idc02 reports/mddb-growth/stats.jsonl): 3.33GiB Dec-6
+    (post-compact) -> 4.86 -> 5.65 -> 15.64 (+10.8GiB/24h) ->
+    24.91 (+9.3GiB/24h) -> unreachable Dec-10 -> 35.12GiB Dec-11
+    (file_gt trip, inbox note posted) -> unreachable Dec-12 ->
+    ~36G now. Regrowth ~5-10GiB/day.
+  - mddb-cms (PID 2489605, :11027, 11G DB) is the single hottest
+    process: journal shows a continuous embedding retry storm —
+    every job-runs/job-emit doc triggers embed attempts against
+    MDDB_EMBEDDING_API_URL=:11436 (embed-pool-shim), all upstreams
+    (local/idc02/omen/con01 ollama + deferred kk-mac) returning
+    504 "no upstream answered in time"; 3 attempts/doc then
+    requeue (maxAttempts=50), droppedTotal climbing (63+). Each doc
+    also pays bbolt write + FTS/vector index churn — this is the
+    100% CPU.
+  - embed-pool-shim itself is alive but every upstream leg is
+    saturated (fleet-wide CPU exhaustion; ollama /api/version 200s
+    but embed calls time out at 8-16s shim budgets).
+  - mn01 log-shipper + log-shipper-severe: still failed (last run
+    16:54, "mddb add failed — cursor replays unshipped",
+    consec failures continue). Cursor-honest behaviour confirmed —
+    no data loss, just backlog.
+  - jevnest-kk-mac-capacity-producer (tony_dell, every 5m, timeout
+    4m/budget 90s): TimeoutError consec=6 — same mddb-ops saturation
+    via kk_mac_admission path.
+  - mddb-backup.service FAILED at 06:34 (start timeout) — nightly
+    backups stale since ~Dec-9; newest local mddb-ops backup is
+    Dec-9.
+  - Disk /: 242G/290G used (84%; was 89% at sweep). ~/.config/
+    containers = 93G (mddb leader 46G + ops 36G + cms 11G data),
+    ~/mddb-backups 26G, ~/restic-offsite 38G, journald only 461M,
+    podman reclaimable <1G. An rsync offload of mddb-backups ->
+    idc02:mddb-backups-idc03 (56G already there) was in-flight.
+
+root_cause_chain: |
+  1. mddb-ops host-logs bank regrows ~5-10GiB/day (bbolt never
+     shrinks; FREELIST_SYNC=true amplifies page churn). Post-compact
+     floor was ~3.1GiB on Dec-6; weekly Sunday compact cadence
+     (mddb-ops-compact, tony_dell 06:30) cannot keep up.
+  2. Tonight's compact WILL skip: gate requires df avail >=
+     2xDB+10GiB = ~82GiB for a 36G DB; only ~48GiB free. Gate is
+     correct (offline -compact-db needs ~1x for the new file plus
+     the old file until swap) — the lane is blocked by disk, not
+     by policy. Without intervention the DB keeps growing into a
+     full disk.
+  3. 36G fragmented bbolt + FREELIST_SYNC -> write/read paths slow
+     -> /v1/ingest >60s, search concurrency rejections
+     (inUse=4 capacity=4, rejectedTotal>780) -> fleet shippers and
+     the kk-mac admission chain time out.
+  4. Independent amplifier: mddb-cms embedding retry storm burns
+     ~1 core continuously and adds write pressure; it is a symptom
+     of the same CPU saturation (all embed upstreams are CPU
+     ollamas on loaded hosts).
+  5. Baseline oversubscription: ~50 user services + 3 mddbd + 2 HA
+     containers + netdata + tailscaled on 4 vCPU/16G means even a
+     healthy mddb-ops leaves little headroom — load <8 sustained is
+     not reachable by tuning alone while this service mix stays.
+
+decisions_for_tony: |
+  (a) CAPACITY — recommended order:
+    1. FREE DISK NOW (unblocks tonight/tomorrow): prune idc03
+       ~/mddb-backups from 26G to newest-1-per-bank (~5-8G) —
+       verified copies already on idc02:mddb-backups-idc03 (56G,
+       offload rsync in-flight). Frees ~18-20G; combined with
+       restic-offsite review could reach the ~82G the compact gate
+       needs; alternatively relax gate to compact-in-place if the
+       mddb fork supports it (needs source check on tony-dell).
+    2. RUN COMPACT EARLY (don't wait for Sun 06:30): once disk
+       allows, trigger ansible-run.sh playbooks/mddb-ops-maintenance.yml
+       --limit idc03 --tags compact -e mddb_ops_compact_apply=true
+       from tony-dell — restores write path within ~35min downtime.
+    3. THEN decide steady-state: (i) reduce co-located services —
+       candidates by CPU: doc-archive (~23%), jev serve (~21%),
+       netdata (~5%), ada-* backend fleet (5 instances + 4 relays),
+       vcast-headless x2; (ii) or resize VPS (4->6/8 vCPU, 16->32G).
+       Given the service count, resize is the durable fix; service
+       cuts buy headroom but each is Tony-visible.
+  (b) MDDB-OPS TUNING — no config change recommended pre-compact:
+    SEARCH_MAX_CONCURRENT=4 is adequate; the failures are DB-size
+    driven, not concurrency-policy driven. Post-compact re-measure;
+    only then consider MDDB_SEARCH_QUEUE_TIMEOUT_MS (already on
+    leader :11023, absent on ops/cms) to convert rejections into
+    bounded queueing. FREELIST_SYNC=false would slow regrowth but
+    is an mddb-fork behavioural change — separate card, verify on
+    fork source first.
+  (c) FLEET DEGRADATION — current behaviour is already correct:
+    log-shipper holds cursor honestly (0 shipped, cursor replays,
+    no loss). jevnest producer TimeoutError is a symptom; its
+    4m/90s budget is fine once ingest recovers — no change needed.
+    Optional hardening (separate card): shipper could pre-flight
+    /health and skip-with-backoff instead of burning a full run
+    into a wedged endpoint.
+
+verification: |
+  - load1 <8 sustained over >=30min post-compact;
+  - mddb-ops :11026 /v1/ingest p95 <30s (probe via curl from mn01);
+  - mn01 log-shipper + log-shipper-severe green (consec=0);
+  - jevnest-kk-mac-capacity-producer green on tony-dell;
+  - mddb-ops-growth-check reports db_size_gib back near ~3-6GiB.
+
+followups_carded: |
+  - This card carries the decision request; on Tony's answer the
+    compact/disk-free execution becomes its own dispatch or ops run.
+  - Candidate follow-up cards (not yet filed — file on decision):
+    mddb-ops embed-storm relief for job-runs collection (does
+    job-emit telemetry need vectors? disabling embed for that
+    collection would remove ~1 core of retry churn); tailscaled
+    37%-CPU / 1.7TB-tx-to-con01 investigation; mddb-backup timeout
+    (start op timed out — backup lane stale since Dec-9).
