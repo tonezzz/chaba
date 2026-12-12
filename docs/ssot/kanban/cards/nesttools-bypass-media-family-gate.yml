@@ -1,0 +1,30 @@
+id: nesttools-bypass-media-family-gate
+title: 'Policy bypass: media.* family ungated on ada-dev + ada-voice (consolidated)'
+column: backlog
+updated: 2026-12-12 17:24
+brief: 'Consolidates 5 sibling cards (adobe_stock_qc, camera_snapshot, cctv_wall, gev_command, tv_action) — same
+  root fix: gate the whole media.* family instead of patching one tool per attempt.'
+priority: medium
+tags:
+- nesttools
+- policy-door
+spec: 'Goal: enforce NestTools policy gating for the entire media.* tool family on BOTH ada-dev and ada-voice environments,
+  in one change. Tools covered: media.adobe_stock_qc, media.camera_snapshot, media.cctv_wall, media.gev_command,
+  media.tv_action — audit for any other media.* tools exposed in the same lane and include them.
+
+
+  Host/Repo: chaba repo (dispatch worktree); policy-door registry likely under nesttools/door config — check how
+  sibling gated tools are declared (e.g. the nesttools-door-mddb-writes card family) and follow that pattern.
+
+
+  Constraints: no unapproved bypasses; do NOT introduce new zones (cctv_wall''s ''unknown zone'' error must be resolved
+  within existing zones); single PR covering all media.* tools, not per-tool patches.
+
+
+  Done-condition: PR merged; each media.* tool routes through the policy door on ada-dev AND ada-voice with evidence
+  (probe/log line per tool); the 5 superseded cards referenced in comms.'
+ref: MED-2203
+comms:
+- at: 2026-12-12 17:24
+  from: tony
+  text: card captured via board-api
