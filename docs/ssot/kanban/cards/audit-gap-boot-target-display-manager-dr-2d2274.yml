@@ -1,7 +1,7 @@
 id: audit-gap-boot-target-display-manager-dr-2d2274
 title: 'Audit gap: boot target / display-manager drift on workstation hosts'
 column: doing
-updated: 2026-12-12 17:14
+updated: 2026-12-12 17:16
 priority: medium
 tags:
 - ansible
@@ -118,6 +118,17 @@ comms:
     primer injected 8 lesson(s): n; systemd_service tasks and notified handlers both fail in --check on a host where;
     systemd_service tasks and notified handlers both fail in --check on a host where; [converge-post-apply-functional-probes]
     primer injected 8 les'
+- at: 2026-12-12 17:16
+  from: devin
+  text: 're-dispatch 2026-12-12: prior work was STRANDED (commit 9e177a453d8 pushed to origin dispatch branch but
+    never merged; merge-sweep lost the session). Re-landed via cherry-pick onto current master as 52bdadbbfc2 —
+    only conflict was scripts/audit-hosts.py where local-bin census probes landed upstream meanwhile; kept both.
+    Re-verified live: seat hosts all graphical.target+DM active (omen fix held); idc02/03/con01 still boot graphical.target
+    vs declared multi-user.target — raising a converge/amend r'
+- at: 2026-12-12 17:16
+  from: devin
+  text: 'raised request vps-boot-target-drift-idc02-idc03-con01-1299f7: VPS boot-target drift: idc02/idc03/con01
+    all boot graphical.target (verified live 2026-12-12) but the new contract decla'
 action:
   type: dispatch
   status: running
@@ -133,3 +144,16 @@ action:
 claim:
   since: 2026-12-12 17:13
 review_kind: verify
+requests:
+- id: vps-boot-target-drift-idc02-idc03-con01-1299f7
+  ask: 'VPS boot-target drift: idc02/idc03/con01 all boot graphical.target (verified live 2026-12-12) but the new
+    contract declares multi-user.target+inactive per the card headless model — the audit will flag `boot target
+    drift` on each until resolved. A) converge: run `systemctl set-default multi-user.target` on the three VPS (recommended
+    — zero behavioral change, no DM unit installed, fully reversible) or B) amend ssot.audit.hosts.yml declarations
+    to graphical.target+inactive. Which?'
+  status: open
+  at: 2026-12-12 17:16
+  from: devin
+  options:
+  - proceed
+  - hold
