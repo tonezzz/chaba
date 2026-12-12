@@ -1,7 +1,7 @@
 id: idc03-disk-89-mddb-data-93g-backups-68g-a1521b
 title: idc03 disk 89% — mddb data 93G + backups 68G; needs retention/GC decision
 column: doing
-updated: 2026-12-12 17:30
+updated: 2026-12-12 17:34
 tags:
 - idc03
 - disk
@@ -67,6 +67,10 @@ comms:
     (+3.9G), stale devin CLI versions. Retention policy doc drafted at docs/ssot/jobs/infrastructure/2026-12-12-idc03-disk-sweep-retention.yml.
     Decisions escalated: restic-offsite has NO prune (39 snaps/38G unbounded), mddb-backup headroom guard unreachable
     while ops DB=36G'
+- at: 2026-12-12 17:34
+  from: devin
+  text: 'raised request disk-done-79-was-90-but-3-retention-deci-4a5785: Disk done (79%, was 90%) but 3 retention
+    decisions need your call: (1) restic-offsite on idc03 has NO prune policy — 39 '
 action:
   type: dispatch
   status: running
@@ -77,3 +81,18 @@ action:
   attempts: 1
 claim:
   since: 2026-12-12 17:17
+requests:
+- id: disk-done-79-was-90-but-3-retention-deci-4a5785
+  ask: 'Disk done (79%, was 90%) but 3 retention decisions need your call: (1) restic-offsite on idc03 has NO prune
+    policy — 39 snaps/38G in 3 weeks, grows forever; recommend monthly restic forget --keep-last 8 --prune from
+    tony-dell — approve policy+cadence? (2) mddb-backup headroom guard needs 2x dump size free — impossible while
+    mddb-ops DB is 36G, so nightly backups keep failing; compaction cant run either (needs 82G free, we have 62G)
+    — ops DB regrows ~5.5G/day, back over 80% in ~2 days. Options: shrink host-logs retention 3d->1d, move ops DB
+    off idc03, or expand disk. (3) leader :11023 (46G) + mddb-cms :11027 (11G) not on compaction cadence — extend
+    mddb-ops-compact to them? Full analysis: docs/ssot/jobs/infrastructure/2026-12-12-idc03-disk-sweep-retention.yml'
+  status: open
+  at: 2026-12-12 17:34
+  from: devin
+  options:
+  - proceed
+  - hold
