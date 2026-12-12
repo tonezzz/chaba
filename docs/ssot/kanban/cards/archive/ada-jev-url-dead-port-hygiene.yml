@@ -1,0 +1,129 @@
+id: ada-jev-url-dead-port-hygiene
+title: Fix dead ADA_JEV_URL=http://100.102.134.91:8778 in ada-ha-tony.env (nothing listens on idc03:8778)
+column: done
+updated: 2026-12-13 04:25
+brief: 'Side finding from OPS-1825 eval: ada-ha-tony.env on idc03 sets ADA_JEV_URL to idc03:8778 — dead port (jev-student
+  parked to omen). Repoint to live student lane or remove the var.'
+priority: low
+tags:
+- hygiene
+- secrets
+- ada
+spec: 'Found during jev-stack-relocation-eval (docs/ssot/jobs/infrastructure/2026-12-05-jev-relocation-eval.yml
+  side_findings): idc03 secrets ada-ha-tony.env has ADA_JEV_URL=http://100.102.134.91:8778 — nothing listens on
+  idc03:8778 (jev-student was parked to omen).
+
+
+  Task: determine what consumes ADA_JEV_URL (grep ada-voice + chaba scripts), find the correct live endpoint for
+  whatever it was meant to reach (jev-student/openjev-student lanes — check ssot.model-routing.yml + nest-overview.py
+  LANES for current student endpoints), then fix via the governed secrets path (vault slot update + secrets-conge
+  converge, or env-key-set.yml) + restart only the consuming unit. If the var is unused dead config, remove it instead.
+
+
+  Verify: consumer works or var gone; no dangling references.'
+ref: SEC-1829
+comms:
+- at: 2026-12-05 16:13
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-05 18:24
+  from: chaba
+  text: classified as devin (kw:repoint conf 1.00)
+- at: 2026-12-05 18:24
+  from: devin
+  text: queued for processing
+- at: 2026-12-05 18:25
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.94 > 0.7)'
+- at: 2026-12-05 18:25
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.25 > 1.5)'
+- at: 2026-12-05 18:26
+  from: tony-dell
+  text: claimed
+- at: 2026-12-05 18:26
+  from: chaba
+  text: started devin-task-25691205-182648-found-during-jev-stack-relocat on tony-dell (dispatch)
+- at: 2026-12-05 18:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; "Dormant" labels in ssot.model-routing.yml drifted: idc02 open-jev had live prod; A quadlet fix can be DOA
+    on a second missing file: envfile-drop patched the quad; [gemini-live-cap-rekey] REKEY DONE 2026-12-02 (Devin):
+    new paid-project key ente; [openjev-relocate-to-con01] primer injected 8 lesson(s): "Dormant" labels in sso;
+    runbook docs/kb/health-check-troubleshooting.md: Troubleshoot'
+- at: 2026-12-05 18:27
+  from: chaba
+  text: 'con01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-05 18:33
+  from: devin
+  text: 'investigating: ADA_JEV_URL consumed by ada-voice realtime_provider._jev_confirm_probe (advisory noul probe)
+    + command_lane.llm_url fallback. Dead refs found live: idc03 ada-ha-tony.env + tony-ha/backend.env (idc03:8778),
+    idc02 ada-lab.env (retired idc01:8778). Correct target = jev-student prod gate omen:8780 (serves /v1/systemone,
+    verified). Fixing via vault+converge.'
+- at: 2026-12-05 18:35
+  from: chaba
+  text: ansible-run playbook playbooks/env-key-set.yml limit=idc03 apply=True check=False rc=0 dur=6s git=d59f522a0ed
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 18:36
+  from: chaba
+  text: ansible-run playbook playbooks/env-key-set.yml limit=idc02 apply=True check=False rc=0 dur=7s git=d59f522a0ed
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 18:36
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=0 dur=6s git=d59f522a0ed
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 18:36
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc02 apply=True check=False rc=0 dur=5s git=d59f522a0ed
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-05 18:38
+  from: devin
+  text: 'DONE. Consumers: ADA_JEV_URL feeds ada-voice realtime_provider._jev_confirm_probe (advisory /v1/systemone
+    noul probe) + command_lane.llm_url fallback — no chaba script uses it. Dead refs fixed live via env-key-set.yml
+    + vault.yml updated (converge-managed slots): idc03 ada-ha-tony.env + tony-ha/backend.env idc03:8778->omen:8780
+    (jev-student prod gate, /v1/systemone verified), idc02 ada-lab.env idc01:8778->omen:8780. Also aligned vault
+    ADA_COMMAND_LLM_URL->con01:8777 x6 slots to match OPS-1828 li'
+- at: 2026-12-05 18:44
+  from: chaba
+  text: 'merge-sweep: devin-task-25691205-182648-found-during-jev-stack-relocat no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-05 18:45
+  from: chaba
+  text: 'merge-sweep: merged 608c0e65 (dispatch/25691205-182648-found-during-jev-stack-relocat from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691205-182648-found-during-jev-stack-relocat.md)
+    — auto-closed'
+- at: 2026-12-05 18:45
+  from: local
+  text: 'pub milestone: card verified: ada-jev-url-dead-port-hygiene on idc03 — merged 608c0e65 (dispatch/25691205-182648-found-during-jev-stack-relocat
+    from tony-dell) -> origin/master — verified — a — merged 608c0e65 (dispatch/25691205-182648-found-during-jev-stack-relocat
+    from tony-dell) -> origin/master — verified — auto-closed [evt-469052ad07318a44]'
+- at: 2026-12-05 18:45
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691205-182648-found-during-jev-stack-relocat,
+    branch dispatch/25691205-182648-found-during-jev-stack-relocat on tony-dell'
+- at: 2026-12-05 19:00
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-05 19:00
+  from: chaba
+  text: banked 1033 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 04:25
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-05 18:44
+  verified: true
+claim:
+  since: 2026-12-05 18:26
+auto_close:
+  by: merge-sweep
+  at: 2026-12-05 18:45
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691205-182648-found-during-jev-stack-relocat.md
