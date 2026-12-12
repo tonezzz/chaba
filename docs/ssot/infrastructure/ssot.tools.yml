@@ -276,6 +276,11 @@ tools:
     ada-voice: ada_track_device
     ada-dev: ada_track_device
   source: ada-voice:backend/tools.d/ada_track_device.py
+  notes: >-
+    SEC-1911 verdict 2026-12-12 (nesttools-door-mddb-writes) —
+    accepted-risk: device-telemetry is machine beacon telemetry
+    (~300 docs/day/device, 7d retention); door: optional in
+    ssot.mddb-write-door.yml. owner_only tier stays in-lane.
 - name: access.device_acl
   kind: tool
   sig: action,identity,entity_id
@@ -769,6 +774,12 @@ tools:
     ada-voice: conv_journal
     ada-dev: conv_journal
   source: ada-voice:backend/tools.d/conv_journal.py
+  notes: >-
+    SEC-1911 verdict 2026-12-12 (nesttools-door-mddb-writes) —
+    door-required: the CMS review-surface write must terminate at a
+    CMS door (/report or a declared /memory collection rule);
+    ada-cms-pages is writable=false so direct writes are refused by
+    the /memory door. Exact collection pinned at lane migration.
 - name: edu.lesson
   kind: tool
   sig: topic,content,level
@@ -1399,7 +1410,13 @@ tools:
     ada-dev: ada_remember
     ada-voice-guest: ada_remember
   source: ada-voice:backend/realtime_provider.py
-  notes: MEMORY_WRITE_TOOLS; guest variant kind=guest public notes
+  notes: >-
+    MEMORY_WRITE_TOOLS; guest variant kind=guest public notes.
+    SEC-1911 verdict 2026-12-12 (nesttools-door-mddb-writes) —
+    door-required: curated-bank writes route via board-api /memory
+    (bank=<slug>; writable + allowed_tools + confirmed assertion
+    enforced server-side). Guest collection declared at lane
+    migration (ssot.mddb-write-door.yml).
 - name: memory.forget
   kind: tool
   sig: bank,key,reason,confirmed,confirm_token
@@ -1415,7 +1432,10 @@ tools:
     ada-voice: ada_forget
     ada-dev: ada_forget
   source: ada-voice:backend/realtime_provider.py
-  notes: MEMORY_WRITE_TOOLS
+  notes: >-
+    MEMORY_WRITE_TOOLS. SEC-1911 verdict 2026-12-12
+    (nesttools-door-mddb-writes) — door-required: forgets route via
+    board-api /memory op=delete (or put meta.status=retracted).
 - name: memory.asset_save
   kind: tool
   sig: name,description,media_url,bank
@@ -1438,7 +1458,9 @@ tools:
     2026-12-06; ada-tools-snapshot flags it under stale_registry_surfaces). Excluded
     from coverage until the drop lands; flip to active then. Partial live
     successor: wp action=record kind=asset writes asset CPTs on boards WP (different
-    sink — no persona-photo memory-bank path)."
+    sink — no persona-photo memory-bank path). SEC-1911 verdict
+    2026-12-12 (nesttools-door-mddb-writes) — door-required when it
+    lands: the bank doc write routes via board-api /memory."
 - name: agent.ops
   kind: tool
   sig: action,node,bank,key,outcome,note,source,reset,collection,product,url,mode,topic,depth,identity,entity_id,tool,confirmed,confirm_token
@@ -1454,7 +1476,11 @@ tools:
     ada-voice: ada_ops
     ada-dev: ada_ops
   source: ada-voice:backend/realtime_provider.py
-  notes: MEMORY_WRITE_TOOLS seat
+  notes: >-
+    MEMORY_WRITE_TOOLS seat. SEC-1911 verdict 2026-12-12
+    (nesttools-door-mddb-writes) — mddb ops-events leg
+    (ada-ha-events-<instance>) accepted-risk: telemetry, door:
+    optional in ssot.mddb-write-door.yml; local ops/meta unchanged.
 - name: agent.info
   kind: tool
   sig: action,knob,value,person,voice,key,resolution
@@ -1689,6 +1715,10 @@ tools:
     playbook=) still ssh's devin-dispatch start but is unreachable from
     the voice schema (additionalProperties:false, no playbook param) —
     re-exposing it must route through the board first.
+    SEC-1911 verdict 2026-12-12 (nesttools-door-mddb-writes) — the
+    answer/ledger mddb leg is door-required — ada-ha-bank-devin-handoff
+    (registry bank) + devin-lesson-bank route via board-api /memory;
+    lane migration pending (followup card).
 - name: dev.read
   kind: tool
   sig: action,task_id,status,limit,publish,request,title,confirmed,confirm_token
@@ -1739,7 +1769,10 @@ tools:
     2026-12-09: /health 200 drive=reachable, unauthenticated POST
     /v1/archive → 401. Residual (same as every door row): the shared
     API key cannot verify lane tier — DOC_CONFIRMED/owner-tier stays
-    in-lane until the signed actor envelope lands.
+    in-lane until the signed actor envelope lands. SEC-1911 verdict
+    2026-12-12 (nesttools-door-mddb-writes) — mddb leg confirmed
+    door-enforced elsewhere: documents bank writable=false, /memory
+    refuses it; doc-archive stays sole writer.
 - name: docs.drive
   kind: tool
   sig: action,query,mime,limit,file_id,content,screen,target,confirmed,confirm_token
@@ -2379,7 +2412,11 @@ tools:
     delete_where, create/delete_automation, create_backup, corpus_remove,
     chat_mcp_secret_put/delete, chat_scenario/skill put/delete,
     feature_set, bulk_ingest_submit, fts_reindex, webhooks. All writes
-    lane-only; door decision tracked by nesttools-door-mddb-writes.
+    lane-only; SEC-1911 verdict 2026-12-12
+    (nesttools-door-mddb-writes): mutations to door-managed
+    collections are door-required via board-api /memory; destructive/
+    admin tools drop via allowlist tightening (SEC-2125). Reads
+    unaffected.
 - name: mcp.health
   kind: provider
   sig: per-tool via mcp_list_tools
