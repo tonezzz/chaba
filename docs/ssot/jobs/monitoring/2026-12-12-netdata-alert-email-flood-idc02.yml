@@ -1,0 +1,85 @@
+title: netdata-alert-email-flood-idc02-cpu — hysteresis tuning for stock 10min_cpu_usage
+subtitle: card netdata-alert-email-flood-idc02-cpu-459621 / OPS-2224 (2026-12-12) — 972 no-reply@netdata.cloud mails from CPU alarm flapping
+icon: bell
+
+decision:
+  summary: >
+    Gmail tonezzzz@ held 972 no-reply@netdata.cloud mails — repeated
+    CPU/load alarm cycles on idc02 (Escalated to Critical ~95%, Warning
+    ~85%, Recovered) spanning weeks. Tony moved them to the reversible
+    Netdata-Alerts label; root cause is alarm tuning, not the mails.
+
+    Verified live on 2026-12-12: idc02 runs NATIVE netdata v2.13.0
+    (/usr/sbin/netdata, /etc/netdata) streaming to the tony-omen parent
+    (docker netdata/netdata:stable, ~/netdata/{etc,lib,cache}). Both share
+    one Netdata Cloud claim (claim_id b56743a2-486d-47d4-99a9-ad7d12f7e47c)
+    — the parent claims the room and every streaming child inherits it,
+    so each child's own alarm transitions generate the cloud emails.
+
+    The flapping alarm is stock `template: 10min_cpu_usage` on system.cpu:
+    warn>85 / crit>95 with exit deadband only 75/85 and a down-only 15m
+    debounce (delay_up_duration=0). idc02's 10-min CPU average oscillates
+    73-96%, producing ~17 warn/crit/clear transitions in 7d (each = one
+    email); idc03 flaps worse (~47 transitions/7d, chronically saturated).
+
+    Chosen fix (card option a): a same-name `template:` override in each
+    host's /etc/netdata/health.d — user health.d is processed before
+    stock, so the tuned definition wins. New hysteresis deadband
+    (warn enter 88 / exit 65, crit enter 97 / exit 80), `delay: up 1h
+    down 1h multiplier 2 max 8h`. `to: sysadmin` kept — alarms still
+    notify on genuine sustained saturation, they just stop flapping.
+
+    Rejected alternatives:
+      - `to: silent` on the override — kills ALL notification for the
+        alarm (card wants tuning, not silencing; silent would also hide
+        real pegged-CPU events).
+      - Parent-side (tony-omen) override — verified the parent does NOT
+        re-evaluate child alarms: its stream.conf API-key section has
+        `health enabled = auto` and its /api/v1/alarm_log contains only
+        hostname=tony-omen entries. Each child's own health.d is the
+        only evaluation point.
+      - Card option (b) "route notifications to a non-email channel" —
+        the cloud email path is driven by Netdata Cloud's shared claim,
+        not the agent's health_alarm_notify.conf; there is no agent-side
+        knob to reroute cloud mail. Hysteresis achieves the same goal
+        (far fewer transitions = far fewer mails) while preserving the
+        alert signal.
+
+  method: |
+    ansible/playbooks/netdata-alarm-tuning.yml (new) — idempotent copy of
+    /etc/netdata/health.d/chaba-cpu-usage.conf (root:root 0644) +
+    `netdatacli reload-health` handler. become via vault-become;
+    --check --diff clean; recheck changed=0. Targets default to
+    netdata_alarm_tuning_hosts = [idc02, idc03] — the two hosts verified
+    flapping; other native-netdata hosts can be added with -e.
+
+  deployed:
+    - "idc02: /etc/netdata/health.d/chaba-cpu-usage.conf installed 2026-12-12 ~20:1x +07; verified via /api/v1/alarms?alarm=10min_cpu_usage — source now points at the override, delay_up=3600, delay_down=3600, multiplier=2.0, max=28800, crit expr updated. Value was 96.4% — sits WARNING-latched, no transition spam."
+    - "idc03: same file installed + verified (value 89.2%, source=override)."
+
+  expected_effect: |
+    Alarm transitions drop from ~2-15/day/host to only genuine state
+    changes: WARNING entry needs >88% for 1h straight, CRITICAL needs
+    >97% for 1h, CLEAR needs <65% for 1h; multiplier backoff doubles
+    delays up to 8h on repeat flapping. idc02's chronic ~85-95%
+    oscillation should latch WARNING silently; mails only on real
+    escalations/recoveries. Watch gmail Netdata-Alerts label over the
+    next days — if residual flapping persists, widen deadband further
+    or revisit option (b) via Netdata Cloud UI silencing rules.
+
+  rollback: |
+    rm /etc/netdata/health.d/chaba-cpu-usage.conf on the host, then
+    sudo netdatacli reload-health — stock cpu.conf takes over.
+
+  verify: |
+    ssh <host> 'curl -s "http://127.0.0.1:19999/api/v1/alarms?alarm=10min_cpu_usage"'
+    — check source=/etc/netdata/health.d/chaba-cpu-usage.conf,
+    delay_up_duration=3600, crit expr '(80) : (97)'.
+    Transition rate: /api/v1/alarm_log?after=-604800&points=100000,
+    count name=10min_cpu_usage status in WARNING/CRITICAL/CLEAR.
+
+related:
+  - idc02-memory-swap-pressure-investigation (idc02 CPU saturation root cause — separate card, still open)
+  - idc03-cpu-saturation-starves-batch-fleet (idc03 saturation root cause — separate card)
+  - netdata-unresolved-alerts (2026-12-08 triage that mapped the unresolved pairs)
+  - ansible/playbooks/host-load-guard.yml (tony-omen-only custom alarms precedent: tony-load.conf, tony-openjev.conf)
