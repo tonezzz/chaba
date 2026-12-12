@@ -1,0 +1,29 @@
+id: set50-factsheet-wayback-history
+title: SET50 factsheet history via Wayback Machine — VI value-investor data layer
+column: backlog
+updated: 2026-12-12 20:54
+brief: 'Tony 2026-12-12: start collecting SET50 company data through history via Wayback, prep for VI Value Investor
+  project. Target: set.or.th factsheet pages (th+en) for the 51 SET50 constituents. Feasibility probe done in-session:
+  SSR Nuxt payload carries factsheet.highlightData (point-in-time price/mcap/PE/PB/EV-EBITDA/52wk/turnover) + factsheet.profile
+  (static company attrs) + quote.info; deep financials are lazy-loaded API calls NOT in archived HTML and /api/set/*
+  has ~zero Wayback coverage + live API is Incapsula-blocked. SSR-rich snapshots appear ~2025+; 2022-2024 captures
+  mostly client-render'
+priority: medium
+tags:
+- set
+- thai
+- value-investing
+- automation
+spec: 'Build live/fetch_set_factsheets_wayback.py in experiments/gold-thb-usd-causality/: (1) CDX index per ticker+lang
+  (collapse=digest, statuscode=200) cached to data/set50_factsheets/cdx_index.json; (2) download snapshots via web.archive.org/web/<ts>id_/<orig>
+  with politeness delay, skip+mark truncated payloads (no closing </script>) and Wayback error stubs; (3) extract
+  window.__NUXT__ via node:vm sandbox (node available; devalue IIFE format) -> JSON; (4) normalize to data/set50_factsheets/<T>/<ts>_<lang>.json
+  keeping highlightData+profile+quote.info subtree + raw-payload hash; (5) emit panel CSV/JSONL data/set50_factsheet_panel.jsonl
+  (ticker, snapshot_date, asOfDate, price, pe, pb, divYield, marketCap, ev, ebitda, evToEbitda, paidupCapital, turnover,
+  52wk hi/lo). Dedup by digest. Run pilot on tony-macbook, production harvest on tony-dell into gitignored data/.
+  VI project consumes the panel for historical valuation screens.'
+ref: OPS-2222
+comms:
+- at: 2026-12-12 20:54
+  from: tony
+  text: card captured via board-api
