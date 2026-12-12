@@ -1,7 +1,7 @@
 id: nesttools-bypass-media-family-gate
 title: 'Policy bypass: media.* family ungated on ada-dev + ada-voice (consolidated)'
 column: doing
-updated: 2026-12-12 17:28
+updated: 2026-12-12 17:35
 brief: 'Consolidates 5 sibling cards (adobe_stock_qc, camera_snapshot, cctv_wall, gev_command, tv_action) — same
   root fix: gate the whole media.* family instead of patching one tool per attempt.'
 priority: medium
@@ -59,6 +59,12 @@ comms:
     two reconciles — "tighten the lane gate OR relabel; A chaba-worktree dispatch CAN land the canonical writer
     + CLI that ada-voice too; Gated dispatch cards can fire hours before their gate window — always check wall;
     When two dispatches backfill the same registry rows under dif'
+- at: 2026-12-12 17:35
+  from: devin
+  text: 'progress: traced the gate — it lives in ada-voice tool_runner (CONTROL_TOOLS/_check_control_allowed + CAPTURE_CONFIRMED_TOOLS/_check_capture_confirmed
+    + tools.d manifest), not a chaba registry. Live before-probe on ada-voice:8002 + ada-dev:8005 confirms all 5
+    media.* tools execute ungated. Staging one ada-voice drop covering the whole family + registry/fixture updates
+    in chaba.'
 action:
   type: dispatch
   status: running
