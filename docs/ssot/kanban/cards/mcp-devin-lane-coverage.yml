@@ -1,7 +1,7 @@
 id: mcp-devin-lane-coverage
 title: 'MCP fleet finding mcp-devin-lane-coverage: lane-coverage on devin'
 column: backlog
-updated: 2026-12-12 19:33
+updated: 2026-12-12 20:31
 brief: 'Auto-filed by scripts/mcp-fleet-findings.py (daily mcp-fleet-report, meta 2026-12-08). coverage 90.9% (20/22
   expected rows), floor 90%; missing: mcp.colab_upstream, mcp.ha_mn_ha_dev — servers: mcp.colab_upstream, mcp.ha_mn_ha_dev.
   Evidence: reports/mcp-fleet/MCP-FLEET-REPORT.md on the job host + Reports:Fleet-MCP-Inventory wiki. Finding id
@@ -305,9 +305,19 @@ comms:
 - at: 2026-12-12 19:33
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-12 20:03'
+- at: 2026-12-12 20:31
+  from: idc02
+  text: claimed
+- at: 2026-12-12 20:31
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-12 20:31
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-12 21:31'
 action:
   type: dispatch
-  status: queued
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -348,7 +358,7 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended
     S3 idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses
     with a declared matching subject_host + mcp_debug allowlist'
@@ -358,8 +368,9 @@ action:
   result: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended S3
     idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses with
     a declared matching subject_host + mcp_debug allowlist'
+  runner: idc02
 claim:
-  since: 2026-12-12 19:33
+  since: 2026-12-12 20:31
 requests:
 - id: the-previous-execution-failed-795196
   ask: The previous execution failed with 'exit=2 -coverage staged read-only profile' because the runner used the
@@ -408,4 +419,3 @@ spec: 'Goal: fix MCP lane coverage for the devin host — servers mcp.colab_upst
 
   Done-condition: the devin lane coverage check passes including those two servers, OR the SSOT lane declaration
   is updated to the intended coverage; evidence under evals/opencode-lane/out/ or reports/.'
-awaiting_action: true
