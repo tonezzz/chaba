@@ -1,7 +1,7 @@
 id: iphone-slip-ingest-immich
 title: iPhone slip ingest — Immich album-scoped auto-backup → classify → Drive filing
 column: done
-updated: 2026-12-10 21:36
+updated: 2026-12-12 15:46
 brief: 'Automatic background capture of bank/gold slips received on iPhone: self-hosted Immich with selective album
   backup, watcher polls Immich API, classify.py verdict, file into gdrive:Gold Trading Slips/Buy|Sell Slips. Follows
   OPS-1732/OPS-1783.'
@@ -148,6 +148,13 @@ comms:
     Fixed a real bug: systemd user PATH lacks ~/.local/bin so rclone exit=127 hot-looped for ~24min; now absolute
     path + failure backoff (merged 1ebbd939fa5). con01 international path degraded tonight (RTT spiked 200ms->2-3s,
     SSH flaky) — transient; staging on Drive me'
+- at: 2026-12-12 15:46
+  from: devin
+  text: '2026-12-12 status: pull RESUMED and healthy — ~1.5 files/sec (vs ~0.1/s on Dec 10). Root cause of the 2-day
+    stall: macbook rebooted ~12:12 and gvfs does NOT auto-mount the iPhone PTP volume after boot — added iphone-dcim-mount.service
+    (30s gio-mount keeper, enabled) + ensure_mount in the sync script for future deploys (merged a8bd27be7e2). Immich
+    side keeping pace: library at 427 assets (422 photos/5 videos, 462MB), total DB 1584 assets — app backup + 15-min
+    import scans both feeding. con01 conn'
 requests:
 - id: two-tony-actions-to-finish-1-iphone-setu-ae0ed5
   ask: 'Two Tony actions to finish: (1) iPhone setup — install Immich app, sign in to http://100.72.146.39:2283
