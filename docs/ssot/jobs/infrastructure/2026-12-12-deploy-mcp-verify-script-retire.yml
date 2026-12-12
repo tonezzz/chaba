@@ -1,0 +1,83 @@
+title: Retire deploy-mcp-verify-script.yml — git-native delivery supersedes the
+  ansible copy
+subtitle: conformance verdict debt (OPS-2183 / card
+  deploy-mcp-verify-script-yml-bypasses-gi-42cbe0); the playbook wrote
+  scripts/verify-all-mcp-servers.py into live git checkouts, bypassing git —
+  including idc03's SERVED writer checkout. Archived; chaba-repo-sync.timer
+  already delivers the script via git.
+icon: archive
+
+date: 2026-12-12
+card: deploy-mcp-verify-script-yml-bypasses-gi-42cbe0
+ref: OPS-2183
+status: deployed
+sweep: conformance-sweep-20261211
+
+context:
+  finding: "docs/reports/conformance/verdicts/ansible-playbooks-deploy-mcp-verify-script-yml.json
+    verdict=debt. The playbook ran ansible.builtin.copy of
+    scripts/verify-all-mcp-servers.py into ~/CascadeProjects/chaba and
+    ~/CascadeProjects/chaba-tony-dell on hosts: all:!disabled."
+  risks:
+    - "Writes into LIVE git checkouts bypass repo-sync/git. On idc03
+      chaba-tony-dell is the SERVED writer checkout (single-writer rule,
+      OPS-0725): a copy differing from HEAD dirties the writer tree and can
+      collide with git-safe-pull / kanban-commit."
+    - "Content stayed correct only while the controller checkout was fresh; a
+      stale controller would regress the script fleet-wide."
+    - "hosts: all:!disabled is a blanket fleet pattern vs the change-procedure
+      target_policy (explicit group or --limit)."
+    - "checkout_roots hardcoded two dir names; differently-named exec checkouts
+      were silently skipped."
+    - "No DRIFT-AUDIT line, no converge-check CONVERGES entry, no
+      playbook_registry entry — drift after a hand-edit was never detected."
+
+decision:
+  chosen: "option (a) retire — the card spec's recommended option."
+  why: "scripts/verify-all-mcp-servers.py is git-tracked, so
+    chaba-repo-sync.timer (hourly on job hosts) already converges every exec
+    checkout through the governed git path. The ansible copy was a second,
+    ungoverned delivery channel that could only ever be as fresh as whichever
+    checkout the controller happened to run from. Option (b) would have added
+    DRIFT-AUDIT/registry wiring to detect drift in a channel that should not
+    exist; option (c) would have kept a footgun documented rather than removed."
+  alternatives_rejected:
+    - "(b) restrict + wire drift detection: preserves a redundant write path
+      into the writer checkout — the core defect, not just the detection gap."
+    - "(c) document as one-shot: leaves the writer-tree-dirtying behaviour
+      available to any future --limit run."
+
+changes:
+  - "ansible/playbooks/deploy-mcp-verify-script.yml ->
+    ansible/playbooks/archive/deploy-mcp-verify-script.yml (git mv) with a
+    RETIRED header recording the reason and the git-native replacement path.
+    playbooks/archive/ is already excluded in ansible/.ansible-lint."
+
+verification:
+  - "git ls-files confirms scripts/verify-all-mcp-servers.py is tracked —
+    repo-sync delivery is the live path."
+  - "grep for deploy-mcp-verify-script across scripts/, systemd/,
+    ansible/systemd/, .github/, docs/ssot/infrastructure/ and ansible/README.md
+    found zero live references — nothing scheduled or documented it outside
+    the conformance verdict record and this card."
+  - "The playbook was never in playbook_registry, converge-check CONVERGES, or
+    any timer — archiving removes no monitored surface."
+  - "audit-mcp-verify.yml (the read-only fleet probe that CONSUMES the script)
+    is untouched and remains the manual/ad-hoc lane; scheduled MCP verdicts
+    belong to job mcp-fleet-report per ssot.mcp.yml
+    fleet_observation.verdict_ownership."
+
+rollback:
+  - "git mv the file back to ansible/playbooks/ — full content preserved,
+    including the RETIRED header as history."
+
+residuals:
+  - "The conformance verdict JSON is left unchanged as the finding record;
+    resolution is tracked on this card's comms."
+  - "Any checkout that somehow lost scripts/verify-all-mcp-servers.py is fixed
+    by its next chaba-repo-sync run, not by ansible."
+
+lessons:
+  - "One-shot converge playbooks that write into git checkouts rot into drift
+    debt: if the artifact is git-tracked, repo-sync already owns delivery —
+    prefer retiring the playbook over adding drift wiring."

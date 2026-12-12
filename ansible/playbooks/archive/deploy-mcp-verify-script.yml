@@ -1,4 +1,22 @@
 ---
+# RETIRED 2026-12-12 (card deploy-mcp-verify-script-yml-bypasses-gi-42cbe0,
+# conformance verdict debt, option a): archived to playbooks/archive/.
+#
+# Why retired: this playbook copied scripts/verify-all-mcp-servers.py into
+# live git checkouts (~/CascadeProjects/chaba, chaba-tony-dell) bypassing git.
+# On idc03 chaba-tony-dell is the SERVED writer checkout — a divergent copy
+# dirtied the writer tree and could collide with git-safe-pull/kanban-commit,
+# and a stale controller checkout would regress the script fleet-wide.
+# scripts/verify-all-mcp-servers.py is git-tracked, so chaba-repo-sync.timer
+# already delivers it to every exec checkout through the normal git path —
+# the ansible copy was a second, ungoverned delivery channel.
+#
+# If a checkout ever needs the script before its next repo-sync, run the
+# canonical converge instead: ansible/playbooks/deploy-runner-agent.yml is the
+# governed pattern; for this file plain `git -C <checkout> pull` suffices.
+#
+# Original header kept below for history:
+#
 # deploy-mcp-verify-script.yml — converge scripts/verify-all-mcp-servers.py
 # into every existing chaba checkout on the fleet.
 #
