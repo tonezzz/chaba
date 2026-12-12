@@ -1,0 +1,232 @@
+---
+# restic-gdrive-mirror role — converge the nightly gdrive DR mirror on
+# tony-dell (card gdrive-dr-backup-tier).
+#
+# Installs (all user-level, no sudo):
+#   - ~/.local/bin/restic-gdrive-mirror.sh   (src: playbook var
+#     restic_gdrive_script_src -> scripts/ops/restic-gdrive-mirror.sh)
+#   - ~/.config/systemd/user/restic-gdrive-mirror.{service,timer}
+#   - ~/.config/restic-gdrive-mirror.env     (non-secret knobs only —
+#     repo passwords stay in ~/.config/secrets/restic-*.env)
+#   - /dell-backup/gdrive-mirror-staging/    (rsync staging for ssh legs)
+#
+# rclone: required on PATH or ~/.local/bin with a configured `gdrive:`
+# remote (oauth token — NOT templated; provision manually once). When the
+# binary is missing the role installs the distro `rclone` package
+# (become, apply only); a missing gdrive: remote fails the apply loudly.
+#
+# Default (no -e) is a read-only preflight report. Real converge is
+# gated: -e restic_gdrive_apply=true --limit tony-dell.
+
+- name: Preflight — restic binary present (PATH or ~/.local/bin)?
+  ansible.builtin.shell: |
+    set -o pipefail
+    command -v restic || { [ -x "$HOME/.local/bin/restic" ] && echo "$HOME/.local/bin/restic"; } || true
+  args:
+    executable: /bin/bash
+  register: rg_restic_bin
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Preflight — rclone binary present (PATH or ~/.local/bin)?
+  ansible.builtin.shell: |
+    set -o pipefail
+    command -v rclone || { [ -x "$HOME/.local/bin/rclone" ] && echo "$HOME/.local/bin/rclone"; } || true
+  args:
+    executable: /bin/bash
+  register: rg_rclone_bin
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: "Preflight — gdrive remote configured?"
+  ansible.builtin.command:
+    argv: ["{{ rg_rclone_bin.stdout | trim }}", listremotes]
+  register: rg_remotes
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: (rg_rclone_bin.stdout | trim | length) > 0
+
+- name: Preflight — /dell-backup restic repos present?
+  ansible.builtin.shell: |
+    set -o pipefail
+    ls -d /dell-backup/restic /dell-backup/restic-fleet/*/ 2>/dev/null | wc -l
+  args:
+    executable: /bin/bash
+  register: rg_repo_count
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Preflight — secrets env files carrying RESTIC_PASSWORD
+  ansible.builtin.shell: |
+    set -o pipefail
+    grep -lE '^RESTIC_PASSWORD=.' "$HOME"/.config/secrets/restic-*.env 2>/dev/null | xargs -r -n1 basename | tr '\n' ' '
+  args:
+    executable: /bin/bash
+  register: rg_env_files
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Report preflight state
+  ansible.builtin.debug:
+    msg: >-
+      host={{ inventory_hostname }};
+      restic={{ 'present' if (rg_restic_bin.stdout | trim | length > 0) else 'MISSING' }};
+      rclone={{ 'present' if (rg_rclone_bin.stdout | trim | length > 0) else 'MISSING' }};
+      gdrive_remote={{ 'yes' if 'gdrive:' in (rg_remotes.stdout | default('')) else 'no/unknown' }};
+      repo_dirs={{ rg_repo_count.stdout | default('?') | trim }};
+      password_envs={{ rg_env_files.stdout | default('') | trim | default('NONE', true) }};
+      remote={{ restic_gdrive_remote }};
+      calendar={{ restic_gdrive_timer_calendar }}.
+  check_mode: false
+
+- name: Install rclone package when the binary is missing (apply only)
+  ansible.builtin.apt:
+    name: rclone
+    state: present
+    update_cache: true
+  become: true
+  when:
+    - restic_gdrive_apply | bool
+    - (rg_rclone_bin.stdout | trim | length) == 0
+
+- name: Re-check rclone binary after install (apply only)
+  ansible.builtin.shell: |
+    set -o pipefail
+    command -v rclone || { [ -x "$HOME/.local/bin/rclone" ] && echo "$HOME/.local/bin/rclone"; } || true
+  args:
+    executable: /bin/bash
+  register: rg_rclone_bin_apply
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - restic_gdrive_apply | bool
+    - (rg_rclone_bin.stdout | trim | length) == 0
+
+- name: Re-check rclone remote list after install (apply only)
+  ansible.builtin.command:
+    argv: ["{{ rg_rclone_bin_apply.stdout | trim }}", listremotes]
+  register: rg_remotes_apply
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - restic_gdrive_apply | bool
+    - (rg_rclone_bin.stdout | trim | length) == 0
+    - (rg_rclone_bin_apply.stdout | trim | length) > 0
+
+- name: "Refuse apply without a configured gdrive remote"
+  ansible.builtin.assert:
+    that:
+      - >-
+        'gdrive:' in ((rg_remotes_apply.stdout | default(''))
+                      ~ (rg_remotes.stdout | default('')))
+    fail_msg: >-
+      gdrive: rclone remote is not configured for this user — the oauth
+      token cannot be templated by ansible. Configure it once by hand
+      (`rclone config` or copy a working rclone.conf), then re-run.
+  when:
+    - restic_gdrive_apply | bool
+  check_mode: false
+
+- name: Ensure user bin + systemd + log + staging dirs exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ ansible_facts.env.HOME }}/.local/bin"
+    - "{{ ansible_facts.env.HOME }}/.config/systemd/user"
+    - "{{ ansible_facts.env.HOME }}/var/log"
+    - "{{ restic_gdrive_staging }}"
+  when: restic_gdrive_apply | bool
+
+- name: Install restic-gdrive-mirror.sh (canonical scripts/ops copy)
+  ansible.builtin.copy:
+    src: "{{ restic_gdrive_script_src }}"
+    dest: "{{ ansible_facts.env.HOME }}/.local/bin/restic-gdrive-mirror.sh"
+    mode: "0755"
+  when: restic_gdrive_apply | bool
+  register: rg_script
+
+- name: Install restic-gdrive-mirror.env (non-secret knobs)
+  ansible.builtin.template:
+    src: restic-gdrive-mirror.env.j2
+    dest: "{{ ansible_facts.env.HOME }}/.config/restic-gdrive-mirror.env"
+    mode: "0644"
+  when: restic_gdrive_apply | bool
+  register: rg_env
+
+- name: Install restic-gdrive-mirror.service
+  ansible.builtin.template:
+    src: restic-gdrive-mirror.service.j2
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/restic-gdrive-mirror.service"
+    mode: "0644"
+  when: restic_gdrive_apply | bool
+  register: rg_service
+
+- name: Install restic-gdrive-mirror.timer
+  ansible.builtin.template:
+    src: restic-gdrive-mirror.timer.j2
+    dest: "{{ ansible_facts.env.HOME }}/.config/systemd/user/restic-gdrive-mirror.timer"
+    mode: "0644"
+  when: restic_gdrive_apply | bool
+  register: rg_timer
+
+- name: Reload user systemd when units changed
+  ansible.builtin.command: systemctl --user daemon-reload
+  when:
+    - not ansible_check_mode
+    - restic_gdrive_apply | bool
+    - (rg_service is changed) or (rg_timer is changed)
+  changed_when: true
+
+- name: Enable and start restic-gdrive-mirror.timer
+  ansible.builtin.command: systemctl --user enable --now restic-gdrive-mirror.timer
+  when:
+    - not ansible_check_mode
+    - restic_gdrive_apply | bool
+  register: rg_enable
+  changed_when: "'Created symlink' in (rg_enable.stdout | default('') + rg_enable.stderr | default(''))"
+  failed_when: false
+
+- name: Show timer schedule after converge
+  ansible.builtin.command: systemctl --user list-timers restic-gdrive-mirror.timer --no-pager
+  when:
+    - not ansible_check_mode
+    - restic_gdrive_apply | bool
+  changed_when: false
+  failed_when: false
+  register: rg_listtimers
+
+- name: Report list-timers output
+  ansible.builtin.debug:
+    var: rg_listtimers.stdout_lines
+  when:
+    - not ansible_check_mode
+    - restic_gdrive_apply | bool
+    - rg_listtimers is not skipped
+
+- name: Post-converge preflight — script's own per-repo report
+  ansible.builtin.command:
+    argv: ["{{ ansible_facts.env.HOME }}/.local/bin/restic-gdrive-mirror.sh", --preflight]
+  register: rg_script_preflight
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - not ansible_check_mode
+    - restic_gdrive_apply | bool
+
+- name: Show script preflight output
+  ansible.builtin.debug:
+    var: rg_script_preflight.stdout_lines
+  when:
+    - not ansible_check_mode
+    - restic_gdrive_apply | bool
+    - rg_script_preflight is not skipped

@@ -6,9 +6,15 @@ restic_apply: false
 
 # Per-host knobs (override in inventory host vars):
 #   restic_repo_name       repo dir under /dell-backup/restic-fleet/
-#                          (default: inventory_hostname)
+#                          (default: inventory_hostname) — sftp backend
 #   restic_repo_host       sftp target host (default: tony-dell)
 #   restic_repo_base       repo base path on the target (default below)
+#   restic_repo_url        FULL RESTIC_REPOSITORY override — set for
+#                          non-sftp backends, e.g. remote VPS hosts use
+#                          "rclone:gdrive:chaba-restic/<host>" (card
+#                          gdrive-dr-backup-tier split-by-geography);
+#                          empty = compute the sftp URL from the knobs
+#                          above (LAN hosts, unchanged behavior)
 #   restic_timer_calendar  systemd OnCalendar for the daily timer
 #   restic_full_home       "1" -> back up all of $HOME (scripts/ops/
 #                          fleet-restic-backup.sh FLEET_RESTIC_FULL_HOME)
@@ -16,6 +22,7 @@ restic_repo_user: "tony"
 restic_repo_name: "{{ inventory_hostname }}"
 restic_repo_host: "tony-dell"
 restic_repo_base: "/dell-backup/restic-fleet"
+restic_repo_url: ""
 restic_timer_calendar: "*-*-* 05:15:00"
 restic_full_home: false
 

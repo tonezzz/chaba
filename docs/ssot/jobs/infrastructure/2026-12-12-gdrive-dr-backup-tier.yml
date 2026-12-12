@@ -1,0 +1,192 @@
+title: Split-by-geography restic DR — gdrive-direct remote primaries +
+  sdb pull-mirror, LAN s2g mirrors, restore hardening
+subtitle: "card gdrive-dr-backup-tier — remote VPS hosts (idc02/idc03/con01)
+  write restic DIRECT to rclone:gdrive as primary; LAN hosts keep sdb
+  primary + nightly gdrive mirror; tony-dell pulls remote primaries back
+  to sdb (g2s); file-tier sync legs for the irreplaceable non-restic
+  data."
+icon: backup
+
+date: 2026-12-12
+card: gdrive-dr-backup-tier
+status: implemented-pending-apply
+
+context:
+  ask: "Proposal on the card — Tony's decisions in card comms evolved
+    mid-session: 17:52 hub-and-spoke (all hosts -> tony-dell sdb
+    primary, nightly restic copy mirror -> gdrive, rclone only on
+    tony-dell) was SUPERSEDED at 17:56 by split-by-geography: remote VPS
+    hosts idc02/idc03/con01 write restic DIRECT to
+    rclone:gdrive:chaba-restic/<host> as PRIMARY; LAN hosts
+    (tony-dell/tony-omen/mn01/tony-macbook) keep sdb primary + nightly
+    s2g mirror. 17:58 scope addition: tony-dell pulls the remote
+    primaries back to /dell-backup/restic-fleet-gdrive-mirror/<host>
+    nightly (g2s leg) so remote data also lands on sdb."
+  topology: "REMOTE (idc02/idc03/con01): RESTIC_REPOSITORY =
+    rclone:gdrive:chaba-restic/<host> via restic_repo_url override in
+    inventory; needs rclone binary + configured gdrive: remote +
+    RESTIC_PASSWORD in restic-fleet.env (secrets flow). sdb copy =
+    g2s pull mirror /dell-backup/restic-fleet-gdrive-mirror/<host>.
+    LAN (tony-omen/tony-macbook/mn01): sftp:tony@tony-dell:
+    /dell-backup/restic-fleet/<host> primary; gdrive mirror via s2g
+    leg. tony-dell: /dell-backup/restic primary; gdrive mirror via s2g
+    leg slug tony-dell. Frozen legacy repos
+    /dell-backup/restic-fleet/{idc02,idc03} kept read-only, marked
+    retired in backup-verify."
+  key_constraint: "gdrive lacks atomic rename — raw rclone sync of repo
+    dirs would corrupt restic repos. restic's rclone: backend runs
+    'rclone serve restic --stdio' giving full backup/check/copy/forget/
+    prune semantics over the rclone remote. Same constraint applies in
+    BOTH directions (s2g push AND g2s pull use restic copy, never rclone
+    sync on repo dirs)."
+
+changes:
+  - "scripts/ops/restic-gdrive-mirror.sh — nightly job on tony-dell,
+    three leg families. S2G (explicit slug|src|envfile list — sdb LAN
+    repos -> rclone:gdrive:chaba-restic/<slug>): 'restic -r <gdrive>
+    copy --from-repo <src> latest' + forget/prune fleet retention.
+    G2S (slug|dst|envfile — remote gdrive primaries ->
+    /dell-backup/restic-fleet-gdrive-mirror/<slug>): 'restic -r <dst>
+    copy --from-repo rclone:gdrive:chaba-restic/<slug> latest' +
+    forget/prune. CHECK legs cover EVERY gdrive repo (s2g dests + g2s
+    sources) Sundays 'restic check --read-data-subset=2%'. RESTIC_
+    GDRIVE_ONLY=restic|s2g|g2s|sync selector; RESTIC_GDRIVE_REPOS/
+    PULL_REPOS/_EXTRA_* env overrides; --preflight mode."
+  - "scripts/ops/fleet-restic-backup.sh — repo-agnostic already;
+    added ~/.local/bin PATH prepend (restic's rclone: backend execs
+    'rclone' by name under bare systemd units), rclone: repo-shape
+    preflight (lsd <remote>: reachability wait replaces sftp ssh
+    probe), RCLONE binary resolution."
+  - "scripts/ops/restic-restore-drill.sh — quarterly drill: candidates
+    now span /dell-backup/restic + restic-fleet/* +
+    restic-fleet-gdrive-mirror/* + remote rclone:gdrive:chaba-restic/*
+    primaries; restores smallest latest snapshot to /dev/shm,
+    sha256-verifies 25 sampled files against 'restic dump', posts
+    PASS/FAIL/SKIP to card comms."
+  - "ansible/roles/fleet-restic/ — new restic_repo_url var (default ''
+    = legacy sftp path); restic_repo_effective/
+    restic_repo_is_rclone/restic_rclone_remote_name set_facts; rclone
+    binary preflight + apt install (apply only) + hard assert that the
+    configured remote exists (refuses apply otherwise); env template
+    writes RESTIC_REPOSITORY={{ restic_repo_effective }}."
+  - "ansible/inventory/hosts.yml — restic_backup group gains con01
+    (04:50) with restic_repo_url rclone:gdrive:chaba-restic/con01;
+    idc02/idc03 got the same override (their legacy sdb repos frozen)."
+  - "ansible/roles/restic-gdrive-mirror/ + playbooks/
+    restic-gdrive-mirror.yml — gated pattern unchanged (read-only
+    default, apply needs -e restic_gdrive_apply=true --limit
+    tony-dell); env template now also emits RESTIC_GDRIVE_REPOS/
+    EXTRA_REPOS/PULL_REPOS/EXTRA_PULL_REPOS when set."
+  - "ansible/playbooks/backup-verify.yml — probe-side python learned
+    rclone: repos + declared-repo merge (BACKUP_VERIFY_DECLARED env);
+    controller-side max_age_hours bound = tighter of 2x cadence and
+    declared value; NEW 'retired' verdict (ranked with ok, excluded
+    from findings/host-verdict) for the frozen legacy
+    /dell-backup/restic-fleet/{idc02,idc03} repos; declared repos
+    restructured: per-host rclone:gdrive:chaba-restic/* primaries,
+    /dell-backup/restic-fleet-gdrive-mirror/{idc02,idc03,con01} g2s
+    mirrors, s2g mirror repos for LAN hosts."
+  - "scripts/ops/dell-restic-check.sh — REPOS += the three
+    restic-fleet-gdrive-mirror/* repos."
+  - "docs/ssot/infrastructure/ssot.jobs.yml — fleet-restic-backup
+    entries rewritten for split topology (idc02/idc03 renamed to
+    'gdrive rclone primary', con01 entry added 04:50, tony-macbook
+    entry ADDED — closes the ssot.jobs gap flagged by backup-verify
+    since 2026-12-07); all four remote/LAN-full entries timeout 2h;
+    restic-gdrive-mirror + restic-restore-drill notes updated.
+    systemd/generated/{idc02,idc03,con01,macbook,tony_dell}/ units
+    rendered (con01 + macbook fleet-restic units are NEW files)."
+  - "docs/kb/restore-runbook.md — tier map rewritten for
+    split-by-geography; per-class restore paths cover both repo
+    shapes; gaps updated (gdrive-primary hosts have no sdb fallback
+    writer — accepted topology risk)."
+
+decision:
+  chosen: "Split-by-geography (Tony 17:56, FINAL): remote VPS hosts
+    primary-write to gdrive via restic's native rclone: backend;
+    tony-dell s2g-mirrors LAN repos AND g2s-pulls remote primaries to
+    sdb. restic copy over rclone sync for ALL repo movement; rsync->
+    staging->rclone sync --checksum for static file tiers."
+  why: "WAN upload from VPS hosts beats double-hop through home sdb;
+    g2s pull keeps remote data on the external drive for fast local
+    restore + site-loss coverage. restic copy keeps snapshot semantics,
+    dedup, check/forget/prune on both sides; rclone sync of repo dirs
+    is unsafe on gdrive (no atomic rename)."
+  alternatives_rejected:
+    - "Hub-and-spoke (17:52 comms): all hosts -> sdb primary, tony-dell
+      mirrors out — superseded by Tony's geography split."
+    - "Raw 'rclone sync gdrive:' for repo tiers: corrupts restic repos
+      (no atomic rename)."
+    - "Dedicated gdrive account/folder: reuse existing tony-dell
+      gdrive: remote; chaba-* folder namespacing."
+
+verification:
+  - "bash -n on restic-gdrive-mirror.sh / restic-restore-drill.sh /
+    fleet-restic-backup.sh / dell-restic-check.sh; python compile of
+    both embedded blocks in backup-verify.yml; ansible-playbook
+    --syntax-check on playbooks/restic-gdrive-mirror.yml +
+    fleet-restic.yml; all touched YAML parses; render-jobs.py --check
+    clean (466 jobs, 8 hosts)."
+  - "systemd/generated units rendered for tony_dell (mirror + drill),
+    idc02/idc03 (timeout+desc), con01 + macbook (new fleet-restic
+    units). Render also carried 3 unrelated stale tony_dell units
+    (devnest-report-feed timeout, gold-watch* every:-style timers) —
+    legit drift, kept in commit."
+  - "NOT yet applied — dispatch rails forbid deploy. Operator gates:
+    (a) secrets flow: rclone.conf with gdrive: remote + RESTIC_PASSWORD
+    in restic-fleet.env on idc02/idc03/con01; (b) ansible apply
+    playbooks/fleet-restic.yml --limit 'idc02,idc03,con01'
+    -e restic_apply=true (installs rclone, asserts remote,
+    rewrites RESTIC_REPOSITORY); (c) ansible apply
+    playbooks/restic-gdrive-mirror.yml --limit tony-dell
+    -e restic_gdrive_apply=true; (d) install rendered units."
+  - "Post-apply live checks: first gdrive-direct backup per remote
+    host (new empty repos bootstrap), first g2s pull populates
+    /dell-backup/restic-fleet-gdrive-mirror/*, backup-verify shows
+    rclone: primaries fresh <26h and retired verdicts on legacy repos."
+
+rollback:
+  - "Remote hosts: revert restic_repo_url in inventory + re-apply
+    fleet-restic (RESTIC_REPOSITORY flips back to sftp:...restic-fleet/
+    <host>; the frozen legacy repos still hold pre-switch history).
+    tony-dell: disable restic-gdrive-mirror.timer /
+    restic-restore-drill.timer; gdrive:chaba-* folders removable to
+    reclaim space. No primary sdb path is deleted by this change."
+
+residuals:
+  - "Remote VPS hosts have NO sdb fallback writer — a gdrive/rclone
+    outage blocks their nightly backup (retries resume next run).
+    Accepted per Tony's topology; documented in runbook gaps."
+  - "First whole-repo uploads are large (remote primaries bootstrap
+    empty gdrive repos; s2g first run copies full LAN repos). Job
+    timeout 2h fleet / 12h mirror + restic incremental resume covers
+    it — watch first nights' logs."
+  - "bootstrap circularity: restic-dell.env + backup-age.key live
+    inside the tiers they protect — offline copy still required
+    (runbook section 4)."
+  - "con01 joins restic_backup with NO history yet — first backup
+    creates a fresh repo; nothing to migrate."
+
+lessons:
+  - "restic rclone: backend ('rclone serve restic --stdio') is the only
+    safe way to put restic repos on gdrive — raw rclone sync corrupts
+    them (no atomic rename), in BOTH push and pull directions."
+  - "Explicit leg lists beat auto-discovery once topology is decided:
+    auto-discover would have resurrected the frozen legacy
+    restic-fleet/{idc02,idc03} repos as second writers into the
+    now-direct gdrive repos."
+  - "Plain-scalar YAML hates 'word: ' inside values — 'rclone:gdrive:...'
+    and 'gdrive remote' names need quoting in ssot.jobs.yml names and
+    notes (bit twice this session)."
+  - "RESTIC_FROM_PASSWORD default makes gdrive repos zero-config:
+    same fleet password unlocks src and rclone: dst sides."
+  - "ssot.jobs.yml is the render source of truth — a live timer with
+    no job entry (tony-macbook fleet-restic, missing since 2026-12-07)
+    is invisible drift until someone renders; backup-verify flagged it."
+
+unrelated_drift_in_commit:
+  - "systemd/generated/tony_dell/{devnest-report-feed.service,
+    gold-report-watchdog.timer, gold-watch.timer} — regeneration
+    catch-up from ssot.jobs.yml changes predating this session
+    (TimeoutStartSec 600->180, OnCalendar->OnBootSec style timers).
+    Kept: reverting would re-diverge generated/ from the manifest."

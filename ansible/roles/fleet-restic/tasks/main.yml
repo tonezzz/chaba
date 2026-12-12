@@ -18,6 +18,18 @@
       - restic_repo_name | length > 0
     fail_msg: "restic_repo_name is empty — set it in host vars."
 
+- name: Compute effective repo URL (restic_repo_url override or sftp default)
+  ansible.builtin.set_fact:
+    restic_repo_effective: >-
+      {{ restic_repo_url if (restic_repo_url | default('') | length > 0)
+         else 'sftp:' ~ restic_repo_user ~ '@' ~ restic_repo_host ~ ':'
+              ~ restic_repo_base ~ '/' ~ restic_repo_name }}
+    restic_repo_is_rclone: "{{ (restic_repo_url | default('') | length > 0) and (restic_repo_url is match('rclone:.*')) }}"
+    restic_rclone_remote_name: >-
+      {{ (restic_repo_url.split(':')[1] ~ ':')
+         if (restic_repo_url | default('') | length > 0)
+            and (restic_repo_url is match('rclone:.*')) else '' }}
+
 - name: Preflight — restic binary present (PATH or ~/.local/bin)?
   ansible.builtin.shell: |
     set -o pipefail
@@ -28,6 +40,29 @@
   changed_when: false
   failed_when: false
   check_mode: false
+
+- name: "Preflight — rclone binary present (rclone: repos only)?"
+  ansible.builtin.shell: |
+    set -o pipefail
+    command -v rclone || { [ -x "$HOME/.local/bin/rclone" ] && echo "$HOME/.local/bin/rclone"; } || true
+  args:
+    executable: /bin/bash
+  register: restic_rclone_bin
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when: restic_repo_is_rclone | bool
+
+- name: "Preflight — rclone remote configured (rclone: repos only)?"
+  ansible.builtin.command:
+    argv: ["{{ restic_rclone_bin.stdout | trim }}", listremotes]
+  register: restic_rclone_remotes
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - restic_repo_is_rclone | bool
+    - (restic_rclone_bin.stdout | trim | length) > 0
 
 - name: Preflight — restic-fleet.env exists (password must be provisioned)?
   ansible.builtin.stat:
@@ -46,14 +81,55 @@
 - name: Report preflight state
   ansible.builtin.debug:
     msg: >-
-      host={{ inventory_hostname }} repo={{ restic_repo_host }}:{{
-      restic_repo_base }}/{{ restic_repo_name }};
+      host={{ inventory_hostname }} repo={{ restic_repo_effective }};
       restic={{ 'present' if (restic_bin_check.stdout | trim | length > 0) else 'MISSING' }};
+      {% if restic_repo_is_rclone | bool -%}
+      rclone={{ 'present' if (restic_rclone_bin.stdout | trim | length > 0) else 'MISSING' }};
+      remote={{ restic_rclone_remote_name }}{{ 'configured' if (restic_rclone_remote_name in (restic_rclone_remotes.stdout_lines | default([]))) else 'NOT-CONFIGURED' }};
+      {% endif -%}
       env={{ 'present' if restic_env_stat.stat.exists else 'MISSING' }};
       password={{ 'set' if (restic_pw_grep.stdout | default('0') | int > 0)
       else 'MISSING' }};
       full_home={{ restic_full_home | bool }};
       calendar={{ restic_timer_calendar }}.
+  check_mode: false
+
+- name: "Install rclone package when the binary is missing (rclone: repos, apply only)"
+  ansible.builtin.apt:
+    name: rclone
+    state: present
+    update_cache: true
+  become: true
+  when:
+    - restic_apply | bool
+    - restic_repo_is_rclone | bool
+    - (restic_rclone_bin.stdout | trim | length) == 0
+
+- name: Re-check rclone remote list after install (apply only)
+  ansible.builtin.command:
+    argv: ["{{ restic_rclone_bin.stdout | trim | default('rclone', true) }}", listremotes]
+  register: restic_rclone_remotes_apply
+  changed_when: false
+  failed_when: false
+  check_mode: false
+  when:
+    - restic_apply | bool
+    - restic_repo_is_rclone | bool
+    - (restic_rclone_bin.stdout | trim | length) == 0
+
+- name: Refuse apply — rclone repo without a configured remote
+  ansible.builtin.assert:
+    that:
+      - restic_rclone_remote_name in (restic_rclone_remotes_apply.stdout_lines
+          | default(restic_rclone_remotes.stdout_lines | default([])))
+    fail_msg: >-
+      {{ restic_rclone_remote_name }} rclone remote is not configured on
+      {{ inventory_hostname }} — the oauth token cannot be templated by
+      ansible. Configure it once by hand (`rclone config` or copy a
+      working rclone.conf via the secrets flow), then re-run.
+  when:
+    - restic_apply | bool
+    - restic_repo_is_rclone | bool
   check_mode: false
 
 - name: Fail if the env file or password is missing (provision manually first)
@@ -106,7 +182,7 @@
   ansible.builtin.lineinfile:
     path: "{{ restic_env_file }}"
     regexp: '^RESTIC_REPOSITORY='
-    line: "RESTIC_REPOSITORY=sftp:{{ restic_repo_user }}@{{ restic_repo_host }}:{{ restic_repo_base }}/{{ restic_repo_name }}"
+    line: "RESTIC_REPOSITORY={{ restic_repo_effective }}"
     mode: "0600"
   when: restic_apply | bool
   register: restic_env_repo

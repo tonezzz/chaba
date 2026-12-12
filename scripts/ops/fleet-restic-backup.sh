@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
-# fleet-restic-backup.sh — daily fleet restic backup to the tony-dell sdb repo.
+# fleet-restic-backup.sh — daily fleet restic backup (rebuild set).
 # Canonical copy lives here (scripts/ops/); installed per-host at
 # ~/.local/bin/fleet-restic-backup.sh and driven by the user unit
-# fleet-restic-backup.service (timer: daily 05:15, Persistent=true).
+# fleet-restic-backup.service (timer: daily, Persistent=true).
+#
+# 2026-12-12 (card gdrive-dr-backup-tier, split-by-geography): remote VPS
+# hosts (idc02/idc03/con01) now write DIRECT to
+# rclone:gdrive:chaba-restic/<host> as primary; LAN hosts keep the
+# sftp:tony@tony-dell:/dell-backup/restic-fleet/<host> repo. The script
+# is repo-agnostic — RESTIC_REPOSITORY in restic-fleet.env decides; the
+# pre-run reachability wait below handles both sftp: and rclone: repos.
 #
 # 2026-11-27 (OPS-1486, card restic-backup-intermittent-exit-fix-unpinned):
 # the Persistent timer fires ~10-15s after boot, before Tailscale/routes are
@@ -11,6 +18,9 @@
 # Fix: bounded wait-for-repo preflight + per-command retry/backoff, with
 # DIAGNOSIS lines in ~/var/log/fleet-restic.log classifying the failure.
 set -uo pipefail
+# restic's rclone: backend execs `rclone` by name — keep ~/.local/bin on
+# PATH even under a bare systemd user unit.
+export PATH="$HOME/.local/bin:$PATH"
 set -a; . "$HOME/.config/secrets/restic-fleet.env"; set +a
 LOG="$HOME/var/log/fleet-restic.log"; mkdir -p "$HOME/var/log"
 exec >>"$LOG" 2>&1
@@ -20,6 +30,8 @@ echo "=== $(date -Is) start ==="
 # user-local install (~/.local/bin/restic on tony-macbook).
 RESTIC="${FLEET_RESTIC_BIN:-$(command -v restic 2>/dev/null || true)}"
 [ -n "$RESTIC" ] || RESTIC="$HOME/.local/bin/restic"
+RCLONE="${FLEET_RESTIC_RCLONE:-$(command -v rclone 2>/dev/null || true)}"
+[ -n "$RCLONE" ] || RCLONE="$HOME/.local/bin/rclone"
 
 # Bounded retry knobs (env-overridable for tests).
 NET_WAIT="${FLEET_RESTIC_NET_WAIT:-180}"    # max s to wait for repo host pre-run
@@ -41,30 +53,47 @@ else
   [ -f /var/backups/host-etc-snapshot.tar.gz ] && PATHS+=(/var/backups/host-etc-snapshot.tar.gz)
 fi
 
-# sftp repo target, e.g. sftp:tony@tony-dell:/dell-backup/restic-fleet/<host>
+# Repo target reachability preflight. Two backend shapes:
+#   sftp:tony@tony-dell:/dell-backup/restic-fleet/<host>  (LAN hosts)
+#   rclone:gdrive:chaba-restic/<host>                  (remote VPS hosts)
 SFTP_TARGET=""
-if [[ "${RESTIC_REPOSITORY:-}" == sftp:*@* ]]; then
-  SFTP_TARGET="${RESTIC_REPOSITORY#sftp:}"
-  SFTP_TARGET="${SFTP_TARGET%%:*}"
-fi
+RCLONE_REMOTE=""
+case "${RESTIC_REPOSITORY:-}" in
+  sftp:*@*)
+    SFTP_TARGET="${RESTIC_REPOSITORY#sftp:}"
+    SFTP_TARGET="${SFTP_TARGET%%:*}" ;;
+  rclone:*)
+    # rclone:<remote>:<path> — probe the remote root (e.g. gdrive:)
+    RCLONE_REMOTE="${RESTIC_REPOSITORY#rclone:}"
+    RCLONE_REMOTE="${RCLONE_REMOTE%%:*}:" ;;
+esac
 
 repo_host_up() {
-  [ -n "$SFTP_TARGET" ] || return 0
-  ssh -o ConnectTimeout=5 -o BatchMode=yes "$SFTP_TARGET" true >/dev/null 2>&1
+  if [ -n "$SFTP_TARGET" ]; then
+    ssh -o ConnectTimeout=5 -o BatchMode=yes "$SFTP_TARGET" true >/dev/null 2>&1
+  elif [ -n "$RCLONE_REMOTE" ]; then
+    [ -x "$RCLONE" ] && "$RCLONE" lsd "$RCLONE_REMOTE" >/dev/null 2>&1
+  else
+    return 0
+  fi
+}
+
+repo_host_label() {
+  [ -n "$SFTP_TARGET" ] && echo "$SFTP_TARGET" || echo "$RCLONE_REMOTE"
 }
 
 # Preflight: absorb the post-boot window where Tailscale/routes aren't up yet.
-if [ -n "$SFTP_TARGET" ]; then
+if [ -n "$SFTP_TARGET" ] || [ -n "$RCLONE_REMOTE" ]; then
   waited=0
   until repo_host_up; do
     if [ "$waited" -ge "$NET_WAIT" ]; then
-      echo "DIAGNOSIS: repo host $SFTP_TARGET unreachable after ${waited}s — network/Tailscale still down; aborting (next timer run retries)"
+      echo "DIAGNOSIS: repo backend $(repo_host_label) unreachable after ${waited}s — network/Tailscale still down; aborting (next timer run retries)"
       exit 1
     fi
-    echo "repo host $SFTP_TARGET not reachable (${waited}s/${NET_WAIT}s) — post-boot Tailscale bring-up? waiting"
+    echo "repo backend $(repo_host_label) not reachable (${waited}s/${NET_WAIT}s) — post-boot network bring-up? waiting"
     sleep "$NET_POLL"; waited=$((waited + NET_POLL))
   done
-  [ "$waited" -gt 0 ] && echo "repo host $SFTP_TARGET reachable after ${waited}s wait"
+  [ "$waited" -gt 0 ] && echo "repo backend $(repo_host_label) reachable after ${waited}s wait"
 fi
 
 diagnose() {

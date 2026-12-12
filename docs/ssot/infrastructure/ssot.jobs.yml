@@ -2799,29 +2799,70 @@ jobs:
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared) —
     identical unit on all 5 job hosts.'
 - id: fleet-restic-backup
-  name: Daily fleet restic backup to tony-dell sdb (rebuild set)
+  name: "Daily fleet restic backup to gdrive rclone primary (rebuild set)"
   host: idc02
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-* 04:45:00'
   persistent: true
-  timeout: 30m
+  timeout: 2h
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
-  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
-    — staggered per host to avoid hammering the dell sdb target;
-    live had TimeoutStartSec=infinity, capped at 30m.'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared).
+    Split-by-geography (card gdrive-dr-backup-tier, Tony 2026-12-12):
+    remote VPS hosts write DIRECT to rclone:gdrive:chaba-restic/<host>
+    as primary — needs rclone + gdrive: remote + RESTIC_PASSWORD in
+    restic-fleet.env (secrets flow). Legacy sdb repo
+    /dell-backup/restic-fleet/idc02 is frozen (backup-verify verdict
+    retired); tony-dell pulls a local mirror nightly via
+    restic-gdrive-mirror g2s legs.'
 - id: fleet-restic-backup
-  name: Daily fleet restic backup to tony-dell sdb (rebuild set)
+  name: "Daily fleet restic backup to gdrive rclone primary (rebuild set)"
   host: idc03
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-* 04:30:00'
   persistent: true
-  timeout: 30m
+  timeout: 2h
   exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
-  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared)
-    — staggered per host to avoid hammering the dell sdb target;
-    live had TimeoutStartSec=infinity, capped at 30m.'
+  note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared).
+    Split-by-geography (card gdrive-dr-backup-tier, Tony 2026-12-12):
+    remote VPS hosts write DIRECT to rclone:gdrive:chaba-restic/<host>
+    as primary — needs rclone + gdrive: remote + RESTIC_PASSWORD in
+    restic-fleet.env (secrets flow). Legacy sdb repo
+    /dell-backup/restic-fleet/idc03 is frozen (backup-verify verdict
+    retired); tony-dell pulls a local mirror nightly via
+    restic-gdrive-mirror g2s legs.'
+- id: fleet-restic-backup
+  name: "Daily fleet restic backup to gdrive rclone primary (rebuild set)"
+  host: con01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 04:50:00'
+  persistent: true
+  timeout: 2h
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
+  note: 'NEW restic_backup member (card gdrive-dr-backup-tier,
+    split-by-geography, Tony 2026-12-12) — con01 joins the remote-VPS
+    tier writing DIRECT to rclone:gdrive:chaba-restic/con01; needs
+    restic + rclone + gdrive: remote + RESTIC_PASSWORD provisioned
+    before first run (secrets flow, gated ansible apply
+    playbooks/fleet-restic.yml --limit con01). tony-dell pulls a local
+    sdb mirror nightly via restic-gdrive-mirror g2s legs.'
+- id: fleet-restic-backup
+  name: Daily fleet restic backup to tony-dell sdb (full home)
+  host: macbook
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 05:15:00'
+  persistent: true
+  timeout: 2h
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/fleet-restic-backup.sh
+  note: 'codified 2026-12-12 (card gdrive-dr-backup-tier) — closes the
+    ssot.jobs.yml gap flagged by backup-verify since 2026-12-07 (timer
+    was live but undeclared). LAN host: keeps sdb primary
+    (FLEET_RESTIC_FULL_HOME=1 — all of $HOME); tony-dell mirrors to
+    gdrive nightly via restic-gdrive-mirror s2g legs. 2h timeout for
+    the ~63GiB full-home upload over LAN sftp.'
 - id: fleet-restic-backup
   name: Daily fleet restic backup to tony-dell sdb (rebuild set)
   host: tony_omen
@@ -5080,6 +5121,61 @@ jobs:
     Slot *-*-01 01:30 is clear of the tony_dell calendar (nearest weekly
     legs Sun 02:00/06:00, daily ansible block 07:10-09:50). Read-only;
     failure surfaces via timer-sentinel timer-alert-* cards.'
+- id: restic-gdrive-mirror
+  name: Nightly restic gdrive mirror/pull + file-tier sync (tony-dell)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:45:00'
+  persistent: true
+  timeout: 12h
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/restic-gdrive-mirror.sh
+  note: 'Card gdrive-dr-backup-tier (2026-12-12, Tony FINAL decision:
+    SPLIT-BY-GEOGRAPHY — remote VPS hosts idc02/idc03/con01 write
+    restic DIRECT to rclone:gdrive:chaba-restic/<host> as primary;
+    LAN hosts keep sdb primary). Two repo directions nightly:
+    S2G legs mirror /dell-backup/restic + restic-fleet/{tony-omen,
+    tony-macbook,mn01} -> gdrive via `restic -r <dest> copy
+    --from-repo <src> latest`; G2S legs pull the remote hosts''
+    gdrive primaries back to /dell-backup/restic-fleet-gdrive-mirror/
+    <host> so their data also lands on sdb. Both run fleet-policy
+    forget --prune on the dest repo; Sundays `restic check
+    --read-data-subset=2%` on EVERY gdrive repo. gdrive repos reuse
+    each host''s fleet password (RESTIC_FROM_PASSWORD defaults to
+    RESTIC_PASSWORD). Leg C rclone-syncs the non-restic tiers:
+    idc02:~/mddb-backups-idc03 -> gdrive:chaba-mddb-backups/,
+    idc02:~/secrets-backup -> gdrive:chaba-secrets-backup/,
+    idc03:~/obsidian-backups -> gdrive:chaba-obsidian-backups/,
+    local ansible/inventory -> gdrive:chaba-vault/ansible-inventory/
+    (rsync-pull to /dell-backup/gdrive-mirror-staging then
+    rclone sync --checksum). 06:45 clears the fleet backup window
+    (latest remote timer con01 04:50 + g2s pull needs their writes
+    done); 12h timeout covers first whole-repo WAN upload. Live unit
+    is ansible-managed (playbooks/restic-gdrive-mirror.yml +
+    roles/restic-gdrive-mirror, gated apply --limit tony-dell) — this
+    entry is the jobs.yml catalog/spec mirror; rendered units land in
+    systemd/generated/tony_dell/.'
+- id: restic-restore-drill
+  name: Quarterly restic restore drill -> card comms (tony-dell)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-01,04,07,10-01 06:30:00'
+  persistent: true
+  timeout: 1h
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/ops/restic-restore-drill.sh
+  note: 'Card gdrive-dr-backup-tier (2026-12-12). OPS-2078
+    verifies-by-surface: picks the smallest latest snapshot across
+    /dell-backup/restic + restic-fleet/* + restic-fleet-gdrive-mirror/*
+    + the remote hosts'' rclone:gdrive:chaba-restic/* primaries that
+    fits tmpfs (/dev/shm), `restic restore <id>` then sha256-verifies
+    N sampled files against `restic dump` — proves repo->decrypt->
+    restore end to end, including the gdrive DR path. Posts
+    PASS/FAIL/SKIP to card comms via board-api (RESTIC_DRILL_CARD,
+    default gdrive-dr-backup-tier). Quarterly Jan/Apr/Jul/Oct 1st
+    06:30 — clear of the nightly mirror (06:45) and fleet window.
+    Install after merge + repo-sync: render-jobs.py --host tony_dell
+    --ids restic-restore-drill --install.'
 - id: screen-blank-seat
   name: Reapply 900s screen blank on physical seat :1
   host: tony_dell
