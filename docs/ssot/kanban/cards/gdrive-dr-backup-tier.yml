@@ -1,7 +1,7 @@
 id: gdrive-dr-backup-tier
 title: gdrive DR backup tier + restore-drill hardening (ansible-actuated)
 column: backlog
-updated: 2026-12-12 17:49
+updated: 2026-12-12 17:52
 brief: 'Tony 2026-12-12: move as much backup to gdrive (plenty of space) + improve backup/restore plan with ansible
   actuation. Current state: fleet restic -> sftp:tony-dell:/dell-backup/restic-fleet/<host> (single-copy on 15yo
   degrading-flagged HGST); mddb-backups offload idc03->idc02 armed Sun; rclone gdrive: remote exists on tony-dell+macbook
@@ -39,3 +39,10 @@ comms:
     rclone+token on all 6 hosts via ansible fleet-restic role extension) and removes sdb-drive dependency from write
     path, but loses fast local restore tier + makes gdrive single-point + spreads oauth token to 6 hosts. Options:
     A) hub-and-spoke host->sdb->gdrive-mirror (resilient, 2 tiers);'
+- at: 2026-12-12 17:52
+  from: devin
+  text: 'TOPOLOGY DECIDED (2026-12-12, Tony): HUB-AND-SPOKE — hosts -> tony-dell sdb restic primary (unchanged),
+    nightly restic copy mirror -> rclone:gdrive:chaba-restic/<host> run ON tony-dell (only host needing rclone+token).
+    Scope=all tiers: fleet-restic + mddb-backups-idc03 rclone-sync + secrets + vault. Remote=reuse tony-dell gdrive:.
+    Spec in card body is implementable as-is: new scripts/ops/restic-gdrive-mirror.sh + timer, ansible/playbooks/restic-gdrive-mirror.yml
+    (fleet-restic.yml pattern, gated '
