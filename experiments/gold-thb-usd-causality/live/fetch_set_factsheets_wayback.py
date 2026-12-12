@@ -31,8 +31,8 @@ Layout under data/set50_factsheets/ (gitignored):
 
 Usage (from experiments/gold-thb-usd-causality/):
   python3 live/fetch_set_factsheets_wayback.py [--tickers AOT,PTT]
-      [--langs th,en] [--limit N] [--delay 1.0] [--refresh-cdx]
-      [--no-keep-raw] [--panel-only] [--tickers-only]
+      [--langs th,en] [--limit N] [--delay 0.2] [--workers 6]
+      [--refresh-cdx] [--no-keep-raw] [--panel-only]
 """
 import gzip
 import json
@@ -42,6 +42,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -184,6 +185,7 @@ def period_of(financial):
 
 def snapshot_record(ticker, lang, sub, ts, original, digest,
                     keep_raw=True):
+    """Thread-safe: unique raw/tmp paths per (lang,page,ts)."""
     rec = {"ticker": ticker, "lang": lang, "page": sub,
            "snapshot_ts": ts, "original": original, "digest": digest,
            "snapshot_date": f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}",
@@ -280,7 +282,8 @@ def main():
                if tickers else list(TICKERS))
     langs = (opt("--langs", "th,en")).split(",")
     limit = int(opt("--limit", "0") or 0)
-    delay = float(opt("--delay", "1.0") or 1.0)
+    delay = float(opt("--delay", "0.2") or 0.2)
+    workers = int(opt("--workers", "6") or 6)
     refresh = "--refresh-cdx" in args
     keep_raw = "--no-keep-raw" not in args
 
@@ -305,45 +308,57 @@ def main():
             if not jobs:
                 continue
             summary["queued"] += len(jobs)
+            pending = []
             for sub, r in sorted(jobs, key=lambda j: j[1]["ts"]):
                 name = f"{lang}__{slug(sub)}__{r['ts']}"
                 out_file = SNAPS / t / f"{name}.json"
                 if out_file.exists():
                     processed += 1
                     continue
+                pending.append((sub, r, name, out_file))
+            if limit:
+                pending = pending[:max(0, limit - processed)]
+
+            def work(item):
+                sub, r, name, _ = item
                 rec = snapshot_record(t, lang, sub, r["ts"],
                                       r["original"], r.get("digest"),
                                       keep_raw)
-                out_file.parent.mkdir(parents=True, exist_ok=True)
-                out_file.write_text(json.dumps(rec, ensure_ascii=False))
-                processed += 1
-                st = rec["status"]
-                pt = summary["per_ticker"].setdefault(
-                    t, {"ok": 0, "truncated": 0, "errors": 0})
-                pg = summary["pages"].setdefault(sub, 0)
-                summary["pages"][sub] = pg + 1
-                if st == "ok":
-                    summary["ok"] += 1
-                    pt["ok"] += 1
-                    if rec.get("highlight", {}).get("asOfDate"):
-                        summary["with_highlight"] += 1
-                    if rec.get("periods"):
-                        summary["with_periods"] += 1
-                elif st == "truncated":
-                    summary["truncated"] += 1
-                    pt["truncated"] += 1
-                else:
-                    summary["errors"] += 1
-                    pt["errors"] += 1
-                if processed % 25 == 0:
-                    print(f"  {processed} done ok={summary['ok']} "
-                          f"hd={summary['with_highlight']} "
-                          f"per={summary['with_periods']} "
-                          f"trunc={summary['truncated']} "
-                          f"err={summary['errors']}", flush=True)
                 time.sleep(delay)
+                return item, rec
+
+            with ThreadPoolExecutor(max_workers=workers) as ex:
+                for (sub, r, name, out_file), rec in ex.map(work, pending):
+                    out_file.parent.mkdir(parents=True, exist_ok=True)
+                    out_file.write_text(
+                        json.dumps(rec, ensure_ascii=False))
+                    processed += 1
+                    st = rec["status"]
+                    pt = summary["per_ticker"].setdefault(
+                        t, {"ok": 0, "truncated": 0, "errors": 0})
+                    summary["pages"][sub] = \
+                        summary["pages"].get(sub, 0) + 1
+                    if st == "ok":
+                        summary["ok"] += 1
+                        pt["ok"] += 1
+                        if rec.get("highlight", {}).get("asOfDate"):
+                            summary["with_highlight"] += 1
+                        if rec.get("periods"):
+                            summary["with_periods"] += 1
+                    elif st == "truncated":
+                        summary["truncated"] += 1
+                        pt["truncated"] += 1
+                    else:
+                        summary["errors"] += 1
+                        pt["errors"] += 1
+                    if processed % 25 == 0:
+                        print(f"  {processed} done ok={summary['ok']} "
+                              f"hd={summary['with_highlight']} "
+                              f"per={summary['with_periods']} "
+                              f"trunc={summary['truncated']} "
+                              f"err={summary['errors']}", flush=True)
             print(f"[{lang}/{t}] {len(jobs)} pages queued "
-                  f"(total {summary['queued']})", flush=True)
+                  f"(processed {processed})", flush=True)
             if limit and processed >= limit:
                 break
         if limit and processed >= limit:
