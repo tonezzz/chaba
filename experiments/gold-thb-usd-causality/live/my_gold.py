@@ -32,7 +32,9 @@ API = "https://idc03.taila0626a.ts.net:10000/lesson"
 TOPIC = "My-Gold-Portfolio"
 MAX_AGE_H = 20
 POS = w.POS
-TRADES = Path.home() / "gold-eval" / "trades.jsonl"
+_repo_trades = Path(__file__).resolve().parent.parent / "trades.jsonl"
+TRADES = (_repo_trades if _repo_trades.exists()
+          else Path.home() / "gold-eval" / "trades.jsonl")
 FLOOR_THB_BG = POS["floor_thb_bg"]
 
 
