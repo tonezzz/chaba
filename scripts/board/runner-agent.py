@@ -1315,6 +1315,41 @@ def unit_active(unit: str) -> bool:
     return r.stdout.strip() in ("active", "activating")
 
 
+def _profile_admit_reject(tid: str) -> str:
+    """Admission-refusal text from the task dir's profile-result.json,
+    else "". A staged-profile unit that dies at lane_gate.admit()
+    exits 2 before any work runs — the journal tail only shows
+    systemd's 'status=2/INVALIDARGUMENT', which reads like an infra
+    failure and hides the real reasons (OPS-2200: S3 job vs S2 lane,
+    weak_verifier, quota_exceeded all collapsed into INVALIDARGUMENT).
+    admit:false with a reasons list is durable evidence — surface it
+    verbatim instead of the exit-code label."""
+    if not tid:
+        return ""
+    try:
+        res = json.loads(
+            (Path.home() / ".local/share/devin-dispatch/tasks" / tid
+             / "profile-result.json").read_text())
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(res, dict):
+        return ""
+    admit = res.get("admit")
+    refused = admit is False or (isinstance(admit, dict)
+                                 and admit.get("admit") is False)
+    if not refused:
+        return ""
+    reasons = res.get("reasons")
+    if not isinstance(reasons, list) or not reasons:
+        reasons = (admit.get("reasons") if isinstance(admit, dict)
+                   else None) or []
+    if not reasons:
+        return ("profile admission refused "
+                "(profile-result.json admit:false, no reasons recorded)")
+    return ("profile admission refused — reasons: "
+            + "; ".join(str(r) for r in reasons))
+
+
 def _exit_capture(unit: str, workdir: str | None, cmd: list) -> str:
     """bash -lc body for runner-* units: run the cmd, then write its
     exit code to _exit_dir()/<unit>.code before exiting.
@@ -4783,6 +4818,22 @@ def finish_pass(st: dict) -> bool:
                 result = ("kk_mac executor exited 0; collected unit was "
                           "already reaped; using durable verdict evidence")
         verified, notes = None, []
+        if not ok and ent.get("type") == "dispatch":
+            # OPS-2200: a staged-profile unit refused by lane_gate.admit()
+            # exits 2 and collect() can only see systemd's
+            # 'status=2/INVALIDARGUMENT' — the durable
+            # profile-result.json reasons are the real verdict. Lead
+            # with them so they survive board-api's result cap, and
+            # post them as a comm so the card shows why it bounced.
+            rej_tid = ent.get("tid") or ""
+            if not rej_tid and unit.startswith("devin-task-"):
+                rej_tid = re.sub(r"-fu\d+$", "",
+                                 unit.removeprefix("devin-task-")
+                                 .removesuffix(".service"))
+            rej = _profile_admit_reject(rej_tid)
+            if rej:
+                result = (rej + " | " + result)[:2000]
+                notes.append(rej)
         if not ok:
             # Provider throttle gate (dispatch-runner-resilience): a
             # unit that died on a lane-model 429 arms the host claim

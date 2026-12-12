@@ -360,6 +360,69 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         self.assertEqual(self.mod.claimable(c), "dispatch")
 
 
+# ------------------------------------------- admission-reject surfacing
+
+class ProfileAdmitRejectTest(unittest.TestCase):
+    """OPS-2200: a staged-profile unit refused by lane_gate.admit()
+    exits 2 and collect() only sees systemd's
+    'status=2/INVALIDARGUMENT'. finish_pass must surface the durable
+    profile-result.json reasons verbatim in the finish result + comms
+    instead of the bare exit-code label."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load("runner-agent.py")
+
+    def _taskdir(self, td: Path, tid: str, payload) -> Path:
+        tdir = Path(td) / ".local/share/devin-dispatch/tasks" / tid
+        tdir.mkdir(parents=True)
+        if payload is not None:
+            (tdir / "profile-result.json").write_text(
+                payload if isinstance(payload, str)
+                else json.dumps(payload))
+        return tdir
+
+    def test_admit_false_reasons_surfaced_verbatim(self):
+        with tempfile.TemporaryDirectory() as td:
+            self._taskdir(td, "tid-x", {
+                "admit": False,
+                "reasons": ["wrong_stage:job=S3 lane=S2",
+                            "weak_verifier:stage requires "
+                            "independent_devin",
+                            "quota_exceeded:S2 did 5/5"]})
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                out = self.mod._profile_admit_reject("tid-x")
+        self.assertIn("wrong_stage:job=S3 lane=S2", out)
+        self.assertIn("weak_verifier:stage requires independent_devin",
+                      out)
+        self.assertIn("quota_exceeded:S2 did 5/5", out)
+
+    def test_admit_true_returns_empty(self):
+        with tempfile.TemporaryDirectory() as td:
+            self._taskdir(td, "tid-y", {"admit": True, "reasons": []})
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                self.assertEqual(self.mod._profile_admit_reject("tid-y"),
+                                 "")
+
+    def test_missing_or_malformed_returns_empty(self):
+        with tempfile.TemporaryDirectory() as td:
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                self.assertEqual(
+                    self.mod._profile_admit_reject("no-such-tid"), "")
+            self._taskdir(td, "tid-bad", "{not json")
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                self.assertEqual(
+                    self.mod._profile_admit_reject("tid-bad"), "")
+                self.assertEqual(self.mod._profile_admit_reject(""), "")
+
+    def test_admit_false_without_reasons_still_named(self):
+        with tempfile.TemporaryDirectory() as td:
+            self._taskdir(td, "tid-z", {"admit": False})
+            with mock.patch("pathlib.Path.home", return_value=Path(td)):
+                out = self.mod._profile_admit_reject("tid-z")
+        self.assertIn("admission refused", out)
+
+
 # ------------------------------------------------------------- routing
 
 class StartTaskContractTest(unittest.TestCase):
