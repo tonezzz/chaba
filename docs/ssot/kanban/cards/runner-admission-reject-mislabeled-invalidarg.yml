@@ -1,7 +1,7 @@
 id: runner-admission-reject-mislabeled-invalidarg
 title: 'runner-agent: staged-profile admission rejections recorded as exit=2/INVALIDARGUMENT — real reasons lost'
 column: doing
-updated: 2026-12-12 17:25
+updated: 2026-12-12 17:26
 brief: When the staged-profile admission gate refuses a dispatch (profile-result.json admit:false + reasons), the
   unit exits 2 and the runner records status=2/INVALIDARGUMENT — a systemd-flavored label that hides the actual
   rejection reasons. Cards bounce doing->backlog with no actionable info; retry-ledger shows a cluster of fails=2
@@ -56,6 +56,13 @@ comms:
     verbatim in result+comms instead of exit=2/INVALIDARGUMENT. Claim-time stage-mismatch defer (_staged_lane_defer,
     wrong_stage/quota_exceeded/kill_switch) already exists since 0daf3756c92 (2026-12-08); evidence failure likely
     predates it or hit a stale idc02 runner-agent. 141 contract tests pass.'
+- at: 2026-12-12 17:26
+  from: devin
+  text: 'DONE: finish_pass now surfaces profile-result.json admit:false reasons verbatim — prepended to action.result
+    (survives result[:300] cap) + posted as comms, replacing the bare exit=2/INVALIDARGUMENT label. Commits 6a13f0d63a4
+    + d99281851da on dispatch/25691212-171707-evidence-idc02-local-share-dev; runner-tooling manifest pin bumped.
+    Claim-time check: _staged_lane_defer already hard-defers wrong_stage/quota_exceeded/kill_switch at claim since
+    2026-12-08 — evidence failure likely predates it or hi'
 action:
   type: dispatch
   status: running
