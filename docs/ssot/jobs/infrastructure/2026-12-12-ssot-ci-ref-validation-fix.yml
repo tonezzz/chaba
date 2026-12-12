@@ -1,0 +1,101 @@
+# SSOT Job: ssot-ci-ref-validation-13-errors — repair 13 broken SSOT refs
+title: SSOT CI ref validation — fix 13 cross-reference errors
+subtitle: >-
+  data-catalog refs repointed to infrastructure/ssot.search-indexes.yml,
+  validator learns indexes[id=X] list selectors, 3 job-file prose refs
+  rewritten as card IDs
+icon: wrench
+
+context:
+  trigger: |
+    GitHub CI job "validate" (python3 scripts/ssot-validate-refs.py) failed
+    with 13 errors observed from PR #341 CI run 48491082400 (2026-12-10).
+    Card ssot-ci-ref-validation-13-errors (KNB-2164). Branch protection
+    requires no checks so this did not block merges, but the pre-push
+    hook and sync scripts gate on the same script.
+  group_1_data_catalog: |
+    10 refs in docs/ssot/infrastructure/ssot.data-catalog.yml read
+    "ssot.search-indexes.yml#indexes[id=<slug>]" — two defects:
+    (a) wrong path: the registry lives at
+        docs/ssot/infrastructure/ssot.search-indexes.yml, so the bare
+        name normalized to docs/ssot/ssot.search-indexes.yml which never
+        existed (the "missing file" CI error);
+    (b) the indexes[id=X] list-item selector syntax was unsupported —
+        get_path() only understood dotted dict keys, so even with the
+        right path every anchor would have failed "missing key".
+    All 10 target ids (mddb, board-api, ssot-repo, hotmail-meta,
+    gmail-index, bank-manifest, bank-statement-pdfs, bank-pdf-index,
+    bank-alerts, info-find-cache) exist in the registry's indexes list.
+  group_2_job_refs: |
+    3 docs/ssot/jobs/ files used `ref:` as a prose sentence containing
+    '/' or '.', which resolve_ref() treats as a file path:
+    devnest/2026-12-09-nesttools-telemetry-agy-opencode.yml (OPS-2119 +
+    docs/kb path), devnest/2026-12-08-nesttools-telemetry-emit-schedule.yml
+    (DEV-2061 + '/' prose), session-summary/2026-12-08-session-mining-
+    gateway-tuning.yml (DEV-2022 / DEV-2076 / OPS-2074). Job-file
+    convention is `ref:` = card id, optionally with a '#' YAML comment
+    for lineage prose (precedent: jobs/infrastructure/
+    2026-12-05-litellm-liveliness-watchdog.yml).
+  prior_request: |
+    A board request on the card was answered 2026-12-12 ("repoint" option)
+    but the described fix never landed on master — this dispatch is the
+    implementation. The answer's stated rationale "ssot.search-indexes.yml
+    has no git history" is true only for the docs/ssot/ root path the
+    refs used; docs/ssot/infrastructure/ssot.search-indexes.yml exists on
+    master with full history, so repointing to it preserves the refs'
+    designed linkage (data-catalog extends the search-index registry per
+    card data-catalog-shape.yml).
+
+fixes:
+  - file: scripts/ssot-validate-refs.py
+    changes:
+      - >-
+        get_path() now supports `name[key=value]` path segments: when the
+        resolved value is a list, the item dict whose `key` equals `value`
+        is selected (SELECTOR_RE). Additive — plain dotted paths unchanged.
+  - file: docs/ssot/infrastructure/ssot.data-catalog.yml
+    changes:
+      - >-
+        10 refs repointed ssot.search-indexes.yml ->
+        infrastructure/ssot.search-indexes.yml (normalizes to
+        docs/ssot/infrastructure/ssot.search-indexes.yml).
+      - >-
+        info-find-cache ref cleaned: dropped trailing prose
+        "+ gdrive:search-index/findings/" (the gdrive path already lives
+        in that asset's location/census fields).
+  - file: docs/ssot/jobs/devnest/2026-12-09-nesttools-telemetry-agy-opencode.yml
+    changes:
+      - >-
+        ref: folded prose scalar -> `OPS-2119` with the feeds/standard
+        pointer moved to a '#' comment.
+  - file: docs/ssot/jobs/devnest/2026-12-08-nesttools-telemetry-emit-schedule.yml
+    changes:
+      - >-
+        ref: -> `DEV-2061` with follow-up lineage in a '#' comment.
+  - file: docs/ssot/jobs/session-summary/2026-12-08-session-mining-gateway-tuning.yml
+    changes:
+      - >-
+        ref: -> `DEV-2022` with the other card ids in a '#' comment.
+  - file: tests/test_ssot_validate_refs.py
+    changes:
+      - >-
+        +2 tests: indexes[id=X] selector resolves, and a missing id
+        reports "missing key".
+
+verification: |
+  python3 scripts/ssot-validate-refs.py -> "OK: 9888 SSOT file(s)
+  parsed; no broken refs" (exit 0; was 13 errors).
+  python3 -m unittest tests.test_ssot_validate_refs -> 4 tests OK.
+  node scripts/ssot-validate-all.mjs -> 9882 files, 0 errors, 87
+  pre-existing bloat/data-isolation warnings.
+  Remaining CI steps in .github/workflows/ssot.yml are unaffected by
+  this diff (no registry/script-surface changes beyond the validator).
+
+lessons:
+  - >-
+    ssot-validate-refs.py path syntax is file.yml#dotted.key plus (now)
+    list[key=value] selectors — prose with '/' or '.' inside a ref:
+    value is parsed as a file path and fails "missing file".
+  - >-
+    Job-trail files keep card lineage in `ref: <ID>  # comment` — never
+    put parenthetical prose containing '/' or '.' in the ref value.
