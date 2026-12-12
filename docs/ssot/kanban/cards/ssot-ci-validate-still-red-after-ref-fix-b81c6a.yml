@@ -1,7 +1,7 @@
 id: ssot-ci-validate-still-red-after-ref-fix-b81c6a
 title: 'SSOT CI validate still red after ref fix: prose-smell (6 files) + optimize-gate (2 warnings)'
 column: doing
-updated: 2026-12-12 20:03
+updated: 2026-12-12 20:09
 brief: 'Follow-up to ssot-ci-ref-validation-13-errors. Even with refs clean, the validate job has two more independent
   reds on master (verified 2026-10-12 in dispatch worktree): (1) python3 scripts/ssot-prose-smell.py exits 1 — 6
   flagged >40-line prose values: focus-inbox/2026-12-06-171945-podman-census-audit.yml, jobs/ada/2026-12-08-scenario-provider-dead-classify.yml,
@@ -51,6 +51,13 @@ comms:
   from: devin
   text: 'dispatched on con01: prose-smell already exits 0 on master (6 files fixed upstream); running ssot-optimize
     + gate with portable node to reproduce the 2 baseline warnings'
+- at: 2026-12-12 20:09
+  from: devin
+  text: 'DONE — SSOT CI green again. Root causes fixed in sequence: (1) 13 ref-validation errors -> merged dispatch
+    fix abcfce3b11d (repointed data-catalog refs to infrastructure/ssot.search-indexes.yml, validator list-selector
+    support, prose refs->IDs); (2) 8 prose-smell flags -> condensed flagged scalars in 2 focus-inbox + 6 job records
+    to verdict+pointer form (ae7134c0745, -352/+132 lines); (3) optimize-gate baseline -> refreshed for legitimate
+    1.1.1.1 mention in DNS-outage incident card (62e6c4e7166)'
 action:
   type: dispatch
   status: running
