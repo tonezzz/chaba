@@ -1,7 +1,7 @@
 id: kraut-weather-emit-wind-kt-on-get-rk600-95ed6e
 title: 'Kraut weather: emit wind_kt on get_rk600_weather + narrate wind in knots'
 column: done
-updated: 2026-12-08 21:40
+updated: 2026-12-12 16:08
 priority: medium
 tags:
 - kraut
@@ -130,6 +130,19 @@ comms:
   text: 'Deployed to idc03 prod via deploy-ada.sh (checkout 9321d80, pytest 2097 pass, all 7 ada services restarted+active).
     Verified live: /api/tools/call get_rk600_weather on :8003 returns wind_kt=2.51 alongside raw sensor.rk600_wind_speed=1.29
     m/s. mn-ha lane now serves the fix.'
+- at: 2026-12-12 16:08
+  from: devin
+  text: 'SESSION HANDOFF PACKET (2026-12-12)
+
+    - objective: verify + fix Kraut windspeed units on mn-ha lane (KrautMNBot group -5426710106, DMs, PWA) — narrate
+    kt everywhere
+
+    - as_of: 2026-12-12 ~16:30 +07
+
+    - current_state: done — OPS-2101 merged (bb911d95/87de2b3e), deployed idc03 @9321d80, consumer-verified wind_kt=2.51
+    vs raw 1.29 m/s via :8003 /api/tools/call; all 7 ada services active post-restart
+
+    - canonical_refs: ada-voice backend/home_assistant.py _wind_kt/_WIND_KT_FACTORS + backend/tool_guide.yml; c'
 ref: OPS-2101
 claim:
   since: 2026-12-08 19:16
