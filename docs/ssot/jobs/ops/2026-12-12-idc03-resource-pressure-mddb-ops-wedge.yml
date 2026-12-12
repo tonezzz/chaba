@@ -1,0 +1,108 @@
+job: idc03-resource-pressure-mddb-ops-wedge-20261212
+title: idc03 resource pressure — mddb-ops memcg wedge, restart remediation, GOMEMLIMIT fix prepared
+date: 2026-12-12
+domain: ops
+card: idc03-resource-pressure-load-20-swap-9-4-afe9dc
+ref: OPS-2189
+summary: >-
+  idc03 (4vCPU/16G/290G) sweep found load ~20-24, swap 8.8G/12G, disk 90%.
+  Root incident: mddb-ops (:11026) wedged ~19h — its mddbd + fuse-overlayfs
+  sat in D-state on mem_cgroup_handle_over_high because cgroup
+  memory.current (1.65G) exceeded memory.high (1.5G). The wedge was
+  structural: quadlet GOMEMLIMIT=2000MiB sits ABOVE the guard's
+  MemoryHigh=1536M, so the Go GC target lives inside the throttle zone.
+  The 04:30 daily restart skipped because mddb-backup was "activating"
+  02:34-06:34 — its podman exec into the wedged DB hung until the 2h unit
+  timeout. Circular: wedged DB -> hung backup -> skipped restart -> stayed
+  wedged. Restarted mddb-ops.service manually at 17:26+07; health 200,
+  reads fast (host-logs-state search 20ms) but writes still degraded —
+  /v1/add 76s, /v1/ingest batches >60-300s timeouts (see
+  post_restart_write_path below).
+
+verified_live_2026-12-12_17_30_ict: >-
+  - top: %Cpu 72.5us/25.5sy/0id; load1 23.95; Mem 344M free + 4.5G
+    cache; Swap 8.86G/12G used.
+  - Instantaneous CPU leaders: tailscaled 75% (6d22h CPU over 18d uptime —
+    chronic, worth its own look), doc-archive uvicorn 50-83% (con01
+    mirror-to-ha-www.sh bulk PDF mirror, legitimate but heavy),
+    mddb-cms mddbd 58%, mddb-ops mddbd 8% D-state pre-restart.
+  - mddb-ops cgroup: memory.current=1655001088 > memory.high=1610612736;
+    MemoryMax=2G, MemorySwapMax=512M saturated (VmSwap 523MB).
+  - Last mddb-ops journal entries Dec 11 22:18 (concurrency rejections
+    inUse=4 capacity=4, rejectedTotal>780) then silence ~19h. Earlier same
+    day: /v1/export 1h3m, /v1/ingest 2h56m write-timeout warnings.
+  - podman inspect Config.Env proves env comes only from quadlet files:
+    mddb GOMEMLIMIT=3000MiB (guard drop-in intends 2800 — DEAD CONFIG,
+    systemd Environment= does not cross into the OCI env spec),
+    mddb-cms=1500MiB, mddb-ops=2000MiB.
+  - Disk /home/tony = 216G: .config/containers mddb data 93G total
+    (mddb 46G + mddb-ops 36G regrown post-compact + mddb-cms 11G),
+    restic-offsite 38G, mddb-backups 30G, .local 21G. mddb-backup
+    SKIPPED the mddb leg: 34G free < 86G required headroom. Retention
+    decisions already carded: idc03-disk-89-mddb-data-93g-backups-68g
+    (MEM-2190).
+
+changes_made: >-
+  - LIVE (reversible ops): systemctl --user restart mddb-ops.service on
+    idc03 at 17:26 — wedged D-state mddbd SIGKILLed after stop timeout,
+    fresh container healthy in ~25s. No data loss (bbolt on volume).
+  - REPO (this worktree, unmerged): ansible/files/idc03/mddb-ops.container
+    and stacks/idc03/mddb-ops/mddb-ops.container GOMEMLIMIT
+    2000MiB -> 1300MiB so the Go GC target sits below MemoryHigh=1536M
+    with ~236M margin for non-heap + bbolt page cache. Deploy path:
+    ansible/playbooks/mddb-ops-maintenance.yml converge lane from
+    tony_dell (quadlet copy + restart-on-change + health gate) — needs
+    approval, NOT run by this dispatch.
+  - CARD FILED: idc03-memory-guard-drop-in-environment-i-351ac9
+    (MEM-2207) — guard drop-in Environment= vars never reach quadlet
+    containers; mddb embedding-provider override to gemini-ollama-proxy
+    also silently never applied.
+
+decisions_for_tony: >-
+  (a) Capacity: resize VPS vs reduce co-tenants vs tune-only. Data:
+      CPU is saturated by doc-archive mirror (temporary), tailscaled
+      (chronic 37% lifetime avg — investigate), 3x mddbd, jev serve,
+      board-janitor. Memory is the harder wall: 16G total, mddb triple
+      alone ~4.9G RSS, swap 8.8G used. Recommend tune-first (GOMEMLIMIT
+      fix + retention card MEM-2190 + let the con01 mirror finish),
+      resize only if load stays >8 after those land.
+  (b) mddb-ops tuning: GOMEMLIMIT fix prepared; do NOT raise
+      MDDB_SEARCH_MAX_CONCURRENT (rejections were symptom of slowness,
+      not cause). Structural fix remains host-logs retention —
+      ops bank regrew 5.8G->36G in ~6 days post-compaction; weekly
+      mddb-ops-compact (Sun 06:30 via tony_dell) reclaims bytes but not
+      the write-stall growth between runs.
+  (c) Fleet degradation: shipper already holds cursor honestly — worked
+      as designed through 19h of mddb-ops wedge (0 shipped, cursor
+      held, consec failures counted). No change needed; the gap was
+      DETECTION — a wedged-but-running mddb-ops raises no unit failure.
+      Consider an ingest-probe in fleet health (cheap POST /v1/ingest
+      with <30s bound on :11026).
+
+post_restart_write_path_2026-12-12_18_25_ict: >-
+  Writes are degraded, not dead: /v1/add single doc into host-logs-state
+  succeeded in 76.4s (healthy is ~0.1-2s); /v1/ingest batches still time
+  out at 60-300s. log-shipper + log-shipper-severe runs at 17:35/17:43
+  both failed 'mddb add failed' with cursor held (honest backpressure,
+  0 shipped, will replay). A second mddb-ops restart happened at
+  18:19-18:20 (actor unknown — SIGTERM->SIGKILL->auto-restart; possibly
+  another sweep agent or manual). By 18:25 load1 ~13 (down from ~24),
+  mddb-ops /health still 200, disk freeBytes recovered to ~65G
+  (someone freed ~25G during the session). Writes remain >60s — the
+  36G bloated DB + residual box saturation keep the bbolt write path
+  slow; DONE-WHEN ingest p95<30s NOT met.
+
+done_when_status: >-
+  load <8 sustained: NOT met (13-24 during session, trending down after
+  mirror restart + disk cleanup). ingest p95 <30s: NOT met (/v1/add 76s,
+  /v1/ingest >60-300s timeouts). log-shipper + jevnest green: NOT met —
+  both shipper lanes failed post-restart with cursor held; mn01 shipper
+  and jevnest producer were already failing before the restart and will
+  keep failing until write latency drops. Board request raised for the
+  capacity decision (tune-first vs resize vs reduce co-tenants).
+
+lessons:
+  - quadlet containers: env must live in the .container file — systemd drop-in Environment= never reaches the OCI env spec (podman inspect .Config.Env is the truth).
+  - GOMEMLIMIT must sit BELOW the cgroup MemoryHigh or the process lives in mem_cgroup_handle_over_high D-state; check both together.
+  - ops-daily-restart's backup-running guard can skip for hours when mddb-backup hangs on a wedged DB — a health-gated restart (or backup exec timeout) would break the circle.
+  - ps %cpu is lifetime average — use top -b -n1 for instantaneous; the card's "tailscaled 37%" is a lifetime figure.
