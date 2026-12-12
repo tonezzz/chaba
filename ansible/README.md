@@ -64,8 +64,19 @@ playbooks/jobs-units-converge.yml # fleet converge of committed
                                 # ~/.config/systemd/user (daemon-reload +
                                 # enable/start rendered .timers; apply-gated
                                 # on jobs_units_apply, orphan prune opt-in
-                                # via jobs_units_prune); kills per-host
-                                # manual job-unit installs — OPS-2079
+                                # via jobs_units_prune); THE job-unit install
+                                # path — render-jobs.py --install deprecated —
+                                # OPS-2079
+playbooks/secrets-converge.yml  # audit + converge every declared
+                                # secrets_slots entry — ~/.config/secrets env/raw
+                                # slots AND tool-dir files via slot keys
+                                # dest/src_host/src_path (e.g. rclone.conf);
+                                # apply gated on secrets_apply + --limit
+playbooks/fleet-restic.yml       # daily fleet restic backup client converge
+                                # (restic_backup group): installs missing
+                                # restic binary (pinned static release),
+                                # rclone pkg for rclone: repos, script +
+                                # user units + env lines; apply = restic_apply
 playbooks/wiki-webroot.yml      # FTP bridge to the ReadyIDC/Plesk MediaWiki
                                 # webroot (fetch/push/converge/list via
                                 # scripts/wiki/wiki-ftp.py; converge manages

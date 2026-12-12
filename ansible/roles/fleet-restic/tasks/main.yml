@@ -2,6 +2,8 @@
 # fleet-restic role — converge the daily fleet restic backup client on a host.
 #
 # Installs (all user-level, no sudo):
+#   - restic client binary         (only when preflight reports MISSING —
+#     pinned static release to ~/.local/bin, sha256-verified, apply only)
 #   - ~/.local/bin/fleet-restic-backup.sh   (src: playbook var
 #     fleet_restic_script_src -> scripts/ops/fleet-restic-backup.sh)
 #   - ~/.config/systemd/user/fleet-restic-backup.{service,timer}
@@ -94,6 +96,107 @@
       calendar={{ restic_timer_calendar }}.
   check_mode: false
 
+# --- restic client binary (GAP1, card ansible-coverage-gaps-...-jobs):
+# the preflight only REPORTED MISSING; con01 needed a hand-installed
+# static binary during SYS-2208. Apply now installs the pinned release
+# to ~/.local/bin — user-local, no sudo, checksum-verified. ---
+
+- name: Resolve restic release asset platform (apply, restic missing)
+  ansible.builtin.set_fact:
+    restic_asset_platform: >-
+      {{ (ansible_facts.system | lower) ~ '_' ~
+         ({'x86_64': 'amd64', 'amd64': 'amd64',
+           'aarch64': 'arm64', 'arm64': 'arm64'}
+          [ansible_facts.architecture] | default('')) }}
+  when:
+    - restic_apply | bool
+    - (restic_bin_check.stdout | trim | length) == 0
+
+- name: Set restic download path (apply, restic missing)
+  ansible.builtin.set_fact:
+    restic_dl_path: "/tmp/restic-{{ restic_version }}-{{ restic_asset_platform }}.bz2"
+  when:
+    - restic_apply | bool
+    - (restic_bin_check.stdout | trim | length) == 0
+
+- name: Refuse restic install on an unsupported platform
+  ansible.builtin.assert:
+    that:
+      - restic_asset_platform in (restic_release_sha256 | default({}))
+    fail_msg: >-
+      No pinned restic {{ restic_version }} asset for platform
+      {{ restic_asset_platform }} (system={{ ansible_facts.system }}
+      arch={{ ansible_facts.architecture }}) — add the sha256 to
+      restic_release_sha256 in roles/fleet-restic/defaults or install
+      restic by hand, then re-run.
+  when:
+    - restic_apply | bool
+    - (restic_bin_check.stdout | trim | length) == 0
+  check_mode: false
+
+- name: Ensure user bin dir exists for the restic install
+  ansible.builtin.file:
+    path: "{{ restic_bin_dir }}"
+    state: directory
+    mode: "0755"
+  when:
+    - restic_apply | bool
+    - (restic_bin_check.stdout | trim | length) == 0
+
+- name: Download restic {{ restic_version }} static binary (sha256-pinned)
+  ansible.builtin.get_url:
+    url: >-
+      https://github.com/restic/restic/releases/download/v{{ restic_version }}/
+      restic_{{ restic_version }}_{{ restic_asset_platform }}.bz2
+    dest: "{{ restic_dl_path }}"
+    checksum: "sha256:{{ restic_release_sha256[restic_asset_platform] }}"
+    mode: "0600"
+    timeout: 180
+  when:
+    - restic_apply | bool
+    - (restic_bin_check.stdout | trim | length) == 0
+
+- name: Decompress + install restic into ~/.local/bin (no sudo)
+  ansible.builtin.shell: |
+    set -euo pipefail
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    bunzip2 -c '{{ restic_dl_path }}' > "$tmp/restic"
+    chmod 0755 "$tmp/restic"
+    mv "$tmp/restic" '{{ restic_bin_dir }}/restic'
+    rm -f '{{ restic_dl_path }}'
+  args:
+    executable: /bin/bash
+  when:
+    - restic_apply | bool
+    - (restic_bin_check.stdout | trim | length) == 0
+    - not ansible_check_mode
+  changed_when: true
+
+- name: Verify restic binary present after install
+  ansible.builtin.stat:
+    path: "{{ restic_bin_dir }}/restic"
+  register: restic_installed_stat
+  when:
+    - restic_apply | bool
+    - (restic_bin_check.stdout | trim | length) == 0
+    - not ansible_check_mode
+  check_mode: false
+
+- name: Assert restic binary is executable after install
+  ansible.builtin.assert:
+    that:
+      - restic_installed_stat.stat.exists
+      - restic_installed_stat.stat.executable
+    fail_msg: >-
+      restic install reported success but {{ restic_bin_dir }}/restic is
+      missing or not executable on {{ inventory_hostname }}.
+  when:
+    - restic_apply | bool
+    - (restic_bin_check.stdout | trim | length) == 0
+    - not ansible_check_mode
+  check_mode: false
+
 - name: "Install rclone package when the binary is missing (rclone: repos, apply only)"
   ansible.builtin.apt:
     name: rclone
@@ -125,22 +228,23 @@
     fail_msg: >-
       {{ restic_rclone_remote_name }} rclone remote is not configured on
       {{ inventory_hostname }} — the oauth token cannot be templated by
-      ansible. Configure it once by hand (`rclone config` or copy a
-      working rclone.conf via the secrets flow), then re-run.
+      ansible. Run secrets-converge for this host first (secrets_slots
+      rclone.conf distributes ~/.config/rclone/rclone.conf), then re-run.
   when:
     - restic_apply | bool
     - restic_repo_is_rclone | bool
   check_mode: false
 
-- name: Fail if the env file or password is missing (provision manually first)
+- name: Fail if the env file or password is missing (secrets-converge first)
   ansible.builtin.assert:
     that:
       - restic_env_stat.stat.exists
       - (restic_pw_grep.stdout | default('0') | int > 0)
     fail_msg: >-
       {{ restic_env_file }} must exist and contain RESTIC_PASSWORD before
-      converge — provision the repo password manually (it is intentionally
-      not managed by this role), then re-run.
+      converge — run secrets-converge for this host first (the
+      restic-fleet.env slot owns the file; RESTIC_PASSWORD comes from
+      vault or the live rotating value), then re-run.
   when: restic_apply | bool
 
 - name: Ensure user bin + systemd + log dirs exist

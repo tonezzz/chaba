@@ -11,6 +11,15 @@ config:
   state_dir: '%h/var/chaba/jobs'
   results: '%h/var/chaba/reports/timeline.jsonl'
   generated_dir: systemd/generated
+  # INSTALL PATH (2026-12-12, card ansible-coverage-gaps-restic-secrets-jobs):
+  # committed manifests under generated_dir/<host>/ are installed
+  # fleet-wide by ansible/playbooks/jobs-units-converge.yml (jobs_units
+  # inventory group; converge-check runs it daily --check --diff, apply =
+  # -e jobs_units_apply=true, orphan prune opt-in via jobs_units_prune).
+  # scripts/render-jobs.py --install is DEPRECATED for routine installs —
+  # keep it only for single-host bootstrap before ansible reachability or
+  # --ids-scoped debugging. Per-job 'install with render-jobs.py' notes
+  # below predate this and are historical.
   failure_policy:
     backoff_factor: 2
     backoff_cap: 4h

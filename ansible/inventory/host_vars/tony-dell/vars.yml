@@ -112,6 +112,16 @@ secrets_slots:
   consumers: []
 - name: postgres-mcp.env
   consumers: []
+# rclone.conf lives in the rclone tool dir, not secrets_dir — dest key is
+# the secrets role's GAP2 extension (card
+# ansible-coverage-gaps-restic-secrets-jobs). Audit-only for now: the
+# live conf predates the slot; vault seeding of
+# secrets_vault['rclone.conf'] (or src_host fetch on a rebuild) makes it
+# converge-managed.
+- name: rclone.conf
+  format: raw
+  dest: /home/tony/.config/rclone/rclone.conf
+  consumers: []
 - name: report-api.env
   consumers: []
 - name: restic-fleet-idc02.env

@@ -20,6 +20,29 @@ secrets_slots:
   - opencode-serve.service
 - name: gemini-api-key.env
   consumers: []
+# rclone.conf lives in the rclone tool dir, not secrets_dir — dest/src_*
+# keys are the secrets role's GAP2 extension (card
+# ansible-coverage-gaps-restic-secrets-jobs). Bootstrap-fetches the
+# canonical gdrive conf from tony-dell when the local file is absent;
+# vault seeding of secrets_vault['rclone.conf'] makes it fully managed.
+- name: rclone.conf
+  format: raw
+  dest: /home/tony/.config/rclone/rclone.conf
+  src_host: tony-dell
+  src_path: .config/rclone/rclone.conf
+  consumers: []
+# restic-fleet.env was hand-created during SYS-2208 (GAP2) — declare it so
+# secrets-converge owns the file. RESTIC_REPOSITORY/RESTIC_PASSWORD are
+# live-authoritative (rotating_vars): the live copy is currently the only
+# place the con01 gdrive repo password exists; once
+# secrets_vault['restic-fleet.env'] is seeded on a vault-capable host the
+# vault render takes over and live still wins on rotation.
+- name: restic-fleet.env
+  consumers:
+  - fleet-restic-backup.service
+  rotating_vars:
+  - RESTIC_REPOSITORY
+  - RESTIC_PASSWORD
 
 - name: ansible-vault-password
   format: raw

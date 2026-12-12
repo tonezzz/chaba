@@ -259,6 +259,22 @@ CONVERGES = [
      "jobs_units_apply"),
     ("playbooks/jobs-units-converge.yml", "tony-macbook",
      "jobs_units_apply"),
+    # fleet-restic.yml converges the daily fleet restic client on the
+    # restic_backup group (script + user units + env lines; the role now
+    # also installs a missing restic binary — sha256-pinned static
+    # release -> ~/.local/bin — and preflights rclone:/env/password).
+    # ~/.config/secrets lineinfile diffs trip MANUAL_PATTERNS so drift
+    # cards stay digest-only; get_url/apt/shell install tasks are
+    # detected but never auto-applied. secrets-converge stays excluded
+    # (diff leaks secrets) — it owns rclone.conf + restic-fleet.env
+    # content; apply it BEFORE fleet-restic on a fresh host.
+    # Codified 2026-12-12 (card ansible-coverage-gaps-restic-secrets-jobs).
+    ("playbooks/fleet-restic.yml", "idc03", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "idc02", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "con01", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "tony-omen", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "tony-macbook", "restic_apply"),
+    ("playbooks/fleet-restic.yml", "mn01", "restic_apply"),
     # backup-heartbeat-converge.yml converges the ExecStartPost/
     # ExecStopPost heartbeat drop-ins declared in
     # docs/ssot/ssot.backup-repos.yml (card backup-freshness-heartbeat).

@@ -14,8 +14,13 @@
 #
 # Notes:
 #   * RESTIC_PASSWORD is never templated — restic-fleet.env must already
-#     exist on the host with the password (provision manually or via the
-#     secrets flow); the role fails loudly if it is absent.
+#     exist on the host with the password. secrets-converge.yml owns the
+#     env file (secrets_slots + rotating_vars preserve the live password);
+#     the role fails loudly if it is absent.
+#   * The restic client binary installs itself when missing (pinned
+#     static release -> ~/.local/bin, apply only); rclone: repos also
+#     get the distro rclone package and need secrets-converge's
+#     rclone.conf slot applied first for the gdrive: remote.
 #   * Script source is the canonical scripts/ops/fleet-restic-backup.sh —
 #     this is what kills per-host script drift (idc02/idc03/mn01 were on
 #     the pre-OPS-1486 14-line version before this playbook existed).

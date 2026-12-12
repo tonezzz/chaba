@@ -8,8 +8,14 @@ dispatch: dispatcher  -> no per-job units; emits chaba-jobs.{timer,service}
 Usage:
   render-jobs.py [--host tony_dell]            # write generated/<host>/
   render-jobs.py --check                       # validate manifest only (CI)
-  render-jobs.py --host idc02 --install        # install units + daemon-reload
-  render-jobs.py --host idc02 --ids a,b --install   # install only those jobs' units
+  render-jobs.py --host idc02 --install        # DEPRECATED — install units
+                                               # + daemon-reload on ONE host;
+                                               # routine installs go through
+                                               # ansible/playbooks/
+                                               # jobs-units-converge.yml
+                                               # (jobs_units group,
+                                               # jobs_units_apply=true)
+  render-jobs.py --host idc02 --ids a,b --install   # same, scoped to jobs
 """
 import argparse
 import json
