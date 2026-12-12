@@ -1,0 +1,20 @@
+id: runner-admission-reject-mislabeled-invalidarg
+title: 'runner-agent: staged-profile admission rejections recorded as exit=2/INVALIDARGUMENT — real reasons lost'
+column: backlog
+updated: 2026-12-12 15:58
+brief: When the staged-profile admission gate refuses a dispatch (profile-result.json admit:false + reasons), the
+  unit exits 2 and the runner records status=2/INVALIDARGUMENT — a systemd-flavored label that hides the actual
+  rejection reasons. Cards bounce doing->backlog with no actionable info; retry-ledger shows a cluster of fails=2
+  around 2026-12-10 across multiple cards, all likely admission refusals misreported as infra failures.
+priority: medium
+spec: 'Evidence: idc02 ~/.local/share/devin-dispatch/tasks/paper-trade-new-ideas-gold-strategy-oos-c5cc03-179688/profile-result.json
+  contains admit:false reasons=[wrong_stage:job=S3 lane=S2, weak_verifier:stage requires independent_devin, quota_exceeded:S2
+  did 5/5] but card comms only show exit=2 INVALIDARGUMENT. Fix: when profile-result.json exists with admit:false,
+  the finish/collect path in scripts/board/runner-agent.py should surface the reasons list verbatim in the card
+  comm + result field instead of the exit-code label. Also worth checking: whether stage-mismatched routings (S3
+  job -> S2 lane) should hard-fail at claim time rather than burning a dispatch attempt.'
+ref: OPS-2200
+comms:
+- at: 2026-12-12 15:58
+  from: tony
+  text: card captured via board-api
