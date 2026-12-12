@@ -1,7 +1,7 @@
 id: jobrun-regress-ada-tg-webhook-watch-tony-omen
 title: Job-run regression — ada-tg-webhook-watch on tony_omen
-column: doing
-updated: 2026-12-12 17:52
+column: backlog
+updated: 2026-12-12 17:53
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -82,9 +82,16 @@ comms:
   from: chaba
   text: started devin-task-jobrun-regress-ada-tg-webhook-watch-tony-omen-1797072 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-12 17:53
+  from: idc02
+  text: 'finished (failed): exit=2 devin-task-jobrun-regress-ada-tg-webhook-watch-tony-omen-1797072.service: Main
+    process exited, code=exited, statu — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-12 17:53
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-12 18:53'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -126,11 +133,11 @@ action:
     timeout_s: 420
   repo: chaba
   attempts: 2
-  result: 'exit=2 devin-task-jobrun-regress-ada-tg-webhook-watch-tony-omen-1797070.service: Main process exited,
-    code=exited, status=2/INVALIDARGUMENT | devin-task-jobrun-regress-ada-tg-webhook-watch-tony-omen-1797070.service:
+  result: 'exit=2 devin-task-jobrun-regress-ada-tg-webhook-watch-tony-omen-1797072.service: Main process exited,
+    code=exited, status=2/INVALIDARGUMENT | devin-task-jobrun-regress-ada-tg-webhook-watch-tony-omen-1797072.service:
     Failed with result ''exit-code''.'
-  last_failure: 'exit=2 devin-task-jobrun-regress-ada-tg-webhook-watch-tony-omen-1797070.service: Main process exited,
-    code=exited, status=2/INVALIDARGUMENT | devin-task-jobrun-regress-ada-tg-webhook-watch-tony-omen-1797070.service:
+  last_failure: 'exit=2 devin-task-jobrun-regress-ada-tg-webhook-watch-tony-omen-1797072.service: Main process exited,
+    code=exited, status=2/INVALIDARGUMENT | devin-task-jobrun-regress-ada-tg-webhook-watch-tony-omen-1797072.service:
     Failed with result ''exit-code''.'
   runner: idc02
 claim:
