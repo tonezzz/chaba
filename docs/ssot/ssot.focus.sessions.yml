@@ -587,6 +587,26 @@ sessions:
       - "lesson rk600-windspeed-unit-chain"
       - "lesson deploy-ada-over-ssh-run-detached (lesson-827363ef68f3)"
       - "card OPS-2101 kraut-weather-emit-wind-kt-on-get-rk600-95ed6e"
+  - focus: iphone-slip-ingest-immich — USB bulk-ingest bridge + closeout
+    source: devin session (continuation of OPS-1786)
+    plan:
+      - Speed up >150G iPhone->Immich sync via USB on tony-macbook
+      - Verify sync completion, tidy, close card
+    done:
+      - "Measured paths: macbook->con01 tailscale ~1.7MB/s ceiling (195ms RTT), macbook->gdrive ~3.5MB/s; Immich app path stalled (iOS suspend)"
+      - "Built bridge: gvfs->rclone->gdrive:iphone-dcim-import->con01 /import mount->Immich external library 'iPhone DCIM import' (15min scan cron, checksum dedup); merged to master"
+      - "Fixed stalls: iPhone recovery mode (Tony), gvfs no-auto-mount-after-boot (iphone-dcim-mount.service keeper + ensure_mount), systemd PATH rclone 127 hot-loop"
+      - "Verified complete: DCIM = ~1.2k files/2.4GiB (the >150G figure was Google Photos/takeout-nest, per Tony); last scan queued 0 imports; card -> done"
+      - "Tidied: con01 empty dir+token, deployed script synced, worktree+branches removed, catalog corrected (staging = permanent library source)"
+    follow_up: []
+    next_action: "none — iphone-dcim-sync.service re-runs each macbook boot for incremental picks; slip-watch timer class/files new slips"
+    decisions:
+      - id: iphone-dcim-via-drive-not-tailnet
+        title: "Bulk iPhone ingest routes USB->macbook->Drive->con01-FUSE->Immich external library, not tailnet/Immich-API — Drive path ~2x faster and rclone-resumable; staging kept permanently (purge would offline library assets)"
+    kb_items:
+      - "card iphone-slip-ingest-immich (OPS-1786)"
+      - "scripts/immich/iphone-dcim-sync.sh + iphone-dcim-mount-keep.sh"
+      - "ansible/files/con01/user-units/immich-import.service + immich-server.service.d/10-import-ordering.conf"
 
 related_files:
   - docs/ssot/ssot.focus.current.yml
