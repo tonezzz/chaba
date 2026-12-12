@@ -1,0 +1,29 @@
+{
+ "unit": "ansible/playbooks/devin-snapshot-ctl.yml",
+ "slug": "ansible-playbooks-devin-snapshot-ctl-yml",
+ "audited_at": "2026-12-12T21:49:00+07:00",
+ "auditor": "devin",
+ "verdict": "conformant",
+ "purpose": "Manual control plane for the gdrive devin snapshot pool (gdrive:backups/devin-snapshots/{cli,desktop}) maintained by devin-cli-update.yml / devin-desktop-update.yml: list / prune / restore(+optional apply) actions run against one devin_cli_hosts member with a working rclone gdrive remote.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Pool contract verified end-to-end: cli/devin-<ver>.tar.gz and desktop/<pkg>_<ver>_amd64.deb naming is byte-identical to what devin-cli-update.yml uploads (POOL=.../cli, deterministic tar) and what devin-desktop-update.yml uploads/prunes (POOL=.../desktop, dd_pool_keep=3, same sort -t_ -k2,2V ordering) — the ctl prune keep=3 default matches both update playbooks' pool keep.",
+  "Privilege model is correct and documented: become:false at play level (rclone runs as the login user with their own rclone.conf, per header), with become:true ONLY on the two desktop tasks that must write the root-owned rollback dir / run apt-get — matching the update playbook where the rollback dir is created under become:true. ansible_user-based paths consistent.",
+  "Input validation up front: assert restricts action to list|prune|restore, kind to cli|desktop|all, and requires snapshot_version for restore — fail-fast before any rclone call; gdrive remote probe fails the host cleanly with a re-run hint.",
+  "Restore is verify-backed: CLI path gzip -t + tar -xzf into _versions + optional _versions/current symlink + `devin --version` output shown; desktop path resolves exact deb filenames from the pool (POOL_MISS on either package aborts), fetches to the rollback dir, and applies via apt-get --allow-downgrades only when snapshot_apply=true — opt-in activation, matching the update playbooks' rollback semantics.",
+  "Declared in the change-procedure registry context: the pool it manages is documented in ssot.jobs.yml devin-fleet-update note ('ctl: devin-snapshot-ctl.yml') and the job evidence file docs/ssot/jobs/infrastructure/2026-12-04-devin-snapshot-gdrive-pool.yml; playbook is the manual ops door for a declared artifact, not an orphan.",
+  "ansible-playbook --syntax-check clean; per-task changed_when/failed_when are deliberate (prune/deletefile races tolerated with 'prune miss/race' echoes, fetch/apply failures surfaced)."
+ ],
+ "drift_or_risk": [
+  "MINOR: the two 'Check this host has ...' tasks (CLI _versions stat, devin-desktop dpkg-query) carry tags:[restore] but no when: ctl_action=='restore' — they execute on list/prune runs too. Harmless (read-only probes) but slightly untidy; every other restore task IS action-gated.",
+  "MINOR: ctl_version is interpolated into shell scripts (ver=\"{{ ctl_version }}\") — operator-supplied -e input; quoting is correct for normal versions but a malicious/garbage version string could break the remote shell line. Trusted-operator tool, consistent with fleet conventions; noted only.",
+  "MINOR: desktop restore on a devin_cli_hosts member without devin-desktop is gated by snap_dd_installed.rc==0 — correct — but the CLI restore on a host without _versions is gated by the stat check; on idc02/idc03/con01 (devin_cli yes, desktop no) a kind=all restore silently does CLI only — acceptable, documented per-kind gating."
+ ],
+ "followups": [],
+ "children": [],
+ "evidence": "ansible-playbook --syntax-check clean; ansible-lint (name[template] + risky-shell-pipe warnings only); diffed pool paths/naming/keep-count against devin-cli-update.yml and devin-desktop-update.yml (identical), verified become model vs the root-owned rollback dir created by the desktop update playbook, verified ssot.jobs.yml devin-fleet-update note + job evidence file reference this ctl playbook."
+}
