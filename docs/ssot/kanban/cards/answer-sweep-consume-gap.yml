@@ -1,0 +1,44 @@
+id: answer-sweep-consume-gap
+title: 'answer-sweep: answered requests don''t advance cards — Tony answers, card stays parked, sweep re-asks'
+column: backlog
+updated: 2026-12-12 19:28
+brief: 'Tony answers board requests; cards stay idle/failed because decision-answers execute nothing; spec-compose
+  ask resolves ''spec-written'' without verifying spec: exists. Result: repeated asks on the same card + spec-less
+  dispatches that fail and need retry.'
+priority: high
+tags:
+- kanban
+- pipeline
+spec: 'Goal: close the gap between ''request answered'' and ''card advances'' in scripts/board/answer-sweep.py (+
+  emitters). Host/Repo: chaba, served checkout on idc03.
+
+
+  Observed defects (evidence: mcp-devin-lane-coverage — Tony answered twice, card still failed + spec:None until
+  hand-edited; disk-auto-idc03-root + rebuild-gesture-control sat idle with answered asks):
+
+
+  1. Decision-type answers (option match with no action:, or free-text WHAT) resolve nothing — request stamps answered,
+  awaiting_action stays, card status untouched. No owner turns the decision into a transition, so the card parks
+  until manual queue. Fix: when all asks on a card resolve and the card is dispatch-typed but unarmed, auto-re-arm
+  (queue) — the answers ARE the marching orders; holding for a human queue click is pure latency.
+
+
+  2. spec-compose-* ask: options'' action resolves the request WITHOUT verifying spec: was actually written (''spec-written
+  — resolve this ask'' stamps executed:none while spec stays empty). Then the card can be queued spec-less → dispatch
+  builds prompt from title+note (the exact failure the guard exists to prevent) → fail → retry → possibly another
+  enrich ask → Tony answers a THIRD time. Fix: spec-compose execution must verify spec: non-empty before stamping
+  executed; if empty, keep ask open (or auto-compose the spec from the inlined answers — the material is already
+  in the ask; composition is mechanical and could route to a dispatch lane instead of Tony).
+
+
+  3. Backstop: before arming any dispatch card, refuse queue if asks exist that are answered-but-unexecuted AND
+  spec empty — belt to the spec-compose verify.
+
+
+  Done-condition: a card with a decision-answer transitions without a second human touch; spec-compose cannot close
+  with spec empty; mcp-devin-lane-coverage / disk-auto-idc03-root class of parks does not recur.'
+ref: KNB-2223
+comms:
+- at: 2026-12-12 19:28
+  from: tony
+  text: card captured via board-api
