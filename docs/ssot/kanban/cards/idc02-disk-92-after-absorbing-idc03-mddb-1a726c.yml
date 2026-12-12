@@ -51,6 +51,13 @@ comms:
   from: devin
   text: 'raised request retention-policy-for-idc02-mddb-backups-a81989: Retention policy for idc02:~/mddb-backups-idc03
     (56G, unbounded — offload ships weekly, nothing prunes remote)? Options:'
+- at: 2026-12-12 20:14
+  from: devin
+  text: 'investigation done — full writeup docs/ssot/jobs/mddb/2026-12-12-idc02-mddb-archive-retention.yml. KEY
+    FINDINGS: (1) ~/mddb-backups-idc03 has NO retention — offload appends forever (~20-40G/wk while idc03 DBs fat);
+    MIN_FREE_GB=20 guard will deadlock offload->idc03 within weeks. (2) idc02 restic-offsite-equivalent NOW EXISTS:
+    gdrive-dr-backup-tier flipped repos to rclone:gdrive:chaba-restic/<host> at 19:35 but repos were never initd
+    — I ran restic init on idc02/idc03/con01 + first backups verifie'
 action:
   type: dispatch
   status: running
