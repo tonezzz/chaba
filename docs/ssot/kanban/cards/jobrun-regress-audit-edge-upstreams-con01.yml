@@ -1,7 +1,7 @@
 id: jobrun-regress-audit-edge-upstreams-con01
 title: Job-run regression — audit-edge-upstreams on con01
 column: doing
-updated: 2026-12-12 20:33
+updated: 2026-12-12 20:40
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -117,6 +117,13 @@ comms:
     be declared+generated yet never installed on the target h; [generalize-desktop-session-repair-displa-66a5a4]
     primer injected 8 lesson(s): D; [idc03-load-gate-and-sampler-check] primer injected 8 lesson(s): idc02''s kanban-;
     Duplicate systemd units survive job migrations: ssot.jobs.yml'
+- at: 2026-12-12 20:40
+  from: devin
+  text: 'diagnosed: job is healthy — exit=1 is by-design on dead upstreams. 7 real findings: (1) tony-omen stray
+    fg tailscale-serve :2299->127.0.0.1:9 since Dec08; (2) idc02 stale serve :8448->127.0.0.1:8377 (backend retired
+    11-24); (3) idc03 stale serve /apps/ha/ada-dev->127.0.0.1:8005 (lane moved to omen, removal documented pending);
+    (4) idc03 stale serve :18443->127.0.0.1:18001 — spend-hook moved idc03->idc02 12-06 (MEM-1879), or-panel route
+    still points at idc03; (5) mn01 vms-snap.service dead since '
 action:
   type: dispatch
   status: running
