@@ -2735,6 +2735,25 @@ jobs:
     job passes --apply --notify (posts /comment on matched cards).
     05:15 sits after the 02:30 backup window (90m cap) and the
     04:20/04:30 prune+restart jobs; file-only, never touches live DBs.'
+- id: backup-freshness-watch
+  name: Backup freshness watch — declared-repo heartbeat staleness (30min)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  every: 30min
+  timeout: 5m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/backup-freshness-watch.py
+  note: 'card backup-freshness-heartbeat (2026-12-12) — push model:
+    producers POST /backup-heartbeat on board-api (drop-in hooks via
+    ansible/playbooks/backup-heartbeat-converge.yml, declared set in
+    docs/ssot/ssot.backup-repos.yml); this is the single aggregation
+    point. Alerts on stale (>stale_after_h), reported-failure
+    (ok:false), no-heartbeat (dead producer), and undeclared backup
+    jobs/repos — auto card backup-auto-freshness + /inbox on new
+    findings, auto-close when green. idc03-only by design (anti-SPOF:
+    each host reports its own; heartbeats queue in board-api state if
+    the watcher host is down). Install after merge + repo-sync:
+    render-jobs.py --host idc03 --ids backup-freshness-watch --install.'
 - id: mddb-memory-standard
   name: Ada memory standard check — every 6h
   host: idc03

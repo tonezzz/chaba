@@ -1,0 +1,254 @@
+title: Backup Repo Freshness Registry
+subtitle: Declared backup producers — one heartbeat repo id per backup
+  target; producers push outcomes to board-api /backup-heartbeat,
+  backup-freshness-watch on idc03 alerts on staleness/missing
+icon: database
+version: 1
+last_updated: "2026-12-12"
+card: backup-freshness-heartbeat
+
+purpose: |
+  Push-model backup freshness (card backup-freshness-heartbeat,
+  2026-12-12). Every backup producer reports success/failure after each
+  run via board-api POST /backup-heartbeat; a single watcher job
+  (backup-freshness-watch, idc03, every 30min) reads GET
+  /backup-heartbeat and alerts when a declared repo's last_ok is older
+  than stale_after_h — or when NO heartbeat exists at all (dead
+  producer / never ran, distinct from "ran and failed" which arrives
+  as ok:false).
+
+  Anti-SPOF: there is no single checker host — each host reports its
+  own backups; idc03's watcher is the only aggregation point, and if
+  idc03 is down the heartbeats still queue in board-api state.
+
+fields:
+  id: >-
+    heartbeat repo id — slug posted to /backup-heartbeat; restic
+    repos use restic-<host>-<tier> where tier is the backup target
+    tier (sdb = tony-dell sdb restic-fleet; dell-local legs keep
+    their unit names).
+  host: >-
+    producer host in ssot.jobs.yml naming (tony_dell, tony_omen,
+    idc02, idc03, mn01, macbook). Ansible-only producers (macbook
+    restic) still declare it — the converge playbook maps via
+    jobs_host.
+  unit: >-
+    systemd USER unit whose ExecStartPost/ExecStopPost carries the
+    hook (drop-in <unit>.service.d/zz-backup-heartbeat.conf).
+  job: >-
+    ssot.jobs.yml job id that produces the backup, or null for
+    ansible-managed-only units (tony-macbook fleet-restic — its timer
+    comes from playbooks/fleet-restic.yml, not ssot.jobs.yml).
+  kind: >-
+    restic | mddb | secrets | vault | yomi | gdrive | ada-memory |
+    configs | ha-config | offload — drives the age_probe choice and
+    groups digest output.
+  cadence: daily | weekly | monthly — documentation; stale_after_h is
+    the enforced bound.
+  stale_after_h: >-
+    alert threshold — heartbeat `at` age in hours. Daily producers
+    use 26 (one missed run + jitter); weekly use 190 (~8d — one
+    missed week plus slack). Tune per producer, not globally.
+  age_probe: >-
+    how the producer computes snapshot age (posted as age_h):
+    restic — helper sources ~/.config/secrets/restic-fleet.env and
+    reads `restic snapshots --latest 1 --json` (fleet-restic hosts
+    only; dell-local legs use their own env — left unset there);
+    glob:<pattern> — age of newest file matching the pattern
+    (~ expands to the producer's $HOME); none — no artifact probe,
+    heartbeat `at` is the freshness signal.
+  enabled: >-
+    false entries are declared-but-not-yet-producing (documented
+    intent, excluded from watcher alerts until flipped).
+
+repos:
+  # --- fleet restic -> tony-dell sdb (restic-fleet/<host>) ---
+  - id: restic-idc02-sdb
+    host: idc02
+    unit: fleet-restic-backup.service
+    job: fleet-restic-backup
+    kind: restic
+    cadence: daily
+    stale_after_h: 26
+    age_probe: restic
+  - id: restic-idc03-sdb
+    host: idc03
+    unit: fleet-restic-backup.service
+    job: fleet-restic-backup
+    kind: restic
+    cadence: daily
+    stale_after_h: 26
+    age_probe: restic
+  - id: restic-tony-omen-sdb
+    host: tony_omen
+    unit: fleet-restic-backup.service
+    job: fleet-restic-backup
+    kind: restic
+    cadence: daily
+    stale_after_h: 26
+    age_probe: restic
+  - id: restic-mn01-sdb
+    host: mn01
+    unit: fleet-restic-backup.service
+    job: fleet-restic-backup
+    kind: restic
+    cadence: daily
+    stale_after_h: 26
+    age_probe: restic
+  - id: restic-tony-macbook-sdb
+    host: macbook
+    unit: fleet-restic-backup.service
+    job: null        # ansible-managed unit (playbooks/fleet-restic.yml),
+                     # not in ssot.jobs.yml — job:null marks that
+    kind: restic
+    cadence: daily
+    stale_after_h: 50   # laptop sleeps; Persistent catches up but a
+                        # multi-day lid-close must not false-alert
+    age_probe: restic
+    note: full-$HOME restic (FLEET_RESTIC_FULL_HOME=1) — longest leg
+      in the fleet.
+
+  # --- dell-local restic legs (tony-dell is the sdb repo TARGET, its
+  # own backups are these three legs; repos live under /dell-backup) ---
+  - id: restic-tony-dell-critical
+    host: tony_dell
+    unit: dell-restic-critical.service
+    job: dell-restic-critical
+    kind: restic
+    cadence: daily
+    stale_after_h: 26
+    age_probe: none    # restic-dell.env, not restic-fleet.env — the
+                       # helper's --restic probe doesn't apply; `at`
+                       # is the freshness signal
+  - id: restic-tony-dell-home
+    host: tony_dell
+    unit: dell-restic-home.service
+    job: dell-restic-home
+    kind: restic
+    cadence: weekly
+    stale_after_h: 190
+    age_probe: none
+  - id: restic-tony-dell-offsite
+    host: tony_dell
+    unit: dell-restic-offsite.service
+    job: dell-restic-offsite
+    kind: restic
+    cadence: weekly
+    stale_after_h: 190
+    age_probe: none
+
+  # --- mddb bank backups ---
+  - id: mddb-backup-idc03
+    host: idc03
+    unit: mddb-backup.service
+    job: mddb-backup
+    kind: mddb
+    cadence: daily
+    stale_after_h: 26
+    age_probe: "glob:~/mddb-backups/*.db.gz"
+    note: 4h timeout window since 2026-12-09 — last_ok lands well
+      inside the 26h bound even on the longest sweep.
+  - id: mddb-backup-idc02
+    host: idc02
+    unit: mddb-backup.service
+    job: mddb-backup
+    kind: mddb
+    cadence: daily
+    stale_after_h: 26
+    age_probe: "glob:~/mddb-backups/*.db.gz"
+    note: same job id as the idc03 leg — the repo id carries the host.
+  - id: mddb-backups-offload-idc02
+    host: idc03
+    unit: mddb-backup-offload.service
+    job: mddb-backup-offload
+    kind: offload
+    cadence: weekly
+    stale_after_h: 190
+    age_probe: none    # artifact lands on idc02 — producer-side glob
+                       # can't see it; `at` is the signal
+
+  # --- secrets / vault / yomi (all idc03) ---
+  - id: secrets-backup-idc03
+    host: idc03
+    unit: secrets-backup.service
+    job: secrets-backup
+    kind: secrets
+    cadence: daily
+    stale_after_h: 26
+    age_probe: none    # tar.age ships to remote targets and the local
+                       # mktemp artifact is deleted — `at` is the signal
+  - id: obsidian-vault-backup-idc03
+    host: idc03
+    unit: obsidian-vault-backup.service
+    job: obsidian-vault-backup
+    kind: vault
+    cadence: daily
+    stale_after_h: 26
+    age_probe: "glob:~/obsidian-backups/obsidian-vault-*.tar.gz"
+  - id: yomi-backup-idc03
+    host: idc03
+    unit: yomi-backup.service
+    job: yomi-backup
+    kind: yomi
+    cadence: daily
+    stale_after_h: 26
+    age_probe: "glob:~/.config/containers/postgres/backups/chaba-latest.dump"
+
+  # --- gdrive tier (idc02 mddb-dump offload; SYS-2208 gdrive tier
+  # landing adds more repos here when the mirror job ships) ---
+  - id: gdrive-backup-idc02
+    host: idc02
+    unit: gdrive-backup.service
+    job: gdrive-backup
+    kind: gdrive
+    cadence: daily
+    stale_after_h: 26
+    age_probe: none    # GDRIVE_BACKUP_DELETE_LOCAL=True — local src is
+                       # drained after upload; `at` is the signal
+
+  # --- tony_omen backup legs ---
+  - id: ada-memory-backup-tony-omen
+    host: tony_omen
+    unit: ada-memory-backup.service
+    job: ada-memory-backup
+    kind: ada-memory
+    cadence: daily
+    stale_after_h: 26
+    age_probe: none
+  - id: ada-memory-backup-mirror-tony-omen
+    host: tony_omen
+    unit: ada-memory-backup-mirror.service
+    job: ada-memory-backup-mirror
+    kind: ada-memory
+    cadence: weekly
+    stale_after_h: 190
+    age_probe: none
+  - id: backup-configs-tony-omen
+    host: tony_omen
+    unit: backup-configs.service
+    job: backup-configs
+    kind: configs
+    cadence: daily
+    stale_after_h: 26
+    age_probe: "glob:~/CascadeProjects/chaba-tony-dell/docs/backups/configs/*"
+    note: script hardcodes the chaba-tony-dell checkout path (its
+      pre-migration home); glob matches whatever lands there newest.
+  - id: ha-config-backup-tony-omen
+    host: tony_omen
+    unit: ha-config-backup.service
+    job: ha-config-backup
+    kind: ha-config
+    cadence: daily
+    stale_after_h: 26
+    age_probe: none    # snapshot-config.sh target layout not declared
+                       # here; `at` is the signal
+
+# ssot.jobs.yml job ids that match the watcher's backup-ish pattern
+# (id ~ /backup|restic/) but are NOT freshness producers — the watcher
+# must not demand heartbeats for them.
+excluded_jobs:
+  - dell-restic-check        # monthly read-only `restic check`, not a
+                             # producer — no snapshots to freshness-check
+  - backup-freshness-watch   # the watcher itself
+  - mddb-pre-upgrade-prune   # retention prune (deletes), not a producer
+                             # (matched via name text, kept for safety)

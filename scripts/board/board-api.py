@@ -154,6 +154,17 @@ Endpoints (after prefix strip):
   POST /inbox    {label?, text, priority?, tags?, missing_info?,
                   session?, owner?} — focus-inbox YAML entry under the
                   card flock with the same immediate-commit discipline.
+  POST /backup-heartbeat {repo, ok?, age_h?, host?, unit?, src?}
+                  backup-producer push heartbeat (card
+                  backup-freshness-heartbeat): latest-per-repo success/
+                  failure record in off-repo state
+                  (~/.local/state/board-api-backup-hb/heartbeats.json)
+                  under its own flock — same shape as /ready. Producers
+                  report from ExecStartPost (ok:true) and an
+                  ExecStopPost failure leg (ok:false); the
+                  backup-freshness-watch job on idc03 reads
+                  GET /backup-heartbeat and alerts on staleness.
+  GET  /backup-heartbeat -> {ok, repos:{<repo>: {at, ok, age_h, ...}}}
   POST /wp-comment {post|post_id, parent?, content|text,
                     as: devin|ada|chaba} — in-thread WP comment reply
                     under a REAL agent identity (card
@@ -3913,6 +3924,22 @@ READY_STALE_S = int(os.environ.get("BOARD_API_READY_STALE_S", "900"))
 READY_HOST_TTL_S = int(os.environ.get("BOARD_API_READY_HOST_TTL_S",
                                       str(7 * 86400)))
 
+# --- backup-producer heartbeats (backup-freshness-heartbeat) -------------
+# Push model: every backup producer POSTs its own outcome after each run
+# (ExecStartPost success leg + ExecStopPost failure leg via
+# scripts/ops/backup-heartbeat-report.sh); one watcher on idc03
+# (backup-freshness-watch, ssot.jobs.yml) reads the latest-per-repo map
+# and alerts on staleness/missing. Off-repo state under its own flock —
+# same contract as /ready: no card writes, no re-render, no upstream.
+BACKUP_HB_STATE_DIR = Path(os.environ.get(
+    "BOARD_API_BACKUP_HB_STATE",
+    str(Path.home() / ".local/state/board-api-backup-hb")))
+BACKUP_HB_FILE = BACKUP_HB_STATE_DIR / "heartbeats.json"
+BACKUP_HB_LOCK = Path(os.environ.get("BOARD_API_BACKUP_HB_LOCK",
+                                     "/tmp/board-api-backup-hb.lock"))
+BACKUP_HB_REPO_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,79}$")
+BACKUP_HB_MAX_REPOS = 500
+
 
 class UpstreamError(RuntimeError):
     """Remote write service (WP/MDDB) failed — surfaces as a 502 so a
@@ -6862,6 +6889,64 @@ def do_ready(body: dict) -> str:
     return f"readiness recorded for {host} ({len(verdicts)} verdicts)"
 
 
+def _backup_hb_load() -> dict:
+    try:
+        return json.loads(BACKUP_HB_FILE.read_text())
+    except Exception:
+        return {}
+
+
+def _backup_hb_save(state: dict) -> None:
+    BACKUP_HB_STATE_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = BACKUP_HB_STATE_DIR / "heartbeats.json.tmp"
+    tmp.write_text(json.dumps(state, ensure_ascii=False))
+    tmp.replace(BACKUP_HB_FILE)
+
+
+def do_backup_heartbeat(body: dict) -> str:
+    """/backup-heartbeat — one backup producer's run outcome.
+
+    {repo (required slug), ok?=true, age_h?, host?, unit?, src?} — the
+    latest record per repo wins wholesale; `at` is always server-side
+    receipt time so a producer clock can't skew staleness math."""
+    repo = str(body.get("repo") or "").strip()
+    if not BACKUP_HB_REPO_RE.match(repo):
+        raise ValueError(
+            "repo must match ^[a-z0-9][a-z0-9._-]{0,79}$")
+    rec = {"at": time.time(), "ok": bool(body.get("ok", True))}
+    age = body.get("age_h")
+    if age is not None:
+        try:
+            f = float(age)
+        except (TypeError, ValueError):
+            raise ValueError("age_h must be a number")
+        if f < 0 or f != f or f == float("inf"):
+            raise ValueError("age_h must be a finite non-negative number")
+        rec["age_h"] = round(f, 3)
+    for k in ("host", "unit", "src"):
+        v = str(body.get(k) or "").strip()
+        if v:
+            rec[k] = v[:120]
+    state = _backup_hb_load()
+    repos = state.setdefault("repos", {})
+    repos[repo] = rec
+    # undeclared-repo spam guard: heartbeat ids are producer-declared in
+    # ssot.backup-repos.yml, so an unbounded map means something is
+    # posting garbage — keep the newest N rather than grow forever.
+    if len(repos) > BACKUP_HB_MAX_REPOS:
+        for old in sorted(repos, key=lambda r: repos[r].get("at", 0))[
+                :len(repos) - BACKUP_HB_MAX_REPOS]:
+            del repos[old]
+    _backup_hb_save(state)
+    return f"heartbeat recorded for {repo} (ok={rec['ok']})"
+
+
+def backup_heartbeat_view() -> dict:
+    """GET /backup-heartbeat — latest-per-repo map for the watcher."""
+    state = _backup_hb_load()
+    return {"ok": True, "repos": state.get("repos") or {}}
+
+
 CARDS_JSON = REPO / "stacks/web/public/apps/board/cards.json"
 
 # The read-side contract (AUD-1033, card ops-manual-command-api-mcp-
@@ -7467,6 +7552,8 @@ class H(BaseHTTPRequestHandler):
                 "views": views,
                 "held_now": _lock_holds_snapshot(),
                 "lock_hold_alert_s": LOCK_HOLD_ALERT_S})
+        if path == "/backup-heartbeat":
+            return self._send(200, backup_heartbeat_view())
         if path.startswith("/board/"):
             return self._board_view(path, url.query)
         self._send(404, {"error": "not found"})
@@ -7672,6 +7759,27 @@ class H(BaseHTTPRequestHandler):
                 lf, _w = got
                 try:
                     msg = do_ready(body)
+                finally:
+                    lf.close()
+                return self._send(200, {"ok": True, "message": msg,
+                                        "via": ident})
+            except ValueError as e:
+                return self._send(400, {"error": str(e)})
+            except Exception as e:
+                return self._send(500, {"error": str(e)})
+
+        # backup-producer heartbeats — off-repo state under its own
+        # flock, same shape as /ready (no card writes, no re-render)
+        if path == "/backup-heartbeat":
+            try:
+                got = acquire_lock(BACKUP_HB_LOCK, 10)
+                if got is None:
+                    return self._send(503, {
+                        "error": "backup-heartbeat lock busy — retry",
+                        "retry_after_s": 5})
+                lf, _w = got
+                try:
+                    msg = do_backup_heartbeat(body)
                 finally:
                     lf.close()
                 return self._send(200, {"ok": True, "message": msg,

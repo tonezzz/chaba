@@ -259,6 +259,25 @@ CONVERGES = [
      "jobs_units_apply"),
     ("playbooks/jobs-units-converge.yml", "tony-macbook",
      "jobs_units_apply"),
+    # backup-heartbeat-converge.yml converges the ExecStartPost/
+    # ExecStopPost heartbeat drop-ins declared in
+    # docs/ssot/ssot.backup-repos.yml (card backup-freshness-heartbeat).
+    # Copy-only file converge — .d/ paths trip MANUAL_PATTERNS so drift
+    # is digest-only (human review), matching systemd-governance's
+    # posture. Hosts with no declared repos end_host early — listed
+    # only where ssot.backup-repos.yml has entries (con01 has none).
+    ("playbooks/backup-heartbeat-converge.yml", "tony-dell",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "tony-omen",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "idc02",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "idc03",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "mn01",
+     "backup_heartbeat_apply"),
+    ("playbooks/backup-heartbeat-converge.yml", "tony-macbook",
+     "backup_heartbeat_apply"),
     # embed-pool-converge.yml converges embed-pool-shim.service env
     # drop-ins to ssot.embed-pool.yml (scripts/embed-pool-render.py).
     # Same .d/ MANUAL_PATTERNS posture as systemd-governance — drift is
