@@ -1,7 +1,7 @@
 id: trade-api-on-idc03-unhealthy-data-feeds-223dcf
 title: trade-api on idc03 unhealthy — data feeds stale, importer/scheduler not migrated
 column: backlog
-updated: 2026-12-12 11:41
+updated: 2026-12-12 12:12
 brief: 'trade-api.service (uvicorn src.legacy_api:app, podman quadlet) is active on idc03 :9002 but /api/health
   reports unhealthy: THB 19d old (tol 1d), DXY 75d (tol 30d), JPY/CAD/CHF/AUD/NZD 22d (tol 7d), disk 88.7%. The
   trade stack moved dell->idc03 in the host migration but no import/scheduler job appears in ssot.jobs.yml for it
@@ -20,3 +20,10 @@ comms:
 - at: 2026-12-12 11:41
   from: tony
   text: card captured via board-api
+- at: 2026-12-12 12:12
+  from: devin
+  text: 'Retired 2026-12-12 (decision: option b — Dollar Price DB superseded by gold-thb-usd lab). Executed: quadlet
+    parked on idc03, tailscale-serve :9002 mount removed, service stopped. Repo side merged via PR #343 (squash
+    efebb1d): removed /apps/trade edge routes from stacks/web + idc02 web-srv Caddyfiles, ssot.routes/health/migrated-units
+    entries, stacks/idc03/trade-api quadlet decl. Deployed: caddy-converge on idc02+tony-omen, tony-dell web container
+    restarted after mirror sync — /apps/trade/* now 4'
