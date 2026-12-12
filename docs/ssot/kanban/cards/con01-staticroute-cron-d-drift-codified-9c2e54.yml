@@ -1,7 +1,7 @@
 id: con01-staticroute-cron-d-drift-codified-9c2e54
 title: con01 staticroute cron.d drift — codified ansible fix never applied
 column: doing
-updated: 2026-12-12 17:20
+updated: 2026-12-12 17:21
 tags:
 - con01
 - ansible
@@ -61,6 +61,13 @@ comms:
     Root cause of persistent drift=yes: playbook compares stat.checksum (raw bytes) vs lookup(file)|hash(sha1) —
     file lookup rstrips trailing newline by default, so hashes never match. Fixing playbook comparison (rstrip=False,
     same pattern as audit-log-shipper.yml).'
+- at: 2026-12-12 17:21
+  from: devin
+  text: 'DONE (pending merge): live /etc/cron.d/staticroute already matched codified file (applied 11:53, sha1 6f8a1995).
+    Real bug was in the audit itself: con01-base.yml compared stat.checksum vs lookup(file)|hash(sha1) — file lookup
+    rstrips trailing whitespace by default so hashes never match = permanent false drift. Fixed playbook to stat
+    source controller-side (delegate_to: localhost, sha256) checksum-to-checksum, same pattern as *-base.yml rc
+    blocks. Verified on con01 via ansible-run.sh -c local: DR'
 action:
   type: dispatch
   status: running
