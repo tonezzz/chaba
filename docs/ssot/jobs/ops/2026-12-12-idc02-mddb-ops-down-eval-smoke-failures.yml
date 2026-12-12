@@ -1,0 +1,56 @@
+job: idc02-mddb-ops-down-eval-smoke-failures-20261212
+title: idc02 mddb-ops (:11025) down ~7h after mass service stop — ada-ocb-eval/smoke exit-code; restarted + verified
+card: timer-alert-idc02-ada-ocb-eval
+date: 2026-12-12
+domain: ops
+summary: >-
+  The 12-12 12:23 ada-ocb-eval exit-code alert was NOT eval fixture rot
+  (the recurring stale-spec trap on this card). Root cause: idc02's
+  mddb-ops.service (quadlet, port 100.123.163.11:11025, collection plane
+  for ada-ha-scenario-reports + Ada bridge ssot/context-pack providers)
+  was SIGTERMed at 12:09:24 and left dead — part of a ~12:08-12:10 mass
+  user-service stop/restart churn (web, weaviate, caddy-edge, bserver,
+  notebooklm-rest container, gev-cmd-relay all cycled; most came back,
+  mddb-ops and gev-cmd-relay did not). Restart=on-failure does not fire
+  on a clean SIGTERM stop, so the unit stayed dead 7h. Every consumer
+  of :11025 failed: ocb-eval exits 1 on MDDB /add failure even when all
+  10 cases PASS (12:23 run was 10/10 but exit-code), ocb-smoke failed
+  ada_ssot_get + context-pack ssot sources (18:00, 19:00 runs).
+
+verified_live_2026-12-12_19_30_ict: >-
+  - runner-agent.py redeployed idc02:~/.local/bin/runner-agent, md5
+    32476b76095872036f010c4cd043405c both sides (remote already matched —
+    drift flag was stale, scp was a no-op rewrite).
+  - journalctl --user -u ada-ocb-eval.service: 00:24 + 06:22 runs 10/10
+    success; 12:23 all-PASS but "MDDB write failed: Connection refused"
+    -> exit 1; 18:23 MDDB refused + one card-context-pack FAIL (bridge
+    flake, 20s elapsed).
+  - mddb-ops inactive(dead) since 12:10:36; journal shows clean
+    "sig=terminated" shutdown at 12:09:24 after 5d17h uptime.
+  - systemctl --user start mddb-ops.service -> active; /v1/health 200
+    after ~45s bbolt init (779M data dir).
+  - Manual ada-ocb-eval run 19:28: score=10/10, wrote
+    benchmark/ocb-eval-20261212-192829, Result=success.
+  - Manual ada-ocb-smoke run 19:29: all PASS, Result=success (was failing
+    since 18:00 on the same refused connection).
+  - gev-cmd-relay.service also left failed (exit 137 during the same
+    stop window); reset-failed + start -> active.
+
+open_questions: >-
+  - What issued the 12:08-12:10 mass stop? Journal shows many podman
+    scopes + service stops in ~2min but no single obvious culprit unit.
+    Candidates: a converge/restart script, loginctl session teardown,
+    or manual podman restart. If it recurs, correlate with
+    ansible-repo-sync-converge / dispatch-scheduler runs at that time.
+  - mddb-ops has Restart=on-failure only — a clean stop (SIGTERM, exit 0)
+    leaves it dead forever. Consider Restart=always or a health timer
+    for declared always-on quadlets (host-hygiene "declared-or-dead"
+    audit may already flag; it did NOT prevent 7h downtime here because
+    nothing watches :11025 liveness).
+  - ocb-eval treats MDDB write failure as fatal (return 1) even at
+    10/10 — arguably correct (the benchmark record IS the deliverable),
+    but it makes transient MDDB blips page as eval failures.
+    ada-voice repo: scripts/ocb-eval.py ~line 377.
+related:
+  - docs/ssot/jobs/ops/2026-12-12-idc03-resource-pressure-mddb-ops-wedge.yml (same-day mddb-ops wedge on idc03 — different host/cause)
+  - ADA-1836 (prior fixture-rot fix, ada-voice repo) — not the cause this time
