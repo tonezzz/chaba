@@ -1,7 +1,7 @@
 id: ansible-stale-checkouts
 title: 'Ansible audit: stale chaba exec checkouts detected'
 column: done
-updated: 2026-12-11 06:35
+updated: 2026-12-12 17:10
 spec: 'Read-only audit detected stale/dirty/diverged chaba exec checkouts. Hosts: idc02. Report dir: reports/ansible-benchmark/stale-checkouts/.
   No remediation performed; decide stash-u-ff / commit-wip / leave / abandon per host.'
 action:
@@ -777,6 +777,14 @@ comms:
   from: devin
   text: 'raised request tony-omen-chaba-exec-checkout-is-stale-d-169341: tony-omen chaba exec checkout is stale/dirty
     (dirty; behind=3, ahead=0, dirty=88). How should it be brought current? No '
+- at: 2026-12-12 17:10
+  from: tony
+  text: 'answered tony-omen-chaba-exec-checkout-is-stale-d-169341: stash-u-ff — git stash -u (tracked+untracked)
+    then pull/rebase to origin/master; stash left for owner (recommended, reversible)'
+- at: 2026-12-12 17:10
+  from: tony
+  text: 'answered tony-dell-chaba-exec-checkout-is-stale-d-3ec5c4: stash-u-ff — git stash -u (tracked+untracked)
+    then pull/rebase to origin/master; stash left for owner (recommended, reversible)'
 requests:
 - id: idc02-chaba-exec-checkout-is-stale-dirty-02eca1
   ask: idc02 chaba exec checkout is stale/dirty (dirty; behind=29, ahead=0, dirty=18). How should it be brought
@@ -2038,7 +2046,7 @@ requests:
 - id: tony-dell-chaba-exec-checkout-is-stale-d-3ec5c4
   ask: tony-dell chaba exec checkout is stale/dirty (dirty; behind=0, ahead=0, dirty=11). How should it be brought
     current? No work will be destroyed.
-  status: open
+  status: answered
   at: 2026-12-11 06:35
   from: devin
   options:
@@ -2049,10 +2057,12 @@ requests:
   - abandon — discard dirty work and hard-reset to origin/master (destructive, explicit approval required)
   suggested: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
     (recommended, reversible)
+  answer: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
+    (recommended, reversible)
 - id: tony-omen-chaba-exec-checkout-is-stale-d-169341
   ask: tony-omen chaba exec checkout is stale/dirty (dirty; behind=3, ahead=0, dirty=88). How should it be brought
     current? No work will be destroyed.
-  status: open
+  status: answered
   at: 2026-12-11 06:35
   from: devin
   options:
@@ -2062,4 +2072,6 @@ requests:
   - leave — accept stale checkout on this host for now; exclude from stale audit until resolved
   - abandon — discard dirty work and hard-reset to origin/master (destructive, explicit approval required)
   suggested: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
+    (recommended, reversible)
+  answer: stash-u-ff — git stash -u (tracked+untracked) then pull/rebase to origin/master; stash left for owner
     (recommended, reversible)
