@@ -1,7 +1,7 @@
 id: gdrive-dr-backup-tier
 title: gdrive DR backup tier + restore-drill hardening (ansible-actuated)
 column: doing
-updated: 2026-12-12 18:02
+updated: 2026-12-12 18:09
 brief: 'Tony 2026-12-12: move as much backup to gdrive (plenty of space) + improve backup/restore plan with ansible
   actuation. Current state: fleet restic -> sftp:tony-dell:/dell-backup/restic-fleet/<host> (single-copy on 15yo
   degrading-flagged HGST); mddb-backups offload idc03->idc02 armed Sun; rclone gdrive: remote exists on tony-dell+macbook
@@ -86,6 +86,13 @@ comms:
 - at: 2026-12-12 18:02
   from: chaba
   text: 'restic-restore-drill 2026-12-12 SKIP: no restic repos found under /dell-backup (is it mounted?)'
+- at: 2026-12-12 18:09
+  from: devin
+  text: 'PIVOT (card comms 17:56+17:58): implementing SPLIT-BY-GEOGRAPHY — idc02/idc03/con01 write restic DIRECT
+    to rclone:gdrive:chaba-restic/<host> as primary (fleet-restic role gains restic_repo_url + rclone preflight;
+    con01 joins restic_backup); LAN hosts keep sdb primary + s2g mirror; NEW g2s leg on tony-dell pulls gdrive->/dell-backup/restic-fleet-gdrive-mirror/<host>
+    for the 3 remotes. backup-verify gains retired-repo verdict for frozen legacy sdb repos. Mirror script restructure
+    in progress.'
 action:
   type: dispatch
   repo: chaba
