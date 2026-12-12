@@ -1,0 +1,34 @@
+id: gdrive-dr-backup-tier
+title: gdrive DR backup tier + restore-drill hardening (ansible-actuated)
+column: backlog
+updated: 2026-12-12 17:37
+brief: 'Tony 2026-12-12: move as much backup to gdrive (plenty of space) + improve backup/restore plan with ansible
+  actuation. Current state: fleet restic -> sftp:tony-dell:/dell-backup/restic-fleet/<host> (single-copy on 15yo
+  degrading-flagged HGST); mddb-backups offload idc03->idc02 armed Sun; rclone gdrive: remote exists on tony-dell+macbook
+  but NOT idc03; ansible/playbooks/fleet-restic.yml + backup-verify.yml already exist.'
+priority: high
+tags:
+- infra
+- backup
+spec: 'PROPOSAL (recommendation): keep restic->tony-dell-sdb as fast primary; add nightly DR mirror to gdrive. rclone
+  needed ONLY on tony-dell (it reaches both repos + already has gdrive: remote) — backup clients unchanged. RESTIC
+  supports rclone: backend natively (rclone:gdrive:chaba-restic/<host>) giving dedup+encryption+restic check/forget
+  semantics — NOT raw rclone sync of repo dirs (gdrive lacks atomic rename; restic protocol handles it). MIRROR
+  JOB: new script scripts/ops/restic-gdrive-mirror.sh run on tony-dell via timer — loops host repos, ''restic -r
+  rclone:gdrive:... copy --from-repo /dell-backup/restic-fleet/<host>'' latest snapshots, then restic check --read-data-subset
+  weekly. ANSIBLE: new playbooks/restic-gdrive-mirror.yml + role (install rclone on tony-dell, template repo env
+  from secrets, arm user timer, --check preflight reports repo reachability+password presence; gated apply --limit
+  tony-dell, same pattern as fleet-restic.yml). ALSO ship ~/mddb-backups-idc03 (the offloaded 6G gz DB dumps — highest-value
+  data) via rclone sync to gdrive:chaba-mddb-backups/ — simple sync is fine for static .gz files, no restic needed.
+  RESTORE HARDENING: extend backup-verify.yml with restic-level probes — per-host last-snapshot age <26h, repo ''restic
+  check'' monthly, and a quarterly restore-drill job (restore smallest host snapshot to tmpfs, checksum-verify N
+  files, post result to card comms) — verifies-by-surface per OPS-2078 pattern. DOCS: docs/kb/restore-runbook.md
+  per data class (fleet-restic, mddb native /v1/backup, secrets, vault). DECISIONS FOR TONY: (1) gdrive as DR-mirror
+  only (recommended — keeps fast LAN primary, covers disk+site loss) vs full primary migration; (2) scope: fleet-restic
+  only vs +mddb-backups+secrets+vault (recommend all — space is plentiful, these are the irreplaceable tiers); (3)
+  which gdrive remote/account — existing tony-dell gdrive: remote OK or dedicated folder.'
+ref: SYS-2208
+comms:
+- at: 2026-12-12 17:37
+  from: tony
+  text: card captured via board-api
