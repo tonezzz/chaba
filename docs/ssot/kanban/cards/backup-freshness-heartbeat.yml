@@ -1,7 +1,7 @@
 id: backup-freshness-heartbeat
 title: Backup freshness heartbeat — alert when any repo's newest snapshot >26h
 column: backlog
-updated: 2026-12-12 18:06
+updated: 2026-12-12 18:08
 brief: 'Tony 2026-12-12. Weakest link in the new backup design (SYS-2208): silent backup failure — dead timer, unwritable
   repo, expired gdrive OAuth all fail silently until restore time. Need per-repo freshness monitoring + alert. Push
   model preferred: producers report, one watcher alerts.'
@@ -33,3 +33,17 @@ comms:
 - at: 2026-12-12 18:06
   from: tony
   text: card captured via board-api
+- at: 2026-12-12 18:08
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-12 18:08
+  from: devin
+  text: re-spawned from report page
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+claim: {}
