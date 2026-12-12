@@ -13,7 +13,7 @@
 | SET/TSD e-Service (Investor Portal / WISET) | **Personal** securities-holding confirmations / portfolio records. | No public bulk API for personal records. | Manual export -> normalize to JSONL. |
 | SET market-data API | Market feed (quotes/trades) — paid/product decision, not personal holdings. | Paid / separate product. | **Out of scope** (export-runbook only). |
 
-Automated market/NAV series (already in lab): `experiments/gold-thb-usd-causality/live/fetch_funds.py` pulls KAsset fund NAV pages and SET index EOD zips (siamchart). This runbook is for **personal account exports** that cannot be fetched automatically.
+Automated market/NAV series (already in lab): `experiments/gold-thb-usd-causality/live/fetch_funds.py` pulls KAsset fund NAV pages, SET index EOD zips (siamchart), and SET foreign-investor monthly trading stats (`setmktstat` source → `data/set-foreign-trade.csv`, Million Baht, Jan-1995→present). This runbook is for **personal account exports** that cannot be fetched automatically.
 
 ## 1) KAsset (K-My Funds / K-Cyber Invest) — manual export
 

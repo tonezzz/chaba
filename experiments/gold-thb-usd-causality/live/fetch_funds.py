@@ -24,6 +24,13 @@ Sources:
              identical. VOL = SET's index "volume" field (share volume;
              set.or.th labels the column '000 Shares but the raw value
              is ~1e10 — stored verbatim, do not rescale).
+  setmktstat SET official static stats files (set.or.th/static/mktstat/,
+             served as HTML-table .xls in TIS-620, no auth — NOT behind
+             the Incapsula wall that guards /api/*):
+               Table_ForeignTrade.xls  foreign investor monthly
+             BUY/SELL value, SET + mai columns, Jan-1995 -> present,
+             Million Baht verbatim (monthly granularity; the file is
+             refreshed ~monthly).
 
 Output: experiments/gold-thb-usd-causality/data/<file> — idempotent
 upsert by date; existing rows are frozen (point-in-time), missing dates
@@ -43,6 +50,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 from datetime import date, datetime, timezone
+from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent      # gold-thb-usd-causality/
@@ -61,6 +69,8 @@ HEADERS = {
     "kasset": ["date", "nav", "offer", "bid", "nav_total_thb"],
     "yahoo": ["date", "open", "high", "low", "close", "adj_close", "volume"],
     "siamchart": ["date", "open", "high", "low", "close", "volume"],
+    "setmktstat": ["date", "set_buy_mbath", "set_sell_mbath",
+                   "mai_buy_mbath", "mai_sell_mbath"],
 }
 
 
@@ -367,6 +377,77 @@ def merge_siamchart(siam, dry=False):
                    fetched.get(ticker, {}), dry=dry)
 
 
+# ---------- setmktstat: SET static stats files (foreign trading) ----------
+
+SETMKTSTAT_FOREIGN = ("https://www.set.or.th/static/mktstat/"
+                      "Table_ForeignTrade.xls")
+
+_MONTHS = {m: i + 1 for i, m in enumerate(
+    ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+     "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"])}
+
+
+class _TableParser(HTMLParser):
+    """Collect <tr> rows as lists of <td> text (stdlib, no deps)."""
+
+    def __init__(self):
+        super().__init__()
+        self.rows = []
+        self._row = None
+        self._cell = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "tr":
+            self._row = []
+        elif tag == "td" and self._row is not None:
+            self._cell = []
+
+    def handle_endtag(self, tag):
+        if tag == "td" and self._cell is not None:
+            self._row.append("".join(self._cell).strip())
+            self._cell = None
+        elif tag == "tr" and self._row is not None:
+            self.rows.append(self._row)
+            self._row = None
+
+    def handle_data(self, data):
+        if self._cell is not None:
+            self._cell.append(data)
+
+
+def _mon_year(s):
+    # "Nov-2026" -> "2026-11-01" (first-of-month ISO, sortable)
+    m = re.match(r"^\s*([A-Za-z]{3})-(\d{4})\s*$", s)
+    if not m or m.group(1).capitalize() not in _MONTHS:
+        return None
+    return "%s-%02d-01" % (m.group(2), _MONTHS[m.group(1).capitalize()])
+
+
+def _num(v):
+    v = v.replace("\xa0", "").replace(",", "").replace(" ", "").strip()
+    return "" if v in ("", "-") else v
+
+
+def fetch_setmktstat_foreign():
+    """{date: [set_buy, set_sell, mai_buy, mai_sell]} — M.Baht verbatim.
+
+    SET's official 'Foreign Trading' monthly file: foreign investor
+    buy/sell value for SET and mai, Jan-1995 -> present. Full history
+    every fetch; merge_file upserts by month.
+    """
+    doc = http(SETMKTSTAT_FOREIGN, timeout=120).decode("tis-620", "replace")
+    p = _TableParser()
+    p.feed(doc)
+    out = {}
+    for row in p.rows:
+        if len(row) < 5:
+            continue
+        d = _mon_year(row[0])
+        if d:
+            out[d] = [_num(row[i]) for i in range(1, 5)]
+    return out
+
+
 # ---------- driver ----------
 
 def report_holdings(cfg):
@@ -415,6 +496,9 @@ def main():
                 merge_file(DATA / s["file"], "kasset", rows, dry=dry)
             elif s["source"] == "yahoo":
                 merge_yahoo(DATA / s["file"], s["symbol"], dry=dry)
+            elif s["source"] == "setmktstat":
+                merge_file(DATA / s["file"], "setmktstat",
+                           fetch_setmktstat_foreign(), dry=dry)
         except Exception as e:
             print(f"ERROR {s['file']}: {e}", file=sys.stderr)
 
