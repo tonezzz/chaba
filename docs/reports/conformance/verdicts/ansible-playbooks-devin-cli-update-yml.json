@@ -1,0 +1,28 @@
+{
+ "unit": "ansible/playbooks/devin-cli-update.yml",
+ "slug": "ansible-playbooks-devin-cli-update-yml",
+ "audited_at": "2026-12-12T21:16:00+07:00",
+ "auditor": "devin",
+ "verdict": "conformant",
+ "purpose": "Fleet self-update of the user-space Devin CLI on the devin_cli_hosts inventory group: preflight gate -> `devin update` under a util-linux PTY (`script -qec`) -> version transition verify -> block/rescue rollback (gdrive pool fetch + _versions/current symlink flip) -> best-effort gdrive snapshot upload/prune, with post_verify preflight.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Capability mirroring verified: hosts: devin_cli_hosts matches the `devin_cli` capability declared in ssot.host-software.yml and the group comment in hosts.yml explicitly mirrors it; kk-mac correctly excluded (no devin_cli capability, BSD script syntax).",
+  "Rollback is real and tested-in-design, exceeding the workflow rollback.default: rescue fetches the pre-update version dir from the gdrive pool when local _versions was pruned (rclone copyto + gzip -t + tar -xzf), repoints _versions/current, then ASSERTS `devin --version` output contains devin_before — a failed rollback fails loudly ('ROLLBACK FAILED — manual repair needed') rather than silently claiming success.",
+  "PTY problem solved and documented: `devin update` exits 130 without a TTY; script -qec allocates one — the header cites the non-interactive runbook docs/ssot/jobs/infrastructure/2026-11-17-devin-cli-fleet-update-verify.yml (verified present).",
+  "Honest failure semantics: standalone static-binary installs with no _versions layout have no auto-update channel — the play warns AND the verify assert fails when the version is unchanged with no channel, pointing at the official installer + card devin-cli-fleet-update-20261108 rather than reporting a false success.",
+  "Prep/plan/verify symmetry: preflight.yml imported at both ends (preflight + post_verify profiles), --check --diff documented, become:false justified (per-user ~/.local install).",
+  "Snapshot pool is best-effort insurance, never a failure source: upload/prune are failed_when:false with explicit warn task; deterministic tar (--sort=name --mtime=@0 --owner=0) + gzip -n makes pool artifacts reproducible; pool keep=3 prune matches devin-snapshot-ctl.yml's contract."
+ ],
+ "drift_or_risk": [
+  "MINOR: rescue 'Fetch pre-update version' runs `exit 0` always — pool fetch failures degrade to HAVE_LOCAL/NO_RCLONE/POOL_MISS echoes rather than failing the rescue; deliberate (rollback then falls through to the local-dir check which fails the assert if truly absent), but a POOL_MISS on a pruned dir means rollback is impossible and only the assert catches it — acceptable, loudly reported.",
+  "MINOR: changed_when regexes on updater stdout ('updated to version|downloading|installing') are vendor-output-dependent — a reworded `devin update` banner would report changed=false on a real update; version-transition assert still catches the truth, so impact is reporting-only.",
+  "MINOR: gdrive pool tarballs are per-version not per-host by design (comment explains artifacts are identical); if a host ever carried a locally-patched _versions dir the pool copy would restore the unpatched vendor payload — theoretical, vendor dirs are pure payload."
+ ],
+ "followups": [],
+ "evidence": "yaml.safe_load parse OK; cross-checked devin_cli_hosts group vs ssot.host-software.yml capability + hosts.yml comments (kk-mac excluded, tony-macbook is Ubuntu per host-roles), runbook job file present, preflight.yml present, devin-snapshot-ctl.yml pool layout matches upload/prune naming; ansible-playbook unavailable on this host (controller-side run only)."
+}
