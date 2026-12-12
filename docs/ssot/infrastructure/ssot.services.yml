@@ -83,7 +83,7 @@ tony-dell:
       - maxmemory-policy = volatile-lru
   mddb:
     container: mddb
-    image: docker.io/tradik/mddb:2.15.3  # pinned 2026-09-27 — never 'latest' (re-pull broke warmup)
+    image: localhost/mddb:2.19.14-quantpersist  # pinned 2026-12-10 (quantized-vector persist rollout) — never 'latest'
     runtime: rootless podman
     network: host
     port: 11023 (API), 11024 (gRPC), 9000 (MCP)
@@ -105,13 +105,21 @@ tony-dell:
         [Unit]
         StartLimitIntervalSec=300   # MUST be in [Unit], not [Service]
         [Service]
-        Environment=GOMEMLIMIT=3200MiB GOGC=150
-        Environment=MDDB_EMBEDDING_PROVIDER=gemini-ollama-proxy
-        Environment=GEMINI_OLLAMA_PROXY_URL=http://127.0.0.1:11435
+        MemoryMin=2048M
         MemoryHigh=3800M
         MemoryMax=4500M
+        MemorySwapMax=2048M
         OOMScoreAdjust=-500
         RestartSec=30
+      # MEM-2207 (2026-12-12): the old Environment=GOMEMLIMIT/GOGC/
+      # MDDB_EMBEDDING_* lines were DEAD CONFIG — on quadlet-generated
+      # units systemd Environment= reaches only the podman client, never
+      # the OCI env spec (podman inspect .Config.Env is ground truth).
+      # Container env canonically lives in
+      # stacks/idc03/mddb/mddb.container: GOMEMLIMIT=2800MiB (guard's
+      # intended value, below MemoryHigh=3800M), GOGC=150, embeddings
+      # OFF since 2026-12-07 pending embed-path recovery (restore block
+      # in the .container comments + POST /v1/vector-reindex).
       collection_config:
         quantization: int8        # all collections (auto-applied)
         diskOnlyVectors: true     # large collections — keeps HNSW off RAM
@@ -130,7 +138,7 @@ tony-dell:
       - mddb-embed-probe.timer  # idc03, 15min — vector-search canary + embed-queue
   mddb-cms:
     container: mddb-cms
-    image: localhost/mddb:2.15.4-lsn
+    image: localhost/mddb:2.19.14-quantpersist
     runtime: rootless podman
     network: host
     port: 11027 (API)

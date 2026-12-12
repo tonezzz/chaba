@@ -47,7 +47,11 @@ Environment=MDDB_SEARCH_QUEUE_TIMEOUT_MS=10000
 Environment=MDDB_REPLICATION_ROLE=leader
 Environment=MDDB_NODE_ID=idc03
 Environment=MDDB_OUTBOUND_ALLOWLIST=100.102.134.91
-Environment=GOMEMLIMIT=3000MiB
+# GOMEMLIMIT must stay below the memory-guard cgroup MemoryHigh=3800M
+# (60-idc03-memory.conf via ansible/playbooks/idc03-memory-guard.yml) —
+# 2800MiB is the guard's intended value (MEM-2207); non-heap (bbolt
+# page cache, vector index) rides on top of the Go heap target.
+Environment=GOMEMLIMIT=2800MiB
 Environment=GOGC=150
 Environment=TZ=Asia/Bangkok
 
