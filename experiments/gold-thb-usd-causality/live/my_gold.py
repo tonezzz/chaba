@@ -80,9 +80,12 @@ def render(now, xau, thb, med20, r5, vol5, usd_bg, xau_thb_bg, st, call,
     hold = (f"* '''{pos_bg:.0f} baht-weight bars (บาททอง, 96.5%)''' — physical, shop/YLG channel"
             if pos_bg is not None else
             "* Position not tracked (no position_bg in gold_position.json)")
-    if rec_bg is not None and rec_cost is not None:
+    if cb_res:
+        hold += ("\n* Cost basis: full ledger below "
+                 "(FIFO/LIFO/avg — trades.jsonl)")
+    elif rec_bg is not None and rec_cost is not None:
         hold += f"\n* Recent clips: {rec_bg:.0f} BG @ ~${rec_cost:,.0f}/BG cost"
-    if pos_bg is not None and rec_bg is not None:
+    if (cb_res is None and pos_bg is not None and rec_bg is not None):
         hold += (f"\n* Older ~{pos_bg - rec_bg:.0f} BG: cost basis not in "
                  f"CONFIG — add when known")
     orders = "\n".join(
@@ -133,7 +136,7 @@ AUTO-UPDATED by my_gold.py (tony-dell) — do not hand-edit.
 * XAU/USD ${xau:,.1f} | USD/THB {thb:.2f} (med20 {med20:.3f})
 * Parity: ~${usd_bg:,.0f}/BG | XAU-THB ฿{xau_thb_bg:,.0f}/BG
   (GATA floor ฿{FLOOR_THB_BG:,.0f} → {(xau_thb_bg/FLOOR_THB_BG-1)*100:+.2f}%)
-* r5_xau {r5*100:+.1f}% | vol5 {vol5:.2f} | USD/BG zone: {st['zone']}
+* r5_xau {r5*100:+.1f}% | vol5 {f"{vol5:.2f}" if vol5 == vol5 else "n/a"} | USD/BG zone: {st['zone']}
   | THB hysteresis state: {st['thb_state'] or 'unset'}
 
 == Strategy state ==
