@@ -8,6 +8,12 @@ verdict files the image into gdrive:Gold Trading Slips/{Buy,Sell} Slips/
 with the date_side_status_weight_price convention, dropping a per-asset
 JSON row under gdrive:takeout-nest/classified/iphone-slips/.
 
+Each filed slip is also added to an Immich album — buy/sell gold slips
+to "Gold Slips", other financial docs to "Other Docs" (created on first
+use; ids cached in state). Album-add failures queue in state
+(album_pending) and retry next run — the Drive filing is never blocked
+by album trouble.
+
 Cost guard: only assets whose photo date is within RECENT_DAYS are
 classified — during the initial whole-library sync thousands of old
 photos arrive at once and must not trigger VLM calls. MAX_PER_RUN caps
@@ -37,6 +43,7 @@ if not os.path.exists(RCLONE):
 
 RECENT_DAYS = 14          # only classify assets taken recently
 MAX_PER_RUN = 100         # VLM-call cap per pass
+ALBUMS = {'gold': 'Gold Slips', 'docs': 'Other Docs'}
 RETRY_MAX = 50            # transient-error attempts before permanent skip
                           # (high on purpose: a 429/quota outage must not
                           # drop a slip forever)
@@ -92,10 +99,10 @@ def load_env():
     return env
 
 
-def api(path, env, data=None, timeout=120, raw=False):
+def api(path, env, data=None, timeout=120, raw=False, method=None):
     url = env['IMMICH_BASE_URL'].rstrip('/') + path
     body = json.dumps(data).encode() if data is not None else None
-    req = urllib.request.Request(url, data=body, headers={
+    req = urllib.request.Request(url, data=body, method=method, headers={
         'x-api-key': env['IMMICH_API_KEY'],
         'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -206,6 +213,60 @@ def _num(v):
         return None
 
 
+def album_key(fields):
+    side = ((fields or {}).get('side') or '').lower()
+    return 'gold' if side in ('buy', 'sell') else 'docs'
+
+
+def ensure_albums(env, st):
+    """Resolve album name -> id, creating missing albums. Cached in state."""
+    ids = st.setdefault('albums', {})
+    have = {a.get('albumName'): a.get('id')
+            for a in api('/api/albums', env)}
+    for key, name in ALBUMS.items():
+        if key in ids and ids[key] in have.values():
+            continue
+        aid = have.get(name)
+        if not aid:
+            aid = api('/api/albums', env,
+                      {'albumName': name}).get('id')
+            say(f'created album {name!r} -> {aid}')
+        ids[key] = aid
+    return ids
+
+
+def album_add(env, st, aid, key):
+    ids = ensure_albums(env, st)
+    album_id = ids.get(key)
+    if not album_id:
+        return False
+    try:
+        api(f'/api/albums/{album_id}/assets', env,
+            {'ids': [aid]}, method='PUT')
+        return True
+    except Exception as e:
+        say(f'  album add failed for {aid}: {str(e)[:120]}')
+        pend = st.setdefault('album_pending', {})
+        pend[aid] = {'key': key, 'n': pend.get(aid, {}).get('n', 0) + 1}
+        return False
+
+
+def flush_album_pending(env, st):
+    pend = st.get('album_pending') or {}
+    if not pend:
+        return
+    for aid in list(pend):
+        ent = pend[aid]
+        if ent.get('n', 0) > 10:
+            say(f'  album pending {aid}: giving up after {ent["n"]} tries')
+            del pend[aid]
+            continue
+        if album_add(env, st, aid, ent['key']):
+            del pend[aid]
+    if not pend:
+        st.pop('album_pending', None)
+
+
 def file_slip(img_path, orig_name, fields):
     side = (fields or {}).get('side') or 'other'
     folder = {'buy': 'Buy Slips', 'sell': 'Sell Slips'}.get(side, 'Other Slips')
@@ -239,6 +300,10 @@ def main():
 
     st = load_state()
     seen = st.setdefault('seen', {})
+    try:
+        flush_album_pending(env, st)
+    except Exception as e:
+        say(f'WARN album pending flush failed: {e}')
     now = time.time()
     if st.get('baseline_ts') is None:
         # First run: do not classify the historical backlog — only
@@ -349,6 +414,7 @@ def main():
             rclone(['rcat', f'{REGISTER_DIR}/{aid}.json'],
                    inp=json.dumps(row, ensure_ascii=False) + '\n',
                    timeout=120)
+            album_add(env, st, aid, album_key(fields))
             say(f'  SLIP {orig} -> {dest}')
             seen[aid] = {'slip': True, 'dest': dest}
         finally:
