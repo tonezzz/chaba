@@ -1,7 +1,7 @@
 id: conformance-frontier
 title: 'conformance-frontier: SSOT-vs-code verdict register (comm sink)'
-column: doing
-updated: 2026-12-12 21:11
+column: done
+updated: 2026-12-12 21:17
 brief: Standing register for the conformance-sweep engine. NOT dispatchable — no action. Agents record unit verdicts
   as cv|unit|verdict|ref comms here; the nightly job syncs them into reports/conformance/frontier.json on the exec
   host.
@@ -518,7 +518,7 @@ comms:
     Verdict JSONs committed on dispatch/20261212-210850 branch.'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -567,6 +567,7 @@ action:
     stale_running: 2026-12-05 21:15
     zero_commit: 2026-12-05 21:15
   runner: idc02
+  verified: true
 claim:
   since: 2026-12-12 21:08
 spec: 'Goal: Maintain the SSOT-vs-code verdict register comm sink for scripts/ops/conformance-frontier.py by receiving
@@ -575,3 +576,7 @@ spec: 'Goal: Maintain the SSOT-vs-code verdict register comm sink for scripts/op
   the exact format cv|<unit>|<conformant|debt|drift|skip>|<verdict-file-ref>. Testable done-condition: New conformance
   verdicts are successfully posted as comm lines matching the required format with corresponding JSON files stored
   in docs/reports/conformance/verdicts/.'
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 21:17
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261212-210850-goal-maintain-the-ssot-vs-code.md
