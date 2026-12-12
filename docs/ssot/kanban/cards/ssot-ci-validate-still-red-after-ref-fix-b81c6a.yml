@@ -1,7 +1,7 @@
 id: ssot-ci-validate-still-red-after-ref-fix-b81c6a
 title: 'SSOT CI validate still red after ref fix: prose-smell (6 files) + optimize-gate (2 warnings)'
 column: review
-updated: 2026-12-12 20:18
+updated: 2026-12-12 20:19
 brief: 'Follow-up to ssot-ci-ref-validation-13-errors. Even with refs clean, the validate job has two more independent
   reds on master (verified 2026-10-12 in dispatch worktree): (1) python3 scripts/ssot-prose-smell.py exits 1 — 6
   flagged >40-line prose values: focus-inbox/2026-12-06-171945-podman-census-audit.yml, jobs/ada/2026-12-08-scenario-provider-dead-classify.yml,
@@ -72,6 +72,14 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261212-195855-make-github-workflows-ssot-yml no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-12 20:19
+  from: chaba
+  text: 'merge-sweep: dispatch/20261212-195855-make-github-workflows-ssot-yml conflicts with origin/master: reports/SSOT_OPTIMIZATION_WARNINGS.json
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-12 20:19
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261212-195855-make-github-workflows-ssot-yml:
+    2 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: running
@@ -82,6 +90,26 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-12 20:18
+    conflict_sig: 55aaf9cada49|reports/SSOT_OPTIMIZATION_WARNINGS.json
 claim:
   since: 2026-12-12 19:58
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261212-195855-make-github-workflows-ssot-yml: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: reports/SSOT_OPTIMIZATION_WARNINGS.json. Merge con01:/home/tony/CascadeProjects/dispatch-wt-20261212-195855-make-github-workflows-ssot-yml
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-12 20:19
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
