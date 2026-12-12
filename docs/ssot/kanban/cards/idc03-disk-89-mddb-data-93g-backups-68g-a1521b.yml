@@ -1,7 +1,7 @@
 id: idc03-disk-89-mddb-data-93g-backups-68g-a1521b
 title: idc03 disk 89% — mddb data 93G + backups 68G; needs retention/GC decision
 column: doing
-updated: 2026-12-12 17:18
+updated: 2026-12-12 17:30
 tags:
 - idc03
 - disk
@@ -60,6 +60,13 @@ comms:
   from: devin
   text: dispatch picked up — verifying idc03 disk state, precompact leftover, and backup duplication before any
     deletes
+- at: 2026-12-12 17:30
+  from: devin
+  text: 'progress: 90%->84% so far. Deleted precompact rollback (emergency clause <50G free), ran first-ever mddb-backup-offload
+    (12GiB -> idc02, rsync in flight), image prune -a (+3.8G), HF whisper cache (+4G), UNVERIFIED backup artifact
+    (+3.9G), stale devin CLI versions. Retention policy doc drafted at docs/ssot/jobs/infrastructure/2026-12-12-idc03-disk-sweep-retention.yml.
+    Decisions escalated: restic-offsite has NO prune (39 snaps/38G unbounded), mddb-backup headroom guard unreachable
+    while ops DB=36G'
 action:
   type: dispatch
   status: running
