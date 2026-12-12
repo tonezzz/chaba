@@ -1,0 +1,77 @@
+title: Exclude kanban cards from hardcoded-IPv4 data-isolation check
+card: ssot-ci-validate-still-red-after-ref-fix-b81c6a
+date: 2026-12-12
+decision: exempt kanban/cards/ from the IP4 scan only — keep secrets and runtime-timestamp checks
+
+context:
+  problem: >-
+    The SSOT CI validate job stayed red on master after the ref-validation
+    fix: python3 scripts/ssot-prose-smell.py flagged 6 files (all already
+    cleaned upstream by the time this dispatch ran — exits 0 today) and
+    node scripts/ssot-optimize-gate.mjs failed on warnings absent from the
+    committed baseline. The live fresh warning was
+    kanban/cards/tony-omen-external-dns-outage-nm-eno1-pr-058aa4.yml:
+    "Data isolation: hardcoded IPv4 address 1.1.1.1" — a DNS-outage
+    postmortem card quoting Cloudflare's resolver verbatim. A second card
+    (timer-alert-mn01-chaba-repo-sync.yml) carried the same warning and had
+    been absorbed into the baseline a week earlier: the same false-positive
+    class recurring.
+  options_considered:
+    a: >-
+      CHOSEN — skip only the IP4_RE loop in _data_isolation_scan for
+      rel.startswith('kanban/cards/'). Incident cards are operational
+      records quoting real endpoints, same class as the existing
+      focus-inbox/ and jobs/ exemptions; secrets and runtime-timestamp
+      checks still run so a real secret in a card still gates.
+    b: >-
+      rejected — refresh reports/SSOT_OPTIMIZATION_WARNINGS.json baseline
+      only. Silences this instance but the next IP-quoting card re-breaks
+      CI; identical whack-a-mole to ssot-optimize-gate-whack-a-mole-kanban-c-df8fae,
+      which was fixed at the validator, not the baseline.
+    c: >-
+      rejected — rewrite the card to remove the literal IP. Degrades an
+      incident record (the IP is the diagnostic content) and card YAML is
+      board-api-owned; file edits race the API flock.
+    d: >-
+      rejected — exempt kanban/cards from the whole _data_isolation_scan.
+      Would also drop the secrets check, which is the one signal worth
+      keeping on board data.
+
+change:
+  scripts/ssot-validate-all.mjs: >-
+    _data_isolation_scan computes is_kanban_card and guards the IP4_RE
+    loop with `if not is_kanban_card`. SECRETS_RE and RUNTIME_RE checks
+    are unchanged for cards.
+  tests/test_ssot_validate_all.mjs: >-
+    New node:test regression writes card and non-card probes containing
+    1.1.1.1/9.9.9.9, asserting cards emit no "hardcoded IPv4" warning
+    while ordinary SSOT files still do.
+  docs/ssot/ssot.file-optimization.yml: >-
+    Exemption comment updated: bloat + hardcoded-IPv4 exempt for
+    kanban/cards; secrets, runtime-timestamp, and kanban-shape warnings
+    still apply.
+  reports/SSOT_OPTIMIZATION_WARNINGS.json: >-
+    Regenerated via full `node scripts/ssot-optimize.mjs` — drops both
+    kanban-card IPv4 entries plus stale warnings that cleared since the
+    last baseline (62 warnings remain, all non-card or still gated).
+
+verification:
+  - "node --test tests/test_ssot_validate_all.mjs — 2/2 pass"
+  - "node scripts/ssot-optimize.mjs — full regen, 62 warnings"
+  - "node scripts/ssot-optimize-gate.mjs — exit 0, all covered by baseline"
+  - "python3 scripts/ssot-prose-smell.py — exit 0, 0 flagged"
+  - "node scripts/ssot-validate-all.mjs — 0 errors"
+
+residual_risks:
+  - >-
+    Kanban request-shape/review nudges ("open request has no suggested",
+    "review card declares no auto_done_when") remain gated and can still
+    appear/disappear with board state — the same baseline race the
+    2026-12-05 card documented. Left gated deliberately: they signal card
+    hygiene, not append-only drift. If they keep tripping CI, the fix is
+    a kanban-shape warning amnesty window or moving nudges out of the
+    optimize warnings feed, not a baseline bump.
+  - >-
+    Cards quoting internal ranges outside the existing exempt prefixes
+    (10.x, 172.16.x) now pass the IP check too — acceptable: cards are
+    operational records, and focus-inbox/jobs already allow the same.

@@ -116,13 +116,20 @@ def _data_isolation_scan(rel, content, warnings):
     # IPs from the work they document (e.g. migrations naming hosts by IP)
     if 'jobs/' in rel:
         return
-    for match in IP4_RE.finditer(content):
-        # Skip loopback, Tailscale, wildcard bind, and documented home subnets
-        ip = match.group(0)
-        if ip.startswith(('127.', '100.', '0.0.0.0', '192.168.', '8.8.8.8', '8.8.4.4')):
-            continue
-        warnings.append(f'Data isolation: hardcoded IPv4 address {ip}')
-        break
+    # kanban/cards are board data mutated by board-api — incident cards quote
+    # real endpoints/IPs verbatim (same operational-record class as
+    # focus-inbox/jobs above), so the hardcoded-IPv4 check does not apply.
+    # Secrets and runtime-timestamp checks still run for cards
+    # (2026-12-12, ssot-ci-validate-still-red-after-ref-fix-b81c6a).
+    is_kanban_card = rel.startswith('kanban/cards/')
+    if not is_kanban_card:
+        for match in IP4_RE.finditer(content):
+            # Skip loopback, Tailscale, wildcard bind, and documented home subnets
+            ip = match.group(0)
+            if ip.startswith(('127.', '100.', '0.0.0.0', '192.168.', '8.8.8.8', '8.8.4.4')):
+                continue
+            warnings.append(f'Data isolation: hardcoded IPv4 address {ip}')
+            break
     for match in SECRETS_RE.finditer(content):
         value = match.group(2)
         # Skip references to environment variables, secret file paths, and placeholders
