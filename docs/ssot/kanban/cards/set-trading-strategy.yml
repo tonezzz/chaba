@@ -1,7 +1,7 @@
 id: set-trading-strategy
 title: SET index trading strategy — research, backtest, paper-trade
 column: backlog
-updated: 2026-12-12 19:21
+updated: 2026-12-12 19:26
 brief: 'Tony 2026-12-12: add SET trading to the gold-eval system. Data layer DONE — thai-assets-lab collects set/set50/set100/sethd/mai/tdex-set50
   + k-fixed-a/k-wpbalanced NAVs daily; analyze_thai.py causality panel live. Plan: (1) SET strategy candidates reusing
   gold pattern (trend-gated momentum, regime filters), backtest on existing daily CSVs; (2) OOS paper-trade via
@@ -36,3 +36,10 @@ comms:
     = dual-mom on MAI +49%/sharpe0.5, everything else flat-to-negative; full history: buy-hold SET +217%/SET50 +440%
     vs best strategy +75% (MAI dual-mom). C_gold_analog (THB-state pattern) actively harmful on SET — it was gold-specific.
     Read: SET is rangebound/choppy, not trending like '
+- at: 2026-12-12 19:26
+  from: devin
+  text: 'Phase B DONE — OOS paper-trade live. live/set_paper_trade.py (commit 1cb1b1c) ports D_dual_mom into the
+    gold ledger pattern; job set-paper-trade.timer installed on tony-dell, daily 07:15 after thai-assets-lab, first
+    fire Sun 07:19. Manual run verified status=0. Insample ledger 2015-06->2026-12: +75.1% vs MAI buy-hold -67.9%,
+    sharpe 0.63, maxdd -20.9%, 54 roundtrips, win 42.6% — in-sample only, OOS tag starts 2026-12-12 accumulating
+    forward. Currently FLAT (mom6m -4.8%, thb_mom6m +3.4% — neither '
