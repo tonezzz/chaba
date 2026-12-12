@@ -1,7 +1,7 @@
 id: gdrive-dr-backup-tier
 title: gdrive DR backup tier + restore-drill hardening (ansible-actuated)
 column: doing
-updated: 2026-12-12 17:54
+updated: 2026-12-12 17:56
 brief: 'Tony 2026-12-12: move as much backup to gdrive (plenty of space) + improve backup/restore plan with ansible
   actuation. Current state: fleet restic -> sftp:tony-dell:/dell-backup/restic-fleet/<host> (single-copy on 15yo
   degrading-flagged HGST); mddb-backups offload idc03->idc02 armed Sun; rclone gdrive: remote exists on tony-dell+macbook
@@ -65,6 +65,13 @@ comms:
     primer injected 8 lesson(s): ansible-run.sh ledger is; [nesttools-fleet-findings-triage-loop] primer injected
     8 lesson(s): [job-auto-he; [secrets-converge-apply-is-not-a-clean-no-209bfd] TRUE drift (ansible-native aud;
     [disk-response-playbooks] Part B shipped — PR #327 merged (f4'
+- at: 2026-12-12 17:56
+  from: devin
+  text: 'TOPOLOGY FINAL (2026-12-12, Tony): SPLIT BY GEOGRAPHY. Remote hosts idc02/idc03/con01 (VPS, public-IP tailscale
+    paths verified) write restic DIRECT to rclone:gdrive:chaba-restic/<host> as PRIMARY — datacenter pipe to google
+    CDN beats WAN->home-sdb for both backup and restore, and eliminates mirror lag. LAN hosts tony-dell/tony-omen/mn01(/macbook
+    if in restic_backup group) keep sdb primary + nightly restic-copy mirror to gdrive. rclone+gdrive token needed
+    on idc02/idc03/con01 (secrets flow, same '
 action:
   type: dispatch
   repo: chaba
