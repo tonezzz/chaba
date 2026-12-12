@@ -6450,6 +6450,28 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     gold_tg_report last_ok >75min stale inside YLG window (Mon 06:00-Sat
     05:00 ICT); alerts once per incident, re-arms on recovery/window
     close. Replaces cron 7,37 * * * * + 7,37 0-5 * * 6.'
+- id: ylg-email-sync
+  name: YLG Gold Wallet email -> gold_position.json sync
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 30m
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 live/ylg_email_sync.py >> %h/gold-eval/ylg_email_sync.log 2>&1'
+  note: 'OPS-2201 / card ylg-email-gold-position-sync — scans
+    tonezzz@hotmail.com via scripts/hotmail-graph.py for
+    ylggoldwallet@* mail (both ylgcorporation.co.th and legacy
+    ylgbullion.co.th): Daily/Monthly Statement PDFs (authoritative
+    balances, txn id == order id) + inline Thai order confirmations
+    (no attachment). Merges into ~/gold-eval/gold_position.json:
+    position_bg from newest daily-stmt close (monthly fallback),
+    buy_lots appends + LIFO status flips on sync-owned entries only,
+    recent_* recomputed from held lots. asks/usd_lots/note/manual
+    entries never touched (usd_lots opt-in via ylg_sync flag — Dec-2026
+    flow settles THB-direct). State ~/.local/state/ylg-email-sync/,
+    event ledger ~/gold-eval/ylg_email_events.jsonl, off-switch
+    ~/.config/ylg-email-sync.off. Complements slip-watch.py (Immich
+    photo evidence) — email is authoritative.'
 - id: search-index-audit
   name: Search-index freshness audit — read-only probe of all declared indexes (OPS-1843)
   host: tony_dell
