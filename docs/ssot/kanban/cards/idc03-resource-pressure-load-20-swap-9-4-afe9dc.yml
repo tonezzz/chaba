@@ -1,7 +1,7 @@
 id: idc03-resource-pressure-load-20-swap-9-4-afe9dc
 title: idc03 resource pressure — load ~20, swap 9.4G, disk 89%; mddb-ops congestion failing fleet jobs
 column: review
-updated: 2026-12-12 18:35
+updated: 2026-12-12 18:46
 tags:
 - idc03
 - capacity
@@ -202,6 +202,12 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-172111-2026-12-12-sweep-findings-on-i,
     branch dispatch/20261212-172111-2026-12-12-sweep-findings-on-i'
+- at: 2026-12-12 18:46
+  from: tony
+  text: 'answered idc03-capacity-decision-needed-verified-a7a6e2: proceed'
+- at: 2026-12-12 18:46
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 action:
   type: dispatch
   status: done
@@ -228,12 +234,13 @@ requests:
     decide service cuts vs VPS resize; (B) resize VPS first (4->8vCPU/32G) and let compact run when disk allows
     — slower relief; (C) compact-in-place variant — needs mddb-fork source check, unverified. Also: job-runs embed
     storm on mddb-cms (~1 core retry churn) — worth a follow-up card to disable embeddings for that collection?'
-  status: open
+  status: answered
   at: 2026-12-12 17:36
   from: devin
   options:
   - proceed
   - hold
+  answer: proceed
 - id: idc03-capacity-direction-pick-one-a-tune-654866
   ask: 'idc03 capacity direction — pick one: (a) TUNE-FIRST: approve deploying prepared GOMEMLIMIT 2000->1300MiB
     quadlet fix via mddb-ops-maintenance converge from dell, let MEM-2190 disk/retention + Sunday compact proceed,
@@ -251,3 +258,4 @@ requests:
   - 'c: reduce co-tenants'
   - a now, decide b/c at review
   suggested: 'a: tune-first + approve GOMEMLIMIT deploy'
+awaiting_action: true
