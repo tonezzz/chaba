@@ -12,7 +12,7 @@ help: 'Free space or slow the growth — check the top growers in reports/disk-t
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: 2026-12-13 08:25
+updated: 2026-12-13 09:22
 comms:
 - at: 2026-11-14 14:06
   from: chaba
@@ -242,6 +242,13 @@ comms:
 - at: 2026-12-13 08:25
   from: tony
   text: verified
+- at: 2026-12-13 09:22
+  from: devin
+  text: 'VERIFIED 91% real (Data vol 375G/460G, / only 33%). User home = 161G (Library 77G, Desktop 48G, kk-video
+    31G); /opt 2.5G, /Library/Developer 1.8G, /private/var 5.4G — ~214G invisible to non-sudo du. 3 APFS os-update
+    snapshots present (incl. MSUPrepareUpdate) which can pin tens of GB. Next step needs sudo: ''sudo du -x -sh
+    /System/Volumes/Data/*'' or thin snapshots via tmutil deletelocalsnapshots. kk-mac also runs retired qwen2.5:32b
+    ollama weights if trimming helps.'
 action:
   status: done
 claim: {}
