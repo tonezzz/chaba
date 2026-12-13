@@ -259,6 +259,11 @@ CONVERGES = [
     # per-host manual scp/systemctl install lane (OPS-2079). All changed
     # modules are whitelist-safe (copy/file/systemd) so drift auto-applies;
     # orphan prune stays opt-in via jobs_units_prune (not passed here).
+    # NEW units are auto-apply eligible too (2026-12-13): copied unit
+    # files are inert until the gated enable pass, the installed-timer
+    # probe keeps --check rc=0 on not-yet-installed units, and the apply
+    # run passes jobs_units_apply=true — new timers land AND activate on
+    # the next sweep without render-jobs --install.
     ("playbooks/jobs-units-converge.yml", "tony-dell",
      "jobs_units_apply"),
     ("playbooks/jobs-units-converge.yml", "tony-omen",

@@ -30,9 +30,18 @@
 # plays): unit-file copies are the idempotent converge and run under
 # plain --check --diff; timer enable/start is gated on
 # jobs_units_apply=true so a bare run can never activate scheduled
-# jobs. converge-check passes the var, so --check --diff previews the
-# full delta; all changed modules (copy/file/systemd) are
-# whitelist-safe so detected drift is auto-appliable.
+# jobs. A copied .service/.timer is INERT — nothing runs or arms until
+# the gated enable pass — so the copy half is always whitelist-safe
+# for converge-check auto-apply, INCLUDING brand-new manifest units:
+# the installed-timer probe below keeps --check rc=0 (enabling a unit
+# whose file --check never wrote would fatal), the copy task's changed
+# flag is the only delta, and converge-check's apply run passes
+# jobs_units_apply=true so new units land AND activate on the next
+# converge-check sweep (~daily 07:17) without render-jobs --install.
+# Residual window: up to ~24h for cards that carry no install-evidence
+# done-when; job cards should keep file_exists+service_active checks.
+# All changed modules (copy/file/systemd) are whitelist-safe so
+# detected drift is auto-appliable.
 #
 # Orphan prune is OPT-IN (-e jobs_units_prune=true): removes installed
 # unit files that carry the ssot.jobs.yml render marker (or are the
@@ -147,27 +156,31 @@
 
     # daemon-reload via the systemd module (whitelisted) rather than a
     # command task so converge-check's module classifier keeps the whole
-    # apply path auto-apply eligible. Fires only when unit bytes changed
-    # or orphans were removed.
+    # apply path auto-apply eligible. NOT gated on jobs_units_apply: it
+    # is part of the file converge, not activation — a bare run that
+    # changes unit bytes must still reload, or an already-enabled timer
+    # keeps running its stale in-memory definition and every later
+    # all-ok check would hide the drift. Fires only when unit bytes
+    # changed or orphans were removed.
     - name: Reload user systemd when unit files changed
       ansible.builtin.systemd:
         daemon_reload: true
       when: >-
-        jobs_units_apply | bool
-        and ((jobs_units_copy.results | default([])
-              | selectattr('changed') | list | length) > 0
-             or (jobs_units_prune_result is defined
-                 and jobs_units_prune_result is changed))
+        (jobs_units_copy.results | default([])
+         | selectattr('changed') | list | length) > 0
+        or (jobs_units_prune_result is defined
+            and jobs_units_prune_result is changed)
 
     # Probe which rendered .timer files are actually installed. In
     # --check mode the copy above does not write files, so units that are
     # NEW in the manifest are invisible to systemd — enabling them would
     # fail 'Could not find the requested service', the play exits rc!=0,
     # and converge-check reads that as status=error (auto-apply never
-    # fires for new-unit drift — card idc02-unit-drift-converge-4-emit-jobs-un,
-    # 2026-12-13). Absent files are already flagged as drift by the copy
-    # task itself; in a real apply run the copy has landed, so every
-    # rendered timer is present and gets enabled.
+    # fires — card idc02-unit-drift-converge-4-emit-jobs-un, 2026-12-13).
+    # The probe keeps --check rc=0 so new-unit drift surfaces as copy
+    # changes only — whitelist-safe, auto-apply eligible; the apply run
+    # re-stats after the copy has landed, so every rendered timer gets
+    # enabled there.
     - name: Probe which rendered timers are installed on host
       ansible.builtin.stat:
         path: '{{ jobs_units_dest }}/{{ item }}'
@@ -183,14 +196,18 @@
     # the bare ids which would resolve to .service). state: started on a
     # .timer starts the TIMER only; oneshot .service files are never
     # started directly. Apply-gated: a bare run installs files but
-    # cannot activate schedules.
+    # cannot activate schedules. No per-item daemon_reload: the
+    # conditional reload above already fired if this run changed unit
+    # bytes, and when copy was all-ok the files were loaded by whatever
+    # run placed them (this playbook's reload, render-jobs --install,
+    # or lazy-load at enable) — enable/start never modifies unit files,
+    # so ~160 reloads/run collapse to 0-1.
     - name: Enable and start rendered timers
       ansible.builtin.systemd:
         name: '{{ item }}'
         scope: user
         enabled: true
         state: started
-        daemon_reload: true
       loop: >-
         {{ jobs_units_timer_stat.results
            | selectattr('stat.exists') | map(attribute='item') | list }}

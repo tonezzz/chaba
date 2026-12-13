@@ -62,12 +62,13 @@ playbooks/search-index-converge.yml # converge search-index producer substrate
                                     # presence checks); OPS-1843 phase B
 playbooks/jobs-units-converge.yml # fleet converge of committed
                                 # systemd/generated/<host>/ manifests into
-                                # ~/.config/systemd/user (daemon-reload +
-                                # enable/start rendered .timers; apply-gated
-                                # on jobs_units_apply, orphan prune opt-in
-                                # via jobs_units_prune); THE job-unit install
-                                # path — render-jobs.py --install deprecated —
-                                # OPS-2079
+                                # ~/.config/systemd/user (copy+daemon-reload
+                                # ungated/inert, enable/start rendered
+                                # .timers apply-gated on jobs_units_apply,
+                                # orphan prune opt-in via jobs_units_prune);
+                                # THE job-unit install path — render-jobs.py
+                                # --install deprecated — new units
+                                # auto-apply via converge-check — OPS-2079
 playbooks/secrets-converge.yml  # audit + converge every declared
                                 # secrets_slots entry — ~/.config/secrets env/raw
                                 # slots AND tool-dir files via slot keys
