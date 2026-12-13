@@ -1,7 +1,7 @@
 id: conformance-devin-desktop-capability
 title: Declare devin_desktop capability in ssot.host-software.yml (or document exclusion)
 column: doing
-updated: 2026-12-13 10:55
+updated: 2026-12-13 11:02
 spec: 'Found by conformance sweep 2026-12-12 (unit ansible/playbooks/devin-desktop-update.yml, verdict docs/reports/conformance/verdicts/ansible-playbooks-devin-desktop-update-yml.json).
   ssot.host-software.yml declares a `devin_cli` capability probed weekly by host-ready-check/verify-host-software,
   but there is no `devin_desktop` capability — the devin-desktop .deb on the four devin_desktop_hosts (tony-dell,
@@ -71,6 +71,10 @@ comms:
     3.17.16-1796795303. Bonus fix: hosts key kk-macbook renamed to tony-macbook (dead tailnet identity — host-ready-check
     could never ssh it; sw_key_map now self-maps) and parity gate now checks devin_desktop_hosts<->capability. Commits
     f1ca998 + 11343b3 on dispatch branch; job '
+- at: 2026-12-13 11:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-105145-found-by-conformance-sweep-202 no longer active on con01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -80,5 +84,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 11:02
 claim:
   since: 2026-12-13 10:51
