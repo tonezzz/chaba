@@ -12,13 +12,20 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
-STK = DATA / "set50_stocks"
 IDX = {"SET", "SET50", "SET100", "SETHD", "MAI"}
 COST = 0.0015
 TOPN = 10
 
-start = pd.Timestamp(sys.argv[1] if len(sys.argv) > 1 else "2016-01-01")
+# argv: [start] [--data DIR] [--stocks SUBDIR] [--bench CSV]
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+opts = {sys.argv[i]: sys.argv[i + 1]
+        for i in range(1, len(sys.argv) - 1)
+        if sys.argv[i] in ("--data", "--stocks", "--bench")}
+DATA = Path(opts["--data"]) if "--data" in opts else ROOT / "data"
+STK = DATA / (opts.get("--stocks", "set50_stocks"))
+BENCH_CSV = opts.get("--bench", "set50.csv")
+
+start = pd.Timestamp(args[0] if args else "2016-01-01")
 
 px = {}
 for f in sorted(STK.glob("*.csv")):
@@ -28,7 +35,7 @@ for f in sorted(STK.glob("*.csv")):
     df = pd.read_csv(f, parse_dates=["date"]).set_index("date")
     px[t] = df["close"].astype(float).sort_index()
 P = pd.DataFrame(px).sort_index()
-bench = pd.read_csv(DATA / "set50.csv", parse_dates=["date"]
+bench = pd.read_csv(DATA / BENCH_CSV, parse_dates=["date"]
                     ).set_index("date")["close"].astype(float).sort_index()
 cal = bench.index
 P = P.reindex(cal, method="ffill")
