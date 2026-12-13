@@ -1,7 +1,7 @@
 id: timer-alert-idc03-job-run-distill
 title: Timer job-run-distill on idc03 failing
-column: backlog
-updated: 2026-12-13 17:16
+column: doing
+updated: 2026-12-13 17:18
 priority: high
 tags:
 - timer-alert
@@ -56,6 +56,9 @@ comms:
   from: chaba
   text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
     the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-13 17:18
+  from: tony-macbook
+  text: claimed
 spec: Investigate why the user systemd service `job-run-distill.service` timed out on host `idc03` during the last
   run at 2026-12-13 06:34. Target host is idc03, and the matching repo for fleet ops, systemd services, and timers
   is `chaba`. Constraints include running the investigation via SSH on `idc03` using `journalctl --user -u job-run-distill.service`
@@ -63,8 +66,12 @@ spec: Investigate why the user systemd service `job-run-distill.service` timed o
   of the timeout cause attached to the card comms or resolved service state.
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: timer-alert
   executor: devin
-claim: {}
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 17:18
