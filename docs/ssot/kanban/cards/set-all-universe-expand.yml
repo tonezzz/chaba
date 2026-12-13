@@ -1,6 +1,6 @@
 id: set-all-universe-expand
 title: Expand SET collector to all listings — tiered cadence via /api/set/stock/list (VI Phase 0 breadth)
-column: doing
+column: backlog
 updated: 2026-12-13 11:10
 brief: 'Parent: vi-value-investor. Verified 2026-12-13: /api/set/stock/list?lang=th returns the FULL SET universe
   in one call — securitySymbols[] with symbol, nameTH/EN, market (SET/MAI), securityType, industry, sector, isIFF,
@@ -97,9 +97,21 @@ comms:
 - at: 2026-12-13 11:10
   from: chaba
   text: started devin-task-set-all-universe-expand-1797134999 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-13 11:10
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 11:10
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 11:10
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 12:10'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -142,10 +154,10 @@ action:
   repo: chaba
   attempts: 2
   result: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 se-expand staged read-only profile. | devin-task-set-all-universe-expand-1797133140.service:
+    quota_exceeded:S2 did 5/5 | exit=2 se-expand staged read-only profile. | devin-task-set-all-universe-expand-1797134999.service:
     Main process exited, code=exited, status=2/INVALIDARGUMENT '
   last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
-    quota_exceeded:S2 did 5/5 | exit=2 se-expand staged read-only profile. | devin-task-set-all-universe-expand-1797133140.service:
+    quota_exceeded:S2 did 5/5 | exit=2 se-expand staged read-only profile. | devin-task-set-all-universe-expand-1797134999.service:
     Main process exited, code=exited, statu'
   runner: idc02
 claim:
