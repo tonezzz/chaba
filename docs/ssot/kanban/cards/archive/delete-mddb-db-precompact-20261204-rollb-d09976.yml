@@ -1,0 +1,67 @@
+id: delete-mddb-db-precompact-20261204-rollb-d09976
+title: delete mddb.db.precompact-20261204 rollback (62G) on idc03 — after Sunday stable window
+column: done
+updated: 2026-12-14 04:23
+priority: low
+tags:
+- mddb
+- cleanup
+- idc03
+- scheduled
+spec: 'One-time deletion, DO NOT RUN BEFORE Sun 2026-12-07 00:00 +07 (compaction was Dec 4 ~20:12; needs ~2.5 stable
+  days + 2 more nightly backups).
+
+
+  Target: /home/tony/.config/containers/mddb-ops/data/mddb.db.precompact-20261204 (62G) on idc03 — container-uid
+  owned (100999), needs `podman unshare rm` or sudo.
+
+
+  PRE-FLIGHT (all must pass):
+
+  1. date >= 2026-12-07 AND mddb-ops health 200 on :11026 AND /v1/add write probe <10s
+
+  2. At least 2 post-compaction mddb-ops backups exist in ~/mddb-backups/ (20261205 + 20261206 or later)
+
+  3. Live mddb.db doc count sanity — compare /v1/stats totalDocuments vs post-compaction baseline (~627k+growth)
+
+  4. df /home free space report before/after
+
+
+  EXECUTE: podman unshare rm <file> (data dir is container-uid owned — same gotcha as compaction swap). Verify file
+  gone + df delta ~62G.
+
+
+  EMERGENCY EARLY-DELETE: if idc03 /home free <50G before Sunday, delete immediately — disk pressure was the original
+  incident trigger.
+
+
+  Card comment with before/after df + health evidence. This is a delete — confirm once more at execution time.'
+ref: MEM-1795
+comms:
+- at: 2026-12-05 13:03
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-06 11:05
+  from: devin
+  text: 'VERIFIED GONE 2026-12-06 11:05 +07: mddb.db.precompact-20261204 no longer exists under ~/.config/containers/mddb-ops/
+    (data/ dir now holds only live mddb.db). .config dropped 90G->47G. Emergency clause fired organically — disk
+    hit 7.3G free this morning; reclaimed to 24G via stale /tmp/ops-stats db (7.6G), orphaned backup .tmp partials
+    (3.6G), podman image prune (~6G). NOTE: live mddb.db regrew 13G->30G in <24h (~17G/day, 3x prior rate) — retention
+    not containing file growth; see MEM-1840.'
+- at: 2026-12-06 11:05
+  from: devin
+  text: closed by devin
+- at: 2026-12-06 11:19
+  from: devin
+  text: Already executed 2026-12-06 ~08:14 via the EMERGENCY EARLY-DELETE clause — idc03 /home was at 6G free (<50G
+    threshold) and mddb-backup was skipping all banks on headroom. File removed from the mddb-ops volume; verified
+    gone (data dir now holds only mddb.db ~30G) and df recovered to ~68G at the time. Full evidence on timer-alert-idc03-mddb-backup
+    comms. Closing as done.
+- at: 2026-12-06 11:19
+  from: tony
+  text: closed by tony
+- at: 2026-12-14 04:23
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  status: done
