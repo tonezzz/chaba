@@ -1,7 +1,7 @@
 id: idc02-aide-scope-exclude-volatile-data-d-7b63e1
 title: 'idc02 aide scope: exclude volatile/data dirs or rescope catch-all (163G /home hashed daily)'
 column: backlog
-updated: 2026-12-13 14:21
+updated: 2026-12-13 14:25
 brief: 'Follow-up to idc02-aide-dailyaidecheck-7h-98pct-cpu audit (2026-12-13). Debian aide catch-all `/ 0 Full`
   + Checksums=H hashes all ~194G on idc02 incl. 163G /home/tony: container stores (~26G, live 19.5G mddb.db rehashed
   every run), mddb-backups-idc03 42G archives, 13 dispatch worktrees, web-srv yt-cache, /tmp 10G. First real run
@@ -180,6 +180,17 @@ comms:
   text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
     no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
     produced nothing; attempt limit reached, needs a human (column -> backlog)'
+- at: 2026-12-13 14:25
+  from: devin
+  text: 'decision made + verified: option (a) exclusion drop-in. Empirically tested on idc02 aide 0.18.6 via --path-check
+    against the REAL config: all 5 volatile classes resolve to negative rule; /etc /usr /home/tony/.bashrc CascadeProjects/chaba
+    yt-corpus stay selective. Codified in ansible/files/audit/99_zz-chaba-volatile-excludes + audit-aide-converge.yml
+    gated apply (adds COPYNEWDB=ifnochange, aide -D config-check, path-check assert). Report-mode run clean on mn01+idc02.
+    Requesting approval to apply.'
+- at: 2026-12-13 14:25
+  from: devin
+  text: 'raised request approve-applying-the-verified-aide-resco-a7f6da: Approve applying the verified aide rescope?
+    Chosen: (a) negative-rule drop-in /etc/aide/aide.conf.d/99_zz-chaba-volatile'
 action:
   type: dispatch
   status: failed
@@ -214,3 +225,20 @@ requests:
   - Adjust exclusion list first
   - Reject — keep stock scope
   suggested: 'Approve: apply rescope AND stop current run'
+- id: approve-applying-the-verified-aide-resco-a7f6da
+  ask: 'Approve applying the verified aide rescope? Chosen: (a) negative-rule drop-in /etc/aide/aide.conf.d/99_zz-chaba-volatile-excludes
+    (!/home/tony/.config/containers, .local/share/containers, mddb-backups*, CascadeProjects/dispatch-wt-*, web-srv/yt-cache)
+    + COPYNEWDB=ifnochange in /etc/default/aide, via ansible-playbook audit-aide-converge.yml -e audit_aide_apply=true
+    -e card_id=idc02-aide-scope-exclude-volatile-data-d-7b63e1. Rejected: (b) explicit-path rewrite (loses coverage,
+    same exclusions needed), (c) SHA256-only (baseline/report churn; good follow-up after exclusions), (d) weekly
+    timer (weakens FIM 7x). NOTE: the 02:30 scan is still running 13h+ on obsolete scope — recommend stopping dailyaidecheck.service
+    after config lands so tonight is not wasted; tomorrow 01:50 run uses new scope.'
+  status: open
+  at: 2026-12-13 14:25
+  from: devin
+  options:
+  - Apply idc02+mn01, stop stale scan (recommended)
+  - Apply idc02 only, stop stale scan
+  - Apply config, leave scan running
+  - Hold — report-only, do not apply
+  suggested: Apply idc02+mn01, stop stale scan (recommended)
