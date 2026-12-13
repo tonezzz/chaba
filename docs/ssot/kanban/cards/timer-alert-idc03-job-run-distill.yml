@@ -1,7 +1,7 @@
 id: timer-alert-idc03-job-run-distill
 title: Timer job-run-distill on idc03 failing
 column: backlog
-updated: 2026-12-13 17:23
+updated: 2026-12-13 17:25
 priority: high
 tags:
 - timer-alert
@@ -81,6 +81,13 @@ comms:
   text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
     no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
     produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 17:25
+  from: devin
+  text: 'DIAGNOSIS: job-run-distill.py does an unfiltered offset-paged scan of the whole MDDB job-runs collection
+    on mddb-cms :11027 — up to 40 pages x 1000 docs, `since` filtered client-side. Collection is now 327,804 docs
+    (was already >40k cap, so runs also analyze a partial window). Each /v1/search materializes+sorts the entire
+    collection server-side: measured 51-79s PER PAGE on idc03 today (was ~13s/page on 12-12, which finished in ~8.6min
+    vs the 600s TimeoutStartSec). 40 pages needs ~35-55min -> SIG'
 spec: Investigate why the user systemd service `job-run-distill.service` timed out on host `idc03` during the last
   run at 2026-12-13 06:34. Target host is idc03, and the matching repo for fleet ops, systemd services, and timers
   is `chaba`. Constraints include running the investigation via SSH on `idc03` using `journalctl --user -u job-run-distill.service`
