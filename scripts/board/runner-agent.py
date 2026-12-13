@@ -1592,14 +1592,21 @@ def wt_sweep_module():
 
 def close_out_merge(cid: str, ent: dict, card: dict) -> tuple:
     """Local merge step for a finished dispatch claim. Returns
-    (verified: bool|None, comms notes: list[str])."""
+    (verified: bool|None, comms notes: list[str], merge_pending: bool).
+
+    merge_pending=True means the session finished ok but its merge into
+    origin/<base> is UNCONFIRMED (push race exhausted, fetch error,
+    session refs gone, automerge off) — the finish body carries it so
+    board-api can stamp action.merge_pending, the durable 'merge not
+    confirmed' marker merge-sweep's reconcile owns
+    (dispatch-merge-reconcile)."""
     tid = ent.get("tid") or ""
     if not tid:
         unit = ent.get("unit") or ""
         tid = (unit[len("devin-task-"):]
                if unit.startswith("devin-task-") else "")
     if not tid:
-        return None, []
+        return None, [], False
     taskdir = Path.home() / ".local/share/devin-dispatch/tasks" / tid
     try:
         meta = json.loads((taskdir / "meta.json").read_text())
@@ -1607,13 +1614,17 @@ def close_out_merge(cid: str, ent: dict, card: dict) -> tuple:
         meta = {}
     if meta.get("executor") == "opencode:profile-run":
         ocp = oc_profiles_module()
-        return finish_profile_dispatch(cid, taskdir, meta, card, ocp) if ocp else (False, ["profile verifier unavailable"])
+        if ocp:
+            v, n = finish_profile_dispatch(cid, taskdir, meta, card, ocp)
+        else:
+            v, n = False, ["profile verifier unavailable"]
+        return v, n, False
     if os.environ.get("KANBAN_AUTOMERGE", "1") == "0":
-        return None, []
+        return None, [], True
     dr = dr_module()
     if dr is None:
         return None, ["auto-merge skipped: dispatch_repos module not "
-                      "found on this host — merge by hand"]
+                      "found on this host — merge by hand"], True
     a = _act(card)
     pseudo = {"id": cid,
               "expected_goals": card.get("expected_goals"),
@@ -1631,12 +1642,14 @@ def close_out_merge(cid: str, ent: dict, card: dict) -> tuple:
     if gc:
         notes += gc(res)
     if res.get("merged"):
-        return True, notes
+        return True, notes, False
     if res.get("conflicts") or res.get("test_failures") \
             or res.get("shadows") or (
             res.get("gate") and not res["gate"]["ok"]):
-        return False, notes
-    return None, notes
+        return False, notes, False
+    # transient outcome — the branch may sit unmerged on origin; a noop
+    # session produced nothing to merge, so no marker for it
+    return None, notes, not res.get("noop")
 
 
 def finish_profile_dispatch(cid, taskdir, meta, card, ocp):
@@ -4834,7 +4847,7 @@ def finish_pass(st: dict) -> bool:
                 ok = True
                 result = ("kk_mac executor exited 0; collected unit was "
                           "already reaped; using durable verdict evidence")
-        verified, notes = None, []
+        verified, notes, merge_pending = None, [], False
         if not ok and ent.get("type") == "dispatch":
             # OPS-2200: a staged-profile unit refused by lane_gate.admit()
             # exits 2 and collect() can only see systemd's
@@ -4923,7 +4936,8 @@ def finish_pass(st: dict) -> bool:
                     may_merge, nlm_notes = finish_nlm_lane(cid, ent, card)
                     notes += nlm_notes
                 if may_merge:
-                    verified, merge_notes = close_out_merge(cid, ent, card)
+                    verified, merge_notes, merge_pending = \
+                        close_out_merge(cid, ent, card)
                     notes += merge_notes
                 else:
                     verified = False
@@ -4938,6 +4952,8 @@ def finish_pass(st: dict) -> bool:
                 "ok": ok, "result": extra + result}
         if verified is not None:
             body["verified"] = verified
+        if merge_pending:
+            body["merge_pending"] = True
         if JOB_LIFECYCLE_ON and ent.get("type") == "dispatch":
             # Close the ledger too — otherwise the Report Dispatch layer
             # and Ada's devin_jobs show a stale 'running' doc forever.

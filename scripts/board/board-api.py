@@ -1937,6 +1937,7 @@ def do_action(card: dict, verb: str, frm: str) -> str:
         a.pop("runner", None)   # a re-queue after done/failed must be
         a.pop("task_id", None)  # claimable by any host, not its last one
         a.pop("verified", None)  # stale stamp must not survive a re-queue
+        a.pop("merge_pending", None)  # nor the old attempt's merge state
         _ensure_claim(card).pop("session", None)
         msg = _apply_classify_at_queue(card, a)
         if msg:
@@ -1983,6 +1984,7 @@ def do_action(card: dict, verb: str, frm: str) -> str:
         # attempts from here (retry is the escape from the attempt cap)
         a["attempts"] = 0
         a.pop("verified", None)  # a retried card is unverified until it lands
+        a.pop("merge_pending", None)  # and its merge state starts clean
         _ensure_claim(card).pop("session", None)
         if card.get("column") in ("done", "review", "doing"):
             card["column"] = "backlog"
@@ -2440,6 +2442,15 @@ def do_finish(card: dict, body: dict) -> str:
         # session branch landed in origin/<default>; False = checked and
         # NOT merged (conflicts / failed goals — stays for a human)
         a["verified"] = bool(body["verified"])
+        # a merge verdict supersedes the pending marker either way —
+        # True means landed, False means a checked failure owns the card
+        a.pop("merge_pending", None)
+    if ok and body.get("merge_pending"):
+        # runner close-out finished ok but the merge is unconfirmed
+        # (push race exhausted / session refs gone) — the durable
+        # 'merge not confirmed' marker merge-sweep's origin dispatch/*
+        # reconcile owns (dispatch-merge-reconcile)
+        a["merge_pending"] = True
     tail = f": {result[:120]}" if result else ""
     if ok:
         a["status"] = "done"
@@ -2458,6 +2469,7 @@ def do_finish(card: dict, body: dict) -> str:
     # failed in backlog until a human retries. KANBAN_AUTORETRY=0 skips
     # the requeue half.
     a["last_failure"] = (result or "runner reported failure")[:280]
+    a.pop("merge_pending", None)  # the dead attempt's merge state is moot
     _ensure_claim(card).pop("session", None)
     att = int(a.get("attempts") or 0)
     max_att = dr.dispatch_attempt_cap(card)
@@ -3451,6 +3463,7 @@ def do_create(body: dict, frm: str) -> dict:
         if a.get("verified") is True:
             a["attempts"] = 0
         a.pop("verified", None)
+        a.pop("merge_pending", None)  # delivered-cycle reset, same rule
         _ensure_claim(card).pop("session", None)
         cmsg = _apply_classify_at_queue(card, a)
         if card.get("column") in ("done", "review"):

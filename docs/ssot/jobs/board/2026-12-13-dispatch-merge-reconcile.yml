@@ -1,0 +1,125 @@
+job: dispatch-merge-reconcile
+title: pushed-but-unmerged dispatch branches get detected and landed — fast-retry auto-merge + durable merge_pending marker
+date: 2026-12-13
+domain: board
+card: dispatch-merge-reconcile
+summary: >-
+  The 2026-12-13 OPS-2291 strand: a dispatch finished exit=0, pushed
+  dispatch/20261213-131131-... to origin, then auto-merge lost the
+  non-fast-forward race on all 3 attempts (each retry re-ran the
+  ~70s pytest gate, so kanban-commit kept moving master inside the
+  window), the worktree+meta were GC'd, and merge-sweep reported 'no
+  session/worktree found ... may be gone' while the branch sat on
+  origin. Three fixes: (1) close_out's push retries now rebuild the
+  merge via the cheap guard half only — the test verdict stands, so
+  each retry's race window shrinks from gate-length to seconds;
+  (2) merge-sweep resolves a repo-less/evidence-less card through the
+  session branch on origin (synth probe) and a new reconcile pass scans
+  origin dispatch/* refs directly, feeding unmerged heads that map to
+  an in-scope card through the same _merge_head lane; (3) merge_pending
+  is now a durable action field — set at finish when the merge is
+  unconfirmed, kept by merge_pending_one on transient close-out
+  outcomes, cleared by merge-sweep's verified stamp/requeue and by
+  board-api's verified verdict / failure paths.
+changes:
+  - >-
+    scripts/board/dispatch_repos.py — _merge_and_gate split into
+    _merge_and_guard (merge + shadow + pin contract, no pytest) +
+    _merge_and_gate (guard + baseline_aware_test_gate). close_out's
+    push-retry loop runs the full gate on attempt 1 only; attempts
+    2..AUTO_MERGE_PUSH_ATTEMPTS (now 5, KANBAN_MERGE_PUSH_ATTEMPTS)
+    fetch+reset+_merge_and_guard and reuse the attempt-1 verdict
+    (tests.merge_retry records the attempt). A still-rejected push
+    falls back to merge-sweep with the reason, same as before.
+  - >-
+    scripts/board/merge-sweep.py — resolve_repo returns
+    (name, repo, synth_probe): when the probe carries no usable
+    session evidence (no head, no worktree) OR no repo resolved, the
+    session branch on origin is looked up via branch_repo (ls-remote
+    across _merge_candidates, ambiguity holds for a human) and a
+    synthetic probe preserves exit/journal evidence for the verified
+    gate. New sweep_stranded_branches pass runs after the per-card
+    lane: _dispatch_branch_refs fetches origin dispatch/* and lists
+    heads not yet ancestor of origin/<base>; _branch_cards maps
+    branch -> card by task-id suffix then comms mentions; mapped
+    branches go through the extracted _merge_head lane (verified
+    gate, merge_strict, conflict request). merge_pending popped on
+    verified stamp, fail_attempt requeue, and drain_verified.
+  - >-
+    scripts/board/kanban-dispatch.py — merge_pending_one keeps
+    action.merge_pending SET on transient close-out outcomes (push
+    race exhausted, fetch error, session refs gone — anything not
+    merged/noop/hard-failure); _fail_or_requeue pops it.
+  - >-
+    scripts/board/runner-agent.py — close_out_merge returns a 3-tuple
+    (verified, notes, merge_pending): True for automerge-off,
+    dr-missing, or transient non-merged non-conflict outcomes; the
+    finish body carries merge_pending to board-api.
+  - >-
+    scripts/board/board-api.py — do_finish stamps action.merge_pending
+    when an ok finish carries the flag, pops it on any verified
+    verdict, pops it on the failure/requeue path, and the
+    requeue/retry/re-spawn do_action verbs pop it alongside verified.
+  - >-
+    scripts/devin/runner-tooling.manifest.json — sha256 pins bumped for
+    runner_agent and dispatch_repos in the same commit (the manifest's
+    contract: any pinned-source change updates its hash atomically or
+    test_runner_tooling_contract fails and sync-runner-tools refuses).
+  - >-
+    tests — test_dispatch_close_out (gate-runs-once retry test,
+    merge_pending transient/noop persistence), test_merge_sweep
+    (gone-session synth-probe landing, stranded-scan comms-mapped
+    landing, unmapped-branch ignore), test_stalled_claim_lifecycle
+    (do_finish merge_pending set/clear/ignore), plus 3-tuple updates
+    in test_runner_job_lifecycle and test_worktree_gc.
+verified:
+  - >-
+    OPS-2291 immediate scope: branch head 671f03710b2 landed on
+    origin/master via plumbing merge (merge commit in history;
+    `git merge-base --is-ancestor 671f03710b2 origin/master` true) —
+    en+th dual Google News feeds, Thai finance lexicons, jobs trail
+    docs/ssot/jobs/lab/2026-12-13-news-sentiment-thai-coverage.yml.
+  - >-
+    python3 -m pytest tests/board/test_merge_sweep.py -> 61 passed;
+    test_dispatch_close_out.py -> 66 passed;
+    test_stalled_claim_lifecycle.py -> 49 passed;
+    test_worktree_gc.py + test_runner_job_lifecycle.py -> 38 passed;
+    test_board_api_action_persistence + test_runner_agent_reconcile +
+    test_dispatch_runner_resilience -> 33 passed.
+  - >-
+    Full tests/board suite: 1355 passed; the only change-caused failure
+    was test_runner_tooling_contract pin hashes for the edited
+    runner-agent.py + dispatch_repos.py — fixed by bumping
+    scripts/devin/runner-tooling.manifest.json in the same commit
+    (the manifest's own rule). Remaining failures are pre-existing
+    upstream/environmental: test_fleet_host_parsing (con01 fleet types
+    gained 'dispatch' in ssot.kanban.yml after the test's expectations
+    — identical on origin/master), test_host_status (live kk-mac
+    probe data), test_control_pane_projection (needs the gitignored
+    generated board2/index.html — render-board2.py produces it).
+notes:
+  - >-
+    merge_pending semantics: action.merge_pending=True means 'the
+    session finished ok but its merge into origin/<base> is
+    UNCONFIRMED'. render-board.py already consumed the flag as a
+    'code merged' check fallback — the marker now actually persists
+    to be read. merge-sweep's verified stamp, fail_attempt requeue,
+    and drain_verified all clear it; board-api clears it on verified
+    verdicts and dead attempts.
+  - >-
+    The stranded-branch scan is deliberately conservative: only
+    branches mapping to an in-scope doing/review dispatch card are
+    touched; queued/starting/failed-unverified/verified/in-flight
+    cards are skipped, repo-pinned mismatches are skipped, and a
+    branch whose origin head moved since the ref scan waits for the
+    next pass. Orphaned dispatch/* refs (no card) are counted and
+    left alone.
+  - >-
+    fetch_origin_branch + inbox_relay are reused rather than
+    duplicated — the synth probe drops fetch_path so the normal
+    'fetch session -> fetch origin branch -> inbox relay' ladder
+    still applies in order.
+  - >-
+    Landed OPS-2291 by hand via git merge-tree/commit-tree plumbing
+    because the session branch predated the new machinery; the
+    reconcile pass is what would have caught it automatically.

@@ -321,6 +321,34 @@ class Case(unittest.TestCase):
         notes = dr.close_out_notes(res)
         self.assertTrue(any("push rejected" in n for n in notes), notes)
 
+    def test_push_retries_reuse_test_gate_verdict(self):
+        # dispatch-merge-reconcile (the OPS-2291 strand): the pytest
+        # gate's ~minute window is what kept losing the non-FF race —
+        # every retry used to re-run the whole suite, giving
+        # kanban-commit another gate-length window to move master.
+        # Attempt 1 runs the full gate; retries rebuild via
+        # _merge_and_guard only, so the suite runs ONCE no matter how
+        # many races the push loses.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        patcher, _ = self._race_origin_master(2)
+        calls = {"n": 0}
+        real_gate = dr.baseline_aware_test_gate
+
+        def counting(wt, repo_name, base):
+            calls["n"] += 1
+            return real_gate(wt, repo_name, base)
+
+        with patcher, mock.patch.object(
+                dr, "baseline_aware_test_gate", counting):
+            res = dr.close_out(self.card)
+        self.assertTrue(res["merged"], res)
+        self.assertEqual(res.get("merge_attempts"), 3)
+        self.assertEqual(calls["n"], 1)  # gate ran once, retries were cheap
+        self.assertEqual((res.get("tests") or {}).get("merge_retry"), 3)
+        self.assertTrue(self.remote_has("master", "feature.py"))
+        self.assertTrue(self.remote_has("master", "racer1.txt"))
+        self.assertTrue(self.remote_has("master", "racer2.txt"))
+
     # ------------------------------------------- GC'd-after-merge verdict
     # kanban-selftest-71c594 run 9 (2026-12-05): merge-sweep landed the
     # branch and collected worktree+branch BEFORE close-out ran —
@@ -1340,6 +1368,35 @@ class MergeRetryTest(unittest.TestCase):
         self.assertEqual(out, "noop")
         card = yaml.safe_load(path.read_text())
         self.assertIs(card["action"]["verified"], True)
+
+    def test_transient_merge_failure_keeps_merge_pending(self):
+        # dispatch-merge-reconcile: a close_out outcome that is neither
+        # merged nor a checked failure (push race exhausted, fetch
+        # error, session refs gone) may leave the branch unmerged on
+        # origin — the merge_pending marker must SURVIVE phase B so
+        # merge-sweep's origin dispatch/* reconcile and the board's
+        # 'merge not confirmed' check both see it. Previously the flag
+        # was popped unconditionally and the strand was silent.
+        card = self._merge_card(
+            "action: {type: dispatch, status: done, task_id: t-x, "
+            "merge_pending: true, attempts: 1}\n",
+            {"merged": False,
+             "error": "push rejected after 5 attempt(s) — left for "
+                      "merge-sweep: non-fast-forward"})
+        a = card["action"]
+        self.assertTrue(a.get("merge_pending"))
+        self.assertNotEqual(a.get("status"), "queued")
+        self.assertNotEqual(a.get("verified"), False)
+
+    def test_noop_close_out_clears_merge_pending(self):
+        # a noop session produced nothing to merge — the pending
+        # marker has no meaning and must not linger on the card.
+        card = self._merge_card(
+            "action: {type: dispatch, status: done, task_id: t-np, "
+            "merge_pending: true}\n",
+            {"merged": False, "noop": True,
+             "skipped": "not a dispatch session"})
+        self.assertNotIn("merge_pending", card["action"])
 
     def _finish_card(self, state: str, evidence: tuple) -> dict:
         mod = self.mod

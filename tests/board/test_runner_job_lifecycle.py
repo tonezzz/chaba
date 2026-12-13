@@ -439,7 +439,7 @@ class JobLifecycleTest(unittest.TestCase):
              mock.patch.object(self.m, "finish_nlm_lane",
                                return_value=(True, [])), \
              mock.patch.object(self.m, "close_out_merge",
-                               return_value=(True, [])):
+                               return_value=(True, [], False)):
             self.m.finish_pass({"card-1": ent})
         self.assertIn(("card-1", "done"), [w[0] for w in self.writes])
         self.assertTrue([p for p, _ in self.posts if p == "/action"])
