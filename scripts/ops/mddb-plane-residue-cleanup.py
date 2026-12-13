@@ -34,7 +34,7 @@ OPS_PREFIXES = ("ada-ha-events-", "ada-ha-actions-", "ada-ha-snapshots-",
                 "yomi-digest")
 CMS_PREFIXES = ("ada-cms-", "chaba-", "kb-")
 CMS_EXACT = {"documents", "infrastructure-ssot", "devin-kb", "ada-tools",
-             "ada-scenario", "ada-session-audit", "ada-tool-profile"}
+             "ada-scenario", "ada-session-audit", "ada-tool-profile", "ssot"}
 LOGS_NAMES = ("host-logs", "device-telemetry")  # -> :11026
 
 
