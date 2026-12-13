@@ -1,7 +1,7 @@
 id: dispatch-merge-reconcile
 title: 'Dispatch pipeline: reconcile pushed-but-unmerged branches (OPS-2291 stranded ~2h)'
-column: doing
-updated: 2026-12-13 17:27
+column: review
+updated: 2026-12-13 17:28
 brief: OPS-2291 dispatch exit=0, branch pushed to origin, auto-merge rejected non-fast-forward x3, worktree GC'd,
   merge-sweep found no session — complete work stranded on origin/dispatch/20261213-131131-*. Card sits in review
   until a human notices.
@@ -86,13 +86,37 @@ comms:
     pytest inside every non-FF race window — the OPS-2291 killer), attempts 3->5; (2) merge-sweep resolve_repo synthesizes
     a probe from the session branch on origin when session evidence is GC''d, plus new sweep_stranded_branches pass
     scanning origin dispatch/* refs -> same _merge_head la'
+- at: 2026-12-13 17:28
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691213-164015-observed-2026-12-13-card-news-/transcript.json | devin-task-25691213-164015-observed-2026-12-13-ca'
+- at: 2026-12-13 17:28
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 17:28
+  from: chaba
+  text: pushed dispatch/25691213-164015-observed-2026-12-13-card-news- to origin
+- at: 2026-12-13 17:28
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 14b29b25f92)
+
+    error: unable to write file .dispatch-scratch/list-now.json
+
+    error: unable to write file .dispatch-scratch/litellm-cache-readout.sql
+
+    error: unable to writ — close will block until merged'
+- at: 2026-12-13 17:28
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: kw
   runner: tony-dell
   repo: chaba
   attempts: 1
+  result: 'exit=0 5691213-164015-observed-2026-12-13-card-news-/transcript.json | devin-task-25691213-164015-observed-2026-12-13-card-news-.service:
+    Consumed 17min 4.647s CPU time over 47min 33.818s wall clock time, 1.3G memory peak, 773.6M memory swap peak.'
 claim:
   since: 2026-12-13 16:39
+review_kind: verify
