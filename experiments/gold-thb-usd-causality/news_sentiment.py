@@ -12,14 +12,23 @@ score in [-1,+1]: +1 = bullish for the asset, -1 = bearish,
 0 = neutral/none.
 
   xau  gold price (XAU)   query: gold price OR XAU OR bullion
-  thb  THB vs USD         query: USD/THB OR Thai baht OR BOT
+  thb  THB vs USD         en feed: USD/THB OR Thai baht OR BOT
+                          th feed: ค่าเงินบาท OR บาท/ดอลลาร์ OR ดอกเบี้ย
+                          OR แบงก์ชาติ OR อัตราแลกเปลี่ยน
                           (+1 = baht APPRECIATES vs USD, i.e. USD/THB
                           falls; consumers comparing to thb_ret — the
                           USD/THB return in analyze.py — must flip sign)
-  set  SET index          query: SET index OR SET50 OR Thai stock market
+  set  SET index          en feed: SET index OR SET50 OR Thai stock market
+                          th feed: หุ้นไทย OR SET50 OR ดัชนีหุ้น OR
+                          ตลาดหุ้น OR ตลาดหลักทรัพย์
+
+thb/set each merge TWO Google News feeds (en + th, hl/gl/ceid per
+feed) into ONE headline pool — sentiment is about the asset, not the
+language (OPS-2291, 2026-12-13). require_any/drop_title_re are
+per-feed because Thai fuzzy-match spam differs from English.
 
 Scoring window is per asset (xau 30h, thb 120h, set 168h — see
-lookback_h in ASSETS): thin Thai-market feeds need the wider window
+lookback_h in ASSETS): thin feeds need the wider window
 to clear MAX_HEADLINES noise, so thb/set scores are trailing-window
 sentiment, not single-day.
 
@@ -30,11 +39,12 @@ sentgate/sentaug/sentsolo variants are unaffected. The first run
 seeds news_sentiment_xau.csv from the legacy file's history.
 
 Raw scored headlines persist to data/news_headlines_YYYY-MM.jsonl
-({"date","asset","title","source","score","pub"}; date = scoring
-date, same as the CSV row; pub = ISO-8601 UTC article publish time)
-before being discarded — the experiment record for LLM re-scoring,
-lexicon audits, and scorer-seam forensics. data/ is gitignored; the
-JSONL accumulates on the job host (tony-dell).
+({"date","asset","title","source","score","pub","lang"}; date =
+scoring date, same as the CSV row; pub = ISO-8601 UTC article publish
+time; lang = feed language en|th) before being discarded — the
+experiment record for LLM re-scoring, lexicon audits, and
+scorer-seam forensics. data/ is gitignored; the JSONL accumulates on
+the job host (tony-dell).
 
 Scorer: NEWS_SENTIMENT_SCORER=lexicon (default — deterministic
 per-asset finance lexicon, always works) or =llm (OpenAI-compatible
@@ -51,9 +61,29 @@ NEWS_SENTIMENT_LLM_MODEL (default `summary`; `chat-local` is $0-only
 but too small for batch prompts per ssot.llm-gateway notes). Any LLM
 failure falls back to lexicon so the daily chain never stalls.
 
-CAVEAT: flipping scorer mid-window creates a seam in the CSV series —
-prefer flipping near the ~30d sentiment eval (~2027-01-04) or record
-the seam date. Do NOT flip without a verified completion first.
+Thai coverage (OPS-2291, landed 2026-12-13): thb/set pools now mix
+en+th titles. Chosen design: compact Thai finance lexicons
+(BULL_*/BEAR_*_TH) inside the lexicon scorer — NOT llm-required — so
+lexicon mode keeps working unattended; the LLM scorer already reads
+Thai titles natively (prompt notes mixed en/th input). Thai phrases
+match substrings on the raw lowercased title (Thai has no case and no
+intra-word spaces; norm_title's [a-z- ] reduction would erase them).
+Directional anchors are asset-specific: thb bull = baht appreciates
+(USD/THB falls, BOT tightening); set bull = index up (foreign net
+buying, BOT easing). Bare ขึ้น/ลง are deliberately NOT used — they
+collide with ขึ้นทะเบียน/ลงทะเบียน (exchange listing). BOT rate
+phrases for thb are context-gated via th_rules (only count when the
+title names the BOT — unanchored ลดดอกเบี้ย would score Fed/mortgage
+news with inverted direction); set rate phrases stay unconditional
+(any-CB tightening is equity-bearish anyway). Residual
+approximation: unanchored phrases like นโยบายการเงินตึง can match Fed
+news in a mixed pool; the LLM scorer resolves that when enabled.
+
+SEAM: adding the th feeds changed the thb/set series construct —
+pre-seam rows are English-only, post-seam rows mix en+th (lang field
+in the JSONL marks which is which). The ~2027-01-04 sentiment eval
+must split the series at the first CSV row written after this change
+reaches tony-dell (merge date of the dispatch branch).
 
 Usage:
     python3 news_sentiment.py            # score all assets
@@ -226,11 +256,110 @@ BEAR_SET = [
     "uncertainty", "risk-off", "risk off",
 ]
 
+# --- Thai lexicons (OPS-2291) ---------------------------------------
+# Matched as substrings on the raw lowercased title — Thai has no case
+# and compounds are written without spaces, so the [a-z- ] normalization
+# used for English would erase them entirely. Direction is anchored per
+# asset exactly like the English lists: thb bull = baht appreciates
+# (USD/THB falls, BOT tightening); set bull = index up. Bare ขึ้น/ลง are
+# avoided — they collide with ขึ้นทะเบียน/ลงทะเบียน (exchange listing).
+# "บาท/ดอลลาร์" is the Thai convention for the USD/THB quote, so its
+# direction words invert vs the baht phrases (บาท/ดอลลาร์ลง = USD/THB
+# falls = baht bull).
+
+BULL_THB_TH = [
+    "บาทแข็ง", "บาทขึ้น", "บาทฟื้น",
+    "ดอลลาร์อ่อน", "ดอลล์อ่อน",
+    "บาท/ดอลลาร์ลด", "บาท/ดอลลาร์ร่วง", "บาท/ดอลลาร์ลง",
+    "บาท/ดอลลาร์ต่ำสุด", "บาท/ดอลลาร์ทำจุดต่ำสุด",
+    "บาทต่อดอลลาร์ลด", "บาทต่อดอลลาร์ร่วง", "บาทต่อดอลลาร์ลง",
+    "บาทต่อดอลลาร์ต่ำสุด", "บาทต่อดอลลาร์ทำจุดต่ำสุด",
+    "usd thb ลด", "usd thb ร่วง", "usd thb ลง", "usd thb ต่ำสุด",
+    "usd/thb ลด", "usd/thb ร่วง", "usd/thb ลง", "usd/thb ต่ำสุด",
+    "บาทกลับมาแข็ง", "บาทกลับแข็ง", "บาทพลิกแข็ง", "บาทเด้ง",
+    "ขึ้นดอกเบี้ยนโยบาย", "ดอกเบี้ยนโยบายขึ้น", "เพิ่มดอกเบี้ยนโยบาย",
+    "ดอกเบี้ยนโยบายเพิ่ม", "ดอกเบี้ยนโยบายสูงขึ้น",
+    "นโยบายการเงินตึง", "นโยบายการเงินเข้มงวด",
+    "เงินทุนไหลเข้า",
+]
+BEAR_THB_TH = [
+    "บาทอ่อน", "บาทลง",
+    "ดอลลาร์แข็ง", "ดอลล์แข็ง",
+    "บาท/ดอลลาร์ขึ้น", "บาท/ดอลลาร์พุ่ง", "บาท/ดอลลาร์ทะลุ",
+    "บาท/ดอลลาร์สูงสุด", "บาท/ดอลลาร์ทำจุดสูงสุด",
+    "บาทต่อดอลลาร์ขึ้น", "บาทต่อดอลลาร์พุ่ง", "บาทต่อดอลลาร์ทะลุ",
+    "บาทต่อดอลลาร์สูงสุด", "บาทต่อดอลลาร์ทำจุดสูงสุด",
+    "usd thb ขึ้น", "usd thb พุ่ง", "usd thb ทะลุ", "usd thb สูงสุด",
+    "usd/thb ขึ้น", "usd/thb พุ่ง", "usd/thb ทะลุ", "usd/thb สูงสุด",
+    "ลดดอกเบี้ยนโยบาย", "ดอกเบี้ยนโยบายลด", "ดอกเบี้ยนโยบายลดลง",
+    "ผ่อนคลายนโยบายการเงิน", "นโยบายการเงินผ่อนคลาย",
+    "นโยบายการเงินอั้นละ", "นโยบายการเงินคลายตัว",
+    "เงินทุนไหลออก", "อ่อนค่าสุด", "อ่อนค่าต่ำสุด",
+    "บาทต่ำสุด", "บาททำจุดต่ำสุด", "ค่าเงินบาทต่ำสุด",
+    "บาทกลับมาอ่อน", "บาทกลับอ่อน", "บาทพลิกอ่อน", "บาทร่วง",
+    "บาทหลุด", "ค่าเงินบาทหลุด",
+]
+
+BULL_SET_TH = [
+    "หุ้นพุ่ง", "หุ้นขึ้น", "หุ้นบวก", "หุ้นทะลุ", "หุ้นฟื้นตัว",
+    "หุ้นดีดตัว", "หุ้นปรับตัวขึ้น", "หุ้นทำจุดสูงสุด", "หุ้นสูงสุด",
+    "ดัชนีขึ้น", "ดัชนีพุ่ง", "ดัชนีบวก", "ดัชนีทะลุ", "ดัชนีฟื้นตัว",
+    "ดัชนีดีดตัว", "ดัชนีปรับตัวขึ้น", "ดัชนีทำจุดสูงสุด", "ดัชนีสูงสุด",
+    "ตลาดหุ้นพุ่ง", "ตลาดหุ้นขึ้น", "ตลาดหุ้นบวก", "ตลาดหุ้นทะลุ",
+    "ตลาดหุ้นฟื้นตัว", "ตลาดหุ้นดีดตัว", "ตลาดหุ้นปรับตัวขึ้น",
+    "ตลาดหุ้นแข็งแกร่ง",
+    "หุ้นไทยพุ่ง", "หุ้นไทยขึ้น", "หุ้นไทยบวก", "หุ้นไทยทะลุ",
+    "หุ้นไทยฟื้นตัว", "หุ้นไทยปรับตัวขึ้น", "หุ้นไทยทำจุดสูงสุด",
+    "set50 พุ่ง", "set50 ขึ้น", "set50 บวก", "set50 ทะลุ",
+    "set50 ฟื้นตัว", "set50 ดีดตัว", "set50 ทำจุดสูงสุด",
+    "set50 สูงสุด", "set 50 พุ่ง", "set 50 ขึ้น", "set 50 บวก",
+    "ปิดบวก", "เปิดบวก", "ปิดตลาดบวก", "ย่อตัวขึ้น",
+    "ซื้อสุทธิ", "ต่างชาติซื้อสุทธิ", "ต่างชาติซื้อ",
+    "เงินไหลเข้า", "เงินทุนไหลเข้า", "เงินลงทุนไหลเข้า",
+    "เศรษฐกิจฟื้นตัว", "เศรษฐกิจฟื้น", "เศรษฐกิจเติบโต",
+    "เศรษฐกิจขยายตัว", "เศรษฐกิจดีขึ้น", "เศรษฐกิจไทยโต",
+    "ลดดอกเบี้ย", "ดอกเบี้ยลด", "ดอกเบี้ยลดลง", "ลดอัตราดอกเบี้ย",
+    "ผ่อนคลายนโยบายการเงิน", "นโยบายการเงินผ่อนคลาย",
+    "นโยบายการเงินอั้นละ",
+]
+BEAR_SET_TH = [
+    "หุ้นลง", "หุ้นร่วง", "หุ้นลบ", "หุ้นทะลุลง", "หุ้นปรับตัวลง",
+    "หุ้นทำจุดต่ำสุด", "หุ้นต่ำสุด", "หุ้นอ่อนแรง",
+    "ดัชนีลง", "ดัชนีร่วง", "ดัชนีลบ", "ดัชนีทะลุลง",
+    "ดัชนีปรับตัวลง", "ดัชนีทำจุดต่ำสุด", "ดัชนีต่ำสุด",
+    "ดัชนีอ่อนแรง", "ดัชนีหลุด",
+    "ตลาดหุ้นลง", "ตลาดหุ้นร่วง", "ตลาดหุ้นลบ", "ตลาดหุ้นทะลุลง",
+    "ตลาดหุ้นปรับตัวลง", "ตลาดหุ้นผันผวน", "ตลาดหุ้นอ่อนแรง",
+    "หุ้นไทยลง", "หุ้นไทยร่วง", "หุ้นไทยลบ", "หุ้นไทยทะลุลง",
+    "หุ้นไทยปรับตัวลง", "หุ้นไทยทำจุดต่ำสุด", "หุ้นไทยต่ำสุด",
+    "set50 ลง", "set50 ร่วง", "set50 ลบ", "set50 ทะลุลง",
+    "set50 ปรับตัวลง", "set50 ทำจุดต่ำสุด", "set50 ต่ำสุด",
+    "set 50 ลง", "set 50 ร่วง", "set 50 ลบ",
+    "ปิดลบ", "ปิดร่วง", "เปิดร่วง", "ปิดตลาดลบ", "ย่อตัวลง",
+    "ปิดดิ่ง", "เปิดดิ่ง", "ปิดตลาดดิ่ง",
+    "ขายสุทธิ", "ต่างชาติขายสุทธิ", "ต่างชาติขาย", "เทขาย",
+    "เงินไหลออก", "เงินทุนไหลออก", "เงินลงทุนไหลออก",
+    "เศรษฐกิจชะลอ", "เศรษฐกิจหดตัว", "เศรษฐกิจซบเซา",
+    "เศรษฐกิจถดถอย", "เศรษฐกิจตกต่ำ", "เศรษฐกิจไม่ฟื้น",
+    "ขึ้นดอกเบี้ย", "ดอกเบี้ยขึ้น", "เพิ่มดอกเบี้ย", "ดอกเบี้ยเพิ่ม",
+    "ขึ้นอัตราดอกเบี้ย", "เพิ่มอัตราดอกเบี้ย",
+    "นโยบายการเงินตึง", "นโยบายการเงินเข้มงวด",
+]
+
+# Each asset's "feeds" are merged into ONE headline pool before
+# scoring — sentiment is about the asset, not the language. Per-feed
+# keys: query, hl (RSS hl param), gl, ceid, lang (en|th — recorded in
+# the JSONL), require_any (substring gate; matched against BOTH the
+# [a-z- ]-normalized and the raw-lowercased title so Thai terms work),
+# require_re (optional regex gate on the raw title), drop_title_re.
 ASSETS = {
     "xau": {
-        "query": "gold price OR XAU OR bullion",
-        "gl": "US", "ceid": "US:en",
         "lookback_h": 30,
+        "feeds": [
+            {"query": "gold price OR XAU OR bullion",
+             "hl": "en-US", "gl": "US", "ceid": "US:en",
+             "lang": "en"},
+        ],
         "csv": DATA / "news_sentiment_xau.csv",
         "legacy": DATA / "news_sentiment.csv",
         "mirror": DATA / "news_sentiment.csv",
@@ -244,17 +373,54 @@ ASSETS = {
                         "risk = bullish"),
     },
     "thb": {
-        "query": "USD/THB OR Thai baht OR BOT",
-        "gl": "TH", "ceid": "TH:en",
         "lookback_h": 120,
-        # Google OR-matching is fuzzy: the baht feed returns Bybit
-        # "Convert 500 THB to ..." boilerplate (~60% of items) and
-        # off-topic Thai news. Drop converter spam and require a
-        # baht/Fed-ish term so n_headlines counts real coverage.
-        "drop_title_re": [r"^convert\s+[\d.]"],
-        "require_any": ["baht", "usd thb", "usd-thb", "usdthb", "bot"],
+        "feeds": [
+            {"query": "USD/THB OR Thai baht OR BOT",
+             "hl": "en-US", "gl": "TH", "ceid": "TH:en",
+             "lang": "en",
+             # Google OR-matching is fuzzy: the baht feed returns Bybit
+             # "Convert 500 THB to ..." boilerplate (~60% of items) and
+             # off-topic Thai news. Drop converter spam and require a
+             # baht/Fed-ish term so n_headlines counts real coverage.
+             "drop_title_re": [r"^convert\s+[\d.]"],
+             "require_any": ["baht", "usd thb", "usd-thb", "usdthb",
+                             "bot"]},
+            # Thai-language feed — same query shape as the gn-fin-th-th
+            # feed in scripts/ada/news-feeds.json (hl=th&gl=TH&ceid=TH:th).
+            # require keeps BOT/FX context so gold-in-baht or deposit-rate
+            # items that slip through the OR query don't enter the pool.
+            {"query": ("ค่าเงินบาท OR บาท/ดอลลาร์ OR ดอกเบี้ย OR "
+                       "แบงก์ชาติ OR อัตราแลกเปลี่ยน"),
+             "hl": "th", "gl": "TH", "ceid": "TH:th",
+             "lang": "th",
+             # Every term implies baht/BOT context — bare
+             # อัตราแลกเปลี่ยน/ดอกเบี้ย would let DXY, mortgage-ad and
+             # bond-news items (which mention บาท in passing) in.
+             "require_any": ["บาท", "ค่าเงิน", "แบงก์ชาติ",
+                             "ธนาคารแห่งประเทศไทย", "กนง"]},
+        ],
         "csv": DATA / "news_sentiment_thb.csv",
         "bull": BULL_THB, "bear": BEAR_THB,
+        "bull_th": BULL_THB_TH, "bear_th": BEAR_THB_TH,
+        # BOT rate phrases gated on the title naming the central bank —
+        # unanchored ลดดอกเบี้ย/ขึ้นดอกเบี้ย would score Fed and mortgage
+        # news with INVERTED direction (Fed cut -> baht bull, not bear).
+        "th_rules": [{
+            # BOT only — bare แบงก์ชาติ also means 'central bank of X'
+            # (แบงก์ชาติฮ่องกง/ญี่ปุ่น/สหรัฐ) whose hikes would score
+            # inverted for the baht.
+            "if_re": (r"กนง|ธนาคารแห่งประเทศไทย"
+                      r"|แบงก์ชาติ(?!\s*(?:ฮ่องกง|ญี่ปุ่น|สหรัฐ|ยุโรป"
+                      r"|จีน|เกาหลี|อังกฤษ|แคนาดา|ออสเตรเลีย|สิงคโปร์"
+                      r"|ไต้หวัน|มาเลเซีย|อินเดีย))"),
+            "bull": ["ขึ้นดอกเบี้ย", "ดอกเบี้ยขึ้น", "เพิ่มดอกเบี้ย",
+                     "ดอกเบี้ยเพิ่ม", "ขึ้นอัตราดอกเบี้ย",
+                     "เพิ่มอัตราดอกเบี้ย"],
+            "bear": ["ลดดอกเบี้ย", "ดอกเบี้ยลด", "ดอกเบี้ยลดลง",
+                     "ลดอัตราดอกเบี้ย", "ผ่อนคลายนโยบายการเงิน",
+                     "นโยบายการเงินผ่อนคลาย", "นโยบายการเงินอั้นละ",
+                     "นโยบายการเงินคลายตัว"],
+        }],
         "llm_desc": "the THAI BAHT vs USD (FX pair USD/THB)",
         "llm_dir": ("bullish (+1) = baht APPRECIATES vs USD "
                     "(USD/THB falls); bearish (-1) = baht DEPRECIATES "
@@ -266,16 +432,59 @@ ASSETS = {
                         "does not move the baht = neutral"),
     },
     "set": {
-        "query": "SET index OR SET50 OR Thai stock market",
-        "gl": "TH", "ceid": "TH:en",
         "lookback_h": 168,
-        # Same fuzzy-match problem: US/Korea market wrap stories slip
-        # through the OR query. Require an actual SET/Thai-market term.
-        "require_any": ["set index", "set50", "thai stock",
-                        "thai shares", "stock exchange of thailand",
-                        "thai bourse", "set composite"],
+        "feeds": [
+            {"query": "SET index OR SET50 OR Thai stock market",
+             "hl": "en-US", "gl": "TH", "ceid": "TH:en",
+             "lang": "en",
+             # Same fuzzy-match problem: US/Korea market wrap stories
+             # slip through the OR query. Require an actual SET/
+             # Thai-market term.
+             "require_any": ["set index", "set50", "thai stock",
+                             "thai shares", "stock exchange of thailand",
+                             "thai bourse", "set composite"]},
+            # NOTE: do NOT add BOT terms (กนง./ดอกเบี้ยนโยบาย) to this
+            # query — verified 2026-12-13 they flood the RSS snapshot
+            # with evergreen rate-decision articles and crowd fresh
+            # stock news out of the lookback window (n collapsed 30->2).
+            {"query": ("หุ้นไทย OR SET50 OR ดัชนีหุ้น OR ตลาดหุ้น OR "
+                       "ตลาดหลักทรัพย์"),
+             "hl": "th", "gl": "TH", "ceid": "TH:th",
+             "lang": "th",
+             # Must anchor on THAILAND — bare หุ้น/ดัชนี/ตลาดหุ้น also
+             # match foreign-market wraps (ตลาดหุ้นยุโรป, ดัชนีหุ้นเอเชีย)
+             # whose ปิดลบ/ปิดบวก would pollute the SET score. หุ้น(?!ธุรกิจ)
+             # alone isn't enough (หุ้นยุโรป), so it's not listed. The
+             # BOT anchors admit fuzzy-matched rate headlines that also
+             # carry a stock term — pure BOT news isn't in this query
+             # (adding it floods the snapshot with evergreen articles).
+             "require_re": [r"หุ้นไทย", r"ตลาดหุ้นไทย", r"ตลาดหลักทรัพย์",
+                            r"หุ้นในประเทศ",
+                            r"[Ss][Ee][Tt]\s*50",
+                            r"(?<![A-Za-z])SET(?![A-Za-z])",
+                            r"ตลาด\.set", r"set\.co\.th",
+                            # generic market terms, minus foreign
+                            # regions/exchanges (\s* covers spaced
+                            # variants like ตลาดหุ้น โตเกียว)
+                            r"ดัชนีหุ้น(?!\s*(?:เอเชีย|ยุโรป|อเมริกา|โลก"
+                            r"|ญี่ปุ่น|จีน|เกาหลี|อินเดีย|ลอนดอน|นิวยอร์ก"
+                            r"|สหรัฐ|โตเกียว|ออสเตรเลีย|ฮ่องกง|เซี่ยงไฮ้"
+                            r"|ไต้หวัน|เวียดนาม|สิงคโปร์|ฟิลิปปินส์"
+                            r"|อินโดนีเซีย|มาเลเซีย|รัสเซีย|บราซิล"
+                            r"|อาร์เจนตินา|ตุรกี|อียิปต์|ต่างประเทศ))",
+                            r"ตลาดหุ้น(?!\s*(?:เอเชีย|ยุโรป|อเมริกา|โลก"
+                            r"|ญี่ปุ่น|จีน|เกาหลี|อินเดีย|ลอนดอน|นิวยอร์ก"
+                            r"|สหรัฐ|โตเกียว|ออสเตรเลีย|ฮ่องกง|เซี่ยงไฮ้"
+                            r"|ไต้หวัน|เวียดนาม|สิงคโปร์|ฟิลิปปินส์"
+                            r"|อินโดนีเซีย|มาเลเซีย|รัสเซีย|บราซิล"
+                            r"|อาร์เจนตินา|ตุรกี|อียิปต์|ต่างประเทศ))",
+                            r"กนง", r"แบงก์ชาติ",
+                            r"ธนาคารแห่งประเทศไทย", r"ดอกเบี้ยนโยบาย",
+                            r"นโยบายการเงิน"]},
+        ],
         "csv": DATA / "news_sentiment_set.csv",
         "bull": BULL_SET, "bear": BEAR_SET,
+        "bull_th": BULL_SET_TH, "bear_th": BEAR_SET_TH,
         "llm_desc": "the SET index (Thai stock market)",
         "llm_dir": ("bullish (+1), bearish (-1), or neutral (0) for "
                     "the SET index over the next few days"),
@@ -291,23 +500,33 @@ def norm_title(title):
     return re.sub(r"\W+", " ", title.lower())[:80]
 
 
-def fetch_headlines(cfg):
-    q = urllib.parse.quote(cfg["query"])
+def fetch_feed(feed, lookback_h):
+    q = urllib.parse.quote(feed["query"])
     url = ("https://news.google.com/rss/search?q=" + q
-           + f"&hl=en-US&gl={cfg['gl']}&ceid={cfg['ceid']}")
+           + f"&hl={feed.get('hl', 'en-US')}"
+           + f"&gl={feed['gl']}&ceid={feed['ceid']}")
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=30) as r:
         root = ET.fromstring(r.read())
     cutoff = (datetime.now(timezone.utc)
-              - timedelta(hours=cfg.get("lookback_h", LOOKBACK_H)))
-    require = cfg.get("require_any")
-    drop_res = [re.compile(p, re.I) for p in cfg.get("drop_title_re", ())]
+              - timedelta(hours=lookback_h))
+    require = feed.get("require_any")
+    require_res = [re.compile(p) for p in feed.get("require_re", ())]
+    drop_res = [re.compile(p, re.I)
+                for p in feed.get("drop_title_re", ())]
+    lang = feed.get("lang", "en")
     items = []
     for it in root.iter("item"):
         title = (it.findtext("title") or "").strip()
+        # require_any is matched against BOTH forms: the [a-z- ]
+        # normalization (so "USD/THB" matches "usd thb") and the raw
+        # lowercased title (so Thai terms like บาท survive — the
+        # normalization would erase them entirely).
         if require and not any(
                 t in re.sub(r"[^a-z\- ]", " ", title.lower())
-                for t in require):
+                or t in title.lower() for t in require):
+            continue
+        if require_res and not any(rx.search(title) for rx in require_res):
             continue
         if any(rx.search(title) for rx in drop_res):
             continue
@@ -327,7 +546,17 @@ def fetch_headlines(cfg):
             dt = dt.replace(tzinfo=timezone.utc)
         if dt < cutoff:
             continue
-        items.append({"title": title, "source": source, "dt": dt})
+        items.append({"title": title, "source": source, "dt": dt,
+                      "lang": lang})
+    return items
+
+
+def fetch_headlines(cfg):
+    # Merge all of the asset's feeds (en + th for thb/set) into one
+    # pool, then dedupe/sort/cap.
+    items = []
+    for feed in cfg["feeds"]:
+        items.extend(fetch_feed(feed, cfg.get("lookback_h", LOOKBACK_H)))
     # dedupe by normalized title, keep newest — real publish datetime,
     # not the day string, so within-day ordering isn't RSS-order luck
     seen, out = set(), []
@@ -338,12 +567,21 @@ def fetch_headlines(cfg):
         seen.add(key)
         out.append({"title": it["title"], "source": it["source"],
                     "pub": it["dt"].astimezone(
-                        timezone.utc).isoformat()})
+                        timezone.utc).isoformat(),
+                    "lang": it.get("lang", "en")})
     return out[:MAX_HEADLINES]
 
 
 def lexicon_scores(cfg, headlines):
     scores = []
+    bull_th = cfg.get("bull_th") or []
+    bear_th = cfg.get("bear_th") or []
+    # th_rules: context-gated Thai phrase sets — {"if_re": <regex>,
+    # "bull": [...], "bear": [...]} counted only when if_re matches the
+    # title (e.g. BOT rate phrases only in BOT-naming headlines, so Fed
+    # news can't score with inverted direction).
+    th_rules = [(re.compile(r["if_re"]), r)
+                for r in cfg.get("th_rules", ())]
     for h in headlines:
         t = " " + re.sub(r"[^a-z\- ]", " ", h["title"].lower()) + " "
         t = re.sub(r"\s+", " ", t)
@@ -354,6 +592,25 @@ def lexicon_scores(cfg, headlines):
         for p in cfg["bear"]:
             if p in t:
                 s -= 1
+        if bull_th or bear_th or th_rules:
+            # Thai pass on the raw lowercased title — the [a-z- ]
+            # normalization above erases Thai script entirely.
+            th = " " + h["title"].lower() + " "
+            for p in bull_th:
+                if p in th:
+                    s += 1
+            for p in bear_th:
+                if p in th:
+                    s -= 1
+            for rx, rule in th_rules:
+                if not rx.search(th):
+                    continue
+                for p in rule.get("bull", ()):
+                    if p in th:
+                        s += 1
+                for p in rule.get("bear", ()):
+                    if p in th:
+                        s -= 1
         scores.append(max(-1, min(1, s)))
     return scores
 
@@ -363,7 +620,9 @@ def llm_prompt(cfg, headlines):
     return (
         f"You are scoring news sentiment toward {cfg['llm_desc']} for a "
         f"daily signal. For EACH headline below decide whether it is "
-        f"{cfg['llm_dir']}. Factors: {cfg['llm_factors']}.\n\n"
+        f"{cfg['llm_dir']}. Factors: {cfg['llm_factors']}. "
+        "Headlines may be in English or Thai; score the directional "
+        "meaning toward the asset regardless of language.\n\n"
         "Headlines:\n" + lines +
         "\n\nReply with ONLY a JSON array of integers, one per headline, "
         "same order, e.g. [1,-1,0,1]. No commentary."
@@ -482,7 +741,7 @@ def append_jsonl(path, today, asset, scores, headlines):
             f.write(json.dumps(
                 {"date": today, "asset": asset, "title": h["title"],
                  "source": h["source"], "score": int(s),
-                 "pub": h.get("pub")},
+                 "pub": h.get("pub"), "lang": h.get("lang", "en")},
                 ensure_ascii=False) + "\n")
 
 
