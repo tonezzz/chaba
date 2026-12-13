@@ -1,7 +1,7 @@
 id: gold-watch-freshness-alarm-9c41d2
 title: Freshness alarm when the gold watch state goes blind (watch_state.json stale)
-column: backlog
-updated: 2026-12-13 18:50
+column: done
+updated: 2026-12-13 18:56
 brief: watch_state.json silently stopped updating for ~2 days (Dec 12-13) while gold-watch timers kept succeeding
   - nothing alerts when the watcher is blind. First fix from the 2026-12-13 trading-system assessment.
 priority: high
@@ -34,3 +34,15 @@ comms:
 - at: 2026-12-13 18:50
   from: tony
   text: card captured via board-api
+- at: 2026-12-13 18:56
+  from: devin
+  text: 'Built/assessed 2026-12-13 by SubQ. Correcting the premise: the freshness alarm itself ALREADY EXISTS -
+    gold_report_watchdog.py watches watch_state.json + my_gold_state.json (75min staleness threshold) inside the
+    YLG window (Mon 06:00-Sat 05:00) with a Monday open-grace, so a blind watcher during market hours DOES alert.
+    The real remaining gap was the closed-market freeze: Yahoo returns no 5m bars on weekends/holidays, watch.py
+    early-returned before writing STATE, so the aux state froze for 2 day'
+- at: 2026-12-13 18:56
+  from: devin
+  text: closed by devin
+action:
+  status: done
