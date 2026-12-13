@@ -1,0 +1,48 @@
+id: lab-job-output-csvs-vs-repo-sync-recover
+title: Tracked mutable job-output CSVs get reverted by repo-sync-recover — pick durable fix
+column: backlog
+updated: 2026-12-13 17:01
+brief: 'Found via lab-usd-thb-stale-since-1206 (2026-12-13): experiments/gold-thb-usd-causality/data/*.csv are TRACKED
+  but mutated daily by collect.py/analyze.py/score_window.py on the tony-dell exec checkout. repo-sync-recover resets
+  wip-behind checkouts to the last committed snapshot, so consumers see data snap back to the last job-outputs commit
+  (was 12-06 while Yahoo had 12-11). Runbook: docs/ssot/jobs/lab/2026-12-13-usd-thb-stale-repo-sync-recover.yml'
+priority: medium
+tags:
+- gold
+- lab
+- infra
+- git-hygiene
+spec: 'Root cause verified 2026-12-13: ansible repo-sync-recover.yml classifies the exec checkout wip-behind (behind>0
+  + tracked dirty), commits ALL tracked WIP to rescue/<host>-wip-<epoch>, checks out master, fast-forwards. Fresh
+  rows survive on the rescue branch but the live CSVs revert to the stale committed snapshot until the next collect
+  run — and re-diverge the same day. Same exposure applies to every tracked file a scheduled job mutates on an exec
+  checkout (predictions.csv, scored_window.json, ha ssot.ui.yamls, etc.).
+
+
+  Options (pick one or combine):
+
+  A) Untrack the mutable series: git rm --cached the append-only job outputs (market CSVs, predictions, scored_window)
+  + gitignore them; consumers on other hosts lose git-shipped data — need an export/sync lane instead. Loses PIT
+  history in git.
+
+  B) Teach repo-sync-recover to preserve-and-reapply append-only job outputs: after reset+ff, re-apply the rescued
+  diff for whitelisted paths (or skip rescuing them and leave dirty). Keeps git-shipped snapshots AND live freshness;
+  playbook change, medium complexity.
+
+  C) Writer commits daily job outputs: a job on idc03 served checkout (or board-api door) commits the exec checkout''s
+  data diff daily so the committed snapshot never lags >24h. Recover then lands on near-fresh data; still a daily
+  revert window between collect (06:33) and commit.
+
+  D) Do nothing structural: accept the daily snap-back; document expected lag (committed-snapshot date) in lab README
+  — cheapest, keeps recurring confusion.
+
+
+  Recommendation: B — it fixes the class, not just this lab, and keeps both properties (git-shipped PIT snapshots
+  + live append freshness) intact. A is cleaner long-term but removes the dispatch-worktree data access pattern
+  KNOWN_PITFALLS rely on. C is a band-aid that still leaves a daily window. Evidence + verification steps in the
+  runbook doc.'
+ref: SYS-2330
+comms:
+- at: 2026-12-13 17:01
+  from: devin
+  text: card captured via board-api
