@@ -1,7 +1,7 @@
 id: timer-alert-idc03-quadlet-catalog-audit
 title: Timer quadlet-catalog-audit on idc03 failing
-column: backlog
-updated: 2026-12-13 17:15
+column: doing
+updated: 2026-12-13 17:16
 priority: high
 tags:
 - timer-alert
@@ -36,6 +36,9 @@ comms:
 - at: 2026-12-13 17:15
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:16
+  from: idc02
+  text: claimed
 spec: 'Goal: Investigate why the systemd user service `quadlet-catalog-audit.service` failed with an exit-code on
   host `idc03` during the last run on 2026-12-11 08:34. Host: idc03. Repo: chaba. Constraints: Run diagnostic inspection
   via `journalctl --user -u quadlet-catalog-audit.service` on `idc03`, cross-referencing CMS `timer-timeline-idc03`
@@ -43,7 +46,7 @@ spec: 'Goal: Investigate why the systemd user service `quadlet-catalog-audit.ser
   exit-code failure on `idc03` is identified from the journal logs and recorded on the card.'
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -83,4 +86,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 17:16

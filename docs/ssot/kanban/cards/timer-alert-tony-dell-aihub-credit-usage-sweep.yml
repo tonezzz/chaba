@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-aihub-credit-usage-sweep
 title: Timer aihub-credit-usage-sweep on tony-dell failing
-column: backlog
-updated: 2026-12-13 17:15
+column: doing
+updated: 2026-12-13 17:16
 priority: high
 tags:
 - timer-alert
@@ -168,6 +168,12 @@ comms:
   from: chaba
   text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
     the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 17:16
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 17:16
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 spec: The goal is to investigate the failing systemd user timer 'aihub-credit-usage-sweep.service' on host 'tony-dell'
   which exited with a non-zero exit code during the 12-04 14:42 run. The runner must inspect the journal using 'journalctl
   --user -u aihub-credit-usage-sweep.service' on the host and cross-reference CMS 'timer-timeline-tony-dell' to
@@ -175,9 +181,13 @@ spec: The goal is to investigate the failing systemd user timer 'aihub-credit-us
   modifying system state unless explicitly authorized. The verifiable done-condition is a posted diagnosis detailing
   the exact error cause found in the journal logs.
 action:
-  status: queued
+  status: running
   type: dispatch
   task_class: verify_only
   executor: claude
   executor_source: queue
-claim: {}
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 17:16
