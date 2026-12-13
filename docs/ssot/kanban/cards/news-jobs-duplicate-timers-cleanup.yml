@@ -1,7 +1,7 @@
 id: news-jobs-duplicate-timers-cleanup
 title: News-jobs duplicate timers cleanup (tony_dell vs idc03) + retired trade UI drift
 column: backlog
-updated: 2026-12-13 10:31
+updated: 2026-12-13 10:32
 brief: 'Tony 2026-12-13 session finding: ssot.jobs.yml defines wp-news-fetch, news-flood, wp-news-situation and
   wp-lane-timeline for BOTH tony_dell and idc03 — all four appear in generated units for both hosts, so likely both
   live. ssot.wp-boards.yml documents idc03 as canonical for the news pipeline (news_fetch/news_digest/news_situation
@@ -62,3 +62,9 @@ comms:
 
 
     Units on tony_dell are HAND-INSTA'
+- at: 2026-12-13 10:32
+  from: devin
+  text: 'wp-lane-timeline idc03 detail: unit IS manifest-rendered (''rendered from ssot.jobs.yml — do not edit''),
+    state active(elapsed) Trigger=n/a since 2026-12-08 19:29 — monotonic every:15m timer elapsed with no next elapse;
+    service journal empty (rotated or never ran). Looks like the rendered timer spec itself doesn''t reschedule
+    — check render-jobs.py handling of ''every: 15m'' vs OnCalendar units. mn-ha WP timeline post 872 stale ~5d.'
