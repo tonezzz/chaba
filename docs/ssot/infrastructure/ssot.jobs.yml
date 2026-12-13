@@ -5630,14 +5630,17 @@ jobs:
   persistent: true
   exec: '%h/.local/bin/gdrive-backup.sh'
   env:
-    GDRIVE_BACKUP_SRC: /home/tony/.local/share/mddb-backups
+    GDRIVE_BACKUP_SRC: /home/tony/mddb-backups
     GDRIVE_BACKUP_REMOTE: gdrive:backups/mddb
-    GDRIVE_BACKUP_GLOB: mddb*.db
+    GDRIVE_BACKUP_GLOB: mddb*.db.gz
     GDRIVE_BACKUP_KEEP: '2'
     GDRIVE_BACKUP_DELETE_LOCAL: 'True'
   note: Codified 2026-12-03 (card adhoc-timer-fleet-codify, OPS-1680 phase-A) — was a hand-installed ad-hoc
     fleet timer in the 2026-11-27 census; spec mirrors the live unit. Daily mddb dump offload to gdrive;
-    all five GDRIVE_BACKUP_* env vars preserved.
+    all five GDRIVE_BACKUP_* env vars preserved. SRC/GLOB fixed 2026-12-13
+    (backup-auto-freshness catch) — dumps land in ~/mddb-backups as
+    mddb-<bank>-*.db.gz — the old ~/.local/share/mddb-backups + mddb*.db
+    spec matched nothing (silent no-op until the SRC-missing ABORT).
 - id: trip-wiki-refresh
   name: Daily Cape Town trip wiki + calendar refresh (Drive sources -> QC -> upload)
   host: idc02
