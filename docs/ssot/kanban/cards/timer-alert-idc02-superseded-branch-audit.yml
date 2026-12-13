@@ -1,7 +1,7 @@
 id: timer-alert-idc02-superseded-branch-audit
 title: Timer superseded-branch-audit on idc02 failing
-column: backlog
-updated: 2026-12-13 17:16
+column: doing
+updated: 2026-12-13 17:20
 priority: high
 tags:
 - timer-alert
@@ -40,6 +40,9 @@ comms:
 - at: 2026-12-13 17:16
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:20
+  from: idc02
+  text: claimed
 spec: Investigate the timeout failure of `superseded-branch-audit.service` on host `idc02` by examining its systemd
   journal via `journalctl --user -u superseded-branch-audit.service` and checking the CMS entry `timer-timeline-idc02`.
   Target host is `idc02` and the applicable repository is `chaba`. Constraints include using only the specified
@@ -47,7 +50,7 @@ spec: Investigate the timeout failure of `superseded-branch-audit.service` on ho
   root cause of the timeout logged in the card comments or board history.
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -87,4 +90,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 17:20
