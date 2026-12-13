@@ -1,7 +1,7 @@
 id: idc02-unit-drift-converge-4-emit-jobs-un
 title: 'idc02 unit drift: converge would install 4 tool-events-emit jobs + fix ~60 mode bits'
 column: doing
-updated: 2026-12-13 12:00
+updated: 2026-12-13 12:02
 brief: 'jobs-units-converge --check --limit idc02 shows drift between committed systemd/generated/idc02 manifests
   and installed units: (1) 4 tool-events-emit-* units (ada-ocb, opencode, +2) present in manifest but never installed/enabled
   on idc02 — full converge would ACTIVATE them (new hourly telemetry emit timers); (2) ~60 unit files mode-drift
@@ -73,6 +73,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/jobs-units-converge.yml limit=idc02 apply=True check=False rc=0 dur=1382s
     git=42efae37d5a host=con01 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-13 12:02
+  from: devin
+  text: 'converge APPLIED + verified on idc02: 3 emit timers enabled+started (ExecMainStatus=0, hourly next elapse
+    ~12:54), tool-calls.jsonl sink receiving idc02 events; ~60 mode bits + fleet-restic-backup content drift converged;
+    playbook verify: 50 timers, 0 problems. Root cause found+fixed: --check mode failed on not-yet-installed units
+    (systemd cant see un-copied files) -> converge-check status=error -> auto-apply blocked fleet-wide since 2026-12-08.
+    Fix committed on dispatch branch (probe installed '
 action:
   type: dispatch
   status: running
