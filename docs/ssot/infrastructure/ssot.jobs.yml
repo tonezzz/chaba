@@ -2727,6 +2727,27 @@ jobs:
     remote copy before any local delete, board-api alert on failure.
     Directly increases compaction headroom (backup dir ~24G). First
     run moves ~20G — expect ~30-60min over tailscale.'
+- id: mddb-backup-remote-retention
+  name: mddb-backups-idc03 hot-tier retention (keep 3/bank, archive->gdrive cold)
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 12:00:00 Asia/Bangkok'
+  persistent: true
+  timeout: 12h
+  exec: /usr/bin/bash %h/CascadeProjects/chaba/scripts/mddb/mddb-backup-remote-retention.sh --apply
+  condition_path: '%h/CascadeProjects/chaba/scripts/mddb/mddb-backup-remote-retention.sh'
+  note: 'Card idc02-disk-97 (2026-12-13, Tony approved): the offload
+    target had NO retention — 56G and growing ~10G/week was the #1
+    idc02 disk consumer. Keeps newest-3 dated snapshots per bank hot
+    (mddb/mddb-ops/mddb-cms); older dated snapshots are rclone-copied
+    to gdrive:chaba-mddb-archive/ (cold tier, outside the
+    restic-gdrive-mirror leg-C sync path) and size-verified BEFORE
+    local delete — archive failure keeps the local copy. *-pre-*
+    upgrade snapshots excluded (mddb-pre-upgrade-prune lifecycle).
+    Weekly Sun 12:00 after the 10:00 offload; first run archived
+    ~25GiB/9 files. 12h timeout covers WAN upload of the initial
+    backlog; steady-state is ~3 files/week. Dry-run without --apply.'
 - id: mddb-pre-upgrade-prune
   name: Prune pre-upgrade mddb backup snapshots past card-close+soak
   host: idc03
