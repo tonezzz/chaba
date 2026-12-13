@@ -1,7 +1,7 @@
 id: vi-paper-shadow-variants-cap-n-6-sector-1da1b5
 title: 'vi-paper shadow variants: cap-n=6 + sector-cap from replay ablation'
 column: doing
-updated: 2026-12-13 17:11
+updated: 2026-12-13 17:17
 priority: high
 tags:
 - vi-quant
@@ -82,6 +82,13 @@ comms:
   text: 'picked up: read vi-paper.py shadow registry + replay ablation + sector-decay map. Plan: add top_n selector
     + cap6/cap6+sector variants (scorer v1, mark-only), decay-map sectors w/ yahoo fallback, sector-dist lines in
     refresh .md. No live-path changes.'
+- at: 2026-12-13 17:17
+  from: devin
+  text: 'done: cap6 + cap6+sector shadow variants landed in scripts/vi-paper.py (commit ad8dc6aa72c on dispatch
+    branch). Both scorer=v1 selector variants on the live gate — top_n/sector_src registry fields, _cap_top_n_sector
+    does score-desc scan max-2/sector + score backfill (never starves); decay sector map via vi-sector-decay load_sector_map()
+    w/ yahoo fill, ?sym buckets for unknowns. Live selection untouched (same gate/quintile fallback/scorer/costs).
+    Refresh .md gains per-variant sector-mix line; per'
 ref: OPS-2331
 claim:
   since: 2026-12-13 17:08
