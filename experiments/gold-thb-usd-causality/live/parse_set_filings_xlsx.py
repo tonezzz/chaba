@@ -122,14 +122,21 @@ def cell_unit(c):
     if c is None:
         return None
     s = str(c).strip()
+    # "หน่วย: ..." labels are specific enough to accept at any length
+    # (e.g. "(หน่วย: พันบาท ยกเว้นกำไรต่อหุ้นแสดงเป็นบาท)")
+    if "หน่วย" in s:
+        cur = ("FOREIGN" if any(k in s for k in FOREIGN_CUR)
+               or s.upper() in FOREIGN_CODES else "THB")
+        return cur, unit_mult_text(s)
     if len(s) > 40:
         return None
-    is_unit = "หน่วย" in s or bool(UNIT_WORD.fullmatch(s))
-    if not is_unit:
+    # filers wrap units in parens/brackets: "(พันบาท)", "[บาท]"
+    s_unit = s.strip("()[]{} ")
+    if not UNIT_WORD.fullmatch(s_unit):
         return None
     cur = ("FOREIGN" if any(k in s for k in FOREIGN_CUR)
-           or s.upper() in FOREIGN_CODES else "THB")
-    return cur, unit_mult_text(s)
+           or s_unit.upper() in FOREIGN_CODES else "THB")
+    return cur, unit_mult_text(s_unit)
 
 
 def currency_groups(rows):
@@ -175,10 +182,32 @@ def pick_col(rows, ncols):
         return j if ok_col(j) else None
 
     def grp_mult(j):
-        return col_currency(j, groups)[1] if groups else None
+        if not groups:
+            return None
+        # a lone THB label describes the whole sheet even when it sits
+        # to the right of the data columns (BH/CPF/BDMS layout)
+        if all(g[1] == "THB" for g in groups):
+            return next(m for _j, _c, m in groups)
+        cur, m = col_currency(j, groups)
+        return m if cur == "THB" else None
 
-    # 1) cell containing a consolidated marker (data cols start >=2;
-    #    col0/1 are label + note-ref)
+    # 1) first year-header cell on a THB column — the cell must BE a
+    #    year ("2569", "2569.0", "พ.ศ. 2569"), not merely contain one.
+    #    Year headers sit exactly on data columns; consolidated groups
+    #    are conventionally listed first (current period, then prior).
+    YR = re.compile(r"(?:พ\.?\s*ศ\.?\s*)?(?:25|26)\d\d(?:\.0+)?")
+    for cells in rows[:15]:
+        for j, c in enumerate(cells):
+            if j < 2 or c is None:
+                continue
+            if YR.fullmatch(str(c).strip()):
+                jj = score_col(j)
+                if jj is not None:
+                    return jj, grp_mult(jj)
+    # 2) cell containing a consolidated marker (data cols start >=2;
+    #    col0/1 are label + note-ref). Fallback for sheets without
+    #    year-header rows — the marker can sit one col right of the
+    #    data column on odd layouts, so prefer year headers when present.
     CONS = ("งบการเงินรวม", "ข้อมูลทางการเงินรวม", "การเงินรวมเสมือน",
             "consolidated")
     for cells in rows[:15]:
@@ -186,17 +215,6 @@ def pick_col(rows, ncols):
             if j < 2 or c is None:
                 continue
             if any(k in str(c) for k in CONS):
-                jj = score_col(j)
-                if jj is not None:
-                    return jj, grp_mult(jj)
-    # 2) first year-header cell on a THB column — the cell must BE a
-    #    year ("2569", "2569.0", "พ.ศ. 2569"), not merely contain one
-    YR = re.compile(r"(?:พ\.?\s*ศ\.?\s*)?(?:25|26)\d\d(?:\.0+)?")
-    for cells in rows[:15]:
-        for j, c in enumerate(cells):
-            if j < 2 or c is None:
-                continue
-            if YR.fullmatch(str(c).strip()):
                 jj = score_col(j)
                 if jj is not None:
                     return jj, grp_mult(jj)
@@ -318,7 +336,10 @@ def rev_tier(label):
     """0 = explicit total, 1 = generic revenue-from-sales total,
     2 = component/other — lower wins."""
     l = label.strip()
-    if l.startswith("รวมรายได้") or l.startswith("รายได้รวม"):
+    # "รวมรายได้อื่น" = total OTHER income — a component, not grand total
+    if l.startswith("รวมรายได้") and "อื่น" not in l:
+        return 0
+    if l.startswith("รายได้รวม"):
         return 0
     if (l.startswith("รายได้จากการขาย") or l.startswith("รายได้จากสัญญา")):
         return 2 if any(x in l for x in REV_COMPONENT) else 1
@@ -511,6 +532,34 @@ def load_url_period_map():
     return m
 
 
+SEC_TITLE = (
+    ("income_statement", ("งบกำไรขาดทุน",)),
+    ("balance_sheet", ("งบฐานะการเงิน", "งบแสดงฐานะการเงิน")),
+    ("cash_flow", ("งบกระแสเงินสด",)),
+)
+
+
+def section_rows(rows):
+    """Split a sheet's rows into statement sections at title rows
+    ("งบกำไรขาดทุน...", "งบฐานะการเงิน...", "งบกระแสเงินสด...").
+    Yields (stmt|None, section_rows); sheets with no detected title
+    yield one (None, whole-sheet) section so classify_sheet still applies."""
+    bounds = []
+    for i, cells in enumerate(rows):
+        lab = (label_of(cells) or "").strip()
+        for stmt, keys in SEC_TITLE:
+            if lab.startswith(keys):
+                bounds.append((i, stmt))
+                break
+    if not bounds:
+        return [(None, rows)]
+    out = []
+    for k, (i, stmt) in enumerate(bounds):
+        e = bounds[k + 1][0] if k + 1 < len(bounds) else len(rows)
+        out.append((stmt, rows[i:e]))
+    return out
+
+
 def iter_zip_statements(zfp):
     """Yield (stmt, rows) for each statement sheet in the filing workbook."""
     tmp = tempfile.mkdtemp()
@@ -530,12 +579,16 @@ def iter_zip_statements(zfp):
                 sheets = list(sheet_rows_xls(xfp))
             except Exception:
                 return
-        # group sheets by statement type
+        # group sheets by statement type — but first split each sheet
+        # into statement SECTIONS: combined workbooks (e.g. BH "PL&CF")
+        # stack Q3 + 9M income statements and cash-flow sections in one
+        # sheet, each with its own title + period header
         by_stmt = {}
         for sn, rows in sheets:
-            stmt = classify_sheet(rows)
-            if stmt:
-                by_stmt.setdefault(stmt, []).append((sn, rows))
+            for stmt, sec in section_rows(rows):
+                s = stmt or classify_sheet(sec)
+                if s:
+                    by_stmt.setdefault(s, []).append((sn, sec))
         for stmt, cand in by_stmt.items():
             yield stmt, cand
     finally:
