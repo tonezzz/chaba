@@ -29,12 +29,14 @@ Supporting modules imported by the chain: `eval_bias.py`, `eval_vah.py`,
 `news_sentiment.py` is multi-asset (2026-12-13): xau/thb/set feeds →
 `data/news_sentiment_{xau,thb,set}.csv` (gold also mirrors to legacy
 `news_sentiment.csv` for score_window/tech_snapshot) plus scored
-headlines in `data/news_headlines_YYYY-MM.jsonl`. thb/set each merge
-en+th Google News feeds into one pool (OPS-2291); JSONL records carry
-`lang` (en|th) and the lexicon scorer has Thai phrase lists + a
-BOT-context-gated rate rule — seam note in the script docstring for
-the ~2027-01-04 eval. thb score +1 = baht appreciates vs USD; set +1
-= SET index up.
+headlines in `data/news_headlines_YYYY-MM.jsonl`. All three assets
+merge en+th Google News feeds into one pool (OPS-2291 thb/set,
+OPS-2323 xau — Thai retail gold-price reports are the dominant local
+gold signal); JSONL records carry `lang` (en|th) and the lexicon
+scorer has Thai phrase lists + a BOT-context-gated rate rule for thb
+— seam notes in the script docstring for the ~2027-01-04 eval (xau's
+seam lands one dispatch-cycle after thb/set's). thb score +1 = baht
+appreciates vs USD; set +1 = SET index up; xau +1 = gold price up.
 
 All root scripts resolve `data/` via `ROOT = Path(__file__).parent` —
 that's why they must stay at the experiment root. `research/` scripts

@@ -11,7 +11,10 @@ data/news_sentiment_<asset>.csv:
 score in [-1,+1]: +1 = bullish for the asset, -1 = bearish,
 0 = neutral/none.
 
-  xau  gold price (XAU)   query: gold price OR XAU OR bullion
+  xau  gold price (XAU)   en feed: gold price OR XAU OR bullion
+                          th feed: ราคาทอง OR ทองคำ OR สมาคมทองคำ
+                          (OPS-2323 — Thai retail gold-price reports
+                          are the strongest local gold signal)
   thb  THB vs USD         en feed: USD/THB OR Thai baht OR BOT
                           th feed: ค่าเงินบาท OR บาท/ดอลลาร์ OR ดอกเบี้ย
                           OR แบงก์ชาติ OR อัตราแลกเปลี่ยน
@@ -22,10 +25,11 @@ score in [-1,+1]: +1 = bullish for the asset, -1 = bearish,
                           th feed: หุ้นไทย OR SET50 OR ดัชนีหุ้น OR
                           ตลาดหุ้น OR ตลาดหลักทรัพย์
 
-thb/set each merge TWO Google News feeds (en + th, hl/gl/ceid per
+thb/set/xau each merge TWO Google News feeds (en + th, hl/gl/ceid per
 feed) into ONE headline pool — sentiment is about the asset, not the
-language (OPS-2291, 2026-12-13). require_any/drop_title_re are
-per-feed because Thai fuzzy-match spam differs from English.
+language (OPS-2291 for thb/set, OPS-2323 for xau). require_any/
+drop_title_re are per-feed because Thai fuzzy-match spam differs
+from English.
 
 Scoring window is per asset (xau 30h, thb 120h, set 168h — see
 lookback_h in ASSETS): thin feeds need the wider window
@@ -79,11 +83,49 @@ news with inverted direction); set rate phrases stay unconditional
 approximation: unanchored phrases like นโยบายการเงินตึง can match Fed
 news in a mixed pool; the LLM scorer resolves that when enabled.
 
-SEAM: adding the th feeds changed the thb/set series construct —
+xau Thai coverage (OPS-2323, 2026-12-13): the xau pool now also mixes
+in the TH:th gold feed — Thai retail gold-price reports (ราคาทองวันนี้
+… เปิดตลาด/ปิดตลาด <direction> <amount> บาท) are the dominant local
+gold signal and were invisible to the en-only feed. Same design as
+OPS-2291: BULL/BEAR_XAU_TH substring-match the raw lowercased title
+and sum with the English pass. xau-specific choices, verified against
+a 7-day live-feed sample (~89 items):
+  - Direction words, not topic mentions: คงที่/ไม่ขยับ/ทรงตัว/ผันผวน
+    score 0 by absence — most Thai gold headlines are shop-price
+    reports whose only content is a price level.
+  - Bare ขึ้น/ลง are NOT used (same trap as thb/set plus more): bare
+    ขึ้น inside up-compounds (เพิ่มขึ้น/สูงขึ้น/…) added +1 to every
+    up-report AND systematically cancelled Fed-hike items
+    (ขึ้นดอกเบี้ย -1 vs ขึ้น +1 -> 0 instead of -1) in live testing;
+    bare ลง has the ลงทุน ("investment") false-friend. Compound and
+    gold-anchored forms (เพิ่มขึ้น, ทองร่วง, ปรับลด, ลดลง, …) carry
+    the signal instead.
+  - บาทอ่อน/บาทแข็ง deliberately excluded: they are THB-asset terms
+    (USD/THB direction); vs USD-XAU their sign is ambiguous and in
+    local-price reports they often explain rather than oppose the
+    gold move. ดอลลาร์อ่อน/แข็ง IS used — dollar direction vs gold is
+    unambiguous regardless of quoted pair.
+  - Rate phrases stay UNGATED (unlike thb): for gold, any-CB easing
+    is bullish and tightening bearish — no BOT-vs-Fed inversion.
+  - Feed drop_title_re removes direction-neutral stats roundups
+    (เช็คสถิติการปรับขึ้น-ลง — both directions in one title) and
+    exchange-listing items (ทองคำขึ้นทะเบียน would false-bull via
+    anchored ทองคำขึ้น).
+  - Lookback stays 30h: the Thai gold feed is DENSE (~26 items/30h —
+    multiple shop-price updates daily), unlike thin thb/set; the
+    merged pool saturates MAX_HEADLINES and Thai items dominate
+    post-seam. Caveat: Thai reports are baht RETAIL prices — they
+    co-move with USD spot XAU but embed the USD/THB rate; treat the
+    series as Thai gold sentiment, not pure spot direction.
+
+SEAM: adding the th feeds changed the thb/set/xau series constructs —
 pre-seam rows are English-only, post-seam rows mix en+th (lang field
-in the JSONL marks which is which). The ~2027-01-04 sentiment eval
-must split the series at the first CSV row written after this change
-reaches tony-dell (merge date of the dispatch branch).
+in the JSONL marks which is which). xau's seam lands with THIS
+change (OPS-2323), one dispatch-cycle after the thb/set seam — the
+two merge dates may differ by a day or share one. The ~2027-01-04
+sentiment eval must split each series at the first CSV row written
+after its change reaches tony-dell (merge date of the dispatch
+branch).
 
 Usage:
     python3 news_sentiment.py            # score all assets
@@ -346,6 +388,77 @@ BEAR_SET_TH = [
     "นโยบายการเงินตึง", "นโยบายการเงินเข้มงวด",
 ]
 
+# xau — bullish for the gold price (USD XAU). Thai gold headlines are
+# dominated by retail shop-price reports (ราคาทองวันนี้ … เปิดตลาด/
+# ปิดตลาด <dir> <amount> บาท) plus spot wrap coverage; direction
+# words carry the signal, topic mentions (ราคาทอง, สมาคมทองคำ,
+# ร้านทอง) score 0 by absence. Unlike thb, rate phrases are UNGATED —
+# for gold any-CB easing is bullish / tightening bearish, no BOT-vs-
+# Fed inversion. บาทอ่อน/แข็ง deliberately absent (THB-asset terms,
+# ambiguous vs USD-XAU); ดอลลาร์ direction is unambiguous so it's
+# used. Bare ขึ้น/ลง absent — see docstring (ขึ้น cancels Fed-hike
+# items, ลง collides with ลงทุน). Verified on a 7-day live sample.
+BULL_XAU_TH = [
+    # gold-anchored up — ทอง* forms cover ราคาทอง*/ทองคำ* by
+    # substring; แท่ง/รูปพรรณ variants listed where not contiguous
+    "ทองขึ้น", "ทองพุ่ง", "ทองบวก", "ทองฟื้น", "ทองดีด", "ทองทะยาน",
+    "ทองรีบาวด์",
+    "ทองคำขึ้น", "ทองคำพุ่ง", "ทองคำบวก", "ทองคำฟื้น", "ทองคำดีด",
+    "ทองคำทะยาน", "ทองคำรีบาวด์",
+    "ทองแท่งขึ้น", "ทองแท่งพุ่ง", "ทองแท่งฟื้น",
+    "ทองรูปพรรณขึ้น", "ทองรูปพรรณพุ่ง",
+    # session-wrap up (same template as the set lexicon)
+    "เปิดตลาดบวก", "ปิดตลาดบวก", "เปิดบวก", "ปิดบวก",
+    "เปิดตลาดขึ้น", "ปิดตลาดขึ้น", "ตลาดขึ้น",
+    "ทะลุขึ้น", "ทำจุดสูงสุด", "จุดสูงสุด", "ราคาสูงสุด",
+    # unanchored direction verbs — the feed is gold-required so these
+    # read as gold moves; compounds carry what bare ขึ้น/ลง would
+    "พุ่ง", "ทะยาน", "บวก", "ฟื้น", "ดีด", "รีบาวด์",
+    "เพิ่มขึ้น", "สูงขึ้น", "ปรับขึ้น", "ปรับตัวขึ้น", "พุ่งขึ้น",
+    "ดีดขึ้น", "ฟื้นขึ้น", "ขยับขึ้น", "ยกขึ้น",
+    # any-CB easing -> gold bull
+    "ลดดอกเบี้ย", "ดอกเบี้ยลด", "ดอกเบี้ยลดลง", "ลดอัตราดอกเบี้ย",
+    "ผ่อนคลายนโยบายการเงิน", "นโยบายการเงินผ่อนคลาย",
+    "นโยบายการเงินอั้นละ", "เฟดลด", "เฟดผ่อนคลาย",
+    # weak dollar / falling yields -> gold bull
+    "ดอลลาร์อ่อน", "ดอลล์อ่อน", "ดอลลาร์อ่อนค่า", "ค่าเงินดอลลาร์อ่อน",
+    "ดอลลาร์อ่อนลง", "ดอลลาร์ร่วง", "ดอลลาร์ลด",
+    "ยีลด์ร่วง", "ยีลด์ลด", "ยีลด์ชะลอ", "ผลตอบแทนลด",
+    "บอนด์ยีลด์ร่วง", "อัตราผลตอบแทนลด",
+    # safe haven / CB gold demand / inflation hedge
+    "เงินเฟ้อ", "วิกฤต", "สงคราม", "ตึงเครียด",
+    "ซื้อทอง", "กว้านซื้อ", "สะสมทอง", "ธนาคารกลางซื้อทอง",
+    "อุปสงค์ทอง", "อุปสงค์ทองคำ",
+]
+BEAR_XAU_TH = [
+    # gold-anchored down
+    "ทองลง", "ทองร่วง", "ทองดิ่ง", "ทองลบ", "ทองลดลง",
+    "ทองคำลง", "ทองคำร่วง", "ทองคำดิ่ง", "ทองคำลบ", "ทองคำลดลง",
+    "ทองแท่งลง", "ทองแท่งร่วง", "ทองแท่งดิ่ง",
+    "ทองรูปพรรณลง", "ทองรูปพรรณร่วง",
+    # session-wrap down
+    "เปิดตลาดลบ", "ปิดตลาดลบ", "เปิดลบ", "ปิดลบ",
+    "เปิดตลาดร่วง", "ปิดตลาดร่วง", "เปิดร่วง", "ปิดร่วง",
+    "ปิดดิ่ง", "เปิดดิ่ง", "ตลาดลง", "ทองร่วงลง", "ร่วงลง",
+    "ย่อตัวลง", "ทำจุดต่ำสุด", "จุดต่ำสุด", "ราคาต่ำสุด",
+    "ทองต่ำสุด", "ทองคำต่ำสุด", "ตลาดต่ำสุด",
+    "ทะลุลง", "หลุด",
+    # unanchored direction verbs
+    "ร่วง", "ดิ่ง", "ลบ", "ลดลง", "ปรับลด",
+    "ราคาลง", "ราคาลด", "ราคาลดลง",
+    # any-CB tightening -> gold bear
+    "ขึ้นดอกเบี้ย", "ดอกเบี้ยขึ้น", "ดอกเบี้ยเพิ่ม", "เพิ่มดอกเบี้ย",
+    "ขึ้นอัตราดอกเบี้ย", "เพิ่มอัตราดอกเบี้ย", "ดอกเบี้ยสูงขึ้น",
+    "นโยบายการเงินตึง", "นโยบายการเงินเข้มงวด", "เฟดขึ้นดอกเบี้ย",
+    # strong dollar / rising yields -> gold bear
+    "ดอลลาร์แข็ง", "ดอลล์แข็ง", "ดอลลาร์แข็งค่า", "ค่าเงินดอลลาร์แข็ง",
+    "ดอลลาร์แข็งขึ้น", "ดอลลาร์พุ่ง", "ดอลลาร์ขึ้น",
+    "ยีลด์พุ่ง", "ยีลด์ขึ้น", "ยีลด์สูงขึ้น", "ผลตอบแทนเพิ่ม",
+    "อัตราผลตอบแทนเพิ่ม",
+    # profit-taking / selling
+    "ขายทอง", "เทขายทอง", "ทำกำไร", "ขายทำกำไร",
+]
+
 # Each asset's "feeds" are merged into ONE headline pool before
 # scoring — sentiment is about the asset, not the language. Per-feed
 # keys: query, hl (RSS hl param), gl, ceid, lang (en|th — recorded in
@@ -354,23 +467,47 @@ BEAR_SET_TH = [
 # require_re (optional regex gate on the raw title), drop_title_re.
 ASSETS = {
     "xau": {
-        "lookback_h": 30,
+        "lookback_h": 30,  # kept at 30h — the TH gold feed is dense
+                           # (~26 items/30h, multiple shop-price updates
+                           # daily) so the merged pool saturates
+                           # MAX_HEADLINES without a wider window
+                           # (OPS-2323 decision, see docstring)
         "feeds": [
             {"query": "gold price OR XAU OR bullion",
              "hl": "en-US", "gl": "US", "ceid": "US:en",
              "lang": "en"},
+            # Thai retail gold-price reports — the dominant local gold
+            # signal (OPS-2323), same TH:th shape as the thb/set feeds.
+            # require_any: ทอง covers ทองคำ/ราคาทอง/ทองแท่ง/ทองรูปพรรณ/
+            # สมาคมทองคำ (all contain it); gold/xau catch English-
+            # titled strays. drop_title_re removes direction-neutral
+            # stats roundups (both directions in one title -> the
+            # lexicon can't net them) and listing items
+            # (ทองคำขึ้นทะเบียน would false-bull via anchored
+            # ทองคำขึ้น).
+            {"query": "ราคาทอง OR ทองคำ OR สมาคมทองคำ",
+             "hl": "th", "gl": "TH", "ceid": "TH:th",
+             "lang": "th",
+             "require_any": ["ทอง", "gold", "xau"],
+             "drop_title_re": [
+                 r"ขึ้น\s*[-–—]?\s*ลง|ลง\s*[-–—]?\s*ขึ้น",
+                 r"ขึ้นทะเบียน|ลงทะเบียน|จดทะเบียน"]},
         ],
         "csv": DATA / "news_sentiment_xau.csv",
         "legacy": DATA / "news_sentiment.csv",
         "mirror": DATA / "news_sentiment.csv",
         "bull": BULL_XAU, "bear": BEAR_XAU,
+        "bull_th": BULL_XAU_TH, "bear_th": BEAR_XAU_TH,
         "llm_desc": "GOLD (bullion/XAU)",
         "llm_dir": ("bullish (+1), bearish (-1), or neutral (0) for "
                     "the gold price over the next few days"),
         "llm_factors": ("central-bank buying/demand = bullish; rate "
                         "hikes, strong USD, ETF outflows = bearish; "
                         "safe-haven demand, inflation, geopolitical "
-                        "risk = bullish"),
+                        "risk = bullish; Thai retail gold-price reports "
+                        "(ราคาทอง) quote the local baht price which "
+                        "co-moves with USD spot — score their "
+                        "direction words toward gold"),
     },
     "thb": {
         "lookback_h": 120,
