@@ -1,7 +1,7 @@
 id: vi-paper-quarterly-refresh-job-ssot-jobs-d71b35
 title: vi-paper quarterly refresh job (ssot.jobs.yml + render-jobs install)
 column: doing
-updated: 2026-12-13 13:14
+updated: 2026-12-13 13:17
 spec: 'Phase-3 paper tracker (OPS-2286, scripts/vi-paper.py on master) shipped the script + baseline ledger but
   NO scheduled refresh — currently manual. Add a quarterly systemd job that runs the refresh near each quarter-end.
 
@@ -56,6 +56,12 @@ comms:
   text: 'investigating: no vi-* jobs exist yet in ssot.jobs.yml; ledger+reports are committed files so the job must
     run where kanban-commit persists writes — idc03 served checkout (chaba-tony-dell), not tony_dell exec (autostash/upstream-wins
     would drop ledger updates). adding ssot.jobs.yml entry next.'
+- at: 2026-12-13 13:17
+  from: devin
+  text: 'job declared + rendered + installed: vi-paper-refresh.timer on idc03 (next elapse 2027-02-15 05:30 +07,
+    Persistent). Host = idc03 served checkout chaba-tony-dell — ledger/reports are committed files; only kanban-commit
+    there persists them (tony_dell exec would lose updates to autostash). Smoke refresh --limit 8 passed on idc03;
+    full service run now in flight to verify real artifacts.'
 action:
   type: dispatch
   status: running
