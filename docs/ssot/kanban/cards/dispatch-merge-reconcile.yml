@@ -1,7 +1,7 @@
 id: dispatch-merge-reconcile
 title: 'Dispatch pipeline: reconcile pushed-but-unmerged branches (OPS-2291 stranded ~2h)'
 column: doing
-updated: 2026-12-13 16:45
+updated: 2026-12-13 16:51
 brief: OPS-2291 dispatch exit=0, branch pushed to origin, auto-merge rejected non-fast-forward x3, worktree GC'd,
   merge-sweep found no session — complete work stranded on origin/dispatch/20261213-131131-*. Card sits in review
   until a human notices.
@@ -72,6 +72,13 @@ comms:
     = OPS-2290 sentiment-backfill-backtest — complete GDELT backfill+eval code (commit 03f8ddd), card in doing with
     attempt-3 wrapping up. BOTH were rejected non-fast-forward by auto-merge — rebase onto current master before
     merging '
+- at: 2026-12-13 16:51
+  from: devin
+  text: 'progress: OPS-2291 branch dispatch/20261213-131131-problem-verified-2026-12-13-in LANDED on origin/master
+    as merge e173b7b5adf (clean merge-tree, verified ancestor). Note: an empty single-parent commit 8dff7657 with
+    the same merge message slipped in first (FETCH_HEAD ambiguity) — content-neutral, real merge is on top. Now
+    implementing: merge-sweep origin-branch fallback + dispatch/* reconcile scan, auto-merge fast-rebase retry,
+    merge-pending marker.'
 action:
   type: dispatch
   status: running
