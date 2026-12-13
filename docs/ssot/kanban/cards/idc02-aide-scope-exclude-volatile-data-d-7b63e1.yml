@@ -1,7 +1,7 @@
 id: idc02-aide-scope-exclude-volatile-data-d-7b63e1
 title: 'idc02 aide scope: exclude volatile/data dirs or rescope catch-all (163G /home hashed daily)'
-column: doing
-updated: 2026-12-13 16:14
+column: review
+updated: 2026-12-13 16:15
 brief: 'Follow-up to idc02-aide-dailyaidecheck-7h-98pct-cpu audit (2026-12-13). Debian aide catch-all `/ 0 Full`
   + Checksums=H hashes all ~194G on idc02 incl. 163G /home/tony: container stores (~26G, live 19.5G mddb.db rehashed
   every run), mddb-backups-idc03 42G archives, 13 dispatch worktrees, web-srv yt-cache, /tmp 10G. First real run
@@ -251,9 +251,30 @@ comms:
     first real aide run FINISHED 15:00:32 after 12.5h wall / 13h41m CPU; service inactive so tomorrow 01:50 run
     is unblocked; /etc still stock (COPYNEWDB=no, no drop-in). Decision unchanged: option (a) exclusions + COPYNEWDB=ifnochange,
     idc02-only via aide_rescope_hosts. Apply s'
+- at: 2026-12-13 16:15
+  from: tony-dell
+  text: 'finished (ok): exit=0 ners.image.source=https://github.com/github/github-mcp-server) | devin-task-25691213-160858-decide-apply-aide-res'
+- at: 2026-12-13 16:15
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 16:15
+  from: chaba
+  text: pushed dispatch/25691213-160858-decide-apply-aide-rescope-on-i to origin
+- at: 2026-12-13 16:15
+  from: chaba
+  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD a5d4c6d94db)
+
+    error: unable to write file .dispatch-scratch/lessons-list-after.json
+
+    error: unable to write file .dispatch-scratch/lessons-list.json
+
+    error: unable to wr — close will block until merged'
+- at: 2026-12-13 16:15
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   repo: chaba
@@ -264,6 +285,8 @@ action:
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: no exit record; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   runner: tony-dell
+  result: 'exit=0 ners.image.source=https://github.com/github/github-mcp-server) | devin-task-25691213-160858-decide-apply-aide-rescope-on-i.service:
+    Consumed 2min 20.021s CPU time over 5min 20.173s wall clock time, 1.3G memory peak, 177.5M memory swap peak.'
 claim:
   since: 2026-12-13 16:08
 requests:
@@ -301,3 +324,4 @@ requests:
   - Apply config, leave scan running
   - Hold — report-only, do not apply
   suggested: Apply idc02+mn01, stop stale scan (recommended)
+review_kind: verify
