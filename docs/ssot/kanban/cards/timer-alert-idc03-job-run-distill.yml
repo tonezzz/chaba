@@ -1,7 +1,7 @@
 id: timer-alert-idc03-job-run-distill
 title: Timer job-run-distill on idc03 failing
-column: doing
-updated: 2026-12-13 17:30
+column: done
+updated: 2026-12-13 17:33
 priority: high
 tags:
 - timer-alert
@@ -118,7 +118,7 @@ spec: Investigate why the user systemd service `job-run-distill.service` timed o
   of the timeout cause attached to the card comms or resolved service state.
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: timer-alert
   executor: devin
@@ -127,9 +127,13 @@ action:
   sweep:
     stale_running: 2026-12-13 17:22
     zero_commit: 2026-12-13 17:23
-  verified: false
+  verified: true
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: no exit record; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   runner: mn01
 claim:
   since: 2026-12-13 17:25
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:33
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-172626-investigate-why-the-user-syste.md
