@@ -1,7 +1,7 @@
 id: sentiment-backfill-backtest
 title: News sentiment backfill (GDELT) + backtest — decide sentiment features on data
 column: backlog
-updated: 2026-12-13 16:31
+updated: 2026-12-13 16:32
 brief: 'Tony 2026-12-13: ''what if we run some backtesting to support our decision?'' — the OPS-2273 open request
   (should THB/SET sentiment become trading features?) currently has ~0 days of forward coverage (collector started
   today). Backtest can answer NOW: reconstruct historical daily sentiment from GDELT (free, no key, news archive
@@ -222,22 +222,22 @@ comms:
 - at: 2026-12-13 16:31
   from: tony
   text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-13 16:32
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
+  status: queued
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
-  result: 'stagnation-gate HALT (noul p=0.5489482507989487, choice=halt, streak=2): no exit record — unit not-found
-    reports collected defaults (unproven, not ok) doe.service: Sending signal SIGTERM to process 2228248 (sleep)
-    on client request. | devin-task-20261213-130637-goal-data-backed-answer-to-doe.service'
-  last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
-  runner: tony-macbook
+  attempts: 0
+  last_failure: 'stagnation-gate HALT (noul p=0.5489482507989487, choice=halt, streak=2): no exit record — unit
+    not-found reports collected defaults (unproven, not ok) doe.service: Sending signal SIGTERM to process 2228248
+    (sleep) on client request. | devin-task-20261213-130637-goal-data-backed-answer-to-doe.service'
   sweep:
     stale_running: 2026-12-13 14:32
     dirty: 1
-  verified: false
 claim:
   since: 2026-12-13 14:24
