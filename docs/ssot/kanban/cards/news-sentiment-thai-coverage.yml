@@ -1,0 +1,51 @@
+id: news-sentiment-thai-coverage
+title: 'News sentiment: Thai-language coverage for thb/set assets'
+column: backlog
+updated: 2026-12-13 13:09
+brief: thb/set sentiment assets query Google News ceid=TH:en (English-only) and the lexicon strips non-[a-z- ] chars
+  so Thai titles score 0 — the actual SET/BOT discourse (kaohoon, Thansettakij) never enters the series. Add TH:th
+  queries + Thai-capable scoring.
+priority: high
+tags:
+- gold
+- set
+- news
+- sentiment
+spec: 'Problem (verified 2026-12-13 in news_sentiment.py @ origin/master): ASSETS[''thb''] and ASSETS[''set''] use
+  gl=TH&ceid=TH:en — English news about Thailand only. The lexicon norm_title() reduces titles to [a-z- ] so Thai-script
+  titles score 0 even if fetched. gn-fin-th-th (hl=th&gl=TH&ceid=TH:th: ราคาทอง OR ค่าเงินบาท OR หุ้นไทย) already
+  exists in scripts/ada/news-feeds.json — reuse that query shape.
+
+
+  Goal: thb/set sentiment series reflect Thai-language market coverage.
+
+
+  Design (dispatch chooses, document choice):
+
+  a) RECOMMENDED — add TH:th queries per asset (thb: ค่าเงินบาท OR บาท OR แบงก์ชาติ OR ดอกเบี้ย; set: หุ้นไทย OR
+  SET50 OR ดัชนีหุ้น OR ตลาดหุ้น) merged into the SAME asset headline pool — sentiment is about the asset, not the
+  language. Scoring must then handle Thai: route non-ASCII titles to the LLM scorer when available, else a compact
+  Thai finance lexicon (thb: แข็งค่า/อ่อนค่า, ขึ้น/ลง/ร่วง/ทะลุ, แบงก์ชาติ, ดอกเบี้ย, นโยบายการเงิน; set: หุ้น,
+  ดัชนี, ต่างชาติซื้อ/ขาย, แบงก์ชาติ, เศรษฐกิจ, ลง/ขึ้น). Mixed-script pool means lexicon-only mode would score
+  Thai as 0 — either require llm scorer for thb/set once Thai feeds land, or implement the Thai lexicon; pick one
+  and document.
+
+  b) Alternative — separate thb_th/set_th assets -> separate CSVs; keeps en series clean but doubles files and complicates
+  consumers.
+
+
+  SEAM DISCIPLINE (same as scorer flip): adding sources mid-window changes the series construct — record the seam
+  date in the outcome doc and card comms; the ~2027-01-04 eval must be able to split pre/post-seam.
+
+
+  Also: keep require_any/drop_title_re filtering per language (Thai fuzzy-match spam differs); persist pub timestamps
+  if card news-sentiment-jsonl-pub-ts has landed (coordinate — same file).
+
+
+  Done-when: thb/set CSVs show Thai-source days; Thai headlines score non-zero in JSONL; --dry-run evidence on card;
+  seam documented; news_sentiment.py still never stalls (lexicon fallback intact).'
+ref: OPS-2291
+comms:
+- at: 2026-12-13 13:09
+  from: tony
+  text: card captured via board-api
