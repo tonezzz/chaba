@@ -1,7 +1,7 @@
 id: migrate-agent-lane-mddb-writes-to-board-2c3e91
 title: Migrate agent-lane mddb writes to board-api /memory door
-column: backlog
-updated: 2026-12-13 14:10
+column: doing
+updated: 2026-12-13 14:11
 brief: 'SEC-1911 follow-up to nesttools-door-mddb-writes. The /memory write door is implemented (board-api POST
   /memory, policy docs/ssot/infrastructure/ssot.mddb-write-door.yml, verdicts docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md)
   but no lane calls it yet — direct mddb writes still work. Migrate: (1) ada-voice ada_remember/ada_forget/asset_save
@@ -186,6 +186,9 @@ comms:
 - at: 2026-12-13 14:10
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 1.88 > 0.7)'
+- at: 2026-12-13 14:11
+  from: con01
+  text: claimed
 requests:
 - id: the-card-requests-migrating-ag-cb82cf
   ask: The card requests migrating agent-lane mddb writes to board-api /memory door, but the correct repository
@@ -206,16 +209,17 @@ spec: 'Goal: Update board-api memory door routes to migrate agent-lane mddb writ
   handle agent-lane mddb writes without error, verified by automated test suite or manual dispatch verification.'
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: free_lane
   lane_source: kw
   executor: devin
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-13 13:37
     zero_commit: 2026-12-13 13:37
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: no exit record; retry
     hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: con01
 claim:
-  since: 2026-12-13 13:35
+  since: 2026-12-13 14:11
