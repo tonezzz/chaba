@@ -1,7 +1,7 @@
 id: converge-digest-idc03
 title: Ansible converge digest — idc03 drift (--check --diff)
-column: done
-updated: 2026-12-08 21:10
+column: review
+updated: 2026-12-13 07:44
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675 phase 1) ran the safe converge playbooks
   with --check --diff and found pending changes. Each comment lists the playbook, the would-change tasks, diff excerpts
   and the exact apply command. No auto-apply — apply is a human/agent decision; the card auto-closes when the host
@@ -60,5 +60,21 @@ comms:
 - at: 2026-12-08 21:10
   from: tony
   text: closed by tony
+- at: 2026-12-13 07:44
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-13 07:44
+  from: chaba
+  text: '[converge-check] drift reappeared on idc03 — card reopened. jevos-service.yml; deploy-mcp-scripts.yml;
+    deploy-nesttools-surfaces.yml; mddb-ops-maintenance.yml; systemd-governance.yml; jobs-units-converge.yml; fleet-restic.yml;
+    backup-heartbeat-converge.yml; embed-pool-converge.yml; llm-admission-converge.yml; emergency-watchdog.yml;
+    runner-cap.yml; caddy-con'
+- at: 2026-12-13 07:44
+  from: chaba
+  text: "[converge-check 2026-12-13 07:21] idc03 — 15 playbook(s) would change:\n- jevos-service.yml: error — no
+    DRIFT-AUDIT verdict and no check-diff\n    fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/jevos-service.yml
+    --limit idc03 -e jevos_service_apply=true\n- deploy-mcp-scripts.yml: drift — 1 file(s): mcp-allowlist.py:content
+    [auto-apply skipped: manual-pattern [secrets env — ansible diff is scrubbed ($REDACTED$); compare rendered vs
+    live manually]]\n    would change: Deploy python"
 action:
   status: done
