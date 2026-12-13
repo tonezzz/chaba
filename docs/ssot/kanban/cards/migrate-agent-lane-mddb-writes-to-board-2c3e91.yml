@@ -1,7 +1,7 @@
 id: migrate-agent-lane-mddb-writes-to-board-2c3e91
 title: Migrate agent-lane mddb writes to board-api /memory door
 column: backlog
-updated: 2026-12-13 13:58
+updated: 2026-12-13 14:03
 brief: 'SEC-1911 follow-up to nesttools-door-mddb-writes. The /memory write door is implemented (board-api POST
   /memory, policy docs/ssot/infrastructure/ssot.mddb-write-door.yml, verdicts docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md)
   but no lane calls it yet — direct mddb writes still work. Migrate: (1) ada-voice ada_remember/ada_forget/asset_save
@@ -147,6 +147,14 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-133636-goal-update-board-api-memory-d,
     branch dispatch/20261213-133636-goal-update-board-api-memory-d'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'answer-sweep: consumed 1 dead-letter answer(s) -> queued for processing'
+- at: 2026-12-13 14:03
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 requests:
 - id: the-card-requests-migrating-ag-cb82cf
   ask: The card requests migrating agent-lane mddb writes to board-api /memory door, but the correct repository
@@ -160,13 +168,14 @@ requests:
   at: 2026-12-13 01:24
   from: backlog-spec-enrich
   answer: ★ Use repo chaba on host tony-dell to update board-api memory door routes
+  executed: 2026-12-13 consume
 spec: 'Goal: Update board-api memory door routes to migrate agent-lane mddb writes, following the owner''s explicit
   decision. Host: tony-dell. Repo: chaba. Constraints: Only use the specified host and repo, and verify all routing
   updates conform to the board-api specification. Testable done-condition: The board-api memory door routes successfully
   handle agent-lane mddb writes without error, verified by automated test suite or manual dispatch verification.'
 action:
   type: dispatch
-  status: idle
+  status: queued
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -175,9 +184,7 @@ action:
   sweep:
     stale_running: 2026-12-13 13:37
     zero_commit: 2026-12-13 13:37
-  verified: false
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: no exit record; retry
     hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 claim:
   since: 2026-12-13 13:35
-awaiting_action: true
