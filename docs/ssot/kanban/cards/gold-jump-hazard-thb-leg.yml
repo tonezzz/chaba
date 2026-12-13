@@ -1,7 +1,7 @@
 id: gold-jump-hazard-thb-leg
 title: 'Gold jump-hazard THB leg — XAU/THB labels + baht-stress features (recon done: +20% events, era-dependent)'
-column: doing
-updated: 2026-12-13 17:42
+column: backlog
+updated: 2026-12-13 18:16
 brief: 'Tony''s YLG position is THB-settled — the USD-leg hazard score misses baht-driven jumps. Recon (devin session
   2026-12-13): on 2003-12→2026 XAU/THB window, h5 up-jumps 660 vs USD-leg 551 (+20%); 253 THB-only up-jump days
   vs 144 USD-only. Amplification is era-dependent: THB/USD jump ratio 1.86 in 2009-15, ~1.11 in 2003-08, 0.90 post-2016.
@@ -15,12 +15,17 @@ spec: In experiments/gold-thb-usd-causality/. Builds on merged --label{up,dn,abs
   daily-job wiring is a separate later decision.
 action:
   type: dispatch
-  status: running
+  status: queued
   lane: devin
   lane_source: kw
-  runner: con01
   repo: chaba
   attempts: 1
+  result: 'exit=1 vin-task-20261213-173652-in-experiments-gold-thb-usd-ca.service: Failed with result ''exit-code''.
+    | devin-task-20261213-173652-in-experiments-gold-thb-usd-ca.service: Consumed 2h 18min 33.880s CPU time, 1.3G
+    memory peak, 0B memory swap peak.'
+  last_failure: 'exit=1 vin-task-20261213-173652-in-experiments-gold-thb-usd-ca.service: Failed with result ''exit-code''.
+    | devin-task-20261213-173652-in-experiments-gold-thb-usd-ca.service: Consumed 2h 18min 33.880s CPU time, 1.3G
+    memory peak, 0B memory swap peak.'
 comms:
 - at: 2026-12-13 17:35
   from: chaba
@@ -65,6 +70,14 @@ comms:
   text: 'dispatch started on con01: staged recon data into worktree data/ (xau_usd_spliced 1991+, usd_thb_x_full
     THB=X 2003-12+, cot/gld/news/fred caches from tony-dell exec checkout), venv built. Extending jump_hazard.py
     with --leg thb next.'
+- at: 2026-12-13 18:16
+  from: con01
+  text: 'finished (failed): exit=1 vin-task-20261213-173652-in-experiments-gold-thb-usd-ca.service: Failed with
+    result ''exit-code''. | devin-task-202 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 18:16
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-173652-in-experiments-gold-thb-usd-ca (rate limit)
+    — con01 holds devin-lane claims ~30m; other lanes keep flowing
 ref: OPS-2340
 claim:
   since: 2026-12-13 17:36
