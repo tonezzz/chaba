@@ -1,0 +1,40 @@
+id: jobs-units-converge-new-unit-autocapply
+title: 'jobs-units-converge: auto-apply new-unit drift + batch daemon-reload'
+column: backlog
+updated: 2026-12-13 16:33
+brief: 'Today market-news-refresh + wp-news-retention sat uninstalled ~5h after merge: dispatch renders manifests
+  but nothing installs; converge-check --check can''t see new units so auto-apply never fires (known hole, idc02-unit-drift
+  card fixed one instance manually). Also enable task does daemon_reload per ~160 items — timed out under load and
+  failed the apply.'
+priority: high
+tags:
+- ansible
+- jobs
+- ops
+spec: "Two fixes to ansible/playbooks/jobs-units-converge.yml (evidence: 2026-12-13 manual converge on idc03 — first
+  apply FAILED 'Reload daemon failed: Method call timed out' at the per-item daemon_reload; retry clean, '160 timers;
+  0 problems'):\n\n1) NEW-UNIT AUTO-APPLY HOLE — today: OPS-2272/OPS-2297 merged job definitions + committed systemd/generated/idc03/
+  manifests, but units were never installed (no render-jobs --install, converge is manual/daily-check). market-news-refresh
+  + wp-news-retention sat ~5h dark; the market:news CMS block only existed via a manual run. The playbook's own
+  comment documents why converge-check can't self-heal: in --check mode new units are invisible to systemd so 'auto-apply
+  never fires for new-unit drift' (card idc02-unit-drift-converge-4-emit-jobs-un fixed one instance by hand).\n
+  \  Fix options (dispatch chooses):\n   a) RECOMMENDED — split contract: the copy task writes INERT files (~/.config/systemd/user/*.service|timer
+  activates nothing by existing) so it is always whitelist-safe for converge-check auto-apply even for NEW files;
+  keep enable/start gated on jobs_units_apply. New units then land within ~24h automatically; activation still needs
+  the gated pass or render-jobs --install.\n   b) Event-driven: trigger converge --check (or apply for copy-only)
+  when systemd/generated/** or ssot.jobs.yml changes land on master — kanban-commit ExecStartPost or a small watcher
+  job.\n   c) Both.\n   Whatever ships, update the playbook header comment (it currently documents the hole as accepted)
+  + the converge-check classifier whitelist if needed.\n\n2) PER-ITEM daemon_reload — 'Enable and start rendered
+  timers' sets daemon_reload: true on every one of ~160 items (~160 reloads/run; the run took 15min wall and one
+  reload timed out under systemd load). Batch: drop per-item daemon_reload (the earlier 'Reload user systemd when
+  unit files changed' task already reloads when copy changed; for the all-ok path no reload is needed at all) or
+  move to a single post-loop reload. Verify enable still works for newly-copied units (they need one reload after
+  copy — already covered by the conditional task; if copy was all-ok the units were already loaded).\n\nDone-when:
+  --check --diff --limit <host> on a manifest with a NEW unit shows the file-copy delta as auto-apply-eligible (or
+  the event trigger exists); a converge run completes materially faster; playbook header updated; outcome doc notes
+  which option shipped."
+ref: OPS-2320
+comms:
+- at: 2026-12-13 16:33
+  from: tony
+  text: card captured via board-api
