@@ -1,7 +1,7 @@
 id: xau-usd-bad-prints
 title: xau_usd.csv frozen bad prints — rebuild close column from GC=F
 column: doing
-updated: 2026-12-13 13:43
+updated: 2026-12-13 13:47
 brief: 'data/xau_usd.csv (the gold strategy''s SIGNAL series) contains ~180 days in the 2015-2026 eval window where
   close diverges >$50 from GC=F truth — stale Alpha Vantage ticks frozen by collect.py''s append-only merge (''existing
   rows are frozen''). Verified against GLD on the 2026-01-30 crash day: GC=F OHLC (4745) is correct, xau_usd.csv
@@ -127,6 +127,10 @@ comms:
     Closed remaining spec gaps: (1) created data/SEAM.md — documents AV-spot->GC=F seam, revision record, divergence
     stats (187 days >$50 concentrated 2024-26; median AV/GC=F 0.99977 = stale ticks not basis), eval impact, known
     edges; root .gitignore `data/` had been silently swallow'
+- at: 2026-12-13 13:47
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261213-133446-goal-make-xau-usd-csv-close-co on
+    con01 — if the work was never pushed it may be gone'
 action:
   status: running
   type: dispatch
@@ -137,6 +141,7 @@ action:
   sweep:
     stale_running: 2026-12-13 13:37
     zero_commit: 2026-12-13 13:37
+    session_gone: 2026-12-13 13:47
   verified: false
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: no exit record; retry
     hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
