@@ -1,7 +1,7 @@
 id: market-report-sentiment-line
 title: 'market-report page: surface daily news-sentiment scores (xau/thb/set)'
 column: backlog
-updated: 2026-12-13 17:22
+updated: 2026-12-13 17:36
 brief: The lab computes daily per-asset sentiment (news_sentiment_{xau,thb,set}.csv on tony_dell) but the market-report
   page shows prices+research+news with no sentiment readout. Surface latest scores in the market:news block — completes
   the page's story.
@@ -96,6 +96,13 @@ comms:
   from: devin
   text: 'routing edited: executor=devin by devin: staged opencode envelope unexecutable — lane unpromoted at S2;
     devin is the only lane that can run this'
+- at: 2026-12-13 17:36
+  from: devin
+  text: 'state check 2026-12-13 ~17:45: re-armed correctly — executor=devin (explicit executor wins over the stale
+    opencode lane_envelope; kanban-dispatch only consults the envelope when executor is unset, kanban-dispatch.py
+    ~1142). action.status=queued, target_host=idc02, attempts reset 0. idc02 had retry backoff until ~18:12 + local
+    cap 3/3 — expect claim once a slot frees. If the next attempt fails with the same profile-admission error, the
+    lane_envelope residue is the suspect and should be stripped f'
 action:
   type: dispatch
   status: queued
