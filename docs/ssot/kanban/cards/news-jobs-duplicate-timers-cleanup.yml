@@ -1,7 +1,7 @@
 id: news-jobs-duplicate-timers-cleanup
 title: News-jobs duplicate timers cleanup (tony_dell vs idc03) + retired trade UI drift
 column: done
-updated: 2026-12-13 11:08
+updated: 2026-12-13 12:58
 brief: 'Tony 2026-12-13 session finding: ssot.jobs.yml defines wp-news-fetch, news-flood, wp-news-situation and
   wp-lane-timeline for BOTH tony_dell and idc03 — all four appear in generated units for both hosts, so likely both
   live. ssot.wp-boards.yml documents idc03 as canonical for the news pipeline (news_fetch/news_digest/news_situation
@@ -144,6 +144,13 @@ comms:
 - at: 2026-12-13 11:08
   from: chaba
   text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-13 12:58
+  from: devin
+  text: 'REGRESSION FOUND 2026-12-13 ~13:00 ICT: the ssot.jobs.yml dedup did NOT survive merge. Commit 96ee4e6a3e5
+    correctly reduced wp-news-fetch to 1 entry, but merge 28ca8a43 (and HEAD now) has all 14 duplicate host-entries
+    back — zero ''OPS-2274''/''Canonical idc03'' notes remain in origin/master ssot.jobs.yml. Same stale-branch
+    resurrection the outcome doc itself warned about. LIVE state is correct (verified: tony_dell list-timers has
+    zero retired-job units; idc03 has exactly one per job, wp-lane-timeli'
 action:
   type: dispatch
   status: done
