@@ -1,7 +1,7 @@
 id: news-sentiment-auto-eval
 title: 'News sentiment: scheduled variant eval so the ~2027-01 gate is evidence-driven'
 column: review
-updated: 2026-12-13 13:32
+updated: 2026-12-13 17:49
 brief: The scorer-flip (~2027-01-04) and OPS-2273 feature decisions currently depend on a card review date. A weekly
   job running score_window.py's sentiment variants on accumulating news_sentiment_{xau,thb,set}.csv turns that into
   continuous evidence.
@@ -106,6 +106,14 @@ comms:
   from: chaba
   text: 'merge-sweep: no session/worktree found for devin-task-20261213-131123-add-a-scheduled-eval-in-the-go on
     con01 — if the work was never pushed it may be gone'
+- at: 2026-12-13 17:49
+  from: chaba
+  text: 'merge-sweep: dispatch/20261213-131123-add-a-scheduled-eval-in-the-go conflicts with origin/master: experiments/gold-thb-usd-causality/score_window.py
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-13 17:49
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261213-131123-add-a-scheduled-eval-in-the-go:
+    1 commit(s) conflict with origin/master '
 action:
   type: dispatch
   status: done
@@ -120,6 +128,26 @@ action:
     memory peak, 0B memory swap peak.'
   sweep:
     session_gone: 2026-12-13 13:32
+    conflict_sig: 5078a5c7b9b3|experiments/gold-thb-usd-causality/score_window.py
 claim:
   since: 2026-12-13 13:10
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261213-131123-add-a-scheduled-eval-in-the-go: 1 commit(s) conflict with
+    origin/master in chaba — conflicted paths: experiments/gold-thb-usd-causality/score_window.py. Merge con01:
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-13 17:49
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
