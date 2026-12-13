@@ -10,50 +10,37 @@ dispatch: 20261213-074618-recurring-lesson-polish-pass-q
 attempt: daily audit re-arm (2026-12-13 07:40 run reported 30 R1/R3/R4 flags)
 
 summary: |
-  Re-audited via POST /lesson {op:list, content:1} (297 lessons, wiki-primary
-  store — up from 288; 9 lessons filed since yesterday) and applied
-  scripts/lessons-audit.py audit_one — 30 polish-flagged rows: 26x
-  R1:overdue (all next_review=2026-12-12, the 12-05 staggered cohort),
-  4x R3:no-pointer (all filed 2026-12-12, next_review=2026-12-19),
-  0 R4:orphan, 0 level-invalid/no-next-review. R2 thin x5 and R5
-  consider-thai x87 left untouched per scope.
+  Re-audited 297 lessons via POST /lesson {op:list, content:1} (up from
+  288; 9 filed since yesterday) — 30 polish flags: 26x R1:overdue
+  (12-05 staggered cohort, next_review=2026-12-12), 4x R3:no-pointer
+  (all filed 2026-12-12), 0 R4/orphan/level/next-review issues.
+  R2 thin x5 and R5 x87 left untouched per scope.
 
-  26x R1:overdue re-filed through POST /lesson with format=wikitext,
-  next_review STAGGERED 2026-12-20..2026-12-26 via
-  sha1(slug)%7 off today+7 — the anti-mass-alignment rule. All sources
-  valid (chat/link), levels valid, statuses preserved (incl. one
-  'published' and one 'active').
+  Actions: 26x R1 re-filed verbatim wikitext, next_review staggered
+  2026-12-20..26 via sha1(slug)%7 (anti-mass-alignment), all fields
+  preserved. 4x R3 fixed with additive '''SSOT/KB pointer:''' lines
+  placed BEFORE the ---- / === ไทย === tail (tail-appended pointers
+  drop on re-file) — see r3_pointer_fixes; next_review=2026-12-19
+  preserved on all 4.
 
-  4x R3:no-pointer fixed with additive '''SSOT/KB pointer:''' lines
-  inserted at the end of the EN body BEFORE the ---- / === ไทย ===
-  tail (tail-appended pointers get dropped on re-file):
-  - lesson-2113593b0847 vi-quant-hybrid-framework -> Phase-0 scorecard
-    executed the recorded decision:
-    docs/ssot/jobs/analysis/2026-12-12-vi-score-phase0.yml + card
-    vi-quant-hybrid-stock-framework-phase-0-77135e.
-  - lesson-2b34e6957aa1 vortex-indicator-vi-trading-strategy ->
-    applied as Layer-2 entry trigger in the VI-Quant hybrid
-    (sibling lesson) + same vi-score-phase0 dossier.
-  - lesson-2b82e8a7776e ylg-gold-trade-reconciliation -> manual
-    reconciliation productized:
-    docs/ssot/jobs/experiments/2026-12-12-ylg-email-gold-position-sync.yml
-    + card ylg-email-gold-position-sync.
-  - lesson-804158548706 multi-timeframe trend analysis (MTFA) ->
-    canon feeds card mtf-trend-overlay-gold-strategy.
-  All 4 kept next_review=2026-12-19 (not overdue — preserve, no
-  override needed; passed explicitly anyway).
+  no_th=True on 21 Thai-bearing lessons (skip re-translate); omitted
+  on 9 Thai-free non-exempt so the door's LiteLLM leg ran — 8
+  translated clean (R5 87->79), lesson-3374bd94986e degraded soft.
+  Dup pre-scan: 0 slug/title mismatches; all 30 writes
+  action='updated', none 'created'.
 
-  no_th handling: True on 21 Thai-bearing lessons (skip re-translate,
-  byte-identical bodies). OMITTED on the 9 Thai-free non-exempt lessons
-  so the door's free LiteLLM leg could run — 8 translated clean
-  (=== ไทย === appended, R5 cleared as bonus, count 87->79);
-  lesson-3374bd94986e degraded soft (th=false), stays Thai-free
-  non-exempt. lesson-33e213efcf13 is Thai-free + already exempt ->
-  no_th=True preserved.
-
-  Dup-hazard pre-scan: all 297 op:list rows' wiki_title compared against
-  pub.lesson_wiki_title(topic) — 0 mismatches, 0 dup topics/slugs.
-  Every write returned action='updated' — no 'created' alarms.
+r3_pointer_fixes:
+- lesson-2113593b0847 vi-quant-hybrid-framework -> Phase-0 scorecard
+  dossier docs/ssot/jobs/analysis/2026-12-12-vi-score-phase0.yml +
+  card vi-quant-hybrid-stock-framework-phase-0-77135e
+- lesson-2b34e6957aa1 vortex-indicator-vi-trading-strategy -> applied
+  as Layer-2 entry trigger in VI-Quant hybrid (sibling lesson) + same
+  phase0 dossier
+- lesson-2b82e8a7776e ylg-gold-trade-reconciliation -> productized in
+  docs/ssot/jobs/experiments/2026-12-12-ylg-email-gold-position-sync.yml
+  + card ylg-email-gold-position-sync
+- lesson-804158548706 multi-timeframe trend analysis (MTFA) -> canon
+  feeds card mtf-trend-overlay-gold-strategy
 
 per_lesson_actions:
   - |
