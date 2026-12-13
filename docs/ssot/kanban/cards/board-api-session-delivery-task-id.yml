@@ -1,6 +1,6 @@
 id: board-api-session-delivery-task-id
 title: 'board-api: session delivery skips on missing action.task_id — stamp at claim + comms fallback'
-column: backlog
+column: doing
 updated: 2026-12-13 17:37
 brief: Recurring 'answer/comment saved but session delivery skipped (bad task_id)' — _deliver_to_session requires
   action.task_id but the claim path never stamps it (only writes the 'started devin-task-<id>' comm). Hit live on
@@ -47,9 +47,16 @@ comms:
 - at: 2026-12-13 17:37
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 3.87 > 0.7)'
+- at: 2026-12-13 17:37
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   lane: devin
   lane_source: fallback
-claim: {}
+  runner: con01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 17:37
