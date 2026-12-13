@@ -358,7 +358,12 @@ def sweep_bulk(collection: str, rules: list, dry: bool,
                                  "format": "ndjson"}).encode(),
                 headers={"content-type": "application/json"},
                 method="POST")
-            with urllib.request.urlopen(req, timeout=600) as resp:
+            # Client timeout must outlive the server's write deadline
+            # (mddb-ops MDDB_HTTP_WRITE_TIMEOUT=900s since 2026-12-13) —
+            # collectExportDocs materializes the whole collection before
+            # the first byte, so a 600s client cap false-fails exports
+            # the server would have delivered.
+            with urllib.request.urlopen(req, timeout=1000) as resp:
                 for raw in resp:
                     if (deadline is not None
                             and time.monotonic() > deadline):
