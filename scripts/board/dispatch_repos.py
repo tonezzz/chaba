@@ -800,6 +800,94 @@ STAGED_LANE_PROFILES = {"ops-readonly", "ssot-research", "storage-dryrun"}
 STAGED_LANE_ROOTS = ["evals/opencode-lane/out/", "reports/"]
 OPENCODE_ARTIFACT_DIR = "evals/opencode-lane/out/"
 
+# Work-type gate (classifier-staging-impossible-envelopes, OPS-2338):
+# the staged window only admits read_only/report — the lane's writable
+# roots are evals/opencode-lane/out/ + reports/ and branch-code is
+# status:disabled until S5, so a card whose deliverable mutates a code
+# surface can NEVER be served by this envelope at any current stage.
+# KK_MAC_MUTATING_RE catches imperative verbs globally, but code work
+# phrased around nouns ("edit the classifier", "update board-api",
+# "change scripts/x.py") slips it — those verbs only mean mutation
+# when they touch a code surface, and "write the report" must stay
+# admissible (authoring the artifact IS the lane's job). Detection is
+# deliberately recall-biased: a false positive costs one executor=devin
+# fallback (the safe executor); a false negative stages an envelope
+# that burns admission retries (the 2026-12-12/13 wrong_stage plague).
+STAGED_CODE_CLASS_RE = re.compile(
+    r"\b(?:branch[\s_-]?code|branch_code|code[\s_-]?(?:change|class|"
+    r"work)|source\s+code|codebase|task_class\s*[:=]\s*branch_code|"
+    r"writ\w*\s+(?:to|outside|under|in)\s+"
+    r"(?:scripts|tests|systemd|ansible|evals/(?!opencode-lane/out/)|"
+    r"docs/(?!reports/))|outside\s+"
+    r"(?:evals/opencode-lane/out/?|reports/?))", re.I)
+# Change-verbs KK_MAC_MUTATING_RE does NOT carry — write/edit/produce
+# stay out on purpose (report authoring is the lane's own output), so
+# this list covers only the nouns-gated gap verbs. Inflected forms are
+# spelled out: 'chang' would hit the NOUN 'changelog', 'edit' would
+# hit 'editor', 'creat' would hit 'creation'.
+STAGED_CODE_VERB_RE = re.compile(
+    r"(?<![\w.-])(?:edit(?:s|ed|ing)?|updat(?:e|es|ed|ing)|"
+    r"chang(?:e|es|ed|ing)(?!\s+(?:procedure|policy|process|request|"
+    r"management|window|set|log|history|control|freeze|advisory|"
+    r"order|sheet)\b)|revis(?:e|es|ed|ing)|"
+    r"amend(?:s|ed|ing)?|correct(?:s|ed|ing)?|repair(?:s|ed|ing)?|"
+    r"rebuild\w*|extend(?:s|ed|ing)?|adjust(?:s|ed|ing)?|"
+    r"tweak(?:s|ed|ing)?|rewrit(?:e|es|ing|ten)|"
+    r"creat(?:e|es|ed|ing)|build(?:s|ing)?)\b(?!\.\w)", re.I)
+# Code surfaces — repo paths a read-only/report job never writes. A
+# bare mention is context ("read scripts/x.py and report"), so it only
+# counts inside a verb's window. 'repo'/'job'/'card'/'lane' stay out —
+# they appear in card metadata ("host/repo: idc02, repo chaba") on
+# pure report cards.
+STAGED_CODE_SURFACE_RE = re.compile(
+    r"\b(?:code|script|file|module|function|classifier|board-api|"
+    r"runner-agent|kanban-dispatch|unit|service|config|pipeline|hook|"
+    r"regex|endpoint|api|playbook|ansible|systemd|timer|profile|"
+    r"envelope|schema|migration|database|test|fixture|"
+    r"[\w.-]+\.(?:py|sh|ya?ml|js|ts))\b", re.I)
+STAGED_CODE_PATH_RE = re.compile(
+    r"(?<![\w/.-])(?:scripts|tests|systemd|ansible|evals|docs|infra|"
+    r"playbooks|deploy|configs?)/[\w./-]+", re.I)
+# "no service changes" / "no production agent changes" are the lane's
+# own constraints, not work intent — a negation in the same clause
+# (no sentence punctuation between) cancels the verb hit.
+STAGED_CODE_NEG_TAIL_RE = re.compile(
+    r"\b(?:no|not|never|without|don't|doesn't|won't|mustn't|"
+    r"avoid\w*|prohibit\w*|forbid\w*|deny|denied)\b"
+    r"(?:\s+[\w'./-]+){0,4}\s*$")
+STAGED_CODE_WINDOW = 60
+# Wide enough to reach the clause start — the {0,4}-word tail bound in
+# STAGED_CODE_NEG_TAIL_RE is what actually keeps this from over-firing.
+STAGED_CODE_NEG_WINDOW = 120
+
+
+def lane_code_intent(text: str) -> bool:
+    """True when card text asks for branch/code-class work — the
+    deliverable mutates a code surface rather than producing a
+    read_only/report artifact under the lane's writable roots. See the
+    STAGED_CODE_* block above for the recall-over-precision rationale."""
+    t = str(text or "").lower()
+    if not t:
+        return False
+    if STAGED_CODE_CLASS_RE.search(t):
+        return True
+    code_paths = [(m.start(), m.end())
+                  for m in STAGED_CODE_PATH_RE.finditer(t)
+                  if not _path_under_roots(
+                      m.group(0).lstrip("/."), STAGED_LANE_ROOTS)]
+    for m in STAGED_CODE_VERB_RE.finditer(t):
+        prefix = t[max(0, m.start() - STAGED_CODE_NEG_WINDOW):m.start()]
+        clause = re.split(r"[.!?;\n]", prefix)[-1]
+        if STAGED_CODE_NEG_TAIL_RE.search(clause):
+            continue
+        lo = max(0, m.start() - STAGED_CODE_WINDOW)
+        hi = min(len(t), m.end() + STAGED_CODE_WINDOW)
+        if STAGED_CODE_SURFACE_RE.search(t[lo:hi]):
+            return True
+        if any(ps < hi and pe > lo for ps, pe in code_paths):
+            return True
+    return False
+
 
 def _path_under_roots(path: str, roots) -> bool:
     """lane_gate._path_under semantics: p equals a root or sits under
@@ -837,10 +925,10 @@ def _lane_envelope_plan(card: dict, lane: str,
     (lane-not-opencode, author-envelope, foreign-host-pin,
     foreign-subject-host, foreign-repo, profile-not-staged,
     profile-unavailable, stage-not-admitted, task-class-rejected,
-    no-task-class, mutating-intent, artifact-rejected, no-model,
-    model-not-admitted, verifier-missing, escalation-missing,
-    bad-max-retries, no-allowed-paths). The reason feeds
-    lane_envelope_fallback's hold-vs-devin decision and the queue
+    no-task-class, mutating-intent, code-intent, artifact-rejected,
+    no-model, model-not-admitted, verifier-missing,
+    escalation-missing, bad-max-retries, no-allowed-paths). The reason
+    feeds lane_envelope_fallback's hold-vs-devin decision and the queue
     comms line.
     """
     a = _act(card)
@@ -899,6 +987,14 @@ def _lane_envelope_plan(card: dict, lane: str,
                      a.get("prompt")) if x).lower()
     if KK_MAC_MUTATING_RE.search(text):
         return None, "mutating-intent"
+    # Work-type gate (classifier-staging-impossible-envelopes): code
+    # work the flat mutating regex misses must never get an envelope —
+    # the lane cannot write outside evals/opencode-lane/out/ +
+    # reports/ below S5 and branch-code is status:disabled, so the
+    # envelope would be impossible at ANY current stage. The devin
+    # fallback then pins executor=devin with this reason in comms.
+    if lane_code_intent(text):
+        return None, "code-intent"
     # artifact: declared path wins (must already sit inside the
     # profile's artifact dirs); undeclared derives a per-card report
     # under the lane's out/ root.
