@@ -1,7 +1,7 @@
 id: set-all-universe-expand
 title: Expand SET collector to all listings — tiered cadence via /api/set/stock/list (VI Phase 0 breadth)
 column: backlog
-updated: 2026-12-13 16:40
+updated: 2026-12-13 17:10
 brief: 'Parent: vi-value-investor. Verified 2026-12-13: /api/set/stock/list?lang=th returns the FULL SET universe
   in one call — securitySymbols[] with symbol, nameTH/EN, market (SET/MAI), securityType, industry, sector, isIFF,
   isForeignListing, oldSymbols (~800+ entries expected; includes sector/industry = free VI grouping taxonomy). Current
@@ -188,9 +188,19 @@ comms:
 - at: 2026-12-13 16:40
   from: chaba
   text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 17:10'
+- at: 2026-12-13 17:10
+  from: idc02
+  text: claimed
+- at: 2026-12-13 17:10
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 17:10
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 18:10'
 action:
   type: dispatch
-  status: queued
+  status: failed
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -231,12 +241,13 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 1
+  attempts: 2
   last_failure: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended
     S3 idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses
     with a declared matching subject_host + mcp_debug allowlist'
   result: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended S3
     idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses with
     a declared matching subject_host + mcp_debug allowlist'
+  runner: idc02
 claim:
-  since: 2026-12-13 16:40
+  since: 2026-12-13 17:10
