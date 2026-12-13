@@ -6165,9 +6165,14 @@ jobs:
     missing). xau_usd.csv history is Alpha Vantage spot through
     2026-08-25, GC=F futures after — returns-level seam, documented
     in collect.py header. Research-only; not a trading signal. news_sentiment.py scores
-daily gold headlines (Google News RSS -> lexicon; LLM scorer via
-NEWS_SENTIMENT_SCORER=llm once the gemini proxy is healthy) into
-data/news_sentiment.csv — signal evaluation needs ~30d of history.
+per-asset headlines (Google News RSS -> lexicon; xau/thb/set ->
+data/news_sentiment_{xau,thb,set}.csv, gold mirrored to legacy
+data/news_sentiment.csv for score_window/tech_snapshot) and persists
+scored headlines to data/news_headlines_YYYY-MM.jsonl. LLM scorer
+(NEWS_SENTIMENT_SCORER=llm) now targets the LiteLLM gateway `summary`
+lane — real completion verified 2026-12-13; flip gated to ~30d eval
+(~2027-01-04) to avoid a mid-window scorer seam. Signal evaluation
+needs ~30d of history.
     collect.py also pulls FRED macro (DFII10 real10y, DGS10, DFF, T10YIE
     via fredgraph.csv — requests lib required, stdlib urllib is
     tarpit-dropped). tech_snapshot.py emits data/tech_snapshot.json +
@@ -6177,6 +6182,37 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Education:Gold-Morning-Review lesson daily (non-fatal || true).
     Leaf lessons: Gold-Technical-Indicators-Field-Guide,
     Gold-Macro-Drivers-FRED, Gold-Lab-THB-Causality-How-To-Read.'
+- id: news-sentiment-eval
+  name: News sentiment eval — weekly variant scoring (xau/thb/set) -> sentiment_eval.jsonl
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 07:00:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python sentiment_eval.py"
+  note: 'news-sentiment-auto-eval / OPS-2293 — weekly evidence trail for
+    the sentiment-variant decision. sentiment_eval.py runs the
+    score_window.py sentgate/sentaug/sentsolo variants vs the threshold
+    baseline per asset: xau via build_predictions() verbatim (the lab''s
+    real THB->XAU model), thb/set via the same machinery on each
+    asset''s own TREND_WINDOW trend (direction also Sharpe-searched —
+    thb has no lab causality model; set target = SET index return).
+    Appends one JSON line per (asset, variant, metric) to
+    data/sentiment_eval.jsonl — {date, asset, variant, metric, value,
+    n_scored_days, n_eff_days, window, low_power, wilson90_ci, ...}.
+    LOW-POWER GUARD: n_eff_days < 60 (AR(1) discount on the sentiment
+    series — thb/set scores are 120h/168h trailing windows) -> every
+    line low_power:true, NO verdict emitted; the job accumulates
+    evidence for the ~2027-01-04 scorer-flip gate, OPS-2273
+    sentiment-as-feature decision, and OPS-2290 live-vs-GDELT-hist
+    comparison (same variant definitions). Read-only on data/ except
+    its own eval log; never touches the 06:30 chain outputs. Reads
+    returns.csv/set.csv (untracked) — the tracked data CSVs
+    (xau_usd/usd_thb/usd_eur/scored_window/predictions) are committed
+    snapshots that repo-sync rewinds to HEAD, so they are NOT used.
+    Sun 07:00 sits after the 06:30 lab chain and 06:50 thai-assets-lab,
+    clear of the 07:15+ paper-trade timers.'
 - id: gold-paper-trade
   name: Gold paper-trade ledgers — daily OOS refresh (baseline + volume variant)
   host: tony_dell
