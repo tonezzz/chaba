@@ -17,10 +17,21 @@ Rules (factor_test.py, unchanged):
 Universe: data/set50_stocks/*.csv minus index tickers (51 names,
 survivorship caveat — current constituents only).
 
+Liquidity gate (--min-turnover THB/day, card set-factor-paper-liqgate):
+at each rebalance a name is eligible only if its trailing-252-trading-
+day median daily turnover (close*volume — CSVs carry no turnover
+column; volume is shares) is >= the threshold. Same convention as
+research/liquidity_premium_test.py: median computed per stock on its
+own trading days (min_periods=126), ffilled to the bench calendar —
+point-in-time, the window ends at the rebalance date (no lookahead).
+Names with insufficient turnover history (NaN) are ineligible.
+
 Run:  .venv/bin/python live/set_factor_paper.py --from 2016-01-01 \
           --tag insample
       .venv/bin/python live/set_factor_paper.py --from 2026-12-12 \
           --tag oos
+      .venv/bin/python live/set_factor_paper.py --from 2026-12-12 \
+          --tag oos-liqgate --min-turnover 50000000
 """
 import argparse
 import json
@@ -32,24 +43,40 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 IDX = {"SET", "SET50", "SET100", "SETHD", "MAI"}
 COST = 0.0015
+TURNOVER_WIN = 252      # trading days (~12m) trailing median window
+TURNOVER_MIN_PERIODS = 126
 
 
-def load(data_dir, stocks_sub, bench_csv):
+def load(data_dir, stocks_sub, bench_csv, want_turnover=False):
+    """Close panel (+ optional trailing-turnover-median panel L)."""
     STK = data_dir / stocks_sub
-    px = {}
+    px, tv = {}, {}
     for f in sorted(STK.glob("*.csv")):
         t = f.stem
         if t in IDX:
             continue
-        df = pd.read_csv(f, parse_dates=["date"]).set_index("date")
-        px[t] = df["close"].astype(float).sort_index()
+        df = pd.read_csv(f, parse_dates=["date"]).set_index("date") \
+            .sort_index()
+        c = df["close"].astype(float)
+        px[t] = c
+        if want_turnover and "volume" in df.columns:
+            v = df["volume"].astype(float)
+            tv[t] = (c * v).replace([np.inf, -np.inf], np.nan).dropna()
     P = pd.DataFrame(px).sort_index()
     bench = pd.read_csv(data_dir / bench_csv, parse_dates=["date"]
                         ).set_index("date")["close"].astype(float) \
         .sort_index()
     cal = bench.index
     P = P.reindex(cal, method="ffill")
-    return P, bench
+    L = None
+    if want_turnover:
+        # median on native trading days, then ffill to cal — same as
+        # research/liquidity_premium_test.py load()
+        T = pd.DataFrame(tv).sort_index()
+        L = T.rolling(TURNOVER_WIN, min_periods=TURNOVER_MIN_PERIODS) \
+            .median().reindex(cal, method="ffill")
+        L = L.reindex(columns=P.columns)
+    return P, bench, L
 
 
 def scores(P, kind):
@@ -62,7 +89,8 @@ def scores(P, kind):
     raise ValueError(kind)
 
 
-def run(P, bench, score_kind, topn, start, end=None):
+def run(P, bench, score_kind, topn, start, end=None,
+        min_turnover=None, turnover=None):
     S = scores(P, score_kind)
     start_ts = pd.Timestamp(start)
     end_ts = pd.Timestamp(end) if end else None
@@ -92,9 +120,15 @@ def run(P, bench, score_kind, topn, start, end=None):
         # 2) month-end close: rebalance for TOMORROW + charge turnover
         if d in rebal:
             sc = S.loc[:d].iloc[-1].dropna()
+            if min_turnover is not None:
+                # gate at selection time only — trailing median turnover
+                # window ends at d (point-in-time); NaN -> ineligible
+                med_to = turnover.loc[:d].iloc[-1]
+                sc = sc[med_to.reindex(sc.index).ge(min_turnover)]
             pick = sc.nlargest(topn).index
             new_w = pd.Series(0.0, index=P.columns)
-            new_w[pick] = 1.0 / len(pick)
+            if len(pick):
+                new_w[pick] = 1.0 / len(pick)
             to = float((new_w - cur_w).abs().sum())
             eq *= 1 - COST * to
             cur_w = new_w
@@ -123,15 +157,24 @@ def main():
     ap.add_argument("--out", default=str(Path.home() / "set-eval"
                                           / "paper"),
                     help="ledger output dir")
+    ap.add_argument("--min-turnover", type=float, default=None,
+                    help="liquidity gate in THB/day: at each rebalance "
+                         "keep only names whose trailing-252d median "
+                         "daily turnover (close*volume) >= this value")
     a = ap.parse_args()
     OUT = Path(a.out)
     OUT.mkdir(parents=True, exist_ok=True)
-    P, bench = load(Path(a.data), a.stocks, a.bench)
+    P, bench, L = load(Path(a.data), a.stocks, a.bench,
+                       want_turnover=a.min_turnover is not None)
     # warmup: scores need ~1y history before start
     P = P[P.index >= pd.Timestamp(a.start) - pd.DateOffset(years=2)]
     bench = bench[bench.index >= pd.Timestamp(a.start)
                   - pd.DateOffset(years=2)]
-    led, eq = run(P, bench, a.score, a.topn, a.start, a.end)
+    if L is not None:
+        L = L[L.index >= pd.Timestamp(a.start)
+              - pd.DateOffset(years=2)]
+    led, eq = run(P, bench, a.score, a.topn, a.start, a.end,
+                  min_turnover=a.min_turnover, turnover=L)
     if led.empty:
         print(json.dumps({"tag": a.tag, "score": a.score,
                           "note": "no rows >= --from yet"}, indent=2))
@@ -157,7 +200,13 @@ def main():
         "final_holdings": led["holdings"].iloc[-1],
         "tag": a.tag, "start": a.start,
         "end": a.end or str(P.index[-1].date()),
+        "min_turnover_thb_day": a.min_turnover,
     }
+    if a.min_turnover is not None:
+        s["turnover_def"] = (f"median daily close*volume, "
+                             f"{TURNOVER_WIN}d window "
+                             f"(min_periods={TURNOVER_MIN_PERIODS}), "
+                             f"THB; gate at rebalance selection only")
     with open(OUT / f"summary_{a.tag}_{a.score}.json",
               "w") as f:
         json.dump(s, f, indent=2)
