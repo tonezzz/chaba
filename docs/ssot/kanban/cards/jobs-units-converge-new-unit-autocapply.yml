@@ -1,7 +1,7 @@
 id: jobs-units-converge-new-unit-autocapply
 title: 'jobs-units-converge: auto-apply new-unit drift + batch daemon-reload'
 column: doing
-updated: 2026-12-13 17:56
+updated: 2026-12-13 17:58
 brief: 'Today market-news-refresh + wp-news-retention sat uninstalled ~5h after merge: dispatch renders manifests
   but nothing installs; converge-check --check can''t see new units so auto-apply never fires (known hole, idc02-unit-drift
   card fixed one instance manually). Also enable task does daemon_reload per ~160 items — timed out under load and
@@ -124,6 +124,13 @@ comms:
     real contract, updated converge-check CONVERGES comment. Fix 2: dropped per-item daemon_reload from enable loop
     (~160 reloads/run -> 0-1 via the conditional task) AND ungated that reload from jobs_units_apply (file converge,
     not activation — closes a stale-definition hole wh'
+- at: 2026-12-13 17:58
+  from: devin
+  text: 'attempt 2 (mn01): shipped option (a) — copy stays ungated/whitelist-safe (new-unit drift auto-applies via
+    daily converge-check; the 12:02 stat-probe fix already made check-mode rc=0), enable/start stays gated on jobs_units_apply.
+    ALSO found+fixed a latent bug: the conditional daemon-reload had no scope:user so it was reloading the SYSTEM
+    manager, never the user manager — the ~160 per-item scope:user reloads were the only real reloads. Now: ONE
+    user-scope daemon-reload per apply + per-item daemon'
 action:
   type: dispatch
   status: running
