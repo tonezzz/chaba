@@ -7,8 +7,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-12 19:10) of `chaba-starboard-tracker.service` on `idc03` result=exit-code — investigate journal:
-  `journalctl --user -u chaba-starboard-tracker.service` on the host. See CMS `timer-timeline-idc03`.'
+note: 'Last run (12-12 19:10) of `chaba-starboard-tracker.service` on `idc03` result=exit-code — investigate
+  journal: `journalctl --user -u chaba-starboard-tracker.service` on the host. See CMS `timer-timeline-idc03`.'
 ref: KNB-2218
 comms:
 - at: 2026-12-12 19:16
@@ -17,7 +17,8 @@ comms:
 - at: 2026-12-12 19:26
   from: devin
   text: '[still suspicious] Last run (12-12 19:10) of `chaba-starboard-tracker.service` on `idc03` result=exit-code
-    — investigate journal: `journalctl --user -u chaba-starboard-tracker.service` on the host. See CMS `timer-timeline-idc03`.'
+    — investigate journal: `journalctl --user -u chaba-starboard-tracker.service` on the host. See CMS
+    `timer-timeline-idc03`.'
 - at: 2026-12-12 19:46
   from: devin
   text: '[auto-resolved] last run result=success at 12-12 19:35 — closing (timer-sentinel KNB-0577)'
@@ -29,12 +30,23 @@ comms:
   text: moved done -> backlog
 - at: 2026-12-13 19:07
   from: devin
-  text: '[reopened — condition recurred] Last run (12-13 18:50) of `chaba-starboard-tracker.service` on `idc03`
-    result=exit-code — investigate journal: `journalctl --user -u chaba-starboard-tracker.service` on the host.
-    See CMS `timer-timeline-idc03`.'
+  text: '[reopened — condition recurred] Last run (12-13 18:50) of `chaba-starboard-tracker.service` on
+    `idc03` result=exit-code — investigate journal: `journalctl --user -u chaba-starboard-tracker.service`
+    on the host. See CMS `timer-timeline-idc03`.'
 - at: 2026-12-13 19:37
   from: devin
   text: '[still suspicious] Last run (12-13 19:24) of `chaba-starboard-tracker.service` on `idc03` result=exit-code
-    — investigate journal: `journalctl --user -u chaba-starboard-tracker.service` on the host. See CMS `timer-timeline-idc03`.'
+    — investigate journal: `journalctl --user -u chaba-starboard-tracker.service` on the host. See CMS
+    `timer-timeline-idc03`.'
+- at: 2026-12-14 01:22
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
 action:
   status: done
+spec: Investigate and resolve the failing user systemd timer `chaba-starboard-tracker.service` on host
+  `idc03` which resulted in an exit code on 2026-12-13. Host context is `idc03` and the matching repo
+  domain is `chaba` for fleet ops and host services. The runner must inspect the journal via `journalctl
+  --user -u chaba-starboard-tracker.service` on `idc03`, fix the underlying root cause, and ensure subsequent
+  manual or scheduled runs exit cleanly with status 0. The done-condition is verified when `systemctl
+  --user status chaba-starboard-tracker.service` or a manual trigger reports success and the recent journal
+  shows no error exit codes.
