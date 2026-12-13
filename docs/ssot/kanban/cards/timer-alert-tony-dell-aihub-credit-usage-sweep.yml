@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-aihub-credit-usage-sweep
 title: Timer aihub-credit-usage-sweep on tony-dell failing
 column: backlog
-updated: 2026-12-13 18:04
+updated: 2026-12-13 18:06
 priority: high
 tags:
 - timer-alert
@@ -245,6 +245,10 @@ comms:
   from: devin
   text: 'SWEEP diagnosis: rc=1 at 14:46 but journal grep shows no error lines — the script likely logs detail to
     a file, not stdout/journal. Check the job''s own log/report path for the real error before dispatching blind.'
+- at: 2026-12-13 18:06
+  from: devin
+  text: '[still suspicious] Last run (12-13 14:46) of `aihub-credit-usage-sweep.service` on `tony-dell` result=exit-code
+    — investigate journal: `journalctl --user -u aihub-credit-usage-sweep.service` on the host. See CMS `timer-timeline-tony-dell`.'
 spec: The goal is to investigate the failing systemd user timer 'aihub-credit-usage-sweep.service' on host 'tony-dell'
   which exited with a non-zero exit code during the 12-04 14:42 run. The runner must inspect the journal using 'journalctl
   --user -u aihub-credit-usage-sweep.service' on the host and cross-reference CMS 'timer-timeline-tony-dell' to
