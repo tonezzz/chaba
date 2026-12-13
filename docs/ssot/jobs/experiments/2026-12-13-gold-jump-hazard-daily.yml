@@ -1,0 +1,92 @@
+title: Gold jump-hazard daily scoring — up/dn/abs2 accumulation wired into gold-thb-usd-lab
+subtitle: Card gold-jump-hazard-daily (OPS-2309) — research/jump_hazard.py --label + daily chain step; observational only
+icon: target
+
+report:
+  status: completed
+  completed_at: "2026-12-13"
+  card: gold-jump-hazard-daily
+  summary: |
+    Two-part card, both landed on the dispatch branch:
+
+    1) research/jump_hazard.py generalized with --label {up,dn,abs2}
+       (default up). Per-label outputs coexist:
+       data/jump_hazard_{label}.csv, jump_hazard_report_{label}.json,
+       jump_hazard_preds_{label}_{set}_h{h}_{model}.csv. Labels were
+       already computed for all three families (y_up/y_dn/y_abs2);
+       --label selects which one the walk-forward models. dn event
+       study uses nsmallest returns; abs2 uses |xau_ret| nlargest.
+
+       Daily-mode properties (needed for live accumulation):
+       - walk_forward emits predictions for EVERY test day including
+         the trailing h days whose labels are not yet observable —
+         eval metrics (decile lift, Brier) are unchanged since they
+         dropna on the label. This is what makes the newest bar scored
+         daily instead of lagging h days.
+       - preds ckpts extend incrementally: an existing ckpt is extended
+         by refitting only from the month of its last covered date
+         onward (monthly walk-forward refits are deterministic, so the
+         refit is idempotent). First run per label = full ~6min;
+         subsequent daily runs = seconds of fitting.
+       - sticky primary: once jump_hazard_report_{label}.json exists,
+         its primary_choice is kept so the accumulating CSV does not
+         silently swap model definitions mid-series (model_h{h}
+         columns still record the choice per run).
+
+    2) ssot.jobs.yml gold-thb-usd-lab (06:30 chain on tony_dell) gained
+       three tail steps — jump_hazard.py --label up|dn|abs2, each
+       `|| true`, logging to ~/gold-eval/jump-hazard.log — plus the
+       regenerated systemd/generated/tony_dell/gold-thb-usd-lab.service.
+       Unit install flows through the normal jobs-units-converge path
+       after merge + exec-checkout sync; nothing was deployed by hand.
+
+    Runtime measured on tony-dell (2026-12-13): ~6min per label
+    bootstrap (features+kNN ~1min, 12 combo walk-forwards ~4min,
+    contribs+metrics ~1min); daily incremental runs are a small
+    fraction of that. Three labels ≈ +18min worst case inside the
+    job's 1h timeout.
+
+    Scope guard honored: observational only — no score_window gates,
+    paper_trade ledgers, or alert slots touched. The accumulating
+    jump_hazard_{up,dn,abs2}.csv series is the ~30-60d live-evidence
+    clock that gates any future alert decision (prior verdict:
+    informational slot only, alert on score>=0.90 sustained >=2d, h5).
+
+    Live state at dispatch end: jump_hazard_up.csv + report + 12 ckpts
+    already accumulated on the tony-dell exec checkout (bootstrap run
+    16:12-16:18); dn/abs2 bootstraps run in parallel same afternoon.
+    First chain-fired run: next 06:30 after merge+sync.
+
+  verification: |
+    - python3 -m py_compile research/jump_hazard.py — OK
+    - python3 scripts/render-jobs.py --check — OK (476 jobs, 8 hosts)
+    - python3 scripts/render-jobs.py --host tony_dell — regenerated;
+      diff touches ONLY gold-thb-usd-lab.service ExecStart
+    - Live bootstrap on tony-dell exec data/: jump_hazard_up.csv
+      5,452 rows through 2026-12-11 with p/score/model/contrib columns
+      populated on the label-NaN tail (e.g. 2026-12-10 h1 score 0.90,
+      h5 score 0.73 — elevated hazard visible in the accumulating
+      series); report primary_choice h1=A_gold_local|h1|lr,
+      h5=B_credit_fred|h5|lr (credit leg wins h5, consistent with the
+      OPS-2300 findings).
+    - dn/abs2 labels verified producing jump_hazard_{dn,abs2}.csv +
+      reports + per-label ckpts on the same data dir.
+
+lessons:
+  - gold-jump-spliced/jump_hazard_dn.py scratch patch and the later
+    ~/gold-jump-daily/jump_hazard.py (tony-dell) already generalized
+    --label {up,dn,abs2} + incremental ckpts + predict-label-NaN-tail
+    + sticky primary — check tony-dell ~ for prior-attempt scratch
+    before rewriting; attempt-1 "failed" only at the commit step.
+  - bash -c 'cd X && nohup A & nohup B &' — the cd binds only to the
+    first backgrounded pipeline; second nohup ran in $HOME and died
+    (.venv/bin/python not found). Use absolute paths or separate ssh
+    calls per background job.
+  - jump_hazard eval metrics must keep requiring labels (dropna) while
+    prediction must NOT — walk_forward's old `valid=~isnan(yte)` mask
+    silently drops the newest h days, which would have made "daily"
+    scoring lag by the horizon. Predict-all-test-days + dropna
+    downstream preserves both properties.
+  - Card comms via board-api truncate at 500 chars — long specs get
+    cut mid-sentence; the card YAML on the served checkout is the
+    fallback source of truth.
