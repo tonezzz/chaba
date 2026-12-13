@@ -1,0 +1,22 @@
+id: wp-lane-timeline-empty-items-session-ids-gone
+title: wp-lane-timeline writes items=0 — session= ids gone from ada-ai-kraut journal
+column: backlog
+updated: 2026-12-13 10:48
+brief: 'Found during OPS-2274 dispatch 2026-12-13. After un-sticking wp-lane-timeline.timer (every:15m -> on_calendar
+  *:0/15), the canonical idc03 job fires correctly but reports items=0 and overwrote WP timeline_block post 872
+  empty. Root cause candidates: (a) ada-ai-kraut.service journal contains ZERO session=<hex> matches even over 30d
+  (oldest retained entry Dec 11 — journal rotation or logging change); (b) transcripts under ~/.local/share/ada/transcripts
+  stopped being written after 2026-12-10 — mn-ha lane may be idle OR transcript/session logging moved. Script scripts/ada/lane-transcript-timeline.'
+priority: medium
+tags:
+- ops
+- ada
+- wp
+spec: 'Verify: journalctl --user -u ada-ai-kraut.service --since 30d | grep -c session= (was 0 on 2026-12-13); ls
+  -lt ~/.local/share/ada/transcripts | head (last file 2026-12-10); check ada-voice backend logging for session
+  id emission; decide fix (script fallback to filename-date window? different unit? lane retired?)'
+ref: OPS-2278
+comms:
+- at: 2026-12-13 10:48
+  from: tony
+  text: card captured via board-api
