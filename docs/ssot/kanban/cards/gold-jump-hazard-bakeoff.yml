@@ -1,0 +1,75 @@
+id: gold-jump-hazard-bakeoff
+title: Gold jump-hazard method bake-off — LR baseline vs survival/EVT/anomaly/LLM-judge/CNN/data-extension
+column: backlog
+updated: 2026-12-13 14:04
+brief: 'OPS-2300 follow-up (Tony 2026-12-13: ''what''s possible to try? LLM? CNN multi-grid? JevTeam too?''). Baseline
+  exists: research/jump_hazard.py — LR/HGB, monthly walk-forward, h5 top-decile lift 4.08x, Brier beats climatology,
+  credit-FRED leg wins (docs/reports/2026-12-13-gold-jump-hazard.md). Question: does ANY method beat the LR credit-leg
+  baseline on the SAME PIT harness, labels, and OOS windows? All lanes report identical metrics; negative results
+  are reported, not hidden.'
+priority: medium
+tags:
+- gold
+- gold-lab
+- risk
+- research
+- bakeoff
+spec: 'In experiments/gold-thb-usd-causality/ (data/ gitignored, lives on tony-dell exec checkout ~/CascadeProjects/chaba
+  — SSH per prior-dispatch lesson; research-only, live ledgers untouched).
+
+
+  REUSE (do not rebuild): research/jump_hazard.py feature matrix + monthly walk-forward + labels (up-jump = max
+  fwd h-day ret > +2.5%, h in {1,5}) + metrics (decile lift, Brier, event-study enrichment on the 15 big jumps).
+  Every lane runs on the SAME OOS windows as the baseline — comparability is the point. Baseline to beat: B_credit_fred|lr
+  h5 lift 4.08 / Brier 0.0553; h1 lift 3.81 / Brier worse-than-climatology.
+
+
+  LANES:
+
+  A. CLASSICAL (CPU, .venv sklearn/statsmodels): discrete-time hazard / logistic with time-varying coefficients;
+  Cox PH; EVT peaks-over-threshold on model residuals; IsolationForest/LOF on feature space; 2-3 state HMM vol-regime
+  switching feeding the hazard.
+
+  B. LLM JUDGES — JevTeam /v1/systemone Noul scoring: replay a stratified sample (~300-500 windows: every OOS jump-day
+  feature snapshot + matched non-jump controls) as natural-language state summaries (vol pct, COT pct, HY OAS delta,
+  VIX, real yield, dollar, funding — the same fields the LR uses). Endpoints: jev-student tony-omen:8778 (1b, noul-domain
+  only per ssot.devnest-lanes), open-jev heavy con01:8777 (4b gate-of-record class), jevos idc03:8017. PLUS one
+  bigger model via LiteLLM summary lane for scale comparison. API shape: POST {base}/v1/systemone {model, state,
+  questions} — see dispatch_repos.jevos_lane/LANE_QUESTIONS for the payload convention. Measured backend reality
+  (noul-gate skill): 1b compresses scores, 4b discriminates — treat small-model outputs as ordinal buckets, not
+  probabilities. Measure decile lift on the sampled set per endpoint; report cost/latency per call too (~10-70s
+  backend-dependent — batch politely).
+
+  C. DEEP LEARNING (Colab T4 lane exists — colab-embed-bakeoff precedent; or CPU): CNN over multi-scale return windows
+  and/or Gramian Angular Fields; autoencoder reconstruction-error anomaly score. HONEST PRIOR: ~287 h5 OOS events
+  is thin for DL — expect overfit; run it anyway, it''s a bake-off, report honestly.
+
+  D. DATA EXTENSION (highest leverage — attacks the small-sample caveat directly): BAA10Y Moody''s Baa-10y reaches
+  1986 but XAU series starts 2011-06. Source pre-2011 gold prices (check how far back Yahoo GC=F goes; LBMA/kitco/measureprice
+  for spot history), extend xau_usd.csv backward, re-fetch matching FRED/credit history (all free fredgraph.csv),
+  rerun lane-A baseline on the longer sample. If deep-history sourcing fails, document the attempt and move on —
+  do NOT fabricate data.
+
+
+  OUTPUT: docs/reports/<date>-jump-hazard-bakeoff.md — per-lane lift/Brier/event-study table vs baseline, verdict
+  per lane (beats/ties/fails), ensemble recommendation if any lane adds orthogonal lift. Update Education:Predictive-Maintenance-For-Market-Tail-Risk
+  wiki page per standing duty. Card comms at each lane completion.
+
+
+  DONE-WHEN: report filed with all four lanes attempted (or documented failure), comparison tables, and a clear
+  verdict on whether anything displaces or ensembles with the LR credit-leg baseline.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-13 14:04
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-13 14:04
+  from: devin
+  text: card captured via board-api
+ref: OPS-2302
