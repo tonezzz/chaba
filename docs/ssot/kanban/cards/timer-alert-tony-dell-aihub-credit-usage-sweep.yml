@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-aihub-credit-usage-sweep
 title: Timer aihub-credit-usage-sweep on tony-dell failing
 column: doing
-updated: 2026-12-13 17:17
+updated: 2026-12-13 17:19
 priority: high
 tags:
 - timer-alert
@@ -184,6 +184,13 @@ comms:
     [job-health-sweep] NEW failure on tony_dell: log-shi; [timer-alert-idc03-embed-lane-lessons] [still suspicious]
     Last run (12-07 20:31); [job-auto-health-con01] [job-health-sweep] NEW failure on con01: log-shipper (Lo; [job-auto-health-con01]
     [job-health-sweep] NEW failure on con'
+- at: 2026-12-13 17:19
+  from: devin
+  text: 'DIAGNOSED 2026-12-13 (read-only): unit is NOT crashing — aihub-credit-usage-sweep.py exits 0/1/2/3 = ok/warn/crit/error
+    by design (ssot.jobs.yml expected_alert_exit:true). Journal retention on tony-dell starts 12-10 so the 12-04
+    14:42 run is rotated out; card evidence shows ExecMainStatus=2 = crit (real signal: Devin remaining_balance_usd
+    3.55, Gemini prepaid depleted). Retained journal: 12-10→12-11 exit 3 = extension not consuming (Chrome closed
+    ~55h; self-heal added); 12-12→12-13 exit 1 = all '
 spec: The goal is to investigate the failing systemd user timer 'aihub-credit-usage-sweep.service' on host 'tony-dell'
   which exited with a non-zero exit code during the 12-04 14:42 run. The runner must inspect the journal using 'journalctl
   --user -u aihub-credit-usage-sweep.service' on the host and cross-reference CMS 'timer-timeline-tony-dell' to

@@ -1,7 +1,7 @@
 id: timer-alert-idc03-prune-old-docs
 title: Timer prune-old-docs on idc03 failing
-column: backlog
-updated: 2026-12-13 17:16
+column: doing
+updated: 2026-12-13 17:19
 priority: high
 tags:
 - timer-alert
@@ -134,14 +134,21 @@ comms:
   from: chaba
   text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
     the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-13 17:19
+  from: tony-dell
+  text: claimed
 spec: Investigate the failure of `prune-old-docs.service` on host `idc03` by checking the user journal using `journalctl
   --user -u prune-old-docs.service` as referenced in CMS `timer-timeline-idc03`. Fix the underlying issue causing
   the exit-code failure. The done-condition is verified when `systemctl --user status prune-old-docs.service` reports
   a successful execution without errors and a subsequent manual trigger completes with exit code 0.
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
   executor: devin
-claim: {}
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 17:19

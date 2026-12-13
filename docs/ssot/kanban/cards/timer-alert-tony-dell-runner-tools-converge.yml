@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-runner-tools-converge
 title: Timer runner-tools-converge on tony-dell failing
-column: backlog
-updated: 2026-12-13 17:15
+column: doing
+updated: 2026-12-13 17:19
 priority: high
 tags:
 - timer-alert
@@ -124,13 +124,16 @@ comms:
 - at: 2026-12-13 17:15
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:19
+  from: idc02
+  text: claimed
 spec: Investigate the failure of `runner-tools-converge.service` on host `tony-dell` which resulted in an exit-code
   on 11-27 00:02. Inspect the systemd user journal using `journalctl --user -u runner-tools-converge.service` on
   `tony-dell` and reference the CMS card `timer-timeline-tony-dell`. Resolve the underlying error causing the non-zero
   exit status and verify the service runs successfully. The done-condition is a successful manual run or subsequent
   clean systemd execution of `runner-tools-converge.service` on `tony-dell` with zero exit code confirmed via journalctl.
 action:
-  status: queued
+  status: running
   type: dispatch
   lane: free_lane
   lane_source: timer-alert
@@ -171,4 +174,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 17:19
