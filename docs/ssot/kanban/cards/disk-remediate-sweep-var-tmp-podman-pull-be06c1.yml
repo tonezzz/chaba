@@ -1,7 +1,7 @@
 id: disk-remediate-sweep-var-tmp-podman-pull-be06c1
 title: 'disk-remediate: sweep /var/tmp podman pull-staging + pytest basetemp orphans (omen / leak class)'
 column: doing
-updated: 2026-12-13 13:32
+updated: 2026-12-13 13:35
 priority: medium
 spec: 'Evidence: docs/ssot/jobs/infrastructure/2026-12-13-omen-root-fs-deleted-open-evidence.yml — omen / hit 72%
   because /var/tmp held 28G: 13 orphaned /var/tmp/container_images_storage* podman pull-staging dirs (~27G, killed
@@ -65,6 +65,13 @@ comms:
   text: 'picked up: extending disk-remediate.yml T1 — (a) /var/tmp/container_images_storage* age-gated delete (~7d),
     (b) pytest basetemp keep-current+newest-N, (c) report-only disabled snap revs. Probes run in --check; will verify
     --limit tony-omen.'
+- at: 2026-12-13 13:35
+  from: devin
+  text: 'done (commit b13ae45a58c, not pushed). disk-remediate.yml T1 now: (a) age-gated 7d delete of /var/tmp/container_images_storage*
+    pull-staging orphans, (b) pytest basetemp retention keep pytest-current + newest 3 inside pytest-of-*, (c) report-only
+    disabled snap rev count/size in assessment line. Verified --check --diff --limit tony-omen: ok=20 failed=0;
+    live probes show pull-staging already cleaned (0 dirs, / at 44%), disabled snaps 9 revs ~1.5G reported. Job
+    trail: docs/ssot/jobs/infrastructure/'
 action:
   type: dispatch
   status: running
