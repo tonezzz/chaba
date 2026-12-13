@@ -1,7 +1,7 @@
 id: sentiment-backfill-backtest
 title: News sentiment backfill (GDELT) + backtest — decide sentiment features on data
 column: doing
-updated: 2026-12-13 14:58
+updated: 2026-12-13 15:11
 brief: 'Tony 2026-12-13: ''what if we run some backtesting to support our decision?'' — the OPS-2273 open request
   (should THB/SET sentiment become trading features?) currently has ~0 days of forward coverage (collector started
   today). Backtest can answer NOW: reconstruct historical daily sentiment from GDELT (free, no key, news archive
@@ -170,6 +170,13 @@ comms:
     now fetching on omen+idc02 (GDELT 429-throttles ~1req/few-min per IP; heavy backoff, resumable). AV NEWS_SENTIMENT
     cross-check BLOCKED: premium endpoint, MCP key is free-tier — will document on card. score_window.py now takes
     SENTIMENT_CSV/OUT_* envs; set_backtest.py has pre-regis'
+- at: 2026-12-13 15:11
+  from: devin
+  text: 'GOLD EVAL DONE (GDELT backfill 2021-01->2026-12, daily tone+volume, 2d trailing window parity): threshold
+    OOS 57.98% vs sentgate 56.48% / sentaug 52.27% / sentsolo 53.87%. NEGATIVE: no variant beats baseline. sentgate
+    vetoes removed net-correct calls (thr was right 62.6% on 503 vetoed days); sentsolo ~= always-up (53.9 vs 53.8)
+    — GDELT gold-news tone is bullish-skewed (93.6% days |score|>=0.10, mean +0.20) so variants degenerate long.
+    Caveat: GDELT avg-tone != live lexicon construct; also GDELT '
 action:
   type: dispatch
   status: running
