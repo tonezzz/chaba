@@ -1,6 +1,6 @@
 id: news-retention-prune
 title: 'News retention: prune WP news CPT + archive lab sentiment JSONL'
-column: backlog
+column: doing
 updated: 2026-12-13 13:15
 brief: WP news CPT accumulates ~hourly items forever (no prune job); news_headlines_*.jsonl grows monthly forever
   on tony_dell (gitignored, local disk — host has memory-pressure history). Add a scheduled prune/archive policy,
@@ -39,10 +39,20 @@ comms:
 - at: 2026-12-13 13:15
   from: devin
   text: queued for processing
+- at: 2026-12-13 13:15
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 13:15
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 action:
   type: dispatch
-  status: queued
+  status: running
   task_class: report_triage
   executor: claude
   executor_source: queue
-claim: {}
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-13 13:15
