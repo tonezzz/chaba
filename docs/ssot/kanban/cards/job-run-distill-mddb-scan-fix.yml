@@ -1,7 +1,7 @@
 id: job-run-distill-mddb-scan-fix
 title: 'job-run-distill: add ts meta + server-side filter to stop 327k-doc full scan'
-column: doing
-updated: 2026-12-13 19:13
+column: backlog
+updated: 2026-12-13 19:15
 brief: 'Follow-up from timer-alert-idc03-job-run-distill. job-run-distill.service timed out 2026-12-13 06:34 because
   jobruns.fetch_runs scans all 327k job-runs docs via unfiltered offset paging (~55-80s/page x40 pages vs 600s timeout).
   Fix: (1) scripts/ops/job-emit.py _mirror_mddb add meta ts=[ts_end ISO]; (2) scripts/lib/jobruns.py send filter={ts:{gte:since}}
@@ -211,9 +211,20 @@ comms:
     scan is O(entire job-runs collection) via 40 sequential o; [timer-alert-idc03-chaba-bge-education-shadow] SWEEP
     diagnosis: killed by timeou; auto-kb.mjs was silently overriding MDDB defaults to :11023 until 2026-12-13 (9a;
     dev-kanban page freshness is meta.updated on ada-cms-pages/de'
+- at: 2026-12-13 19:15
+  from: tony-dell
+  text: 'finished (failed): exit=1 -task-25691213-191311-job-run-distill-add-ts-meta-se.service: Failed with result
+    ''exit-code''. | devin-task-256912 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 19:15
+  from: chaba
+  text: provider rate-limit signature on devin-task-25691213-191311-job-run-distill-add-ts-meta-se (rate limit)
+    — tony-dell holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 19:15
+  from: chaba
+  text: 'tony-dell retry backoff: fail 1/3 — next claim not before 12-13 19:45'
 action:
   type: dispatch
-  status: running
+  status: failed
   lane: devin
   lane_source: kw
   repo: chaba
@@ -222,14 +233,13 @@ action:
     stale_running: 2026-12-13 17:53
     zero_commit: 2026-12-13 17:53
     verify_hold: 2026-12-13 18:25
-  last_failure: 'exit=1 task-20261213-184922-job-run-distill-add-ts-meta-se.service: Failed with result ''exit-code''.
-    | devin-task-20261213-184922-job-run-distill-add-ts-meta-se.service: Consumed 18.163s CPU time over 1min 37.193s
-    wall clock time, 387M memory peak.'
-  result: 'exit=1 task-20261213-184922-job-run-distill-add-ts-meta-se.service: Failed with result ''exit-code''.
-    | devin-task-20261213-184922-job-run-distill-add-ts-meta-se.service: Consumed 18.163s CPU time over 1min 37.193s
-    wall clock time, 387M memory peak.'
+  last_failure: 'exit=1 -task-25691213-191311-job-run-distill-add-ts-meta-se.service: Failed with result ''exit-code''.
+    | devin-task-25691213-191311-job-run-distill-add-ts-meta-se.service: Consumed 51.814s CPU time over 2min 8.158s
+    wall clock time, 1.1G memory peak.'
+  result: 'exit=1 -task-25691213-191311-job-run-distill-add-ts-meta-se.service: Failed with result ''exit-code''.
+    | devin-task-25691213-191311-job-run-distill-add-ts-meta-se.service: Consumed 51.814s CPU time over 2min 8.158s
+    wall clock time, 1.1G memory peak.'
   runner: tony-dell
   task_id: 25691213-191311-job-run-distill-add-ts-meta-se
 claim:
   since: 2026-12-13 19:12
-  session: 25691213-191311-job-run-distill-add-ts-meta-se
