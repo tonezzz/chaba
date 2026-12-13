@@ -1,7 +1,7 @@
 id: vi-paper-shadow-book-run-rule-variants-i-b1cbb8
 title: 'vi-paper shadow book: run rule variants in parallel without contaminating live track'
-column: doing
-updated: 2026-12-13 15:06
+column: done
+updated: 2026-12-13 15:07
 spec: 'Efficiency fix for the ''don''t change rules mid-experiment'' constraint (same reason DEV-2296 is parked).
   Add a SHADOW selection to each vi-paper refresh: alongside the live gate selection, compute what alternative rules
   WOULD have picked — starting with scorer-v2 (cyclical penalty + moat fix, DEV-2296) and optionally a sector-cap
@@ -77,7 +77,7 @@ comms:
     data/vi-paper/sectors.json). Verified: py_compil'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: free_lane
   lane_source: kw
   executor: devin
@@ -86,9 +86,13 @@ action:
   sweep:
     stale_running: 2026-12-13 15:02
     zero_commit: 2026-12-13 15:02
-  verified: false
+  verified: true
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: no exit record; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   runner: tony-macbook
 claim:
   since: 2026-12-13 15:02
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 15:07
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-150310-efficiency-fix-for-the-don-t-c.md
