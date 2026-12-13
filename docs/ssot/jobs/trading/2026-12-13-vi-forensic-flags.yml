@@ -1,0 +1,88 @@
+title: 'VI forensic flags — Layer 1.5 machine half (vi-forensic-flags-auto-red-flag-scorecar-07ea70)'
+subtitle: scripts/vi-flags.py — per-name forensic red-flag scorecard over the TH universe + vi-paper ledger overlay
+icon: chart-line
+
+decision:
+  summary: >
+    Built scripts/vi-flags.py (stdlib; reuses vi-backtest.py
+    timeseries + bar fetchers and vi-score.py's siamchart universe)
+    implementing the machine half of lesson-c6c510b1be5c
+    (Financial-Statement Deep-Read, Tony-approved 2026-12-13). Seven
+    flags per name: accruals_gap, fcf_conversion, wc_drift,
+    capex_trajectory (informational), div_coverage, leverage_trend,
+    earnings_volatility — thresholds verbatim from the card spec.
+    ADDITIVE ONLY: not wired into vi-score.py scoring or vi-paper.py
+    selection; flag-vs-outcome correlation is evaluated after >=2
+    quarterly refreshes and a separate card decides gating.
+    First full run 2026-12-13 over the 80-name TH universe: 58 names
+    with >=1 flag (26 high / 32 medium worst-severity), 2 with no
+    usable data (DIF.BK, THCOM.BK). Ledger overlay on the 6 vi-paper
+    holdings: RCL.BK HIGH (div_coverage -0.96 + earn_vol 16.4x,
+    +49.5% 1y — the price-up/fragile dislocation the lesson warns
+    about), SPALI.BK HIGH (fcf_conversion 0.23 + wc_drift +
+    div_coverage -0.04), AEONTS wc_drift, SIRI/TOP earn_vol medium,
+    BBL clean.
+  data_findings: >
+    (1) fundamentals-timeseries serves a SHALLOW fixed store: ~5
+    latest annual FYs + ~7 latest quarters per type; period1/period2
+    only FILTER that store — they do NOT page deeper (verified
+    2026-12-13 on PTT.BK/AAPL: period2=2021 returns 0 quarterly
+    points). Two windows (recent + legacy cutoff, same pattern as
+    vi-backtest.fetch_timeseries) recover the full ~5y annual depth.
+    (2) quarterly* type names all work (verified 39 types on PTT.BK):
+    quarterlyNetIncome/OperatingCashFlow/FreeCashFlow/
+    CapitalExpenditure/CommonStockDividendPaid/TotalAssets/
+    StockholdersEquity/NetDebt/TotalDebt/AccountsReceivable/
+    Inventory/AccountsPayable/EBIT/OperatingIncome/PretaxIncome/
+    OperatingRevenue/D&A/InterestExpense etc. annualOperatingRevenue
+    exists (annualTotalRevenue does NOT — phase0 note corrected).
+    (3) Sign conventions: CapitalExpenditure and
+    CommonStockDividendPaid are NEGATIVE; OCF/NI/revenue positive.
+    (4) quoteSummary *_history modules remain gutted (0 rows) —
+    unused, as phase0 found.
+    (5) Banks/insurers lack EBIT, OperatingIncome AND
+    CommonStockDividendPaid series (BBL.BK verified): leverage_trend
+    n/a (interest coverage meaningless for a bank anyway);
+    div_coverage falls back to TTM = chart-API dividend events
+    (last 365d per share) x shares outstanding — implemented and
+    verified on BBL.BK (coverage 1.32 ttm). Financials' OCF/FCF are
+    structurally distorted (deposit/premium float) so
+    accruals/fcf/div flags fire systematically on them — flagged in
+    report caveats for the human layer.
+    (6) THCOM.BK + DIF.BK return empty series for every type —
+    no-data names now excluded from the "clean" list via has_data.
+  alternatives_evaluated: >
+    Quarterly series as primary flag basis rejected: ~7 quarters
+    cannot support the spec's "2+ periods"/"3-5y" trend tests (max 1
+    YoY pair); annual ~5 FYs is the honest basis — quarterly used for
+    freshest BS points + TTM dividend cross-check only. Dividend
+    events x shares chosen over payout-ratio-from-yield for the
+    bank fallback because it measures cash actually paid, matching
+    the spec's "dividends paid" wording.
+  caveats: >
+    Carried in every vi-flags report: shallow ~5y annual / ~7q
+    quarterly store; windows filter not page; flags are heuristics
+    not verdicts; additive only — no scoring/selection wiring;
+    survivorship-biased universe; occasional bad ticks (PTT.BK AR
+    2025-12-31); financials sector distortion documented. Severity is
+    machine-assigned: high = fcf_conversion<0.5, div_coverage with
+    negative FCF, leverage coverage<1.5, earn_vol ratio>6 or >=3/5y
+    non-positive NI; medium otherwise.
+  files:
+    - scripts/vi-flags.py
+    - docs/reports/vi-flags-2026-12-13.md
+    - docs/reports/vi-flags-2026-12-13.json
+    - docs/ssot/jobs/trading/2026-12-13-vi-forensic-flags.yml
+  note: >
+    Cache: data/vi-flags/timeseries/<sym>.json (gitignored),
+    --max-age 75d default, --refresh to ignore. Reuses
+    data/vi-backtest/bars for the ledger overlay + dividend events.
+    Commands: vi-flags.py [--thai N] [--symbols A,B] [--no-bars]
+    [--refresh] [--out-prefix X]. Human deep-read checklist is in
+    the report header for the quarterly pass.
+  verify: >
+    python3 scripts/vi-flags.py --symbols BANPU.BK,RCL.BK,SPALI.BK
+    --out-prefix vi-flags-check — BANPU should show 4 flags
+    (fcf_conversion ~0.23, div_coverage ~0.33, leverage_trend,
+    earnings_volatility ~3.3x), RCL div_coverage -0.96 + earn_vol
+    16.4x, SPALI fcf_conversion 0.23 + div_coverage -0.04.
