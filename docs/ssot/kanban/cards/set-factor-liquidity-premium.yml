@@ -1,7 +1,7 @@
 id: set-factor-liquidity-premium
 title: SET factor disentangle — is mom6 edge just the liquidity/neglect premium?
 column: doing
-updated: 2026-12-13 12:55
+updated: 2026-12-13 12:56
 brief: 'OPS-2277 found the mom6 basket edge collapses under a liquidity floor (SET50 +183%->+56%, SET100 +372%->+94%)
   — momentum picks lean on thin names (JTS 31.8% of months @ ~5M THB/day). Question: is the factor momentum at all,
   or just an illiquidity/neglect premium? Test turnover (and a size proxy if derivable) as a STANDALONE sorting
@@ -49,6 +49,12 @@ comms:
     kanban but the fix target was the ada-voice repo — c; `record --verdict-file <path>` does not rewrite the file
     (assumes agent wrote it; `reports/*` is gitignored in chaba; report artifacts under reports/ need explici; dispatch-outcome
     docs live at worktree/repo ROOT, not docs/ss'
+- at: 2026-12-13 12:56
+  from: devin
+  text: 'dispatch started on tony-dell worktree. Data verified: all 163 CSVs share schema date,open,high,low,close,volume
+    (no turnover col -> turnover=volume*close, THB). set50_stocks=51 names, set100_stocks=100 names, benches end
+    2026-12-11, no zero/NaN volume. Writing research/liquidity_premium_test.py reusing set_factor_paper.py conventions
+    (month-end rebalance, top-10 EW, 0.15% x portfolio turnover, 2016-01-04->2026-12-11).'
 action:
   type: dispatch
   status: running
