@@ -1,0 +1,28 @@
+{
+  "unit": "ansible/playbooks/earlyoom-avoid-devin-desktop.yml",
+  "purpose": "Add --avoid '(^|/)(devin-desktop|devin)$' to EARLYOOM_ARGS on tony-dell so earlyoom stops SIGTERM-ing Devin Desktop renderers/CLI (2026-12-01 incident)",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Full prep-plan-apply-verify conformance: PREP preview by default, gated apply requires earlyoom_avoid_approved=true AND card_id/card_ref (var_contract gated_apply satisfied)",
+    "Narrow scope: hosts hardcoded to tony-dell; become:true only for /etc/default/earlyoom + systemctl",
+    "Guard-before-mutate: verifies `earlyoom -h` advertises --avoid before writing EARLYOOM_ARGS it cannot honor",
+    "lineinfile backup:true (timestamped sibling) + explicit rollback note in header and fail_msg — matches rollback.default",
+    "Verify lane is consumer-grade: service is-active assert, pgrep argv assert for the exemption, plus an in-playbook regex proof that devin-desktop/devin match while chrome/code/devin-task stay exposed",
+    "Restart via handler + flush_handlers before verify; restart is the only disruption and is called out",
+    "Incident codified in docs/ssot/jobs/infrastructure/2026-12-01-tony-dell-earlyoom-zram-seat-drift.yml (status applied-verified)"
+  ],
+  "drift_or_risk": [
+    "Declare-verify symmetry gap (pre-existing, not caused by this playbook): earlyoom.service is declared in ssot.audit.hosts.yml expected_services ONLY for idc03 — tony-dell, tony-omen, idc02, mn01 all run earlyoom (per earlyoom-deploy.yml 'every host runs earlyoom -r 3600') but have no expected_services entry, so the audit cannot see the service OR the per-host EARLYOOM_ARGS exemptions (--avoid jev on idc02, --avoid devin-desktop|devin on tony-dell, mn01's -m 5 threshold decision)",
+    "ssot.host-software.yml has no earlyoom capability entry — arguably correct (it is a service, not a runtime), noted for completeness"
+  ],
+  "verdict": "conformant",
+  "followups": [
+    {"kind": "card", "ref": "AUD-2352 / ssot-audit-hosts-yml-declare-earlyoom-se-09d0af", "note": "declare earlyoom.service + per-host EARLYOOM_ARGS exemptions in ssot.audit.hosts.yml expected_services for every host running it"}
+  ],
+  "children": [],
+  "evidence": "full read (159 lines); grep ssot.audit.hosts.yml (earlyoom.service only at idc03 block ~line 2055); jobs doc 2026-12-01-tony-dell-earlyoom-zram-seat-drift.yml confirms applied state; yaml.safe_load OK"
+}
