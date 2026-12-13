@@ -1,7 +1,7 @@
 id: lesson-audit-bodylen-tagstrip-noise
 title: 'lessons-audit body_len: angle-bracket math false-positives the HTML-tag strip'
-column: doing
-updated: 2026-12-13 11:07
+column: done
+updated: 2026-12-13 11:08
 brief: 'audit_one body_len = len(re.sub(r"<[^>]+>","",content)) treats comparison text (EBITDA<3, close <200w SMA)
   as HTML tags — false-positive matches can span ~2.5KB of real content, making body_chars/R2:thin unreliable on
   such lessons (seen on lesson-2113593b0847 2026-12-13: a <200w SMA...> match ran EN->Thai section). Fix: tighten
@@ -80,7 +80,7 @@ comms:
     card still says running — sweeping its branch'
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: tony-dell
@@ -88,5 +88,10 @@ action:
   attempts: 1
   sweep:
     stale_running: 2026-12-13 11:07
+  verified: true
 claim:
   since: 2026-12-13 10:58
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 11:08
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691213-105835-in-scripts-lessons-audit-py-au.md
