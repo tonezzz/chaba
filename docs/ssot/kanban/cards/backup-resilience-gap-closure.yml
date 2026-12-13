@@ -1,7 +1,7 @@
 id: backup-resilience-gap-closure
 title: Backup resilience gaps — watchdog mutual-monitor + LAN-host gdrive failover
 column: doing
-updated: 2026-12-13 09:31
+updated: 2026-12-13 09:36
 brief: 'Two cons from the 2026-12-13 backup assessment: (1) dead-man watchdog''s alert path dies if tony-dell''s
   job-health-sweep dies — give the watchdog its own liveness signal the idc03 watcher can monitor; (2) tony-dell/sdb
   is LAN hosts'' only write path — add a gdrive failover repo so backups still land when the hub is down.'
@@ -64,6 +64,11 @@ comms:
     NEW finding: restic-con01-gdriv; [backup-auto-freshness] [backup-freshness-watch] NEW finding: restic-idc02-gdriv;
     [backup-auto-freshness] [backup-freshness-watch] NEW finding: restic-idc03-gdriv; [backup-auto-freshness] [backup-freshness-watch]
     RECOVERED: r'
+- at: 2026-12-13 09:36
+  from: devin
+  text: 'dispatch started — exploring heartbeat/mirror/secrets flow. Early finding: tony-dell is NOT a fleet-restic
+    client (it is the sdb target; its own backups are dell-restic-* legs) — LAN fleet hosts are tony-omen/mn01/tony-macbook
+    only, so 3 failover repos not 4. Will document in final comms.'
 action:
   type: dispatch
   status: running
