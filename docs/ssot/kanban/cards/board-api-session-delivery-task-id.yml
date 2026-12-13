@@ -1,7 +1,7 @@
 id: board-api-session-delivery-task-id
 title: 'board-api: session delivery skips on missing action.task_id — stamp at claim + comms fallback'
-column: doing
-updated: 2026-12-13 17:53
+column: review
+updated: 2026-12-13 17:55
 brief: Recurring 'answer/comment saved but session delivery skipped (bad task_id)' — _deliver_to_session requires
   action.task_id but the claim path never stamps it (only writes the 'started devin-task-<id>' comm). Hit live on
   OPS-2332 2026-12-13; pattern appears across dozens of archived cards. Mid-flight answers silently never reach
@@ -73,13 +73,27 @@ comms:
     (2) FALLBACK: dispatch_repos.session_task_id is now the canonical resolver (task_id->claim.session->started-devin-task
     comms->runner state.json); merge-sweep delegates to it; _deliver_to_session + _hide_dispatch_session_now resolve
     through it with launched_only+charset gates. Veri'
+- at: 2026-12-13 17:55
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261213-173808-root-cause-verified-2026-12-13/transcript.json
+    | devin-t'
+- at: 2026-12-13 17:55
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 17:55
+  from: chaba
+  text: pushed dispatch/20261213-173808-root-cause-verified-2026-12-13 to origin
 action:
   type: dispatch
-  status: running
+  status: done
   lane: devin
   lane_source: fallback
   runner: con01
   repo: chaba
   attempts: 1
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261213-173808-root-cause-verified-2026-12-13/transcript.json
+    | devin-task-20261213-173808-root-cause-verified-2026-12-13.service: Consumed 41.882s CPU time, 545.1M memory
+    peak, 0B memory swap peak.'
 claim:
   since: 2026-12-13 17:37
+review_kind: verify
