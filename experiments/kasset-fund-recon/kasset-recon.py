@@ -632,6 +632,24 @@ def main():
     summB, realB, attr, inflows, outflows, switch_events = era_b_recon(
         snaps, cashflows, confirms, switches)
 
+    # positions AS OF the newest statement month — a fund absent from
+    # that statement has exited (last-appearance-per-fund would show
+    # stale phantom positions forever)
+    latest_b_month = max((r["month"] for rows in summB.values()
+                          for r in rows), default=None)
+
+    def latest_pos(f):
+        if not latest_b_month:
+            return None
+        for r in summB.get(f, []):
+            if r["month"] == latest_b_month:
+                return r
+        return None
+
+    def last_seen(f):
+        rows = summB.get(f, [])
+        return rows[-1]["month"] if rows else None
+
     # ---- write ledger
     with open(LEDGER_OUT, "w") as fh:
         era_a_events = []
@@ -787,12 +805,14 @@ def main():
               f"{r['cash_in']:>11,.0f} {r['cash_out']:>11,.0f} "
               f"{r['sw_in']:>10,.0f} {r['sw_out']:>10,.0f}")
     p("")
-    p("-- latest unrealized --")
+    p("-- positions as of latest statement "
+      f"({latest_b_month or 'n/a'}) --")
     for f in FUND_ORDER:
-        rows = summB.get(f)
-        if not rows:
+        last = latest_pos(f)
+        if last is None:
+            ls = last_seen(f)
+            p(f"  {f:15s} EXITED (last seen {ls or 'never'})")
             continue
-        last = rows[-1]
         unr = last["units"] * (last["nav"] - last["cost"])
         p(f"  {f:15s} units={last['units']:>12,.2f} "
           f"value={last['val']:>12,.2f} cost={last['units']*last['cost']:>12,.2f} "
@@ -814,15 +834,20 @@ def main():
             auto_out_units=round(d["auto_out_units"], 0),
             n_snaps=d["n_snaps"], n_confs=d["n_confs"])
     era_b_latest = {}
+    era_b_exited = {}
     for f in FUND_ORDER:
-        rows = summB.get(f)
-        if rows:
-            last = rows[-1]
+        last = latest_pos(f)
+        if last:
             era_b_latest[f] = dict(
                 month=last["month"], units=round(last["units"], 2),
                 nav=last["nav"], value=round(last["val"], 2),
                 cost=round(last["units"] * last["cost"], 2),
-                unrealized=round(last["units"] * (last["nav"] - last["cost"]), 2))
+                unrealized=round(
+                    last["units"] * (last["nav"] - last["cost"]), 2))
+        else:
+            ls = last_seen(f)
+            if ls:
+                era_b_exited[f] = ls
     SUMMARY.write_text(json.dumps(dict(
         generated=datetime.now().strftime("%Y-%m-%d %H:%M"),
         era_a=dict(
@@ -837,7 +862,9 @@ def main():
             redemption_realized=round(tot_real_b, 2),
             subscriptions_paid=round(tot_out, 2),
             switch_realized=round(tot_sw_real, 2),
-            latest=era_b_latest),
+            as_of=latest_b_month,
+            latest=era_b_latest,
+            exited=era_b_exited),
         inputs=dict(trades_a=str(TRADES[0]), trades_b=str(TRADES[1]),
                     snaps=str(ERA_A_SNAPS), db=str(DB),
                     db_present=DB.exists()),

@@ -45,14 +45,16 @@ def render(s):
     p("")
     p("== Current positions (K PLUS / Wealth PLUS, 2024-) ==")
     latest = eb.get("latest") or {}
+    as_of = eb.get("as_of") or "?"
+    p(f"_as of statement {as_of}_")
     if latest:
         p("{| class='wikitable'")
         p("! fund !! units !! NAV !! value (฿) !! cost (฿) !! unrealized (฿)")
         tot_val = tot_cost = tot_unr = 0.0
-        for f in ("K-TREASURY", "K-WPBALANCED", "K-FIXED-A", "K-FIXEDPRO"):
-            d = latest.get(f)
-            if not d:
-                continue
+        order = ["K-TREASURY", "K-WPBALANCED", "K-FIXED-A", "K-FIXEDPRO"]
+        for f in sorted(latest, key=lambda x: (order.index(x)
+                                               if x in order else 99, x)):
+            d = latest[f]
             tot_val += d["value"]
             tot_cost += d["cost"]
             tot_unr += d["unrealized"]
@@ -62,6 +64,10 @@ def render(s):
         p(f"| '''TOTAL''' || || || '''{baht(tot_val)}''' || "
           f"'''{baht(tot_cost)}''' || '''{tot_unr:+,.0f}'''")
         p("|}")
+    exited = eb.get("exited") or {}
+    if exited:
+        p("Exited: " + ", ".join(
+            f"{f} (last seen {m})" for f, m in sorted(exited.items())))
     p("")
     p("Cash flows (bank-verified):")
     p(f"* Subscriptions paid in: ฿{baht(eb.get('subscriptions_paid', 0))}")
