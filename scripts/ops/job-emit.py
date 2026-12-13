@@ -254,6 +254,19 @@ def _append_jsonl(env: dict) -> str:
     return str(p)
 
 
+def _utc_iso(s: str) -> str:
+    """UTC ISO-8601 for the meta `ts` field. Meta values string-compare
+    in mddb filters/sweeps, so the offset must be normalized — a +07:00
+    ts_end would sort wrong against +00:00 cutoffs."""
+    try:
+        dt = datetime.fromisoformat(str(s))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc).isoformat(timespec="seconds")
+    except Exception:
+        return _now().astimezone(timezone.utc).isoformat(timespec="seconds")
+
+
 def _mirror_mddb(env: dict) -> str:
     if not MIRROR:
         return "skipped"
@@ -268,6 +281,9 @@ def _mirror_mddb(env: dict) -> str:
         "service_result": [str(env.get("service_result") or "")],
         "duration_s": ["" if env.get("duration_s") is None
                        else str(env["duration_s"])],
+        # ts = ts_end in UTC — the server-side filter/sweep key
+        # (jobruns.fetch_runs since=, ssot.mddb-retention job-runs).
+        "ts": [_utc_iso(ts)],
         "written_by": ["scripts/ops/job-emit.py"],
         "lang": ["en"],
     }
