@@ -1,0 +1,44 @@
+id: market-report-sentiment-line
+title: 'market-report page: surface daily news-sentiment scores (xau/thb/set)'
+column: backlog
+updated: 2026-12-13 16:38
+brief: The lab computes daily per-asset sentiment (news_sentiment_{xau,thb,set}.csv on tony_dell) but the market-report
+  page shows prices+research+news with no sentiment readout. Surface latest scores in the market:news block — completes
+  the page's story.
+priority: low
+tags:
+- market
+- sentiment
+- cms
+spec: 'The market-report CMS page (ada-cms-pages, en+th) now has three managed blocks: market:auto (prices, tony_omen
+  06:45), market:research (ttb PDF, tony_dell 14:45), market:news (RSS digest, idc03 hourly). The gold lab on tony_dell
+  computes daily sentiment scores per asset but they never reach the page.
+
+
+  Design (cross-host constraint — CSVs live on tony_dell, page jobs run on idc03/tony_omen):
+
+  - Lab side (gold-thb-usd-lab job or news_sentiment.py): after writing CSVs, publish a small MDDB doc — e.g. collection
+  ada-cms-automation or ops-plane key ''market-sentiment'' {date, xau:{score,n}, thb:{...}, set:{...}, scorer} —
+  MDDB is already the jobs'' reporting plane (job envelope posts mddb 200).
+
+  - Page side (market-news-update.py on idc03, owns <!-- market:news -->): read that doc, render a one-line header
+  above the headline list: ''Sentiment 2026-12-13 — gold +0.31 (16) · baht +0.00 (6) · SET +0.00 (2)'' with date
+  + n; mark stale if doc older than ~2d. Keep inside the managed block so md5 gating still works (sentiment change
+  alters md5 -> page updates, which is desired at daily cadence; hourly runs with unchanged sentiment+news skip
+  write).
+
+  - Alternative if MDDB doc feels heavy: lab appends to the ada-cms-automation registry — but a dedicated tiny doc
+  is cleaner.
+
+
+  Honesty note: sentiment is lexicon-scored, day-1 coverage for thb/set — label as ''news sentiment (lexicon)''
+  not ''market sentiment'' to avoid overclaiming; once OPS-2290 backtest lands, revisit whether to show it at all.
+
+
+  Done-when: market-report en+th pages show the sentiment line with correct date/scores; stale-flag works; --dry-run
+  evidence; outcome doc notes MDDB key.'
+ref: KNB-2325
+comms:
+- at: 2026-12-13 16:38
+  from: tony
+  text: card captured via board-api
