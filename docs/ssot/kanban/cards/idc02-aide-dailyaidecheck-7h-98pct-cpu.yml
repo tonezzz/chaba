@@ -1,7 +1,7 @@
 id: idc02-aide-dailyaidecheck-7h-98pct-cpu
 title: idc02 dailyaidecheck ~7h at 98% CPU daily — scope audit (402min CPU on 2026-12-13 run)
 column: doing
-updated: 2026-12-13 11:02
+updated: 2026-12-13 11:07
 brief: aide --update via dailyaidecheck.service running since 02:30 on idc02, 402min CPU at 98% single-core — ~7h
   wall for a daily integrity check is scope creep, not normal. Likely scanning grown paths (containers? mddb-backups?
   worktrees?). Audit /etc/aide/aide.conf + a daily check on other hosts for the same pattern; consider excluding
@@ -62,6 +62,10 @@ comms:
     (aide.db never existed before). Dec 13 02:30 run = FIRST real scan ever; still running 8.5h+/554min CPU at ~21MB/s.
     Scope = stock catch-all `/ 0 Full` + Checksums=H over ~194G; /home/tony alone 163G (mddb-backups-idc03 42G,
     .config/containers 19G incl live 19.5G mddb'
+- at: 2026-12-13 11:07
+  from: chaba
+  text: 'merge-sweep: devin-task-25691213-105039-evidence-ssh-idc02-ps-aux-grep no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -70,5 +74,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  sweep:
+    stale_running: 2026-12-13 11:07
 claim:
   since: 2026-12-13 10:50
