@@ -1,7 +1,7 @@
 id: vi-assess-automated-5-block-assessment-d-105d45
 title: 'vi-assess: automated 5-block assessment drafter + batch mode'
-column: backlog
-updated: 2026-12-13 16:41
+column: doing
+updated: 2026-12-13 16:42
 priority: medium
 tags:
 - vi-quant
@@ -52,10 +52,12 @@ spec: 'Build scripts/vi-assess.py — emits the VI 5-block assessment template f
 action:
   type: dispatch
   repo: chaba
-  status: queued
+  status: running
   task_class: verify_only
   executor: claude
   executor_source: queue
+  runner: mn01
+  attempts: 1
 comms:
 - at: 2026-12-13 16:39
   from: chaba
@@ -87,4 +89,12 @@ comms:
   from: chaba
   text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
     the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 16:42
+  from: mn01
+  text: claimed
+- at: 2026-12-13 16:42
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
 ref: OPS-2326
+claim:
+  since: 2026-12-13 16:42
