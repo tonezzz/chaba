@@ -1,13 +1,13 @@
 id: migrate-agent-lane-mddb-writes-to-board-2c3e91
 title: Migrate agent-lane mddb writes to board-api /memory door
 column: backlog
-updated: 2026-12-13 10:38
-brief: 'SEC-1911 follow-up to nesttools-door-mddb-writes. The /memory write door is implemented (board-api
-  POST /memory, policy docs/ssot/infrastructure/ssot.mddb-write-door.yml, verdicts docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md)
+updated: 2026-12-13 13:29
+brief: 'SEC-1911 follow-up to nesttools-door-mddb-writes. The /memory write door is implemented (board-api POST
+  /memory, policy docs/ssot/infrastructure/ssot.mddb-write-door.yml, verdicts docs/reports/nesttools-door-mddb-writes-verdicts-2026-12-12.md)
   but no lane calls it yet — direct mddb writes still work. Migrate: (1) ada-voice ada_remember/ada_forget/asset_save
-  -> POST /memory bank=<slug> op=put|delete with tool= + confirmed assertion; guest kind=guest collection
-  needs a collections: rule once its name is pinned from ada-voice source. (2) comms.conv_journal CMS-surface
-  write -> /report or declared'
+  -> POST /memory bank=<slug> op=put|delete with tool= + confirmed assertion; guest kind=guest collection needs
+  a collections: rule once its name is pinned from ada-voice source. (2) comms.conv_journal CMS-surface write ->
+  /report or declared'
 tags:
 - nesttools
 - security
@@ -24,19 +24,28 @@ comms:
   text: raised a decision request — spec needs owner input
 - at: 2026-12-13 10:34
   from: tony
-  text: 'answered the-card-requests-migrating-ag-cb82cf: ★ Use repo chaba on host tony-dell to update
-    board-api memory door routes'
+  text: 'answered the-card-requests-migrating-ag-cb82cf: ★ Use repo chaba on host tony-dell to update board-api
+    memory door routes'
 - at: 2026-12-13 10:34
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 - at: 2026-12-13 13:23
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+- at: 2026-12-13 13:29
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-13 13:29
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-13 13:29
+  from: tony
+  text: queued for processing
 requests:
 - id: the-card-requests-migrating-ag-cb82cf
   ask: The card requests migrating agent-lane mddb writes to board-api /memory door, but the correct repository
-    and target host are ambiguous. The keywords touch both 'ada-voice', 'mddb-fork', and 'chaba', and
-    no concrete repository or host path is specified in the card metadata.
+    and target host are ambiguous. The keywords touch both 'ada-voice', 'mddb-fork', and 'chaba', and no concrete
+    repository or host path is specified in the card metadata.
   options:
   - ★ Use repo chaba on host tony-dell to update board-api memory door routes
   - Use repo mddb-fork on host tony-dell to handle agent-lane writes directly
@@ -45,9 +54,14 @@ requests:
   at: 2026-12-13 01:24
   from: backlog-spec-enrich
   answer: ★ Use repo chaba on host tony-dell to update board-api memory door routes
-awaiting_action: true
-spec: 'Goal: Update board-api memory door routes to migrate agent-lane mddb writes, following the owner''s
-  explicit decision. Host: tony-dell. Repo: chaba. Constraints: Only use the specified host and repo,
-  and verify all routing updates conform to the board-api specification. Testable done-condition: The
-  board-api memory door routes successfully handle agent-lane mddb writes without error, verified by automated
-  test suite or manual dispatch verification.'
+spec: 'Goal: Update board-api memory door routes to migrate agent-lane mddb writes, following the owner''s explicit
+  decision. Host: tony-dell. Repo: chaba. Constraints: Only use the specified host and repo, and verify all routing
+  updates conform to the board-api specification. Testable done-condition: The board-api memory door routes successfully
+  handle agent-lane mddb writes without error, verified by automated test suite or manual dispatch verification.'
+action:
+  type: dispatch
+  status: queued
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}
