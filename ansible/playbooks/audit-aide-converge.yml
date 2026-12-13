@@ -34,6 +34,14 @@
   vars:
     audit_aide_apply: false
     audit_aide_files: "{{ playbook_dir }}/../files/audit"
+    # idc02 aide scope rescope (card idc02-aide-scope-exclude-volatile-data-d-7b63e1,
+    # ref SEC-2279): stock catch-all `/ 0 Full` + Checksums=H hashed ~194G on
+    # idc02 incl. ~78G volatile/regenerable data; first real daily run exceeded
+    # 11h at ~108% CPU. Fix = negative rules in 99_z_chaba_excludes (sorts after
+    # 99_aide_root; prunes matching dirs + children) + COPYNEWDB=ifnochange so
+    # the baseline self-advances on quiet days. idc02-only per card scope —
+    # mn01 keeps stock scope (completes in ~1.4h).
+    aide_rescope_hosts: [idc02]
 
   tasks:
     - name: Apply gate — card traceability
@@ -85,11 +93,17 @@
         audit_aide_backup_dir: "/etc/audit-aide-backup-{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}"
       when: audit_aide_apply | bool
 
-    - name: Back up aide.conf and audit rules.d before mutation
+    - name: Back up aide.conf, aide.conf.d and audit rules.d before mutation
       ansible.builtin.shell: |
         mkdir -p '{{ audit_aide_backup_dir }}/rules.d'
         if [ -f /etc/aide/aide.conf ]; then
           cp -a /etc/aide/aide.conf '{{ audit_aide_backup_dir }}/aide.conf'
+        fi
+        if [ -d /etc/aide/aide.conf.d ]; then
+          cp -a /etc/aide/aide.conf.d '{{ audit_aide_backup_dir }}/aide.conf.d'
+        fi
+        if [ -f /etc/default/aide ]; then
+          cp -a /etc/default/aide '{{ audit_aide_backup_dir }}/aide-default'
         fi
         if [ -d /etc/audit/rules.d ]; then
           cp -a /etc/audit/rules.d/. '{{ audit_aide_backup_dir }}/rules.d/'
@@ -101,9 +115,10 @@
       ansible.builtin.debug:
         msg: >-
           {{ inventory_hostname }}: pre-mutation backup at
-          {{ audit_aide_backup_dir }} — rollback: copy aide.conf and
-          rules.d/ contents back over /etc/aide/aide.conf and
-          /etc/audit/rules.d/, then augenrules --load.
+          {{ audit_aide_backup_dir }} — rollback: copy aide.conf,
+          aide.conf.d/ and aide-default back over /etc/aide/aide.conf,
+          /etc/aide/aide.conf.d/ and /etc/default/aide, restore
+          rules.d/ contents, then augenrules --load.
       when: audit_aide_apply | bool
 
     - name: Ensure /etc/audit/rules.d exists
@@ -159,6 +174,91 @@
       when: audit_aide_apply | bool
       register: aide_conf_swap
       changed_when: aide_conf_era.stdout == 'old'
+
+    # --- aide scope rescope (card idc02-aide-scope-exclude-volatile-data-d-7b63e1) ---
+
+    - name: Stat aide volatile-data exclusion rules (report)
+      ansible.builtin.stat:
+        path: /etc/aide/aide.conf.d/99_z_chaba_excludes
+      register: aide_excludes_stat
+
+    - name: Read current COPYNEWDB setting (report)
+      ansible.builtin.shell: grep -E '^COPYNEWDB=' /etc/default/aide 2>/dev/null | head -1
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      register: aide_copynewdb
+
+    - name: Report aide exclusion drift
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: 99_z_chaba_excludes={{ 'present' if aide_excludes_stat.stat.exists else 'absent' }}
+          {{ aide_copynewdb.stdout | default('COPYNEWDB=<unset>') }}
+
+    - name: Deploy aide volatile-data exclusion rules
+      ansible.builtin.copy:
+        src: "{{ audit_aide_files }}/99_z_chaba_excludes"
+        dest: /etc/aide/aide.conf.d/99_z_chaba_excludes
+        owner: root
+        group: root
+        # MUST stay non-executable: @@x_include EXECUTES files with the x bit.
+        mode: "0644"
+      when:
+        - audit_aide_apply | bool
+        - inventory_hostname in aide_rescope_hosts
+
+    - name: Set COPYNEWDB=ifnochange in /etc/default/aide
+      ansible.builtin.lineinfile:
+        path: /etc/default/aide
+        regexp: '^COPYNEWDB='
+        line: 'COPYNEWDB=ifnochange'
+      when:
+        - audit_aide_apply | bool
+        - inventory_hostname in aide_rescope_hosts
+
+    - name: Validate aide config after rescope
+      ansible.builtin.command: aide --config=/etc/aide/aide.conf --config-check
+      register: aide_config_check
+      changed_when: false
+      when:
+        - audit_aide_apply | bool
+        - inventory_hostname in aide_rescope_hosts
+
+    - name: Verify rescope via aide path-check (excluded rc=1, covered rc=0)
+      ansible.builtin.shell: |
+        set +e
+        fail=0
+        for p in \
+          "d:/home/tony/.config/containers" \
+          "f:/home/tony/.config/containers/mddb-embed/data/mddb.db" \
+          "d:/home/tony/.local/share/containers" \
+          "d:/home/tony/mddb-backups" \
+          "d:/home/tony/mddb-backups-idc03" \
+          "d:/home/tony/mddb-backups-future-probe" \
+          "f:/home/tony/mddb-backups-idc03/x.db.gz" \
+          "d:/home/tony/CascadeProjects/dispatch-wt-20990101-000000-rescope-probe" \
+          "d:/home/tony/web-srv/yt-cache" \
+        ; do
+          aide --config=/etc/aide/aide.conf --path-check="$p" >/dev/null 2>&1
+          rc=$?
+          if [ "$rc" -ne 1 ]; then echo "FAIL still-in-db rc=$rc $p"; fail=1; fi
+        done
+        for p in \
+          "d:/home/tony/CascadeProjects/chaba" \
+          "f:/etc/hostname" \
+          "d:/home/tony/web-srv/yt-corpus" \
+          "d:/home/tony/mddb-bench" \
+        ; do
+          aide --config=/etc/aide/aide.conf --path-check="$p" >/dev/null 2>&1
+          rc=$?
+          if [ "$rc" -ne 0 ]; then echo "FAIL wrongly-excluded rc=$rc $p"; fail=1; fi
+        done
+        exit $fail
+      register: aide_pathcheck_verify
+      changed_when: false
+      when:
+        - audit_aide_apply | bool
+        - inventory_hostname in aide_rescope_hosts
 
     - name: Report post-apply state
       ansible.builtin.debug:
