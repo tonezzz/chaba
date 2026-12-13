@@ -6536,6 +6536,31 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     (-19%/-36%) — momentum selection is the live hypothesis. Ledgers:
     ~/set-eval/paper/ledger_{insample,oos}_mom6.csv. Runs after
     set-stock-screen (07:20) refreshes stock CSVs.'
+- id: set50-factsheet-collect
+  name: SET50 factsheet collector — daily live-API refresh + filing sync + dated panel archive
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 18:30:00'
+  persistent: true
+  timeout: 60m
+  exec: /usr/bin/bash -c '%h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/live/set50_collect_daily.sh >> %h/set-eval/set50-collect.log 2>&1'
+  note: 'OPS-2250 / card set50-factsheet-forward-collect (parent
+    vi-value-investor Phase 0) — prospective leg of the SET fundamentals
+    layer. Chain (live/set50_collect_daily.sh): fetch_set_bulk.py all
+    (17 /api/set endpoints x 52 tickers via Playwright page-context
+    through Incapsula, ~15min, resumable; + weblink filing zips) ->
+    parse_set_factsheets.py (api JSONs -> fundamentals_panel.jsonl,
+    ~3.8k rows Q3-2023..present) -> parse_set_filings_xlsx.py (filing
+    zips -> xlsx_panel.jsonl, pre-2023 history layer) -> dated archive
+    cp to data/set50_factsheets/panels/<YYYY-MM-DD>.jsonl. The dated
+    archive is the point: api/<T>/*.json are overwritten each run and
+    the API serves only a ~3yr trailing window, so without snapshots
+    periods age out. 18:30 ICT = after SET 16:30 close + filing uploads;
+    persistent:true catches up after downtime. Wayback backfill sibling:
+    card set50-factsheet-wayback-history (sparse pre-2023 valuation
+    history in data/set50_factsheets/{snaps,valuation_panel,
+    fundamentals_panel,timeline}).'
 - id: gold-watch
   name: Gold intraday watcher — 30min signal-state TG alerts
   host: tony_dell
