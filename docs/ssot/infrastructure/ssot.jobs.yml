@@ -490,12 +490,11 @@ jobs:
   cwd: '%h/CascadeProjects/ada-voice'
   exec:
   - '%h/.venvs/ada-voice-bench/bin/python tests/bench/orch-bench.py --student http://100.75.102.88:8778
-    --heavy http://100.75.102.88:8777 --sets golden,hard --limit 30 --timeout 240 --mddb http://100.123.163.11:11025/v1
+    --heavy http://100.75.102.88:8777 --sets golden,hard --limit 30 --timeout 240 --mddb http://100.102.134.91:11023/v1
     --report-cms --corpus-out %h/.local/share/ada/orch-corpus.jsonl --stats-out %h/.local/share/ada/orch-router-stats.jsonl'
   - /usr/bin/python3 scripts/nest-bench-update.py --force
   env:
     MDDB_CMS_URL: http://100.102.134.91:11027/v1
-    MDDB_OPS_URL: http://100.123.163.11:11025/v1
   note: weekly compound-AI structure comparison (student/cascade/parallel/ router/verifier on golden+tool+hard sets)
     -> bench/orch-* docs + nest-bench trend page. CPU-heavy (~30-60min); gemma-3-1b/4b local on tony-omen. Corpus
     loop feeds misses into the next run. Deployed 2026-10-06. Bounded 2026-10-13 (--limit 30) after an unbounded
@@ -504,10 +503,7 @@ jobs:
     travel-slim exited per omen-dedicate-nest, scorers run 24/7); the renderer cannot
     express pre/post hooks yet, so generated/tony_omen/ is a stub and the hand unit is the deployed source of truth.
     env MDDB_CMS_URL added 2026-10-22 (cms-11023-parked-writers) — mixed producer — scenario-report docs stay on
-    :11023 via --mddb, ada-cms-pages writes route to :11027 via ada-pi mddb_client cms-plane. 2026-12-13
-    (card ada-voice-cms-reports-plane-sweep) -- --mddb repointed :11023 -> ops plane :11025; scenario-reports are
-    ops collections post-MEM-0545; nest-bench-update.py now reads REPORTS via MDDB_OPS_URL and writes page+registry
-    via MDDB_CMS_URL (MDDB_OPS_URL also pinned in env).
+    :11023 via --mddb, ada-cms-pages writes route to :11027 via ada-pi mddb_client cms-plane.
 - id: jev-bench
   name: Jev decision bench — daily noul/choice accuracy vs jev-student (runs on con01, targets tony-omen)
   host: con01
@@ -516,17 +512,15 @@ jobs:
   on_calendar: '*-*-* 05:10:00'
   persistent: true
   timeout: 30m
-  exec: /usr/bin/python3 %h/CascadeProjects/ada-voice/tests/bench/jev-bench.py http://100.75.102.88:8778 --mddb http://100.123.163.11:11025/v1
+  exec: /usr/bin/python3 %h/CascadeProjects/ada-voice/tests/bench/jev-bench.py http://100.75.102.88:8778 --mddb http://100.102.134.91:11023/v1
     --report-cms
   env:
     MDDB_CMS_URL: http://100.102.134.91:11027/v1
-    MDDB_OPS_URL: http://100.123.163.11:11025/v1
   note: retargeted idc01 -> idc03 2026-10-09 (card fix-jev-bench-target), then idc03 -> tony-omen 2026-11-27.
     jev-student confirm-gate migrated from idc03 to tony-omen 2026-11-18 and now serves /v1/systemone on tailnet
     :8778 (100.75.102.88); idc03's copy is disabled, which made the hourly bench fail with HTTP 404. scenario-report
-    writes moved :11023 -> ops plane :11025 on 2026-12-13 (card
-    ada-voice-cms-reports-plane-sweep, MEM-0545 split); MDDB_OPS_URL pinned in env.
-    Emits suite:jev-decision docs to ada-ha-scenario-reports + refreshes the bench-jev CMS page — consumed by
+    writes stay on the idc03 leader :11023 (idc02 local :11023 is a read-only
+    follower). Emits suite:jev-decision docs to ada-ha-scenario-reports + refreshes the bench-jev CMS page — consumed by
     nest-overview.py (chaba-nest L2). Bench script lives in the ada-voice checkout on idc02. Unit was hand-installed
     2026-10-01; now rendered from this manifest. MDDB_CMS_URL added 2026-10-22 (cms-11023-parked-writers) — mixed
     producer — ada-cms-pages writes route to :11027 via ada-pi mddb_client cms-plane.
@@ -8423,6 +8417,26 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     playbook asserts still enforce --limit + tier=1. 17:30 clears
     dell''s evening job cluster; failures surface via tony-dell''s
     job-health-sweep.'
+- id: kasset-nav-harvest
+  name: KAsset daily NAV harvest — fund profile pages -> kasset-nav/*.csv
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 12h
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 harvest/kasset-nav-harvest.py >> %h/bank-harvest/kasset-harvest.log 2>&1'
+  note: 'Daily NAV series for the 4 era-B funds (K-TREASURY,
+    K-WPBALANCED, K-FIXED-A, K-FIXEDPRO). Scrapes the public fund
+    profile pages (kasikornasset.com .../Pages/<FUND>.aspx embed full
+    daily NAV history as JSON — same source as gold-thb-usd-causality
+    fetch_funds.py; no auth, no K-My Funds API). Writes
+    ~/bank-harvest/kasset-nav/<FUND>.csv (date,nav,offer,bid,
+    nav_total_thb), idempotent upsert by date. kasset-recon.py consumes
+    the series when present: order-ack units at trade-date offer/bid,
+    switch legs at settle-date offer/bid, STM redemption units at
+    estimated trade-date bid, plus a daily mark section in the report /
+    My-Funds page. Committed bootstrap snapshot:
+    experiments/kasset-fund-recon/inputs/kasset-nav/.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
